@@ -1,6 +1,6 @@
 // test/unit/ast/text_model_test.cpp
 // Инварианты модели текста: текст хранится ТОЛЬКО у WithText-классов (as_text()), запись - через
-// HasText::set_text_interned; у не-текстовых узлов метода text() нет (compile-time).
+// HasText::setTextInterned; у не-текстовых узлов метода text() нет (compile-time).
 #include "ast/ast_nodes.hpp"
 #include "ast/clone.hpp"
 #include "attrs/attr_builtin.hpp"
@@ -29,14 +29,11 @@ TEST(TextModelTest, NonTextFieldHasNoTextStorage) {
 
     auto error = std::make_shared<ErrorExpr>(nullptr);
     EXPECT_EQ(error->as_text(), nullptr);
-
-    LastResultCapture capture;
-    EXPECT_EQ(capture.as_text(), nullptr);
 }
 
 TEST(TextModelTest, TextFieldIsWritableOnlyThroughCarrier) {
     IdentName name("x");
-    name.set_text_interned("renamed");
+    name.setTextInterned("renamed");
     EXPECT_EQ(name.text(), "renamed");
 
     AstNodeAttr ifStmt(ParserToken::Kind::IfStmt);
@@ -99,16 +96,15 @@ TEST(TextModelTest, LabelRefStoresInternedTextInHasText) {
     EXPECT_EQ(clones.front()->as_text()->text(), "L_break");
 }
 
-TEST(TextModelTest, LogicalXorKeepsGlyphSemanticsInOpcode) {
+TEST(TextModelTest, LogicalNotKeepsGlyphSemanticsInOpcode) {
     StringInterner pool;
     StringInternerScope scope(pool);
-    const TermPtr op = Term::Create(TermID::OP_LOGICAL, "^^");
+    const TermPtr op = Term::Create(TermID::OP_LOGICAL, "!");
     Binary binary(ParserToken::Kind::LogicalOp, op);
 
     EXPECT_EQ(binary.as_text(), nullptr) << "operator glyph is not node text";
-    EXPECT_EQ(binary.m_op, BinaryOp::LogicalXor) << "trailing '^' must not be lost as a qualifier";
-    EXPECT_FALSE(pool.owns("^^"));
-    EXPECT_FALSE(pool.owns("^"));
+    EXPECT_EQ(binary.m_op, BinaryOp::LogicalNot) << "operator glyph lives in the opcode";
+    EXPECT_FALSE(pool.owns("!"));
 }
 
 TEST(TextModelTest, LiteralBodyKeepsTrailingCaret) {
@@ -202,7 +198,7 @@ TEST(TextModelTest, EmptySpellingClearsTextWithoutInterning) {
     IdentName name("cleared_name");
     ASSERT_TRUE(pool.owns(name.text()));
 
-    name.set_text_interned("");
+    name.setTextInterned("");
     EXPECT_TRUE(name.text().empty());
     EXPECT_FALSE(pool.owns(""));
 }
@@ -265,7 +261,7 @@ TEST(TextModelTest, RequiredTextRejectsNonCarrier) {
 }
 
 // (S2) Документация пишется ТОЛЬКО через setDocumentation - интернируется в активный пул
-// (единая точка записи, как у HasText::set_text_interned).
+// (единая точка записи, как у HasText::setTextInterned).
 TEST(TextModelTest, DocumentationWritingGoesThroughInterner) {
     StringInterner pool;
     StringInternerScope scope(pool);
@@ -296,7 +292,7 @@ TEST(TextModelTest, RepeatedSetTextDoesNotGrowPool) {
     const std::string_view first = name.text();
     const std::size_t before = pool.size();
 
-    name.set_text_interned("repeated_name");
+    name.setTextInterned("repeated_name");
     EXPECT_EQ(name.text().data(), first.data());
     EXPECT_EQ(pool.size(), before) << "re-interning the same spelling must not grow the pool";
 }
@@ -311,6 +307,7 @@ constexpr bool isTextCarrierKind(ParserToken::Kind k) noexcept {
         return true;
         TEXT_CARRIER_KIND(Ident)
         TEXT_CARRIER_KIND(TypeName)
+        TEXT_CARRIER_KIND(SystemName)
         TEXT_CARRIER_KIND(EmbedExpr)
         TEXT_CARRIER_KIND(Document)
         TEXT_CARRIER_KIND(ContextMacro)

@@ -10,45 +10,81 @@
 #include "ir/lowering.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
+#include "types/group.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
+#include "utils/error.hpp"
 #include "utils/strings.hpp"
-#include <format>
 #include <memory>
 #include <string_view>
 
 namespace trust {
 
-void StmtEmitter::generateIfToFile(const IfStmt& node, MapperFile output_idx) {
-    MapperScope scope(m_ectx.m_services.source(), node.range(), output_idx);
+void StmtEmitter::generateIfToFile(const IfStmt& node, MapperFile output_idx, bool continuation) {
+    const bool wrapInit = !node.m_init.empty();
 
-    // if (cond) { then }
-    m_ectx.m_services.source().output_append(output_idx, "if (");
-    m_driver.emitExpr(node.m_cond.get());
-    m_ectx.m_services.source().output_append(output_idx, ")");
-    m_driver.emitBodyNode(node.m_body, output_idx);
-
-    // else if (cond2) { body2 } ...
-    for (const auto& [cond, body] : node.m_elseifs) {
-        m_ectx.m_services.source().output_append(output_idx, " else if (");
-        m_driver.emitExpr(cond.get());
-        m_ectx.m_services.source().output_append(output_idx, ")");
-        m_driver.emitBodyNode(body, output_idx);
+    if (wrapInit) {
+        m_ectx.appendTo(output_idx, "{");
+        m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
+        m_ectx.appendTo(output_idx, "\n");
+        for (const AstNodePtr& init : node.m_init) {
+            EXPECT(init != nullptr && init->kind() == ParserToken::Kind::VarDecl && "init-condition item must be a VarDecl");
+            m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+            m_driver.m_decl.generateVarDeclToFile(static_cast<const VarDecl&>(*init), output_idx);
+            m_ectx.appendTo(output_idx, "\n");
+        }
     }
 
-    // else { ... }
+    // Диапазон оператора начинается с условия (m_init в него НЕ входит): init-объявления
+    // маппятся собственными диапазонами, коллизии mapStart нет.
+    MapperScope scope(m_ectx.m_services.source(), node.range(), output_idx);
+
+    if (wrapInit) {
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+    }
+    m_ectx.appendTo(output_idx, "if (");
+    m_driver.emitExpr(node.m_cond.get());
+    m_ectx.appendTo(output_idx, ")");
+    m_driver.emitBodyNode(node.m_body, output_idx);
+
     if (node.m_else) {
-        m_ectx.m_services.source().output_append(output_idx, " else");
-        m_driver.emitBodyNode(node.m_else, output_idx);
+        // Формат как в C++: `} else if` / `} else {` на одной строке.
+        if (node.m_else->is<IfStmt>()) {
+            m_ectx.appendTo(output_idx, " else ");
+            generateIfToFile(*node.m_else->as<IfStmt>(), output_idx, /*continuation=*/true);
+        } else {
+            m_ectx.appendTo(output_idx, " else");
+            m_driver.emitBodyNode(node.m_else, output_idx);
+        }
+    }
+
+    if (wrapInit) {
+        m_ectx.m_output.scopeStack.pop_back();
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "}");
     }
 }
 
 void StmtEmitter::generateWhileToFile(const WhileStmt& node, MapperFile output_idx) {
+    const bool wrapInit = !node.m_init.empty();
+    if (wrapInit) {
+        m_ectx.appendTo(output_idx, "{");
+        m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
+        m_ectx.appendTo(output_idx, "\n");
+        for (const AstNodePtr& init : node.m_init) {
+            EXPECT(init != nullptr && init->kind() == ParserToken::Kind::VarDecl && "init-condition item must be a VarDecl");
+            m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+            m_driver.m_decl.generateVarDeclToFile(static_cast<const VarDecl&>(*init), output_idx);
+            m_ectx.appendTo(output_idx, "\n");
+        }
+    }
+
+    // Диапазон оператора начинается с условия (m_init в него НЕ входит).
     MapperScope scope(m_ectx.m_services.source(), node.range(), output_idx);
 
     // while-else: в C++ нет 'while...else'. Флаг «вошёл ли цикл хотя бы раз» создаёт LOWERING
@@ -61,45 +97,69 @@ void StmtEmitter::generateWhileToFile(const WhileStmt& node, MapperFile output_i
             f = static_cast<const VarDecl*>(node.m_elseFlag.get());
         }
         if (!f) {
-            m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "while-else flag temporary is missing (lowering did not synthesize it)");
-            return;
+            FAULT_ID("transpiler.lowering.while_else_temp_missing", "while-else flag temporary is missing (lowering did not synthesize it)");
         }
         flag = emitSyntheticVar(*f, output_idx);
         if (flag.empty()) {
-            m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "unable to generate C++ type for while-else flag '{}'", requiredText(*f));
+            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for while-else flag '{}'",
+                                     requiredText(*f));
             return;
         }
         // emitSyntheticVar закончил строкой перевода; позиционируем `while` на отступ statement'а.
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
     }
 
-    m_ectx.m_services.source().output_append(output_idx, "while (");
+    if (wrapInit && !node.m_else) {
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+    }
+    m_ectx.appendTo(output_idx, "while (");
     m_driver.emitExpr(node.m_cond.get());
-    m_ectx.m_services.source().output_append(output_idx, ")");
+    m_ectx.appendTo(output_idx, ")");
     m_driver.emitBodyNode(node.m_body, output_idx, /*mapBlock=*/true, /*beforeClose=*/"", /*afterOpen=*/(flag.empty() ? "" : flag + " = true;"));
 
     if (node.m_else) {
-        m_ectx.m_services.source().output_append(output_idx, "\n");
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, "if (!" + flag + ")");
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "if (!" + flag + ")");
         m_driver.emitBodyNode(node.m_else, output_idx);
+    }
+
+    if (wrapInit) {
+        m_ectx.m_output.scopeStack.pop_back();
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "}");
     }
 }
 
 void StmtEmitter::generateDoWhileToFile(const DoWhileStmt& node, MapperFile output_idx) {
     MapperScope scope(m_ectx.m_services.source(), node.range(), output_idx);
 
-    m_ectx.m_services.source().output_append(output_idx, "do");
+    m_ectx.appendTo(output_idx, "do");
     // Тело не маппится отдельно: begin тела совпадает с begin statement'а (do-while начинается
     // с '{'), иначе коллизия trustKey в mapStop. Всё покрывает единый range statement'а.
     // continue-метка именованного блока вставляется анализатором в конец тела (LabelStmt).
     m_driver.emitBodyNode(node.m_body, output_idx, /*mapBlock=*/false);
-    m_ectx.m_services.source().output_append(output_idx, " while (");
+    m_ectx.appendTo(output_idx, " while (");
     m_driver.emitExpr(node.m_cond.get());
-    m_ectx.m_services.source().output_append(output_idx, ");");
+    m_ectx.appendTo(output_idx, ");");
 }
 
 void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_idx) {
+    const bool wrapInit = !node.m_init.empty();
+    if (wrapInit) {
+        m_ectx.appendTo(output_idx, "{");
+        m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
+        m_ectx.appendTo(output_idx, "\n");
+        for (const AstNodePtr& init : node.m_init) {
+            EXPECT(init != nullptr && init->kind() == ParserToken::Kind::VarDecl && "init-condition item must be a VarDecl");
+            m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+            m_driver.m_decl.generateVarDeclToFile(static_cast<const VarDecl&>(*init), output_idx);
+            m_ectx.appendTo(output_idx, "\n");
+        }
+    }
+
+    // Диапазон оператора начинается с scrutinee-значения (m_init в него НЕ входит).
     MapperScope scope(m_ectx.m_services.source(), node.range(), output_idx);
 
     // Scrutivee-временная (_matchN) создана LOWERING как const VarDecl в AST (инвариант «временные
@@ -109,20 +169,19 @@ void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_i
         temp = static_cast<const VarDecl*>(node.m_tempDecl.get());
     }
     if (!temp) {
-        m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "match scrutinee temporary is missing (lowering did not synthesize it)");
-        return;
+        FAULT_ID("transpiler.lowering.match_scrutinee_temp_missing", "match scrutinee temporary is missing (lowering did not synthesize it)");
     }
     // Синтетическое объявление временной эмитим через emitSyntheticVar (без собственного source-map:
     // у синтетического узла невалидный range, и mapStart это запрещает; весь match мапится общим
     // MapperScope выше). Возвращает C++-имя временной или "" при ошибке типа.
     const std::string tmp = emitSyntheticVar(*temp, output_idx);
     if (tmp.empty()) {
-        m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "unable to generate C++ type for match scrutinee '{}'", requiredText(*temp));
+        m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for match scrutinee '{}'", requiredText(*temp));
         return;
     }
     const TypeId vt = temp->inferredType.getTypeId();
     // emitSyntheticVar закончил строкой перевода; позиционируем следующую строку на отступ statement'а.
-    m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
+    m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
 
     // Атрибут @[matcher("fn")]: переопределение функции сравнения (по значению). В каждой ветке
     // вместо (tmp == pattern) эмитим вызов fn(tmp, pattern). Имя доверенной функции резолвим в
@@ -152,44 +211,48 @@ void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_i
     } else {
         emitMatchIfElse(node, tmp, typeMatch, matcherCpp, output_idx);
     }
+
+    if (wrapInit) {
+        m_ectx.m_output.scopeStack.pop_back();
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "}");
+    }
 }
 
-void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp, MapperFile output_idx) {
-    // Последовательное сравнение с шаблонами: if / else-if / else.
-    //   по значению: (tmp == p1) || (tmp == p2) ...
-    //   по типу:     trust::typeMatches<T>(tmp) - для полиморфных значений (классы прерываний
-    //               IntAny/*) RTTI-приведение с учётом подтипов, для не-полиморфных - точное
-    //               typeid-сравнение. Паттерн - TypeName (его C++-имя резолвит emitTypeNameForNode).
+void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp,
+                                  MapperFile output_idx) {
+    // Последовательное сравнение с шаблонами: if / else-if / else. Type-match читает ЕДИНЫЙ план
+    // паттерна (семантика уже выбрала статику/рантайм); value-match идёт по значению/matcher.
     bool first = true;
     for (const auto& c : node.m_cases) {
-        m_ectx.m_services.source().output_append(output_idx, first ? "if (" : " else if (");
+        m_ectx.appendTo(output_idx, first ? "if (" : " else if (");
         first = false;
         for (size_t j = 0; j < c.patterns.size(); ++j) {
             if (j) {
-                m_ectx.m_services.source().output_append(output_idx, " || ");
+                m_ectx.appendTo(output_idx, " || ");
             }
+            const MatchStmt::MatchCasePattern& pattern = c.patterns[j];
             if (typeMatch) {
-                std::string cpp = m_driver.m_type.emitTypeNameForNode(c.patterns[j].get());
-                if (cpp.empty()) {
-                    continue; // emitTypeNameForNode уже сообщил диагностику
-                }
-                m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
-                m_ectx.m_services.source().output_append(output_idx, "trust::typeMatches<" + cpp + ">(" + tmp + ")");
+                EXPECT(pattern.node && pattern.check.isClassified() && "type-match pattern must carry a classified plan");
+                const auto append = [&](std::string_view text) { m_ectx.appendTo(output_idx, text); };
+                m_driver.emitTypeCheckPlan(pattern.node->range(), pattern.check, append,
+                                          [&] { m_ectx.appendTo(output_idx, tmp); }, {});
             } else if (!matcherCpp.empty()) {
                 // Переопределённая функция сравнения: matcher(tmp, pattern).
-                m_ectx.m_services.source().output_append(output_idx, matcherCpp + "(" + tmp + ", ");
-                m_driver.emitExpr(c.patterns[j].get());
-                m_ectx.m_services.source().output_append(output_idx, ")");
+                m_ectx.appendTo(output_idx, matcherCpp + "(" + tmp + ", ");
+                m_driver.emitExpr(pattern.node.get());
+                m_ectx.appendTo(output_idx, ")");
             } else {
-                m_ectx.m_services.source().output_append(output_idx, tmp + " == ");
-                m_driver.emitExpr(c.patterns[j].get());
+                m_ectx.appendTo(output_idx, tmp + " == ");
+                m_driver.emitExpr(pattern.node.get());
             }
         }
-        m_ectx.m_services.source().output_append(output_idx, ")");
+        m_ectx.appendTo(output_idx, ")");
         m_driver.emitBodyNode(c.body, output_idx);
     }
     if (node.m_default) {
-        m_ectx.m_services.source().output_append(output_idx, " else");
+        m_ectx.appendTo(output_idx, " else");
         m_driver.emitBodyNode(node.m_default, output_idx);
     }
 }
@@ -198,8 +261,8 @@ bool StmtEmitter::isIntegralTypeId(TypeId tid) const {
     if (tid == INVALID_TYPE_ID) {
         return false;
     }
-    const Group g = typeGroupOf(m_ectx.m_services.readTypes().store().desugaredTypeId(tid));
-    return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kLogical;
+    const Group g = m_ectx.m_services.readTypes().groupOf(tid);
+    return isIntegralGroup(g);
 }
 
 bool StmtEmitter::canEmitMatchSwitch(const MatchStmt& node) const {
@@ -221,7 +284,7 @@ bool StmtEmitter::canEmitMatchSwitch(const MatchStmt& node) const {
                 return false;
             }
             for (const auto& p : c.patterns) {
-                if (!p || p->kind() != ParserToken::Kind::IntLiteral) {
+                if (!p.node || p.node->kind() != ParserToken::Kind::IntLiteral) {
                     return false;
                 }
             }
@@ -241,7 +304,7 @@ bool StmtEmitter::canEmitMatchSwitch(const MatchStmt& node) const {
                 return false;
             }
             for (const auto& p : c.patterns) {
-                if (!enumMemberConstant(p.get())) {
+                if (!enumMemberConstant(p.node.get())) {
                     return false;
                 }
             }
@@ -286,50 +349,51 @@ void StmtEmitter::emitMatchSwitch(const MatchStmt& node, const std::string& tmp,
     // Scrutivee-временная уже эмитирована выше (m_tempDecl). Enum-значение - структура
     // trust::Enum<Value,N,Self>; switch по её лежащему целочисленному полю `value` (case-метки -
     // скалярные константы членов).
-    const bool enumValue = valueType != INVALID_TYPE_ID && isEnumType(m_ectx.m_services.readTypes().store().desugaredTypeId(valueType), m_ectx.m_services.readTypes());
+    const bool enumValue =
+        valueType != INVALID_TYPE_ID && isEnumType(m_ectx.m_services.readTypes().store().desugaredTypeId(valueType), m_ectx.m_services.readTypes());
 
-    m_ectx.m_services.source().output_append(output_idx, "switch (" + tmp + (enumValue ? ".value" : "") + ") {");
-    m_ectx.m_services.source().output_append(output_idx, "\n");
+    m_ectx.appendTo(output_idx, "switch (" + tmp + (enumValue ? ".value" : "") + ") {");
+    m_ectx.appendTo(output_idx, "\n");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
 
     for (const auto& c : node.m_cases) {
         // Case-метки ветки: по одной на шаблон (несколько элементов одного условия → несколько
         // `case` подряд). После последней метки тело следует сразу ("{" подставит emitBodyNode).
         for (size_t j = 0; j < c.patterns.size(); ++j) {
-            m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-            m_ectx.m_services.source().output_append(output_idx, "case ");
+            m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+            m_ectx.appendTo(output_idx, "case ");
             if (enumValue) {
-                m_ectx.m_services.source().output_append(output_idx, *enumMemberConstant(c.patterns[j].get()));
+                m_ectx.appendTo(output_idx, *enumMemberConstant(c.patterns[j].node.get()));
             } else {
-                m_driver.emitExpr(c.patterns[j].get());
+                m_driver.emitExpr(c.patterns[j].node.get());
             }
-            m_ectx.m_services.source().output_append(output_idx, ":");
+            m_ectx.appendTo(output_idx, ":");
             if (j + 1 < c.patterns.size()) {
-                m_ectx.m_services.source().output_append(output_idx, "\n");
+                m_ectx.appendTo(output_idx, "\n");
             }
         }
         // Тело ветки + break (C++ switch «проваливается» без break - обязателен после каждой ветки).
         m_driver.emitBodyNode(c.body, output_idx);
-        m_ectx.m_services.source().output_append(output_idx, "\n");
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, "break;");
-        m_ectx.m_services.source().output_append(output_idx, "\n");
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "break;");
+        m_ectx.appendTo(output_idx, "\n");
     }
 
     if (node.m_default) {
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, "default:");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "default:");
         m_driver.emitBodyNode(node.m_default, output_idx);
-        m_ectx.m_services.source().output_append(output_idx, "\n");
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, "break;");
-        m_ectx.m_services.source().output_append(output_idx, "\n");
+        m_ectx.appendTo(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, "break;");
+        m_ectx.appendTo(output_idx, "\n");
     }
 
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(output_idx, "}");
-    m_ectx.m_services.source().output_append(output_idx, "\n");
+    m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+    m_ectx.appendTo(output_idx, "}");
+    m_ectx.appendTo(output_idx, "\n");
 }
 
 } // namespace trust

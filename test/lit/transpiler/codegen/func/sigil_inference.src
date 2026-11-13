@@ -19,8 +19,8 @@ calc(n:Rational):Void := {
 @main() := {
     calc(100);
 };
-# CHECK: std::tuple<trust::Rational, trust::Rational> fib_P13N8_3ARational_(trust::Rational n) {
-# CHECK: void calc_P13N8_3ARational_(trust::Rational n) {
-# CHECK-NEXT:     std::tuple<trust::Rational, trust::Rational> result = fib_P13N8_3ARational_(n);
-# CHECK:     calc_P13N8_3ARational_(100);
+# CHECK: std::tuple<trust::Rational, trust::Rational> fib(trust::Rational n) {
+# CHECK: void calc(trust::Rational n) {
+# CHECK-NEXT:     std::tuple<trust::Rational, trust::Rational> result = fib(static_cast<trust::Rational>(n));
+# CHECK:     calc(static_cast<trust::Rational>(100));
 # CHECK-NOT: extern "C"

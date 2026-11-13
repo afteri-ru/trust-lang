@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Provider-типы (record-шаблоны, зарегистрированные импортом) в СИГНАТУРЕ функции:
+# symbol-резолв сигнатуры до site-binding импорта не должен терять шаблон; резолв использует
+# зарегистрированный шаблон (реестр/экспортируемое имя), а не предобъявление.
+\std();
+
+take(it : Iterator<Int32>) : Int32 := { @return 1; };
+
+@main() := {
+    x : Iterator<Int32> := _;
+    @return 0;
+}
+
+# GEN: int32_t take(Iterator<int32_t> it)

@@ -1,5 +1,4 @@
-#ifndef TRUST_TRUST_LSP_H
-#define TRUST_TRUST_LSP_H
+#pragma once
 
 #include "lsp/lsp_protocol.h"
 #include "lsp/services/document_manager.hpp"
@@ -27,7 +26,7 @@
 //   - formatting                                - lsp/formatting (formatting_service.hpp).
 // Имена для автодополнения берутся из ЕДИНЫХ источников:
 //  - пользовательский код - таблица анализатора SymbolIndex (CachedSource.symbols);
-//  - встроенные типы/методы/функции/макросы - глобальный BuiltinCatalog.
+//  - встроенные типы/методы/функции/макросы - проекции BuiltinCatalog.
 // Пер-файловый реестр (CachedSource.types) хранит только пользовательские типы и
 // служит для резолва SymbolInfo::type (TypeId) → методы типа (member-завершение).
 
@@ -64,4 +63,3 @@ class TrustLsp {
     std::atomic<bool> running_{true};
 };
 
-#endif // TRUST_TRUST_LSP_H

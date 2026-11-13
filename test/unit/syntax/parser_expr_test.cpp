@@ -9,89 +9,6 @@ TEST_F(ParserTest, Comment) {
     // ASSERT_EQ(TermID::COMMENT, ast->getTermID()) << EnumStr(ast->getTermID());
 }
 
-// TEST_F(ParserTest, Comment2) {
-//     ASSERT_TRUE(Parse("#!line1\n#line2\n \n\n/* \n \n */ \n"));
-//     //    ASSERT_EQ(TermID::BLOCK, ast->getTermID()) << EnumStr(ast->getTermID());
-//     //    ASSERT_EQ(3, ast->m_sequence.size());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[0]->getTermID()) << EnumStr(ast->getTermID());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[1]->getTermID()) << EnumStr(ast->getTermID());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[2]->getTermID()) << EnumStr(ast->getTermID());
-// }
-
-// TEST_F(ParserTest, Comment3) {
-//     const char* str = "print(str=\"\") := { {%  %} };\n"
-//                       "#!/bin/nlc;\n"
-//                       "\n"
-//                       "\n"
-//                       "# @print(\"Привет, мир!\\n\");\n";
-//     ASSERT_TRUE(Parse(str));
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID()) << trust::toString(ast->getTermID());
-//     //    ASSERT_EQ(3, ast->m_sequence.size());
-//     //    ASSERT_EQ(TermID::FUNCTION, ast->m_sequence[0]->getTermID())<< EnumStr(ast->getTermID());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[1]->getTermID())<< EnumStr(ast->getTermID());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[2]->getTermID())<< EnumStr(ast->getTermID());
-// }
-
-// TEST_F(ParserTest, Comment4) {
-//     const char* str = "#!/bin/nlc;\n"
-//                       "print1(str=\"\") := {%  %};\n"
-//                       "print2(str=\"\") := {%  %};\n"
-//                       "# @print(\"Привет, мир!\\n\");\n";
-//     ASSERT_TRUE(Parse(str));
-//     ASSERT_EQ(TermID::SEQUENCE, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ(2, ast->m_sequence.size());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[0]->getTermID()) << EnumStr(ast->getTermID());
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[0]->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[1]->getTermID()) << trust::toString(ast->getTermID());
-//     //    ASSERT_EQ(TermID::COMMENT, ast->m_sequence[2]->getTermID())<< EnumStr(ast->getTermID());
-// }
-
-// TEST_F(ParserTest, Comment5) {
-//     const char* str = "term();\n"
-//                       "print1(str=\"\") := {%  %};\n"
-//                       "print2(str=\"\") := { {%  %} };\n\n"
-//                       "print3(str=\"\") := {%  %};\n\n\n"
-//                       "# @print(\"Привет, мир!\\n\");\n";
-//     ASSERT_TRUE(Parse(str));
-//     ASSERT_EQ(TermID::SEQUENCE, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ(4, ast->m_sequence.size());
-//     ASSERT_EQ(TermID::NAME, ast->m_sequence[0]->getTermID()) << trust::toString(ast->getTermID());
-
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[1]->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[2]->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[3]->getTermID()) << trust::toString(ast->getTermID());
-// }
-
-// TEST_F(ParserTest, Comment6) {
-//     ASSERT_TRUE(Parse("# @@macro @@@@"));
-//     ASSERT_FALSE(ast->size());
-//     ASSERT_TRUE(Parse("# @@macro @@@\n"));
-//     ASSERT_FALSE(ast->size());
-//     ASSERT_TRUE(Parse("/* @@macro @@@ */"));
-//     ASSERT_FALSE(ast->size());
-//     ASSERT_TRUE(Parse("/* @@macro @@@\n*/"));
-//     ASSERT_FALSE(ast->size());
-//     ASSERT_TRUE(Parse("/* @@macro @@@\n\n*/"));
-//     ASSERT_FALSE(ast->size());
-//     ASSERT_TRUE(Parse("/*/* @@macro @@@\n\n*/*/"));
-//     ASSERT_FALSE(ast->size());
-// }
-
-// TEST_F(ParserTest, CommentIncluded) {
-//     //    const char *str = "/* !!!!!!! \n"
-//     //            "@print(\"Привет, мир!\\n\");\n*/";
-//     //    "# @print(\"Привет, мир!\\n\");\n";
-//     //    ASSERT_TRUE(Parse(str));
-
-//     const char* str2 = "/* /* /* /* term();\n"
-//                        "print1(str=\"\") ::= term();\n"
-//                        "print2(str=\"\") ::= term();\n\n */ "
-//                        "print3( */ str=\"\") ::= term();\n\n\n"
-//                        "ddd  */  "
-//                        "# @print(\"Привет, мир!\\n\");\n";
-//     ASSERT_TRUE(Parse(str2));
-// }
-
 TEST_F(ParserTest, Types) {
     EXPECT_TRUE(Parse(":type1 := :type;"));
     EXPECT_TRUE(Parse(":type2 := :type;"));
@@ -220,6 +137,68 @@ TEST_F(ParserTest, Repeat) {
 TEST_F(ParserTest, Else) {
     ASSERT_TRUE(Parse("[val] <-> val, [...]-->else;"));
     ASSERT_TRUE(Parse("[val] <->{val}, [...]-->{else}"));
+}
+
+// -- Init-условия: `[ объявления ; условие ]` (грамматика/Term-уровень, кодоген — отдельно) --
+TEST_F(ParserTest, CondInitIf) {
+    ASSERT_TRUE(Parse("[loc := f(); loc] --> { x; };")) << "parse failed";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitWhilePrecondition) {
+    ASSERT_TRUE(Parse("[loc := f(); loc] <-> { x; };")) << "parse failed";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitMatch) {
+    ASSERT_TRUE(Parse("[loc := f(); loc] == { [1] --> { x; }; };")) << "parse failed";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitMultipleAndOptionalAndRef) {
+    ASSERT_TRUE(Parse("[a := 1; b := 2; a < b] --> { x; };")) << "multiple declarations";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+
+    ASSERT_TRUE(Parse("[x? := maybe(); x] --> { x; };")) << "optional declaration";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+
+    ASSERT_TRUE(Parse("[&* r := ref; r] --> { x; };")) << "reference declaration";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitElseIfAndWhileElse) {
+    ASSERT_TRUE(Parse("[a] --> { x; }, [b := f(); b] --> { y; };")) << "else-if init";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+
+    ASSERT_TRUE(Parse("[a := f(); a] <-> { x; }, [...] --> { y; };")) << "while-else init";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitTypedInitializer) {
+    // Явный тип задаётся инициализатором (тип-конструктор/аннотация литерала), а не декларатором.
+    ASSERT_TRUE(Parse("[x := :Int32(f()); x] --> { x; };")) << "typed cast initializer";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+
+    ASSERT_TRUE(Parse("[x := 5:Int32; x] --> { x; };")) << "annotated literal initializer";
+    EXPECT_NE(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitPlainConditionKeepsTerm) {
+    // Без объявлений терм условия не оборачивается: INIT_COND не создаётся.
+    ASSERT_TRUE(Parse("[val] --> { x; };")) << "parse failed";
+    EXPECT_EQ(findTermWithText(ast, TermID::INIT_COND, ""), nullptr);
+}
+
+TEST_F(ParserTest, CondInitDoWhilePostconditionRejected) {
+    // Постусловие do-while объявлений не принимает (init-statement там не имеет смысла).
+    Parse("{ x; } <-> [loc := f(); loc];");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0);
+}
+
+TEST_F(ParserTest, CondInitExplicitTypeRejected) {
+    // Явный тип `x : T := ...` в init-условии не принимается (конфликт с типизированным массивом).
+    Parse("[x : Int32 := 1; x] --> { x; };");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
 TEST_F(ParserTest, BlockThenStmt) {
@@ -389,27 +368,27 @@ TEST_F(ParserTest, Repeat4) {
 }
 
 TEST_F(ParserTest, Repeat5) {
-    ASSERT_TRUE(Parse(" [ test! ]<-> {if_1;if_2;then3;};"));
-    ASSERT_EQ("[test!]<->{if_1; if_2; then3;};", ast->toString());
+    ASSERT_TRUE(Parse(" [ test ]<-> {if_1;if_2;then3;};"));
+    ASSERT_EQ("[test]<->{if_1; if_2; then3;};", ast->toString());
 
-    ASSERT_TRUE(Parse(" [test!] <-> {if_1;if_2;then3;};"));
-    ASSERT_EQ("[test!]<->{if_1; if_2; then3;};", ast->toString());
+    ASSERT_TRUE(Parse(" [test] <-> {if_1;if_2;then3;};"));
+    ASSERT_EQ("[test]<->{if_1; if_2; then3;};", ast->toString());
 
-    ASSERT_TRUE(Parse("{if_1;if_2;then3;}<->[test!];"));
-    ASSERT_EQ("{if_1; if_2; then3;}<->[test!];", ast->toString());
+    ASSERT_TRUE(Parse("{if_1;if_2;then3;}<->[test];"));
+    ASSERT_EQ("{if_1; if_2; then3;}<->[test];", ast->toString());
 
-    ASSERT_TRUE(Parse("{if_1;if_2;then3;}<->[test!];"));
-    ASSERT_EQ("{if_1; if_2; then3;}<->[test!];", ast->toString());
+    ASSERT_TRUE(Parse("{if_1;if_2;then3;}<->[test];"));
+    ASSERT_EQ("{if_1; if_2; then3;}<->[test];", ast->toString());
 }
 
 TEST_F(ParserTest, Repeat6) {
-    ASSERT_TRUE(Parse("[test!] <-> {if_1;if_2;then3;};"));
-    ASSERT_EQ("[test!]<->{if_1; if_2; then3;};", ast->toString());
+    ASSERT_TRUE(Parse("[test] <-> {if_1;if_2;then3;};"));
+    ASSERT_EQ("[test]<->{if_1; if_2; then3;};", ast->toString());
 }
 
 TEST_F(ParserTest, Repeat7) {
-    ASSERT_TRUE(Parse("[test[0].field != $test!] <-> if_1;"));
-    ASSERT_EQ("[test[0].field != $test!]<->if_1;", ast->toString());
+    ASSERT_TRUE(Parse("[test[0].field != $test] <-> if_1;"));
+    ASSERT_EQ("[test[0].field != $test]<->if_1;", ast->toString());
 }
 
 TEST_F(ParserTest, Range) {
@@ -418,11 +397,11 @@ TEST_F(ParserTest, Range) {
 }
 
 TEST_F(ParserTest, Range1) {
-    ASSERT_TRUE(Parse("[i!] <-> call();"));
-    ASSERT_EQ("[i!]<->call();", ast->toString());
+    ASSERT_TRUE(Parse("[i] <-> call();"));
+    ASSERT_EQ("[i]<->call();", ast->toString());
 
-    ASSERT_TRUE(Parse("call() <-> [i!];"));
-    ASSERT_EQ("call()<->[i!];", ast->toString());
+    ASSERT_TRUE(Parse("call() <-> [i];"));
+    ASSERT_EQ("call()<->[i];", ast->toString());
 }
 
 TEST_F(ParserTest, Range2) {
@@ -495,7 +474,7 @@ TEST_F(ParserTest, Follow6) {
     //    ASSERT_EQ("(@test1)->{then1;},\n ($test2)->{then2;},\n (@test3+$test3)->{then3;},\n _ ->{else; else();};", ast->toString());
 }
 
-TEST_F(ParserTest, DISABLED_Follow7) {
+TEST_F(ParserTest, Follow7) {
     ASSERT_TRUE(Parse("[test.field[0] > iter!!] --> if_1;"));
     //    ASSERT_EQ("(test.field[0].field2>iter!!)->{if_1;};", ast->toString());
 }
@@ -519,11 +498,11 @@ TEST_F(ParserTest, DISABLED_Follow7) {
     {*   # try:
         a = float(input("Введите число: ");
         print (100 / a);
- *} ~> {
+ *} ~ {
 
         [:ValueError] --> print ("Это не число!"),                  # except ValueError:
         [:ZeroDivisionError] --> print ("На ноль делить нельзя!"),  # except ZeroDivisionError
-        [:IntMinus] --> print ("Неожиданная ошибка."),              # except:
+        [:OutcomeMinus] --> print ("Неожиданная ошибка."),              # except:
         [...] --> print ("Код выполнился без ошибок");                # else:
 
         print ("Я выполняюсь в любом случае!");                     # finally:
@@ -531,29 +510,29 @@ TEST_F(ParserTest, DISABLED_Follow7) {
  */
 
 TEST_F(ParserTest, Match1) {
-    ASSERT_TRUE(Parse("[1]==>{[1]-->first;}"));
+    ASSERT_TRUE(Parse("[1]=={[1]-->first;}"));
 }
 
 TEST_F(ParserTest, Match1_0) {
-    ASSERT_TRUE(Parse("[1]==>{[1]-->{first};}"));
+    ASSERT_TRUE(Parse("[1]=={[1]-->{first};}"));
 }
 
 TEST_F(ParserTest, Match2) {
-    ASSERT_TRUE(Parse("[1]==>{[1]-->first;[2]-->second();}"));
+    ASSERT_TRUE(Parse("[1]=={[1]-->first;[2]-->second();}"));
 }
 
 TEST_F(ParserTest, Match2_0) {
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("[1]==>{[1]-->first;[...]-->end();[2]-->second();}"));
+    EXPECT_NO_THROW(Parse("[1]=={[1]-->first;[...]-->end();[2]-->second();}"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
 TEST_F(ParserTest, Match3) {
-    ASSERT_TRUE(Parse("[1]==>{[1]-->first;[2]-->second();[...]-->end();}"));
+    ASSERT_TRUE(Parse("[1]=={[1]-->first;[2]-->second();[...]-->end();}"));
 }
 
 TEST_F(ParserTest, Match3_0) {
-    ASSERT_TRUE(Parse("[1]==>{[1]-->first;[2]-->{second();second()};[...]-->{end()};}"));
+    ASSERT_TRUE(Parse("[1]=={[1]-->first;[2]-->{second();second()};[...]-->{end()};}"));
 }
 
 TEST_F(ParserTest, Error) {
@@ -706,4 +685,17 @@ TEST_F(ParserTest, Error) {
     ASSERT_TRUE(Parse("::ns -+:class-+;;"));
     ASSERT_TRUE(Parse("::ns:: -+:class-+;"));
     ASSERT_TRUE(Parse("::ns:: -+:class-+;;"));
+}
+TEST_F(ParserTest, LogicalNotIsUnaryPrefix) {
+    // `!` — унарный префикс: терм OP_LOGICAL с текстом "!", операнд в m_right.
+    ASSERT_TRUE(Parse("x := !a;"));
+    const trust::Term* notTerm = findTermWithText(ast, TermID::OP_LOGICAL, "!");
+    ASSERT_NE(notTerm, nullptr) << "expected a prefix '!' term";
+    EXPECT_FALSE(notTerm->m_left) << "prefix '!' must have no left operand";
+    ASSERT_TRUE(notTerm->m_right) << "prefix '!' must have a right operand";
+}
+
+TEST_F(ParserTest, DoubleLogicalNotParsesAsNestedPrefix) {
+    ASSERT_TRUE(Parse("x := !!a;"));
+    EXPECT_EQ(2, countTermsWithText(ast, TermID::OP_LOGICAL, "!")) << "`!!a` must be two nested prefix negations";
 }

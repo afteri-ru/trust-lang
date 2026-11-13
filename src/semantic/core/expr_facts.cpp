@@ -7,6 +7,7 @@
 #include "semantic/core/type_resolver.hpp"
 #include "session/context.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/value_state.hpp"
 #include "ast/token_type.hpp"
 #include "diag/diag.hpp"
 #include "types/type_system.hpp"
@@ -20,72 +21,20 @@ ExprFacts::ExprFacts(Context& ctx, const TypeResolution& types)
 }
 
 QualType ExprFacts::exprState(const AstNodeBase& node) const {
-    // ЧТЕНИЕ МАТЕРИАЛИЗОВАННОГО ФАКТА из поля узла: результат не зависит от завершённости
-    // обхода (единый контракт для ядра и хуков).
+    // ЧТЕНИЕ МАТЕРИАЛИЗОВАННОГО ФАКТА: единая проекция слотов (ast::materializedValueType) —
+    // тот же проектор использует кодоген. Здесь доводятся только случаи, требующие владельца
+    // (семантика): неинтерпретированный литерал и лямбда-объявление.
     const ParserToken::Kind kind = node.kind();
-    if (kind == ParserToken::Kind::Ident) {
-        const auto& ident = *node.as<IdentName>();
-        // Тип ЗНАЧЕНИЯ-ссылки в точке использования (материализует lookupOrError).
-        if (ident.valueType.isValid()) {
-            return ident.valueType;
-        }
-        // Тип-имя (`Color.RED`, `Cls.st()`): тип обозначаемого типа уже материализован
-        // семантикой в resolvedTypeId (не зависит от SymbolTable).
-        return QualType::fromTypeId(ident.resolvedTypeId);
-    }
-    if (kind == ParserToken::Kind::CallExpr) {
-        // Единственный носитель типа результата вызова: resultState (resultType — тип-цель
-        // конструктора шаблона, которая зеркалируется в resultState при её установке).
-        return node.as<CallExpr>()->resultState;
-    }
-    if (kind == ParserToken::Kind::ArgNode) {
-        return node.as<ArgNode>()->resultType;
-    }
-    if (kind == ParserToken::Kind::RangeExpr) {
-        return node.as<RangeExpr>()->resultState;
-    }
-    if (kind == ParserToken::Kind::Filling) {
-        // Замыкающее многоточие не является самостоятельным выражением: его тип — тип операнда.
-        if (const auto* seq = node.as<Sequence>(); seq != nullptr && !seq->m_body.empty() && seq->m_body[0]) {
-            return exprState(*seq->m_body[0]);
-        }
-        return QualType{};
-    }
-    if (node.is<Binary>()) {
-        return node.as<Binary>()->resultType;
-    }
-    if (is_literal_kind(node.kind())) {
-        const auto& lit = *node.as<Literal>();
-        if (lit.typeState.isValid()) {
-            return lit.typeState;
-        }
+    if (is_literal_kind(kind) && !node.as<Literal>()->typeState.isValid()) {
         // Литерал ещё не типизирован (объявление enum/variant анализируется до обхода детей):
         // тип детерминированно выводится из аннотации/текста — это НЕ fallback, а тот же
         // единый решатель, что и в typeLiteralNode.
+        const auto& lit = *node.as<Literal>();
         const TypeReadModel& reg = m_ctx.types();
         if (lit.typeAnnotation) {
             return QualType::fromTypeId(annotatedLiteralType(lit, m_types.resolveTypeRef(*lit.typeAnnotation), reg).type).withInferred();
         }
         return QualType::fromTypeId(literalType(lit, reg)).withInferred();
-    }
-    if (node.is<RefMakeExpr>()) {
-        return node.as<RefMakeExpr>()->m_resultType;
-    }
-    if (node.is<RefTakeExpr>()) {
-        return node.as<RefTakeExpr>()->m_resultType;
-    }
-    if (node.is<DictLiteralNode>()) {
-        const auto& dl = *node.as<DictLiteralNode>();
-        if (dl.kind() == ParserToken::Kind::ArrayInit && dl.arrayType.isValid()) {
-            return dl.arrayType;
-        }
-        if (dl.tensorType.isValid()) {
-            return dl.tensorType;
-        }
-        return dl.resultState;
-    }
-    if (node.is<VarDecl>()) {
-        return node.as<VarDecl>()->inferredType;
     }
     if (node.is<FuncDecl>()) {
         const auto* fn = node.as<FuncDecl>();
@@ -96,7 +45,7 @@ QualType ExprFacts::exprState(const AstNodeBase& node) const {
     }
     // Не-значения (тип-имена/наборы типов, маркеры, ErrorExpr-recovery, embed, HIR-сахар
     // RefLock/VarRef) не имеют type-state: INVALID — осознанный контракт, а не пропуск.
-    return QualType{};
+    return ast::materializedValueType(node);
 }
 
 TypeId ExprFacts::exprType(const AstNodeBase& node) const {
@@ -127,6 +76,10 @@ void ExprFacts::setExprState(AstNodeBase* node, QualType state) {
     }
     if (kind == ParserToken::Kind::ArgNode) {
         node->as<ArgNode>()->resultType = state;
+        return;
+    }
+    if (kind == ParserToken::Kind::AwaitExpr) {
+        node->as<AwaitExpr>()->resultType = state;
         return;
     }
     if (kind == ParserToken::Kind::RangeExpr) {

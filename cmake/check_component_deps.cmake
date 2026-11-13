@@ -32,8 +32,6 @@ set(_known_exceptions
     "types->runtime"     # type_id.hpp/typekind.hpp: runtime/trust/type_state.hpp — единое ABI-определение (MEMORY runtime)
     "runtime->stdlib"    # заголовки встроенных типов (stdlib/core/builtin/*.hpp) и провайдера tensor (stdlib/tensor/*.hpp)
                          # компилируются рантаймом (rational/big_integer/tensor + torch-адаптер) как C++-TU
-    "package->runtime"       # package.cpp: [build].runtime-abi — версия ABI из единого ABI-заголовка (E14/R48)
-    "module_loader->runtime" # package_store.cpp: сверка runtime-abi пакета с версией компилятора (R48)
 )
 
 # Запрещённые рёбра: семантическая граница слоёв (E20/R34). Ребро недопустимо ДАЖЕ если подкреплено
@@ -52,7 +50,7 @@ endif()
 
 # Провайдеры заголовков: корень include-пути считается зависимостью только если компонент
 # реально предоставляет заголовки. `trust` — пространство имён пакета (генерируемый
-# trust/version.h и ABI-заголовки runtime/trust), а не компонент с публичными заголовками.
+# trust/version.h и заголовки контракта представления runtime/trust), а не компонент с публичными заголовками.
 set(_provider_components "")
 foreach(_component IN LISTS _components)
     guard_files(_comp_headers ROOTS "${ROOT}/include/${_component}" GLOBS "*.hpp" "*.h")

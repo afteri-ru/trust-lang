@@ -12,14 +12,14 @@ i := 0;
 [ i < 3 ] @[pure@] <-> { i := i + 1 };
 # CHECK: WhileStmt
 
-# match: [cond] @[attr@] ~> { ... }
-[ 0 ] @[pure@] ~> { [ 0 ] --> { 0 }; };
+# match: [value] @[attr@] OP { ... }  (OP — обычный оператор: ==, ===, ~, ~~, ~~~)
+[ 0 ] @[pure@] ~ { [ 0 ] --> { 0 }; };
 # CHECK: MatchingStmt
 
 # do-цикл: { body } @[attr@] <-> [cond]  (attr_body: тело-блок)
 { i := i + 1 } @[pure@] <-> [ i < 3 ];
 # CHECK: DoWhileStmt
 
-# match по значению-выражению: value @[attr@] ~> { ... }  (attr_body: условие-выражение)
-i @[pure@] ~> { [ 0 ] --> { 1 }; };
+# match по значению: [value] @[attr@] == { ... }
+[ i ] @[pure@] == { [ 0 ] --> { 1 }; };
 # CHECK: MatchingStmt

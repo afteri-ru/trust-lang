@@ -14,6 +14,8 @@
 #include "syntax/term/term_types.h"
 #include "types/typekind.hpp"
 #include "types/visibility.hpp"
+#include "types/call.hpp"
+#include "diag/severity.hpp"
 #include "utils/error.hpp"
 
 #include <memory>
@@ -162,6 +164,12 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
     // Для переменной охват [имя, expr] вычисляется в VarDecl::range(); диапазон функции
     // ([имя, оператор], без тела) - в FuncDecl::range() (признак функции).
     if (term->m_left && term->m_left->isCall()) {
+        // Объявление оператора символом (SYSTEM_NAME): символ обязан быть в реестре
+        // реализованных операторов. Иначе это не оператор — явная диагностика, не «обычная функция».
+        if (term->m_left->getTermID() == TermID::SYSTEM_NAME && op::functionNameOfSymbol(term->m_left->getText()).empty()) {
+            ctx.diag().report(Severity::Error, term->m_left->m_mapperRange, "operator '{}' is not implemented", std::string(term->m_left->getText()));
+            return nullptr;
+        }
         auto fd = std::make_shared<FuncDecl>(ParserToken::Kind::FuncDecl, term, &ctx);
         // Типовые параметры `<...>` (грамматика `template_prefix` кладёт их в term->m_template).
         // Различаем три формы:
@@ -177,7 +185,13 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
                 if (!pterm) {
                     continue;
                 }
-                params.push_back(std::make_shared<ArgNode>(pterm, nullptr, nullptr, &ctx.attrs()));
+                auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, &ctx.attrs());
+                // Ограничение типового параметра `<T:Bound>` (грамматика кладёт аннотацию в m_type
+                // терма): материализуем как тип биндера - семантика включит его в identity параметра.
+                if (pterm->m_type) {
+                    binder->m_type = convertChild(ctx, pterm->m_type);
+                }
+                params.push_back(std::move(binder));
             }
             fd->m_templateParams = std::move(params);
 
@@ -216,8 +230,8 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
             if (const auto rid = ap.lookup(attr::Reftype); rid.has_value()) {
                 // manual=false: вид задан КОРОТКИМ символьным маркером (а не явным @[reftype(...)]).
                 // Флаг используется правилом «короткие маркеры запрещены на границе API» (decl_analyzer).
-                vd->add_attr(*rid, /*manual=*/false);
-                vd->set_attr_args(*rid, {std::string(refTypeName(*kind))});
+                vd->addAttr(*rid, /*manual=*/false);
+                vd->setAttrArgs(*rid, {std::string(refTypeName(*kind))});
             }
             return vd;
         }

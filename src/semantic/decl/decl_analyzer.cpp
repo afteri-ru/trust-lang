@@ -26,6 +26,9 @@ void DeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
 void DeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
     m_func->validateFuncDefaults(func_node);
 }
+void DeclAnalyzer::validateThreadAttrs(const FuncDecl& func_node) {
+    m_func->validateThreadAttrs(func_node);
+}
 void DeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
     m_func->declareFuncParams(func_node);
 }

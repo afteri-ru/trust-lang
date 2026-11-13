@@ -16,7 +16,9 @@ one-dimensional, but each element can contain an arbitrary number of elements of
 other dictionaries.
 
 A dictionary literal is written in parentheses with a mandatory trailing comma:
-`(,)` — an empty dictionary, `(1, two='2', name=3,)`. Access to an element — by name through a dot after the name of
+`(,)` — an empty dictionary, `(1, two='2', name=3,)`. An element name can be written with the dot sigil
+(`(.two='2',)` — the same, but the name is protected from macro substitution); a typed element is
+`.name:Int8=3`. Access to an element — by name through a dot after the name of
 the variable (`d.name`) or by an integer index (`d[0]`), which starts at 0 and can be
 negative (counting from the end). Modification — by the operator `[]=`; the number of elements — by the method `size()`.
 

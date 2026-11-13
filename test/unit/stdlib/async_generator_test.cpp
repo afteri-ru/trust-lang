@@ -9,9 +9,9 @@
 #include <gtest/gtest.h>
 
 using trust::AsyncGenerator;
-using trust::Generator;
-using trust::Task;
 using trust::sync_wait;
+using trust::SyncGenerator;
+using trust::Task;
 
 namespace {
 
@@ -72,7 +72,13 @@ TEST(AsyncGeneratorTest, RepeatedNextAfterErrorRethrows) {
 TEST(AsyncGeneratorTest, MoveOnly) {
     static_assert(!std::is_copy_constructible_v<AsyncGenerator<int>>);
     static_assert(std::is_move_constructible_v<AsyncGenerator<int>>);
-    static_assert(!std::is_same_v<AsyncGenerator<int>, Generator<int>>);
+    static_assert(!std::is_same_v<AsyncGenerator<int>, SyncGenerator<int>>);
+}
+
+// Контракт D3: разные ПРОТОКОЛЫ потребления — у AsyncGenerator шаг асинхронный (`Task<optional<T>>`
+// обязателен `co_await`), у SyncGenerator — синхронный итератор (проверяется generator_test).
+TEST(AsyncGeneratorTest, NextReturnsAwaitedTaskOfOptional) {
+    static_assert(std::is_same_v<decltype(std::declval<AsyncGenerator<int>&>().next()), trust::Task<std::optional<int>>>);
 }
 
 TEST(AsyncGeneratorTest, EarlyDestroyKeepsFrameSafe) {

@@ -100,4 +100,11 @@ libs = ["trust-runtime"]
 header = "stdlib/async/thread_pool.hpp"
 libs = ["pthread"]
 
+# Потоки POSIX (stdlib/thread): заголовок тянет системный артефакт pthread (-pthread).
+# Модуль реэкспортируется `\std();`, поэтому флаг присутствует у любой stdlib-программы
+# (условие срабатывает при включении заголовка в umbrella `std.hppt`).
+[[link.headers]]
+header = "stdlib/thread.hpp"
+libs = ["pthread"]
+
 

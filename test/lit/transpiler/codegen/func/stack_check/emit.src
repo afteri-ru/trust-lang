@@ -18,7 +18,7 @@
     @print("{} {}\n", guard_limit(1), guard_size(2));
 }
 # CHECK: #include "trust/stack_check.hpp"
-# CHECK: (trust::stack_check::check_stack_limit(), guard_limit{{_[A-Za-z0-9_]+}}(1))
-# CHECK: (trust::stack_check::check_overflow(4096), guard_size{{_[A-Za-z0-9_]+}}(2))
+# CHECK: (trust::stack_check::check_stack_limit(), guard_limit(static_cast<int32_t>(1)))
+# CHECK: (trust::stack_check::check_overflow(4096), guard_size(static_cast<int32_t>(2)))
 # NO-NOT: trust::stack_check::check_
 # NO-NOT: trust/stack_check.hpp

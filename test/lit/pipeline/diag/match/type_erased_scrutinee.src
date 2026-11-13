@@ -1,0 +1,16 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Проверка типа по СТЁРТОМУ значению (`Any`) выполняется в рантайме через std::any::type()
+# (номинальный `~`): без ошибки компиляции.
+\std();
+
+@main():Int32 := {
+    x:Any := 5;
+    @match(x) ~ {
+        @case(:Int32) { @print("erased_int=1\n"); };
+        @default { @print("erased_int=0\n"); };
+    };
+    @return 0;
+}
+
+# CHECK: erased_int=1

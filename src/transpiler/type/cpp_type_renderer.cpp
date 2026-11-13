@@ -30,7 +30,7 @@ std::string nominalCppName(const TypeReadModel& types, TypeId id) {
         return utils::cppIdent(name);
     }
     // Единые точки домена имён: сборка qualified trust-имени (qualifyTrustName) + C++-маппинг
-    // сегментов (qualifiedCppName). Ручная сборка namespace-пути в кодогене запрещена guard'ом.
+    // сегментов (qualifiedCppName) — кодек применяется РОВНО ОДИН раз.
     return utils::qualifiedCppName(utils::qualifyTrustName(namespacePath, name));
 }
 
@@ -100,34 +100,41 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
     // Константность — ортогональный квалификатор: лидирующий `const `.
     const RefType rt = typeRefOf(id);
 
-    // Функциональный тип (FunctionTypeData) — ЗНАЧЕНИЕ-функция: `std::function<Ret(Args...)>`.
+    // Функциональный тип: значение-функция (`std::function<Ret(Args...)>`) либо, при нативном
+    // виде ссылки (`& f` → kPtr), указатель/ссылка на функцию (`Ret(*)(Args...)`).
     if (const auto* ft = types.store().getTypeDataAs<FunctionTypeData>(id)) {
-        std::string name = "std::function<";
-        if (ft->returnType == INVALID_TYPE_ID) {
-            name += "void";
+        std::string ret;
+        if (ft->returnType == INVALID_TYPE_ID || typeGroupOf(ft->returnType) == Group::kVoid) {
+            ret = "void";
         } else {
-            auto ret = printCppName(types, facts, ft->returnType, false);
-            if (!ret) {
-                return std::unexpected(std::move(ret.error()));
+            auto r = printCppName(types, facts, ft->returnType, false);
+            if (!r) {
+                return std::unexpected(std::move(r.error()));
             }
-            name += *ret;
+            ret = *r;
         }
-        name += "(";
+        std::string params;
         for (size_t i = 0; i < ft->paramTypes.size(); ++i) {
             if (i) {
-                name += ", ";
+                params += ", ";
             }
             if (ft->paramTypes[i] == INVALID_TYPE_ID) {
-                name.append(facts.anyCppName());
+                params.append(facts.anyCppName());
                 continue;
             }
             auto p = printCppName(types, facts, ft->paramTypes[i], false);
             if (!p) {
                 return std::unexpected(std::move(p.error()));
             }
-            name += *p;
+            params += *p;
         }
-        name += ")>";
+        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kRref) {
+            // Указатель/ссылка на функцию: `Ret(*)(Args...)` / `Ret(&)(Args...)` / `Ret(&&)(Args...)`.
+            // Квалификатор `const` к функции неприменим — не переносим.
+            const std::string_view ptrOp = rt == RefType::kPtr ? "*" : (rt == RefType::kRef ? "&" : "&&");
+            return ret + "(" + std::string(ptrOp) + ")(" + params + ")";
+        }
+        std::string name = "std::function<" + ret + "(" + params + ")>";
         if (isConst) {
             name = "const " + name;
         }

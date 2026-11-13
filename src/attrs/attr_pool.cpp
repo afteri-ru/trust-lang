@@ -17,7 +17,7 @@ AttrPool::AttrPool()
     registerBuiltinAttrs(*this);
 }
 
-AttrId AttrPool::register_attr_impl(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
+AttrId AttrPool::registerAttrImpl(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
                                     bool codegen_supported) {
     std::string_view interned_name = intern(name);
 
@@ -27,7 +27,7 @@ AttrId AttrPool::register_attr_impl(std::string_view name, std::vector<std::stri
 
     // FAULT on duplicate name (transparent hash: no std::string copy).
     if (m_name_to_id.find(interned_name) != m_name_to_id.end()) {
-        FAULT("AttrPool::register_attr: attribute '{}' already registered", interned_name);
+        FAULT("AttrPool::registerAttr: attribute '{}' already registered", interned_name);
     }
 
     // builtin: no source range (invalid) = built-in; valid range = user-defined.
@@ -48,13 +48,13 @@ AttrId AttrPool::register_attr_impl(std::string_view name, std::vector<std::stri
     return new_id;
 }
 
-AttrId AttrPool::register_attr(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
+AttrId AttrPool::registerAttr(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
                                bool codegen_supported) {
-    return register_attr_impl(name, std::move(default_params), def_range, analyzer_supported, codegen_supported);
+    return registerAttrImpl(name, std::move(default_params), def_range, analyzer_supported, codegen_supported);
 }
 
-AttrId AttrPool::register_builtin_attr(std::string_view name, std::vector<std::string_view> default_params, bool analyzer_supported, bool codegen_supported) {
-    return register_attr_impl(name, std::move(default_params), MapperRange{}, analyzer_supported, codegen_supported);
+AttrId AttrPool::registerBuiltinAttr(std::string_view name, std::vector<std::string_view> default_params, bool analyzer_supported, bool codegen_supported) {
+    return registerAttrImpl(name, std::move(default_params), MapperRange{}, analyzer_supported, codegen_supported);
 }
 
 std::string Attr::to_string() const {

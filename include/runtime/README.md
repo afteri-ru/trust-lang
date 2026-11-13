@@ -14,7 +14,7 @@ Runtime собирается из одних и тех же исходников
 - **`trust-runtime.a`** — статическая (цель `trust_runtime_static`).
 
 Состав: ошибки/завершение (`trust::formatMessage`, `trust::trust__abort__`), глобальные потоки
-`trust::outs()`/`trust::errs()` и `trust::utils::backtrace_string()`, форматный вывод
+`trust::outs()`/`trust::errs()` и `trust::utils::backtraceString()`, форматный вывод
 `trust::trust__print__`. Арифметика произвольной точности (`Rational`/`BigInteger` на GMP) — header-only
 (`stdlib/core/builtin/{rational,big_integer}.hpp`), в саму библиотеку не входит.
 
@@ -31,7 +31,7 @@ Runtime собирается из одних и тех же исходников
 Путь к библиотеке не зашит в компилятор: она ищется динамически (рядом с бинарём `trust` и в `lib/`/`../lib/`,
 затем `LD_LIBRARY_PATH`, затем CWD). Режим линковки — `--link-runtime static|shared` (по умолчанию
 `static`). Runtime-backed типы (`Dict`, `Range`, тензоры, ссылочные обёртки) описаны в своих заголовках;
-модель типов — `runtime/trust/type_state.hpp` (общий ABI-заголовок).
+модель типов — `runtime/trust/type_state.hpp` (общий заголовок контракта представления).
 
 ## Зависимости
 

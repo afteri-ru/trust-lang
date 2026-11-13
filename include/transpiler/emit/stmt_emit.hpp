@@ -9,6 +9,7 @@
 #include "types/type_id.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,7 +27,7 @@ class StmtEmitter {
     void emitBlockBodyToFile(const std::vector<AstNodePtr>& body, MapperRange blockRange, MapperFile output_idx, bool mapBlock,
                              const std::string& beforeCloseLabel, const std::string& afterOpen, const std::vector<AstNodePtr>* preTrust = nullptr,
                              const std::vector<AstNodePtr>* postTrust = nullptr);
-    void generateIfToFile(const IfStmt& node, MapperFile output_idx);
+    void generateIfToFile(const IfStmt& node, MapperFile output_idx, bool continuation = false);
     void generateWhileToFile(const WhileStmt& node, MapperFile output_idx);
     void generateDoWhileToFile(const DoWhileStmt& node, MapperFile output_idx);
     void generateMatchToFile(const MatchStmt& node, MapperFile output_idx);
@@ -48,7 +49,8 @@ class StmtEmitter {
     /// Эмиссия if/else-if/else веток (значение уже посчитано в `tmp`).
     /// `matcherCpp` - C++-символ переопределённой функции сравнения @[matcher(...)] (непусто -
     /// в каждой ветке эмитится matcher(tmp, pattern) вместо (tmp == pattern)).
-    void emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp, MapperFile output_idx);
+    void emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp,
+                         MapperFile output_idx);
     /// Эмитит объявление синтетической временной VarDecl (созданной LOWERING): `<const?> <CppType>
     /// <c_name> = <initializer>;` + перевод строки. Без собственного source-map (у синтетического узла
     /// невалидный range, mapStart это запрещает; вызывающий мапит общим MapperScope). Возвращает
@@ -62,12 +64,14 @@ class StmtEmitter {
     void emitDestructureTuple(const DestructureDecl& n);
     void visit_ReturnStmt(const JumpStmt& n);
     void visit_ThrowStmt(const JumpStmt& n);
+    void visit_CoroutineYield(const JumpStmt& n);
+    /// `|**| (a, b)` / `|***| (a, b)` — ожидание набора: `co_await trust::when_all/when_any(...)`.
+    void visit_When(const Sequence& n);
     void visit_BreakStmt(const JumpStmt& n);
     void visit_ContinueStmt(const JumpStmt& n);
     void visit_GotoStmt(const LabelRef& n);
     void visit_LabelStmt(const LabelRef& n);
     void visit_SemicolonStmt(const SemicolonStmt& n);
-    void visit_LastResultCapture(const LastResultCapture& n);
     void visit_IfStmt(const IfStmt& n);
     void visit_WhileStmt(const WhileStmt& n);
     void visit_DoWhileStmt(const DoWhileStmt& n);
@@ -86,6 +90,7 @@ class StmtEmitter {
   private:
     CppEmitContext& m_ectx;
     CppTranspiler& m_driver;
+    std::size_t m_finallySeq{0};
 };
 
 } // namespace trust

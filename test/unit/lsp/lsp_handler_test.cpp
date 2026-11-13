@@ -309,7 +309,7 @@ TEST_F(TrustLspTest, HandleDocumentLink_ForwardReverseTargets) {
 // определение. Диапазон в dsl.src должен выделять ВЕСЬ макрос (начинаться
 // с имени макроса, а не с тела).
 // ═══════════════════════════════════════════════════════════════
-TEST_F(TrustLspTest, DISABLED_HandleHover_MacroDefLinkFirst_WholeRange) {
+TEST_F(TrustLspTest, HandleHover_MacroDefLinkFirst_WholeRange) {
     std::ofstream(testSrcFile) << "\\std(); @main():={\n"
                                   "    fact :Rational := 1\\1;\n"
                                   "    mult := 1;\n"
@@ -585,7 +585,7 @@ TEST_F(TrustLspTest, HandleDefinition_ReferenceToLocalVariable) {
 
 // S6: переход по ссылке в ЧУЖОЙ модуль — цель в другом входном файле компиляции.
 TEST_F(TrustLspTest, HandleDefinition_ReferenceToImportedFunction) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n/// doc lib\nlf():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## doc lib\nlf():Int32 := { @return 1; };\n";
     std::ofstream(testSrcFile) << "\\lib(lf);\ny := lf();\n";
     openTrustFile();
 

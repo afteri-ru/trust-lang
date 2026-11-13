@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Корутинная функция обязана возвращать frame-тип (тип/шаблон, помеченный @[coroutine]).
+# Проверка — до кодогена: иначе объявленный тип стал бы C++-типом возврата корутины без
+# promise_type и ошибка всплыла бы при сборке артефакта.
+\std();
+
+@[coroutine@]  plain_value():Int32 := {
+    @return 1;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: coroutine function 'plain_value' must return a coroutine frame type

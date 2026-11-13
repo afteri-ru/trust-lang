@@ -37,7 +37,6 @@ class DapHandler {
     void handleRequest(const json& req);
 
     bool isRunning() const { return m_running; }
-    bool hasLaunched() const { return m_launched; }
 
   private:
     bool launchProcess();

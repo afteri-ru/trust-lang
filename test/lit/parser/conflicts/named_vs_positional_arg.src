@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-ast %s > %t.out && %FileCheck %s <%t.out
+
+# S/R-конфликты 5-6 (`arg: name types •` vs `name types • named_rhs (EQ)`) разрешаются shift'ом:
+# `f(x:Int32 = 3)` — ИМЕНОВАННЫЙ аргумент (имя + тип + значение), `f(5)` — позиционный.
+f(x:Int32):Int32 := x;
+g:Int32 := f(x:Int32 = 3);
+h:Int32 := f(5);
+# CHECK: FuncDecl 'f'
+# CHECK: VarDecl 'g'
+# CHECK: ArgNode 'x'
+# CHECK-NEXT: type:         TypeName ':Int32'
+# CHECK-NEXT: value:         IntLiteral 3
+# CHECK: VarDecl 'h'
+# CHECK: args:
+# CHECK-NEXT: IntLiteral 5

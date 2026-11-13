@@ -1,0 +1,32 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# `$^` после составных операторов: значение вычисляется один раз и совпадает с хвостом
+# выполненной ветви (if / match / цикл с else).
+\std();
+
+@main() := {
+    a := 3;
+    if (a > 0) { a * 2; } else { a - 100; };
+    r := $^;
+    @print("if={}\n", r);
+
+    [a] == { [1] --> { a + 1; }; [...] --> { a + 10; }; };
+    m := $^;
+    @print("match={}\n", m);
+
+    i := 0;
+    [i < 3] <-> { i = i + 1; }, [...] --> { i + 100; };
+    w := $^;
+    @print("while={}\n", w);
+
+    {+ a + 10; +};
+    t := :Int32($^);
+    @print("try={}\n", t);
+    @return 0;
+}
+# CHECK: if=6
+# CHECK-NEXT: match=13
+# CHECK-NEXT: while=3
+# CHECK-NEXT: try=13

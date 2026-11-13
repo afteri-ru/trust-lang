@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# ГРАНИЦА типового параметра `<T:Integer>` задаёт ДОПУСТИМОЕ МНОЖЕСТВО типов, поэтому проверка —
+# ЧЛЕНСТВО (`X ∈ Bound`), а не только сужение. Float64 не принадлежит множеству -> вызов отклонён
+# отдельной диагностикой.
+<T:Integer> idk(x: T): T := { @return x; };
+
+r : Float64 := idk(:Float64(1.5));
+
+# CHECK: error: argument does not satisfy the bound of function 'idk': type 'Float64' is not a member of the type set bound

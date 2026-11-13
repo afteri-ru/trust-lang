@@ -233,7 +233,7 @@
   - `* expr` - доступ к ДАННЫМ ссылочного операнда (семантика std::reference_wrapper<T>::get() -
     ссылка на данные). Для shared/weak - `*(ref.lock())` (под защитой/через weak; lock() бросает на
     истёкшей ссылке); для unique/ptr - `trust::checked_deref(u.get())` / `trust::checked_deref(p)`
-    (БЕЗ UB на nullptr: `trust::checked_deref` бросает `trust::IntMinus` на нулевом указателе).
+    (БЕЗ UB на nullptr: `trust::checked_deref` бросает `trust::OutcomeMinus` на нулевом указателе).
     Вид операнда (m_opRefKind) ставит семантика в `RefTakeExpr`, кодоген - `ExprEmitter::visit_RefTakeExpr`.
   - `a :=: b` - swap (интринсик `std::swap`), возвращает `&a`; типы должны быть совместимы
     (не обязательно ссылки). `var :=: _` → `std::move(var)` (перемещение в discard). Грамматика
@@ -576,7 +576,7 @@ Guard доступа — единый `Locker` (policy-agnostic; способ с
 `deleter` применим только к владеющим видам (`unique`/`shared`); `lifetime` - только к **невладеющему view**
 (Native-ось: `ptr`/`ref`/`rref`/`ptrptr`); `pin` пока не поддержан - использование даёт явную ошибку
 (консистентно с `rref`/`ptrptr`). `pin`/`lifetime` регистрируются как built-in (`attr::Pin`/`attr::Lifetime`);
-авто-выведенный атрибут помечается `add_attr(..., /*manual=*/false)` (`kAttrManualFlag`), по образцу
+авто-выведенный атрибут помечается `addAttr(..., /*manual=*/false)` (`kAttrManualFlag`), по образцу
 `stack_check_infer`. А признак built-in/user выводится из `MapperRange` при регистрации (`AttrPool`).
 Квалификаторы (`deleter`/`lifetime`/`pin`) применяются только к объявлениям переменных/параметров; на
 **возвращаемом типе функции** они не поддерживаются (кроме `reftype`) и дают явную диагностику.

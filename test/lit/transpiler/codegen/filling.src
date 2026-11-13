@@ -21,5 +21,5 @@ n := 0;
 }
 
 # CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 7, 7, 7};
-# CHECK: std::vector<int32_t> b = std::vector<int32_t>{9, next{{_[A-Za-z0-9_]+}}(), next{{_[A-Za-z0-9_]+}}()};
-# CHECK: f{{_[A-Za-z0-9_]+}}(1, 7, 7, 7);
+# CHECK: std::vector<int32_t> b = std::vector<int32_t>{9, next(), next()};
+# CHECK: f(static_cast<int32_t>(1), static_cast<int32_t>(7), static_cast<int32_t>(7), static_cast<int32_t>(7));

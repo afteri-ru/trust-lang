@@ -2,7 +2,7 @@
 
 > scope: include/target
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
@@ -28,9 +28,19 @@
   трогает.
 - **⚠ `TypeCppFacts`/`DeclCppFacts`/`MethodDelegates` — единственные владельцы (R1):** адресация тип-фактов —
   по каноническому ключу `TypeStore::cppFactsKeyOf` (чистый предикат в `types`); seed интринсиков засевает
-  `Pipeline` из `builtinCppSeed()`, `hasUser` отличает пользовательскую реализацию от seed. Читатели:
+  `Pipeline` из `builtinCppSeed()`, `hasUser` отличает пользовательскую реализацию от seed. Строка seed с
+  `cppTemplate` (например `Optional → std::optional`, `#include <optional>`) заполняет `CppTypeFacts::cppTemplate`. Читатели:
   порт кодогена `transpiler/type/TypeCppFactsView` (карта + языковые предикаты адресации) и отдельный путь
   семантики через `Context`. Второго хранилища нет.
+- **⚠ Include значения-функции (`std::function`) — целевой факт контракта:** `TargetContract::functionValueIncludes()`;
+  кодоген (`TypeCppFactsView::preprocIncludesOf`) читает только этот аксессор.
+- **⚠ C++-кодек имени — здесь, а не в языковой модели (R37/R5):** `cppOperatorName` (написание
+  `operator<sym>`) — единственная реализация C++-формата оператора. Множество операторов — `types`;
+  `target` не знает `TypeId` (ребро `target→types` не вводится). Генерации суффиксов/манглинга имён
+  нет: C++-имена различает C++-ABI.
+- **⚠ Унификация с `:Array` — целевой предикат `TargetContract::isArrayUnifiedTemplate`:** написания
+  `std::vector`/`std::array` (mutable/const представление Array) — факт C++-бэкенда (R37); `types`
+  орфографию контейнеров не хранит.
 
 ## Decisions
 

@@ -8,9 +8,9 @@
 trust_component(ir
     INTERNAL_DIRS hir mir
     PUBLIC_HEADERS
-        analysis_manager.hpp cfg.hpp dataflow.hpp hir_module.hpp hir_verify.hpp lowering.hpp
+        analysis_manager.hpp cfg.hpp dataflow.hpp hir_module.hpp hir_verify.hpp hotness.hpp lowering.hpp
         place_root.hpp places.hpp
-    SOURCES hir/build.cpp hir/lowering.cpp hir/verify.cpp mir/cfg.cpp mir/cfg_verify.cpp
+    SOURCES hir/build.cpp hir/lowering.cpp hir/verify.cpp mir/cfg.cpp mir/cfg_verify.cpp mir/hotness.cpp
     LINK_PUBLIC ast_lib diag_lib utils_lib trust_include_dirs
     LINK_PRIVATE attrs_lib session_lib types_lib
 )

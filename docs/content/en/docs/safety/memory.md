@@ -46,7 +46,7 @@ The lifetime of an object is described by several **orthogonal** aspects; each i
 | Access/synchronization | 2nd/3rd argument of `reftype` | how access is synchronized | yes |
 | Object dependency  | `@[borrowed@]` | an object's data depends on another source (invalidated when it is mutated) | no (analysis only) |
 | Lifetime region | `@[lifetime(<area>[, <name>])@]` | how long a non-owning view is valid | no (analysis only) |
-| Destruction | `@[deleter(D@)]` | how the resource is released | yes for `unique`, erased for `shared` |
+| Destruction | `@[deleter(D@)@]` | how the resource is released | yes for `unique`, erased for `shared` |
 | Mutability | `@[readonly@]` / `^` | constness of access | qualifier |
 | Address stability | `@[pin@]` | the address is part of the identity | **not implemented** |
 
@@ -58,7 +58,7 @@ Nested references are expressed by a chain of separate reference types, not by a
 
 All variants of the reference kind (`RefType`):
 
-| Kind (`@[reftype("…")]`) | Marker | Meaning | C++ type | Copyability |
+| Kind (`@[reftype("…")@]`) | Marker | Meaning | C++ type | Copyability |
 |---|---|---|---|---|
 | `value` | — | ownership of a value (no reference) | `T` | by the type `T` |
 | `shared` | `&*` | shared ownership (reference counter) | `trust::Shared<T>` | copied (the counter grows) |
@@ -87,7 +87,7 @@ x : &*Int32 := 5;                        # marker on the TYPE: the same as share
 **Copyability.** `shared`/`weak` are copied; `unique` is **move-only** — copying (initialization/
 assignment from another `unique`) is forbidden, ownership transfer is only `a :=: b` (swap) or `a :=: _`.
 
-**Native kinds.** Raw `ptr`/`ref` are specified only by an explicit `@[reftype(...)]` (a transitional compatibility axis
+**Native kinds.** Raw `ptr`/`ref` are specified only by an explicit `@[reftype(...)@]` (a transitional compatibility axis
 with C++) and are not mixed with smart references.
 
 ## Access policies (the access and synchronization axis) {#access}
@@ -125,7 +125,7 @@ h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
 
 ## Address stability (`@[pin@]`) {#pin}
 
-`@[pin]` (the address is part of the object identity) is **not implemented** in the current version.
+`@[pin@]` (the address is part of the object identity) is **not implemented** in the current version.
 
 ## Dereferencing and capture {#lock}
 

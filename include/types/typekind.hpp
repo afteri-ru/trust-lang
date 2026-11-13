@@ -23,7 +23,8 @@ enum class TypeClass : uint8_t;
 // обрабатывается отдельной операцией над отдельным типом (сначала один, потом следующий).
 // Цепочечного `**`/`ref.lock().lock()` в одном выражении нет.
 
-// `TypeKind` и сдвиги/маски битовых полей объявлены в общем ABI-заголовке
+// `TypeKind` и сдвиги/маски битовых полей объявлены в общем заголовке контракта
+// представления
 // (`runtime/trust/type_state.hpp`); здесь повторных определений нет.
 //   [0-7] Group | [8-15] Data | [16-19] RefType | [20-21] TypeClass | [22] SizeUnit |
 //   [23] BuiltinFlag | [24] TrustFlag | [25] HasAttrsFlag | [26-31] reserved
@@ -44,9 +45,6 @@ enum class SizeUnit : uint8_t {
     kBytes = 1 // Data - в байтах
 };
 
-constexpr bool hasBuiltinFlag(TypeKind k) noexcept {
-    return (k & kTypeKindBuiltinFlagMask) != 0;
-}
 constexpr TypeKind setBuiltinFlag(TypeKind k) noexcept {
     return static_cast<TypeKind>(k | kTypeKindBuiltinFlagMask);
 }

@@ -2,6 +2,7 @@
 #include "module_loader/module_export.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/definitions.hpp"
 #include "ast/token.hpp"
 #include "syntax/term/term.h"
 #include "types/names.hpp"
@@ -158,19 +159,42 @@ void scanRec(const std::vector<AstNodePtr>& body, std::string_view prefix, AstNo
 
 } // namespace
 
-/// Эквивалент `findFunctionDefinition`: определение функции по qualified-имени и C++-суффиксу.
-AstNodePtr ModuleInterfaceFacts::findFunctionDefinition(std::string_view qualifiedName, std::string_view cppSuffix,
-                                                        const FuncCppSuffixProvider& suffixOf) const {
+/// Эквивалент `findFunctionDefinition`: определение функции по qualified-имени и языковой перегрузке.
+AstNodePtr ModuleInterfaceFacts::findFunctionDefinition(std::string_view qualifiedName, const FuncDecl& reference,
+                                                        const FunctionOverloadEq& sameOverload) const {
     const auto found = functionDefinitions.find(std::string(qualifiedName));
     if (found == functionDefinitions.end()) {
         return nullptr;
     }
     for (const AstNodePtr& candidate : found->second) {
-        if (candidate && candidate->is<FuncDecl>() && suffixOf(*candidate->as<FuncDecl>()) == cppSuffix) {
+        if (candidate && candidate->is<FuncDecl>() && sameOverload(reference, *candidate->as<FuncDecl>())) {
             return candidate;
         }
     }
     return nullptr;
+}
+
+std::vector<const ExportEntry*> ModuleInterfaceFacts::headerDeclarations(const FunctionOverloadEq& sameOverload) const {
+    std::vector<const ExportEntry*> declarations;
+    declarations.reserve(entries.size() + protectedEntries.size());
+    const auto append = [&](const std::vector<ExportEntry>& source) {
+        for (const ExportEntry& entry : source) {
+            if (entry.node && entry.node->is<FuncDecl>()) {
+                const FuncDecl& fn = *entry.node->as<FuncDecl>();
+                const bool sameDeclaration = std::any_of(declarations.begin(), declarations.end(), [&](const ExportEntry* seen) {
+                    return seen->node && seen->node->is<FuncDecl>() && seen->qualifiedName == entry.qualifiedName &&
+                           sameOverload(*seen->node->as<FuncDecl>(), fn);
+                });
+                if (sameDeclaration) {
+                    continue; // forward + definition одной перегрузки: в заголовке одна запись
+                }
+            }
+            declarations.push_back(&entry);
+        }
+    };
+    append(entries);
+    append(protectedEntries);
+    return declarations;
 }
 
 namespace {
@@ -194,16 +218,10 @@ bool subtreeHasDefinitions(const std::vector<AstNodePtr>& roots) {
             stack.insert(stack.end(), mn.m_body.begin(), mn.m_body.end());
             continue;
         }
-        if (node->is<FuncDecl>()) {
-            if (node->as<FuncDecl>()->hasBody()) {
-                return true;
-            }
-            continue;
+        if (definesEntity(*node)) {
+            return true;
         }
-        if (node->is<VarDecl>()) {
-            if (node->as<VarDecl>()->m_initializer != nullptr) {
-                return true;
-            }
+        if (node->is<FuncDecl>() || node->is<VarDecl>()) {
             continue;
         }
         // Области имён, тело record'а и РЕАЛИЗАЦИЯ класса (методы с телами внутри ClassDecl

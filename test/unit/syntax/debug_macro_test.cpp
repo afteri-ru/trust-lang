@@ -53,16 +53,16 @@ bool hasDiag(const trust::Context& ctx, const std::string& needle) {
 
 TEST(DebugMacroEval, CapturesFilterMasks) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG__(\"scope*\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG__(\"scope*\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::STRCHAR, "\"scope*\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
 #if TRUST_TRACE_ENABLED
@@ -80,15 +80,15 @@ TEST(DebugMacroEval, CapturesFilterMasks) {
 
 TEST(DebugMacroEval, EmptyArgsDisable) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG__();");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG__();");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
 #if TRUST_TRACE_ENABLED
@@ -114,7 +114,7 @@ TEST(DebugMacroEval, IgnoresOtherMacros) {
 
 TEST(DebugMacroEval, ScopeCapturesNameMasksAndNamedOptions) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(\"x*\", level=all);");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(\"x*\", level=all);");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
@@ -123,13 +123,13 @@ TEST(DebugMacroEval, ScopeCapturesNameMasksAndNamedOptions) {
     // (значения без кавычек).
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::STRCHAR, "\"x*\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::NAME, "level", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "all", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
 #if TRUST_TRACE_ENABLED
@@ -148,15 +148,15 @@ TEST(DebugMacroEval, ScopeCapturesNameMasksAndNamedOptions) {
 
 TEST(DebugMacroEval, ScopeEmptyArgsMeansFullDump) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__();");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__();");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
 #if TRUST_TRACE_ENABLED
@@ -172,18 +172,18 @@ TEST(DebugMacroEval, ScopeEmptyArgsMeansFullDump) {
 
 TEST(DebugMacroEval, ScopeOptionsWithoutMasksAreValid) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(level=all);");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(level=all);");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::NAME, "level", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "all", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -202,20 +202,20 @@ TEST(DebugMacroEval, ScopeOptionsWithoutMasksAreValid) {
 
 TEST(DebugMacroEval, ScopeRejectsMaskAfterNamedOption) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(level=all, \"x*\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(level=all, \"x*\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::NAME, "level", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "all", rng, token_type::NAME);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::STRCHAR, "\"x*\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -232,20 +232,20 @@ TEST(DebugMacroEval, ScopeRejectsMaskAfterNamedOption) {
 
 TEST(DebugMacroEval, ScopeRejectsFilterAfterNamedOption) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(level=all, \"scope\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(level=all, \"scope\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::NAME, "level", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "all", rng, token_type::NAME);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::STRCHAR, "\"scope\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -262,18 +262,18 @@ TEST(DebugMacroEval, ScopeRejectsFilterAfterNamedOption) {
 
 TEST(DebugMacroEval, RejectsBadArity) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG__(\"a\", \"b\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG__(\"a\", \"b\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::STRCHAR, "\"a\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::STRCHAR, "\"b\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -290,7 +290,7 @@ TEST(DebugMacroEval, RejectsBadArity) {
 
 TEST(DebugMacroEval, RejectsMissingParens) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__;");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__;");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
@@ -306,20 +306,20 @@ TEST(DebugMacroEval, RejectsMissingParens) {
 
 TEST(DebugMacroEval, ScopeRejectsUnknownOptionWithUsageList) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(\"scope\", \"bogus=1\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(\"scope\", \"bogus=1\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::STRCHAR, "\"scope\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::NAME, "bogus", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "1", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -337,20 +337,20 @@ TEST(DebugMacroEval, ScopeRejectsUnknownOptionWithUsageList) {
 
 TEST(DebugMacroEval, ScopeRejectsBadOptionValue) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "@__DEBUG_SCOPE__(\"scope\", \"level=deep\");");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "@__DEBUG_SCOPE__(\"scope\", \"level=deep\");");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
     const trust::MapperRange rng = makeRange(ctx, f);
 
     RawCall call;
     call.add(TermID::MACRO, "@__DEBUG_SCOPE__", rng, token_type::MACRO);
-    call.add(TermID::NAME, "(", rng, token_type::NAME);
+    call.add(TermID::LPAREN, "(", rng, token_type::LPAREN);
     call.add(TermID::STRCHAR, "\"scope\"", rng, token_type::STRCHAR);
-    call.add(TermID::NAME, ",", rng, token_type::NAME);
+    call.add(TermID::COMMA, ",", rng, token_type::COMMA);
     call.add(TermID::NAME, "level", rng, token_type::NAME);
     call.add(TermID::NAME, "=", rng, token_type::NAME);
     call.add(TermID::NAME, "deep", rng, token_type::NAME);
-    call.add(TermID::NAME, ")", rng, token_type::NAME);
+    call.add(TermID::RPAREN, ")", rng, token_type::RPAREN);
 
     ctx.diag().clear();
     EXPECT_TRUE(evaluator.evalDebug(call.buf));
@@ -368,7 +368,7 @@ TEST(DebugMacroEval, ScopeRejectsBadOptionValue) {
 
 TEST(DebugMacroAst, MarkerBecomesDebugStmt) {
     trust::Context ctx;
-    const trust::MapperFile f = ctx.source().add_source("t.src", "x := 1;");
+    const trust::MapperFile f = ctx.source().addSource("t.src", "x := 1;");
     const trust::MapperRange rng = makeRange(ctx, f);
 
     trust::TermPtr marker = trust::Term::Create(TermID::MACRO_CONTEXT, "@__DEBUG_SCOPE__", rng, token_type::MACRO_CONTEXT);

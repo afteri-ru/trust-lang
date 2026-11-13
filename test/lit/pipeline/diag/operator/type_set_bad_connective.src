@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Связка набора задаёт ПРЕДМЕТ ветки: операторы сравнения, не входящие в модель (`===`), не маппятся
+# молча в номинал — явная ошибка с перечнем допустимых связок.
+:Bad ::= :Int32 + === :StrChar;
+
+@main():Int32 := { @return 0; }
+
+# CHECK: error: invalid connective '===' in a type set

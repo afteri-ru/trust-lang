@@ -7,7 +7,7 @@ f():Int32 := {
     r := $^;
     return r;
 };
-# CHECK: int32_t f_P0_() {
+# CHECK: int32_t f() {
 # CHECK-NEXT:     int8_t x = 1;
 # CHECK-NEXT:     int8_t r = x;
 # CHECK-NEXT:     return r;

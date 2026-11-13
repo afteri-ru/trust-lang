@@ -4,7 +4,6 @@
 
 #include "package/archive/archive_io.hpp"
 #include "package/manifest.hpp"
-#include "runtime/trust/type_state.hpp"
 #include "trust/version.h"
 #include "utils/hash.hpp"
 #include "utils/utils.hpp"
@@ -14,6 +13,7 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -119,7 +119,19 @@ bool extractAndVerifyPackage(const fs::path& archive, const fs::path& dest, std:
     if (!package::detail::extractArchive(archive, dest, out_error)) {
         return false;
     }
-    return verifyPackage(dest, out_error);
+    if (!verifyPackage(dest, out_error)) {
+        return false;
+    }
+    // Ресурсные пакеты тулчейна (share/trust/<name>.trust) несут рантайм-заголовки: их provenance
+    // обязан совпадать с текущим компилятором — проверяется на ВСЕХ путях распаковки.
+    const std::optional<fs::path> resources = resourceDirectory();
+    if (resources) {
+        std::error_code ec;
+        if (fs::equivalent(archive.parent_path(), *resources, ec) && !ec) {
+            return package::detail::verifyToolchainPackageProvenance(dest, out_error);
+        }
+    }
+    return true;
 }
 
 namespace {
@@ -253,7 +265,6 @@ int finalizePackage(const fs::path& staging, PackageManifest manifest, const std
     manifest.data.insert_or_assign("build", toml::table{
                                                 {"formatVersion", 1},
                                                 {"toolchain", std::string(TRUST_VERSION)},
-                                                {"runtime-abi", static_cast<std::int64_t>(trust::kRuntimeAbiVersion)},
                                                 // ДАТА, не время: репаки пакета меняли бы
                                                 // created → md5 архива → dep-хэш в .cppt → сброс
                                                 // ccache-кэша повторных прогонов.
@@ -443,3 +454,28 @@ int extractTrustPackage(const fs::path& archive, const fs::path& dest_dir) {
 }
 
 } // namespace trust
+
+namespace trust::package::detail {
+
+bool verifyToolchainPackageProvenance(const std::filesystem::path& dir, std::string& out_error) {
+    PackageManifest manifest;
+    if (!parseManifestFile(dir / std::string(PackageManifest::kFileName), manifest, out_error, ManifestVersion::Optional)) {
+        return false;
+    }
+    return checkToolchainProvenance(manifest.toolchain(), out_error);
+}
+
+bool checkToolchainProvenance(std::string_view toolchain, std::string& out_error) {
+    if (toolchain.empty()) {
+        out_error = "toolchain resource package has no [build].toolchain provenance";
+        return false;
+    }
+    if (toolchain != TRUST_VERSION) {
+        out_error = "toolchain resource package was built by '" + std::string(toolchain) + "', but the current compiler is '" + std::string(TRUST_VERSION) +
+                    "' (mixed installation)";
+        return false;
+    }
+    return true;
+}
+
+} // namespace trust::package::detail

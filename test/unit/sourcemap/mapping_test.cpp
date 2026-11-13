@@ -15,16 +15,16 @@ using namespace trust;
 //                    Context: RangeMapping
 // ══════════════════════════════════════════════════════════════
 //
-// ВАЖНО: findRange в reader.cpp возвращает СПРОЕЦИРОВАННЫЙ диапазон.
+// ВАЖНО: mappingAt возвращает СПРОЕЦИРОВАННЫЙ диапазон (shiftedRangeIn).
 // Если маппинг [10,20]→[30,40], а query_offset=12 (на 2 больше begin),
 // то возвращается [32,42] (30+2, 40+2).
 // Если query_offset==begin (delta=0), возвращается точный диапазон.
 
 TEST(MappingTest, AddRangeMapping_ForwardAndBackward) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     auto trustR = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20));
     auto cppR = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 30), ctx.source().makeLoc(cppSrc, 40));
@@ -35,48 +35,48 @@ TEST(MappingTest, AddRangeMapping_ForwardAndBackward) {
     // -- Forward: trust → cpp (query=12, delta=2 → проекция +2) --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 12));
-        auto r = reader->mappedOutRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->begin, 32u);
-        EXPECT_EQ(r->end, 42u);
+        EXPECT_EQ(r->range.begin, 32u);
+        EXPECT_EQ(r->range.end, 42u);
     }
 
     // -- Backward: cpp → trust (query=35, delta=5 → проекция +5) --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(cppSrc, 35));
-        auto r = reader->mappedTrustRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->begin, 15u);
-        EXPECT_EQ(r->end, 25u);
+        EXPECT_EQ(r->range.begin, 15u);
+        EXPECT_EQ(r->range.end, 25u);
     }
 
     // -- Edge: точное совпадение начала (query=10, delta=0 → проекция 0) --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 10));
-        auto r = reader->mappedOutRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->begin, 30u);
+        EXPECT_EQ(r->range.begin, 30u);
     }
 
     // -- Edge: точное совпадение конца (query=19, delta=9 → проекция +9) --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 19));
-        auto r = reader->mappedOutRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->end, 49u);
+        EXPECT_EQ(r->range.end, 49u);
     }
 
     // -- Out of range: до начала маппинга --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 5));
-        auto r = reader->mappedOutRange(loc);
+        auto r = reader->mappingAt(loc);
         EXPECT_FALSE(r.has_value());
     }
 
     // -- Out of range: после конца маппинга --
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 25));
-        auto r = reader->mappedOutRange(loc);
+        auto r = reader->mappingAt(loc);
         EXPECT_FALSE(r.has_value());
     }
 }
@@ -87,9 +87,9 @@ TEST(MappingTest, AddRangeMapping_ForwardAndBackward) {
 
 TEST(MappingTest, AddNameMapping_GetCppName_GetTrustName) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     auto trustR = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20));
     auto cppR = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 30), ctx.source().makeLoc(cppSrc, 40));
@@ -119,21 +119,21 @@ TEST(MappingTest, AddNameMapping_GetCppName_GetTrustName) {
 
 TEST(MappingTest, GetCppName_NoMapping_ReturnsNullopt) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("trust", std::string(200, 'a'), false);
+    MapperFile src = ctx.source().addSource("trust", std::string(200, 'a'), false);
     auto reader = ctx.source().toReader();
     auto name = reader->outNameOf(static_cast<ReaderLocation>(ctx.source().makeLoc(src, 50)), "someName");
     EXPECT_FALSE(name.has_value());
 }
 
 // ══════════════════════════════════════════════════════════════
-//                 Context: findRangesByLine
+//                 Context: rangesAtLine
 // ══════════════════════════════════════════════════════════════
 
 TEST(MappingTest, FindRangesByLine) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, '\n'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, '\n'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     auto trustR1 = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 2), ctx.source().makeLoc(trustSrc, 4));
     auto cppR1 = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 10), ctx.source().makeLoc(cppSrc, 20));
@@ -145,25 +145,25 @@ TEST(MappingTest, FindRangesByLine) {
 
     auto reader = ctx.source().toReader();
 
-    // findRangesByLine на Reader-уровне
+    // rangesAtLine на Reader-уровне
     ReaderFile rTrust = reader->findFileIdx(ctx.source().filename(trustSrc));
-    auto ranges = reader->findRangesByLine(rTrust, 2);
+    auto ranges = reader->rangesAtLine(rTrust, 2);
     EXPECT_EQ(ranges.size(), 1);
 
     // -- Несуществующая строка --
-    ranges = reader->findRangesByLine(rTrust, 999);
+    ranges = reader->rangesAtLine(rTrust, 999);
     EXPECT_TRUE(ranges.empty());
 }
 
 // ══════════════════════════════════════════════════════════════
-//                  Context: trustFileMappings
+//                  Context: mappingsFrom
 // ══════════════════════════════════════════════════════════════
 
 TEST(MappingTest, GetTrustFileMappings) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     auto trustR1 = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20));
     auto cppR1 = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 30), ctx.source().makeLoc(cppSrc, 40));
@@ -174,14 +174,14 @@ TEST(MappingTest, GetTrustFileMappings) {
     ctx.source().addRangeMapping(trustR2, cppR2);
 
     auto reader = ctx.source().toReader();
-    auto mappings = reader->trustFileMappings(reader->findFileIdx(ctx.source().filename(trustSrc)));
+    auto mappings = reader->mappingsFrom(reader->findFileIdx(ctx.source().filename(trustSrc)));
     EXPECT_EQ(mappings.size(), 2);
 }
 
 TEST(MappingTest, GetTrustFileMappings_Negative_NotFound) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
     {
         auto trustR = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20));
         auto cppR = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 30), ctx.source().makeLoc(cppSrc, 40));
@@ -190,7 +190,7 @@ TEST(MappingTest, GetTrustFileMappings_Negative_NotFound) {
 
     // Поиск для несуществующего ReaderFileIdx через Reader
     auto reader = ctx.source().toReader();
-    auto mappings = reader->trustFileMappings(ReaderFile{});
+    auto mappings = reader->mappingsFrom(ReaderFile{});
     EXPECT_TRUE(mappings.empty());
 }
 
@@ -200,9 +200,9 @@ TEST(MappingTest, GetTrustFileMappings_Negative_NotFound) {
 
 TEST(MappingTest, MsgpackRoundtrip) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     auto trustR = ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20));
     auto cppR = ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 30), ctx.source().makeLoc(cppSrc, 40));
@@ -216,16 +216,16 @@ TEST(MappingTest, MsgpackRoundtrip) {
 
     // Проверяем, что маппинг сохранился в reader (query=12, delta=2 → +2)
     auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(trustSrc, 12));
-    auto r = reader->mappedOutRange(loc);
+    auto r = reader->mappingAt(loc);
     ASSERT_TRUE(r.has_value());
-    EXPECT_EQ(r->begin, 32u);
-    EXPECT_EQ(r->end, 42u);
+    EXPECT_EQ(r->range.begin, 32u);
+    EXPECT_EQ(r->range.end, 42u);
 
     // Проверяем unpacked reader
-    auto ru = unpacked->mappedOutRange(loc);
+    auto ru = unpacked->mappingAt(loc);
     ASSERT_TRUE(ru.has_value());
-    EXPECT_EQ(ru->begin, 32u);
-    EXPECT_EQ(ru->end, 42u);
+    EXPECT_EQ(ru->range.begin, 32u);
+    EXPECT_EQ(ru->range.end, 42u);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -243,7 +243,7 @@ TEST(MappingTest, EmptySourceMapReader) {
 
 TEST(MappingTest, FilenameViaLocation) {
     Context ctx;
-    auto idx = ctx.source().add_source("/path/to/file.trust", "content", true);
+    auto idx = ctx.source().addSource("/path/to/file.trust", "content", true);
     auto loc = ctx.source().makeLoc(idx, 1);
     auto fn = ctx.source().filename(loc);
     EXPECT_FALSE(fn.empty());
@@ -255,36 +255,36 @@ TEST(MappingTest, FilenameViaLocation) {
 
 TEST(MappingTest, GetFile_Input) {
     Context ctx;
-    auto idx = ctx.source().add_source("test", "content", false);
-    const auto& src = ctx.source().get_file(idx);
+    auto idx = ctx.source().addSource("test", "content", false);
+    const auto& src = ctx.source().fileEntryOf(idx);
     EXPECT_EQ(src.getFilename(), "test");
     EXPECT_EQ(src.getSource(), "content");
 }
 
 TEST(MappingTest, GetFile_Output) {
     Context ctx;
-    auto idx = ctx.source().add_output("test", false);
-    ctx.source().output_append(idx, "cpp_content");
-    const auto& out = ctx.source().get_file(idx);
+    auto idx = ctx.source().addOutput("test", false);
+    ctx.source().outputAppend(idx, "cpp_content");
+    const auto& out = ctx.source().fileEntryOf(idx);
     EXPECT_EQ(out.getFilename(), "test");
     EXPECT_EQ(out.getSource(), "cpp_content");
 }
 
 TEST(MappingTest, GetFile_Invalid_ZeroIdx) {
     Context ctx;
-    EXPECT_THROW(ctx.source().get_file(MapperFile{}), std::exception);
+    EXPECT_THROW(ctx.source().fileEntryOf(MapperFile{}), std::exception);
 }
 
 TEST(MappingTest, GetFile_OutOfBounds_Input) {
     Context ctx;
-    ctx.source().add_source("in1", "content1", false);
+    ctx.source().addSource("in1", "content1", false);
     auto bad = MapperFile::make_input(5); // индекс за пределами
-    EXPECT_THROW(ctx.source().get_file(bad), std::exception);
+    EXPECT_THROW(ctx.source().fileEntryOf(bad), std::exception);
 }
 
 TEST(MappingTest, GetFile_OutOfBounds_Output) {
     Context ctx;
-    ctx.source().add_output("out1", false);
+    ctx.source().addOutput("out1", false);
     auto bad = MapperFile::make_output(10); // индекс за пределами
-    EXPECT_THROW(ctx.source().get_file(bad), std::exception);
+    EXPECT_THROW(ctx.source().fileEntryOf(bad), std::exception);
 }

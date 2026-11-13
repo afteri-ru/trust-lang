@@ -1,0 +1,23 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Пул и асинхронный мьютекс доступны из TrustLang через объявленный интерфейс async.src:
+# `co_await pool.schedule()` (возобновление на воркере) и `co_await mutex.lock()`.
+# Пул — глобальный: он обязан пережить задачу (иначе деструктор выполнился бы на воркере).
+\std();
+
+Pool : AsyncPool := {% AsyncPool(1) %};
+Mu : AsyncMutex := {% AsyncMutex() %};
+
+@[coroutine@] work():AsyncTask<Int32> := {
+    |*| Pool.schedule() |*|;
+    |*| Mu.lock() |*|;
+    Mu.unlock();
+    @return 5;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(work()));
+    @return 0;
+}
+
+# CHECK: 5

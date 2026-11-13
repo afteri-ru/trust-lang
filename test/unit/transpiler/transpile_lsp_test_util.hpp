@@ -36,7 +36,7 @@ namespace trust {
 
 // Helper: transpile test source directly (Parser -> AST -> semantic -> C++), returns output idx
 // Note: Parser::ParseText registers the text under the given source name
-// (see Parser::ParseText: m_ctx.source().add_source(sourceName, text)).
+// (see Parser::ParseText: m_ctx.source().addSource(sourceName, text)).
 inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_view trustCode, MapperFile* outCppIdx = nullptr) {
     // Реализация StrChar/StrWide (в реальной сборке — из stdlib/builtin/string.src); юнит-тесты
     // транслируют без prelude, поэтому сеют ту же реализацию напрямую.
@@ -70,7 +70,7 @@ inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_vie
     HirModule hir = buildHir(ast_nodes, ctx, registry);
 
     // 5. Generate C++
-    MapperFile cppIdx = ctx.source().add_output("test.cpp", true);
+    MapperFile cppIdx = ctx.source().addOutput("test.cpp", true);
     ASSERT_FALSE(cppIdx.isInvalid());
     CppTranspiler transpiler(codegenServices(ctx));
     transpiler.generateToFile(hir, cppIdx);
@@ -118,13 +118,13 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     auto reader = SourceMapReader::fromMsgpack(data.data(), data.size());
     ASSERT_NE(reader, nullptr);
     size_t mappingCount = 0;
-    for (uint32_t i = 0; i < reader->input_count(); ++i) {
-        mappingCount += reader->trustFileMappings(ReaderFile::make_input(i)).size();
+    for (uint32_t i = 0; i < reader->inputCount(); ++i) {
+        mappingCount += reader->mappingsFrom(ReaderFile::make_input(i)).size();
     }
     EXPECT_GE(mappingCount, 1u);
 }
 
-// 0-based индекс в строке → 1-based offset (используется makeLoc/getText)
+// 0-based индекс в строке → 1-based offset (используется makeLoc/textOf)
 inline uint32_t off1(size_t idx0) {
     return static_cast<uint32_t>(idx0 + 1);
 }
@@ -133,7 +133,7 @@ inline uint32_t off1(size_t idx0) {
 // регистрирует множество одноимённых источников "input", поэтому пользовательский
 // код находится по содержимому, а не по индексу.
 inline bool findInputBySource(const SourceMapReader* reader, std::string_view src, uint32_t& outIdx) {
-    for (uint32_t i = 0; i < reader->input_count(); ++i) {
+    for (uint32_t i = 0; i < reader->inputCount(); ++i) {
         if (reader->source(ReaderFile::make_input(i)) == src) {
             outIdx = i;
             return true;

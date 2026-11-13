@@ -120,9 +120,9 @@ class AstSlotVisitor {
 #define AST_ROW_CaseList(field, walk, filter)          \
     AST_SLOT_IF_KIND(filter) {                         \
         for (auto& case_ : field) {                    \
-            for (AstNodePtr& slot_ : case_.patterns) { \
-                if (slot_) {                           \
-                    v.owned(slot_, walk);              \
+            for (auto& pattern_ : case_.patterns) {    \
+                if (pattern_.node) {                   \
+                    v.owned(pattern_.node, walk);      \
                 }                                      \
             }                                          \
             if (case_.body) {                          \
@@ -210,6 +210,14 @@ class AstSlotVisitor {
     void forEachSlot(AstSlotVisitor& v) override { \
         BASE::forEachSlot(v);                      \
         ROWS(AST_SLOT_ROW)                         \
+    }
+
+/// Порядок обхода «собственные строки → базовые»: для узлов, где собственный
+/// декларационный слот (`m_init`) синтаксически предшествует базовым (cond/body/else).
+#define AST_SLOT_METHOD_OWN_ROWS_FIRST(BASE, ROWS) \
+    void forEachSlot(AstSlotVisitor& v) override { \
+        ROWS(AST_SLOT_ROW)                         \
+        BASE::forEachSlot(v);                      \
     }
 
 } // namespace trust

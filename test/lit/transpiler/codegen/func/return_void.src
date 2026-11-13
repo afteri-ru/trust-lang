@@ -4,12 +4,12 @@
 f():Int32 := {
     f |+ 42 +|;
 };
-# CHECK: int32_t f_P0_() {
+# CHECK: int32_t f() {
 # CHECK-NEXT:     return 42;
 # CHECK-NEXT: }
 g():Void := {
     g |+ _ +|;
 };
-# CHECK: void g_P0_() {
+# CHECK: void g() {
 # CHECK-NEXT:     return;
 # CHECK-NEXT: }

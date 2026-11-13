@@ -4,19 +4,14 @@
 
 #include "playground/http/http.h" // sha256Hex
 #include "playground/server/util.h" // randomBytes
+#include "utils/strings.hpp"
 
 namespace trust {
 namespace playground {
 
 std::string PowGuard::issue(int difficulty, int ttlSec) {
-    static constexpr const char* kHex = "0123456789abcdef";
     const std::string bytes = randomBytes(16);
-    std::string nonce;
-    nonce.reserve(32);
-    for (const unsigned char c : bytes) {
-        nonce += kHex[c >> 4];
-        nonce += kHex[c & 0x0f];
-    }
+    const std::string nonce = utils::hexEncode(std::string_view(bytes));
     Challenge ch;
     ch.difficulty = difficulty;
     ch.created = std::chrono::steady_clock::now();

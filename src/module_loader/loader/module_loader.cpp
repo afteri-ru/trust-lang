@@ -10,6 +10,7 @@
 #include "package/package.hpp"
 #include "package/manifest.hpp"
 #include "syntax/module_header.hpp"
+#include "location/decl_id.hpp"
 #include "location/module_name.hpp"
 #include "utils/hash.hpp"
 
@@ -82,7 +83,7 @@ namespace {
 // Путь входного файла для проверки заголовка: `getFilename()` нормализован относительно
 // baseDirectory source map, поэтому относительное имя разрешается от неё, а не от CWD.
 std::filesystem::path sourcePathForHeaderCheck(const SourceMapWriter& source, MapperFile file) {
-    std::filesystem::path path(source.get_file(file).getFilename());
+    std::filesystem::path path(source.fileEntryOf(file).getFilename());
     if (!path.is_absolute()) {
         path = std::filesystem::path(source.baseDirectory()) / path;
     }
@@ -142,7 +143,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
         registry().setScope(idx, std::move(scopeRoot));
     }
 
-    const std::string& source_text = m_ctx.source().get_file(src).getSource();
+    const std::string& source_text = m_ctx.source().fileEntryOf(src).getSource();
     const ModuleHeaderScan header = scanModuleHeader(source_text);
     if (!header.error.empty()) {
         m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header), "{}", header.error);
@@ -183,7 +184,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     } else if (header.found) {
         registry().setLogicalName(idx, header.header);
     } else {
-        const std::filesystem::path filePath(m_ctx.source().get_file(src).getFilename());
+        const std::filesystem::path filePath(m_ctx.source().fileEntryOf(src).getFilename());
         registry().setLogicalName(idx, filePath.stem().string());
     }
     // Идентичность (логический путь): для файла с заголовком она совпадает с логическим именем и
@@ -196,6 +197,19 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     // `@__MODULE_NAME__` уникально по компиляции; проверка — по уже загруженным логическим путям.
     const std::string& logical = registry().logicalName(idx);
     const std::string encoded = encodeModuleNameForIdent(logical);
+    // Коллизия ownerHash (R23): два разных логических имени дали бы один `DeclId`-домен, и
+    // целевые хранилища объявлений молча слили бы факты двух модулей. Проверяется ДО выдачи
+    // пользовательской диагностики, чтобы ICE не маскировался break'ом ниже.
+    for (std::size_t k = 0; k < registry().count(); ++k) {
+        const ModuleIndex other{k};
+        if (other == idx) {
+            continue;
+        }
+        const std::string& otherLogical = registry().logicalName(other);
+        if (declarationOwnerHashCollision(otherLogical, logical)) {
+            FAULT("module logical names '{}' and '{}' collide in the DeclId owner hash; rename one module", otherLogical, logical);
+        }
+    }
     for (std::size_t k = 0; k < registry().count(); ++k) {
         const ModuleIndex other{k};
         if (other == idx) {
@@ -426,7 +440,7 @@ std::vector<ModuleIndex> ModuleLoader::ensureLoadedGroup(std::string_view module
             // найденный по КАНОНИЧЕСКОМУ пути (spelling мог ещё не попасть в карту импорта).
             reportImportCycle(moduleId, range);
         }
-        MapperFile src = m_ctx.source().load_file(canonical.string());
+        MapperFile src = m_ctx.source().loadFile(canonical.string());
         indices.push_back(parseSourceModule(canonical.string(), src, range, scope_root, package_name, /*allowNoHeader=*/false));
     }
     // Групповой/пакетный импорт загружает файлы, но spelling каждого файла тоже принадлежит
@@ -492,6 +506,10 @@ void ModuleLoader::setInterfaceFacts(ModuleIndex index, ModuleInterfaceFacts fac
 
 const ModuleInterfaceFacts& ModuleLoader::interfaceFacts(ModuleIndex index) {
     return registry().interfaceFacts(index);
+}
+
+bool ModuleLoader::hasInterfaceFacts(ModuleIndex index) const {
+    return registry().hasInterfaceFacts(index);
 }
 
 const std::vector<ExportEntry>& ModuleLoader::exportEntries(ModuleIndex index) {

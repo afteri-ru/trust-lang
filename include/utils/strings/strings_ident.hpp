@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -22,7 +23,7 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
 
     // Если offset указывает на continuation-байт UTF8, откатываемся
     // к началу последовательности
-    while (offset > 0 && detail::isUtf8Cont(static_cast<uint8_t>(s[offset]))) {
+    while (offset > 0 && isUtf8ContinuationByte(static_cast<uint8_t>(s[offset]))) {
         --offset;
     }
 
@@ -44,7 +45,7 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
     size_t pos = offset;
     uint32_t cp;
     size_t tmp = pos;
-    cp = detail::decode_utf8_at(s, tmp);
+    cp = decodeUtf8At(s, tmp);
     if (cp == 0xFFFFFFFF) {
         return {};
     }
@@ -54,16 +55,15 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
         if (!is_ident_cont(cp)) {
             return {};
         }
-        // Ищем начало идентификатора слева
         size_t search_pos = offset;
         bool found_start = false;
         while (search_pos > 0) {
             size_t prev = search_pos - 1;
-            while (prev > 0 && detail::isUtf8Cont(static_cast<uint8_t>(s[prev]))) {
+            while (prev > 0 && isUtf8ContinuationByte(static_cast<uint8_t>(s[prev]))) {
                 --prev;
             }
             size_t tmp2 = prev;
-            uint32_t prev_cp = detail::decode_utf8_at(s, tmp2);
+            uint32_t prev_cp = decodeUtf8At(s, tmp2);
             if (prev_cp == 0xFFFFFFFF || !is_ident_cont(prev_cp)) {
                 break;
             }
@@ -80,7 +80,7 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
         // Переустанавливаем offset на начало и начинаем заново
         offset = search_pos;
         tmp = offset;
-        cp = detail::decode_utf8_at(s, tmp);
+        cp = decodeUtf8At(s, tmp);
     }
 
     // Расширяем влево до начала идентификатора
@@ -88,11 +88,11 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
     while (begin > 0) {
         // откатываемся на один символ UTF8
         size_t prev = begin - 1;
-        while (prev > 0 && detail::isUtf8Cont(static_cast<uint8_t>(s[prev]))) {
+        while (prev > 0 && isUtf8ContinuationByte(static_cast<uint8_t>(s[prev]))) {
             --prev;
         }
         size_t tmp2 = prev;
-        uint32_t prev_cp = detail::decode_utf8_at(s, tmp2);
+        uint32_t prev_cp = decodeUtf8At(s, tmp2);
         if (prev_cp == 0xFFFFFFFF || !is_ident_cont(prev_cp)) {
             break;
         }
@@ -100,10 +100,10 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
     }
 
     // Расширяем вправо до конца идентификатора
-    size_t end = tmp; // tmp уже продвинут после decode_utf8_at на первой проверке
+    size_t end = tmp; // tmp продвинут после decodeUtf8At на первой проверке
     while (end < s.size()) {
         size_t tmp3 = end;
-        uint32_t next_cp = detail::decode_utf8_at(s, tmp3);
+        uint32_t next_cp = decodeUtf8At(s, tmp3);
         if (next_cp == 0xFFFFFFFF || !is_ident_cont(next_cp)) {
             break;
         }
@@ -111,6 +111,36 @@ inline std::string_view extractName(std::string_view s, size_t offset) {
     }
 
     return std::string_view(s.data() + begin, end - begin);
+}
+
+/// Сигил trust-имени: единственный источник набора (R1/R5). Один и тот же символ открывает
+/// домен имени (`@` макрос, `$` локальная, `%` нативная, `:` тип); срез — stripLeadingSigil.
+[[nodiscard]] inline bool isSigilChar(char c) noexcept {
+    return c == '@' || c == '$' || c == '%' || c == ':';
+}
+
+/// Срезает ЛЮБОЙ ведущий сигил trust-имени. Частные срезы (`strip*Sigil`) — ниже.
+[[nodiscard]] inline std::string_view stripLeadingSigil(std::string_view name) noexcept {
+    if (!name.empty() && isSigilChar(name.front())) {
+        name.remove_prefix(1);
+    }
+    return name;
+}
+
+/// Байт идентификатора trust-имени (ASCII-буква/цифра/`_` либо начало UTF-8 последовательности).
+[[nodiscard]] inline bool isIdentifierByte(char c) noexcept {
+    const auto u = static_cast<unsigned char>(c);
+    return u >= 0x80 || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
+
+/// Слово макроса в тексте буфера (sourcemap `wordAt`): ASCII-идентификатор + `@`.
+[[nodiscard]] inline bool isMacroNameByte(char c) noexcept {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '@';
+}
+
+/// Extent qualified-имени в исходнике (LSP-курсор, диапазон ссылки): идентификатор + сигилы + `:`/`\`.
+[[nodiscard]] inline bool isQualifiedNameExtentByte(char c) noexcept {
+    return isIdentifierByte(c) || c == ':' || c == '\\' || c == '@' || c == '%' || c == '$';
 }
 
 /// Срезает ведущий '%' (native-маркер) у trust-имени. Нативные имена (%add, %std::max)
@@ -169,9 +199,9 @@ inline bool isModuleName(std::string_view name) noexcept {
     return !name.empty() && name.front() == '\\';
 }
 
-/// Локальное имя ($name или name$): сигил локальности в начале или в конце.
+/// Локальное имя: сигил локальности — только ведущий '$' ($name).
 inline bool isLocalName(std::string_view name) noexcept {
-    return !name.empty() && (name.front() == '$' || name.back() == '$');
+    return !name.empty() && name.front() == '$';
 }
 
 /// Имя макроса (@name): ведущий '@'.
@@ -179,9 +209,55 @@ inline bool isMacroName(std::string_view name) noexcept {
     return !name.empty() && name.front() == '@';
 }
 
+/// Квалифицированное C++-имя-путь (`f`, `A::b`, `ns::Class::field`): сегменты через '::', каждый —
+/// непустой идентификатор (ASCII-буква/'_'/байт >= 0x80 в начале, далее ещё цифры).
+/// ЕДИНСТВЕННАЯ проверка формы spelling, попадающего в C++-текст из пользовательского ввода
+/// (`--stack-check-functions`, `stack_check_set_limit`): имя остаётся дословным (данные для
+/// линкера, R53 — определение может быть в другой единице трансляции), поэтому валидной обязана
+/// быть именно ЕГО ФОРМА, иначе артефакт не собирается.
+inline bool isCppQualifiedName(std::string_view name) noexcept {
+    if (name.empty()) {
+        return false;
+    }
+    std::size_t pos = 0;
+    while (pos < name.size()) {
+        const auto first = static_cast<unsigned char>(name[pos]);
+        if (!(first >= 0x80 || first == '_' || std::isalpha(static_cast<int>(first)))) {
+            return false;
+        }
+        ++pos;
+        while (pos < name.size()) {
+            const auto c = static_cast<unsigned char>(name[pos]);
+            if (c >= 0x80 || c == '_' || std::isalnum(static_cast<int>(c))) {
+                ++pos;
+                continue;
+            }
+            break;
+        }
+        if (pos == name.size()) {
+            return true;
+        }
+        if (pos + 1 >= name.size() || name[pos] != ':' || name[pos + 1] != ':') {
+            return false; // разделитель сегментов — ровно '::'
+        }
+        pos += 2;
+        if (pos == name.size()) {
+            return false; // висящий '::'
+        }
+    }
+    return false;
+}
+
 /// Имя с ЛЮБЫМ служебным сигилом (локальное, макрос, тип, native, модуль).
 inline bool isLocalAnyName(std::string_view name) noexcept {
     return !name.empty() && (name.front() == '$' || name.front() == '@' || name.front() == ':' || name.front() == '%' || name.front() == '\\');
+}
+
+/// Имя в ЗАРЕЗЕРВИРОВАННОМ компилятором пространстве `__...__` (dunder): `__eq__`, `__fields__`,
+/// `__main__`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы (`types/call`) и встроенные
+/// рефлекторы (`types/reflect`) проверяют его только здесь (R1 — один владелец факта).
+inline constexpr bool isCompilerReservedName(std::string_view name) noexcept {
+    return name.size() > 4 && name.substr(0, 2) == "__" && name.substr(name.size() - 2) == "__";
 }
 
 /// Зарезервированное служебное имя (none/parent/args/last-result/global-scope и т.п.).

@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Optional-параметр: тип параметра — std::optional<T>; значение T конвертируется при вызове.
+f(a? : Int32): Int32 := { return 0; };
+
+# Публичная равнозначная форма: атрибут ставится ПЕРЕД идентификатором параметра.
+g(@[optional@] b : Int32): Int32 := { return 0; };
+
+@main():Int32 := {
+    o : Optional<Int32> := 5;
+    x : Int32 := f(5);
+    y : Int32 := f(o);
+    z : Int32 := g(5);
+    return 0;
+};
+
+# CHECK: int32_t f(std::optional<int32_t> a)
+# CHECK: int32_t g(std::optional<int32_t> b)
+# CHECK: int32_t x = f(static_cast<std::optional<int32_t>>(5));
+# CHECK: int32_t y = f(static_cast<std::optional<int32_t>>(o));
+# CHECK: int32_t z = g(static_cast<std::optional<int32_t>>(5));

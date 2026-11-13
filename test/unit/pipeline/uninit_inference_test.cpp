@@ -33,7 +33,7 @@ class UninitInferTest : public ::testing::Test {
     // Запускает ParseAST + Semantic над исходником; возвращает число ошибок.
     int runSemantic(std::string_view src) {
         m_ctx.diag().clear();
-        MapperFile sf = m_ctx.source().add_source("test.src", std::string(src), true);
+        MapperFile sf = m_ctx.source().addSource("test.src", std::string(src), true);
         PipelineOpts opts;
         Pipeline pipeline(m_ctx, opts);
         PipelineResult result = pipeline.run(RunRequest::analysis(), sf);
@@ -96,17 +96,17 @@ TEST_F(UninitInferTest, GlobalUntypedUnderscore_Error) {
     EXPECT_NE(msgs().find("non-local 'g := _' requires an explicit type annotation"), std::string::npos) << msgs();
 }
 
-// Записи несовместимых категорий (число потом строка) → Error с требованием `:Any`.
-TEST_F(UninitInferTest, IncompatibleCategories_Error) {
+// Записи несовместимых категорий (число потом строка) ПО УМОЛЧАНИЮ → Error: смена группы НЕ
+// является разрешённым авто-расширением (auto-variant включается только `-Wwiden-variant=warning`).
+TEST_F(UninitInferTest, IncompatibleCategories_GroupChangeErrorByDefault) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
                             "    x = 5;\n"
                             "    x = \"s\";\n"
                             "    if (x) { @return; };\n"
                             "};\n";
-    EXPECT_GT(runSemantic(src), 0);
-    EXPECT_NE(msgs().find("cannot assign type 'StrChar'"), std::string::npos) << msgs();
-    EXPECT_NE(msgs().find("Any := _"), std::string::npos) << msgs();
+    EXPECT_GT(runSemantic(src), 0) << msgs();
+    EXPECT_NE(msgs().find("a group change is not an allowed widening"), std::string::npos) << msgs();
 }
 
 // Ветвление с записью не на всех путях (`if` без `else`) → чтение после Error.
@@ -167,7 +167,7 @@ TEST_F(UninitInferTest, TryCatchPreTryInit_Ok) {
                             "    x := 5;\n"
                             "    try_error {\n"
                             "        a := 1;\n"
-                            "    } catch(e:IntMinus) {\n"
+                            "    } catch(e:OutcomeMinus) {\n"
                             "        if (x) { @return; };\n"
                             "    };\n"
                             "};\n";
@@ -180,7 +180,7 @@ TEST_F(UninitInferTest, TryCatchReadBeforeInit_Error) {
                             "    x := _;\n"
                             "    try_error {\n"
                             "        a := 1;\n"
-                            "    } catch(e:IntMinus) {\n"
+                            "    } catch(e:OutcomeMinus) {\n"
                             "        if (x) { @return; };\n"
                             "    };\n"
                             "};\n";

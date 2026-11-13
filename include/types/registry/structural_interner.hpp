@@ -47,7 +47,14 @@ class StructuralInterner {
     TypeId getOrCreateRefType(RefType kind, TypeId pointee, TypeId deleter = INVALID_TYPE_ID, TypeId accessPolicy = INVALID_TYPE_ID,
                               TypeId impl = INVALID_TYPE_ID);
     TypeId getOrCreatePackExpansionType(TypeId pattern);
-    TypeId getOrCreateTemplateParamType(std::string_view name, TypeId owner = INVALID_TYPE_ID, uint32_t depth = 0, uint32_t index = 0);
+    /// Набор допустимых типов (`Name ::= :A + :B;`): идентичность — по составу (ветки/исключения),
+    /// имя — только для резолва/диагностики. Ветки уже разрешены в TypeId анализатором.
+    TypeId getOrCreateTypeSetType(std::string_view name, const std::vector<TypeSetBranchData>& branches);
+    /// ТРЕБОВАНИЕ к членам (литеральный структурный образец). Идентичность — по составу членов
+    /// (вид + имя + тип) в каноническом порядке; порядок записи в исходнике не входит.
+    TypeId getOrCreateRequirementType(std::vector<MemberRequirementTag> members);
+    TypeId getOrCreateTemplateParamType(std::string_view name, TypeId owner = INVALID_TYPE_ID, uint32_t depth = 0, uint32_t index = 0,
+                                        TypeId bound = INVALID_TYPE_ID);
     TypeId getOrCreateRecordTemplateInstance(TypeId templateId, std::vector<TypeId> args);
     /// Инстанциация абстрактного нативного шаблона (языковая идентичность: `templateOf` + args).
     /// C++-имя шаблона читается из целевых фактов абстрактного шаблона (не передаётся).

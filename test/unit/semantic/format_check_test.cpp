@@ -52,12 +52,12 @@ TEST(FormatCheck, ParseInvalid) {
 
 TEST(FormatCheck, ExpectNameAndInvalidFaults) {
     using format_check::Expect;
-    EXPECT_STREQ(format_expect_name(Expect::Integer), "integer");
-    EXPECT_STREQ(format_expect_name(Expect::Unsigned), "unsigned integer");
-    EXPECT_STREQ(format_expect_name(Expect::Float), "floating point");
-    EXPECT_STREQ(format_expect_name(Expect::StrChar), "string");
-    EXPECT_STREQ(format_expect_name(Expect::Pointer), "pointer");
-    EXPECT_THROW((void)format_expect_name(static_cast<Expect>(255)), std::runtime_error);
+    EXPECT_STREQ(formatExpectName(Expect::Integer), "integer");
+    EXPECT_STREQ(formatExpectName(Expect::Unsigned), "unsigned integer");
+    EXPECT_STREQ(formatExpectName(Expect::Float), "floating point");
+    EXPECT_STREQ(formatExpectName(Expect::StrChar), "string");
+    EXPECT_STREQ(formatExpectName(Expect::Pointer), "pointer");
+    EXPECT_THROW((void)formatExpectName(static_cast<Expect>(255)), std::runtime_error);
 }
 
 class FormatCheckTypeFixture : public ::testing::Test {

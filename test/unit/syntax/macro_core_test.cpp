@@ -1,4 +1,5 @@
 #include "syntax/macro_test_fixture.hpp"
+#include "syntax/macro/macro_split.hpp"
 
 #include <cstdlib>
 #include <ctime>
@@ -134,7 +135,7 @@ TEST_F(MacroTest, PragmaError_UsesDiag) {
 // @__PRAGMA_EXPECTED__: следующий токен входит в список - ожидаемая-диагностика отсутствует.
 TEST_F(MacroTest, PragmaExpected_NextTokenAccepts) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"=>\", \"==>\" ) ==> x;"));
+    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"==\", \"===\" ) == x;"));
     for (const auto& d : m_ctx.diag().diagnostics()) {
         EXPECT_EQ(std::string(d.message).find("expected one of"), std::string::npos) << d.message;
     }
@@ -143,13 +144,13 @@ TEST_F(MacroTest, PragmaExpected_NextTokenAccepts) {
 // @__PRAGMA_EXPECTED__: следующий токен НЕ входит в список - ошибка с перечислением ожидаемых.
 TEST_F(MacroTest, PragmaExpected_NextTokenRejects) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"=>\", \"==>\" ) : x;"));
+    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"==\", \"===\" ) : x;"));
     bool found = false;
     for (const auto& d : m_ctx.diag().diagnostics()) {
         if (std::string(d.message).find("expected one of") != std::string::npos) {
             found = true;
-            EXPECT_NE(std::string(d.message).find("=>"), std::string::npos) << d.message;
-            EXPECT_NE(std::string(d.message).find("==>"), std::string::npos) << d.message;
+            EXPECT_NE(std::string(d.message).find("==="), std::string::npos) << d.message;
+            EXPECT_NE(std::string(d.message).find("=="), std::string::npos) << d.message;
             EXPECT_NE(std::string(d.message).find("found ':'"), std::string::npos) << d.message;
         }
     }
@@ -157,14 +158,14 @@ TEST_F(MacroTest, PragmaExpected_NextTokenRejects) {
 }
 
 // @__PRAGMA_EXPECTED__ в теле макроса match( ... ): следующий токен обязан быть одним из
-// ожидаемых (=>, ==>, ===>, ~>, ~~>, ~~~>). Совпадение (==>) - без ошибки; несовпадение (:) - ошибка.
+// ожидаемых (==, ===, ~, ~~, ~~~). Совпадение (==) - без ошибки; несовпадение (:) - ошибка.
 TEST_F(MacroTest, PragmaExpected_MatchMacro) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    ASSERT_NO_THROW(Parse("@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( \"=>\", \"==>\", \"===>\", \"~>\", \"~~>\", \"~~~>\" ) @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( \"==\", \"===\", \"~\", \"~~\", \"~~~\" ) @@@@;", macro));
 
-    // Правильный токен (==> из списка) - ожидаемая-диагностика отсутствует.
+    // Правильный токен (== из списка) - ожидаемая-диагностика отсутствует.
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@match( x ) ==> { }", macro));
+    ASSERT_NO_THROW(Parse("@match( x ) == { }", macro));
     for (const auto& d : m_ctx.diag().diagnostics()) {
         EXPECT_EQ(std::string(d.message).find("expected one of"), std::string::npos) << d.message;
     }
@@ -176,51 +177,12 @@ TEST_F(MacroTest, PragmaExpected_MatchMacro) {
     for (const auto& d : m_ctx.diag().diagnostics()) {
         if (std::string(d.message).find("expected one of") != std::string::npos) {
             found = true;
-            EXPECT_NE(std::string(d.message).find("=>"), std::string::npos) << d.message;
-            EXPECT_NE(std::string(d.message).find("===>"), std::string::npos) << d.message;
+            EXPECT_NE(std::string(d.message).find("=="), std::string::npos) << d.message;
+            EXPECT_NE(std::string(d.message).find("==="), std::string::npos) << d.message;
             EXPECT_NE(std::string(d.message).find("found ':'"), std::string::npos) << d.message;
         }
     }
     EXPECT_TRUE(found) << "expected-list diagnostic must be present";
-}
-
-TEST_F(MacroTest, DISABLED_Annotate) {
-
-    // Logger callback removed - errors are printed to stderr, not captured in m_output.
-    // These tests verify the annotation pragma behavior through parser exceptions and LexOut.
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_SET__"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_SET__()"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__ANNOTATION_SET__(name)"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__ANNOTATION_SET__(name, \"value\")"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__ANNOTATION_SET__(name, 1)"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_IIF__"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_IIF__()"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_IIF__(name)"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_ANY_THROW(Parse("@__ANNOTATION_IIF__(name, 1)"));
-    ASSERT_STREQ("", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__ANNOTATION_SET__(name, 1)    @__ANNOTATION_IIF__(name, 1, 2)"));
-    ASSERT_STREQ("1", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__ANNOTATION_SET__(name, 0)   @__ANNOTATION_IIF__(name, 1, 2)"));
-    ASSERT_STREQ("2", LexOut().c_str());
 }
 
 TEST_F(MacroTest, Buffer) {
@@ -232,9 +194,9 @@ TEST_F(MacroTest, Buffer) {
     // повторные определения имён — молча (как было с `:=`/`=`).
     ASSERT_NO_THROW(Parse("@__OPTION_PUSH__; @__OPTION__(\"macro-redefined\", \"ignore\");", macro_buf));
 
-    ASSERT_STREQ("name", macro_buf->toMacroHashName("name").c_str());
-    ASSERT_STREQ("$", macro_buf->toMacroHashName("$name").c_str());
-    ASSERT_STREQ("name", macro_buf->toMacroHashName("@name").c_str());
+    ASSERT_STREQ("name", trust::syntax::toMacroHashName("name").c_str());
+    ASSERT_STREQ("$", trust::syntax::toMacroHashName("$name").c_str());
+    ASSERT_STREQ("name", trust::syntax::toMacroHashName("@name").c_str());
 
     ASSERT_FALSE(macro_buf->IdentityMacro(buffer, term));
 
@@ -1642,14 +1604,21 @@ TEST_F(MacroTest, PredefVersionMacros) {
 TEST_F(MacroTest, PredefCounter) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__COUNTER__", macro));
-    ASSERT_STREQ("0", LexOut().c_str());
+    // Счётчик принадлежит единице разбора (Parser), а не процессу (R42/E9): в одном разборе
+    // вхождения инкрементируются, новый разбор начинает с 0 (как __COUNTER__ в C/C++ на TU).
+    ASSERT_TRUE(Parse("a := @__COUNTER__; b := @__COUNTER__; c := @__COUNTER__;", macro));
+    const std::string counters = LexOut();
+    const std::size_t zero = counters.find('0');
+    const std::size_t one = counters.find('1');
+    const std::size_t two = counters.find('2');
+    EXPECT_NE(zero, std::string::npos);
+    EXPECT_NE(one, std::string::npos);
+    EXPECT_NE(two, std::string::npos);
+    EXPECT_LT(zero, one);
+    EXPECT_LT(one, two);
 
-    ASSERT_NO_THROW(Parse("@__COUNTER__", macro));
-    ASSERT_STREQ("1", LexOut().c_str());
-
-    ASSERT_NO_THROW(Parse("@__COUNTER__", macro));
-    ASSERT_STREQ("2", LexOut().c_str());
+    ASSERT_TRUE(Parse("a := @__COUNTER__;", macro));
+    ASSERT_STREQ("a := 0 ;", LexOut().c_str());
 }
 
 TEST_F(MacroTest, PredefFileLine) {

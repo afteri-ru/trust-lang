@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: duplicate declaration 'f'
+
+# `~` — НОМИНАЛЬНАЯ граница и СИНОНИМ `<T:P>`: тот же предикат подтипа, тот же TypeId параметра
+# (R1: второго механизма нет). Поэтому две объявленные так функции неразличимы — дубль.
+:P ::= :Class{ v():Int32 := { @return 1; }; };
+<T:P> f(x:T):Int32 := { @return 1; };
+<T ~ :P> f(x:T):Int32 := { @return 2; };
+@main() := { @return 0; }

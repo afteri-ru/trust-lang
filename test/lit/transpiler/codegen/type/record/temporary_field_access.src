@@ -11,5 +11,5 @@
 mk():Holder := { return Holder(); };
 
 # CHECK: (Holder()).s
-# CHECK: (mk{{_[A-Za-z0-9_]+}}()).n
+# CHECK: (mk()).n
 @print("{} {}", Holder().s, mk().n);

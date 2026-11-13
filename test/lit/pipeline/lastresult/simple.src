@@ -9,7 +9,7 @@ f():Int32 := {
     r := $^;
     return r;
 };
-# CHECK: int32_t f_P0_() {
+# CHECK: int32_t f() {
 # CHECK-NEXT:     int8_t a = 5;
 # CHECK-NEXT:     int32_t __trust_last_1 = (a + 3);
 # CHECK-NEXT:     int32_t r = __trust_last_1;

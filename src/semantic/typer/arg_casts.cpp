@@ -14,16 +14,19 @@
 namespace trust {
 namespace {
 
-/// Цель приведения аргумента вызова: Any/INVALID-параметр не приводится (контракт
-/// `emitCastCallArgs`). Auto (внутренний sentinel «не выведен») - тоже без приведения.
+/// Цель приведения аргумента вызова: параметр `:Any` — цель `Any` (эмиттер конструирует носитель с
+/// ТОЧНЫМ trust-тегом значения: C++-приведение к носителю тег не выражает); Auto (внутренний
+/// sentinel «не выведен») и неразрешённый вызов — INVALID (приводить некуда).
 TypeId callCastTarget(const TypeReadModel& reg, TypeId param) {
     if (param == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }
     const TypeId c = reg.store().desugaredTypeId(param);
-    const TypeId anyId = reg.store().desugaredTypeId(reg.getType(type_generic::Any));
     const TypeId autoId = reg.store().desugaredTypeId(reg.getType(type_generic::Auto));
-    return (c == anyId || c == autoId) ? INVALID_TYPE_ID : param;
+    if (c == autoId) {
+        return INVALID_TYPE_ID;
+    }
+    return param;
 }
 
 void fillCall(CallExpr& call, const TypeReadModel& reg) {

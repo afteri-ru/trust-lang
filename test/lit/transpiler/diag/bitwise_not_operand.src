@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Операнд унарного `.~.` обязан быть целым (для строки — явная ошибка).
+
+\std();
+@main():Int32 := {
+    s : StrChar := "x";
+    c := .~.s;
+    @return 0;
+};
+# CHECK: error: bitwise '.~.' requires an integer operand

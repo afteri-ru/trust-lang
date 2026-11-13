@@ -3,8 +3,8 @@
 # (driver/cli.hpp, driver/analysis_options.hpp) для бинарников trust/trust-lsp/trust-dap/playground.
 
 trust_component(driver
-    PUBLIC_HEADERS analysis_options.hpp cli.hpp options.hpp codegen_args.hpp
-    SOURCES cli.cpp
+    PUBLIC_HEADERS analysis_options.hpp cli.hpp options.hpp codegen_args.hpp project_config.hpp
+    SOURCES cli.cpp project_config.cpp
     LINK_PUBLIC diag_lib trust_include_dirs
     LINK_PRIVATE utils_lib
 )

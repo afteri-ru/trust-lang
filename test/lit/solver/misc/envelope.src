@@ -19,6 +19,6 @@ f(x: Int32): Int32
 := { @return fabs32(x); };
 
 # WARN: warning: outside verification envelope: native call 'fabs32' has no model
-# WARN: условие(й) вне области проверки
+# WARN: condition(s) outside the verification envelope
 # ERR: error: outside verification envelope: native call 'fabs32' has no model
 # SILENT-NOT: outside verification envelope

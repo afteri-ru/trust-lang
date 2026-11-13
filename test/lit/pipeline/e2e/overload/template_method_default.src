@@ -12,6 +12,6 @@
     @print("{} {}\n", b.f(1), b.f(.a = 5));
     @return 0;
 }
-# CHECK: f{{_[A-Za-z0-9_]+}}(int32_t a, int32_t b = 2)
-# CHECK: (b).f{{_[A-Za-z0-9_]+}}(1)
-# CHECK: (b).f{{_[A-Za-z0-9_]+}}(5)
+# CHECK: f(int32_t a, int32_t b = 2)
+# CHECK: (b).f(static_cast<int32_t>(1))
+# CHECK: (b).f(static_cast<int32_t>(5))

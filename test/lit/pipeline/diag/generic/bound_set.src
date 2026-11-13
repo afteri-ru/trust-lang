@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Граница-НАБОР (`<T:combi>`): допускается любой член набора — по одной цепочке на головной тип
+# (цепочки несравнимы, поэтому выбор однозначен).
+combi ::= :Int8 + :Float64;
+<T:combi> pick(x: T): T := { @return x; };
+
+i : Int8 := pick(:Int8(1));
+f : Float64 := pick(:Float64(1.5));
+
+# CHECK: int8_t i
+# CHECK: double f

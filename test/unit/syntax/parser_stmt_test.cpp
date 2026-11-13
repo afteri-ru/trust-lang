@@ -566,14 +566,25 @@ TEST_F(ParserTest, ForwardFuncDeclToAst) {
     ASSERT_FALSE(fd->hasBody()) << "forward-объявление не должно иметь тела";
 }
 
-// Нереализованная конструкция (TermID без Kind, напр. await "|*|") при конвертации должна
-// дать диагностику Severity::Error с позицией, а НЕ внутренний FAULT.
-TEST_F(ParserTest, UnimplementedConstructReportsError) {
+// Корутинная передача `await`/`yield` теперь — реальный AST-узел: await — ВЫРАЖЕНИЕ (AwaitExpr,
+// результат ожидания используется в выражении), yield — оператор (JumpStmt/CoroutineYield).
+// Конвертация не ошибка, узел сохраняется.
+TEST_F(ParserTest, CoroutineTransferConvertsToNode) {
     m_ctx.diag().clear();
     auto term = Term::Create(TermID::AWAIT, "|*|");
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(term, m_ctx);
-    ASSERT_GT(m_ctx.diag().errorCount(), 0) << "unimplemented construct must report an error";
-    ASSERT_EQ(0, nodes.size()) << "unimplemented node must be dropped (convert returns nullptr)";
+    ASSERT_EQ(0, m_ctx.diag().errorCount());
+    ASSERT_EQ(1u, nodes.size());
+    ASSERT_EQ(ParserToken::Kind::AwaitExpr, nodes.front()->kind());
+}
+
+TEST_F(ParserTest, CoroutineYieldConvertsToNode) {
+    m_ctx.diag().clear();
+    auto term = Term::Create(TermID::YIELD, "|^|");
+    std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(term, m_ctx);
+    ASSERT_EQ(0, m_ctx.diag().errorCount());
+    ASSERT_EQ(1u, nodes.size());
+    ASSERT_EQ(ParserToken::Kind::CoroutineYield, nodes.front()->kind());
 }
 
 TEST_F(ParserTest, AssignFullName2) {
@@ -585,43 +596,6 @@ TEST_F(ParserTest, AssignFullName3) {
     ASSERT_TRUE(Parse("::term::name::name3() := term2;"));
     ASSERT_EQ("::term::name::name3() := term2;", ast->toString());
 }
-
-// TEST_F(ParserTest, FiledAssign) {
-//     ASSERT_TRUE(Parse("$1.val :=  123;"));
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_TRUE(ast->m_left);
-//     ASSERT_TRUE(ast->m_right);
-//
-//     ASSERT_EQ(TermID::ARGUMENT, ast->m_left->getTermID());
-//     ASSERT_EQ("$1", ast->m_left->getText());
-//
-//     ASSERT_TRUE(ast->m_left->m_right);
-//     ASSERT_EQ("val", ast->m_left->m_right->getText());
-//
-//     ASSERT_EQ(TermID::INTEGER, ast->m_right->getTermID());
-//     ASSERT_EQ("123", ast->m_right->getText());
-// }
-
-// TEST_F(ParserTest, FiledAssign2) {
-//     ASSERT_TRUE(Parse("term.field1.field2 :=  123;"));
-//     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_TRUE(ast->m_left);
-//     ASSERT_TRUE(ast->m_right);
-//
-//     ASSERT_EQ(TermID::NAME, ast->m_left->getTermID());
-//     ASSERT_EQ("term", ast->m_left->getText());
-//
-//     ASSERT_TRUE(ast->m_left->m_right);
-//     ASSERT_EQ("field1", ast->m_left->m_right->getText());
-//     ASSERT_TRUE(ast->m_left->m_right->m_right);
-//     ASSERT_EQ("field2", ast->m_left->m_right->m_right->getText());
-//     ASSERT_FALSE(ast->m_left->m_right->m_right->m_right);
-//
-//     ASSERT_EQ(TermID::INTEGER, ast->m_right->getTermID());
-//     ASSERT_EQ("123", ast->m_right->getText());
-//
-//     ASSERT_EQ("term.field1.field2 := 123;", ast->toString());
-// }
 
 TEST_F(ParserTest, ArrayAssign) {
     ASSERT_TRUE(Parse("$0[0] =  123;"));
@@ -636,33 +610,6 @@ TEST_F(ParserTest, ArrayAssign) {
 
     ASSERT_EQ(1, ast->m_left->size());
     ASSERT_EQ("0", ast->m_left->at(0).second->getText());
-}
-
-TEST_F(ParserTest, DISABLED_ArrayAssign2) {
-    ASSERT_TRUE(Parse("term[1][1..3] =  123;"));
-    ASSERT_EQ(TermID::ASSIGN, ast->getTermID()) << trust::toString(ast->getTermID());
-    ASSERT_TRUE(ast->m_left);
-    ASSERT_TRUE(ast->m_right);
-
-    ASSERT_EQ(TermID::NAME, ast->m_left->getTermID());
-    ASSERT_EQ("term", ast->m_left->getText());
-
-    ASSERT_TRUE(ast->m_left->m_right);
-    ASSERT_EQ("[", ast->m_left->m_right->getText());
-    ASSERT_TRUE(ast->m_left->m_right->m_right);
-    ASSERT_EQ("[", ast->m_left->m_right->m_right->getText());
-    ASSERT_FALSE(ast->m_left->m_right->m_right->m_right);
-
-    ASSERT_EQ(TermID::INTEGER, ast->m_right->getTermID());
-    ASSERT_EQ("123", ast->m_right->getText());
-
-    ASSERT_EQ("term[1][1, 2, 3]=123;", ast->toString());
-}
-
-TEST_F(ParserTest, DISABLED_FieldArray) {
-    ASSERT_TRUE(Parse("term.val[1].field :=  value[-1..@count()..5].field;"));
-    ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID()) << trust::toString(ast->getTermID());
-    ASSERT_EQ("term.val[1].field := value[-1..@count()..5].field;", ast->toString());
 }
 
 TEST_F(ParserTest, AssignSimple3) {
@@ -958,24 +905,8 @@ TEST_F(ParserTest, Ellipsis1) {
     ASSERT_EQ("name := term2(arg1, ... ...dict);", ast->toString());
 }
 
-// TEST_F(ParserTest, DISABLED_Complex1) {
-//     ASSERT_TRUE(Parse("10+20j"));
-//     ASSERT_EQ(TermID::COMPLEX, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ("10+20j;", ast->toString());
-// }
 //
-// TEST_F(ParserTest, DISABLED_Complex2) {
-//     ASSERT_TRUE(Parse("0j"));
-//     ASSERT_EQ(TermID::COMPLEX, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ("0j;", ast->toString());
-// }
 //
-// TEST_F(ParserTest, DISABLED_Complex3) {
-//     ASSERT_TRUE(Parse("0.1-0.20j"));
-//     ASSERT_EQ(TermID::COMPLEX, ast->getTermID()) << trust::toString(ast->getTermID());
-//     ASSERT_EQ("0.1-0.20j;", ast->toString());
-// }
-
 TEST_F(ParserTest, Rational) {
     ASSERT_TRUE(Parse("1\\1"));
     ASSERT_EQ(TermID::RATIONAL, ast->getTermID()) << trust::toString(ast->getTermID());
@@ -990,8 +921,12 @@ TEST_F(ParserTest, Rational2) {
 
 TEST_F(ParserTest, Rational3) {
     ASSERT_TRUE(Parse("-3\\11"));
-    ASSERT_EQ(TermID::RATIONAL, ast->getTermID()) << trust::toString(ast->getTermID());
-    ASSERT_EQ("-3\\11", ast->toString());
+    // Терм-дерево: знак — отдельный унарный MINUS (лексер), литерал — его операнд.
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID()) << trust::toString(ast->getTermID());
+    ASSERT_EQ("-", ast->getText());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_EQ(TermID::RATIONAL, ast->m_right->getTermID()) << trust::toString(ast->m_right->getTermID());
+    ASSERT_EQ("3\\11", ast->m_right->getText());
 }
 
 TEST_F(ParserTest, ArrayAdd9) {

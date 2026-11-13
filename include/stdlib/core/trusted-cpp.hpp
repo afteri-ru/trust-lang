@@ -12,11 +12,10 @@
 // only provides guarded scoped access (const-correctness) and, in the sync variant, an opaque
 // release handle. Raw references/pointers and unique_ptr do NOT use Locker - that is a different
 // ideology (direct access, no guard).
-// Errors are reported with standard exceptions (trust::IntMinus, inherits std::runtime_error),
+// Errors are reported with standard exceptions (trust::OutcomeMinus, inherits std::runtime_error),
 // like stdlib/builtin/dict.hpp - the header does not depend on the compiler-internal FAULT/EXPECT mechanism.
 
-#ifndef TRUST_TRUSTED_CPP_HPP
-#define TRUST_TRUSTED_CPP_HPP
+#pragma once
 
 #include <functional>
 #include <memory>
@@ -26,7 +25,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "interrupts.hpp" // IntMinus: сбой захвата - встроенная ошибка языка (ловится {- ... -} / catch(IntMinus&))
+#include "outcomes.hpp" // OutcomeMinus: сбой захвата - встроенная ошибка языка (ловится {- ... -} / catch(OutcomeMinus&))
 
 namespace trust {
 
@@ -36,12 +35,12 @@ namespace trust {
 // (`AccessMutex`/`AccessRwMutex`/`AccessSingleThread`, defined in trust/trusted-cpp-sync.hpp).
 
 namespace detail {
-// Unified error diagnostic. Self-contained: throws trust::IntMinus (inherits std::runtime_error),
+// Unified error diagnostic. Self-contained: throws trust::OutcomeMinus (inherits std::runtime_error),
 // so a capture failure is a BUILT-IN language error - caught by trust block {- ... -} and by C++
-// (catch(std::runtime_error&) / catch(IntMinus&)). Dereferencing a null reference (lock/take of
+// (catch(std::runtime_error&) / catch(OutcomeMinus&)). Dereferencing a null reference (lock/take of
 // nullptr) is a contract violation -> this exception.
 [[noreturn]] inline void trusted_cpp_error(const std::string& msg) {
-    throw trust::IntMinus(msg);
+    throw trust::OutcomeMinus(msg);
 }
 
 /**
@@ -93,7 +92,7 @@ class GuardBase {
 /**
  * Безопасное разыменование не-владеющего указателя: возвращает ССЫЛКУ НА ДАННЫЕ
  * (семантика std::reference_wrapper<T>::get() - доступ к данным через ссылку) БЕЗ UB на nullptr:
- * нулевой указатель - contract violation → бросается trust::IntMinus (как lock()/lock_const()
+ * нулевой указатель - contract violation → бросается trust::OutcomeMinus (как lock()/lock_const()
  * при истёкшей ссылке). Используется оператором `*` для unique/ptr (прямой доступ к данным).
  */
 template <typename T>
@@ -132,7 +131,7 @@ void attach_weak_this(const std::shared_ptr<V>& p);
  * ESCAPABLE observer borrowed reference over a `Shared` (refcounted) object (result of
  * Shared::borrow()/borrow_const()). Escapable/copyable; does NOT extend the object lifetime (it
  * holds a std::weak_ptr - an observer, not a strong owner). Once the last strong owner is gone the
- * reference expires (valid() == false, access() reports trust::IntMinus).
+ * reference expires (valid() == false, access() reports trust::OutcomeMinus).
  *
  * Access is provided ONLY through `auto g = ref.access();`, which locks the weak pointer into a
  * local Locker (a shared capture pinning the object for the duration of the access).
@@ -233,7 +232,7 @@ class Locker : public detail::GuardBase<V, ReadOnly, Locker<V, ReadOnly>> {
  *
  * Provides direct access (operator* / operator-> / get()) and guarded capture
  * (lock()/lock_const() -> Locker). lock()/lock_const() are a SHARED capture - they do NOT empty
- * the reference and do NOT transfer ownership; a null reference throws trust::IntMinus on any
+ * the reference and do NOT transfer ownership; a null reference throws trust::OutcomeMinus on any
  * dereference (contract: dereferencing nullptr is an error, never a silent fallback).
  */
 template <typename V>
@@ -455,7 +454,7 @@ class Shared {
 /**
  * Weak (non-owning) reference to a strong reference (Shared / AccessShared).
  * Does not extend the object lifetime; lock()/lock_const() return a Locker if the object is alive,
- * otherwise (expired) they throw trust::IntMinus. try_lock* return nullopt on expiry.
+ * otherwise (expired) they throw trust::OutcomeMinus. try_lock* return nullopt on expiry.
  * Works with any T exposing the reference-wrapper contract: ValueType, WeakType, SharedType,
  * get_shared(), static make_auto/make_auto_const.
  */
@@ -582,7 +581,7 @@ class Weak {
  * Self-reference mixin (K1 in types/type/REFType.md §8): lets an object hand out `Shared`/`Weak`
  * references to ITSELF. The unique type `V` must derive from `EnableSharedFromThis<V>`;
  * `Shared<V>` attaches the control block when it creates/adopts such an object. `shared_from_this()`
- * throws `trust::IntMinus` if the object is not currently unique by a `Shared` (or the reference
+ * throws `trust::OutcomeMinus` if the object is not currently unique by a `Shared` (or the reference
  * expired). Copying the object does NOT copy the internal weak reference (like
  * `std::enable_shared_from_this`).
  */
@@ -891,4 +890,3 @@ struct hash<trust::Unique<V, D>> {
 };
 } // namespace std
 
-#endif // TRUST_TRUSTED_CPP_HPP

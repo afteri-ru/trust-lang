@@ -314,10 +314,10 @@ TEST(Cfg, MatchHasSwitchTerminatorAndJoin) {
     auto ms = kinded<MatchStmt>(ParserToken::Kind::MatchingStmt);
     ms->m_value = value;
     MatchStmt::MatchCase c1;
-    c1.patterns.push_back(lit("1"));
+    c1.patterns.push_back(MatchStmt::MatchCasePattern{lit("1")});
     c1.body = block({caseBodyA});
     MatchStmt::MatchCase c2;
-    c2.patterns.push_back(lit("2"));
+    c2.patterns.push_back(MatchStmt::MatchCasePattern{lit("2")});
     c2.body = block({caseBodyB});
     ms->m_cases.push_back(std::move(c1));
     ms->m_cases.push_back(std::move(c2));

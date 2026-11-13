@@ -1,5 +1,4 @@
-#ifndef TRUST_SYNTAX_PARSER_H_
-#define TRUST_SYNTAX_PARSER_H_
+#pragma once
 
 #include <cstddef>
 #include <functional>
@@ -25,7 +24,6 @@ using AstNodePtr = std::shared_ptr<AstNodeBase>;
 #include "syntax/util/warning_pop.h"
 
 namespace trust {
-TermPtr ProcessMacro(Parser& parser, TermPtr& term);
 
 // Лимиты раскрытия макросов (защита от бесконечной рекурсии):
 // - kMacroNestingLimit   - максимальная ГЛУБИНА вложенности в одной цепочке раскрытий;
@@ -91,10 +89,6 @@ class Parser {
     // simply dumping them on the standard error output, we will pass
     // them to the driver using the following two member functions.
 
-    /** Error handling with associated line number. This can be modified to
-     * output the error e.g. to a dialog box. */
-    void error(const class location& l, const std::string& m);
-
     /** General error handling. This can be modified to output the error
      * e.g. to a dialog box. */
     void error(const std::string& m);
@@ -118,6 +112,79 @@ class Parser {
     std::function<void(const Term&)> on_token;
 
     TermPtr GetAst();
+
+    /// Привязка хвостового дока (`///<`/`##<`) к предыдущему оператору: объявление получает док в
+    /// `m_docs`, иначе док становится sibling-узлом после оператора. Док обязан начинаться на строке
+    /// документируемого оператора, иначе — диагностика `syntax::DiagId::TrailingDocLine`.
+    TermPtr attachTrailingDoc(TermPtr seq, TermPtr docs);
+
+    /// Раскрытие/регистрация макроса на границе оператора (действия грамматики).
+    TermPtr processMacro(TermPtr term);
+
+    /// Установить вид терма (единая точка смены TermID в действиях грамматики).
+    TermPtr setTermKind(TermPtr term, TermID kind);
+    /// Блок с телом: begin получает вид kind, sequence вкладывается в него (AppendBlock; пустая
+    /// последовательность -> block без тела). Нужен для { }, try_* и match-блоков.
+    TermPtr makeBlock(TermPtr begin, TermPtr sequence, TermID kind);
+
+    /// Тело класса/record/native-класса: голова получает вид CLASS и список членов.
+    /// classProps == nullptr — пустое тело `{ }`. Единая точка для class_def/class_type_def/native_class_fwd.
+    TermPtr makeClassBody(TermPtr head, TermPtr classProps);
+
+    /// Нормализованный маркер области имён (`name::`): текст = `<prefix> + "::"`, диапазон — до `::`.
+    TermPtr makeNamespaceMarker(TermPtr prefix, TermPtr namespaceToken);
+
+    /// Пустая SEQUENCE в диапазоне последней синтаксической ошибки (восстановление после ошибки).
+    TermPtr makeEmptySequenceAtLastError();
+
+    /// Хвостовой док + следующий оператор: док привязывается к предыдущему, оператор добавляется в sequence.
+    TermPtr appendTrailingDocStmt(TermPtr seq, TermPtr docs, TermPtr stmt);
+
+    /// Привязка ведущего дока (`doc_list expression`): объявление получает док в `m_docs`,
+    /// иначе возвращается bundle-sibling. Метод (не свободная функция): действия грамматики
+    /// вызывают его через driver.
+    TermPtr attachLeadingDoc(TermPtr docs, TermPtr stmt);
+    /// SEQUENCE из доков + опционального оператора (диапазон [первый док, stmt/последний док]).
+    TermPtr makeDocBundle(TermPtr docs, TermPtr stmt);
+    /// Создать `ASSIGN`-терм (`=`) с диапазоном [lhs.begin, rhs.end] и операндами.
+    TermPtr makeAssign(TermPtr lhs, TermPtr rhs);
+    /// Накопить объявление init-условия: prefix == nullptr — создать SEQUENCE-контейнер,
+    /// иначе добавить объявление в существующий. Диапазон — до разделителя `;`.
+    TermPtr makeCondPrefix(TermPtr prefix, TermPtr decl, TermPtr separator);
+    /// Собрать init-условие: объявления prefix (m_sequence) + финальное условие cond (m_left)
+    /// в один AST-only терм `INIT_COND`; конвертер распаковывает его в поля AST.
+    TermPtr makeCondSeq(TermPtr prefix, TermPtr cond);
+    /// Привязка trust-контрактов (trust_pre/trust_post/@{}), собранных trust_cond_seq, к терму-имени
+    /// объявления (m_sequence). conds == nullptr — контрактов нет.
+    void appendTrustConds(TermPtr name, TermPtr conds);
+    /// Набор типов из ОДНОГО головного члена, введённого связкой: `~~V` / `<~V` / `:V` (sign — токен
+    /// связки; nullptr — обычный `+`). Член = ARGUMENT{ m_left=связка, m_type=тип }.
+    TermPtr createTypeSet(TermPtr sign, TermPtr type);
+    /// Добавить члена набора типов (`+`/`-`/`~~`/`<~` тип): член = ARGUMENT{ m_left=знак, m_type=тип }.
+    TermPtr appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type);
+
+    /// Оператор match: `[value] OP { ... }`. `OP` — обычный оператор сравнения/проверки
+    /// (`==`, `===`, `~`, `~~`, `~~~`, см. utils/operator_spelling.hpp); иные глифы получают
+    /// явную диагностику (интерфейсный match ждёт метаданных рантайм-типа).
+    /// Возвращает MATCHING-терм: m_left=значение, m_right=тело; текст = глиф оператора.
+    TermPtr makeMatchOperator(TermPtr op, TermPtr value, TermPtr body, TermPtr attr);
+
+    /// Нормализовать синтаксический маркер `?` (`marker` — терм токена OPTIONAL) в builtin-атрибут
+    /// `optional` на терме объявления. Диапазон атрибута — диапазон `?` (диагностика/фикс-ит).
+    void appendOptionalMarker(TermPtr term, const TermPtr& marker);
+
+    /// Dot-сигил `.name` (TermID::DOTNAME) → обычное имя: текст БЕЗ ведущей точки, диапазон без
+    /// точки (диагностики по имени указывают на имя, а не на сигил). ЕДИНСТВЕННАЯ точка снятия
+    /// сигила при построении метки/поля; для объявления члена класса сигил СОХРАНЯЕТСЯ (он — маркер
+    /// экземплярного члена), поэтому там терм не нормализуется.
+    TermPtr dotNameAsName(const TermPtr& dotName);
+
+    /// Перенести атрибуты `src` в начало списка атрибутов `dst` (единая точка prefix-merge).
+    void mergeAttrs(TermPtr dst, const TermPtr& src);
+
+    /// Пометить терм корнем типа (`TYPE`), не перезаписывая вид операторного корня
+    /// (`&`, `*`, набор типов).
+    void markTypeRoot(TermPtr term);
 
     /// Диапазон последней синтаксической ошибки. Используется правилами восстановления
     /// грамматики, чтобы представить пропущенный фрагмент пустым SEQUENCE-термом с корректным
@@ -190,6 +257,19 @@ class Parser {
     /// чтобы не спамить ошибкой на каждом раскрытии. Сбрасывается на границе оператора.
     bool m_macro_recursion_reported = false;
 
+    /// Защита `%`-имени от макроподстановки: `%name` — префиксный сигил нативной привязки, а не
+    /// NAME-операнд. `%` также является бинарным оператором остатка от целочисленного деления
+    /// (`a % b`), поэтому слитный токен
+    /// невозможен (сломал бы `a%b`); защита — по истории выданных токенов: NAME после `%`
+    /// не раскрывается, если `%` стоит в ПРЕФИКСНОЙ позиции, и далее вся цепочка `%a::b` защищена.
+    TermID m_prev_emitted = TermID::END;
+    TermID m_prev_prev_emitted = TermID::END;
+    bool m_native_name_protected = false;
+
+    /// true — текущий NAME защищён от макроподстановки (префикс `%` или продолжение `%a::b`);
+    /// метод включает/продолжает режим защиты. Вызывается макропроцессором ДО поиска макроса.
+    bool consumeMacroProtection(const TermPtr& term);
+
     parser::token_type GetNextToken(TermPtr* yylval);
     //        TermPtr MacroEval(const TermPtr &term);
 
@@ -227,8 +307,7 @@ class Parser {
 
     template <class Ctx>
         requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
-    static size_t ParseTerm(TermPtr& term, const SequenceType& buffer, Ctx& ctx, const size_t skip = 0, bool pragma_enable = true,
-                            bool macro_expand = true) {
+    static size_t ParseTerm(TermPtr& term, const SequenceType& buffer, Ctx& ctx, const size_t skip = 0, bool pragma_enable = true, bool macro_expand = true) {
         return ParseTerm(term, buffer, trust::makeParserServices(ctx), skip, pragma_enable, macro_expand);
     }
     template <class Ctx>
@@ -259,8 +338,20 @@ class Parser {
     /// Состояние восстановления после синтаксических ошибок (сбрасывается на каждый разбор).
     /// Диапазон одновременно служит ключом дедупликации подряд идущих одинаковых ошибок.
     std::optional<MapperRange> m_lastSyntaxErrorRange;
+
+    /// Терм — объявление (для привязки ведущего/хвостового дока к самому терму).
+    static bool isDeclTerm(const Term& t);
+    /// Распаковка doc_list (док + его m_sequence) с сохранением порядка.
+    static std::vector<TermPtr> flattenDocs(TermPtr docs);
+
+    /// Диагностика незакрытого макроопределения на границе оператора (состояние лексера
+    /// сбрасывает вызывающий: m_macro_del/m_macro_count/m_inMacroSeq/m_macro_body).
+    void reportIncompleteMacro(const TermPtr& term);
+    /// Конвертация финальной '}' try-блока в TRY_*_END по стеку m_pendingTryClose (см. GetNextToken).
+    void applyTryCloseConversion(TermPtr& current);
+    /// Вывод раскрытых токенов макроопределения в postlex-поток (формат emit-лексем).
+    void emitPostLex(const TermPtr& current);
 };
 
 } // namespace trust
 
-#endif // TRUST_SYNTAX_PARSER_H_

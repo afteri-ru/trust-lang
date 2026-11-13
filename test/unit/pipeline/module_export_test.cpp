@@ -178,7 +178,7 @@ class ModuleExportIntegrationTest : public ::testing::Test {
     }
 
     std::vector<AstNodePtr> collect(const char* src, const char* masks) {
-        MapperFile modSrc = m_ctx->source().add_source("\\mod", src);
+        MapperFile modSrc = m_ctx->source().addSource("\\mod", src);
         ModuleIndex idx = m_loader->parseSourceModule("\\mod", modSrc);
         return filterExportEntries(scanModuleBody(m_loader->bodyAst(idx)).entries, utils::ImportMasks::parse(masks));
     }
@@ -208,7 +208,7 @@ TEST_F(ModuleExportIntegrationTest, FilterWildcard) {
 }
 
 TEST_F(ModuleExportIntegrationTest, FilterEntriesWithParsedMasks) {
-    MapperFile modSrc = m_ctx->source().add_source("\\mod", "x:Int32 := 1;\nfunc():Int32 := { 1 };\n");
+    MapperFile modSrc = m_ctx->source().addSource("\\mod", "x:Int32 := 1;\nfunc():Int32 := { 1 };\n");
     const ModuleIndex idx = m_loader->parseSourceModule("\\mod", modSrc);
     const auto entries = scanModuleBody(m_loader->bodyAst(idx)).entries;
     std::vector<std::string> unmatched;

@@ -41,7 +41,7 @@ struct CachedSource {
 /// Реестр открытых документов и их кэшей + жизненный цикл (didOpen/Change/Close, debounce).
 class DocumentManager {
   public:
-    using TranspileFn = std::function<std::string(const std::string& trustFilePath, const std::string& code)>;
+    using TranspileFn = std::function<std::optional<std::string>(const std::string& trustFilePath, const std::string& code)>;
     using PublishFn = std::function<void(const std::string& uri)>;
     using LogFn = std::function<void(const std::string& msg)>;
 
@@ -51,13 +51,18 @@ class DocumentManager {
         log_ = std::move(log);
     }
 
-    std::unordered_map<std::string, CachedSource>& sourceCache() { return sourceCache_; }
+    /// Единственная точка записи кэшей (R1): кэши принадлежат DocumentManager, сервисы не мутируют их
+    /// напрямую. Чтение — const-аксессоры ниже.
+    void putSource(std::string trustFilePath, CachedSource source);
+    void putReverseMapping(std::string generatedFilePath, std::string trustFilePath);
+    /// Убрать обратные маппинги документа перед публикацией нового прогона: артефакты прежнего прогона
+    /// (например, заголовок удалённого модуля) не должны оставаться адресуемыми.
+    void clearReverseMappingsFor(const std::string& trustFilePath);
+    void clearAll();
+
     const std::unordered_map<std::string, CachedSource>& sourceCache() const { return sourceCache_; }
-    std::unordered_map<std::string, std::string>& cppToTrustCache() { return cppToTrustCache_; }
     const std::unordered_map<std::string, std::string>& cppToTrustCache() const { return cppToTrustCache_; }
-    std::unordered_map<std::string, std::string>& openDocuments() { return openDocuments_; }
     const std::unordered_map<std::string, std::string>& openDocuments() const { return openDocuments_; }
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point>& pendingTranspile() { return pendingTranspile_; }
 
     void didOpen(const nlohmann::json& req);
     void didClose(const nlohmann::json& req);
@@ -65,7 +70,11 @@ class DocumentManager {
     void flushDocument(const std::string& filePath);
     void flushPendingTranspile();
     /// Применяет contentChanges (Incremental/Full) к буферу; возвращает актуальный текст.
-    std::string applyContentChanges(const std::string& filePath, const nlohmann::json& contentChanges);
+    /// `nullopt` — текста нет (документ не открыт и файл не читается): правки НЕ применяются к
+    /// пустой строке, иначе пустой буфер подменил бы входные данные (fail-closed).
+    /// Диапазон правки вне порядка (end < start) — осознанная толерантность LSP: диапазон
+    /// клампится к началу (как у clangd), потому что клиент — не доверенный источник инварианта.
+    std::optional<std::string> applyContentChanges(const std::string& filePath, const nlohmann::json& contentChanges);
 
     // Читатель и FileIdx из кеша по пути (для hover/definition/documentLink/completion).
     struct CachedReader {

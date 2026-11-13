@@ -6,7 +6,9 @@
 
 #include <gtest/gtest.h>
 
+#include <array>
 #include <cstddef>
+#include <string_view>
 
 namespace trust {
 namespace {
@@ -42,6 +44,12 @@ TEST(FlagValues, SizeRejectsInvalidWithoutFallback) {
     out = 7;
     EXPECT_FALSE(parseSizeValue("abc", out));
     EXPECT_EQ(out, 7u);
+}
+
+TEST(FlagValues, JoinFlagValuesRendersTheEnumerationOnce) {
+    constexpr std::array<std::string_view, 3> levels{"concrete", "variant", "any"};
+    EXPECT_EQ(joinFlagValues(levels), "concrete|variant|any");
+    EXPECT_EQ(joinFlagValues({}), "");
 }
 
 } // namespace

@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: type 'Nope' not found
+
+# Неразрешённое имя в ГРАНИЦЕ параметра — ошибка, а не тихий пропуск ограничения.
+<T:Nope> f(x: T): T := { @return x; };
+@main() := { @return 0; }

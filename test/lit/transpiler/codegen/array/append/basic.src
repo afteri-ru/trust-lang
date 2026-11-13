@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Проверка codegen оператора `[]=` (APPEND): правило `X []= v` = `X.push_back(v)`.
-# Словарь (безымянный append → push_back("", TypedValue{...})) и строки (append).
+# Словарь (безымянный append → push_back("", Any{...})) и строки (append).
 
 \std();
 @main() := {

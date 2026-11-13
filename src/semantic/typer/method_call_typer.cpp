@@ -54,7 +54,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         // Тип объекта неизвестен (напр. Any) - сигнатуру метода получить нельзя; многоточие не может
         // быть раскрыто (кодогенерация не должна получить нераскрытое многоточие).
         if (einfo.form != EllipsisForm::None) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "аргументы вызова: число параметров вызываемого метода неизвестно");
+            m_actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of parameters of the called method is unknown");
             discardEllipsisElements(*call.m_args, false);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
@@ -67,7 +67,21 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     // Тип объекта сохраняем в lhsType (для кодгена: нативное имя метода через findMethodInfo и
     // const_cast<const T&>). Кодген не может восстановить его сам (скоуп-стек сброшен к глобальному).
     n.lhsType = QualType::fromTypeId(objType);
-    const auto methodInfo = reg.read().methods().findMethodInfo(objType, mname);
+    // Члены типового параметра ищутся от имени ГРАНИЦЫ (`<T:Base> x.v()`): статический тип значения
+    // остаётся параметром (кодоген эмитит `x.v()`), поиск — по головному типу одно-веточной границы.
+    if (isUnionBoundParam(reg.read(), objType)) {
+        // Объединение веток: единственного источника членов нет (и в C++ его не выразить).
+        m_actx.ctx().diag().report(Severity::Error, n.range(),
+                                   "cannot access members through a union bound of type parameter '{}'; a single bound branch is required",
+                                   std::string(reg.read().printer().typeNameOf(objType)));
+        if (call.m_args) {
+            discardEllipsisElements(*call.m_args, false);
+        }
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return;
+    }
+    const TypeId memberView = boundViewOf(reg.read(), objType);
+    const auto methodInfo = reg.read().methods().findMethodInfo(memberView, mname);
     if (!methodInfo) {
         const std::string tname = std::string(reg.read().printer().typeNameOf(objType));
         m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no method '{}'", tname, mname);
@@ -93,7 +107,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         EXPECT(tmplMethods.has_value() && tmplMethods->entries.size() == methodInfo->entries.size() &&
                "method set of a record template instance must be declared on its template");
     }
-    const std::vector<TypeId> sigs = effectiveMethodSignatures(reg, objType, *methodInfo);
+    const std::vector<TypeId> sigs = effectiveMethodSignatures(reg, memberView, *methodInfo);
     if (reg.read().store().isNativeTemplateType(objType) && std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
         m_actx.ctx().diag().report(Severity::Error, n.range(),
                                    "method '{}' of native template '{}' cannot be instantiated: multiple type parameters are not supported", mname,
@@ -146,11 +160,6 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         // bound-аргументы и суффикс - ПО ИНДЕКСУ кандидата (два объявления могут делить TypeId).
         EXPECT(r.chosenIndex < boundArgs.size() && "method call: chosen candidate index is out of range");
         call.boundArgs = boundArgumentNodes(boundArgs[r.chosenIndex]);
-        if (reg.read().store().isRecordType(reg.read().store().desugaredTypeId(objType)) && !op::isOperatorFunctionName(mname)) {
-            // C++-имя метода - identity-суффикс ЕГО объявления (у инстанса шаблона suffixes
-            // совпадают с шаблоном, поэтому совпадают с эмитированным именем члена).
-            n.resolvedMethodSuffix = methodCppSuffix(*methodInfo, r.chosenIndex, m_actx.ctx().declCppFacts());
-        }
         bindingDone = true;
     }
     if (!bindingDone) {
@@ -158,9 +167,6 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
             // Многоточие: сигнатура известна до материализации аргументов (позиции не разрешаются
             // по типам). Проверка типов выполняется после разворота списка (ниже).
             funcType = sigs.front();
-            if (reg.read().store().isRecordType(reg.read().store().desugaredTypeId(objType)) && !op::isOperatorFunctionName(mname)) {
-                n.resolvedMethodSuffix = methodCppSuffix(*methodInfo, 0, m_actx.ctx().declCppFacts());
-            }
         } else {
             if (hasEllipsis) {
                 m_actx.ctx().diag().report(Severity::Error, call.range(), "method '{}' of type '{}' is overloaded; ellipsis in arguments is not supported",
@@ -170,22 +176,41 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
                 return;
             }
             const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
-            const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(),
-                                                             std::format("method '{}' of type '{}'", mname, reg.read().printer().typeNameOf(objType)));
-            const TypeId chosen = r.chosen;
-            if (chosen == INVALID_TYPE_ID) {
-                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
-                return;
+            const std::string what = std::format("method '{}' of type '{}'", mname, reg.read().printer().typeNameOf(objType));
+            // Метод с типовыми параметрами (в т.ч. СКРЫТЫМ параметром набора-параметра):
+            // резолвим с УНИФИКАЦИЕЙ типовых параметров (как свободные generic-функции) — иначе
+            // скрытый параметр набора не выводится и вызов не разрешается. Остальные методы —
+            // прежнее позиционное разрешение.
+            bool methodIsGeneric = false;
+            for (const TypeId sig : sigs) {
+                std::vector<TypeId> params;
+                collectTemplateParams(reg.read(), sig, params);
+                if (!params.empty()) {
+                    methodIsGeneric = true;
+                    break;
+                }
             }
-            funcType = chosen;
-            // C++-имя пользовательского Record-метода - identity-суффикс объявления, безусловно
-            // (не зависит от перегруженности имени в скоупе). Нативные имена фиксированы внешней
-            // библиотекой - суффикс не добавляется; операторы - `operator<sym>`.
-            if (reg.read().store().isRecordType(reg.read().store().desugaredTypeId(objType)) && !op::isOperatorFunctionName(mname)) {
-                n.resolvedMethodSuffix = methodCppSuffix(*methodInfo, r.chosenIndex, m_actx.ctx().declCppFacts());
+            if (methodIsGeneric) {
+                const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what);
+                if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
+                }
+                funcType = r.effectiveSig;
+            } else {
+                const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(), what);
+                if (r.chosen == INVALID_TYPE_ID) {
+                    m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                    return;
+                }
+                funcType = r.chosen;
             }
         }
     }
+
+    // ЭФФЕКТИВНАЯ сигнатура вызова — владелец материализации `CallExpr::argCasts` (как у свободных
+    // вызовов): без неё кодоген не получит цели приведений аргументов.
+    call.resolvedSignature = funcType;
 
     const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(funcType);
     EXPECT(fd && "handleMethodCall: method signature is not a function type");
@@ -193,7 +218,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     if (einfo.form != EllipsisForm::None) {
         // ЕДИНЫЙ примитив (как у вызовов функций): структурные правила + capacity/типы +
         // МАТЕРИАЛИЗАЦИЯ списка аргументов (кодоген многоточия не видит).
-        if (!validateEllipsis(einfo, call, m_actx, "аргументы вызова")) {
+        if (!validateEllipsis(einfo, call, m_actx, "call arguments")) {
             discardEllipsisElements(*call.m_args, false);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;

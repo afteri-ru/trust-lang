@@ -2,7 +2,7 @@
 
 # Деструктуризация-присваивание в существующие переменные (`=`, цели НЕ объявляются).
 # Сгруппированы сценарии (были destructure_assign_dict / destructure_assign_tuple + новый skip):
-#  - `a, b = ... d` - spread-словарь: any_cast<int64_t> (тип цели из её объявления Int64);
+#  - `a, b = ... d` - spread-словарь: getAs<int64_t> по ветке носителя (тип цели из её объявления Int64);
 #  - `c, e = t` - кортеж: std::get<N> без объявления;
 #  - `f, _, h = ... g` - присваивание с пропуском `_` (элемент потребляется pop_front, цель не связывается).
 
@@ -26,8 +26,8 @@
 # CHECK-NEXT: int64_t b = 0;
 # CHECK-NEXT: trust::Dict __trust_dst_0 = d;
 # CHECK-NEXT: if (__trust_dst_0.size() < 2) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: a = std::any_cast<int64_t>(__trust_dst_0.pop_front());
-# CHECK-NEXT: b = std::any_cast<int64_t>(__trust_dst_0.pop_front());
+# CHECK-NEXT: a = (__trust_dst_0.pop_front()).getAs<int64_t>();
+# CHECK-NEXT: b = (__trust_dst_0.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: std::tuple<int8_t, int8_t> t = std::make_tuple(30, 40);
 # CHECK-NEXT: int64_t c = 0;
 # CHECK-NEXT: int64_t e = 0;
@@ -38,6 +38,6 @@
 # CHECK-NEXT: int64_t h = 0;
 # CHECK-NEXT: trust::Dict __trust_dst_1 = g;
 # CHECK-NEXT: if (__trust_dst_1.size() < 3) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: f = std::any_cast<int64_t>(__trust_dst_1.pop_front());
+# CHECK-NEXT: f = (__trust_dst_1.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: __trust_dst_1.pop_front();
-# CHECK-NEXT: h = std::any_cast<int64_t>(__trust_dst_1.pop_front());
+# CHECK-NEXT: h = (__trust_dst_1.pop_front()).getAs<int64_t>();

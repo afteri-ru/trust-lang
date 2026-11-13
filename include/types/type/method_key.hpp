@@ -7,6 +7,7 @@
 // Строковое представление (`%count^`, `ns::Class::st`) разбирается ОДИН раз на границе.
 
 #include "utils/error.hpp"
+#include "utils/strings.hpp"
 
 #include <string>
 #include <string_view>
@@ -22,14 +23,10 @@ struct MethodKey {
 /// Разбор trust-spelling члена: хвостовой `^` (const), `::` (static). `%` в имени метода
 /// недопустим: нативное имя задаётся только биндингом/записью (`MethodInfo::isNative`).
 [[nodiscard]] inline MethodKey methodKeyFromSpelling(std::string_view spelling) {
-    EXPECT(spelling.find('%') == std::string_view::npos &&
-           "method name is trust-only: '%' marks a native binding, not an identifier");
+    EXPECT(spelling.find('%') == std::string_view::npos && "method name is trust-only: '%' marks a native binding, not an identifier");
     MethodKey key;
-    if (!spelling.empty() && spelling.back() == '^') {
-        key.isConst = true;
-        spelling.remove_suffix(1);
-    }
-    key.name.assign(spelling);
+    key.isConst = utils::isConstName(spelling);
+    key.name.assign(utils::bareName(spelling));
     key.isStatic = key.name.find("::") != std::string::npos;
     return key;
 }

@@ -6,14 +6,14 @@
 f(x:Int32):Int32 := {
     @return x;
 };
-# CHECK: int32_t f_P10N5_3AInt32_(int32_t x) {
+# CHECK: int32_t f(int32_t x) {
 # CHECK-NEXT:     return x;
 # CHECK-NEXT: }
 
 g():Void := {
     @return;
 };
-# CHECK: void g_P0_() {
+# CHECK: void g() {
 # CHECK-NEXT:     return;
 # CHECK-NEXT: }
 
@@ -28,7 +28,7 @@ h():Void := {
         };
     };
 };
-# CHECK: void h_P0_() {
+# CHECK: void h() {
 # CHECK-NEXT:     {
 # CHECK-NEXT:         int32_t z = 0;
 # CHECK-NEXT:         outer_continue:;

@@ -46,4 +46,12 @@ class DeclId {
     return h;
 }
 
+/// Коллизия владельца `DeclId`: ДВА РАЗНЫХ логических имени дают один 32-битный `ownerHash`.
+/// Такая пара адресует один и тот же ключ в целевых хранилищах (`DeclCppFacts`) — молчаливое
+/// слияние фактов двух модулей, поэтому вызывающий обязан превратить это в ICE (диагностика
+/// с обоими именами). Одинаковые имена коллизией не являются.
+[[nodiscard]] inline bool declarationOwnerHashCollision(std::string_view a, std::string_view b) noexcept {
+    return a != b && declarationOwnerHash(a) == declarationOwnerHash(b);
+}
+
 } // namespace trust

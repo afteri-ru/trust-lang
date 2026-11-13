@@ -1,5 +1,4 @@
-#ifndef TRUST_UTILS_URI_HPP
-#define TRUST_UTILS_URI_HPP
+#pragma once
 
 #include <cstdlib>
 #include <filesystem>
@@ -79,4 +78,3 @@ inline std::string resolvePath(const std::string& path, const std::string& proje
 
 } // namespace trust::utils
 
-#endif // TRUST_UTILS_URI_HPP

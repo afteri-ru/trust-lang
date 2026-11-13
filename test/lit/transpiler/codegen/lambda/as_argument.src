@@ -7,5 +7,5 @@ sink(v) := { @return 0; };
 @main() := {
     sink([](x : Int32) : Int32 { @return x; });
 }
-# CHECK: sink{{_[A-Za-z0-9_]+}}([](int32_t x) -> int32_t {
+# CHECK: sink([](int32_t x) -> int32_t {
 # CHECK: return

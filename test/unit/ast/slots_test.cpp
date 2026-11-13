@@ -148,37 +148,44 @@ TEST(AstSlots, JumpStmtTraversesTempThenValue) {
 
 // -- Управляющие конструкции --------------------------------------------------------------
 
-TEST(AstSlots, IfStmtTraversesCondBodyElseThenElseifs) {
+TEST(AstSlots, IfStmtTraversesInitCondBodyElse) {
     auto node = std::make_shared<IfStmt>();
     node->setKind(K::IfStmt);
+    node->m_init = {std::make_shared<VarDecl>("a", nullptr, lit("1"))};
     node->m_cond = ident("c");
     node->m_body = lit("1");
-    node->m_else = lit("2");
-    node->m_elseifs.push_back({ident("c2"), lit("3")});
-    EXPECT_EQ(childKinds(*node), "Ident,IntLiteral,IntLiteral,Ident,IntLiteral");
+    auto nested = std::make_shared<IfStmt>();
+    nested->setKind(K::IfStmt);
+    nested->m_cond = ident("c2");
+    nested->m_body = lit("2");
+    node->m_else = nested;
+    // Собственные (init) строки идут ДО базовых (cond/body/else): порядок объявлений.
+    EXPECT_EQ(childKinds(*node), "VarDecl,Ident,IntLiteral,IfStmt");
 }
 
-TEST(AstSlots, WhileStmtTraversesCondBodyElseThenElseFlag) {
+TEST(AstSlots, WhileStmtTraversesInitThenElseFlagCondBodyElse) {
     auto node = std::make_shared<WhileStmt>();
     node->setKind(K::WhileStmt);
+    node->m_init = {std::make_shared<VarDecl>("a", nullptr, lit("1"))};
     node->m_cond = ident("c");
     node->m_body = lit("1");
     node->m_else = lit("2");
     node->m_elseFlag = std::make_shared<VarDecl>("_w0", typeName("Bool"), lit("0"));
-    EXPECT_EQ(childKinds(*node), "Ident,IntLiteral,IntLiteral,VarDecl");
+    EXPECT_EQ(childKinds(*node), "VarDecl,VarDecl,Ident,IntLiteral,IntLiteral");
 }
 
-TEST(AstSlots, MatchStmtTraversesTempValueCasesDefault) {
+TEST(AstSlots, MatchStmtTraversesInitTempValueCasesDefault) {
     auto node = std::make_shared<MatchStmt>();
     node->setKind(K::MatchingStmt);
+    node->m_init = {std::make_shared<VarDecl>("a", nullptr, lit("1"))};
     node->m_tempDecl = std::make_shared<VarDecl>("_match0", typeName("Int32"), lit());
     node->m_value = ident("_match0");
     MatchStmt::MatchCase match_case;
-    match_case.patterns = {lit("1"), lit("2")};
+    match_case.patterns = {MatchStmt::MatchCasePattern{lit("1")}, MatchStmt::MatchCasePattern{lit("2")}};
     match_case.body = lit("3");
     node->m_cases.push_back(std::move(match_case));
     node->m_default = lit("4");
-    EXPECT_EQ(childKinds(*node), "VarDecl,Ident,IntLiteral,IntLiteral,IntLiteral,IntLiteral");
+    EXPECT_EQ(childKinds(*node), "VarDecl,VarDecl,Ident,IntLiteral,IntLiteral,IntLiteral,IntLiteral");
 }
 
 TEST(AstSlots, WithStmtTraversesLockPairsBodyElse) {
@@ -203,7 +210,7 @@ TEST(AstSlots, TryCatchTraversesBodyCatchesElse) {
 TEST(AstSlots, CatchBlockTraversesBodyOnly) {
     auto node = std::make_shared<CatchBlock>(K::CatchBlock);
     node->m_body = {lit()};
-    node->m_binding = std::make_shared<VarDecl>("e", typeName("IntAny"), nullptr);
+    node->m_binding = std::make_shared<VarDecl>("e", typeName("OutcomeAny"), nullptr);
     EXPECT_EQ(childKinds(*node), "IntLiteral");
 }
 
@@ -214,18 +221,13 @@ TEST(AstSlots, SemicolonStmtTraversesExpr) {
     EXPECT_EQ(childKinds(*node), "IntLiteral");
 }
 
-TEST(AstSlots, LastResultCaptureTraversesTempSourceSink) {
-    auto node = std::make_shared<LastResultCapture>(lit("1"), lit("2"), lit("3"));
-    EXPECT_EQ(childKinds(*node), "IntLiteral,IntLiteral,IntLiteral");
-}
-
 TEST(AstSlots, TrustContractExprIsNotTraversed) {
     auto node = std::make_shared<TrustContract>(K::TrustContract, lit());
     EXPECT_EQ(childKinds(*node), "");
 }
 
 TEST(AstSlots, TrustElemArgsAreNotTraversed) {
-    auto node = std::make_shared<TrustElem>(K::TrustElem, Z3TermKind::Old, std::vector<AstNodePtr>{ident("x")});
+    auto node = std::make_shared<TrustElem>(K::TrustElem, ContractTermKind::Old, std::vector<AstNodePtr>{ident("x")});
     EXPECT_EQ(childKinds(*node), "");
 }
 
@@ -238,6 +240,14 @@ TEST(AstSlots, TrustContractsAttachedToAnyNodeAreNotTraversed) {
     auto node = std::make_shared<VarDecl>("x", typeName("Int32"), lit());
     node->m_trust.push_back(std::make_shared<TrustContract>(K::TrustContract, ident("x")));
     EXPECT_EQ(childKinds(*node), "TypeName,IntLiteral");
+}
+
+TEST(AstSlots, TrustContractsDumpWithSingleLabel) {
+    auto node = std::make_shared<VarDecl>("x", typeName("Int32"), lit());
+    node->m_trust.push_back(std::make_shared<TrustContract>(K::TrustContract, ident("x")));
+    const std::string dumped = node->dump();
+    EXPECT_NE(dumped.find("trust: "), std::string::npos);
+    EXPECT_EQ(dumped.find("trust: "), dumped.rfind("trust: ")); // ровно одна запись на контракт
 }
 
 TEST(AstSlots, ModuleNodePartsBodyIsNotTraversed) {
@@ -270,7 +280,7 @@ TEST(AstSlots, CloneCopiesSlotsHiddenFromTraversal) {
     auto literal = std::make_shared<Literal>(K::IntLiteral, std::string("7"));
     literal->typeAnnotation = typeName("Int16");
 
-    auto elem = std::make_shared<TrustElem>(K::TrustElem, Z3TermKind::Old, std::vector<AstNodePtr>{ident("v")});
+    auto elem = std::make_shared<TrustElem>(K::TrustElem, ContractTermKind::Old, std::vector<AstNodePtr>{ident("v")});
     auto error = std::make_shared<ErrorExpr>(lit());
     auto contract = std::make_shared<TrustContract>(K::TrustContract, ident("v"));
 

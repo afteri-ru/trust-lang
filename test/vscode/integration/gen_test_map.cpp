@@ -29,13 +29,13 @@ int main(int argc, char* argv[]) {
     // Создаём Context и заполняем маппинги
     trust::Context ctx;
 
-    // Читаем trust-файл, чтобы получить source content для loc_from_line
+    // Читаем trust-файл, чтобы получить source content для locFromLine
     std::ifstream trustIn(trustFile);
     std::string trustContent((std::istreambuf_iterator<char>(trustIn)), std::istreambuf_iterator<char>());
     trustIn.close();
 
-    auto trustIdx = ctx.source().add_source(trustFile, trustContent, true);
-    auto cppIdx = ctx.source().add_output(cppFile, true);
+    auto trustIdx = ctx.source().addSource(trustFile, trustContent, true);
+    auto cppIdx = ctx.source().addOutput(cppFile, true);
 
     // Маппинг trust lines → cpp lines
     // trust:  fn main() -> int              → cpp:  #include <iostream>
@@ -43,8 +43,8 @@ int main(int argc, char* argv[]) {
     // trust:    let y: int = x + 1          → cpp:      int x = 42;
     // trust:    return y                    → cpp:      int y = x + 1;
     auto addMapping = [&](int trustLine, int cppLine) {
-        auto tLoc = ctx.source().loc_from_line(trustIdx, trustLine);
-        auto tLocEnd = ctx.source().loc_from_line(trustIdx, trustLine + 1);
+        auto tLoc = ctx.source().locFromLine(trustIdx, trustLine);
+        auto tLocEnd = ctx.source().locFromLine(trustIdx, trustLine + 1);
         auto tRange = ctx.source().makeRange(tLoc, tLocEnd);
 
         auto cLoc = ctx.source().makeLoc(cppIdx, cppLine);

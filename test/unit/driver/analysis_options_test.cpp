@@ -139,11 +139,21 @@ TEST(AnalysisOptions, InvalidSolverModeValueReturnsError) {
 
 TEST(AnalysisOptions, UnknownWOptionReturnsError) {
     Context ctx;
-    // Неизвестная -W-опция: Options::parse_argv бросает invalid_argument -> перехватывается.
+    // Неизвестная -W-опция: Options::parseArgv бросает invalid_argument -> перехватывается.
     const std::string err = applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"-Wbogus-warning"});
     EXPECT_FALSE(err.empty());
     EXPECT_NE(err.find("bogus-warning"), std::string::npos);
 }
 
 } // namespace
+// Список имён стек-чека: имя эмитится в C++ дословно (определение может быть в другой TU, R53),
+// поэтому валидатор опции обязан проверить ФОРМУ (квалифицированный идентификатор-путь).
+TEST(AnalysisOptions, StackCheckFunctionsRejectsNonIdentifierSpelling) {
+    Context ctx;
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=ns::f"}).empty());
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f1,f2"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f);x("}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=ns::f;g"}).empty());
+}
+
 } // namespace trust

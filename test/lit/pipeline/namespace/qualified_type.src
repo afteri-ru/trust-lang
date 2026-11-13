@@ -10,10 +10,10 @@ ns:: {
 };
 
 take(p:ns::Point):Int32 := { @return p.x; };
-# CHECK: int32_t take{{_[A-Za-z0-9_]+}}(ns::Point p)
+# CHECK: int32_t take(ns::Point p)
 
 widen(x:ns::MyInt):Int32 := { @return x; };
-# CHECK: int32_t widen{{_[A-Za-z0-9_]+}}(ns::MyInt x)
+# CHECK: int32_t widen(ns::MyInt x)
 
 @main():Int32 := {
     p:ns::Point := ns::Point(1);

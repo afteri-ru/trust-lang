@@ -10,8 +10,8 @@ methods of all parents. Unlike a dictionary, the set of fields of a class is det
 and can only be extended relative to the parent types.
 
 **Status:** the basic `:Struct` (strictly POD) and `:Class` (inheritance) are implemented, generated in C++ as
-`struct`; full-fledged OOP (virtual methods/override, constructors/destructors, static members)
-is not implemented in the current version. Of the "object-oriented" types, the enumerations
+`struct`; virtual methods `@[virtual]`/`@[override]`, user constructors and destructors are implemented.
+Static members at the language level and template operators are in the backlog. Of the "object-oriented" types, the enumerations
 `:Enum`, the variants `:Variant` and the tuples `:Tuple` are also implemented (see [Dictionaries and sets](dicts/)), as well as
 the forward declaration of native C++ classes (`String ::= %std::string { ... };` — see
 [Native types](native/)) and user **template classes** (`<T> :Box ::= :Class{...}` — see
@@ -33,7 +33,10 @@ Both types are generated as a C++ `struct` (members are public by default); `:St
 methods and fields is set by **standalone markers** in the class body (see
 [Member access](#member-visibility)). A leading `_`/`__` in a member NAME stays a naming
 convention (it affects autocompletion) and no longer restricts access. A bare member name (`obj.field`,
-`obj.method()`) is transferred into a direct access to the `struct` member.
+`obj.method()`) is transferred into a direct access to the `struct` member. An instance member can be
+declared with a leading dot sigil (`.field:Int32 := 0;`, `.method():T := ...;`): the dot is an instance-member
+marker and protects the name from macro substitution. Field access requires an explicit object (`c.field`);
+`.field` without an object is an error (access to the "current object" is not implemented).
 
 ### Inheritance access {#inheritance-access}
 
@@ -133,31 +136,38 @@ For **`:Struct`** (strictly POD) a default field value is **forbidden** by the a
 triviality): the field is declared as `field:Type := _;`. For **`:Class`** the field value is not checked —
 both `:= <value>` (emitted as a C++ default member initializer) and `:= _` (without an initializer) are allowed.
 
-Virtual methods (`@[virtual]`) and overriding (`@[override]`) are **not implemented** in the current version —
-their use leads to an explicit compilation error (rather than silent ignoring).
+Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual]` marks a
+virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override]` overrides a
+virtual method of a base class (matching name and signature are checked).
+
+A **constructor** is a method named after the class itself (`Res(i:Int32) := { id = i; };`), a **destructor**
+is `~Name()` (`~Res() := { ... };`); both translate to a C++ constructor/destructor and are called
+automatically (structural construction `Res(args)` and destruction on scope exit). Static members are not
+implemented yet.
 
 ## Operator overloading {#operators}
 
-An operator is declared as an **ordinary function with a system name** (`__eq__`, `__ne__`, `__lt__`,
-`__gt__`, `__le__`, `__ge__`, `__call__`, `__getitem__`, `__deref__`, `__inc__`, `__dec__`): in a class
-body — as a method, at file top level — as a free function. The body and signature are like those of an
-ordinary method.
+An operator is declared with a **system name** — the literal `` `==` ``, `` `[]` ``, `` `()` `` or its
+dunder equivalent `__eq__`, `__getitem__`, `__call__`. There are no direct symbols in the grammar:
+use the literal for conflicting forms (`` `[]` ``, `` `()` ``, `` `++` ``, `` `--` ``, `` `*` ``) and
+the dunder equivalent for free operators. In a class body — as a method; at file top level — as a
+free function.
 
 ```python
 Point ::= :Class{
     x: Int32 := _;
-    __eq__(o: Point): Bool := { ... };       # member → C++ operator==
-    __call__(i: Int32): Int32 := { ... };    # operator()  (member only)
-    __getitem__(i: Int32): Int32 := { ... }; # operator[]  (member only)
+    `==`(o: Point): Bool := { ... };          # member → C++ operator==
+    `()`(i: Int32): Int32 := { ... };         # operator()  (member only)
+    `[]`(i: Int32): Int32 := { ... };         # operator[]  (member only)
 };
 
-__ne__(a: Point, b: Point): Bool := { ... }; # free operator (all operands are parameters)
+__ne__(a: Point, b: Point): Bool := { ... };  # free operator (dunder equivalent)
 ```
 
-The `__...__` namespace is reserved for the compiler: only registered operator system functions may be
-declared; an unknown `__frob__` is an explicit error. The symbol (`==`, `[]`, `()`, …) remains syntax
-sugar: `a == b` is equivalent to `__eq__(a, b)`, `a[i]` — `__getitem__(a, i)`, `a(5)` — `__call__(a, 5)`.
-Direct calls `__eq__(a,b)` / `a.__eq__(b)` are also allowed.
+A system-name literal is not a program identifier: `` `==` `` and `__eq__` denote one identity. The
+symbol (`==`, `[]`, `()`, …) remains syntax sugar: `a == b` is equivalent to `__eq__(a, b)`, `a[i]` —
+`__getitem__(a, i)`, `a(5)` — `__call__(a, 5)`. Direct calls `__eq__(a,b)` / `a.__eq__(b)` are also
+allowed.
 
 Code generation: the system name **never** appears in C++ (identifiers with `__` are reserved) — it is
 translated into `operator<sym>` (`__eq__` → `operator==`, `__getitem__` → `operator[]`,

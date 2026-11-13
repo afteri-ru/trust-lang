@@ -20,14 +20,14 @@
 };
 # CHECK: struct Animal {
 # CHECK-NEXT:     int32_t name{1};
-# CHECK: int32_t speak{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t speak() {
 # CHECK:   private:
 # CHECK-NEXT:     int32_t secret{2};
-# CHECK: int32_t hidden{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t hidden() {
 # CHECK:   protected:
-# CHECK: int32_t prot{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t prot() {
 # CHECK:   public:
-# CHECK: int32_t open{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t open() {
 
 # Макросы public/protected/private раскрываются в те же маркеры и действуют одинаково.
 :Widget ::= :Class{
@@ -42,7 +42,7 @@
 # CHECK:   private:
 # CHECK-NEXT:     int32_t b;
 # CHECK:   protected:
-# CHECK: int32_t c{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t c() {
 
 # Поле может быть объявлено ПОСЛЕ метода — порядок объявления сохраняется.
 :Mixed ::= :Class{
@@ -51,7 +51,7 @@
     data:Int32 := 5;
 };
 # CHECK: struct Mixed {
-# CHECK: int32_t first{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t first() {
 # CHECK:   private:
 # CHECK-NEXT:     int32_t data{5};
 

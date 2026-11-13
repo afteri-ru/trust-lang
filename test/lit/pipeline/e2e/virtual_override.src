@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+
+# Полиморфизм (A1): виртуальный базовый метод + переопределение в C++ собираются и работают.
+# `Shape` — абстрактный (чисто виртуальный `area`), `Rect` переопределяет его и конкретен.
+
+\std();
+
+:Shape ::= :Class{
+    @[virtual]
+    area():Int32 := ...;
+};
+
+:Rect ::= :Shape{
+    @[override]
+    area():Int32 := { return 4; };
+};
+
+@main():Int32 := {
+    r:Rect := Rect();
+    @print("{}\n", r.area());
+    @return 0;
+};
+# CHECK: 4

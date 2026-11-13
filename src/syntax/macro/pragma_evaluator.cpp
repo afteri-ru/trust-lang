@@ -5,6 +5,7 @@
 #include "syntax/term/term.h"
 
 #include "syntax/check_area.hpp"
+#include "syntax/macro/macro_split.hpp"
 #include "syntax/parser_services.hpp"
 #include "diag/severity.hpp"
 #include "utils/utils.hpp"
@@ -13,6 +14,7 @@
 #include "parser.yy.h"
 #include "syntax/util/warning_pop.h"
 
+#include <algorithm>
 #include <utility>
 
 namespace trust {
@@ -32,23 +34,12 @@ std::string stripQuotes(std::string_view t) {
 /// единым токеном, поэтому ',' внутри строки не режет). Кавычки снимаются.
 std::vector<std::string> splitRawArgs(const SequenceType& buf, size_t begin, size_t close) {
     std::vector<std::string> args;
-    std::string cur;
-    bool any = false;
-    for (size_t i = begin; i < close; ++i) {
-        const std::string t(buf[i]->getText());
-        if (t == ",") {
-            if (any) {
-                args.push_back(stripQuotes(cur));
-                cur.clear();
-                any = false;
-            }
-        } else {
-            cur += t;
-            any = true;
+    for (const auto& group : splitTopLevel(buf, begin, close, TermID::COMMA)) {
+        std::string text;
+        for (const auto& term : group) {
+            text += std::string(term->getText());
         }
-    }
-    if (any) {
-        args.push_back(stripQuotes(cur));
+        args.push_back(stripQuotes(text));
     }
     return args;
 }
@@ -60,31 +51,59 @@ PragmaEvaluator::PragmaEvaluator(trust::ParserServices ctx, const syntax::Predef
 , m_predef(predef) {
 }
 
+PragmaEvaluator::BuiltinCall PragmaEvaluator::parseBuiltinCall(const SequenceType& buf, std::initializer_list<std::string_view> names) const {
+    BuiltinCall call;
+    if (buf.empty()) {
+        return call;
+    }
+    const std::string_view name = buf[0]->getText();
+    if (std::find(names.begin(), names.end(), name) == names.end()) {
+        return call;
+    }
+    // Уже материализованный маркер (m_id = MACRO_CONTEXT) повторно не захватываем: после вставки
+    // он сам оказывается во главе буфера, и разбор зациклился бы.
+    if (buf[0]->m_id == TermID::MACRO_CONTEXT) {
+        return call;
+    }
+    call.recognized = true;
+    call.name = name;
+    call.nameRange = buf[0]->m_mapperRange;
+    if (buf.size() < 2 || buf[1]->getTermID() != TermID::LPAREN) {
+        return call;
+    }
+    try {
+        call.close = Parser::SkipBrackets(buf, 1); // токены от '(' до ')' включительно; buf[close] = ')'
+    } catch (const ParserError&) {
+        call.unbalanced = true;
+        return call;
+    }
+    if (call.close >= buf.size() || buf[call.close]->getTermID() != TermID::RPAREN) {
+        return call;
+    }
+    call.ok = true;
+    call.callRange = MapperRange(buf[1]->m_mapperRange.begin, buf[call.close]->m_mapperRange.end);
+    return call;
+}
+
 bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
     SequenceType& buf = macroBuf;
-    const std::string ptext(buf[0]->getText());
-    if (ptext != "@__OPTION_TRUE__" && ptext != "@__OPTION_FALSE__") {
+    const auto call = parseBuiltinCall(buf, {pragmaMacroName(PragmaMacroId::OptionTrue), pragmaMacroName(PragmaMacroId::OptionFalse)});
+    if (!call.recognized) {
         return false; // обрабатываем только TRUE/FALSE; остальные - через ParseTerm/pragmaEval
     }
+    const std::string ptext(call.name);
     // Доки сидируются здесь (реальный обработчик TRUE/FALSE), а не только в fallback-ветке
     // pragmaEval - иначе при успешном «сыром» разборе ветка pragmaEval не достигается.
     m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionTrue), pragmaMacroDesc(PragmaMacroId::OptionTrue));
     m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionFalse), pragmaMacroDesc(PragmaMacroId::OptionFalse));
-    if (buf.size() < 4 || buf[1]->getText() != "(") {
+    m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionIIf), pragmaMacroDesc(PragmaMacroId::OptionIIf));
+    // Форма обязана содержать имя флага: `@__OPTION_*( <flag> [, <lex>...] )`.
+    if (!call.ok || call.close < 3) {
         return false; // не распознан «сырой» синтаксис - обработка через ParseTerm/pragmaEval
     }
-    const trust::MapperRange prange = buf[0]->m_mapperRange;
+    const trust::MapperRange prange = call.nameRange;
     std::string flag(buf[2]->getText());
-
-    size_t skip;
-    try {
-        skip = Parser::SkipBrackets(buf, 1); // токены от '(' до ')' включительно; buf[skip] = ')'
-    } catch (const ParserError&) {
-        return false;
-    }
-    if (skip >= buf.size()) {
-        return false;
-    }
+    const size_t skip = call.close;
 
     size_t content_begin = 3;
     if (content_begin < skip && buf[content_begin]->getText() == ",") {
@@ -125,41 +144,28 @@ bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
 }
 
 bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
-    if (buf.empty()) {
-        return false;
-    }
-    const std::string name(buf[0]->getText());
-    // Наш встроенный маркер обрабатываем только в «сыром» виде. Уже сформированный нами
-    // терм-маркер имеет m_id = MACRO_CONTEXT - его повторно не захватываем (иначе бесконечный
-    // вызов: после вставки маркер сам оказывается во главе буфера).
-    if (name != "@__CHECK_AREA__" || buf[0]->m_id == TermID::MACRO_CONTEXT) {
+    const auto call = parseBuiltinCall(buf, {contextMacroName(ContextMacroId::CheckArea)});
+    if (!call.recognized) {
         return false;
     }
     // Док контекст-макроса сидируется из x-macro-реестра (единый источник описаний).
     m_ctx.addMacroDoc(contextMacroName(ContextMacroId::CheckArea), contextMacroDesc(ContextMacroId::CheckArea));
 
-    const MapperRange prange = buf[0]->m_mapperRange;
+    const MapperRange prange = call.nameRange;
     // Аргумент обязан быть обрамлён скобками: @__CHECK_AREA__( <area> [, <behavior>] [, <attr>...] ).
-    if (buf.size() < 2 || buf[1]->getText() != "(") {
-        m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__ expects arguments: ( <area> [, <behavior>] [, <attr>...] )");
+    if (!call.ok) {
+        if (call.unbalanced) {
+            m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: unbalanced '(' - closing ')' not found");
+        } else {
+            m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__ expects arguments: ( <area> [, <behavior>] [, <attr>...] )");
+        }
         buf.erase(buf.begin()); // съедаем имя, чтобы не сыпать вторичных ошибок грамматики
         return true;
     }
-    size_t close = 0;
-    try {
-        close = Parser::SkipBrackets(buf, 1); // токены от '(' до ')' включительно; buf[close] = ')'
-    } catch (const ParserError&) {
-        m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: unbalanced '(' - closing ')' not found");
-        buf.erase(buf.begin());
-        return true;
-    }
-    if (close >= buf.size() || buf[close]->getText() != ")") {
-        buf.erase(buf.begin()); // defensive: ')' не найден корректно
-        return true;
-    }
+    const size_t close = call.close;
 
     // Диапазон всего вызова (для корректной локации маркера в диагностике семантики).
-    const MapperRange callRange(buf[1]->m_mapperRange.begin, buf[close]->m_mapperRange.end);
+    const MapperRange callRange = call.callRange;
 
     // Разбор аргументов из сырых токенов между '(' и ')' (разделитель - ',').
     std::vector<std::string> args = splitRawArgs(buf, 2, close);
@@ -196,42 +202,31 @@ bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
 }
 
 bool PragmaEvaluator::evalDebug(SequenceType& buf) {
-    if (buf.empty()) {
+    const auto call = parseBuiltinCall(buf, {contextMacroName(ContextMacroId::Debug), contextMacroName(ContextMacroId::DebugScope)});
+    if (!call.recognized) {
         return false;
     }
-    const std::string name(buf[0]->getText());
-    // Уже сформированный нами терм-маркер (m_id = MACRO_CONTEXT) повторно не захватываем: иначе
-    // после вставки маркер сам оказывается во главе буфера и разбор зацикливается/ломается.
-    if ((name != "@__DEBUG__" && name != "@__DEBUG_SCOPE__") || buf[0]->m_id == TermID::MACRO_CONTEXT) {
-        return false;
-    }
-    const bool isScope = (name == "@__DEBUG_SCOPE__");
+    const std::string name(call.name);
+    const bool isScope = (name == contextMacroName(ContextMacroId::DebugScope));
 
     m_ctx.addMacroDoc(contextMacroName(ContextMacroId::Debug), contextMacroDesc(ContextMacroId::Debug));
     m_ctx.addMacroDoc(contextMacroName(ContextMacroId::DebugScope), contextMacroDesc(ContextMacroId::DebugScope));
 
-    const trust::MapperRange prange = buf[0]->m_mapperRange;
+    const trust::MapperRange prange = call.nameRange;
     const char* expected = isScope ? "( [<name-mask>...] [, key=value...] )" : "( <masks> ) or ( )";
 
     // Аргумент обязан быть обрамлён скобками.
-    if (buf.size() < 2 || buf[1]->getText() != "(") {
-        m_ctx.diag().report(Severity::Error, prange, "{} expects arguments: {}", name, expected);
+    if (!call.ok) {
+        if (call.unbalanced) {
+            m_ctx.diag().report(Severity::Error, prange, "{}: unbalanced '(' - closing ')' not found", name);
+        } else {
+            m_ctx.diag().report(Severity::Error, prange, "{} expects arguments: {}", name, expected);
+        }
         buf.erase(buf.begin()); // съедаем имя, чтобы не сыпать вторичных ошибок грамматики
         return true;
     }
-    size_t close = 0;
-    try {
-        close = Parser::SkipBrackets(buf, 1); // токены от '(' до ')' включительно; buf[close] = ')'
-    } catch (const ParserError&) {
-        m_ctx.diag().report(Severity::Error, prange, "{}: unbalanced '(' - closing ')' not found", name);
-        buf.erase(buf.begin());
-        return true;
-    }
-    if (close >= buf.size() || buf[close]->getText() != ")") {
-        buf.erase(buf.begin()); // defensive: ')' не найден корректно
-        return true;
-    }
-    const MapperRange callRange(buf[1]->m_mapperRange.begin, buf[close]->m_mapperRange.end);
+    const size_t close = call.close;
+    const MapperRange callRange = call.callRange;
 
 #if TRUST_TRACE_ENABLED
     // Разбор аргументов из сырых токенов между '(' и ')' (разделитель - ','). Строковые
@@ -250,8 +245,7 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
         for (const std::string& a : args) {
             if (a.find('=') == std::string::npos) { // позиционный: маска имени
                 if (namedCount != 0) {
-                    m_ctx.diag().report(Severity::Error, prange,
-                                        "@__DEBUG_SCOPE__: name masks must precede named options (supported options: {})",
+                    m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: name masks must precede named options (supported options: {})",
                                         trust::trace::scopeDumpOptionsUsage());
                     return true;
                 }
@@ -266,8 +260,7 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
             std::string_view value;
             std::string optErr;
             if (!trust::trace::parseScopeDumpOption(a, optId, value, optErr)) {
-                m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: {} (supported options: {})", optErr,
-                                    trust::trace::scopeDumpOptionsUsage());
+                m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: {} (supported options: {})", optErr, trust::trace::scopeDumpOptionsUsage());
                 return true;
             }
         }

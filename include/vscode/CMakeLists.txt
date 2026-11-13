@@ -3,6 +3,7 @@
 
 # Компонент-инструмент: C++-заголовков и библиотечной цели нет (только цели упаковки VSIX).
 trust_component(vscode
+    KIND asset_tree
     NO_LIB
     PUBLIC_DIRS extensions packager syntaxes
 )

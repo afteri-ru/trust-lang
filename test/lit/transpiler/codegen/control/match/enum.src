@@ -5,7 +5,7 @@
 # Несколько членов одного условия (@case(Color.GREEN, Color.BLUE)) → несколько case-меток ветки.
 Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
 c:Color := Color.GREEN;
-@match(c) ==> {
+@match(c) == {
     @case(Color.RED) { y := 1; };
     @case(Color.GREEN, Color.BLUE) { y := 2; };
     @default { y := 0; };

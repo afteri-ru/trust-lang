@@ -12,13 +12,13 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
+#include "utils/error.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
 
@@ -36,7 +36,7 @@ namespace trust {
 // Диапазон проверки - тип ПРИЁМНИКА: для value-позиции это commonType (тип результата), для
 // составного присваивания - тип ячейки (``&lhs``), поэтому узкие Int8/Int16 и inferred-цели
 // (расширенные до типа операции) проверяются единообразно. На переполнение - runtime
-// trust::IntMinus (ловится try/{-...-}). Детектор - встроенная функция целевого
+// trust::OutcomeMinus (ловится try/{-...-}). Детектор - встроенная функция целевого
 // компилятора __builtin_*_overflow (GCC/Clang), без нового runtime-заголовка.
 
 bool ExprEmitter::overflowCheckArith(const Binary& b) {
@@ -52,38 +52,32 @@ bool ExprEmitter::overflowCheckArith(const Binary& b) {
 }
 
 void ExprEmitter::emitCheckedArith(const Binary& b) {
-    // trust::IntMinus бросается при переполнении - тип из доверенного @stdlib/interrupts.hpp.
-    m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
+    // trust::OutcomeMinus бросается при переполнении - тип из доверенного @stdlib/outcomes.hpp.
+    m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
     m_driver.m_type.recordRequiredInclude("@trust/assert.hpp");
     const std::string op = std::string(binaryOpSpelling(b.m_op));
     const std::string builtin = (b.m_op == BinaryOp::Add || b.m_op == BinaryOp::AddAssign)   ? "add"
                                 : (b.m_op == BinaryOp::Sub || b.m_op == BinaryOp::SubAssign) ? "sub"
                                                                                              : "mul";
     const std::optional<std::string> cppT = m_driver.m_type.emitTypeName(b.commonType.getTypeId());
+    // Инвариант: знаковое машинное целое всегда имеет C++-имя. Нарушение — ICE: проверка
+    // переполнения не подменяется арифметикой без неё (иначе safety-проверка молча исчезает).
     if (!cppT) {
-        // Инвариант: знаковое машинное целое всегда имеет C++-имя. При нарушении фиксируем
-        // ошибку кодогенерации (не тихий fallback) и эмитим арифметику без проверки переполнения.
-        m_ectx.m_services.report(b.range(), diag::DiagId::ParseError, "overflow-check: cannot resolve C++ type of integer arithmetic (internal)");
-        emitBinaryOperand(b.m_left.get(), b.lhsType.getTypeId(), b.commonType.getTypeId());
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, " " + op + " ");
-        if (b.m_right) {
-            emitBinaryOperand(b.m_right.get(), b.rhsType.getTypeId(), b.commonType.getTypeId());
-        }
-        return;
+        FAULT_ID("transpiler.overflow.type_unavailable", "overflow-check: cannot resolve C++ type of integer arithmetic");
     }
     const std::string T = std::move(*cppT);
 
-    // Унарный минус: 0 - x в типе T; на переполнении (-INT_MIN) - IntMinus.
+    // Унарный минус: 0 - x в типе T; на переполнении (-INT_MIN) - OutcomeMinus.
     if (!b.m_left && b.m_right) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "([&]{ " + T + " __a = ");
+        m_ectx.append("([&]{ " + T + " __a = ");
         emitBinaryOperand(b.m_right.get(), b.rhsType.getTypeId(), b.commonType.getTypeId());
         const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), b.range());
         const std::string msgPrefix = (loc.line > 0 && !loc.file.empty())
                                           ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                           : std::string("std::string(");
         const std::string unaryMsg = msgPrefix + "\"integer overflow in unary '-'\")";
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "; " + T + " __r; if (__builtin_sub_overflow(static_cast<" + T +
-                                                                          ">(0), __a, &__r)) throw trust::IntMinus(" + unaryMsg + "); return __r; }())");
+        m_ectx.append("; " + T + " __r; if (__builtin_sub_overflow(static_cast<" + T +
+                                                                          ">(0), __a, &__r)) throw trust::OutcomeMinus(" + unaryMsg + "); return __r; }())");
         return;
     }
 
@@ -91,9 +85,9 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
         // Value-позиция: нет lvalue-приёмника, поэтому лямбда-IIFE вводит локальные __a/__b/__r
         // (сугубо кодген-локальные для &out детектора; не семантические временные - те создаёт
         // только lowering). Операнды кастуются в commonType как в обычной арифметике.
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "([&]{ " + T + " __a = ");
+        m_ectx.append("([&]{ " + T + " __a = ");
         emitBinaryOperand(b.m_left.get(), b.lhsType.getTypeId(), b.commonType.getTypeId());
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "; " + T + " __b = ");
+        m_ectx.append("; " + T + " __b = ");
         if (b.m_right) {
             emitBinaryOperand(b.m_right.get(), b.rhsType.getTypeId(), b.commonType.getTypeId());
         }
@@ -102,8 +96,8 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
                                           ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                           : std::string("std::string(");
         const std::string valueMsg = msgPrefix + "\"integer overflow in '" + op + "'\")";
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "; " + T + " __r; if (__builtin_" + builtin +
-                                                                          "_overflow(__a, __b, &__r)) throw trust::IntMinus(" + valueMsg +
+        m_ectx.append("; " + T + " __r; if (__builtin_" + builtin +
+                                                                          "_overflow(__a, __b, &__r)) throw trust::OutcomeMinus(" + valueMsg +
                                                                           "); return __r; }())");
         return;
     }
@@ -112,22 +106,22 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
     // Проверяемый диапазон берётся из ТИПА ЯЧЕЙКИ (*res = &lhs): для Int8/Int16 это диапазон
     // цели, для inferred-цели - расширенный тип хранения. lhs эмитится несколько раз - как
     // и в существующей ветке //= (принятое ограничение для простых lvalue-целей).
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(__builtin_" + builtin + "_overflow(");
+    m_ectx.append("(__builtin_" + builtin + "_overflow(");
     m_driver.emitExpr(b.m_left.get());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+    m_ectx.append(", ");
     if (b.m_right) {
         emitBinaryOperand(b.m_right.get(), b.rhsType.getTypeId(), b.commonType.getTypeId());
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", &");
+    m_ectx.append(", &");
     m_driver.emitExpr(b.m_left.get());
     const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), b.range());
     const std::string msgPrefix = (loc.line > 0 && !loc.file.empty())
                                       ? "trust::formatMessage(\"" + utils::escapeCppString(loc.file) + "\", " + std::to_string(loc.line) + ", "
                                       : std::string("std::string(");
     const std::string compoundMsg = msgPrefix + "\"integer overflow in '" + op + "'\")";
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ") ? throw trust::IntMinus(" + compoundMsg + ") : ");
+    m_ectx.append(") ? throw trust::OutcomeMinus(" + compoundMsg + ") : ");
     m_driver.emitExpr(b.m_left.get());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
 }
 
 // Инкремент/декремент `++`/`--`. Префикс (`++x`/`--x`) возвращает НОВОЕ значение (эквивалент
@@ -135,7 +129,7 @@ void ExprEmitter::emitCheckedArith(const Binary& b) {
 // C++-лямбда (как интринсик `x :=: _`; это НЕ языковая временная - семантических временных
 // транспилятор не создаёт). Цель - lvalue: постфикс хранит её в m_left, префикс - в m_right.
 // Контроль переполнения (знаковая машинная арифметика, Binary::m_overflowCheck ±1) - как у
-// `+=`/`-=`: __builtin_*_overflow, на переполнении throw trust::IntMinus.
+// `+=`/`-=`: __builtin_*_overflow, на переполнении throw trust::OutcomeMinus.
 void ExprEmitter::emitIncDec(const Binary& b) {
     const AstNodeBase* target = b.m_left ? b.m_left.get() : b.m_right.get();
     const bool postfix = isPostfixIncDecOp(b.m_op);
@@ -153,9 +147,9 @@ void ExprEmitter::emitIncDec(const Binary& b) {
         if (userType) {
             if (postfix) {
                 m_driver.emitExpr(target);
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, inc ? "++" : "--");
+                m_ectx.append(inc ? "++" : "--");
             } else {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, inc ? "++" : "--");
+                m_ectx.append(inc ? "++" : "--");
                 m_driver.emitExpr(target);
             }
             return;
@@ -167,20 +161,20 @@ void ExprEmitter::emitIncDec(const Binary& b) {
 
     if (!checked) {
         if (!postfix) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(target);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, asg + ")");
+            m_ectx.append(asg + ")");
         } else {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "([&]{ auto __t = ");
+            m_ectx.append("([&]{ auto __t = ");
             m_driver.emitExpr(target);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "; ");
+            m_ectx.append("; ");
             m_driver.emitExpr(target);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, asg + "; return __t; }())");
+            m_ectx.append(asg + "; return __t; }())");
         }
         return;
     }
 
-    m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
+    m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
     m_driver.m_type.recordRequiredInclude("@trust/assert.hpp");
     const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), b.range());
     const std::string msgPrefix = (loc.line > 0 && !loc.file.empty())
@@ -188,21 +182,21 @@ void ExprEmitter::emitIncDec(const Binary& b) {
                                       : std::string("std::string(");
     const std::string msg = msgPrefix + "\"integer overflow in '" + std::string(binaryOpSpelling(b.m_op)) + "'\")";
     if (!postfix) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(__builtin_" + builtin + "_overflow(");
+        m_ectx.append("(__builtin_" + builtin + "_overflow(");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", 1, &");
+        m_ectx.append(", 1, &");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ") ? throw trust::IntMinus(" + msg + ") : ");
+        m_ectx.append(") ? throw trust::OutcomeMinus(" + msg + ") : ");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
     } else {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "([&]{ auto __t = ");
+        m_ectx.append("([&]{ auto __t = ");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "; if (__builtin_" + builtin + "_overflow(");
+        m_ectx.append("; if (__builtin_" + builtin + "_overflow(");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", 1, &");
+        m_ectx.append(", 1, &");
         m_driver.emitExpr(target);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")) throw trust::IntMinus(" + msg + "); return __t; }())");
+        m_ectx.append(")) throw trust::OutcomeMinus(" + msg + "); return __t; }())");
     }
 }
 
@@ -213,7 +207,7 @@ void ExprEmitter::visit_AssignOp(const Binary& n) {
 // AppendStmt (`X []= v`) - append к контейнеру: `X.push_back(v)`. X - простой контейнер
 // (Ident; вложенный LHS отклонён семантикой как «не реализовано»). Ветка кодогенерации
 // выбирается по каноническому TypeId контейнера (не по C++-имени): алиасы резолвятся явно
-// (String → StrChar, Dictionary → Dict). trust::Dict → push_back(TypedValue), строка →
+// (String → StrChar, Dictionary → Dict). trust::Dict → push_back(Any), строка →
 // push_back/append. Значение RHS - точно таким типом, как хранит контейнер.
 void ExprEmitter::visit_AppendStmt(const Binary& n) {
     if (!n.m_left || !n.m_right) {
@@ -223,7 +217,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
     // emitTypeName резолвит C++-имя и записывает инклуды контейнера (сайд-эффект); сам
     // результат не нужен - ветка кодогенерации выбирается по каноническому TypeId ниже.
     if (!m_driver.m_type.emitTypeName(n.lhsType.getTypeId())) {
-        m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "unable to resolve container type for append '[]='");
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to resolve container type for append '[]='");
         return;
     }
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -238,34 +232,35 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
             // Spread-merge `X []= ... dict` → `X.extend(dict)`: добор ВСЕХ элементов словаря-
             // операнда (аналог extend/update). Операнд - m_body[0] узла Ellipsis (литерал
             // → trust::Dict{...}, переменная → c_d2, выражение → его значение).
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".extend(");
+            m_ectx.append(".extend(");
             const auto& ell = static_cast<const Sequence&>(*n.m_right);
             if (!ell.m_body.empty() && ell.m_body[0]) {
                 m_driver.emitExpr(ell.m_body[0].get());
             } else {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, "{}");
+                m_ectx.append("{}");
             }
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+            m_ectx.append(")");
             return;
         }
         // Dict: только push_back(name, value); безымянный append - пустое имя (позиционный элемент).
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".push_back(\"\", ");
+        m_ectx.append(".push_back(\"\", ");
         emitTypedDictValue(n.m_right.get(), n.resultType);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
     } else if (cid == strCharId || cid == strWideId) {
         const bool wide = (cid == strWideId);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".append(");
+        m_ectx.append(".append(");
         if (wide && n.m_right && n.m_right->kind() == ParserToken::Kind::StrChar) {
             // Узкий строковый литерал "c" в wide-контейнер → wide-литерал L"c" (char→wchar).
             // Источник - StrChar (двойные кавычки): сырая " невозможна, экранируем страховочно
             // (см. visit_StrChar).
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("L\"{}\"", escapeCppStringBody(requiredText(*n.m_right))));
+            m_ectx.append(std::format("L\"{}\"", escapeCppStringBody(requiredText(*n.m_right))));
         } else {
             m_driver.emitExpr(n.m_right.get());
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
     } else {
-        m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "append '[]=' is not supported for container type '{}'", reg.printer().typeNameOf(cid));
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "append '[]=' is not supported for container type '{}'",
+                                 reg.printer().typeNameOf(cid));
     }
 }
 

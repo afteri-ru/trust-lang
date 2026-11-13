@@ -9,8 +9,8 @@ disabled: true
 - Always append data to the `.tasklog/<taskid>.md` file. The file may be modified by other tools, so it **needs to be re-read** each time new data is added.
 - Until the work plan is finally approved and switched to ACT mode, only reading of the data for analysis and plan development is permitted; editing or changing the data is prohibited.
 - Always append the results **of each step of the plan tasks** in the `.tasklog/<taskid>.md` file, including any negative results.
-- After **several unsuccessful** attempts to solve a problem, **stop and analyze the problems**.
-- If the problem persists and requires a change in the architecture or the solution is outside the scope of the approved plan, **stop task execution** and provide a report on the problem encountered with several proposed solutions to choose from.
+- After **several unsuccessful** attempts to solve a problem, **stop and analyze the problems**. **In AUTONOMY mode:** analyze in writing and continue with a different approach; correctness is controlled at the FINAL stage (build 0 + green tests), not at intermediate steps.
+- If the problem persists and requires a change in the architecture or the solution is outside the scope of the approved plan, **stop task execution** and provide a report on the problem encountered with several proposed solutions to choose from. **In AUTONOMY mode this clause does NOT apply:** choose the architecturally sound solution yourself (analogous solutions in the codebase/industry), record it under "Autonomous decisions" in the tasklog and continue. Work continues to the final stage; report only if progress/verification is genuinely impossible for an external reason or the action is destructive. See "Autonomy override" below.
 
 ## Structure your prompt for efficient LLM context caching.
 
@@ -43,12 +43,12 @@ disabled: true
 After ANY change that removes types/fields/tokens, run:
 1. `grep -rn` for the removed/changed name across the entire project - fix all remaining references. 
 2. Do NOT skip test files - tests must also use the new code.
-3. Call `make build` - project must compile without errors.
-   - Опции сборки — в корневом `CMakeLists.txt`; политика параллелизма/OOM — `cmake/parallelism.cmake`:
+3. Call `_build/trust-build.sh` - project must compile without errors.
+   - Опции сборки — `cmake/project_options.cmake` (подключается корневым `CMakeLists.txt`);
+     политика параллелизма/OOM — `cmake/parallelism.cmake`:
      `-j` вручную НЕ передаётся, число задач вычисляет `_build/trust-build.sh` (см. AGENTS.md п.14).
-4. Run all tests with a timeout (never without): `timeout 900 make test`
-   (эквивалент `timeout 900 cmake --build _build --target run_tests`; timeout обязателен,
-   чтобы поймать зависание).
+4. Run all tests with a timeout (never without): `timeout 900 _build/trust-build.sh --target run_tests`
+   (timeout обязателен, чтобы поймать зависание).
 5. Фоновая сборка/тесты: `_build/trust-build.sh --background <name> [args...]`; ожидание — ОДИН
    вызов `_build/trust-build.sh --wait <name>`. Файлы сеанса — в подкаталоге каталога сборки
    (`_build/.trust-build/<name>.{pid,status,log}`). Опрашивать РАЗНЫМИ инетрвалами ожидания, чтобы агентский рантайм не принимал их за зацикливание модели.
@@ -65,29 +65,36 @@ After ANY change that removes types/fields/tokens, run:
 If build or tests fail - do NOT declare completion. Fix the underlying issue.
 
 8. **Процедура «теста удаления» (R1/E12), выполняется в рамках конкретной задачи рефакторинга:**
-   (1) удалить поле-владелец факта; (2) `make build` — каждая
+   (1) удалить поле-владелец факта; (2) `_build/trust-build.sh` — каждая
    точка чтения обязана дать ошибку компиляции; (3) место, собравшееся без владельца, — второе хранилище
    факта (R1): перевести на аксессор, а не восстанавливать поле; (4) вернуть поле и убедиться, что доступ
    идёт только через аксессор; (5) список мест — в `.tasklog`. Машинного гейта адресации владельцев нет:
    владение обеспечивается приватностью зон (E1/R49) и «тестом удаления»; формальная проверка по имени
    инструментом не является (AGENTS §15).
 
-### Исключение: целенаправленный разрыв консистентности при рефакторинге архитектуры
+### Исключение: целенаправленный разрыв консистентности при МАССОВЫХ ПРАВКАХ и/или РЕФАКТОРИНГЕ АРХИТЕКТУРЫ
 
-Для задач РЕФАКТОРИНГА АРХИТЕКТУРЫ, где этапы (или единая атомарная переделка) ЦЕЛЕНАПРАВЛЕННО нарушают
-консистентность промежуточных состояний (второй владелец факта, временно неполная миграция, ещё не
-переведённые потребители), требование «build + тесты после КАЖДОГО этапа» НЕ применяется.
+Для задач МАССОВЫХ ПРАВОК и/или РЕФАКТОРИНГА АРХИТЕКТУРЫ, где этапы (или единая атомарная переделка)
+ЦЕЛЕНАПРАВЛЕННО нарушают консистентность промежуточных состояний (второй владелец факта, временно неполная
+миграция, ещё не переведённые потребители, массово переписываемые потребители/тесты), требование
+«build + тесты после КАЖДОГО этапа» НЕ применяется: **временная несогласованность между этапами в рамках ОДНОЙ
+задачи ДОПУСКАЕТСЯ.**
 
-- Обязательной является проверка **только в КОНЦЕ задачи**: `make build` (0 ошибок) и
-  `timeout 900 make test` (все тесты зелёные) — как признак корректного завершения задачи.
+- **Согласованность и корректность обязаны быть ВОССТАНОВЛЕНЫ на КОНЕЧНОМ этапе задачи** — после завершения
+  рефакторинга и **удаления ВСЕХ промежуточных/предыдущих артефактов** (временных «мостов», fallback, дублей,
+  старых реализаций, временных имён-псевдонимов). Обязательная проверка — **только на конечном этапе**:
+  `_build/trust-build.sh` (0 ошибок) и `timeout 900 _build/trust-build.sh --target run_tests` (все тесты зелёные).
 - Признак завершения — также **отсутствие остатков (фрагментов кода) предыдущих реализаций**: `grep` по
-  удалённым/заменённым именам не находит ссылок; «тест удаления» (п.7/8) подтверждает единственный аксессор
-  владельца; промежуточные «мосты»/fallback/дубли сняты.
-- Исключение **не** ослабляет критерий готовности: при красной сборке/тестах задача НЕ завершена. Красное
-  промежуточное состояние просто не считается нарушением (но и не объявляется результатом).
-- Условие применения: задача явно квалифицирована как архитектурный рефакторинг, и в согласованном скоупе
-  указано, какие этапы нарушают промежуточную консистентность и почему их нельзя свести к «зелёным»
-  инкрементам (например: перенос факта атомарен — частичный перенос даёт второго владельца, запрещённого R1).
+  удалённым/заменённым/временным именам не находит ссылок; «тест удаления» (п.7/8) подтверждает единственный
+  аксессор владельца; промежуточные «мосты»/fallback/дубли сняты.
+- Исключение **не** ослабляет критерий готовности: при красной сборке/тестах на конечном этапе задача НЕ
+  завершена. Красное промежуточное состояние просто не считается нарушением (но и не объявляется результатом).
+- Условие применения: задача квалифицирована как массовые правки и/или архитектурный рефакторинг, и в
+  согласованном скоупе указано, какие этапы нарушают промежуточную консистентность и почему их нельзя свести
+  к «зелёным» инкрементам (например: перенос факта атомарен — частичный перенос даёт второго владельца,
+  запрещённого R1).
+- Дополняющий механизм (при массовой переработке тестовой поверхности): изоляция тестов
+  `TRUST_REFACTOR_SKIP_TESTS` — AGENTS.md §10.1; снимается на конечном этапе (тесты снова по умолчанию).
 
 ## Scope boundaries
 
@@ -113,11 +120,19 @@ If build or tests fail - do NOT declare completion. Fix the underlying issue.
    user approved.
 3. After approval, adding an unplanned stage, item, file zone or behaviour is a scope
    expansion: stop, report the finding, and request explicit approval. Never continue silently.
+   **AUTONOMY override:** do not stop. A change that is a *necessary consequence* of the agreed
+   DoD (including the architecture change it requires) is executed autonomously and recorded as a
+   decision; a genuinely unrelated/new feature is recorded in the tasklog as deferred (a backlog
+   file only with explicit approval) and the agreed scope continues.
 4. Clarifications, fixing defects inside the agreed stage, and mechanical consequences of the
    stage (registering a new TU in CMake, `#include` updates, tests for the touched code) are
    NOT expansion.
 5. If the agreed stage turns out to be impossible without changing the agreed architecture -
    stop and report 2-3 options (see "Rule of plan execution").
+   **AUTONOMY override:** an architecture change required to complete the agreed DoD is NOT a stop
+   condition — execute it autonomously (consistency-break exception; `TRUST_REFACTOR_SKIP_TESTS`
+   for a mass test-surface rewrite, AGENTS §10.1) and restore green at the end of the task. Do not
+   stop to present options.
 6. If plan discussion exceeds 5-8 iterations without convergence - do not drop the scope: split
    the proposal into independent stages and agree them one by one (earlier stages may start
    while later ones are still under discussion).
@@ -126,6 +141,24 @@ If build or tests fail - do NOT declare completion. Fix the underlying issue.
    requires both; an unplanned combination is an expansion.
 8. Do not rework caller APIs outside the approved scope. If an approved stage requires a caller
    API change, that change must be listed in the agreed scope.
+
+### Autonomy override (priority over the stop rules)
+
+When the user activates the autonomy workflow (`.clinerules/workflows/AUTONOMY.md`), it takes
+priority over every "stop and ask / stop and report options" clause in this file:
+
+- the agent decides autonomously and continues; each decision is recorded under
+  "Autonomous decisions" in the tasklog with its rationale;
+- an architecture change needed to complete the agreed DoD is executed (consistency-break exception;
+  `TRUST_REFACTOR_SKIP_TESTS` when a mass test-surface rewrite is unavoidable), green restored at the end;
+- deferred / unrelated work is recorded in the tasklog (a backlog file only with explicit approval);
+- a stage that is merely large is split into verifiable sub-steps and continues (rule 6);
+- correctness is controlled at the FINAL stage, not at intermediate steps: intermediate states may be red
+  (consistency-break exception), and the gate is the final build (`_build/trust-build.sh`, 0 errors) +
+  `_build/trust-build.sh --target run_tests` (green).
+
+The override does not relax the final quality gate: `_build/trust-build.sh` 0 errors and
+`_build/trust-build.sh --target run_tests` green at the end of the task.
 
 ## Component knowledge check
 

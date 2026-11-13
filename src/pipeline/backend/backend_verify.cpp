@@ -68,6 +68,19 @@ bool writeCertificate(const std::filesystem::path& path, std::string_view text) 
     return true;
 }
 
+/// Путь исходника для сертификата: единственный источник — карта исходников прогона (sourcemap).
+/// Run-внутренний `FileIdx` в артефакт не попадает (R42/R3).
+class SourceMapSiteNames final : public verify::SiteNameResolver {
+  public:
+    explicit SourceMapSiteNames(const SourceMapWriter& map) noexcept
+    : m_map(map) {}
+
+    [[nodiscard]] std::string pathOf(MapperRange range) const override { return std::string(m_map.filename(range.begin)); }
+
+  private:
+    const SourceMapWriter& m_map;
+};
+
 } // namespace
 
 bool verifyStageRequested(const BackendRequest& req) noexcept {
@@ -139,7 +152,8 @@ StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req
         for (std::size_t i = 0; i < obligations.size(); ++i) {
             entries.push_back(verify::CertificateEntry{obligations[i], report.results[i].status});
         }
-        const std::string certificate = verify::composeCertificate(req.inputHash, report.tool, report.version, entries);
+        const SourceMapSiteNames sites(services.services.source());
+        const std::string certificate = verify::composeCertificate(req.inputHash, report.tool, report.version, entries, sites);
         if (!writeCertificate(*req.certificatePath, certificate)) {
             return StageOutcome::Error;
         }

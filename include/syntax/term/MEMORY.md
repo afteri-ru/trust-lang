@@ -2,14 +2,13 @@
 
 > scope: include/syntax/term
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
-Реализация Term-дерева (`term.cpp`): `Term` — узел с `m_id` (`TermID`), текстом (`std::variant<std::string, std::string_view>`),
-аргументами `m_args` (`ArgsList` = список пар «имя, значение»), последовательностью `m_sequence` и
-необязательными слотами `m_type`/`m_template`/`m_attr`/`m_docs`. Реализация Term-дерева (`src/syntax/term/term.cpp`) и его заголовки (`term.h`, `term_types.h`).
+Реализация Term-дерева (`term.cpp`) и заголовки (`term.h`, `term_types.h`): узел с `TermID`, текстом,
+аргументами, последовательностью и необязательными слотами (`m_type`/`m_template`/`m_attr`/`m_docs`).
 
 ## Facts and invariants
 

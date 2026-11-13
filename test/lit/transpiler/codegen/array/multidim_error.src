@@ -5,4 +5,4 @@
 
 \std();
 a := [[1,2,],[3,4,],];
-# CHECK: error: многомерные массивы пока не реализованы
+# CHECK: error: multi-dimensional arrays are not implemented yet

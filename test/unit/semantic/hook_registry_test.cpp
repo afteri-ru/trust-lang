@@ -44,8 +44,8 @@ class HookRegistryTest : public ::testing::Test {
     }
 
     void enableStackCheck(std::string_view mode) {
-        m_ctx.opts().set_enabled(semantic::FlagKind::StackCheck, true);
-        m_ctx.opts().set_flag_value(semantic::FlagKind::StackCheck, mode);
+        m_ctx.opts().setEnabled(semantic::FlagKind::StackCheck, true);
+        m_ctx.opts().setFlagValue(semantic::FlagKind::StackCheck, mode);
     }
 
     std::ostream* m_prev_err = nullptr;
@@ -60,7 +60,7 @@ TEST_F(HookRegistryTest, DefaultHasOnlyAlwaysOnHooks) {
 }
 
 TEST_F(HookRegistryTest, LintFollowsContextMacroExpander) {
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
     const std::vector<std::string> expected{"context-macro-expander", "lint", "symbol-collector", "native-ref", "ref-cycle"};
     EXPECT_EQ(activeHooks(), expected);
 }
@@ -78,7 +78,7 @@ TEST_F(HookRegistryTest, StackCheckInferEnabledForRecursiveModes) {
 }
 
 TEST_F(HookRegistryTest, FullOrderIsContract) {
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
     enableStackCheck("auto");
     const std::vector<std::string> expected{"context-macro-expander", "lint", "stack-check-infer", "symbol-collector", "native-ref", "ref-cycle"};
     EXPECT_EQ(activeHooks(), expected);

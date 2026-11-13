@@ -1,3 +1,4 @@
+#include "semantic/decl/type_declaration.hpp"
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/verify/format_check.hpp"
@@ -6,6 +7,7 @@
 #include "semantic/solver.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "semantic/ref/thread_check.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
@@ -44,22 +46,38 @@ std::optional<TypeId> resolveClassFieldType(AnalysisContext& actx, VarDecl& vd, 
     return ftype;
 }
 
-/// Регистрация сигнатуры метода/оператора класса: дубль по параметрам — диагностика,
-/// иначе addMethod. `binders` — типовые параметры КЛАССА (позиционная идентичность).
-/// nullopt — объявление пропускается.
-std::optional<TypeId> registerClassMethodSignature(AnalysisContext& actx, TypeId cls, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders,
-                                                   std::string_view what, std::string_view displayName) {
-    const TypeId ft = actx.types().buildFuncType(f);
-    if (ft == INVALID_TYPE_ID) {
-        return std::nullopt;
+/// RAII-активация типовых параметров МЕТОДА на время buildFuncType: типовые параметры
+/// КЛАССА-шаблона уже объявлены в class-scope, а собственные параметры метода (`<T> .m(...)`)
+/// известны только здесь. Без scope resolveTypeRef не материализует `T` (ICE на HIR).
+class MethodTemplateScope {
+  public:
+    MethodTemplateScope(AnalysisContext& actx, const FuncDecl& f)
+    : m_actx(actx)
+    , m_active(f.m_templateParams.has_value()) {
+        if (m_active) {
+            m_actx.types().pushFuncTemplateParamScope(f);
+        }
     }
-    TypeSystem& reg = actx.registry();
-    if (reg.read().methods().hasOwnMethodSignature(cls, key, ft, binders)) {
-        actx.ctx().diag().report(Severity::Error, f.range(), "{} '{}' with the same parameter types is already declared in this type", what, displayName);
-        return std::nullopt;
+    ~MethodTemplateScope() {
+        if (m_active) {
+            m_actx.types().popTemplateParamScope();
+        }
     }
-    reg.methods().addMethod(cls, key, ft, {}, callableParamInfo(f), binders, f.visibility, f.m_isOperator ? DeclId{} : f.declId());
-    return ft;
+    MethodTemplateScope(const MethodTemplateScope&) = delete;
+    MethodTemplateScope& operator=(const MethodTemplateScope&) = delete;
+
+  private:
+    AnalysisContext& m_actx;
+    bool m_active;
+};
+
+/// Binder-контекст метода: типовые параметры КЛАССА (позиции 0..N-1), затем собственные
+/// типовые параметры метода (позиции N..). Порядок задаёт позиционную C++-идентичность.
+TemplateBinders combinedBinders(const TemplateBinders& classBinders, const FuncDecl& f) {
+    TemplateBinders out = classBinders;
+    const TemplateBinders own = bindersOf(f);
+    out.insert(out.end(), own.begin(), own.end());
+    return out;
 }
 
 } // namespace
@@ -72,7 +90,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // регистрируется в TypeSystem, чтобы borrow-анализ видел классы, пришедшие ИМПОРТОМ
     // (их AST не входит в корневой AST программы).
     if (ncd.has_attr(m_actx.ctx().attrs(), attr::Borrowed)) {
-        m_actx.registry().markBorrowedClass(trustName);
+        m_actx.registry().annotations().markBorrowedClass(trustName);
     }
 
     // Обобщённая форма `<T1,T2> Pair ::= <T1,T2> %std::pair { ... }` и явная регистрируются
@@ -133,7 +151,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // Совпадение (`CountDel ::= %CountDel`) — чистый алиас на существующий C++-класс (обёртки нет).
     // Шаблоны `std::vector`/`std::array` — ИСКЛЮЧЕНИЕ: они унифицируются с `:Array` (спец-случай
     // в type_resolver), поэтому остаются проекцией (класс-обёртка сломала бы Array-семантику).
-    const bool arrayUnifiedTemplate = trust::type::isBuiltinContainerCppName(cppName);
+    const bool arrayUnifiedTemplate = m_actx.ctx().target().isArrayUnifiedTemplate(cppName);
     const bool wrapperize = trustName != cppName && !arrayUnifiedTemplate;
     const std::string ownCppName = wrapperize ? trustName : cppName;
     // ГЕНЕРИРУЕМЫЙ класс-обёртка публикуется заголовком СВОЕГО модуля (заголовок модуля = интерфейс):
@@ -144,6 +162,15 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             const std::string encoded = moduleEncodedName(resolver->moduleLogicalName(ownerModule));
             if (!encoded.empty()) {
                 preprocInclude = "#include \"" + moduleHeaderFileName(encoded) + "\"";
+            }
+        }
+    }
+    // Ограничение `T:Bound` у шаблонов-ТИПОВ пока не поддержано: явная ошибка (молчаливое
+    // игнорирование недопустимо - граница меняла бы identity типового параметра).
+    if (ncd.m_templateParams.has_value()) {
+        for (const auto& p : *ncd.m_templateParams) {
+            if (p && p->is<ArgNode>() && p->as<ArgNode>()->m_type) {
+                m_actx.ctx().diag().report(Severity::Error, p->range(), "bounds on template parameters of a type declaration are not implemented yet");
             }
         }
     }
@@ -176,15 +203,40 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // контекста тела класса (`NamespaceScope::currentTypeBodyId`).
     ncd.resolvedTypeId = cls;
 
-    // Биндинг trust-имени класса в скоупе.
-    Symbol as;
-    as.name = stableSymbolName(trustName);
-    as.type = QualType::fromTypeId(cls);
-    as.decl = &ncd;
-    if (m_actx.symbols().declare(as) == DeclResult::Inserted) {
-        for (auto& hook : m_core.hooks()) {
-            hook->onDeclare(as);
+    // Frame-тип и его возможности (`@[coroutine(awaitable, yieldable)]`): протокол — ОДИН факт
+    // (Sequence невозможен без frame-метки); неизвестный/повторный токен — ошибка, а не тихий игнор.
+    const AttrPool& attrPool = m_actx.ctx().attrs();
+    const TypeId asyncKey = m_actx.ctx().readTypes().store().desugaredTypeId(cls);
+    if (const auto coroutineId = attrPool.lookup(attr::Coroutine); coroutineId.has_value() && ncd.has_attr(*coroutineId)) {
+        bool awaitable = false;
+        bool yieldable = false;
+        if (const auto* capabilities = ncd.attr_args(*coroutineId); capabilities != nullptr) {
+            for (const std::string& capability : *capabilities) {
+                bool* slot = capability == attr::CoroutineAwaitable ? &awaitable : (capability == attr::CoroutineYieldable ? &yieldable : nullptr);
+                if (slot == nullptr) {
+                    m_actx.ctx().diag().report(Severity::Error, ncd.range(), "@[coroutine({})@]: unknown capability (expected '{}' or '{}')", capability,
+                                               attr::CoroutineAwaitable, attr::CoroutineYieldable);
+                    continue;
+                }
+                if (*slot) {
+                    m_actx.ctx().diag().report(Severity::Error, ncd.range(), "@[coroutine({})@]: duplicate capability", capability);
+                    continue;
+                }
+                *slot = true;
+            }
         }
+        m_actx.registry().markCoroutineFrameType(asyncKey, yieldable ? FrameProtocol::Sequence : FrameProtocol::SingleValue);
+        if (awaitable) {
+            m_actx.registry().markAwaitableType(asyncKey);
+        }
+    }
+    if (const auto awaitableId = attrPool.lookup(attr::Awaitable); awaitableId.has_value() && ncd.has_attr(*awaitableId)) {
+        m_actx.registry().markAwaitableType(asyncKey);
+    }
+
+    // Биндинг trust-имени класса в скоупе; конфликт имени уже диагностирован.
+    if (!semantic::bindTypeName(m_actx, m_core, trustName, cls, &ncd, range)) {
+        return;
     }
 
     // Класс-скоуп: нужен для currentClass()/@__CLASS__/@:: (namespacePath включает имя класса)
@@ -232,6 +284,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     for (const auto& member : ncd.m_body) {
         if (!member) {
             continue;
+        }
+        if (member->is<FuncDecl>()) {
+            checkThreadMemberApplicability(m_actx, *member->as<FuncDecl>());
         }
         // Раскрытие @:: в имени члена (VarDecl/FuncDecl - потомки IdentName): @::field → ns::Class::field.
         if (member->is<IdentName>()) {
@@ -301,7 +356,10 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
                 // `@[include]` кодоген берёт из типа-владельца (`m_nativeOwner`). Отдельной
                 // нативной привязки у члена НЕТ: проекция владельца — единственный источник.
                 f.m_nativeOwner = cls;
-                const auto ft = registerClassMethodSignature(m_actx, cls, staticKey, f, classBinders, "static member", bare);
+                MethodTemplateScope methodScope(m_actx, f);
+                const TemplateBinders memberBinders = combinedBinders(classBinders, f);
+                const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+                const auto ft = semantic::registerMethodSignature(m_actx, cls, staticKey, f, memberBinders, "static member", bare, isVirtual);
                 if (!ft) {
                     continue;
                 }
@@ -364,7 +422,10 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             }
             const std::string_view what = f.m_isOperator ? "operator" : "method";
             const std::string displayName = f.m_isOperator ? std::string(op::symbolOfFunction(f.text())) : bare;
-            if (!registerClassMethodSignature(m_actx, cls, ikey, f, classBinders, what, displayName)) {
+            MethodTemplateScope methodScope(m_actx, f);
+            const TemplateBinders memberBinders = combinedBinders(classBinders, f);
+            const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
+            if (!semantic::registerMethodSignature(m_actx, cls, ikey, f, memberBinders, what, displayName, isVirtual)) {
                 continue;
             }
         } else if (member->kind() == ParserToken::Kind::VarDecl) {
@@ -403,16 +464,12 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
         if (!base.type) {
             continue;
         }
-        std::string baseText(requiredText(*base.type));
-        if (!baseText.empty() && baseText.front() == ':') {
-            baseText.erase(0, 1);
-        }
-        const auto tid = m_actx.types().resolveTypeRef(*base.type);
-        if (!tid.has_value() || *tid == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, base.type->range(), "unknown base type '{}'", baseText);
+        std::string baseText;
+        const TypeId baseId = semantic::resolveBaseTypeRef(m_actx, *base.type, baseText);
+        if (baseId == INVALID_TYPE_ID) {
             continue;
         }
-        if (!m_actx.ctx().readTypes().store().isRecordType(*tid)) {
+        if (!m_actx.ctx().readTypes().store().isRecordType(baseId)) {
             m_actx.ctx().diag().report(Severity::Error, base.type->range(), "base type '{}' of native class '{}' must be a Struct/Class", baseText, typeName);
         }
     }

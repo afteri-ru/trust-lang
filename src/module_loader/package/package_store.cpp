@@ -3,7 +3,6 @@
 #include "module_loader/path/module_path_policy.hpp"
 #include "package/manifest.hpp"
 #include "package/package.hpp"
-#include "runtime/trust/type_state.hpp"
 #include "utils/hash.hpp"
 
 #include <fstream>
@@ -134,10 +133,20 @@ bool PackageStore::resolveRoot(const ModulePath& path, const std::vector<std::fi
         outError = "package manifest name '" + std::string(manifest.name()) + "' does not match '" + package_name + "'";
         return false;
     }
-    if (const std::optional<std::uint32_t> package_abi = manifest.runtimeAbiVersion(); package_abi && *package_abi != trust::kRuntimeAbiVersion) {
-        outError = "package '" + package_name + "' targets runtime ABI " + std::to_string(*package_abi) + ", but this compiler provides runtime ABI " +
-                   std::to_string(trust::kRuntimeAbiVersion);
-        return false;
+    // Зависимости, требуемые для загрузки: компилятор лишь сообщает об отсутствии пакета
+    // (версии/подпись — вне компилятора). Наличие проверяется на тех же путях поиска.
+    for (const std::string& dep : manifest.dependencies()) {
+        bool available = false;
+        for (const fs::path& root : roots) {
+            if (fs::is_regular_file(root / (dep + ".trust"), ec) || fs::is_regular_file(root / dep / "trust.toml", ec)) {
+                available = true;
+                break;
+            }
+        }
+        if (!available) {
+            outError = "package '" + package_name + "' requires package '" + dep + "' (not found in package search paths)";
+            return false;
+        }
     }
     fs::path module_root(manifest.moduleRoot());
     if (module_root.is_absolute()) {

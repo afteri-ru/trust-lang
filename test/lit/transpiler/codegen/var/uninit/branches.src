@@ -17,7 +17,7 @@
 
     v := 2;
     y := _;
-    @match(v) ==> {
+    @match(v) == {
         @case(1) { y = 5; };
         @default { y = 6; };
     };

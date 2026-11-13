@@ -29,7 +29,7 @@ std::vector<std::string> messagesOf(const DiagnosticEngine& engine) {
 // Диагностика в точке использования макроса сопровождается Note в точке определения.
 TEST(DiagExpansionChain, MacroExpansionAddsNoteAtDefinition) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "@tst;\n@@ tst @@ 42 @@@@;\n");
+    const MapperFile file = ctx.source().addSource("t.src", "@tst;\n@@ tst @@ 42 @@@@;\n");
     const MapperRange use = span(file, ctx, 1, 5);          // "@tst"
     const MapperRange definition = span(file, ctx, 18, 20); // "42"
     ctx.source().addMacroMapping(use, definition);
@@ -45,7 +45,7 @@ TEST(DiagExpansionChain, MacroExpansionAddsNoteAtDefinition) {
 // Вложенные пары `use → definition`: кадры идут от внутреннего к внешнему.
 TEST(DiagExpansionChain, NestedExpansionsInnerToOuter) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "@o; @i; aaa bbb\n");
+    const MapperFile file = ctx.source().addSource("t.src", "@o; @i; aaa bbb\n");
     const MapperRange useOuter = span(file, ctx, 1, 3);   // "@o;"
     const MapperRange defOuter = span(file, ctx, 9, 11);  // "aaa"
     const MapperRange defInner = span(file, ctx, 13, 15); // "bbb"
@@ -63,7 +63,7 @@ TEST(DiagExpansionChain, NestedExpansionsInnerToOuter) {
 // Самоссылочная пара (определение внутри точки использования) не зацикливает обход.
 TEST(DiagExpansionChain, CycleDoesNotHang) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "@self;\n");
+    const MapperFile file = ctx.source().addSource("t.src", "@self;\n");
     const MapperRange use = span(file, ctx, 1, 6);
     const MapperRange definition = span(file, ctx, 3, 4);
     ctx.source().addMacroMapping(use, definition);
@@ -78,7 +78,7 @@ TEST(DiagExpansionChain, CycleDoesNotHang) {
 // Без раскрытия цепочки нет: диагностика остаётся единственной записью.
 TEST(DiagExpansionChain, NoExpansionNoNote) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "plain;\n");
+    const MapperFile file = ctx.source().addSource("t.src", "plain;\n");
     const MapperRange range = span(file, ctx, 1, 5);
 
     ctx.diag().report(Severity::Error, range, "plain error");

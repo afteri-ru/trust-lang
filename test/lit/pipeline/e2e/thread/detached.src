@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: grep -q -- '-pthread' $TD/build.conf
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+#
+# Отсоединённый запуск разрешён только для guarded-задачи (иначе ошибка тела была бы потеряна).
+
+\std();
+done : @[reftype("shared", AccessMutex)@] Int32 := 0;
+
+@[thread]
+body(): Void := {
+    *done = 1;
+};
+
+onError(): Void := {
+    *done = 2;
+};
+
+@main():Int32 := {
+    a : ThreadAttributes := ThreadAttributes();
+    a.detached();
+    t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError), a);
+    while (*done == 0) { };
+    print("{}\n", *done);
+    @return 0;
+};
+
+# CHECK: 1

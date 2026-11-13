@@ -1,5 +1,4 @@
-#ifndef TRUST_LSP_HTML_EMIT_H
-#define TRUST_LSP_HTML_EMIT_H
+#pragma once
 
 #include "lsp/lsp_protocol.h"
 
@@ -49,4 +48,3 @@ std::string jsonEscape(const std::string& s);
 
 } // namespace trust::lsp
 
-#endif // TRUST_LSP_HTML_EMIT_H

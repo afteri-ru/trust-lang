@@ -5,6 +5,7 @@
 #include "lsp/html_emit.h"
 #include "lsp/lsp_protocol.h"
 #include "utils/utils.hpp"
+#include "utils/strings.hpp"
 
 #include <gtest/gtest.h>
 
@@ -79,6 +80,15 @@ TEST_F(HtmlEmitTest, JsonResult_IsValidJsonAndRoundTrips) {
     EXPECT_TRUE(j.contains("cpp"));
     EXPECT_TRUE(j.contains("trustToCpp"));
     EXPECT_TRUE(j.contains("cppToTrust"));
+}
+
+TEST_F(HtmlEmitTest, RepeatedTranspileResolvesBuiltinOptional) {
+    // Builtin-ядро строится лениво в первом Context; ключи его имён обязаны пережить компиляцию,
+    // иначе на втором прогоне async.src теряет имя `Optional` (`type 'Optional' is not a template`).
+    auto first = trust::lsp::transpileToResult(kHelloSrc, "hello.src", opts);
+    ASSERT_TRUE(first.ok) << first.error;
+    auto second = trust::lsp::transpileToResult(kHelloSrc, "hello.src", opts);
+    ASSERT_TRUE(second.ok) << second.error;
 }
 
 TEST_F(HtmlEmitTest, HtmlFragment_ContainsMonarchInitEditorsAndConfig) {
@@ -250,8 +260,8 @@ TEST_F(HtmlEmitTest, LoadExamplesFromDir_ReadsSortedSrcFiles) {
 
 TEST_F(HtmlEmitTest, JsonEscape_ProducesValidJsonString) {
     const std::string kIn = "a\"b\\c\nd\t<&> 'x'";
-    std::string esc = trust::lsp::jsonEscape(kIn);
-    // jsonEscape возвращает полный строковый литерал вида "…", который сам является валидным JSON.
+    std::string esc = trust::utils::jsonQuote(kIn);
+    // jsonQuote возвращает полный строковый литерал вида "…", который сам является валидным JSON.
     json full = json::parse(esc);
     EXPECT_EQ(full.get<std::string>(), kIn);
     // HTML/JS-safety: '<' экранируется как \u003c, чтобы "</script" не завершил блок.

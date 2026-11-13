@@ -7,7 +7,6 @@
 #include "ast/kind_dispatch.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
@@ -41,13 +40,14 @@ namespace {
 
 bool DeclEmitter::declaredRefCppType(const VarDecl& var_node, QualType declared, std::string& cpp_type) {
     if (!declared.isValid()) {
-        m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "reference type of '{}' is not materialized by semantic analysis",
+        m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "reference type of '{}' is not materialized by semantic analysis",
                                  var_node.text());
         return false;
     }
     auto nm = m_driver.m_type.emitTypeName(declared.getTypeId());
     if (!nm || nm->empty()) {
-        m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "unable to generate C++ type for reference variable '{}'", var_node.text());
+        m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for reference variable '{}'",
+                                 var_node.text());
         return false;
     }
     cpp_type = std::move(*nm);
@@ -57,14 +57,14 @@ bool DeclEmitter::declaredRefCppType(const VarDecl& var_node, QualType declared,
 bool DeclEmitter::resolveRefPointee(const VarDecl& var_node, QualType refType, std::optional<TypeId>& ref_base_id, std::string& ref_pointee_cpp) {
     const QualType pointee = m_ectx.m_services.readTypes().store().getPointeeType(refType);
     if (!pointee.isValid()) {
-        m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "reference variable '{}' has no pointee type", var_node.text());
+        m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "reference variable '{}' has no pointee type", var_node.text());
         return false;
     }
     ref_base_id = pointee.getTypeId();
     // Pointee C++-имя (для trust::make_unique<PoT> у эксклюзивного владения).
     auto pn = m_driver.m_type.emitTypeName(*ref_base_id);
     if (!pn || pn->empty()) {
-        m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "unable to generate C++ pointee type for reference variable '{}'",
+        m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ pointee type for reference variable '{}'",
                                  var_node.text());
         return false;
     }
@@ -115,7 +115,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     }
 
     // Determine type: типизированное имя → тип аннотации; нетипизированное → выведенный
-    // анализатором конкретный тип (inferred join по истории присвоений), иначе std::any.
+    // анализатором конкретный тип (inferred join по истории присвоений), иначе носитель Any.
     std::string cpp_type;
     // Базовый (pointee) TypeId и его C++-имя для ссылочных переменных (shared/weak/unique):
     // нужны для trust::make_unique<PoT> у эксклюзивного владения и для уникальной эмиссии инициализатора.
@@ -123,7 +123,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     std::string ref_pointee_cpp;
     const bool typed =
         var_node.m_type && (var_node.m_type->kind() == ParserToken::Kind::TypeName || var_node.m_type->kind() == ParserToken::Kind::RefMakeExpr ||
-                            var_node.m_type->kind() == ParserToken::Kind::RefTakeExpr);
+                            var_node.m_type->kind() == ParserToken::Kind::RefTakeExpr || var_node.m_type->kind() == ParserToken::Kind::TypeSet);
     if (typed) {
         if (ref_wrapper || ref_unique) {
             if (!declaredRefCppType(var_node, declared, cpp_type)) {
@@ -145,27 +145,31 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                     cpp_type = std::move(*n);
                 }
             } else {
-                cpp_type = m_driver.m_type.emitTypeNameForNode(var_node.m_type.get());
+                const std::optional<std::string> resolved = m_driver.m_type.emitTypeNameForNode(var_node.m_type.get());
+                if (!resolved) {
+                    return; // имени нет (диагностику выдал TypeResolver / аннотация невыразима)
+                }
+                cpp_type = *resolved;
             }
             if (cpp_type.empty()) {
-                return;
+                return; // выведенный тип не отрендерился (диагностика выдана TypeEmitter)
             }
         }
     } else {
         // Нетипизированная переменная: выведенный семантикой конкретный тип, либо ЯВНО помеченный
-        // std::any (семантика маркирует Any для тип-less инициализаторов - тип-имя, embed, вызов
-        // с неизвестным результатом, отрицательный литерал - и для forward-объявлений без типа).
+        // носитель Any (семантика маркирует Any для тип-less инициализаторов - тип-имя, embed,
+        // вызов с неизвестным результатом, отрицательный литерал - и для forward-объявлений без типа).
         // Any - обычный выводимый тип → эмитим единообразно emitTypeName(inferred). INVALID у
-        // переменной - ошибка вывода: тихий fallback на std::any запрещён (AGENTS rule 5).
+        // переменной - ошибка вывода: тихий fallback на носитель Any запрещён (AGENTS rule 5).
         QualType inferred = var_node.inferredType;
         // Fallback на таблицу символов запрещён: тип обязан быть материализован семантикой на
         // узле (включая forward-объявления, завершённые определением). Отсутствие - дефект
-        // материализации; ниже выдаётся диагностика (тихий std::any недопустим, AGENTS п.5).
+        // материализации; ниже выдаётся диагностика (тихий носитель Any недопустим, AGENTS п.5).
         if (!inferred.isValid()) {
             if (var_node.m_initializer) {
-                m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "unable to infer type for variable '{}'", var_node.text());
+                m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to infer type for variable '{}'", var_node.text());
             } else {
-                m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "unable to generate C++ type '{}'", type_generic::Any);
+                m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type '{}'", type_generic::Any);
             }
             return;
         }
@@ -179,7 +183,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         }
         std::optional<std::string> name = m_driver.m_type.emitTypeName(inferred);
         if (!name || name->empty()) {
-            m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError, "unable to generate C++ type '{}'", type_generic::Any);
+            m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type '{}'", type_generic::Any);
             return;
         }
         cpp_type = std::move(*name);
@@ -192,6 +196,21 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     const VarInitKind initKind = var_node.initKind();
     const bool noneInit = initKind == VarInitKind::Uninitialized || initKind == VarInitKind::DeferredInit;
 
+    // Optional-цель с ссылочным внутренним типом (`Optional<Shared<T>>` и т.п.):
+    // C++ `std::optional` не конвертирует значение в ссылочную обёртку неявно —
+    // инициализатор оборачивается в C++-тип внутренней ссылки.
+    TypeId optionalInnerRef = INVALID_TYPE_ID;
+    if (var_node.has_attr(m_ectx.m_services.attrs(), attr::Optional) && declared.isValid()) {
+        const auto* opt = m_ectx.m_services.readTypes().store().getTypeDataAs<NativeTemplateTypeData>(declared.getTypeId());
+        const TypeId optionalBase = m_ectx.m_services.readTypes().findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+        if (opt != nullptr && opt->templateOf != INVALID_TYPE_ID && opt->args.size() == 1 && optionalBase != INVALID_TYPE_ID &&
+            m_ectx.m_services.readTypes().store().desugaredTypeId(opt->templateOf) == m_ectx.m_services.readTypes().store().desugaredTypeId(optionalBase) &&
+            typeRefOf(m_ectx.m_services.readTypes().store().desugaredTypeId(opt->args[0])) != RefType::kValue) {
+            optionalInnerRef = opt->args[0];
+        }
+    }
+    const bool optionalRefInit = optionalInnerRef != INVALID_TYPE_ID && var_node.m_initializer && !noneInit;
+
     // Экспорт (`@[export("...")]`): точное C/C++-имя; trust-манглинг и модульная изоляция не
     // применяются. C++-имя квалифицированное — открываем namespace-сегменты вокруг определения.
     const std::string nativeName{m_ectx.m_services.declCppFacts().cppNameOf(var_node.declId())};
@@ -201,7 +220,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         // кодоген не повторяет пользовательскую диагностику — нарушение контракта AST = ICE.
         EXPECT(!noneInit && "export without an initializer must be rejected before codegen");
         if (cppLinkageOf(nativeName) == CppLinkage::C && requiresCppLinkage(cpp_type)) {
-            m_ectx.m_services.report(var_node.range(), diag::DiagId::ParseError,
+            m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen,
                                      "C-linkage export '{}' requires a C-compatible type (no C++ namespaces/templates)", var_node.text());
             return;
         }
@@ -210,10 +229,10 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         nativeNamespaces = parts.namespaces;
         var_name = parts.name;
         for (const std::string& ns : nativeNamespaces) {
-            m_ectx.m_services.source().output_append(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/false));
+            m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/false));
         }
         if (cppLinkageOf(nativeName) == CppLinkage::C) {
-            m_ectx.m_services.source().output_append(output_idx, "extern \"C\" {\n");
+            m_ectx.appendTo(output_idx, "extern \"C\" {\n");
         }
     }
 
@@ -243,7 +262,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     uint32_t namePrefixLen = static_cast<uint32_t>(prefix.length()) + static_cast<uint32_t>(cpp_type.length()) + 1;
     if (!var_node.m_initializer || m_ectx.m_mode.forwardDeclOnly) {
         const std::string_view externPrefix = "extern ";
-        m_ectx.m_services.source().output_append(output_idx, std::string(externPrefix) + prefix + cpp_type + " " + var_name + ";");
+        m_ectx.appendTo(output_idx, std::string(externPrefix) + prefix + cpp_type + " " + var_name + ";");
         namePrefixLen += static_cast<uint32_t>(externPrefix.size());
     } else {
         // Reference-wrapper (trust::Shared/Weak/Take): explicit-конструкторы, поэтому инициализируем
@@ -253,10 +272,29 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         // Владеющий ресурс с deleter (@[deleter(D)]): создание через `<Wrapper>::adopt(handle, D{})`
         // (перенос владения сырым handle). Для unique D - часть типа, для shared D стирается.
         const bool adopt_init = !deleter_cpp.empty() && (ref_wrapper || ref_unique) && !noneInit;
-        if (adopt_init) {
-            m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + " = " + cpp_type + "::adopt(");
+        if (optionalRefInit) {
+            // Optional<Shared<T>>/Optional<StaticUnique<T>>: внутренний C++-объект создаётся
+            // явно, затем кладётся в optional (converting ctor optional из готового T).
+            const auto innerCpp = m_driver.m_type.emitTypeName(optionalInnerRef);
+            if (!innerCpp.has_value() || innerCpp->empty()) {
+                m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for optional reference '{}'",
+                                         var_node.text());
+                return;
+            }
+            const bool addrInit = var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr;
+            m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
+            if (addrInit) {
+                m_driver.emitExpr(var_node.m_initializer.get());
+            } else {
+                m_ectx.appendTo(output_idx, *innerCpp + "(");
+                m_driver.emitExpr(var_node.m_initializer.get());
+                m_ectx.appendTo(output_idx, ")");
+            }
+            m_ectx.appendTo(output_idx, ";");
+        } else if (adopt_init) {
+            m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = " + cpp_type + "::adopt(");
             m_driver.emitExpr(var_node.m_initializer.get());
-            m_ectx.m_services.source().output_append(output_idx, ", " + deleter_cpp + "{});");
+            m_ectx.appendTo(output_idx, ", " + deleter_cpp + "{});");
         } else if (ref_wrapper) {
             // Инициализатор - адресная операция `& shared_var` (RefMakeExpr, даёт weak-временное
             // `trust::Weak<...>(c_x)`): конструкторный стиль `Weak<...> c_w(Weak<...>(c_x))` дал бы
@@ -264,13 +302,13 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             // (с временного Weak это валидно). Прочие - конструкторный стиль `name(<init>);`.
             const bool addrInit = var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr;
             if (addrInit) {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + " = ");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ";");
+                m_ectx.appendTo(output_idx, ";");
             } else {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + "(");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "(");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ");");
+                m_ectx.appendTo(output_idx, ");");
             }
         } else if (ref_unique) {
             // Эксклюзивное владение (монопольное). Две формы:
@@ -289,17 +327,17 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             }
             const bool staticUnique = !staticUniqueName.empty() && cpp_type.rfind(staticUniqueName, 0) == 0;
             if (embedInit) {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + " = ");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ";");
+                m_ectx.appendTo(output_idx, ";");
             } else if (staticUnique) {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + "(");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "(");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ");");
+                m_ectx.appendTo(output_idx, ");");
             } else {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + " = trust::make_unique<" + ref_pointee_cpp + ">(");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = trust::make_unique<" + ref_pointee_cpp + ">(");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ");");
+                m_ectx.appendTo(output_idx, ");");
             }
         } else {
             // Локальная переменная без инициализатора (`x:Type := _;`): маркер `_` в позиции
@@ -308,16 +346,26 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             // иначе - диагностика Error (чтение неинициализированной переменной).
             const bool noInitDef = noneInit; // var_node.m_initializer - маркер `_`
             if (noInitDef) {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + ";");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + ";");
             } else {
-                m_ectx.m_services.source().output_append(output_idx, prefix + cpp_type + " " + var_name + " = ");
-                m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.m_services.source().output_append(output_idx, ";");
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
+                // Целевой тип инициализации — материализованный семантикой факт (R39): тип
+                // локальной переменной выводит семантика, кодоген его не пересчитывает.
+                TypeId initTarget = var_node.inferredType.getTypeId();
+                if (initTarget == INVALID_TYPE_ID && var_node.m_type != nullptr && var_node.m_type->kind() == ParserToken::Kind::TypeName) {
+                    // Тип аннотации материализован семантикой в узле (identity).
+                    const auto* annotationType = var_node.m_type->as<IdentType>();
+                    if (annotationType != nullptr) {
+                        initTarget = annotationType->resolvedTypeId;
+                    }
+                }
+                m_driver.emitValueForTarget(var_node.m_initializer.get(), initTarget);
+                m_ectx.appendTo(output_idx, ";");
             }
         }
         // Trust-условия переменной (--solver-mode=assert): проверка сразу после объявления/инициализации.
         if (!var_node.m_trust.empty()) {
-            m_ectx.m_services.source().output_append(output_idx, "\n"); // проверка - на отдельной строке
+            m_ectx.appendTo(output_idx, "\n"); // проверка - на отдельной строке
             m_driver.m_contract.emitTrustChecks(var_node.m_trust);
         }
         // Тип-условия (тип с trust_assert): при создании значения типа (объявление переменной
@@ -347,10 +395,10 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
 
     if (!nativeName.empty()) {
         if (cppLinkageOf(nativeName) == CppLinkage::C) {
-            m_ectx.m_services.source().output_append(output_idx, "\n}\n");
+            m_ectx.appendTo(output_idx, "\n}\n");
         }
         for (std::size_t i = 0; i < nativeNamespaces.size(); ++i) {
-            m_ectx.m_services.source().output_append(output_idx, "\n" + cppNamespaceClose(/*inlineForm=*/false));
+            m_ectx.appendTo(output_idx, "\n" + cppNamespaceClose(/*inlineForm=*/false));
         }
     }
 }

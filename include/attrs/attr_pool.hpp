@@ -30,13 +30,13 @@ class AttrPool {
 
     /// def_range must be valid (the definition site); FAULT on duplicate name.
     /// User-defined attributes are NOT processed by analyzer/codegen by default.
-    AttrId register_attr(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported = false,
+    AttrId registerAttr(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported = false,
                          bool codegen_supported = false);
 
     /// def_range is invalid, so the built-in bit is set in the returned AttrId.
     /// analyzer_supported/codegen_supported mark which stage processes the attribute.
     /// FAULT on duplicate name.
-    AttrId register_builtin_attr(std::string_view name, std::vector<std::string_view> default_params = {}, bool analyzer_supported = false,
+    AttrId registerBuiltinAttr(std::string_view name, std::vector<std::string_view> default_params = {}, bool analyzer_supported = false,
                                  bool codegen_supported = false);
 
     [[nodiscard]] std::optional<AttrId> lookup(std::string_view name) const noexcept;
@@ -50,8 +50,6 @@ class AttrPool {
         EXPECT(idx < m_attrs.size());
         return m_attrs[idx];
     }
-
-    [[nodiscard]] std::size_t attr_count() const noexcept { return m_attrs.size(); }
 
     /// Stable storage (dedup): returned view is valid while the pool lives.
     [[nodiscard]] std::string_view intern(std::string_view s) {
@@ -67,7 +65,7 @@ class AttrPool {
 
   private:
     /// Built-in bit derived from def_range.isInvalid().
-    AttrId register_attr_impl(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
+    AttrId registerAttrImpl(std::string_view name, std::vector<std::string_view> default_params, MapperRange def_range, bool analyzer_supported,
                               bool codegen_supported);
 
     std::vector<Attr> m_attrs;

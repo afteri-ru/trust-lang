@@ -4,6 +4,7 @@
 // Runs the formatter through the real pipeline and expects success.
 #include "formatter/format.hpp"
 
+#include "driver/project_config.hpp"
 #include "session/context.hpp"
 #include "pipeline/pipeline.hpp"
 #include "syntax/macro.h"
@@ -19,8 +20,8 @@ namespace trust::formatter {
 
 // Утилита: отформатировать и ожидать успех. Как pipeline/LSP — создаёт Context, загружает DSL
 // (keywords + макросы), создаёт Parser и прогоняет через форматтер (подписывается на коллбеки).
-inline std::string fmt(std::string_view src, const FormatOptions& opts = {}) {
-    FormatOptions fopts = opts;
+inline std::string fmt(std::string_view src, const config::FormatOptions& opts = {}) {
+    config::FormatOptions fopts = opts;
     auto ctx = std::make_shared<trust::Context>(".");
     trust::PipelineOpts popts;
     popts.input_file = "@test";
@@ -28,7 +29,7 @@ inline std::string fmt(std::string_view src, const FormatOptions& opts = {}) {
     pipeline.effectiveKeywords(); // загружает DSL (keywords + макросы) в ctx
     if (fopts.keywords.empty()) {
         if (auto v = ctx->opts().flagValueByName("keywords"); v && !v->empty()) {
-            fopts.keywords = trust::formatter::splitKeywordList(*v);
+            fopts.keywords = trust::config::splitKeywordList(*v);
         }
     }
     ctx->diag().setMinSeverity(trust::Severity::Fatal);

@@ -12,8 +12,8 @@ TEST(TranspileLspTest, ReverseNameMappingWholeNameNotShifted) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "msg := 10;\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -30,7 +30,7 @@ TEST(TranspileLspTest, ReverseNameMappingWholeNameNotShifted) {
     auto cloc = reader->lspToLocation(rCpp, 1, 10);
     auto nm = reader->trustNameOf(cloc, "msg");
     ASSERT_TRUE(nm.has_value());
-    EXPECT_EQ(std::string(reader->getText(nm->rangeMap.from)), "msg");
+    EXPECT_EQ(std::string(reader->textOf(nm->rangeMap.from)), "msg");
 }
 
 // ============================================================================
@@ -43,8 +43,8 @@ TEST(TranspileLspTest, EmbedBlockRangeCoversOnlyBody) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "{% int x = 42; %}\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -58,11 +58,11 @@ TEST(TranspileLspTest, EmbedBlockRangeCoversOnlyBody) {
     ASSERT_TRUE(findInputBySource(reader, code, uIdx));
     ReaderFile rTrust = ReaderFile::make_input(uIdx);
 
-    auto mappings = reader->trustFileMappings(rTrust);
+    auto mappings = reader->mappingsFrom(rTrust);
     ASSERT_GE(mappings.size(), 1u);
     // trust-range должен быть [1:3, 1:16] = содержимое " int x = 42; " без разделителей.
-    EXPECT_EQ(std::string(reader->getText(mappings[0].from)), " int x = 42; ");
-    EXPECT_EQ(reader->line_column(mappings[0].from.begin).column, 3u);
+    EXPECT_EQ(std::string(reader->textOf(mappings[0].from)), " int x = 42; ");
+    EXPECT_EQ(reader->lineColumn(mappings[0].from.begin).column, 3u);
 }
 
 // ============================================================================
@@ -75,8 +75,8 @@ TEST(TranspileLspTest, SameLineEmbedBlocksJoinOnOneLine) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "{% int x = 42; %}; {% printf(\"hi\"); %}";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -84,7 +84,7 @@ TEST(TranspileLspTest, SameLineEmbedBlocksJoinOnOneLine) {
     pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     // Обе части на одной строке, без перевода строки между ними.
     EXPECT_NE(cpp.find(" int x = 42;  printf(\"hi\"); "), std::string::npos) << cpp;
     EXPECT_EQ(cpp.find(" int x = 42; \n printf(\"hi\"); "), std::string::npos) << cpp;
@@ -100,8 +100,8 @@ TEST(TranspileLspTest, SameLineStatementsJoinOnOneLine) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "a := 1; b := 2;\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -109,7 +109,7 @@ TEST(TranspileLspTest, SameLineStatementsJoinOnOneLine) {
     pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     // Оба оператора в исходнике на одной строке → в C++ на одной строке, с пробелом между.
     EXPECT_NE(cpp.find("int8_t a = 1; int8_t b = 2;"), std::string::npos) << cpp;
     EXPECT_EQ(cpp.find("int8_t a = 1;\nint8_t b = 2;"), std::string::npos) << cpp;
@@ -127,16 +127,16 @@ TEST(TranspileLspTest, FunctionBodyProperFormatting) {
         TypeSystem types(ctx.diag(), ctx.opts());
         ctx.setTypes(&types);
         const std::string code = "foo():Void := { a := 1; b := 2; }\n";
-        MapperFile trustIdx = ctx.source().add_source("test.src", code);
-        MapperFile cppIdx = ctx.source().add_output("test.cppt");
+        MapperFile trustIdx = ctx.source().addSource("test.src", code);
+        MapperFile cppIdx = ctx.source().addOutput("test.cppt");
         trust::PipelineOpts popts;
         popts.input_file = "test.src";
         trust::Pipeline pipeline(ctx, popts);
         pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
         ASSERT_EQ(ctx.diag().errorCount(), 0);
-        std::string cpp(ctx.source().output_body(cppIdx));
+        std::string cpp(ctx.source().outputBody(cppIdx));
         // Операторы тела функции - с отступом, каждый на своей строке.
-        EXPECT_NE(cpp.find("void foo_P0_() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
+        EXPECT_NE(cpp.find("void foo() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
     }
     // Много-строчный блок: то же нормальное форматирование с отступами.
     {
@@ -144,15 +144,15 @@ TEST(TranspileLspTest, FunctionBodyProperFormatting) {
         TypeSystem types(ctx.diag(), ctx.opts());
         ctx.setTypes(&types);
         const std::string code = "foo():Void := {\n  a := 1;\n  b := 2;\n}\n";
-        MapperFile trustIdx = ctx.source().add_source("test.src", code);
-        MapperFile cppIdx = ctx.source().add_output("test.cppt");
+        MapperFile trustIdx = ctx.source().addSource("test.src", code);
+        MapperFile cppIdx = ctx.source().addOutput("test.cppt");
         trust::PipelineOpts popts;
         popts.input_file = "test.src";
         trust::Pipeline pipeline(ctx, popts);
         pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
         ASSERT_EQ(ctx.diag().errorCount(), 0);
-        std::string cpp(ctx.source().output_body(cppIdx));
-        EXPECT_NE(cpp.find("void foo_P0_() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
+        std::string cpp(ctx.source().outputBody(cppIdx));
+        EXPECT_NE(cpp.find("void foo() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
     }
 }
 
@@ -166,8 +166,8 @@ TEST(TranspileLspTest, MultipleEmbedBlocksSeparateLines) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "{% int x = 42; %};\n{% printf(\"hi\"); %}\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -175,7 +175,7 @@ TEST(TranspileLspTest, MultipleEmbedBlocksSeparateLines) {
     pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     // Каждый блок - на отдельной строке.
     EXPECT_NE(cpp.find(" int x = 42; \n printf(\"hi\"); "), std::string::npos) << cpp;
 
@@ -185,11 +185,11 @@ TEST(TranspileLspTest, MultipleEmbedBlocksSeparateLines) {
     ASSERT_TRUE(findInputBySource(reader, code, uIdx));
     ReaderFile rTrust = ReaderFile::make_input(uIdx);
 
-    auto mappings = reader->trustFileMappings(rTrust);
+    auto mappings = reader->mappingsFrom(rTrust);
     ASSERT_GE(mappings.size(), 2u);
     bool foundFirst = false, foundSecond = false;
     for (const auto& m : mappings) {
-        std::string t(reader->getText(m.from));
+        std::string t(reader->textOf(m.from));
         if (t == " int x = 42; ") {
             foundFirst = true;
         }
@@ -211,8 +211,8 @@ TEST(TranspileLspTest, CompoundAssignmentRangeCoversWholeStatement) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "x := 1;\nx += 5;\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -227,15 +227,15 @@ TEST(TranspileLspTest, CompoundAssignmentRangeCoversWholeStatement) {
     ReaderFile rTrust = ReaderFile::make_input(uIdx);
 
     bool foundFullStmt = false;
-    for (const auto& m : reader->trustFileMappings(rTrust)) {
-        std::string trustText(reader->getText(m.from));
+    for (const auto& m : reader->mappingsFrom(rTrust)) {
+        std::string trustText(reader->textOf(m.from));
         EXPECT_NE(trustText, "+=") << "operator-only mapping must not survive";
         if (trustText == "x += 5") {
             foundFullStmt = true;
             // Полная строка: [2:1, 2:7] (1-based).
-            EXPECT_EQ(reader->line_column(m.from.begin).line, 2u);
-            EXPECT_EQ(reader->line_column(m.from.begin).column, 1u);
-            EXPECT_EQ(reader->line_column(m.from.end).column, 7u);
+            EXPECT_EQ(reader->lineColumn(m.from.begin).line, 2u);
+            EXPECT_EQ(reader->lineColumn(m.from.begin).column, 1u);
+            EXPECT_EQ(reader->lineColumn(m.from.end).column, 7u);
         }
     }
     EXPECT_TRUE(foundFullStmt) << "mapping for full statement 'x += 5' not found";
@@ -252,8 +252,8 @@ TEST(TranspileLspTest, FuncDeclSignatureAndBodyMappedSeparately) {
     TypeSystem types(ctx.diag(), ctx.opts());
     ctx.setTypes(&types);
     const std::string code = "foo():Void := { x := 1;\n}\n";
-    MapperFile trustIdx = ctx.source().add_source("test.src", code);
-    MapperFile cppIdx = ctx.source().add_output("test.cppt");
+    MapperFile trustIdx = ctx.source().addSource("test.src", code);
+    MapperFile cppIdx = ctx.source().addOutput("test.cppt");
 
     trust::PipelineOpts popts;
     popts.input_file = "test.src";
@@ -261,8 +261,8 @@ TEST(TranspileLspTest, FuncDeclSignatureAndBodyMappedSeparately) {
     pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
-    EXPECT_NE(cpp.find("void foo_P0_()"), std::string::npos) << cpp;
+    std::string cpp(ctx.source().outputBody(cppIdx));
+    EXPECT_NE(cpp.find("void foo()"), std::string::npos) << cpp;
 
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -274,32 +274,32 @@ TEST(TranspileLspTest, FuncDeclSignatureAndBodyMappedSeparately) {
     //    начинается с 'func', без '%'-префикса), to = "void func()".
     //    Оператор-only ":=" маппинга быть не должно.
     bool foundSig = false;
-    for (const auto& m : reader->trustFileMappings(rTrust)) {
-        std::string trustText(reader->getText(m.from));
+    for (const auto& m : reader->mappingsFrom(rTrust)) {
+        std::string trustText(reader->textOf(m.from));
         EXPECT_NE(trustText, ":=") << "operator-only mapping must not survive";
         if (trustText == "foo():Void :=") {
             foundSig = true;
             // Определение (с телом) - пользовательская C++-функция без extern "C";
             // C-линковка добавляется только forward-декларациям (нет тела).
-            EXPECT_EQ(reader->getText(m.to), "void foo_P0_()");
+            EXPECT_EQ(reader->textOf(m.to), "void foo()");
         }
     }
     EXPECT_TRUE(foundSig) << "signature mapping '[имя, оператор]' not found";
 
     // 2) Имя функции: name-маппинг trust "foo" -> cpp "foo".
     bool foundName = false;
-    for (const auto& nm : reader->nameMappings()) {
-        if (std::string(reader->getText(nm.rangeMap.from)) == "foo") {
+    reader->forEachNameMapping([&](const SourceMapReader::NameMap& nm) {
+        if (std::string(reader->textOf(nm.rangeMap.from)) == "foo") {
             foundName = true;
-            EXPECT_EQ(reader->getText(nm.rangeMap.to), "foo_P0_");
+            EXPECT_EQ(reader->textOf(nm.rangeMap.to), "foo");
         }
-    }
+    });
     EXPECT_TRUE(foundName) << "function name mapping not found";
 
     // 3) Тело: отдельный маппинг из блока m_right (from начинается с '{').
     bool foundBody = false;
-    for (const auto& m : reader->trustFileMappings(rTrust)) {
-        std::string trustText(reader->getText(m.from));
+    for (const auto& m : reader->mappingsFrom(rTrust)) {
+        std::string trustText(reader->textOf(m.from));
         if (!trustText.empty() && trustText.front() == '{') {
             foundBody = true;
         }
@@ -330,7 +330,7 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
                 "};\n",
                 &cppIdx);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     // Операторы раскрытия словаря эмитятся: destructure → pop_front, spread-merge → .extend.
     EXPECT_NE(cpp.find("pop_front()"), std::string::npos);
     EXPECT_NE(cpp.find(".extend("), std::string::npos);
@@ -338,16 +338,16 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     // Каждый statement (d:=, destructure, e:=, append) - отдельный маппинг. До фикса
     // destructure маппинга НЕ имел (не был обёрнут SemicolonStmt) → маппингов было меньше.
     ASSERT_GE(mappings.size(), 4);
 
     // Для каждого маппинга (в т.ч. раскрытия словаря) trust→cpp и обратно резолвятся.
     for (const auto& m : mappings) {
-        auto toCpp = reader->mappedOutRange(m.from.begin);
+        auto toCpp = reader->mappingAt(m.from.begin);
         ASSERT_TRUE(toCpp.has_value());
-        auto back = reader->mappedTrustRange(m.to.begin);
+        auto back = reader->mappingAt(m.to.begin);
         ASSERT_TRUE(back.has_value());
     }
 
@@ -355,10 +355,10 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
     // указывает на pop_front-строки в сгенерированном C++ (весь диапазон оператора).
     bool foundDestructure = false;
     for (const auto& m : mappings) {
-        std::string trustText(reader->getText(m.from));
+        std::string trustText(reader->textOf(m.from));
         if (trustText.find(":= ... d") != std::string::npos) {
             foundDestructure = true;
-            std::string cppText(reader->getText(m.to));
+            std::string cppText(reader->textOf(m.to));
             EXPECT_NE(cppText.find("pop_front"), std::string::npos) << "dict destructure should map onto pop_front C++; got: '" << cppText << "'";
         }
     }
@@ -368,10 +368,10 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
     // (ранее range терма эллипсиса заканчивался на `...` и `e` выпадал из маппинга).
     bool foundExtend = false;
     for (const auto& m : mappings) {
-        std::string trustText(reader->getText(m.from));
+        std::string trustText(reader->textOf(m.from));
         if (trustText.find("[]= ... e") != std::string::npos) {
             foundExtend = true;
-            std::string cppText(reader->getText(m.to));
+            std::string cppText(reader->textOf(m.to));
             EXPECT_NE(cppText.find(".extend("), std::string::npos) << "dict spread-merge should map onto .extend; got: '" << cppText << "'";
         }
     }
@@ -381,7 +381,7 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
     // (ранее range терма словаря заканчивался на `(` и подсвечивался только `e`).
     bool foundVarInit = false;
     for (const auto& m : mappings) {
-        std::string trustText(reader->getText(m.from));
+        std::string trustText(reader->textOf(m.from));
         if (trustText.find("e := (4, 5,)") != std::string::npos) {
             foundVarInit = true;
         }

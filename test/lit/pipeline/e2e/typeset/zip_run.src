@@ -1,6 +1,14 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type sets in a function parameter type are not implemented yet
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Inline-набор в сигнатуре: распознаётся, разворот отложен.
-idk(x:(:Int8 + :Int16)):Int64 := { @return :Int64(x); };
-@main() := { @return 0; }
+# INLINE-набор в позиции параметра свободной функции (`x:(:A + :B)`): тот же разворот, что и у
+# именованного набора-типа — скрытый типовой параметр с границей-набором.
+\std();
+
+idk(x:(:Int8 + :Float64)):Float64 := { @return :Float64(x) * 2; };
+
+@main() := {
+    @print("a={} b={}\n", idk(:Int8(4)), idk(:Float64(1.25)));
+    @return 0;
+}
+
+# CHECK: a=8 b=2.5

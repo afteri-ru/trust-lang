@@ -12,7 +12,7 @@ f():Void := {
         };
     };
 };
-# CHECK: void f_P0_() {
+# CHECK: void f() {
 # CHECK-NEXT:     {
 # CHECK-NEXT:         int32_t z = 0;
 # CHECK-NEXT:         outer_continue:;

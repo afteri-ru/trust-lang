@@ -5,7 +5,7 @@
 
 try_error {
     a := 1;
-} catch(e:IntMinus) {
+} catch(e:OutcomeMinus) {
     b := 2;
 };
 print("{}", e);   # e вне catch → undefined name 'e'

@@ -2,7 +2,7 @@
 
 > scope: test
 > role: persistent-memory
-> last_reviewed: 2026-11-11
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
@@ -29,9 +29,19 @@
 - **Dev-only тесты гейтятся режимом сборки:** lit-фичи `not-release`/`release` (по
   `TRUST_ENABLE_TRACE`); в unit-тестах развилка внутри тела — `#if TRUST_TRACE_ENABLED`.
 - **Регистрация тестов:** `unit_tests` — ОДИН бинарник, но в CTest делится на шарды `unit_tests_shardN`
-  через `--gtest_filter` (TRUST_UNIT_SHARDS; первые буквы сьютов покрывают A-Z+'_' — новый сьют не
-  пропускается, суммы шардов = весь набор). `examples_tests` — bash-гарнесс с параллельным запуском
-  примеров (EXAMPLES_PARALLEL; prime/fibonacci требуют аргументов — сборка+запуск).
+  через `--gtest_filter` + `--gtest_shuffle` (TRUST_UNIT_SHARDS; seed — TRUST_GTEST_SEED, 0 = случайный);
+  разбиение шардов (каждый сьют ровно в одном) проверяет `unit_shards_partition`/`check_shards.sh` —
+  новый сьют с непокрытой первой буквой падает тестом, а не выпадает из прогона. `examples_tests` —
+  bash-гарнесс с параллельным запуском примеров (EXAMPLES_PARALLEL; prime/fibonacci требуют аргументов —
+  сборка+запуск); примеры без аргументов идут через `--run` ДВАЖДЫ (второй — кеш-путь `--run`).
+- **⚠ Per-test пределы (НЕ бюджет):** каждый тест запускается через guard (`cmake/test_guard.sh`):
+  per-test лимит времени (`timeout --kill-after`) и памяти (`prlimit --as`, `TRUST_TEST_MEMORY_LIMIT_MIB`);
+  lit дополнительно получает `--timeout` (per-test). Параллелизм тестов от БЮДЖЕТА ПАМЯТИ НЕ зависит;
+  от числа ЯДЕР зависит (`ctest -j` = ядра, `TRUST_TEST_JOBS` переопределяет).
+- **⚠ lit: ЕДИНСТВЕННЫЙ запуск — нативная цель `lit_tests`** (не ctest-тест): ctest перехватывает
+  stdout и печатает его только по завершении, поэтому lit запускается напрямую (живой вывод
+  `PASS: ... (N of M)`). `run_tests` = ctest-суиты, затем цель `lit_tests`. Число воркеров —
+  встроенный параллелизм lit (по умолчанию число ядер; env `LIT_MAX_WORKERS` переопределяет, CMake его не выставляет).
 - **Формат RUN-строки:** вывод всегда во временный файл (`> %t.out`), FileCheck читает его
   (`<%t.out`); без `2>/dev/null` (вместо этого `-q`), без пайпов и абсолютных путей; данные для Trust —
   непосредственно в файле.

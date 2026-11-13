@@ -1,6 +1,6 @@
 # cmake/test.cmake
-# Регистрация CTest-суитов: обязательный TIMEOUT, рабочий каталог и фикстуры порядка задаются
-# в одном месте.
+# Регистрация CTest-суитов: обязательный TIMEOUT, рабочий каталог, фикстуры порядка и жёсткие
+# per-test лимиты времени/памяти задаются в одном месте.
 #
 # trust_add_test_suite(<name>
 #     TIMEOUT <sec>                       # обязателен: тесты без лимита запрещены
@@ -12,10 +12,30 @@
 #
 # TRUST_SUITE_FIXTURES — фикстуры, которые поднимает каждая ранняя (unit/lit/vscode) suite,
 # чтобы поздние стадии (examples/integration/package) шли только после них.
+#
+# Защита теста НЕ является бюджетом памяти: отсюда не выводится число параллельных тестов
+# (ctest -j задаёт TRUST_TEST_JOBS, по умолчанию — ядра; lit — своим встроенным параллелизмом).
+# Лимиты — страховка от аварии/утечки/зависания ОДНОГО теста (OOM/зависание хоста).
 
 include_guard(GLOBAL)
 
 set(TRUST_SUITE_FIXTURES "examples_deps;package_deps")
+
+# -- Жёсткие per-test пределы --
+# 0 — соответствующий лимит отключён. Значения — статичные страховочные пределы, НЕ бюджет:
+# отсюда не вычисляется ни `ctest -j`, ни число воркеров lit (см. cmake/parallelism.cmake).
+set(TRUST_TEST_MEMORY_LIMIT_MIB "6144" CACHE STRING "hard RLIMIT_AS ceiling per test process tree (MiB; 0 = off)")
+set(TRUST_TEST_KILL_AFTER_SEC "10" CACHE STRING "seconds between SIGTERM and SIGKILL for a timed-out test")
+
+file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/cmake")
+configure_file(
+    "${CMAKE_CURRENT_LIST_DIR}/test_guard.sh.in"
+    "${CMAKE_BINARY_DIR}/cmake/test_guard.sh"
+    @ONLY
+)
+file(CHMOD "${CMAKE_BINARY_DIR}/cmake/test_guard.sh"
+     PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+set(TRUST_TEST_GUARD "${CMAKE_BINARY_DIR}/cmake/test_guard.sh")
 
 function(trust_add_test_suite _name)
     cmake_parse_arguments(T "RUN_SERIAL"
@@ -28,8 +48,12 @@ function(trust_add_test_suite _name)
     if(NOT T_TIMEOUT)
         message(FATAL_ERROR "trust_add_test_suite(${_name}): TIMEOUT is required (tests must never run unbounded)")
     endif()
-
-    add_test(NAME ${_name} COMMAND ${T_COMMAND})
+    # Каждый тест запускается через guard: лимит времени (SIGKILL по истечении) и лимит памяти
+    # на процессное дерево. Свойства CTest (TIMEOUT/fixtures/labels) остаются прежними.
+    add_test(NAME ${_name} COMMAND
+        "${TRUST_TEST_GUARD}"
+        "${TRUST_TEST_MEMORY_LIMIT_MIB}" "${T_TIMEOUT}" "${TRUST_TEST_KILL_AFTER_SEC}"
+        ${T_COMMAND})
 
     set(_props TIMEOUT "${T_TIMEOUT}")
     if(T_WORKING_DIRECTORY)

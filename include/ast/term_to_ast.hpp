@@ -73,6 +73,9 @@ class TermToAstConverter : public TermVisitorDefault {
     /// `x :=: y` - swap двух переменных/ссылок → единый узел Binary(AssignOp) с оператором ":=":;
     /// семантика проверяет ссылочный контракт (typeBinaryResult), транспилятор эмитит std::swap.
     AstNodePtr visit_SWAP(const trust::TermPtr& term, ConvertServices& ctx) override;
+    /// `-<числовой литерал>` — статическая отрицательная константа: свёртка в Literal с текстом
+    /// `-<literal>` (иначе унарный минус даёт IIFE/проверку переполнения для константы).
+    AstNodePtr visit_OP_MATH(const trust::TermPtr& term, ConvertServices& ctx) override;
     AstNodePtr visit_ARGUMENT(const trust::TermPtr& term, ConvertServices&) override;
     /// `:Type(...)`/`(...):Type` - единый узел DictLiteralNode с аннотацией типа (m_type);
     /// класс (кортеж/каст/конструктор) определяет анализатор по типу из реестра. `:Type` без
@@ -103,11 +106,17 @@ class TermToAstConverter : public TermVisitorDefault {
     /// а лямбда-терм (m_left), поэтому generic-путь (callee=IdentName) не подходит. Аргументы - m_args.
     AstNodePtr visit_LAMBDA_CALL(const trust::TermPtr& term, ConvertServices& ctx) override;
 
+    /// `SYSTEM_NAME call` (`fields`(x)`): системное имя в call-позиции — вызов встроенного
+    /// рефлектора. Callee канонизируется в reserved-форму (`__fields__`), чтобы обычный
+    /// call-путь не путал пользовательскую `fields(...)` с рефлектором. Без вызова — узел
+    /// `SystemName` (аргумент-символ `funcname(`==`)`).
+    AstNodePtr visit_SYSTEM_NAME(const trust::TermPtr& term, ConvertServices& ctx) override;
+
     /// `&`/`&&`/`&*`/`&?` (умные маркеры) → RefMakeExpr (см. TermVisitorDefault).
     /// `*`/`*^` → RefTakeExpr (см. TermVisitorDefault).
 
-    /// Блоки перехвата прерываний `{+ ... +}`/`{- ... -}`/`{* ... *}` (BLOCK_PLUS/BLOCK_MINUS/
-    /// BLOCK_TRY) → TryCatchStmt (Sequence). Класс перехватываемого прерывания закодирован в
+    /// Блоки перехвата исходов `{+ ... +}`/`{- ... -}`/`{* ... *}` (BLOCK_PLUS/BLOCK_MINUS/
+    /// BLOCK_TRY) → TryCatchStmt (Sequence). Класс перехватываемого исхода закодирован в
     /// text() узла ('{+'/'{-'/'{*'); НЕ ScopeBlock (как обычный { ... }).
     AstNodePtr visit_BLOCK_PLUS(const trust::TermPtr& term, ConvertServices& ctx) override;
     AstNodePtr visit_BLOCK_MINUS(const trust::TermPtr& term, ConvertServices& ctx) override;
@@ -116,14 +125,15 @@ class TermToAstConverter : public TermVisitorDefault {
     ConvertServices m_ctx;
 };
 
-/// Сконвертировать один Term в AstNode (рекурсивно) через свежий конвертер.
-/// Устраняет повторяющийся паттерн `TermToAstConverter conv{ctx}; return conv.convert(t);`
-/// в терм-конструкторах узлов (категорийные ast_*.cpp). nullptr для null/END.
+/// Сконвертировать один Term (nullptr для null/END) через свежий конвертер.
 AstNodePtr convertChild(ConvertServices& ctx, const trust::TermPtr& term);
 
 /// Сконвертировать детей Term (m_sequence, m_args, m_left, m_right) и добавить в out.
-/// Устраняет повторяющийся паттерн `TermToAstConverter conv{ctx}; conv.convertSeq(...)`.
 void convertChildren(ConvertServices& ctx, const trust::TermPtr& term, std::vector<AstNodePtr>& out);
+
+/// Перенести атрибуты `@[...]`/`?` с терма в готовый узел (единая точка для ручных
+/// терм-конструкторов, которые обходят `convert()`, напр. параметры FuncDecl).
+void attachTermAttrs(ConvertServices& ctx, const trust::TermPtr& term, AstNodePtr& node);
 
 /// Сконвертировать тело модуля в out: SEQUENCE-терм (контейнер тела модуля) разворачивается
 /// в своих детей (ScopeBlock-обёртка НЕ создаётся - модуль сам является глобальным скоупом),

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "analysis/modes.hpp"
+#include "analysis/type_check_metadata.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "diag/options.hpp"
@@ -16,6 +17,7 @@
 #include "target/runtime_symbols.hpp"
 #include "types/type_id.hpp"
 #include <cstdint>
+#include <functional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -42,19 +44,22 @@ namespace trust {
 /// приватной рекурсии (emitExpr) и друг к другу (через ссылки на эмиттеры m_type/...).
 class CppTranspiler {
   public:
-    explicit CppTranspiler(CodegenServices services, analysis::BehavioralModes behavioral = {});
+    explicit CppTranspiler(CodegenServices services, analysis::BehavioralModes behavioral = {},
+                           const representation::RepresentationTable* representations = nullptr);
 
     /// Генерация C++ кода непосредственно в выходной файл с построением source map.
     /// Вход — HIR (понижённая форма): AST напрямую в кодоген не передаётся.
     /// Для каждого узла HIR создаётся маппинг trust-range → cpp-range через mapStart/mapStop.
     void generateToFile(const HirModule& hir, MapperFile output_idx);
 
-    /// Генерация заголовка модуля (`<enc>.hpp`): `#pragma once`, `#include` заголовков
+    /// Генерация заголовка модуля (`<enc>.hppt`): `#pragma once`, `#include` заголовков
     /// РЕЭКСПОРТИРУЕМЫХ модулей (umbrella) и экспорт-набор БЕЗ автоматического namespace модуля
     /// (прототипы функций, extern-переменные, определения экспортных типов).
     /// `exports` — объявления экспорт-набора; сопоставление с HIR по `DeclId` (R23, клон сохраняет id);
-    /// `moduleIncludes` — имена `.hpp` реэкспортируемых модулей.
-    /// Source-map не ведётся: канонические позиции объявлений принадлежат `.cppt` модуля.
+    /// `moduleIncludes` — имена `.hppt` реэкспортируемых модулей.
+    /// Source-map: диапазоны ОБЪЯВЛЕНИЙ принадлежат заголовочному артефакту (R40; `.cppt` мапит
+    /// тела/инициализаторы и name-mapping) — файл и `.src_map` пишет оркестратор тем же путём,
+    /// что `.cppt`.
     void generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
                               const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName);
 
@@ -79,6 +84,8 @@ class CppTranspiler {
     /// Pipeline использует это, чтобы отличить программу с точкой входа от библиотеки/скрипта
     /// без `__main__` (например, в однофайловом режиме генерации `-fsingle-file`).
     bool sawEntry() const noexcept { return m_ectx.m_unit.sawEntry; }
+    /// Потребности в runtime-метаданных, выведенные из планов HIR (иначе — zero-cost).
+    [[nodiscard]] RuntimeMetadataNeed runtimeMetadataNeed() const noexcept { return m_runtimeMetadataNeed; }
 
     /// Включает однофайловый режим (`-fsingle-file`) для кодогенерации корневого модуля и задаёт
     /// имя синтезируемого implicit-entry (`<модуль>__main__`), которое ожидает pipeline-обёртка.
@@ -95,6 +102,24 @@ class CppTranspiler {
 
     /// Вывод выражения в поток source() на текущую позицию (без statement-терминатора).
     void emitExpr(const AstNodeBase* node);
+
+    /// Позиция носителя, из которой берётся его C++-имя: языковой тип `:Any` (имя — из реестра типов)
+    /// либо носитель контракта представления (`trust::Any` — тип фиксирован рантаймом, напр. элемент `trust::Dict`).
+    enum class AnyCarrier : std::uint8_t { kLangType, kRuntimeCarrier };
+
+    /// Значение в позиции ЦЕЛЕВОГО типа `target`: при цели `:Any` — носитель с ТОЧНЫМ trust-тегом
+    /// значения; при цели-наборе (variant) — значение в СВОЁМ материализованном типе (C++ выбирает
+    /// альтернативу); иначе — обычная эмиссия.
+    void emitValueForTarget(const AstNodeBase* value, TypeId target);
+
+    /// Значение как альтернатива набора-значения (variant): эмитится в подходящей альтернативе
+    /// целевого набора (точное совпадение по identity, иначе — арифметическая альтернатива).
+    void emitVariantAlternativeValue(const AstNodeBase* value, TypeId target, QualType valueState);
+
+    /// Значение как носитель `:Any` с ТОЧНЫМ trust-тегом `valueState`; значение размещается в быстрой
+    /// ветке variant по группе тега. Тип значения не выведен или сам `:Any` → значение эмитится как
+    /// есть: носитель построен его собственной позицией, повторного оборачивания нет.
+    void emitAnyValue(const AstNodeBase* value, QualType valueState, AnyCarrier carrier);
 
     /// Эмитит одного ребёнка блока: док-комментарий, отступ (кроме блочных узлов),
     /// узел и завершающий перевод строки. Единая точка для тела последовательности
@@ -137,7 +162,12 @@ class CppTranspiler {
     [[nodiscard]] bool isSuppressedDoc(ParserToken::Kind k) const;
 
     /// Эмитит документирующий комментарий, привязанный к узлу объявления.
-    void emitDocumentation(const AstNodeBase& node, MapperFile output_idx);
+    /// Документирующий комментарий объявления/оператора (`AstNodeBase::documentation`), разделённый
+    /// по МАРКЕРУ текста: строки без `<` — ведущие (`///`, `##`, `/** … */`), строки с `<`
+    /// (`///<`, `##<`, `/**<`) — хвостовые. Хвостовые эмитятся ПОСЛЕ оператора на той же строке
+    /// (позиция сохраняется), ведущие — перед ним. Подавление — флаг `-fno-comments`.
+    void emitLeadingDocumentation(const AstNodeBase& node, MapperFile output_idx);
+    void emitTrailingDocumentation(const AstNodeBase& node, MapperFile output_idx);
 
     // Kind-dispatch: каждый kind имеет visit_<Kind>; полнота набора проверяется
     // static_assert(hasAllKindHandlers<CppTranspiler>()).
@@ -161,9 +191,18 @@ class CppTranspiler {
     void visit_CallExpr(const CallExpr& node);
     void visit_ReturnStmt(const JumpStmt& node);
     void visit_ThrowStmt(const JumpStmt& node);
+    void visit_CoroutineYield(const JumpStmt& node);
+    /// `|**|` / `|***|`: комбинаторы ожидания (вид различает kind; операнды — `Sequence::m_body`).
+    void visit_WhenAll(const Sequence& node);
+    void visit_WhenAny(const Sequence& node);
+    /// `|*| v |*|` — ожидание как ВЫРАЖЕНИЕ (`co_await`); тип результата и потребление операнда
+    /// материализованы семантикой.
+    void visit_AwaitExpr(const AwaitExpr& node);
     void visit_Program(const AstNodeAttr& node);
     void visit_VarRef(const AstNodeAttr& node);
     void visit_EmbedExpr(const RawText& node);
+    /// Литерал системного имени (`SYSTEM_NAME`): до кодогена не доходит (семантика/рефлекторы).
+    void visit_SystemName(const SystemName& node);
     void visit_Document(const RawText& node);
     void visit_IntLiteral(const Literal& node);
     void visit_FloatLiteral(const Literal& node);
@@ -180,11 +219,12 @@ class CppTranspiler {
     void visit_RefLockDeref(const Sequence& node);
     void visit_Ellipsis(const Sequence& node);
     void visit_Filling(const Sequence& node);
+    /// Term-only носитель init-условия; в AST не материализуется (достижение — FAULT).
+    void visit_InitCond(const Sequence& node);
     void visit_IfStmt(const IfStmt& node);
     void visit_WhileStmt(const WhileStmt& node);
     void visit_AssignmentStmt(const AstNodeAttr& node);
     void visit_SemicolonStmt(const SemicolonStmt& node);
-    void visit_LastResultCapture(const LastResultCapture& node);
     void visit_ErrorExpr(const ErrorExpr& node);
     void visit_BlockStmt(const AstNodeAttr& node);
     void visit_ThenBlock(const AstNodeAttr& node);
@@ -211,7 +251,6 @@ class CppTranspiler {
     void visit_StructField(const Sequence& node);
     void visit_ClassDecl(const ClassDecl& node);
     void visit_ModuleDecl(const ModuleNode& node);
-    void visit_Unimplemented(const AstNodeAttr& node);
     void visit_NotApplicable(const AstNodeAttr& node);
     void visit_ContextMacro(const ContextMacro& node);
     void visit_CheckAreaStmt(const CheckAreaStmt& node);
@@ -219,11 +258,22 @@ class CppTranspiler {
     void visit_TrustContract(const TrustContract& node);
     void visit_TrustElem(const TrustElem& node);
 
+    /// ЕДИНЫЙ эмиттер условия проверки типа по `TypeCheckPlan` (выражения и `match`).
+    /// `append` — приёмник текста; `emitScrutinee`/`emitNameOperand` — вывод операндов.
+    void emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& plan, const std::function<void(std::string_view)>& append,
+                           const std::function<void()>& emitScrutinee, const std::function<void()>& emitNameOperand);
+
     /// Общий контекст кодогенерации (состояние + низкоуровневые операции вывода/маппинга).
     CppEmitContext m_ectx;
 
     /// Счётчик временных output-файлов для рендера выражения в строку (default-аргументы).
     uint32_t m_exprRenderCounter = 0;
+
+    /// Транзиентные факты эмиссии (`DeclFacts`/аккумуляторы) живут РОВНО одну единицу: повторный
+    /// `generate*` тем же объектом собрал бы устаревшие факты (R1/E6) — это ICE, а не второй прогон.
+    bool m_hasEmitted = false;
+    /// Потребности в runtime-дескрипторах/таблицах/именах (из планов HIR).
+    RuntimeMetadataNeed m_runtimeMetadataNeed = RuntimeMetadataNeed::kNone;
 
     /// Компоненты-эмиттеры (владеют тяжёлой логикой кодогенерации).
     TypeEmitter m_type;

@@ -5,6 +5,7 @@
 #include "lsp/catalog/lsp_options.hpp"
 #include "lsp/lsp_protocol.h"
 #include "lsp/catalog/lsp_utils.hpp"
+#include "semantic/literal_type_name.hpp"
 #include "types/names.hpp"
 #include "utils/utils.hpp"
 #include "utils/error.hpp"
@@ -28,55 +29,12 @@ namespace completion {
 // Байты >= 0x80 - UTF-8 (кириллица и др. письменности). isalpha/isalnum в локали
 // "C" понимают только ASCII, поэтому для Unicode-имён добавляем ручную проверку.
 bool isWordChar(char c) {
-    const auto u = static_cast<unsigned char>(c);
-    return u >= 0x80 || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '$' || c == '%' || c == ':' ||
-           c == '@' || c == '\\';
-}
-bool isSigil(char c) {
-    return c == '@' || c == '$' || c == ':';
+    return utils::isQualifiedNameExtentByte(c);
 }
 
 // Позиции в LSP - UTF-16 code units; сканирование строки ведём по байтам.
-// Длина UTF-8 последовательности по первому байту (продолжающие байты не проверяются:
-// позиции LSP приходят для уже валидного текста).
-int utf8SeqLen(unsigned char c) {
-    if (c < 0x80) {
-        return 1;
-    }
-    if ((c & 0xE0) == 0xC0) {
-        return 2;
-    }
-    if ((c & 0xF0) == 0xE0) {
-        return 3;
-    }
-    return 4;
-}
-
-int utf16ToByte(const std::string& s, int utf16pos) {
-    int b = 0, u = 0;
-    const int n = static_cast<int>(s.size());
-    while (b < n && u < utf16pos) {
-        b += utf8SeqLen(static_cast<unsigned char>(s[b]));
-        ++u;
-    }
-    return b;
-}
-int byteToUtf16(const std::string& s, int byteLen) {
-    int b = 0, u = 0;
-    const int n = static_cast<int>(s.size());
-    while (b < byteLen && b < n) {
-        b += utf8SeqLen(static_cast<unsigned char>(s[b]));
-        ++u;
-    }
-    return u;
-}
-
-std::string_view stripSigil(std::string_view s) {
-    if (!s.empty() && isSigil(s.front())) {
-        return s.substr(1);
-    }
-    return s;
-}
+// Конверсия — ЕДИНЫЙ кодек проекта (`utils/strings/strings_utf8.hpp`): вторая реализация
+// разошлась бы с синхронизацией документа/форматтером на не-ASCII тексте.
 
 // Совпадение insertText с набранным префиксом. Учитывает, что сигнатура может
 // быть не набрана: «calc» подходит к «%calc», «val» к «$value», «Int» к «:Int32».
@@ -87,11 +45,11 @@ bool matchesPrefix(std::string_view insertText, std::string_view prefix) {
     if (insertText.starts_with(prefix)) {
         return true;
     }
-    std::string_view p2 = stripSigil(prefix);
+    std::string_view p2 = utils::stripLeadingSigil(prefix);
     if (p2.empty()) {
         return false;
     }
-    return stripSigil(insertText).starts_with(p2);
+    return utils::stripLeadingSigil(insertText).starts_with(p2);
 }
 
 // Item автодополнения с явным textEdit (диапазон = набранный префикс в UTF-16),
@@ -110,21 +68,7 @@ json makeCompletionItem(const std::string& insertText, int kind, const std::stri
 }
 
 std::string lineAt(const std::string& doc, int line) {
-    size_t start = 0;
-    for (int i = 0; i < line && start < doc.size(); ++i) {
-        size_t nl = doc.find('\n', start);
-        if (nl == std::string::npos) {
-            start = doc.size();
-            break;
-        }
-        start = nl + 1;
-    }
-    size_t nl = doc.find('\n', start);
-    std::string s = doc.substr(start, nl == std::string::npos ? std::string::npos : nl - start);
-    if (!s.empty() && s.back() == '\r') {
-        s.pop_back();
-    }
-    return s;
+    return std::string(lineView(doc, line).second);
 }
 
 std::string wordPrefix(const std::string& line, int character) {
@@ -172,8 +116,8 @@ int nameKind(const std::string& name) {
 }
 
 // collectTypeItems: элементы пер-файлового реестра пользовательских типов (заполняет анализатор).
-void collectTypeItems(const trust::TypeSystem* reg, const trust::BuiltinCatalog* catalog, trust::ModuleIndex mainModule, const std::string& prefix, int line,
-                      int utf16Start, int utf16End, json& items) {
+void collectTypeItems(const trust::TypeSystem* reg, trust::ModuleIndex mainModule, const std::string& prefix, int line, int utf16Start, int utf16End,
+                      json& items) {
     std::set<std::string> seen;
     auto add = [&](const std::string& name, bool userDefined) {
         std::string insert = ":" + name;
@@ -182,11 +126,8 @@ void collectTypeItems(const trust::TypeSystem* reg, const trust::BuiltinCatalog*
         }
         items.push_back(makeCompletionItem(insert, kKindClass, userDefined ? "type" : "builtin type", line, utf16Start, utf16End));
     };
-    if (catalog) {
-        for (const auto& [name, info] : catalog->types()) {
-            (void)info;
-            add(name, false);
-        }
+    for (const std::string& name : trust::BuiltinCatalog::typeNames()) {
+        add(name, false);
     }
     if (reg) {
         reg->read().forEachType([&](const trust::StorageKey& key, std::string_view display, bool userDefined) {
@@ -211,16 +152,14 @@ void collectTypeItems(const trust::TypeSystem* reg, const trust::BuiltinCatalog*
 
 // collectMacroItems: имена встроенных макросов (каталог) + макроопределения анализатора.
 // Доки — из хранилища прогона (Context файла): predef/DSL-сидинг, `##`-доки, прагма-переопределения.
-void collectMacroItems(const trust::BuiltinCatalog* catalog, const trust::Context* ctx, const trust::SymbolIndex* symbols, trust::ModuleIndex mainModule,
-                       const std::string& prefix, int line, int utf16Start, int utf16End, json& items) {
+void collectMacroItems(const trust::Context* ctx, const trust::SymbolIndex* symbols, trust::ModuleIndex mainModule, const std::string& prefix, int line,
+                       int utf16Start, int utf16End, json& items) {
     std::map<std::string, std::string> nameDoc;
-    if (catalog) {
-        for (const auto& n : catalog->predefMacros()) {
-            nameDoc.emplace(n, std::string());
-        }
-        for (const auto& n : catalog->dslMacros()) {
-            nameDoc.emplace(n, std::string());
-        }
+    for (const std::string& n : trust::BuiltinCatalog::predefMacros()) {
+        nameDoc.emplace(n, std::string());
+    }
+    for (const std::string& n : trust::BuiltinCatalog::instance().dslMacros()) {
+        nameDoc.emplace(n, std::string());
     }
     if (symbols) {
         for (const auto& si : *symbols) {
@@ -249,37 +188,12 @@ void collectMacroItems(const trust::BuiltinCatalog* catalog, const trust::Contex
     std::set<std::string> seen;
     for (const auto& [n, doc] : nameDoc) {
         // Имя может уже содержать сигнатуру (@, $, %, :), иначе - макрос без неё.
-        std::string insert = (isSigil(n.front()) ? std::string() : "@") + n;
+        std::string insert = (utils::isSigilChar(n.front()) ? std::string() : "@") + n;
         if (!matchesPrefix(insert, prefix) || !seen.insert(insert).second) {
             continue;
         }
         items.push_back(makeCompletionItem(insert, kKindKeyword, "macro", line, utf16Start, utf16End, doc));
     }
-}
-
-// Определяет тип ЛИТЕРАЛА по самому объекту ('...', число, true/false) - без
-// сканирования документа. Возвращает "" если objExpr - не литерал.
-std::string literalTypeOf(const std::string& objExpr) {
-    if (objExpr.empty()) {
-        return "";
-    }
-    const char c0 = objExpr[0];
-    if (c0 == '\'' || c0 == '"') {
-        return "StrChar";
-    }
-    if (isdigit(static_cast<unsigned char>(c0)) || (c0 == '-' && objExpr.size() > 1 && isdigit(static_cast<unsigned char>(objExpr[1])))) {
-        if (objExpr.find('\\') != std::string::npos) {
-            return "Rational";
-        }
-        if (objExpr.find('.') != std::string::npos) {
-            return "Float64";
-        }
-        return "Integer";
-    }
-    if (objExpr == "true" || objExpr == "false" || objExpr == "yes" || objExpr == "no") {
-        return "Bool";
-    }
-    return "";
 }
 
 // Аналог clangd: кандидаты фильтруются по namespace-пути объявления, а не по подстроке.
@@ -297,8 +211,8 @@ bool lineInScope(const trust::Context& ctx, const trust::MapperRange& range, int
     if (range.isInvalid()) {
         return true;
     }
-    const int startLine = static_cast<int>(ctx.source().line_column(range.begin).line) - 1;
-    const int endLine = static_cast<int>(ctx.source().line_column(range.end).line) - 1;
+    const int startLine = static_cast<int>(ctx.source().lineColumn(range.begin).line) - 1;
+    const int endLine = static_cast<int>(ctx.source().lineColumn(range.end).line) - 1;
     return line >= startLine && line <= endLine;
 }
 
@@ -480,13 +394,13 @@ void collectSymbolItems(const trust::SymbolIndex* symbols, const trust::Context*
             continue;
         }
         // Позиционные ограничения применимы только к объявлениям ТЕКУЩЕГО файла: диапазоны
-        // импортированных модулей принадлежат другим файлам, а line_column учитывает fileIdx
+        // импортированных модулей принадлежат другим файлам, а lineColumn учитывает fileIdx
         // (сравнение кросс-файловых строк бессмысленно).
         const bool declaredHere = !si.nameRange.isInvalid() && si.nameRange.begin.fileIdx().as_index() == currentFile.as_index();
         // Однопроходная семантика: имя, объявленное на строке курсора или ПОСЛЕ него,
         // ещё не видимо в точке завершения (не предлагаем незавершённое/будущее объявление).
         if (declaredHere) {
-            const int declLine = ctx->source().line_column(si.nameRange.begin).line - 1;
+            const int declLine = ctx->source().lineColumn(si.nameRange.begin).line - 1;
             if (declLine >= line) {
                 continue;
             }
@@ -494,8 +408,8 @@ void collectSymbolItems(const trust::SymbolIndex* symbols, const trust::Context*
         // Локальные по позиции: символ виден, если курсор внутри его скоупа (иначе - глобальный).
         const bool scopedHere = !si.scopeRange.isInvalid() && si.scopeRange.begin.fileIdx().as_index() == currentFile.as_index();
         if (declaredHere && scopedHere) {
-            const int startLine = ctx->source().line_column(si.scopeRange.begin).line - 1;
-            const int endLine = ctx->source().line_column(si.scopeRange.end).line - 1;
+            const int startLine = ctx->source().lineColumn(si.scopeRange.begin).line - 1;
+            const int endLine = ctx->source().lineColumn(si.scopeRange.end).line - 1;
             if (line < startLine || line > endLine) {
                 continue;
             }
@@ -554,13 +468,13 @@ void collectSymbolItems(const trust::SymbolIndex* symbols, const trust::Context*
 }
 
 // Тип объекта резолвится из ЕДИНЫХ источников (без сканирования документа):
-//  1) objExpr - литерал → тип по значению (literalTypeOf);
+//  1) objExpr - литерал → тип по значению (literalTypeNameOfText);
 //  2) objExpr - имя типа → TypeId из пер-файлового реестра;
 //  3) objExpr - переменная → SymbolInfo::type (TypeId) из таблицы анализатора.
 // Методы/поля берутся по TypeId из реестра (descriptor::methods + TupleTypeData::elements);
 // при отсутствии реестра (нет кеша) - из глобального каталога встроенных типов.
-void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalog* catalog, const trust::SymbolIndex* symbols, const std::string& objExpr,
-                        const std::string& prefix, int line, int utf16Start, int utf16End, json& items) {
+void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* symbols, const std::string& objExpr, const std::string& prefix, int line,
+                        int utf16Start, int utf16End, json& items) {
     if (objExpr.empty()) {
         return;
     }
@@ -569,18 +483,20 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalo
     std::string typeName;
     std::vector<std::string> dictFields; // имена полей словаря (из SymbolInfo::dictFields)
 
-    // 1) Литерал: '...', число, true/false → тип по значению.
-    typeName = literalTypeOf(objExpr);
-    if (!typeName.empty() && reg) {
-        if (auto tid = reg->read().findType(typeName)) {
-            typeId = *tid;
+    // 1) Литерал: '...', число, true/false → тип по значению (проекция владельца: literalTypeNameOfText).
+    if (const std::optional<std::string_view> literalType = literalTypeNameOfText(objExpr)) {
+        typeName = std::string(*literalType);
+        if (reg) {
+            if (auto tid = reg->read().findType(typeName)) {
+                typeId = *tid;
+            }
         }
     }
 
     // 2) Имя типа (с сигнатурой ':'/'%'/без) → члены типа напрямую.
     if (typeId == trust::INVALID_TYPE_ID) {
         std::string key = objExpr;
-        if (!key.empty() && isSigil(key.front())) {
+        if (!key.empty() && utils::isSigilChar(key.front())) {
             key.erase(key.begin());
         }
         if (reg) {
@@ -588,7 +504,7 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalo
                 typeId = *tid;
                 typeName = key;
             }
-        } else if (catalog && catalog->types().count(key)) {
+        } else if (trust::BuiltinCatalog::isBuiltinTypeName(key)) {
             typeName = key;
         }
     }
@@ -596,7 +512,7 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalo
     // 3) Переменная в таблице анализатора → её TypeId и имя типа.
     if (typeId == trust::INVALID_TYPE_ID && symbols) {
         std::string key = objExpr;
-        if (!key.empty() && isSigil(key.front())) {
+        if (!key.empty() && utils::isSigilChar(key.front())) {
             key.erase(key.begin());
         }
         for (const auto& si : *symbols) {
@@ -604,7 +520,7 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalo
                 continue;
             }
             std::string sname(si.name);
-            if (!sname.empty() && isSigil(sname.front())) {
+            if (!sname.empty() && utils::isSigilChar(sname.front())) {
                 sname.erase(sname.begin());
             }
             if (sname != key) {
@@ -661,21 +577,19 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::BuiltinCatalo
         if (reg->read().store().isRangeType(typeId)) {
             emitDescMethods(reg->read().store(), reg->read().getType(trust::type_category::Range));
         }
-        // Члены классов/типов (TupleTypeData): имя → поле/метод (функциональный тип - метод).
-        if (const auto* td = reg->read().store().getTypeDataAs<trust::TupleTypeData>(typeId)) {
-            for (const auto& el : td->elements) {
+        // Члены классов/типов — форма record-типа (поля в порядке объявления), а не сырой
+        // `TupleTypeData`: единственный аксессор формы — `fieldsOf` (§4/R49).
+        if (const auto* fields = reg->read().store().fieldsOf(typeId)) {
+            for (const auto& el : *fields) {
                 if (!el.name.empty()) {
                     emitMember(el.name, reg->read().store().getTypeDataAs<trust::FunctionTypeData>(el.type.getTypeId()) != nullptr);
                 }
             }
         }
-    } else if (catalog && !typeName.empty()) {
-        // Реестр недоступен (нет кеша) - члены встроенного типа из каталога.
-        auto tit = catalog->types().find(typeName);
-        if (tit != catalog->types().end()) {
-            for (const auto& [mname, isFunc] : tit->second.methods) {
-                emitMember(mname, isFunc);
-            }
+    } else if (!typeName.empty()) {
+        // Реестр недоступен (нет кеша) - члены встроенного типа вычисляются из общего ядра.
+        for (const auto& [mname, isFunc] : trust::BuiltinCatalog::membersOf(typeName)) {
+            emitMember(mname, isFunc);
         }
     }
 }
@@ -687,7 +601,19 @@ json sortCompletionItems(json items) {
     for (auto& it : items) {
         vec.emplace_back(it["label"].get<std::string>(), std::move(it));
     }
-    std::sort(vec.begin(), vec.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    // Порядок детерминирован и при совпадении label: tie-break по виду и detail (иначе порядок
+    // дубликатов зависел бы от порядка наполнения — в т.ч. обхода hash-контейнеров, R42).
+    std::sort(vec.begin(), vec.end(), [](const auto& a, const auto& b) {
+        if (a.first != b.first) {
+            return a.first < b.first;
+        }
+        const int kind_a = a.second.value("kind", 0);
+        const int kind_b = b.second.value("kind", 0);
+        if (kind_a != kind_b) {
+            return kind_a < kind_b;
+        }
+        return a.second.value("detail", std::string()) < b.second.value("detail", std::string());
+    });
     json sorted = json::array();
     for (auto& [label, it] : vec) {
         (void)label;
@@ -727,10 +653,8 @@ void handleCompletion(trust::transport::Transport& transport, DocumentManager& d
             docText = *content;
         }
 
-        // Единый каталог встроенных имён (типы/методы/функции/predef+DSL-макросы).
-        const trust::BuiltinCatalog& catalog = trust::BuiltinCatalog::instance();
         // Пер-файловый реестр + таблица символов из кеша (последняя транспиляция).
-        // Встроенные имена - из каталога; пользовательские - из SymbolIndex/реестра.
+        // Встроенные имена - проекции `BuiltinCatalog`; пользовательские - из SymbolIndex/реестра.
         const trust::TypeSystem* reg = nullptr;
         const trust::SymbolIndex* symbols = nullptr;
         const trust::Context* ctx = nullptr;
@@ -771,7 +695,7 @@ void handleCompletion(trust::transport::Transport& transport, DocumentManager& d
 
         std::string lineStr = lineAt(docText, line);
         // Позиция курсора в байтах UTF-8 (LSP даёт UTF-16 code units).
-        const int byteChar = utf16ToByte(lineStr, character);
+        const int byteChar = trust::utils::utf16ToByteOffset(lineStr, character);
 
         // Режим: member-доступ (obj.<имя>) или обычное имя.
         std::string objName;
@@ -804,10 +728,10 @@ void handleCompletion(trust::transport::Transport& transport, DocumentManager& d
             }
         }
         // Начало набранного префикса в UTF-16 для textEdit-диапазона.
-        const int utf16Start = byteToUtf16(lineStr, byteChar - static_cast<int>(prefix.size()));
+        const int utf16Start = trust::utils::byteOffsetToUtf16(lineStr, byteChar - static_cast<int>(prefix.size()));
 
         if (member) {
-            collectMemberItems(reg, &catalog, symbols, objName, prefix, line, utf16Start, character, items);
+            collectMemberItems(reg, symbols, objName, prefix, line, utf16Start, character, items);
         } else if (trust::utils::isQualifiedName(prefix)) {
             // Квалифицированное имя: только имена указанной области (типы + символы).
             collectQualifiedItems(reg, symbols, search, prefix, line, utf16Start, character, items);
@@ -815,15 +739,22 @@ void handleCompletion(trust::transport::Transport& transport, DocumentManager& d
             // Имена пользовательского кода - из таблицы анализатора (SymbolIndex).
             collectSymbolItems(symbols, ctx, currentFile, search, line, prefix, utf16Start, character, items);
             // Типы: встроенные (каталог) + пользовательские (реестр).
-            collectTypeItems(reg, &catalog, mainModule, prefix, line, utf16Start, character, items);
-            // Макросы: predef/DSL (каталог) + записанные анализатором (SymbolIndex).
-            collectMacroItems(&catalog, ctx, symbols, mainModule, prefix, line, utf16Start, character, items);
+            collectTypeItems(reg, mainModule, prefix, line, utf16Start, character, items);
+            // Макросы: predef/DSL (проекции каталога) + записанные анализатором (SymbolIndex).
+            collectMacroItems(ctx, symbols, mainModule, prefix, line, utf16Start, character, items);
         }
         items = sortCompletionItems(items);
     } catch (const std::exception& e) {
-        lspReportHandlerError("completion error: " + std::string(e.what()));
+        const std::string message = std::string("completion error: ") + e.what();
+        lspReportHandlerError(message);
+        // Ошибка сервера не маскируется «пустым успехом»: клиент обязан увидеть сбой.
+        sendLspError(transport, id, kLspInternalErrorCode, message);
+        return;
     } catch (...) {
-        lspReportHandlerError("completion error: unknown");
+        const std::string message = "completion error: unknown";
+        lspReportHandlerError(message);
+        sendLspError(transport, id, kLspInternalErrorCode, message);
+        return;
     }
     sendLspResponse(transport, id, json{{"isIncomplete", false}, {"items", items}});
 }

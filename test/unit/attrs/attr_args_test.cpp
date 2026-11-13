@@ -16,8 +16,8 @@ FuncDecl makeNodeWithInclude(AttrPool& pool, std::vector<std::string> args) {
     FuncDecl node("f");
     const auto id = pool.lookup(attr::Include);
     EXPECT_TRUE(id.has_value());
-    node.add_attr(*id);
-    node.set_attr_args(*id, std::move(args));
+    node.addAttr(*id);
+    node.setAttrArgs(*id, std::move(args));
     return node;
 }
 
@@ -34,7 +34,7 @@ TEST(AttrArgsFirstArg, PresentAttributeWithoutArgsReturnsNullptr) {
     FuncDecl node("f");
     const auto id = pool.lookup(attr::Include);
     ASSERT_TRUE(id.has_value());
-    node.add_attr(*id);
+    node.addAttr(*id);
     EXPECT_EQ(firstAttrArg(pool, node, attr::Include), nullptr);
 }
 

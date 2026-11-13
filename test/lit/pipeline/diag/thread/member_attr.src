@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Тело/launch-контракт не применимы к члену класса: явная диагностика вместо тихого игнора.
+\std();
+
+C ::= :Class{
+    @[thread]
+    run(): Void := { };
+};
+
+# CHECK: error: attribute '@[thread]' is not supported on a class member

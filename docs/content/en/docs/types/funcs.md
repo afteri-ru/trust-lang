@@ -12,50 +12,103 @@ The type is specified for the arguments and for the return type (`arg:Type`).
 
 ## Sets of allowed types {#type-sets}
 
-> ⚠ **Not implemented in the current version.** Declaring a set (`Name ::= :A + :B`) or a set
-> parameter produces the diagnostic “type set definitions are not implemented yet”. The model
-> below is the target contract, not the current behavior.
+> **Implemented.** Declaring a set (`Name ::= :A + :B`) creates a type of its own: sets are interned by
+> composition (a named set and the equivalent inline set yield the same type), and the declaration name is
+> available as a type name. A set in a **parameter** position (free function or METHOD) is expanded into a
+> **hidden type parameter with the set as its bound** (`f(x:combi)` ≡ `<T:combi> f(x:T)`; the call is
+> resolved by type-parameter unification); in C++ this is one template, not N overloads (set exclusions
+> cannot be expressed in C++). A set in a **return** position is a value type (see below); if its composition
+> MATCHES a parameter set, it is the hidden parameter `T` itself (positional matching).
 
-Several allowed types are specified by a **type set** — the mathematical operators
-`+` (union) and `-` (exclusion). A set is defined once as a named type:
+### A set as a value type {#type-set-value}
+
+A set in a **value** position (type of a variable/field/return) is materialised as a **closed
+`std::variant`** (a sum, "exactly one of"): each branch head type becomes a variant alternative. This
+unifies the **explicit** form and the **automatic** inference when a single variable ends up with
+incompatible types — instead of the erased `:Any` (the carrier `trust::Any` remembers the value's trust type, but
+the check happens at runtime)
+and without its overhead:
 
 ```python
-combi ::= :Int8 + :Int16 + :Int32;   # named set
+x : (:Int32 + :StrChar) := 1;   # std::variant<int32_t, StrChar> x
+x = "s";                        # x.emplace<StrChar>("s")
+@match(x) ~ {                   # compares the TYPE (the variant index), no RTTI
+    @case(:Int32) { ... };
+    @case(:StrChar) { ... };
+};
 ```
 
-A function whose parameter has a set type is **expanded into N definitions** (one per
-member of the set) with a common body; the call is resolved by the type of the argument, as with explicit overloading:
+Exclusions (`-`) and structural relations (`~~`/`<~`) are analyser-side and do not affect the value
+representation (a structural branch expresses a bound/interface, not a value type — using it as a value is
+diagnosed). A type-group change in one variable/field is an **error by default** (diagnostic
+`-Wwiden-variant`); automatic widening to a closed variant is enabled explicitly
+(`-Wwiden-variant=warning`); an **open/erased** set still requires an explicit `:Any`.
+Related record types (a base and a derived class) in one variable are **not reduced to the base**: by-value
+storage of the base would slice the value on copy, so such inference is an error requiring an explicit
+annotation (arithmetic types are still reduced by width).
+
+Several allowed types are specified by a **type set** — the operators `+` (union of chains) and `-`
+(exclusion of subtypes inside a chain). A set is defined once as a named type:
 
 ```python
-sq(x:combi):Int64 := { @return :Int64(x) * :Int64(x); };
-# equivalent to three definitions: sq(:Int8), sq(:Int16), sq(:Int32)
+combi ::= :Int32 + :Float64;   # named set: two DIFFERENT chains (integers and float)
+```
 
-sq(:Int16(3));    # will select the definition with the parameter :Int16
+A type set is the language of **bounds**: it defines the **admissible set** of types, so bounding is
+**not only narrowing**. Inside the bound expression `+` **widens** the set (union of chains), while `-`
+**narrows** it (exclusion of subtypes inside a chain); membership is checked as `X ∈ Bound` (for a
+single-branch bound this is the upper bound `X <: Root`). The same bound language is used for type-parameter
+bounds (`<T:Integer>`, see [Generic programming](generics/)).
+
+A function whose parameter has a set type is **expanded into a hidden type parameter with that bound**
+(`f(x:combi)` ≡ `<T:combi> f(x:T)`); the call is resolved by **membership** of the argument type in the
+set — by the chain head types minus the exclusions. In C++ this is one constrained template. Exclusions
+`-` are a **lexical constraint of the TrustLang analyser**, not a C++ property: they must NOT be expressed
+in the generated C++ — membership and exclusions are checked entirely at analysis time, and the generated
+C++ must correctly handle the code that has already passed the check:
+
+```python
+sq(x:combi):Float64 := { @return :Float64(x) * :Float64(x); };   # ≡ <T:combi> sq(x:T):Float64
+
+sq(:Int32(3));    # Int32 is a member of the set: T = Int32
+sq(:Int64(3));    # error: Int64 belongs to no chain of the set
 ```
 
 A set can also be specified **inline** — directly in the type position (the sigil `:` goes immediately before `(`):
 
 ```python
-sq2(x:(:Int8 + :Int16)):Int64 := { @return :Int64(x) * :Int64(x); };
+sq2(x:(:Int8 + :Float64)):Float64 := { @return :Float64(x) * :Float64(x); };
 ```
 
-The same named set can appear both in a parameter and in the return — then the definitions
-are matched **positionally** (the i-th member of the set — for both the parameter and the return):
-
-```python
-combi ::= :Int8 + :Int16;
-idk(x:combi):combi := { @return x; };   # 2 definitions: (:Int8)->:Int8, (:Int16)->:Int16
-```
+The same set in several parameters means **the same** hidden type parameter (the arguments must have
+one common type); two DIFFERENT sets in one signature would need combined dispatch and are forbidden.
+A set in a **return** position is a value type (a closed `std::variant`, see above); if its composition
+MATCHES a parameter set, the return type is the hidden type parameter `T` itself (positional matching).
+A set in a **method** parameter is supported by the same expansion into a hidden type parameter (a method
+call is resolved by type-parameter unification).
 
 **Rules and restrictions:**
 
-- In a prototype, **no more than one distinct set** is allowed (otherwise — an error about combinatorial
-  complexity); the same set can be used in several positions.
-- A set **only in the return** is not allowed: the overloads would differ only by the return type (in C++
-  there is no overloading by return). Use the same set in the parameter too.
+- A branch starts with a head type (`+`); `-` applies to the head type of ITS OWN branch and must be
+  **strictly narrower**: `:Int16 - :Int8` is allowed, while `:Int8 - :Int16` (wider) and
+  `:Int16 - :Int16` (equal) are not.
+- **Branch heads must come from DIFFERENT chains** (incomparable): no head type may be contained in
+  another — neither "narrower after wider" (`:Integer + :Int8`) nor "wider after declared" (`:Int8 + :Integer`).
+  Otherwise the choice of a chain for a concrete type would be ambiguous; with this rule the "sorting by
+  size" comes naturally and the member choice at a call is unambiguous. A violation is an **error**.
+- **Branch order is not part of the type:** a set is a commutative union, so `:Int8 + :Float64` and
+  `:Float64 + :Int8` are the SAME bound type (a named set and an inline set with the same composition too).
+  Chain selection at a call is by the head types **minus the exclusions**: an argument must be a subtype of
+  its chain's head and must not fall into any of that chain's exclusions.
+- In a prototype, **no more than one distinct set** is allowed (an error); the same set can be used in
+  several positions and then means **the same** type parameter.
+- A set in a **method** parameter is supported: the method's hidden type parameter is resolved by
+  type-parameter unification at the call (like free generic functions).
+- A set in the return is a **value type** (`std::variant`), like a set in a variable/field position; if its
+  composition MATCHES a parameter set, the return type is the hidden type parameter `T` itself (positional
+  matching), not `std::variant`.
 - An inline set is **only a type**, not an expression (it cannot be assigned/passed as a value).
-- The exclusion `-` is **not yet implemented** (an explicit error).
-- The members of a set can be simple types (template types in a set are not yet supported).
+- The members of a set can also be **composite (template) types** (`vector<Int32>`).
 
 At the syntax level, *TrustLang* supports several kinds of functions.
 
@@ -84,6 +137,10 @@ func(width:Int32, height:Int32) := { ... };
 func(.width=640, .height=480);
 func(.height=480, .width=640);  # the order does not matter
 ```
+
+The same dot sigil is allowed in a **declaration**: `.width:Int32` declares the parameter `width` (the dot
+protects the name from a macro and does not affect matching by name); `.height:Int32=480` declares a parameter
+with a default value.
 
 The name of a named argument is not shadowed by a preprocessor macro (see
 [Naming of objects](../syntax/naming/)).
@@ -144,7 +201,8 @@ class template:
 
 Current limitations:
 
-- generic methods, generic operators and generic lambdas are not supported (explicit error);
+- generic methods **are supported** (both static `@::name` and instance `.name`); generic operators and
+  generic lambdas are not supported (explicit error);
 - using a generic function as a value (function pointer) is not supported;
 - a type parameter that appears only in the return type cannot be deduced (error);
 - arithmetic/field access on `T` without constraints is not supported;
@@ -153,11 +211,42 @@ Current limitations:
   (explicit diagnostic);
 - `Array<T...>` is invalid: `Array` is parameterized by a type and a dimension.
 
+## Generic methods {#generic-methods}
+
+Type parameters are also allowed on methods — both an **instance** member (`.map(...)`) and a
+**static** member of a native class (`@::create(...)`). Type-argument deduction is the same as for
+free generic functions. A static member's C++ name is not mangled, so the deduced arguments are
+emitted explicitly: `Cls::create<F, Args...>(...)`. A method's type parameters are combined with those
+of its owning type (positionally, after the class parameters).
+
+```trust
+@[include("@stdlib/thread.hpp")@]
+ThreadJob ::= %trust::ThreadJob {
+    <F, T...> @::create(fn: @[thread@] F, args: T...): ThreadJob := ...;
+};
+# call: ThreadJob::create(&body, d) → trust::ThreadJob::create<..., AccessShared<...>>(...)
+```
+
 ## Coroutines {#coro}
 
 A coroutine is a closure function capable of suspending and resuming execution (cooperative
-multitasking). It is **not implemented** in the current version — see [Status](../status/) and the section
-[Multithreading and asynchrony](../safety/concurrency/).
+multitasking). The coroutine marker is the `@[coroutine@]` attribute (not the presence of a `co_*`
+operation, as in C++); the frame type is declared **explicitly** (it *is* the coroutine API):
+
+| Frame type | C++ | Return / transfer |
+|---|---|---|
+| `AsyncTask<T>` | `trust::Task<T>` | one `T`: `@return` → `co_return` |
+| `AsyncGenerator<T>` | `trust::AsyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; consumed via the C++ API `next()` |
+| `SyncGenerator<T>` | `trust::SyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; synchronous iteration |
+
+`@[coroutine@] f():Int32` is an error: a coroutine function must return a frame type (a type/template
+marked `@[coroutine@]`). `|*| v |*|` is an **expression** `co_await`: its result has the type of
+`awaitedTypeOf` of the operand (`T` for `AsyncTask<T>`); the operand must be awaitable (a frame with
+`@[coroutine(awaitable)@]` or an `@[awaitable@]` type), and a frame operand is consumed
+(`std::move`). `await`/`yield` outside `@[coroutine@]` is an error. The combinators `|**| (a, b)`
+(`when_all`) and `|***| (a, b)` (`when_any`) await a set of tasks. Task cancellation is
+`OperationCancelled` (an explicit error at the await point). See
+[Multithreading and asynchrony](../safety/concurrency/) and [Status](../status/).
 
 ## Anonymous functions {#anonymous}
 
@@ -178,7 +267,9 @@ A lambda expression declares an anonymous function at the place of application:
   (a copy). Empty brackets `[]` — no capture. A reference capture `[&x]` is **not
   supported** in the current version (an error diagnostic).
 - **`params`** — parameters like those of an ordinary function (`x:Type`, the type is optional).
-- **`: Ret`** — the return type; if absent, it is inferred from the body.
+- **`: Ret`** — the return type; if the body returns a value, the annotation is required: inference of
+  the return type from the body is not implemented (see [Status](../status/)); without the annotation
+  the functional type is incompatible with the body.
 - **`body`** — the code block `{ ... }`; the value of the block is the result of the lambda.
 
 A lambda value is typed by a functional type and can be stored/passed. Returning a value —
@@ -207,6 +298,22 @@ A reference capture `[&x]`, an implicit capture `[=]`/`[&]`, a capture with a va
 (`[x = expr]`, `[x:Type]`) and a capture of non-copyable values (exclusive ownership `unique`) —
 are **not supported** and produce an explicit diagnostic. "A closure by definition cannot be a pure
 function" — purity checking for closures is not implemented (purity is set by declaration attributes).
+
+### Function reference (address) {#function-address}
+
+A function is passed as a value by an **explicit reference** — the `&` operator before the function
+name (`spawn(&body, …)`). The type of such a value is a **pointer to function** (`Ret(*)(Args...)`):
+it is deduced from the function declaration and emitted to C++ as `&<C++-name of the declaration>`;
+the overload is chosen by the context (target type), and an ambiguous address of an overloaded
+function is diagnosed.
+
+- a bare function name is **not** a value — the explicit `&` is required;
+- the address of an overloaded or generic name is ambiguous and diagnosed as an error (which
+  overload/template arguments to take is unknown without a target type);
+- a function pointer can be passed as an argument of a generic function: the type parameter binds to
+  the reference kind (`<F, T...> spawn(fn: F, args: T...)`);
+- a lambda is a value of the functional type (`std::function<...>`); both forms are accepted where a
+  callable is expected.
 
 ## Redefinition and overloading of functions {#redefinition}
 
@@ -270,7 +377,7 @@ The variant is selected by the types of the arguments: an exact match is prefera
 (promotion/conversion); a parameter of `:Any` accepts any type (the lowest priority); with several
 incomparable best ones — `ambiguous`.
 
-`:Any` is a **concrete type** (`std::any`). A `:Any` parameter accepts any type with the lowest
+`:Any` is a **concrete type** (carrier `trust::Any`). A `:Any` parameter accepts any type with the lowest
 priority; an `Any`↔`Any` match is exact. An `Any` value is **not** implicitly converted to a concrete
 parameter (such a pass is an overload-resolution error). Explicit call-site conversion is the typed
 construction `:T(expr)` / `(expr):T`: for an Any operand the code generator emits `trust::any_to<T>`

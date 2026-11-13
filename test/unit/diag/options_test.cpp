@@ -62,7 +62,7 @@ TEST(Options, IsRegistered) {
     DiagnosticEngine diag;
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable);
-    EXPECT_TRUE(opts.is_registered(semantic::DiagId::UnusedVariable));
+    EXPECT_TRUE(opts.isRegistered(semantic::DiagId::UnusedVariable));
     EXPECT_TRUE(opts.isRegisteredByName("unused-variable"));
     EXPECT_FALSE(opts.isRegisteredByName("unknown"));
 }
@@ -132,9 +132,9 @@ TEST(Options, WarnGroupsMembership) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable); // Wall|Wextra|Wunused
     opts.add(semantic::DiagId::WidenAny);       // Wextra|Wconversion
-    EXPECT_NE(static_cast<unsigned>(opts.warn_groups(semantic::DiagId::UnusedVariable)) & static_cast<unsigned>(WG_Wall), 0u);
-    EXPECT_NE(static_cast<unsigned>(opts.warn_groups(semantic::DiagId::UnusedVariable)) & static_cast<unsigned>(WG_Wunused), 0u);
-    EXPECT_EQ(static_cast<unsigned>(opts.warn_groups(semantic::DiagId::WidenAny)) & static_cast<unsigned>(WG_Wall), 0u);
+    EXPECT_NE(static_cast<unsigned>(opts.warnGroups(semantic::DiagId::UnusedVariable)) & static_cast<unsigned>(WG_Wall), 0u);
+    EXPECT_NE(static_cast<unsigned>(opts.warnGroups(semantic::DiagId::UnusedVariable)) & static_cast<unsigned>(WG_Wunused), 0u);
+    EXPECT_EQ(static_cast<unsigned>(opts.warnGroups(semantic::DiagId::WidenAny)) & static_cast<unsigned>(WG_Wall), 0u);
 }
 
 TEST(Options, ParseArgv_WallEnablesAllToDefault) {
@@ -143,7 +143,7 @@ TEST(Options, ParseArgv_WallEnablesAllToDefault) {
     opts.add(semantic::DiagId::UnusedVariable);
     opts.add(diag::DiagId::Deprecated);
     char* argv[] = {const_cast<char*>("-Wunused-variable=ignore"), const_cast<char*>("-Wall")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
     EXPECT_EQ(opts.get(diag::DiagId::Deprecated), Severity::Warning);
 }
@@ -153,7 +153,7 @@ TEST(Options, ParseArgv_WextraEnablesAll) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable);
     char* argv[] = {const_cast<char*>("-Wunused-variable=ignore"), const_cast<char*>("-Wextra")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
 }
 
@@ -163,7 +163,7 @@ TEST(Options, ParseArgv_WallOnlyAffectsWallGroup) {
     opts.add(semantic::DiagId::UnusedVariable); // in Wall
     opts.add(semantic::DiagId::WidenAny);       // NOT in Wall (Wextra|Wconversion)
     char* argv[] = {const_cast<char*>("-Wunused-variable=ignore"), const_cast<char*>("-Wwiden-any=ignore"), const_cast<char*>("-Wall")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
     EXPECT_EQ(opts.get(semantic::DiagId::WidenAny), Severity::Ignore);
 }
@@ -174,7 +174,7 @@ TEST(Options, ParseArgv_WunusedGroup) {
     opts.add(semantic::DiagId::UnusedVariable); // in Wunused
     opts.add(diag::DiagId::Deprecated);         // not in Wunused
     char* argv[] = {const_cast<char*>("-Wunused-variable=ignore"), const_cast<char*>("-Wdeprecated=ignore"), const_cast<char*>("-Wunused")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
     EXPECT_EQ(opts.get(diag::DiagId::Deprecated), Severity::Ignore);
 }
@@ -184,7 +184,7 @@ TEST(Options, ParseArgv_WnoGroupDisables) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable); // in Wunused
     char* argv[] = {const_cast<char*>("-Wno-unused")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Ignore);
 }
 
@@ -199,7 +199,7 @@ TEST(Options, ParseArgvWnoSeverityDisables) {
     opts.add(semantic::DiagId::Solver);         // default Warning
     char* argv[] = {const_cast<char*>("-Wno-unused-variable"), const_cast<char*>("-Wno-embed"), const_cast<char*>("-Wno-sigil"),
                     const_cast<char*>("-Wno-solver")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Ignore);
     EXPECT_EQ(opts.get(semantic::DiagId::Embed), Severity::Ignore);
     EXPECT_EQ(opts.get(semantic::DiagId::NoSigil), Severity::Ignore);
@@ -215,7 +215,7 @@ TEST(Options, ParseArgvWSeverityReenablesToDefault) {
     opts.add(semantic::DiagId::Format);         // default Error (группа `format`, обрабатывается отдельно)
     char* argv[] = {const_cast<char*>("-Wunused-variable=ignore"), const_cast<char*>("-Wunused-variable"), const_cast<char*>("-Wformat=ignore"),
                     const_cast<char*>("-Wformat")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
     EXPECT_EQ(opts.get(semantic::DiagId::Format), Severity::Error);
 }
@@ -225,11 +225,11 @@ TEST(Options, WerrorPromotesWarnings) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable);
     char* argv[] = {const_cast<char*>("-Werror")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Error);
     // -Wno-error возвращает обратно.
     char* argv2[] = {const_cast<char*>("-Wno-error")};
-    opts.parse_argv(argv2);
+    opts.parseArgv(argv2);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
 }
 
@@ -242,7 +242,7 @@ TEST(Options, HelpTopicDetection) {
 
     // -Whelp — справка по диагностикам.
     char* argv1[] = {const_cast<char*>("-Whelp")};
-    opts.parse_argv(argv1);
+    opts.parseArgv(argv1);
     EXPECT_TRUE(opts.helpRequested());
     EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::Diagnostics);
 }
@@ -252,7 +252,7 @@ TEST(Options, HelpTopicDsl) {
     Options opts(diag);
     // -Whelp-dsl — справка по макросам загруженного DSL.
     char* argv[] = {const_cast<char*>("-Whelp-dsl")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_TRUE(opts.helpRequested());
     EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::DslMacros);
 }
@@ -262,7 +262,7 @@ TEST(Options, HelpTopicPredefMacros) {
     Options opts(diag);
     // -Whelp-predef-macros — справка по предопределённым макросам @__...__.
     char* argv[] = {const_cast<char*>("-Whelp-predef-macros")};
-    opts.parse_argv(argv);
+    opts.parseArgv(argv);
     EXPECT_TRUE(opts.helpRequested());
     EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::PredefMacros);
 }
@@ -271,8 +271,8 @@ TEST(Options, PrintHelpContainsDiagnostics) {
     DiagnosticEngine diag;
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable);
-    opts.add_flag(semantic::FlagKind::Lint);
-    opts.add_flag(transpiler::FlagKind::Comments);
+    opts.addFlag(semantic::FlagKind::Lint);
+    opts.addFlag(transpiler::FlagKind::Comments);
     std::ostringstream os;
     opts.printHelp(os);
     const std::string s = os.str();
@@ -288,16 +288,16 @@ TEST(Options, PrintHelpContainsDiagnostics) {
 TEST(Options, FlagCommentsNonW) {
     DiagnosticEngine diag;
     Options opts(diag);
-    // Comments — поведенческий флаг (НЕ управляется через -W): регистрируется через add_flag_nonw.
-    opts.add_flag_nonw(transpiler::FlagKind::Comments);
-    EXPECT_FALSE(opts.is_enabled(transpiler::FlagKind::Comments));
+    // Comments — поведенческий флаг (НЕ управляется через -W): регистрируется через addFlagNonw.
+    opts.addFlagNonw(transpiler::FlagKind::Comments);
+    EXPECT_FALSE(opts.isEnabled(transpiler::FlagKind::Comments));
     EXPECT_TRUE(opts.setEnabledByName("comments", true));
-    EXPECT_TRUE(opts.is_enabled(transpiler::FlagKind::Comments));
+    EXPECT_TRUE(opts.isEnabled(transpiler::FlagKind::Comments));
     // -Wcomments для non-W флага — неизвестная опция (бросает invalid_argument).
     {
         char a[] = "-Wcomments";
         char* argv[] = {a};
-        EXPECT_THROW(opts.parse_argv(argv), std::invalid_argument);
+        EXPECT_THROW(opts.parseArgv(argv), std::invalid_argument);
     }
     EXPECT_FALSE(opts.setEnabledByName("unknown-flag", true));
 }
@@ -305,20 +305,20 @@ TEST(Options, FlagCommentsNonW) {
 TEST(Options, FlagBacktrace) {
     DiagnosticEngine diag;
     Options opts(diag);
-    opts.add_flag(transpiler::FlagKind::Backtrace);
-    EXPECT_FALSE(opts.is_enabled(transpiler::FlagKind::Backtrace));
+    opts.addFlag(transpiler::FlagKind::Backtrace);
+    EXPECT_FALSE(opts.isEnabled(transpiler::FlagKind::Backtrace));
     {
         char a[] = "-Wbacktrace";
         char* argv[] = {a};
-        auto r = opts.parse_argv(argv);
-        EXPECT_TRUE(opts.is_enabled(transpiler::FlagKind::Backtrace));
+        auto r = opts.parseArgv(argv);
+        EXPECT_TRUE(opts.isEnabled(transpiler::FlagKind::Backtrace));
         EXPECT_TRUE(r.empty());
     }
     {
         char a[] = "-Wno-backtrace";
         char* argv[] = {a};
-        auto r = opts.parse_argv(argv);
-        EXPECT_FALSE(opts.is_enabled(transpiler::FlagKind::Backtrace));
+        auto r = opts.parseArgv(argv);
+        EXPECT_FALSE(opts.isEnabled(transpiler::FlagKind::Backtrace));
         EXPECT_TRUE(r.empty());
     }
     EXPECT_TRUE(opts.setEnabledByName("backtrace", true));
@@ -328,51 +328,51 @@ TEST(Options, FlagBacktrace) {
 TEST(Options, ParseArgvFlagNegate) {
     DiagnosticEngine diag;
     Options opts(diag);
-    opts.add_flag(transpiler::FlagKind::Backtrace);
+    opts.addFlag(transpiler::FlagKind::Backtrace);
     char a[] = "-Wno-backtrace";
     char* argv[] = {a};
-    auto rest = opts.parse_argv(argv);
-    EXPECT_FALSE(opts.is_enabled(transpiler::FlagKind::Backtrace));
+    auto rest = opts.parseArgv(argv);
+    EXPECT_FALSE(opts.isEnabled(transpiler::FlagKind::Backtrace));
     EXPECT_TRUE(rest.empty());
 }
 
 TEST(Options, ParseArgvFlagWithValue) {
     DiagnosticEngine diag;
     Options opts(diag);
-    opts.add_flag(semantic::FlagKind::Lint);
+    opts.addFlag(semantic::FlagKind::Lint);
     char a[] = "-Wlint=aggressive";
     char* argv[] = {a};
-    auto rest = opts.parse_argv(argv);
-    EXPECT_TRUE(opts.is_enabled(semantic::FlagKind::Lint));
-    ASSERT_TRUE(opts.flag_value(semantic::FlagKind::Lint).has_value());
-    EXPECT_EQ(*opts.flag_value(semantic::FlagKind::Lint), "aggressive");
+    auto rest = opts.parseArgv(argv);
+    EXPECT_TRUE(opts.isEnabled(semantic::FlagKind::Lint));
+    ASSERT_TRUE(opts.flagValue(semantic::FlagKind::Lint).has_value());
+    EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "aggressive");
     EXPECT_TRUE(rest.empty());
 }
 
 TEST(Options, FlagValueSetReset) {
     DiagnosticEngine diag;
     Options opts(diag);
-    opts.add_flag(semantic::FlagKind::Lint);
-    EXPECT_FALSE(opts.flag_value(semantic::FlagKind::Lint).has_value());
+    opts.addFlag(semantic::FlagKind::Lint);
+    EXPECT_FALSE(opts.flagValue(semantic::FlagKind::Lint).has_value());
     opts.setFlagValueByName("lint", "strict");
-    EXPECT_TRUE(opts.is_enabled(semantic::FlagKind::Lint));
-    ASSERT_TRUE(opts.flag_value(semantic::FlagKind::Lint).has_value());
-    EXPECT_EQ(*opts.flag_value(semantic::FlagKind::Lint), "strict");
+    EXPECT_TRUE(opts.isEnabled(semantic::FlagKind::Lint));
+    ASSERT_TRUE(opts.flagValue(semantic::FlagKind::Lint).has_value());
+    EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "strict");
     opts.setEnabledByName("lint", false);
-    EXPECT_FALSE(opts.is_enabled(semantic::FlagKind::Lint));
-    EXPECT_FALSE(opts.flag_value(semantic::FlagKind::Lint).has_value());
+    EXPECT_FALSE(opts.isEnabled(semantic::FlagKind::Lint));
+    EXPECT_FALSE(opts.flagValue(semantic::FlagKind::Lint).has_value());
 }
 
 TEST(Options, FlagValuePushPop) {
     DiagnosticEngine diag;
     Options opts(diag);
-    opts.add_flag(semantic::FlagKind::Lint);
+    opts.addFlag(semantic::FlagKind::Lint);
     opts.setFlagValueByName("lint", "basic");
     opts.push();
     opts.setFlagValueByName("lint", "aggressive");
-    EXPECT_EQ(*opts.flag_value(semantic::FlagKind::Lint), "aggressive");
+    EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "aggressive");
     opts.pop();
-    ASSERT_TRUE(opts.flag_value(semantic::FlagKind::Lint).has_value());
-    EXPECT_EQ(*opts.flag_value(semantic::FlagKind::Lint), "basic");
-    EXPECT_TRUE(opts.is_enabled(semantic::FlagKind::Lint));
+    ASSERT_TRUE(opts.flagValue(semantic::FlagKind::Lint).has_value());
+    EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "basic");
+    EXPECT_TRUE(opts.isEnabled(semantic::FlagKind::Lint));
 }

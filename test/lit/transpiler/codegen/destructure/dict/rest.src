@@ -24,31 +24,31 @@
 # CHECK: trust::Dict d = trust::Dict
 # CHECK: trust::Dict __trust_dst_0 = d;
 # CHECK-NEXT: if (__trust_dst_0.size() < 4) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: int64_t a = std::any_cast<int64_t>(__trust_dst_0.pop_front());
-# CHECK-NEXT: int64_t b = std::any_cast<int64_t>(__trust_dst_0.pop_front());
-# CHECK-NEXT: int64_t c = std::any_cast<int64_t>(__trust_dst_0.pop_front());
+# CHECK-NEXT: int64_t a = (__trust_dst_0.pop_front()).getAs<int64_t>();
+# CHECK-NEXT: int64_t b = (__trust_dst_0.pop_front()).getAs<int64_t>();
+# CHECK-NEXT: int64_t c = (__trust_dst_0.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: __trust_dst_0.pop_front();
 # CHECK-NEXT: trust::Dict __trust_dst_1 = d;
 # CHECK-NEXT: if (__trust_dst_1.size() < 1) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: int64_t x = std::any_cast<int64_t>(__trust_dst_1.pop_front());
+# CHECK-NEXT: int64_t x = (__trust_dst_1.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: trust::Dict rest = __trust_dst_1;
 # CHECK-NEXT: trust::Dict __trust_dst_2 = d;
 # CHECK-NEXT: if (__trust_dst_2.size() < 2) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
 # CHECK-NEXT: __trust_dst_2.pop_front();
-# CHECK-NEXT: int64_t y = std::any_cast<int64_t>(__trust_dst_2.pop_front());
+# CHECK-NEXT: int64_t y = (__trust_dst_2.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: trust::Dict tail = __trust_dst_2;
 # CHECK-NEXT: trust::Dict e = trust::Dict
 # CHECK-NEXT: trust::Dict __trust_dst_3 = e;
 # CHECK-NEXT: if (__trust_dst_3.size() < 1) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: int64_t first = std::any_cast<int64_t>(__trust_dst_3.pop_front());
+# CHECK-NEXT: int64_t first = (__trust_dst_3.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: trust::Dict rest2 = __trust_dst_3;
 # CHECK-NEXT: trust::Dict __trust_dst_4 = e;
 # CHECK-NEXT: if (__trust_dst_4.size() < 3) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: int64_t p = std::any_cast<int64_t>(__trust_dst_4.pop_front());
-# CHECK-NEXT: int64_t q = std::any_cast<int64_t>(__trust_dst_4.pop_front());
+# CHECK-NEXT: int64_t p = (__trust_dst_4.pop_front()).getAs<int64_t>();
+# CHECK-NEXT: int64_t q = (__trust_dst_4.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: __trust_dst_4.pop_front();
 # CHECK-NEXT: trust::Dict g = trust::Dict
 # CHECK-NEXT: trust::Dict __trust_dst_5 = g;
 # CHECK-NEXT: if (__trust_dst_5.size() < 2) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
-# CHECK-NEXT: int64_t m = std::any_cast<int64_t>(__trust_dst_5.pop_front());
-# CHECK-NEXT: int64_t n = std::any_cast<int64_t>(__trust_dst_5.pop_front());
+# CHECK-NEXT: int64_t m = (__trust_dst_5.pop_front()).getAs<int64_t>();
+# CHECK-NEXT: int64_t n = (__trust_dst_5.pop_front()).getAs<int64_t>();

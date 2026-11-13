@@ -3,8 +3,8 @@
 # Arbitrary-precision Fibonacci numbers
 #
 # The recursive fib() uses stack overflow protection (the @[stack_check@] attribute and --stack-check=explicit mode).
-# Before a stack overflow occurs, a software interrupt is generated instead of a segfault;
-# this interrupt is caught using the try ... catch.
+# Before a stack overflow occurs, a software outcome is raised instead of a segfault;
+# this outcome is caught using the try ... catch.
 
 \std();
 @func parse_bigint(s:StrChar):BigInteger {

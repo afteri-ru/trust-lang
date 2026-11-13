@@ -42,55 +42,34 @@ class TypeSystem;
 /// SymbolTable - стек вложенных скоупов (единая таблица символов).
 class SymbolTable {
   public:
-    /// Стек всегда содержит глобальный скоуп (depth() >= 1).
     SymbolTable();
 
-    /// Копирование запрещено: `Symbol*` в экспорт-поверхности указывают в арену таблицы (копия
-    /// оставила бы висячие адреса). Перемещение сохраняет адреса элементов deque; зоны
-    /// перепривязываются к членам новой таблицы.
     SymbolTable(const SymbolTable&) = delete;
     SymbolTable& operator=(const SymbolTable&) = delete;
     SymbolTable(SymbolTable&& other) noexcept;
     SymbolTable& operator=(SymbolTable&& other) noexcept;
 
-    /// Вход во вложенный скоуп; creator - узел, открывший скоуп (nullptr = глобальный).
     void push(const AstNodeBase* creator = nullptr);
-
-    /// Выход из вложенного скоупа. Глобальный скоуп не удаляется.
     void pop();
-
-    /// Глубина стека (>= 1).
     std::size_t depth() const { return m_scopes.depth(); }
-
-    /// Текущий (верхний) скоуп.
     Scope& current() { return m_scopes.current(); }
     const Scope& current() const { return m_scopes.current(); }
 
-    /// Корневой для модуля скоуп (0 — модульного скоупа нет).
     [[nodiscard]] Scope& moduleRootScope() noexcept { return m_scopes.node(moduleRootScopeNode()); }
-    /// Диапазон текущего скоупа (невалидный — файловый уровень).
     [[nodiscard]] MapperRange currentScopeRange() const;
 
-    /// Текущий модуль (логический контекст; задаётся при входе в ModuleNode).
     void setCurrentModule(ModuleIndex module) noexcept { m_module.setCurrentModule(module); }
     [[nodiscard]] ModuleIndex currentModule() const noexcept { return m_module.currentModule(); }
 
-    /// Контекст private области (`__::`/`__{...}` на top-level модуля): объявления
-    /// регистрируются в ТЕКУЩЕМ (модульном) скоупе под module-qualified ключом и видны всему модулю.
     void enterFilePrivate() noexcept { m_module.enterFilePrivate(); }
     void exitFilePrivate() noexcept { m_module.leaveFilePrivate(); }
 
-    /// Текущий скоуп — уровень идентичности модуля (ScopeKind::ModuleRoot). Без ModuleNode
-    /// (stdlib DSL/тесты) им становится первый вложенный скоуп.
     [[nodiscard]] bool atModuleLevel() const noexcept { return m_scopes.current().kind == ScopeKind::ModuleRoot; }
 
-    /// Текущий контекст — private область (`__::`/`__{...}` на top-level модуля).
     [[nodiscard]] bool inFilePrivateScope() const noexcept { return m_module.inFilePrivateScope(atModuleLevel()); }
 
-    /// Поиск в ТЕКУЩЕМ скоупе с учётом private-ключа текущего модуля (для duplicate-проверок).
     [[nodiscard]] const Symbol* lookupCurrent(std::string_view name) const;
 
-    /// Узел, открывший текущий скоуп (nullptr - глобальный).
     const AstNodeBase* currentCreator() const { return m_scopes.currentCreator(); }
 
     /// Регистрирует символ в текущем скоупе. Duplicate - имя занято ДРУГИМ объявлением
@@ -135,6 +114,11 @@ class SymbolTable {
     /// TypeId) и обновляет экспорт-поверхность. `declareOrComplete` для TypeDecl не подходит:
     /// `isForwardDecl` считает любой TypeDecl определением.
     void completeTypeDeclaration(const Symbol& sym, const StorageKey& key);
+
+    /// Канонический `DeclId` объявления: id определения для forward-узла, собственный id — иначе.
+    /// Владелец факта — эта таблица (запись в момент `Completed`); потребители адресуют канон по
+    /// `DeclId`, поэтому ответ валиден и для HIR-клона (указатели таблицы — на AST).
+    [[nodiscard]] DeclId canonicalDeclOf(DeclId decl) const noexcept { return m_registry.canonicalDeclOf(decl); }
 
     /// Реестр экспорт-поверхности модулей (единственное хранилище записей).
     [[nodiscard]] ModuleSurface& surface() noexcept { return m_surface; }

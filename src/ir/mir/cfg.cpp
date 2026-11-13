@@ -5,7 +5,6 @@
 #include "ir/place_root.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/binary_op.hpp"
-#include "ast/ast_nodes.hpp"
 #include "ast/clone.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/trust_prop.hpp"
@@ -744,6 +743,11 @@ std::size_t Builder::continueTarget(const BuildCtx& ctx) const {
 void Builder::buildIf(const IfStmt& stmt, BuildCtx& ctx) {
     const std::size_t join = newBlock();
 
+    for (const AstNodePtr& init : stmt.m_init) {
+        if (init) {
+            appendNode(*init);
+        }
+    }
     appendExpr(*stmt.m_cond);
     const std::size_t condBlock = terminate(TerminatorKind::Conditional, &stmt);
 
@@ -751,7 +755,7 @@ void Builder::buildIf(const IfStmt& stmt, BuildCtx& ctx) {
     addEdge(condBlock, thenEntry, EdgeKind::True);
 
     std::optional<std::size_t> falseEntry;
-    if (!stmt.m_elseifs.empty() || stmt.m_else) {
+    if (stmt.m_else) {
         falseEntry = newBlock();
         addEdge(condBlock, *falseEntry, EdgeKind::False);
     } else {
@@ -762,38 +766,8 @@ void Builder::buildIf(const IfStmt& stmt, BuildCtx& ctx) {
     buildBody(stmt.m_body, ctx);
     finishPath(join);
 
-    if (!stmt.m_elseifs.empty()) {
-        m_current = *falseEntry;
-        for (std::size_t i = 0; i < stmt.m_elseifs.size(); ++i) {
-            const AstNodePtr& cond = stmt.m_elseifs[i].first;
-            const AstNodePtr& body = stmt.m_elseifs[i].second;
-
-            appendExpr(*cond);
-            const std::size_t eifCond = terminate(TerminatorKind::Conditional, cond.get());
-
-            const std::size_t eifThen = newBlock();
-            addEdge(eifCond, eifThen, EdgeKind::True);
-
-            const bool hasNext = i + 1 < stmt.m_elseifs.size();
-            if (hasNext || stmt.m_else) {
-                const std::size_t next = newBlock();
-                addEdge(eifCond, next, EdgeKind::False);
-                m_current = eifThen;
-                buildBody(body, ctx);
-                finishPath(join);
-                m_current = next;
-            } else {
-                addEdge(eifCond, join, EdgeKind::False);
-                m_current = eifThen;
-                buildBody(body, ctx);
-                finishPath(join);
-            }
-        }
-        if (stmt.m_else) {
-            buildBody(stmt.m_else, ctx);
-            finishPath(join);
-        }
-    } else if (stmt.m_else) {
+    if (stmt.m_else) {
+        // m_else — хвостовой блок или вложенный IfStmt (else-if): buildStmt рекурсивно строит цепочку.
         m_current = *falseEntry;
         buildBody(stmt.m_else, ctx);
         finishPath(join);
@@ -807,6 +781,11 @@ void Builder::buildWhile(const WhileStmt& stmt, BuildCtx& ctx) {
     const std::size_t bodyBlock = newBlock();
     const std::size_t exitBlock = newBlock();
 
+    for (const AstNodePtr& init : stmt.m_init) {
+        if (init) {
+            appendNode(*init);
+        }
+    }
     finishPath(condBlock);
 
     m_current = condBlock;
@@ -883,6 +862,11 @@ void Builder::buildDoWhile(const DoWhileStmt& stmt, BuildCtx& ctx) {
 void Builder::buildMatch(const MatchStmt& stmt, BuildCtx& ctx) {
     const std::size_t join = newBlock();
 
+    for (const AstNodePtr& init : stmt.m_init) {
+        if (init) {
+            appendNode(*init);
+        }
+    }
     if (stmt.m_tempDecl) {
         appendNode(*stmt.m_tempDecl);
     }
@@ -897,9 +881,9 @@ void Builder::buildMatch(const MatchStmt& stmt, BuildCtx& ctx) {
         const std::size_t caseEntry = newBlock();
         addEdge(switchBlock, caseEntry, EdgeKind::Normal);
         m_current = caseEntry;
-        for (const AstNodePtr& pattern : matchCase.patterns) {
-            if (pattern) {
-                appendExpr(*pattern);
+        for (const MatchStmt::MatchCasePattern& pattern : matchCase.patterns) {
+            if (pattern.node) {
+                appendExpr(*pattern.node);
             }
         }
         buildBody(matchCase.body, ctx);

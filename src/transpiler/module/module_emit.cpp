@@ -11,7 +11,6 @@
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
 #include "location/module_name.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
@@ -166,7 +165,7 @@ void DeclEmitter::emitClassForwardDecl(const AstNodeBase& node, MapperFile out) 
         for (std::size_t i = parts.namespaces.size(); i > 0; --i) {
             text += " }";
         }
-        m_ectx.m_services.source().output_append(out, text + "\n");
+        m_ectx.appendTo(out, text + "\n");
         return;
     }
     // Обёртка нативного типа (`::=`): её интерфейс — внешний C++-заголовок, forward не нужен.
@@ -199,13 +198,13 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
                 continue;
             }
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
-            const std::string nsName = utils::cppNamespacePath(m_ectx.m_output.namespaceCppName(text));
+            const std::string nsName = utils::cppNamespacePath(text);
             m_ectx.m_output.namespaceStack.push_back(nsName);
             m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-            m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
+            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
             emitImportScope(sb.m_body, terms, out, pass);
             m_ectx.m_output.scopeStack.pop_back();
-            m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix() + "}\n");
+            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "}\n");
             m_ectx.m_output.namespaceStack.pop_back();
             continue;
         }
@@ -225,7 +224,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             emitClassForwardDecl(*node, out);
             continue;
         }
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
         if (node->is<VarDecl>()) {
             generateVarDeclToFile(*node->as<VarDecl>(), out);
         } else if (node->is<FuncDecl>()) {
@@ -247,7 +246,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             // а не «пока не эмитим»: тихий пропуск объявления молча ломал бы заголовок.
             faultUnexpectedKind("DeclEmitter(module header)", *node);
         }
-        m_ectx.m_services.source().output_append(out, "\n");
+        m_ectx.appendTo(out, "\n");
     }
 }
 

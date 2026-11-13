@@ -39,7 +39,7 @@ static int64_t randomJobId() {
 
 HttpResponse PlaygroundServer::handleRun(const HttpRequest& req, const std::string& peer_ip) {
     HttpResponse resp;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
     resp.cors = true; // /run вызывается браузерной страницей с другого домена
     resp.corsOrigin = corsOriginFor(req);
 
@@ -149,7 +149,7 @@ HttpResponse PlaygroundServer::handleRun(const HttpRequest& req, const std::stri
 
 HttpResponse PlaygroundServer::handleDownload(const HttpRequest& req, const std::string& peer_ip) {
     HttpResponse resp;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
     resp.cors = true; // /download вызывается браузерной страницей (XHR) с другого домена
     resp.corsOrigin = corsOriginFor(req);
 
@@ -277,7 +277,7 @@ HttpResponse PlaygroundServer::handleDownload(const HttpRequest& req, const std:
 
 HttpResponse PlaygroundServer::handlePoll(const HttpRequest& req) {
     HttpResponse resp;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
 
     nlohmann::json body;
     try {
@@ -363,7 +363,7 @@ HttpResponse PlaygroundServer::handlePoll(const HttpRequest& req) {
 
 HttpResponse PlaygroundServer::handleResult(const HttpRequest& req) {
     HttpResponse resp;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
 
     // Ограничиваем размер тела: результат + build-архив (base64) не должны превышать
     // разумный предел, иначе это трата памяти/CPU на парсинг огромного JSON. Для задач

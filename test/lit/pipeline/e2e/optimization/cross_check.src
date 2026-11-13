@@ -1,0 +1,35 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
+# RUN: %trust -q --emit-cpp %s > %t.opt.cpp 2>&1 && %FileCheck %s --check-prefix=OPT <%t.opt.cpp
+# RUN: %trust -q -fno-arg-type-derive --emit-cpp %s > %t.noopt.cpp 2>&1 && %FileCheck %s --check-prefix=NOOPT <%t.noopt.cpp
+# RUN: %trust -q --temp-dir $TD/opt -o $TD/opt/prog %s
+# RUN: $TD/opt/prog > %t.opt.out
+# RUN: %trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s
+# RUN: $TD/noopt/prog > %t.noopt.out
+# RUN: diff %t.opt.out %t.noopt.out
+# RUN: %trust -q --emit-cpp %s > %t.emit1.cpp 2>&1
+# RUN: %trust -q --emit-cpp %s > %t.emit2.cpp 2>&1
+# RUN: tail -n +2 %t.emit1.cpp > %t.emit1.b && tail -n +2 %t.emit2.cpp > %t.emit2.b && diff %t.emit1.b %t.emit2.b
+
+# A/B cross-check (ARCHITECTURE §6, R52): `-fno-arg-type-derive` отключает вывод C++-типа
+# параметра по типам аргументов. Наблюдаемое поведение программы обязано совпасть,
+# сигнатуры — отличаться (оптимизированный артефакт конкретизирует параметры).
+\std();
+
+one(x):Int32 := { @return 1; };
+@[hot@]
+many(x):Int32 := { @return 2; };
+pick(x):Int32 := { @return 7; };
+
+@main() := {
+   @print("{} {} {}\\n", one(:Int8(1)), many(:Int8(1)), pick(:Int8(1)));
+   @print("{} {}\\n", many(:Float64(1.5)), pick(:Float64(1.5)));
+   @return 0;
+}
+
+# OPT: int32_t one(int8_t x)
+# OPT: int32_t many(int8_t x)
+# OPT: int32_t many(double x)
+# NOOPT: int32_t one(trust::Any x)
+# NOOPT: int32_t many(trust::Any x)
+# NOOPT-NOT: int32_t many(int8_t x)
+# NOOPT: int32_t pick(trust::Any x)

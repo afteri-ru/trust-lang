@@ -1,6 +1,4 @@
 #pragma once
-#ifndef TRUST_SYNTAX_TERM_H_
-#define TRUST_SYNTAX_TERM_H_
 
 #include <cstring>
 #include <iosfwd>
@@ -120,8 +118,6 @@ class Term : public std::enable_shared_from_this<Term> {
     void AppendLeft(TermPtr item);
     void AppendRight(TermPtr item);
 
-    void RightToBlock(SequenceType& vect, bool remove = true);
-
     TermPtr AppendBlock(const TermPtr& item, TermID id, bool force = false);
 
     TermPtr Last();
@@ -143,9 +139,8 @@ class Term : public std::enable_shared_from_this<Term> {
     SequenceType m_sequence;
     TermPtr m_type;
 
-    /// Документирующие комментарии (`///`, `##`, `/**`, т.ч. хвостовой `///<`/`##<`),
-    /// привязанные грамматикой к терму-идентификатору (объявлению). Для не-объявлений
-    /// док остаётся отдельным sibling-узлом (makeDocBundle/appendDocs), этот слот пуст.
+    /// Документирующие комментарии (`##`, `##<`, `/**`/`/**<`), привязанные грамматикой к терму-идентификатору (объявлению). Для не-объявлений
+    /// док остаётся отдельным sibling-узлом (`makeDocBundle`), этот слот пуст.
     /// Источник для AstNodeBase::documentation (см. TermToAstConverter::convert).
     std::vector<TermPtr> m_docs;
 
@@ -183,4 +178,3 @@ class Term : public std::enable_shared_from_this<Term> {
 void dumpTermTree(const TermPtr& term, std::ostream& out);
 
 } // namespace trust
-#endif // TRUST_SYNTAX_TERM_H_

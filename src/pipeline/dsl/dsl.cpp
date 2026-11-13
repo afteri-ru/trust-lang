@@ -1,7 +1,7 @@
 // Загрузка DSL-макросов и эффективных keywords.
 #include "pipeline/dsl/dsl.hpp"
 
-#include "formatter/format.hpp"
+#include "driver/project_config.hpp"
 #include "package/package.hpp"
 #include "session/context.hpp"
 #include "syntax/macro.h"
@@ -70,9 +70,9 @@ void loadDslMacros(Context& ctx, const PipelineOpts& opts) {
         ctx.opts().setFlagValueByName("keywords", cliKw);
     } else {
         // CLI не задан: .trust-format переопределяет дефолт dsl.
-        const std::string cfgPath = trust::formatter::findConfig(std::filesystem::path(opts.input_file).parent_path().string());
+        const std::string cfgPath = trust::config::findConfig(std::filesystem::path(opts.input_file).parent_path().string());
         if (!cfgPath.empty()) {
-            auto cfg = trust::formatter::loadConfig(cfgPath);
+            auto cfg = trust::config::loadConfig(cfgPath);
             if (cfg.ok && !cfg.opts.keywords.empty()) {
                 std::string kwList;
                 for (const auto& k : cfg.opts.keywords) {
@@ -91,7 +91,7 @@ std::vector<std::string> effectiveKeywords(Context& ctx, const PipelineOpts& opt
     loadDslMacros(ctx, opts);
     std::vector<std::string> out;
     if (auto v = ctx.opts().flagValueByName("keywords"); v && !v->empty()) {
-        out = trust::formatter::splitKeywordList(*v);
+        out = trust::config::splitKeywordList(*v);
     }
     return out;
 }

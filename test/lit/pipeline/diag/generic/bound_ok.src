@@ -1,0 +1,9 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# ГРАНИЦА типового параметра `<T:Integer>`: Int8 принадлежит допустимому множеству,
+# вызов разрешается и тип возврата выводится как Int8.
+<T:Integer> idk(x: T): T := { @return x; };
+
+r : Int8 := idk(:Int8(7));
+
+# CHECK: int8_t r

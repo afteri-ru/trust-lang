@@ -1,5 +1,4 @@
-#ifndef TRUST_SYNTAX_MACRO_H_
-#define TRUST_SYNTAX_MACRO_H_
+#pragma once
 
 #include "syntax/parser_services.hpp"
 
@@ -127,20 +126,9 @@ class Macro : public std::enable_shared_from_this<Macro> {
     /// Parser::GetNextToken для распознавания маркеров по имени без раскрытия макроса.
     TermID MarkerToken(std::string_view key) const;
 
-    std::string toMacroHashName(std::string_view str) {
-        if (utils::isLocalName(str)) {
-            return "$";
-        } else if (utils::isMacroName(str)) {
-            return std::string(str.substr(1));
-        }
-        return std::string(str);
-    }
-
     std::string GetMacroMaping(const std::string str, const char* separator = ", ");
 
     SequenceType GetMacroId(TermPtr& term);
-
-    SequenceType MakeMacroId(const SequenceType& seq);
 
     TermPtr EvalOpMacros(TermPtr& term);
     bool CheckMacro(const TermPtr& term);
@@ -154,11 +142,8 @@ class Macro : public std::enable_shared_from_this<Macro> {
     /// сопоставлена (prefix/longest-match), иначе 0. identity-проверка - это MatchMacro != 0.
     /// При несовпадении (возврат 0) в `mismatch` (если задан) фиксируется первый рассинхрон.
     size_t MatchMacro(const SequenceType& buffer, TermPtr& macro, MacroMismatch* mismatch = nullptr);
-    bool CompareMacroName(std::string_view term_name, std::string_view macro_name);
 
     size_t ExtractArgs(SequenceType& buffer, TermPtr& term, MacroArgsType& args);
-    void InsertArg_(MacroArgsType& args, std::string name, SequenceType& buffer, size_t pos = static_cast<size_t>(-1));
-    SequenceType SymbolSeparateArg_(const SequenceType& buffer, size_t pos, std::vector<std::string> name, std::string& error);
 
     SequenceType ExpandMacros(const TermPtr& macro, MacroArgsType& args, Parser& parser, MapperRange callRange);
     std::string ExpandString(const TermPtr& macro, MacroArgsType& args);
@@ -166,10 +151,6 @@ class Macro : public std::enable_shared_from_this<Macro> {
     std::string Dump();
     std::string Dump(const MacroArgsType& var);
     std::string Dump(const SequenceType& arr);
-    std::string DumpText(const SequenceType& arr);
-
-    bool TestName(std::string_view name);
-    std::string CreateFullName(std::string_view name);
 
     /// Класс макроса по имени (с ведущим '@' или без). Изменяется при регистрации/удалении.
     MacroKind macroKind(std::string_view name) const;
@@ -210,4 +191,3 @@ class Macro : public std::enable_shared_from_this<Macro> {
 
 } // namespace trust
 
-#endif // TRUST_SYNTAX_MACRO_H_

@@ -14,6 +14,14 @@ set(TEST_SOURCES
     diag/one_entry_all_formats_test.cpp
     session/context_test.cpp
     session/context_bitpack_test.cpp
+    optimize/representation_test.cpp
+    optimize/inventory_test.cpp
+    optimize/level_test.cpp
+    optimize/decision_test.cpp
+    optimize/eligibility_test.cpp
+    optimize/materialize_test.cpp
+    optimize/binding_test.cpp
+    optimize/usage_test.cpp
     sourcemap/mapping_test.cpp
     sourcemap/mapping_reader_test.cpp
     sourcemap/mapping_extended_test.cpp
@@ -33,6 +41,7 @@ set(TEST_SOURCES
     ast/alias_kind_test.cpp
     ast/definitions_content_test.cpp
     ast/slots_test.cpp
+    ast/contract_term_test.cpp
     ast/destructure_target_test.cpp
     ir/hir/hir_verify_test.cpp
     pipeline/module_registry_test.cpp
@@ -50,6 +59,7 @@ set(TEST_SOURCES
     pipeline/backend_stage_test.cpp
     pipeline/target_info_test.cpp
     target/target_contract_test.cpp
+    target/cpp_name_test.cpp
     verify/report_test.cpp
     verify/certificate_test.cpp
     driver/parse_test.cpp
@@ -78,15 +88,18 @@ set(TEST_SOURCES
     symbols/name_resolver_test.cpp
     symbols/scope_path_test.cpp
     ir/cfg_test.cpp
+    ir/hotness_test.cpp
     ir/analysis_manager_test.cpp
     ir/mir_build_test.cpp
     ir/dataflow_test.cpp
     ir/places_test.cpp
     ir/cfg_verify_test.cpp
     analysis/runtime_checks_test.cpp
+    analysis/type_check_metadata_test.cpp
     semantic/scope_liveness_test.cpp
     semantic/debug_scope_test.cpp
     semantic/multilevel_var_test.cpp
+    semantic/var_hierarchy_inference_test.cpp
     semantic/format_check_test.cpp
     semantic/type_set_test.cpp
     semantic/pod_predicate_test.cpp
@@ -97,6 +110,7 @@ set(TEST_SOURCES
     transpiler/codegen_stmt_test.cpp
     transpiler/codegen_func_test.cpp
     transpiler/codegen_modes_test.cpp
+    transpiler/codegen_failclosed_test.cpp
     transpiler/type_name_render_test.cpp
     transpiler/cpp_name_test.cpp
     transpiler/cpp_template_params_test.cpp
@@ -105,12 +119,12 @@ set(TEST_SOURCES
     transpiler/transpile_lsp_mapping_test.cpp
     # pipeline/pipelineopt_test.cpp
     types/type_alias_test.cpp
-    types/type_names_test.cpp
     types/type_kind_layout_test.cpp
     types/type_storage_key_test.cpp
     types/storage_key_test.cpp
     types/builtin_definition_test.cpp
     types/type_helpers_test.cpp
+    types/group_test.cpp
     types/type_invariant_test.cpp
     types/type_identity_test.cpp
     types/type_traits_test.cpp
@@ -126,6 +140,8 @@ set(TEST_SOURCES
     types/type_zone_access_test.cpp
     types/type_write_access_test.cpp
     types/type_read_view_test.cpp
+    types/type_set_type_test.cpp
+    types/type_relation_test.cpp
     types/array_type_test.cpp
     types/tensor_type_test.cpp
     types/native_type_test.cpp
@@ -135,13 +151,18 @@ set(TEST_SOURCES
     types/runtime_symbols_test.cpp
     types/stack_check_test.cpp
     types/operator_registry_test.cpp
+    types/async_type_marks_test.cpp
     stdlib/iterator_test.cpp
     stdlib/generator_test.cpp
     stdlib/async_task_test.cpp
     stdlib/async_pool_test.cpp
     stdlib/async_mutex_test.cpp
     stdlib/async_generator_test.cpp
+    stdlib/async_cancellation_test.cpp
+    stdlib/async_protocol_test.cpp
+    stdlib/thread_test.cpp
     runtime/rational_test.cpp
+    runtime/type_info_test.cpp
     runtime/big_integer_test.cpp
     runtime/dict_test.cpp
     runtime/range_test.cpp
@@ -158,12 +179,17 @@ set(TEST_SOURCES
     runtime/trusted_cpp_selfref_test.cpp
     runtime/trusted_cpp_api_test.cpp
     lsp/lsp_handler_test.cpp
+    lsp/lsp_header_navigation_test.cpp
     lsp/lsp_hover_test.cpp
     lsp/lsp_completion_test.cpp
     lsp/lsp_codeaction_test.cpp
     lsp/html_emit_test.cpp
     lsp/builtin_catalog_test.cpp
     lsp/lsp_options_test.cpp
+    lsp/lsp_position_test.cpp
+    lsp/lsp_protocol_test.cpp
+    lsp/document_manager_test.cpp
+    lsp/lsp_formatting_test.cpp
     playground/server_test.cpp
     playground/config_test.cpp
     playground/dispatch_test.cpp
@@ -175,6 +201,7 @@ set(TEST_SOURCES
     utils/time_test.cpp
     utils/transport_test.cpp
     utils/error_test.cpp
+    utils/ice_test.cpp
     utils/io_test.cpp
     utils/trace_test.cpp
     utils/text_interner_test.cpp
@@ -183,6 +210,7 @@ set(TEST_SOURCES
     solver/smt_printer_z3_test.cpp
     solver/smt_op_test.cpp
     solver/smt_assembler_test.cpp
+    solver/sort_mapper_test.cpp
     # Syntax tests
     ${CMAKE_SOURCE_DIR}/test/unit/syntax/lexer_test.cpp
     ${CMAKE_SOURCE_DIR}/test/unit/syntax/lexer_macro_test.cpp
@@ -233,6 +261,11 @@ target_link_libraries(unit_tests PRIVATE
     ast_lib
     diag_lib
     semantic_lib
+    # Стадия/зоны optimize тестируются напрямую (`test/unit/optimize/*`): ребро pipeline->optimize
+    # теперь PRIVATE (в публичных заголовках pipeline только контракт `representation`), поэтому
+    # библиотека стадии линкуется тестовым таргетом явно.
+    optimize_lib
+    representation_lib
     transpiler_lib
     types_lib
     pipeline_lib
@@ -271,9 +304,6 @@ target_compile_definitions(unit_tests PRIVATE
     TRUST_RUNTIME_SHARED_PATH="${CMAKE_BINARY_DIR}/trust-runtime.so"
     TRUST_RATIONAL_HPP_PATH="${PROJECT_INCLUDE_DIR}/stdlib/core/builtin/rational.hpp"
 )
-
-# -- Attach trust module --
-target_trust_module(unit_tests)
 
 # Unit tests link/run against the built trust-runtime libraries.
 add_dependencies(unit_tests trust_runtime trust_runtime_static)
@@ -322,22 +352,46 @@ target_include_directories(gdb_main PRIVATE
     ${CMAKE_SOURCE_DIR}/include
 )
 # -- CTest registration --
-# Единый бинарник unit_tests (одна линковка), но в тестовом прогоне его можно разбить
-# на ШАРДЫ через --gtest_filter (TRUST_UNIT_SHARDS, default 4), чтобы `ctest -j`
-# параллелил их на разных ядрах. Фильтры покрывают ВСЕ первые буквы A-Z (+ '_' как
-# catch-all) — новый сьют никогда не останется «непокрытым»; префиксы шардов не
-# пересекаются между собой. При TRUST_UNIT_SINGLE / TRUST_UNIT_SHARDS<=1 — как раньше,
-# одна компактная запись CTest.
+# Единый бинарник unit_tests (одна линковка). В тестовом прогоне он делится на ШАРДЫ через
+# `--gtest_filter` (TRUST_UNIT_SHARDS, default 4), чтобы `ctest -j` параллелил их на разных ядрах.
+# Наборы первых букв сьютов ниже — РАЗБИЕНИЕ множества сьютов: каждая буква ровно в одном шарде,
+# покрыты A-Z и '_' (catch-all). Разбиение проверяет тест unit_shards_partition (см. ниже), так что
+# новый сьют с «неожиданной» первой буквой падает тестом, а не молча выпадает из прогона.
 set(TRUST_UNIT_SHARDS 4 CACHE STRING "number of parallel CTest shards for unit_tests (0/1 = single)")
 option(TRUST_UNIT_SINGLE "register unit_tests as ONE compact CTest entry" OFF)
+# Seed перемешивания: 0 — случайный порядок на каждый прогон; иное значение — воспроизводимый порядок.
+# Порядок тестов не должен влиять на результат: --gtest_shuffle выявляет скрытые межтестовые зависимости.
+set(TRUST_GTEST_SEED 0 CACHE STRING "gtest --gtest_random_seed for unit runs (0 = random)")
+
+# Первые буквы сьютов по шардам — ЕДИНСТВЕННЫЙ источник и для фильтров, и для теста разбиения.
+set(_unit_shard_chars1 "P;E;G;H;I;K;N;U;V;W;_")
+set(_unit_shard_chars2 "M;C;L;B")
+set(_unit_shard_chars3 "S;R;O;D;F")
+set(_unit_shard_chars4 "T;A")
+
+# _unit_filter(<out> <chars>): "P;E" -> "P*:E*" (формат --gtest_filter).
+function(_unit_filter _out _chars)
+    set(_filter "")
+    foreach(_c IN LISTS _chars)
+        if(_filter STREQUAL "")
+            set(_filter "${_c}*")
+        else()
+            set(_filter "${_filter}:${_c}*")
+        endif()
+    endforeach()
+    set(${_out} "${_filter}" PARENT_SCOPE)
+endfunction()
 
 # trust_add_test_suite требует TIMEOUT/FIXTURES_SETUP; шард — та же программа с фильтром.
+# --gtest_shuffle: порядок тестов перемешивается → прогон проверяет независимость от порядка.
 function(trust_register_unit_shard _name _filter)
     trust_add_test_suite(${_name}
         TIMEOUT 300
         WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
         FIXTURES_SETUP "${TRUST_SUITE_FIXTURES}"
-        COMMAND $<TARGET_FILE:unit_tests> --gtest_filter=${_filter}
+        COMMAND $<TARGET_FILE:unit_tests>
+                --gtest_shuffle --gtest_random_seed=${TRUST_GTEST_SEED}
+                --gtest_filter=${_filter}
     )
 endfunction()
 
@@ -348,11 +402,26 @@ if(TRUST_UNIT_SINGLE OR NOT TRUST_UNIT_SHARDS GREATER 1)
         # Final stage examples_tests/package tests run only after the early suites pass.
         FIXTURES_SETUP "${TRUST_SUITE_FIXTURES}"
         COMMAND $<TARGET_FILE:unit_tests>
+                --gtest_shuffle --gtest_random_seed=${TRUST_GTEST_SEED}
     )
 else()
-    # Шарды по первым буквам сьютов (суммы тестов: 554 / 501 / 609 / 657).
-    trust_register_unit_shard(unit_tests_shard1 "P*:E*:G*:H*:I*:K*:N*:U*:V*:W*:_*")
-    trust_register_unit_shard(unit_tests_shard2 "M*:C*:L*:B*")
-    trust_register_unit_shard(unit_tests_shard3 "S*:R*:O*:D*:F*")
-    trust_register_unit_shard(unit_tests_shard4 "T*:A*")
+    _unit_filter(_filter1 "${_unit_shard_chars1}")
+    _unit_filter(_filter2 "${_unit_shard_chars2}")
+    _unit_filter(_filter3 "${_unit_shard_chars3}")
+    _unit_filter(_filter4 "${_unit_shard_chars4}")
+    trust_register_unit_shard(unit_tests_shard1 "${_filter1}")
+    trust_register_unit_shard(unit_tests_shard2 "${_filter2}")
+    trust_register_unit_shard(unit_tests_shard3 "${_filter3}")
+    trust_register_unit_shard(unit_tests_shard4 "${_filter4}")
+
+    # Контракт разбиения: буквы шардов задают НЕПЕРЕСЕКАЮЩЕЕСЯ покрытие всех сьютов.
+    # Группировка букв по шардам проверяемому свойству не нужна — тесту передаётся плоский список.
+    set(_unit_shard_letters
+        "${_unit_shard_chars1};${_unit_shard_chars2};${_unit_shard_chars3};${_unit_shard_chars4}")
+    trust_add_test_suite(unit_shards_partition
+        TIMEOUT 120
+        WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
+        COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/check_shards.sh $<TARGET_FILE:unit_tests>
+                ${_unit_shard_letters}
+    )
 endif()

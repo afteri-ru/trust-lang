@@ -34,7 +34,7 @@ MapperRange makeValidRange(trust::Context& ctx, MapperFile f) {
 
 TEST(PredefPragmaCompleteness, AllPredefMacrosImplemented) {
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
 
     for (int i = 0; i < static_cast<int>(trust::syntax::PredefMacroId::Count); ++i) {
@@ -51,7 +51,7 @@ TEST(PredefPragmaCompleteness, AllContextMacrosStamped) {
     // Каждый контекст-макрос (информация анализатора) штампуется транзитным маркером
     // (MACRO_CONTEXT/NAMESPACE/NAME/MODULE) и не остаётся «сырым» MACRO и не даёт «not implemented».
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
 
     for (int i = 0; i < static_cast<int>(trust::syntax::ContextMacroId::Count); ++i) {
@@ -102,7 +102,7 @@ TEST(PredefPragmaCompleteness, AllPragmasInRegistry) {
 
 TEST(PredefPragmaCompleteness, UnknownPredefMacroReportsDiagnostic) {
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
 
     auto term = Term::Create(TermID::MACRO, "@__UNKNOWN_MACRO__", makeValidRange(ctx, f), parser::token_type::MACRO);
@@ -125,7 +125,7 @@ TEST(PredefPragmaCompleteness, PragmaTokenInExpandPredefNoDiagnostic) {
     // Прагма (@__OPTION__ и т.п.) не является преdef-макросом: expandPredefMacro должен
     // оставить её без изменений и БЕЗ диагностики (её обрабатывает PragmaEvaluator).
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
 
     auto term = Term::Create(TermID::MACRO, "@__OPTION__", makeValidRange(ctx, f), parser::token_type::MACRO);
@@ -160,7 +160,7 @@ TEST(PredefPragmaCompleteness, UnknownPragmaReportsDiagnostic) {
 TEST(PredefPragmaCompleteness, UnsupportedPragmaInEmbedReportsDiagnostic) {
     // Прагмы, не транслируемые в C++ (@__PRAGMA_MESSAGE__, @__OPTION__), внутри {% %} - ошибка.
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
 
     std::string text = "@__PRAGMA_MESSAGE__";
@@ -179,7 +179,7 @@ TEST(PredefPragmaCompleteness, UnsupportedPragmaInEmbedReportsDiagnostic) {
 
 TEST(PredefPragmaCompleteness, AllPragmasHandled) {
     trust::Context ctx;
-    MapperFile f = ctx.source().add_source("test.src", "x := 1;");
+    MapperFile f = ctx.source().addSource("test.src", "x := 1;");
     trust::syntax::PredefMacroResolver resolver(ctx);
     trust::syntax::PragmaEvaluator evaluator(ctx, resolver);
 

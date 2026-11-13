@@ -21,7 +21,7 @@ void Options::setErrorLimit(std::size_t limit) {
 }
 
 // Регистрация severity-диагностики (по cli-имени). Проверяет дубликаты, сохраняет метаданные.
-void Options::add_impl(std::string_view name, std::string_view help, Severity default_severity, WarnGroup warn_groups, DiagGroup category) {
+void Options::addImpl(std::string_view name, std::string_view help, Severity default_severity, WarnGroup warn_groups, DiagGroup category) {
     if (by_name_.count(name)) {
         auto loc = MapperLocation();
         if (m_diag) {
@@ -34,7 +34,8 @@ void Options::add_impl(std::string_view name, std::string_view help, Severity de
 }
 
 // Регистрация булевого feature-флага (по cli-имени; по умолчанию выключен).
-void Options::add_flag_impl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value) {
+void Options::addFlagImpl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value,
+                          std::span<const std::string_view> values) {
     if (flags_.count(name)) {
         auto loc = MapperLocation();
         if (m_diag) {
@@ -48,16 +49,18 @@ void Options::add_flag_impl(std::string_view name, std::string_view help, DiagGr
     flags_[name] = FlagEntry{.name = name,
                              .help = help,
                              .category = category,
+                             .values = values,
                              .enabled = false,
                              .w_diagnostic = true,
                              .value = default_value.empty() ? std::optional<std::string>{} : std::optional<std::string>(std::string(default_value))};
 }
 
-// Регистрация feature-флага, НЕ управляемого через -W (см. add_flag_nonw). Та же запись, w_diagnostic=false.
-void Options::add_flag_nonw_impl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value) {
-    add_flag_impl(name, help, category, default_value);
+// Регистрация feature-флага, НЕ управляемого через -W (см. addFlagNonw). Та же запись, w_diagnostic=false.
+void Options::addFlagNonwImpl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value,
+                              std::span<const std::string_view> values) {
+    addFlagImpl(name, help, category, default_value, values);
     auto it = flags_.find(name);
-    EXPECT(it != flags_.end() && "add_flag_nonw_impl: flag just registered");
+    EXPECT(it != flags_.end() && "addFlagNonwImpl: flag just registered");
     it->second.w_diagnostic = false;
 }
 
@@ -101,6 +104,14 @@ std::optional<std::string_view> Options::flagValueByName(std::string_view name) 
         return std::nullopt;
     }
     return std::string_view{*it->second.value};
+}
+
+std::span<const std::string_view> Options::flagValuesByName(std::string_view name) const noexcept {
+    auto it = flags_.find(name);
+    if (it == flags_.end()) {
+        return {};
+    }
+    return it->second.values;
 }
 
 bool Options::setFlagValueByName(std::string_view name, std::string_view value) {
@@ -170,6 +181,27 @@ void Options::setByName(std::string_view name, Severity severity) {
     it->second.severity = severity;
 }
 
+bool Options::isExplicitlySetByName(std::string_view name) const {
+    auto it = by_name_.find(name);
+    return it != by_name_.end() && it->second.explicitly_set;
+}
+
+void Options::promoteIfNotExplicit(std::string_view name, Severity severity) {
+    auto it = by_name_.find(name);
+    if (it == by_name_.end() || it->second.explicitly_set) {
+        return;
+    }
+    if (!history_.empty()) {
+        auto& delta = history_.top();
+        auto delta_it = std::find_if(delta.begin(), delta.end(), [&](const OptionDelta& d) { return d.name == name; });
+        if (delta_it == delta.end()) {
+            delta.push_back({.name = it->second.name, .previous_severity = it->second.severity});
+        }
+    }
+    it->second.default_severity = severity;
+    it->second.severity = severity;
+}
+
 bool Options::isRegisteredByName(std::string_view name) const {
     return by_name_.count(name) != 0;
 }
@@ -180,7 +212,7 @@ WarnGroup Options::warnGroupsByName(std::string_view name) const {
 }
 
 // Парсинг CLI-аргументов формата -Wname[=value]. Останавливается на первом аргументе без -W.
-std::span<char*> Options::parse_argv(std::span<char*> argv) {
+std::span<char*> Options::parseArgv(std::span<char*> argv) {
     auto it = argv.begin();
     while (it != argv.end()) {
         std::string_view s(*it);
@@ -194,10 +226,11 @@ std::span<char*> Options::parse_argv(std::span<char*> argv) {
         // предопределённые макросы @__...__. Options (diag) — «лист» и не знает про DSL,
         // поэтому здесь фиксируется только тема; печать выполняет приложение (trust.cpp)
         // по helpTopic().
-        if (name == "help" || name == "help-dsl" || name == "help-predef-macros" || name == "help-check-areas") {
+        if (name == "help" || name == "help-dsl" || name == "help-predef-macros" || name == "help-check-areas" || name == "help-reflect") {
             help_topic_ = (name == "help-dsl")             ? HelpTopic::DslMacros
                           : (name == "help-predef-macros") ? HelpTopic::PredefMacros
                           : (name == "help-check-areas")   ? HelpTopic::CheckAreas
+                          : (name == "help-reflect")       ? HelpTopic::ReflectBuiltins
                                                            : HelpTopic::Diagnostics;
             ++it;
             continue;
@@ -221,6 +254,7 @@ std::span<char*> Options::parse_argv(std::span<char*> argv) {
                         continue;
                     }
                     const Severity target = negate ? Severity::Ignore : entry.default_severity;
+                    entry.explicitly_set = true; // выбор пользователя (группа) — политика не перетирает
                     setByName(nm, target);
                 }
                 ++it;
@@ -271,19 +305,23 @@ std::span<char*> Options::parse_argv(std::span<char*> argv) {
                 throw std::invalid_argument(std::string("Unknown status value: ").append(val_str));
             }
             setByName(arg_name, *parsed);
+            if (auto entry = by_name_.find(arg_name); entry != by_name_.end()) {
+                entry->second.explicitly_set = true; // -W<name>=<sev> — явный выбор пользователя
+            }
         } else {
             // `-W<name>` / `-Wno-<name>` для severity-диагностики (стиль clang/gcc):
             //   -W<name>    -> уровень по умолчанию (включить);
             //   -Wno-<name> -> Severity::Ignore (выключить).
-            auto it = by_name_.find(arg_name);
-            if (it == by_name_.end()) {
+            auto entry = by_name_.find(arg_name);
+            if (entry == by_name_.end()) {
                 auto loc = MapperLocation();
                 if (m_diag) {
                     m_diag->report(Severity::Error, loc, "unknown option '-W{}'", name);
                 }
                 throw std::invalid_argument(std::string("Unknown option: -W").append(name));
             }
-            setByName(arg_name, negate ? Severity::Ignore : it->second.default_severity);
+            entry->second.explicitly_set = true; // -W<name>/ -Wno-<name> — явный выбор пользователя
+            setByName(arg_name, negate ? Severity::Ignore : entry->second.default_severity);
         }
         ++it;
     }
@@ -367,6 +405,7 @@ void Options::printHelp(std::ostream& os) const {
     os << "  -Whelp-dsl            list DSL macros (from the loaded stdlib/dsl.src) with their doc comments\n";
     os << "  -Whelp-predef-macros  list predefined macros (@__...__) with their descriptions\n";
     os << "  -Whelp-check-areas    list syntactic areas checkable via @__CHECK_AREA__\n";
+    os << "  -Whelp-reflect        list compiler builtins (static reflection, name form __<имя>__) with their descriptions\n";
 }
 
 std::vector<std::string> Options::allWNames() const {

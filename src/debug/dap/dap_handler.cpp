@@ -113,10 +113,15 @@ void DapHandler::handleSetBreakpoints(const json& req) {
             bool verified = false;
 
             if (is_trust_file && m_source_reader) {
-                auto mapping = m_source_reader->findTrustToCpp(path, line);
+                std::optional<trust::SourceMapReader::MappingHit> mapping;
+                const trust::ReaderFile trustFile = m_source_reader->findFile(path);
+                if (!trustFile.isInvalid() && !trustFile.isOutput()) {
+                    const trust::SourceMapReader::Location trustLoc = m_source_reader->locFromLine(trustFile, static_cast<size_t>(line));
+                    mapping = m_source_reader->mappingAt(trustLoc);
+                }
                 if (mapping.has_value()) {
-                    std::string cpp_file(m_source_reader->filename(mapping->begin.fileIdx()));
-                    int cpp_line = static_cast<int>(m_source_reader->line(mapping->begin));
+                    std::string cpp_file(m_source_reader->filename(mapping->range.begin.fileIdx()));
+                    int cpp_line = static_cast<int>(m_source_reader->line(mapping->range.begin));
 
                     // Целевой файл маппинга - фиктивный (in-memory) источник: на диске
                     // его нет, ставить брейкпоинт по реальному файлу нельзя.
@@ -200,9 +205,9 @@ void DapHandler::handleBreakpointLocations(const json& req) {
         trust::ReaderFile idx = m_source_reader->findFile(src_path);
         for (int l = start_line; l <= end_line; ++l) {
             if (!idx.isInvalid()) {
-                auto line_start = m_source_reader->loc_from_line(idx, l);
+                auto line_start = m_source_reader->locFromLine(idx, l);
                 if (!line_start.isInvalid()) {
-                    auto ranges = m_source_reader->findRangesByLine(idx, l);
+                    auto ranges = m_source_reader->rangesAtLine(idx, l);
                     if (!ranges.empty()) {
                         locations.push_back({{"line", l}});
                     }
@@ -294,10 +299,14 @@ void DapHandler::handleStackTrace(const json& req) {
             int trust_line = frame.m_line;
 
             if (!frame.m_file.empty() && m_source_reader) {
-                auto mapped = m_source_reader->calcCppToTrustLine(frame.m_file, frame.m_line);
-                if (mapped.has_value()) {
-                    trust_path = mapped->first;
-                    trust_line = mapped->second;
+                const trust::ReaderFile cppFile = m_source_reader->findFile(frame.m_file);
+                if (!cppFile.isInvalid() && cppFile.isOutput()) {
+                    const trust::SourceMapReader::Location cppLoc = m_source_reader->locFromLine(cppFile, static_cast<size_t>(frame.m_line));
+                    const std::optional<trust::SourceMapReader::MappingHit> mapped = m_source_reader->mappingAt(cppLoc);
+                    if (mapped.has_value() && !mapped->range.begin.isInvalid()) {
+                        trust_path = std::string(m_source_reader->filename(mapped->range.begin.fileIdx()));
+                        trust_line = static_cast<int>(m_source_reader->line(mapped->range.begin));
+                    }
                 }
             }
 
@@ -343,7 +352,7 @@ void DapHandler::handleVariables(const json& req) {
             const auto& frame = frames[0];
             trust::ReaderFile cppIdx = m_source_reader->findFile(frame.m_file);
             if (!cppIdx.isInvalid()) {
-                cppLoc = m_source_reader->loc_from_line(cppIdx, static_cast<size_t>(frame.m_line));
+                cppLoc = m_source_reader->locFromLine(cppIdx, static_cast<size_t>(frame.m_line));
             }
         }
     }

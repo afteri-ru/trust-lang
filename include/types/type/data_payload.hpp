@@ -46,10 +46,9 @@ struct FunctionTypeData {
 };
 
 // 3. Параметризованный тип / Template: сам шаблон + аргументы
-//    Например: Vector<Int32> → templateTypeId=Vector(T), args=[Int32]
 struct TemplateTypeData {
-    TypeId templateTypeId;    // TypeId самого шаблона (e.g. Vector<T>)
-    std::vector<TypeId> args; // аргументы шаблона (e.g. Int32)
+    TypeId templateTypeId;
+    std::vector<TypeId> args;
 };
 
 // 4. Массив: тип элемента + размерности
@@ -100,14 +99,10 @@ struct PackExpansionTypeData {
     TypeId pattern; // тип, который повторяется
 };
 
-// Tuple/Enum/Variant хранят СИНТАКСИЧЕСКУЮ форму членов в AST: DictLiteralNode.m_body =
-// std::vector<ArgNode> (имя в text(), явный тип в m_type, значение в m_value; строится
-// term_to_ast::appendDictElementsFromArgs). Здесь - КАНОНИЧЕСКИЕ, нормализованные семантические
-// данные: уже разрешённые TypeId (и, для Enum, вычисленные значения-скаляры, см. ниже). Данные
-// НЕ расширяют поля AST-узлов по тем же причинам, что у Dict/Tuple: AST пер-файловый, изменяемый
-// (lowering, setKind) и является ВХОДОМ семантики; реестр - интернированный (getOrCreateTupleType),
-// иммутабельный, переживает границу модуля (ModuleApi сериализует реестр, а не AST) и на него
-// ссылаются TypeId/символы/методы. Чтение члена (имя/тип/значение) - напрямую из ArgNode.
+// Tuple/Enum/Variant: синтаксическая форма членов — в AST (DictLiteralNode.m_body); здесь —
+// канонические семантические данные (разрешённые TypeId, вычисленные значения Enum). Живут в
+// реестре, а не в AST: реестр интернирован/иммутабелен и переживает границу модуля, AST —
+// пер-файловый, мутабельный вход семантики. Чтение члена — напрямую из ArgNode.
 
 // 8. Кортеж (структурный тип): упорядоченные элементы (имя, тип). Имя "" - позиционный
 // элемент. Имена входят в структурную идентичность (см. getOrCreateTupleType / TypeKeyChild::name).
@@ -234,6 +229,85 @@ struct TemplateParamTypeData {
     TypeId owner{INVALID_TYPE_ID}; // владелец-шаблон; INVALID = не-scoped (интернируется по имени)
     uint32_t depth{0};             // глубина вложенных шаблонов (C++-модель)
     uint32_t index{0};             // позиция в списке параметров своего шаблона (C++-модель)
+    // ГРАНИЦА `T:Bound` (bound) — тип-набор (TypeSetTypeData), задающий ДОПУСТИМОЕ МНОЖЕСТВО типов
+    // параметра (не только сужение: внутри границы `+` расширяет множество, `-` сужает); INVALID = без
+    // границы. Входит в identity параметра (StructuralTag::TemplateParamTag): `<T:Integer>` и `<T>` —
+    // РАЗНЫЕ типы. Граница НЕ является структурным ребёнком параметра (не участвует в
+    // forEachTypeChild/подстановке) — только в теге идентичности.
+    TypeId bound{INVALID_TYPE_ID};
+};
+
+// 15. Набор допустимых типов (`Name ::= :A + :B - C;` / inline `:(:A + :B)`).
+//     Идентичность — по СОСТАВУ набора (упорядоченные члены + разбиение по веткам в
+//     StructuralTag::TypeSetShapeTag), а НЕ по имени: именованный набор и эквивалентный inline-набор
+//     дают ОДИН TypeId (члены уже разрешены в TypeId анализатором). Имя объявления — только диагностика.
+/// Отношение ветки набора к кандидату: ЧТО именно проверяется при членстве `X ∈ branch`.
+/// Входит в identity набора (`TypeSetShapeTag::branchRelations`): `<T ~~ View>` и `<T:View>` —
+/// РАЗНЫЕ параметры, потому что это разные предикаты.
+enum class BoundRelation : std::uint8_t {
+    /// `: X` / `~ X` / `<~ X`... номинал — `:`/`~`: номинальное наследование/подтип: `X <: head`.
+    kNominal = 0,
+    /// `~~ X` / `~~ ( … )` — структурная по ПОЛЯМ: у кандидата есть все поля образца.
+    kFields = 1,
+    /// `<~ X` — структурная по МЕТОДАМ (интерфейс, нестрогая): все методы образца (совместимые).
+    kIfaceLoose = 2,
+    /// `<~~ X` — структурная по МЕТОДАМ (интерфейс, строгая): ровно методы образца.
+    kIfaceStrict = 3,
+};
+
+/// Структурное (не номинальное) отношение ветки: поля или интерфейс (методы).
+constexpr bool isStructuralRelation(BoundRelation r) noexcept {
+    return r != BoundRelation::kNominal;
+}
+
+struct TypeSetBranchData {
+    TypeId root{INVALID_TYPE_ID}; // начальный тип/образец ветки
+    std::vector<TypeId> excluded; // исключённые (через '-') типы ветки
+    /// Предикат членства ветки. По умолчанию — номинальный (`X <: root`).
+    BoundRelation relation{BoundRelation::kNominal};
+
+    friend bool operator==(const TypeSetBranchData&, const TypeSetBranchData&) = default;
+};
+
+struct TypeSetTypeData {
+    // Ветки в КАНОНИЧЕСКОМ порядке (сортировка по identity-коду головного типа и отношению;
+    // исключения внутри ветки отсортированы и дедуплицированы): порядок записи в identity НЕ входит.
+    std::vector<TypeSetBranchData> branches;
+};
+
+// 16. ТРЕБОВАНИЕ к членам (литеральный структурный образец образца `~~( … )`): список требований,
+//     которые кандидат обязан предоставить. Поле и метод — РАЗНЫЕ сущности утиного сравнения, поэтому
+//     ВИД члена входит в identity: `(f)` (поле) и `(f())` (метод) — разные требования. Идентичность —
+//     по составу в КАНОНИЧЕСКОМ порядке; порядок записи в исходнике на identity не влияет.
+enum class MemberRequirementKind : std::uint8_t {
+    kField = 0,  // поле: наличие; при заданном `type` — ещё и точный тип поля
+    kMethod = 1, // метод: наличие ме́тода с совместимой формой сигнатуры (`type` = FunctionTypeData)
+};
+
+/// Одно требование к члену. `type` = INVALID только для поля «только наличие»; для метода всегда
+/// сигнатура (FunctionTypeData), иначе требование бессмысленно.
+struct MemberRequirementTag {
+    MemberRequirementKind kind{MemberRequirementKind::kField};
+    std::string name;
+    TypeId type{INVALID_TYPE_ID};
+    /// CV/static-флаги МЕТОДА (владелец факта — `MethodKey`): входят в identity требования
+    /// (`(f^)` — константный метод — это НЕ то же, что `(f)`). У поля всегда false.
+    bool isConst = false;
+    bool isStatic = false;
+
+    friend bool operator==(const MemberRequirementTag&, const MemberRequirementTag&) = default;
+};
+
+/// Identity требования = ровно этот набор (типизированный тег; TypeId членов — в теге, как у
+/// `TemplateParamTag::bound`: требования не подставляются generic-контекстом).
+struct RequirementShapeTag {
+    std::vector<MemberRequirementTag> members; // КАНОНИЧЕСКИЙ порядок
+
+    friend bool operator==(const RequirementShapeTag&, const RequirementShapeTag&) = default;
+};
+
+struct RequirementTypeData {
+    RequirementShapeTag shape;
 };
 
 } // namespace trust

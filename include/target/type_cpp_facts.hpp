@@ -17,7 +17,7 @@
 #include <utility>
 #include <vector>
 
-#include "runtime/trust/type_state.hpp" // TypeId/std::hash<TypeId> — единый ABI-заголовок
+#include "runtime/trust/type_state.hpp" // TypeId/std::hash<TypeId> — единый заголовок контракта представления
 
 namespace trust {
 
@@ -36,6 +36,8 @@ struct BuiltinCppSeedEntry {
     std::string_view name;
     std::string_view cppName;
     std::vector<std::string_view> includes;
+    /// C++-имя нативного шаблона (пусто — не шаблон; `std::optional` и т.п.).
+    std::string_view cppTemplate;
 };
 
 /// Статическая seed-таблица целевых фактов встроенных интринсиков (владелец — `target`).
@@ -50,7 +52,7 @@ class TypeCppFacts {
     void seed(TypeId id, CppTypeFacts facts);
 
     [[nodiscard]] const CppTypeFacts* factsOf(TypeId id) const noexcept;
-    /// Есть ли ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано» (бывший isImplemented).
+    /// Есть ли ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано».
     [[nodiscard]] bool hasUser(TypeId id) const noexcept;
     [[nodiscard]] std::string_view cppNameOf(TypeId id) const noexcept;
 

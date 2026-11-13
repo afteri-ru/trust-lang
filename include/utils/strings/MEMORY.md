@@ -2,26 +2,38 @@
 
 > scope: include/utils/strings
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
-Строковые утилиты: `strings_text.hpp` (trim/tokenize/glob/filename/path), `strings_ident.hpp` (разбор
-идентификаторов и сигналов), `strings_names.hpp` (единый ОБРАТИМЫЙ кодек trust-имени в C++
-идентификатор), `strings_embed.hpp` (языковые C++-вставки `{% ... %}` — не директива C++ `#embed`), `strings_escape.hpp` (escape/unescape),
-`strings_json.hpp` (`escapeJson` — единое JSON-экранирование проекта), `strings_utf8.hpp` (UTF-8).
+Строковые утилиты: текст/пути, разбор идентификаторов и сигналов, обратимый кодек trust-имени в C++
+идентификатор, языковые C++-вставки `{% ... %}`, escape/unescape, JSON-экранирование и UTF-8.
 Публичный зонтик — `utils/strings.hpp`.
 
 ## Facts and invariants
 
+- **⚠ UTF-16 ↔ UTF-8 смещения — ЕДИНСТВЕННЫЙ кодек (`strings_utf8.hpp`):** `utf16ToByteOffset`/
+  `byteOffsetToUtf16` (внутри — `detail::utf16UnitsOfCodePoint`: 4-байтовый UTF-8 = 2 UTF-16 units).
+  Потребители — LSP (позиции/правки/textEdit). Вторая конверсия запрещена: расхождение кодировок портит буфер.
+- **⚠ Разбор UTF-8 — ЕДИНСТВЕННЫЙ кодек компилятора (`strings_utf8.hpp`):** `decodeUtf8CodePoint`
+  (ptr-форма), `decodeUtf8At` (offset-форма), `isUtf8ContinuationByte`, `utf8SequenceLength`. Копии
+  lead/continuation-разбора запрещены. `runtime/trust/utf8.hpp` — рантайм-примитив wide-строк (контракт представления).
+- **⚠ Кодирование байтов в hex-строку — ОДИН `hexEncode`** (span/string_view → строчная hex-строка).
+  Локальные таблицы `"0123456789abcdef"` и циклы `byte>>4`/`byte&0xf` для СТРОКИ запрещены; потоковая
+  печать C++-байтового литерала (`source_map`: `0xNN,`) — отдельный формат у своего владельца.
+- **⚠ JSON-экранирование — ОДИН путь `strings_json.hpp`:** `escapeJson` (значение) и `jsonQuote`
+  (string-literal, дополнительно `<` → `\u003c` для встраивания в `<script>`).
+- **⚠ `isCppQualifiedName` (`strings_ident.hpp`)** — проверка ФОРМЫ spelling, эмитимого в C++ дословно
+  (имена стек-чека, R53); манглинг к таким именам не применяется.
 - **⚠ Публичный контракт — `utils/strings.hpp`;** заголовки этого каталога другие компоненты НЕ включают
   (`internal_boundary_guard`): даже `strings_text/ident/names` доступны снаружи только через фасад.
-- **⚠ C++-имя — ЕДИНЫЙ ОБРАТИМЫЙ кодек (`strings_names.hpp`):** `encodeIdent`/`decodeIdent`
-  инъективны (`decodeIdent(encodeIdent(x)) == x`): безопасное ASCII (`[A-Za-z_][A-Za-z0-9_]*`, не
-  ключевое слово) — тождественно; иначе — маркер `_u_` + `_HH_` на небезопасный байт. `nameToCpp`
-  дополнительно срезает ведущий `$` (локальная) и разбирает `::` по сегментам. **Модуль в C++-имя
-  НЕ входит** — повторять кодек по месту запрещено (иначе кодоген/embed/печать типов разойдутся).
+- **⚠ Набор сигилов и границы имени — ОДИН владелец `strings_ident.hpp`:** `isSigilChar` (`@ $ % :`),
+  `stripLeadingSigil`; домены — `isIdentifierByte`, `isMacroNameByte`, `isQualifiedNameExtentByte`.
+- **⚠ C++-имя — ЕДИНЫЙ ОБРАТИМЫЙ кодек (`strings_names.hpp`):** `encodeIdent`/`decodeIdent` инъективны
+  (`decodeIdent(encodeIdent(x)) == x`): безопасное ASCII — тождественно; иначе — маркер `_u_` + `_HH_`
+  на небезопасный байт. `nameToCpp` срезает ведущий `$` и разбирает `::` по сегментам. **Модуль в
+  C++-имя НЕ входит** — повторять кодек по месту запрещено.
 
 ## Relations
 

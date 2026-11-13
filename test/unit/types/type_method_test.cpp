@@ -1,6 +1,6 @@
 // test/unit/types/type_method_test.cpp
 // Юнит-тесты нативных методов на встроенных типах (MethodTable::addMethod/findMethodInfo):
-// тип CString (const char*), метод StrChar.%c_str() и односторонний поиск.
+// тип CString (const char*), метод StrChar.c_str() и односторонний поиск.
 
 #include "support/cpp_facts_test_util.hpp"
 #include "types/type_system.hpp"

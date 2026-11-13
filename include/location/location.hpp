@@ -48,7 +48,7 @@ struct TaggedFile {
     : raw(0) {}
     explicit constexpr TaggedFile(LocationPack::RawType r)
     : raw(r) {
-        check_limit(raw);
+        checkLimit(raw);
     }
 
     // Создание из index
@@ -62,11 +62,11 @@ struct TaggedFile {
     }
 
     [[nodiscard]] constexpr bool isInvalid() const {
-        check_limit(raw);
+        checkLimit(raw);
         return raw == 0u;
     }
     [[nodiscard]] constexpr bool isOutput() const {
-        check_limit(raw);
+        checkLimit(raw);
         return (raw & LocationPack::OUTPUT_FILE_BIT) != 0;
     }
 
@@ -75,7 +75,7 @@ struct TaggedFile {
         return (raw & ~LocationPack::OUTPUT_FILE_BIT) - 1;
     }
 
-    static constexpr void check_limit(LocationPack::RawType value) {
+    static constexpr void checkLimit(LocationPack::RawType value) {
         // clang-format off
         EXPECT(((value & ~LocationPack::OUTPUT_FILE_BIT) < LocationPack::MAX_FILES_INPUT
                 || ((value & ~LocationPack::OUTPUT_FILE_BIT) < LocationPack::MAX_FILES_OUTPUT && (value & LocationPack::OUTPUT_FILE_BIT)))

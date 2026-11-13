@@ -15,7 +15,10 @@
 #include <string>
 #include <vector>
 
+#include "utils/ice.hpp"
 #include "utils/string_interner.hpp"
+
+#include "analysis/modes.hpp"
 
 namespace trust {
 
@@ -24,6 +27,12 @@ class ModuleLoader;
 class SemanticPassRunner;
 class TypeSystem;
 class TargetContract;
+class PipelineIceContext;
+class Options;
+
+/// ЕДИНАЯ точка разрешения поведенческих режимов кодогена: владелец флагов (`semantic`) разрешает
+/// solver/stack-check, транспилятор дополняет своими (`transpiler::codegenModes`).
+[[nodiscard]] analysis::BehavioralModes codegenBehavioralModes(const Options& opts);
 
 class Pipeline {
   public:
@@ -47,17 +56,20 @@ class Pipeline {
     /// бэкенды. Артефакты бэкендов возвращаются в `PipelineResult` (presence = произведено).
     PipelineResult run(const RunRequest& req, MapperFile inputFile);
 
-    /// Артефакты модулей: заголовок `<enc>.hpp` для каждого загруженного модуля (кроме главного)
+    /// Артефакты модулей: заголовок `<enc>.hppt` для каждого загруженного модуля (кроме главного)
     /// и отдельный `.cppt`, если модуль даёт out-of-line определения. Вызывается после
-    /// `run`/`runCppToFile`: главный TU включает заголовки модулей (`#include "<enc>.hpp"`),
+    /// `run`/`runCppToFile`: главный TU включает заголовки модулей (`#include "<enc>.hppt"`),
     /// поэтому заголовки должны существовать до компиляции (CLI, `--emit-cpp`, LSP).
     struct ModuleOutputs {
         std::vector<std::filesystem::path> cpptPaths;
+        /// Интерфейсы модулей (`<enc>.hppt`): артефакты той же карты исходников (R40), поэтому путь
+        /// нужен потребителям (LSP регистрирует их для навигации из заголовка в `.src`).
+        std::vector<std::filesystem::path> headerPaths;
         std::vector<std::string> packageHeaders; ///< рантайм-заголовки модульных артефактов
         std::vector<std::string> linkLibs;       ///< `-l<имя>` из атрибутов модульных артефактов
         bool ok = true;                          ///< все артефакты сгенерированы (иначе диагностика уже выдана)
     };
-    ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex);
+    ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics);
 
     /// Прогон с C++-бэкендом в build-каталог: `.cppt` + `.src_map` пишет сам Pipeline
     /// (backend::CppTarget::path). nullopt - ошибка фронтенда/записи. Атрибуты — в PipelineResult::cpp.
@@ -85,6 +97,15 @@ class Pipeline {
     std::shared_ptr<TypeSystem> m_types;    ///< Разделяемое владение типовой системой (внедряется в m_ctx)
     /// Владение целевым контрактом прогона (внедряется в m_ctx как порт `Context::target()`).
     std::unique_ptr<TargetContract> m_target;
+    /// Контекст ICE-диагностики (R1/R7): провайдер читает фазу/модуль/target в момент ошибки;
+    /// канал хранит только невладеющий указатель. Регистрация живёт весь прогон Pipeline.
+    std::unique_ptr<ice::ContextProvider> m_ice_provider;
+    std::unique_ptr<ice::ScopedContextProvider> m_ice_scope;
+    /// Текущая фаза/модуль — состояние прогона, читаемое ICE-провайдером (не факт языка).
+    PhaseKind m_current_phase = PhaseKind::ReadParse;
+    ModuleIndex m_current_module{};
+
+    friend class PipelineIceContext;
 
     /// Единственный владелец загрузчика модулей (верхний слой); `Context` получает только
     /// невладеющий `ModuleResolver*` для парсера.
@@ -96,12 +117,12 @@ class Pipeline {
 
     /// Экспортированные generic-функции без определения в компиляции (declaration-only форма
     /// не выражает шаблоны: C++ требует тело). Проверяются ТОЛЬКО модули (не главный юнит).
-    void checkExportedGenericDeclarations(ModuleIndex mainModuleIndex);
+    void checkExportedGenericDeclarations(ModuleIndex mainModuleIndex, const SemanticModel& semantics);
 
     /// Коллизии одноимённых ОПРЕДЕЛЕНИЙ разных модулей: C++-имя модуль-независимо (ABI прозрачен
     /// относительно C++), поэтому два модуля, определяющие одно и то же имя в одной области,
     /// дают multiple definition. Диагностируем раньше линкера; изоляция — область имён `ns::`.
-    void checkCrossModuleCollisions();
+    void checkCrossModuleCollisions(const SemanticModel& semantics);
 
     /// Единственный оркестратор прогона: исполняет запрошенные фазы в порядке таблицы
     /// PIPELINE_PHASE_LIST. Условий реализации не содержит: фазы сами решают NoWork/остановку.
@@ -117,6 +138,7 @@ class Pipeline {
     backend::StageOutcome runReadParsePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
     backend::StageOutcome runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
     backend::StageOutcome runLowerHirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runOptimizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
     backend::StageOutcome runBuildMirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
     backend::StageOutcome runFlowAnalysesPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
     backend::StageOutcome runFinalizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
@@ -131,10 +153,11 @@ class Pipeline {
     };
     ModuleUnitLowering lowerModuleUnit(ModuleIndex moduleIdx);
 
-    /// Запись заголовка модуля (`<enc>.hpp`) по `path`: интерфейсная проекция экспорт-набора
+    /// Запись заголовка модуля (`<enc>.hppt`) по `path`: интерфейсная проекция экспорт-набора
     /// модуля (`CppTranspiler::generateHeaderToFile`). nullopt - ошибка кодогенерации/записи
     /// (диагностика уже выдана).
-    std::optional<backend::HeaderArtifact> emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path);
+    std::optional<backend::HeaderArtifact> emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path,
+                                                            const SemanticModel& semantics);
 
     // Loads DSL macros into m_ctx (stdlib/dsl.src from the stdlib package by default, --dsl <file>
     // replaces it, --no-dsl disables). Loaded once and inherited by every

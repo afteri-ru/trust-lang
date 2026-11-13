@@ -157,4 +157,41 @@ std::optional<MethodRef> MethodTable::findInBuiltinExtras(TypeId builtinId, cons
     return found;
 }
 
+std::vector<MethodKey> MethodTable::methodKeysOf(TypeId type) const {
+    std::vector<MethodKey> keys;
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    if (canonical == INVALID_TYPE_ID) {
+        return keys;
+    }
+    // Собственный дескриптор + базовые классы (как findMethodInfo): структурное требование
+    // должно учитывать и унаследованные методы образца. Защита от циклов наследования.
+    std::vector<TypeId> pending{canonical};
+    std::vector<TypeId> visited;
+    while (!pending.empty()) {
+        const TypeId cur = pending.back();
+        pending.pop_back();
+        if (std::find(visited.begin(), visited.end(), cur) != visited.end()) {
+            continue;
+        }
+        visited.push_back(cur);
+        if (m_materializer != nullptr) {
+            m_materializer->materializeRecordInstanceMembers(cur);
+        }
+        if (const TypeDescriptor* desc = m_store.descriptorOf(cur)) {
+            for (const auto& [key, info] : desc->methods) {
+                if (std::find(keys.begin(), keys.end(), key) == keys.end()) {
+                    keys.push_back(key);
+                }
+            }
+            for (const BaseClass& b : desc->baseClasses) {
+                const TypeId bc = m_store.desugaredTypeId(b.type);
+                if (bc != cur) {
+                    pending.push_back(bc);
+                }
+            }
+        }
+    }
+    return keys;
+}
+
 } // namespace trust

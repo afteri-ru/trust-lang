@@ -21,6 +21,8 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <any>
 #include <cmath>
 #include <cstddef>
@@ -195,7 +197,7 @@ class Range {
     , m_stop(std::move(stop))
     , m_step(std::move(step)) {
         if (detail::rangeEqual(m_step, T(0))) {
-            throw std::invalid_argument("trust::Range: step must not be zero");
+            throw trust::OutcomeMinus("trust::Range: step must not be zero");
         }
     }
 
@@ -235,7 +237,7 @@ class Range {
     /// Элемент по индексу (0-базовый; вне [0, count) - std::out_of_range).
     [[nodiscard]] T at(std::size_t index) const {
         if (index >= count()) {
-            throw std::out_of_range("trust::Range::at: index out of range");
+            throw trust::OutcomeMinus("trust::Range::at: index out of range");
         }
         return element_(index);
     }
@@ -296,12 +298,12 @@ class Range {
     [[nodiscard]] std::vector<T> toList() const { return toVector(); }
 
     /// Преобразование в универсальный словарь trust::Dict: каждый элемент - (index, value)
-    /// (имя = десятичный индекс, значение = TypedValue с естественным типом элемента).
+    /// (имя = десятичный индекс, значение = Any с естественным типом элемента).
     [[nodiscard]] Dict toDict() const {
         Dict out;
         const std::size_t n = count();
         for (std::size_t i = 0; i < n; ++i) {
-            out.push_back(std::to_string(i), rangeTypedValue_(element_(i)));
+            out.push_back(std::to_string(i), rangeAny_(element_(i)));
         }
         return out;
     }
@@ -413,21 +415,21 @@ class Range {
         return d.isInteger();
     }
 
-    /// Элемент T → trust::TypedValue с естественным TypeKind (для toDict).
-    static TypedValue rangeTypedValue_(const T& v) {
+    /// Элемент T → trust::Any с естественным TypeKind (для toDict).
+    static Any rangeAny_(const T& v) {
         if constexpr (std::is_same_v<T, trust::Rational>) {
-            return TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kArbitraryPrecision, 1u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kArbitraryPrecision, 1u))), v);
         } else if constexpr (std::is_same_v<T, bool>) {
-            return TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kLogical, 1u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kLogical, 1u))), v);
         } else if constexpr (std::is_floating_point_v<T>) {
-            return TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kNumbers, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kNumbers, sizeof(T) * 8u))), v);
         } else if constexpr (std::is_unsigned_v<T>) {
-            return TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kUnsigned, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kUnsigned, sizeof(T) * 8u))), v);
         } else if constexpr (std::is_integral_v<T>) {
-            return TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kIntegers, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kIntegers, sizeof(T) * 8u))), v);
         } else {
             // std::any и прочие - Any (невалидный QualType; значение в std::any-ветке).
-            return TypedValue(trust::QualType{}, v);
+            return Any(trust::QualType{}, v);
         }
     }
 

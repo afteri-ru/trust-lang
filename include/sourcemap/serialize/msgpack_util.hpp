@@ -117,7 +117,7 @@ class MsgpackWriter {
     }
 
     // После вызова writer переходит в moved-from состояние.
-    msgpack_sbuffer take_sbuf() && {
+    msgpack_sbuffer takeSbuf() && {
         msgpack_sbuffer result = m_sbuf;
         msgpack_sbuffer_init(&m_sbuf);
         if (m_packer != nullptr) {
@@ -139,7 +139,7 @@ class MsgpackReader {
     MsgpackReader() { msgpack_unpacked_init(&m_msg); }
 
     // Парсит первый msgpack-объект из data[0..size-1].
-    // При ошибке парсинга или отсутствии данных is_valid() == false.
+    // При ошибке парсинга или отсутствии данных isValid() == false.
     MsgpackReader(const uint8_t* data, size_t size) {
         msgpack_unpacked_init(&m_msg);
         parse(data, size);
@@ -170,7 +170,7 @@ class MsgpackReader {
     }
 
     // Парсит первый msgpack-объект из data[0..size-1].
-    // При успехе is_valid() == true.
+    // При успехе isValid() == true.
     void parse(const uint8_t* data, size_t size) {
         size_t off = 0;
         const char* msgpack_data = reinterpret_cast<const char*>(data);
@@ -178,9 +178,9 @@ class MsgpackReader {
         m_valid = (ret == MSGPACK_UNPACK_SUCCESS);
     }
 
-    bool is_valid() const { return m_valid; }
+    bool isValid() const { return m_valid; }
 
-    // Корневой объект. Вызывать только если is_valid() == true.
+    // Корневой объект. Вызывать только если isValid() == true.
     const msgpack_object& root() const { return m_msg.data; }
 
   private:

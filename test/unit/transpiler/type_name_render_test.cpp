@@ -124,6 +124,23 @@ TypeId makeTemplateParam(TypeSystem& reg, TargetContract& target) {
     return reg.interner().getOrCreateTemplateParamType("T");
 }
 
+TypeId makeTypeSet(TypeSystem& reg, TargetContract& target) {
+    (void)target;
+    // Цепочки из разных групп несравнимы (инвариант набора: головные типы не входят друг в друга).
+    const TypeId i8 = reg.read().getType(type::Int8);
+    const TypeId f64 = reg.read().getType(type::Float64);
+    return reg.interner().getOrCreateTypeSetType("RenderSet", {{i8, {}}, {f64, {}}});
+}
+
+TypeId makeRequirement(TypeSystem& reg, TargetContract& target) {
+    (void)target;
+    // Требование к членам: поле с типом + метод с сигнатурой (вид члена входит в identity).
+    const TypeId i32 = reg.read().getType(type::Int32);
+    const TypeId sig = reg.interner().getOrCreateFunctionType(i32, {});
+    return reg.interner().getOrCreateRequirementType(
+        {MemberRequirementTag{MemberRequirementKind::kField, "n", i32}, MemberRequirementTag{MemberRequirementKind::kMethod, "f", sig}});
+}
+
 /// Ожидания для одного TypeDataKind. nullopt в renderer/resolver - ЯВНАЯ
 /// неподдерживаемость слоя (ошибка рендера / отказ резолвера), а не «нет данных».
 struct Expected {
@@ -167,6 +184,13 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kNativeClass, "kNativeClass", makeNativeClass, {"std::string", "std::string", "#include <string>", {}, true}},
     {TypeDataKind::kRecord, "kRecord", makeRecord, {"RenderStruct", "RenderStruct", "", {}, true}},
     {TypeDataKind::kTemplateParam, "kTemplateParam", makeTemplateParam, {"T", "T", "", {}, true}},
+    // Набор допустимых типов в ПОЗИЦИИ ЗНАЧЕНИЯ — замкнутый `std::variant` (sum, «один из»):
+    // головные типы веток = альтернативы. Номинального (registry) C++-имени нет, кодоген-слой
+    // рендерит `std::variant<...>` и записывает on-use `#include <variant>`.
+    {TypeDataKind::kTypeSet, "kTypeSet", makeTypeSet, {std::nullopt, "std::variant<int8_t, double>", "", {"#include <variant>"}, true}},
+    // Требование к членам (литеральный структурный образец): C++-представления нет ни в одном слое
+    // (в C++ уходит только `requires(...)`, а не имя типа).
+    {TypeDataKind::kRequirement, "kRequirement", makeRequirement, {std::nullopt, std::nullopt, "", {}, false}},
 }};
 
 struct ResolveOutcome {

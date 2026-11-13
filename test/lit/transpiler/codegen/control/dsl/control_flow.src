@@ -25,7 +25,7 @@ z:Int32 := 0;
     z := z + 1;
 };
 # CHECK: while ((z < 5)) {
-# CHECK-NEXT:     std::any z = (z + 1);
+# CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: }
 
 # DSL while-else (@while ... @else) - в C++ нет while...else; else эмулируется флагом,
@@ -39,7 +39,7 @@ w:Int32 := 0;
 # CHECK: bool _we1 = 0;
 # CHECK-NEXT: while ((w < 3)) {
 # CHECK-NEXT:     _we1 = true;
-# CHECK-NEXT:     std::any w = (w + 1);
+# CHECK-NEXT:     trust::Any w = (w + 1);
 # CHECK-NEXT: }
 # CHECK-NEXT: if (!_we1) {
 # CHECK-NEXT:     int8_t w = -1;
@@ -48,7 +48,7 @@ w:Int32 := 0;
 # DSL dowhile (тело перед макросом)
 { z := z + 1; } @dowhile(z < 8);
 # CHECK: do {
-# CHECK-NEXT:     std::any z = (z + 1);
+# CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: } while ((z < 8));
 
 # DSL loop (бесконечный цикл)
@@ -60,7 +60,7 @@ w:Int32 := 0;
 # CHECK-NEXT: }
 
 # DSL match / case / default
-@match(x) ==> {
+@match(x) == {
     @case(1) { y := 1; };
     @case(2, 3) { y := 2; };
     @default { y := 0; };

@@ -12,6 +12,7 @@ b:String := "world";
 c:StrWide := 'wide';
 # CHECK-NEXT: trust::StrWide c = L"wide";
 
-# Дополнительно: Any (обобщённый тип)
+# Дополнительно: Any (обобщённый тип); значение конструируется носителем с ТОЧНЫМ trust-тегом
+# (литерал 42 → Int8, тег включает inferred-квалификатор).
 d:Any := 42;
-# CHECK-NEXT: std::any d = 42;
+# CHECK-NEXT: trust::Any d = trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(42)};

@@ -14,5 +14,5 @@
 
 @main() := { @print("d={}\n", recurse(100)); }
 # CHECK: #include "trust/stack_check.hpp"
-# CHECK: (trust::stack_check::check_stack_limit(), recurse{{_[A-Za-z0-9_]+}}((n - 1)))
-# CHECK: (trust::stack_check::check_stack_limit(), recurse{{_[A-Za-z0-9_]+}}(100))
+# CHECK: (trust::stack_check::check_stack_limit(), recurse(static_cast<int32_t>((n - 1))))
+# CHECK: (trust::stack_check::check_stack_limit(), recurse(static_cast<int32_t>(100)))

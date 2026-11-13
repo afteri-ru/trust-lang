@@ -73,16 +73,26 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     // Индексация пользовательского типа объявленным оператором `[]`: `a[i]` → C++ `(obj)[idx]`.
     // Проверка идёт ПО РЕЕСТРУ (тип объявил `[]`), а не по тексту/типу-контейнеру: у record/
     // native-класса контейнерной семантики нет, поэтому без этой ветки `a[i]` уходил бы в словарь.
-    if (n.kind() == ParserToken::Kind::ArrayAccess && leftT != INVALID_TYPE_ID &&
-        (treg.store().isRecordType(leftT) || treg.store().isNativeClassType(leftT) || treg.store().isNativeTemplateType(leftT)) &&
-        treg.methods().findMethodInfo(leftT, op::indexFunctionName()).has_value()) {
-        resolveSubscriptOperatorAccess(n, leftT);
+    const TypeId memberView = boundViewOf(treg, leftT);
+    if (isUnionBoundParam(treg, leftT)) {
+        // Объединение веток границы: единственного источника членов нет (и в C++ не выразить).
+        m_actx.ctx().diag().report(Severity::Error, n.range(),
+                                   "cannot access members through a union bound of type parameter '{}'; a single bound branch is required",
+                                   std::string(treg.printer().typeNameOf(leftT)));
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return true;
+    }
+    if (n.kind() == ParserToken::Kind::ArrayAccess && memberView != INVALID_TYPE_ID &&
+        (treg.store().isRecordType(memberView) || treg.store().isNativeClassType(memberView) || treg.store().isNativeTemplateType(memberView)) &&
+        treg.methods().findMethodInfo(memberView, op::indexFunctionName()).has_value()) {
+        resolveSubscriptOperatorAccess(n, memberView);
         return true;
     }
     // record/native-класс БЕЗ объявленного `[]`: контейнерного доступа нет - явная ошибка
     // (не уходим в словарный путь `.at()`, который для такого типа невалиден).
-    if (n.kind() == ParserToken::Kind::ArrayAccess && leftT != INVALID_TYPE_ID &&
-        (treg.store().isRecordType(leftT) || treg.store().isNativeClassType(leftT) || treg.store().isNativeTemplateType(leftT))) {
+    if (n.kind() == ParserToken::Kind::ArrayAccess && memberView != INVALID_TYPE_ID &&
+        (treg.store().isRecordType(memberView) || treg.store().isNativeClassType(memberView) || treg.store().isNativeTemplateType(memberView))) {
         m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no operator '[]'", treg.printer().typeNameOf(leftT));
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -168,19 +178,19 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
             }
         }
     }
-    // Доступ к ПОЛЮ нативного класса `s.%field` (правый операнд - имя, НЕ вызов): объект -
+    // Доступ к ПОЛЮ нативного класса `s.field` (правый операнд - имя, НЕ вызов): объект -
     // нативный класс (Group::kNativeClass). lhsType нужен кодгену, чтобы эмитить `(obj).field`
     // (нативное имя без '%'), а не словарный `.at(...)`. Тип поля - из интерфейса (если поле
     // зарегистрировано как член) или Any.
-    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && leftT != INVALID_TYPE_ID &&
-        (treg.store().isNativeClassType(leftT) || treg.store().isNativeTemplateType(leftT))) {
-        n.lhsType = QualType::fromTypeId(leftT);
+    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && memberView != INVALID_TYPE_ID &&
+        (treg.store().isNativeClassType(memberView) || treg.store().isNativeTemplateType(memberView))) {
+        n.lhsType = QualType::fromTypeId(memberView);
         TypeId ftype = INVALID_TYPE_ID;
         // Поле как член типа: ключ `%field` (как у метода); тип поля - returnType члена.
         // Поле однозначно: ровно одна сигнатура (перегруженное имя полем не является).
-        if (const auto mi = treg.methods().findMethodInfo(leftT, requiredText(*n.m_right)); mi && mi->entries.size() == 1) {
-            checkMemberAccess(m_actx, n.range(), mi->owner, leftT, mi->entries.front().access, requiredText(*n.m_right));
-            const std::vector<TypeId> memberSigs = effectiveMethodSignatures(m_actx.registry(), leftT, *mi);
+        if (const auto mi = treg.methods().findMethodInfo(memberView, requiredText(*n.m_right)); mi && mi->entries.size() == 1) {
+            checkMemberAccess(m_actx, n.range(), mi->owner, memberView, mi->entries.front().access, requiredText(*n.m_right));
+            const std::vector<TypeId> memberSigs = effectiveMethodSignatures(m_actx.registry(), memberView, *mi);
             const TypeId memberSig = memberSigs.front();
             if (const auto* fd = treg.store().getTypeDataAs<FunctionTypeData>(memberSig)) {
                 ftype = fd->returnType;
@@ -202,9 +212,10 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     // Доступ к ПОЛЮ пользовательского Record-типа (Struct/Class): `obj.field` → `(obj).c_field`.
     // Тип поля даёт аксессор формы владельца (обход базовых классов — внутри `types`). Тип объекта
     // сохраняем в lhsType (кодген эмитит прямое `.`-обращение к члену struct). Не найдено - ошибка.
-    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && leftT != INVALID_TYPE_ID && treg.store().isRecordType(leftT)) {
-        n.lhsType = QualType::fromTypeId(leftT);
-        const QualType ftype = treg.store().findField(leftT, requiredText(*n.m_right));
+    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && memberView != INVALID_TYPE_ID && treg.store().isRecordType(memberView)) {
+        // Поле члена типового параметра: поиск от имени границы; статический тип — параметр.
+        n.lhsType = QualType::fromTypeId(memberView);
+        const QualType ftype = treg.store().findField(memberView, requiredText(*n.m_right));
         if (!ftype.isValid()) {
             const std::string tname = std::string(treg.printer().typeNameOf(leftT));
             m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no field '{}'", tname, requiredText(*n.m_right));
@@ -216,10 +227,41 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         m_actx.facts().setExprState(&n, ftype);
         // C++-доступ: private/protected член доступен только из тела владельца (protected — и его
         // наследников). Уровень берётся из реестра (поставлен семантикой из объявления поля).
-        if (const auto acc = treg.store().findFieldAccess(leftT, requiredText(*n.m_right))) {
-            checkMemberAccess(m_actx, n.range(), acc->owner, leftT, acc->access, requiredText(*n.m_right));
+        if (const auto acc = treg.store().findFieldAccess(memberView, requiredText(*n.m_right))) {
+            checkMemberAccess(m_actx, n.range(), acc->owner, memberView, acc->access, requiredText(*n.m_right));
         }
         return true;
+    }
+    // Доступ к ПОЛЮ через структурную границу-ОБРАЗЕЦ (`<T ~~ ( n: Int32, )>` + `x.n`):
+    // член берётся из ТРЕБОВАНИЯ (вид — `RequirementTypeData`), а не из записи. Тип поля задан
+    // требованием (`n: Type`) — без типа доступ невозможен (явная ошибка, не тихий Any).
+    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && memberView != INVALID_TYPE_ID) {
+        const auto* requirement = treg.store().getTypeDataAs<RequirementTypeData>(treg.store().desugaredTypeId(memberView));
+        if (requirement != nullptr) {
+            n.lhsType = QualType::fromTypeId(memberView);
+            const std::string fname(requiredText(*n.m_right));
+            for (const MemberRequirementTag& member : requirement->shape.members) {
+                if (member.kind == MemberRequirementKind::kField && member.name == fname) {
+                    if (member.type == INVALID_TYPE_ID) {
+                        m_actx.ctx().diag().report(Severity::Error, n.range(),
+                                                   "field '{}' is required to exist, but its type is not declared in the bound; declare it as '{}: Type'",
+                                                   fname, fname);
+                        n.resultType = n.commonType = QualType{};
+                        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                        return true;
+                    }
+                    n.resultType = n.commonType = QualType::fromTypeId(member.type);
+                    m_actx.facts().setExprType(&n, member.type);
+                    m_actx.facts().setExprState(&n, QualType::fromTypeId(member.type));
+                    return true;
+                }
+            }
+            m_actx.ctx().diag().report(Severity::Error, n.range(), "the bound of type '{}' has no field '{}'", std::string(treg.printer().typeNameOf(leftT)),
+                                       fname);
+            n.resultType = n.commonType = QualType{};
+            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+            return true;
+        }
     }
     return false;
 }

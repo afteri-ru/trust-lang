@@ -1,0 +1,23 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+
+# A2: пользовательский конструктор (имя == имя класса) инициализирует поля; деструктор
+# вызывается при выходе объекта из области (RAII).
+
+\std();
+
+:Res ::= :Class{
+    id:Int32 := 0;
+    Res(i:Int32) := { id = i; };
+    ~Res() := { @print("bye {}\n", id); };
+    value():Int32 := { return id; };
+};
+
+@main():Int32 := {
+    r:Res := Res(7);
+    @print("{}\n", r.value());
+    @return 0;
+};
+# CHECK: 7
+# CHECK: bye 7

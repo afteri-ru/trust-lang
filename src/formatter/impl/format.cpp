@@ -35,13 +35,13 @@ struct MacroEvent {
     bool removed;
 };
 
-FormatResult format(std::string_view source, const std::string& sourceName, const FormatOptions& opts, Parser& parser) {
+FormatResult format(std::string_view source, const std::string& sourceName, const config::FormatOptions& opts, Parser& parser) {
     FormatResult res;
 
     // Регистрируем источник в контексте парсера (для ParseWithSource и сырого скана).
     MapperFile srcIdx;
     try {
-        srcIdx = parser.context().source().add_source(sourceName, std::string(source));
+        srcIdx = parser.context().source().addSource(sourceName, std::string(source));
     } catch (const std::exception& e) {
         res.ok = false;
         res.error = std::string("formatter: cannot register source: ") + e.what();
@@ -110,9 +110,6 @@ FormatResult format(std::string_view source, const std::string& sourceName, cons
         }
     }
 
-    // `n-1` в грамматике — бинарный минус; расщепляем, чтобы выводить `n - 1`.
-    splitNegativeLiterals(toks);
-
     Emitter emitter(std::move(toks), opts);
     emitter.setSource(source);
     res.text = emitter.run();
@@ -120,7 +117,7 @@ FormatResult format(std::string_view source, const std::string& sourceName, cons
     return res;
 }
 
-FormatResult formatFile(const std::string& path, const FormatOptions& opts) {
+FormatResult formatFile(const std::string& path, const config::FormatOptions& opts) {
     auto data = trust::utils::FileIO::read<std::vector<char>>(path);
     if (!data) {
         FormatResult res;

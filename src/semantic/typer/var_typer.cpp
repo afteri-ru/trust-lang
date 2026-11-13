@@ -86,7 +86,8 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
                     // входит в тип (backend shared/weak). 3-й аргумент - реализация.
                     const TypeId accessPolicy = resolveAccessPolicy(m_actx.ctx(), rargs, *rk, v.range());
                     const TypeId impl = resolveImpl(m_actx.ctx(), rargs, *rk, accessPolicy, v.range());
-                    tstate = applyDeclaredRefKind(m_actx.registry(), m_actx.ctx(), tstate, *rk, v.range(), v.text(), "deduced type", RefNameStyle::Full, accessPolicy, impl);
+                    tstate = applyDeclaredRefKind(m_actx.registry(), m_actx.ctx(), tstate, *rk, v.range(), v.text(), "deduced type", RefNameStyle::Full,
+                                                  accessPolicy, impl);
                     t = tstate.getTypeId();
                 }
             }
@@ -122,6 +123,29 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
             }
         }
         // Транспилятору нужен структурный тип (кодогенерация не различает inferred).
+        // Optional-маркер без явного типа: внутренний тип выводится из инициализатора,
+        // итоговый тип — Optional<inner>. Инициализатор, уже являющийся Optional, даёт
+        // неоднозначность (Optional<U> или Optional<Optional<U>>) — явная диагностика.
+        if (v.has_attr(m_actx.ctx().attrs(), attr::Optional)) {
+            if (isOptionalTypeId(m_actx.registry().read(), t)) {
+                m_actx.ctx().diag().report(Severity::Error, v.m_initializer->range(),
+                                           "cannot infer the inner type of optional '{}' from an optional initializer; "
+                                           "use '{} := ...' or an explicit '{}? : Optional<...>' type",
+                                           v.text(), v.text(), v.text());
+                v.inferredType = QualType{};
+                if (Symbol* s = m_actx.symbols().resolveMutable(v.text())) {
+                    s->type = QualType::fromTypeId(INVALID_TYPE_ID).withInferred();
+                }
+                return;
+            }
+            const TypeId optionalId = makeOptionalType(m_actx.registry(), t);
+            if (optionalId == INVALID_TYPE_ID) {
+                m_actx.ctx().diag().report(Severity::Error, v.range(), "cannot materialize Optional type for '{}'", v.text());
+                return;
+            }
+            t = optionalId;
+            tstate = QualType::fromTypeId(optionalId);
+        }
         v.inferredType = tstate.withoutInferred();
         requireInferredCompleteType(v, tstate);
         if (Symbol* s = m_actx.symbols().resolveMutable(v.text())) {

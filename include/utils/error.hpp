@@ -1,53 +1,60 @@
 #pragma once
 
-#include "utils/proc/backtrace.hpp"
+// Единственный источник проверок компилятора: все проверки идут через ICE-канал `utils/ice.hpp`
+// (печать id/места/контекста ДО завершения). Разделение по смыслу:
+//   EXPECT — контракт внутреннего API; INVARIANT(id, …) — всегда-включённый инвариант владельца
+//   (аналог gcc_assert); FAULT/FAULT_ID — недостижимая ветка или невалидные данные;
+//   UNREACHABLE(id) — исчерпывающий switch; DEBUG_ASSERT — ТОЛЬКО debug-предположение.
+
+#include "utils/ice.hpp"
 
 #include <cassert>
-#include <exception>
 #include <format>
-#include <string>
-#include <string_view>
-#include <utility>
-
-namespace trust::utils {
-
-/// Форматирует диагностическое сообщение с префиксом "файл:строка:".
-/// Компиляторный вариант: не зависит от публичного runtime-заголовка `trust/assert.hpp`,
-/// чтобы переопределяемые реализации встроенных типов не попадали в include-пути сборки
-/// компилятора.
-template <typename... Args>
-std::string formatMessage(std::string_view file, int line, std::format_string<Args...> fmt, Args&&... args) {
-    std::string_view fname = file;
-    if (auto pos = file.rfind('/'); pos != std::string_view::npos) {
-        fname = file.substr(pos + 1);
-    }
-    return std::format("{}:{}: {}", fname, line, std::format(fmt, std::forward<Args>(args)...));
-}
-
-} // namespace trust::utils
-
-#ifndef FAULT_AS
-#define FAULT_AS(exception_type, ...) throw exception_type(trust::utils::formatMessage(__FILE__, __LINE__, __VA_ARGS__))
-#endif
-
-#ifndef FAULT
-#define FAULT(...) FAULT_AS(std::runtime_error, __VA_ARGS__)
-#endif
 
 // clang-format off
 #ifndef EXPECT
-#define EXPECT(expr)  do { \
-    if (!static_cast<bool>(expr)) { \
-        auto _trust_bt_ = trust::utils::backtrace_string(3); \
-        FAULT("EXPECTED: '{}'\n{}", #expr, _trust_bt_); \
-    } \
-} while (0)
+#define EXPECT(expr)                                                                                    \
+    do {                                                                                                \
+        if (!static_cast<bool>(expr)) {                                                                 \
+            ::trust::ice::fail(::trust::ice::Kind::kContract, {}, #expr, {});                           \
+        }                                                                                               \
+    } while (0)
+#endif
+
+#ifndef INVARIANT
+#define INVARIANT(id, expr)                                                                             \
+    do {                                                                                                \
+        if (!static_cast<bool>(expr)) {                                                                 \
+            ::trust::ice::fail(::trust::ice::Kind::kInvariant, id, #expr, {});                          \
+        }                                                                                               \
+    } while (0)
+#endif
+
+#ifndef INVARIANT_TERMINATE
+#define INVARIANT_TERMINATE(id, expr)                                                                   \
+    do {                                                                                                \
+        if (!static_cast<bool>(expr)) {                                                                 \
+            ::trust::ice::terminate(::trust::ice::Kind::kInvariant, id, #expr, {});                     \
+        }                                                                                               \
+    } while (0)
+#endif
+
+#ifndef FAULT
+#define FAULT(...) ::trust::ice::fail(::trust::ice::Kind::kUnreachable, {}, {}, ::std::format(__VA_ARGS__))
+#endif
+
+#ifndef FAULT_ID
+#define FAULT_ID(id, ...) ::trust::ice::fail(::trust::ice::Kind::kUnreachable, id, {}, ::std::format(__VA_ARGS__))
+#endif
+
+#ifndef UNREACHABLE
+#define UNREACHABLE(id) ::trust::ice::fail(::trust::ice::Kind::kUnreachable, id, {}, "unreachable branch")
+#endif
+
+#ifndef DEBUG_ASSERT
+#define DEBUG_ASSERT(...) assert(__VA_ARGS__)
 #endif
 // clang-format on
-
-#ifndef ASSERT
-#define ASSERT(...) assert(__VA_ARGS__)
-#endif
 
 #ifdef NDEBUG // For RELEASE build
 #ifndef VERIFY

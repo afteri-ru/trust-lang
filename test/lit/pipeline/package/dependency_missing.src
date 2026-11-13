@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust --package pkg -o dep_demo.trust > %t.out
+# RUN: cd $TD && %not %trust -q --temp-dir $TD -o $TD/app $TD/main.src > %t.err 2>&1 && %FileCheck %s <%t.err
+# CHECK: requires package 'missing_dep'
+#
+# `dependencies` объявляет пакеты, требуемые ДЛЯ ЗАГРУЗКИ. Отсутствие зависимости на путях поиска —
+# понятная диагностика вместо позднего `module not found`. Разрешение версий и подпись — вне
+# компилятора (отдельный менеджер пакетов).
+
+//--- pkg/trust.toml
+name = 'dep_demo'
+dependencies = ['missing_dep']
+
+[[layout.layers]]
+patterns = ['*.src']
+
+//--- pkg/dep_demo.src
+\dep_demo;
+val:Int32 := 1;
+
+//--- main.src
+\\\dep_demo\dep_demo(val);
+
+{% int main__main__() {
+    return @val == 1 ? 0 : 1;
+} %}

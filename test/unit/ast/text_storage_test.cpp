@@ -272,7 +272,7 @@ TEST(StringInternerTest, PipelineRunDoesNotInternIntoProcessPool) {
     ctx.setTypes(&reg);
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src = ctx.source().add_source("test.src", "run_pool_probe_name_zz := 1;");
+    const MapperFile src = ctx.source().addSource("test.src", "run_pool_probe_name_zz := 1;");
     const PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_TRUE(result.strings);
@@ -308,7 +308,7 @@ TEST(StringInternerTest, PipelineResultKeepsPoolAlive) {
         std::optional<PipelineResult> result;
         {
             Pipeline pipeline(*ctx, opts);
-            const MapperFile src = ctx->source().add_source("test.src", "x := 1;");
+            const MapperFile src = ctx->source().addSource("test.src", "x := 1;");
             result = pipeline.run(RunRequest::analysis(), src);
         }
         ASSERT_TRUE(result.has_value());
@@ -343,12 +343,12 @@ TEST(TextStorageTest, IdentifierRawSpellingIsNotInterned) {
 
 TEST(TextStorageTest, SourceBackedTermTextViewSurvivesSourceMapGrowth) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("lifetime.src", "shared_name");
+    const MapperFile file = ctx.source().addSource("lifetime.src", "shared_name");
     const std::string_view source = ctx.source().source(file);
     const TermPtr term = Term::Create(TermID::NAME, parser::token_type::NAME, source.data(), source.size());
 
     for (int i = 0; i < 32; ++i) {
-        ctx.source().add_source("extra_" + std::to_string(i) + ".src", std::string(128, 'x'));
+        ctx.source().addSource("extra_" + std::to_string(i) + ".src", std::string(128, 'x'));
     }
 
     EXPECT_EQ(term->getText(), "shared_name");
@@ -397,7 +397,7 @@ TEST(TextStorageTest, AllAstTextIsInternedAndDoesNotAliasSource) {
 TEST(TextStorageTest, AllOwnTextSlotsAreInterned) {
     Context ctx;
     Parser parser(ctx);
-    const TermPtr term = parser.ParseText("/// doc\n"
+    const TermPtr term = parser.ParseText("## doc\n"
                                           "<T> identity(x: T): T := { y := x; };\n"
                                           "@main() := {\n"
                                           "    z := 1;\n"
@@ -520,7 +520,7 @@ TEST(TextStorageTest, EqualSpellingSharesInternedStorage) {
 TEST(TextStorageTest, DocumentationIsNotDuplicatedAsSiblingNode) {
     Context ctx;
     Parser parser(ctx);
-    const TermPtr term = parser.ParseText("/// only doc\nx := 1;");
+    const TermPtr term = parser.ParseText("## only doc\nx := 1;");
     const std::vector<AstNodePtr> roots = TermToAstConverter::termToAst(term, ctx);
     ASSERT_FALSE(roots.empty());
     for (const auto& root : roots) {
@@ -562,31 +562,31 @@ TEST(TextStorageTest, TemplateParameterListsAreWalkedForText) {
     EXPECT_TRUE(pool.owns("T_record"));
 }
 
-TEST(TextStorageTest, CaretInOperatorsAndLiteralsIsNotDiagnosed) {
+TEST(TextStorageTest, CaretInLiteralsIsNotDiagnosed) {
     Context ctx;
     Parser parser(ctx);
-    const TermPtr term = parser.ParseText("x := 1 ^^ 0; y := \"abc^\";");
+    const TermPtr term = parser.ParseText("x := !0; y := \"abc^\";");
     const std::vector<AstNodePtr> roots = TermToAstConverter::termToAst(term, ctx);
     ASSERT_FALSE(roots.empty());
     EXPECT_EQ(ctx.diag().errorCount(), 0);
 
-    const AstNodeBase* logicalXor = nullptr;
+    const AstNodeBase* logicalNot = nullptr;
     const AstNodeBase* literal = nullptr;
     for (const auto& root : roots) {
         ASSERT_NE(root, nullptr);
-        if (!logicalXor) {
-            logicalXor = findKind(*root, ParserToken::Kind::LogicalOp);
+        if (!logicalNot) {
+            logicalNot = findKind(*root, ParserToken::Kind::LogicalOp);
         }
         if (!literal) {
             literal = findKind(*root, ParserToken::Kind::StrChar);
         }
     }
-    ASSERT_NE(logicalXor, nullptr);
-    // Оператор не хранит текст: глиф `^^` (с '^' как частью оператора) - в m_op, не квалификатор.
-    const auto* xorBinary = logicalXor->as<Binary>();
-    ASSERT_NE(xorBinary, nullptr);
-    EXPECT_EQ(xorBinary->m_op, BinaryOp::LogicalXor);
-    EXPECT_EQ(xorBinary->as_text(), nullptr);
+    ASSERT_NE(logicalNot, nullptr);
+    // Оператор не хранит текст: глиф `!` - в m_op, не квалификатор.
+    const auto* notBinary = logicalNot->as<Binary>();
+    ASSERT_NE(notBinary, nullptr);
+    EXPECT_EQ(notBinary->m_op, BinaryOp::LogicalNot);
+    EXPECT_EQ(notBinary->as_text(), nullptr);
     ASSERT_NE(literal, nullptr);
     EXPECT_EQ(literal->as_text()->text(), "abc^");
 }
@@ -611,8 +611,8 @@ TEST(TextStorageTest, CloneSharesAllInternedTextView) {
 // факта как есть, поэтому текст нельзя выводить из диапазона (и наоборот).
 TEST(TextStorageTest, TextAndRangeAreIndependentFacts) {
     Context ctx;
-    const MapperFile defFile = ctx.source().add_source("def.src", "shared_name");
-    const MapperFile callFile = ctx.source().add_source("call.src", "other_call");
+    const MapperFile defFile = ctx.source().addSource("def.src", "shared_name");
+    const MapperFile callFile = ctx.source().addSource("call.src", "other_call");
     const std::string_view definitionText = ctx.source().source(defFile);
     ASSERT_EQ(definitionText, "shared_name");
 

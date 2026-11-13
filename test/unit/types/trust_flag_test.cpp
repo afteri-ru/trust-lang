@@ -119,7 +119,7 @@ TEST_F(TrustRegistryFixture, SolverSeverityAndMode) {
     EXPECT_EQ(m_ctx.opts().get(semantic::DiagId::Solver), Severity::Ignore);
     // --solver-mode - поведенческий флаг; не задан -> nullopt (никакое поведение).
     EXPECT_FALSE(semantic::solverModeFromOptions(m_ctx.opts()).has_value());
-    m_ctx.opts().set_flag_value(semantic::FlagKind::SolverMode, "assert");
+    m_ctx.opts().setFlagValue(semantic::FlagKind::SolverMode, "assert");
     EXPECT_EQ(semantic::solverModeFromOptions(m_ctx.opts()), analysis::SolverMode::kAssert);
     EXPECT_TRUE(semantic::solverAssertEnabled(m_ctx.opts()));
 }

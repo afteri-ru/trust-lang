@@ -4,7 +4,7 @@
 // его недостаточно - выбрасывается программное исключение `stack_overflow`, которое можно
 // перехватить и обработать внутри приложения, не дожидаясь segmentation fault.
 // Семантика проверок (резерв `reserve` нужен как минимальный запас на обработку возможного
-// прерывания/исключения во время вызова):
+// исхода/исключения во время вызова):
 //   check_overflow(N)      - throw, если свободно < N + reserve   (free >= N + reserve)
 //   check_stack_limit()    - throw, если свободно < m_stack_limit + reserve
 //                            (m_stack_limit - максимальный размер стека функции из секции .stack_sizes,
@@ -19,8 +19,7 @@
 //   const thread_local trust::stack_check trust::stack_check::info;
 // (единственная TU программы; `reserve`/`m_stack_limit` - header-only inline thread_local).
 
-#ifndef TRUST_STACK_CHECK_HPP
-#define TRUST_STACK_CHECK_HPP
+#pragma once
 
 #include <cstdio>
 #include <cstdlib>
@@ -31,32 +30,34 @@
 #include <utility>
 #include <vector>
 
-#include "interrupts.hpp" // IntMinus: переполнение стека - встроенная ошибка языка, ловится {- ... -}
+#include "outcomes.hpp" // OutcomeMinus: переполнение стека - встроенная ошибка языка, ловится {- ... -}
 
 #ifndef STACK_RESERVE
-#define STACK_RESERVE 8192
-#endif // STACK_RESERVE
+inline constexpr std::size_t kDefaultStackReserve = 8192;
+#else
+inline constexpr std::size_t kDefaultStackReserve = STACK_RESERVE;
+#endif
 
 namespace trust {
 
 struct stack_check;
 
 // Исключение переполнения стека - программное (перехватываемое) вместо segmentation fault.
-// Встроенная в язык ошибка: подкласс IntMinus (отрицательное прерывание), поэтому перехватывается
-// trust-блоком {- ... -} (catch IntMinus&) и одновременно является std::runtime_error (IntMinus наследует
+// Встроенная в язык ошибка: подкласс OutcomeMinus (отрицательный исход), поэтому перехватывается
+// trust-блоком {- ... -} (catch OutcomeMinus&) и одновременно является std::runtime_error (OutcomeMinus наследует
 // его), т.е. ловится и C++-кодом через catch(std::runtime_error&). Несёт диагностику (size/info/frame).
-struct stack_overflow : public IntMinus {
+struct stack_overflow : public OutcomeMinus {
     size_t size;             ///< требуемый размер свободного места, по которому сработала проверка
     const stack_check* info; ///< информация о стеке потока (границы/кадр)
     stack_overflow(size_t size, const stack_check* stack)
-    : IntMinus(std::string("Stack overflow"))
+    : OutcomeMinus(std::string("Stack overflow"))
     , size(size)
     , info(stack) {}
 };
 
 struct stack_check {
-    // Минимальный резерв стека (reserve) по умолчанию - на обработку прерывания/исключения.
-    static constexpr size_t default_reserve = STACK_RESERVE;
+    // Минимальный резерв стека (reserve) по умолчанию - на обработку исхода/исключения.
+    static constexpr size_t default_reserve = kDefaultStackReserve;
 
     // Минимальный резерв `reserve` (thread_local, header-only inline) - устанавливается set_reserve()
     // для ВСЕХ функций и учитывается всеми проверками. См. set_reserve()/get_reserve().
@@ -172,7 +173,7 @@ struct stack_check {
     }
 
     /// Бросок исключения (optnone, чтобы не оптимизировать путь броса).
-    [[clang::optnone]] static void throw_stack_overflow [[noreturn]] (size_t size, const stack_check& st) {
+    [[clang::optnone]] static void throw_stack_overflow [[noreturn]](size_t size, const stack_check& st) {
         *const_cast<void**>(&st.frame) = __builtin_frame_address(0);
         throw stack_overflow(size, &st);
     }
@@ -364,4 +365,3 @@ inline size_t trust::stack_check::get_stack_limit() {
 #error "trust/stack_check.hpp: unsupported platform (Linux required)"
 #endif // __linux__
 
-#endif // TRUST_STACK_CHECK_HPP

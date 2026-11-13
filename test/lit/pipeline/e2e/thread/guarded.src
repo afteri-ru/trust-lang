@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: grep -q -- '-pthread' $TD/build.conf
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+#
+# Обработчик ошибки тела (`ThreadJob::createGuarded`): исключение из тела перенаправляется в `on_error()`
+# внутри потока; `join()` не завершает процесс.
+
+\std();
+done : @[reftype("shared", AccessMutex)@] Int32 := 0;
+
+@[thread]
+body(): Void := {
+    zero : Int64 := 0;
+    bad : Int64 := 1 // zero;
+};
+
+onError(): Void := {
+    *done = 1;
+};
+
+@main():Int32 := {
+    t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError));
+    t.join();
+    print("{}\n", *done);
+    @return 0;
+};
+
+# CHECK: 1

@@ -201,7 +201,6 @@ TEST(SmtPrinterTest, RunZ3OnInt64Contract) {
     int status = pclose(pipe);
 
     // Clean up
-    // std::remove(filepath.c_str());
 
     // Check that Z3 ran successfully
     if (status != 0) {

@@ -1,0 +1,19 @@
+# RUN: %trust -q --solver-mode=assert --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --solver-mode=assert --temp-dir $TD -o $TD/app %s && $TD/app
+
+# C1: вызов внутри trust-контракта — полноценный сайт вызова (обход owned-слотов, включая
+# `m_trust`). Аргумент контракта неконкретен → позиция открыта (T3), параметр `trust::Any`;
+# сгенерированный C++ в assert-режиме собирается и исполняется.
+\std();
+
+sink(x):Int32 := { @return 7; };
+
+@main():Int32 := {
+    v:Any := :Int8(1);
+    sink(:Int8(1));
+    sink(:Float64(1.5));
+    @{ check --> sink(v) != 0 @};
+    @return 0;
+};
+
+# GEN: int32_t sink(trust::Any x)

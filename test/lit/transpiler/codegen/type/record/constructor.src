@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# A2: конструктор — метод с именем КЛАССА; деструктор — `~Имя`. Эмитятся как C++ ctor/dtor
+# БЕЗ типа возврата и без identity-суффикса (обычный метод — с суффиксом и типом).
+
+:Res ::= :Class{
+    id:Int32 := 0;
+    Res(i:Int32) := { id = i; };
+    ~Res() := { id = 0; };
+    id2():Int32 := { return id; };
+};
+# CHECK: struct Res {
+# CHECK: Res(int32_t i) {
+# CHECK: ~Res() {
+# CHECK: int32_t id2() {

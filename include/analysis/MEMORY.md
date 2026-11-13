@@ -2,27 +2,34 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-20
 > review_period: 30
 
 ## Architecture
 
 Контракт анализа для БЭКЕНДОВ и верификатора (header-only): поведенческие режимы компилятора
 (`modes.hpp` — `BehavioralModes`, значения `--solver-mode`/`--stack-check`/`-Wsolver-loop`, имена
-нативных функций контроля стека) и классификация рантайм-проверок (`runtime_checks.hpp` —
-`RuntimeCheckKind`, `runtimeCheckOf`). Правила анализа живут в `semantic`, структура тела — в `ir`,
-символы — в `symbols`.
+нативных функций контроля стека), классификация рантайм-проверок (`runtime_checks.hpp` —
+`RuntimeCheckKind`, `runtimeCheckOf`) и потребности в runtime-метаданных типа
+(`type_check_metadata.hpp` — `RuntimeMetadataNeed`, `runtimeMetadataNeedOf`). Правила анализа живут в
+`semantic`, структура тела — в `ir`, символы — в `symbols`.
 
 ## Facts and invariants
 
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
   `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check) и `transpiler`
-  (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`); потребители
+  (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`); композиция обеих частей —
+  единая точка `pipeline::codegenBehavioralModes`. Потребители
   (кодоген, верификатор) НЕ обращаются к `diag::Options`/`FlagKind` — иначе появились бы
   зависимости `transpiler`/`solver` → `semantic`.
 - **⚠ `runtime_checks.hpp` — единый предикат «какая проверка нужна узлу»** по ФАКТАМ семантики
   (`Binary::m_overflowCheck`, `RefTakeExpr::m_lowering`), а не по повторному выводу из типов/скоупов.
   Политика (флаги) остаётся у потребителя; проверки, которых у кодогена нет, классификатор НЕ выдумывает.
+- **⚠ `type_check_metadata.hpp` — единый вывод потребностей runtime-метаданных из `TypeCheckPlan`**:
+  `RuntimeMetadataNeed` — битовые флаги `descriptor|methods|names` (не взаимоисключающие), `methods`/
+  `names` требуют `descriptor`. Читают кодоген и сборка; второй вывод по `m_op`/`Group` запрещён.
+- **⚠ Поведенческие режимы `BehavioralModes` включают runtime-метаданные:** `runtimeTypeInfo`, `methodTables`,
+  `reflection` — разрешаются семантикой из её флагов и передаются кодогену как данные (не читать Options).
 - **Имена функций контроля стека — из единого реестра интринсиков** (`types/intrinsics.hpp`):
   `analysis::stack_check_fn` — константы-ссылки `intrinsicName(id)`; по ним распознаёт семантика и
   эмитит кодоген (`emitIntrinsic` → `handleStackCheckNative`); отдельных строковых списков нет.

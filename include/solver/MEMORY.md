@@ -2,7 +2,7 @@
 
 > scope: include/solver
 > role: persistent-memory
-> last_reviewed: 2026-11-12
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
@@ -28,6 +28,11 @@ SMT-LIB 2 + опциональный Z3 (`WITH_SOLVER`, иначе stub). Сло
 - **⚠ Envelope — VC ПРОПУСКАЕТСЯ, не доказывается:** `-Wverify-envelope` + `outsideEnvelopeCount`; внутренняя
   ошибка кодирования — `Error` и остановка; аксиома контракта строится независимо от тела.
 - **Знак операторов** — из фактов типа (не-целые пропускаются): `kIntegers` → `bvs*`, `kUnsigned` → `bvu*`.
+  Единственный аксессор — `SortMapper::integerSignOf` (`true`/`false`/`nullopt` = ответа нет: не-целый
+  или неизвестный `TypeId`); выдуманный `false` для неизвестного типа запрещён.
+- **⚠ Контрактные термины приходят нейтральными (`ast::ContractTermKind`):** маппинг в SMT-оператор —
+  единственная таблица в `smt_expr_enc`; незнакомый/немоделируемый терм — envelope/диагностика, не
+  молчаливый пропуск.
 - **⚠ Ловушка `TrustElem`:** AST-аргументы в `m_args` — грамматика копирует `m_args` args-терма, НЕ
   `m_sequence`; связка квантора — во вложенном скоупе.
 - **Отчёт:** проверяются ВСЕ цели (первый SAT не останавливает), `kUnsupported` (stub) ≠ unsat.

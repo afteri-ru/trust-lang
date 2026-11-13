@@ -9,7 +9,6 @@
 #include "target/target.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
@@ -27,7 +26,7 @@ namespace trust {
 
 // Доступ к элементу словаря: имя/статический индекс (MemberAccess) или динамический индекс
 // (ArrayAccess). Для конкретного типа поля - obj.at(key).getAs<Cpp>() (типизированный доступ
-// к значению: fast-path variant / std::any); для Any/неизвестного - obj.at(key) (TypedValue,
+// к значению: быстрая ветка носителя); для Any/неизвестного - obj.at(key) (Any,
 // дальше any_to в касте).
 bool ExprEmitter::emitDictElementAccess(const Binary& n) {
     // Заголовки Dict-типа записаны при объявлении/создании объекта (emitTypeName/resolveCppTypeId);
@@ -44,24 +43,24 @@ bool ExprEmitter::emitDictElementAccess(const Binary& n) {
     if (n.m_left) {
         m_driver.emitExpr(n.m_left.get());
     } else {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "{}");
+        m_ectx.append("{}");
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".at(");
+    m_ectx.append(".at(");
     // ключ
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && n.m_right->kind() == ParserToken::Kind::IntLiteral) {
         m_driver.emitExpr(n.m_right.get()); // статический индекс: d.1 → at(1)
     } else if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right) {
         // Имя поля: d.two → at("two").
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\"" + utils::escapeCppString(requiredText(*n.m_right)) + "\"");
+        m_ectx.append("\"" + utils::escapeCppString(requiredText(*n.m_right)) + "\"");
     } else if (n.m_right) {
         m_driver.emitExpr(n.m_right.get()); // динамический индекс: d[expr] → at(expr)
     } else {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "0");
+        FAULT("dict element access without a key or index (AST contract)");
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
     if (concrete && !concreteCpp.empty()) {
-        // Типизированный доступ к значению по C++-типу (fast-path variant / std::any).
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".getAs<" + concreteCpp + ">()");
+        // Типизированный доступ к значению по C++-типу (быстрая ветка носителя).
+        m_ectx.append(".getAs<" + concreteCpp + ">()");
     }
     return concrete;
 }
@@ -69,11 +68,11 @@ bool ExprEmitter::emitDictElementAccess(const Binary& n) {
 // `<typeCpp>::<memberCpp>` (+ `(args)` при вызове). Единая точка эмиссии тип-уровневого доступа
 // к члену; ветки различаются только способом получить C++-имя типа и C++-имя члена.
 void ExprEmitter::emitTypeQualifiedMember(const std::string& typeCpp, std::string memberCpp, const CallExpr* call) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, typeCpp);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "::");
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, memberCpp);
+    m_ectx.append(typeCpp);
+    m_ectx.append("::");
+    m_ectx.append(memberCpp);
     if (call != nullptr) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+        m_ectx.append("(");
         emitCallArgs(*call);
     }
 }
@@ -199,32 +198,27 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             } else if (objType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(objType) && !native.empty()) {
                 native = utils::nameToCpp(native);
             }
-            // Перегруженный пользовательский метод: уникальный суффикс (выбор сделан СЕМАНТИКОЙ;
-            // кодоген не пере-резолвит). Совпадает с суффиксом объявления метода в struct.
-            if (!n.resolvedMethodSuffix.empty()) {
-                native += n.resolvedMethodSuffix;
-            }
             // const-вызов `obj.method^()` - attr::ReadOnly на вызове.
             const bool constCall = call.as_attr() && call.as_attr()->has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
             if (constCall) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, "const_cast<const ");
+                m_ectx.append("const_cast<const ");
                 if (auto ct = m_driver.m_type.resolveCppTypeId(objType)) {
-                    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ct->first);
+                    m_ectx.append(ct->first);
                 } else {
-                    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_driver.m_type.anyTypeName());
+                    m_ectx.append(m_driver.m_type.anyTypeName());
                 }
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, "&>(");
+                m_ectx.append("&>(");
                 m_driver.emitExpr(n.m_left.get());
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+                m_ectx.append(")");
             } else {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+                m_ectx.append("(");
                 m_driver.emitExpr(n.m_left.get());
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+                m_ectx.append(")");
             }
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ".");
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, native);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
-            emitCallArgs(call);
+            m_ectx.append(".");
+            m_ectx.append(native);
+            m_ectx.append("(");
+            emitCallArgsWithCasts(call);
             return;
         }
     }
@@ -236,23 +230,26 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
     // класс (Group::kNativeClass). Эмитим `(obj).field` (проекция владельца), а не словарный
     // `.at("...")`. Тип объекта (lhsType) ставит семантика; имя типа в кодогене не резолвится.
     if (n.m_right && n.m_right->kind() == ParserToken::Kind::Ident) {
-        TypeId objType = (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
+        TypeId objType =
+            (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
         if (objType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeClassType(objType)) {
             std::string fname(requiredText(*n.m_right));
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ").");
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, fname);
+            m_ectx.append(").");
+            m_ectx.append(fname);
             return;
         }
-        // Поле пользовательского Record-типа (Struct/Class): `obj.field` → `(obj).c_field`
-        // (единый C++-кодек имени, как у полей при эмиссии struct; семантика проверила наличие поля).
-        if (objType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(objType)) {
+        // Поле record-типа ЛИБО требование структурной границы-образца (`<T ~~ ( n: Int32, )>`):
+        // прямой доступ `(obj).field` (для границы поле предоставляет тип-аргумент).
+        const bool fieldView = objType != INVALID_TYPE_ID && (m_ectx.m_services.readTypes().store().isRecordType(objType) ||
+                                                              m_ectx.m_services.readTypes().store().getTypeDataAs<RequirementTypeData>(objType) != nullptr);
+        if (fieldView) {
             std::string fname = cppName(requiredText(*n.m_right), CppEntityKind::kField);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ").");
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, fname);
+            m_ectx.append(").");
+            m_ectx.append(fname);
             return;
         }
     }

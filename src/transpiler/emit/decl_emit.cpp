@@ -8,7 +8,6 @@
 #include "ast/ident_name.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/token_type.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"

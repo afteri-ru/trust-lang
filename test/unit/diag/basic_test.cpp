@@ -21,7 +21,7 @@ class DiagFixture : public ::testing::Test {
   protected:
     DiagFixture()
     : m_source(generate_source(50))
-    , m_src(m_ctx.source().add_source("test.cpp", m_source)) {}
+    , m_src(m_ctx.source().addSource("test.cpp", m_source)) {}
 
     void SetUp() override {
         m_stream.str("");
@@ -42,7 +42,7 @@ class DiagFixture : public ::testing::Test {
 };
 
 TEST_F(DiagFixture, ErrorWithLocation) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 10);
+    auto loc = m_ctx.source().locFromLine(m_src, 10);
     m_ctx.diag().report(Severity::Error, loc, "unexpected token '{}'", "foo");
 
     std::string out = output();
@@ -51,7 +51,7 @@ TEST_F(DiagFixture, ErrorWithLocation) {
 }
 
 TEST_F(DiagFixture, WarningWithLocation) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 42);
+    auto loc = m_ctx.source().locFromLine(m_src, 42);
     m_ctx.diag().report(Severity::Warning, loc, "deprecated function '{}'", "old_func");
 
     std::string out = output();
@@ -60,7 +60,7 @@ TEST_F(DiagFixture, WarningWithLocation) {
 }
 
 TEST_F(DiagFixture, NoteWithLocation) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 5);
+    auto loc = m_ctx.source().locFromLine(m_src, 5);
     m_ctx.diag().report(Severity::Note, loc, "did you mean '{}'?", "bar");
 
     std::string out = output();
@@ -81,7 +81,7 @@ TEST_F(DiagFixture, SeverityFiltering) {
     m_ctx.diag().clear();
     m_stream.str("");
 
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
 
     m_ctx.diag().report(Severity::Remark, loc, "optimization hint");
     m_ctx.diag().report(Severity::Note, loc, "additional info");
@@ -98,7 +98,7 @@ TEST_F(DiagFixture, SeverityFiltering) {
 }
 
 TEST_F(DiagFixture, ErrorCount) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     m_ctx.diag().report(Severity::Error, loc, "error 1");
     m_ctx.diag().report(Severity::Error, loc, "error 2");
     m_ctx.diag().report(Severity::Warning, loc, "warning 1");
@@ -108,7 +108,7 @@ TEST_F(DiagFixture, ErrorCount) {
 }
 
 TEST_F(DiagFixture, ClearResetsCounts) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     m_ctx.diag().report(Severity::Error, loc, "error");
     m_ctx.diag().report(Severity::Warning, loc, "warning");
     EXPECT_EQ(m_ctx.diag().errorCount(), 1);
@@ -120,7 +120,7 @@ TEST_F(DiagFixture, ClearResetsCounts) {
 }
 
 TEST_F(DiagFixture, FormatString) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     m_ctx.diag().report(Severity::Error, loc, "value {}, float {:.2f}, str {}", 42, 3.14159, "hello");
 
     std::string out = output();
@@ -128,7 +128,7 @@ TEST_F(DiagFixture, FormatString) {
 }
 
 TEST_F(DiagFixture, RemarkSeverity) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     m_ctx.diag().report(Severity::Remark, loc, "remark message");
 
     std::string out = output();
@@ -136,7 +136,7 @@ TEST_F(DiagFixture, RemarkSeverity) {
 }
 
 TEST_F(DiagFixture, FatalWithLocation) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     EXPECT_THROW(m_ctx.diag().report(Severity::Fatal, loc, "internal compiler error: {}", "stack overflow"), FatalError);
 
     std::string out = output();
@@ -148,7 +148,7 @@ TEST_F(DiagFixture, FatalSeverityFiltering) {
     m_ctx.diag().clear();
     m_stream.str("");
 
-    auto loc = m_ctx.source().loc_from_line(m_src, 1);
+    auto loc = m_ctx.source().locFromLine(m_src, 1);
     m_ctx.diag().report(Severity::Warning, loc, "should be filtered");
     EXPECT_THROW(m_ctx.diag().report(Severity::Fatal, loc, "fatal error"), FatalError);
 
@@ -173,10 +173,10 @@ TEST_F(DiagFixture, CaretWithSingleLocation) {
                                      "    int x = foo();\n"
                                      "    return 0;\n"
                                      "}\n");
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc = m_ctx.source().loc_from_line(src, 2);
+    auto loc = m_ctx.source().locFromLine(src, 2);
     auto new_loc = m_ctx.source().makeLoc(src, loc + 12);
     m_ctx.diag().report(Severity::Error, new_loc, "unknown identifier '{}'", "foo");
 
@@ -189,7 +189,7 @@ TEST_F(DiagFixture, CaretWithSingleLocation) {
 TEST_F(DiagFixture, CaretWithRange) {
     std::string source = std::string("int x = 42;\n"
                                      "int y = foobar();\n");
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
     auto begin_pos = source.find("foobar", 12);
@@ -214,10 +214,10 @@ TEST_F(DiagFixture, CaretWithoutLocation) {
 
 TEST_F(DiagFixture, CaretAtDifferentColumn) {
     std::string source = std::string("void test() { auto x = 1 + 2 * 3; }\n");
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc = m_ctx.source().loc_from_line(src, 1);
+    auto loc = m_ctx.source().locFromLine(src, 1);
     auto new_loc = m_ctx.source().makeLoc(src, loc + 26);
 
     m_ctx.diag().report(Severity::Error, new_loc, "magic number '{}'", 3);
@@ -229,7 +229,7 @@ TEST_F(DiagFixture, CaretAtDifferentColumn) {
 
 TEST_F(DiagFixture, RangeSpanningSameLine) {
     std::string source = std::string("const char* name = \"hello world\";\n");
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
     auto hello_pos = source.find("hello");
@@ -246,10 +246,10 @@ TEST_F(DiagFixture, RangeSpanningSameLine) {
 
 TEST_F(DiagFixture, FirstLineWithCaret) {
     std::string source = std::string("x = 1;\n");
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc = m_ctx.source().loc_from_line(src, 1);
+    auto loc = m_ctx.source().locFromLine(src, 1);
     m_ctx.diag().report(Severity::Error, loc, "unexpected 'x'");
 
     std::string out = output();
@@ -259,7 +259,7 @@ TEST_F(DiagFixture, FirstLineWithCaret) {
 }
 
 TEST_F(DiagFixture, SourceRange_Point) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 5);
+    auto loc = m_ctx.source().locFromLine(m_src, 5);
     auto rng = MapperRange::point(loc);
     EXPECT_TRUE(rng.is_point());
     m_ctx.diag().report(Severity::Error, loc, "point error");
@@ -270,7 +270,7 @@ TEST_F(DiagFixture, SourceRange_Point) {
 
 TEST_F(DiagFixture, ReportWithRange) {
     std::string source = "int x = foo;\n";
-    MapperFile src = m_ctx.source().add_source("test.cpp", source);
+    MapperFile src = m_ctx.source().addSource("test.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
     auto foo_pos = source.find("foo");
@@ -285,12 +285,12 @@ TEST_F(DiagFixture, ReportWithRange) {
 }
 
 TEST_F(DiagFixture, MultiSource) {
-    MapperFile src_a = m_ctx.source().add_source("a.cpp", "int x = 1;\n");
-    MapperFile src_b = m_ctx.source().add_source("b.cpp", "int y = 2;\n");
+    MapperFile src_a = m_ctx.source().addSource("a.cpp", "int x = 1;\n");
+    MapperFile src_b = m_ctx.source().addSource("b.cpp", "int y = 2;\n");
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc_a = m_ctx.source().loc_from_line(src_a, 1);
-    auto loc_b = m_ctx.source().loc_from_line(src_b, 1);
+    auto loc_a = m_ctx.source().locFromLine(src_a, 1);
+    auto loc_b = m_ctx.source().locFromLine(src_b, 1);
 
     m_ctx.diag().report(Severity::Error, loc_a, "error in a.cpp");
     m_ctx.diag().report(Severity::Error, loc_b, "error in b.cpp");
@@ -303,7 +303,7 @@ TEST_F(DiagFixture, MultiSource) {
 
 TEST_F(DiagFixture, CaretAtCorrectColumn) {
     std::string source = "    int x = foo();\n";
-    MapperFile src = m_ctx.source().add_source("caret.cpp", source);
+    MapperFile src = m_ctx.source().addSource("caret.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
     auto foo_pos = source.find("foo");
@@ -319,10 +319,10 @@ TEST_F(DiagFixture, CaretAtCorrectColumn) {
 
 TEST_F(DiagFixture, CaretAtColumnOne) {
     std::string source = "int x;\n";
-    MapperFile src = m_ctx.source().add_source("col1.cpp", source);
+    MapperFile src = m_ctx.source().addSource("col1.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc = m_ctx.source().loc_from_line(src, 1);
+    auto loc = m_ctx.source().locFromLine(src, 1);
     auto end = m_ctx.source().makeLoc(src, loc + 3);
 
     m_ctx.diag().report(Severity::Error, MapperRange{loc, end}, "unexpected 'int'");
@@ -335,11 +335,11 @@ TEST_F(DiagFixture, CaretAtColumnOne) {
 TEST_F(DiagFixture, MultiLineRangeCaretAtBegin) {
     std::string source = "int x = 1 +\n"
                          "    2 * 3;\n";
-    MapperFile src = m_ctx.source().add_source("multi.cpp", source);
+    MapperFile src = m_ctx.source().addSource("multi.cpp", source);
     m_ctx.diag().setMinSeverity(Severity::Remark);
 
-    auto loc1 = m_ctx.source().loc_from_line(src, 1);
-    auto loc2 = m_ctx.source().loc_from_line(src, 2);
+    auto loc1 = m_ctx.source().locFromLine(src, 1);
+    auto loc2 = m_ctx.source().locFromLine(src, 2);
     auto end = m_ctx.source().makeLoc(src, loc2 + 7);
 
     m_ctx.diag().report(Severity::Error, MapperRange{loc1, end}, "expression too long");
@@ -353,8 +353,8 @@ TEST_F(DiagFixture, MultiLineRangeCaretAtBegin) {
 // на странице песочницы). Регрессия на сдвиг +1: для ошибки на строке N вывод должен
 // содержать ":N:", а НЕ ":N+1:".
 TEST_F(DiagFixture, DiagnosticLineIsOneBased) {
-    auto loc3 = m_ctx.source().loc_from_line(m_src, 3); // 1-based строка 3
-    auto loc4 = m_ctx.source().loc_from_line(m_src, 4);
+    auto loc3 = m_ctx.source().locFromLine(m_src, 3); // 1-based строка 3
+    auto loc4 = m_ctx.source().locFromLine(m_src, 4);
     m_ctx.diag().report(Severity::Error, MapperRange{loc3, loc4}, "test error on line 3");
     const std::string out = m_stream.str();
     EXPECT_NE(out.find("test.cpp:3:"), std::string::npos) << "Expected 1-based line 3 in: " << out;
@@ -380,7 +380,7 @@ TEST_F(DiagFixture, MapperRangeToProtocol_InvalidIsZero) {
 }
 
 TEST_F(DiagFixture, MapperRangeToProtocol_Valid) {
-    auto loc = m_ctx.source().loc_from_line(m_src, 10); // 1-based → 0-based line 9
+    auto loc = m_ctx.source().locFromLine(m_src, 10); // 1-based → 0-based line 9
     const auto pr = trust::mapperRangeToProtocol(m_ctx.source(), MapperRange{loc, loc});
     EXPECT_EQ(pr.start.line, 9);
     EXPECT_EQ(pr.end.line, 9);

@@ -4,7 +4,6 @@
 #include "ir/cfg.hpp"
 
 #include "ast/ast_nodes.hpp"
-#include "ast/ast_nodes.hpp"
 #include "ast/trust_prop.hpp"
 
 #include <format>

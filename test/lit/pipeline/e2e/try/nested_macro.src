@@ -7,7 +7,7 @@
 # CHECK: outer_else=1
 
 # Вложенный try через МАКРОСЫ (стек кадров @__PRAGMA_TRY_CLOSE__). Внутренний try_error
-# перехватывает IntMinus; внешний try_error завершается нормально → срабатывает его else.
+# перехватывает OutcomeMinus; внешний try_error завершается нормально → срабатывает его else.
 
 \std();
 @[export("chk")@]

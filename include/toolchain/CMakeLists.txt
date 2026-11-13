@@ -3,6 +3,9 @@
 # поиск рантайм-библиотек и план линковки. Не зависит от `semantic`/`transpiler`/`ir`:
 # вход — `toolchain::BuildRequest` (пути юнитов, рантайм-заголовки, link-libs, параметры сборки).
 
+# Лицензия встраивается в компилятор (build-каталог и архив --emit-build-dir несут её копию).
+trust_embed_asset("${CMAKE_BINARY_DIR}/include/toolchain/license.inc" FILE "${CMAKE_SOURCE_DIR}/LICENSE")
+
 trust_component(toolchain
     INTERNAL_DIRS build cache runtime
     PUBLIC_HEADERS build.hpp cache.hpp

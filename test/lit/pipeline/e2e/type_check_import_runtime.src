@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -Wdynamic-type-check=ignore -q --temp-dir $TD/build -o $TD/app $TD/main.src
+# RUN: $TD/app > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Inter-module runtime-проверка: модуль-владелец НЕ содержит runtime-проверок, но его публичные
+# типы обязаны нести дескрипторы в заголовке; иначе клиент не может проверить `<~` в рантайме.
+//--- main.src
+\std();
+\lib(IView, Widget);
+
+@main():Int32 := {
+  a:Any := Widget();
+  @print("import_iface={}\n", a <~ :IView);
+  [ a ] <~ {
+      [ :IView ] --> { @print("import_match=1\n"); };
+      [ ... ] --> { @print("import_match=0\n"); };
+  };
+  @return 0;
+}
+
+//--- lib.src
+\lib {
+    :IView ::= :Class{ v():Int32 := { @return 1; }; };
+    :Widget ::= :Class{ v():Int32 := { @return 2; }; };
+};
+
+# CHECK: import_iface=true
+# CHECK: import_match=1

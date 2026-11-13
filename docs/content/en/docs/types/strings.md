@@ -40,7 +40,7 @@ Strings provide the methods of the underlying C++ class (`std::string`/`std::wst
 ## String iteration and conversion {#iterate}
 
 A cursor over a string is the single iterator type `Iterator<T>` of the standard library, marked
-`@[borrowed]` (see [Iterating collections](containers/)). The `chars()` method returns a cursor over the
+`@[borrowed@]` (see [Iterating collections](containers/)). The `chars()` method returns a cursor over the
 elements (`:Int8` for `StrChar`, `:Int32` for `StrWide`), built from the string's `begin/end`; while the
 cursor is alive the string must not be changed. Conversion between string types uses
 `toWide()`/`toNarrow()` (UTF-8 ↔ wide characters).
@@ -62,7 +62,7 @@ Formatting is possible in two ways:
 
 - **A `printf`-style format string** (the type `:FmtChar`/`:FmtWide`) is **not implemented** in the current version
   — the type `:FmtChar`/`:FmtWide` does not exist (see [Status](../status/)). For native functions with a `printf` string,
-  the attribute `@[format("printf", pos, ...)]` is used (parameter checking at compile time,
+  the attribute `@[format("printf", pos, ...)@]` is used (parameter checking at compile time,
   example — [hello](/en/playground/?file=hello)).
 - **In all other cases** (any string by default), the format corresponds to the
   [{fmt}](https://fmt.dev/latest/syntax.html)/`std::format` library: the ordinal number of the argument

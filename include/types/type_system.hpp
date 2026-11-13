@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <expected>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "types/call/binders.hpp"
+#include "types/registry/annotation_facts.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/builtin_type_core.hpp"
 #include "types/call/callable_info.hpp"
@@ -39,6 +41,10 @@ namespace trust {
 class DiagnosticEngine;
 class FunctionIdentity;
 class Options;
+
+/// Протокол frame-типы задаёт её promise в C++-реализации: `SingleValue` — `co_return` со
+/// значением/без (return_value/return_void), `Sequence` — поток (`co_yield`/yield_value).
+enum class FrameProtocol : std::uint8_t { SingleValue, Sequence };
 
 class TypeSystem {
   public:
@@ -73,14 +79,35 @@ class TypeSystem {
     /// Read-модель над зонами (capability-narrowing для чтения).
     [[nodiscard]] const TypeReadModel& read() const noexcept { return m_read; }
 
+    /// Общее иммутабельное ядро встроенных типов (ленивый, thread-safe, один экземпляр на процесс):
+    /// единственный аксессор для потребителей, которым нужны встроенные имена БЕЗ прогона/реестра
+    /// (LSP-каталог). Ядро неизменяемо — мутабельного доступа не выдаёт; per-instance состояние
+    /// (пользовательские типы) живёт в экземпляре `TypeSystem`.
+    [[nodiscard]] static const BuiltinTypeCore& builtinCore();
+
     // Собираются семантикой из ВСЕХ проанализированных объявлений, ВКЛЮЧАЯ модули, пришедшие
-    // импортом: их AST не входит в корневой AST программы, поэтому borrow-анализ берёт метки
-    // отсюда, а не только из обхода корня. Имена — «как написаны» (raw), нормализация методов —
-    // на стороне потребителя.
-    void markBorrowedClass(std::string name) { m_borrowedClasses.insert(std::move(name)); }
-    void markBorrowedMethod(std::string name) { m_borrowedMethods.insert(std::move(name)); }
-    [[nodiscard]] const std::set<std::string>& borrowedClasses() const noexcept { return m_borrowedClasses; }
-    [[nodiscard]] const std::set<std::string>& borrowedMethods() const noexcept { return m_borrowedMethods; }
+    // импортом: их AST не входит в корневой AST программы, поэтому borrow/thread-анализ берёт метки
+    // из зоны `annotations()` (см. types/registry/annotation_facts.hpp).
+    [[nodiscard]] TypeAnnotationFacts& annotations() noexcept { return m_annotations; }
+    [[nodiscard]] const TypeAnnotationFacts& annotations() const noexcept { return m_annotations; }
+
+    // Три НЕЗАВИСИМЫХ факта «асинхронного вида» типа: frame-тип с протоколом (`@[coroutine]`),
+    // ожидаемость (capability `awaitable` либо `@[awaitable]` для не-frame awaiter'ов) и протокол
+    // потока (capability `yieldable`) — часть frame-факта. Хранятся в TypeSystem, а не в AST — AST
+    // импортируемых модулей не входит в корневой; ключ — TypeId абстрактного шаблона/класса.
+    void markCoroutineFrameType(TypeId id, FrameProtocol protocol = FrameProtocol::SingleValue) { m_coroutineFrameTypes[id] = protocol; }
+    void markAwaitableType(TypeId id) { m_awaitableTypes.insert(id); }
+    [[nodiscard]] bool isCoroutineFrameType(TypeId id) const;
+    /// Ожидаемость НЕ производна от frame-типа: генераторы — frame, но `operator co_await` у них нет.
+    [[nodiscard]] bool isAwaitableType(TypeId id) const;
+    /// Frame-тип, чей promise поддерживает `co_yield` (поток значений): только у него `|^| v |^|`.
+    [[nodiscard]] bool isYieldableFrameType(TypeId id) const;
+    /// Тип результата frame-типы: типовой аргумент 0 экземпляра; у не-шаблонного frame — `Void`;
+    /// INVALID — тип не frame. Не зависит от awaitability (нужен проверкам формы `co_return`).
+    [[nodiscard]] TypeId frameResultTypeOf(TypeId id) const;
+    /// Результат `co_await`: результат frame-типы либо типовой аргумент 0 шаблонного awaiter'а;
+    /// у не-шаблонного awaiter-объекта результата нет (`Void`); INVALID — тип не awaitable.
+    [[nodiscard]] TypeId awaitedTypeOf(TypeId id) const;
 
     // Пакет — ОТДЕЛЬНЫЙ структурный узел PackExpansion(pattern), а НЕ флаг в
     // TemplateParamTypeData: TypeKey не содержит TypeData, поэтому флаг в data не различал бы
@@ -98,10 +125,6 @@ class TypeSystem {
     friend class NamedTypeRegistrar;
     friend class MethodTable;
     friend class StructuralInterner;
-
-    /// Возвращает общее иммутабельное ядро встроенных типов (ленивый, thread-safe).
-    /// Строитель ядра — зона BuiltinCoreBuilder; корень только разделяет результат.
-    static const BuiltinTypeCore& builtinCore();
 
     DiagnosticEngine& m_diag;
     const Options& m_opts;
@@ -128,9 +151,14 @@ class TypeSystem {
     /// Зона структурного интернирования (владеет TypeKey-таблицей); пишет через store/names.
     StructuralInterner m_interner;
 
-    /// @[borrowed]-метки объявлений (см. одноимённые методы выше); очищаются reset().
-    std::set<std::string> m_borrowedClasses;
-    std::set<std::string> m_borrowedMethods;
+    /// @[borrowed]/@[thread_safe]-метки объявлений (см. одноимённую зону); очищаются reset().
+    TypeAnnotationFacts m_annotations;
+
+    /// Метки асинхронного вида типа (TypeId абстрактного шаблона/класса); очищаются reset().
+    /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable]`) пишут в ОДИН set.
+    /// Frame-тип хранит и протокол: `Sequence` невозможен без frame-метки (одно хранилище).
+    std::map<TypeId, FrameProtocol> m_coroutineFrameTypes;
+    std::set<TypeId> m_awaitableTypes;
 
     /// Поколение реестра: инкрементируется КАЖДЫМ `reset()` (единственная точка инвалидации
     /// производных снимков). Читатели снимка (`SemanticModel`) сверяют поколение и падают
@@ -142,3 +170,4 @@ class TypeSystem {
 
 // Предикаты категории типа определены через полный TypeSystem, поэтому включаются после класса.
 #include "types/registry/type_predicates.hpp"
+#include "types/union_closure.hpp"

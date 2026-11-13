@@ -2,7 +2,7 @@
 #include "driver/cli.hpp"
 #include "trust/default_compiler.h"
 #include "diag/diag_formatter.hpp"
-#include "formatter/format.hpp"
+#include "driver/project_config.hpp"
 #include "semantic/solver.hpp"
 #include "semantic/analysis_api.hpp"
 #include "trust/version.h"
@@ -41,7 +41,7 @@ ParseResult parseCommandLine(std::span<char*> argv) {
 
     // `-Whelp`: справка по диагностикам (печатается в trust.cpp, нужен Context). Здесь
     // только определяем, что входной файл не требуется. Единый флаг справки -
-    // Options::helpRequested() (set в parse_argv через applyDiagnostics); раннее значение
+    // Options::helpRequested() (set в parseArgv через applyDiagnostics); раннее значение
     // для пропуска проверки входного файла - ParseResult::diag_help_requested (из парсера).
     const bool diag_help = result.diag_help_requested;
 
@@ -87,8 +87,8 @@ ParseResult parseCommandLine(std::span<char*> argv) {
 
     // Валидация значения --keyword-sigil (обработка '@' у ключевых слов в форматтере).
     if (!result.opts.keyword_sigil.empty()) {
-        trust::formatter::KeywordSigil ks;
-        if (!trust::formatter::keywordSigilFromString(result.opts.keyword_sigil, ks)) {
+        trust::config::KeywordSigil ks;
+        if (!trust::config::keywordSigilFromString(result.opts.keyword_sigil, ks)) {
             trust::errs() << "error: invalid value for --keyword-sigil: '" << result.opts.keyword_sigil << "' (expected: remove|add|none)\n";
             result.exit_code = 1;
             return result;
@@ -147,13 +147,13 @@ ParseResult parseCommandLine(std::span<char*> argv) {
     // задан, при --run (сборка исполняемого файла вне --emit-build-dir) single-file включается по
     // умолчанию: main-обёртка встраивается в тот же .cppt (без отдельного _main.cppt). Явный
     // `-fno-single-file` позволяет вернуться к многофайловой сборке.
-    if (!result.opts.single_file_set && result.opts.run && result.opts.should_compile() && result.opts.compile_mode == CompileMode::Executable &&
+    if (!result.opts.single_file_set && result.opts.run && result.opts.shouldCompile() && result.opts.compile_mode == CompileMode::Executable &&
         !result.opts.emit_build_dir_only) {
         result.opts.single_file = true;
     }
 
     // Warn about compile options being used with emit flags
-    if (!result.opts.should_compile()) {
+    if (!result.opts.shouldCompile()) {
         if (!result.opts.temp_dir.empty()) {
             trust::errs() << "warning: --temp-dir is ignored when using emit flags\n";
         }

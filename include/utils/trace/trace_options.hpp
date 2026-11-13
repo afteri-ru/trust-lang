@@ -4,8 +4,8 @@
 // и C++-макроса `TRUST_SCOPE`). Лежит в utils (низший общий слой): именам/значениям опций нужны
 // и парсер макроса (`src/syntax`, валидация с диагностикой), и семантика (`semantic/core/debug_scope.hpp`,
 // применение к ScopeDumpOpts). Значения-строки не зависят от AST/семантики.
-// X-macro: M(EnumSuffix, "name", "allowed values", "description").
-// Используется для: enum, таблицы имён/значений/описаний и текста-подсказки со ВСЕМ списком
+// X-macro: M(EnumSuffix, "name", "allowed values").
+// Используется для: enum, таблицы имён/значений и текста-подсказки со ВСЕМ списком
 // поддерживаемых опций (выводится в диагностике при неизвестном имени/значении).
 
 #include <cstddef>
@@ -15,27 +15,26 @@
 
 namespace trust::trace {
 
-#define TRUST_SCOPE_DUMP_OPTIONS(M)                                                                        \
-    M(Level, "level", "current|all", "current - only the current (innermost) scope; all - the whole stack") \
-    M(Types, "types", "on|off", "show TypeId and storage for each symbol")                                  \
-    M(Max, "max", "<N>", "max names printed per level (0 = unlimited)")                                     \
-    M(CountOnly, "count", "only", "print only depth/names totals, without per-level details")
+#define TRUST_SCOPE_DUMP_OPTIONS(M)                                         \
+    M(Level, "level", "current|all")                                        \
+    M(Types, "types", "on|off")                                             \
+    M(Max, "max", "<N>")                                                    \
+    M(CountOnly, "count", "only")
 
 /// Идентификаторы именованных опций дампа (генерируются из TRUST_SCOPE_DUMP_OPTIONS).
 enum class ScopeDumpOptionId : int {
-#define X(Name, str, values, desc) Name,
+#define X(Name, str, values) Name,
     TRUST_SCOPE_DUMP_OPTIONS(X)
 #undef X
         Count,
 };
 
-/// Таблица (имя, допустимые значения, описание), генерируемая из x-macro.
+/// Таблица (имя, допустимые значения), генерируемая из x-macro.
 inline constexpr struct {
     const char* name;
     const char* values;
-    const char* desc;
 } kScopeDumpOptions[] = {
-#define X(Name, str, values, desc) {str, values, desc},
+#define X(Name, str, values) {str, values},
     TRUST_SCOPE_DUMP_OPTIONS(X)
 #undef X
 };
@@ -48,11 +47,6 @@ constexpr const char* scopeDumpOptionName(ScopeDumpOptionId id) {
 /// Допустимые значения опции (для диагностики).
 constexpr const char* scopeDumpOptionValues(ScopeDumpOptionId id) {
     return kScopeDumpOptions[static_cast<int>(id)].values;
-}
-
-/// Описание опции (для справки).
-constexpr const char* scopeDumpOptionDesc(ScopeDumpOptionId id) {
-    return kScopeDumpOptions[static_cast<int>(id)].desc;
 }
 
 /// Поиск идентификатора опции по имени (точное совпадение).

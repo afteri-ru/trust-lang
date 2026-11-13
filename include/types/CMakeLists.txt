@@ -2,11 +2,13 @@
 # Types library - type system infrastructure
 
 trust_component(types
-    INTERNAL_DIRS call func names registry subst type
+    INTERNAL_DIRS call func names reflect registry subst type
     PUBLIC_HEADERS group.hpp intrinsics.hpp type_system.hpp type_data.hpp type_id.hpp
                    typekind.hpp types.hpp call.hpp names.hpp type_read.hpp inheritance.hpp visibility.hpp
+                   access_policy.hpp reflect.hpp type_subtype.hpp union_closure.hpp
     SOURCES
-        type/group.cpp
+        type/access_policy.cpp
+        reflect/reflect_builtin.cpp
         registry/registry.cpp registry/type_store.cpp registry/type_store_projection.cpp registry/type_store_shape.cpp
         registry/type_name_index.cpp
         registry/named_type_registrar.cpp registry/builtin_core_builder.cpp

@@ -1,6 +1,4 @@
 #pragma once
-#ifndef TRUST_SYNTAX_TERM_TYPES_H_
-#define TRUST_SYNTAX_TERM_TYPES_H_
 
 #include <cassert>
 #include <cstring>
@@ -25,11 +23,9 @@ using PostLexerType = std::vector<std::string>;
 typedef std::vector<TermPtr> SequenceType;
 
 // TERMS - единый источник всех TermID (терминалы грамматики + AST-узлы).
-// Формат: _(NAME, Kind)       - не-терминал грамматики;
-//         _(NAME, Kind, T)    - терминал грамматики (генерирует %token).
-// Kind - любой ParserToken::Kind (префикс ParserToken::Kind:: добавляет потребитель в term_to_ast.cpp),
-// включая Unimplemented (конструкция не реализована: при конвертации - ошибка «не реализовано»,
-// узел не строится). Маркер T означает: имя попадает в автогенерируемую секцию %token (кроме END,
+// Формат: _(NAME, Kind)       - AST-узел/маркер без bison-терминала (лексемы-литерала нет);
+//         _(NAME, Kind, T)    - терминал, попадающий в автогенерацию %token.
+// Kind - любой ParserToken::Kind ... Маркер T означает только bison-терминал (кроме END,
 // который объявлен отдельно как %token END 0). Имена в TERMS и SYMBOL_TOKENS не дублируются.
 #define TERMS(_)                                                                                                  \
     /* -- Не-терминалы: реализованные Kind -- */                                                                  \
@@ -41,6 +37,7 @@ typedef std::vector<TermPtr> SequenceType;
     _(BLOCK_MINUS, ScopeBlock)                                                                                    \
     _(STATIC, Ident)                                                                                              \
     _(TYPE, TypeName)                                                                                             \
+    /* Резерв: грамматика TYPECAST/TYPEDUCK не производит (строит TYPE); обрабатываются только в дампе Term. */   \
     _(TYPECAST, TypeName)                                                                                         \
     _(TYPEDUCK, TypeName)                                                                                         \
     /* Набор допустимых типов `:A + :B` (объединение) / `-` (исключение):   */                                    \
@@ -61,8 +58,6 @@ typedef std::vector<TermPtr> SequenceType;
     /* -- Не-терминалы: trust-контракты (единая форма, kind в поле) -- */                                         \
     _(TRUST_CONTRACT, TrustContract)                                                                              \
     _(TRUST_ELEM, TrustElem)                                                                                      \
-    /* -- Не-терминалы: Unimplemented -- */                                                                       \
-    _(TYPENAME, Unimplemented)                                                                                    \
     /* Заполнение оставшихся позиций приёмника `... expr ...` (Sequence: m_body = [операнд]). */                  \
     _(FILLING, Filling)                                                                                           \
     /* -- Не-терминалы: NotApplicable -- */                                                                       \
@@ -80,26 +75,30 @@ typedef std::vector<TermPtr> SequenceType;
     /* -- Терминалы: реализованные Kind -- */                                                                     \
     _(ATTRIBUTE, Attr, T)                                                                                         \
     _(DOCUMENT, Document, T)                                                                                      \
-    _(INT_PLUS, ReturnStmt, T)                                                                                    \
-    _(INT_PLUS_BEGIN, ReturnStmt, T)                                                                              \
-    _(INT_PLUS_END, ReturnStmt, T)                                                                                \
-    _(INT_MINUS, ThrowStmt, T)                                                                                    \
-    _(INT_MINUS_BEGIN, ThrowStmt, T)                                                                              \
-    _(INT_MINUS_END, ThrowStmt, T)                                                                                \
-    _(INT_BREAK, BreakStmt, T)                                                                                    \
-    _(INT_CONTINUE, ContinueStmt, T)                                                                              \
+    _(TRANSFER_PLUS, ReturnStmt, T)                                                                               \
+    _(TRANSFER_PLUS_BEGIN, ReturnStmt, T)                                                                         \
+    _(TRANSFER_PLUS_END, ReturnStmt, T)                                                                           \
+    _(TRANSFER_MINUS, ThrowStmt, T)                                                                               \
+    _(TRANSFER_MINUS_BEGIN, ThrowStmt, T)                                                                         \
+    _(TRANSFER_MINUS_END, ThrowStmt, T)                                                                           \
+    _(TRANSFER_BREAK, BreakStmt, T)                                                                               \
+    _(TRANSFER_CONTINUE, ContinueStmt, T)                                                                         \
     _(NAME, Ident, T)                                                                                             \
+    /* Слитный dot-сигил: `.name` (`.` + имя) - защищённое имя поля/метода/метки. */                              \
+    /* Макропроцессор не видит NAME после DOT: защита от подстановки - на лексическом слое. */                    \
+    _(DOTNAME, Ident, T)                                                                                          \
     _(LOCAL, Ident, T)                                                                                            \
     _(MACRO, Ident, T)                                                                                            \
     _(MODULE, Ident, T)                                                                                           \
-    _(NATIVE, Ident, T)                                                                                           \
+    /* AST-only TermID: создаётся действием `native`, лексемы-литерала нет. */                                    \
+    _(NATIVE, Ident)                                                                                              \
     _(INTEGER, IntLiteral, T)                                                                                     \
     _(NUMBER, FloatLiteral, T)                                                                                    \
     _(COMPLEX, FloatLiteral, T)                                                                                   \
     _(RATIONAL, RationalLiteral, T)                                                                               \
     _(STRWIDE, StrWide, T)                                                                                        \
     _(STRCHAR, StrChar, T)                                                                                        \
-    _(REFLECTION, EmbedExpr, T)                                                                                   \
+    _(SYSTEM_NAME, EmbedExpr, T)                                                                                  \
     _(ARGS, ArgNode, T)                                                                                           \
     _(ARGUMENT, ArgNode, T)                                                                                       \
     _(MACRO_SEQ, EmbedExpr, T)                                                                                    \
@@ -114,22 +113,24 @@ typedef std::vector<TermPtr> SequenceType;
     _(CREATE_TYPE, TypeDecl, T)                                                                                   \
     /* `Name = ...` - ОПРЕДЕЛЕНИЕ ранее объявленного типа (не создание нового). */                                \
     _(TYPE_DEFINE, TypeDecl)                                                                                      \
-    /* `name :- target;` - АЛИАС ИМЕНИ: новое имя существующей сущности (сущность НЕ создаётся). */    \
-    _(ALIAS_NAME, FuncDecl, T)                                                   \
-    /* `:A ::- T;` - АЛИАС ТИПА: второе имя существующего TypeId (новый тип НЕ создаётся). */      \
-    _(ALIAS_TYPE, TypeDecl, T)                                                   \
+    /* `name :- target;` - АЛИАС ИМЕНИ: новое имя существующей сущности (сущность НЕ создаётся). */               \
+    _(ALIAS_NAME, FuncDecl, T)                                                                                    \
+    /* `:A ::- T;` - АЛИАС ТИПА: второе имя существующего TypeId (новый тип НЕ создаётся). */                     \
+    _(ALIAS_TYPE, TypeDecl, T)                                                                                    \
     _(CREATE_NAME, NameDecl, T)                                                                                   \
     _(APPEND, AppendStmt, T)                                                                                      \
     _(SWAP, AssignmentStmt, T)                                                                                    \
-    _(FUNCTION, FuncDecl, T)                                                                                      \
-    _(ITERATOR, FuncDecl, T)                                                                                      \
     _(OPERATOR_PTR, RefMakeExpr, T)                                                                               \
     _(FOLLOW, IfStmt, T)                                                                                          \
-    _(WHILE, WhileStmt, T)                                                                                        \
-    _(DOWHILE, DoWhileStmt, T)                                                                                    \
-    _(MATCHING, MatchingStmt, T)                                                                                  \
+    /* Init-условие: объявления (m_sequence) + финальное условие (m_left); AST-only носитель. */                 \
+    _(INIT_COND, InitCond)                                                                                        \
+    /* AST-only: действия repeat создают WHILE/DOWHILE; литерал цикла - REPEAT (<->). */                          \
+    _(WHILE, WhileStmt)                                                                                           \
+    _(DOWHILE, DoWhileStmt)                                                                                       \
+    _(MATCHING, MatchingStmt)                                                                                     \
     _(WITH, WithStmt, T)                                                                                          \
-    _(TAKE, RefTakeExpr, T)                                                                                       \
+    /* AST-only: действия take создают TAKE; литералы - STAR/TAKE_CONST. */                                       \
+    _(TAKE, RefTakeExpr)                                                                                          \
     _(RANGE, RangeExpr, T)                                                                                        \
     _(ELLIPSIS, Ellipsis, T)                                                                                      \
     _(OP_LOGICAL, LogicalOp, T)                                                                                   \
@@ -141,30 +142,27 @@ typedef std::vector<TermPtr> SequenceType;
     _(OP_COMPARE, CompareOp, T)                                                                                   \
     _(OP_BITWISE, BitwiseOp, T)                                                                                   \
     _(EMBED, EmbedExpr, T)                                                                                        \
-    /* -- Терминалы: Unimplemented -- */                                                                          \
-    _(PARENT, Unimplemented, T)                                                                                   \
-    _(AWAIT, Unimplemented, T)                                                                                    \
-    _(YIELD, Unimplemented, T)                                                                                    \
-    _(WHEN_ALL, Unimplemented, T)                                                                                 \
-    _(WHEN_ANY, Unimplemented, T)                                                                                 \
-    _(NAMESPACE, Unimplemented, T)                                                                                \
-    _(TRUSTLANG, Unimplemented, T)                                                                                \
-    _(ESCAPE, Unimplemented, T)                                                                                   \
-    _(ATTR_COMPLETE, Unimplemented, T)                                                                            \
-    _(OPERATOR_DIV, Unimplemented, T)                                                                             \
-    _(OPERATOR_AND, Unimplemented, T)                                                                             \
-    _(OPERATOR_ANGLE_EQ, Unimplemented, T)                                                                        \
-    _(OPERATOR_DUCK, Unimplemented, T)                                                                            \
+    /* -- Терминалы: корутины и комбинаторы ожидания (реализованы) -- */                                             \
+    _(AWAIT, AwaitExpr, T)                                                                                        \
+    _(YIELD, CoroutineYield, T)                                                                                   \
+    _(WHEN_ALL, WhenAll, T)                                                                                       \
+    _(WHEN_ANY, WhenAny, T)                                                                                       \
+    /* -- Терминалы: синтаксические маркеры (в AST не попадают) -- */                                             \
+    _(NAMESPACE, NotApplicable, T)                                                                                \
+    _(ATTR_COMPLETE, NotApplicable, T)                                                                            \
+    _(OPERATOR_DIV, NotApplicable, T)                                                                             \
+    _(OPERATOR_AND, NotApplicable, T)                                                                             \
+    _(OPERATOR_ANGLE_EQ, NotApplicable, T)                                                                        \
+    _(OPERATOR_DUCK, NotApplicable, T)                                                                            \
     _(MACRO_CONTEXT, ContextMacro, T)                                                                             \
-    _(TRY_PLUS_BEGIN, Unimplemented, T)                                                                           \
-    _(TRY_PLUS_END, Unimplemented, T)                                                                             \
-    _(TRY_MINUS_BEGIN, Unimplemented, T)                                                                          \
-    _(TRY_MINUS_END, Unimplemented, T)                                                                            \
-    _(TRY_ALL_BEGIN, Unimplemented, T)                                                                            \
-    _(TRY_ALL_END, Unimplemented, T)                                                                              \
-    _(REPEAT, Unimplemented, T)                                                                                   \
-    _(TAKE_CONST, Unimplemented, T)                                                                               \
-    _(ITERATOR_QQ, Unimplemented, T)
+    _(TRY_PLUS_BEGIN, NotApplicable, T)                                                                           \
+    _(TRY_PLUS_END, NotApplicable, T)                                                                             \
+    _(TRY_MINUS_BEGIN, NotApplicable, T)                                                                          \
+    _(TRY_MINUS_END, NotApplicable, T)                                                                            \
+    _(TRY_ALL_BEGIN, NotApplicable, T)                                                                            \
+    _(TRY_ALL_END, NotApplicable, T)                                                                              \
+    _(REPEAT, NotApplicable, T)                                                                                   \
+    _(TAKE_CONST, NotApplicable, T)
 // note: no trailing \ on last line
 
 // SYMBOL_TOKENS - символьные терминалы грамматики (одиночные символы и скобки).
@@ -189,8 +187,8 @@ typedef std::vector<TermPtr> SequenceType;
     _(PIPE, '|')         \
     _(CARET, '^')        \
     _(TILDE, '~')        \
-    _(BANG, '!')         \
-    _(QUESTION, '?')     \
+    _(NOT, '!')          \
+    _(OPTIONAL, '?')     \
     _(AT, '@')           \
     _(DOLLAR, '$')       \
     _(LT, '<')           \
@@ -228,13 +226,13 @@ inline const char* jumpMarkerGlyph(TermID id) {
     // Частичный предикат множества: неперечисленные TermID не являются передаточными маркерами.
     TRUST_PARTIAL_ENUM_SWITCH_BEGIN
     switch (id) {
-    case TermID::INT_PLUS:
+    case TermID::TRANSFER_PLUS:
         return "|+|";
-    case TermID::INT_MINUS:
+    case TermID::TRANSFER_MINUS:
         return "|-|";
-    case TermID::INT_BREAK:
+    case TermID::TRANSFER_BREAK:
         return "|>|";
-    case TermID::INT_CONTINUE:
+    case TermID::TRANSFER_CONTINUE:
         return "|<|";
     default:
         assert(false && "jumpMarkerGlyph: term is not a control-transfer marker");
@@ -245,4 +243,3 @@ inline const char* jumpMarkerGlyph(TermID id) {
 
 } // namespace trust
 
-#endif // TRUST_SYNTAX_TERM_TYPES_H_

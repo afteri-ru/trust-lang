@@ -7,7 +7,7 @@
 \std();
 @func has_suffix(s:StrChar, p:StrChar):Bool { @return false; };
 s:StrChar := "hello";
-[s] @[matcher("has_suffix")@] ==> {
+[s] @[matcher("has_suffix")@] == {
     @case("lo") { y := 1; };
     @case("a", "b") { y := 2; };
     @default { y := 0; };

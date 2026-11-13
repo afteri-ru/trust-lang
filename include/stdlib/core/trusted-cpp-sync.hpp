@@ -16,15 +16,14 @@
 // (default SyncTimeoutDeadlock = 5s, trust::runtime::syncDeadlockTimeout / -fsync-deadlock=... /
 // --trust:fsync-deadlock=...). Timeout semantics (single value, no boolean flag): >0 - wait up to
 // that and report a deadlock on expiry; 0 - no wait (non-blocking); <0 - block forever (detector
-// off, classic mutex). On a positive timeout the blocking lock() throws trust::IntMinus (deadlock).
+// off, classic mutex). On a positive timeout the blocking lock() throws trust::OutcomeMinus (deadlock).
 // Delivery: package file `include/stdlib/trusted-cpp-sync.hpp` inside share/trust/stdlib.trust (available via -Istdlib/include/stdlib).
 // RE-ENTRANCY: shared_timed_mutex is NOT recursive. Taking a lock_const() (shared) while already
 // holding lock() (exclusive) on the SAME object within one thread is a user error -> self-deadlock
 // / UB. It is NOT detected here (would require thread-local ownership tracking); do not re-lock the
 // same synchronized object re-entrantly.
 
-#ifndef TRUST_TRUSTED_CPP_SYNC_HPP
-#define TRUST_TRUSTED_CPP_SYNC_HPP
+#pragma once
 
 #include <chrono>
 #include <cstdint>
@@ -271,7 +270,7 @@ class AccessRwMutex {
  *
  * Access is ONLY through lock()/lock_const()/try_lock* (which return a Locker). There is no direct
  * raw access: a synchronized reference must be locked to read or write safely.
- * lock()/lock_const() throw trust::IntMinus on a null reference and on deadlock (lock timeout);
+ * lock()/lock_const() throw trust::OutcomeMinus on a null reference and on deadlock (lock timeout);
  * try_lock* return std::nullopt on an empty reference or lock failure.
  */
 template <typename V, typename Policy = AccessMutex, typename Impl = void>
@@ -460,4 +459,3 @@ template <typename VA, typename PA, typename IA, typename VB, typename PB, typen
 
 } // namespace trust
 
-#endif // TRUST_TRUSTED_CPP_SYNC_HPP

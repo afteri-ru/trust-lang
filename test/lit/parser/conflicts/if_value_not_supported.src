@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-ast %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Q7: условный оператор НЕ является выражением: `[c] --> { }` в позиции значения (RHS `:=`)
+# не поддерживается — явная синтаксическая ошибка (FOLLOW не ожидается после `:=`).
+c:Int32 := 1;
+x := [c] --> { };
+# CHECK: error: syntax error
+# CHECK: unexpected FOLLOW

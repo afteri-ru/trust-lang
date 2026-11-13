@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# @[virtual] недопустим у члена POD-Struct (полиморфизм требует Class).
+
+:Bad ::= :Struct{
+    @[virtual]
+    g():Int32 := ...;
+};
+# CHECK: is not allowed on a Struct member

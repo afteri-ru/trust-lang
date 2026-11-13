@@ -27,30 +27,6 @@
 namespace trust {
 namespace playground {
 
-static bool isLoopbackOrigin(const std::string& origin) {
-    const size_t scheme = origin.find("://");
-    if (scheme == std::string::npos) {
-        return false;
-    }
-    std::string hostport = origin.substr(scheme + 3);
-    const size_t slash = hostport.find('/');
-    if (slash != std::string::npos) {
-        hostport = hostport.substr(0, slash);
-    }
-    std::string host = hostport;
-    const size_t colon = hostport.rfind(':');
-    if (colon != std::string::npos) {
-        host = hostport.substr(0, colon);
-    }
-    if (host.size() >= 2 && host.front() == '[' && host.back() == ']') {
-        host = host.substr(1, host.size() - 2);
-    }
-    if (host == "localhost" || host == "::1") {
-        return true;
-    }
-    return host.rfind("127.", 0) == 0;
-}
-
 bool PlaygroundServer::browserOriginAllowed(const HttpRequest& req) const {
     if (!cfg_.allowedHosts.empty()) {
         std::string hostname = req.host;
@@ -158,34 +134,6 @@ std::string PlaygroundServer::cookieSessionId(const HttpRequest& req) {
     const std::string val = (end == std::string::npos) ? req.cookie.substr(pos) : req.cookie.substr(pos, end - pos);
     const size_t b = val.find_first_not_of(" \t");
     return (b == std::string::npos) ? std::string() : val.substr(b);
-}
-
-std::string PlaygroundServer::htmlEscape(const std::string& s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char c : s) {
-        switch (c) {
-        case '&':
-            out += "&amp;";
-            break;
-        case '<':
-            out += "&lt;";
-            break;
-        case '>':
-            out += "&gt;";
-            break;
-        case '"':
-            out += "&quot;";
-            break;
-        case '\'':
-            out += "&#39;";
-            break;
-        default:
-            out += c;
-            break;
-        }
-    }
-    return out;
 }
 
 std::string PlaygroundServer::sanitizeFilename(const std::string& s) {

@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Структурная проверка (`~~`/`~~~`) по СТЁРТОМУ значению (`Any`) — ошибка компиляции: у стёртого
+# типа нет статических полей, а полевых рантайм-метаданных нет и не будет (структурные проверки —
+# только compile-time; это не «not implemented»).
+\std();
+
+:Dog ::= :Class{ age:Int32 := _; };
+
+@main():Int32 := {
+    a:Any := 5;
+    r := a ~~ :Dog;
+    @return 0;
+}
+
+# CHECK: error: structural type check '~~' is compile-time only

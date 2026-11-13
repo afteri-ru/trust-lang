@@ -4,7 +4,7 @@
 # (registry_index = 0, т.к. слот реестра компилятора не воспроизводим в рантайме), а квалификатор
 # `inferred` (bit 31) сохраняется в state-байте.
 # CHECK: trust::Dict d = trust::Dict
-# CHECK-SAME: trust::TypedValue{trust::QualType::fromRaw(0x80080380000000), int8_t(7)}
+# CHECK-SAME: trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(7)}
 \std();
 @main(): Int32 := {
     d := (a = 7,);

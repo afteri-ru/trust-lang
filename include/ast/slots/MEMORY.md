@@ -2,7 +2,7 @@
 
 > scope: include/ast/slots
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-21
 > review_period: 30
 
 ## Architecture
@@ -16,7 +16,10 @@
 
 - **⚠ Состав узла — ТОЛЬКО строка класс-таблицы** (`ast/slots/node_slots_x.hpp`,
   `X(shape, field, walk, filter)`): `forEachSlot` генерируется `AST_SLOT_METHOD(BASE, ROWS)` (слоты базы
-  первыми, `m_trust` — в конце через `AstNodeBase`). Политика, зависящая от KIND (`TypeSet` — лист,
+  первыми, `m_trust` — в конце через `AstNodeBase`). Для узлов с декларационным слотом, синтаксически
+  предшествующим базовым (`m_init` у `IfStmt`/`WhileStmt`), порядок обхода задаёт
+  `AST_SLOT_METHOD_OWN_ROWS_FIRST` — собственные строки ДО базовых (порядок объявлений).
+  Политика, зависящая от KIND (`TypeSet` — лист,
   `TypeDecl/NameDecl` — без LHS, дедуп `m_indices` с `m_right`), — ДАННЫЕ строки (`SkipKinds`/
   `ListDeduped`), а не `if` в обходе; пропущенный слот проверяет тест `test/unit/ast/slots_test.cpp`.
 - **⚠ Невладеющие ссылки ремапятся только visitor'ом** (`NonOwningRemapper`, `ast/clone.cpp`): состав —

@@ -1,0 +1,11 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Хвостовой док обязан начинаться на строке документируемого оператора: `##<` отдельной строкой
+# визуально относится к следующему объявлению — явная диагностика вместо тихой привязки к предыдущему.
+
+q := 4;
+##< standalone trailing
+r := 5;
+# CHECK: warning: trailing documentation comment
+# CHECK: int8_t q = 4;
+# CHECK-NEXT: int8_t r = 5;

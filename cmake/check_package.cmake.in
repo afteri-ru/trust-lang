@@ -12,7 +12,7 @@ set(_archive "@CMAKE_BINARY_DIR@/dist/${_stem}.tar.gz")
 if(NOT EXISTS "${_archive}")
     message(FATAL_ERROR
         "distribution archive not found: ${_archive}\n"
-        "Build it first:  make build   (or: _build/trust-build.sh --target package)")
+        "Build it first:  _build/trust-build.sh --target package")
 endif()
 
 # List archive members via cmake's tar.

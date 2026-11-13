@@ -6,18 +6,18 @@
 
 using json = nlohmann::json;
 
-json readLspPacket(trust::transport::Transport& transport) {
+LspPacket readLspPacket(trust::transport::Transport& transport) {
     std::string body = transport.readPacket();
     if (body.empty()) {
-        return json();
+        return {};
     }
 
     try {
-        return json::parse(body);
+        return {LspPacketStatus::kOk, json::parse(body)};
     } catch (const json::parse_error& e) {
-        trust::errs() << "LSP JSON parse error: " << e.what() << "\n"
-                      << "Raw input: " << body << "\n";
-        return json();
+        // Тело не выводим целиком: размер не ограничен клиентом, в логе достаточно позиции сбоя.
+        trust::errs() << "LSP JSON parse error: " << e.what() << " (body size " << body.size() << ")\n";
+        return {LspPacketStatus::kMalformed, json()};
     }
 }
 
@@ -38,14 +38,6 @@ void sendLspNotification(trust::transport::Transport& transport, const std::stri
     std::string payload = notif.dump();
     transport.send(payload);
 }
-
-void sendLspRequest(trust::transport::Transport& transport, const std::string& method, const json& params) {
-    static int requestId = 0;
-    json req = {{"jsonrpc", "2.0"}, {"id", ++requestId}, {"method", method}, {"params", params}};
-    std::string payload = req.dump();
-    transport.send(payload);
-}
-
 
 namespace {
 

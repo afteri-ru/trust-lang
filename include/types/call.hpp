@@ -12,5 +12,6 @@
 #include "types/call/operator_registry.hpp"
 #include "types/call/overload_resolve.hpp"
 #include "types/call/promotion.hpp"
+#include "types/call/template_bound.hpp"
 #include "types/call/template_unify.hpp"
 #include "types/func/fn_identity.hpp"

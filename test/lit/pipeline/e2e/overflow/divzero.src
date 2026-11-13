@@ -4,7 +4,7 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: divzero-caught
 
-# Целочисленное деление на ноль (UB) -> trust::IntMinus, ловится {- ... -}.
+# Целочисленное деление на ноль (UB) -> trust::OutcomeMinus, ловится {- ... -}.
 
 \std();
 @[export("chk")@]

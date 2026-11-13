@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: grep -q -- '-pthread' $TD/build.conf
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+#
+# Параметры создания потока: ThreadAttributes (stack size, имя) передаются в PThread::spawn.
+
+\std();
+@[thread]
+body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
+    *p = 5;
+};
+
+@main():Int32 := {
+    d : @[reftype("shared", AccessMutex)@] Int32 := 0;
+    a : ThreadAttributes := ThreadAttributes();
+    a.stackSize(2097152);
+    a.name("trust-e2e");
+    t : PThread := PThread::spawn(ThreadJob::create(&body, d), a);
+    t.join();
+    print("{}\n", *d);
+    @return 0;
+};
+
+# CHECK: 5

@@ -3,7 +3,7 @@
 // (available via -Istdlib/include).
 // Design notes:
 //   - Dict is a *universal* heterogeneous 1-D container (like a tuple + struct
-//     at once): each element is a (name, value) pair, where value is TypedValue
+//     at once): each element is a (name, value) pair, where value is Any
 //     (type-state + value). The value uses a std::variant fast-path for known categories
 //     (numbers/bool/strings/Rational) plus a std::any fallback, so an element can hold a
 //     value of any type, including a nested Dict.
@@ -17,7 +17,10 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <any>
+#include <complex>
 #include <cstdint>
 #include <format>
 #include <initializer_list>
@@ -30,164 +33,23 @@
 #include <variant>
 #include <vector>
 
-// Rational (pimpl, полный тип без gmp.h) - встраивается по значению в быструю ветку variant.
-#include "rational.hpp"
-// TypeId/QualType - единственное определение (общее с компилятором, types/type_id.hpp);
-// заголовок ABI-типа остаётся в рантайме и доставляется как include/trust/type_state.hpp.
-#include "trust/type_state.hpp"
+// Носитель универсального значения (`trust::Any`) — ЕДИНЫЙ владелец (R1) в рантайме;
+// доставляется пакетом как include/trust/any.hpp. Приносит Rational/BigInteger (быстрая ветка
+// variant) и единое определение контракта представления TypeId/QualType.
+#include "trust/any.hpp"
 
 namespace trust {
 
-// Тип значения — QualType (identity + квалификаторы в одном 64-битном слове):
-//   старшие 32 бита - TypeKind; младшие 24 - registry_index; биты 24-31 - state
-//   (const/inferred + reserved). Identity — `getTypeId()` (qualifier-байт снимается), сравнение
-//   типов — `TypeId::operator==`, которое тоже сравнивает только identity.
-// Рантайм-продюсеры (args/range) строят тип как `QualType::fromTypeId(TypeId::fromKind(...))`
-// (identity kind-only, index 0): для встроенных типов kind уникален, а registry_index — слот
-// реестра компилятора и в рантайме не воспроизводим.
-
-// Предварительное объявление хелпера типизированного доступа (определяется в namespace detail
-// ниже, в разделе inline-helper'ов dict.hpp): нужен для TypedValue::getAs<T>().
-struct TypedValue;
-namespace detail {
-template <typename T>
-[[nodiscard]] T typedGet(const TypedValue& tv);
-} // namespace detail
-
-/// Типизированное значение элемента словаря: само значение + `QualType` (identity: TypeKind
-/// (Group|Data) + registry_index; квалификаторы const/inferred).
-/// Значение хранится в std::variant из ОБОБЩЁННЫХ C++-типов (быстрая ветка для заранее
-/// известных категорий: числа/bool/строки/Rational) + std::any (открытые/реестровые типы, в т.ч.
-/// вложенный Dict - из-за круговой зависимости TypedValue↔Dict по значению). Rational хранится
-/// ПО ЗНАЧЕНИЮ (pimpl, полный тип без gmp.h); копирование - внутренний deep-copy, без разделения.
-/// Точный тип и размерность всегда в kind (Group|Data); storage хранит только обобщение:
-/// int8..int64 → int64_t, uint8..uint64 → uint64_t, float/double → double. Такой доступ не требует
-/// typeid-каскада: ветка выбирается по группе (std::get), размерность кастуется static_cast по
-/// data() из kind. Декодирование kind - автономно, без TypeSystem: кодировка самодостаточна.
-struct TypedValue {
-    /// Тип значения (identity + квалификаторы). Identity — `type.getTypeId()`; квалификаторы
-    /// (const/inferred) — `type.isConst()/isInferred()`, на равенство типов не влияют.
-    QualType type = {};
-    std::variant<std::monostate, bool, std::int64_t, std::uint64_t, double, std::string, std::wstring, std::any, Rational>
-        storage; ///< Значение: быстрая ветка (обобщённый тип / Rational) либо std::any (прочие/открытые).
-
-    TypedValue() = default;
-
-    /// Конструирует значение с типом `state`. В быструю ветку variant кладёт значение, если его
-    /// C++-тип соответствует группе типа (число → обобщение, строка → строка, bool → bool);
-    /// иначе - в std::any (в т.ч. вложенный Dict и реестровые/открытые типы).
-    template <typename T>
-    TypedValue(QualType state, T&& v)
-    : type(state) {
-        store(std::forward<T>(v));
-    }
-
-    /// Группа (логическая категория).
-    [[nodiscard]] Group group() const noexcept { return static_cast<Group>((kindOf(type) & kTypeKindGroupMask) >> kTypeKindGroupShift); }
-    /// Data - размерность в битах / код.
-    [[nodiscard]] uint8_t data() const noexcept { return static_cast<uint8_t>((kindOf(type) & kTypeKindDataMask) >> kTypeKindDataShift); }
-
-    [[nodiscard]] bool isBool() const noexcept { return group() == Group::kLogical; }
-    [[nodiscard]] bool isInteger() const noexcept { return group() == Group::kIntegers; }
-    [[nodiscard]] bool isUnsigned() const noexcept { return group() == Group::kUnsigned; }
-    [[nodiscard]] bool isFloat() const noexcept { return group() == Group::kNumbers; }
-    [[nodiscard]] bool isNumeric() const noexcept { return isInteger() || isUnsigned() || isFloat(); }
-    [[nodiscard]] bool isStrChar() const noexcept { return group() == Group::kStrChar; }
-    [[nodiscard]] bool isStrWide() const noexcept { return group() == Group::kStrWide; }
-    [[nodiscard]] bool isString() const noexcept { return isStrChar() || isStrWide(); }
-    [[nodiscard]] bool isDict() const noexcept { return group() == Group::kDicts; }
-    [[nodiscard]] bool isRational() const noexcept { return group() == Group::kArbitraryPrecision; }
-
-    /// Типизированный доступ к значению по C++-типу T (быстрая ветка variant или std::any).
-    /// Несовпадение категории T с группой значения → std::bad_any_cast.
-    template <typename T>
-    [[nodiscard]] T getAs() const {
-        return detail::typedGet<T>(*this);
-    }
-
-    /// Значение как std::any его естественного C++-типа (быстрая ветка variant или вложенный
-    /// std::any). Нужен деструктуризации (`item, dict := ... dict`): item типизируется std::any,
-    /// а арифметика над ним идёт через runtime-конвертеры (anyToInt64 и т.п.).
-    [[nodiscard]] std::any toAny() const {
-        return std::visit(
-            [](const auto& v) -> std::any {
-                using DT = std::decay_t<decltype(v)>;
-                if constexpr (std::is_same_v<DT, std::monostate>) {
-                    return std::any{};
-                } else if constexpr (std::is_same_v<DT, std::any>) {
-                    return v;
-                } else {
-                    return std::any(v);
-                }
-            },
-            storage);
-    }
-
-  private:
-    /// Размещение значения в соответствующей ветке variant по group() и C++-типу.
-    template <typename T>
-    void store(T&& v) {
-        using DT = std::decay_t<T>;
-        const Group g = group();
-        if constexpr (std::is_same_v<DT, bool>) {
-            if (g == Group::kLogical) {
-                storage = static_cast<bool>(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_integral_v<DT> && std::is_signed_v<DT>) {
-            if (g == Group::kIntegers) {
-                storage = static_cast<std::int64_t>(std::forward<T>(v));
-                return;
-            }
-            if (g == Group::kUnsigned) {
-                storage = static_cast<std::uint64_t>(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_integral_v<DT> && std::is_unsigned_v<DT>) {
-            if (g == Group::kUnsigned) {
-                storage = static_cast<std::uint64_t>(std::forward<T>(v));
-                return;
-            }
-            if (g == Group::kIntegers) {
-                storage = static_cast<std::int64_t>(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_floating_point_v<DT>) {
-            if (g == Group::kNumbers) {
-                storage = static_cast<double>(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_same_v<DT, std::string> || std::is_base_of_v<std::string, DT>) {
-            if (g == Group::kStrChar) {
-                storage = std::string(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_same_v<DT, std::wstring> || std::is_base_of_v<std::wstring, DT>) {
-            if (g == Group::kStrWide) {
-                storage = std::wstring(std::forward<T>(v));
-                return;
-            }
-        } else if constexpr (std::is_same_v<DT, Rational>) {
-            if (g == Group::kArbitraryPrecision) {
-                storage = std::forward<T>(v); // по значению; копирование - внутренний deep-copy Rational
-                return;
-            }
-        }
-        storage = std::any(std::forward<T>(v));
-    }
-
-  private:
-};
 
 class Dict {
   public:
-    using value_type = TypedValue;
+    using value_type = Any;
     using element_type = std::pair<std::string, value_type>;
     using container_type = std::vector<element_type>;
 
     Dict() = default;
 
-    /// Создание из brace-списка пар {name, TypedValue} (кодогенерация литерала словаря).
+    /// Создание из brace-списка пар {name, Any} (кодогенерация литерала словаря).
     /// Имя пустой строки = безымянный (позиционный) элемент.
     Dict(std::initializer_list<element_type> items)
     : m_items(items) {}
@@ -230,13 +92,13 @@ class Dict {
     void clear() noexcept { m_items.clear(); }
 
     /// Извлечение и удаление первого элемента (`item, dict := ... dict`). Возвращает значение
-    /// первого элемента как std::any его естественного типа (имя отбрасывается) и удаляет его
-    /// из словаря. Пустой словарь → out_of_range.
-    std::any pop_front() {
+    /// первого элемента КАК НОСИТЕЛЬ `Any` — с сохранением тега типа (имя отбрасывается) — и
+    /// удаляет его из словаря. Пустой словарь → OutcomeMinus.
+    Any pop_front() {
         if (m_items.empty()) {
-            throw std::out_of_range("trust::Dict::pop_front: dict is empty");
+            throw trust::OutcomeMinus("trust::Dict::pop_front: dict is empty");
         }
-        auto first = std::move(m_items.front().second).toAny();
+        Any first = std::move(m_items.front().second);
         m_items.erase(m_items.begin());
         return first;
     }
@@ -280,7 +142,7 @@ class Dict {
             index += n;
         }
         if (index < 0 || index >= n) {
-            throw std::out_of_range("trust::Dict: index out of range");
+            throw trust::OutcomeMinus("trust::Dict: index out of range");
         }
         return static_cast<size_t>(index);
     }
@@ -288,30 +150,30 @@ class Dict {
     container_type m_items;
 };
 
-inline TypedValue& Dict::at(int64_t index) {
+inline Any& Dict::at(int64_t index) {
     return m_items[normalize_index(index, m_items.size())].second;
 }
 
-inline const TypedValue& Dict::at(int64_t index) const {
+inline const Any& Dict::at(int64_t index) const {
     return m_items[normalize_index(index, m_items.size())].second;
 }
 
-inline TypedValue& Dict::at(std::string_view name) {
+inline Any& Dict::at(std::string_view name) {
     for (auto& e : m_items) {
         if (e.first == name) {
             return e.second;
         }
     }
-    throw std::out_of_range("trust::Dict: key not found: '" + std::string(name) + "'");
+    throw trust::OutcomeMinus("trust::Dict: key not found: '" + std::string(name) + "'");
 }
 
-inline const TypedValue& Dict::at(std::string_view name) const {
+inline const Any& Dict::at(std::string_view name) const {
     for (const auto& e : m_items) {
         if (e.first == name) {
             return e.second;
         }
     }
-    throw std::out_of_range("trust::Dict: key not found: '" + std::string(name) + "'");
+    throw trust::OutcomeMinus("trust::Dict: key not found: '" + std::string(name) + "'");
 }
 
 inline int64_t Dict::index(std::string_view name) const noexcept {
@@ -328,215 +190,6 @@ inline bool Dict::contains(std::string_view name) const noexcept {
 }
 
 namespace detail {
-/// Универсальное приведение std::any к int64_t (числа, bool, строка).
-[[nodiscard]] inline int64_t anyToInt64(const std::any& v) {
-    // Все ширины целых, которые может хранить Dict (Int8..Int64, unsigned).
-    if (v.type() == typeid(int)) {
-        return std::any_cast<int>(v);
-    }
-    if (v.type() == typeid(int8_t)) {
-        return std::any_cast<int8_t>(v);
-    }
-    if (v.type() == typeid(int16_t)) {
-        return std::any_cast<int16_t>(v);
-    }
-    if (v.type() == typeid(int32_t)) {
-        return std::any_cast<int32_t>(v);
-    }
-    if (v.type() == typeid(int64_t)) {
-        return std::any_cast<int64_t>(v);
-    }
-    if (v.type() == typeid(unsigned char)) {
-        return std::any_cast<unsigned char>(v);
-    }
-    if (v.type() == typeid(uint16_t)) {
-        return std::any_cast<uint16_t>(v);
-    }
-    if (v.type() == typeid(uint32_t)) {
-        return std::any_cast<uint32_t>(v);
-    }
-    if (v.type() == typeid(uint64_t)) {
-        return static_cast<int64_t>(std::any_cast<uint64_t>(v));
-    }
-    if (v.type() == typeid(bool)) {
-        return std::any_cast<bool>(v) ? 1 : 0;
-    }
-    if (v.type() == typeid(double)) {
-        return static_cast<int64_t>(std::any_cast<double>(v));
-    }
-    if (v.type() == typeid(std::string)) {
-        const std::string& s = std::any_cast<const std::string&>(v);
-        std::size_t pos = 0;
-        long long r = std::stoll(s, &pos);
-        if (pos != s.size()) {
-            throw std::invalid_argument("trust::Dict: string is not an integer: '" + s + "'");
-        }
-        return static_cast<int64_t>(r);
-    }
-    return std::any_cast<int64_t>(v); // несовместимый тип → std::bad_any_cast
-}
-
-/// Универсальное приведение std::any к double (числа, bool, строка).
-[[nodiscard]] inline double anyToDouble(const std::any& v) {
-    if (v.type() == typeid(double)) {
-        return std::any_cast<double>(v);
-    }
-    if (v.type() == typeid(float)) {
-        return static_cast<double>(std::any_cast<float>(v));
-    }
-    if (v.type() == typeid(int)) {
-        return static_cast<double>(std::any_cast<int>(v));
-    }
-    if (v.type() == typeid(int8_t)) {
-        return static_cast<double>(std::any_cast<int8_t>(v));
-    }
-    if (v.type() == typeid(int16_t)) {
-        return static_cast<double>(std::any_cast<int16_t>(v));
-    }
-    if (v.type() == typeid(int32_t)) {
-        return static_cast<double>(std::any_cast<int32_t>(v));
-    }
-    if (v.type() == typeid(int64_t)) {
-        return static_cast<double>(std::any_cast<int64_t>(v));
-    }
-    if (v.type() == typeid(unsigned char)) {
-        return static_cast<double>(std::any_cast<unsigned char>(v));
-    }
-    if (v.type() == typeid(uint16_t)) {
-        return static_cast<double>(std::any_cast<uint16_t>(v));
-    }
-    if (v.type() == typeid(uint32_t)) {
-        return static_cast<double>(std::any_cast<uint32_t>(v));
-    }
-    if (v.type() == typeid(uint64_t)) {
-        return static_cast<double>(std::any_cast<uint64_t>(v));
-    }
-    if (v.type() == typeid(bool)) {
-        return std::any_cast<bool>(v) ? 1.0 : 0.0;
-    }
-    if (v.type() == typeid(std::string)) {
-        return std::stod(std::any_cast<const std::string&>(v));
-    }
-    return std::any_cast<double>(v); // несовместимый тип → std::bad_any_cast
-}
-
-/// Универсальное приведение std::any к std::string (строка, числа, bool).
-[[nodiscard]] inline std::string anyToString(const std::any& v) {
-    if (v.type() == typeid(std::string)) {
-        return std::any_cast<std::string>(v);
-    }
-    if (v.type() == typeid(const char*)) {
-        return std::any_cast<const char*>(v);
-    }
-    return std::to_string(anyToDouble(v));
-}
-
-/// Ветка выбирается по группе (std::get_if), без typeid-каскада; размерность кастуется по
-/// data() из kind. std::any-ветка (открытые/реестровые типы) - anyTo*.
-
-/// Приведение TypedValue к int64_t по группе (числа/bool/строки).
-[[nodiscard]] inline int64_t typedToInt64(const TypedValue& tv) {
-    if (tv.isBool()) {
-        if (const bool* p = std::get_if<bool>(&tv.storage)) {
-            return *p ? 1 : 0;
-        }
-    } else if (tv.isInteger()) {
-        if (const int64_t* p = std::get_if<int64_t>(&tv.storage)) {
-            return *p;
-        }
-    } else if (tv.isUnsigned()) {
-        if (const uint64_t* p = std::get_if<uint64_t>(&tv.storage)) {
-            return static_cast<int64_t>(*p);
-        }
-    } else if (tv.isFloat()) {
-        if (const double* p = std::get_if<double>(&tv.storage)) {
-            return static_cast<int64_t>(*p);
-        }
-    } else if (tv.isStrChar()) {
-        if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-            std::size_t pos = 0;
-            long long r = std::stoll(*p, &pos);
-            if (pos != p->size()) {
-                throw std::invalid_argument("trust::Dict: string is not an integer");
-            }
-            return static_cast<int64_t>(r);
-        }
-    } else if (tv.isStrWide()) {
-        if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-            const std::string narrow(p->begin(), p->end());
-            std::size_t pos = 0;
-            long long r = std::stoll(narrow, &pos);
-            if (pos != narrow.size()) {
-                throw std::invalid_argument("trust::Dict: string is not an integer");
-            }
-            return static_cast<int64_t>(r);
-        }
-    } else if (tv.isRational()) {
-        if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
-            return p->GetAsInteger();
-        }
-    }
-    // std::any-ветка (несоответствие типа при конструировании) - anyToInt64.
-    if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
-        return anyToInt64(*a);
-    }
-    return 0;
-}
-
-/// Приведение TypedValue к double по группе (числа/bool/строки).
-[[nodiscard]] inline double typedToDouble(const TypedValue& tv) {
-    if (tv.isBool()) {
-        if (const bool* p = std::get_if<bool>(&tv.storage)) {
-            return *p ? 1.0 : 0.0;
-        }
-    } else if (tv.isInteger()) {
-        if (const int64_t* p = std::get_if<int64_t>(&tv.storage)) {
-            return static_cast<double>(*p);
-        }
-    } else if (tv.isUnsigned()) {
-        if (const uint64_t* p = std::get_if<uint64_t>(&tv.storage)) {
-            return static_cast<double>(*p);
-        }
-    } else if (tv.isFloat()) {
-        if (const double* p = std::get_if<double>(&tv.storage)) {
-            return *p;
-        }
-    } else if (tv.isStrChar()) {
-        if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-            return std::stod(*p);
-        }
-    } else if (tv.isStrWide()) {
-        if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-            return std::stod(std::string(p->begin(), p->end()));
-        }
-    } else if (tv.isRational()) {
-        if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
-            return p->GetAsNumber();
-        }
-    }
-    if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
-        return anyToDouble(*a);
-    }
-    return 0.0;
-}
-
-/// Приведение TypedValue к std::string по группе (строки; числа → anyToString).
-[[nodiscard]] inline std::string typedToStr(const TypedValue& tv) {
-    if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-        return *p;
-    }
-    if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-        return std::string(p->begin(), p->end());
-    }
-    if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
-        return p->GetAsString();
-    }
-    if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
-        return anyToString(*a);
-    }
-    return "";
-}
-
 /// Сравнение двух std::any по значению (std::any не имеет operator==).
 /// Для типов, не перечисленных ниже, значения считаются равными только при
 /// совпадении type() и отсутствии значения. Универсальность - важнее полноты.
@@ -578,10 +231,10 @@ namespace detail {
     return false; // неизвестный тип - консервативно: не равны
 }
 
-/// Сравнение двух TypedValue по значению: сравнение хранимой ветки variant напрямую
+/// Сравнение двух Any по значению: сравнение хранимой ветки variant напрямую
 /// (числа/bool/строки - без typeid) либо std::any через anyEqual. kind сравнивается отдельно
 /// в Dict::operator==; здесь - только значения.
-[[nodiscard]] inline bool typedEqual(const TypedValue& a, const TypedValue& b) {
+[[nodiscard]] inline bool typedEqual(const Any& a, const Any& b) {
     if (const bool* x = std::get_if<bool>(&a.storage)) {
         const bool* y = std::get_if<bool>(&b.storage);
         return y && *x == *y;
@@ -610,6 +263,14 @@ namespace detail {
         const Rational* y = std::get_if<Rational>(&b.storage);
         return y && x->op_equal(*y);
     }
+    if (const BigInteger* x = std::get_if<BigInteger>(&a.storage)) {
+        const BigInteger* y = std::get_if<BigInteger>(&b.storage);
+        return y && x->op_equal(*y);
+    }
+    if (const std::complex<double>* x = std::get_if<std::complex<double>>(&a.storage)) {
+        const std::complex<double>* y = std::get_if<std::complex<double>>(&b.storage);
+        return y && *x == *y;
+    }
     const std::any* x = std::get_if<std::any>(&a.storage);
     const std::any* y = std::get_if<std::any>(&b.storage);
     if (x && y) {
@@ -618,56 +279,11 @@ namespace detail {
     return false;
 }
 
-/// Типизированный доступ к значению TypedValue по C++-типу T. Для быстрой ветки variant
-/// выбирается альтернатива по категории T (без typeid); для прочих типов - std::any_cast из
-/// std::any-ветки. Несовпадение категории T с хранимой веткой → std::bad_any_cast.
-template <typename T>
-[[nodiscard]] inline T typedGet(const TypedValue& tv) {
-    using DT = std::decay_t<T>;
-    if constexpr (std::is_same_v<DT, bool>) {
-        if (const bool* p = std::get_if<bool>(&tv.storage)) {
-            return *p;
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_integral_v<DT> && std::is_signed_v<DT>) {
-        if (const int64_t* p = std::get_if<int64_t>(&tv.storage)) {
-            return static_cast<T>(*p);
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_integral_v<DT> && std::is_unsigned_v<DT>) {
-        if (const uint64_t* p = std::get_if<uint64_t>(&tv.storage)) {
-            return static_cast<T>(*p);
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_floating_point_v<DT>) {
-        if (const double* p = std::get_if<double>(&tv.storage)) {
-            return static_cast<T>(*p);
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, std::string> || std::is_base_of_v<std::string, DT>) {
-        if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-            return T(*p);
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, std::wstring> || std::is_base_of_v<std::wstring, DT>) {
-        if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-            return T(*p);
-        }
-        throw std::bad_any_cast();
-    } else if constexpr (std::is_same_v<DT, Rational>) {
-        if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
-            return *p;
-        }
-        throw std::bad_any_cast();
-    } else {
-        return std::any_cast<T>(std::get<std::any>(tv.storage));
-    }
-}
 
-/// Форматирование значения TypedValue в строку по его TypeKind (группе): bool → "true"/"false",
+/// Форматирование значения Any в строку по его TypeKind (группе): bool → "true"/"false",
 /// целые/беззнаковые → число, числа с плавающей точкой → число, строки → строка, вложенный
 /// словарь → "(имя=значение, ...)". Взаимно-рекурсивно с dictToString.
-[[nodiscard]] inline std::string typedValueToString(const TypedValue& tv);
+[[nodiscard]] inline std::string typedValueToString(const Any& tv);
 
 /// Форматирование Dict в строку в стиле литерала словаря: "(имя=значение, ...)". Форма
 /// совпадает с литералом: каждый элемент завершается запятой, включая последний ("(a=1, b=2,)").
@@ -692,7 +308,7 @@ template <typename T>
     return out;
 }
 
-[[nodiscard]] inline std::string typedValueToString(const TypedValue& tv) {
+[[nodiscard]] inline std::string typedValueToString(const Any& tv) {
     if (tv.isBool()) {
         return typedToInt64(tv) ? "true" : "false";
     }
@@ -705,8 +321,8 @@ template <typename T>
     if (tv.isStrChar() || tv.isStrWide()) {
         return typedToStr(tv);
     }
-    if (tv.isRational()) {
-        return typedToStr(tv); // Rational::GetAsString() → "num\den"
+    if (tv.isRational() || tv.isBigInteger() || tv.isComplex()) {
+        return typedToStr(tv); // Rational → "num\den"; BigInteger → десятичное; Complex → "re±im i"
     }
     // Вложенный Dict и открытые типы - в std::any-ветке.
     if (const std::any* a = std::get_if<std::any>(&tv.storage); a && a->has_value()) {
@@ -721,28 +337,28 @@ template <typename T>
 
 inline int64_t Dict::GetAsInteger() const {
     if (m_items.empty()) {
-        throw std::runtime_error("trust::Dict: GetAsInteger on empty dict");
+        throw trust::OutcomeMinus("trust::Dict: GetAsInteger on empty dict");
     }
     return detail::typedToInt64(m_items.front().second);
 }
 
 inline int64_t Dict::GetAsBoolean() const {
     if (m_items.empty()) {
-        throw std::runtime_error("trust::Dict: GetAsBoolean on empty dict");
+        throw trust::OutcomeMinus("trust::Dict: GetAsBoolean on empty dict");
     }
     return detail::typedToInt64(m_items.front().second) != 0 ? 1 : 0;
 }
 
 inline double Dict::GetAsNumber() const {
     if (m_items.empty()) {
-        throw std::runtime_error("trust::Dict: GetAsNumber on empty dict");
+        throw trust::OutcomeMinus("trust::Dict: GetAsNumber on empty dict");
     }
     return detail::typedToDouble(m_items.front().second);
 }
 
 inline std::string Dict::GetAsString() const {
     if (m_items.empty()) {
-        throw std::runtime_error("trust::Dict: GetAsString on empty dict");
+        throw trust::OutcomeMinus("trust::Dict: GetAsString on empty dict");
     }
     return detail::typedToStr(m_items.front().second);
 }
@@ -767,14 +383,14 @@ inline bool Dict::operator==(const Dict& other) const {
 
 } // namespace trust
 
-// Специализация std::formatter для trust::TypedValue: позволяет выводить элемент словаря
+// Специализация std::formatter для trust::Any: позволяет выводить элемент словаря
 // напрямую через print/std::format без явного каста. Значение форматируется по TypeKind
 // (группе) через trust::detail::typedValueToString. Декларируется за пределами namespace
 // trust (специализация std-шаблона должна находиться в namespace std).
 namespace std {
 template <>
-struct formatter<::trust::TypedValue> : formatter<string> {
-    auto format(const ::trust::TypedValue& tv, format_context& ctx) const { return formatter<string>::format(::trust::detail::typedValueToString(tv), ctx); }
+struct formatter<::trust::Any> : formatter<string> {
+    auto format(const ::trust::Any& tv, format_context& ctx) const { return formatter<string>::format(::trust::detail::typedValueToString(tv), ctx); }
 };
 
 // Специализация std::formatter для trust::Dict: печать целого словаря через print/std::format

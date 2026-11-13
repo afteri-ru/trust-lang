@@ -19,6 +19,6 @@
     return 0;
 }
 
-# CHECK: (a).push_back(5);
-# CHECK: (c).add{{_[A-Za-z0-9_]+}}(1, 7);
-# CHECK: int32_t y = (c).add{{_[A-Za-z0-9_]+}}(2, 8);
+# CHECK: (a).push_back(static_cast<int32_t>(5));
+# CHECK: (c).add(static_cast<int32_t>(1), static_cast<int32_t>(7));
+# CHECK: int32_t y = (c).add(static_cast<int32_t>(2), static_cast<int32_t>(8));

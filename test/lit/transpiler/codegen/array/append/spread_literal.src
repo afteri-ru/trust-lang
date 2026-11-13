@@ -8,8 +8,8 @@
     d := (1, two=2,);
     d []= ... (x=9, y=8,);
     # CHECK: d.extend(trust::Dict
-    # CHECK: "x", trust::TypedValue
-    # CHECK: "y", trust::TypedValue
+    # CHECK: "x", trust::Any
+    # CHECK: "y", trust::Any
     print("x={}\n", d.x);
     # CHECK: d.at("x").getAs<int8_t>()
     print("y={}\n", d.y);

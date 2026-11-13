@@ -8,7 +8,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
@@ -31,7 +30,7 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
     const std::optional<std::vector<AstNodePtr>>& args = call.m_args;
     const AstNodeBase* cond = (args && !args->empty()) ? (*args)[0].get() : nullptr;
     if (!cond) {
-        m_ectx.m_services.report(call.range(), diag::DiagId::ParseError, "assert/verify requires a condition argument");
+        m_ectx.m_services.report(call.range(), trust::transpiler::DiagId::Codegen, "assert/verify requires a condition argument");
         return;
     }
     std::string_view message;
@@ -46,7 +45,7 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
     if (args->size() >= 3) {
         const AstNodeBase* fmt = (*args)[2].get();
         if (!fmt || fmt->kind() != ParserToken::Kind::StrChar) {
-            m_ectx.m_services.report(fmt ? fmt->range() : call.range(), diag::DiagId::ParseError,
+            m_ectx.m_services.report(fmt ? fmt->range() : call.range(), trust::transpiler::DiagId::Codegen,
                                      "assert/verify format message must be a double-quoted string literal");
             return;
         }
@@ -64,22 +63,22 @@ void ContractEmitter::emitRuntimeAssert(const AstNodeBase* cond, MapperRange ran
     // Имя файла и строку берём из ИСХОДНОГО .src (единый источник sourceLocation).
     const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), range);
     const bool backtrace = m_ectx.m_behavioral.backtrace;
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "if (!(");
+    m_ectx.append(m_ectx.m_output.indentPrefix());
+    m_ectx.append("if (!(");
     m_driver.emitExpr(cond);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")) trust::trust__abort__(\"");
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, utils::escapeCppString(loc.file));
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\", " + std::to_string(loc.line) + ", ");
+    m_ectx.append(")) trust::trust__abort__(\"");
+    m_ectx.append(utils::escapeCppString(loc.file));
+    m_ectx.append("\", " + std::to_string(loc.line) + ", ");
     if (fmtArgs && fmtArgs->size() > fmtOffset) {
         // Форматная строка + значения → std::format(...); trust__abort__ добавит префикс "file:line:".
         m_driver.m_type.recordRequiredInclude("#include <format>");
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "std::format(");
+        m_ectx.append("std::format(");
         m_driver.emitExpr((*fmtArgs)[fmtOffset].get());
         for (size_t i = fmtOffset + 1; i < fmtArgs->size(); ++i) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+            m_ectx.append(", ");
             m_driver.emitExpr((*fmtArgs)[i].get());
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
     } else {
         // Текст сообщения - явный (строкифицированное условие) либо из исходника условия.
         std::string condText;
@@ -88,16 +87,16 @@ void ContractEmitter::emitRuntimeAssert(const AstNodeBase* cond, MapperRange ran
         } else {
             const MapperRange crange = cond->range();
             if (!crange.isInvalid()) {
-                condText = std::string(m_ectx.m_services.source().getText(crange));
+                condText = std::string(m_ectx.m_services.source().textOf(crange));
             } else {
                 condText = std::string(requiredText(*cond));
             }
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\"");
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, utils::escapeCppString(condText));
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\"");
+        m_ectx.append("\"");
+        m_ectx.append(utils::escapeCppString(condText));
+        m_ectx.append("\"");
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", " + std::to_string(backtrace ? 1 : 0) + ");\n");
+    m_ectx.append(", " + std::to_string(backtrace ? 1 : 0) + ");\n");
 }
 
 void ContractEmitter::emitTrustCheck(const TrustContract& tc) {
@@ -130,14 +129,11 @@ void ContractEmitter::emitTypeTrustChecks(const std::vector<AstNodePtr>& conds, 
     if (conds.empty()) {
         return;
     }
-    // Имя типа в условии - плейсхолдер значения → подставляем значение переменной (varCpp).
-    // (visit_Ident: text()==m_ectx.m_result.name → эмитит m_ectx.m_result.cpp).
-    m_ectx.m_result.name = std::string(trustName);
-    m_ectx.m_result.cpp = std::string(varCpp);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\n"); // проверка - на отдельной строке после ';'
+    // Единственный механизм подстановки «имя типа в условии → значение» — ResultGuard (RAII восстанавливает
+    // внешнюю привязку при любом выходе).
+    ResultGuard guard(m_ectx, std::string(trustName), std::string(varCpp));
+    m_ectx.append("\n"); // проверка - на отдельной строке после ';'
     emitTrustChecks(conds);
-    m_ectx.m_result.name.clear();
-    m_ectx.m_result.cpp.clear();
 }
 
 void ContractEmitter::emitTypeChecksAfterAssignment(const AstNodeBase* expr) {

@@ -4,7 +4,7 @@
 # if/else-if цепочка со сравнением ==. Значение по-прежнему вычисляется однократно в temp.
 \std();
 s:StrChar := "hello";
-@match(s) ==> {
+@match(s) == {
     @case("hello") { y := 1; };
     @case("world") { y := 2; };
     @default { y := 0; };

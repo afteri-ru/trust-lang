@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Подсказки горячести применимы только к объявлению функции, не к переменной/полю.
+@[hot@]
+x : Int32 := 1;
+@main():Int32 := { @return x; };
+# CHECK: error: attribute '@[hot]' applies only to a function declaration, not to a variable/field

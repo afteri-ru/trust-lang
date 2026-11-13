@@ -2,24 +2,45 @@
 
 > scope: include/stdlib/core/async
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-17
 > review_period: 30
 
 ## Architecture
 
-Async-слой стандартной библиотеки (header-only, C++): `generator.hpp` (`trust::Generator<T>`),
-`mutex.hpp`, `task.hpp`, `thread_pool.hpp` (`trust::async`). Часть пакета `share/trust/stdlib.trust`
-(третий слой — заголовки из `include/runtime/trust`; этот каталог — stdlib-слой).
+Async-слой стандартной библиотеки (header-only, C++): `generator.hpp` (`trust::SyncGenerator<T>`,
+`trust::AsyncGenerator<T>`), `mutex.hpp`, `task.hpp`, `thread_pool.hpp`, `cancellation.hpp`
+(`OperationCancelled`/`CancelState`), `when.hpp` (`trust::when_all`/`when_any`). Часть пакета
+`share/trust/stdlib.trust` (третий слой — заголовки из `include/runtime/trust`; этот каталог — stdlib-слой).
 
 ## Facts and invariants
 
-- **⚠ `Generator<T>` реализован на `<coroutine>`:** `std::generator` недоступен в GCC 13
+- **⚠ `SyncGenerator<T>` реализован на `<coroutine>`:** `std::generator` недоступен в GCC 13
   (дефолтный `c++` для сгенерированных программ), поэтому используется собственная реализация.
-- **⚠ `-pthread` и `#include` добавляются ON-USE** по `[[link.headers]]`; типы async-слоя доступны
-  без импорта, но линковка без pthread не слинкуется.
+- **⚠ `-pthread` приходит с загруженным stdlib:** async-заголовки входят в umbrella `std.hppt`
+  (`\std();`), поэтому `-pthread` есть у любой stdlib-программы (см. `[[link.headers]]`).
+- **⚠ Frame/awaitable/yieldable-метки объявлены здесь, в `async.src`:** `@[coroutine(awaitable)@]` у
+  `AsyncTask` (`operator co_await`) и `@[coroutine(yieldable)@]` у `AsyncGenerator`/`SyncGenerator`
+  (`yield_value` у promise). Три факта независимы: frame-тип с протоколом (`FrameProtocol`: `SingleValue` —
+  `co_return`, `Sequence` — `co_yield`) сам по себе НЕ awaitable (генераторы), поэтому `co_await` генератора
+  и `co_yield` в `AsyncTask` диагностируются семантикой, а не сборкой артефакта. Методы-awaiter'ы
+  (`schedule`/`lock`) возвращают builtin `Awaitable` (ожидание без результата) — ожидаемость без
+  frame-типа. Метод нативного класса объявляется с ВЕДУЩЕЙ точкой (`.lock()`): без неё
+  член не регистрируется в MethodTable. `sync_wait` — generic native import (единственный вход запуска
+  задачи из не-корутинной функции). Потребление `AsyncGenerator::next()` — C++-API (`Task<optional<T>>`),
+  в `.src` не объявляется (`Optional<T>` в stdlib-модулях не используется).
+- **⚠ Отмена — одно состояние на дерево задач:** `Task::promise_type` несёт `CancelStatePtr`;
+  `Awaiter::await_suspend` наследует состояние потребителя (detection через
+  `requires { p.cancelState(); }`), при уже запрошенной отмене ребёнок НЕ стартует. Ожидающие
+  `AsyncMutex`/`ThreadPool` читают то же состояние: отменённый ожидающий не получает владение
+  мьютекса (иначе блокировка потерялась бы) и не исполняет работу пула. Отмена всегда видна как
+  `OperationCancelled` — silent-завершения нет.
+- **⚠ `when_all`/`when_any` — без собственного шедулера:** задачи ожидаются последовательно
+  (`when_all` — все, `when_any` — первый УСПЕШНО завершившийся В ПОРЯДКЕ ожидания; остальным `requestStop()`);
+  `when.hpp` — единственная точка замены реализации на сторонний планировщик (P2300). Результаты
+  комбинатора в язык не выносятся (форма — оператор).
 
 ## Decisions
 
 ## Relations
 
-- `include/stdlib/core/MEMORY.md` (общий контракт stdlib), `runtime/trust` (ABI-заголовки).
+- `include/stdlib/core/MEMORY.md` (общий контракт stdlib), `runtime/trust` (заголовки контракта представления).

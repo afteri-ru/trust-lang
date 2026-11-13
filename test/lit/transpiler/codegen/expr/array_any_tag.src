@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Элемент контейнера с ОТКРЫТЫМ элементным типом (`Elem = Any`): конкретное значение проходит через
+# единую точку решения «ставить тег» (`emitValueForTarget`) и получает точный trust-тег; элемент-носитель
+# остаётся как есть (повторного оборачивания нет).
+\std();
+
+@main():Int32 := {
+    x:Any := 5;
+    a := :Array(1, x);
+    # CHECK: std::vector<trust::Any> a = std::vector<trust::Any>{trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(1)}, x};
+    b := [2, x,];
+    # CHECK: std::vector<trust::Any> b = std::vector<trust::Any>{trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(2)}, x};
+    return 0;
+};

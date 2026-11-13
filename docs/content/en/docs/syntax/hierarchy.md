@@ -66,26 +66,14 @@ component. The restriction follows from the direct mapping of names onto the fil
 
 The prefix type is specified **only in the first position**; all subsequent separators are a single `\`.
 
-| Prefix | First component | Example file | Meaning |
-|---|---|---|---|
-| `\` | file | `\hello` | a file in the project root |
-| `\\` | group | `\\util\string` | a file in group `util` |
-| `\\\` | package | `\\\tensor\tensor` | a file in package `tensor` |
+| Prefix | First component | Example path | File header | Meaning |
+|---|---|---|---|---|
+| `\\` | file | `\\hello` | `\\hello;` | a file in the project root |
+| `\\\\` | group | `\\\\util\\string` | `\\\\util\\string;` | a file in group `util` |
+| `\\\\\\` | package | `\\\\\\tensor\\tensor` | `\\\\\\tensor\\tensor;` | a package root file |
 
-Path forms:
-
-- `\file` — a file in the project root;
-- `\\group\file` — a file in a group; `\\group\dir\file` — a file in a group subdirectory;
-- `\\\pkg\file` — a package root file; `\\\pkg\group\file` — a file in a package group.
-
-The file header matches its logical path:
-
-| File | Header |
-|---|---|
-| `hello.src` in the project root | `\hello;` |
-| `util/string.src` | `\\util\string;` |
-| `tensor/tensor.src` in package `tensor` | `\\\tensor\tensor;` |
-| `tensor/math/matrix.src` | `\\\tensor\math\matrix;` |
+The header **matches the file's logical path**: for a group subdirectory — `\\\\group\\dir\\file;`,
+for a package group — `\\\\\\pkg\\group\\file;`.
 
 The header is mandatory for imported files and for files of groups/packages. It is optional only for
 **the root program** (`\file`); a program inside a group/package must have a header. Importing a
@@ -123,7 +111,7 @@ Rules:
   error);
 - **an incomplete type for the client is a forward in the export set**, not a separate marker. A full
   type definition directly in the interface block makes the type complete. An external C/C++ type is
-  described by a native class forward (`T ::= %cpp_name { };` + `@[include]`);
+  described by a native class forward (`T ::= %cpp_name { };` + `@[include@]`);
 - namespace blocks (`ns:: { ... }`), attributes (`@[...@]`) and **load operators with parentheses**
   (`\lib(a, b);`) are allowed inside; such an import means **re-export**: the name set filtered by
   masks joins this file's export set (name ownership does not change; the file's header gets
@@ -253,7 +241,7 @@ replaced by forward declarations (`f(...):Int32 := ...;`) and native imports
 (`name(...) := %sym...;`). There is no separate loading path: the loader, parser, converter and
 semantics treat it exactly like the source form. The generated module header publishes the C++
 prototypes and type definitions (see [Module header](#module-header)); the import site contains only
-the `#include` of that header (`@[include(\...\)]`/`@[link(\...\)]` are collected there as well).
+the `#include` of that header (`@[include(\...\)@]`/`@[link(\...\)@]` are collected there as well).
 
 Form limitations:
 
@@ -261,7 +249,7 @@ Form limitations:
   declaration-only form: an exported generic without a body **and without a definition in the same
   module** is a Trust compile error (qualified name + C++ signature suffix are compared): the header
   must contain the body;
-- native declarations must carry `@[include(\...\)]`/`@[link(\...\)]`, otherwise the importer's TU cannot be built;
+- native declarations must carry `@[include(\...\)@]`/`@[link(\...\)@]`, otherwise the importer's TU cannot be built;
 - interface names must be qualified (`ns::Type`) so that they do not depend on imports.
 
 A file without definitions (only declarations and native imports) does not get its own translation
@@ -294,10 +282,10 @@ unit); declaration positions for debugging and navigation stay in the module's `
   facade interface block has no declarations of its own, the header has no other declarations;
   otherwise the facade's own declarations are added next to the `#include`. Name ownership does not
   change — the definition and the C++ symbol stay with the owner. A namespace alias by area applies
-  within the declaring module and is **not exported** to importers (re-export of namespace aliases is
-  not supported).
+  within the declaring module and is **not exported** to importers: re-export of namespace aliases is
+  not planned — the consumer writes its own alias (`a :- ns::;`).
 - **Generic/constexpr free-function bodies go into the header:** an exported generic (`<T> f(...)`)
-  and an `@[constexpr]` free function are published as definitions, so a client can instantiate/use
+  and an `@[constexpr@]` free function are published as definitions, so a client can instantiate/use
   them from another module; `.cppt` does not repeat those bodies. A reference from such a body to a
   `__::` helper is a Trust diagnostic (it cannot be expressed in the header).
 - **Every** importable file gets a header, including declaration-only ones (which have no `.cppt`).
@@ -307,11 +295,10 @@ unit); declaration positions for debugging and navigation stay in the module's `
   compilation, not only the module's direct imports (otherwise an interface change in a deep module
   could produce a stale build).
 
-The precompiled form (a binary file interface) is **not supported** in the current version: the file
-interface is source text only. A possible future direction is to represent a compiled file as a native
-library with a stable name and import it through the existing native declaration mechanism; the
-language does not introduce a separate ABI contract for files. Implementation boundaries — in
-[Status](../status/).
+No precompiled file form (a separate binary interface) is introduced: the programmatic interface is
+defined in the module and is part of the language syntax, while the binary one is the C++ ABI delegated
+to the backend. Where needed, a compiled file is represented as a native library with a stable name and
+imported through the existing native declaration mechanism.
 
 ### Name aliases (`f :- g;`) {#func-alias}
 
@@ -336,8 +323,7 @@ block — in the body (where default-public applies):
   For a value/constant the alias is a second name of the same storage: reads and writes are
   normalized to the target.
 - No dedicated C++ function is emitted for the alias: the generated code prints the target's C++ name
-  together with its identity suffix (`g_P10N5_3AInt32_(1)`). The file's header includes the
-  target owner's header (umbrella `#include`).
+  (`g(1)`). The file's header includes the target owner's header (umbrella `#include`).
 - The alias name joins the file's export set (the client sees it short — `f`) if it is declared in the
   interface block or in a file **without** an interface block.
   In the body of a file **with** an interface block the alias, like any declaration outside the block,
@@ -399,33 +385,33 @@ Implementation limits — see [Status](../status/).
 
 - **Imports are positional** (see above): an import is not hoisted to the start of a block, unlike
   in most languages; it applies to the current scope.
-- **No alias chains:** a name alias of a name alias is normalized to the FINAL target; a namespace
-  alias whose target is another namespace alias (including one exported by a facade) is not
-  supported — the target must be a namespace of a module.
-- **No negating masks:** a mask only selects visible names (`*`, `?`); exclusion cannot be expressed.
+- **Namespace alias chains are supported:** the target of a namespace alias is a module namespace OR
+  an already bound namespace alias (`a :- b::;` where `b` is an alias). The record stores the FINAL
+  target, so the chain collapses immediately; a self-alias and re-binding the same prefix to a
+  different target are rejected by the semantics. A name alias of a name alias is normalized to
+  the final target.
+- **Re-export of namespace aliases is not planned** (like negating masks): the consumer writes its own
+  alias (`a :- ns::;`); the target must be resolved in a module.
+- **No negating masks** (not planned): a mask only selects visible names (`*`, `?`); exclusion is
+  expressed by an explicit name list or by the owner's export set.
 - **Visibility granularity is three-level:** file (`__::`), group/package (`_::`), file export;
   there is no intermediate granularity (like `pub(in path)`).
-
 
 ## Packages {#package}
 
 The package manifest — the only file with package information — is `trust.toml` in the root of the
 directory (its presence is the package marker). The file format is TOML. The required field is
-`name`; `description`, `authors`, `license`, `module-root` are additionally allowed, as well as
-`[[layout.layers]]`, `[[artifact]]` and `[[link.headers]]`. Dependency declarations (`dependencies`)
-are not supported in the current version — see [Status](../status/).
+`name`; the full field list, their values and sections are in [Package parameters](#pack-params).
 
 A package is always **single**: an archive does not contain importable nested packages. A `.trust`
 inside a package is an ordinary file/resource, not a nested package. If a package needs another
 package, it is resolved separately through search paths, not by recursive packing.
-`module-root` defines the root against which package file headers are computed (by default, the
-archive root).
 
-The `version` field is the **package's own semver**, not the compiler version. The packager keeps
-the authored version; if the source `trust.toml` has none, the compiler version
-(`TRUST_VERSION_SHORT`) is filled in as provenance. The compiler that built the package is recorded
-separately — in `[build].toolchain`. The package version does not have to match the compiler version:
-a `1.2.3` package can be built by any compiler.
+The `version` field is the **package's own semver**, not the compiler version; the versions do not
+have to match (a `1.2.3` package can be built by any compiler). Version provenance and the toolchain
+version are in the [Package parameters](#pack-params) table. Version, dependency and signature
+resolution is the job of a separate package manager (`trust-pm`); the compiler reads sources and only
+checks that declared packages are present.
 
 Example manifest:
 
@@ -465,12 +451,6 @@ archive-dir = "include/demo"
 patterns = ["*.hpp"]
 ```
 
-| field | meaning |
-|---|---|
-| `source-dir` | source directory relative to the manifest directory (default `.`); walked **recursively** (subdirectories are included automatically) |
-| `archive-dir` | directory inside the archive (default `.`); the file path relative to `source-dir` is preserved under it |
-| `patterns` | glob masks of **file names** (`*`, `?`); files not matching any mask are not packed |
-
 The following are errors (no fallback): a `source-dir` directory that does not exist, an absolute
 `archive-dir` or one containing `..`, an empty/invalid `patterns` list, a layer that matches no
 files, an explicitly empty `layout.layers` array, and two layers producing the same archive path.
@@ -485,7 +465,7 @@ version as provenance when absent) and automatically added `[build]` (`formatVer
 A package may describe a **link contract** with a native library. It is not a file list but a set
 of rules: how a logical library name becomes `-l`/`-L` and which include directories are required.
 A package by itself **does not add link options** — linking appears only on actual use
-(`@[link("...")]` or `[[link.headers]]`).
+(`@[link("...")@]` or `[[link.headers]]`).
 
 ```toml
 name = "native_async"
@@ -504,7 +484,7 @@ archive-dir = "lib"
 patterns = ["*.cpp", "*.hpp"]
 
 [[artifact]]
-provides = ["native_async"]  # logical name for @[link("native_async")]
+provides = ["native_async"]  # logical name for @[link("native_async")@]
 kind = "source"              # source | package | toolchain | system
 sources = ["lib/thread_pool.cpp", "lib/async_mutex.cpp"]
 link-options = ["-pthread"]
@@ -521,13 +501,6 @@ requires = ["gmp"]
 header = "trust/rational.hpp"
 libs = ["trust-runtime"]
 ```
-
-| `kind` | meaning |
-|---|---|
-| `source` | `sources` live **in the package** and are compiled by the application compiler into `libtrust_third_party.a`; `libs` are forbidden |
-| `package` | library files live **inside the package**; `libs` are relative paths (e.g. `lib/libfoo.a`) |
-| `toolchain` | the library is provided by the toolchain and looked up next to `trust`, in `lib/`, `../lib/`, `LD_LIBRARY_PATH`; `libs` are logical names (`-l<name>`) |
-| `system` | a system library resolved by the linker (`-l<name>`) |
 
 Required fields: `kind`, `provides`; for `source` — `sources`, for the other kinds — `libs`.
 Optional: `link-options` (e.g. `-pthread`; for `source` they apply to both compilation and
@@ -586,12 +559,11 @@ source tree, and loads files from there as ordinary sources. Inside a package, `
 resolved from the **package root** (`module-root` of the manifest), not from the project; another
 package is addressed as `\\\other\...`.
 
-Package search paths: the local package in the project root, then `--package-path`, then built-in
-paths (`TRUST_PACKAGE_PATH`, `share/trust`; `TRUST_RESOURCE_DIR` overrides `share/trust`). If a
-package is found in several roots as different archives, this is an error, not "first match wins".
+The package search order is described in [File loading principles](#module-loading). If a package is
+found in several roots as different archives, this is an error, not "first match wins".
 
 If a package declares `[[artifact]]`, its include directories are added to the build while link
-options are added **only on demand** (`@[link("...")]` on a used declaration or `[[link.headers]]`
+options are added **only on demand** (`@[link("...")@]` on a used declaration or `[[link.headers]]`
 for a used header). Extracting a package alone never adds link options.
 
 All files of the package are available to the compiler: the unpacked package directory and its
@@ -605,9 +577,9 @@ itself) is added to the manifest copy. During extraction the compiler verifies t
 `[files]`: a mismatch, a missing file, or an extra file is an error; a missing `[files]` table itself
 (no integrity data) is an error too. This is integrity control
 (protection against corruption and tampering), not publisher signature verification — package signing
-and version resolution are not implemented in the current version (see [Status](../status/)).
+and version resolution are outside the compiler (a separate package manager).
 
-### Package parameters (summary) {#pack-params}
+### Package parameters {#pack-params}
 
 | Parameter / option | Location | Purpose |
 |---|---|---|
@@ -615,11 +587,12 @@ and version resolution are not implemented in the current version (see [Status](
 | `description`, `authors`, `license` | `trust.toml` | optional informational metadata |
 | `version` | `trust.toml` (optional) | package semver; the packager keeps the authored version (fills in the compiler version as provenance when absent); the toolchain version lives in `[build].toolchain` |
 | `module-root` | `trust.toml` | root for package file headers; **default: the archive root** |
-| `source-dir` | `[[layout.layers]]` | source dir relative to the manifest; **default `.`** |
-| `archive-dir` | `[[layout.layers]]` | directory inside the archive; **default `.`** |
-| `patterns` | `[[layout.layers]]` | required list of file-name glob masks (e.g. `["*.src"]`) |
-| `kind` | `[[artifact]]` | required: `source` (sources inside the package), `package` (files inside the package), `toolchain` (next to `trust`) or `system` (`-l`) |
-| `provides` | `[[artifact]]` | required list of logical library names (for `@[link("...")]`/`[[link.headers]]`) |
+| `dependencies` | `trust.toml` | logical names of packages needed for loading; the compiler checks their presence on the search paths |
+| `source-dir` | `[[layout.layers]]` | source dir relative to the manifest, walked **recursively**; default `.` |
+| `archive-dir` | `[[layout.layers]]` | directory inside the archive; the file path relative to `source-dir` is preserved; default `.` |
+| `patterns` | `[[layout.layers]]` | required list of file-name glob masks (e.g. `["*.src"]`); unmatched files are not packed |
+| `kind` | `[[artifact]]` | required: `source` (sources in the package → `libtrust_third_party.a`; `libs` forbidden), `package` (files in the package; `libs` are relative paths), `toolchain` (next to `trust`, `lib/`, `../lib/`, `LD_LIBRARY_PATH`; `libs` are `-l<name>`), `system` (`-l<name>`, resolved by the linker) |
+| `provides` | `[[artifact]]` | required list of logical library names (for `@[link("...")@]`/`[[link.headers]]`) |
 | `sources` | `[[artifact]]` | required for `kind="source"`: package-relative `.cpp` paths |
 | `libs` | `[[artifact]]` | required for `package`/`toolchain`/`system`: package-relative paths or `-l` names |
 | `link-options` | `[[artifact]]` | optional flags; for `source` they apply to both compilation and linking (`-pthread`) |

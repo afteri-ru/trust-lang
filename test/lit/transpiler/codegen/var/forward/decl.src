@@ -7,9 +7,9 @@
 x:Int32 := ...;
 # CHECK: extern int32_t x;
 
-# Нетипизированная ненативная forward-переменная → extern std::any (тип опционален).
+# Нетипизированная ненативная forward-переменная → extern trust::Any (тип опционален).
 y := ...;
-# CHECK: extern std::any y;
+# CHECK: extern trust::Any y;
 
 # Forward-объявленную переменную можно использовать до её определения в другом модуле.
 z:Int32 := x;

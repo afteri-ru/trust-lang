@@ -19,6 +19,7 @@
 namespace trust {
 
 class AnalysisContext;
+class FuncDecl;
 
 /// Данные ЗАГРУЗЧИКА, нужные потребителям модели (не семантика).
 struct ModuleProjection {
@@ -73,6 +74,14 @@ class SemanticModel {
     /// Символ объявления (представитель или одна из перегрузок); nullptr — не найден.
     [[nodiscard]] const Symbol* symbolOf(const AstNodeBase* decl) const;
 
+    /// Языковая сигнатура объявления функции: единственный путь вычисления — `TypeResolution::buildFuncType`
+    /// (активирует типовые параметры объявления). Возвращает `INVALID_TYPE_ID` при нерезолвленной сигнатуре.
+    [[nodiscard]] TypeId functionSignatureOf(const FuncDecl& fn) const;
+
+    /// Канонический `DeclId` объявления (id определения для forward-узла, собственный id — иначе).
+    /// Факт принадлежит таблице символов (запись в момент завершения forward), модель только
+    /// проецирует его по `DeclId` — поэтому ответ валиден и для узла HIR-клона (R1).
+    [[nodiscard]] DeclId canonicalDeclOf(const AstNodeBase& decl) const;
   private:
     std::unique_ptr<AnalysisContext> m_analysis;
     std::shared_ptr<const TypeSystem> m_types; ///< TypeId модели переживают Context/Pipeline
@@ -86,5 +95,9 @@ class SemanticModel {
     std::vector<UsingScopeInfo> m_usingScopes;
     std::vector<NamespaceAliasInfo> m_namespaceAliases;
 };
+
+/// Та же языковая перегрузка двух объявлений функций: сравнение через `FunctionIdentity::compare`
+/// (`kOverload`). Требует разрешённых сигнатур у обоих объявлений (иначе `EXPECT`).
+[[nodiscard]] bool sameFunctionOverload(const SemanticModel& model, const FuncDecl& a, const FuncDecl& b);
 
 } // namespace trust

@@ -63,9 +63,9 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
             prefix += "// trust-options: " + trust_options + "\n";
         }
         prefix += "\n";
-        services.source().output_prepend_leading(cpp_idx, prefix);
+        services.source().outputPrependLeading(cpp_idx, prefix);
 
-        std::string cpp_content = services.source().output_result(cpp_idx);
+        std::string cpp_content = services.source().outputResult(cpp_idx);
 
         const std::string license_text = embeddedLicenseText();
         if (!license_text.empty()) {
@@ -88,7 +88,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         }
         std::ofstream ofs(cppt_path);
         if (!ofs) {
-            trust::errs() << "error: failed to write output file: " << cppt_path << "\n";
+            services.diag().report(Severity::Error, MapperRange{}, "failed to write generated C++ file '{}'", cppt_path.string());
             return false;
         }
         ofs << cpp_content;

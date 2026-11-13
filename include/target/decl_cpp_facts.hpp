@@ -1,6 +1,6 @@
 // Целевые C++-факты ОБЪЯВЛЕНИЙ: C/C++-имя нативной привязки (импорт `x := %cpp ...;`, экспорт
-// `@[export("...")]`) и C++-суффикс сигнатуры (`FunctionIdentity::cppSuffix`). ЕДИНСТВЕННЫЙ владелец
-// факта (R1); принадлежит контракту цели (`TargetContract`, `target/`), а НЕ языковой модели.
+// `@[export("...")]`). ЕДИНСТВЕННЫЙ владелец факта (R1); принадлежит контракту цели
+// (`TargetContract`, `target/`), а НЕ языковой модели.
 //
 // Фазы (одно хранилище, один владелец — R1):
 //   * на фазе конвертации Term→AST (до появления `DeclId`) имя живёт во ВРЕМЕННОМ носителе узла
@@ -26,18 +26,12 @@ class DeclCppFacts {
   public:
     /// C/C++-имя нативной привязки объявления — целевой факт (единственное хранилище, R1).
     void setCppName(DeclId id, std::string cppName);
-    /// C++-суффикс сигнатуры (`FunctionIdentity::cppSuffix` — часть сгенерированного C++-имени) —
-    /// целевой факт объявления (единственное хранилище, R1). Заполняет семантика после идентификации.
-    void setCppSuffix(DeclId id, std::string cppSuffix);
     /// C/C++-имя нативной привязки; пусто — привязки нет.
     [[nodiscard]] std::string_view cppNameOf(DeclId id) const noexcept;
-    /// C++-суффикс сигнатуры; пусто — нет (entry/оператор/нативная привязка).
-    [[nodiscard]] std::string_view cppSuffixOf(DeclId id) const noexcept;
 
   private:
     struct Facts {
-        std::string cppName;   ///< C/C++-имя нативной привязки (пусто — привязки нет)
-        std::string cppSuffix; ///< C++-суффикс сигнатуры (пусто — не назначался)
+        std::string cppName; ///< C/C++-имя нативной привязки (пусто — привязки нет)
     };
 
     struct DeclIdHash {

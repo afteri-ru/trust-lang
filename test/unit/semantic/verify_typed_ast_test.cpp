@@ -57,9 +57,9 @@ TEST_F(VerifyTypedAstTest, ValidMinimalTreePasses) {
     add->m_overflowCheck = true;
 
     auto cmp = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("x"), std::make_shared<IdentName>("y"));
-    cmp->m_op = BinaryOp::TypeIsA;
+    cmp->m_op = BinaryOp::TypeInherits;
     cmp->resultType = q(b);
-    cmp->m_typeCheckConst = true;
+    cmp->m_typeCheck = TypeCheckPlan::folded(true);
 
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
     call->m_args = std::vector<AstNodePtr>{std::make_shared<IdentName>("x")};
@@ -70,11 +70,24 @@ TEST_F(VerifyTypedAstTest, ValidMinimalTreePasses) {
     auto ref = std::make_shared<RefMakeExpr>(ParserToken::Kind::RefMakeExpr);
     ref->m_resultType = q(i32);
 
+    // `co_await` — выражение: тип результата материализует семантика (awaitedTypeOf операнда).
+    auto awaited = std::make_shared<AwaitExpr>();
+    awaited->m_value = std::make_shared<IdentName>("task");
+    awaited->resultType = q(i32);
+
     auto destr = std::make_shared<DestructureDecl>();
     destr->m_source = std::make_shared<IdentName>("d");
     destr->m_sourceType = q(i32);
 
-    EXPECT_EQ(verify({lit, var, add, cmp, call, ref, destr}), std::nullopt);
+    EXPECT_EQ(verify({lit, var, add, cmp, call, ref, awaited, destr}), std::nullopt);
+}
+
+TEST_F(VerifyTypedAstTest, AwaitWithoutResultTypeFails) {
+    auto awaited = std::make_shared<AwaitExpr>();
+    awaited->m_value = std::make_shared<IdentName>("task"); // результат ожидания не материализован
+    const auto failure = verify({awaited});
+    ASSERT_TRUE(failure.has_value());
+    EXPECT_NE(failure->find("AwaitExpr::resultType"), std::string::npos);
 }
 
 TEST_F(VerifyTypedAstTest, VarDeclWithoutInferredTypeFails) {
@@ -92,11 +105,11 @@ TEST_F(VerifyTypedAstTest, TypedForwardVarDeclIsExempt) {
 
 TEST_F(VerifyTypedAstTest, TypeCheckWithoutFoldFails) {
     auto cmp = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("x"), std::make_shared<IdentName>("y"));
-    cmp->m_op = BinaryOp::TypeIsA;
+    cmp->m_op = BinaryOp::TypeInherits;
     cmp->resultType = q(m_types->read().getType(type::Bool));
     const auto failure = verify({cmp});
     ASSERT_TRUE(failure.has_value());
-    EXPECT_NE(failure->find("m_typeCheckConst"), std::string::npos);
+    EXPECT_NE(failure->find("m_typeCheck"), std::string::npos);
 }
 
 TEST_F(VerifyTypedAstTest, OverflowWithoutClassificationFails) {

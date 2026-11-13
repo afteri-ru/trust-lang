@@ -28,7 +28,7 @@ namespace semantic {
 /// Поведенческий режим из diag::Options (значение флага SolverMode). Если флаг не имеет
 /// значения (опция --solver-mode не задана) - nullopt (никакое поведение).
 [[nodiscard]] inline std::optional<analysis::SolverMode> solverModeFromOptions(const Options& opts) noexcept {
-    if (auto val = opts.flag_value(semantic::FlagKind::SolverMode)) {
+    if (auto val = opts.flagValue(semantic::FlagKind::SolverMode)) {
         return analysis::parseSolverMode(*val);
     }
     return std::nullopt;
@@ -45,7 +45,7 @@ namespace semantic {
 /// Режим диагностики циклов без инварианта из diag::Options (значение флага SolverLoop).
 /// По умолчанию - kWarning.
 [[nodiscard]] inline analysis::SolverLoopMode solverLoopModeFromOptions(const Options& opts) noexcept {
-    if (auto val = opts.flag_value(semantic::FlagKind::SolverLoop)) {
+    if (auto val = opts.flagValue(semantic::FlagKind::SolverLoop)) {
         if (auto m = analysis::parseSolverLoopMode(*val)) {
             return *m;
         }
@@ -56,7 +56,7 @@ namespace semantic {
 /// Включён ли глобальный bounded-unrolling для циклов без инварианта (флаг SolverLoopUnroll).
 /// Поведенческий флаг (не severity): включается `--solver-loop-unroll` / `@__OPTION_TRUE__`.
 [[nodiscard]] inline bool solverLoopUnrollEnabled(const Options& opts) noexcept {
-    return opts.is_enabled(semantic::FlagKind::SolverLoopUnroll);
+    return opts.isEnabled(semantic::FlagKind::SolverLoopUnroll);
 }
 
 } // namespace semantic

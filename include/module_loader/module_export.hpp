@@ -65,40 +65,28 @@ struct ModuleBodyScan {
 /// признаки, производные от того же дерева.
 [[nodiscard]] ModuleBodyScan scanModuleBody(const std::vector<AstNodePtr>& roots);
 
-/// Идентичность определения функции: qualified-имя + C++-суффикс (различает перегрузки).
-struct ExportedFunctionKey {
-    std::string qualifiedName;
-    std::string cppSuffix;
-
-    bool operator==(const ExportedFunctionKey&) const = default;
-};
-
-struct ExportedFunctionKeyHash {
-    [[nodiscard]] std::size_t operator()(const ExportedFunctionKey& key) const noexcept {
-        const std::size_t nameHash = std::hash<std::string_view>{}(key.qualifiedName);
-        return nameHash ^ (std::hash<std::string_view>{}(key.cppSuffix) * 0x9e3779b9u);
-    }
-};
-
-/// Извлечь C++-суффикс объявления функции. Целевой факт живёт в реестре типов (`DeclCppFacts`, R1),
-/// недоступном `module_loader`, поэтому провайдер задаёт вызывающий (конвейер/кодоген).
-using FuncCppSuffixProvider = std::function<std::string_view(const FuncDecl&)>;
+/// Предикат «та же языковая перегрузка»: сравнивает два объявления функций. Реализация —
+/// вызывающий (конвейер/кодоген), т.к. языковая identity (`FunctionIdentity`) недоступна
+/// `module_loader` без ребра к `types`.
+using FunctionOverloadEq = std::function<bool(const FuncDecl&, const FuncDecl&)>;
 
 /// Полные факты интерфейса модуля, вычисляемые ОДИН раз и переиспользуемые сайтами импорта,
 /// заголовком и графом зависимостей.
 struct ModuleInterfaceFacts {
     std::vector<ExportEntry> entries;          ///< Публичный экспорт-набор (для интерфейса — блок + реэкспорт).
     std::vector<ExportEntry> protectedEntries; ///< `_::`: видимо файлам той же группы/пакета.
-    /// qualified-имя → определения функций. Ключ БЕЗ C++-суффикса: суффикс назначается семантикой
-    /// позже, поэтому по нему нельзя индексировать на этапе загрузки; сравнение — при запросе.
+    /// qualified-имя → определения функций. Перегрузки различаются языковой identity при запросе.
     std::unordered_map<std::string, std::vector<AstNodePtr>> functionDefinitions;
     bool hasOutOfLineDefinitions = false; ///< Нужен ли модулю собственный `.cppt`.
 
-    /// Определение функции для экспортной записи: qualified-имя + C++-суффикс перегрузки.
-    /// Суффикс — целевой факт реестра (`DeclCppFacts`), поэтому его извлекает `suffixOf`
-    /// (провайдер вызывающего). `nullptr` — определения нет.
-    [[nodiscard]] AstNodePtr findFunctionDefinition(std::string_view qualifiedName, std::string_view cppSuffix,
-                                                    const FuncCppSuffixProvider& suffixOf) const;
+    /// Определение функции для экспортной записи: qualified-имя + языковая перегрузка.
+    /// `sameOverload` — предикат вызывающего. `nullptr` — определения нет.
+    [[nodiscard]] AstNodePtr findFunctionDefinition(std::string_view qualifiedName, const FuncDecl& reference, const FunctionOverloadEq& sameOverload) const;
+
+    /// Записи, публикуемые заголовком модуля (public-экспорт + protected): forward и определение
+    /// одной языковой перегрузки дают ОДНУ запись (первую по порядку следования). Не-функции
+    /// сохраняются как есть; порядок входа не меняется.
+    [[nodiscard]] std::vector<const ExportEntry*> headerDeclarations(const FunctionOverloadEq& sameOverload) const;
 };
 
 /// Собрать факты интерфейса из тела модуля. `scan` — результат ОДНОГО обхода тела

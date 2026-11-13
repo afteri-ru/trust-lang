@@ -26,6 +26,9 @@ class FuncDeclAnalyzer {
     /// квалифицированным префиксом.
     void analyzeNamespaceAlias(FuncDecl& func_node);
     void validateFuncDefaults(const FuncDecl& func_node);
+    /// Пост-телесная проверка потоковых атрибутов (`@[thread]`/`@[thread_safe]`):
+    /// тело/параметры уже проанализированы, типы параметров материализованы.
+    void validateThreadAttrs(const FuncDecl& func_node);
     void declareFuncParams(FuncDecl& func_node);
     void analyzeLambdaCaptures(FuncDecl& func_node);
 

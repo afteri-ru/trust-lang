@@ -16,6 +16,7 @@ namespace {
 
 using trust::playground::generateToken;
 using trust::playground::isLoopbackHost;
+using trust::playground::isLoopbackOrigin;
 using trust::playground::isValidToken;
 using trust::playground::loadConfig;
 using trust::playground::PlaygroundConfig;
@@ -159,6 +160,18 @@ TEST(ConfigTest, LoopbackHostDetection) {
     EXPECT_FALSE(isLoopbackHost("run.example.net"));
     EXPECT_FALSE(isLoopbackHost("10.0.0.1"));
     EXPECT_FALSE(isLoopbackHost(""));
+}
+
+TEST(ConfigTest, LoopbackOriginDetection) {
+    EXPECT_TRUE(isLoopbackOrigin("http://localhost:3000"));
+    EXPECT_TRUE(isLoopbackOrigin("https://127.0.0.1"));
+    EXPECT_TRUE(isLoopbackOrigin("http://[::1]:8080"));
+    EXPECT_TRUE(isLoopbackOrigin("http://[::1]"));
+    EXPECT_TRUE(isLoopbackOrigin("http://127.5.6.7:1234"));
+    EXPECT_FALSE(isLoopbackOrigin("https://run.example.net"));
+    EXPECT_FALSE(isLoopbackOrigin("127.0.0.1")); // без схемы — не Origin (fail-closed)
+    EXPECT_FALSE(isLoopbackOrigin("http://[::1")); // незакрытый IPv6-литерал
+    EXPECT_FALSE(isLoopbackOrigin(""));
 }
 
 TEST(ConfigTest, WorkerUrlRequiresTlsForNonLoopback) {

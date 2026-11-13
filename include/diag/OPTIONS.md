@@ -29,7 +29,7 @@
 | Сущность | Пер-компонентная декларация | Регистрация (единый API) |
 |---|---|---|
 | Severity-диагностика | `TRUST_DIAG_SET(NS, DiagId, LIST)` | `Options::add<T>(T id)` — метаданные через ADL |
-| Feature-флаг | `TRUST_FLAG_SET(NS, FlagKind, LIST)` | `Options::add_flag<T>(T id)` — метаданные через ADL |
+| Feature-флаг | `TRUST_FLAG_SET(NS, FlagKind, LIST)` | `Options::addFlag<T>(T id)` — метаданные через ADL |
 
 - **Severity-диагностика** — уровень настраивается (`-W<name>=<severity>`), привязывается
   к группам-агрегатам (маска `WarnGroup`). Метаданные задаются в пер-компонентной декларации.
@@ -48,7 +48,7 @@
 Каждая компонента объявляет СВОИ диагностики/флаги в своём заголовке (`semantic/diag.hpp`,
 `syntax/util/diag.hpp`, `transpiler/diag.hpp`, `diag/base_diags.hpp`) через `TRUST_DIAG_SET`/
 `TRUST_FLAG_SET` — это **пер-компонентный единственный источник данных** (enum + имя + help +
-severity + группы + категория). Регистрация `Options::add<T>`/`add_flag<T>` подтягивает метаданные
+severity + группы + категория). Регистрация `Options::add<T>`/`addFlag<T>` подтягивает метаданные
 через ADL; справочная информация выводится централизованно через `-Whelp`.
 
 ### 1.2. `DiagGroup` — категории для справки `-Whelp`
@@ -84,6 +84,7 @@ CLI-суффикс, отображаемое имя, битовый индекс
 | `-Whelp` | справка по диагностикам (группы + принадлежность) |
 | `-Whelp-dsl` | справка по макросам загруженного DSL (имена + первая строка документирующего комментария) |
 | `-Whelp-predef-macros` | справка по предопределённым макросам `@__...__` (имя + описание) |
+| `-Whelp-reflect` | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`; имя + описание) |
 
 Группа обрабатывается **только без `=value`** (иначе `-Wdeprecated=ignore` — это установка
 severity диагностики, а не включение группы; `"deprecated"` — и группа, и диагностика).
@@ -120,7 +121,7 @@ severity диагностики, а не включение группы; `"depr
 - работает с произвольной таблицей `DriverOption` и колбэком `ApplyOptionFn(int id, const std::string& value)`
   (для `CliOpt::Flag` value пуст; потребитель различает флаг/значение по `id`/`kind`);
 - позиционные аргументы собираются отдельно (не «доедаются» опциями-списками);
-- `-W...` собираются в `diag_args` и применяются позже через единую точку `applyDiagnostics` → `Options::parse_argv`;
+- `-W...` собираются в `diag_args` и применяются позже через единую точку `applyDiagnostics` → `Options::parseArgv`;
 - `-f<name>`/`-fno-<name>` — булевы поведенческие флаги; `-f<name>=<value>` — значение
   небулевой поведенческой опции (clang/gcc-стиль), эквивалент `--<name>=<value>`
   (напр. `-ferror-limit=20`, `-fsync-deadlock=5s`);
@@ -164,14 +165,16 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 1. **Единая регистрация — только у групп/агрегатов.** Группы (`WARN_GROUPS`, `DiagGroup`,
    `CliCategory`) определены центрально. Индивидуальные диагностики/флаги объявляются в
    **пер-компонентных наборах** (`TRUST_DIAG_SET`/`TRUST_FLAG_SET`, `semantic/diag.hpp` и т.п.)
-   и регистрируются компонентом-владельцем через `Options::add<T>`/`add_flag<T>`.
+   и регистрируются компонентом-владельцем через `Options::add<T>`/`addFlag<T>`.
 
 2. **Пер-компонентный единственный источник + пер-компонентная регистрация.** Каждая компонента
    объявляет СВОИ диагностики/флаги (enum + имя + help + severity + группы + категория) в своём
    заголовке через `TRUST_DIAG_SET`/`TRUST_FLAG_SET` и регистрирует их через `Options::add<T>` /
-   `Options::add_flag<T>` на static-init через `registerDiagnostics()`. `Context` при создании
+   `Options::addFlag<T>` на static-init через `registerDiagnostics()`. `Context` при создании
    `Options` применяет их через `applyRegisteredDiagnostics()` (плюс базовые diag-владения:
-   `Deprecated`, `ParseError` — общая, используется и transpiler, и types). Компоненты-примеры:
+   `Deprecated`, `ParseError` — общая, используется и transpiler, и types). Реестр регистраций после
+   первого применения ЗАМОРОЖЕН (`E9`): поздняя регистрация — ICE, а не молчаливое расширение набора
+   опций. Компоненты-примеры:
    `syntax` → `MacroRedefined`, `DslMacroRedefined`; `semantic` → `UnusedVariable`, `UnusedParameter`, `Embed`, `NoSigil`,
    `Format`, `WidenAny` + флаги `Lint/Effect/Trust/Extended/Symbols`; `transpiler` → флаги
    `Comments/Assert/Backtrace` (включая дефолты: assert/backtrace/comments включены). Обобщённые
@@ -201,7 +204,7 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
    в пер-компонентных списках (`TRUST_DIAG_SET`/`TRUST_FLAG_SET`). Это осознанное решение ради
    того, чтобы `diag` оставался листом (не включал заголовки компонентов). Следствия: уникального
    числового каталога диагностик нет; коллизия cli-имени между компонентами выявляется только в
-   рантайм — `Options::add`/`add_flag` бросает `invalid_argument` на дубликате имени.
+   рантайм — `Options::add`/`addFlag` бросает `invalid_argument` на дубликате имени.
 
 ---
 
@@ -212,9 +215,10 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 | Символ | Слой | Назначение | Где выставляется | Справка |
 |---|---|---|---|---|
 | `--help` | драйвер | справка по опциям бинарника | `PipelineOpts::help_requested` (в `applyOption`/`apply`-колбэке) | `driverHelp()` |
-| `-Whelp` | команда справки | справка по диагностикам анализа кода | `Options::help_topic_` (в `Options::parse_argv`; `-Whelp` → `HelpTopic::Diagnostics`) | `Options::printHelp()` |
-| `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parse_argv`; → `HelpTopic::DslMacros`) | печать в `trust.cpp` (`printDslMacroHelp`) |
-| `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parse_argv`; → `HelpTopic::PredefMacros`) | печать в `trust.cpp` (`printPredefMacroHelp`) |
+| `-Whelp` | команда справки | справка по диагностикам анализа кода | `Options::help_topic_` (в `Options::parseArgv`; `-Whelp` → `HelpTopic::Diagnostics`) | `Options::printHelp()` |
+| `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::DslMacros`) | печать в `trust.cpp` (`printDslMacroHelp`) |
+| `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::PredefMacros`) | печать в `trust.cpp` (`printPredefMacroHelp`) |
+| `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trust.cpp` (`printReflectBuiltinHelp`) |
 | `-Werror`/`-Wno-error` | диагностики | глобальный переключатель warning→error | `Options::m_werror` | — |
 
 **`--help` и `-Whelp`-команды — разные флаги в разных слоях, никогда не смешиваются.** У них даже
@@ -229,7 +233,7 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
   `parseCommandLine`/`trust.cpp`, чтобы пропустить проверку обязательности входного файла
   **до** создания `Context`/`Options`.
 - `Options::helpRequested()`/`helpTopic()` — **собственно флаг/тема справки**: выставляется в
-  `Options::parse_argv`. Печать идёт по теме: `HelpTopic::Diagnostics` → `Options::printHelp()`;
+  `Options::parseArgv`. Печать идёт по теме: `HelpTopic::Diagnostics` → `Options::printHelp()`;
   `HelpTopic::DslMacros`/`PredefMacros` → макро-справка в `trust.cpp`
   (`if (ctx.opts().helpRequested()) switch (ctx.opts().helpTopic()) ...`).
 
@@ -259,9 +263,25 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 ### 6.2 Feature-флаг (`-Wname` / `-Wno-name`, булев, группами не управляется)
 
 1. В заголовке компоненты в `TRUST_FLAG_SET`:
-   `M(EnumName, "cli-name", "Help text", DiagGroup::Analysis|Codegen)`.
-2. Регистрация: `opts.add_flag(Component::FlagKind::EnumName);`
+   `M(EnumName, "cli-name", "default-value", DiagGroup::Analysis|Codegen, "Help text"[, value_names])`.
+   Последний аргумент — необязательное **перечисление** допустимых значений value-флага (X-macro список имён
+   компоненты-владельца; см. §6.2.1).
+2. Регистрация: `opts.addFlag(Component::FlagKind::EnumName);`
 3. Справка `-Whelp` и включение/выключение генерируются автоматически.
+
+#### 6.2.1 Словарь значений value-флага (перечисление, не текст)
+
+Допустимые значения value-флага объявляет компонента-владелец — **одним перечислением** (X-macro):
+
+```cpp
+#define LIST(M) M(Concrete, "concrete", …) M(Variant, "variant", …) M(Any, "any", …)
+enum class Value { LIST(ENUM) };                 // значения
+inline constexpr auto kNames = std::to_array<std::string_view>({LIST(CLI)}); // их cli-имена
+```
+
+Этот же список передаётся в `TRUST_FLAG_SET` последним аргументом; `Options::flagValuesByName(name)` отдаёт
+`std::span<const std::string_view>`. Текст для сообщения собирает единственная `diag::joinFlagValues`.
+Разбора строки `"a|b|c"` и второй таблицы «допустимых значений» нет (R1).
 
 ### 6.3 Опция драйвера бинарника (`--name`, `-x`)
 

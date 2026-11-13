@@ -1,0 +1,20 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Номинальное отношение (`~`) для числовых типов — по ШИРИНЕ группы (владелец `isSubtypeOf`),
+# а не по второму правилу: `:Int8 <: :Int32`, абстрактный корень группы шире конкретного типа.
+\std();
+
+@main():Int32 := {
+  @print("a={}\n", :Int8 ~ :Int16);
+  @print("b={}\n", :Int8 ~ :Int32);
+  @print("c={}\n", :Int8 ~ :Integer);
+  @print("d={}\n", :Int32 ~ :Int8);
+  @print("e={}\n", :Integer ~ :Int8);
+  @return 0;
+}
+
+# CHECK: a=true
+# CHECK: b=true
+# CHECK: c=true
+# CHECK: d=false
+# CHECK: e=false

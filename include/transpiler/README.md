@@ -11,7 +11,7 @@
 ## Архитектура
 
 - **Единственный публичный API** — `transpiler/transpiler.hpp` (`CppTranspiler`); флаги — `emit/diag.hpp`.
-  `generateToFile()` пишет C++ прямо в `ctx.source().add_output()` (in-process, без внешнего компилятора)
+  `generateToFile()` пишет C++ прямо в `ctx.source().addOutput()` (in-process, без внешнего компилятора)
   и строит source-map (стек `mapStart`/`mapStop`; имена — `addNameMapping`/`mapDeclaredName`). Строковая
   генерация в stdout отсутствует.
 - **Exhaustive kind-dispatch:** контракт полноты — `static_assert(hasAllKindHandlers<CppTranspiler>())`

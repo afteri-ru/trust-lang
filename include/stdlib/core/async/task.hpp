@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <condition_variable>
 #include <coroutine>
 #include <exception>
@@ -23,6 +25,8 @@
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
+
+#include "cancellation.hpp"
 
 namespace trust {
 
@@ -91,9 +95,18 @@ class TaskPromiseBase {
 
     [[nodiscard]] const std::exception_ptr& exception() const noexcept { return m_exception; }
 
+    /// Ошибка, материализованная без исключения (отмена до старта ребёнка): await_resume её бросит.
+    void setException(std::exception_ptr error) noexcept { m_exception = std::move(error); }
+
+    /// Состояние отмены задачи (общее для дерева): наследуется дочерними задачами при co_await.
+    [[nodiscard]] CancelStatePtr cancelState() const noexcept { return m_cancel; }
+
+    void setCancelState(CancelStatePtr state) noexcept { m_cancel = std::move(state); }
+
   private:
     std::coroutine_handle<> m_continuation{};
     std::exception_ptr m_exception;
+    CancelStatePtr m_cancel;
 };
 
 template <typename T>
@@ -174,27 +187,47 @@ class Task {
 
         bool await_ready() const noexcept { return false; }
 
-        std::coroutine_handle<> await_suspend(std::coroutine_handle<> continuation) {
+        /// Ожидание ребёнка: состояние отмены наследуется от потребителя; при уже запрошенной отмене
+        /// ребёнок НЕ стартует (ожидание завершается OperationCancelled).
+        template <typename Promise>
+        std::coroutine_handle<> await_suspend(std::coroutine_handle<Promise> consumer) {
             if (!m_handle) {
-                throw std::logic_error("trust::Task: awaiting an empty task");
+                throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
             }
-            m_handle.promise().setContinuation(continuation);
+            auto& child = m_handle.promise();
+            CancelStatePtr childState = child.cancelState();
+            if constexpr (requires(Promise& p) { p.cancelState(); }) {
+                if (childState == nullptr) {
+                    CancelStatePtr parentState = consumer.promise().cancelState();
+                    childState = parentState != nullptr ? parentState : std::make_shared<CancelState>();
+                }
+            } else if (childState == nullptr) {
+                childState = std::make_shared<CancelState>();
+            }
+            child.setCancelState(childState);
+            if (cancellationRequested(childState)) {
+                // Ребёнок не стартует: отмена материализуется как ошибка ожидания.
+                child.setException(std::make_exception_ptr(OperationCancelled()));
+                return consumer;
+            }
+            child.setContinuation(consumer);
             return m_handle;
         }
 
         decltype(auto) await_resume() {
             if (!m_handle) {
-                throw std::logic_error("trust::Task: awaiting an empty task");
+                throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
             }
             auto& promise = m_handle.promise();
             if (promise.exception()) {
                 std::rethrow_exception(promise.exception());
             }
+            throwIfCancelled(promise.cancelState());
             if constexpr (std::is_void_v<T>) {
                 return;
             } else {
                 if (!promise.m_value.has_value()) {
-                    throw std::logic_error("trust::Task: coroutine finished without a value");
+                    throw trust::OutcomeMinus("trust::Task: coroutine finished without a value");
                 }
                 return T(std::move(*promise.m_value));
             }
@@ -207,9 +240,25 @@ class Task {
     /// Tasks are awaitable as rvalues only: awaiting consumes the coroutine frame.
     [[nodiscard]] Awaiter operator co_await() && {
         if (!m_handle) {
-            throw std::logic_error("trust::Task: awaiting an empty task");
+            throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
         }
         return Awaiter(std::exchange(m_handle, {}));
+    }
+
+    /// Состояние отмены задачи (nullptr — не создано: будет создано при ожидании/`sync_wait`).
+    [[nodiscard]] CancelStatePtr cancelState() const noexcept { return m_handle ? m_handle.promise().cancelState() : nullptr; }
+
+    void setCancelState(CancelStatePtr state) noexcept {
+        if (m_handle) {
+            m_handle.promise().setCancelState(std::move(state));
+        }
+    }
+
+    /// Запросить отмену всей задачи (дерева): отмена видна на ближайшей точке ожидания.
+    void requestStop() noexcept {
+        if (m_handle && m_handle.promise().cancelState() != nullptr) {
+            m_handle.promise().cancelState()->requestStop();
+        }
     }
 
   private:
@@ -261,7 +310,7 @@ SyncWaitCoroutine syncWaitDriver(Task<T> task, std::shared_ptr<SyncWaitState<T>>
 template <typename T>
 T sync_wait(Task<T> task) {
     if (task.empty()) {
-        throw std::logic_error("trust::sync_wait: task is empty");
+        throw trust::OutcomeMinus("trust::sync_wait: task is empty");
     }
 
     auto state = std::make_shared<detail::SyncWaitState<T>>();
@@ -275,10 +324,21 @@ T sync_wait(Task<T> task) {
         return;
     } else {
         if (!state->value.has_value()) {
-            throw std::logic_error("trust::sync_wait: coroutine finished without a value");
+            throw trust::OutcomeMinus("trust::sync_wait: coroutine finished without a value");
         }
         return std::move(*state->value);
     }
+}
+
+/// Блокирует поток до завершения задачи, используя `root` как состояние отмены дерева.
+/// Уже запрошенная отмена означает: тело не стартует, вместо результата — OperationCancelled.
+/// Вызов на воркере ThreadPool запрещён (воркер будет заблокирован).
+template <typename T>
+T sync_wait(Task<T> task, CancelStatePtr root) {
+    if (!task.empty() && task.cancelState() == nullptr && root != nullptr) {
+        task.setCancelState(root);
+    }
+    return sync_wait(std::move(task));
 }
 
 } // namespace trust

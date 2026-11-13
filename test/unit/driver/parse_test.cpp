@@ -160,7 +160,7 @@ TEST(Parser, CombinedFlags) {
 }
 
 TEST(Parser, DiagOptionAsRemaining) {
-    // -W<diagnostics> собираются в diag_args (применяются позже через Options::parse_argv).
+    // -W<diagnostics> собираются в diag_args (применяются позже через Options::parseArgv).
     auto r = do_parse({"trust", "-Wunused-variable", "input.src"});
     bool found = false;
     for (auto& a : r.diag_args) {
@@ -213,17 +213,17 @@ TEST(Parser, ObjectFileFlag) {
 
 TEST(Parser, ShouldCompileNoEmit) {
     auto r = do_parse({"trust", "input.src"});
-    EXPECT_TRUE(r.opts.should_compile());
+    EXPECT_TRUE(r.opts.shouldCompile());
 }
 
 TEST(Parser, ShouldCompileWithEmitCpp) {
     auto r = do_parse({"trust", "--emit-cpp", "input.src"});
-    EXPECT_FALSE(r.opts.should_compile());
+    EXPECT_FALSE(r.opts.shouldCompile());
 }
 
 TEST(Parser, ShouldCompileWithEmitFlags) {
     auto r = do_parse({"trust", "--emit-ast", "--emit-cpp", "input.src"});
-    EXPECT_FALSE(r.opts.should_compile());
+    EXPECT_FALSE(r.opts.shouldCompile());
 }
 
 TEST(Parser, CombinedCompileOptions) {
@@ -232,7 +232,7 @@ TEST(Parser, CombinedCompileOptions) {
     EXPECT_EQ(r.opts.compiler, "/usr/bin/g++");
     EXPECT_EQ(r.opts.temp_dir, "/tmp");
     EXPECT_EQ(r.opts.compiler_options, "-O2");
-    EXPECT_TRUE(r.opts.should_compile());
+    EXPECT_TRUE(r.opts.shouldCompile());
 }
 
 TEST(Parser, StaticLibShort) {

@@ -67,7 +67,7 @@ TEST(AsyncTaskTest, MoveOnlyResult) {
 TEST(AsyncTaskTest, EmptyTaskFaults) {
     Task<int> empty;
     EXPECT_TRUE(empty.empty());
-    EXPECT_THROW(sync_wait(std::move(empty)), std::logic_error);
+    EXPECT_THROW(sync_wait(std::move(empty)), trust::OutcomeMinus);
 }
 
 TEST(AsyncTaskTest, IsMoveOnly) {

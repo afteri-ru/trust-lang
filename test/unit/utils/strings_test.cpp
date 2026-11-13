@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -210,6 +212,99 @@ TEST(StringsTest, PrefixEachLineTrailingNewline) {
 
 TEST(StringsTest, PrefixEachLineSingleLine) {
     EXPECT_EQ(prefixEachLine("msg", "p: "), "p: msg\n");
+}
+
+TEST(StringsTest, CppQualifiedNameForm) {
+    // Форма spelling, который эмитится в C++ дословно (данные для линкера, R53).
+    EXPECT_TRUE(isCppQualifiedName("f"));
+    EXPECT_TRUE(isCppQualifiedName("_f2"));
+    EXPECT_TRUE(isCppQualifiedName("ns::f"));
+    EXPECT_TRUE(isCppQualifiedName("A::B::c"));
+    EXPECT_TRUE(isCppQualifiedName("имя")); // не-ASCII идентификатор допустим
+
+    EXPECT_FALSE(isCppQualifiedName(""));
+    EXPECT_FALSE(isCppQualifiedName("::a"));
+    EXPECT_FALSE(isCppQualifiedName("a::"));
+    EXPECT_FALSE(isCppQualifiedName("1a"));
+    EXPECT_FALSE(isCppQualifiedName("a b"));
+    EXPECT_FALSE(isCppQualifiedName("a:b"));
+    EXPECT_FALSE(isCppQualifiedName("f)"));
+    EXPECT_FALSE(isCppQualifiedName("f);x("));
+}
+
+TEST(StringsTest, SigilCodec) {
+    EXPECT_TRUE(isSigilChar('@'));
+    EXPECT_TRUE(isSigilChar('$'));
+    EXPECT_TRUE(isSigilChar('%'));
+    EXPECT_TRUE(isSigilChar(':'));
+    EXPECT_FALSE(isSigilChar('a'));
+
+    EXPECT_EQ(stripLeadingSigil("@f"), "f");
+    EXPECT_EQ(stripLeadingSigil("$f"), "f");
+    EXPECT_EQ(stripLeadingSigil("%f"), "f");
+    EXPECT_EQ(stripLeadingSigil(":f"), "f");
+    EXPECT_EQ(stripLeadingSigil("f"), "f");
+    EXPECT_EQ(stripLeadingSigil(""), "");
+    EXPECT_EQ(stripLeadingSigil("@@f"), "@f");
+}
+
+TEST(StringsTest, NameBytePredicates) {
+    EXPECT_TRUE(isIdentifierByte('_'));
+    EXPECT_TRUE(isIdentifierByte('Z'));
+    EXPECT_FALSE(isIdentifierByte('@'));
+
+    EXPECT_TRUE(isMacroNameByte('@'));
+    EXPECT_TRUE(isMacroNameByte('_'));
+    EXPECT_FALSE(isMacroNameByte(':'));
+    EXPECT_FALSE(isMacroNameByte('$'));
+
+    EXPECT_TRUE(isQualifiedNameExtentByte(':'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('\\'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('%'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('$'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('@'));
+    EXPECT_FALSE(isQualifiedNameExtentByte(' '));
+}
+
+TEST(StringsTest, HexEncode) {
+    const std::uint8_t bytes[] = {0x00, 0x0f, 0xa5, 0xff};
+    EXPECT_EQ(hexEncode(std::span<const std::uint8_t>(bytes, sizeof bytes)), "000fa5ff");
+    EXPECT_EQ(hexEncode(std::string_view("\x01\x02", 2)), "0102");
+    EXPECT_EQ(hexEncode(std::span<const std::uint8_t>()), "");
+}
+
+TEST(StringsTest, DecodeUtf8CodePoint) {
+    const char* text = "A\xD0\x96"; // 'A' + U+0416 (Ж)
+    const char* p = text;
+    const char* end = text + 3;
+    const auto first = decodeUtf8CodePoint(p, end);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_EQ(*first, static_cast<char32_t>('A'));
+    const auto second = decodeUtf8CodePoint(p, end);
+    ASSERT_TRUE(second.has_value());
+    EXPECT_EQ(*second, static_cast<char32_t>(0x0416));
+    EXPECT_EQ(p, end);
+
+    // Невалидный continuation-байт: p НЕ продвигается.
+    const char* bad = "\xD0x";
+    const char* bad_p = bad;
+    EXPECT_FALSE(decodeUtf8CodePoint(bad_p, bad + 2).has_value());
+    EXPECT_EQ(bad_p, bad);
+}
+
+TEST(StringsTest, DecodeUtf8AtSkipsInvalidByte) {
+    const std::string_view text("\xFF" "A", 2);
+    std::size_t offset = 0;
+    EXPECT_EQ(decodeUtf8At(text, offset), 0xFFFFFFFFu);
+    EXPECT_EQ(offset, static_cast<std::size_t>(1));
+    EXPECT_EQ(decodeUtf8At(text, offset), static_cast<uint32_t>('A'));
+}
+
+TEST(StringsTest, JsonQuote) {
+    EXPECT_EQ(jsonQuote("plain"), "\"plain\"");
+    EXPECT_EQ(jsonQuote("a<b"), "\"a\\u003cb\"");
+    EXPECT_EQ(jsonQuote(std::string_view("\x01", 1)), "\"\\u0001\"");
+    EXPECT_EQ(jsonQuote("line\n"), "\"line\\n\"");
 }
 
 } // namespace trust::utils

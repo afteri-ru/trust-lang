@@ -86,10 +86,10 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
             EXPECT(result.smt.has_value() && "SMT backend requested but produced no artifact");
             if (result.smt->script.commands.empty()) {
                 if (result.smt->script.outsideEnvelopeCount > 0) {
-                    trust::errs() << "info: проверка не выполнялась: " << result.smt->script.outsideEnvelopeCount
-                                  << " условие(й) вне области проверки (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
+                    trust::errs() << "info: check was not performed: " << result.smt->script.outsideEnvelopeCount
+                                  << " condition(s) outside the verification envelope (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
                 } else {
-                    trust::errs() << "info: контрактов для проверки нет (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
+                    trust::errs() << "info: no contracts to check (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
                 }
                 return 0;
             }
@@ -97,20 +97,20 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
             if (smode == analysis::SolverMode::kExport) {
                 // Файлы `.smt2` и `.smt2.map` записаны Pipeline по SmtTarget::path.
                 if (script.outsideEnvelopeCount > 0) {
-                    trust::errs() << "info: " << script.outsideEnvelopeCount << " условие(й) вне области проверки: не проверялись\n";
+                    trust::errs() << "info: " << script.outsideEnvelopeCount << " condition(s) outside the verification envelope: not checked\n";
                 }
                 return result.smt->saved ? 0 : 1;
             }
             // calculate: авто-выполнение через SolverInterface (Z3 при WITH_SOLVER, иначе stub).
             if (script.outsideEnvelopeCount > 0) {
-                trust::errs() << "info: " << script.outsideEnvelopeCount << " условие(й) вне области проверки: не проверялись\n";
+                trust::errs() << "info: " << script.outsideEnvelopeCount << " condition(s) outside the verification envelope: not checked\n";
             }
             // Условий проверки может не остаться (всё вне области): check-sat в скрипте нет —
             // это не «решатель недоступен», а отсутствие целей.
             const bool hasGoal = std::any_of(script.commands.begin(), script.commands.end(),
                                              [](const solver::SmtCommand& command) { return command.kind == solver::SmtCommandKind::kCheckSat; });
             if (!hasGoal) {
-                trust::errs() << "info: условий проверки нет (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
+                trust::errs() << "info: no verification conditions (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
                 return 0;
             }
             std::vector<std::pair<std::string, std::string>> model;
@@ -122,34 +122,34 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
                 if (range.begin.isInvalid()) {
                     return "<unknown>";
                 }
-                const auto pos = ctx.source().line_column(range.begin);
+                const auto pos = ctx.source().lineColumn(range.begin);
                 return std::string(ctx.source().filename(range.begin.fileIdx())) + ":" + std::to_string(pos.line);
             };
-            trust::errs() << "проверка контрактов: " << analysis::solverModeName(*smode);
+            trust::errs() << "contract verification: " << analysis::solverModeName(*smode);
             switch (sr) {
             case solver::SolverResult::kSat:
-                trust::errs() << " -> НАЙДЕНО НАРУШЕНИЕ (sat)\n";
+                trust::errs() << " -> VIOLATION FOUND (sat)\n";
                 for (const auto& check : report.checks) {
                     if (check.result != solver::SolverResult::kSat) {
                         continue;
                     }
                     trust::errs() << "  " << goalLocation(check.srcRange) << ": "
-                                  << (check.kind.has_value() ? solver::vcObligationLabel(*check.kind) : std::string_view("условие")) << " не выполняется\n";
+                                  << (check.kind.has_value() ? solver::vcObligationLabel(*check.kind) : std::string_view("condition")) << " does not hold\n";
                     for (const auto& [nm, val] : check.model) {
                         trust::errs() << "    " << nm << " = " << fmtModelValue(val) << "\n";
                     }
                 }
                 return 1;
             case solver::SolverResult::kUnsat:
-                trust::errs() << " -> нарушений не найдено, проверка пройдена (unsat)\n";
+                trust::errs() << " -> no violations found, check passed (unsat)\n";
                 return 0;
             case solver::SolverResult::kUnknown:
-                trust::errs() << " -> проверить не удалось: решатель не дал ответа (unknown)\n";
+                trust::errs() << " -> could not verify: solver returned unknown\n";
                 return 2;
             case solver::SolverResult::kError:
             case solver::SolverResult::kUnsupported:
             default:
-                trust::errs() << " -> проверка не выполнялась: решатель недоступен (WITH_SOLVER=OFF)\n";
+                trust::errs() << " -> check was not performed: solver is unavailable (WITH_SOLVER=OFF)\n";
                 return 2;
             }
         }
@@ -164,11 +164,11 @@ int Pipeline::emitCppToStdout(MapperFile inputFile) {
     }
     // Текст TU ссылается на заголовки импортируемых модулей (`#include "<enc>.hpp"`):
     // материализуем их в build-каталог, чтобы вывод `--emit-cpp` был компилируемым.
-    ModuleOutputs modules = generateModuleOutputs(result->mainModuleIndex);
+    ModuleOutputs modules = generateModuleOutputs(result->mainModuleIndex, *result->semantics);
     if (!modules.ok) {
         return 1;
     }
-    trust::outs() << m_ctx.source().output_result(result->cpp->index);
+    trust::outs() << m_ctx.source().outputResult(result->cpp->index);
     return 0;
 }
 

@@ -15,7 +15,7 @@ namespace trust::formatter {
 
 class Emitter {
   public:
-    Emitter(std::vector<Token> tokens, const FormatOptions& opts);
+    Emitter(std::vector<Token> tokens, const config::FormatOptions& opts);
 
     void setSource(std::string_view src);
 
@@ -43,7 +43,7 @@ class Emitter {
     bool groupFitsInline(int o, int c) const;
 
     std::vector<Token> toks_;
-    const FormatOptions& opts_;
+    const config::FormatOptions& opts_;
     std::string_view sourceView_;
     std::vector<int> match_;
     std::vector<bool> multiline_;

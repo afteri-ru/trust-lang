@@ -94,11 +94,15 @@ fs::path stdlibCacheRoot() {
     return {};
 }
 
-// Запись в силе, если это каталог с манифестом: атомарный rename при создании исключает
-// «полуготовые» записи, отсутствие trust.toml — обрывок/мусор.
+// Запись в силе, если это каталог с манифестом и provenance ресурсного пакета совпадает с
+// текущим компилятором: атомарный rename при создании исключает «полуготовые» записи.
 bool isStdlibCacheEntryValid(const fs::path& entry) {
     std::error_code ec;
-    return fs::is_directory(entry, ec) && fs::is_regular_file(entry / "trust.toml", ec);
+    if (!fs::is_directory(entry, ec) || !fs::is_regular_file(entry / "trust.toml", ec)) {
+        return false;
+    }
+    std::string provenance_error;
+    return package::detail::verifyToolchainPackageProvenance(entry, provenance_error);
 }
 
 // Touch записи + удаление чужих записей старше 30 суток. Гигиена кэша не влияет на
@@ -248,11 +252,29 @@ bool readPackageEntry(const fs::path& archive, std::string_view relPath, std::st
     return package::detail::readEntry(archive, actual, out_content, out_error);
 }
 
+namespace {
+
+// Provenance ресурсного архива без распаковки: `[build].toolchain` должен совпадать с текущим
+// компилятором (смешанная установка отвергается; см. package::detail::verifyToolchainPackageProvenance).
+bool verifyResourceArchiveProvenance(const fs::path& archive, std::string& out_error) {
+    std::string manifest_text;
+    if (!readPackageEntry(archive, std::string(PackageManifest::kFileName), manifest_text, out_error)) {
+        return false;
+    }
+    PackageManifest manifest;
+    if (!parseManifest(manifest_text, manifest, out_error, ManifestVersion::Optional)) {
+        return false;
+    }
+    return package::detail::checkToolchainProvenance(manifest.toolchain(), out_error);
+}
+
+} // namespace
+
 std::optional<std::string> readResourcePackageEntry(std::string_view packageName, std::string_view relPath) {
     // stdlib-исходники (dsl/src, iterator/src, async, builtin/string) читаются на
-    // КАЖДОЙ компиляции: пофайловое чтение из архива (tar+gzip подпроцесс на файл)
-    // было основным источником ~1.4 с на цикл --run/-o. Из распакованного кэша — это
-    // обычное чтение файла. Прочие пакеты и отсутствующие в кэше записи — через архив.
+    // КАЖДОЙ компиляции: пофайловое чтение из архива (tar+gzip подпроцесс на файл) дорого;
+    // из распакованного кэша — обычное чтение файла. Прочие пакеты и отсутствующие в кэше
+    // записи — через архив.
     if (packageName == "stdlib" && !relPath.empty() && relPath.front() != '/') {
         const std::optional<fs::path> entry = stdlibCacheEntry();
         if (entry) {
@@ -266,6 +288,10 @@ std::optional<std::string> readResourcePackageEntry(std::string_view packageName
     }
     const std::optional<fs::path> archive = locateResourcePackage(packageName);
     if (!archive) {
+        return std::nullopt;
+    }
+    std::string provenance_error;
+    if (!verifyResourceArchiveProvenance(*archive, provenance_error)) {
         return std::nullopt;
     }
     std::string content;

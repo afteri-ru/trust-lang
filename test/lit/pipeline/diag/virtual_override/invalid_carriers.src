@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `@[virtual]`/`@[override]` — только методы :Class; прочие носители диагностируются.
+
+@[virtual]
+freeVirtual(): Void := { };
+
+@[override]
+freeOverride(): Void := { };
+
+@[virtual]
+globalValue: Int32 := 0;
+
+@[override]
+TypeCarrier ::= :Class{ };
+
+# CHECK: error: attribute '@[virtual]' applies only to a method of a Class type
+# CHECK: error: attribute '@[override]' applies only to a method of a Class type
+# CHECK: error: attribute '@[virtual]' applies only to a method of a Class type
+# CHECK: error: attribute '@[override]' does not apply to a type declaration

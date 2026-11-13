@@ -2,7 +2,7 @@
 
 > scope: include/verify (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
@@ -15,8 +15,8 @@
 - `verify/verify.hpp` — режим гейта `--verify=all` (`verifyModeFromOptions`), `verify/model/diag.hpp` —
   список флагов (владелец флага — `verify`).
 
-Детали реализации — internal-подкаталог `verify/model/` (обязательства, `ProofReport`, флаги);
-`proof_backend.hpp`, `certificate.hpp`, `verify.hpp` — публичный API корня.
+Детали модели — `obligation.hpp`/`diag.hpp` в `verify/model/`; `proof_backend.hpp`, `certificate.hpp`,
+`verify.hpp` — публичный API корня.
 
 ## Facts and invariants
 
@@ -27,6 +27,10 @@
   обязательство (несовпадение размеров — EXPECT, не «всё доказано»).
 - **⚠ Сертификат байт-стабилен:** порядок ключей и записей фиксирован входом; сортировок по
   нестабильным контейнерам нет, внешних JSON-зависимостей нет (собственный writer + экранирование).
+- **⚠ `site` сертификата — ПУТЬ исходника, а не run-внутренний `FileIdx`:** путь даёт порт
+  `SiteNameResolver` (реализация — карта исходников прогона), поэтому артефакт не зависит от порядка
+  загрузки модулей (R3/R42) и читается адресатом вне прогона. Пустой путь для валидного диапазона —
+  ICE; `<unknown>` печатается только для синтетических (invalid) локаций.
 - **Зависимости:** `diag`, `location`; НЕ `pipeline`/`semantic`/`solver` — решатель подключается
   реализацией `ProofBackend`.
 

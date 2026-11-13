@@ -12,6 +12,7 @@
 #include "types/registry/type_store.hpp"
 #include "types/subst/template_subst.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type_subtype.hpp"
 #include "types/type_read.hpp"
 #include "utils/error.hpp"
 
@@ -128,14 +129,16 @@ TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeI
     return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, templateFuncType);
 }
 
-TypeId StructuralInterner::getOrCreateTemplateParamType(std::string_view name, TypeId owner, uint32_t depth, uint32_t index) {
+TypeId StructuralInterner::getOrCreateTemplateParamType(std::string_view name, TypeId owner, uint32_t depth, uint32_t index, TypeId bound) {
     // Структурная идентичность параметра: якорный child - встроенный TemplateParam (имя в
     // записи TypeKeyChild::name для generic-параметров, интернируемых по имени) + owner/позиция
     // в StructuralTag::TemplateParamTag.
     // `owner` различает одинаковые имена у РАЗНЫХ шаблонов (A<T> != B<T>); depth/index - C++-модель
     // TemplateTypeParmDecl. Data=1 отличает идентификатор от абстрактного :TemplateParam (Data=0).
+    // `bound` (ограничение `T:Bound`) входит в тег идентичности, поэтому `<T:Integer>` != `<T>`.
+    EXPECT((bound == INVALID_TYPE_ID || isUnqualifiedType(bound)) && "getOrCreateTemplateParamType: bound must not carry type-state flags");
     TypeKind kind = makeTypeKind(Group::kTemplateParam, 1);
-    TemplateParamTypeData data{std::string(name), owner, depth, index};
+    TemplateParamTypeData data{std::string(name), owner, depth, index, bound};
     return getOrCreateStructuralType("", kind, {TypeKeyChild{m_read.getType(type_category::TemplateParam), std::string(name)}}, std::move(data));
 }
 
@@ -147,6 +150,121 @@ TypeId StructuralInterner::getOrCreatePackExpansionType(TypeId pattern) {
     const TypeKind kind = makeTypeKind(Group::kPackExpansion, 1);
     const TypeId structuralPattern = getUnqualifiedType(pattern);
     return getOrCreateStructuralType("", kind, {TypeKeyChild{structuralPattern}}, PackExpansionTypeData{structuralPattern});
+}
+
+TypeId StructuralInterner::getOrCreateTypeSetType(std::string_view name, const std::vector<TypeSetBranchData>& branches) {
+    EXPECT(!branches.empty() && "getOrCreateTypeSetType: a type set must have at least one branch");
+    for (const TypeSetBranchData& branch : branches) {
+        EXPECT(branch.root != INVALID_TYPE_ID && "getOrCreateTypeSetType: branch start must be resolved to a type");
+        EXPECT(isUnqualifiedType(branch.root) && "getOrCreateTypeSetType: branch start must not carry type-state flags");
+        if (isStructuralRelation(branch.relation)) {
+            // Структурная ветка: образец — запись-КЛАСС (методы как требования) ЛИБО литеральный
+            // образец-ТРЕБОВАНИЕ (`RequirementTypeData`, поля/методы в identity).
+            const TypeId root = m_read.store().desugaredTypeId(branch.root);
+            const bool isRequirement = m_read.store().getTypeDataAs<RequirementTypeData>(root) != nullptr;
+            EXPECT((isRequirement || m_read.store().isRecordType(root)) &&
+                   "getOrCreateTypeSetType: structural bound pattern must be a record type or a member requirement");
+        }
+        for (const TypeId excluded : branch.excluded) {
+            EXPECT(excluded != INVALID_TYPE_ID && "getOrCreateTypeSetType: excluded type must be resolved");
+            EXPECT(isUnqualifiedType(excluded) && "getOrCreateTypeSetType: excluded type must not carry type-state flags");
+            // Исключение — СТРОГО уже головного типа ветки (равный тип исключил бы всю ветку).
+            EXPECT(excluded != branch.root && "getOrCreateTypeSetType: a branch head cannot be excluded from itself");
+            if (branch.relation == BoundRelation::kNominal) {
+                EXPECT(isSubtypeOf(m_read, excluded, branch.root) && "getOrCreateTypeSetType: an exclusion must be narrower than its branch head");
+            }
+            // Структурная ветка сужается исключением по ПОДТИПУ кандидата, а не по образцу:
+            // «структурно подходит, но не :Excluded» — поэтому «уже образца» не требуется.
+        }
+    }
+    // НОМИНАЛЬНЫЕ головные типы обязаны быть НЕСРАВНИМЫ (из разных цепочек): только тогда конкретный тип
+    // попадает не более чем в одну цепочку набора — выбор при развороте/диспетчеризации однозначен.
+    // Структурная ветка цепочки не образует, поэтому в проверке не участвует.
+    for (std::size_t i = 0; i < branches.size(); ++i) {
+        for (std::size_t j = i + 1; j < branches.size(); ++j) {
+            const bool bothNominal = branches[i].relation == BoundRelation::kNominal && branches[j].relation == BoundRelation::kNominal;
+            EXPECT(!(bothNominal && branches[i].root == branches[j].root) && "getOrCreateTypeSetType: duplicate branch head");
+            EXPECT(!(bothNominal && isSubtypeOf(m_read, branches[i].root, branches[j].root)) &&
+                   "getOrCreateTypeSetType: branch heads must be incomparable (from different type chains)");
+            EXPECT(!(bothNominal && isSubtypeOf(m_read, branches[j].root, branches[i].root)) &&
+                   "getOrCreateTypeSetType: branch heads must be incomparable (from different type chains)");
+        }
+    }
+    // Идентичность набора задаётся СОСТАВОМ, а не порядком записи: ветки упорядочиваются по
+    // каноническому identity-коду головного типа и ОТНОШЕНИЮ, исключения внутри ветки — по коду
+    // (дубли схлопываются). Поэтому `:Int8 + :Int16` и `:Int16 + :Int8` — ОДИН тип.
+    const auto codeOf = [&](TypeId type) { return m_read.identity().canonicalCode(type); };
+    std::vector<TypeSetBranchData> canonical = branches;
+    for (TypeSetBranchData& branch : canonical) {
+        std::sort(branch.excluded.begin(), branch.excluded.end(), [&](TypeId a, TypeId b) { return codeOf(a) < codeOf(b); });
+        branch.excluded.erase(std::unique(branch.excluded.begin(), branch.excluded.end()), branch.excluded.end());
+    }
+    std::sort(canonical.begin(), canonical.end(), [&](const TypeSetBranchData& a, const TypeSetBranchData& b) {
+        // Ключ сортировки — (код головного типа, отношение): коды материализуются в строку,
+        // иначе view на временную строку висел бы после выражения.
+        const std::string codeA{codeOf(a.root)};
+        const std::string codeB{codeOf(b.root)};
+        if (codeA != codeB) {
+            return codeA < codeB;
+        }
+        return static_cast<uint8_t>(a.relation) < static_cast<uint8_t>(b.relation);
+    });
+    std::vector<TypeKeyChild> children;
+    for (const TypeSetBranchData& branch : canonical) {
+        children.push_back(TypeKeyChild{branch.root});
+        for (const TypeId excluded : branch.excluded) {
+            children.push_back(TypeKeyChild{excluded});
+        }
+    }
+    // Своя группа (Group::kTypeSets), Data=1 - конкретный набор (Data=0 зарезервирован за группой).
+    const TypeKind kind = makeTypeKind(Group::kTypeSets, 1);
+    return getOrCreateStructuralType(name, kind, std::move(children), TypeSetTypeData{std::move(canonical)});
+}
+
+TypeId StructuralInterner::getOrCreateRequirementType(std::vector<MemberRequirementTag> members) {
+    EXPECT(!members.empty() && "getOrCreateRequirementType: a requirement must declare at least one member");
+    for (const MemberRequirementTag& member : members) {
+        EXPECT(!member.name.empty() && "getOrCreateRequirementType: a member requirement must have a name");
+        if (member.kind == MemberRequirementKind::kMethod) {
+            // Метод обязан нести сигнатуру: требование «метод с именем» без формы не имеет смысла.
+            EXPECT(member.type != INVALID_TYPE_ID && "getOrCreateRequirementType: a method requirement must carry a signature");
+            EXPECT(m_read.store().getTypeDataAs<FunctionTypeData>(m_read.store().desugaredTypeId(member.type)) != nullptr &&
+                   "getOrCreateRequirementType: a method requirement signature must be a function type");
+        }
+        if (member.type != INVALID_TYPE_ID) {
+            EXPECT(isUnqualifiedType(member.type) && "getOrCreateRequirementType: member type must not carry type-state flags");
+        }
+    }
+    // Один вид+имя+флаги (cv/static) — одно требование (дубль был бы неоднозначен: какое из описаний проверять).
+    for (std::size_t i = 0; i < members.size(); ++i) {
+        for (std::size_t j = i + 1; j < members.size(); ++j) {
+            EXPECT(!(members[i].kind == members[j].kind && members[i].name == members[j].name && members[i].isConst == members[j].isConst &&
+                     members[i].isStatic == members[j].isStatic) &&
+                   "getOrCreateRequirementType: duplicate member requirement");
+        }
+    }
+    // Канонический порядок (вид, имя, код типа): порядок записи образца в identity не входит.
+    const auto codeOf = [&](const MemberRequirementTag& m) {
+        return m.type == INVALID_TYPE_ID ? std::string{} : std::string{m_read.identity().canonicalCode(m.type)};
+    };
+    std::sort(members.begin(), members.end(), [&](const MemberRequirementTag& a, const MemberRequirementTag& b) {
+        if (a.kind != b.kind) {
+            return static_cast<uint8_t>(a.kind) < static_cast<uint8_t>(b.kind);
+        }
+        if (a.name != b.name) {
+            return a.name < b.name;
+        }
+        if (a.isConst != b.isConst) {
+            return a.isConst < b.isConst;
+        }
+        if (a.isStatic != b.isStatic) {
+            return a.isStatic < b.isStatic;
+        }
+        return codeOf(a) < codeOf(b);
+    });
+    // Нет типовых детей: требования содержат TypeId в теге идентичности (не подставляются).
+    const TypeKind kind = makeTypeKind(Group::kRequirements, 1);
+    return getOrCreateStructuralType("", kind, {}, RequirementTypeData{RequirementShapeTag{std::move(members)}});
 }
 
 TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, std::vector<TypeId> args) {

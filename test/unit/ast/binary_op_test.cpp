@@ -27,7 +27,6 @@ TEST(BinaryOpTest, PreviouslyUncoveredGlyphsHaveOpcodes) {
     EXPECT_EQ(parseBinaryOp("["), BinaryOp::Index);
     EXPECT_EQ(parseBinaryOp("=="), BinaryOp::Eq);
     EXPECT_EQ(parseBinaryOp("==="), BinaryOp::EqExact);
-    EXPECT_EQ(parseBinaryOp("=/="), BinaryOp::NeNoCast);
     EXPECT_EQ(parseBinaryOp("<"), BinaryOp::Lt);
     EXPECT_EQ(parseBinaryOp(">="), BinaryOp::Ge);
     EXPECT_EQ(parseBinaryOp(".&."), BinaryOp::BitAnd);
@@ -36,30 +35,30 @@ TEST(BinaryOpTest, PreviouslyUncoveredGlyphsHaveOpcodes) {
 }
 
 TEST(BinaryOpTest, UnknownGlyphIsNone) {
-    EXPECT_EQ(parseBinaryOp("??"), BinaryOp::None);
+    EXPECT_EQ(parseBinaryOp("%%"), BinaryOp::None);
     EXPECT_TRUE(binaryOpSpelling(BinaryOp::None).empty());
 }
 
 TEST(BinaryOpTest, TermBackedBinaryRequiresKnownGlyph) {
-    const TermPtr op = Term::Create(TermID::OP_MATH, std::string("??"));
+    const TermPtr op = Term::Create(TermID::OP_MATH, std::string("%%"));
     EXPECT_THROW(Binary(ParserToken::Kind::MathOp, op), std::runtime_error);
 }
 
 TEST(MatchOpTest, TermBackedMatchRequiresKnownOperator) {
-    const TermPtr term = Term::Create(TermID::MATCHING, std::string("??"));
+    const TermPtr term = Term::Create(TermID::MATCHING, std::string("%%"));
     EXPECT_THROW(MatchStmt(ParserToken::Kind::MatchingStmt, term), std::runtime_error);
 }
 
 TEST(MatchOpTest, ClassifiesSpellings) {
-    EXPECT_EQ(matchOpFromSpelling("==>"), MatchOp::Value);
-    EXPECT_EQ(matchOpFromSpelling("===>"), MatchOp::ValueExact);
-    EXPECT_EQ(matchOpFromSpelling("~>"), MatchOp::TypeIsA);
-    EXPECT_EQ(matchOpFromSpelling("~~>"), MatchOp::TypeDuck);
-    EXPECT_EQ(matchOpFromSpelling("~~~>"), MatchOp::TypeStrict);
+    EXPECT_EQ(matchOpFromSpelling("=="), MatchOp::Value);
+    EXPECT_EQ(matchOpFromSpelling("==="), MatchOp::ValueExact);
+    EXPECT_EQ(matchOpFromSpelling("~"), MatchOp::TypeIsA);
+    EXPECT_EQ(matchOpFromSpelling("~~"), MatchOp::TypeDuck);
+    EXPECT_EQ(matchOpFromSpelling("~~~"), MatchOp::TypeStrict);
 
     // Терм-backed match всегда несёт известный оператор: неизвестный/пустой - внутренняя ошибка.
     EXPECT_THROW((void)matchOpFromSpelling(""), std::runtime_error);
-    EXPECT_THROW((void)matchOpFromSpelling("??"), std::runtime_error);
+    EXPECT_THROW((void)matchOpFromSpelling("%%"), std::runtime_error);
 
     EXPECT_FALSE(isTypeMatchOp(MatchOp::ValueDefault));
     EXPECT_FALSE(isTypeMatchOp(MatchOp::Value));
@@ -71,11 +70,20 @@ TEST(MatchOpTest, ClassifiesSpellings) {
 
 TEST(MatchOpTest, SpellingsRoundTrip) {
     EXPECT_EQ(matchOpSpelling(MatchOp::ValueDefault), "==");
-    EXPECT_EQ(matchOpSpelling(MatchOp::Value), "==>");
-    EXPECT_EQ(matchOpSpelling(MatchOp::ValueExact), "===>");
-    EXPECT_EQ(matchOpSpelling(MatchOp::TypeIsA), "~>");
-    EXPECT_EQ(matchOpSpelling(MatchOp::TypeDuck), "~~>");
-    EXPECT_EQ(matchOpSpelling(MatchOp::TypeStrict), "~~~>");
+    EXPECT_EQ(matchOpSpelling(MatchOp::Value), "==");
+    EXPECT_EQ(matchOpSpelling(MatchOp::ValueExact), "===");
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeIsA), "~");
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeDuck), "~~");
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeStrict), "~~~");
+}
+
+TEST(MatchOpTest, GlyphsMatchExpressionSpellings) {
+    // Унификация: match и выражения используют ОДНИ написания — одна семья «предмет × сила».
+    EXPECT_EQ(matchOpSpelling(MatchOp::Value), binaryOpSpelling(BinaryOp::Eq));
+    EXPECT_EQ(matchOpSpelling(MatchOp::ValueExact), binaryOpSpelling(BinaryOp::EqExact));
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeIsA), binaryOpSpelling(BinaryOp::TypeInherits));
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeDuck), binaryOpSpelling(BinaryOp::TypeFields));
+    EXPECT_EQ(matchOpSpelling(MatchOp::TypeStrict), binaryOpSpelling(BinaryOp::TypeFieldsStrict));
 }
 
 TEST(MatchOpTest, InvalidSpellingFaults) {

@@ -6,7 +6,7 @@ namespace {
 
 /// `x := 0; x += 3;` — контролируемая арифметика (`Binary::m_overflowCheck` ставит семантика).
 std::vector<AstNodePtr> compoundAddAst(Context& ctx) {
-    MapperFile input_file = ctx.source().add_source("test.src", "x := 0; x += 3;", true);
+    MapperFile input_file = ctx.source().addSource("test.src", "x := 0; x += 3;", true);
     MapperRange range(ctx.source().makeLoc(input_file, 9), ctx.source().makeLoc(input_file, 16));
     auto opTerm = Term::Create(TermID::ASSIGN, "+=", range, parser::token_type::END);
     auto b = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
@@ -36,14 +36,14 @@ TEST_F(TranspilerTest, ModesAreResolvedData_NotLiveOptions) {
     EXPECT_TRUE(resolved.comments);
     EXPECT_TRUE(resolved.backtrace);
     // Опция выключается ПОСЛЕ разрешения режимов: кодоген обязан остаться с прежним значением.
-    m_ctx.opts().set_enabled(transpiler::FlagKind::OverflowCheck, false);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::OverflowCheck, false);
 
-    MapperFile out_idx = m_ctx.source().add_output("test_modes_checked.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_modes_checked.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
     CppTranspiler gen(codegenServices(m_ctx), resolved);
     gen.generateToFile(hirOf(seq), out_idx);
 
-    const std::string text = m_ctx.source().output_result(out_idx);
+    const std::string text = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(text.find("__builtin_add_overflow") != std::string::npos) << "result: " << text;
 }
 
@@ -53,16 +53,16 @@ TEST_F(TranspilerTest, ModesFollowOptionsAtResolution) {
     SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    m_ctx.opts().set_enabled(transpiler::FlagKind::OverflowCheck, false);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::OverflowCheck, false);
     const analysis::BehavioralModes resolved = codegenModes({}, m_ctx.opts());
     EXPECT_FALSE(resolved.overflowCheck);
 
-    MapperFile out_idx = m_ctx.source().add_output("test_modes_plain.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_modes_plain.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
     CppTranspiler gen(codegenServices(m_ctx), resolved);
     gen.generateToFile(hirOf(seq), out_idx);
 
-    const std::string text = m_ctx.source().output_result(out_idx);
+    const std::string text = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(text.find("__builtin_add_overflow") == std::string::npos) << "result: " << text;
 }
 

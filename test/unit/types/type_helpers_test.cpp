@@ -9,6 +9,7 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "semantic/literal_type_name.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "ast/ast_nodes.hpp"
@@ -142,6 +143,9 @@ TEST_F(TypeHelpersFixture, DictTypeRegistered) {
     TypeId dictionary = reg.read().getType("Dictionary");
     EXPECT_NE(dict, INVALID_TYPE_ID);
     EXPECT_EQ(reg.read().store().desugaredTypeId(dictionary), dict);
+    // Канонический аксессор группы: алиас и его цель дают одну группу (R2).
+    EXPECT_EQ(reg.read().groupOf(dictionary), Group::kDicts);
+    EXPECT_EQ(reg.read().groupOf(dictionary), reg.read().groupOf(dict));
     // C++-имя и заголовок появляются только ПОСЛЕ реализации (stdlib/builtin/dict.src).
     EXPECT_FALSE(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(dict).has_value());
     ASSERT_EQ(test::defineBuiltinImplChecked(reg.read(), m_target, "Dict", "trust::Dict", {"@stdlib/builtin/dict.hpp"}, {}), dict);
@@ -152,7 +156,40 @@ TEST_F(TypeHelpersFixture, DictTypeRegistered) {
     // Группа kDicts - конкретная (Data≠0), категория Containers.
     EXPECT_EQ(typeGroupOf(dict), Group::kDicts);
     EXPECT_TRUE(typeDataOf(dict) != 0);
-    EXPECT_TRUE(belongsToCategory(typeGroupOf(dict), Category::kContainers));
+    EXPECT_TRUE(belongsToCategory(typeGroupOf(dict), ValueCategory::kContainers));
+}
+
+TEST(TypeHelperTest, GroupClassificationPredicates) {
+    // Числовая категория (ValueCategory::kArithmetics) — включая Bool/BFloat/Complex/ArbitraryPrecision.
+    EXPECT_TRUE(isNumericGroup(Group::kIntegers));
+    EXPECT_TRUE(isNumericGroup(Group::kLogical));
+    EXPECT_TRUE(isNumericGroup(Group::kBFloat));
+    EXPECT_TRUE(isNumericGroup(Group::kComplex));
+    EXPECT_TRUE(isNumericGroup(Group::kArbitraryPrecision));
+    EXPECT_FALSE(isNumericGroup(Group::kStrChar));
+    EXPECT_FALSE(isNumericGroup(Group::kAny));
+
+    // Сравнимые скаляры — числовая категория и строки.
+    EXPECT_TRUE(isComparableScalarGroup(Group::kStrChar));
+    EXPECT_TRUE(isComparableScalarGroup(Group::kStrWide));
+    EXPECT_FALSE(isComparableScalarGroup(Group::kStructured));
+
+    // C++-integral (целые и Bool).
+    EXPECT_TRUE(isIntegralGroup(Group::kIntegers));
+    EXPECT_TRUE(isIntegralGroup(Group::kUnsigned));
+    EXPECT_TRUE(isIntegralGroup(Group::kLogical));
+    EXPECT_FALSE(isIntegralGroup(Group::kNumbers));
+
+    // Арифметика + произвольная точность, арифметика + Bool.
+    EXPECT_TRUE(isArithmeticOrBigGroup(Group::kArbitraryPrecision));
+    EXPECT_FALSE(isArithmeticOrBigGroup(Group::kLogical));
+    EXPECT_TRUE(isArithmeticOrLogicalGroup(Group::kLogical));
+    EXPECT_FALSE(isArithmeticOrLogicalGroup(Group::kStrChar));
+
+    // Плавающая точка.
+    EXPECT_TRUE(isFloatingGroup(Group::kNumbers));
+    EXPECT_TRUE(isFloatingGroup(Group::kBFloat));
+    EXPECT_FALSE(isFloatingGroup(Group::kIntegers));
 }
 
 TEST(TypeHelperTest, ParseIntegerLiteralUnified) {
@@ -286,7 +323,7 @@ TEST_F(TypeHelpersFixture, BigIntegerTypeRegistered) {
     EXPECT_EQ(*cpp, "trust::BigInteger");
     EXPECT_EQ(test::cppFactsViewOf(m_ctx).preprocIncludeOf(bi), "@stdlib/builtin/big_integer.hpp");
     // Категория Arithmetics (как у Rational).
-    EXPECT_TRUE(belongsToCategory(typeGroupOf(bi), Category::kArithmetics));
+    EXPECT_TRUE(belongsToCategory(typeGroupOf(bi), ValueCategory::kArithmetics));
 }
 
 // -- Строгая типизация арифметики BigInteger/Rational (не std::any) --
@@ -357,6 +394,30 @@ TEST(TypeHelperTest, QualTypeKeepsIdentitySeparateFromState) {
     const QualType other = QualType::fromTypeId(int8);
     EXPECT_EQ(state.getTypeId(), other.getTypeId()); // identity совпадает
     EXPECT_NE(state.raw(), other.raw());             // state различается
+}
+
+TEST(TypeHelperTest, LiteralTypeNameOfText) {
+    const auto name = [](const char* text) { return literalTypeNameOfText(std::string_view(text)); };
+    EXPECT_EQ(name("\"abc\""), trust::type::StrChar);
+    EXPECT_EQ(name("'abc'"), trust::type::StrWide); // одинарные кавычки — широкая строка
+    EXPECT_EQ(name("1\\2"), trust::type::Rational);
+    EXPECT_EQ(name("-1.5"), trust::type::Float64);
+    EXPECT_EQ(name("42"), trust::type::Int64);
+    EXPECT_EQ(name("-7"), trust::type::Int64);
+    EXPECT_EQ(name("true"), trust::type::Bool);
+    EXPECT_EQ(name("no"), trust::type::Bool);
+    EXPECT_FALSE(name("").has_value());
+    EXPECT_FALSE(name("name").has_value());
+    EXPECT_FALSE(name("-").has_value());
+}
+
+TEST_F(TypeHelpersFixture, LiteralTypeNameOfTextMatchesLiteralType) {
+    TypeSystem& reg = *m_types;
+    const auto nameOf = [&](TypeId id) { return reg.read().printer().typeNameOf(id); };
+    EXPECT_EQ(literalTypeNameOfText("\"x\"").value(), nameOf(literalType(Literal(ParserToken::Kind::StrChar, "\"x\""), reg.read())));
+    EXPECT_EQ(literalTypeNameOfText("'x'").value(), nameOf(literalType(Literal(ParserToken::Kind::StrWide, "'x'"), reg.read())));
+    EXPECT_EQ(literalTypeNameOfText("1\\2").value(), nameOf(literalType(Literal(ParserToken::Kind::RationalLiteral, "1\\2"), reg.read())));
+    EXPECT_EQ(literalTypeNameOfText("1.5").value(), nameOf(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg.read())));
 }
 
 } // namespace

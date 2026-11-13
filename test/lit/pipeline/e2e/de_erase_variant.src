@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# T2 (`std::variant`): замкнутый набор из ДВУХ несравнимых типов у НЕ-горячей функции.
+# Параметр не наблюдается телом, набор замкнут — де-эрэйз даёт закрытый вариант, а не `Any` и не
+# набор перегрузок (специализация — только горячий путь).
+\std();
+
+pick(x):Int32 := { @return 7; };
+
+@main():Int32 := {
+   @print("{} {}\n", pick(:Int8(1)), pick(:Float64(1.5)));
+   @return 0;
+};
+# GEN: int32_t pick(
+# GEN: std::variant<
+# CHECK: 7 7

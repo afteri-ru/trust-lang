@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# R2: атрибуты объявления. Для record/class-типа атрибуты владеет дочерний узел объявления
+# (не обёртка TypeDecl) — рефлектор читает фактического владельца.
+\std();
+@[borrowed@]
+Widget ::= :Class{
+  id:Int32 := _;
+};
+at := __attributes__(:Widget);
+ha := __hasattribute__(:Widget, "borrowed");
+ba := __attribute__(:Widget, "borrowed");
+@[export("c_f")@]
+f():Int32 := { @return 1; };
+fa := __attributes__(f);
+fb := __attribute__(f, "export");
+# CHECK: std::vector<trust::StrChar> at = std::vector<trust::StrChar>{"borrowed"};
+# CHECK: bool ha = 1;
+# CHECK: std::vector<trust::StrChar> ba = std::vector<trust::StrChar>{};
+# CHECK: std::vector<trust::StrChar> fa = std::vector<trust::StrChar>{"export"};
+# CHECK: std::vector<trust::StrChar> fb = std::vector<trust::StrChar>{"c_f"};

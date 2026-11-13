@@ -8,10 +8,12 @@
 //   * `declaredCppName` — имя из фактов по каноническому ключу (без fallback'ов);
 //   * `effective` — факты типа, иначе абстрактного нативного шаблона (`templateOf`), иначе
 //     абстрактного builtin-типа структурного контейнера (`Array<T>`→`:Array` и т.п.);
-//   * `preprocIncludesOf`/`linkLibsOf` — из `effective` (плюс языковой спец-случай `std::function`).
+//   * `preprocIncludesOf`/`linkLibsOf` — из `effective`; include значения-функции — целевой факт
+//     контракта (`TargetContract::functionValueIncludes()`), не литерал кодогена (R37).
 // Читает `types` только через публичный `type_read.hpp` (без прямого include internal-подкаталогов).
 
 #include "target/type_cpp_facts.hpp"
+#include "target/target.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 
@@ -29,8 +31,9 @@ class TypeCppFactsView {
 
     /// C++-имя из фактов по каноническому ключу (пусто — рендерер решает номинально/структурно).
     [[nodiscard]] std::string_view declaredCppName(TypeId id) const noexcept;
-    /// C++-имя нативного шаблона (по владельцу `templateOf`), пусто — не нативный шаблон.
-    [[nodiscard]] std::string_view nativeTemplateCppName(TypeId id) const noexcept;
+    /// C++-имя нативного шаблона (по владельцу `templateOf`). Требует альтернативу
+    /// `NativeTemplateTypeData`: иной `TypeData` — ICE (неверное имя молча попало бы в артефакт).
+    [[nodiscard]] std::string_view nativeTemplateCppName(TypeId id) const;
     /// Эффективные факты: тип → абстрактный нативный шаблон → абстрактный builtin-контейнер.
     [[nodiscard]] const CppTypeFacts* effective(TypeId id) const noexcept;
     /// Заголовки include типа (из `effective`; спец-случай `std::function` для сигнатур).

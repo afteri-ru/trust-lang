@@ -16,7 +16,8 @@ TEST_F(TrustLspTest, HandleInitialize_ReturnsCodeActionCapability) {
     EXPECT_TRUE(hasQuickfix) << "codeActionKinds must include quickfix\n" << resp.dump();
 }
 
-// Клиент передаёт обратно опубликованные диагностики (включая кастомное поле "fixits").
+// Клиент передаёт обратно опубликованные диагностики; fixits живут ТОЛЬКО в стандартном
+// `data.fixits` (единственный адрес публикатора, см. publishDiagnostics).
 // Для диагностики с fixit сервер должен вернуть CodeAction kind=quickfix с WorkspaceEdit.
 TEST_F(TrustLspTest, HandleCodeAction_QuickfixFromFixits) {
     std::string uri = "file://" + testSrcFile;
@@ -25,7 +26,7 @@ TEST_F(TrustLspTest, HandleCodeAction_QuickfixFromFixits) {
                       {"severity", 1},
                       {"source", "trust-lsp"},
                       {"message", "use int32_t"},
-                      {"fixits", json::array({json{{"range", fixitRange}, {"replacement", "int32_t"}}})}};
+                      {"data", {{"fixits", json::array({json{{"range", fixitRange}, {"replacement", "int32_t"}}})}}}};
 
     json req = {{"jsonrpc", "2.0"},
                 {"id", 200},

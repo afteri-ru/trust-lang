@@ -1,8 +1,16 @@
 # RUN: %trust -q -Wunhandled-attr=error --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# @[coroutine] зарегистрирован как встроенный атрибут: не даёт -Wunknown-attributes,
-# а наличие analyzer-флага не даёт -Wunhandled-attr. Оба запрета проверяются тем, что
-# -Wunhandled-attr=error и default-error -Wunknown-attributes делают запуск неуспешным.
-@[coroutine@] f():Int32 := { 42 };
+# @[coroutine] и @[awaitable] зарегистрированы как встроенные атрибуты: не дают
+# -Wunknown-attributes, а наличие analyzer-флага не даёт -Wunhandled-attr. Оба запрета
+# проверяются тем, что -Wunhandled-attr=error и default-error -Wunknown-attributes делают
+# запуск неуспешным.
+@[include("@stdlib/async/task.hpp")@]
+@[coroutine@]
+<T> LocalTask ::= %trust::Task<T> { };
+
+@[awaitable@]
+<T> LocalAwaitable ::= %trust::LocalAwaiter<T> { };
+
+@[coroutine@] f():LocalTask<Int32> := { 42 };
 @main():Int32 := { 0 };
-# CHECK: f{{_[A-Za-z0-9_]+}}(
+# CHECK: f(

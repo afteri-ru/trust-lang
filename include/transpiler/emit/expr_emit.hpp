@@ -57,6 +57,7 @@ class ExprEmitter {
     void visit_EmbedExpr(const RawText& n);
     void visit_Document(const RawText& n);
     void visit_Ident(const IdentName& n);
+    void visit_AwaitExpr(const AwaitExpr& n);
     void visit_TypeName(const IdentType& n);
     void visit_CallExpr(const CallExpr& n);
     void emitFormatCall(const CallExpr& n);
@@ -83,6 +84,8 @@ class ExprEmitter {
     /// Значения аргументов вызова через ", " (без открывающей/закрывающей скобок).
     /// Единая точка для обычных вызовов и конструкторов (native/record template).
     void emitCallArgValues(const CallExpr& call);
+    /// Вызов `callee(args)` с опциональной защитой стека: `(guard(), callee(args))`.
+    void emitGuardedCall(const std::optional<std::string>& guard, std::string_view callee, const CallExpr& n);
     /// Значения-элементы контейнера через ", " (пустые пропускаются).
     void emitCommaSeparatedExprs(const std::vector<const AstNodeBase*>& values);
     void emitIntrinsic(IntrinsicId id, const CallExpr& call);
@@ -94,6 +97,9 @@ class ExprEmitter {
     /// Печатает аргументы вызова с приведениями, материализованными СЕМАНТИКОЙ
     /// (`CallExpr::argCasts`); сигнатура здесь не читается.
     void emitCastCallArgs(const CallExpr& call);
+    /// Аргументы вызова с приведениями по `argCasts` (если семантика их материализовала для всех
+    /// аргументов), иначе — простые значения.
+    void emitCallArgsWithCasts(const CallExpr& call);
 
   private:
     /// True, если для этого бинарного узла активна детекция целочисленного переполнения:
@@ -108,7 +114,7 @@ class ExprEmitter {
     /// Эмитит проверяемую арифметику (+,-,*,+=,-=,*=) с детекцией переполнения через
     /// встроенный __builtin_*_overflow: value-позиция (+,-,*) - лямбда-IIFE с локальной
     /// T __r; составное присваивание (приёмник-адрес = lhs) - __builtin_*_overflow(lhs,rhs,&lhs)
-    /// ? throw : lhs (без лямбды/временных). На переполнение - throw trust::IntMinus.
+    /// ? throw : lhs (без лямбды/временных). На переполнение - throw trust::OutcomeMinus.
     void emitCheckedArith(const Binary& binary_node);
 
     /// Защищённое целочисленное деление (`//` / `//=`): проверки деления на ноль и INT64_MIN/-1.
@@ -121,10 +127,11 @@ class ExprEmitter {
 
     /// Вставка проверки свободного места на стеке ПЕРЕД вызовом функции, помеченной атрибутом
     /// @[stack_check@] (режим --stack-check != off). Возвращает C++-вызов
-    /// проверки (напр. "trust::stack_check::check_stack_limit()") либо пустую строку (нет защиты).
+    /// проверки (напр. "trust::stack_check::check_stack_limit()"); `std::nullopt` — функция не
+    /// защищена либо режим off (пустая строка сентинелом отсутствия не является, R9).
     /// Вызов оборачивается в comma-выражение `(check(), call)` в visit_CallExpr. Резолвит callee
     /// по накопленному при эмиссии реестру объявлений (`CppEmitContext::m_declFacts.stackCheck`).
-    std::string stackCheckExpr(const CallExpr& n);
+    std::optional<std::string> stackCheckExpr(const CallExpr& n);
 
     /// Обработка ОТДЕЛЬНЫХ функций контроля стека (`%stack_check`, `%stack_check_limit`, `%set_reserve`,
     /// `%set_reserve_functions`) - явных вызовов в коде (в отличие от атрибутов, которые вставляются

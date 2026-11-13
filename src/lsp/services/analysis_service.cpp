@@ -8,8 +8,8 @@
 #include "pipeline/pipeline.hpp"
 #include "driver/cli.hpp"
 #include "driver/analysis_options.hpp"
-#include "transpiler/transpiler.hpp"
 #include "utils/utils.hpp"
+#include "utils/error.hpp"
 
 #include <filesystem>
 #include <fstream>
@@ -49,20 +49,7 @@ void AnalysisService::log(const std::string& msg) const {
     lspLog(opts_, msg);
 }
 
-std::string AnalysisService::transpileSourceFile(const std::string& trustFilePath) {
-    log("transpiling (in-process): " + trustFilePath);
-
-    auto trustCodeOpt = trust::utils::FileIO::read<std::vector<char>>(trustFilePath);
-    if (!trustCodeOpt) {
-        std::string err = "cannot open file: " + trustFilePath;
-        log(err);
-        return err;
-    }
-    std::string trustCodeStr(trustCodeOpt->data(), trustCodeOpt->size());
-    return transpileSource(trustFilePath, trustCodeStr);
-}
-
-std::string AnalysisService::transpileSource(const std::string& trustFilePath, const std::string& trustCodeStr) {
+std::optional<std::string> AnalysisService::transpileSource(const std::string& trustFilePath, const std::string& trustCodeStr) {
     log("transpiling (in-process): " + trustFilePath);
     std::string_view trustCode = trustCodeStr;
 
@@ -96,12 +83,16 @@ std::string AnalysisService::transpileSource(const std::string& trustFilePath, c
         }
     }
 
-    trust::MapperFile trustIdx = ctx->source().add_source(trustFilePath, std::string(trustCode));
-    trust::MapperFile cppIdx = ctx->source().add_output(cpptPath.filename().string());
+    trust::MapperFile trustIdx = ctx->source().addSource(trustFilePath, std::string(trustCode));
+    trust::MapperFile cppIdx = ctx->source().addOutput(cpptPath.filename().string());
 
     if (!shebangOptionError.empty()) {
         ctx->diag().report(trust::Severity::Error, ctx->source().makeLoc(trustIdx, 1), "invalid analysis options in shebang: {}", shebangOptionError);
     }
+
+    // Артефакты прежнего прогона этого документа перестают быть адресуемыми (заголовки модулей,
+    // исчезнувших из новой компиляции, не должны оставаться в обратном маппинге).
+    documents_.clearReverseMappingsFor(trustFilePath);
 
     std::optional<trust::SemanticModel> semantics;
     {
@@ -114,10 +105,17 @@ std::string AnalysisService::transpileSource(const std::string& trustFilePath, c
             ctx->diag().report(trust::Severity::Error, ctx->source().makeLoc(trustIdx, 1), "internal analysis error: {}", e.what());
         }
 
-        // Клиентский TU включает заголовки импортируемых модулей (`#include "<enc>.hpp"`):
+        // Клиентский TU включает заголовки импортируемых модулей (`#include "<enc>.hppt"`):
         // материализуем их рядом с `.cppt`, иначе clangd не найдёт файлы. Диагностики — в Pipeline.
         if (saveToDisk && result.isValid()) {
-            pipeline.generateModuleOutputs(result.mainModuleIndex);
+            const trust::Pipeline::ModuleOutputs outputs = pipeline.generateModuleOutputs(result.mainModuleIndex, *result.semantics);
+            // Заголовок модуля — артефакт карты (R40): регистрируем его для навигации из `<enc>.hppt`
+            // в `.src`. Значение — документ прогона: его `Context` держит карту всей компиляции.
+            if (outputs.ok) {
+                for (const std::filesystem::path& headerPath : outputs.headerPaths) {
+                    documents_.putReverseMapping(std::filesystem::absolute(headerPath).string(), trustFilePath);
+                }
+            }
         }
 
         // Модель семантики — часть результата прогона (строится всегда при шаге Semantic).
@@ -187,26 +185,24 @@ std::string AnalysisService::transpileSource(const std::string& trustFilePath, c
                 log("  === mapping dump for " + trustFilePath + " ===");
                 log("  trustReaderIdx=" + std::to_string(trustReaderIdx.as_index()) + " cppReaderIdx=" + std::to_string(cppReaderIdx.as_index()) +
                     " cppFilePath=" + cppFilePath);
-                for (const auto& [key, entry] : reader->forwardMappings()) {
-                    (void)key;
+                reader->forEachMapping(trust::SourceMapReader::MappingDirection::kForward, [&](const trust::SourceMapReader::RangeMap& entry) {
                     log("    forward: " + trust::lsp::formatRange(*reader, entry.from, trustFilePath) +
                         " [in=" + std::to_string(entry.from.begin.fileIdx().as_index()) + "@" + std::to_string(entry.from.begin.offset()) + "-" +
                         std::to_string(entry.from.end.offset()) + "]  ->  " + trust::lsp::formatRange(*reader, entry.to, cppFilePath) +
                         " [out=" + std::to_string(entry.to.begin.fileIdx().as_index()) + "@" + std::to_string(entry.to.begin.offset()) + "-" +
                         std::to_string(entry.to.end.offset()) + "]");
-                }
-                for (const auto& [key, entry] : reader->backwardMappings()) {
-                    (void)key;
+                });
+                reader->forEachMapping(trust::SourceMapReader::MappingDirection::kBackward, [&](const trust::SourceMapReader::RangeMap& entry) {
                     log("    backward: " + trust::lsp::formatRange(*reader, entry.from, cppFilePath) + "  ->  " +
                         trust::lsp::formatRange(*reader, entry.to, trustFilePath));
-                }
-                for (const auto& nm : reader->nameMappings()) {
+                });
+                reader->forEachNameMapping([&](const trust::SourceMapReader::NameMap& nm) {
                     log("    name(" + nm.fromName + " -> " + nm.toName + "): " + trust::lsp::formatRange(*reader, nm.rangeMap.from, trustFilePath) +
                         " [in=" + std::to_string(nm.rangeMap.from.begin.fileIdx().as_index()) + "@" + std::to_string(nm.rangeMap.from.begin.offset()) + "-" +
                         std::to_string(nm.rangeMap.from.end.offset()) + "]  ->  " + trust::lsp::formatRange(*reader, nm.rangeMap.to, cppFilePath) +
                         " [out=" + std::to_string(nm.rangeMap.to.begin.fileIdx().as_index()) + "@" + std::to_string(nm.rangeMap.to.begin.offset()) + "-" +
                         std::to_string(nm.rangeMap.to.end.offset()) + "]");
-                }
+                });
                 log("  === end mapping dump ===");
             }
         } catch (const std::exception& e) {
@@ -221,14 +217,17 @@ std::string AnalysisService::transpileSource(const std::string& trustFilePath, c
     cs.trustReaderIdx = trustReaderIdx;
     cs.cppReaderIdx = cppReaderIdx;
     cs.model = std::move(semantics);
-    documents_.sourceCache()[trustFilePath] = std::move(cs);
+    documents_.putSource(trustFilePath, std::move(cs));
 
     if (!hasErrors) {
-        documents_.cppToTrustCache()[cppFilePath] = trustFilePath;
+        documents_.putReverseMapping(cppFilePath, trustFilePath);
         log("transpilation completed successfully");
     }
 
-    return errMsg;
+    if (!errMsg.empty()) {
+        return errMsg;
+    }
+    return std::nullopt;
 }
 
 namespace {
@@ -253,6 +252,9 @@ void AnalysisService::publishDiagnostics(const std::string& uri) {
 
     auto it = documents_.sourceCache().find(filePath);
     if (it != documents_.sourceCache().end()) {
+        // Запись кэша всегда несёт прогон (`putSource` — единственная зона записи); отсутствие
+        // прогона на границе чтения — нарушение инварианта владельца, а не «нет диагностик».
+        EXPECT(it->second.sourceMap != nullptr && "cached LSP document must carry a compilation run");
         const auto& diag = it->second.sourceMap->diag();
         const auto* ctx = it->second.sourceMap.get();
         const auto& entries = diag.diagnostics();

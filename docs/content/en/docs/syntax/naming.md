@@ -22,11 +22,17 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 - '**@**' — the *at* prefix is used to indicate the name of a [macro](/en/docs/syntax/macros/),
         which is processed by the preprocessor before the syntax analysis of the program source text begins.
 - '**$**' — the dollar sign at the beginning of an object name denotes a *temporary* name whose lifetime is
-        [limited by the language semantics](/en/docs/safety/memory/#rules).
+        [limited by the language semantics](/en/docs/safety/memory/#rules). The form `$::` is a synonym of
+        the context macro `@::` (full name of the current namespace).
 - '**::**' — the double colon separates [namespaces](/en/docs/syntax/hierarchy/)
         and is a sign of a *static* object whose value is preserved after leaving the current scope.
         If a name starts with '**::**', its scope will be global and it will be accessible from other program files.
-- '**.**' — the *dot* prefix is used when accessing a field of a file or a class (it restricts the scope to the current object only).
+- '**.**' — the *dot* sigil: the fused name `.name` denotes a field/method name or an argument label and
+        **protects the identifier from macro substitution** (a macro cannot start with a sigil other than `@`).
+        Allowed: in a `( … )` list as a named argument/element label (`.arg=value`, `.arg:Type`), in a class
+        body as an instance member name (`.name`, `.method()`), and in access after an object (`obj.name`).
+        Access to the "current object" field without an explicit object (a `this`-like form) is **not implemented**:
+        `.name` without an object is diagnosed.
         The *dot* prefix can also be used when defining or calling a function to indicate the name of an argument
         that cannot be shadowed by a preprocessor macro.
 - '**\\**' — the *backslash* at the beginning of a name denotes a file or group path:
@@ -118,11 +124,11 @@ not to the real scope of the object that will be created subsequently.
     # Applies to the whole file
     var_module:Int32 := ...;
 
-    func() := {
-        @return func2(var_module);
+    use_module():None := {
+        @return square(var_module);
     };
 
-    func2(arg:Int32):Int32 := {
+    square(arg:Int32):Int32 := {
         @return $arg*$arg;
     }
 
@@ -136,9 +142,27 @@ where "**$1**" or "**$name**" is the ordinal number or the name of the correspon
 
 The reserved name "**$0**" denotes the current object, and the name "**$$**" denotes the parent object.
 
+> **Status:** `$0` is implemented: inside a method body it is bound to the receiver (`(*this)`);
+> outside a method `$0` is invalid. The name `$$` is reserved for the parent object but is **not
+> implemented** — in the current version this expression does not resolve.
+
 All function arguments are collected in a single dictionary with the special name **$\***
 
 The immutable virtual compiler variable "**$^**" contains the result of the last statement or code block.
+
+> **Status:** implemented. `$^` is bound to the preceding statement of the same block:
+> an expression statement — to a synthetic temporary, a declaration `x := ...` — to the value of `x`,
+> a composite statement (`if`/`match`/`try`/block/loop) — to the tail value of every branch; a lambda
+> body is a block of its own, and `$^` inside it is bound to the statements of that body.
+> Branch values must be compatible, and every branch must end with an expression or transfer control
+> (`@return`/throw/`break`/`continue`): `if` requires an `else` branch, `match` requires a default
+> branch (`[...]`), and a pre-condition loop requires an `else` branch (the zero-iteration path);
+> a post-condition loop needs no such branch. `with` produces no value — `$^` after it is an error.
+> The type of the synthetic temporary for a composite source is inferred by the general `x := _`
+> rule — from the assignments in the branches; for a `try` without explicit `catch` a catching branch
+> is synthesized (by the class of the block: `{+}`→`OutcomePlus`, `{-}`→`OutcomeMinus`, `{*}`→`OutcomeAny`) and the
+> shared temporary has type `Any` — the tail value of the body or the caught outcome (previously
+> the outcome path silently had no value).
 
 
 ### Immutable objects {#immutable}
@@ -162,7 +186,7 @@ For [pure functions](/en/docs/types/funcs/#pure), arguments passed by reference 
 The mutability property of the remaining arguments is specified when defining the function on a common basis:
 
 ```python
-    func( arg1^:Int32, arg2:Int32) := {
+    f( arg1^:Int32, arg2:Int32):None := {
         arg1 = 1;    # Error (arg1 - immutable)
 
         arg2 = 1;    # OK
@@ -172,5 +196,5 @@ The mutability property of the remaining arguments is specified when defining th
 ```
 ### Immutability of calls and attributes
 
-The immutability attribute can also relate to function calls. Purity is set by declaration attributes (`@[func_pure@]`/`@[func_const@]`/`@[constexpr@]`), and forced compile-time evaluation (`cube^(...)`) is **not implemented** in the current version — see [Functions](../types/funcs/) and [Status](../status/). Object attributes (including the real form `@[name(...)]` before a declaration) are described in the section [Macros](macros/) and [Interaction with C/C++](../types/native/).
+The immutability attribute can also relate to function calls. Purity is set by declaration attributes (`@[func_pure@]`/`@[func_const@]`/`@[constexpr@]`), and forced compile-time evaluation (`cube^(...)`) is **not implemented** in the current version — see [Functions](../types/funcs/) and [Status](../status/). Object attributes (including the real form `@[name(...)@]` before a declaration) are described in the section [Macros](macros/) and [Interaction with C/C++](../types/native/).
 

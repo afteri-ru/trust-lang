@@ -59,7 +59,7 @@ VarDecl::VarDecl(TermPtr term, AstNodePtr type, AstNodePtr initializer, AttrPool
 : Decl(ParserToken::Kind::VarDecl, term, declNameFromTerm(term), pool)
 , m_initializer(std::move(initializer)) {
     EXPECT(term && "VarDecl term-constructor requires a source Term");
-    m_kind = ParserToken::Kind::VarDecl;
+    setKind(ParserToken::Kind::VarDecl);
     m_type = std::move(type);
     m_nameRange = term->m_left ? term->m_left->m_mapperRange : MapperRange{};
 }
@@ -115,6 +115,7 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
     m_isAssign = term->getTermID() == trust::TermID::ASSIGN;
     m_isSpread = term->m_right && term->m_right->getTermID() == trust::TermID::ELLIPSIS;
     if (term->m_left) {
+        bool reportedOptionalTarget = false;
         for (const TermPtr* t = &term->m_left; *t; t = &(*t)->m_left) {
             // Цель - имя переменной из терма lval; IdentName конструируем напрямую (convertChild
             // для lval-терма может дать не тот kind). rest-цель (`rest...`) - lval с суффиксом
@@ -122,6 +123,12 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
             // цели (`a:Int32`) хранится в lval->m_type (грамматика `lval_var: name type_item`
             // → m_type = type_item); конвертируем её в узел типа для семантики/кодгена.
             const bool isRest = (*t)->m_right && (*t)->m_right->getTermID() == trust::TermID::ELLIPSIS;
+            if (!reportedOptionalTarget) {
+                if (const Term* marker = optionalMarkerTerm(*t)) {
+                    ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a destructuring target");
+                    reportedOptionalTarget = true;
+                }
+            }
             auto target = std::make_shared<IdentName>(std::string((*t)->getText()), &ctx->attrs());
             if (!target->text().empty() && target->text().front() == '%') {
                 ctx->diag().report(Severity::Error, target->range(),
@@ -173,7 +180,7 @@ std::string DestructureDecl::dump(size_t indent) const {
 FuncDecl::FuncDecl(TermPtr term, AttrPool* pool)
 : Decl(ParserToken::Kind::FuncDecl, term, declNameFromTerm(term), pool) {
     EXPECT(term && "FuncDecl term-constructor requires a source Term");
-    m_kind = ParserToken::Kind::FuncDecl;
+    setKind(ParserToken::Kind::FuncDecl);
     m_blockRange = term->m_right ? term->m_right->m_mapperRange : MapperRange{};
     if (term->getTermID() == trust::TermID::CREATE_NAME && term->m_left && term->m_left->isCall() && !term->m_left->m_mapperRange.isInvalid() &&
         !term->m_mapperRange.isInvalid() && term->m_left->m_mapperRange.begin.fileIdx() == term->m_mapperRange.end.fileIdx() &&
@@ -183,6 +190,11 @@ FuncDecl::FuncDecl(TermPtr term, AttrPool* pool)
     // Оператор-объявление — обычная функция с СИСТЕМНЫМ именем (`__eq__`, `__getitem__`, ...).
     // Признак производный от имени (единый реестр types/operator_registry.hpp).
     m_isOperator = op::isOperatorFunctionName(text());
+    // Деструктор `~Name()`: `~` лежит в m_left имени-терма (`declNameFromTerm` возвращает только
+    // базовое имя-view). Восстанавливаем маркер в имени — семантика/кодоген распознают деструктор.
+    if (term && term->m_left && term->m_left->m_left && term->m_left->m_left->getText() == "~") {
+        setTextInterned("~" + std::string(text()));
+    }
 }
 
 FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
@@ -199,9 +211,9 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
         // C++-функция (кодоген идёт через emitLambdaExpr). Детерминировано по позиции исходника.
         if (!term->m_mapperRange.isInvalid()) {
             const auto& b = term->m_mapperRange.begin;
-            set_text_interned("__lambda__" + std::to_string(b.fileIdx().as_index()) + "_" + std::to_string(b.offset()));
+            setTextInterned("__lambda__" + std::to_string(b.fileIdx().as_index()) + "_" + std::to_string(b.offset()));
         } else {
-            set_text_interned("__lambda__");
+            setTextInterned("__lambda__");
         }
         m_params = std::vector<AstNodePtr>{};
         // Параметры: как у функции - m_args (ARGUMENT / типизированное имя `x:Type`).
@@ -211,13 +223,18 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 if (!argTerm) {
                     continue;
                 }
-                m_params->push_back(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx));
+                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx)));
+                attachTermAttrs(*ctx, argTerm, m_params->back());
             }
         }
         // Захваты: ТОЛЬКО имена, ТОЛЬКО по значению (копия). Иные формы - явная диагностика.
         m_captures = std::vector<AstNodePtr>{};
         for (const auto& cterm : term->m_sequence) {
             if (!cterm) {
+                continue;
+            }
+            if (const Term* marker = optionalMarkerTerm(cterm)) {
+                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a lambda capture");
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::OPERATOR_PTR) {
@@ -259,7 +276,8 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 if (!argTerm) {
                     continue;
                 }
-                m_params->push_back(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx));
+                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx)));
+                attachTermAttrs(*ctx, argTerm, m_params->back());
             }
         }
         // Нативная привязка-импорт `<name>(...) := %cpp ...;` - АЛИАС имени на внешний
@@ -314,16 +332,7 @@ std::string Decl::dump(size_t indent) const {
         result += m_type->dump(indent + 2);
     }
     // Trust-конструкции (pre/post/assert), привязанные к объявлению.
-    if (!m_trust.empty()) {
-        for (const auto& t : m_trust) {
-            if (t) {
-                result += "\n";
-                result += std::string(indent, ' ');
-                result += "trust: ";
-                result += t->dump(indent + 2);
-            }
-        }
-    }
+    dumpContractList(result, indent, m_trust);
     return result;
 }
 
@@ -507,7 +516,7 @@ static std::vector<AstNodePtr> convertClassMembers(const std::vector<TermPtr>& m
 ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
 : Decl(ParserToken::Kind::ClassDecl) {
     EXPECT(term && "ClassDecl term-constructor requires a source Term");
-    m_kind = ParserToken::Kind::ClassDecl;
+    setKind(ParserToken::Kind::ClassDecl);
     // trust-имя класса - из m_left операторного терма `::=` (`Pair`). Типовые параметры
     // шаблона (`<T1,T2>`) template_prefix кладёт в m_template САМОГО терма `::=`.
     if (term->m_left) {
@@ -518,7 +527,13 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
         for (const auto& [pname, pterm] : *term->m_template) {
             (void)pname;
             if (pterm) {
-                m_templateParams->push_back(std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr));
+                auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr);
+                // Ограничение типового параметра (`<T:Bound>`) материализуется для диагностики:
+                // у record/class-шаблонов оно пока не поддержано (явная ошибка, а не тихий игнор).
+                if (ctx && pterm->m_type) {
+                    binder->m_type = convertChild(*ctx, pterm->m_type);
+                }
+                m_templateParams->push_back(std::move(binder));
             }
         }
     }
@@ -579,6 +594,9 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
                 std::vector<TemplateArg> targs;
                 for (const auto& [aname, argTerm] : *baseTerm->m_template) {
                     (void)aname;
+                    if (const Term* marker = optionalMarkerTerm(argTerm)) {
+                        ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+                    }
                     if (argTerm && ctx) {
                         targs.push_back(TemplateArg{convertChild(*ctx, argTerm), false});
                     }
@@ -628,7 +646,7 @@ std::string ClassDecl::dump(size_t indent) const {
 RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
 : Decl(ParserToken::Kind::StructDecl) {
     EXPECT(term && "RecordDecl term-constructor requires a source Term");
-    m_kind = ParserToken::Kind::StructDecl;
+    setKind(ParserToken::Kind::StructDecl);
 
     TermPtr rhs = term->m_right;
     if (term->getTermID() == trust::TermID::CLASS) {
@@ -648,7 +666,11 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             for (const auto& [pname, pterm] : *term->m_template) {
                 (void)pname;
                 if (pterm) {
-                    m_templateParams->push_back(std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr));
+                    auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr);
+                    if (ctx && pterm->m_type) {
+                        binder->m_type = convertChild(*ctx, pterm->m_type);
+                    }
+                    m_templateParams->push_back(std::move(binder));
                 }
             }
         }
@@ -674,6 +696,9 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             std::vector<TemplateArg> targs;
             for (const auto& [aname, argTerm] : *base->m_template) {
                 (void)aname;
+                if (const Term* marker = optionalMarkerTerm(argTerm)) {
+                    ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+                }
                 if (argTerm && ctx) {
                     targs.push_back(TemplateArg{convertChild(*ctx, argTerm), false});
                 }

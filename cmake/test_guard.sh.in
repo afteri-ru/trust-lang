@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# cmake/test_guard.sh.in -> <build>/cmake/test_guard.sh (генерируется cmake/test.cmake).
+#
+# Обёртка запуска ОДНОГО CTest-теста: жёсткие лимиты ВРЕМЕНИ и ПАМЯТИ на процессное дерево
+# теста, чтобы авария/утечка/зацикливание одного теста не уронили хост (OOM) и не подвесили
+# прогон. Это НЕ бюджет памяти: количество параллельных тестов и число воркеров от памяти
+# и числа ядер не зависит — здесь только страховочные пределы одного теста.
+#
+# Использование: test_guard.sh <memory_mib> <time_sec> <kill_after_sec> <command...>
+#   memory_mib = 0 — лимит памяти отключён; time_sec = 0 — лимит времени отключён.
+# Включённый лимит требует prlimit(1)/timeout(1): их отсутствие — ОШИБКА guard'а (явный отказ),
+# а не тихий обход защиты (диагностика указывает, как отключить лимит).
+#
+# Память — RLIMIT_AS (адресное пространство) через prlimit(1): лимит наследуется всеми потомками
+# теста, так что разрастание кучи/отображений упирается в предел, а не уходит в OOM хоста.
+# Время — timeout(1) с --kill-after: по истечении срока SIGTERM, затем SIGKILL (игнорирование
+# сигнала не спасает). timeout запускается ВНУТРИ prlimit, чтобы лимит памяти действовал и на него.
+
+set -u
+
+MEM_MIB="$1"; TIME_SEC="$2"; KILL_AFTER="$3"
+shift 3
+
+cmd=("$@")
+
+if [[ "${TIME_SEC}" -gt 0 ]]; then
+    command -v timeout >/dev/null 2>&1 ||
+        { echo "test_guard: timeout(1) not found: cannot enforce the time limit" >&2; exit 2; }
+    cmd=(timeout --kill-after="${KILL_AFTER}" "${TIME_SEC}" "${cmd[@]}")
+fi
+if [[ "${MEM_MIB}" -gt 0 ]]; then
+    command -v prlimit >/dev/null 2>&1 ||
+        { echo "test_guard: prlimit(1) not found: cannot enforce the memory limit (disable with -DTRUST_TEST_MEMORY_LIMIT_MIB=0)" >&2; exit 2; }
+    cmd=(prlimit "--as=$((MEM_MIB * 1024 * 1024))" -- "${cmd[@]}")
+fi
+
+exec "${cmd[@]}"

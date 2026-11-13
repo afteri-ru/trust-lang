@@ -2,7 +2,7 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-14
 > review_period: 30
 
 ## Architecture
@@ -24,6 +24,9 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   (headerless root). Имя модуля — только база имени заголовка `<enc>.hpp` и entry `<enc>__main__`;
   в C++-СИМВОЛ оно НЕ входит (ABI прозрачен относительно C++; изоляция — области имён программиста).
 - **`ModuleNameLookup` — невладеющий провайдер** логического имени; реализация — `ModuleResolver`.
+- **⚠ `DeclId`-домен — 32-битный хеш логического имени:** два РАЗНЫХ имени могут дать один
+  `ownerHash`, а это молчаливое слияние ключей `DeclCppFacts` двух модулей. Коллизию проверяет
+  загрузчик (`declarationOwnerHashCollision` → ICE); одинаковое имя коллизией не является.
 - **`isValidModuleLogicalName` — единый валидатор логического имени модуля** (1–3 ведущих `\`,
   компоненты через `\`, строчные латинские/цифры/`_`, без пустых компонентов и краевых `_`);
   живёт здесь, чтобы `module_loader` не зависел от `syntax` ради этой проверки.

@@ -24,6 +24,16 @@ std::string TypePrinter::typeNameOf(TypeId id) const {
     return std::move(*printed);
 }
 
+std::string TypePrinter::typeNameOfQualified(TypeId id) const {
+    TypePrintPolicy policy;
+    policy.scope = TypePrintScope::kQualified;
+    auto printed = printType(*this, id, policy);
+    if (!printed) {
+        FAULT("typeNameOfQualified: {}", printed.error());
+    }
+    return std::move(*printed);
+}
+
 std::expected<std::string, std::string> printType(const TypePrinter& reg, QualType state, TypePrintPolicy policy) {
     const TypeId id = state.getTypeId();
     // INVALID_TYPE_ID - легитимное значение системы типов («тип не выведен», Any-подобный

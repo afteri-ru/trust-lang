@@ -61,7 +61,7 @@
  │   ├- :Enum               - перечисление
  │   ├- :Tuple              - кортеж (времени компиляции)
  │   ├- :Variant            - типизированное объединение (tagged union)
- │   ├- :Optional           - опциональное значение
+ │   ├- :Optional<T>        - опциональное значение (встроенный native template → std::optional<T>)
  │   └- :Expected           - значение или ошибка
  │
  ├- :Callable                                       - вызываемые типы
@@ -252,12 +252,12 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
   зарезервированы). `TypeId` — identity-value: qualifier-биты **не входят** в идентичность и
   снимаются `getUnqualifiedType`/`getRegistryIndex`/`getDesugaredTypeId`; `isUnqualifiedType` проверяет
   отсутствие qualifier-байта. `operator==`/`operator<=>`/`std::hash<TypeId>` сравнивают и хешируют ТОЛЬКО
-  identity (qualifier-байт снимается), `raw()` — полное сырое представление (ABI/диагностика), а не
+  identity (qualifier-байт снимается), `raw()` — полное сырое представление (граница контракта/диагностика), а не
   значение для сравнения типов. `QualType` — qualifier-view того же raw (identity + const/inferred);
   только `QualType` создаёт/меняет qualifier-биты.
 - **Определение `TypeId`/`QualType` — одно на компилятор и рантайм:**
   `include/runtime/trust/type_state.hpp` (публикуется пакетом как `trust/type_state.hpp`; компилятор
-  подключает его как `runtime/trust/type_state.hpp`). На границе с рантаймом (`trust::TypedValue`)
+  подключает его как `runtime/trust/type_state.hpp`). На границе с рантаймом (`trust::Any`)
   identity встроенных типов приводится к виду «только TypeKind» (`registry_index = 0`): слот реестра
   компилятора в рантайме не воспроизводим. Номинальные пользовательские типы сохраняют `registry_index`.
 - **HasAttrsFlag (bit 25)** — признак «в типе привязаны атрибуты» (тип зарегистрирован с атрибутами,
@@ -279,5 +279,5 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 - **Разные категории:** ошибка компиляции
 - **Narrowing (с потерей точности):** запрещён, только явный каст
 
-Детали реализации TypeKind (битовая структура, Group, Data, RefType, TypeClass) - в общем ABI-заголовке
+Детали реализации TypeKind (битовая структура, Group, Data, RefType, TypeClass) - в общем заголовке контракта представления
 [`runtime/trust/type_state.hpp`](../../runtime/trust/type_state.hpp) (константы сдвигов/масок и `Group`).

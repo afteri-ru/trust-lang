@@ -21,10 +21,21 @@ struct CertificateEntry {
     ProofStatus status = ProofStatus::Unknown;
 };
 
+/// Порт «путь исходника для локации сертификата». Владелец данных — карта исходников прогона;
+/// сертификат НЕ хранит run-внутренние индексы файлов (`FileIdx`): иначе он зависел бы от порядка
+/// загрузки модулей (R3/R42), а адресат артефакта не смог бы его прочитать вне прогона.
+class SiteNameResolver {
+  public:
+    virtual ~SiteNameResolver() = default;
+    /// Путь исходника (нормализованный относительно корня проекта) для диапазона.
+    /// Пусто — локация неизвестна (для валидного диапазона это нарушение контракта).
+    [[nodiscard]] virtual std::string pathOf(MapperRange range) const = 0;
+};
+
 /// Собрать JSON сертификата. Порядок ключей и записей фиксирован ВХОДОМ (без сортировок по
 /// контейнерам с нестабильным порядком), поэтому вывод побайтно воспроизводим.
 [[nodiscard]] std::string composeCertificate(std::string_view subjectHash, std::string_view tool, std::string_view toolVersion,
-                                             const std::vector<CertificateEntry>& entries);
+                                             const std::vector<CertificateEntry>& entries, const SiteNameResolver& sites);
 
 } // namespace verify
 } // namespace trust

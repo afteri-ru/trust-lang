@@ -129,7 +129,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     for (const QualType et : elemTypes) {
         naturalized.push_back(m_core.typer().naturalRuntimeType(et.getTypeId()));
     }
-    const TypeId joined = node.m_inLoop ? m_core.typer().joinElementTypes(naturalized) : INVALID_TYPE_ID;
+    const TypeId joined = node.m_inLoop ? m_core.typer().resolveUnionType(naturalized, ScalarWidthPolicy::kRuntime) : INVALID_TYPE_ID;
     bool untyped = elemTypes.empty();
     for (const QualType et : elemTypes) {
         if (et.isValid() && et.isInferred()) {

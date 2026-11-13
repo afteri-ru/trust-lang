@@ -63,29 +63,8 @@ if(WITH_SOLVER)
 endif()
 
 # -- ccache (optional compilation cache for repeated/incremental builds) --
-# Cache lives in <root>/.cache/ccache (the `.cache` line is already in .gitignore). The compiler
-# launcher goes through a GENERATED wrapper (_build/ccache-wrapper.sh) so that CCACHE_DIR /
-# CCACHE_BASEDIR / CCACHE_MAXSIZE take effect at build time, not at configure time.
-option(TRUST_USE_CCACHE "Cache compilation through ccache (if available)" ON)
-set(TRUST_CCACHE_MAXSIZE "20G" CACHE STRING "ccache: maximum cache size (see ccache -x)")
-set(TRUST_CCACHE_LAUNCHER "off")
-if(TRUST_USE_CCACHE)
-    find_program(TRUST_CCACHE_EXECUTABLE NAMES ccache)
-    if(TRUST_CCACHE_EXECUTABLE)
-        set(TRUST_CCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/ccache")
-        file(MAKE_DIRECTORY "${TRUST_CCACHE_DIR}")
-        configure_file(
-            "${CMAKE_CURRENT_LIST_DIR}/ccache-wrapper.sh.in"
-            "${CMAKE_BINARY_DIR}/ccache-wrapper.sh"
-            @ONLY
-        )
-        file(CHMOD "${CMAKE_BINARY_DIR}/ccache-wrapper.sh"
-             PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${CMAKE_BINARY_DIR}/ccache-wrapper.sh")
-        set(CMAKE_C_COMPILER_LAUNCHER "${CMAKE_BINARY_DIR}/ccache-wrapper.sh")
-        set(TRUST_CCACHE_LAUNCHER "${TRUST_CCACHE_DIR} (max ${TRUST_CCACHE_MAXSIZE})")
-        message(STATUS "ccache: ${TRUST_CCACHE_EXECUTABLE} -> ${TRUST_CCACHE_DIR} (max ${TRUST_CCACHE_MAXSIZE})")
-    else()
-        message(STATUS "ccache: TRUST_USE_CCACHE=ON, но ccache не найден — сборка идёт без кэша")
-    endif()
-endif()
+# Детекция и настройка launcher'а — в cmake/ccache.cmake (единственный источник логики).
+# Кэш живёт в <root>/.cache/ccache (`.cache` уже в .gitignore); отсутствие ccache при
+# TRUST_USE_CCACHE=ON — предупреждение, сборка продолжается без кэша.
+include(ccache)
+trust_ccache_setup()

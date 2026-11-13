@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `$^` после `match` без ветви default: неохваченный шаблонами путь не производит значения.
+# CHECK: error: pseudo-variable '$^' (result of the last operation): every path of the preceding composite statement must end with a value expression
+f(a:Int32):Int32 := {
+    [a] == {
+        [1] --> { a + 1; };
+    };
+    r := $^;
+    return r;
+};

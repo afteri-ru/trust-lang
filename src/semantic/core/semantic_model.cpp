@@ -1,7 +1,10 @@
 #include "semantic/semantic_model.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "semantic/core/pass.hpp"
+#include "symbols/decl_binders.hpp"
+#include "types/call.hpp"
 #include "utils/error.hpp"
 
 #include <utility>
@@ -140,6 +143,35 @@ const Symbol* SemanticModel::symbolOf(const AstNodeBase* decl) const {
         }
     }
     return nullptr;
+}
+
+TypeId SemanticModel::functionSignatureOf(const FuncDecl& fn) const {
+    TypeResolution& types = m_analysis->types();
+    const bool hasTemplateParams = fn.m_templateParams.has_value();
+    if (hasTemplateParams) {
+        types.pushFuncTemplateParamScope(fn);
+    }
+    const TypeId signature = types.buildFuncType(fn);
+    if (hasTemplateParams) {
+        types.popTemplateParamScope();
+    }
+    return signature;
+}
+
+DeclId SemanticModel::canonicalDeclOf(const AstNodeBase& decl) const {
+    const DeclId id = declarationIdOf(decl);
+    // Идентичность объявления назначается ДО семантики (`assignDeclarationIds`), поэтому её
+    // отсутствие у узла HIR — нарушение контракта, а не «канона нет».
+    EXPECT(id.isValid() && "canonical identity requires a declared node (DeclId is assigned before semantics)");
+    return table().canonicalDeclOf(id);
+}
+
+bool sameFunctionOverload(const SemanticModel& model, const FuncDecl& a, const FuncDecl& b) {
+    const TypeId sigA = model.functionSignatureOf(a);
+    const TypeId sigB = model.functionSignatureOf(b);
+    EXPECT(sigA != INVALID_TYPE_ID && sigB != INVALID_TYPE_ID && "module interface function must have a resolved signature");
+    const FunctionIdentity& identity = model.typeSystem().identity();
+    return identity.compare(sigA, bindersOf(a), sigB, bindersOf(b), IdentityScope::kOverload) == SignatureRelation::kEquivalent;
 }
 
 } // namespace trust

@@ -17,15 +17,12 @@ void handleCodeAction(trust::transport::Transport& transport, const json& req) {
     try {
         const json& ctxDiags = params.value("context", json()).value("diagnostics", json::array());
         for (const auto& d : ctxDiags) {
-            // Достаём fixits из data (стандарт LSP) с fallback на прямое поле "fixits".
-            json fixits;
-            if (d.contains("data") && d["data"].is_object() && d["data"].contains("fixits") && d["data"]["fixits"].is_array()) {
-                fixits = d["data"]["fixits"];
-            } else if (d.contains("fixits") && d["fixits"].is_array()) {
-                fixits = d["fixits"];
-            } else {
+            // Fixits читаются из стандартного `data.fixits` — единственного адреса публикатора
+            // (см. publishDiagnostics).
+            if (!d.contains("data") || !d["data"].is_object() || !d["data"].contains("fixits") || !d["data"]["fixits"].is_array()) {
                 continue;
             }
+            const json& fixits = d["data"]["fixits"];
             std::string message = d.value("message", "diagnostic");
             json changes = json::array();
             for (const auto& f : fixits) {
@@ -40,9 +37,16 @@ void handleCodeAction(trust::transport::Transport& transport, const json& req) {
             actions.push_back(std::move(action));
         }
     } catch (const std::exception& e) {
-        lspReportHandlerError("codeAction error: " + std::string(e.what()));
+        const std::string message = std::string("codeAction error: ") + e.what();
+        lspReportHandlerError(message);
+        // Ошибка сервера не маскируется пустым списком действий.
+        sendLspError(transport, id, kLspInternalErrorCode, message);
+        return;
     } catch (...) {
-        lspReportHandlerError("codeAction error: unknown");
+        const std::string message = "codeAction error: unknown";
+        lspReportHandlerError(message);
+        sendLspError(transport, id, kLspInternalErrorCode, message);
+        return;
     }
     sendLspResponse(transport, id, actions);
 }

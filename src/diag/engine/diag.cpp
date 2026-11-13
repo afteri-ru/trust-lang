@@ -71,7 +71,8 @@ void DiagnosticEngine::popContext() {
 // Маппинг severity → строка — единый источник severityName (диагностики/severity.hpp); используется
 // форматтерами напрямую (в т.ч. TextFormatter), отдельного switch нет.
 
-DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal) {
+DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal,
+                                          bool optionsResolved) {
     // Ignore - не диагностика: не выводится и не сохраняется (страховка; уровень игнора
     // обычно отсекается раньше - в Options::get / report с привязкой к опции).
     if (sev == Severity::Ignore) {
@@ -88,8 +89,9 @@ DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::
     }
     // Fatal - не фильтруется ни опциями, ни minSeverity: всегда выводится и прерывает выполнение.
     if (!internal && sev != Severity::Fatal) {
-        // Если опция задана (opt_name не пусто) и есть Options - проверяем severity через Options.
-        if (m_opts && !opt_name.empty()) {
+        // Если severity ещё не разрешена владельцем отчёта (прямой вызов с явной severity),
+        // применяем -W по имени; единая точка reportWithOptions уже разрешила её.
+        if (!optionsResolved && m_opts && !opt_name.empty()) {
             const Severity opt_sev = m_opts->getByName(opt_name);
             if (opt_sev == Severity::Ignore) {
                 // opt = "ignore" - не выводим диагностику
@@ -103,7 +105,7 @@ DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::
         }
     }
 
-    // Счётчики увеличиваются до фильтрации - это корректно, т.к. фильтрация на уровне do_report().
+    // Счётчики отражают ВЫВЕДЕННЫЕ диагностики: фильтрация (ignore/лимит/minSeverity) выше.
     if (sev == Severity::Error) {
         m_errorCount++;
     }

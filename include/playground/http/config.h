@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -121,6 +122,10 @@ std::string generateToken();
 // Проверяет, что host - loopback (localhost / 127.x / ::1). Для loopback разрешено
 // http:// (локальная разработка/тесты); для прочих хостов обязателен https://.
 bool isLoopbackHost(const std::string& host);
+
+// Браузерный Origin (схема + host + необязательный порт) указывает на loopback-хост.
+// Origin без схемы не считается loopback (fail-closed).
+bool isLoopbackOrigin(std::string_view origin);
 
 // Валидирует схему playground_url воркера: для не-loopback хоста обязателен https://
 // (воркер передаёт по соединению свой auth-токен и полезную нагрузку задач - через

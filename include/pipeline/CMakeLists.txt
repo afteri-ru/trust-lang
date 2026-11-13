@@ -13,14 +13,17 @@ trust_component(pipeline
         backend/backend_verify.cpp backend/backend_noop.cpp backend/checks.cpp backend/emit.cpp
         dsl/dsl.cpp modules/modules.cpp paths/paths.cpp run/run.cpp run/phases.cpp sourcemap/source_map.cpp
     LINK_PUBLIC
-        solver_lib driver_lib symbols_lib ir_lib session_lib semantic_lib trust_include_dirs
+        solver_lib driver_lib symbols_lib ir_lib session_lib semantic_lib representation_lib trust_include_dirs
     LINK_PRIVATE
         target_lib
+        # Стадия `Optimize` вызывается только реализацией (src/pipeline/run/phases.cpp); в публичных
+        # заголовках pipeline её нет (там — только контракт факта `representation`).
+        optimize_lib
         # package/package.hpp + manifest.hpp используются только реализацией pipeline
         # (src/pipeline/**), в публичных заголовках pipeline их нет -> PRIVATE.
         package_lib
         verify_lib transpiler_lib syntax_lib module_loader_lib
-        formatter_lib trust_llvm_dirs
+        trust_llvm_dirs
     # build/include (для trust/version.h) приходит транзитивно через trust_include_dirs.
     # generated/ — байтовый .inc текста LICENSE (cmake/embed_assets.cmake).
     INCLUDE_PRIVATE ${SYNTAX_GEN_DIR} ${CMAKE_SOURCE_DIR} ${CMAKE_BINARY_DIR}/generated

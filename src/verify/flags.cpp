@@ -14,7 +14,7 @@ struct VerifyFlagsRegistrar {
             VERIFY_FLAG_LIST(VERIFY_FL_ADD_OPT)
             // Допустимое значение `--verify`: только "all". Неизвестное значение — ошибка
             // применения опции (тихого fallback нет).
-            opts.set_flag_validator(verify::FlagKind::Verify, [](std::string_view v) { return parseVerifyMode(v).has_value(); });
+            opts.setFlagValidator(verify::FlagKind::Verify, [](std::string_view v) { return parseVerifyMode(v).has_value(); });
         });
     }
 };
@@ -29,7 +29,7 @@ std::optional<VerifyMode> parseVerifyMode(std::string_view value) noexcept {
 }
 
 std::optional<VerifyMode> verifyModeFromOptions(const Options& opts) noexcept {
-    if (const auto value = opts.flag_value(verify::FlagKind::Verify)) {
+    if (const auto value = opts.flagValue(verify::FlagKind::Verify)) {
         return parseVerifyMode(*value);
     }
     return std::nullopt;

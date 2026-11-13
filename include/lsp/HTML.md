@@ -36,7 +36,7 @@
 ```
 
 Массивы `trustToCpp`/`cppToTrust` строятся проекцией forward (`m_forward`) и
-backward (`m_backward`) маппингов source-map на строки через `line_column()`.
+backward (`m_backward`) маппингов source-map на строки через `lineColumn()`.
 Индексы 1-based; сортированы по возрастанию, без дубликатов. `ok=false` при
 ошибках транспиляции (`error` - текст диагностики), при этом `cpp`/map могут
 быть частичными.
@@ -123,7 +123,7 @@ window.__TPG.glue(window.__TPG.monarch());
 исходный текст стартового примера и список примеров.
 
 Все строки (`source`, `error`, URL, `examples[].name`/`.source`)
-экранируются `jsonEscape` с заменой `<` → `\u003c` - это гарантирует, что
+экранируются `utils::jsonQuote` с заменой `<` → `\u003c` - это гарантирует, что
 пользовательский код не завершит `<script>`-блок (HTML/JS-safety).
 
 ### glue-JS (навигация и живая пере-транспиляция)
@@ -214,4 +214,4 @@ window.__TPG.glue(window.__TPG.monarch());
 
 `test/unit/lsp/html_emit_test.cpp`: маппинг строк, валидность JSON и round-trip,
 структура HTML-фрагмента (Monarch/init/редакторы/конфиг), `--html-full`,
-HTML-safety `jsonEscape`.
+HTML-safety `utils::jsonQuote`.

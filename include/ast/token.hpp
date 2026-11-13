@@ -43,6 +43,7 @@ class IdentType;
 class Decl;
 class Literal;
 class JumpStmt;
+class AwaitExpr;
 class ModuleNode;
 class ArgNode;
 class FuncDecl;
@@ -60,7 +61,7 @@ class CatchBlock;
 class LabelRef;
 class SemicolonStmt;
 class RawText;
-class LastResultCapture;
+class SystemName;
 class ErrorExpr;
 class ContextMacro;
 class TrustContract;
@@ -110,16 +111,20 @@ enum class KindCategory { Any, StmtOnly, ExprOnly };
     /* -- JumpStmt -- */                                                       \
     T(ReturnStmt, JumpStmt, StmtOnly)                                          \
     T(ThrowStmt, JumpStmt, StmtOnly)                                           \
+    T(AwaitExpr, AwaitExpr, ExprOnly)                                          \
+    T(CoroutineYield, JumpStmt, StmtOnly)                                      \
+    T(WhenAll, Sequence, StmtOnly)                                             \
+    T(WhenAny, Sequence, StmtOnly)                                             \
     /* -- AstNodeAttr -- */                                                    \
     T(Program, AstNodeAttr, StmtOnly)                                          \
     T(VarRef, AstNodeAttr, Any)                                                \
     /* Сырой семантический текст (без нормализации): комментарий/embed C++. */ \
     T(EmbedExpr, RawText, Any)                                                 \
+    T(SystemName, SystemName, ExprOnly)                                        \
     T(Document, RawText, StmtOnly)                                             \
     T(ContextMacro, ContextMacro, Any)                                         \
     T(CheckAreaStmt, CheckAreaStmt, StmtOnly)                                  \
     T(DebugStmt, DebugStmt, StmtOnly)                                          \
-    T(Unimplemented, AstNodeAttr, StmtOnly)                                    \
     T(NotApplicable, AstNodeAttr, StmtOnly)                                    \
     T(IntLiteral, Literal, ExprOnly)                                           \
     T(FloatLiteral, Literal, ExprOnly)                                         \
@@ -136,11 +141,12 @@ enum class KindCategory { Any, StmtOnly, ExprOnly };
     T(RefLockDeref, Sequence, ExprOnly)                                        \
     T(Ellipsis, Sequence, Any)                                                 \
     T(Filling, Sequence, Any)                                                  \
+    /* Term-only носитель init-условия (в AST не материализуется). */          \
+    T(InitCond, Sequence, Any)                                                 \
     T(IfStmt, IfStmt, StmtOnly)                                                \
     T(WhileStmt, WhileStmt, StmtOnly)                                          \
     T(AssignmentStmt, AstNodeAttr, StmtOnly)                                   \
     T(SemicolonStmt, SemicolonStmt, StmtOnly)                                  \
-    T(LastResultCapture, LastResultCapture, StmtOnly)                          \
     T(ErrorExpr, ErrorExpr, Any)                                               \
     T(BlockStmt, AstNodeAttr, StmtOnly)                                        \
     T(ThenBlock, AstNodeAttr, StmtOnly)                                        \

@@ -3,6 +3,7 @@
     # are visible to the importer. Built-in implementations register globally and need no re-export.
     \iterator();
     \async();
+    \thread();
 };
 
 # Built-in type implementations (one per type): loading a module registers its C++ type, headers and link.

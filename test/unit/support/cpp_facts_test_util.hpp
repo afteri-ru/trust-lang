@@ -30,6 +30,7 @@ inline void seedIntrinsicCppFacts(TargetContract& target, const TypeReadModel& r
         }
         CppTypeFacts facts;
         facts.cppName = std::string(entry.cppName);
+        facts.cppTemplate = std::string(entry.cppTemplate);
         for (const std::string_view include : entry.includes) {
             facts.preprocIncludes.emplace_back(include);
         }
@@ -87,8 +88,7 @@ inline TypeId defineBuiltinImplChecked(const TypeReadModel& read, TargetContract
 
 /// Регистрация нативного класса + его целевых C++-фактов (C++-имя/include/libs) в `target`.
 inline TypeId registerNativeClassFacts(TypeSystem& ts, TargetContract& target, std::string_view name, std::string cppName, MapperRange range = {},
-                                       std::string_view include = {}, std::vector<std::string> libs = {},
-                                       std::optional<StorageKey> storageKey = std::nullopt) {
+                                       std::string_view include = {}, std::vector<std::string> libs = {}, std::optional<StorageKey> storageKey = std::nullopt) {
     const TypeId id = ts.registrar().registerNativeClass(name, range, storageKey);
     if (id == INVALID_TYPE_ID) {
         return id;

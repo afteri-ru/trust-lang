@@ -72,6 +72,67 @@ enum class PropertyKind; // ast/trust_prop.hpp (тип trust-контракта:
     TRUST_PARTIAL_ENUM_SWITCH_END
 }
 
+/// kind, открывающий НОВЫЙ скоуп для прохода «`$^` = результат последней операции»: вложенные
+/// тела обрабатываются отдельно. Предикат множества (partial switch) — единый источник:
+/// потребитель (`capture_last_result`) kinds повторно не перечисляет.
+[[nodiscard]] inline bool isScopeFormingKind(ParserToken::Kind kind) noexcept {
+    TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+    switch (kind) {
+    case ParserToken::Kind::ScopeBlock:
+    case ParserToken::Kind::sequence:
+    case ParserToken::Kind::ModuleDecl:
+    case ParserToken::Kind::FuncDecl:
+    case ParserToken::Kind::IfStmt:
+    case ParserToken::Kind::WhileStmt:
+    case ParserToken::Kind::DoWhileStmt:
+    case ParserToken::Kind::MatchingStmt:
+    case ParserToken::Kind::WithStmt:
+    case ParserToken::Kind::TryCatchStmt:
+    case ParserToken::Kind::CatchBlock:
+    case ParserToken::Kind::ClassDecl:
+    case ParserToken::Kind::StructDecl:
+        return true;
+    default:
+        return false;
+    }
+    TRUST_PARTIAL_ENUM_SWITCH_END
+}
+
+/// Составные операторы, у которых есть ЗНАЧЕНИЕ: результат последнего оператора ветви
+/// («блок возвращает значение последней инструкции»). `with`/класс/модуль значения не производят.
+[[nodiscard]] inline bool isValueScopeKind(ParserToken::Kind kind) noexcept {
+    TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+    switch (kind) {
+    case ParserToken::Kind::ScopeBlock:
+    case ParserToken::Kind::sequence:
+    case ParserToken::Kind::IfStmt:
+    case ParserToken::Kind::WhileStmt:
+    case ParserToken::Kind::DoWhileStmt:
+    case ParserToken::Kind::MatchingStmt:
+    case ParserToken::Kind::TryCatchStmt:
+        return true;
+    default:
+        return false;
+    }
+    TRUST_PARTIAL_ENUM_SWITCH_END
+}
+
+/// Оператор завершает поток управления: путь до конца ветви не доходит (значение не требуется).
+[[nodiscard]] inline bool isTerminatingKind(ParserToken::Kind kind) noexcept {
+    TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+    switch (kind) {
+    case ParserToken::Kind::ReturnStmt:
+    case ParserToken::Kind::ThrowStmt:
+    case ParserToken::Kind::BreakStmt:
+    case ParserToken::Kind::ContinueStmt:
+    case ParserToken::Kind::GotoStmt:
+        return true;
+    default:
+        return false;
+    }
+    TRUST_PARTIAL_ENUM_SWITCH_END
+}
+
 /// AstNodeBase - базовый класс для всех узлов AST.
 /// Хранит kind и MapperRange (provenance). Term в узле НЕ хранится (используется только
 /// в конструкторе для извлечения range). ТЕКСТ узла здесь не хранится: его несёт только
@@ -249,7 +310,7 @@ class AstNodeBase {
 
 /// Истина, если kind - объявление (для привязки документирующего комментария к узлу).
 inline bool isDeclKindForDocs(ParserToken::Kind k) {
-    return k == ParserToken::Kind::VarDecl || k == ParserToken::Kind::FuncDecl || k == ParserToken::Kind::TypeDecl || k == ParserToken::Kind::ArgNode;
+    return k == ParserToken::Kind::VarDecl || k == ParserToken::Kind::FuncDecl || k == ParserToken::Kind::TypeDecl;
 }
 
 /// AstNodeAttr - расширение AstNodeBase с поддержкой атрибутов.
@@ -278,7 +339,7 @@ class AstNodeAttr : public AstNodeBase {
 
     /// Add an attribute ID to this token.
     /// @param manual - set the manual bit (source-level attribute, default true).
-    void add_attr(AttrId id, bool manual = true) { m_attrs.push_back(manual ? detail::with_manual(id) : id); }
+    void addAttr(AttrId id, bool manual = true) { m_attrs.push_back(manual ? detail::with_manual(id) : id); }
 
     /// Check if this token has a specific attribute by ID.
     /// Search is performed by the base index, ignoring the bitmask, so
@@ -295,7 +356,7 @@ class AstNodeAttr : public AstNodeBase {
     /// Атрибут может иметь один или несколько аргументов; аргументы конвертируются
     /// в строки при создании AstNode (convertAttrsToNode). Ключ - индекс атрибута
     /// (id & kAttrIndexMask). Пуст, если атрибут аргументов не несёт.
-    void set_attr_args(AttrId id, std::vector<std::string> args);
+    void setAttrArgs(AttrId id, std::vector<std::string> args);
 
     /// Возвращает список аргументов атрибута (nullptr, если не задано).
     [[nodiscard]] const std::vector<std::string>* attr_args(AttrId id) const noexcept;
@@ -308,7 +369,7 @@ class AstNodeAttr : public AstNodeBase {
 
   protected:
     std::vector<AttrId> m_attrs; ///< Attribute IDs attached to this token
-    /// Аргументы атрибутов: индекс атрибута → список строковых значений (см. set_attr_args).
+    /// Аргументы атрибутов: индекс атрибута → список строковых значений (см. setAttrArgs).
     std::map<AttrId, std::vector<std::string>> m_attrArgs;
 };
 
@@ -327,7 +388,7 @@ class HasText {
 
     /// Manual-конструктор: текст задан явно. Интернируется сразу, поэтому временная строка
     /// вызывающего не переживается.
-    explicit HasText(std::string_view text) { set_text_interned(text); }
+    explicit HasText(std::string_view text) { setTextInterned(text); }
 
     /// Написание узла (view в StringInterner компиляции). Не владеет текстом.
     [[nodiscard]] std::string_view text() const noexcept { return m_text; }
@@ -335,7 +396,7 @@ class HasText {
     /// Установить написание с интернированием в активный пул строк: временная строка вызывающего
     /// безопасна. Пустое написание не интернируется (view остаётся пустым). Повторная запись того же
     /// view (уже интернированного) ничего не делает.
-    void set_text_interned(std::string_view t) {
+    void setTextInterned(std::string_view t) {
         if (t.data() == m_text.data() && t.size() == m_text.size()) {
             return;
         }
@@ -351,7 +412,7 @@ class HasText {
 struct NoTextTag {};
 
 /// WithText<Base> - узел Base, несущий собственный текст. Единственный способ получить
-/// text()/set_text_interned() доступны ровно у узлов с WithText в базе.
+/// text()/setTextInterned() доступны ровно у узлов с WithText в базе.
 /// Терм-конструкторы читают текст из Term (кроме NoTextTag), manual - интернируют явный текст.
 template <class Base>
 class WithText : public Base, public HasText {
@@ -407,6 +468,14 @@ class RawText : public WithText<AstNodeAttr> {
 
     /// Резолв имён вставки (заполняет семантика; пусто для не-embed текстов).
     std::vector<EmbedNameRef> embedNames;
+};
+
+/// Литерал системного имени (`SYSTEM_NAME`, обратные кавычки): текст-символ, не идентификатор
+/// программы. Единственный потребитель значения — системные рефлекторы (напр. `funcname`).
+class SystemName : public WithText<AstNodeAttr> {
+  public:
+    using WithText<AstNodeAttr>::WithText;
+    SystemName() = default;
 };
 
 /// Текст узла, который ОБЯЗАН быть носителем текста (имя/литерал/оператор/метка).

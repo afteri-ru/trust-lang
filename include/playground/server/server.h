@@ -108,8 +108,6 @@ class PlaygroundServer {
     // Сессии хранятся в компоненте StatsSessionStore (statsSessions_).
     // Извлекает session_id из Cookie-заголовка (tpg_stats=<id>; ...).
     static std::string cookieSessionId(const HttpRequest& req);
-    // Экранирует строку для безопасной вставки в HTML (/stats?format=html, формы логина).
-    static std::string htmlEscape(const std::string& s);
     // Санитизация имени скачиваемого файла (только [A-Za-z0-9._-]).
     static std::string sanitizeFilename(const std::string& s);
 

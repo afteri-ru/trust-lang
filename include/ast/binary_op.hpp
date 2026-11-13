@@ -26,52 +26,50 @@ enum class BinaryOp : uint8_t {
     DivAssign,
     IntDivAssign,
     ModAssign,
-    ShlAssign,
-    ShrAssign,
-    AndAssign,
-    OrAssign,
-    XorAssign,
     // Префикс возвращает НОВОЕ значение, постфикс - СТАРОЕ. Операнд: префикс - m_right,
     // постфикс - m_left (слот кодирует позицию; глиф оператора - только в m_op, текста у Binary нет).
     PreIncrement,  // ++x
     PostIncrement, // x++
     PreDecrement,  // --x
     PostDecrement, // x--
-    PlainAssign, // =
-    Swap,        // :=:
-    TypeIsA,    // <~  : номинальная проверка (value/type LHS; с наследованием)
-    TypeDuck,   // ~~  : утиная (нестрогая) / структурная
-    TypeStrict, // ~~~ : строгая (тождество типа / строгое структурное)
-    LogicalAnd, // &&
-    LogicalOr,  // ||
-    LogicalXor, // ^^
-    Declare,    // :=   (NameDecl)
-    TypeCreate, // ::=  (TypeDecl)
-    TypeAlias,  // ::-  (TypeDecl: второе имя существующего типа, новый TypeId не создаётся)
-    Append,     // []=  (AppendStmt)
-    Member,     // .    (MemberAccess)
-    Index,      // [    (ArrayAccess)
-    Eq,       // ==
-    EqExact,  // ===
-    Ne,       // !=
-    NeExact,  // !==
-    NeNoCast, // =/=
-    Lt,       // <
-    Gt,       // >
-    Le,       // <=
-    Ge,       // >=
-    BitAnd, // .&.
-    BitOr,  // .|.
-    BitXor, // .^.
-    BitNot, // .~.
-    Shl,    // .<.
-    Shr,    // .>>.
-    ShrAlt, // .>.
+    PlainAssign,   // =
+    Swap,          // :=:
+    TypeInherits,      // ~    : номинальное наследование (тип = указанный или его наследник)
+    TypeFields,        // ~~   : поля, нестрогая (у кандидата есть все поля образца)
+    TypeFieldsStrict,  // ~~~  : поля, строгая (ровно поля образца, точные типы)
+    TypeIface,         // <~   : интерфейс (методы), нестрогая (все методы с приведением типов)
+    TypeIfaceStrict,   // <~~  : интерфейс (методы), строгая (ровно методы, точные сигнатуры)
+    LogicalAnd,    // &&
+    LogicalOr,     // ||
+    LogicalNot,    // !   (унарный; операнд в m_right)
+    Declare,       // :=   (NameDecl)
+    TypeCreate,    // ::=  (TypeDecl)
+    TypeAlias,     // ::-  (TypeDecl: второе имя существующего типа, новый TypeId не создаётся)
+    Append,        // []=  (AppendStmt)
+    Member,        // .    (MemberAccess)
+    Index,         // [    (ArrayAccess)
+    Eq,            // ==
+    EqExact,       // ===
+    Ne,            // !=
+    NeExact,       // !==
+    Lt,            // <
+    Gt,            // >
+    Le,            // <=
+    Ge,            // >=
+    BitAnd,        // .&.
+    BitOr,         // .|.
+    BitXor,        // .^.
+    BitNot,        // .~.
+    Shl,           // .<.  : сдвиг влево
+    Shr,           // .>>. : сдвиг К ЗНАКУ типа (signed -> bvashr, unsigned -> bvlshr)
+    ShrAlt,        // .>.  : всегда логический сдвиг (беззнаковый -> bvlshr)
 };
 
-// Составное присваивание (AddAssign..XorAssign - непрерывный диапазон enum).
+// Составное присваивание (AddAssign..ModAssign - непрерывный диапазон enum).
+// Битовые/сдвиговые операторы (`.&.`/`.|.`/`.^.`/`.<.`/`.>.`/`.>>.`) формы `op=`
+// не имеют (лексер их не производит).
 constexpr bool isCompoundAssignOp(BinaryOp op) noexcept {
-    return op >= BinaryOp::AddAssign && op <= BinaryOp::XorAssign;
+    return op >= BinaryOp::AddAssign && op <= BinaryOp::ModAssign;
 }
 // Целочисленное деление "//"/"//=".
 constexpr bool isIntDivOp(BinaryOp op) noexcept {
@@ -92,9 +90,10 @@ constexpr bool isPlainAssignOp(BinaryOp op) noexcept {
 constexpr bool isSwapOp(BinaryOp op) noexcept {
     return op == BinaryOp::Swap;
 }
-// Оператор сравнения типов ("<~"/"~~"/"~~~") - результат Bool, спец-семантика/кодоген.
+// Оператор проверки полей/интерфейса/наследования ("~"/"~~"/"~~~"/"<~"/"<~~") - результат Bool,
+// спец-семантика/кодоген. Диапазон enum непрерывен (TypeInherits..TypeIfaceStrict).
 constexpr bool isTypeCheckOp(BinaryOp op) noexcept {
-    return op == BinaryOp::TypeIsA || op == BinaryOp::TypeDuck || op == BinaryOp::TypeStrict;
+    return op >= BinaryOp::TypeInherits && op <= BinaryOp::TypeIfaceStrict;
 }
 
 // Инкремент/декремент `++`/`--` (префикс/постфикс - непрерывный диапазон PreIncrement..PostDecrement).
@@ -112,53 +111,49 @@ constexpr bool isPostfixIncDecOp(BinaryOp op) noexcept {
 
 // ЕДИНЫЙ источник соответствия «enum-opcode <-> trust-глиф» (обе стороны: parse/spelling).
 // O(enum_name, spelling). Намеренно не #undef: переиспользуется round-trip тестами/реестром.
-#define TRUST_BINARY_OP_SPELLINGS(O) \
-    O(Add, spell::kAdd)                      \
-    O(Sub, spell::kSub)                      \
-    O(Mul, spell::kMul)                      \
-    O(Div, spell::kDiv)                      \
-    O(IntDiv, spell::kIntDiv)                \
-    O(Mod, spell::kMod)                      \
-    O(AddAssign, spell::kAddAssign)          \
-    O(SubAssign, spell::kSubAssign)          \
-    O(MulAssign, spell::kMulAssign)          \
-    O(DivAssign, spell::kDivAssign)          \
-    O(IntDivAssign, spell::kIntDivAssign)    \
-    O(ModAssign, spell::kModAssign)          \
-    O(ShlAssign, spell::kShlAssign)          \
-    O(ShrAssign, spell::kShrAssign)          \
-    O(AndAssign, spell::kAndAssign)          \
-    O(OrAssign, spell::kOrAssign)            \
-    O(XorAssign, spell::kXorAssign)          \
-    O(PlainAssign, spell::kAssign)           \
-    O(Swap, spell::kSwap)                    \
-    O(TypeIsA, spell::kTypeIsA)              \
-    O(TypeDuck, spell::kTypeDuck)            \
-    O(TypeStrict, spell::kTypeStrict)        \
-    O(LogicalAnd, spell::kLogicalAnd)        \
-    O(LogicalOr, spell::kLogicalOr)          \
-    O(LogicalXor, spell::kLogicalXor)        \
-    O(Declare, spell::kDeclare)              \
-    O(TypeCreate, spell::kTypeCreate)        \
-    O(TypeAlias, spell::kTypeAlias)          \
-    O(Append, spell::kAppend)                \
-    O(Member, spell::kMember)                \
-    O(Index, spell::kIndexOpen)              \
-    O(Eq, spell::kEq)                        \
-    O(EqExact, spell::kEqExact)              \
-    O(Ne, spell::kNe)                        \
-    O(NeExact, spell::kNeExact)              \
-    O(NeNoCast, spell::kNeNoCast)            \
-    O(Lt, spell::kLt)                        \
-    O(Gt, spell::kGt)                        \
-    O(Le, spell::kLe)                        \
-    O(Ge, spell::kGe)                        \
-    O(BitAnd, spell::kBitAnd)                \
-    O(BitOr, spell::kBitOr)                  \
-    O(BitXor, spell::kBitXor)                \
-    O(BitNot, spell::kBitNot)                \
-    O(Shl, spell::kShl)                      \
-    O(Shr, spell::kShr)                      \
+#define TRUST_BINARY_OP_SPELLINGS(O)      \
+    O(Add, spell::kAdd)                   \
+    O(Sub, spell::kSub)                   \
+    O(Mul, spell::kMul)                   \
+    O(Div, spell::kDiv)                   \
+    O(IntDiv, spell::kIntDiv)             \
+    O(Mod, spell::kMod)                   \
+    O(AddAssign, spell::kAddAssign)       \
+    O(SubAssign, spell::kSubAssign)       \
+    O(MulAssign, spell::kMulAssign)       \
+    O(DivAssign, spell::kDivAssign)       \
+    O(IntDivAssign, spell::kIntDivAssign) \
+    O(ModAssign, spell::kModAssign)       \
+    O(PlainAssign, spell::kAssign)        \
+    O(Swap, spell::kSwap)                 \
+    O(TypeInherits, spell::kTypeInherits)         \
+    O(TypeFields, spell::kTypeFields)             \
+    O(TypeFieldsStrict, spell::kTypeFieldsStrict) \
+    O(TypeIface, spell::kTypeIface)               \
+    O(TypeIfaceStrict, spell::kTypeIfaceStrict)   \
+    O(LogicalAnd, spell::kLogicalAnd)     \
+    O(LogicalOr, spell::kLogicalOr)       \
+    O(LogicalNot, spell::kLogicalNot)     \
+    O(Declare, spell::kDeclare)           \
+    O(TypeCreate, spell::kTypeCreate)     \
+    O(TypeAlias, spell::kTypeAlias)       \
+    O(Append, spell::kAppend)             \
+    O(Member, spell::kMember)             \
+    O(Index, spell::kIndexOpen)           \
+    O(Eq, spell::kEq)                     \
+    O(EqExact, spell::kEqExact)           \
+    O(Ne, spell::kNe)                     \
+    O(NeExact, spell::kNeExact)           \
+    O(Lt, spell::kLt)                     \
+    O(Gt, spell::kGt)                     \
+    O(Le, spell::kLe)                     \
+    O(Ge, spell::kGe)                     \
+    O(BitAnd, spell::kBitAnd)             \
+    O(BitOr, spell::kBitOr)               \
+    O(BitXor, spell::kBitXor)             \
+    O(BitNot, spell::kBitNot)             \
+    O(Shl, spell::kShl)                   \
+    O(Shr, spell::kShr)                   \
     O(ShrAlt, spell::kShrAlt)
 
 // Текст оператора -> BinaryOp. Непокрытый глиф -> None (вызывающий обязан диагностировать:

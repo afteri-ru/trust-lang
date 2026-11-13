@@ -43,9 +43,7 @@ struct TypeKey {
     // и не могут разойтись с проверкой равенства.
     StructuralTag tag;
 
-    bool operator==(const TypeKey& other) const noexcept {
-        return kind == other.kind && children == other.children && tag == other.tag;
-    }
+    bool operator==(const TypeKey& other) const noexcept { return kind == other.kind && children == other.children && tag == other.tag; }
 };
 
 struct TypeKeyHash {
@@ -79,12 +77,32 @@ struct TypeKeyHash {
                         shapeHash ^= std::hash<uint64_t>{}(d) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
                     }
                     return shapeHash;
+                } else if constexpr (std::is_same_v<T, TypeSetShapeTag>) {
+                    size_t shapeHash = 0;
+                    for (uint32_t size : t.branchSizes) {
+                        shapeHash ^= std::hash<uint32_t>{}(size) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
+                    }
+                    for (BoundRelation relation : t.branchRelations) {
+                        shapeHash ^= std::hash<uint32_t>{}(static_cast<uint32_t>(relation)) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
+                    }
+                    return shapeHash;
                 } else if constexpr (std::is_same_v<T, TemplateMarkerTag>) {
                     return std::hash<TypeId>{}(t.templateTypeId);
+                } else if constexpr (std::is_same_v<T, RequirementShapeTag>) {
+                    size_t h = 0;
+                    for (const MemberRequirementTag& member : t.members) {
+                        h ^= std::hash<uint32_t>{}(static_cast<uint32_t>(member.kind)) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                        h ^= std::hash<std::string>{}(member.name) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                        h ^= std::hash<TypeId>{}(member.type) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                        h ^= std::hash<bool>{}(member.isConst) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                        h ^= std::hash<bool>{}(member.isStatic) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                    }
+                    return h;
                 } else if constexpr (std::is_same_v<T, TemplateParamTag>) {
                     size_t h = std::hash<TypeId>{}(t.owner);
                     h ^= std::hash<uint32_t>{}(t.depth) + 0x9e3779b9 + (h << 6) + (h >> 2);
                     h ^= std::hash<uint32_t>{}(t.index) + 0x9e3779b9 + (h << 6) + (h >> 2);
+                    h ^= std::hash<TypeId>{}(t.bound) + 0x9e3779b9 + (h << 6) + (h >> 2);
                     return h;
                 } else {
                     static_assert(!std::is_same_v<T, T>, "TypeKeyHash: unhandled StructuralTag alternative - add its hash");

@@ -2,8 +2,8 @@
 #
 # FILLING вне списка аргументов вызова/элементов массива (кортеж, словарь) - не самостоятельное
 # выражение: точная диагностика (не placeholder).
-# CHECK: error: FILLING '... expr ...' требует известного числа позиций (укажите размер массива или сигнатуру вызываемого)
-# CHECK: error: FILLING '... expr ...' требует известного числа позиций (укажите размер массива или сигнатуру вызываемого)
+# CHECK: error: FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)
+# CHECK: error: FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)
 @main() := {
     t := (1, ... 2 ...,):Tuple;
     d := (1, ... 2 ...,);

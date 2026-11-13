@@ -27,4 +27,14 @@ bool isSafeEntry(std::string_view entry);
 /// Имя записи tar без ведущего "./".
 std::string_view stripDotSlash(std::string_view entry);
 
+/// Проверка provenance ресурсного пакета: `toolchain` (из `[build].toolchain`) обязан совпадать с
+/// текущим компилятором (смешанная установка — ошибка). false + out_error.
+bool checkToolchainProvenance(std::string_view toolchain, std::string& out_error);
+
+/// Целостность установки ресурсного пакета тулчейна (`stdlib`/`tensor`): `[build].toolchain`
+/// обязан совпадать с текущим компилятором. Это НЕ версия пакета (её разрешает `trust-pm`),
+/// а проверка, что рантайм-заголовки поставляются той же сборкой, что и компилятор.
+/// false + out_error: нет `[build].toolchain` либо тулчейн другой версии.
+bool verifyToolchainPackageProvenance(const std::filesystem::path& dir, std::string& out_error);
+
 } // namespace trust::package::detail

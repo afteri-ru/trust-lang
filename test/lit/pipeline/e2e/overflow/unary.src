@@ -4,7 +4,7 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: unary-caught
 
-# Унарный минус на INT_MIN переполняет -> trust::IntMinus, ловится {- ... -}.
+# Унарный минус на INT_MIN переполняет -> trust::OutcomeMinus, ловится {- ... -}.
 
 \std();
 @[export("chk")@]

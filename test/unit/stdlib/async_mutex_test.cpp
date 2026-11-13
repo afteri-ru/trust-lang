@@ -42,7 +42,7 @@ TEST(AsyncMutexTest, MutualExclusionAcrossThreads) {
 
 TEST(AsyncMutexTest, UnlockWithoutLockFaults) {
     AsyncMutex mutex;
-    EXPECT_THROW(mutex.unlock(), std::logic_error);
+    EXPECT_THROW(mutex.unlock(), trust::OutcomeMinus);
 }
 
 TEST(AsyncMutexTest, TryLockThenUnlock) {

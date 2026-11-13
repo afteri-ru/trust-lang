@@ -17,28 +17,6 @@ namespace trust {
 
 namespace {
 
-/// Группы-маркеры: не материализуются как C++-значения, реализации не требуют.
-constexpr bool isMarkerGroup(Group group) noexcept {
-    switch (group) {
-    case Group::kVoid:
-    case Group::kAuto:
-    case Group::kStructured:
-    case Group::kCallable:
-    case Group::kClasses:
-    case Group::kIterators:
-    case Group::kDateTime:
-    case Group::kAsync:
-    case Group::kSync:
-    case Group::kEllipsis:
-    case Group::kNative:
-    case Group::kArithmetics:
-    case Group::kTemplateParam:
-        return true;
-    default:
-        return false;
-    }
-}
-
 class ProviderChecker {
   public:
     ProviderChecker(Context& ctx, const TypeReadModel& types)
@@ -116,9 +94,9 @@ class ProviderChecker {
         }
         if (node.is<TryCatchStmt>()) {
             // Вид перехвата хранится как TryKind (НЕ TypeId), поэтому codegen-injected классы
-            // прерываний (IntAny/IntPlus/IntMinus) гейту по типу не видны: требуется явная
+            // исходов (OutcomeAny/OutcomePlus/OutcomeMinus) гейту по типу не видны: требуется явная
             // проверка конструкции (реализация всех трёх — в `.src` модуля exceptions).
-            requireBuiltin(m_types.getType(type::IntAny), node.range());
+            requireBuiltin(m_types.getType(type::OutcomeAny), node.range());
         }
     }
 

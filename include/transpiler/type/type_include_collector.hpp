@@ -21,18 +21,18 @@ class TypeIncludeCollector {
 
     void collectLinkLib(const AstNodeAttr& node);
     void collectInclude(const AstNodeAttr& node);
-    void recordRequiredInclude(std::string_view include) const;
-    void recordUsedType(TypeId type_id) const;
-    void collectTypeIncludes() const;
+    void recordRequiredInclude(std::string_view include);
+    void recordUsedType(TypeId type_id);
+    void collectTypeIncludes();
     /// POD-проверка конкретной инстанциации Struct-шаблона (при первом использовании типа).
     void emitStructPodAsserts(MapperFile output_idx) const;
-    void recordRuntimeSymbolHeaders(RuntimeSymbolId id) const;
-    void recordRuntimeSymbolsInText(std::string_view text) const;
+    void recordRuntimeSymbolHeaders(RuntimeSymbolId id);
+    void recordRuntimeSymbolsInText(std::string_view text);
     void emitCollectedIncludes(MapperFile output_idx);
 
   private:
     /// Регистрация POD-проверки при первом использовании типа (R42: порядок объявлений).
-    void recordStructPodAssert(TypeId id) const;
+    void recordStructPodAssert(TypeId id);
 
     CppEmitContext& m_ectx;
 };

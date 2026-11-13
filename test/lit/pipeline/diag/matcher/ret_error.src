@@ -4,7 +4,7 @@
 # CHECK: error: @[matcher("no_ret")]: predicate must return bool (got 'Void')
 @func no_ret(a:Int32, b:Int32):Void { };
 x:Int32 := 5;
-[x] @[matcher("no_ret")@] ==> {
+[x] @[matcher("no_ret")@] == {
     @case(1) { y := 1; };
     @default { y := 0; };
 };

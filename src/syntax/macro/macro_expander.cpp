@@ -23,15 +23,15 @@ std::string replaceAll(std::string str, const std::string& from, const std::stri
 } // namespace
 
 SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& parser, MapperRange callRange) {
-    ASSERT(macro);
-    ASSERT(macro->m_right);
+    DEBUG_ASSERT(macro);
+    DEBUG_ASSERT(macro->m_right);
 
     SequenceType result;
 
     SequenceType seq = macro->m_right->m_sequence;
 
     if (macro->m_right->getTermID() != TermID::MACRO_SEQ) {
-        ASSERT(seq.empty());
+        DEBUG_ASSERT(seq.empty());
         seq.push_back(macro->m_right);
     }
 
@@ -71,14 +71,14 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
             } else if (seq[i]->getText().compare("@#'") == 0) {
                 (*result.rbegin())->m_id = TermID::STRWIDE;
             } else {
-                ASSERT(seq[i]->getText().compare("@#") == 0);
+                DEBUG_ASSERT(seq[i]->getText().compare("@#") == 0);
                 // bare @# - стрингификация по умолчанию: узкая строка (StrChar),
                 (*result.rbegin())->m_id = TermID::STRCHAR;
             }
             i++;
 
         } else if (seq[i]->getTermID() == TermID::MACRO_CONCAT) {
-            ASSERT(seq[i]->getText().compare("@##") == 0);
+            DEBUG_ASSERT(seq[i]->getText().compare("@##") == 0);
 
             if (result.empty() || i + 1 >= seq.size()) {
                 throw ParserError("Concat elements not exist!");
@@ -137,8 +137,8 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
 }
 
 std::string expandString(const TermPtr& macro, MacroArgsType& args) {
-    ASSERT(macro);
-    ASSERT(macro->m_right);
+    DEBUG_ASSERT(macro);
+    DEBUG_ASSERT(macro->m_right);
     if (macro->m_right->m_id != TermID::MACRO_STR) {
         throw ParserError("Fail convert term type %s as macros string!", toString(macro->m_right->m_id));
     }
@@ -179,28 +179,8 @@ TermPtr getMacro(Macro& macro, std::vector<std::string> list) {
     if (list.empty()) {
         return nullptr;
     }
-    SequenceType* macro_list = macro.FindMacroList(macro.toMacroHashName(list[0]));
-    if (!macro_list) {
-        return nullptr;
-    }
-
-    for (SequenceType::iterator iter = macro_list->begin(); iter != macro_list->end(); ++iter) {
-
-        SequenceType names = getMacroId(macro.m_ctx, *iter);
-
-        if (names.size() != list.size()) {
-            continue;
-        }
-
-        for (int pos = 0; pos < list.size(); pos++) {
-            if (!compareMacroName(list[pos], names[pos]->getText())) {
-                goto skip_step;
-            }
-        }
-        return *iter;
-    skip_step:;
-    }
-    return nullptr;
+    const std::vector<std::string_view> signature(list.begin(), list.end());
+    return findDefinitionBySignature(macro, toMacroHashName(list[0]), signature);
 }
 
 } // namespace syntax

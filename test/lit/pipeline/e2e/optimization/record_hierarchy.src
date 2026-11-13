@@ -1,0 +1,36 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
+# RUN: %trust -q --emit-cpp %s > %t.opt.cpp 2>&1 && %FileCheck %s --check-prefix=OPT <%t.opt.cpp
+# RUN: %trust -q --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt.out
+# RUN: %trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt.out
+# RUN: diff %t.opt.out %t.noopt.out
+
+# C3: иерархия записей НЕ сводится к базовому типу при выборе представления (by-value копия в базу
+# срезала бы значение). Не-hot функция остаётся `trust::Any`; горячая получает перегрузки по ТОЧНЫМ
+# типам сайтов. Семантика программы (без наблюдения копий) совпадает с noopt.
+\std();
+
+:Base ::= :Class{
+    b:Int32 := 0;
+};
+:Derived ::= :Base{
+    d:Int32 := 0;
+};
+
+sink(x):Int32 := { @return 7; };
+
+@[hot@]
+hot_sink(x):Int32 := { @return 8; };
+
+@main():Int32 := {
+    bv:Base := Base();
+    dv:Derived := Derived();
+    @print("{} {}\n", sink(bv), sink(dv));
+    @print("{} {}\n", hot_sink(bv), hot_sink(dv));
+    @print("done\n");
+    @return 0;
+};
+
+# OPT: int32_t sink(trust::Any x)
+# OPT-NOT: int32_t sink(Base x)
+# OPT: int32_t hot_sink(Base x)
+# OPT: int32_t hot_sink(Derived x)

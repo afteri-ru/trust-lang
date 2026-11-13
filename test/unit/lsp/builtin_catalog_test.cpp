@@ -1,5 +1,5 @@
 // -----------------------------------------------------------------------
-// Unit tests for BuiltinCatalog - глобальный каталог встроенных имён LSP
+// Unit tests for BuiltinCatalog - проекции встроенных имён (типы/члены/predef) и кэш DSL-имён
 // -----------------------------------------------------------------------
 
 #include "lsp/catalog/builtin_catalog.h"
@@ -13,8 +13,11 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <map>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 
 using trust::BuiltinCatalog;
 using trust::Context;
@@ -26,23 +29,33 @@ namespace {
 class BuiltinCatalogTest : public ::testing::Test {
   protected:
     const BuiltinCatalog& cat = BuiltinCatalog::instance();
+
+    /// Члены встроенного типа как map (как их видит автодополнение).
+    static std::map<std::string, bool> membersByName(const std::string& typeName) {
+        std::map<std::string, bool> members;
+        for (const std::pair<std::string, bool>& member : BuiltinCatalog::membersOf(typeName)) {
+            members[member.first] = member.second;
+        }
+        return members;
+    }
 };
 
 // Встроенные типы присутствуют в каталоге (общее иммутабельное ядро).
 TEST_F(BuiltinCatalogTest, ContainsBuiltinTypes) {
-    ASSERT_FALSE(cat.types().empty());
+    const std::vector<std::string> names = BuiltinCatalog::typeNames();
+    ASSERT_FALSE(names.empty());
     for (const char* name : {"Int32", "StrChar", "Bool", "Dict", "Rational", "BigInteger"}) {
-        EXPECT_TRUE(cat.types().count(name) != 0) << "missing builtin type: " << name;
+        EXPECT_TRUE(BuiltinCatalog::isBuiltinTypeName(name)) << "missing builtin type: " << name;
+        EXPECT_NE(std::find(names.begin(), names.end(), name), names.end()) << "missing builtin type: " << name;
     }
 }
 
 // Встроенный тип несёт свои методы (методы функции - true, %-префикс у нативных).
 TEST_F(BuiltinCatalogTest, StrCharHasMethods) {
-    auto it = cat.types().find("StrChar");
-    ASSERT_TRUE(it != cat.types().end());
+    const std::map<std::string, bool> methods = membersByName("StrChar");
     for (const char* m : {"c_str", "size", "length", "empty", "data"}) {
-        EXPECT_TRUE(it->second.methods.count(m) != 0) << "missing StrChar method: " << m;
-        EXPECT_TRUE(it->second.methods.at(m)) << "expected function method: " << m;
+        EXPECT_TRUE(methods.count(m) != 0) << "missing StrChar method: " << m;
+        EXPECT_TRUE(methods.at(m)) << "expected function method: " << m;
     }
 }
 
@@ -50,27 +63,26 @@ TEST_F(BuiltinCatalogTest, StrCharHasMethods) {
 // содержит trust-имена методов, включая алиас `length` (нативное имя - `count`), нативные
 // `%size`/`%length` (в каталоге - как `size`/`length`) и обычные методы.
 TEST_F(BuiltinCatalogTest, RangeHasMethodsWithAlias) {
-    auto it = cat.types().find("Range");
-    ASSERT_TRUE(it != cat.types().end()) << "Range must be in the builtin catalog";
+    const std::map<std::string, bool> methods = membersByName("Range");
+    ASSERT_FALSE(methods.empty()) << "Range must be in the builtin catalog";
     // Обычные и нативные методы + алиас `length` (синоним `count`).
     for (const char* m : {"count", "size", "length", "empty", "at", "start", "contains", "toVector", "toDict"}) {
-        EXPECT_TRUE(it->second.methods.count(m) != 0) << "missing Range method: " << m;
-        EXPECT_TRUE(it->second.methods.at(m)) << "expected function method: " << m;
+        EXPECT_TRUE(methods.count(m) != 0) << "missing Range method: " << m;
+        EXPECT_TRUE(methods.at(m)) << "expected function method: " << m;
     }
 }
 
-// Каталог - только встроенные (userDefined всегда false).
-TEST_F(BuiltinCatalogTest, OnlyBuiltin) {
-    for (const auto& [name, info] : cat.types()) {
-        (void)name;
-        EXPECT_FALSE(info.userDefined) << "catalog must contain only builtin types";
-    }
+// Каталог определяется встроенным ядром: неизвестное имя не является встроенным и членов не имеет.
+TEST_F(BuiltinCatalogTest, UnknownTypeIsNotBuiltin) {
+    EXPECT_FALSE(BuiltinCatalog::isBuiltinTypeName("NoSuchType"));
+    EXPECT_TRUE(BuiltinCatalog::membersOf("NoSuchType").empty());
 }
 
 // Предопределённые макросы парсера доступны из каталога.
 TEST_F(BuiltinCatalogTest, HasPredefMacros) {
-    ASSERT_FALSE(cat.predefMacros().empty());
-    EXPECT_NE(std::find(cat.predefMacros().begin(), cat.predefMacros().end(), "@__FILE__"), cat.predefMacros().end());
+    const std::vector<std::string> predef = BuiltinCatalog::predefMacros();
+    ASSERT_FALSE(predef.empty());
+    EXPECT_NE(std::find(predef.begin(), predef.end(), "@__FILE__"), predef.end());
 }
 
 // Документирующие комментарии предопределённых @__...__ макросов — в хранилище прогона
@@ -126,10 +138,11 @@ TEST_F(BuiltinCatalogTest, HasPragmaMacroDocs) {
             }
         }
     }
+    const std::vector<std::string> predef = BuiltinCatalog::predefMacros();
     for (const char* name : {"__OPTION__", "__OPTION_PUSH__", "__OPTION_POP__", "__OPTION_TRUE__", "__OPTION_FALSE__", "__OPTION_IIF__", "__HYGIENIC__",
                              "__PRAGMA_MESSAGE__", "__PRAGMA_WARNING__", "__PRAGMA_ERROR__", "__PRAGMA_EXPECTED__", "__PRAGMA_DOC__"}) {
         EXPECT_TRUE(documented.count(name) != 0) << "missing pragma macro doc: " << name;
-        EXPECT_NE(std::find(cat.predefMacros().begin(), cat.predefMacros().end(), std::string("@").append(name)), cat.predefMacros().end())
+        EXPECT_NE(std::find(predef.begin(), predef.end(), std::string("@").append(name)), predef.end())
             << "pragma macro missing from completion names: @__" << name << "__";
     }
 }

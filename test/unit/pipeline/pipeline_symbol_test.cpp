@@ -26,7 +26,7 @@ TEST(PipelineSymbol, AllowSemanticOnErrorsCollectsSymbols) {
     Pipeline pipeline(ctx, opts);
 
     // Валидная переменная + мягкая ошибка парсера (пустая последовательность макроса).
-    MapperFile src = ctx.source().add_source("test.src", "x : Int32 := 42;\n@@@@ @@@@@");
+    MapperFile src = ctx.source().addSource("test.src", "x : Int32 := 42;\n@@@@ @@@@@");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     EXPECT_GT(ctx.diag().errorCount(), 0);     // мягкая ошибка парсера зафиксирована
@@ -51,7 +51,7 @@ TEST(PipelineSymbol, DefaultSkipsSemanticOnErrors) {
     PipelineOpts opts; // allow_semantic_on_errors = false (по умолчанию)
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source("test.src", "x : Int32 := 42;\n@@@@ @@@@@");
+    MapperFile src = ctx.source().addSource("test.src", "x : Int32 := 42;\n@@@@ @@@@@");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     EXPECT_GT(ctx.diag().errorCount(), 0);
@@ -68,7 +68,7 @@ TEST(PipelineSymbol, CollectsMacroNames) {
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source("test.src", "@@ greet @@ 42 @@@@; x := 1;");
+    MapperFile src = ctx.source().addSource("test.src", "@@ greet @@ 42 @@@@; x := 1;");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_TRUE(result.semantics.has_value());
@@ -81,7 +81,7 @@ TEST(PipelineSymbol, CollectsMacroNames) {
     EXPECT_TRUE(foundMacro) << "macro 'greet' should be recorded in SymbolIndex";
 }
 
-// Документирующий комментарий (///) перед объявлением привязывается к символу.
+// Документирующий комментарий (##) перед объявлением привязывается к символу.
 TEST(PipelineSymbol, AttachesDocCommentToSymbol) {
     Context ctx;
     TypeSystem reg(ctx.diag(), ctx.opts());
@@ -90,7 +90,7 @@ TEST(PipelineSymbol, AttachesDocCommentToSymbol) {
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source("test.src", "/// документ для x\nx : Int32 := 42;\n");
+    MapperFile src = ctx.source().addSource("test.src", "## документ для x\nx : Int32 := 42;\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_TRUE(result.semantics.has_value());
@@ -125,7 +125,7 @@ TEST(PipelineSymbol, ProjectsModuleLogicalNames) {
     opts.input_file = mainPath;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source(mainPath, "\\lib(f);\ng(a:Int32):Int32 := { @return f(a); };\n");
+    MapperFile src = ctx.source().addSource(mainPath, "\\lib(f);\ng(a:Int32):Int32 := { @return f(a); };\n");
     PipelineResult result = pipeline.run(RunRequest{}, src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0) << "unexpected diagnostics: " << ctx.diag().diagnostics().size();
@@ -158,7 +158,7 @@ TEST(PipelineSymbol, RecordsFunctionAliasDeclaration) {
     opts.input_file = mainPath;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source(mainPath, "\\facade(f);\nh(a:Int32):Int32 := { @return f(a); };\n");
+    MapperFile src = ctx.source().addSource(mainPath, "\\facade(f);\nh(a:Int32):Int32 := { @return f(a); };\n");
     PipelineResult result = pipeline.run(RunRequest{}, src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -176,7 +176,7 @@ TEST(PipelineSymbol, RecordsFunctionAliasDeclaration) {
     EXPECT_FALSE(alias->nameRange.isInvalid()) << "alias name range must point at the facade alias declaration";
 }
 
-// Хвостовой документирующий комментарий (`///<` на той же строке) цепляется к объявлению,
+// Хвостовой документирующий комментарий (`##<` на той же строке) цепляется к объявлению,
 // а НЕ к следующему за ним (раньше `moduleDocMap` привязывал trailing-док к следующему decl).
 TEST(PipelineSymbol, AttachesTrailingDocCommentToSymbol) {
     Context ctx;
@@ -187,7 +187,7 @@ TEST(PipelineSymbol, AttachesTrailingDocCommentToSymbol) {
     Pipeline pipeline(ctx, opts);
 
     // `y` идёт ПОСЛЕ trailing-дока `x`: док должен попасть к `x`, а не к `y`.
-    MapperFile src = ctx.source().add_source("test.src", "x : Int32 := 42 ///< документ для x\ny : Int32 := 1;\n");
+    MapperFile src = ctx.source().addSource("test.src", "x : Int32 := 42 ##< документ для x\ny : Int32 := 1;\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_TRUE(result.semantics.has_value());
@@ -223,7 +223,7 @@ TEST(PipelineSymbol, ProjectsSymbolReferences) {
     opts.input_file = path;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source(path, text);
+    MapperFile src = ctx.source().addSource(path, text);
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -232,7 +232,7 @@ TEST(PipelineSymbol, ProjectsSymbolReferences) {
     bool valueRef = false;
     bool typeRef = false;
     for (const SymbolReference& ref : result.semantics->references()) {
-        const int declLine = static_cast<int>(ctx.source().line_column(ref.decl.begin).line) - 1;
+        const int declLine = static_cast<int>(ctx.source().lineColumn(ref.decl.begin).line) - 1;
         if (declLine == 1) { // `x : T := 1;` — значение x
             valueRef = true;
         }
@@ -263,8 +263,8 @@ TEST(PipelineSymbol, ProjectsImportedReference) {
     opts.input_file = mainPath;
     Pipeline pipeline(ctx, opts);
 
-    MapperFile src = ctx.source().add_source(mainPath, text);
-    MapperFile cpp = ctx.source().add_output("out.cppt");
+    MapperFile src = ctx.source().addSource(mainPath, text);
+    MapperFile cpp = ctx.source().addOutput("out.cppt");
     PipelineResult result = pipeline.run(RunRequest::withCpp(cpp), src);
     ASSERT_EQ(ctx.diag().errorCount(), 0);
     ASSERT_TRUE(result.semantics.has_value());

@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после try/catch: значение дают и тело try, и каждая явная ветвь catch.
+\std();
+f(a:Int32):Int32 := {
+    {+ a + 1; +} catch(:OutcomePlus) { a - 1; };
+    r := $^;
+    return r;
+};
+# CHECK: int32_t f(int32_t a) {
+# CHECK-NEXT:     int32_t __trust_last_1;
+# CHECK-NEXT:     try {
+# CHECK-NEXT:         __trust_last_1 = (a + 1);
+# CHECK-NEXT:     }
+# CHECK:     catch (trust::OutcomePlus&) {
+# CHECK-NEXT:         __trust_last_1 = (a - 1);
+# CHECK-NEXT:     }
+# CHECK-NEXT:     int32_t r = __trust_last_1;
+# CHECK-NEXT:     return r;

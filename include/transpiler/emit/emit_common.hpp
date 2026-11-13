@@ -20,12 +20,19 @@
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace trust {
+
+/// C++-литерал рантайм-идентификатора типа (`trust::TypeId::fromRaw(...)`) — единый формат для
+/// кодогена дескрипторов (`type_decl_emit`) и runtime-проверок (`type_check_emit`).
+[[nodiscard]] inline std::string runtimeTypeIdLiteral(TypeId id) {
+    return std::format("trust::TypeId::fromRaw(0x{:016x}ULL)", id.raw());
+}
 
 /// RAII-обёртка пары mapStart/mapStop: mapStart в конструкторе, mapStop в деструкторе.
 /// Гарантирует закрытие маппинга даже при раннем выходе (return/EXPECT). Некопируем.
@@ -167,6 +174,59 @@ inline std::vector<DictElement> dictElements(const DictLiteralNode& n) {
     return out;
 }
 
+/// Элемент литерала по ИМЕНИ члена — связь «член формы (реестр) ↔ элемент AST» по ключу, а не по
+/// индексу двух контейнеров (R14: ordinal coupling запрещён). nullptr — элемента с таким именем
+/// в литерале нет (нарушение инварианта вызывающим; вызывающий обязан дать EXPECT/FAULT).
+inline const DictElement* dictElementByName(const std::vector<DictElement>& elements, std::string_view name) {
+    for (const DictElement& element : elements) {
+        if (element.name == name) {
+            return &element;
+        }
+    }
+    return nullptr;
+}
+
+/// Документирующие комментарии: маркер хвостового дока (`///<`, `##<`, `/**<`) — часть текста
+/// владельца (`AstNodeBase::documentation`); отдельного поля «вид дока» нет (R1/R53).
+[[nodiscard]] inline bool isTrailingDocLine(std::string_view line) noexcept {
+    return line.starts_with("///<") || line.starts_with("##<") || line.starts_with("/**<") || line.starts_with("/*!<");
+}
+
+/// C++-валидная форма строки дока: `##` → `///` (`#` в C++ — препроцессор).
+[[nodiscard]] inline std::string cppDocLine(std::string_view line) {
+    if (line.starts_with("##")) {
+        return "///" + std::string(line.substr(2));
+    }
+    return std::string(line);
+}
+
+/// Строки документации одной группы в порядке исходника: `trailing` — хвостовые (`///<`), иначе
+/// ведущие. Пустые строки не включаются. Проекция считается из текста владельца при каждом запросе.
+[[nodiscard]] inline std::vector<std::string> documentationLines(std::string_view documentation, bool trailing) {
+    std::vector<std::string> lines;
+    std::size_t pos = 0;
+    bool inTrailingBlock = false;
+    while (!documentation.empty() && pos <= documentation.size()) {
+        const std::size_t nl = documentation.find('\n', pos);
+        const std::string_view line = (nl == std::string_view::npos) ? documentation.substr(pos) : documentation.substr(pos, nl - pos);
+        const bool trailingBlockStart = line.starts_with("/**<") || line.starts_with("/*!<");
+        const bool lineIsTrailing = inTrailingBlock || trailingBlockStart || isTrailingDocLine(line);
+        if (!line.empty() && lineIsTrailing == trailing) {
+            lines.push_back(cppDocLine(line));
+        }
+        if (trailingBlockStart && line.find("*/") == std::string_view::npos) {
+            inTrailingBlock = true;
+        } else if (inTrailingBlock && line.find("*/") != std::string_view::npos) {
+            inTrailingBlock = false;
+        }
+        if (nl == std::string_view::npos) {
+            break;
+        }
+        pos = nl + 1;
+    }
+    return lines;
+}
+
 /// C++-имя, разложенное на namespace-сегменты и собственное имя сущности.
 /// ЕДИНАЯ точка разбора `ns::sub::name` (класс в native-namespace, экспорт-функция, статический
 /// член): сегменты НЕ манглятся кодеком C++-имени (они уже C++-идентификаторы), собственное имя -
@@ -274,7 +334,7 @@ inline TypeId nativeStaticOwner(const IdentName& ident) {
 /// Вид сущности в C++-пространстве имён (влияет на форму имени, не на namespace-квалификацию).
 enum class CppEntityKind : uint8_t {
     kType,     ///< тип: `ns::Point`
-    kFunction, ///< функция: `ns::f` (+ identity-суффикс снаружи)
+    kFunction, ///< функция: `ns::f`
     kValue,    ///< переменная/статический член: `ns::x`
     kField,    ///< поле/член экземпляра: `field` (без namespace)
     kOperator, ///< оператор: `operator<sym>`
@@ -288,9 +348,8 @@ enum class CppEntityKind : uint8_t {
 /// Модуль в имя НЕ входит: изоляция одноимённых экспортов разных модулей - ответственность
 /// программиста через области имён `ns:: { ... }` (ABI полностью совместим с C++).
 inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
-    if (kind == CppEntityKind::kOperator) {
-        return op::operatorCppNameByFunction(trustName);
-    }
+    // C++-написание оператора — целевой кодек контракта цели (R37): здесь только не-операторы.
+    EXPECT(kind != CppEntityKind::kOperator && "cppName: operator spelling belongs to the target contract (CppEmitContext::cppName)");
     if (kind == CppEntityKind::kEntry) {
         return std::string(trustName);
     }

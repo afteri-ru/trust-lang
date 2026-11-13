@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Де-эрейз нетипизированного параметра (I3b/I3d, межпроцедурный + cost-model горячести): если тип
+# параметра НИ РАЗУ не наблюдается (не читается в теле), а все вызовы дают конкретный ЗАМКНУТЫЙ набор типов:
+#   * один тип → T1 (де-эрэйз «бесплатен», всегда);
+#   * несколько типов → у ГОРЯЧЕЙ функции (цикл в CFG или `@[hot]`) — НАБОР конкретных перегрузок
+#     (мономорфизация из одного HIR: один узел → N C++-функций, C++ выбирает по типу аргумента);
+#   * `@[cold]` → специализации нет; уровень представления выбирается общим правилом:
+#     один тип → T1, несравнимый замкнутый набор → T2, общего by-value представления нет → T3;
+#   * чтение параметра в теле — НАБЛЮДЕНИЕ → `trust::Any` (T3).
+\std();
+
+one(x):Int32 := { @return 1; };              # один тип → T1 (всегда)
+@[hot@]
+many(x):Int32 := { @return 2; };             # @[hot] + два типа → две конкретные перегрузки
+keep(x):Int32 := { y : Any := x; @return 3; };  # чтение параметра → T3/Any
+@[cold@]
+coldpath(x):Int32 := { @return 4; };         # @[cold] → без специализации: T2 (замкнутый набор)
+
+@main() := {
+   @print("{} {}\n", one(:Int8(1)), many(:Int8(1)));
+   @print("{} {}\n", many(:Float64(1.5)), keep(:Int8(7)));
+   @print("{}\n", coldpath(:Int8(3)));
+   @print("{}\n", coldpath(:Float64(3.5)));
+   @return 0;
+}
+# GEN: int32_t one(int8_t x)
+# GEN: int32_t many(int8_t x)
+# GEN: int32_t many(double x)
+# GEN: int32_t keep(trust::Any x)
+# GEN: int32_t coldpath(std::variant<int8_t, double> x)
+# CHECK: 1 2
+# CHECK: 2 3
+# CHECK: 4
+# CHECK: 4

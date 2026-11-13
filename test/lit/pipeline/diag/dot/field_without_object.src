@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Dot-сигил без объекта: `.x` — не имя переменной и не доступ к «текущему объекту».
+# Явная диагностика вместо тихого `{}.at("x") = 1;` в кодогене.
+@main() := {
+    .x = 1;
+}
+
+# CHECK: error: field selector '.x' requires an object ('obj.x')

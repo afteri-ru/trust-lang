@@ -122,7 +122,7 @@ bool arg_matches_expect(const TypeReadModel& reg, TypeId argType, Expect expect)
     case Expect::Unsigned:
         return isValue && g == Group::kUnsigned;
     case Expect::Float:
-        return isValue && (g == Group::kNumbers || g == Group::kBFloat);
+        return isValue && isFloatingGroup(g);
     case Expect::StrChar:
         // %s - C-строка `const char*` (= встроенный тип CString). StrChar (std::string)
         // напрямую в printf %s передать нельзя - нужен .c_str() (→ CString) или строковый

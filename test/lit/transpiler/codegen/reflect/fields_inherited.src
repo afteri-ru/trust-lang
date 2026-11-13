@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# R1: поля с учётом баз, прямые базы и ключи методов record-типа.
+\std();
+:Animal ::= :Class{
+  age:Int32 := _;
+};
+:Dog ::= :Animal{
+  breed:Int32 := _;
+  bark():Void := { };
+};
+d:Dog := _;
+all := __allfields__(:Dog);
+bs := __bases__(:Dog);
+ms := __methods__(:Dog);
+# CHECK: trust::Dict all = trust::Dict
+# CHECK: "breed",
+# CHECK: "age",
+# CHECK: std::vector<trust::StrChar> bs = std::vector<trust::StrChar>{"Animal"};
+# CHECK: std::vector<trust::StrChar> ms = std::vector<trust::StrChar>{"bark"};

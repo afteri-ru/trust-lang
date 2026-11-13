@@ -10,7 +10,7 @@
 #include "ast/token_type.hpp"
 #include "diag/severity.hpp"
 #include "ast/trust_prop.hpp"
-#include "ast/nodes/z3_term.hpp"
+#include "ast/nodes/contract_term.hpp"
 #include "types/visibility.hpp"
 #include "types/type_id.hpp"
 #include "utils/error.hpp"
@@ -44,10 +44,6 @@ class Decl : public IdentName {
   public:
     AST_SLOT_METHOD(IdentName, SLOTS_Decl)
     Decl() = default;
-
-    /// Manual-конструктор: имя задано явно, без TermPtr.
-    explicit Decl(std::string text)
-    : IdentName(std::move(text)) {}
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
@@ -105,6 +101,10 @@ class Decl : public IdentName {
     /// Kind-only: имя задаёт наследник (assignNameFromRaw).
     explicit Decl(ParserToken::Kind k)
     : IdentName(k) {}
+
+    /// Manual-конструктор с kind класса-наследника: имя задаётся явно, без TermPtr.
+    Decl(ParserToken::Kind k, std::string_view name)
+    : IdentName(k, name, nullptr) {}
 
     /// Базовый терм-конструктор объявления: явное raw-имя + kind объявления.
     Decl(ParserToken::Kind k, TermPtr term, std::string_view rawName, AttrPool* pool)
@@ -166,7 +166,8 @@ class Definition {
 class FuncDecl : public Decl {
   public:
     AST_SLOT_METHOD(Decl, SLOTS_FuncDecl)
-    FuncDecl() { m_kind = ParserToken::Kind::FuncDecl; }
+    FuncDecl()
+    : Decl(ParserToken::Kind::FuncDecl) {}
 
     /// Терм-конструктор: имя функции читается из Term (у операторного терма `::=` - из m_left).
     explicit FuncDecl(TermPtr term, AttrPool* pool = nullptr);
@@ -178,9 +179,7 @@ class FuncDecl : public Decl {
 
     /// Manual-конструктор: имя задано явно, без TermPtr.
     FuncDecl(std::string text)
-    : Decl(std::move(text)) {
-        m_kind = ParserToken::Kind::FuncDecl;
-    }
+    : Decl(ParserToken::Kind::FuncDecl, text) {}
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
@@ -195,8 +194,6 @@ class FuncDecl : public Decl {
     /// `m_body` пусты, `aliasTarget` — ссылка на цель. C++-сущность для алиаса НЕ эмитится.
     [[nodiscard]] AliasKind aliasKind() const noexcept { return m_aliasKind; }
     [[nodiscard]] const AstNodePtr& aliasTarget() const noexcept { return m_aliasTarget; }
-    /// Слот цели для обхода детей/клонирования AST.
-    [[nodiscard]] AstNodePtr* aliasTargetSlot() noexcept { return &m_aliasTarget; }
     void setAlias(AliasKind kind, AstNodePtr target, MapperRange range);
 
     /// Диапазон тела-блока `{ ... }`; invalid, если тела нет.
@@ -284,7 +281,8 @@ struct NativeBase {
 class ClassDecl : public Decl {
   public:
     AST_SLOT_METHOD(Decl, SLOTS_ClassDecl)
-    ClassDecl() { m_kind = ParserToken::Kind::ClassDecl; }
+    ClassDecl()
+    : Decl(ParserToken::Kind::ClassDecl) {}
 
     /// Терм-конструктор: читает из операторного терма `::=` (m_left = trust-имя с типовыми
     /// параметрами шаблона, m_right = RHS CLASS-терм с нативным именем/аргументами/членами).
@@ -292,9 +290,7 @@ class ClassDecl : public Decl {
 
     /// Manual-конструктор (test-only): trust-имя задано явно.
     explicit ClassDecl(std::string text)
-    : Decl(std::move(text)) {
-        m_kind = ParserToken::Kind::ClassDecl;
-    }
+    : Decl(ParserToken::Kind::ClassDecl, text) {}
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
@@ -342,7 +338,8 @@ class ClassDecl : public Decl {
 class RecordDecl : public Decl {
   public:
     AST_SLOT_METHOD(Decl, SLOTS_RecordDecl)
-    RecordDecl() { m_kind = ParserToken::Kind::StructDecl; }
+    RecordDecl()
+    : Decl(ParserToken::Kind::StructDecl) {}
 
     /// Терм-конструктор: читает из операторного терма `::=` (m_left = trust-имя,
     /// m_right = CLASS-терм: текст = первая база, m_right-цепочка = остальные базы,
@@ -351,9 +348,7 @@ class RecordDecl : public Decl {
 
     /// Manual-конструктор (test-only): trust-имя задано явно.
     explicit RecordDecl(std::string text)
-    : Decl(std::move(text)) {
-        m_kind = ParserToken::Kind::StructDecl;
-    }
+    : Decl(ParserToken::Kind::StructDecl, text) {}
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
@@ -392,7 +387,8 @@ enum class VarInitKind : uint8_t { Forward, DeferredInit, Uninitialized, Initial
 class VarDecl : public Decl {
   public:
     AST_SLOT_METHOD(Decl, SLOTS_VarDecl)
-    VarDecl() { m_kind = ParserToken::Kind::VarDecl; }
+    VarDecl()
+    : Decl(ParserToken::Kind::VarDecl) {}
 
     /// Терм-конструктор: имя читается из Term (у операторного терма `:=` - из m_left);
     /// тип/инициализатор задаются отдельно.
@@ -404,9 +400,8 @@ class VarDecl : public Decl {
 
     /// Manual-конструктор: имя задано явно, без TermPtr; тип/инициализатор задаются отдельно.
     VarDecl(std::string name, AstNodePtr type = nullptr, AstNodePtr initializer = nullptr)
-    : Decl(std::move(name))
+    : Decl(ParserToken::Kind::VarDecl, name)
     , m_initializer(std::move(initializer)) {
-        m_kind = ParserToken::Kind::VarDecl;
         m_type = std::move(type);
     }
 
@@ -428,8 +423,8 @@ class VarDecl : public Decl {
     QualType inferredType{};
 
     /// Разрешённый семантикой тип deleter'а объявления, когда он НЕ входит в тип (`shared`;
-/// `@[deleter(D)]` на переменной или её аннотации). У `unique` D — часть identity типа
-/// (`RefTypeData::deleterType`), отдельного поля нет. Кодоген читает оба места без резолва имени.
+    /// `@[deleter(D)]` на переменной или её аннотации). У `unique` D — часть identity типа
+    /// (`RefTypeData::deleterType`), отдельного поля нет. Кодоген читает оба места без резолва имени.
     TypeId m_deleterType{INVALID_TYPE_ID};
     [[nodiscard]] TypeId deleterType() const noexcept { return m_deleterType; }
 
@@ -444,10 +439,10 @@ class VarDecl : public Decl {
     /// ссылочного типа без захвата (`with(v = ref)` без `*`/`*^`) - предупреждение.
     bool m_inWith = false;
 
-    /// Синтетическая временная прохода capture `$^` (`__trust_last_N := <source>;`). Ставит
-    /// captureLastResult. Семантика использует для точечной диагностики void/no-value источника:
-    /// если выведенный тип временной - «нет значения» (Void/None), обращение к `$^` — ошибка
-    /// «no value to capture» (а не общая "unable to generate C++ type 'Any'").
+    /// Синтетическая временная прохода capture `$^`: `__trust_last_N := <source>;` (простой источник)
+    /// либо `__trust_last_N := _;` с присваиванием хвоста каждой ветви (составной источник). Ставит
+    /// captureLastResult. Семантика использует для точечной диагностики: void/no-value источника
+    /// (только простой источник) и несовместимых типов ветвей составного источника.
     bool m_lastResultTemp = false;
 
     /// Признак «биндинг `catch(e:T)`»: значение задаёт конструкция, payload-инициализатора нет.
@@ -486,7 +481,8 @@ class VarDecl : public Decl {
 class DestructureDecl : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_DestructureDecl)
-    DestructureDecl() { m_kind = ParserToken::Kind::DestructureDecl; }
+    DestructureDecl()
+    : AstNodeAttr(ParserToken::Kind::DestructureDecl) {}
 
     /// Терм-конструктор: цели из цепочки m_left (список имён), m_source из m_right,
     /// m_isSpread - был ли RHS `... source`. rest-цель (`rest...`) - lval с суффиксом ELLIPSIS
@@ -500,7 +496,7 @@ class DestructureDecl : public AstNodeAttr {
     struct Target {
         AstNodePtr name;                      ///< Имя слева (Ident) или `_` (skip)
         AstNodePtr typeNode;                  ///< явная аннотация (`a:Int32`); nullptr — аннотации нет
-        TypeId anyCastType{INVALID_TYPE_ID};  ///< тип any_cast<T>: natural runtime тип ЭЛЕМЕНТА (Dict хранит int как int64_t); INVALID → std::any
+        TypeId anyCastType{INVALID_TYPE_ID};  ///< тип извлечения (getAs<T>): natural runtime тип ЭЛЕМЕНТА (Dict хранит int как int64_t); INVALID → носитель Any
         TypeId declaredType{INVALID_TYPE_ID}; ///< тип объявляемой переменной (аннотация/выведенный); для кортежа не используется
         bool isRest = false;                  ///< суффикс `...` (rest/«остаток»)
     };

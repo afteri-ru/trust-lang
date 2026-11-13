@@ -18,6 +18,9 @@
 - **`driver/analysis_options.hpp`** - единая точка применения опций АНАЛИЗА к `diag::Options`:
   `applyBehavioralFlags`/`applyAnalysisOptions`/`applyAnalysisArgs`. Опции разбираются тем же
   arity-aware парсером, поэтому определения не дублируются.
+- **`driver/project_config.hpp`** - единственный разбор конфигурации проекта `.trust-format`
+  (`config::FormatOptions`, `KeywordSigil`, `findConfig`/`loadConfig`/`parseConfig`/`dumpConfig`,
+  `splitKeywordList`): файл читают конвейер (keywords) и форматтер (раскладка), второго парсера нет.
 
 ## Принципы
 

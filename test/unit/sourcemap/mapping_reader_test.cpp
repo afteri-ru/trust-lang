@@ -13,7 +13,7 @@
 
 using namespace trust;
 // ══════════════════════════════════════════════════════════════
-//    Context: line_column / loc_from_line - унаследовано от Mapper
+//    Context: lineColumn / locFromLine - унаследовано от Mapper
 // ══════════════════════════════════════════════════════════════
 //
 // Контент: "line1\nline2\nline3"
@@ -24,29 +24,29 @@ using namespace trust;
 
 TEST(MappingTest, LineColumn) {
     Context ctx;
-    auto idx = ctx.source().add_source("f", "line1\nline2\nline3", false);
+    auto idx = ctx.source().addSource("f", "line1\nline2\nline3", false);
     auto loc = ctx.source().makeLoc(idx, 7); // 'l' in "line2", строка 2, колонка 1
-    auto lc = ctx.source().line_column(loc);
+    auto lc = ctx.source().lineColumn(loc);
     EXPECT_EQ(lc.line, 2u);
     EXPECT_EQ(lc.column, 1u);
 }
 
 TEST(MappingTest, LocFromLine) {
     Context ctx;
-    auto idx = ctx.source().add_source("f", "line1\nline2\nline3", false);
-    auto loc = ctx.source().loc_from_line(idx, 2);
+    auto idx = ctx.source().addSource("f", "line1\nline2\nline3", false);
+    auto loc = ctx.source().locFromLine(idx, 2);
     EXPECT_EQ(loc, 7u); // offset 1-based: "line1\n" is 6 chars, so line2 starts at 7
 }
 
 // ══════════════════════════════════════════════════════════════
-//              findRangesByLine для output файла
+//              rangesAtLine для output файла
 // ══════════════════════════════════════════════════════════════
 
 TEST(MappingTest, FindRangesByLine_OutputFile) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, '\n'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, '\n'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
 
     ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 2), ctx.source().makeLoc(trustSrc, 5)),
                                  ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 100), ctx.source().makeLoc(cppSrc, 150)));
@@ -55,7 +55,7 @@ TEST(MappingTest, FindRangesByLine_OutputFile) {
 
     // Поиск на output-файле через Reader
     ReaderFile rCpp = reader->findFileIdx(ctx.source().filename(cppSrc));
-    auto ranges = reader->findRangesByLine(rCpp, 3);
+    auto ranges = reader->rangesAtLine(rCpp, 3);
     EXPECT_TRUE(ranges.empty()); // line 3 не существует
 }
 
@@ -65,10 +65,10 @@ TEST(MappingTest, FindRangesByLine_OutputFile) {
 
 TEST(MappingTest, PrependWithMultipleMappings) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", std::string(200, 'a'), false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, std::string(200, ' '));
-    ctx.source().output_prepend(cppSrc, "PREFIX\n");
+    MapperFile trustSrc = ctx.source().addSource("trust", std::string(200, 'a'), false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, std::string(200, ' '));
+    ctx.source().outputPrepend(cppSrc, "PREFIX\n");
 
     ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(trustSrc, 10), ctx.source().makeLoc(trustSrc, 20)),
                                  ctx.source().makeRange(ctx.source().makeLoc(cppSrc, 10), ctx.source().makeLoc(cppSrc, 20)));
@@ -84,18 +84,18 @@ TEST(MappingTest, PrependWithMultipleMappings) {
     // → trust [50,60] (проекция 0)
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(cppSrc, 57));
-        auto r = reader->mappedTrustRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->begin, 50u);
+        EXPECT_EQ(r->range.begin, 50u);
     }
     // query=60 (cpp), ищем в backward: cpp [57,67], query=60 (delta=3)
     // → trust [53,63] (50+3=53, 60+3=63)
     {
         auto loc = static_cast<ReaderLocation>(ctx.source().makeLoc(cppSrc, 60));
-        auto r = reader->mappedTrustRange(loc);
+        auto r = reader->mappingAt(loc);
         ASSERT_TRUE(r.has_value());
-        EXPECT_EQ(r->begin, 53u);
-        EXPECT_EQ(r->end, 63u);
+        EXPECT_EQ(r->range.begin, 53u);
+        EXPECT_EQ(r->range.end, 63u);
     }
 }
 
@@ -105,9 +105,9 @@ TEST(MappingTest, PrependWithMultipleMappings) {
 
 TEST(MappingTest, ReaderDirectAccess) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("trust", "content1", false);
-    MapperFile cppSrc = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cppSrc, "content2");
+    MapperFile trustSrc = ctx.source().addSource("trust", "content1", false);
+    MapperFile cppSrc = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cppSrc, "content2");
 
     auto reader = ctx.source().toReader();
     // Reader использует ReaderFileIdx через безопасную конвертацию
@@ -119,9 +119,9 @@ TEST(MappingTest, ReaderDirectAccess) {
     EXPECT_EQ(reader->source(rTrust), "content1");
     EXPECT_EQ(reader->source(rCpp), "content2");
 
-    // get_file напрямую на Reader
-    EXPECT_EQ(reader->get_file(rTrust).getSource(), "content1");
-    EXPECT_EQ(reader->get_file(rCpp).getSource(), "content2");
+    // fileEntryOf напрямую на Reader
+    EXPECT_EQ(reader->fileEntryOf(rTrust).getSource(), "content1");
+    EXPECT_EQ(reader->fileEntryOf(rCpp).getSource(), "content2");
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -130,9 +130,9 @@ TEST(MappingTest, ReaderDirectAccess) {
 
 TEST(MappingTest, ToReaderCache) {
     Context ctx;
-    ctx.source().add_source("t", "abc", false);
-    auto idx = ctx.source().add_output("c", false);
-    ctx.source().output_append(idx, "def");
+    ctx.source().addSource("t", "abc", false);
+    auto idx = ctx.source().addOutput("c", false);
+    ctx.source().outputAppend(idx, "def");
 
     auto* r1 = ctx.source().toReader();
     auto* r2 = ctx.source().toReader();
@@ -140,16 +140,16 @@ TEST(MappingTest, ToReaderCache) {
 }
 
 // ══════════════════════════════════════════════════════════════
-//   Reader: getFileHash
+//   Reader: fileHashOf
 // ══════════════════════════════════════════════════════════════
 
 TEST(MappingTest, Reader_GetFileHash) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("t", "abc", false);
+    MapperFile trustSrc = ctx.source().addSource("t", "abc", false);
 
     // hash вычисляется на основе содержимого
     auto reader = ctx.source().toReader();
-    uint64_t hash = reader->getFileHash(reader->findFileIdx(ctx.source().filename(trustSrc)));
+    uint64_t hash = reader->fileHashOf(reader->findFileIdx(ctx.source().filename(trustSrc)));
     uint64_t expected = llvm::MD5Hash("abc");
     EXPECT_EQ(hash, expected);
 }
@@ -160,9 +160,9 @@ TEST(MappingTest, Reader_GetFileHash) {
 
 TEST(MappingTest, ReaderFileIdx_IsOutput) {
     Context ctx;
-    MapperFile trustSrc = ctx.source().add_source("t", "abc", false);
-    MapperFile cppSrc = ctx.source().add_output("c", false);
-    ctx.source().output_append(cppSrc, "def");
+    MapperFile trustSrc = ctx.source().addSource("t", "abc", false);
+    MapperFile cppSrc = ctx.source().addOutput("c", false);
+    ctx.source().outputAppend(cppSrc, "def");
 
     auto reader = ctx.source().toReader();
     ReaderFile rTrust = reader->findFileIdx(ctx.source().filename(trustSrc));
@@ -178,17 +178,17 @@ TEST(MappingTest, ReaderFileIdx_IsOutput) {
 
 TEST(MappingDeathTest, Reader_GetFile_Invalid_ZeroIdx) {
     Context ctx;
-    auto cppSrc = ctx.source().add_output("c", false);
-    ctx.source().output_append(cppSrc, "def");
+    auto cppSrc = ctx.source().addOutput("c", false);
+    ctx.source().outputAppend(cppSrc, "def");
     auto reader = ctx.source().toReader();
-    EXPECT_THROW(reader->get_file(ReaderFile{}), std::exception);
+    EXPECT_THROW(reader->fileEntryOf(ReaderFile{}), std::exception);
 }
 
 // ══════════════════════════════════════════════════════════════
-//              SourceMap::getText
+//              SourceMap::textOf
 // ══════════════════════════════════════════════════════════════
 //
-// getText использует offset() напрямую как 0-базированный индекс в substr().
+// textOf использует offset() напрямую как 0-базированный индекс в substr().
 // validateLoc в Context требует offset ∈ [1, size+1].
 // Поэтому offset 1 соответствует substr-индексу 1 (второй символ, 'b'),
 // а первый символ 'a' (substr-индекс 0) недоступен для Context, т.к. offset=0 не проходит validateLoc.
@@ -199,100 +199,100 @@ TEST(MappingDeathTest, Reader_GetFile_Invalid_ZeroIdx) {
 
 TEST(MappingTest, GetText_Normal_Input) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // range [1,4) → substr(1, 3) = "bcd" (индексы 1,2,3 = b,c,d)
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 1), ctx.source().makeLoc(idx, 4));
-    EXPECT_EQ(ctx.source().getText(range), "abc");
+    EXPECT_EQ(ctx.source().textOf(range), "abc");
 }
 
 TEST(MappingTest, GetText_Normal_Output) {
     Context ctx;
-    MapperFile idx = ctx.source().add_output("output", false);
-    ctx.source().output_append(idx, "abcdefghij");
+    MapperFile idx = ctx.source().addOutput("output", false);
+    ctx.source().outputAppend(idx, "abcdefghij");
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 1), ctx.source().makeLoc(idx, 4));
-    EXPECT_EQ(ctx.source().getText(range), "abc");
+    EXPECT_EQ(ctx.source().textOf(range), "abc");
 }
 
 TEST(MappingTest, GetText_FromMiddle) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // range [3,8) → substr(3, 5) = "defgh" (индексы 3,4,5,6,7 = d,e,f,g,h)
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 3), ctx.source().makeLoc(idx, 8));
-    EXPECT_EQ(ctx.source().getText(range), "cdefg");
+    EXPECT_EQ(ctx.source().textOf(range), "cdefg");
 }
 
 TEST(MappingTest, GetText_EntireSuffix) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // range [1,11) → substr(1, 10) = "bcdefghij" (от index 1 до конца: 9 символов b..j)
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 1), ctx.source().makeLoc(idx, 11));
-    EXPECT_EQ(ctx.source().getText(range), "abcdefghij");
+    EXPECT_EQ(ctx.source().textOf(range), "abcdefghij");
 }
 
 TEST(MappingTest, GetText_SingleChar) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // range [5,6) → substr(5, 1) = "f" (индекс 5 = 'f')
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 5), ctx.source().makeLoc(idx, 6));
-    EXPECT_EQ(ctx.source().getText(range), "e");
+    EXPECT_EQ(ctx.source().textOf(range), "e");
 }
 
 TEST(MappingTest, GetText_EmptyRange) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // range [5,5) → substr(5, 0) = ""
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 5), ctx.source().makeLoc(idx, 5));
-    EXPECT_EQ(ctx.source().getText(range), "");
+    EXPECT_EQ(ctx.source().textOf(range), "");
 }
 
 TEST(MappingTest, GetText_LastChar) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     // Последний символ: j на 0-базированном индексе 9 → offset 9
     // range [9,10) → substr(9, 1) = "j"
     auto range = ctx.source().makeRange(ctx.source().makeLoc(idx, 10), ctx.source().makeLoc(idx, 11));
-    EXPECT_EQ(ctx.source().getText(range), "j");
+    EXPECT_EQ(ctx.source().textOf(range), "j");
 }
 
 // ══════════════════════════════════════════════════════════════
-//              SourceMapReader::getText
+//              SourceMapReader::textOf
 // ══════════════════════════════════════════════════════════════
 //
-// getText доступен на SourceMap<ReaderFile> через toReader(),
-// так как getText теперь const.
+// textOf доступен на SourceMap<ReaderFile> через toReader(),
+// так как textOf теперь const.
 
 TEST(MappingTest, GetText_OnReader_Input) {
     Context ctx;
-    MapperFile idx = ctx.source().add_source("input", "abcdefghij", false);
+    MapperFile idx = ctx.source().addSource("input", "abcdefghij", false);
     auto reader = ctx.source().toReader();
     auto rFile = reader->findFileIdx(ctx.source().filename(idx));
     auto loc1 = static_cast<ReaderLocation>(ctx.source().makeLoc(idx, 1));
     auto loc4 = static_cast<ReaderLocation>(ctx.source().makeLoc(idx, 4));
     ReaderRange range(loc1, loc4); // (1,4) → substr(0, 3) = "abc"
-    EXPECT_EQ(reader->getText(range), "abc");
+    EXPECT_EQ(reader->textOf(range), "abc");
 }
 
 TEST(MappingTest, GetText_OnReader_Output) {
     Context ctx;
-    MapperFile idx = ctx.source().add_output("output", false);
-    ctx.source().output_append(idx, "abcdefghij");
+    MapperFile idx = ctx.source().addOutput("output", false);
+    ctx.source().outputAppend(idx, "abcdefghij");
     auto reader = ctx.source().toReader();
     auto rFile = reader->findFileIdx(ctx.source().filename(idx));
     auto loc1 = static_cast<ReaderLocation>(ctx.source().makeLoc(idx, 1));
     auto loc4 = static_cast<ReaderLocation>(ctx.source().makeLoc(idx, 4));
     ReaderRange range(loc1, loc4); // (1,4) → substr(0, 3) = "abc"
-    EXPECT_EQ(reader->getText(range), "abc");
+    EXPECT_EQ(reader->textOf(range), "abc");
 }
 
 TEST(MappingDeathTest, GetText_InvalidRange_DefaultConstructed) {
     Context ctx;
     // Range с default-конструктором (begin и end == 0) - невалидный
     MapperRange invalidRange;
-    EXPECT_THROW(ctx.source().getText(invalidRange), std::exception);
+    EXPECT_THROW(ctx.source().textOf(invalidRange), std::exception);
 }
 
 // ══════════════════════════════════════════════════════════════
-// Регрессия: кэш line_column не должен коллизировать по offset между
+// Регрессия: кэш lineColumn не должен коллизировать по offset между
 // разными input-файлами. Раньше кэш был ключом только по offset - при
 // нескольких файлах с одинаковыми offset'ами возвращались неверные line/col
 // (например, name-маппинги для второй строки в trust-lsp).
@@ -300,26 +300,26 @@ TEST(MappingDeathTest, GetText_InvalidRange_DefaultConstructed) {
 TEST(MappingTest, LineColumnCacheDoesNotCollideAcrossFiles) {
     Context ctx;
     // offset 5 в файле A - 'C' (строка 3, колонка 1), в файле B - '5' (строка 1, колонка 5).
-    MapperFile a = ctx.source().add_source("A", "A\nB\nC\n", false);
-    MapperFile b = ctx.source().add_source("B", "12345\n", false);
+    MapperFile a = ctx.source().addSource("A", "A\nB\nC\n", false);
+    MapperFile b = ctx.source().addSource("B", "12345\n", false);
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile ra = ReaderFile::from(a);
     ReaderFile rb = ReaderFile::from(b);
 
     // Прямой порядок.
-    auto la = reader->line_column(reader->makeLoc(ra, 5));
+    auto la = reader->lineColumn(reader->makeLoc(ra, 5));
     EXPECT_EQ(la.line, 3u);
     EXPECT_EQ(la.column, 1u);
-    auto lb = reader->line_column(reader->makeLoc(rb, 5));
+    auto lb = reader->lineColumn(reader->makeLoc(rb, 5));
     EXPECT_EQ(lb.line, 1u);
     EXPECT_EQ(lb.column, 5u);
 
     // Обратный порядок (кэш уже заполнен) - результат не должен зависеть от порядка.
-    auto lb2 = reader->line_column(reader->makeLoc(rb, 5));
+    auto lb2 = reader->lineColumn(reader->makeLoc(rb, 5));
     EXPECT_EQ(lb2.line, 1u);
     EXPECT_EQ(lb2.column, 5u);
-    auto la2 = reader->line_column(reader->makeLoc(ra, 5));
+    auto la2 = reader->lineColumn(reader->makeLoc(ra, 5));
     EXPECT_EQ(la2.line, 3u);
     EXPECT_EQ(la2.column, 1u);
 }
@@ -336,7 +336,7 @@ TEST(SourceMapFormat, VersionCompatibility) {
 // Формат текущей версии читается без изменений (запись→чтение).
 TEST(SourceMapFormat, CurrentVersionRoundTrips) {
     Context ctx;
-    ctx.source().add_source("f", "abc\n", false);
+    ctx.source().addSource("f", "abc\n", false);
     const SourceMapReader* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     const std::vector<unsigned char> bytes = reader->packToMsgpack();

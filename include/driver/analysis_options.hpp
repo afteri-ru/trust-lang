@@ -1,13 +1,16 @@
 #pragma once
 
 #include "diag/flag_ids.hpp"
+#include "diag/flag_values.hpp"
 #include "diag/options.hpp"
 #include "driver/cli.hpp"
 #include "driver/options.hpp"
 
+#include <optional>
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -30,6 +33,9 @@ inline std::string applyBehavioralFlags(Options& opts, const ParseResult& result
     }
     opts.setEnabledByName(diag::flag_id::kComments, result.opts.comments);
     opts.setEnabledByName(diag::flag_id::kOverflowCheck, result.opts.overflow_check);
+    opts.setEnabledByName(diag::flag_id::kRuntimeTypeInfo, result.opts.runtime_type_info);
+    opts.setEnabledByName(diag::flag_id::kMethodTables, result.opts.method_tables);
+    opts.setEnabledByName(diag::flag_id::kReflection, result.opts.reflection);
     if (!result.opts.verify.empty() && !opts.setFlagValueByName(diag::flag_id::kVerify, result.opts.verify)) {
         if (!err.empty()) {
             err += "; ";
@@ -61,6 +67,24 @@ inline std::string applyBehavioralFlags(Options& opts, const ParseResult& result
             err += "; ";
         }
         err += "invalid value for --" + std::string(diag::flag_id::kStackCheckFunctions);
+    }
+    // Политика вывода типа параметра по аргументам. Явное `-farg-type-limit` поднимает default-severity
+    // нарушений до Error, НО не перетирает явно заданный пользователем `-Warg-type-limit`/`-Warg-wide-arg`.
+    if (!result.opts.arg_type_limit.empty()) {
+        // Словарь значений — ПЕРЕЧИСЛЕНИЕ имён из метаданных флага (единый источник); валидатор
+        // реестра отклоняет прочее.
+        const std::span<const std::string_view> vocabulary = opts.flagValuesByName(diag::flag_id::kArgTypeLimit);
+        if (!opts.setFlagValueByName(diag::flag_id::kArgTypeLimit, result.opts.arg_type_limit)) {
+            if (!err.empty()) {
+                err += "; ";
+            }
+            err += "invalid value for -f" + std::string(diag::flag_id::kArgTypeLimit) + ": '" + result.opts.arg_type_limit + "'";
+            if (!vocabulary.empty()) {
+                err += " (expected: " + joinFlagValues(vocabulary) + ")";
+            }
+        }
+        opts.promoteIfNotExplicit(diag::flag_id::kArgTypeLimitDiag, Severity::Error);
+        opts.promoteIfNotExplicit(diag::flag_id::kArgWideArgDiag, Severity::Error);
     }
     return err;
 }
@@ -104,7 +128,7 @@ inline std::string applyAnalysisArgs(Options& opts, std::span<const std::string>
             err += applyErr;
         }
     } catch (const std::invalid_argument& e) {
-        // Неизвестная -W-опция (Options::parse_argv бросает invalid_argument).
+        // Неизвестная -W-опция (Options::parseArgv бросает invalid_argument).
         if (!err.empty()) {
             err += "; ";
         }

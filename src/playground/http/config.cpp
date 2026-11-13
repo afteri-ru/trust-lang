@@ -8,7 +8,10 @@
 #include <cstring>
 #include <exception>
 #include <fstream>
+#include <optional>
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace trust {
 namespace playground {
@@ -35,14 +38,7 @@ std::string generateToken() {
     if (urandom.gcount() != static_cast<std::streamsize>(sizeof(bytes))) {
         return std::string();
     }
-    static constexpr const char* kHex = "0123456789abcdef";
-    std::string out;
-    out.reserve(64);
-    for (const unsigned char b : bytes) {
-        out += kHex[(b >> 4) & 0x0f];
-        out += kHex[b & 0x0f];
-    }
-    return out;
+    return utils::hexEncode(std::span<const std::uint8_t>(bytes, sizeof bytes));
 }
 
 std::string workerLabelForToken(const PlaygroundConfig& cfg, const std::string& token) {
@@ -61,32 +57,68 @@ bool isLoopbackHost(const std::string& host) {
     return host.rfind("127.", 0) == 0; // весь loopback-диапазон 127/8
 }
 
+namespace {
+
+// Позиция разделителя `://` (единственная точка разбора схемы URL).
+std::optional<std::size_t> schemeEndOf(std::string_view url) noexcept {
+    const std::size_t pos = url.find("://");
+    if (pos == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return pos;
+}
+
+// Хост абсолютного URL (`scheme://host[:port][/path]`), без скобок IPv6 и порта.
+// nullopt - URL без схемы (не абсолютный) либо незакрытый IPv6-литерал.
+std::optional<std::string> hostOfUrl(std::string_view url) {
+    const std::optional<std::size_t> scheme_end = schemeEndOf(url);
+    if (!scheme_end.has_value()) {
+        return std::nullopt;
+    }
+    std::string_view hostport = url.substr(*scheme_end + 3);
+    const size_t slash = hostport.find('/');
+    if (slash != std::string_view::npos) {
+        hostport = hostport.substr(0, slash);
+    }
+    if (!hostport.empty() && hostport.front() == '[') {
+        const size_t close = hostport.find(']');
+        if (close == std::string_view::npos) {
+            return std::nullopt;
+        }
+        return std::string(hostport.substr(1, close - 1));
+    }
+    const size_t colon = hostport.rfind(':');
+    if (colon != std::string_view::npos) {
+        hostport = hostport.substr(0, colon);
+    }
+    return std::string(hostport);
+}
+
+} // namespace
+
+bool isLoopbackOrigin(std::string_view origin) {
+    const std::optional<std::string> host = hostOfUrl(origin);
+    return host.has_value() && isLoopbackHost(*host);
+}
+
 bool validateWorkerPlaygroundUrl(const std::string& url, std::string& error) {
-    const size_t scheme_end = url.find("://");
-    if (scheme_end == std::string::npos) {
+    const std::optional<std::size_t> scheme_end = schemeEndOf(url);
+    if (!scheme_end.has_value()) {
         error = "worker playground_url must be an absolute URL with scheme (http:// or https://)";
         return false;
     }
-    const std::string scheme = url.substr(0, scheme_end);
-    std::string hostport = url.substr(scheme_end + 3);
-    const size_t slash = hostport.find('/');
-    if (slash != std::string::npos) {
-        hostport = hostport.substr(0, slash);
-    }
-    std::string host = hostport;
-    const size_t colon = hostport.rfind(':');
-    if (colon != std::string::npos) {
-        host = hostport.substr(0, colon);
-    }
-    if (host.size() >= 2 && host.front() == '[' && host.back() == ']') {
-        host = host.substr(1, host.size() - 2); // IPv6 в скобках, напр. [::1]:8080
+    const std::string scheme = url.substr(0, *scheme_end);
+    const std::optional<std::string> host = hostOfUrl(url);
+    if (!host.has_value()) {
+        error = "worker playground_url must be an absolute URL with scheme (http:// or https://)";
+        return false;
     }
     if (scheme != "http" && scheme != "https") {
         error = "worker playground_url: unsupported scheme '" + scheme + "://' (expected http:// or https://)";
         return false;
     }
-    if (scheme == "http" && !isLoopbackHost(host)) {
-        error = "worker playground_url must use https:// for non-loopback host '" + host +
+    if (scheme == "http" && !isLoopbackHost(*host)) {
+        error = "worker playground_url must use https:// for non-loopback host '" + *host +
                 "' (plain http transmits the worker auth token and job payloads unencrypted; "
                 "http is allowed only for localhost/127.x/::1)";
         return false;

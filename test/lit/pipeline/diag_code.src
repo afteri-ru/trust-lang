@@ -1,0 +1,12 @@
+# RUN: %not %trust --diagnostics-format=json -Wlint -Wunused-variable=error -q %s > %t.out 2>&1 && %FileCheck %s <%t.out --check-prefix=JSON
+# RUN: %not %trust --diagnostics-format=sarif -Wlint -Wunused-variable=error -q %s > %t.out 2>&1 && %FileCheck %s <%t.out --check-prefix=SARIF
+
+# Диагностика, отчитанная через единую точку Options (Context::report), несёт cli-имя
+# в записи: json `code` и sarif `ruleId` не null (R31).
+@main() := {
+    unused := 1;
+};
+# JSON: "severity": "error"
+# JSON: "code": "unused-variable"
+# SARIF: "ruleId": "unused-variable"
+# SARIF: "level": "error"

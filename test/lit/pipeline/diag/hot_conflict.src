@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Подсказки горячести взаимоисключающи на одном объявлении (cost-model `Optimize`).
+@[hot@]
+@[cold@]
+f(x):Int32 := { @return 1; };
+@main():Int32 := { @return 0; };
+# CHECK: error: attributes '@[hot]' and '@[cold]' are mutually exclusive on the same function

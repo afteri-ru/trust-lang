@@ -2,7 +2,7 @@
 
 > scope: include/session
 > role: persistent-memory
-> last_reviewed: 2026-11-12
+> last_reviewed: 2026-11-21
 > review_period: 30
 
 ## Architecture
@@ -28,8 +28,7 @@
   прогона (`strings()`), живут, пока жив Context/результат. LSP читает доки у пер-файлового Context.
   `MacroDef::module` — модуль разбора (`nullopt` = predef/stdlib DSL); макросы НЕ экспортируются, поле
   нужно только для видимости в LSP.
-- Счётчики `nextMacroCounter`/`nextHygienicCounter`/`nextBlockCounter` — per-Context, сбрасываются для
-  тестов; `applyRegisteredDiagnostics` вызывается конструктором; `Context` non-copyable.
+- `applyRegisteredDiagnostics` вызывается конструктором; `Context` non-copyable.
 - **⚠ `Context::runServices()` — ЕДИНЫЙ read-model порт прогона (`RunServices`, `session/run_services.hpp`):**
   снимок невладеющих ссылок (реестр `readTypes()`, `diag`/`opts`/`source`/`attrs`/`declCppFacts`/`target`/`moduleResolver`).
   Мутабельного `types` порт не даёт (R12/E4). Потребители — кодоген (`CodegenServices` = псевдоним), solver, стадии

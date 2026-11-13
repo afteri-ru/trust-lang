@@ -84,6 +84,11 @@ class TypeStore {
     };
     [[nodiscard]] std::optional<FieldAccessInfo> findFieldAccess(TypeId type, std::string_view name) const noexcept;
 
+    /// Обновить объявленный тип поля record-типа по КЛЮЧУ объявления (`DeclId`, R14/R23):
+    /// ЕДИНСТВЕННАЯ точка изменения формы после `defineRecord` (монотонный вывод типа поля — путь,
+    /// общий с переменными). `false` — тип не record либо поле с таким `DeclId` не найдено.
+    bool updateRecordFieldType(TypeId id, DeclId fieldDeclId, QualType type) noexcept;
+
     [[nodiscard]] std::string_view namespacePath(TypeId id) const;
     [[nodiscard]] ModuleIndex moduleOf(TypeId id) const;
     [[nodiscard]] bool isFilePrivate(TypeId id) const;

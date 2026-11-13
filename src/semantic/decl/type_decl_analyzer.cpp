@@ -1,22 +1,19 @@
 #include "semantic/decl/decl_analyzer.hpp"
+#include "semantic/decl/type_attr_check.hpp"
 #include "analysis/builtin_class.hpp"
 #include "location/module_name.hpp"
 #include "module_api/module_resolver.hpp"
 #include "types/type_data.hpp"
 #include "types/types.hpp"
-#include "semantic/core/ast_view.hpp"
+#include "semantic/decl/type_declaration.hpp"
 #include "semantic/decl/func_signature_check.hpp"
-#include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/type_set.hpp"
-#include "semantic/verify/format_check.hpp"
-#include "semantic/solver.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
-#include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
@@ -29,13 +26,57 @@
 #include "target/target.hpp"
 #include "utils/strings.hpp"
 #include "utils/utils.hpp"
-#include <algorithm>
-#include <format>
+#include <map>
+#include <set>
 #include <string>
-#include <unordered_map>
-#include <unordered_set>
+#include <utility>
 
 namespace trust {
+
+namespace semantic {
+
+namespace {
+
+enum class AsyncMarkIssue { NonNativeType, InvalidCarrier };
+
+void reportAsyncMarks(Context& ctx, std::initializer_list<const AstNodeBase*> carriers, std::string_view what, AsyncMarkIssue issue) {
+    const AttrPool& attrs = ctx.attrs();
+    // Один атрибут может быть привязан к нескольким носителям одной позиции — одна диагностика.
+    std::set<AttrId> reported;
+    for (const AstNodeBase* carrier : carriers) {
+        const AstNodeAttr* node = carrier != nullptr ? carrier->as_attr() : nullptr;
+        if (node == nullptr) {
+            continue;
+        }
+        for (const std::string_view mark : {attr::Coroutine, attr::Awaitable}) {
+            const auto id = attrs.lookup(mark);
+            if (!id.has_value() || !node->has_attr(*id) || !reported.insert(*id).second) {
+                continue;
+            }
+            if (issue == AsyncMarkIssue::NonNativeType) {
+                ctx.diag().report(Severity::Error, node->range(),
+                                  "@[{}] declares a native async protocol (promise_type / operator co_await): {} has no C++ implementation to provide it", mark,
+                                  what);
+            } else {
+                ctx.diag().report(Severity::Error, node->range(),
+                                  "@[{}] cannot be applied to {}; it is only valid on a function declaration or a native type/template declaration", mark,
+                                  what);
+            }
+        }
+    }
+}
+
+} // namespace
+
+void reportAsyncMarksOnNonNativeType(Context& ctx, std::initializer_list<const AstNodeBase*> carriers, std::string_view what) {
+    reportAsyncMarks(ctx, carriers, what, AsyncMarkIssue::NonNativeType);
+}
+
+void reportAsyncMarksOnInvalidCarrier(Context& ctx, std::initializer_list<const AstNodeBase*> carriers, std::string_view what) {
+    reportAsyncMarks(ctx, carriers, what, AsyncMarkIssue::InvalidCarrier);
+}
+
+} // namespace semantic
 
 namespace {
 
@@ -89,6 +130,21 @@ TypeId DeclAnalyzer::resolveAliasTargetType(const AstNodeBase& right, std::strin
 }
 
 void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
+    // Атрибуты, не применимые к объявлению ТИПА: `@[thread]`/`@[thread_safe]` относятся к типу
+    // как annotation-носителю (переменная/поле/параметр), `@[thread_local]` — к переменной/полю,
+    // `@[virtual]`/`@[override]` — к методу класса. Явная диагностика вместо тихого игнора.
+    {
+        for (std::string_view name :
+             {std::string_view(attr::Thread), std::string_view(attr::ThreadLocal), std::string_view(attr::Virtual), std::string_view(attr::Override)}) {
+            const auto id = m_actx.ctx().attrs().lookup(name);
+            if (!id.has_value()) {
+                continue;
+            }
+            if (carriesAttr(&binary_node, *id) || carriesAttr(binary_node.m_left.get(), *id) || carriesAttr(binary_node.m_right.get(), *id)) {
+                m_actx.ctx().diag().report(Severity::Error, binary_node.range(), "attribute '@[{}]' does not apply to a type declaration", name);
+            }
+        }
+    }
     // Экспорт публикует C/C++-символ свободной функции/переменной; у типа такого символа нет.
     // Атрибут может быть привязан к Binary/имени слева/RHS — проверяются все носители.
     if (const auto exportId = m_actx.ctx().attrs().lookup(attr::Export); exportId.has_value()) {
@@ -113,6 +169,13 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
 
     std::string type_name = std::string(requiredText(*left));
+    // `@[thread_safe]` — маркер ТИПА при его объявлении/определении: им помечается сам тип,
+    // а использования этого типа (переменная/поле/параметр) обязаны иметь тот же маркер.
+    if (const auto safeId = m_actx.ctx().attrs().lookup(attr::ThreadSafe); safeId.has_value()) {
+        if (carriesAttr(&binary_node, *safeId) || carriesAttr(binary_node.m_left.get(), *safeId) || carriesAttr(binary_node.m_right.get(), *safeId)) {
+            m_actx.registry().annotations().markThreadSafeType(std::string(utils::stripTypeSigil(type_name)));
+        }
+    }
     // Материализация «имя объявления обозначает тип»: кодоген читает `resolvedTypeId`, не резолвит
     // имя в реестре. Регистрация могла не состояться (диагностика уже выдана) - тогда no-op.
     const auto recordDeclaredName = [&](TypeId id) {
@@ -159,6 +222,10 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
         return;
     }
 
+    // Не нативный класс/record (enum/variant/алиас/набор): асинхронный протокол объявляется только
+    // на нативном типе (канонический носитель метки — имя после ':': `: @[coroutine] Name ...`).
+    semantic::reportAsyncMarksOnNonNativeType(m_actx.ctx(), {&binary_node, left, right}, "the type declaration '" + type_name + "'");
+
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`, НЕ префикс `:Enum(...)`):
     // правая часть - DictLiteral с аннотацией «Enum»/«Variant». Голые члены = безнарные (валидны).
     if (right->kind() == ParserToken::Kind::DictLiteral) {
@@ -175,6 +242,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
         }
     }
 
+    // Далее — алиас/набор значений базового типа (не нативный класс и не record).
     // Определяем базовый TypeId правой части (имя типа: алиас или встроенный).
     TypeId base_id = INVALID_TYPE_ID;
     if (right->kind() == ParserToken::Kind::TypeName || right->kind() == ParserToken::Kind::Ident) {
@@ -184,12 +252,20 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
             return;
         }
     } else if (right->kind() == ParserToken::Kind::TypeSet) {
-        // Набор допустимых типов `Name ::= :A + :B;`: проверка комбинации (ветки/подтипы/составные
-        // типы) - здесь, в анализаторе.
-        if (!semantic::validateTypeSet(static_cast<const Sequence&>(*right), m_actx)) {
-            return; // ошибки комбинации уже выданы
+        // Набор допустимых типов `Name ::= :A + :B;` / `Name ::= ~~(:View);`: ЕДИНЫЙ вход
+        // `internTypeSet` (валидация комбинации + интернирование по СОСТАВУ — эквивалентный
+        // inline-набор даст тот же TypeId; имя объявления даёт резолв имени). Структурная ветка в
+        // именованном наборе разрешена: он выражает ИНТЕРФЕЙС (граница), разворачиваемый в позиции
+        // параметра в скрытый типовой параметр.
+        const std::optional<TypeId> set_id = semantic::internTypeSet(m_actx.types(), m_actx.registry(), m_actx.ctx().diag(), type_name,
+                                                                     static_cast<const Sequence&>(*right), /*allowStructural=*/true);
+        if (!set_id) {
+            return; // ошибки комбинации уже выданы / имя занято
         }
-        m_actx.ctx().diag().report(Severity::Error, right->range(), "type set definitions are not implemented yet");
+        if (!semantic::bindTypeName(m_actx, m_core, type_name, *set_id, &binary_node, left->range())) {
+            return;
+        }
+        recordDeclaredName(*set_id);
         return;
     } else {
         m_actx.ctx().diag().report(Severity::Error, right->range(), "unsupported type alias definition");
@@ -204,9 +280,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     if (alias_id == INVALID_TYPE_ID) {
         return; // дубликат - диагностику сформировал реестр
     }
-    if (semantic::isExportedTopLevel(m_actx)) {
-        semantic::checkExportedTypeVisibility(m_actx, base_id, right->range(), "type alias '" + type_name + "'");
-    }
+    semantic::checkDeclarationExportVisibility(m_actx, base_id, right->range(), "type alias '" + type_name + "'");
     m_actx.types().aliasTypeKeys(alias_id, alias_keys);
     recordDeclaredName(alias_id);
     if (right->kind() == ParserToken::Kind::Ident) {
@@ -214,21 +288,8 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
 
     // Биндинг имени алиаса в текущем скоупе (shadowing/коллизии через скоуп-стек).
-    Symbol as;
-    as.name = stableSymbolName(type_name);
-    as.type = QualType::fromTypeId(alias_id);
-    as.decl = &binary_node;
-    const DeclResult decl_result = m_actx.symbols().declare(as);
-    if (decl_result == DeclResult::Duplicate) {
-        m_actx.ctx().diag().report(Severity::Error, left->range(), "duplicate declaration '{}'", type_name);
+    if (!semantic::bindTypeName(m_actx, m_core, type_name, alias_id, &binary_node, left->range())) {
         return;
-    }
-    if (decl_result == DeclResult::AlreadyRegistered) {
-        return; // идемпотентная повторная регистрация того же объявления (ромбовидный импорт)
-    }
-    TRUST_DEBUG("declare", "type '{}' depth={}", type_name, m_actx.symbols().depth());
-    for (auto& hook : m_core.hooks()) {
-        hook->onDeclare(as);
     }
 
     // Trust-условия типа: резолв имён + обработка по -Wsolver/--solver-mode (verify/MEMORY.md).
@@ -254,6 +315,9 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     // создаёт НОВЫЙ номинальный тип. Поэтому LHS здесь обязан быть СВОБОДЕН (в отличие от
     // реализации/доопределения ниже, где LHS уже объявлен).
     if (right->kind() == ParserToken::Kind::TypeName || right->kind() == ParserToken::Kind::Ident) {
+        // Второе имя существующего типа: протокол объявляется на нативном типе, не на алиасе
+        // (канонический носитель метки — имя после ':': `: @[awaitable] Alias ::- T;`).
+        semantic::reportAsyncMarksOnNonNativeType(m_actx.ctx(), {&binary_node, left, right}, "the type alias '" + type_name + "'");
         const TypeId target = resolveAliasTargetType(*right, binary_node.isTypeAlias() ? "::-" : "=");
         if (target == INVALID_TYPE_ID) {
             return;
@@ -268,30 +332,15 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         if (m_actx.registry().names().aliasTypeName(target, alias_keys.front(), type_name, left->range()) == INVALID_TYPE_ID) {
             return; // имя занято - диагностику сформировал reserveTypeName
         }
-        if (semantic::isExportedTopLevel(m_actx)) {
-            semantic::checkExportedTypeVisibility(m_actx, target, right->range(), "type alias '" + type_name + "'");
-        }
+        semantic::checkDeclarationExportVisibility(m_actx, target, right->range(), "type alias '" + type_name + "'");
         m_actx.types().aliasTypeKeys(target, alias_keys);
         m_actx.types().recordTypeName(*left, target);
         if (right->kind() == ParserToken::Kind::Ident) {
             m_actx.types().recordTypeName(*right, target); // база алиаса обозначает тип
         }
 
-        Symbol alias_sym;
-        alias_sym.name = stableSymbolName(type_name);
-        alias_sym.type = QualType::fromTypeId(target);
-        alias_sym.decl = &binary_node;
-        const DeclResult alias_result = m_actx.symbols().declare(alias_sym);
-        if (alias_result == DeclResult::Duplicate) {
-            m_actx.ctx().diag().report(Severity::Error, left->range(), "duplicate declaration '{}'", type_name);
+        if (!semantic::bindTypeName(m_actx, m_core, type_name, target, &binary_node, left->range())) {
             return;
-        }
-        if (alias_result == DeclResult::AlreadyRegistered) {
-            return; // идемпотентная повторная регистрация того же объявления
-        }
-        TRUST_DEBUG("declare", "type alias '{}' depth={}", type_name, m_actx.symbols().depth());
-        for (auto& hook : m_core.hooks()) {
-            hook->onDeclare(alias_sym);
         }
         return;
     }
@@ -344,14 +393,19 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     // делегирование). Интерфейс — методы на дескрипторе предобъявленного типа. buildFuncType
     // материализует return-тип (нужно для HIR-verify).
     const auto* ifaceMethods = m_actx.ctx().readTypes().store().methodsOf(*type_id);
-    std::unordered_map<std::string, MethodKey> ifaceByName;
+    // Ключ покрытия — ФОРМА метода (bare-имя + константность), а не только имя: интерфейс может
+    // объявлять `name()` и `name() const` как разные методы. std::map — детерминированный порядок
+    // диагностик покрытия (R42).
+    using InterfaceSignature = std::pair<std::string, bool>;
+    std::map<InterfaceSignature, MethodKey> ifaceBySignature;
     if (ifaceMethods != nullptr) {
         for (const auto& [ifaceKey, ifaceInfo] : *ifaceMethods) {
             (void)ifaceInfo;
-            ifaceByName.emplace(ifaceKey.name, ifaceKey);
+            const auto insertion = ifaceBySignature.emplace(InterfaceSignature{ifaceKey.name, ifaceKey.isConst}, ifaceKey);
+            INVARIANT("semantic.builtin.interface_signature_unique", insertion.second);
         }
     }
-    std::unordered_set<std::string> seenBareNames;
+    std::set<InterfaceSignature> seenSignatures;
     for (auto& member : ncd.m_body) {
         if (!member) {
             continue;
@@ -364,8 +418,15 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         MethodKey methodKey = methodKeyFromSpelling(requiredText(*member));
         methodKey.isConst = f.has_attr(m_actx.ctx().attrs(), attr::ReadOnly);
         const std::string bare = methodKey.name;
-        const auto ifaceIt = ifaceByName.find(bare);
-        if (ifaceIt == ifaceByName.end()) {
+        const InterfaceSignature signature{bare, methodKey.isConst};
+        const auto ifaceIt = ifaceBySignature.find(signature);
+        if (ifaceIt == ifaceBySignature.end()) {
+            // Имя есть в интерфейсе, но с другой константностью — это другой метод формы.
+            if (ifaceBySignature.find(InterfaceSignature{bare, !methodKey.isConst}) != ifaceBySignature.end()) {
+                m_actx.ctx().diag().report(Severity::Error, member->range(),
+                                           "implementation of method '{}' has wrong constness vs the interface in built-in type '{}'", bare, type_name);
+                continue;
+            }
             // Имя не из интерфейса ЯДРА: реализация builtin вправе объявлять методы ШИРЕ — они
             // регистрируются на типе как обычные методы (интерфейс ядра остаётся минимальным).
             // `@[override]` без цели — ошибка.
@@ -408,16 +469,11 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             }
             continue;
         }
-        // Дубль ПО ИМЕНИ в одном `=`-теле: один интерфейсный метод реализуется ровно один раз.
-        if (!seenBareNames.insert(bare).second) {
+        // Дубль ФОРМЫ в одном `=`-теле: одна форма интерфейсного метода реализуется ровно один раз
+        // (const- и non-const-версии одного имени — разные формы и допустимы вместе).
+        if (!seenSignatures.insert(signature).second) {
             m_actx.ctx().diag().report(Severity::Error, member->range(), "duplicate implementation of method '{}' in '='-definition of built-in type '{}'",
                                        bare, type_name);
-            continue;
-        }
-        // Имя из интерфейса: константность обязана совпасть (иначе это другая запись, не покрытие).
-        if (methodKey.isConst != ifaceIt->second.isConst) {
-            m_actx.ctx().diag().report(Severity::Error, member->range(),
-                                       "implementation of method '{}' has wrong constness vs the interface in built-in type '{}'", bare, type_name);
             continue;
         }
         // Резолвим сигнатуру (в т.ч. return-тип, напр. CString) и сверяем с сигнатурой интерфейсного метода.
@@ -455,12 +511,13 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             }
         }
     }
-    // Строгое покрытие: каждый интерфейсный метод обязан быть реализован (`%name`/`name`).
-    for (const auto& [ifaceName, ifaceKey] : ifaceByName) {
+    // Строгое покрытие: каждая ФОРМА интерфейсного метода (имя + константность) обязана быть
+    // реализована (`%name`/`name`). Порядок — по ключу std::map (детерминированные диагностики).
+    for (const auto& [signature, ifaceKey] : ifaceBySignature) {
         (void)ifaceKey;
-        if (seenBareNames.find(ifaceName) == seenBareNames.end()) {
+        if (seenSignatures.find(signature) == seenSignatures.end()) {
             m_actx.ctx().diag().report(Severity::Error, left->range(), "interface method '{}' of built-in type '{}' has no implementation in '='-definition",
-                                       ifaceName, type_name);
+                                       signature.first, type_name);
         }
     }
     const std::string_view ncdCppName = m_actx.ctx().declCppFacts().cppNameOf(ncd.declId());
@@ -504,278 +561,6 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         const TypeId implKey = m_actx.ctx().readTypes().store().cppFactsKeyOf(m_actx.ctx().readTypes().store().desugaredTypeId(*type_id));
         m_actx.ctx().target().typeCppFacts().set(implKey, std::move(implFacts));
     }
-}
-
-// Контракт: элементы m_body - ArgNode (имя в text(), явный тип в m_type, значение в m_value),
-// строятся term_to_ast::appendDictElementsFromArgs. Чтение (имя/тип/значение) - НАПРЯМУЮ из
-// ArgNode, без обёрток и без разворачивания. Значение члена Variant - AST-выражение (источник -
-// ArgNode.m_value); в реестре - только разрешённый тип члена.
-
-// TypeDecl(Binary): left = имя типа, right = DictLiteral с аннотацией m_type «Enum»; элементы
-// m_body - ArgNode (имя, явный тип, значение). Регистрирует enum-тип, вычисляет единый тип
-// значений (по общим правилам, предупреждение WidenAny при повышении до Any), биндит имя и
-// регистрирует классические методы.
-void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
-    const std::string enum_name = std::string(requiredText(*binary_node.m_left));
-    TypeSystem& reg = m_actx.registry();
-    const MapperRange decl_range = binary_node.range();
-
-    auto* right = binary_node.m_right.get();
-    EXPECT(right && right->kind() == ParserToken::Kind::DictLiteral && "analyzeEnumDecl: RHS must be Enum-annotated DictLiteral");
-    auto& dict = static_cast<DictLiteralNode&>(*right);
-
-    const auto& body = dict.m_body;
-    const auto isMember = [](const AstNodePtr& el) { return el && el->kind() == ParserToken::Kind::ArgNode; };
-
-    size_t memberCount = 0;
-    for (const auto& el : body) {
-        if (isMember(el)) {
-            ++memberCount;
-        }
-    }
-    if (memberCount == 0) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "enum '{}' must have at least one member", enum_name);
-        return;
-    }
-
-    std::vector<EnumMemberData> md;
-    md.reserve(memberCount);
-    TypeId valueType = INVALID_TYPE_ID;
-
-    bool haveExplicitType = false;
-    for (const auto& el : body) {
-        if (isMember(el) && static_cast<const ArgNode&>(*el).m_type) {
-            haveExplicitType = true;
-            break;
-        }
-    }
-    if (haveExplicitType) {
-        for (const auto& el : body) {
-            if (!isMember(el)) {
-                continue;
-            }
-            const auto& a = static_cast<const ArgNode&>(*el);
-            const AstNodePtr ta = a.m_type;
-            if (!ta) {
-                continue;
-            }
-            auto tid = m_actx.types().resolveTypeRef(*ta);
-            if (!tid.has_value()) {
-                m_actx.ctx().diag().report(Severity::Error, ta->range(), "enum '{}': unknown member type", enum_name);
-                continue;
-            }
-            const TypeId c = reg.read().store().desugaredTypeId(*tid);
-            if (valueType == INVALID_TYPE_ID) {
-                valueType = c;
-            } else if (valueType != c) {
-                m_actx.ctx().diag().report(Severity::Error, ta->range(), "enum '{}' member types differ ('{}' vs '{}')", enum_name,
-                                           reg.read().printer().typeNameOf(valueType), reg.read().printer().typeNameOf(c));
-                return;
-            }
-        }
-        if (valueType == INVALID_TYPE_ID) {
-            valueType = reg.read().getType(type::Int64);
-        }
-    } else {
-        // Тип из явных значений (exprType + join); если явных нет - минимальный Int по числу членов.
-        std::vector<TypeId> explicitTypes;
-        for (const auto& el : body) {
-            if (!isMember(el)) {
-                continue;
-            }
-            const AstNodePtr v = enumVariantMember(static_cast<const ArgNode&>(*el)).value;
-            if (v) {
-                explicitTypes.push_back(m_actx.facts().exprType(*v));
-            }
-        }
-        if (explicitTypes.empty()) {
-            valueType = intTypeForLiteral(reg, memberCount - 1);
-        } else {
-            TypeId common = INVALID_TYPE_ID;
-            bool allSame = true;
-            for (const TypeId vt : explicitTypes) {
-                const TypeId c = (vt != INVALID_TYPE_ID) ? reg.read().store().desugaredTypeId(vt) : INVALID_TYPE_ID;
-                if (common == INVALID_TYPE_ID) {
-                    common = c;
-                } else if (c != INVALID_TYPE_ID && common != c) {
-                    allSame = false;
-                }
-            }
-            if (allSame && common != INVALID_TYPE_ID) {
-                valueType = common;
-            } else {
-                std::vector<TypeId> nat;
-                nat.reserve(explicitTypes.size());
-                for (const TypeId vt : explicitTypes) {
-                    nat.push_back(m_core.typer().naturalRuntimeType(vt));
-                }
-                valueType = m_core.typer().joinElementTypes(nat);
-                if (valueType == INVALID_TYPE_ID) {
-                    valueType = reg.read().getType(type_generic::Any);
-                    m_actx.ctx().report(decl_range, semantic::DiagId::WidenAny, "enum '{}' members have incompatible value types; value type widened to Any",
-                                        enum_name);
-                }
-            }
-        }
-    }
-    // valueType всегда разрешён выше (тип из аннотаций / значений / JOIN → Any с предупреждением
-    // WidenAny). Ветка INVALID здесь невозможна - молча не подменяем, а ловим инвариантом.
-    EXPECT(valueType != INVALID_TYPE_ID && "analyzeEnumDecl: value type must be resolved");
-
-    const bool integerVT = typeGroupOf(reg.read().store().desugaredTypeId(valueType)) == Group::kIntegers;
-    unsigned long long cur = 0;
-    bool haveValue = false;
-    size_t ordinal = 0;
-    for (const auto& el : body) {
-        if (!isMember(el)) {
-            continue;
-        }
-        const EnumVariantMember m = enumVariantMember(static_cast<const ArgNode&>(*el));
-        const AstNodePtr v = m.value;
-        std::string vstr;
-        if (v) {
-            // Значение-член может быть составным (литерал/конструкция) - текста у него нет;
-            // строковое значение нужно только для скалярной формы (Literal).
-            if (const HasText* vt = v->as_text()) {
-                vstr = std::string(vt->text());
-                if (integerVT) {
-                    unsigned long long parsed = 0;
-                    if (parseDecimalUInt(vt->text(), parsed)) {
-                        cur = parsed;
-                        haveValue = true;
-                    }
-                }
-            }
-        } else if (integerVT) {
-            // Автоинкремент: безнарный член = предыдущее значение + 1 (первый = 0).
-            cur = haveValue ? (cur + 1) : 0;
-            haveValue = true;
-            vstr = std::to_string(cur);
-        } else {
-            // Не-целый тип: безнарный член = ординал (позиция).
-            vstr = std::to_string(ordinal);
-        }
-        md.push_back(EnumMemberData{m.name, std::move(vstr)});
-        ++ordinal;
-    }
-
-    const auto enum_keys = m_actx.types().typeStorageKeys(binary_node, enum_name);
-    const TypeId enum_id = reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front());
-
-    if (enum_id == INVALID_TYPE_ID) {
-        return;
-    }
-    if (semantic::isExportedTopLevel(m_actx)) {
-        semantic::checkExportedTypeVisibility(m_actx, valueType, decl_range, "enum type '" + enum_name + "'");
-    }
-    m_actx.types().aliasTypeKeys(enum_id, enum_keys);
-
-    Symbol es;
-    es.name = stableSymbolName(enum_name);
-    es.type = QualType::fromTypeId(enum_id);
-    es.decl = &binary_node;
-    const DeclResult enum_decl = m_actx.symbols().declare(es);
-    if (enum_decl == DeclResult::Duplicate) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "duplicate declaration '{}'", enum_name);
-        return;
-    }
-    if (enum_decl == DeclResult::AlreadyRegistered) {
-        return; // идемпотентная повторная регистрация того же объявления (ромбовидный импорт)
-    }
-    TRUST_DEBUG("declare", "type '{}' depth={}", enum_name, m_actx.symbols().depth());
-    for (auto& hook : m_core.hooks()) {
-        hook->onDeclare(es);
-    }
-
-    // count() -> Int64; fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
-    const TypeId int64Id = reg.read().getType(type::Int64);
-    const TypeId strCharId = reg.read().getType(type::StrChar);
-    auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
-    reg.methods().addMethod(enum_id, "count", ftype(int64Id, {}));
-    reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}));
-    reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}));
-}
-
-// TypeDecl(Binary): left = имя типа, right = DictLiteral с аннотацией m_type «Variant»; элементы
-// m_body - Binary(AssignOp) (left=имя или пусто для бесзначённого, right=значение). Тип каждого
-// члена - СВОЙ (гетерогенный): выводится из значения (exprType), ординальный член без значения
-// → минимальный знаковый Int по позиции. Регистрирует Variant-тип, биндит имя, методы (count).
-void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
-    const std::string variant_name = std::string(requiredText(*binary_node.m_left));
-    TypeSystem& reg = m_actx.registry();
-    const MapperRange decl_range = binary_node.range();
-
-    auto* right = binary_node.m_right.get();
-    EXPECT(right && right->kind() == ParserToken::Kind::DictLiteral && "analyzeVariantDecl: RHS must be Variant-annotated DictLiteral");
-    auto& dict = static_cast<DictLiteralNode&>(*right);
-
-    std::vector<VariantMemberData> members;
-    // Единый сбор из m_body (ArgNode): тип члена - из ЯВНОЙ аннотации (m.type), иначе из
-    // значения (m.value), иначе минимальный знаковый Int по позиции.
-    size_t ordinal = 0;
-    for (const auto& el : dict.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
-            continue;
-        }
-        const EnumVariantMember m = enumVariantMember(static_cast<const ArgNode&>(*el));
-        TypeId mtype = INVALID_TYPE_ID;
-        if (m.type) {
-            auto tid = m_actx.types().resolveTypeRef(*m.type);
-            if (tid.has_value()) {
-                mtype = reg.read().store().desugaredTypeId(*tid);
-            } else {
-                // Явная аннотация типа члена не резолвится - ОШИБКА (симметрично enum), а не
-                // тихий fallback на тип из значения/ординал: ниже член всё же получает тип,
-                // но ошибка уже зафиксирована.
-                m_actx.ctx().diag().report(Severity::Error, m.type->range(), "variant '{}': unknown member type", variant_name);
-            }
-        }
-        if (mtype == INVALID_TYPE_ID && m.value) {
-            mtype = m_actx.facts().exprType(*m.value); // тип из значения
-        }
-        if (mtype == INVALID_TYPE_ID) {
-            mtype = intTypeForLiteral(reg, ordinal);
-        }
-        members.push_back(VariantMemberData{m.name, mtype});
-        ++ordinal;
-    }
-    if (members.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "variant '{}' must have at least one member", variant_name);
-        return;
-    }
-
-    const auto variant_keys = m_actx.types().typeStorageKeys(binary_node, variant_name);
-    const TypeId variant_id =
-        reg.registrar().registerVariantType(variant_name, std::move(members), decl_range, !binary_node.m_trust.empty(), variant_keys.front());
-
-    if (variant_id == INVALID_TYPE_ID) {
-        return;
-    }
-    if (semantic::isExportedTopLevel(m_actx)) {
-        semantic::checkExportedTypeVisibility(m_actx, variant_id, decl_range, "variant type '" + variant_name + "'");
-    }
-    m_actx.types().aliasTypeKeys(variant_id, variant_keys);
-
-    // Биндинг имени Variant-типа в скоупе.
-    Symbol es;
-    es.name = stableSymbolName(variant_name);
-    es.type = QualType::fromTypeId(variant_id);
-    es.decl = &binary_node;
-    const DeclResult variant_decl = m_actx.symbols().declare(es);
-    if (variant_decl == DeclResult::Duplicate) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "duplicate declaration '{}'", variant_name);
-        return;
-    }
-    if (variant_decl == DeclResult::AlreadyRegistered) {
-        return; // идемпотентная повторная регистрация того же объявления (ромбовидный импорт)
-    }
-    TRUST_DEBUG("declare", "type '{}' depth={}", variant_name, m_actx.symbols().depth());
-    for (auto& hook : m_core.hooks()) {
-        hook->onDeclare(es);
-    }
-
-    // Классический метод count() -> Int64 (работа с variant идёт через имя типа).
-    reg.methods().addMethod(variant_id, "count", reg.interner().getOrCreateFunctionType(reg.read().getType(type::Int64), {}));
 }
 
 } // namespace trust

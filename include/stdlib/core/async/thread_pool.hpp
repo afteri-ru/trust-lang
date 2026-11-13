@@ -13,15 +13,20 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <condition_variable>
 #include <coroutine>
 #include <cstddef>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
 #include <thread>
 #include <vector>
+
+#include "cancellation.hpp"
 
 namespace trust {
 
@@ -45,12 +50,25 @@ class ThreadPool {
 
         bool await_ready() const noexcept { return false; }
 
-        void await_suspend(std::coroutine_handle<> handle) { m_pool->enqueue(handle); }
+        /// Состояние отмены берётся у ожидающей корутины; при уже запрошенной отмене работа в очередь
+        /// не ставится (корутина возобновляется сразу и ожидание завершается OperationCancelled).
+        template <typename Promise>
+        void await_suspend(std::coroutine_handle<Promise> handle) {
+            if constexpr (requires(Promise& p) { p.cancelState(); }) {
+                m_state = handle.promise().cancelState();
+            }
+            if (cancellationRequested(m_state)) {
+                handle.resume();
+                return;
+            }
+            m_pool->enqueue(handle);
+        }
 
-        void await_resume() const noexcept {}
+        void await_resume() const { throwIfCancelled(m_state); }
 
       private:
         ThreadPool* m_pool;
+        CancelStatePtr m_state;
     };
 
     [[nodiscard]] ScheduleAwaiter schedule() noexcept { return ScheduleAwaiter(this); }
@@ -80,7 +98,7 @@ inline std::size_t ThreadPool::defaultThreadCount() noexcept {
 
 inline ThreadPool::ThreadPool(std::size_t thread_count) {
     if (thread_count == 0) {
-        throw std::invalid_argument("trust::ThreadPool: thread count must be greater than zero");
+        throw trust::OutcomeMinus("trust::ThreadPool: thread count must be greater than zero");
     }
     try {
         m_workers.reserve(thread_count);
@@ -119,7 +137,7 @@ inline void ThreadPool::enqueue(std::coroutine_handle<> handle) {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         if (m_stopping) {
-            throw std::runtime_error("trust::ThreadPool: cannot schedule work after shutdown");
+            throw trust::OutcomeMinus("trust::ThreadPool: cannot schedule work after shutdown");
         }
         m_queue.emplace_back([handle] { handle.resume(); });
     }

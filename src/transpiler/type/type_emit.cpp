@@ -9,13 +9,13 @@ void TypeEmitter::collectLinkLib(const AstNodeAttr& node) {
 void TypeEmitter::collectInclude(const AstNodeAttr& node) {
     m_includes.collectInclude(node);
 }
-void TypeEmitter::recordRequiredInclude(std::string_view include) const {
+void TypeEmitter::recordRequiredInclude(std::string_view include) {
     m_includes.recordRequiredInclude(include);
 }
-void TypeEmitter::recordUsedType(TypeId type_id) const {
+void TypeEmitter::recordUsedType(TypeId type_id) {
     m_includes.recordUsedType(type_id);
 }
-void TypeEmitter::collectTypeIncludes() const {
+void TypeEmitter::collectTypeIncludes() {
     m_includes.collectTypeIncludes();
 }
 void TypeEmitter::emitStructPodAsserts(MapperFile output_idx) const {
@@ -33,22 +33,22 @@ std::string TypeEmitter::anyTypeName() {
 QualType TypeEmitter::toRuntimeType(QualType state) const {
     return m_names.toRuntimeType(state);
 }
-std::string TypeEmitter::emitTypeNameForNode(const AstNodeBase* type_node) {
+std::optional<std::string> TypeEmitter::emitTypeNameForNode(const AstNodeBase* type_node) {
     return m_names.emitTypeNameForNode(type_node);
 }
 bool TypeEmitter::isRecordTemplateAnnotation(const AstNodeBase* type_node) const {
     return m_names.isRecordTemplateAnnotation(type_node);
 }
-void TypeEmitter::recordRuntimeSymbolHeaders(RuntimeSymbolId id) const {
+void TypeEmitter::recordRuntimeSymbolHeaders(RuntimeSymbolId id) {
     m_includes.recordRuntimeSymbolHeaders(id);
 }
-void TypeEmitter::recordRuntimeSymbolsInText(std::string_view text) const {
+void TypeEmitter::recordRuntimeSymbolsInText(std::string_view text) {
     m_includes.recordRuntimeSymbolsInText(text);
 }
 void TypeEmitter::emitCollectedIncludes(MapperFile output_idx) {
     m_includes.emitCollectedIncludes(output_idx);
 }
-std::optional<std::pair<std::string, std::string_view>> TypeEmitter::resolveCppTypeId(TypeId type_id) const {
+std::optional<std::pair<std::string, std::string_view>> TypeEmitter::resolveCppTypeId(TypeId type_id) {
     return m_names.resolveCppTypeId(type_id);
 }
 

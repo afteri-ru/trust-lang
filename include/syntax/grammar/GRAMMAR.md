@@ -1,0 +1,179 @@
+# GRAMMAR — карта лексики и грамматики
+
+> Контракт разработчика. Пользовательское описание — `docs/content/ru/docs/**` (первоисточник),
+> `docs/content/en/**` — перевод. Единственный источник конфликтов — шапка `parser.y.in`
+> (`%expect 6`); здесь она не дублируется. Терминалы — `syntax/term/term_types.h`; лексические
+> правила — `syntax/lexer/lexer.l`.
+
+## Слои
+
+1. **Лексика** — `syntax/lexer/lexer.l`: исходный текст → термины (`Term`).
+2. **Макро-раскрытие** — `Parser::GetNextToken`: термины раскрываются до грамматики.
+3. **Грамматика** — `syntax/grammar/parser.y.in`: LALR(1), строит `Term`-дерево.
+4. **Конвертация** — `ast/convert`: `Term` → AST; семантика — `semantic`.
+5. **Кодоген** — `transpiler`: HIR → C++ (только чтение материализованных фактов).
+
+## Владельцы фактов
+
+| Факт | Владелец | Проекции |
+|---|---|---|
+| `TermID` / bison-терминалы | `syntax/term/term_types.h` (`TERMS`, `SYMBOL_TOKENS`) | `%token` (configure), `term.cpp`, AST |
+| Конфликты грамматики | шапка `parser.y.in` | `%expect`, bison-отчёт |
+| Оператор: символ ↔ dunder | `types/call/operator_registry.hpp` | `functionNameOfSymbol`, `symbolOfFunction`, кодоген |
+| Встроенные рефлекторы | `types/reflect/reflect_builtin_x.hpp` | `ReflectId`, `-Whelp-reflect`, LSP |
+| Поведенческие codegen-флаги | `transpiler::codegenModes` | `CppEmitContext::m_behavioral` |
+
+## Спорные составные глифы
+
+Полные списки `TermID` и лексем здесь НЕ дублируются: владельцы — `syntax/term/term_types.h`
+(`TERMS`, `SYMBOL_TOKENS`) и правила `syntax/lexer/lexer.l`. Ниже — только составные/неоднозначные
+глифы, смысл которых задаётся грамматическим контекстом.
+
+| Spelling | TermID | Где потребляется |
+|---|---|---|
+| `::=` | `CREATE_TYPE` | `type_def_seq` |
+| `:=` | `CREATE_NAME` | `assign_seq` |
+| `:-` | `ALIAS_NAME` | `alias_target` |
+| `::-` | `ALIAS_TYPE` | `alias_type_rhs` |
+| `:[]=` | `APPEND` | `assign_lval` |
+| `:=:` | `SWAP` | `assign_seq` |
+| `-->` | `FOLLOW` | `if_then`, `repeat`-else, `finally`, `trust_contract` |
+| `<->` | `REPEAT` | `repeat` |
+| `==` / `===` / `~` / `~~` / `~~~` / `<~` / `<~~` | `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK` | `match` (AST-узел `MATCHING`) |
+| `\|+\|` / `\|-\|` / `\|>\|` / `\|<\|` | `TRANSFER_PLUS` / `TRANSFER_MINUS` / `TRANSFER_BREAK` / `TRANSFER_CONTINUE` | `exit_part` |
+| `\|^\|` | `YIELD` | корутинные передачи |
+| `\|*\|` / `\|**\|` / `\|***\|` | `AWAIT` / `WHEN_ALL` / `WHEN_ANY` | await-формы |
+| `..` / `...` | `RANGE` / `ELLIPSIS` | диапазоны; `ELLIPSIS` — rest/forward/native |
+| `++` / `--` | `OP_INC` / `OP_DEC` | позиция (префикс/постфикс) — по слоту операнда |
+| `` `text` `` | `SYSTEM_NAME` | `declNameFromTerm` (dunder) / reserved-форма рефлектора |
+| `{% ... %}` | `EMBED` | C++-вставка (`EmbedExpr`) |
+| `@{...}` / `$ident` / `%ident` / `\path` | `MACRO` / `LOCAL` / `NATIVE` / `MODULE` | слитные сигил-имена |
+| `@@` / `@@@` / `@@@@` | `MACRO_SEQ` / `MACRO_STR` / `MACRO_DEL` | определение макроса |
+| `.name` / `.name^` | `DOTNAME` | слитный dot-сигил: поле/метод/метка; защита имени от макроса |
+
+## Dot-сигил (`DOTNAME`)
+
+`.name` — **один слитный токен** (как `@name`/`$name`/`\\path`), а не `DOT` + `NAME`. Поэтому
+макропроцессор не видит `NAME` после `.` и не подставляет макрос: точка защищает идентификатор.
+Одиночный `DOT` остаётся только для статического индекса `d.1`. Нативного поля через точку НЕТ
+(`. %name` невалиден): нативная привязка — **префиксный** `%name`; её имя защищено от макроса в
+макропроцессоре (по истории токенов: `%` в префиксной позиции, включая цепочку `%a::b`), потому что
+слияние `%` с именем сломало бы бинарный оператор остатка от деления `a%b`.
+
+Одна лексическая форма — три легальных контекста (плюс правый операнд доступа):
+
+| Контекст | Нетерминал | Допустимые формы |
+|---|---|---|
+| список `( … )`: вызов/параметры/словарь | `dot_arg_name` | `.a`, `.a?`, `.a:T`, `.a?:T`, `.a=…`, `.a:T=…`, `.a:T...` |
+| тело класса `{ … }` | `dot_member_name` | `.name`, `.name?`, `.name()`, `.name:T`, `.name():T` |
+| после объекта | `field` | `obj.name`, `obj.name()`, `obj.name():T`, `obj.1` |
+
+Вне этих позиций `.name` — ошибка (`MemberAccess` без объекта / имя объявления с ведущей точкой
+диагностируется `-Wfield-selector-without-object`, Error). Метки аргументов/элементов теряют сигил
+при построении `ARGUMENT` (имя сравнивается с именем параметра); в объявлении члена класса сигил
+сохраняется в тексте — это маркер экземплярного члена. Язык не реализует «текущий объект»:
+`obj.name` обязателен, `this.name`-подобная форма отсутствует.
+
+`:` и `%` — РАЗДЕЛЬНЫЕ терминалы (`COLON`/`PERCENT`), в отличие от слитных `@{...}`/`$ident`/`\\path`:
+за `:`/`%` следуют `(`/`&`/`*`/`.`/`::`, а сами они образуют операторы (`:=`,`::=`,`:-`,`::-`,`:=:`,`::`).
+
+
+## Операторы создания/присваивания
+
+`<имя> <оператор> <данные> ;` — единая форма создания типа/объекта и присваивания.
+Грамматика строит терм оператора (`m_left`/`m_right`/`m_id`); решения о типе, области видимости,
+переопределении и допустимости — в `semantic`; кодоген только читает материализованные факты.
+Пользовательское описание — `docs/content/ru/docs/operators/create.md`.
+
+| Оператор | TermID | Правило | Семантика (владелец) |
+|---|---|---|---|
+| `::=` | `CREATE_TYPE` | `type_def_seq` (`type_def_rhs`) | `TypeDecl`/алиас/нативный forward-класс — `semantic` |
+| `:=` | `CREATE_NAME` | `assign_seq` | `VarDecl` или `FuncDecl` по сигнатуре `m_left` — `semantic` |
+| `=` | `ASSIGN` | `assign_seq`, члены класса | присваивание существующему / переопределение — `semantic` |
+| `:-` | `ALIAS_NAME` | `alias_target` | второе имя значения (алиас) |
+| `::-` | `ALIAS_TYPE` | `alias_type_rhs` | второе имя типа (семантический синоним) |
+| `:[]=` | `APPEND` | `assign_lval` | добавление элемента (`push_back`/`emplace_back`) |
+| `:=:` | `SWAP` | `assign_seq` | обмен значениями (copy-and-swap) |
+
+- Контракты (`trust_pre`/`trust_post`/`@{ ... @}`) привязываются к терму-имени единым методом
+  `Parser::appendTrustConds` (см. `class_member`, `assign_seq`, `type_def_seq`).
+- Документирующие комментарии привязываются грамматикой (`Parser::attachLeadingDoc`/
+  `attachTrailingDoc`), а не AST-обходом.
+
+## Нетерминалы: роли
+
+| Нетерминал | Роль |
+|---|---|
+| `sequence`, `expression`, `separator` | единая последовательность операторов (верхний уровень и `{ ... }`) |
+| `assign_seq`, `assign_item`, `assign_lval` | объявление/присваивание; цель объявления и RHS |
+| `type_plain`, `type_name`, `type_item`, `types`, `type_name_tmpl`, `type_call_tmpl` | слои типа; шаблон добавлен отдельно ради `1:Bool < var` |
+| `arg`, `args`, `arg_label`, `name_or_dot`, `dot_arg_name`, `template_arg`, `template_args`, `template_params` | аргументы значения (`()`) vs типа/шаблона (`<>`); `dot_arg_name` — метка dot-сигила; `arg_label` — метка (имя/строка или dot); `name_or_dot` — имя/dot для форм с типом |
+| `class_base`, `class_body`, `class_props`, `class_elem`, `member_name`, `dot_member_name`, `member_type_opt`, `class_member`, `class_type_def`, `native_class_fwd` | тело класса/record/native-объявления; `class_body` — единое тело `{...}`; `class_elem` — член с необязательным ведущим доком; `dot_member_name` — экземплярный член (`.name`); `member_type_opt` — необязательный тип члена |
+| `block`, `try_all/plus/minus`, `match_body` | блоки `{}`/`{* *}`/`{+ +}`/`{- -}` |
+| `if_then`, `follow`, `repeat`, `match`, `match_op`, `match_body`, `match_pattern`, `match_tail_pattern`, `try_stmt` | управляющие конструкции; `match_op` — общий вид оператора `match`; `match_pattern` — первый образец ветки, `match_tail_pattern` — продолжение после `,` |
+| `condition`, `cond_items`, `cond_decl`, `cond_prefix`, `init_cond`, `post_cond` | условие; `init_cond` (`[ объявления ; условие ]`) допускает init-объявления для `if`/else-if/`match`/while-предусловия; `post_cond` — условие БЕЗ объявлений (постусловие do-while) |
+| `transfer`, `exit_part`, `exit_prefix` | return/throw/break/continue/yield/await и именованные передачи |
+| `ns_part`, `ns_start`, `name`, `name_attr`, `rval_name`, `lval_obj`, `field`, `dot_field_name`, `take_field_name`, `take_call_opt`, `take_type_opt` | имена, квалификаторы и lvalue/rvalue; `field` — доступ (DOTNAME/стат. индекс/take), `dot_field_name` — DOTNAME с необязательными вызовом/типом, `take_field_name` — имя после take-оператора (`take_call_opt`/`take_type_opt` — его необязательные части) |
+| `using_import`, `using_target`, `using_list` | `... = ns::` — импорт области имён своего модуля |
+
+Подробные роли полей (`m_left`/`m_right`/`m_sequence`) — `syntax/parser/MEMORY.md`.
+
+## Осознанные несводимости
+
+- `args` и `template_args` не сливаются: голое имя в `<>` — тип, в `()` — значение.
+- `type_item` vs `type_name_tmpl` — «инвертированный» шаблон: в операнд-позиции `<` обязан
+  оставаться сравнением.
+- `tmpl_ctor` — отдельное правило ради ровно одного S/R (`type_class • LT`).
+- `class_props` — собственный SEQUENCE-контейнер: `m_right` члена хранит его тело, не списокчленов.
+- `name`/`ns_part`/`exit_prefix`/`block_all` содержат повторяющиеся квалифицированные формы:
+  это разложение для LALR, а не разные языковые сущности.
+- `take_field_name` (`obj.*^name`) — имя после take-оператора; доступ по имени идёт через слитный
+  `DOTNAME` (`field`), статический индекс — `DOT INTEGER`. Нативного поля через точку нет.
+- Объявление оператора — ЕДИНООБРАЗНО системное имя: литерал `SYSTEM_NAME` (member) или
+  dunder-аналог (free); прямых символов в грамматике нет. `funcname` переводит литерал в dunder.
+- `type_set_expr` не сворачивается в «одна ветка + связка»: каждая `+`-ветка несёт СВОЮ связку
+  (`~`/`~~`/`<~`/`<~~`) в `appendTypeSetMember`. Обёртка-ветка потеряла бы связку и подменила её
+  на `+` — это изменение семантики (проверено тестом `bound_constraint_union`).
+- `repeat` и формы `assign_item`/`arg` с осями attr/else/optional не факторизуются без
+  промежуточного контейнера: attr крепится к оператору, else — в `m_right`, optional — в `m_attr`;
+  общий носитель дублировал бы факт (R1). Оставляем явные альтернативы.
+- `class_body`/`class_elem`/`dot_field_name`/`arg_label`/`name_or_dot` — факторизация ОДИНАКОВЫХ
+  действий; они не меняют язык и не добавляют S/R-конфликтов.
+- `cond_decl` НЕ использует общий `assign_item`/`assign_seq`: init-объявление в `[...]` допускает
+  только `:=` без явного типа (`x := e`, `x? := e`, `&* x := e`); несколько объявлений — через
+  `;` (`[a := 1; b := 2; cond]`). Общий `assign_seq`/тип
+  `name types` даёт R/R и S/R с элементами массива (`[a:T, b:T]`, `COMMA`, `EQ`); проверено bison —
+  выбранная форма оставляет `%expect 6`. `INIT_COND` — `Kind=InitCond` (Term-уровень:
+  объявления в `m_sequence`, условие в `m_left`); конвертер распаковывает его в поля AST.
+
+## Syntax-directed диагностики
+
+Грамматика сообщает ТОЛЬКО о синтаксически обусловленных случаях — где решение зависит от продукции,
+а не от типов/областей видимости:
+
+- голый типовой аргумент в `<>` (`name` без сигила `:`) — `Warning` (`template_arg`);
+- деление на 1 (`123/1` неотличимо от рационального литерала `123\1`) — `Error` (`addition`);
+- прямой вызов лямбды `lambda(args)` — `Error` с указанием канонической формы `( lambda )(args)`.
+
+Семантические диагностики (типы, области видимости, переопределение) живут в `semantic`; грамматика их
+не выносит. Перенос/добавление диагностики в действие грамматики допустим только при зависимости от
+продукции — иначе это семантическая проверка (R31: id по причине).
+
+## Лексические границы (lit-тесты)
+
+- `a--b` (два `OP_DEC`), `a:-1` (алиас, не `:=`), `1..5` / `1...5` (`RANGE`/`ELLIPSIS`).
+- raw-строки `R"…"`/`R'…'`, незакрытые строка/комментарий/блок.
+- `++`/`--`: одинаковый текст, позиция операнда — слот; `%expect` от них не меняется.
+- `SYSTEM_NAME` (обратные кавычки) — литерал системного имени: в позиции имени объявления
+  оператора нормализуется в dunder, в call-позиции — в reserved-форму рефлектора; иное — ошибка.
+
+## Документация
+
+| Файл | Роль |
+|---|---|
+| `grammar/SYNTAX.md` | конструкция → правило → AST → кодоген; владелец семантики |
+| `lexer/NAMING.md` | лексический контракт имён, сигилов и C++-кодека |
+| `macro/MACRO.md` | DSL-макросы и прагмы |
+| `docs/content/ru/docs/**` | пользовательский первоисточник; `en` — перевод |
+
+Правило: факт описывается ОДИН раз; остальные документы ссылаются, а не повторяют.

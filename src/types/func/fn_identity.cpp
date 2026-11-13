@@ -16,30 +16,6 @@
 
 namespace trust {
 
-namespace {
-
-/// Identifier-safe, INJECTIVE escaping: [A-Za-z0-9] is preserved, every other byte (including
-/// '_' and ':') becomes `_HH`. Because '_' itself is escaped, `_HH` can never be confused with
-/// a literal underscore sequence - distinct canonical codes always produce distinct suffixes.
-std::string escapeIdentifier(std::string_view text) {
-    static constexpr char kHex[] = "0123456789ABCDEF";
-    std::string out;
-    out.reserve(text.size());
-    for (const unsigned char c : text) {
-        const bool safe = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-        if (safe) {
-            out += static_cast<char>(c);
-        } else {
-            out += '_';
-            out += kHex[(c >> 4) & 0x0F];
-            out += kHex[c & 0x0F];
-        }
-    }
-    return out;
-}
-
-} // namespace
-
 FunctionIdentity::FunctionIdentity(const TypeStore& store, const TypePrinter& printer, TypeCodeCache& codes)
 : m_store(store)
 , m_printer(printer)
@@ -131,38 +107,6 @@ FunctionIdentity::Segments FunctionIdentity::signatureSegments(TypeId signature,
         EXPECT(fd->paramPackPosition == 0 && "FunctionIdentity: paramPackPosition must be 0 without a pack slot");
     }
     return segments;
-}
-
-std::string FunctionIdentity::cppSuffix(TypeId signature, const TemplateBinders& binders) const {
-    const Segments segments = signatureSegments(signature, binders, TypeIdentityScope::kSemantic);
-    std::size_t fixedCount = 0;
-    for (const Segment& segment : segments) {
-        if (segment.tag == 'P') {
-            ++fixedCount;
-        }
-    }
-    std::string suffix;
-    if (fixedCount == 0) {
-        suffix = "_P0";
-    }
-    for (const Segment& segment : segments) {
-        const std::string code = escapeIdentifier(segment.code);
-        switch (segment.tag) {
-        case 'P':
-            suffix += "_P" + std::to_string(code.size()) + code;
-            break;
-        case 'V':
-            suffix += "_V" + std::to_string(code.size()) + code;
-            break;
-        case 'K':
-            suffix += "_K" + std::to_string(static_cast<unsigned>(segment.position)) + "_P" + std::to_string(code.size()) + code;
-            break;
-        default:
-            EXPECT(false && "FunctionIdentity: unexpected signature segment tag");
-            break;
-        }
-    }
-    return suffix + "_";
 }
 
 SlotLayoutTag FunctionIdentity::slotLayout(std::size_t paramCount, bool hasVariadic, uint8_t paramPackPosition) {

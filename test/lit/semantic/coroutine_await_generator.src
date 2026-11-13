@@ -1,0 +1,19 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Ожидаемость — отдельный факт: генераторы являются frame-типами, но НЕ awaitable
+# (`operator co_await` у них нет) — `|*| gen |*|` диагностируется семантикой.
+\std();
+
+@[coroutine@]  produce():AsyncGenerator<Int32> := {
+    |^| 1 |^|;
+};
+
+@[coroutine@]  bad():AsyncTask<Int32> := {
+    g := produce();
+    |*| g |*|;
+    @return 0;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: co_await operand of type {{.*}} is not awaitable

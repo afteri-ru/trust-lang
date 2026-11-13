@@ -4,7 +4,7 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: overflow-caught
 
-# Знаковое переполнение бросает trust::IntMinus (std::runtime_error) и ловится
+# Знаковое переполнение бросает trust::OutcomeMinus (std::runtime_error) и ловится
 # trust-блоком {- ... -}; программа продолжается.
 
 \std();

@@ -3,6 +3,7 @@
 #include "semantic/core/type_predicates.hpp"
 #include "semantic/typer/binary_typer.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/type_check_planner.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/operator_resolve.hpp"
 #include "semantic/diag.hpp"
@@ -12,11 +13,13 @@
 #include "diag/diag.hpp"
 #include "types/group.hpp"
 #include "types/call.hpp"
+#include "semantic/typer/type_set.hpp"
 #include "types/type_system.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "types/typekind.hpp"
+#include "utils/error.hpp"
 #include "utils/strings.hpp"
 #include <algorithm>
 #include <array>
@@ -27,6 +30,8 @@
 namespace trust {
 
 namespace {
+
+
 
 /// Рекурсивно собирает bare-имена операндов захватов `*ref` (RefTakeExpr) в поддереве выражения.
 void collectCaptureNames(const AstNodeBase* node, std::vector<std::string>& out) {
@@ -55,7 +60,39 @@ bool isSignedMachineInt(const TypeReadModel& reg, TypeId t) {
     if (t == INVALID_TYPE_ID) {
         return false;
     }
-    return typeGroupOf(reg.store().desugaredTypeId(t)) == Group::kIntegers;
+    return reg.groupOf(t) == Group::kIntegers;
+}
+
+/// Операнд логического оператора обязан быть Bool (никакой truthiness-конверсии).
+bool isBoolType(const TypeReadModel& reg, TypeId t) {
+    if (t == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(t);
+    return canon == reg.store().desugaredTypeId(reg.getType(type::Bool));
+}
+
+/// Операнды ВСТРОЕННОГО сравнения совместимы (иначе конструкция невыразима в C++ и доходила до
+/// компилятора C++): оба числовые/Bool (обычные преобразования) либо один и тот же тип. Судим
+/// только скалярные операнды — иначе ложные ошибки на промежуточных состояниях типизации.
+bool comparisonOperandsCompatible(const TypeReadModel& reg, TypeId lt, TypeId rt) {
+    if (lt == INVALID_TYPE_ID || rt == INVALID_TYPE_ID) {
+        return true; // операнд уже ошибочен - без каскада
+    }
+    if (isAnyType(lt, reg) || isAnyType(rt, reg)) {
+        return true;
+    }
+    const TypeId lc = reg.store().desugaredTypeId(lt);
+    const TypeId rc = reg.store().desugaredTypeId(rt);
+    const Group lg = typeGroupOf(lc);
+    const Group rg = typeGroupOf(rc);
+    if (!isComparableScalarGroup(lg) || !isComparableScalarGroup(rg)) {
+        return true; // не скалярная группа - не наш случай
+    }
+    if (isNumericGroup(lg) && isNumericGroup(rg)) {
+        return true;
+    }
+    return lc == rc;
 }
 
 } // namespace
@@ -87,6 +124,14 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     if (!b.m_left && b.m_right && b.m_op == BinaryOp::Sub) {
         return typeUnaryMinus(b);
     }
+    // Логическое отрицание `!x`: операнд в m_right, m_left пуст (как унарный минус).
+    if (!b.m_left && b.m_right && b.m_op == BinaryOp::LogicalNot) {
+        return typeLogicalNot(b);
+    }
+    // Поразрядное отрицание `.~.x` (унарный префикс): операнд в m_right, m_left пуст.
+    if (!b.m_left && b.m_right && b.m_op == BinaryOp::BitNot) {
+        return typeBitNot(b);
+    }
     // Инкремент/декремент `++`/`--` (унарный): операнд в m_left (постфикс) ИЛИ m_right (префикс).
     // Результат - тип операнда (цель мутируется на ±1); контроль переполнения - как у `+=`/`-=`.
     if (isIncDecOp(b.m_op)) {
@@ -114,6 +159,11 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     }
     const TypeId rt = m_actx.facts().exprType(*b.m_right);
     const TypeReadModel& reg = m_actx.registry();
+
+    // `&&`/`||`: оба операнда обязаны быть Bool (truthiness-конверсий нет).
+    if (b.kind() == ParserToken::Kind::LogicalOp) {
+        return typeLogicalBinary(b, lt, rt);
+    }
 
     // Операторы сравнения типов (`<~`/`~~`/`~~~`) - отдельная зона: результат Bool,
     // статическая свёртка по реестру (наследование/поля), без арифметики/enum/ref-правил.
@@ -221,6 +271,15 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     }
 
     // Простое присвоение "=" → тип RHS; составное/арифметика → тип результата (lhs op rhs).
+    // Встроенное сравнение несовместимых операндов (напр. Int32 == StrChar) невыразимо в C++:
+    // диагностируем здесь (единый источник; value-шаблоны match проверяются тем же путём).
+    if (b.kind() == ParserToken::Kind::CompareOp && !comparisonOperandsCompatible(reg, lt, rt)) {
+        m_actx.ctx().diag().report(Severity::Error, b.range(), "operator '{}' cannot compare '{}' and '{}'", binaryOpSpelling(b.m_op),
+                                   reg.printer().typeNameOf(lt), reg.printer().typeNameOf(rt));
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
     const TypeId result = (b.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(b.m_op)) ? rt : resultTypeBinary(b.kind(), b.m_op, lt, rt, reg);
     b.lhsType = QualType::fromTypeId(lt);
     b.rhsType = QualType::fromTypeId(rt);
@@ -314,8 +373,8 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
                 }
             } else {
                 const TypeId scalar = lTensor ? rt : lt;
-                const Group sg = typeGroupOf(reg.store().desugaredTypeId(scalar));
-                if (scalar == INVALID_TYPE_ID || (!isArithmeticGroup(sg) && sg != Group::kArbitraryPrecision)) {
+                const Group sg = reg.groupOf(scalar);
+                if (scalar == INVALID_TYPE_ID || !isArithmeticOrBigGroup(sg)) {
                     m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor arithmetic requires a numeric scalar operand");
                     b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
                     m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -343,24 +402,8 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
     return INVALID_TYPE_ID;
 }
 
-// Суммарное число полей record-типа с учётом наследования (для строгого образца).
-size_t countRecordFields(const TypeReadModel& reg, TypeId type) {
-    const TypeId t = (type == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().identityOf(type, TypeIdentityScope::kCanonical);
-    if (t == INVALID_TYPE_ID) {
-        return 0;
-    }
-    size_t n = 0;
-    if (const std::vector<TupleElementData>* fields = reg.store().fieldsOf(t)) {
-        n += fields->size();
-    }
-    for (const BaseClass& base : reg.store().basesOf(t)) {
-        const TypeId bc = (base.type == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().identityOf(base.type, TypeIdentityScope::kCanonical);
-        if (bc != INVALID_TYPE_ID && bc != t) {
-            n += countRecordFields(reg, bc);
-        }
-    }
-    return n;
-}
+// Требования к ПОЛЯМ типа вычисляет единый проектор types/call (`memberRequirementsOfPattern`):
+// второе вычисление состава полей здесь запрещено (R1/R2).
 
 TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const TypeReadModel& reg = m_actx.registry();
@@ -369,7 +412,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     b.rhsType = QualType::fromTypeId(rt);
     b.resultType = QualType::fromTypeId(boolT);
     b.commonType = QualType{};
-    b.m_typeCheckConst.reset();
+    b.m_typeCheck = {};
 
     const AstNodeBase* rhs = b.m_right.get();
     // Тип ЛЕВОГО операнда: для типового операнда (`:T`) - обозначаемый тип, иначе - тип значения.
@@ -385,93 +428,69 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const bool rhsPattern = rhs != nullptr && rhs->kind() == ParserToken::Kind::DictLiteral;
     const bool rhsIdent = rhs != nullptr && rhs->kind() == ParserToken::Kind::Ident;
 
+    const TypeRelation relation = typeRelationOfGlyph(binaryOpSpelling(b.m_op));
+    const std::string_view spelling = binaryOpSpelling(b.m_op);
+
     TypeId target = INVALID_TYPE_ID;
     if (rhsTypeName) {
         if (auto r = m_actx.types().resolveTypeRef(*rhs)) {
             target = *r;
         } else {
             m_actx.ctx().diag().report(Severity::Error, b.range(), "unknown type name '{}' in type check", std::string(requiredText(*rhs)));
+            m_actx.facts().setExprType(&b, boolT);
+            return boolT;
         }
     } else if (rhsStringLit) {
         if (auto f = m_actx.types().lookupTypeName(requiredText(*rhs))) {
             target = *f;
         } else {
             m_actx.ctx().diag().report(Severity::Error, b.range(), "unknown type name '{}' in type check", std::string(requiredText(*rhs)));
-        }
-    } else if (rhsIdent) {
-        // Имя типа известно только в рантайме (строковая переменная) - не реализовано.
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "type name from a runtime variable is not implemented; use a type (':T') or a string literal");
-    } else if (!rhsPattern) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "type-check operator '{}' requires a type name or a dict pattern on the right",
-                                   binaryOpSpelling(b.m_op));
-    }
-
-    if (target != INVALID_TYPE_ID) {
-        const bool lhsKnown = lhsType != INVALID_TYPE_ID && !isAnyType(lhsType, reg);
-        if (!lhsKnown) {
-            // Тип LHS не выведен/стёрт (Any): рантайм-проверка типа не реализована.
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "dynamic type check on a type-erased value is not implemented");
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
-        bool result = false;
-        if (b.m_op == BinaryOp::TypeStrict) {
-            const TypeId lc = (lhsType != INVALID_TYPE_ID) ? reg.store().identityOf(lhsType, TypeIdentityScope::kCanonical) : INVALID_TYPE_ID;
-            result = (lc != INVALID_TYPE_ID) && (lc == reg.store().identityOf(target, TypeIdentityScope::kCanonical));
-        } else {
-            result = isSubtypeOrEqual(reg, lhsType, target);
+    } else if (rhsIdent) {
+        const TypeId rhsCanonical = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(rt);
+        const Group rhsGroup = rhsCanonical == INVALID_TYPE_ID ? Group::kAuto : typeGroupOf(rhsCanonical);
+        if (rhsGroup != Group::kStrChar && rhsGroup != Group::kStrWide) {
+            m_actx.ctx().diag().report(Severity::Error, b.range(), "type name from a runtime variable must be a string");
+            m_actx.facts().setExprType(&b, boolT);
+            return boolT;
         }
-        b.m_typeCheckConst = result;
+        const TypeCheckDecision decision =
+            planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kRuntimeName, {}, spelling});
+        if (!decision.error) {
+            b.m_typeCheck = decision.plan;
+        }
+        m_actx.facts().setExprType(&b, boolT);
+        return boolT;
+    } else if (!rhsPattern) {
+        m_actx.ctx().diag().report(Severity::Error, b.range(), "type-check operator '{}' requires a type name or a dict pattern on the right", spelling);
+        m_actx.facts().setExprType(&b, boolT);
+        return boolT;
+    }
+
+    if (target != INVALID_TYPE_ID) {
+        const TypeCheckDecision decision =
+            planTypeCheck(m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, target, TypeCheckPatternForm::kType, {}, spelling});
+        if (!decision.error) {
+            b.m_typeCheck = decision.plan;
+        }
         m_actx.facts().setExprType(&b, boolT);
         return boolT;
     }
 
     if (rhsPattern) {
-        if (lhsType == INVALID_TYPE_ID || isAnyType(lhsType, reg)) {
-            // Тип LHS не выведен/стёрт: динамическая структурная проверка не реализована.
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "dynamic structural check for type-erased values is not implemented");
+        const std::optional<std::vector<MemberRequirementTag>> members =
+            semantic::requirementMembersOfPattern(m_actx.types(), &m_actx.ctx().diag(), static_cast<const DictLiteralNode&>(*rhs));
+        if (!members.has_value()) {
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
-        const TypeId lc = reg.store().identityOf(lhsType, TypeIdentityScope::kCanonical);
-        // Собираем имена полей образца (элемент - ArgNode/Ident или Binary(AssignOp)).
-        std::vector<std::string_view> patternNames;
-        for (const auto& el : static_cast<const DictLiteralNode&>(*rhs).m_body) {
-            if (!el) {
-                continue;
-            }
-            std::string_view name;
-            if (el->kind() == ParserToken::Kind::ArgNode || el->kind() == ParserToken::Kind::Ident) {
-                name = requiredText(*el);
-            } else if (el->kind() == ParserToken::Kind::AssignOp) {
-                const auto& assign = static_cast<const Binary&>(*el);
-                if (assign.m_left && assign.m_left->kind() == ParserToken::Kind::Ident) {
-                    name = requiredText(*assign.m_left);
-                }
-            }
-            if (!name.empty()) {
-                patternNames.push_back(name);
-            }
+        const TypeCheckDecision decision = planTypeCheck(
+            m_actx, TypeCheckRequest{b.range(), b.range(), relation, lhsType, INVALID_TYPE_ID, TypeCheckPatternForm::kLiteralMembers, *members, spelling});
+        if (!decision.error) {
+            b.m_typeCheck = decision.plan;
         }
-        if (reg.store().fieldsOf(lc) == nullptr) {
-            // LHS - не record (нет полей). Пустой образец `(,)` истинен только для словаря;
-            // непустой образец полей у не-record не находит → ложь.
-            const bool isDict = typeGroupOf(lc) == Group::kDicts;
-            b.m_typeCheckConst = patternNames.empty() && isDict;
-            m_actx.facts().setExprType(&b, boolT);
-            return boolT;
-        }
-        bool ok = true;
-        for (const std::string_view name : patternNames) {
-            if (!reg.store().findField(lc, name).isValid()) {
-                ok = false;
-                break;
-            }
-        }
-        if (ok && b.m_op == BinaryOp::TypeStrict && patternNames.size() != countRecordFields(reg, lc)) {
-            ok = false; // строгая проверка - точный набор полей
-        }
-        b.m_typeCheckConst = ok;
     }
     m_actx.facts().setExprType(&b, boolT);
     return boolT;
@@ -507,7 +526,7 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
         // Вложенный LHS (`d['x'] []= ...`, `d[0] []= ...`, `d.field []= ...`) - отложено.
         if (b.m_left && (b.m_left->kind() == ParserToken::Kind::ArrayAccess || b.m_left->kind() == ParserToken::Kind::MemberAccess)) {
             m_actx.ctx().diag().report(Severity::Error, b.m_left->range(),
-                                       "вложенный append '[]=' пока не реализован: append допустим только к простому контейнеру");
+                                       "nested append '[]=' is not implemented yet: append is only allowed on a plain container");
         }
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return;
@@ -521,7 +540,7 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
     // Вложенный LHS (`d['x'] []= v`, `d[0] []= v`, `d.field []= v`) - отложено.
     if (b.m_left && (b.m_left->kind() == ParserToken::Kind::ArrayAccess || b.m_left->kind() == ParserToken::Kind::MemberAccess)) {
         m_actx.ctx().diag().report(Severity::Error, b.m_left->range(),
-                                   "вложенный append '[]=' пока не реализован: append допустим только к простому контейнеру");
+                                   "nested append '[]=' is not implemented yet: append is only allowed on a plain container");
     }
     m_actx.facts().setExprType(&b, rt);
     return;
@@ -536,7 +555,7 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
     }
     const TypeId result = typeBinaryResult(b);
     const bool isAssignOp = (b.kind() == ParserToken::Kind::AssignOp);
-    // Составное присваивание ("+=", "//=" - диапазон AddAssign..XorAssign по BinaryOp);
+    // Составное присваивание ("+=", "//=" - диапазон AddAssign..ModAssign по BinaryOp);
     // простые операторы ("//", "+") не расширяют целевую переменную. Оператор - по m_op,
     // НЕ по text() (см. include/ast/MEMORY.md).
     const bool compound = isCompoundAssignOp(b.m_op);
@@ -553,6 +572,10 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
             // Конструктор record-шаблона в RHS присваивания (`b = Box()`): тип-цель = тип LHS.
             if (isPlainAssignOp(b.m_op)) {
                 m_actx.types().coerceTemplateCtor(b.m_right.get(), s->type.getTypeId());
+                // Сайт простого присваивания выводимой цели — для отложенной материализации (R47).
+                if (s->type.isInferred()) {
+                    recordInferredWriteSite(s->decl, &b);
+                }
             }
             // Ссылочная ЦЕЛЬ проверяется ВСЕГДА (в т.ч. inferred): контракт value-vs-reference и
             // запрет копирования unique не зависят от «выведенности» типа. Числовые inferred-цели
@@ -594,6 +617,76 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
     if (writes) {
         widenInferredTarget(target, result);
     }
+}
+
+TypeId BinaryTyper::typeLogicalNot(Binary& b) {
+    const TypeId rt = m_actx.facts().exprType(*b.m_right);
+    const TypeReadModel& reg = m_actx.registry();
+    const TypeId boolT = reg.getType(type::Bool);
+    if (rt == INVALID_TYPE_ID) {
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    if (!isBoolType(reg, rt)) {
+        m_actx.ctx().diag().report(Severity::Error, b.m_right->range(), "logical '!' requires a Bool operand, got '{}'",
+                                   reg.printer().typeNameOf(reg.store().desugaredTypeId(rt)));
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    b.lhsType = QualType{};
+    b.rhsType = QualType::fromTypeId(rt);
+    b.resultType = b.commonType = QualType::fromTypeId(boolT);
+    b.commonType = QualType{};
+    b.m_overflowCheck = std::nullopt;
+    m_actx.facts().setExprType(&b, boolT);
+    return boolT;
+}
+
+TypeId BinaryTyper::typeBitNot(Binary& b) {
+    const TypeId rt = m_actx.facts().exprType(*b.m_right);
+    const TypeReadModel& reg = m_actx.registry();
+    const TypeId canon = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(rt);
+    if (canon == INVALID_TYPE_ID || typeGroupOf(canon) != Group::kIntegers) {
+        m_actx.ctx().diag().report(Severity::Error, b.range(), "bitwise '.~.' requires an integer operand");
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    const TypeId promo = promoteSingleNumeric(reg, rt);
+    b.lhsType = QualType::fromTypeId(rt);
+    b.rhsType = QualType::fromTypeId(rt);
+    b.resultType = b.commonType = QualType::fromTypeId(promo);
+    b.m_overflowCheck = std::nullopt;
+    m_actx.facts().setExprType(&b, promo);
+    return promo;
+}
+
+TypeId BinaryTyper::typeLogicalBinary(Binary& b, TypeId lt, TypeId rt) {
+    const TypeReadModel& reg = m_actx.registry();
+    const TypeId boolT = reg.getType(type::Bool);
+    if (lt == INVALID_TYPE_ID || rt == INVALID_TYPE_ID) {
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    if (!isBoolType(reg, lt) || !isBoolType(reg, rt)) {
+        const AstNodeBase* bad = !isBoolType(reg, lt) ? b.m_left.get() : b.m_right.get();
+        const TypeId badType = !isBoolType(reg, lt) ? lt : rt;
+        m_actx.ctx().diag().report(Severity::Error, bad ? bad->range() : b.range(), "logical operator '{}' requires Bool operands, got '{}'",
+                                   binaryOpSpelling(b.m_op), reg.printer().typeNameOf(reg.store().desugaredTypeId(badType)));
+        b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
+        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+        return INVALID_TYPE_ID;
+    }
+    b.lhsType = QualType::fromTypeId(lt);
+    b.rhsType = QualType::fromTypeId(rt);
+    b.resultType = QualType::fromTypeId(boolT);
+    b.commonType = QualType{};
+    b.m_overflowCheck = std::nullopt;
+    m_actx.facts().setExprType(&b, boolT);
+    return boolT;
 }
 
 TypeId BinaryTyper::typeUnaryMinus(Binary& b) {
@@ -651,8 +744,8 @@ TypeId BinaryTyper::typeIncDec(Binary& b) {
     }
     // Bool в арифметике запрещён (как и у `+=`/`-=`): `++`/`--` над Bool - ошибка компиляции.
     const bool isBool = (reg.store().desugaredTypeId(ot) == reg.store().desugaredTypeId(reg.getType(type::Bool)));
-    const Group g = typeGroupOf(reg.store().desugaredTypeId(ot));
-    const bool numeric = isArithmeticGroup(g) || g == Group::kArbitraryPrecision;
+    const Group g = reg.groupOf(ot);
+    const bool numeric = isArithmeticOrBigGroup(g);
     if (isBool || !numeric) {
         if (isBool) {
             m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot use Bool value in arithmetic '{}'", binaryOpSpelling(b.m_op));

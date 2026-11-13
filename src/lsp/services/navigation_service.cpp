@@ -53,14 +53,14 @@ void handleDefinition(trust::transport::Transport& transport, DocumentManager& d
         }
     }
 
-    auto maybeMap = reader.findRangeMap(loc);
+    auto maybeMap = reader.mappingAt(loc);
     if (!maybeMap.has_value()) {
         lspLog(opts, "  no mapping found for definition");
         sendLspResponse(transport, id, json());
         return;
     }
 
-    const auto& rangeMap = *maybeMap;
+    const auto& rangeMap = maybeMap->entry;
     // Для definition нужна целевая сторона (куда перейти)
     const auto& targetRange = rangeMap.to;
 
@@ -69,8 +69,12 @@ void handleDefinition(trust::transport::Transport& transport, DocumentManager& d
     std::string targetPath;
     if (targetFile.isOutput()) {
         targetPath = documents.sourceCache().at(cr.isCppRequest ? documents.cppToTrustCache().at(filePath) : filePath).cppFilePath;
+    } else if (targetFile == queryIdx) {
+        targetPath = filePath; // диапазон принадлежит самому запрошенному файлу (сравнение raw: input≠output)
     } else {
-        targetPath = cr.isCppRequest ? documents.cppToTrustCache().at(filePath) : filePath;
+        // Диапазон принадлежит ДРУГОМУ входному файлу карты (модуль-владелец): путь берётся из карты,
+        // а не из документа запроса (R40: навигация из `<enc>.hppt` в `.src` владельца).
+        targetPath = inputFilePath(reader, targetFile, opts.projectDir);
     }
 
     std::string targetUri = makeFragmentUri(reader, targetPath, targetRange);
@@ -107,11 +111,14 @@ void handleDocumentLink(trust::transport::Transport& transport, DocumentManager&
     json links = json::array();
 
     if (cr.isCppRequest) {
-        auto backward = reader.backwardMappings();
-        lspLog(opts,
-               "  [cpp→trust] backward-mappings total=" + std::to_string(backward.size()) + " cppReaderIdx=" + std::to_string(cr.cppReaderIdx.as_index()));
-        for (const auto& [key, entry] : backward) {
-            (void)key;
+        size_t backwardCount = 0;
+        std::vector<trust::SourceMapReader::RangeMap> backward;
+        reader.forEachMapping(trust::SourceMapReader::MappingDirection::kBackward, [&](const trust::SourceMapReader::RangeMap& entry) {
+            ++backwardCount;
+            backward.push_back(entry);
+        });
+        lspLog(opts, "  [cpp→trust] backward-mappings total=" + std::to_string(backwardCount) + " cppReaderIdx=" + std::to_string(cr.cppReaderIdx.as_index()));
+        for (const auto& entry : backward) {
             const auto& outRange = entry.from;
             if (outRange.begin.fileIdx() != cr.cppReaderIdx) {
                 continue;
@@ -123,18 +130,18 @@ void handleDocumentLink(trust::transport::Transport& transport, DocumentManager&
             lspLog(opts, "    cpp link: " + formatRange(reader, outRange, filePath) + "  ->  " + formatRange(reader, trustRange, trustFilePath));
         }
 
-        for (const auto& nameMap : reader.nameMappings()) {
+        reader.forEachNameMapping([&](const trust::SourceMapReader::NameMap& nameMap) {
             const auto& toRange = nameMap.rangeMap.to;
             if (toRange.begin.fileIdx() != cr.cppReaderIdx) {
-                continue;
+                return;
             }
             std::string targetUri = makeFragmentUri(reader, trustFilePath, nameMap.rangeMap.from);
             json link = {{"range", rangeToLspRange(reader, toRange)}, {"target", targetUri}};
             links.push_back(std::move(link));
             lspLog(opts, "    cpp name-link: " + formatRange(reader, toRange, filePath) + "  ->  " + formatRange(reader, nameMap.rangeMap.from, trustFilePath));
-        }
+        });
     } else {
-        auto mappings = reader.trustFileMappings(cr.trustReaderIdx);
+        std::vector<trust::SourceMapReader::RangeMap> mappings = reader.mappingsFrom(cr.trustReaderIdx);
         lspLog(opts,
                "  [trust→cpp] forward-mappings total=" + std::to_string(mappings.size()) + " trustReaderIdx=" + std::to_string(cr.trustReaderIdx.as_index()));
         for (const auto& mapping : mappings) {
@@ -148,17 +155,17 @@ void handleDocumentLink(trust::transport::Transport& transport, DocumentManager&
             }
         }
 
-        for (const auto& nameMap : reader.nameMappings()) {
+        reader.forEachNameMapping([&](const trust::SourceMapReader::NameMap& nameMap) {
             const auto& fromRange = nameMap.rangeMap.from;
             if (fromRange.begin.fileIdx() != cr.trustReaderIdx) {
-                continue;
+                return;
             }
             std::string targetUri = makeFragmentUri(reader, cs.cppFilePath, nameMap.rangeMap.to);
             json link = {{"range", rangeToLspRange(reader, fromRange)}, {"target", targetUri}};
             links.push_back(std::move(link));
             lspLog(opts,
                    "    trust name-link: " + formatRange(reader, fromRange, filePath) + "  ->  " + formatRange(reader, nameMap.rangeMap.to, cs.cppFilePath));
-        }
+        });
     }
 
     // Убираем ссылки, чей диапазон - строгое надмножество другого диапазона

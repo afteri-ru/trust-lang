@@ -12,6 +12,10 @@
 # (CI-гейты internal_boundary_guard и subdir_layout_guard).
 #
 # trust_component(<component>
+#     [KIND <kind>]                      # вид компонента: library|header_contract|package_container|
+#                                        # asset_tree|declaration. По умолчанию выводится из флагов
+#                                        # (INTERFACE → header_contract, иначе library); согласованность
+#                                        # проверяет component_kind_guard (среда сборки, AGENTS §16).
 #     [TARGET <name>]                    # по умолчанию <component>_lib
 #     [INTERFACE]                        # header-only: цель INTERFACE, SOURCES запрещены
 #     [NO_LIB]                           # только манифест/проверки (tool-компонент без библиотеки)
@@ -30,7 +34,7 @@ include_guard(GLOBAL)
 function(trust_component _name)
     cmake_parse_arguments(C
         "INTERFACE;NO_LIB"
-        "TARGET"
+        "TARGET;KIND"
         "PUBLIC_HEADERS;PUBLIC_DIRS;INTERNAL_DIRS;SOURCES;LINK_PUBLIC;LINK_PRIVATE;INCLUDE_PUBLIC;INCLUDE_PRIVATE;SYSTEM_INCLUDE_PRIVATE;COMPILE_OPTIONS;PUBLIC_COMPILE_OPTIONS;DEPENDS"
         ${ARGN})
 
@@ -88,6 +92,14 @@ function(trust_component _name)
             set(_abs "${_src}")
         else()
             set(_abs "${_comp_src_dir}/${_src}")
+        endif()
+        # Сгенерированные входы (bison/flex и подобное) объявляются в манифесте абсолютным путём
+        # каталога сборки и помечаются GENERATED вызывающим до trust_component: они появляются
+        # на build-этапе, поэтому проверка существования к ним не применима.
+        get_source_file_property(_generated "${_abs}" GENERATED)
+        if(_generated)
+            list(APPEND _srcs "${_abs}")
+            continue()
         endif()
         if(NOT EXISTS "${_abs}")
             message(FATAL_ERROR "trust_component(${_name}): источник '${_src}' не найден")

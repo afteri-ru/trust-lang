@@ -25,7 +25,7 @@ class TypeSystem;
 namespace format_check {
 
 // Ожидаемая категория printf-аргумента (по спецификатору + length-модификатору).
-/// Единый источник: X-макрос генерирует и enum, и читаемые имена (format_expect_name ниже).
+/// Единый источник: X-макрос генерирует и enum, и читаемые имена (formatExpectName ниже).
 #define TRUST_FORMAT_EXPECT_NAMES(O)            \
     /* %d %i (и %c) - целочисленный аргумент */ \
     O(Integer, "integer")                       \
@@ -64,7 +64,7 @@ struct Conversion {
 
 // Человекочитаемое имя ожидаемой категории printf-аргумента (текст диагностики).
 // Недопустимое значение enum — внутренняя ошибка (FAULT).
-inline const char* format_expect_name(format_check::Expect expect) {
+inline const char* formatExpectName(format_check::Expect expect) {
     using format_check::Expect;
     switch (expect) {
 #define TRUST_FORMAT_EXPECT_CASE(name, text) \

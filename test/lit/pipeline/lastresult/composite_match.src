@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после `match`: значение привязывается в каждой ветви (шаблон и default).
+f(a:Int32):Int32 := {
+    [a] == {
+        [1] --> { a + 1; };
+        [...] --> { a - 1; };
+    };
+    r := $^;
+    return r;
+};
+# CHECK: int32_t f(int32_t a) {
+# CHECK-NEXT:     int32_t __trust_last_1;
+# CHECK:         case 1: {
+# CHECK-NEXT:             __trust_last_1 = (a + 1);
+# CHECK-NEXT:         }
+# CHECK:         default: {
+# CHECK-NEXT:             __trust_last_1 = (a - 1);
+# CHECK-NEXT:         }
+# CHECK:     int32_t r = __trust_last_1;
+# CHECK-NEXT:     return r;

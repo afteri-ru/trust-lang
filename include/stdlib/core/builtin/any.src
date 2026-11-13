@@ -1,7 +1,9 @@
 \\builtin\any;
-# builtin/any.src - implementation of the built-in Any type (std::any, RTTI-backed top type).
+# builtin/any.src - implementation of the built-in Any type (universal value carrier).
+# An Any value is the runtime carrier `trust::Any` (type-state + value, see trust/any.hpp);
+# `std::any` remains a STORAGE branch of that carrier, not the type identity.
 # Loaded explicitly by the umbrella `\std();` (or `\\builtin\any();`). Required whenever Any is
 # MATERIALIZED (a value/parameter/field actually has type Any); the compiler-internal inference
 # sentinel is `Auto` (Group::kAuto) and never requires this module.
-@[include("any")@]
-Any = %std::any { };
+@[include("@trust/any.hpp")@]
+Any = %trust::Any { };

@@ -11,7 +11,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
@@ -30,15 +29,15 @@
 namespace trust {
 
 // C++-вызов проверки свободного места на стеке перед вызовом защищаемой функции
-// (атрибут @[stack_check@]). Пустая строка - функция не защищена или режим off.
+// (атрибут @[stack_check@]). `nullopt` - функция не защищена или режим off.
 // Вставка кода - напрямую (функции trust_stack_check/trust_stack_check_set_limit - для явных вызовов в коде).
-std::string ExprEmitter::stackCheckExpr(const CallExpr& n) {
+std::optional<std::string> ExprEmitter::stackCheckExpr(const CallExpr& n) {
     // Режим off -> никаких проверок.
     if (!analysis::stackCheckActive(m_ectx.m_behavioral)) {
-        return {};
+        return std::nullopt;
     }
     if (!n.m_callee || n.m_callee->kind() != ParserToken::Kind::Ident) {
-        return {};
+        return std::nullopt;
     }
     // Защищаемые функции собраны при эмиссии их объявлений и сайтов импорта
     // (DeclEmitter -> m_declFacts.stackCheck); ключ — `DeclId` ОБЪЯВЛЕНИЯ callee (не адрес/текст).
@@ -46,17 +45,16 @@ std::string ExprEmitter::stackCheckExpr(const CallExpr& n) {
     const DeclId calleeDecl = (calleeIdent != nullptr && calleeIdent->resolvedDecl != nullptr) ? declarationIdOf(*calleeIdent->resolvedDecl) : DeclId{};
     const StackCheckGuard* guard = m_ectx.m_declFacts.findStackCheck(calleeDecl);
     if (guard == nullptr) {
-        return {};
+        return std::nullopt;
     }
     const StackCheckGuard& g = *guard;
     if (g.size > 0) {
         return "trust::stack_check::check_overflow(" + std::to_string(g.size) + ")";
     }
     // size==0: @[stack_check@] без аргумента → check_stack_limit() (free >= m_stack_limit + reserve).
-    return "trust::stack_check::check_stack_limit()";
+    return std::string("trust::stack_check::check_stack_limit()");
 }
 
-// trust_stack_check_set_limit(f1, f2, ...) -> trust::stack_check::set_limit({&c_f1, &c_f2})
 // trust_stack_check_set_limit(f1, f2, ...) -> trust::stack_check::set_limit({&c_f1, &c_f2})
 // Резолвит имена функций в адреса; неизвестное имя - диагностика (см. resolveStackCheckAddresses).
 // Пустой список -> set_limit({}) (по всем функциям .stack_sizes).
@@ -68,18 +66,19 @@ void ExprEmitter::emitSetLimitFunctions(const CallExpr& n) {
     std::vector<std::string> names;
     if (n.m_args) {
         for (const auto& arg : *n.m_args) {
-            names.push_back(arg ? std::string(requiredText(*arg)) : std::string{});
+            EXPECT(arg != nullptr && "stack_check_set_limit: argument node is missing");
+            names.push_back(std::string(requiredText(*arg)));
         }
     }
     const auto addrs = m_ectx.resolveStackCheckAddresses(names);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::stack_check::set_limit({");
+    m_ectx.append("trust::stack_check::set_limit({");
     for (size_t i = 0; i < addrs.size(); ++i) {
         if (i) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+            m_ectx.append(", ");
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, addrs[i]);
+        m_ectx.append(addrs[i]);
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "})");
+    m_ectx.append("})");
 }
 
 // Обработка ОТДЕЛЬНЫХ функций контроля стека (явные вызовы в коде, `%`-префикс). Это РЕАЛЬНЫЕ
@@ -97,11 +96,11 @@ bool ExprEmitter::handleStackCheckNative(const CallExpr& n) {
             return true;
         }
         if (n.m_args && !n.m_args->empty()) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::stack_check::check_overflow(");
+            m_ectx.append("trust::stack_check::check_overflow(");
             m_driver.emitExpr((*n.m_args)[0].get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+            m_ectx.append(")");
         } else {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::stack_check::check_stack_limit()");
+            m_ectx.append("trust::stack_check::check_stack_limit()");
         }
         return true;
     }
@@ -112,14 +111,14 @@ bool ExprEmitter::handleStackCheckNative(const CallExpr& n) {
     if (name == analysis::stack_check_fn::kGetReserve) {
         m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
         if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::stack_check::get_reserve()");
+            m_ectx.append("trust::stack_check::get_reserve()");
         }
         return true;
     }
     if (name == analysis::stack_check_fn::kGetLimit) {
         m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
         if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::stack_check::get_limit()");
+            m_ectx.append("trust::stack_check::get_limit()");
         }
         return true;
     }

@@ -67,7 +67,7 @@ destructuring of the current element (a ready example — in the
 [playground](/en/playground/?file=foreach); more — [Loops](../operators/flow/)).
 
 The standard library provides the single iterator type `Iterator<T>` — a class marked with
-`@[borrowed]`. It maps onto C++ `trust::Iterator<T>` — a single type-erased cursor available through
+`@[borrowed@]`. It maps onto C++ `trust::Iterator<T>` — a single type-erased cursor available through
 the umbrella module `\std();` (which re-exports `iterator`). The cursor is created from a
 Trust object `Iterator(obj)` (through `begin()/end()`) or from a pair of standard C++ iterators
 `trust::Iterator<T>(first, last)` (used by code generation, including reverse via `rbegin()/rend()`).

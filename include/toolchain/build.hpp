@@ -35,5 +35,11 @@ bool writeBuildFiles(const BuildRequest& spec, BuildInputs& inputs);
 /// в opts.output_file (если задан). false при ошибке компиляции/линковки.
 bool compileAndLink(const BuildRequest& spec);
 
+/// Готовит окружение запуска сгенерированной программы: каталоги toolchain-библиотек
+/// добавляются в LD_LIBRARY_PATH, чтобы запускаемый бинарник загрузил разделяемые
+/// toolchain-библиотеки (плагины, `--link-runtime shared`). Вызывается перед запуском
+/// (в т.ч. на кеш-пути `--run`, где компиляция пропущена). Вне Linux — no-op.
+void prepareRunEnvironment();
+
 } // namespace toolchain
 } // namespace trust

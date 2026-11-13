@@ -2,7 +2,7 @@
 
 # Обобщённый catch: catch(:StdException) → `catch (std::exception&)` — перехватывает ЛЮБОЕ
 # std::exception-производное (ошибки конверсии std::stoll/BigInteger и т.п.), а не только
-# прерывания trust (IntAny/IntPlus/IntMinus). Аргумент catch - это тип для перехвата, не хардкод.
+# исхода trust (OutcomeAny/OutcomePlus/OutcomeMinus). Аргумент catch - это тип для перехвата, не хардкод.
 
 \std();
 try {
@@ -12,7 +12,7 @@ try {
 } else {
     c := 3;
 };
-# CHECK: #include "stdlib/interrupts.hpp"
+# CHECK: #include "stdlib/outcomes.hpp"
 # CHECK: #include <stdexcept>
 # CHECK: try {
 # CHECK-NEXT:     int8_t a = 1;

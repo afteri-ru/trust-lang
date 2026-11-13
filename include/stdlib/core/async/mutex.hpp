@@ -1,21 +1,24 @@
 // stdlib/async/mutex.hpp - async mutual exclusion for the Trust standard library.
-// Self-contained header of a library type ("stdlib/async/mutex.hpp").
-// Uses ONLY standard C++ (<mutex>, <coroutine>, <deque>).
-// Design:
-//   - `co_await mutex.lock()` suspends the coroutine while the mutex is held by another
-//     coroutine; waiters are resumed in FIFO order.
-//   - Ownership is transferred directly to the next waiter (no re-check race): `unlock()`
-//     pops the first waiter and resumes it after releasing the internal lock.
-//   - `try_lock()` never steals ownership from an already queued waiter.
-//   - Destroying a locked mutex or a mutex with waiters is a programming error (terminate).
+// `co_await mutex.lock()` suspends until the FIFO turn; `unlock()` transfers ownership to the next
+// waiter. A cancelled waiter never receives ownership (unlock skips it and it resumes with
+// OperationCancelled); cancellation after the transfer releases the mutex before throwing.
+// `try_lock()` never steals ownership from a queued waiter; destroying a locked or queued mutex
+// terminates (programming error).
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <coroutine>
+#include <cstdio>
 #include <deque>
 #include <exception>
+#include <memory>
 #include <mutex>
 #include <stdexcept>
+#include <vector>
+
+#include "cancellation.hpp"
 
 namespace trust {
 
@@ -30,19 +33,65 @@ class AsyncMutex {
     AsyncMutex(AsyncMutex&&) = delete;
     AsyncMutex& operator=(AsyncMutex&&) = delete;
 
+    /// Ожидающий в FIFO: владелец очереди передаёт `granted` при передаче владения.
+    struct Waiter {
+        std::coroutine_handle<> handle{};
+        CancelStatePtr cancel;
+        bool granted = false;
+    };
+
     class LockAwaiter {
       public:
         explicit LockAwaiter(AsyncMutex* mutex) noexcept
         : m_mutex(mutex) {}
 
-        bool await_ready() { return m_mutex->tryAcquire(); }
+        bool await_ready() {
+            if (m_mutex->tryAcquire()) {
+                m_owns = true;
+                return true;
+            }
+            return false;
+        }
 
-        bool await_suspend(std::coroutine_handle<> handle) { return m_mutex->suspend(handle); }
+        template <typename Promise>
+        bool await_suspend(std::coroutine_handle<Promise> handle) {
+            CancelStatePtr state;
+            if constexpr (requires(Promise& p) { p.cancelState(); }) {
+                state = handle.promise().cancelState();
+            }
+            if (cancellationRequested(state)) {
+                // Отмена до ожидания: в очередь не встаём и владение не берём.
+                m_state = state;
+                return false;
+            }
+            auto waiter = std::make_shared<Waiter>(Waiter{handle, state, false});
+            m_waiter = waiter;
+            if (!m_mutex->suspend(waiter)) {
+                m_owns = true;
+                return false;
+            }
+            return true;
+        }
 
-        void await_resume() const noexcept {}
+        void await_resume() {
+            const bool granted = m_waiter != nullptr && m_waiter->granted;
+            if (!m_owns && !granted) {
+                throw OperationCancelled(); // ожидание отменено: владение не передавалось
+            }
+            if (cancellationRequested(m_waiter != nullptr ? m_waiter->cancel : m_state)) {
+                // Отмена пришла уже после передачи владения: вернуть блокировку, не теряя её.
+                m_owns = true;
+                m_mutex->unlock();
+                m_owns = false;
+                throw OperationCancelled();
+            }
+        }
 
       private:
         AsyncMutex* m_mutex;
+        std::shared_ptr<Waiter> m_waiter;
+        CancelStatePtr m_state;
+        bool m_owns = false;
     };
 
     [[nodiscard]] LockAwaiter lock() noexcept { return LockAwaiter(this); }
@@ -53,16 +102,18 @@ class AsyncMutex {
 
   private:
     bool tryAcquire();
-    bool suspend(std::coroutine_handle<> handle);
+    /// Поставить ожидающего в FIFO; false — владение передано немедленно (приостановка не нужна).
+    bool suspend(const std::shared_ptr<Waiter>& waiter);
 
     std::mutex m_mutex;
     bool m_locked = false;
-    std::deque<std::coroutine_handle<>> m_waiters;
+    std::deque<std::shared_ptr<Waiter>> m_waiters;
 };
 
 inline AsyncMutex::~AsyncMutex() {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (m_locked || !m_waiters.empty()) {
+        std::fputs("trust::AsyncMutex: destroyed while locked or with queued waiters\n", stderr);
         std::terminate();
     }
 }
@@ -76,32 +127,45 @@ inline bool AsyncMutex::tryAcquire() {
     return false;
 }
 
-inline bool AsyncMutex::suspend(std::coroutine_handle<> handle) {
+inline bool AsyncMutex::suspend(const std::shared_ptr<Waiter>& waiter) {
     std::lock_guard<std::mutex> lock(m_mutex);
     if (!m_locked && m_waiters.empty()) {
         m_locked = true;
         return false;
     }
-    m_waiters.push_back(handle);
+    m_waiters.push_back(waiter);
     return true;
 }
 
 inline void AsyncMutex::unlock() {
-    std::coroutine_handle<> next;
+    std::vector<std::coroutine_handle<>> to_resume;
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         if (!m_locked) {
-            throw std::logic_error("trust::AsyncMutex: unlock of an unlocked mutex");
+            throw trust::OutcomeMinus("trust::AsyncMutex: unlock of an unlocked mutex");
         }
-        if (m_waiters.empty()) {
+        bool transferred = false;
+        while (!m_waiters.empty()) {
+            std::shared_ptr<Waiter> waiter = m_waiters.front();
+            m_waiters.pop_front();
+            if (cancellationRequested(waiter->cancel)) {
+                // Владение отменённому НЕ передаётся: он просыпается с отменой.
+                to_resume.push_back(waiter->handle);
+                continue;
+            }
+            waiter->granted = true;
+            to_resume.push_back(waiter->handle);
+            transferred = true;
+            break;
+        }
+        if (!transferred) {
             m_locked = false;
-            return;
         }
-        next = m_waiters.front();
-        m_waiters.pop_front();
     }
     // Ownership is transferred to the next waiter; it must not re-acquire the lock.
-    next.resume();
+    for (std::coroutine_handle<> handle : to_resume) {
+        handle.resume();
+    }
 }
 
 } // namespace trust

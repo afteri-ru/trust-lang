@@ -42,7 +42,7 @@
     X(Class, "@__CLASS__", ("Current class name"))                                                                                          \
     X(Namespace, "@__NAMESPACE__", ("Current namespace"))                                                                                   \
     X(Function, "@__FUNCTION__", ("Current function name"))                                                                                 \
-    X(FuncDName, "@__FUNCDNAME__", ("Decorated of current function name"))                                                                  \
+    X(FuncDName, "@__FUNCDNAME__", ("C++ name of the current function (identifier codec)"))                                                                  \
     X(FuncSig, "@__FUNCSIG__", ("Signature of current function"))                                                                           \
     X(ModuleName, "@__MODULE_NAME__", ("Current module name (without extension, relative to the project/package root; '\\' -> '_', '_' -> '__')")) \
     X(BareNamespace, "@$$", ("Current namespace (bare)"))                            \

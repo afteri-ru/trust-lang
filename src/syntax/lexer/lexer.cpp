@@ -1,9 +1,13 @@
 #include "syntax/lexer.h"
 
+#include "syntax/util/sigil_option.hpp"
+
+#include <optional>
+
 namespace trust {
 
 Scanner::Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t skipPrefix)
-: NewLangFlexLexer(nullptr, &std::cout)
+: TrustFlexLexer(nullptr, &std::cout)
 , m_ctx(ctx)
 , m_srcIdx(src)
 , m_offset(static_cast<int>(skipPrefix))
@@ -13,6 +17,18 @@ Scanner::Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t s
 }
 
 Scanner::~Scanner() {
+}
+
+void Scanner::reportAttrClosingSigil() {
+    const std::optional<Severity> kSeverity = sigilSeverity(m_ctx.opts());
+    if (!kSeverity.has_value()) {
+        return;
+    }
+    const MapperRange range = currentTokenRange();
+    auto* entry = m_ctx.diag().report(*kSeverity, range, "attribute closing ']' is missing '@' sigil");
+    if (entry != nullptr && !range.isInvalid()) {
+        m_ctx.diag().fixit(entry, range, "@]");
+    }
 }
 
 bool Scanner::macroSeqAction(TermPtr& out) {
@@ -84,8 +100,12 @@ namespace {
 bool HasLineContinuation(const char* s, int n) {
     for (int i = 0; i + 1 < n; ++i) {
         if (s[i] == '\\') {
-            if (s[i + 1] == '\n') return true;
-            if (s[i + 1] == '\r' && i + 2 < n && s[i + 2] == '\n') return true;
+            if (s[i + 1] == '\n') {
+                return true;
+            }
+            if (s[i + 1] == '\r' && i + 2 < n && s[i + 2] == '\n') {
+                return true;
+            }
         }
     }
     return false;
@@ -95,8 +115,14 @@ std::string StripLineContinuations(const char* s, int n) {
     std::string out;
     out.reserve(static_cast<size_t>(n));
     for (int i = 0; i < n; ++i) {
-        if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n') { ++i; continue; }
-        if (s[i] == '\\' && i + 2 < n && s[i + 1] == '\r' && s[i + 2] == '\n') { i += 2; continue; }
+        if (s[i] == '\\' && i + 1 < n && s[i + 1] == '\n') {
+            ++i;
+            continue;
+        }
+        if (s[i] == '\\' && i + 2 < n && s[i + 1] == '\r' && s[i + 2] == '\n') {
+            i += 2;
+            continue;
+        }
         out.push_back(s[i]);
     }
     return out;
@@ -105,7 +131,9 @@ std::string StripLineContinuations(const char* s, int n) {
 int CountDecimalDigits(const std::string& s) {
     int c = 0;
     for (char ch : s) {
-        if (ch >= '0' && ch <= '9') ++c;
+        if (ch >= '0' && ch <= '9') {
+            ++c;
+        }
     }
     return c;
 }
@@ -137,8 +165,8 @@ TermPtr Scanner::buildNumberTerm(TermID id, parser::token_type tok, const char* 
     const int digits = CountDecimalDigits(cleaned);
     if (digits < kMinContinuedDigits) {
         m_ctx.diag().report(Severity::Warning, rng,
-            "Numeric literal is split across lines but has only {} digit(s); line continuation is meant for numbers with at least {} digits.",
-            digits, kMinContinuedDigits);
+                            "Numeric literal is split across lines but has only {} digit(s); line continuation is meant for numbers with at least {} digits.",
+                            digits, kMinContinuedDigits);
     }
     return Term::Create(id, std::move(cleaned), rng, tok);
 }
@@ -152,7 +180,7 @@ void Scanner::braceMismatchError(TermID expected, TermID got) {
 
 SequenceType Scanner::ParseLexem(trust::ParserServices ctx, const std::string str) {
     SequenceType result;
-    trust::MapperFile src = ctx.source().add_source("parselexem", str);
+    trust::MapperFile src = ctx.source().addSource("parselexem", str);
     Scanner lexer(ctx, src);
 
     TermPtr tok;
@@ -168,8 +196,7 @@ SequenceType Scanner::ParseLexem(trust::ParserServices ctx, const std::string st
 #undef yylex
 #endif
 
-int NewLangFlexLexer::yylex() {
-    std::cerr << "in NewLangFlexLexer::yylex() !" << std::endl;
+int TrustFlexLexer::yylex() {
     return 0;
 }
 
@@ -179,6 +206,6 @@ int NewLangFlexLexer::yylex() {
  * another input file, and scanning continues. If it returns true (non-zero),
  * then the scanner terminates, returning 0 to its caller. */
 
-int NewLangFlexLexer::yywrap() {
+int TrustFlexLexer::yywrap() {
     return 1;
 }

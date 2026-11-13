@@ -3,7 +3,7 @@
 # RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
 # RUN: test -f $TD/build/lib.hppt
 # RUN: %FileCheck %s --check-prefix=HDR <$TD/build/lib.hppt
-# RUN: %cxx -fsyntax-only -x c++ $TD/build/lib.hppt
+# RUN: %cxx -std=c++23 -fsyntax-only -I$TD/build/stdlib/include -I$TD/build/stdlib/include/stdlib -x c++ $TD/build/lib.hppt
 # RUN: $TD/app
 #
 # Заголовок модуля — самостоятельный артефакт. Содержимое = экспорт-набор файла

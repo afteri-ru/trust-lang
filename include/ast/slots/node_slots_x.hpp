@@ -35,6 +35,7 @@
     C(ModuleNode, AST_NO_SLOTS)                   \
     C(AstNodeAttr, AST_NO_SLOTS)                  \
     C(RawText, AST_NO_SLOTS)                      \
+    C(SystemName, AST_NO_SLOTS)                   \
     C(Binary, SLOTS_Binary)                       \
     C(IdentName, SLOTS_IdentName)                 \
     C(IdentType, SLOTS_IdentType)                 \
@@ -44,6 +45,7 @@
     C(CheckAreaStmt, AST_NO_SLOTS)                \
     C(DebugStmt, AST_NO_SLOTS)                    \
     C(CallExpr, SLOTS_CallExpr)                   \
+    C(AwaitExpr, SLOTS_AwaitExpr)                 \
     C(JumpStmt, SLOTS_JumpStmt)                   \
     C(DictLiteralNode, SLOTS_DictLiteralNode)     \
     C(RangeExpr, SLOTS_RangeExpr)                 \
@@ -58,7 +60,6 @@
     C(CatchBlock, SLOTS_CatchBlock)               \
     C(LabelRef, AST_NO_SLOTS)                     \
     C(SemicolonStmt, SLOTS_SemicolonStmt)         \
-    C(LastResultCapture, SLOTS_LastResultCapture) \
     C(ErrorExpr, SLOTS_ErrorExpr)                 \
     C(TrustContract, SLOTS_TrustContract)         \
     C(TrustElem, SLOTS_TrustElem)                 \
@@ -102,6 +103,8 @@
     X(OptList, m_args, Traversed, None) \
     X(NonOwnOptList, boundArgs, Internal, None)
 
+#define SLOTS_AwaitExpr(X) X(Ptr, m_value, Traversed, None)
+
 #define SLOTS_JumpStmt(X)               \
     X(Ptr, m_tempDecl, Traversed, None) \
     X(Ptr, m_value, Traversed, None)    \
@@ -114,19 +117,21 @@
 
 #define SLOTS_RangeExpr(X) X(List, operandTypes, Internal, None)
 
-#define SLOTS_IfStmt(X) X(PairList, m_elseifs, Traversed, None)
+#define SLOTS_IfStmt(X) X(List, m_init, Traversed, None)
 
-#define SLOTS_WhileStmt(X)              \
-    X(Ptr, m_elseFlag, Traversed, None) \
+#define SLOTS_WhileStmt(X)                  \
+    X(List, m_init, Traversed, None)        \
+    X(Ptr, m_elseFlag, Traversed, None)     \
     X(NonOwnList, m_invariants, Internal, None)
 
 #define SLOTS_DoWhileStmt(X) X(NonOwnList, m_invariants, Internal, None)
 
-#define SLOTS_MatchStmt(X)                    \
-    X(Ptr, m_tempDecl, Traversed, None)       \
-    X(Ptr, m_value, Traversed, None)          \
-    X(CaseList, m_cases, Traversed, None)     \
-    X(Ptr, m_default, Traversed, None)        \
+#define SLOTS_MatchStmt(X)                \
+    X(List, m_init, Traversed, None)      \
+    X(Ptr, m_tempDecl, Traversed, None)   \
+    X(Ptr, m_value, Traversed, None)      \
+    X(CaseList, m_cases, Traversed, None) \
+    X(Ptr, m_default, Traversed, None)    \
     X(NonOwnPtr, m_matcherDecl, Internal, None)
 
 #define SLOTS_WithStmt(X)                 \
@@ -137,16 +142,12 @@
 
 #define SLOTS_TryCatchStmt(X)           \
     X(List, m_catches, Traversed, None) \
-    X(Ptr, m_else, Traversed, None)
+    X(Ptr, m_else, Traversed, None)     \
+    X(Ptr, m_finally, Traversed, None)
 
 #define SLOTS_CatchBlock(X) X(Ptr, m_binding, Internal, None)
 
 #define SLOTS_SemicolonStmt(X) X(Ptr, m_expr, Traversed, None)
-
-#define SLOTS_LastResultCapture(X)    \
-    X(Ptr, m_temp, Traversed, None)   \
-    X(Ptr, m_source, Traversed, None) \
-    X(Ptr, m_sink, Traversed, None)
 
 #define SLOTS_ErrorExpr(X) X(Ptr, m_original, Internal, None)
 
@@ -157,7 +158,7 @@
 #define SLOTS_FuncDecl(X)                        \
     X(Ptr, m_aliasTarget, Traversed, None)       \
     X(OptList, m_params, Traversed, None)        \
-    X(DefBody, m_definition, Traversed, None)          \
+    X(DefBody, m_definition, Traversed, None)    \
     X(OptList, m_templateParams, Internal, None) \
     X(OptList, m_captures, Internal, None)
 
@@ -174,9 +175,9 @@
     X(OptList, m_templateParams, Internal, None) \
     X(DefBody, m_definition, Traversed, None)
 
-#define SLOTS_DestructureDecl(X)                          \
-    X(Ptr, m_source, Traversed, None)                     \
-    X(TargetList, m_targets, Internal, None)              \
+#define SLOTS_DestructureDecl(X)             \
+    X(Ptr, m_source, Traversed, None)        \
+    X(TargetList, m_targets, Internal, None) \
     X(Ptr, m_sourceTemp, Internal, None)
 
 #define SLOTS_Decl(X) X(Ptr, m_type, Traversed, None)

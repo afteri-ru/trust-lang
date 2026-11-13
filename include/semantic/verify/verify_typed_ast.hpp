@@ -10,7 +10,7 @@
 //   2) типы материализованы в позициях, которые кодоген читает БЕЗ пере-резолва и которые
 //      семантика ОБЯЗАНА заполнять на успешном прогоне:
 //      `VarDecl::inferredType` (кроме `x := _` и типизированного forward-объявления),
-//      `Binary::m_typeCheckConst`/`m_overflowCheck` для соответствующих операторов,
+//      `Binary::m_typeCheck`/`m_overflowCheck` для соответствующих операторов,
 //      `CallExpr::argCasts`/`resolvedTemplateArgs`.
 // Намеренно НЕ проверяются здесь: `Literal::typeState`, `Binary::resultType`,
 // `IdentName::valueType` (может быть не выведен на момент завершения семантики — отложен

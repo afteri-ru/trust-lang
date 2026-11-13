@@ -2,32 +2,32 @@
 
 # Документирующие комментарии в разных позициях попадают в C++-вывод (с сохранением маркеров).
 
-/// Документация переменной
+## Документация переменной
 x := 42;
 # CHECK: /// Документация переменной
 # CHECK-NEXT: int8_t x = 42;
 
-/// Строка один
-/// Строка два
+## Строка один
+## Строка два
 foo():Void := {
     foo |+ 7 +|;
 };
 # CHECK: /// Строка один
 # CHECK-NEXT: /// Строка два
-# CHECK-NEXT: void foo_P0_() {
+# CHECK-NEXT: void foo() {
 # CHECK-NEXT:     return 7;
 # CHECK-NEXT: }
 
-/// Тип-алиас
+## Тип-алиас
 MyInt ::= :Int32;
 # CHECK: /// Тип-алиас
-# CHECK-NEXT: using MyInt = int32_t;
+# CHECK-NEXT: using MyInt = trust::Nominal<struct MyInt_tag, int32_t>;
 
 g():Void := {
     v := 1;
-    /// внутренний комментарий
+    ## внутренний комментарий
 };
-# CHECK: void g_P0_() {
+# CHECK: void g() {
 # CHECK-NEXT:     int8_t v = 1;
 # CHECK-NEXT:     /// внутренний комментарий
 # CHECK-NEXT: }
@@ -37,7 +37,7 @@ blockdoc():Void := {
     blockdoc |+ 1 +|;
 };
 # CHECK: /** блочный док в любом месте */
-# CHECK-NEXT: void blockdoc_P0_() {
+# CHECK-NEXT: void blockdoc() {
 # CHECK-NEXT:     return 1;
 # CHECK-NEXT: }
 

@@ -94,6 +94,11 @@ constexpr const char* contextMacroDesc(ContextMacroId id) {
 }
 /// Поиск идентификатора контекст-макроса по имени (точное совпадение).
 inline std::optional<ContextMacroId> contextMacroId(std::string_view name) {
+    // `$::` — синоним `@::` (полное имя текущей области имён). Лексер отдаёт обе формы
+    // токеном MACRO_CONTEXT; каноническое имя в таблице — `@::`.
+    if (name == "$::") {
+        return ContextMacroId::NamespaceFull;
+    }
     for (int i = 0; i < static_cast<int>(ContextMacroId::Count); ++i) {
         if (kContextMacros[i].name == name) {
             return static_cast<ContextMacroId>(i);
@@ -150,6 +155,9 @@ class PredefMacroResolver {
 
     trust::ParserServices m_ctx;
     time_t m_timestamp;
+    /// Счётчик @__COUNTER__ ЭТОЙ единицы разбора (Parser): детерминизм R42 — счётчик не является
+    /// процессным глобалом и не «протекает» между файлами/прогонами в одном процессе (LSP).
+    int m_counter = 0;
 };
 
 } // namespace syntax

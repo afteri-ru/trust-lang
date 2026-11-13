@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: type 'NoSuchType' not found
+# CHECK-NOT: Assertion
+
+# Неразрешённый старт ветки: открытой ветки нет, последующий '-' не должен ронять компилятор.
+x ::= :NoSuchType - :Int8;
+@main() := { @return 0; }

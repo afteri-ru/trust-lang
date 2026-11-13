@@ -10,7 +10,7 @@
 #include "transpiler/builtin_dict_impl_test_util.hpp"
 #include "transpiler/builtin_container_impl_test_util.hpp"
 #include "transpiler/builtin_mem_impl_test_util.hpp"
-#include "transpiler/builtin_interrupt_impl_test_util.hpp"
+#include "transpiler/builtin_outcome_impl_test_util.hpp"
 #include "transpiler/builtin_any_impl_test_util.hpp"
 #include "semantic/core/pass_runner.hpp"
 #include "ir/hir_module.hpp"
@@ -56,7 +56,7 @@ class TranspilerTest : public ::testing::Test {
         seedArrayRuntimeImpl(m_ctx);
         seedRangeRuntimeImpl(m_ctx);
         seedMemRuntimeImpl(m_ctx);
-        seedInterruptRuntimeImpl(m_ctx);
+        seedOutcomeRuntimeImpl(m_ctx);
         seedAnyRuntimeImpl(m_ctx);
     }
 
@@ -73,7 +73,7 @@ class TranspilerTest : public ::testing::Test {
         seedArrayRuntimeImpl(m_ctx);
         seedRangeRuntimeImpl(m_ctx);
         seedMemRuntimeImpl(m_ctx);
-        seedInterruptRuntimeImpl(m_ctx);
+        seedOutcomeRuntimeImpl(m_ctx);
         seedAnyRuntimeImpl(m_ctx);
         return buildHir(analyzedAst, m_ctx, *m_types);
     }

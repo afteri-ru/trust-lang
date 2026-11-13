@@ -60,21 +60,12 @@ std::optional<SmtSort> SortMapper::sortOf(TypeId id) const {
     }
 }
 
-bool SortMapper::isSignedType(TypeId id) const {
-    if (id == INVALID_TYPE_ID) {
-        return false; // неизвестен - zero-extend (безопаснее для беззнаковых)
-    }
-    const TypeReadModel& reg = m_services.readTypes();
-    const Group g = typeGroupOf(reg.store().desugaredTypeId(id));
-    return g == Group::kIntegers;
-}
-
 std::optional<bool> SortMapper::integerSignOf(TypeId id) const {
     if (id == INVALID_TYPE_ID) {
-        return std::nullopt;
+        return std::nullopt; // тип неизвестен — ответа нет (не выдуманный «не знаковый»)
     }
     const TypeReadModel& reg = m_services.readTypes();
-    switch (typeGroupOf(reg.store().desugaredTypeId(id))) {
+    switch (reg.groupOf(id)) {
     case Group::kIntegers:
         return true;
     case Group::kUnsigned:

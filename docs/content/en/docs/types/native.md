@@ -78,7 +78,7 @@ abort(x:Int32):Void := %abort...;   # the header is needed for the external symb
 ## Forward declaration {#native}
 
 Any declaration (`:=`) creates a trust entity; the native implementation is specified **on the right**
-by the `%cpp` target (`name(...):T := %cpp ...;`) or by the `@[export("name")]` attribute for exporting
+by the `%cpp` target (`name(...):T := %cpp ...;`) or by the `@[export("name")@]` attribute for exporting
 a trust implementation. A bare `name(...):T := ...;` is a forward declaration of a trust function
 (not a native binding): the definition must be in the same file.
 
@@ -123,7 +123,7 @@ A native C++ class (not a template) can be used in TrustLang code through a **fo
 declaration** by analogy with the forward declaration of functions: the trust name of the class is bound to the native
 C++ name, and the interface members (methods, fields, constructors, static members) are described in the body
 `{ ... }`. The class body does **not** contain an implementation — each member is a forward declaration (`:= ...`):
-the class is defined in the C++ header, which is included on-use through the attribute `@[include]`.
+the class is defined in the C++ header, which is included on-use through the attribute `@[include@]`.
 
 ```trust
 @include("string")
@@ -144,6 +144,10 @@ Syntax:
   - `@::st(...):Ret := ...;` — a **static method** of the class (the name with `::`; `@::` → `ns::Class::`) → `Cls::st(...)`;
   - `field:Type := ...;` — an object field → `obj.field`;
   - `@::static_field:Type := ...;` — a **static field** → `Cls::static_field`.
+- **Native binding `%name`:** the name after `%` is an external C++ name and is **protected from macro
+  substitution** (a macro with the same name is not expanded; the same applies to `%a::b`). The `.%name`
+  form (a native field through a dot) is **invalid** — members are accessed by their plain name
+  (`obj.name`, `obj.name()`).
 - **Classification:** a static member — the name contains `::` (specified as `@::name`); an instance member — without `::`.
   The correct registration of an instance member is a leading dot (`.name`); without it — the diagnostic
   `-Wclass-member-dot` (default `ignore`; `-Wclass-member-dot=warning|error`).
@@ -197,7 +201,7 @@ from C++.
 Ready, runnable examples — in the playground: [native functions](/en/playground/?file=native_functions),
 [native linking](/en/playground/?file=native_link).
 
-## Import and export: `@[export("…")]` / `@forward`
+## Import and export: `@[export("…")@]` / `@forward`
 
 ```trust
 abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external C symbol abs
@@ -205,9 +209,9 @@ abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external 
 @forward later():Int32                  # later():Int32 := ...;
 ```
 
-- `@[export("name")]` — **export**: the trust implementation is published in C++ under the given name.
+- `@[export("name")@]` — **export**: the trust implementation is published in C++ under the given name.
   Without `::` — C linkage (`extern "C"`), with `::` — C++ linkage (namespace). Requires a definition
-  (body/initializer) and is forbidden on class members; an empty name (`@[export("")]`) and the
+  (body/initializer) and is forbidden on class members; an empty name (`@[export("")@]`) and the
   attribute on a type/class/lambda are errors.
 - `@forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
   must be in the same file (see [File interface](../syntax/hierarchy/#file-interface)).
@@ -227,14 +231,14 @@ Native syntax is inserted into the output C++ code directly.
 
 ## Attributes of native declarations
 
-- `@[link("name")]` — add `-l<name>` to linking.
-- `@[include("header")]` — include the C++ header for a native declaration/type. A bare name
+- `@[link("name")@]` — add `-l<name>` to linking.
+- `@[include("header")@]` — include the C++ header for a native declaration/type. A bare name
   (`@[include("vector")@]`) → an angle include `#include <vector>`; an argument with a leading `"`/`<` →
   the directive as is (`#include "my/header.h"` / `#include <cstdlib>`). The header is emitted into the
   generated C++ only together with the declaration (not globally). The mnemonic `@include("name")`
   (without `;`, before a declaration) expands into this attribute.
-- `@[libstd]` — link with the standard library.
-- `@[format("printf", ...)]` — check the arguments against the printf format string.
+- `@[libstd@]` — link with the standard library.
+- `@[format("printf", ...)@]` — check the arguments against the printf format string.
 
 An example of including the header of a native function:
 

@@ -115,7 +115,7 @@ MapperFile SourceMapWriter::findFileIdx(std::string_view filePath) const {
     return SourceMap::findFileIdx(norm);
 }
 
-std::string SourceMapWriter::get_prepend(MapperFile idx, unsigned indentSize) const {
+std::string SourceMapWriter::prependOf(MapperFile idx, unsigned indentSize) const {
     if (idx.isInvalid()) {
         FAULT("FileIdx is invalid (raw == 0)");
     }
@@ -129,12 +129,7 @@ std::string SourceMapWriter::get_prepend(MapperFile idx, unsigned indentSize) co
     return it->second.build(indentSize);
 }
 
-uint32_t SourceMapWriter::get_output_size(MapperFile idx) const {
-    const auto& out = get_file(idx);
-    return out.size();
-}
-
-MapperFile SourceMapWriter::add_source(std::string filename, std::string content, bool normalize) {
+MapperFile SourceMapWriter::addSource(std::string filename, std::string content, bool normalize) {
     if (normalize) {
         filename = normalizePath(filename);
     } else {
@@ -153,7 +148,7 @@ MapperFile SourceMapWriter::add_source(std::string filename, std::string content
     return MapperFile::make_input(idx);
 }
 
-MapperFile SourceMapWriter::load_file(std::string path) {
+MapperFile SourceMapWriter::loadFile(std::string path) {
     std::string norm = normalizePath(path);
     if (norm.empty()) {
         fs::path p = fs::absolute(fs::path(path));
@@ -187,7 +182,7 @@ MapperFile SourceMapWriter::load_file(std::string path) {
     return MapperFile::make_input(static_cast<uint32_t>(m_inputs.size()) - 1u);
 }
 
-MapperFile SourceMapWriter::add_output(std::string filename, bool normalize) {
+MapperFile SourceMapWriter::addOutput(std::string filename, bool normalize) {
     if (normalize) {
         filename = normalizePath(filename);
     } else {
@@ -202,17 +197,17 @@ MapperFile SourceMapWriter::add_output(std::string filename, bool normalize) {
     return ret;
 }
 
-bool SourceMapWriter::output_append(MapperFile idx, std::string_view text) {
+bool SourceMapWriter::outputAppend(MapperFile idx, std::string_view text) {
     if (!idx.isOutput()) {
         FAULT("FileIdx is an input file, not an output file");
     }
-    auto& out = get_file(idx);
+    auto& out = mutableFileEntry(idx);
     out.appendSource(text);
     m_reader.reset();
     return true;
 }
 
-bool SourceMapWriter::output_drop(MapperFile idx) {
+bool SourceMapWriter::outputDrop(MapperFile idx) {
     if (!idx.isOutput()) {
         return false;
     }
@@ -226,7 +221,7 @@ bool SourceMapWriter::output_drop(MapperFile idx) {
     return true;
 }
 
-bool SourceMapWriter::output_prepend(MapperFile idx, std::string_view text, std::string_view ns) {
+bool SourceMapWriter::outputPrepend(MapperFile idx, std::string_view text, std::string_view ns) {
     if (!idx.isOutput()) {
         FAULT("FileIdx is an input file, not an output file");
     }
@@ -239,7 +234,7 @@ bool SourceMapWriter::output_prepend(MapperFile idx, std::string_view text, std:
     return true;
 }
 
-bool SourceMapWriter::output_prepend_leading(MapperFile idx, std::string_view text) {
+bool SourceMapWriter::outputPrependLeading(MapperFile idx, std::string_view text) {
     if (!idx.isOutput()) {
         FAULT("FileIdx is an input file, not an output file");
     }
@@ -252,9 +247,9 @@ bool SourceMapWriter::output_prepend_leading(MapperFile idx, std::string_view te
     return true;
 }
 
-std::string SourceMapWriter::output_result(MapperFile idx) const {
-    std::string pre = get_prepend(idx);
-    const auto& out = get_file(idx);
+std::string SourceMapWriter::outputResult(MapperFile idx) const {
+    std::string pre = prependOf(idx);
+    const auto& out = fileEntryOf(idx);
     std::string r;
     r.reserve(pre.size() + out.size());
     r.append(pre);
@@ -262,20 +257,20 @@ std::string SourceMapWriter::output_result(MapperFile idx) const {
     return r;
 }
 
-std::string_view SourceMapWriter::output_body(MapperFile idx) const {
+std::string_view SourceMapWriter::outputBody(MapperFile idx) const {
     if (!idx.isOutput()) {
         FAULT("FileIdx is an input file, not an output file");
     }
-    return get_file(idx).getSource();
+    return fileEntryOf(idx).getSource();
 }
 
-bool SourceMapWriter::save_output(std::string_view outputDir) {
+bool SourceMapWriter::saveOutput(std::string_view outputDir) {
     if (outputDir.empty()) {
-        FAULT("save_output: outputDir must not be empty");
+        FAULT("saveOutput: outputDir must not be empty");
         return false;
     }
     // R40: артефакт без карты запрещён; no-op-режим допустим только для scratch-буфера.
-    EXPECT(!mappingSuppressed() && "save_output: saving an output while source mapping is suppressed");
+    EXPECT(!mappingSuppressed() && "saveOutput: saving an output while source mapping is suppressed");
 
     if (m_outputs.empty()) {
         return true;
@@ -285,7 +280,7 @@ bool SourceMapWriter::save_output(std::string_view outputDir) {
     for (size_t i = 0; i < m_outputs.size(); ++i) {
         FileEntry& fe = m_outputs[i];
         if (fe.getFilename().empty()) {
-            FAULT("save_output: output file index {} has no filename", i);
+            FAULT("saveOutput: output file index {} has no filename", i);
             allOk = false;
             continue;
         }
@@ -297,17 +292,17 @@ bool SourceMapWriter::save_output(std::string_view outputDir) {
         if (!parentDir.empty()) {
             fs::create_directories(parentDir, ec);
             if (ec) {
-                FAULT("save_output: cannot create directory '{}': {}", parentDir.generic_string(), ec.message());
+                FAULT("saveOutput: cannot create directory '{}': {}", parentDir.generic_string(), ec.message());
                 allOk = false;
                 continue;
             }
         }
 
-        std::string content = output_result(MapperFile::make_output(static_cast<uint32_t>(i)));
+        std::string content = outputResult(MapperFile::make_output(static_cast<uint32_t>(i)));
 
         {
             if (!utils::FileIO::write(outPath.generic_string(), content)) {
-                FAULT("save_output: cannot open output file '{}' for writing", outPath.generic_string());
+                FAULT("saveOutput: cannot open output file '{}' for writing", outPath.generic_string());
                 allOk = false;
                 continue;
             }

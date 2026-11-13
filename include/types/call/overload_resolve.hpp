@@ -20,6 +20,7 @@
 #include "types/type_system.hpp"
 #include "types/call/template_unify.hpp"
 #include "types/type_id.hpp"
+#include "types/type_data.hpp"
 #include "utils/error.hpp"
 #include "types/names/type_names.hpp"
 #include "types/typekind.hpp"
@@ -94,6 +95,15 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     // отдельная функциональность, а не silent fallback).
     if (isAnyType(from, reg)) {
         return conversion_rank::kNotViable;
+    }
+    // Параметр Optional<T> принимает значение, конвертируемое во внутренний T
+    // (`f(a? : Int32)` ← `5`), как assignment `Optional<T> ← T`.
+    const auto* toOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(reg.store().desugaredTypeId(to));
+    if (toOpt != nullptr && toOpt->templateOf != INVALID_TYPE_ID && toOpt->args.size() == 1) {
+        const auto optionalBase = reg.findType(type_category::Optional);
+        if (optionalBase.has_value() && reg.store().desugaredTypeId(toOpt->templateOf) == reg.store().desugaredTypeId(*optionalBase)) {
+            return overloadConversionRank(reg, from, toOpt->args[0]);
+        }
     }
     const Group fg = typeGroupOf(fc);
     const Group tg = typeGroupOf(tc);
@@ -209,9 +219,14 @@ struct OverloadResolution {
         PackWithoutTemplate,
         /// The return type contains a type-pack in a single-type position: an effective call
         /// signature cannot be built.
-        ReturnPack
+        ReturnPack,
+        /// A concrete argument does not satisfy a template parameter's bound (`T:Bound`).
+        BoundViolation
     } failure = Failure::None;
-    TypeId unboundParam = INVALID_TYPE_ID;
+    /// Параметр, из-за которого вызов отклонён (Unbound — не выведен; BoundViolation — граница нарушена).
+    TypeId failedParam = INVALID_TYPE_ID;
+    /// Детализация отказа (для BoundViolation — какого члена/типа не хватает); пусто — без деталей.
+    std::string failureDetail;
 };
 
 /// Один кандидат вызова. Форма вызова (свободная функция/метод/оператор) влияет только на
@@ -357,9 +372,12 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
     std::vector<Prepared> prepared;
     bool sawConflict = false;
     bool sawUnbound = false;
+    bool sawBoundViolation = false;
     bool sawPackWithoutTemplate = false;
     bool sawNonPackMismatch = false;
     TypeId firstUnbound = INVALID_TYPE_ID;
+    TypeId firstBoundParam = INVALID_TYPE_ID;
+    std::string firstBoundDetail;
 
     for (std::size_t ci = 0; ci < candidates.size(); ++ci) {
         const OverloadCandidate& cand = candidates[ci];
@@ -382,6 +400,12 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                     if (firstUnbound == INVALID_TYPE_ID) {
                         firstUnbound = ded.conflictingParam;
                     }
+                } else if (ded.status == TemplateDeduction::Status::BoundViolation) {
+                    sawBoundViolation = true;
+                    if (firstBoundParam == INVALID_TYPE_ID) {
+                        firstBoundParam = ded.conflictingParam;
+                        firstBoundDetail = ded.failureDetail;
+                    }
                 }
                 continue;
             }
@@ -403,9 +427,8 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                     // равен аргументу); конкретная позиция ранжируется напрямую.
                     std::vector<TypeId> pparams;
                     collectTemplateParams(reg, paramTypes[i], pparams);
-                    const int k = pparams.empty()
-                        ? overloadConversionRank(reg, cand.argTypes[i], paramTypes[i])
-                        : conversion_rank::rank(conversion_rank::Tier::kExact);
+                    const int k =
+                        pparams.empty() ? overloadConversionRank(reg, cand.argTypes[i], paramTypes[i]) : conversion_rank::rank(conversion_rank::Tier::kExact);
                     if (k < 0) {
                         ok = false;
                         break;
@@ -475,9 +498,15 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
     if (prepared.empty()) {
         if (sawConflict) {
             res.failure = OverloadResolution::Failure::Conflict;
+        } else if (sawBoundViolation) {
+            // Аргумент не удовлетворяет границе параметра (`T:Bound`) — точная диагностика,
+            // а не общее «нет подходящей перегрузки».
+            res.failure = OverloadResolution::Failure::BoundViolation;
+            res.failedParam = firstBoundParam;
+            res.failureDetail = std::move(firstBoundDetail);
         } else if (sawUnbound) {
             res.failure = OverloadResolution::Failure::Unbound;
-            res.unboundParam = firstUnbound;
+            res.failedParam = firstUnbound;
         } else if (sawNonPackMismatch) {
             // A regular (non-pack) candidate was considered and rejected: "no matching overload"
             // is the accurate diagnosis, not "pack requires template-aware resolution".
@@ -536,7 +565,7 @@ inline OverloadResolution resolveCall(TypeWriteContext ctx, std::span<const Over
             if (!remaining.empty()) {
                 res.effectiveSig = INVALID_TYPE_ID;
                 res.failure = OverloadResolution::Failure::Unbound;
-                res.unboundParam = remaining.front();
+                res.failedParam = remaining.front();
             }
         } else {
             // instantiateCallSignature fails only when a type-pack appears in a single-type

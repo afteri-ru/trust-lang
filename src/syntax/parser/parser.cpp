@@ -11,16 +11,69 @@
 #include "syntax/util/warning_pop.h"
 
 #include "syntax/term/term.h"
+#include "attrs/attr_builtin.hpp"
 #include "trust/version.h"
 #include "diag/registry.hpp"
+#include "diag/severity.hpp"
 #include "syntax/util/diag.hpp"
+#include "utils/operator_spelling.hpp"
 #include "utils/strings.hpp"
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace trust {
+
+namespace {
+
+/// Токен завершает ОПЕРАНД (значение) — `%` после него является бинарным оператором остатка
+/// от целочисленного деления (`a % b`), а не префиксом нативной привязки. Используется только
+/// защитой `%`-имени от макроса.
+bool endsOperand(TermID id) {
+    switch (id) {
+    case TermID::NAME:
+    case TermID::DOTNAME:
+    case TermID::LOCAL:
+    case TermID::MACRO:
+    case TermID::MODULE:
+    case TermID::NATIVE:
+    case TermID::NONE:
+    case TermID::INTEGER:
+    case TermID::NUMBER:
+    case TermID::COMPLEX:
+    case TermID::RATIONAL:
+    case TermID::STRWIDE:
+    case TermID::STRCHAR:
+    case TermID::SYSTEM_NAME:
+    case TermID::ARGUMENT:
+    case TermID::ARGS:
+    case TermID::TRUST_ELEM_END:
+    case TermID::RPAREN:
+    case TermID::RBRACKET:
+    case TermID::RBRACE:
+        return true;
+    default:
+        return false;
+    }
+}
+
+} // namespace
+
+bool Parser::consumeMacroProtection(const TermPtr& term) {
+    if (!term || term->getTermID() != TermID::NAME) {
+        return false;
+    }
+    if (m_native_name_protected) {
+        return true; // продолжение цепочки `%a::b` (NAME после NAMESPACE)
+    }
+    if (m_prev_emitted == TermID::PERCENT && !endsOperand(m_prev_prev_emitted)) {
+        m_native_name_protected = true;
+        return true;
+    }
+    return false;
+}
 
 // Регистрирует на static-init severity-диагностику, которой владеет компонент syntax.
 namespace {
@@ -29,6 +82,7 @@ struct SyntaxDiagnosticsRegistrar {
         registerDiagnostics([](Options& opts) {
             opts.add(syntax::DiagId::MacroRedefined);
             opts.add(syntax::DiagId::DslMacroRedefined);
+            opts.add(syntax::DiagId::TrailingDocLine);
         });
     }
 };
@@ -43,7 +97,7 @@ const SyntaxDiagnosticsRegistrar kSyntaxDiagnostics;
 
 // Распаковка doc_list: сам док + его m_sequence (если он был бандлом из нескольких доков),
 // порядок сохраняется. Для одиночного DOCUMENT m_sequence пуст, поэтому возвращается [док].
-std::vector<TermPtr> flattenDocs(TermPtr docs) {
+std::vector<TermPtr> Parser::flattenDocs(TermPtr docs) {
     std::vector<TermPtr> out;
     out.reserve(1 + docs->m_sequence.size());
     out.push_back(docs);
@@ -53,7 +107,7 @@ std::vector<TermPtr> flattenDocs(TermPtr docs) {
 }
 
 // SEQUENCE из доков + опционального statement (valid m_mapperRange: [первый док, stmt/последний док]).
-TermPtr makeDocBundle(TermPtr docs, TermPtr stmt) {
+TermPtr Parser::makeDocBundle(TermPtr docs, TermPtr stmt) {
     auto all = flattenDocs(docs);
     if (stmt) {
         all.push_back(stmt);
@@ -66,16 +120,12 @@ TermPtr makeDocBundle(TermPtr docs, TermPtr stmt) {
 }
 
 // Добавляет доки в конец m_sequence контейнера (последовательности).
-void appendDocs(TermPtr seq, TermPtr docs) {
-    auto all = flattenDocs(docs);
-    seq->m_sequence.insert(seq->m_sequence.end(), all.begin(), all.end());
-}
 
 // Привязывает trust-контракты (trust_pre/trust_post/@{}), собранные trust_cond_seq, к терму-имени
 // объявления (в его m_sequence) - ЕДИНАЯ точка для функций, методов и операторов (assign_seq,
 // type_def_seq, class_member, free-оператор). conds == nullptr (контрактов нет) - ничего не делаем;
 // голова-конд приходит как $2, остальные - в его m_sequence.
-void appendTrustConds(TermPtr name, TermPtr conds) {
+void Parser::appendTrustConds(TermPtr name, TermPtr conds) {
     if (!name || !conds) {
         return;
     }
@@ -84,19 +134,103 @@ void appendTrustConds(TermPtr name, TermPtr conds) {
     seq.insert(seq.end(), conds->m_sequence.begin(), conds->m_sequence.end());
 }
 
-TermPtr appendTypeSetMember(TermPtr set, std::string_view sign, TermPtr type) {
+TermPtr Parser::makeAssign(TermPtr lhs, TermPtr rhs) {
+    EXPECT(lhs && rhs && "makeAssign: null operand");
+    auto term = Term::Create(TermID::ASSIGN, "=", MapperRange{lhs->m_mapperRange.begin, rhs->m_mapperRange.end}, parser::token_type::EQ);
+    term->AppendLeft(std::move(lhs));
+    term->AppendRight(std::move(rhs));
+    return term;
+}
+
+TermPtr Parser::makeCondPrefix(TermPtr prefix, TermPtr decl, TermPtr separator) {
+    EXPECT(decl && separator && "makeCondPrefix: null declaration/separator");
+    // Диапазон объявления — от цели (m_left) до инициализатора (m_right): сам терм `:=`
+    // покрывает только токен оператора, поэтому границы берём у операндов.
+    MapperRange declRange = decl->m_mapperRange;
+    if (decl->m_left && !decl->m_left->m_mapperRange.begin.isInvalid()) {
+        declRange.begin = decl->m_left->m_mapperRange.begin;
+    }
+    if (decl->m_right && !decl->m_right->m_mapperRange.end.isInvalid()) {
+        declRange.end = decl->m_right->m_mapperRange.end;
+    }
+    TermPtr seq = std::move(prefix);
+    if (!seq) {
+        seq = Term::Create(TermID::SEQUENCE, "", declRange);
+    }
+    seq->m_sequence.push_back(std::move(decl));
+    seq->m_mapperRange.end = separator->m_mapperRange.end;
+    return seq;
+}
+
+TermPtr Parser::makeCondSeq(TermPtr prefix, TermPtr cond) {
+    EXPECT(prefix && cond && "makeCondSeq: null prefix/condition");
+    EXPECT(prefix->getTermID() == TermID::SEQUENCE && "makeCondSeq: prefix must be a SEQUENCE container");
+    // Init-носитель: объявления — в m_sequence, финальное условие — в m_left (НЕ последний
+    // элемент списка: позиционная связка запрещена R14).
+    auto term = Term::Create(TermID::INIT_COND, "", MapperRange{prefix->m_mapperRange.begin, cond->m_mapperRange.end});
+    term->m_sequence = std::move(prefix->m_sequence);
+    term->m_left = std::move(cond);
+    return term;
+}
+
+void Parser::appendOptionalMarker(TermPtr term, const TermPtr& marker) {
+    EXPECT(term && marker && "appendOptionalMarker: null term/marker");
+    TermPtr attrTerm = Term::Create(TermID::NAME, std::string(attr::Optional), marker->m_mapperRange, parser::token_type::NAME);
+    term->m_attr.push_back(std::move(attrTerm));
+}
+
+TermPtr Parser::dotNameAsName(const TermPtr& dotName) {
+    if (!dotName || dotName->getTermID() != TermID::DOTNAME) {
+        FAULT("dotNameAsName: expected DOTNAME term, got '{}' text '{}'", dotName ? trust::toString(dotName->getTermID()) : "<null>",
+              dotName ? dotName->getText() : "");
+    }
+    const std::string_view text = dotName->getText();
+    EXPECT(text.size() > 1 && text.front() == '.' && "dotNameAsName: DOTNAME text must be '.'+name");
+    trust::MapperRange range = dotName->m_mapperRange;
+    if (!range.begin.isInvalid()) {
+        range.begin = range.begin.inc(1);
+    }
+    // Копия (std::string), а не сдвиг string_view: DOTNAME-терм МУТИРУЕТСЯ после нормализации
+    // (`field` делает setTextOwned(".") на том же терме, макро-конкатенация — mutableText()),
+    // поэтому view на его текст стал бы висячим. Имя живёт в Term-дереве до конвертации в AST,
+    // где текст интернируется; владение исходным буфером DOTNAME не гарантируется.
+    return Term::Create(TermID::NAME, std::string(text.substr(1)), range, parser::token_type::NAME);
+}
+
+void Parser::mergeAttrs(TermPtr dst, const TermPtr& src) {
+    if (!dst || !src) {
+        return;
+    }
+    dst->m_attr.insert(dst->m_attr.begin(), src->m_attr.begin(), src->m_attr.end());
+}
+
+void Parser::markTypeRoot(TermPtr term) {
+    EXPECT(term && "markTypeRoot: null term");
+    const TermID id = term->getTermID();
+    if (id != TermID::OPERATOR_PTR && id != TermID::TAKE && id != TermID::TYPE_SET) {
+        term->m_id = TermID::TYPE;
+    }
+}
+
+TermPtr Parser::createTypeSet(TermPtr sign, TermPtr type) {
+    EXPECT(type && "createTypeSet: null member type");
+    TermPtr set = Term::Create(TermID::TYPE_SET, "", type->m_mapperRange);
+    TermPtr member = Term::Create(TermID::ARGUMENT, "", type->m_mapperRange);
+    member->m_left = sign ? sign : Term::CreateSymbol('+');
+    member->m_type = type;
+    set->m_sequence.push_back(member);
+    return set;
+}
+
+TermPtr Parser::appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type) {
     EXPECT(type && "appendTypeSetMember: null member type");
     TermPtr result = set;
     if (!result || result->getTermID() != TermID::TYPE_SET) {
-        // Первый оператор: исходный тип становится началом первой ветки (знак '+').
-        result = Term::Create(TermID::TYPE_SET, "", type->m_mapperRange);
-        TermPtr first = Term::Create(TermID::ARGUMENT, "", set ? set->m_mapperRange : type->m_mapperRange);
-        first->m_left = Term::CreateSymbol('+');
-        first->m_type = set;
-        result->m_sequence.push_back(first);
+        // Первый член без связки: исходный тип становится началом первой ветки (знак '+').
+        result = createTypeSet(nullptr, set);
     }
     TermPtr member = Term::Create(TermID::ARGUMENT, "", type->m_mapperRange);
-    member->m_left = Term::CreateSymbol(sign == "+" ? '+' : '-');
+    member->m_left = sign ? sign : Term::CreateSymbol('+');
     member->m_type = type;
     result->m_sequence.push_back(member);
     if (!type->m_mapperRange.isInvalid()) {
@@ -105,38 +239,39 @@ TermPtr appendTypeSetMember(TermPtr set, std::string_view sign, TermPtr type) {
     return result;
 }
 
+// Оператор match: обычный оператор сравнения/проверки без стрелок. Глифы берутся из ЕДИНОГО
+// источника (utils/operator_spelling.hpp) — match и выражения используют одни и те же написания.
+TermPtr Parser::makeMatchOperator(TermPtr op, TermPtr value, TermPtr body, TermPtr attr) {
+    EXPECT(op && value && body && "makeMatchOperator: incomplete match");
+    std::string glyph{op->getText()};
+    if (glyph != spell::kEq && glyph != spell::kEqExact && glyph != spell::kTypeInherits && glyph != spell::kTypeFields &&
+        glyph != spell::kTypeFieldsStrict && glyph != spell::kTypeIface && glyph != spell::kTypeIfaceStrict) {
+        m_ctx.diag().report(Severity::Error, op->m_mapperRange,
+                            "operator '{}' is not allowed in a match; use one of '==', '===', '~', '~~', '~~~', '<~', '<~~'", glyph);
+        // Компиляция уже невозможна; AST не должен получить неизвестный глиф (без ICE).
+        glyph = std::string(spell::kEq);
+    }
+    TermPtr match = Term::Create(TermID::MATCHING, glyph, op->m_mapperRange);
+    match->AppendLeft(value);
+    match->AppendRight(body);
+    if (attr) {
+        mergeAttrs(match, attr);
+    }
+    return match;
+}
+
 // Истина, если терм - объявление (для привязки документирующего комментария к самому терму).
-bool isDeclTerm(const Term& t) {
+bool Parser::isDeclTerm(const Term& t) {
     switch (t.m_id) {
     case TermID::CREATE_NAME: // := → VarDecl (или FuncDecl по сигнатуре в m_left)
         // Деструктуризация `a, b := source` - НЕ одиночное объявление: док остаётся sibling-узлом.
         return !(t.m_left && t.m_left->m_left);
     case TermID::CREATE_TYPE: // ::= → TypeDecl
     case TermID::TYPE_DEFINE: // =   → TypeDecl (определение ранее объявленного типа)
-    case TermID::FUNCTION:    // FuncDecl
     case TermID::LAMBDA:      // FuncDecl (лямбда-выражение)
-    case TermID::ITERATOR:    // FuncDecl
-    case TermID::ARGS:        // ArgNode
-    case TermID::ARGUMENT:    // ArgNode
         return true;
     default:
         return false;
-    }
-}
-
-// Хвостовой док (`sequence DOCUMENT_INLINE`): если последний statement - объявление,
-// пишем док прямо в терм-идентификатор (m_docs); иначе - отдельным sibling-узлом.
-// Для одиночного statement терм sequence равен самому терму (не SEQUENCE-обёртке), поэтому
-// last = сам терм; для multi-statement sequence - последний элемент m_sequence.
-void attachTrailingDoc(TermPtr seq, TermPtr docs) {
-    TermPtr last = seq;
-    if (last && last->m_id == TermID::SEQUENCE && !last->m_sequence.empty()) {
-        last = last->m_sequence.back();
-    }
-    if (last && isDeclTerm(*last)) {
-        last->m_docs.push_back(std::move(docs));
-    } else {
-        appendDocs(seq, docs);
     }
 }
 
@@ -144,7 +279,47 @@ void attachTrailingDoc(TermPtr seq, TermPtr docs) {
 // (m_docs); иначе возвращаем bundle (отдельный sibling-узел). Возвращает результат выражения.
 // Многострочные ведущие доки редуцируются вложенно (`doc_list expression`): внешний док
 // приходит ПОЗЖЕ, поэтому ведущие вставляем В НАЧАЛО m_docs, сохраняя порядок исходника.
-TermPtr attachLeadingDoc(TermPtr docs, TermPtr stmt) {
+TermPtr Parser::processMacro(TermPtr term) {
+    return m_macro ? m_macro->EvalOpMacros(term) : term;
+}
+
+TermPtr Parser::setTermKind(TermPtr term, TermID kind) {
+    term->m_id = kind;
+    return term;
+}
+
+TermPtr Parser::makeBlock(TermPtr begin, TermPtr sequence, TermID kind) {
+    begin->m_id = kind;
+    if (!sequence) {
+        return begin;
+    }
+    return begin->AppendBlock(sequence, kind, true);
+}
+
+TermPtr Parser::makeClassBody(TermPtr head, TermPtr classProps) {
+    EXPECT(head && "makeClassBody: null head");
+    head->m_id = TermID::CLASS;
+    if (classProps) {
+        head->m_sequence = classProps->m_sequence;
+    }
+    return head;
+}
+
+TermPtr Parser::makeNamespaceMarker(TermPtr prefix, TermPtr namespaceToken) {
+    EXPECT(prefix && namespaceToken && "makeNamespaceMarker: null operand");
+    return Term::Create(TermID::NAMESPACE,
+                        std::string(prefix->getText()) + "::", trust::MapperRange{prefix->m_mapperRange.begin, namespaceToken->m_mapperRange.end});
+}
+
+TermPtr Parser::makeEmptySequenceAtLastError() {
+    return Term::Create(TermID::SEQUENCE, "", lastSyntaxErrorRange());
+}
+
+TermPtr Parser::appendTrailingDocStmt(TermPtr seq, TermPtr docs, TermPtr stmt) {
+    return attachTrailingDoc(std::move(seq), std::move(docs))->AppendBlock(std::move(stmt), TermID::SEQUENCE);
+}
+
+TermPtr Parser::attachLeadingDoc(TermPtr docs, TermPtr stmt) {
     if (stmt && isDeclTerm(*stmt)) {
         auto all = flattenDocs(docs);
         stmt->m_docs.insert(stmt->m_docs.begin(), all.begin(), all.end());
@@ -178,8 +353,8 @@ TermPtr Parser::ParseText(std::string_view text, std::string_view sourceName, bo
     // (in-memory, файла на диске нет). Для реальных файлов/модулей используйте
     // ParseWithSource(зарегистрированный MapperFile).
     // Явное std::string(...) обязательно: неявное string_view -> string не
-    // компилируется в GCC 14 / C++23 для by-value параметров add_source.
-    trust::MapperFile src = m_ctx.source().add_source(std::string(sourceName), std::string(text));
+    // компилируется в GCC 14 / C++23 для by-value параметров addSource.
+    trust::MapperFile src = m_ctx.source().addSource(std::string(sourceName), std::string(text));
     return ParseWithSource(src, expand_module);
 }
 
@@ -223,6 +398,34 @@ TermPtr Parser::ParseWithSource(trust::MapperFile src, bool expand_module, std::
     return m_ast;
 }
 
+TermPtr Parser::attachTrailingDoc(TermPtr seq, TermPtr docs) {
+    EXPECT(seq != nullptr && docs != nullptr && "attachTrailingDoc: null term");
+    TermPtr last = seq;
+    if (last->getTermID() == TermID::SEQUENCE && !last->m_sequence.empty()) {
+        last = last->m_sequence.back();
+    }
+    // Хвостовой док обязан начинаться на строке документируемого оператора: `##<` отдельной
+    // строкой визуально относится к следующему объявлению, а по маркеру документирует предыдущее
+    // (тихая ошибка привязки — явная диагностика).
+    if (last && !last->m_mapperRange.end.isInvalid() && !docs->m_mapperRange.begin.isInvalid()) {
+        const auto stmtLine = m_ctx.source().lineColumn(last->m_mapperRange.end).line;
+        const auto docLine = m_ctx.source().lineColumn(docs->m_mapperRange.begin).line;
+        if (stmtLine != 0 && docLine != 0 && stmtLine != docLine) {
+            m_ctx.report(docs->m_mapperRange, syntax::DiagId::TrailingDocLine,
+                         "trailing documentation comment '{}' must start on the same line as the documented statement; use a leading '##' "
+                         "comment to document the next declaration",
+                         docs->getText());
+        }
+    }
+    if (last && isDeclTerm(*last)) {
+        last->m_docs.push_back(std::move(docs));
+        return seq;
+    }
+    // Не-объявление: док — отдельный sibling-узел ПОСЛЕ оператора (в его children не пишется,
+    // иначе DOCUMENT попал бы в семантические дети узла).
+    return seq->AppendBlock(makeDocBundle(std::move(docs), nullptr), TermID::SEQUENCE);
+}
+
 bool Parser::forbidFileInterfaceMacro(const TermPtr& callTerm) {
     if (!m_inFileInterface) {
         return false;
@@ -261,7 +464,7 @@ trust::MapperRange RecentTokens::syntaxErrorRange(const trust::ParserServices& c
         // он в пределах одной строки; иначе (напр. пропущенный ';' перед декларацией с
         // ведущим ##-комментарием) он растянулся бы на несколько строк - указываем точкой
         // на место пропущенного разделителя (конец последнего токена).
-        const auto sameLine = ctx.source().line_column(prev.end).line == ctx.source().line_column(cur.begin).line;
+        const auto sameLine = ctx.source().lineColumn(prev.end).line == ctx.source().lineColumn(cur.begin).line;
         if (sameLine) {
             r = trust::MapperRange(prev.end, cur.begin);
         } else {
@@ -295,6 +498,89 @@ bool Parser::syntaxErrorLimitReached() const {
     return m_ctx.diag().errorLimitReached();
 }
 
+void Parser::reportIncompleteMacro(const TermPtr& term) {
+    TermPtr bag_position;
+    bag_position = (m_macro_analisys_buff.size() > 1) ? m_macro_analisys_buff[m_macro_analisys_buff.size() - 2] : term;
+    if (bag_position) {
+        if (term) {
+            m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}' in file {}!", bag_position->getText(),
+                                m_ctx.source().filename(term->m_mapperRange.begin));
+        } else {
+            m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}'!", bag_position->getText());
+        }
+    } else {
+        // Нет терма для позиции (мягкая обработка ошибок): сообщение без локации.
+        m_ctx.diag().report(Severity::Error, MapperRange{}, "Incomplete syntax (macro buffer)");
+    }
+}
+
+void Parser::applyTryCloseConversion(TermPtr& current) {
+    // Вложенные '{'/'{+'/'{*'/'{-' открывают вложенный блок (увеличивают глубину ВСЕХ
+    // активных кадров), соответствующие '}' её уменьшают; финальная '}' верхнего кадра
+    // (depth==0) конвертируется в его endToken и снимает кадр, попутно закрывая try-begin
+    // ({*) во внешних кадрах (компенсируя им -1).
+    if (m_pendingTryClose.empty()) {
+        return;
+    }
+    const auto tt = current->m_lexer_type;
+    if (tt == parser::token_type::LBRACE || tt == parser::token_type::TRY_ALL_BEGIN || tt == parser::token_type::TRY_PLUS_BEGIN ||
+        tt == parser::token_type::TRY_MINUS_BEGIN) {
+        for (auto& f : m_pendingTryClose) {
+            ++f.depth;
+        }
+    } else if (tt == parser::token_type::RBRACE || tt == parser::token_type::TRY_ALL_END || tt == parser::token_type::TRY_PLUS_END ||
+               tt == parser::token_type::TRY_MINUS_END) {
+        if (m_pendingTryClose.back().depth > 0) {
+            --m_pendingTryClose.back().depth;
+        } else {
+            current->m_lexer_type = m_pendingTryClose.back().endToken;
+            m_pendingTryClose.pop_back();
+            // Эта '}' закрывает try-begin ({*) вложенного try, который увеличил глубину
+            // всех оставшихся (внешних) кадров на 1 - компенсируем им -1.
+            for (auto& f : m_pendingTryClose) {
+                --f.depth;
+            }
+        }
+    }
+}
+
+void Parser::emitPostLex(const TermPtr& current) {
+    if (!m_postlex) {
+        return;
+    }
+    // Раскрыть последовательность токенов, т.к. они собираются в термин в лексере, а не парсере.
+    // Для определения макроса выводим полную новую лексику:
+    //   seq:  @@ <имя> @@ <тело> @@@@
+    //   text: @@ <имя> @@ <строка> @@@@   (открытие текста нормализуется в @@)
+    //   del:  @@ <имя> @@@@
+    if (current->getTermID() == TermID::MACRO_DEL) {
+        m_postlex->push_back("@@");
+        for (const auto& item : current->m_sequence) {
+            m_postlex->push_back(std::string(item->getText()));
+        }
+        m_postlex->push_back(std::string(current->getText())); // @@@@
+        return;
+    }
+    m_postlex->push_back(std::string(current->getText()));
+    if (current->getTermID() != TermID::MACRO_SEQ) {
+        return;
+    }
+    for (const auto& item : current->m_sequence) {
+        m_postlex->push_back(std::string(item->getText()));
+    }
+    m_postlex->push_back(std::string(current->getText()));
+    if (current->m_right) {
+        if (current->m_right->getTermID() == TermID::MACRO_STR) {
+            m_postlex->push_back(std::string(current->m_right->getText()));
+        } else {
+            for (const auto& item : current->m_right->m_sequence) {
+                m_postlex->push_back(std::string(item->getText()));
+            }
+        }
+    }
+    m_postlex->push_back("@@@@");
+}
+
 void trust::parser::error(const std::string& msg) {
     driver.error(msg);
 }
@@ -304,7 +590,7 @@ TermPtr Parser::GetAst() {
 }
 
 void Parser::AstAddTerm(TermPtr term) {
-    ASSERT(m_ast);
+    DEBUG_ASSERT(m_ast);
     if (m_ast->m_id == TermID::END) {
         m_ast = term;
     } else {
@@ -321,27 +607,20 @@ void Parser::AstAddTerm(TermPtr term) {
     }
 }
 
-__attribute__((weak)) TermPtr ProcessMacro(Parser&, TermPtr& term) {
-    return term;
-}
-
-__attribute__((weak)) ExpandMacroResult ExpandTermMacro(Parser& parser) {
-    return ExpandMacroResult::Break;
-}
-
 TermPtr Parser::ParseTerm(const char* proto, trust::ParserServices ctx, bool pragma_enable, bool macro_expand) {
     try {
-        // Термин или термин + тип парсятся без ошибок
+        // Прототип-выражение: термин или термин + тип.
         Parser p(ctx, nullptr, pragma_enable, macro_expand);
         return p.ParseText(proto);
-    } catch (std::exception&) {
-        std::string func(proto);
+    } catch (const std::exception& first) {
+        // Прототип-объявление: `proto := {}` даёт m_left = имя/сигнатура.
+        const std::string func = std::string(proto) + ":={}";
         try {
-            func += ":={}";
             Parser p(ctx, nullptr, pragma_enable, macro_expand);
-            return p.ParseText(func)->m_left;
-        } catch (std::exception& e) {
-            throw ParserError("Fail parsing prototype '%s' as '%s'!", func.c_str(), e.what());
+            TermPtr ast = p.ParseText(func);
+            return ast ? ast->m_left : nullptr;
+        } catch (const std::exception& second) {
+            throw ParserError("Fail parsing prototype '%s' as expression (%s) and as declaration '%s' (%s)", proto, first.what(), func.c_str(), second.what());
         }
     }
 }
@@ -352,11 +631,12 @@ size_t Parser::SkipBrackets(const SequenceType& buffer, const size_t offset) {
         return 0;
     }
 
-    std::string br_end;
-    if (buffer[offset]->getText().compare("(") == 0) {
-        br_end = ")";
-    } else if (buffer[offset]->getText().compare("[") == 0) {
-        br_end = "]";
+    TermID open = buffer[offset]->getTermID();
+    TermID close = TermID::END;
+    if (open == TermID::LPAREN) {
+        close = TermID::RPAREN;
+    } else if (open == TermID::LBRACKET) {
+        close = TermID::RBRACKET;
     } else {
         return 0;
     }
@@ -364,17 +644,18 @@ size_t Parser::SkipBrackets(const SequenceType& buffer, const size_t offset) {
     size_t shift = 1;
     int count = 1;
     while (offset + shift < buffer.size()) {
-        if (buffer[offset]->getText().compare(buffer[offset + shift]->getText()) == 0) {
+        const TermID id = buffer[offset + shift]->getTermID();
+        if (id == open) {
             count++; // Next level bracket
-        } else if (br_end.compare(buffer[offset + shift]->getText()) == 0) {
-            count--; // // Leave level bracket
+        } else if (id == close) {
+            count--; // Leave level bracket
             if (count == 0) {
                 return shift + 1;
             }
         }
         shift++;
     }
-    throw ParserError("Closed bracket '%s' not found!", br_end.c_str());
+    throw ParserError("Closed bracket '%s' not found!", toString(close));
 }
 
 size_t Parser::ParseTerm(TermPtr& result, const SequenceType& buffer, trust::ParserServices ctx, size_t offset, bool pragma_enable, bool macro_expand) {
@@ -411,7 +692,7 @@ size_t Parser::ParseTerm(TermPtr& result, const SequenceType& buffer, trust::Par
         offset += skip;
     }
 
-    if (offset + 1 < buffer.size() && buffer[offset + 1]->getText().compare(":") == 0) {
+    if (offset + 1 < buffer.size() && buffer[offset + 1]->getTermID() == TermID::COLON) {
         offset++;
         source += buffer[offset]->toString();
 
@@ -486,7 +767,7 @@ parser::token_type Parser::GetNextToken(TermPtr* yylval) {
 
     parser::token_type result;
 
-    ASSERT(yylval);
+    DEBUG_ASSERT(yylval);
 
     /*
      * Новая логика работы парсера.
@@ -505,7 +786,6 @@ parser::token_type Parser::GetNextToken(TermPtr* yylval) {
 go_parse_string:
 
     TermPtr term;
-    bool is_escape = false;
 
     if (m_macro_analisys_buff.empty()) {
 
@@ -514,11 +794,14 @@ go_parse_string:
         // накапливалось между операторами.
         m_macro_expansion_total = 0;
         m_macro_recursion_reported = false;
+        // Граница оператора: история токенов для защиты `%`-имени тоже сбрасывается.
+        m_prev_emitted = TermID::END;
+        m_prev_prev_emitted = TermID::END;
+        m_native_name_protected = false;
 
         lexer_complete = false;
 
         while (!m_is_lexer_complete) {
-        next_escape_token:
 
             term = Term::Create(TermID::END, "");
             {
@@ -532,23 +815,7 @@ go_parse_string:
                 on_token(*term);
             }
 
-            ASSERT(type == term->m_lexer_type);
-
-            if (is_escape) {
-
-                if (type == parser::token_type::END) {
-                    m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unexpected end of file '{}'", term->toString());
-                }
-                is_escape = false;
-                term->m_id = TermID::ESCAPE;
-                term->m_lexer_type = parser::token_type::ESCAPE;
-                type = parser::token_type::ESCAPE;
-
-            } else if (type == parser::token_type::ESCAPE) {
-
-                is_escape = true;
-                goto next_escape_token;
-            }
+            DEBUG_ASSERT(type == term->m_lexer_type);
 
             // Распознавание маркерных макросов по имени (тело = ровно одна framing-лексема).
             // Выполняем закреплённое за токеном действие (переключение состояния лексера),
@@ -651,7 +918,7 @@ go_parse_string:
             }
 
             m_macro_analisys_buff.push_back(term);
-            if (term->getText().compare(";") == 0) {
+            if (term->getTermID() == TermID::SEMICOLON) {
                 lexer_complete = true;
                 break;
             }
@@ -661,20 +928,7 @@ go_parse_string:
             lexer->m_macro_del = 0;
             lexer->m_macro_count = 0;
             lexer->m_inMacroSeq = false;
-
-            TermPtr bag_position;
-            bag_position = (m_macro_analisys_buff.size() > 1) ? m_macro_analisys_buff[m_macro_analisys_buff.size() - 2] : term;
-            if (bag_position) {
-                if (term) {
-                    m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}' in file {}!", bag_position->getText(),
-                                        m_ctx.source().filename(term->m_mapperRange.begin));
-                } else {
-                    m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}'!", bag_position->getText());
-                }
-            } else {
-                // Нет терма для позиции (мягкая обработка ошибок): сообщение без локации.
-                m_ctx.diag().report(Severity::Error, MapperRange{}, "Incomplete syntax (macro buffer)");
-            }
+            reportIncompleteMacro(term);
             lexer->m_macro_body = nullptr;
         }
     }
@@ -723,8 +977,8 @@ go_parse_string:
                 size_t size;
                 size = Parser::ParseTerm(pragma, m_macro_analisys_buff, m_ctx, 0, false);
 
-                ASSERT(size);
-                ASSERT(pragma);
+                DEBUG_ASSERT(size);
+                DEBUG_ASSERT(pragma);
 
                 m_macro_analisys_buff.erase(m_macro_analisys_buff.begin(), m_macro_analisys_buff.begin() + size);
 
@@ -792,72 +1046,26 @@ go_parse_string:
         // активных кадров), соответствующие '}' её уменьшают; финальная '}' верхнего кадра
         // (depth==0) конвертируется в его endToken и снимает кадр, попутно закрывая try-begin
         // ({*) во внешних кадрах (компенсируя им -1).
-        if (!m_pendingTryClose.empty()) {
-            const auto tt = current->m_lexer_type;
-            if (tt == parser::token_type::LBRACE || tt == parser::token_type::TRY_ALL_BEGIN || tt == parser::token_type::TRY_PLUS_BEGIN ||
-                tt == parser::token_type::TRY_MINUS_BEGIN) {
-                for (auto& f : m_pendingTryClose) {
-                    ++f.depth;
-                }
-            } else if (tt == parser::token_type::RBRACE || tt == parser::token_type::TRY_ALL_END || tt == parser::token_type::TRY_PLUS_END ||
-                       tt == parser::token_type::TRY_MINUS_END) {
-                if (m_pendingTryClose.back().depth > 0) {
-                    --m_pendingTryClose.back().depth;
-                } else {
-                    current->m_lexer_type = m_pendingTryClose.back().endToken;
-                    m_pendingTryClose.pop_back();
-                    // Эта '}' закрывает try-begin ({*) вложенного try, который увеличил глубину
-                    // всех оставшихся (внешних) кадров на 1 - компенсируем им -1.
-                    for (auto& f : m_pendingTryClose) {
-                        --f.depth;
-                    }
-                }
-            }
-        }
+        applyTryCloseConversion(current);
 
         result = current->m_lexer_type;
         m_recent.set(current->m_mapperRange);
 
-        if (m_postlex) {
+        emitPostLex(current);
 
-            // Раскрыть последовательность токенов, т.к. они собираются в термин в лексере, а не парсере.
-            // Для определения макроса выводим полную новую лексику:
-            //   seq:  @@ <имя> @@ <тело> @@@@
-            //   text: @@ <имя> @@ <строка> @@@@   (открытие текста нормализуется в @@)
-            //   del:  @@ <имя> @@@@
-            if (current->getTermID() == TermID::MACRO_DEL) {
-                m_postlex->push_back("@@");
-                for (int i = 0; i < current->m_sequence.size(); i++) {
-                    m_postlex->push_back(std::string(current->m_sequence[i]->getText()));
-                }
-                m_postlex->push_back(std::string(current->getText())); // @@@@
-            } else {
-                m_postlex->push_back(std::string(current->getText()));
-                if (current->getTermID() == TermID::MACRO_SEQ) {
-                    for (int i = 0; i < current->m_sequence.size(); i++) {
-                        m_postlex->push_back(std::string(current->m_sequence[i]->getText()));
-                    }
-                    m_postlex->push_back(std::string(current->getText()));
-                    if (current->m_right) {
-                        if (current->m_right->getTermID() == TermID::MACRO_STR) {
-                            m_postlex->push_back(std::string(current->m_right->getText()));
-                        } else {
-                            for (size_t i = 0; i < current->m_right->m_sequence.size(); i++) {
-                                m_postlex->push_back(std::string(current->m_right->m_sequence[i]->getText()));
-                            }
-                        }
-                    }
-                    m_postlex->push_back("@@@@");
-                }
-            }
-        }
-
-        // Отслеживаем вход/выход из атрибута `@[ ... @]`, чтобы не раскрывать макросы внутри.
-        // Детекция по TermID: `@[` -> ATTRIBUTE, `@]` -> ATTR_COMPLETE (см. lexer.l YY_TOKEN).
+        // Отслеживаем вход/выход из атрибута `@[ ... @]` (равнозначно `@[ ... ]`), чтобы не
+        // раскрывать макросы внутри. Лексер отдаёт закрытие ОБОИХ вариантов как ATTR_COMPLETE
+        // (см. lexer.l: `@]` и `]` при нулевой глубине скобок внутри атрибута).
         if (current->getTermID() == TermID::ATTRIBUTE) {
             m_in_attr = true;
         } else if (current->getTermID() == TermID::ATTR_COMPLETE) {
             m_in_attr = false;
+        }
+
+        m_prev_prev_emitted = m_prev_emitted;
+        m_prev_emitted = current->getTermID();
+        if (m_native_name_protected && m_prev_emitted != TermID::NAME && m_prev_emitted != TermID::NAMESPACE) {
+            m_native_name_protected = false; // цепочка `%a::b` завершена
         }
 
         *yylval = std::move(current);

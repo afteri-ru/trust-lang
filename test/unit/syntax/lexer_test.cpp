@@ -19,6 +19,28 @@ TEST_F(Lexer, Word) {
     EXPECT_EQ("three", tokens[2]->getText()) << tokens[2]->getText();
 }
 
+// Закрытие атрибута: каноническое `@]` и равнозначное `]` (без '@') оба дают ATTR_COMPLETE.
+TEST_F(Lexer, AttributeClosingBothForms) {
+    ASSERT_EQ(3, TokenParse("@[awaitable]"));
+    EXPECT_EQ(1, Count(TermID::ATTRIBUTE));
+    EXPECT_EQ(1, Count(TermID::NAME));
+    EXPECT_EQ(1, Count(TermID::ATTR_COMPLETE));
+    EXPECT_EQ(0, Count(TermID::RBRACKET));
+
+    ctx.diag().clear();
+    ASSERT_EQ(3, TokenParse("@[awaitable@]"));
+    EXPECT_EQ(1, Count(TermID::ATTR_COMPLETE));
+    EXPECT_EQ(0, Count(TermID::RBRACKET));
+}
+
+// `]` внутри параметров атрибута закрывает вложенный массив, а НЕ сам атрибут:
+// ATTR_COMPLETE появляется только на внешнем `]`.
+TEST_F(Lexer, AttributeNestedBracketDoesNotCloseAttribute) {
+    ASSERT_EQ(9, TokenParse("@[x([1,])]"));
+    EXPECT_EQ(1, Count(TermID::ATTRIBUTE));
+    EXPECT_EQ(1, Count(TermID::ATTR_COMPLETE));
+    EXPECT_EQ(1, Count(TermID::RBRACKET));
+}
 TEST_F(Lexer, StringEmpty) {
     ASSERT_EQ(1, TokenParse("\"\""));
     EXPECT_EQ(1, Count(TermID::STRCHAR));
@@ -142,23 +164,26 @@ TEST_F(Lexer, Complex0) {
     EXPECT_EQ(1, Count(TermID::COMPLEX)) << trust::toString(tokens[0]->m_id);
     EXPECT_EQ("1j", tokens[0]->getText());
 
-    if (1 != TokenParse("-1i")) {
+    // Ведущий знак — отдельный унарный MINUS, не часть литерала.
+    if (2 != TokenParse("-1i")) {
         for (auto elem : tokens) {
             std::cout << trust::toString(elem->m_id) << " " << elem->getText() << "\n";
         }
     }
-    ASSERT_EQ(1, tokens.size());
-    EXPECT_EQ(1, Count(TermID::COMPLEX)) << trust::toString(tokens[0]->m_id);
-    EXPECT_EQ("-1i", tokens[0]->getText());
+    ASSERT_EQ(2, tokens.size());
+    EXPECT_EQ(TermID::MINUS, tokens[0]->m_id);
+    EXPECT_EQ(1, Count(TermID::COMPLEX)) << trust::toString(tokens[1]->m_id);
+    EXPECT_EQ("1i", tokens[1]->getText());
 
-    if (1 != TokenParse("-1j-0.2")) {
+    if (2 != TokenParse("-1j-0.2")) {
         for (auto elem : tokens) {
             std::cout << trust::toString(elem->m_id) << " " << elem->getText() << "\n";
         }
     }
-    ASSERT_EQ(1, tokens.size());
-    EXPECT_EQ(1, Count(TermID::COMPLEX)) << trust::toString(tokens[0]->m_id);
-    EXPECT_EQ("-1j-0.2", tokens[0]->getText());
+    ASSERT_EQ(2, tokens.size());
+    EXPECT_EQ(TermID::MINUS, tokens[0]->m_id);
+    EXPECT_EQ(1, Count(TermID::COMPLEX)) << trust::toString(tokens[1]->m_id);
+    EXPECT_EQ("1j-0.2", tokens[1]->getText());
 
     if (1 != TokenParse("1i+2")) {
         for (auto elem : tokens) {
@@ -343,11 +368,13 @@ TEST_F(Lexer, Module) {
     ASSERT_EQ(3, TokenParse("\\name::var")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
 
-    ASSERT_EQ(5, TokenParse("\\\\dir\\module::var.filed")) << Dump();
+    ASSERT_EQ(4, TokenParse("\\\\dir\\module::var.filed")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
+    EXPECT_EQ(1, Count(TermID::DOTNAME)); // `.filed` — слитный dot-сигил
 
-    ASSERT_EQ(5, TokenParse("\\dir\\dir\\module::var.filed")) << Dump();
+    ASSERT_EQ(4, TokenParse("\\dir\\dir\\module::var.filed")) << Dump();
     EXPECT_EQ(1, Count(TermID::MODULE));
+    EXPECT_EQ(1, Count(TermID::DOTNAME));
 }
 
 TEST_F(Lexer, Arg) {
@@ -362,8 +389,8 @@ TEST_F(Lexer, Args) {
     // `$^` (псевдопеременная «результат последней операции») — НЕ аргумент: лексится как NAME (как `$$`),
     // чтобы доходить до AST обычным IdentName('$^'), а не ArgNode (см. is_last_result / token_base).
     EXPECT_EQ(1, Count(TermID::ARGS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::INT_PLUS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::INT_MINUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_PLUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_MINUS)) << Dump();
     EXPECT_EQ(2, Count(TermID::NAME)) << Dump();
     EXPECT_EQ(1, Count(TermID::LOCAL)) << Dump();
 }
@@ -372,21 +399,11 @@ TEST_F(Lexer, MutArgs) {
     ASSERT_EQ(11, TokenParse("$0^ $1^ $22 $333 $4sss^ $sss1^ |-| |+| $* $^  ")) << Dump();
     EXPECT_EQ(5, Count(TermID::ARGUMENT)) << Dump();
     EXPECT_EQ(1, Count(TermID::ARGS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::INT_PLUS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::INT_MINUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_PLUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_MINUS)) << Dump();
     EXPECT_EQ(2, Count(TermID::NAME)) << Dump();
     EXPECT_EQ(1, Count(TermID::LOCAL)) << Dump();
 }
-
-// TEST_F(Lexer, MutLink) {
-//     ASSERT_EQ(11, TokenParse("&0^ &1^ &22 &333 &4sss^ &sss1^ -- ++ &* &^  ")) << Dump();
-//     EXPECT_EQ(5, Count(TermID::ARGUMENT)) << Dump();
-//     EXPECT_EQ(2, Count(TermID::ARGS)) << Dump();
-//     EXPECT_EQ(1, Count(TermID::INT_PLUS)) << Dump();
-//     EXPECT_EQ(1, Count(TermID::INT_MINUS)) << Dump();
-//     EXPECT_EQ(1, Count(TermID::NAME)) << Dump();
-//     EXPECT_EQ(1, Count(TermID::LOCAL)) << Dump();
-// }
 
 /* @{      }@
  * {@      @}
@@ -395,11 +412,6 @@ TEST_F(Lexer, MutArgs) {
  * SyncTimedMutex
  * SyncTimedShared
  * SyncSingleThread
- *
- * {@ &0 ::=  SyncNone  @};                 # *
- * {@ &1 ::=  SyncSingleThread  @};         # &
- * {@ &2 ::=  SyncTimedShared  @};          # &&
- * {@ &3 ::=  SyncTimedSharedRecursive @};  # &*
  *
  * [@ unused @]
  * [@ unsafe(on) @]
@@ -435,7 +447,7 @@ TEST_F(Lexer, Alias) {
     ASSERT_EQ(4, TokenParse("@alias := @ALIAS;")) << Dump();
     EXPECT_EQ(2, Count(TermID::MACRO)) << Dump();
 
-    ASSERT_EQ(7, TokenParse("/** Comment */@@   alias2   @@      ALIAS2 @@@@///< Комментарий")) << Dump();
+    ASSERT_EQ(7, TokenParse("/** Comment */@@   alias2   @@      ALIAS2 @@@@##< Комментарий")) << Dump();
     EXPECT_EQ(2, Count(TermID::DOCUMENT));
     EXPECT_EQ(2, Count(TermID::NAME));
     EXPECT_FALSE(tokens[0]->m_mapperRange.begin.isInvalid()) << Dump();
@@ -446,6 +458,38 @@ TEST_F(Lexer, Alias) {
     EXPECT_EQ(1, Count(TermID::NAME));
     EXPECT_FALSE(tokens[0]->m_mapperRange.begin.isInvalid());
     EXPECT_FALSE(tokens[1]->m_mapperRange.begin.isInvalid());
+}
+
+TEST_F(Lexer, TrailingBlockDoc) {
+    ASSERT_EQ(3, TokenParse("/**< first */ /**< second */ x")) << Dump();
+    EXPECT_EQ(2, Count(TermID::DOCUMENT)) << Dump();
+    EXPECT_EQ(1, Count(TermID::NAME)) << Dump();
+    EXPECT_TRUE(tokens[0]->getText().starts_with("/**<")) << Dump();
+    EXPECT_TRUE(tokens[1]->getText().starts_with("/**<")) << Dump();
+}
+
+TEST_F(Lexer, SlashDocComments) {
+    // `///` — ведущий, `///<` — хвостовой документирующий комментарий (C++-запись).
+    ASSERT_EQ(2, TokenParse("/// lead\nname")) << Dump();
+    EXPECT_EQ(1, Count(TermID::DOCUMENT)) << Dump();
+    EXPECT_EQ(1, Count(TermID::NAME)) << Dump();
+    EXPECT_EQ("/// lead", std::string(tokens[0]->getText())) << Dump();
+    EXPECT_EQ(trust::parser::token_type::DOCUMENT, tokens[0]->m_lexer_type) << Dump();
+
+    ASSERT_EQ(2, TokenParse("name ///< trail")) << Dump();
+    EXPECT_EQ(1, Count(TermID::DOCUMENT)) << Dump();
+    EXPECT_EQ("///< trail", std::string(tokens[1]->getText())) << Dump();
+    EXPECT_EQ(trust::parser::token_type::DOCUMENT_INLINE, tokens[1]->m_lexer_type) << Dump();
+}
+
+TEST_F(Lexer, DoubleSlashRemainsDivision) {
+    // `//` — целочисленное деление, не комментарий; `//=` — составное присваивание.
+    ASSERT_EQ(3, TokenParse("a // b")) << Dump();
+    EXPECT_EQ(1, Count(TermID::OPERATOR_DIV)) << Dump();
+    EXPECT_EQ(0, Count(TermID::DOCUMENT)) << Dump();
+
+    ASSERT_EQ(3, TokenParse("a //= b")) << Dump();
+    EXPECT_EQ(1, Count(TermID::OP_ASSIGN)) << Dump();
 }
 
 // --- Перенос длинных литералов '\' + перевод строки (склейка строк) ---
@@ -532,4 +576,43 @@ TEST_F(Lexer, ContinuationSpaceBetweenErrorInteger) {
     ctx.diag().clear();
     TokenParse("12\\ \n3");
     EXPECT_GT(ctx.diag().errorCount(), 0) << "whitespace between '\\' and newline after an integer must be a lexer error";
+}
+
+// --- Лексические границы (longest-match) ---
+// Эти сочетания синтаксически НЕ являются валидными операторами программы, поэтому проверяются на
+// уровне сканера (raw-текст), а не через `--emit-lexemes` (тому нужен разбираемый источник).
+
+TEST_F(Lexer, DecDoesNotMergeIntoFollow) {
+    ASSERT_EQ(3, TokenParse("a--b")) << Dump();
+    EXPECT_EQ(TermID::NAME, tokens[0]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::OP_DEC, tokens[1]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::NAME, tokens[2]->getTermID()) << Dump();
+}
+
+TEST_F(Lexer, FollowIsSingleToken) {
+    ASSERT_EQ(3, TokenParse("a-->b")) << Dump();
+    EXPECT_EQ(TermID::NAME, tokens[0]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::FOLLOW, tokens[1]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::NAME, tokens[2]->getTermID()) << Dump();
+}
+
+TEST_F(Lexer, AliasMinusIsSingleToken) {
+    ASSERT_EQ(3, TokenParse("a:-1")) << Dump();
+    EXPECT_EQ(TermID::NAME, tokens[0]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::ALIAS_NAME, tokens[1]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::INTEGER, tokens[2]->getTermID()) << Dump();
+}
+
+TEST_F(Lexer, RangeIsTwoDots) {
+    ASSERT_EQ(3, TokenParse("1..5")) << Dump();
+    EXPECT_EQ(TermID::INTEGER, tokens[0]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::RANGE, tokens[1]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::INTEGER, tokens[2]->getTermID()) << Dump();
+}
+
+TEST_F(Lexer, EllipsisIsThreeDots) {
+    ASSERT_EQ(3, TokenParse("1...5")) << Dump();
+    EXPECT_EQ(TermID::INTEGER, tokens[0]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::ELLIPSIS, tokens[1]->getTermID()) << Dump();
+    EXPECT_EQ(TermID::INTEGER, tokens[2]->getTermID()) << Dump();
 }

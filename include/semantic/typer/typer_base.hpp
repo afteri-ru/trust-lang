@@ -7,12 +7,23 @@
 #include "symbols/symbol_table.hpp"
 #include "ast/ast_nodes.hpp"
 #include "types/type_id.hpp"
+#include <cstdint>
 #include <string_view>
+#include <unordered_map>
+#include <vector>
 
 namespace trust {
 
 class AnalysisContext;
 class NameResolutionPass;
+
+/// Политика ширины при сведении множества скалярных типов к общему (единый владелец R2 —
+/// `resolveUnionType`): `kDeclared` сохраняет узкую разрядность (литерал массива `[1,2,3]` →
+/// Int8), `kRuntime` берёт ширину хранилища (Dict: целые → Int64, float → Double).
+enum class ScalarWidthPolicy : std::uint8_t {
+    kDeclared,
+    kRuntime,
+};
 
 class TyperBase {
   protected:
@@ -22,8 +33,18 @@ class TyperBase {
     void widenInferredTarget(const AstNodeBase* lhs, TypeId result);
     void checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName);
 
+    /// Запомнить сайт ПРОСТОГО присваивания выводимой цели (узел `Binary` «=»). Нужен для
+    /// отложенной материализации (R47): тип выводимой переменной расширяется МОНОТОННО по ходу
+    /// типизации, поэтому ранее типизированные записи получают финальный тип лишь когда он
+    /// окончательно известен. Ключ — узел объявления цели (`Symbol::decl`, VarDecl).
+    void recordInferredWriteSite(const AstNodeBase* decl, Binary* assign);
+
     AnalysisContext& m_actx;
     NameResolutionPass& m_core;
+
+  private:
+    /// Сайты записи выводимых целей по узлу объявления — для перестампа финальным типом.
+    std::unordered_map<const AstNodeBase*, std::vector<Binary*>> m_inferredWriteSites;
 };
 
 } // namespace trust

@@ -12,7 +12,7 @@ std::string normalizeLocalSigil(AnalysisContext& actx, IdentName& node, MapperRa
     std::string name{node.text()};
     if (isLocal && isSimpleVarName(name)) {
         const std::string sigil = "$" + name;
-        node.set_text_interned(sigil);
+        node.setTextInterned(sigil);
         // Быстрый фикс: заменить bare-имя на сигнальное `$name`. Отчёт через diag().report(...)
         // (возвращает DiagnosticEntry*) вместо ctx().report(...) (discard) - нужен fixit.
         const Severity sev = actx.ctx().opts().get(semantic::DiagId::NoSigil);

@@ -7,14 +7,13 @@
 %option 8bit
 
 /* change the name of the scanner class. results in "ExampleFlexLexer" */
-%option prefix="NewLang"
+%option prefix="Trust"
 
 /* the manual says "somewhat more optimized" */
 %option batch
 
 /* enable scanner to generate debug output. disable this for release
  * versions. */
-%option debug
 %option warn
 
 /* no support for include files is planned */
@@ -62,6 +61,14 @@ typedef trust::parser::token_type token_type;
         return token::tok; \
     } while (0)
 
+/* Токен с TermID, отличным от имени bison-токена (документирующие комментарии:
+ * TermID::DOCUMENT + token::DOCUMENT_INLINE). */
+#define YY_TOKEN_AS(id, tok) \
+    do { \
+        *yylval = Term::Create(TermID::id, token::tok, tokenText().data(), yyleng, YY_MKRANGE(yyleng)); \
+        return token::tok; \
+    } while (0)
+
 /* Создаёт токен из указателя на данные (ptr, len) - для извлечения из исходного текста.
  * Диапазон строится от m_content_begin (0-based индекс в исходник) до конца содержимого.
  * Для source-map диапазон должен быть 1-based → +1 к begin и end. */
@@ -69,6 +76,15 @@ typedef trust::parser::token_type token_type;
     do { \
         trust::MapperRange _rng(m_srcIdx, m_content_begin + 1, m_content_begin + (len) + 1); \
         *yylval = Term::Create(TermID::tok, token::tok, (ptr), (len), _rng); \
+        return token::tok; \
+    } while (0)
+
+/* Создаёт токен из указателя на данные (ptr, len) с TermID, отличным от имени bison-токена
+ * (блочный хвостовой док: TermID::DOCUMENT + token::DOCUMENT_INLINE). */ \
+#define YY_TOKEN_SRC_AS(id, tok, ptr, len) \
+    do { \
+        trust::MapperRange _rng(m_srcIdx, m_content_begin + 1, m_content_begin + (len) + 1); \
+        *yylval = Term::Create(TermID::id, token::tok, (ptr), (len), _rng); \
         return token::tok; \
     } while (0)
 
@@ -132,8 +148,8 @@ longint  {integer}({linecont}{integer})*
 name    ({ualpha}|[_])({ualpha}|{digit}|[_])*
 /* macro   @({ualpha}|[_])?({name})? */
 
-number1 -?{digit}+\.{digit}+([eE][-+]?{digit}+)?
-number2 (-?{digit}+\.([eE][-+]?)?)?-?{digit}+
+number1 {digit}+\.{digit}+([eE][-+]?{digit}+)?
+number2 ({digit}+\.([eE][-+]?)?)?{digit}+
 number  ({number1}|{number2})
 
 /* number  [-+]?{integer}[.]{integer}([eE][-+]?[0-9]+)? */
@@ -153,12 +169,12 @@ module      \\?{module_name}+
 
 
 %x state_COMMENT
-%x state_STRWIDE
-%x state_STRCHAR
+%x state_STRING
 %x state_DOCUMENT
+%x state_DOCUMENT_INLINE
 %x state_EMBED
 %x state_MACRO_STR
-%x state_REFLECTION
+%x state_SYSTEM_NAME
 %x state_RAW_STRING
 %x state_RAW_BODY
 
@@ -177,15 +193,9 @@ module      \\?{module_name}+
 }
 
 
-"///<"[^\n]* {
-    *yylval = Term::Create(TermID::DOCUMENT, token::DOCUMENT_INLINE, tokenText().data(), yyleng, YY_MKRANGE(yyleng));
-    return token::DOCUMENT_INLINE;
-}
 
-"///"[^\n]* {
-    *yylval = Term::Create(TermID::DOCUMENT, token::DOCUMENT, tokenText().data(), yyleng, YY_MKRANGE(yyleng));
-    return token::DOCUMENT;
-}
+
+
 
 "@##"           YY_TOKEN(MACRO_CONCAT);
 "@#'"           YY_TOKEN(MACRO_TOSTR);
@@ -203,6 +213,11 @@ module      \\?{module_name}+
 
 "/**/"     /* skip */;
 
+"/**<"     {
+                yy_push_state(state_DOCUMENT_INLINE);
+                m_content_begin = m_current_pos - yyleng;
+            }
+
 "/**"      {
                 yy_push_state(state_DOCUMENT);
                 m_content_begin = m_current_pos - yyleng;
@@ -212,12 +227,13 @@ module      \\?{module_name}+
 
 "/*"            { LexerError("Document comments cannot be nested!"); }
 
-\n              /* skip */
+
+              /* skip */
 
 "*/"            {
                     yy_pop_state();
                     auto src = m_ctx.source().source(m_srcIdx);
-                    int len = m_current_pos - m_content_begin;
+                    int len = contentLength(true);
                     YY_TOKEN_SRC(DOCUMENT, src.data() + m_content_begin, len);
                 }
 
@@ -227,15 +243,32 @@ module      \\?{module_name}+
 
 } /* End of state_DOCUMENT state */
 
-"##<"[^\n]* {
-    *yylval = Term::Create(TermID::DOCUMENT, token::DOCUMENT_INLINE, tokenText().data(), yyleng, YY_MKRANGE(yyleng));
-    return token::DOCUMENT_INLINE;
-}
+<state_DOCUMENT_INLINE>{
 
-"##"[^\n]* {
-    *yylval = Term::Create(TermID::DOCUMENT, token::DOCUMENT, tokenText().data(), yyleng, YY_MKRANGE(yyleng));
-    return token::DOCUMENT;
-}
+"/*"            { LexerError("Document comments cannot be nested!"); }
+
+\n              /* skip */
+
+"*/"            {
+                    yy_pop_state();
+                    auto src = m_ctx.source().source(m_srcIdx);
+                    int len = contentLength(true);
+                    YY_TOKEN_SRC_AS(DOCUMENT, DOCUMENT_INLINE, src.data() + m_content_begin, len);
+                }
+
+<<EOF>>         { LexerError("Unterminated /**< */ trailing doc comment"); yyterminate(); }
+
+.               /* skip */
+
+} /* End of state_DOCUMENT_INLINE state */
+
+"///<"[^\n]* YY_TOKEN_AS(DOCUMENT, DOCUMENT_INLINE);
+
+"///"[^\n]*  YY_TOKEN_AS(DOCUMENT, DOCUMENT);
+
+"##<"[^\n]* YY_TOKEN_AS(DOCUMENT, DOCUMENT_INLINE);
+
+"##"[^\n]*  YY_TOKEN_AS(DOCUMENT, DOCUMENT);
 
 "#"[^\n]* { /* skip */ }
 
@@ -253,7 +286,7 @@ module      \\?{module_name}+
 "%}"            {
                     yy_pop_state();
                     auto src = m_ctx.source().source(m_srcIdx);
-                    int len = m_current_pos - yyleng - m_content_begin;
+                    int len = contentLength(false);
                     YY_TOKEN_SRC(EMBED, src.data() + m_content_begin, len);
                 }
 
@@ -266,7 +299,7 @@ module      \\?{module_name}+
 "@\\@@"         YY_TOKEN(MACRO_LEXEME);
 "@\\@@@"        YY_TOKEN(MACRO_STR_LEXEME);
 "@\\@4"         YY_TOKEN(MACRO_DEL_LEXEME);
-"@\\@@@@"       YY_TOKEN(MACRO_DEL_LEXEME); /* алиас @\\@4 (замена @@@@), для совместимости */
+"@\\@@@@"       YY_TOKEN(MACRO_DEL_LEXEME); /* та же лексема в полной записи: редакторская regex-подстановка должна видеть один токен */
 
 "@@@@"      {
                 TermPtr _t;
@@ -294,7 +327,7 @@ module      \\?{module_name}+
                     m_macro_count = 0;
                     m_inMacroSeq = false;
                     auto src = m_ctx.source().source(m_srcIdx);
-                    int len = m_current_pos - yyleng - m_content_begin;
+                    int len = contentLength(false);
                     YY_TOKEN_SRC(MACRO_STR, src.data() + m_content_begin, len);
                 }
 
@@ -303,14 +336,10 @@ module      \\?{module_name}+
 } /* End of state_MACRO_STR state */
 
 
-R["]     {
+R["']    {
                 yy_push_state(state_RAW_STRING);
-                m_raw_closing = ")\"";
-            }
-
-R[']     {
-                yy_push_state(state_RAW_STRING);
-                m_raw_closing = ")'";
+                m_raw_closing = ")";
+                m_raw_closing += yytext[1];
             }
 
 <state_RAW_STRING>{
@@ -349,7 +378,7 @@ R[']     {
                      }
                      yy_pop_state(); /* RAW_BODY */
                      yy_pop_state(); /* RAW_STRING */
-                     int body_len = (m_current_pos - yyleng) - m_content_begin;
+                     int body_len = contentLength(false);
                      // Ширина raw-строки задаётся ограничителем: R"…" - StrChar, R'…' - StrWide.
                      if (m_raw_closing.back() == '\'') {
                          YY_TOKEN_SRC(STRWIDE, src.data() + m_content_begin, body_len);
@@ -367,20 +396,31 @@ R[']     {
 } /* End of state_RAW_BODY state */
 
 
-\"      { /* Start state state_STRCHAR: двойные кавычки - узкая строка */
-            BEGIN(state_STRCHAR);
+\"      { /* узкая строка: состояние state_STRING, закрытие — по m_string_quote */
+            BEGIN(state_STRING);
+            m_string_quote = '"';
+            m_string_term = TermID::STRCHAR;
+            m_string_token = token::STRCHAR;
             m_content_begin = m_current_pos;
 }
-            
 
-<state_STRCHAR>{
+'      { /* широкая строка: то же состояние, отличается кавычкой/видом терма */
+            BEGIN(state_STRING);
+            m_string_quote = '\'';
+            m_string_term = TermID::STRWIDE;
+            m_string_token = token::STRWIDE;
+            m_content_begin = m_current_pos;
+}
 
-\"      { /* saw closing quote - all done */
-            BEGIN(INITIAL);
-            auto src = m_ctx.source().source(m_srcIdx);
-            int len = m_current_pos - yyleng - m_content_begin;
-            *yylval = buildStringLiteralTerm(TermID::STRCHAR, token::STRCHAR, src.data() + m_content_begin, len);
-            return token::STRCHAR;
+<state_STRING>{
+
+[\"']    { /* закрывающая кавычка ТОГО ЖЕ вида; другая кавычка — обычный текст */
+            if (yytext[0] == m_string_quote) {
+                BEGIN(INITIAL);
+                auto src = m_ctx.source().source(m_srcIdx);
+                *yylval = buildStringLiteralTerm(m_string_term, m_string_token, src.data() + m_content_begin, contentLength(false));
+                return m_string_token;
+            }
         }
 
 \n      {
@@ -388,79 +428,47 @@ R[']     {
             LexerError("Unterminated string constant");
         }
 
-{linecont}      { /* line continuation '\'+перевод строки: строка продолжается; маркер убирается при закрытии */ }
+{linecont}      { /* line continuation \\'+перевод строки: строка продолжается; маркер убирается при закрытии */ }
 
 \\[ \t]+\r?\n      {
             LexerError("Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed");
         }
 
 \\.      /* skip - ordinary escape sequences preserved as-is in source */ ;
-[^\\"\n]+ /* skip - ordinary text */ ;
+[^\\\\"'\n]+ /* skip - ordinary text */ ;
 
-} /* End of state_STRCHAR state*/
-
-
-'      { /* Start state state_STRWIDE: одинарные кавычки - широкая строка */
-            BEGIN(state_STRWIDE);
-            m_content_begin = m_current_pos;
-}
-
-<state_STRWIDE>{
-
-'      { /* saw closing quote - all done */
-            BEGIN(INITIAL);
-            auto src = m_ctx.source().source(m_srcIdx);
-            int len = m_current_pos - yyleng - m_content_begin;
-            *yylval = buildStringLiteralTerm(TermID::STRWIDE, token::STRWIDE, src.data() + m_content_begin, len);
-            return token::STRWIDE;
-        }
-
-\n      {
-            /* generate error message */
-            LexerError("Unterminated string constant");
-        }
-
-{linecont}      { /* line continuation '\'+перевод строки: строка продолжается; маркер убирается при закрытии */ }
-
-\\[ \t]+\r?\n      {
-            LexerError("Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed");
-        }
-
-\\.      /* skip - ordinary escape sequences preserved as-is in source */ ;
-[^\\'\n]+ /* skip - ordinary text */ ;
-
-} /* End of state_STRWIDE state*/
+} /* End of state_STRING state*/
 
 
-`         { yy_push_state(state_REFLECTION);
+`         { yy_push_state(state_SYSTEM_NAME);
             m_content_begin = m_current_pos; }
 
-<state_REFLECTION>{
+<state_SYSTEM_NAME>{
   `         { yy_pop_state();
               auto src = m_ctx.source().source(m_srcIdx);
-              int len = m_current_pos - yyleng - m_content_begin;
-              YY_TOKEN_SRC(REFLECTION, src.data() + m_content_begin, len); }
+              int len = contentLength(false);
+              YY_TOKEN_SRC(SYSTEM_NAME, src.data() + m_content_begin, len); }
   [^ \t\r\n`]+ /* skip */
   [ \t\r\n]  LexerError("Whitespace not allowed in SYMBOL");
-  <<EOF>>    LexerError("Unterminated ` SYMBOL"); yyterminate();
+  <<EOF>>    LexerError("Unterminated ` SYSTEM_NAME"); yyterminate();
 }
 
 
-    /*   "-1j-0.2"   "1.333+0.e10j"    */
+    /*   "1j-0.2"   "1.333+0.e10j"    (ведущий знак — унарный MINUS, не часть литерала) */
 
--?{number}[-+]{number}j  YY_TOKEN(COMPLEX);
--?{number}[-+]{number}i  YY_TOKEN(COMPLEX);
--?{number}j[-+]{number}  YY_TOKEN(COMPLEX);
--?{number}i[-+]{number}  YY_TOKEN(COMPLEX);
+{number}[-+]{number}j  YY_TOKEN(COMPLEX);
+{number}[-+]{number}i  YY_TOKEN(COMPLEX);
+{number}j[-+]{number}  YY_TOKEN(COMPLEX);
+{number}i[-+]{number}  YY_TOKEN(COMPLEX);
 
--?{number}j  YY_TOKEN(COMPLEX);
--?{number}i  YY_TOKEN(COMPLEX);
+{number}j  YY_TOKEN(COMPLEX);
+{number}i  YY_TOKEN(COMPLEX);
 
--?{longint}\\-?{longint} {
+{longint}\\-?{longint} {
             *yylval = buildNumberTerm(TermID::RATIONAL, token::RATIONAL, yytext, yyleng);
             return token::RATIONAL;
         }
--?{longint} {
+{longint} {
             *yylval = buildNumberTerm(TermID::INTEGER, token::INTEGER, yytext, yyleng);
             return token::INTEGER;
         }
@@ -472,6 +480,7 @@ R[']     {
 
 "_"         YY_TOKEN(NONE);  /* «_» - отдельная лексема NONE (none-значение, catch-any), не NAME */
 {name}"^"?  YY_TOKEN(NAME);
+"."{name}"^"?  YY_TOKEN(DOTNAME); /* dot-сигил `.name` - один токен (защита имени от макроса); `.` остаётся для `d.1` */
 @{name}"^"? YY_TOKEN(MACRO);
 ${name}"^"? YY_TOKEN(LOCAL);
 "\\\\\\"{module_tail}{module_name}*    YY_TOKEN(MODULE);
@@ -485,11 +494,6 @@ ${name}"^"? YY_TOKEN(LOCAL);
 ".."        YY_TOKEN(RANGE);
 "<->"       YY_TOKEN(REPEAT);
 "-->"       YY_TOKEN(FOLLOW);
-"~>"        YY_TOKEN(MATCHING);
-"~~>"       YY_TOKEN(MATCHING);
-"~~~>"      YY_TOKEN(MATCHING);
-"==>"       YY_TOKEN(MATCHING);
-"===>"      YY_TOKEN(MATCHING);
 
         /* Creating and assigning */
 "::-"       YY_TOKEN(ALIAS_TYPE);
@@ -512,8 +516,18 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "@$$"       YY_TOKEN(MACRO_CONTEXT);
 "$::"       YY_TOKEN(MACRO_CONTEXT);
 
-"@["        YY_TOKEN(ATTRIBUTE);
-"@]"        YY_TOKEN(ATTR_COMPLETE);
+"@["        {
+                ++m_attr_depth;
+                YY_TOKEN(ATTRIBUTE);
+            }
+"@]"        {
+                // Каноническое закрытие атрибута: счётчики возвращаются в исходное состояние.
+                if (m_attr_depth > 0) {
+                    --m_attr_depth;
+                    m_attr_bracket_depth = 0;
+                }
+                YY_TOKEN(ATTR_COMPLETE);
+            }
 
         /* Trust contracts (единая форма @{ [kind:] expr @}) - маркеры с ведущим @ */
 "@{"        YY_TOKEN(TRUST_BEGIN);
@@ -531,14 +545,14 @@ ${name}"^"? YY_TOKEN(LOCAL);
          *   continue|<|               (назад, к началу цикла)
          *   yield   |^|  /  |^| v |^| (корутинная передача; симметричная форма)
          *   await   |*|  /  |*| a |*| (ожидание; счёт звёзд - квантор) */
-"|+|"       YY_TOKEN(INT_PLUS);
-"|+"        YY_TOKEN(INT_PLUS_BEGIN);
-"+|"        YY_TOKEN(INT_PLUS_END);
-"|-|"       YY_TOKEN(INT_MINUS);
-"|-"        YY_TOKEN(INT_MINUS_BEGIN);
-"-|"        YY_TOKEN(INT_MINUS_END);
-"|>|"       YY_TOKEN(INT_BREAK);
-"|<|"       YY_TOKEN(INT_CONTINUE);
+"|+|"       YY_TOKEN(TRANSFER_PLUS);
+"|+"        YY_TOKEN(TRANSFER_PLUS_BEGIN);
+"+|"        YY_TOKEN(TRANSFER_PLUS_END);
+"|-|"       YY_TOKEN(TRANSFER_MINUS);
+"|-"        YY_TOKEN(TRANSFER_MINUS_BEGIN);
+"-|"        YY_TOKEN(TRANSFER_MINUS_END);
+"|>|"       YY_TOKEN(TRANSFER_BREAK);
+"|<|"       YY_TOKEN(TRANSFER_CONTINUE);
 "|^|"       YY_TOKEN(YIELD);
 
         /* Blocks */
@@ -565,11 +579,10 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "--"        YY_TOKEN(OP_DEC);
 
 "||"        YY_TOKEN(OP_LOGICAL);
-"^^"        YY_TOKEN(OP_LOGICAL);
 "&&"        YY_TOKEN(OPERATOR_AND);
 
-    /* Links and dereference */
-"&"[0-9]+"^"?   YY_TOKEN(OPERATOR_PTR);
+    /* Links and dereference. Числовые маркеры `&N` удалены: вид ссылки задаётся
+     * только символьно (`&`/`&&`/`&*`/`&?`), суффикс `^` — иммутабельность. */
 "&^"        YY_TOKEN(OPERATOR_PTR);
 "&&^"       YY_TOKEN(OPERATOR_PTR);
 "&*"        YY_TOKEN(OPERATOR_PTR);
@@ -586,7 +599,9 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "**"        YY_TOKEN(WITH);
 
 
-    /* Bitwise operators */
+    /* Bitwise operators. `.>>.` — сдвиг вправо ПО ЗНАКУ типа: для signed — арифметический
+     * (`bvashr`), для unsigned — логический (`bvlshr`). `.>.` — ВСЕГДА логический
+     * (беззнаковый, `bvlshr`). Это не дубли: глифы различают вид сдвига. */
 ".>."        YY_TOKEN(OP_BITWISE);
 ".<."        YY_TOKEN(OP_BITWISE);
 ".>>."        YY_TOKEN(OP_BITWISE);
@@ -597,12 +612,12 @@ ${name}"^"? YY_TOKEN(LOCAL);
 
 "~~~"       YY_TOKEN(OPERATOR_DUCK);
 "~~"        YY_TOKEN(OPERATOR_DUCK);
+"<~~"       YY_TOKEN(OP_COMPARE);
 "<~"        YY_TOKEN(OP_COMPARE);
 "==="       YY_TOKEN(OP_COMPARE);
 "=="        YY_TOKEN(OP_COMPARE);
 "!=="       YY_TOKEN(OP_COMPARE);
 "!="        YY_TOKEN(OP_COMPARE);
-"=/="       YY_TOKEN(OP_COMPARE);
 "<="        YY_TOKEN(OP_COMPARE);
 ">="        YY_TOKEN(OPERATOR_ANGLE_EQ);
 
@@ -615,7 +630,7 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "|**|"      YY_TOKEN(WHEN_ALL);
 "|*|"       YY_TOKEN(AWAIT);
 
-"??"        YY_TOKEN(ITERATOR);
+
 
 "{"     {
             // терм-маркер внутри @@ ... @@: не открывающий блок
@@ -629,8 +644,26 @@ ${name}"^"? YY_TOKEN(LOCAL);
 
 "("     YY_TOKEN(LPAREN);
 ")"     YY_TOKEN(RPAREN);
-"["     YY_TOKEN(LBRACKET);
-"]"     YY_TOKEN(RBRACKET);
+"["     {
+            // Внутри атрибута `[` открывает вложенный массив/индекс в параметрах: его `]`
+            // не должен закрывать сам атрибут.
+            if (m_attr_depth > 0) {
+                ++m_attr_bracket_depth;
+            }
+            YY_TOKEN(LBRACKET);
+        }
+"]"     {
+            if (m_attr_depth > 0) {
+                if (m_attr_bracket_depth == 0) {
+                    // Равнозначная форма закрытия атрибута: `@[name]` (без '@' перед ']').
+                    --m_attr_depth;
+                    reportAttrClosingSigil();
+                    YY_TOKEN(ATTR_COMPLETE);
+                }
+                --m_attr_bracket_depth;
+            }
+            YY_TOKEN(RBRACKET);
+        }
 ";"     YY_TOKEN(SEMICOLON);
 ","     YY_TOKEN(COMMA);
 "."     YY_TOKEN(DOT);
@@ -645,8 +678,8 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "|"     YY_TOKEN(PIPE);
 "^"     YY_TOKEN(CARET);
 "~"     YY_TOKEN(TILDE);
-"!"     YY_TOKEN(BANG);
-"?"     YY_TOKEN(QUESTION);
+"!"     YY_TOKEN(NOT);
+"?"     YY_TOKEN(OPTIONAL);
 "@"     YY_TOKEN(AT);
 "$"     YY_TOKEN(DOLLAR);
 "<"     YY_TOKEN(LT);

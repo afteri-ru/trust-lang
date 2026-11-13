@@ -28,7 +28,8 @@ struct TemplateArg {
 class IdentType : public IdentName {
   public:
     AST_SLOT_METHOD(IdentName, SLOTS_IdentType)
-    IdentType() { m_kind = ParserToken::Kind::TypeName; }
+    IdentType()
+    : IdentName(ParserToken::Kind::TypeName) {}
 
     explicit IdentType(std::string name)
     : IdentName(ParserToken::Kind::TypeName, std::string_view(name), nullptr) {}

@@ -2,11 +2,14 @@
 #include "types/type_read.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/decl/func_signature_check.hpp"
+#include "semantic/decl/type_attr_check.hpp"
 #include "semantic/core/pass.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "semantic/typer/template_param.hpp"
 #include "semantic/typer/type_set.hpp"
 #include "symbols/decl_binders.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "ast/ident_name.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
@@ -19,6 +22,7 @@
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 #include <algorithm>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -38,29 +42,151 @@ bool validateGenericMethodDecl(Context& ctx, const FuncDecl& func_node, bool in_
     if (!func_node.m_templateParams.has_value() || func_node.isNativeImport() || !in_type_body) {
         return true;
     }
-    ctx.diag().report(Severity::Error, func_node.range(), "generic methods are not implemented yet");
-    return false;
-}
-
-bool validateTypeSetSignature(AnalysisContext& actx, const FuncDecl& func_node) {
-    Context& ctx = actx.ctx();
-    if (func_node.m_type && func_node.m_type->kind() == ParserToken::Kind::TypeSet) {
-        if (validateTypeSet(static_cast<const Sequence&>(*func_node.m_type), actx)) {
-            ctx.diag().report(Severity::Error, func_node.m_type->range(), "type sets in a function return type are not implemented yet");
-        }
+    // Generic-МЕТОДЫ реализованы; generic-операторы остаются неподдержанными.
+    if (func_node.m_isOperator) {
+        ctx.diag().report(Severity::Error, func_node.range(), "generic operators are not implemented yet");
         return false;
     }
+    return true;
+}
+
+namespace {
+
+/// Именованный набор типов в позиции-аннотации: голое имя (`combi`), резолвящееся в тип-набор
+/// (Group::kTypeSets). Инлайновый набор (`:(:A + :B)`) распознаётся по Kind::TypeSet в вызывающем.
+bool isNamedTypeSet(AnalysisContext& actx, const AstNodeBase* type_node) {
+    if (type_node == nullptr || type_node->kind() != ParserToken::Kind::TypeName) {
+        return false;
+    }
+    const std::string_view name = utils::stripTypeSigil(static_cast<const IdentType&>(*type_node).text());
+    const std::optional<TypeId> id = actx.types().lookupTypeName(name);
+    return id.has_value() && actx.registry().read().groupOf(*id) == Group::kTypeSets;
+}
+
+} // namespace
+
+bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
+    Context& ctx = actx.ctx();
+    // Граница типового параметра (`<T:(:A + :B)>`) — тоже набор: комбинация проверяется ТЕМ ЖЕ
+    // валидатором, что и набор-тип. Невалидная граница делает объявление невалидным (не игнорируется).
+    bool bound_valid = true;
+    if (func_node.m_templateParams.has_value()) {
+        forEachArgParam(func_node.m_templateParams, [&](const ArgNode& binder, std::size_t) {
+            if (!binder.m_type) {
+                return;
+            }
+            if (binder.m_type->kind() == ParserToken::Kind::TypeSet) {
+                if (!validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*binder.m_type), /*allowStructural=*/true)) {
+                    bound_valid = false;
+                }
+                return;
+            }
+            // Имя типа-границы (`<T:Integer>`): неразрешённое имя — ошибка, а не тихий пропуск границы
+            // (иначе параметр остался бы без границы и ограничение исчезло бы из identity).
+            if (binder.m_type->kind() == ParserToken::Kind::TypeName) {
+                const std::optional<TypeId> boundType = actx.types().resolveTypeRef(*binder.m_type);
+                if (!boundType.has_value()) {
+                    ctx.diag().report(Severity::Error, binder.m_type->range(), "type '{}' not found", requiredText(*binder.m_type));
+                    bound_valid = false;
+                } else if (*boundType == INVALID_TYPE_ID) {
+                    bound_valid = false; // причину уже выдал resolveTypeRef (напр. неоднозначное имя)
+                }
+            }
+        });
+    }
+    if (!bound_valid) {
+        return false;
+    }
+    // Параметры обрабатываются ДО возврата: позиционное сопоставление набора в возврате опирается
+    // на скрытый типовой параметр набора-ПАРАМЕТРА.
     bool has_type_set = false;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t) {
-        if (has_type_set || !arg.m_type || arg.m_type->kind() != ParserToken::Kind::TypeSet) {
-            return;
+    TypeId hidden_set = INVALID_TYPE_ID; // набор, уже представленный скрытым параметром
+    TypeId hidden_id = INVALID_TYPE_ID;  // TypeId скрытого параметра (единый на весь набор)
+    if (func_node.m_params) {
+        for (auto& pnode : *func_node.m_params) {
+            if (!pnode || !pnode->is<ArgNode>()) {
+                continue;
+            }
+            ArgNode& arg = *pnode->as<ArgNode>();
+            if (!arg.m_type) {
+                continue;
+            }
+            const bool inline_set = arg.m_type->kind() == ParserToken::Kind::TypeSet;
+            if (inline_set && !validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*arg.m_type), /*allowStructural=*/true)) {
+                return false;
+            }
+            if (!inline_set && !isNamedTypeSet(actx, arg.m_type.get())) {
+                continue;
+            }
+            // Скрытый типовой параметр набора добавляется к параметрам метода (как явный
+            // generic-метод `<T:set>`); вывод на вызове — унификацией типовых параметров
+            // (`resolveCallOverloadWithTemplates`), как у свободных generic-функций.
+            const TypeId set = annotationTypeSetId(actx.types(), *arg.m_type);
+            if (set == INVALID_TYPE_ID) {
+                return false; // причину уже выдал resolveTypeRef/validateTypeSet
+            }
+            has_type_set = true;
+            if (hidden_set == INVALID_TYPE_ID) {
+                // Перенос владения аннотацией: исходный набор становится ГРАНИЦЕЙ скрытого параметра
+                // (диагностики границы продолжают указывать на исходный текст), параметр получает имя.
+                const MapperRange setRange = arg.m_type->range();
+                auto binder = std::make_shared<ArgNode>(std::string(kTypeSetParamName), std::move(arg.m_type));
+                binder->setRange(setRange);
+                if (!func_node.m_templateParams.has_value()) {
+                    func_node.m_templateParams.emplace();
+                }
+                func_node.m_templateParams->push_back(binder);
+                hidden_set = set;
+                hidden_id = templateParamTypeId(actx.types(), actx.registry(), *binder, INVALID_TYPE_ID, 0, 0);
+                EXPECT(hidden_id != INVALID_TYPE_ID && "type set bound must intern into a template parameter");
+            } else if (hidden_set != set) {
+                // Два РАЗНЫХ набора потребовали бы совместной диспетчеризации (комбинаторика членов).
+                ctx.diag().report(Severity::Error, arg.m_type->range(),
+                                  "function signature may use at most one distinct type set; two different sets would need combined dispatch");
+                return false;
+            }
+            auto annotation = std::make_shared<IdentType>(std::string(kTypeSetParamName));
+            // Скрытый параметр не объявлен в шаблонном скоупе (он появился после его открытия):
+            // аннотация несёт готовый факт, чтобы резолв не искал это имя в реестре типов.
+            annotation->resolvedTypeId = hidden_id;
+            annotation->resolvedState = QualType::fromTypeId(hidden_id);
+            arg.m_type = annotation;
         }
-        has_type_set = true;
-        if (validateTypeSet(static_cast<const Sequence&>(*arg.m_type), actx)) {
-            ctx.diag().report(Severity::Error, arg.m_type->range(), "type sets in a function parameter type are not implemented yet");
+    }
+    // Набор в ПОЗИЦИИ ВОЗВРАТА. Если его состав ТОТ ЖЕ, что набор-параметр (позиционное
+    // сопоставление), тип возврата — сам скрытый типовой параметр `T` (инстанциация подставит тип
+    // аргумента), а не замкнутый вариант. Иначе inline-набор возврата — замкнутый набор-значение
+    // (`std::variant`); именованный набор резолвится по имени в набор-значение.
+    const bool inline_return_set = func_node.m_type && func_node.m_type->kind() == ParserToken::Kind::TypeSet;
+    const bool named_return_set = !inline_return_set && isNamedTypeSet(actx, func_node.m_type.get());
+    if (inline_return_set || named_return_set) {
+        // Inline-набор возврата валидируется как ЗНАЧЕНИЕ (структурные ветки не имеют представления-значения).
+        if (inline_return_set &&
+            !validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*func_node.m_type), /*allowStructural=*/false)) {
+            return false;
         }
-    });
-    return !has_type_set;
+        const TypeId returnSet = annotationTypeSetId(actx.types(), *func_node.m_type);
+        EXPECT(returnSet != INVALID_TYPE_ID && "return type set must intern into a set type");
+        if (hidden_set != INVALID_TYPE_ID && returnSet == hidden_set) {
+            // Позиционное сопоставление: возврат есть сам скрытый параметр `T`.
+            auto annotation = std::make_shared<IdentType>(std::string(kTypeSetParamName));
+            annotation->setRange(func_node.m_type->range());
+            annotation->resolvedTypeId = hidden_id;
+            annotation->resolvedState = QualType::fromTypeId(hidden_id);
+            func_node.m_type = annotation;
+        } else if (inline_return_set) {
+            // Материализуем тип возврата как аннотацию с ГОТОВЫМ фактом (у узла-набора нет
+            // `IdentType::resolvedTypeId`, который читает кодоген) — замкнутый набор-значение.
+            auto annotation = std::make_shared<IdentType>(std::string(actx.registry().read().printer().typeNameOf(returnSet)));
+            annotation->setRange(func_node.m_type->range());
+            annotation->resolvedTypeId = returnSet;
+            annotation->resolvedState = QualType::fromTypeId(returnSet);
+            func_node.m_type = annotation;
+        }
+        // Именованный набор возврата, НЕ совпадающий с набором-параметром, оставляем как есть:
+        // резолвится по имени в набор-значение.
+    }
+    return !has_type_set || hidden_id != INVALID_TYPE_ID;
 }
 
 bool validateNativeForwardDecl(Context& ctx, const FuncDecl& func_node) {
@@ -115,6 +241,33 @@ void checkStackCheckAttr(Context& ctx, const FuncDecl& func_node) {
     }
 }
 
+void checkCoroutineAttr(Context& ctx, const FuncDecl& func_node) {
+    const AttrPool& attrs = ctx.attrs();
+    if (const auto coroutineId = attrs.lookup(attr::Coroutine); coroutineId.has_value() && func_node.has_attr(*coroutineId)) {
+        if (const auto* capabilities = func_node.attr_args(*coroutineId); capabilities != nullptr && !capabilities->empty()) {
+            ctx.diag().report(Severity::Error, func_node.range(),
+                              "@[coroutine(...)@]: frame capabilities are declared on the frame type declaration "
+                              "(@[coroutine(awaitable|yieldable)]), not on a coroutine function");
+        }
+    }
+    if (const auto awaitableId = attrs.lookup(attr::Awaitable); awaitableId.has_value() && func_node.has_attr(*awaitableId)) {
+        ctx.diag().report(Severity::Error, func_node.range(), "@[awaitable] applies to a type declaration, not to a function");
+    }
+    // Метки на параметрах и return-типе: протокол объявляется на объявлении типа/функции, а не на
+    // типе-использовании; без этой проверки атрибут молча игнорировался бы (AGENTS п.5).
+    struct ParamMarkCheck {
+        Context& ctx;
+
+        void operator()(const ArgNode& arg, std::size_t) const {
+            reportAsyncMarksOnInvalidCarrier(ctx, {&arg, arg.m_type.get()}, "function parameter '" + std::string(arg.text()) + "'");
+        }
+    };
+    forEachArgParam(func_node.m_params, ParamMarkCheck{ctx});
+    if (func_node.m_type) {
+        reportAsyncMarksOnInvalidCarrier(ctx, {func_node.m_type.get()}, "the function return type");
+    }
+}
+
 void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node) {
     if (!func_node.m_type) {
         return;
@@ -135,6 +288,10 @@ void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node) {
     reject(attr::Deleter);
     reject(attr::Lifetime);
     reject(attr::Pin);
+    reject(attr::Thread);
+    reject(attr::ThreadLocal);
+    reject(attr::Virtual);
+    reject(attr::Override);
 }
 
 void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node) {
@@ -160,7 +317,7 @@ bool validateOperatorForm(Context& ctx, const FuncDecl& func_node, bool in_type_
     return validateOperatorDecl(ctx, func_node, /*isMember=*/false);
 }
 
-bool validateTemplateParamsUsed(TypeSystem& reg, Context& ctx, const FuncDecl& func_node, TypeId func_type) {
+bool validateTemplateParamsUsed(const TypeResolution& types, TypeSystem& reg, Context& ctx, const FuncDecl& func_node, TypeId func_type) {
     if (!func_node.m_templateParams.has_value()) {
         return true;
     }
@@ -171,7 +328,8 @@ bool validateTemplateParamsUsed(TypeSystem& reg, Context& ctx, const FuncDecl& f
         if (!ok) {
             return;
         }
-        const TypeId param_id = reg.interner().getOrCreateTemplateParamType(binder.text());
+        // Единый путь: TypeId параметра с границей `T:Bound` (как в сигнатуре/scope).
+        const TypeId param_id = templateParamTypeId(types, reg, binder, INVALID_TYPE_ID, 0, 0);
         if (std::find(used_params.begin(), used_params.end(), param_id) != used_params.end()) {
             return;
         }
@@ -418,6 +576,24 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
         }
     }
     return true;
+}
+
+bool validateCoroutineReturn(AnalysisContext& actx, const FuncDecl& func_node, TypeId func_type) {
+    // Frame-тип проверяется по метке типа (`@[coroutine]`); протокол promise компилятору не известен.
+    if (!func_node.has_attr(actx.ctx().attrs(), attr::Coroutine)) {
+        return true;
+    }
+    const auto* signature = actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(func_type);
+    EXPECT(signature != nullptr && "validateCoroutineReturn: function type data must exist for a built signature");
+    const TypeId returnType = signature->returnType;
+    if (returnType != INVALID_TYPE_ID && actx.registry().isCoroutineFrameType(returnType)) {
+        return true;
+    }
+    actx.ctx().diag().report(Severity::Error, func_node.range(),
+                             "coroutine function '{}' must return a coroutine frame type (a type marked @[coroutine], e.g. "
+                             "AsyncTask<T>): the declared return type is emitted as the C++ coroutine return type",
+                             func_node.text());
+    return false;
 }
 
 } // namespace trust::semantic

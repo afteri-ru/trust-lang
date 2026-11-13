@@ -67,8 +67,8 @@ std::string SmtPrinter::buildSmt2Map(const RunServices& services, const SmtScrip
         if (r.isInvalid()) {
             return "<unknown>";
         }
-        const auto b = services.source().line_column(r.begin);
-        const auto e = services.source().line_column(r.end);
+        const auto b = services.source().lineColumn(r.begin);
+        const auto e = services.source().lineColumn(r.end);
         std::string file(services.source().filename(r.begin.fileIdx()));
         return file + ":" + std::to_string(b.line) + ":" + std::to_string(b.column) + "-" + std::to_string(e.line) + ":" + std::to_string(e.column);
     };

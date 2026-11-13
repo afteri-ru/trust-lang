@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-ast %s > %t.out && %FileCheck %s <%t.out
+
+# S/R-конфликт 1 (`type_class • LT`) разрешается shift'ом: `:Box<Int32>` в аннотации — ШАБЛОННЫЙ ТИП,
+# а не `:Box < Int32` (сравнение). Рядом `[ y < 2 ]` — обычное сравнение (LT не открывает шаблон).
+<T> Box ::= :Struct{ v:T := _; };
+p:Box<Int32> := _;
+y:Int32 := 1;
+[ y < 2 ] --> { };
+# CHECK: StructDecl 'Box' <T>
+# CHECK: VarDecl 'p'
+# CHECK-NEXT: type:     TypeName ':Box'
+# CHECK: IfStmt
+# CHECK-NEXT: cond:     CompareOp

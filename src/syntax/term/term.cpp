@@ -63,7 +63,8 @@ parser::token_type Term::tokenFromID(TermID id) {
 }
 
 TermPtr Term::CreateSymbol(char sym) {
-    return Create(symbolToID(sym), std::string(1, sym), {}, tokenFromID(symbolToID(sym)));
+    const TermID id = symbolToID(sym);
+    return Create(id, std::string(1, sym), {}, tokenFromID(id));
 }
 
 TermPtr Term::Clone() {
@@ -154,7 +155,7 @@ std::string Term::toString(bool nested, bool suppressType) {
         if (!result.empty()) {
             result += "=";
         }
-        ASSERT(this != m_left.get());
+        DEBUG_ASSERT(this != m_left.get());
         result += m_left->toString();
     }
 
@@ -181,7 +182,6 @@ std::string Term::toString(bool nested, bool suppressType) {
         return result;
 
     case TermID::ARGS:
-    case TermID::ITERATOR:
         result += std::string(getText());
         if (size()) {
             appendParenItems_(result);
@@ -207,10 +207,10 @@ std::string Term::toString(bool nested, bool suppressType) {
         }
         return result;
 
-    case TermID::INT_PLUS:
-    case TermID::INT_MINUS:
-    case TermID::INT_BREAK:
-    case TermID::INT_CONTINUE: {
+    case TermID::TRANSFER_PLUS:
+    case TermID::TRANSFER_MINUS:
+    case TermID::TRANSFER_BREAK:
+    case TermID::TRANSFER_CONTINUE: {
         // Роль (return/throw/break/continue) определяется по TermID, а не по тексту.
         // m_text единообразно хранит namespace (лексема-маркер заменена в exit).
         const char* op = jumpMarkerGlyph(m_id);
@@ -260,12 +260,11 @@ std::string Term::toString(bool nested, bool suppressType) {
         return result;
 
     case TermID::NONE:
-    case TermID::PARENT:
     case TermID::MODULE:
-    case TermID::TRUSTLANG:
     case TermID::NATIVE:
     case TermID::MACRO:
     case TermID::LOCAL:
+    case TermID::DOTNAME:
     case TermID::STATIC:
     case TermID::WITH:
     case TermID::NAME:
@@ -276,13 +275,13 @@ std::string Term::toString(bool nested, bool suppressType) {
         }
         while (!nested && temp->m_right) {
             if (this == temp->m_right.get()) {
-                ASSERT(this != temp->m_right.get());
+                DEBUG_ASSERT(this != temp->m_right.get());
             }
             if (temp->m_right->m_left) {
                 if (this == temp->m_right->m_left.get()) {
                     break;
                 }
-                ASSERT(this != temp->m_right->m_left.get());
+                DEBUG_ASSERT(this != temp->m_right->m_left.get());
             }
             result += temp->m_right->toString(true);
             temp = temp->m_right;
@@ -308,7 +307,7 @@ std::string Term::toString(bool nested, bool suppressType) {
         }
         return result;
 
-    case TermID::REFLECTION:
+    case TermID::SYSTEM_NAME:
         result = "`";
         result += std::string(getText());
         result += "`";
@@ -358,23 +357,10 @@ std::string Term::toString(bool nested, bool suppressType) {
         return result;
 
     case TermID::RANGE:
-        ASSERT(size() == 2 || size() == 3);
+        DEBUG_ASSERT(size() == 2 || size() == 3);
         result = at(0).second->toString() + ".." + at(1).second->toString();
         if (size() == 3) {
             result += ".." + at(2).second->toString();
-        }
-        return result;
-
-    case TermID::FUNCTION:
-        result += " " + std::string(getText()) + " ";
-        if (m_right && this != m_right.get()) {
-            result += m_right->toString(true);
-            if (!result.empty() && result[result.size() - 1] != ';') {
-                result += ";";
-            }
-            for (int i = 0; i < m_right->size(); i++) {
-                result += m_right->at(i).second->toString();
-            }
         }
         return result;
 
@@ -440,7 +426,7 @@ std::string Term::toString(bool nested, bool suppressType) {
     case TermID::WHILE:
         // Единая раскладка: m_left=cond, m_sequence=[body], m_right=else.
         result = "[" + result + "]" + std::string(getText());
-        ASSERT(!m_sequence.empty() && m_sequence[0]);
+        DEBUG_ASSERT(!m_sequence.empty() && m_sequence[0]);
         result += m_sequence[0]->toString() + ";";
         if (m_right) {
             result += ", [...]-->";
@@ -453,7 +439,7 @@ std::string Term::toString(bool nested, bool suppressType) {
 
     case TermID::DOWHILE:
         // Единая раскладка: m_left=cond, m_sequence=[body].
-        ASSERT(!m_sequence.empty() && m_sequence[0]);
+        DEBUG_ASSERT(!m_sequence.empty() && m_sequence[0]);
         result = m_sequence[0]->toString() + std::string(getText()) + "[";
         result += m_left->toString() + "];";
         return result;
@@ -479,7 +465,7 @@ std::string Term::toString(bool nested, bool suppressType) {
             } else {
                 result += " ";
             }
-            ASSERT(m_sequence[i]->m_right);
+            DEBUG_ASSERT(m_sequence[i]->m_right);
             result += "-->" + m_sequence[i]->m_right->toString() + ";";
         }
         if (m_right) {
@@ -601,8 +587,8 @@ std::string Term::toString(bool nested, bool suppressType) {
     case TermID::PIPE:
     case TermID::CARET:
     case TermID::TILDE:
-    case TermID::BANG:
-    case TermID::QUESTION:
+    case TermID::NOT:
+    case TermID::OPTIONAL:
     case TermID::AT:
     case TermID::DOLLAR:
     case TermID::LT:
@@ -616,10 +602,6 @@ std::string Term::toString(bool nested, bool suppressType) {
     case TermID::MACRO_TOSTR:
     case TermID::MACRO_CONTEXT:
         return std::string(getText());
-
-    case TermID::ESCAPE:
-        result = "@\\" + std::string(getText());
-        return result;
 
     case TermID::CLASS:
         result = std::string(getText());
@@ -639,43 +621,25 @@ std::string Term::toString(bool nested, bool suppressType) {
 void Term::AppendLeft(TermPtr item) {
     TermPtr next = shared_from_this();
     while (next->m_left) {
-        ASSERT(next != next->m_left);
+        DEBUG_ASSERT(next != next->m_left);
         next = next->m_left;
     }
-    ASSERT(next != item);
+    DEBUG_ASSERT(next != item);
     next->m_left = item;
 }
 
 void Term::AppendRight(TermPtr item) {
     TermPtr next = shared_from_this();
-    if (next == item) {
-    }
     while (next->m_right) {
-        ASSERT(next != next->m_right);
+        DEBUG_ASSERT(next != next->m_right);
         next = next->m_right;
     }
     next->m_right = item;
 }
 
-void Term::RightToBlock(SequenceType& vect, bool remove) {
-    TermPtr next = shared_from_this();
-    TermPtr prev;
-    vect.clear();
-    while (next) {
-        if (next->getTermID() != TermID::END) {
-            vect.push_back(next);
-        }
-        prev = next;
-        next = next->m_right;
-        if (remove) {
-            prev->m_right.reset();
-        }
-    }
-}
-
 TermPtr Term::AppendBlock(const TermPtr& item, TermID id, bool force) {
     if (force) {
-        ASSERT(isBlock() && m_sequence.empty() && m_id == id);
+        DEBUG_ASSERT(isBlock() && m_sequence.empty() && m_id == id);
         m_sequence.push_back(item);
         return shared_from_this();
     }
@@ -717,7 +681,7 @@ void Term::FinalizeAndTest(TermID id) {
         mutableText().clear();
         TermPtr cur = m_left;
         while (cur) {
-            ASSERT(this != cur.get());
+            DEBUG_ASSERT(this != cur.get());
             mutableText().insert(0, cur->getText());
             cur = cur->m_left;
         }
@@ -725,7 +689,7 @@ void Term::FinalizeAndTest(TermID id) {
         cur = m_left;
         m_left.reset();
         while (cur) {
-            ASSERT(this != cur.get());
+            DEBUG_ASSERT(this != cur.get());
             TermPtr prev = cur->m_left;
             cur->m_left.reset();
             cur = prev;

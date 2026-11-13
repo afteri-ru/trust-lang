@@ -263,16 +263,7 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
     // но НЕ через SymbolTable, чтобы имя функции не попало в собственный шаблонный скоуп.
     const bool generic = f.m_templateParams.has_value();
     if (generic) {
-        std::vector<std::pair<std::string, TypeId>> tparams;
-        tparams.reserve(f.m_templateParams->size());
-        for (const auto& p : *f.m_templateParams) {
-            if (!p) {
-                continue;
-            }
-            const std::string pname(requiredText(*p));
-            tparams.emplace_back(pname, m_actx.registry().interner().getOrCreateTemplateParamType(pname));
-        }
-        m_actx.types().pushTemplateParamScope(std::move(tparams));
+        m_actx.types().pushFuncTemplateParamScope(f);
     }
     m_decl.analyzeFuncDecl(f);
     // Alias-объявление (`f :- <цель>`, `ns:: :- <префикс>`, `\m :- <модуль>`): цель резолвит
@@ -288,6 +279,7 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
     m_trust.processTrustConditions(f.m_trust, f);
     analyzeChildren(self);
     m_decl.validateFuncDefaults(f);
+    m_decl.validateThreadAttrs(f);
     exitScope();
     if (generic) {
         m_actx.types().popTemplateParamScope();
@@ -336,7 +328,7 @@ void NameResolutionPass::analyzeTrustElemNode(AstNodePtr& self) {
     // НЕ выводится; не объявлена или тип выведен автоматически (kInferredFlag) - ошибка.
     // Сам узел-связка не анализируется (это связка, не ссылка).
     auto& te = *self->as<TrustElem>();
-    if (te.kind == Z3TermKind::Forall || te.kind == Z3TermKind::Exists) {
+    if (te.kind == ContractTermKind::Forall || te.kind == ContractTermKind::Exists) {
         if (!te.m_args.empty() && te.m_args[0]) {
             const std::string bname(requiredText(*te.m_args[0]));
             const Symbol* declared = resolveSimple(nullptr, bname);
@@ -382,11 +374,31 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
     // расширяет выводимый (inferred) тип целевой переменной по истории присвоений.
     m_typer.typeExpr(self.get());
 
+    // Операнд комбинатора обязан быть ожидаемым frame-типом (AsyncTask<T>): генераторы — frame без
+    // `operator co_await`, а `Awaitable`-объекты — awaitable без frame (C++ ждёт `Task<T>`).
+    if (self->kind() == ParserToken::Kind::WhenAll || self->kind() == ParserToken::Kind::WhenAny) {
+        const auto& when = static_cast<Sequence&>(*self);
+        const char* what = self->kind() == ParserToken::Kind::WhenAll ? "when_all" : "when_any";
+        for (const auto& arg : when.m_body) {
+            if (!arg) {
+                continue;
+            }
+            const TypeId operand = m_actx.facts().exprType(*arg);
+            if (operand == INVALID_TYPE_ID) {
+                continue; // ошибка операнда уже диагностирована
+            }
+            if (!m_actx.registry().isCoroutineFrameType(operand) || !m_actx.registry().isAwaitableType(operand)) {
+                m_actx.ctx().diag().report(Severity::Error, arg->range(), "operand of '{}' must be an awaitable coroutine frame type (AsyncTask<T>), got '{}'",
+                                           what, m_actx.ctx().readTypes().printer().typeNameOf(operand));
+            }
+        }
+    }
+
     // Оператор сравнения типов, статическая проверка которого не удалась (семантика уже
     // сообщила причину): заменяем узел на универсальную ErrorExpr-заглушку, чтобы кодоген и
     // последующие проходы НЕ дублировали диагностику и ничего не эмитили.
     if (self && self->kind() == ParserToken::Kind::CompareOp) {
-        if (Binary* b = self->as<Binary>(); b != nullptr && isTypeCheckOp(b->m_op) && !b->m_typeCheckConst.has_value()) {
+        if (Binary* b = self->as<Binary>(); b != nullptr && isTypeCheckOp(b->m_op) && !b->m_typeCheck.isClassified()) {
             self = std::make_shared<ErrorExpr>(std::move(self));
         }
     }
@@ -397,7 +409,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
     // C++ type 'Any'". Тип источника - Void/None либо не выводится (INVALID).
     if (self->kind() == ParserToken::Kind::VarDecl) {
         VarDecl& vd = static_cast<VarDecl&>(*self);
-        if (vd.m_lastResultTemp && vd.m_initializer) {
+        if (vd.m_lastResultTemp && vd.m_initializer && !isNoneMarker(vd.m_initializer.get()) && vd.initKind() != VarInitKind::DeferredInit) {
             const TypeId src = m_actx.facts().exprType(*vd.m_initializer);
             const TypeId voidId = m_actx.ctx().readTypes().getType(type::Void);
             if (src == INVALID_TYPE_ID || (voidId != INVALID_TYPE_ID && src == voidId)) {
@@ -423,7 +435,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
                 tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();
             }
             if (const auto ro = m_actx.ctx().attrs().lookup(attr::ReadOnly); ro.has_value()) {
-                tmp->add_attr(*ro); // const-временная (как '^' на имени)
+                tmp->addAttr(*ro); // const-временная (как '^' на имени)
             }
             match.m_tempDecl = tmp;
             match.m_value = std::make_shared<IdentName>(tmpName);
@@ -431,6 +443,10 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
         // Атрибут @[matcher("fn")]: переопределение функции сравнения (по значению). Проверяем
         // имя функции-предиката и совместимость оператора match (не type-match).
         analyzeMatchMatcher(match);
+        // Применимость '==' для value-шаблонов (без matcher/type-match) — до кодогена.
+        analyzeMatchPatterns(match);
+        // Type-ветви (`~`/`~~`/`~~~`): статическая свёртка через единый проектор требований.
+        analyzeMatchTypeBranches(match);
     }
 
     // ReturnStmt: hoist возвращаемого значения в const-временную `__trust_res_N` (для пост-условий:
@@ -452,7 +468,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
                     tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();
                 }
                 if (const auto ro = m_actx.ctx().attrs().lookup(attr::ReadOnly); ro.has_value()) {
-                    tmp->add_attr(*ro); // const-временная (как '^' на имени)
+                    tmp->addAttr(*ro); // const-временная (как '^' на имени)
                 }
                 js.m_tempDecl = tmp;
                 js.m_value = std::make_shared<IdentName>(tmpName);

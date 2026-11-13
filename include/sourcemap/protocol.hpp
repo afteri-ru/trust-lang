@@ -35,10 +35,10 @@ inline ProtocolRange mapperRangeToProtocol(const SourceMapWriter& src, MapperRan
     if (range.begin.isInvalid()) {
         return out; // (0,0)-(0,0)
     }
-    const auto b = src.line_column(range.begin);
+    const auto b = src.lineColumn(range.begin);
     out.start = {static_cast<int>(b.line) - 1, static_cast<int>(b.column) - 1};
     if (!range.end.isInvalid() && range.begin.fileIdx() == range.end.fileIdx()) {
-        const auto e = src.line_column(range.end);
+        const auto e = src.lineColumn(range.end);
         out.end = {static_cast<int>(e.line) - 1, static_cast<int>(e.column) - 1};
     } else {
         out.end = out.start;

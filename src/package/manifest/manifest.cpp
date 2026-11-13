@@ -6,7 +6,6 @@
 #include <exception>
 #include <fstream>
 #include <iterator>
-#include <limits>
 #include <sstream>
 
 namespace trust {
@@ -32,16 +31,29 @@ std::string_view PackageManifest::moduleRoot() const {
     return ".";
 }
 
-std::optional<std::uint32_t> PackageManifest::runtimeAbiVersion() const {
+std::vector<std::string> PackageManifest::dependencies() const {
+    std::vector<std::string> out;
+    const toml::array* list = data["dependencies"].as_array();
+    if (list == nullptr) {
+        return out;
+    }
+    for (const toml::node& node : *list) {
+        if (const auto name = node.value<std::string>()) {
+            out.push_back(*name);
+        }
+    }
+    return out;
+}
+
+std::string_view PackageManifest::toolchain() const {
     const toml::table* build = data["build"].as_table();
     if (build == nullptr) {
-        return std::nullopt;
+        return {};
     }
-    const auto v = (*build)["runtime-abi"].value<std::int64_t>();
-    if (!v || *v < 0 || *v > std::numeric_limits<std::uint32_t>::max()) {
-        return std::nullopt;
+    if (const auto v = (*build)["toolchain"].value<std::string_view>()) {
+        return *v;
     }
-    return static_cast<std::uint32_t>(*v);
+    return {};
 }
 
 std::vector<PackageLayer> PackageManifest::layers() const {
@@ -407,6 +419,28 @@ bool isValidVersion(std::string_view v) {
     return parts == 3;
 }
 
+bool validateDependencies(const toml::table& table, std::string& out_error) {
+    const toml::node* node = table.get("dependencies");
+    if (node == nullptr) {
+        return true;
+    }
+    const toml::array* list = node->as_array();
+    if (list == nullptr) {
+        out_error = "'dependencies' must be an array of package names";
+        return false;
+    }
+    std::size_t index = 0;
+    for (const toml::node& item : *list) {
+        const auto name = item.value<std::string>();
+        if (!name || !isValidPackageName(*name)) {
+            out_error = "dependencies[" + std::to_string(index) + "] must be a valid package name";
+            return false;
+        }
+        ++index;
+    }
+    return true;
+}
+
 bool parseManifest(std::string_view text, PackageManifest& out, std::string& out_error, ManifestVersion version_policy) {
     toml::table table;
     try {
@@ -451,6 +485,9 @@ bool parseManifest(std::string_view text, PackageManifest& out, std::string& out
         return false;
     }
     if (!validateHeaderLinks(table, out_error)) {
+        return false;
+    }
+    if (!validateDependencies(table, out_error)) {
         return false;
     }
 

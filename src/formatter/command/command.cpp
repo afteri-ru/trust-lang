@@ -1,5 +1,6 @@
 #include "formatter/command.hpp"
 
+#include "driver/project_config.hpp"
 #include "formatter/format.hpp"
 #include "session/context.hpp"
 #include "syntax/parser.h"
@@ -29,27 +30,27 @@ int runFormatCommand(Context& ctx, const PipelineOpts& opts, const std::vector<s
     std::string sourceText(data->data(), data->size());
 
     // Резолвим конфиг .trust-format (если задан) + CLI-переопределения.
-    trust::formatter::FormatConfig cfg;
+    trust::config::FormatConfig cfg;
     cfg.ok = true;
     std::string cfgPath;
     if (!opts.format_config.empty()) {
         cfgPath = opts.format_config;
     } else if (!opts.format_no_config) {
-        cfgPath = trust::formatter::findConfig(std::filesystem::path(opts.input_file).parent_path().string());
+        cfgPath = trust::config::findConfig(std::filesystem::path(opts.input_file).parent_path().string());
     }
     if (!cfgPath.empty()) {
-        cfg = trust::formatter::loadConfig(cfgPath);
+        cfg = trust::config::loadConfig(cfgPath);
         if (!cfg.ok) {
             trust::errs() << "error: " << cfg.error << "\n";
             return 1;
         }
     }
-    trust::formatter::FormatOptions fopts = cfg.opts;
+    trust::config::FormatOptions fopts = cfg.opts;
     // Эффективные keywords (дефолт dsl + приоритет CLI > .trust-format) для форматирования.
     fopts.keywords = keywords;
     // CLI --keyword-sigil (валидирован в parseArgs) переопределяет .trust-format.
-    trust::formatter::KeywordSigil ksig;
-    if (!opts.keyword_sigil.empty() && trust::formatter::keywordSigilFromString(opts.keyword_sigil, ksig)) {
+    trust::config::KeywordSigil ksig;
+    if (!opts.keyword_sigil.empty() && trust::config::keywordSigilFromString(opts.keyword_sigil, ksig)) {
         fopts.keyword_sigil = ksig;
     }
 

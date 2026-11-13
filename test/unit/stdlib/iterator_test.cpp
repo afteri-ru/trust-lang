@@ -78,15 +78,15 @@ TEST(IteratorTest, DecrementForwardOnlyThrows) {
     // через forward-итератор-подобный тип нельзя; проверяем на std::forward_list.
     std::forward_list<int> values{1, 2};
     Iterator<int> it{values.begin(), values.end()};
-    EXPECT_THROW(--it, std::logic_error);
+    EXPECT_THROW(--it, trust::OutcomeMinus);
 }
 
 TEST(IteratorTest, EmptyIteratorThrows) {
     Iterator<int> it;
     EXPECT_FALSE(it.hasNext());
-    EXPECT_THROW(*it, std::out_of_range);
-    EXPECT_THROW(++it, std::out_of_range);
-    EXPECT_THROW(--it, std::out_of_range);
+    EXPECT_THROW(*it, trust::OutcomeMinus);
+    EXPECT_THROW(++it, trust::OutcomeMinus);
+    EXPECT_THROW(--it, trust::OutcomeMinus);
 }
 
 TEST(IteratorTest, ExhaustedThrows) {
@@ -95,8 +95,8 @@ TEST(IteratorTest, ExhaustedThrows) {
     EXPECT_EQ(*it, 1);
     ++it;
     EXPECT_FALSE(it.hasNext());
-    EXPECT_THROW(*it, std::out_of_range);
-    EXPECT_THROW(++it, std::out_of_range);
+    EXPECT_THROW(*it, trust::OutcomeMinus);
+    EXPECT_THROW(++it, trust::OutcomeMinus);
 }
 
 TEST(IteratorTest, MapValues) {

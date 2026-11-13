@@ -5,13 +5,16 @@
 // the project's build compiler (clang++-22 over libstdc++ 14) does. Keeping to <coroutine>
 // makes the header usable by both.
 // Design:
-//   - `Generator<T>` is a single-pass lazy sequence produced by `co_yield` (coroutines) for
-//     lazy iteration over long/streaming sequences (e.g. Range).
+//   - `SyncGenerator<T>` is a single-pass lazy sequence produced by `co_yield` (coroutines) for
+//     lazy iteration over long/streaming sequences (e.g. Range). Consumed synchronously via an
+//     input iterator; the producer resumes inline on `++`.
 //   - Move-only (single-pass): copying would alias the coroutine frame.
-//   - `lazyRange(range)` produces a lazy Generator over any input range.
+//   - `lazyRange(range)` produces a lazy SyncGenerator over any input range.
 //   - Exceptions thrown inside the coroutine are re-thrown to the consumer on iteration.
 
 #pragma once
+
+#include "../outcomes.hpp"
 
 #include <coroutine>
 #include <cstddef>
@@ -27,15 +30,15 @@
 
 namespace trust {
 
-/// Lazy single-pass sequence of `T` produced by a coroutine (`co_yield`).
+/// Synchronous lazy single-pass sequence of `T` produced by `co_yield` (resumed inline on `++`).
 template <typename T>
-class Generator {
+class SyncGenerator {
   public:
     struct promise_type {
         T* m_value = nullptr;
         std::exception_ptr m_error;
 
-        Generator get_return_object() noexcept { return Generator(std::coroutine_handle<promise_type>::from_promise(*this)); }
+        SyncGenerator get_return_object() noexcept { return SyncGenerator(std::coroutine_handle<promise_type>::from_promise(*this)); }
         std::suspend_always initial_suspend() noexcept { return {}; }
         std::suspend_always final_suspend() noexcept { return {}; }
         std::suspend_always yield_value(T& value) noexcept {
@@ -52,16 +55,16 @@ class Generator {
 
     using HandleType = std::coroutine_handle<promise_type>;
 
-    Generator() noexcept = default;
+    SyncGenerator() noexcept = default;
 
-    explicit Generator(HandleType handle) noexcept
+    explicit SyncGenerator(HandleType handle) noexcept
     : m_handle(handle) {}
 
-    Generator(Generator&& other) noexcept
+    SyncGenerator(SyncGenerator&& other) noexcept
     : m_handle(std::exchange(other.m_handle, {}))
     , m_started(std::exchange(other.m_started, false)) {}
 
-    Generator& operator=(Generator&& other) noexcept {
+    SyncGenerator& operator=(SyncGenerator&& other) noexcept {
         if (this != &other) {
             if (m_handle) {
                 m_handle.destroy();
@@ -72,10 +75,10 @@ class Generator {
         return *this;
     }
 
-    Generator(const Generator&) = delete;
-    Generator& operator=(const Generator&) = delete;
+    SyncGenerator(const SyncGenerator&) = delete;
+    SyncGenerator& operator=(const SyncGenerator&) = delete;
 
-    ~Generator() {
+    ~SyncGenerator() {
         if (m_handle) {
             m_handle.destroy();
         }
@@ -95,14 +98,14 @@ class Generator {
 
         [[nodiscard]] const T& operator*() const {
             if (!m_handle || m_handle.done() || m_handle.promise().m_value == nullptr) {
-                throw std::logic_error("trust::Generator: no value to dereference");
+                throw trust::OutcomeMinus("trust::SyncGenerator: no value to dereference");
             }
             return *m_handle.promise().m_value;
         }
 
         iterator& operator++() {
             if (!m_handle || m_handle.done()) {
-                throw std::logic_error("trust::Generator: increment past the end");
+                throw trust::OutcomeMinus("trust::SyncGenerator: increment past the end");
             }
             m_handle.resume();
             rethrowIfFailed();
@@ -126,7 +129,7 @@ class Generator {
 
     [[nodiscard]] iterator begin() {
         if (m_started) {
-            throw std::logic_error("trust::Generator: begin() may be called only once");
+            throw trust::OutcomeMinus("trust::SyncGenerator: begin() may be called only once");
         }
         m_started = true;
         if (!m_handle) {
@@ -261,7 +264,7 @@ class AsyncGenerator {
             co_return std::nullopt;
         }
         if (promise.m_value == nullptr) {
-            throw std::logic_error("trust::AsyncGenerator: producer resumed without a value");
+            throw trust::OutcomeMinus("trust::AsyncGenerator: producer resumed without a value");
         }
         co_return std::optional<T>(*promise.m_value);
     }
@@ -275,7 +278,7 @@ class AsyncGenerator {
         std::coroutine_handle<> await_suspend(std::coroutine_handle<> consumer) {
             promise_type& promise = m_handle.promise();
             if (promise.m_consumer) {
-                throw std::logic_error("trust::AsyncGenerator: concurrent next() is not supported");
+                throw trust::OutcomeMinus("trust::AsyncGenerator: concurrent next() is not supported");
             }
             promise.m_consumer = consumer;
             return m_handle;
@@ -287,9 +290,9 @@ class AsyncGenerator {
     HandleType m_handle{};
 };
 
-/// Ленивый Generator над любым входным диапазоном (элементы копируются в значение T).
+/// Ленивый SyncGenerator над любым входным диапазоном (элементы копируются в значение T).
 template <std::ranges::input_range R>
-Generator<std::ranges::range_value_t<R>> lazyRange(R& range) {
+SyncGenerator<std::ranges::range_value_t<R>> lazyRange(R& range) {
     for (auto&& item : range) {
         co_yield std::ranges::range_value_t<R>(item);
     }

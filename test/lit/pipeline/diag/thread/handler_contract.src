@@ -1,0 +1,19 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обработчик ошибки тела (guarded-задача) — параметр `@[thread]`, проверяется КАК ТЕЛО ПОТОКА
+# (результат Void, параметры — value/shared/weak, эффекты); «0 аргументов» — C++ `static_assert`.
+\std();
+
+@[thread]
+body(): Void := { };
+
+# Обработчик с НЕ-Void результатом: выводится как `H`, проверяется как тело потока -> ошибка.
+onError(): Int32 := { @return 1; };
+
+@main():Int32 := {
+    t : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError));
+    @return 0;
+};
+
+# CHECK: error: referenced thread body function must return Void
+

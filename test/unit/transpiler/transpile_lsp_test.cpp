@@ -14,25 +14,25 @@ TEST(TranspileLspTest, StringVarDecl) {
     transpileForTest(types, ctx, "msg := \"hello world\";\n", &cppIdx);
 
     // Check C++ output contains the variable declaration
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("std::string msg = \"hello world\";"), std::string::npos);
 
     // Check source map exists
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_GE(mappings.size(), 1);
 
     // Roundtrip: trust → cpp
-    auto roundtrip = reader->mappedOutRange(mappings[0].from.begin);
+    auto roundtrip = reader->mappingAt(mappings[0].from.begin);
     ASSERT_TRUE(roundtrip.has_value());
-    EXPECT_EQ(roundtrip->begin, mappings[0].to.begin);
+    EXPECT_EQ(roundtrip->range.begin, mappings[0].to.begin);
 
     // Roundtrip: cpp → trust
-    auto roundtripBack = reader->mappedTrustRange(mappings[0].to.begin);
+    auto roundtripBack = reader->mappingAt(mappings[0].to.begin);
     ASSERT_TRUE(roundtripBack.has_value());
-    EXPECT_EQ(roundtripBack->begin, mappings[0].from.begin);
+    EXPECT_EQ(roundtripBack->range.begin, mappings[0].from.begin);
 
     // Генерация .cppt + .src_map в _build/test_data/StringVarDecl/
     saveAndCheckDisk(ctx, cppIdx, "StringVarDecl");
@@ -51,7 +51,7 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
     transpileForTest(types, ctx, "msg := \"hello world\";\n{% printf(\"msg: %s\\n\", $msg); %}\n", &cppIdx);
 
     // Check C++ output contains variable declaration and printf
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("std::string msg = \"hello world\";"), std::string::npos);
     EXPECT_NE(cpp.find("printf(\"msg: %s\\n\", msg);"), std::string::npos);
 
@@ -62,7 +62,7 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_GE(mappings.size(), 2);
 }
 
@@ -78,7 +78,7 @@ TEST(TranspileLspTest, EmbedExpandsPredefMacro) {
     MapperFile cppIdx;
     // Вставка на строке 2: @__LINE__ внутри {% %} раскрывается в 2.
     transpileForTest(types, ctx, "x := 5;\n{% printf(\"%d\", @__LINE__); %}\n", &cppIdx);
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("printf(\"%d\", 2);"), std::string::npos) << cpp;
     // Значение-макрос ушёл: в выводе не должно быть мангл-имени __LINE__.
     EXPECT_EQ(cpp.find("__LINE__"), std::string::npos) << cpp;
@@ -96,8 +96,8 @@ TEST(TranspileLspTest, TypeAlias) {
     MapperFile cppIdx;
     transpileForTest(types, ctx, "MyInt ::= :Int32;\n", &cppIdx);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
-    EXPECT_NE(cpp.find("using MyInt = int32_t;"), std::string::npos);
+    std::string cpp(ctx.source().outputBody(cppIdx));
+    EXPECT_NE(cpp.find("using MyInt = trust::Nominal<struct MyInt_tag, int32_t>;"), std::string::npos);
 
     // Генерация .cppt + .src_map в _build/test_data/TypeAlias/
     saveAndCheckDisk(ctx, cppIdx, "TypeAlias");
@@ -105,7 +105,7 @@ TEST(TranspileLspTest, TypeAlias) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_GE(mappings.size(), 1);
 }
 
@@ -121,7 +121,7 @@ TEST(TranspileLspTest, MultipleStatements) {
     MapperFile cppIdx;
     transpileForTest(types, ctx, "a := \"hello\";\nb := \"world\";\n", &cppIdx);
 
-    std::string cpp(ctx.source().output_body(cppIdx));
+    std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("std::string a = \"hello\";"), std::string::npos);
     EXPECT_NE(cpp.find("std::string b = \"world\";"), std::string::npos);
 
@@ -131,7 +131,7 @@ TEST(TranspileLspTest, MultipleStatements) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_GE(mappings.size(), 2);
 }
 
@@ -150,20 +150,20 @@ TEST(TranspileLspTest, RoundtripFull) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_GE(mappings.size(), 2);
 
     // For each mapping, verify roundtrip trust → cpp → trust
     for (const auto& m : mappings) {
         // trust → cpp
-        auto toCpp = reader->mappedOutRange(m.from.begin);
+        auto toCpp = reader->mappingAt(m.from.begin);
         ASSERT_TRUE(toCpp.has_value());
-        EXPECT_EQ(toCpp->begin, m.to.begin);
+        EXPECT_EQ(toCpp->range.begin, m.to.begin);
 
         // cpp → trust
-        auto toTrust = reader->mappedTrustRange(m.to.begin);
+        auto toTrust = reader->mappingAt(m.to.begin);
         ASSERT_TRUE(toTrust.has_value());
-        EXPECT_EQ(toTrust->begin, m.from.begin);
+        EXPECT_EQ(toTrust->range.begin, m.from.begin);
     }
 
     // Генерация .cppt + .src_map в _build/test_data/RoundtripFull/
@@ -185,7 +185,7 @@ TEST(TranspileLspTest, SkipComments) {
     auto* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
     ReaderFile rTrustIdx = reader->findFileIdx("@input");
-    auto mappings = reader->trustFileMappings(rTrustIdx);
+    auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_EQ(mappings.size(), 1);
 
     // Генерация .cppt + .src_map в _build/test_data/SkipComments/
@@ -214,23 +214,22 @@ TEST(TranspileLspTest, VarDeclTrustRangesAreOneBasedAndPointToName) {
 
     // Statement-маппинги для `:=` начинаются с offset 1 (начало имени/строки),
     // а не с оператора (0-based раньше указывал на ` :`).
-    auto mappings = reader->trustFileMappings(rTrust);
+    auto mappings = reader->mappingsFrom(rTrust);
     ASSERT_GE(mappings.size(), 2u);
     EXPECT_EQ(mappings[0].from.begin.offset(), 1u);                   // начало `msg := ...`
-    EXPECT_EQ(reader->getText(mappings[0].from).substr(0, 3), "msg"); // текст начинается с имени
+    EXPECT_EQ(reader->textOf(mappings[0].from).substr(0, 3), "msg"); // текст начинается с имени
 
     // name-маппинг для `msg`: диапазон ровно на имени (1-based [1,4) = "msg").
     const SourceMapReader::NameMap* msgMap = nullptr;
-    for (const auto& nm : reader->nameMappings()) {
-        if (nm.fromName == "msg") {
+    reader->forEachNameMapping([&](const SourceMapReader::NameMap& nm) {
+        if (msgMap == nullptr && nm.fromName == "msg") {
             msgMap = &nm;
-            break;
         }
-    }
+    });
     ASSERT_NE(msgMap, nullptr);
     EXPECT_EQ(msgMap->rangeMap.from.begin.offset(), 1u);
     EXPECT_EQ(msgMap->rangeMap.from.end.offset(), 4u);
-    EXPECT_EQ(reader->getText(msgMap->rangeMap.from), "msg");
+    EXPECT_EQ(reader->textOf(msgMap->rangeMap.from), "msg");
 }
 
 // ============================================================================
@@ -271,7 +270,7 @@ TEST(TranspileLspTest, MacroThenTranspileAndSave) {
     ReaderFile rUser = ReaderFile::make_input(userIdx);
 
     // Сгенерированный C++: макрос fortytwo раскрыт в 42.
-    std::string cppOut(ctx.source().output_body(cppIdx));
+    std::string cppOut(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cppOut.find("int8_t y = 42;"), std::string::npos) << cppOut;
 
     // addMacroMapping: позиция вызова `fortytwo` → есть маппинг на определение.
@@ -285,12 +284,11 @@ TEST(TranspileLspTest, MacroThenTranspileAndSave) {
     // Узел VarDecl после макро-раскрытия лежит в другом input-файле, поэтому
     // ищем сам маппинг по имени и запрашиваем по его собственному диапазону.
     const SourceMapReader::NameMap* yMap = nullptr;
-    for (const auto& nm : reader->nameMappings()) {
-        if (nm.fromName == "y") {
+    reader->forEachNameMapping([&](const SourceMapReader::NameMap& nm) {
+        if (yMap == nullptr && nm.fromName == "y") {
             yMap = &nm;
-            break;
         }
-    }
+    });
     ASSERT_NE(yMap, nullptr);
     auto cppName = reader->outNameOf(yMap->rangeMap.from.begin, "y");
     ASSERT_TRUE(cppName.has_value());
@@ -311,7 +309,7 @@ TEST(TranspileLspTest, MacroThenTranspileAndSave) {
     // Макро-маппинг сохраняется в .src_map на диске; раскрытие макроса регистрирует
     // несколько одноимённых источников "input", поэтому ищем по всем input-файлам.
     bool macroOnDisk = false;
-    for (uint32_t i = 0; i < diskReader->input_count() && !macroOnDisk; ++i) {
+    for (uint32_t i = 0; i < diskReader->inputCount() && !macroOnDisk; ++i) {
         auto md = diskReader->macroDefinitionAt(diskReader->makeLoc(ReaderFile::make_input(i), off1(callIdx)));
         if (md.has_value()) {
             macroOnDisk = true;

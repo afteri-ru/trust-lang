@@ -128,6 +128,21 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
                 }
             } else if constexpr (std::is_same_v<D, TemplateParamTypeData>) {
                 // Идентификатор параметра: type-полей нет (имя - не тип).
+            } else if constexpr (std::is_same_v<D, TypeSetTypeData>) {
+                for (const auto& branch : d.branches) {
+                    if (branch.root != INVALID_TYPE_ID) {
+                        fn(branch.root);
+                    }
+                    for (const TypeId excluded : branch.excluded) {
+                        if (excluded != INVALID_TYPE_ID) {
+                            fn(excluded);
+                        }
+                    }
+                }
+            } else if constexpr (std::is_same_v<D, RequirementTypeData>) {
+                // Требование к членам: типы членов живут в ТЕГЕ идентичности (как
+                // `TemplateParamTag::bound`), а не в children — образец не подставляется
+                // generic-контекстом, поэтому обхода детей нет.
             } else {
                 static_assert(detail::kUnhandledTypeData<D>, "forEachTypeChild: unhandled TypeData variant - add its type fields");
             }

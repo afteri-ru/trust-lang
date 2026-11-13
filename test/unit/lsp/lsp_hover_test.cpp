@@ -105,7 +105,7 @@ TEST_F(TrustLspTest, HandleHover_CppReverseLinkForCompoundAssignment) {
 // the `fact` declaration in the trust source, and the base code block
 // must show that same declaration (regression: with prepended runtime
 // includes the reverse statement lookup used body-aligned offsets, so
-// findRangeMap returned a neighbouring statement).
+// mappingAt returned a neighbouring statement).
 // ═══════════════════════════════════════════════════════════════
 TEST_F(TrustLspTest, HandleHover_CppReverseLinkForRationalExample) {
     // Представительный вариант examples/rational.src (без гигантского @assert-литерала,
@@ -331,7 +331,7 @@ TEST_F(TrustLspTest, HandleHover_CppReverseLinkForRationalExample) {
 
 // Документирующий комментарий объявления выводится в ховер (в начало Markdown-содержимого).
 TEST_F(TrustLspTest, HandleHover_ShowsDocumentation) {
-    std::ofstream(testSrcFile) << "/// документ для msg\nmsg := \"hello world\";\n";
+    std::ofstream(testSrcFile) << "## документ для msg\nmsg := \"hello world\";\n";
     openTrustFile();
 
     std::string fileUri = "file://" + testSrcFile;
@@ -346,7 +346,7 @@ TEST_F(TrustLspTest, HandleHover_ShowsDocumentation) {
     ASSERT_TRUE(resp.contains("result") && resp["result"].contains("contents")) << resp.dump();
     auto contents = resp["result"]["contents"];
     ASSERT_TRUE(contents.is_array() && !contents.empty()) << resp.dump();
-    // Документация (`/// документ для msg`) выводится первым элементом ховера.
+    // Документация (`## документ для msg`) выводится первым элементом ховера.
     EXPECT_TRUE(contents[0].is_string());
     const std::string first = contents[0].get<std::string>();
     EXPECT_NE(first.find("документ для msg"), std::string::npos) << "hover[0]='" << first << "'";
@@ -355,7 +355,7 @@ TEST_F(TrustLspTest, HandleHover_ShowsDocumentation) {
 // S2: документация РЕЭКСПОРТИРОВАННОГО фасадом имени. Символ принадлежит владельцу (`\lib`),
 // но видим на сайте импорта фасада — hover обязан показать его док.
 TEST_F(TrustLspTest, HandleHover_FacadeReExportShowsDocumentation) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n/// док владельца\nreexported():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## док владельца\nreexported():Int32 := { @return 1; };\n";
     std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(reexported);\n};\n";
     std::ofstream(testSrcFile) << "\\facade(reexported);\nx := reexported();\n";
     openTrustFile();
@@ -429,7 +429,7 @@ TEST_F(TrustLspTest, HandleHover_ShowsPragmaMacroDoc) {
 // S6: hover по ССЫЛКЕ показывает документ РАЗРЕШЁННОГО объявления (проекция семантики),
 // включая чужой модуль.
 TEST_F(TrustLspTest, HandleHover_ReferenceShowsResolvedDocumentation) {
-    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n/// doc imported\nlf():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/lib.src") << "\\lib;\n## doc imported\nlf():Int32 := { @return 1; };\n";
     std::ofstream(testSrcFile) << "\\lib(lf);\ny := \\lib::lf();\n";
     openTrustFile();
 

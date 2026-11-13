@@ -4,6 +4,7 @@
 #pragma once
 
 #include "types/func/fn_identity.hpp"
+#include "types/group.hpp"
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/method_table.hpp"
 #include "types/registry/type_code_cache.hpp"
@@ -38,6 +39,9 @@ class TypeReadModel {
     [[nodiscard]] FunctionIdentity identity() const noexcept { return FunctionIdentity(m_store, m_printer, m_codes); }
 
     [[nodiscard]] const TypeStore& store() const noexcept { return m_store; }
+    /// Каноническая (после снятия алиасов) группа типа — единственный именованный путь:
+    /// потребители не собирают `typeGroupOf(store().desugaredTypeId(...))` вручную (R2).
+    [[nodiscard]] Group groupOf(TypeId id) const noexcept { return typeGroupOf(m_store.desugaredTypeId(id)); }
     [[nodiscard]] const TypeNameIndex& names() const noexcept { return m_names; }
     [[nodiscard]] const TypePrinter& printer() const noexcept { return m_printer; }
     [[nodiscard]] const BuiltinRegistry& builtins() const noexcept { return m_builtins; }

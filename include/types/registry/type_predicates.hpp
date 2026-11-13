@@ -5,6 +5,13 @@
 
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
+#include "types/type_subtype.hpp"
+#include "types/registry/structural_interner.hpp"
+#include "types/type/data_kind.hpp"
+
+#include <algorithm>
+#include <optional>
+#include <vector>
 
 namespace trust {
 
@@ -12,27 +19,27 @@ namespace trust {
 // Group::kAny (std::any). Единый источник проверки «any-операнд» для семантики
 // выражений и кодогенерации (std::any_cast). INVALID_TYPE_ID → false.
 inline bool isAnyType(TypeId id, const TypeReadModel& reg) noexcept {
-    return id != INVALID_TYPE_ID && typeGroupOf(reg.store().desugaredTypeId(id)) == Group::kAny;
+    return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kAny;
 }
 
 // Auto — НЕ пользовательский тип; в кодоген не попадает (инвариант). Для совместимости/overload
 // ведёт себя как «неизвестно» (принимает и принимается всё, низший ранг kAnyLike).
 inline bool isAutoType(TypeId id, const TypeReadModel& reg) noexcept {
-    return id != INVALID_TYPE_ID && typeGroupOf(reg.store().desugaredTypeId(id)) == Group::kAuto;
+    return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kAuto;
 }
 
 // Истина, если TypeId после канонизации относится к Group::kEnums (типобезопасное
 // перечисление, EnumTypeData). Единый источник для семантики (резолв Color.RED / Color[k],
 // типизация CompareOp) и кодогенерации (эмиссия enum-структуры и операторов). INVALID → false.
 inline bool isEnumType(TypeId id, const TypeReadModel& reg) noexcept {
-    return id != INVALID_TYPE_ID && typeGroupOf(reg.store().desugaredTypeId(id)) == Group::kEnums;
+    return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kEnums;
 }
 
 // Истина, если TypeId после канонизации относится к Group::kVariants (гетерогенный вариант,
 // VariantTypeData; каждый член своего типа). Единый источник для семантики (резолв Value.RED →
 // тип члена) и кодогенерации (эмиссия std::variant<...>). INVALID → false.
 inline bool isVariantType(TypeId id, const TypeReadModel& reg) noexcept {
-    return id != INVALID_TYPE_ID && typeGroupOf(reg.store().desugaredTypeId(id)) == Group::kVariants;
+    return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kVariants;
 }
 
 // Истина, если TypeId - структурный Array-тип с НЕСКОЛЬКИМИ размерностями (`:Bool[3,4]`) ИЛИ
@@ -45,6 +52,12 @@ inline bool isMultiDimArray(TypeId id, const TypeReadModel& reg) noexcept {
     const auto& dims = reg.store().arrayDimensions(id);
     const TypeId elem = reg.store().arrayElementType(id);
     return dims.size() > 1 || (elem != INVALID_TYPE_ID && reg.store().isArrayType(elem));
+}
+
+// Истина, если TypeId после канонизации — набор типов (Group::kTypeSets). Единый источник проверки
+// «набор-значение/граница» для семантики и кодогенерации. INVALID → false.
+inline bool isTypeSetType(TypeId id, const TypeReadModel& reg) noexcept {
+    return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kTypeSets;
 }
 
 } // namespace trust

@@ -30,7 +30,7 @@ class IdentName : public WithText<AstNodeAttr> {
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_IdentName)
     IdentName()
     : WithText<AstNodeAttr>() {
-        m_kind = ParserToken::Kind::Ident;
+        setKind(ParserToken::Kind::Ident);
     }
 
     explicit IdentName(std::string name, AttrPool* pool = nullptr);
@@ -40,7 +40,6 @@ class IdentName : public WithText<AstNodeAttr> {
     IdentName(TermPtr term, AttrPool* pool = nullptr);
     /// Uniform term-constructor for the generated factory (kind всегда Ident).
     /// Дети не строятся (Ident→CallExpr решается в override visit_NAME).
-    /// ctx не используется: ReadOnly для этого пути применяет convertAttrsToNode (idempotent).
     IdentName(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* /*ctx*/ = nullptr)
     : IdentName(term) {}
 
@@ -104,15 +103,14 @@ class IdentName : public WithText<AstNodeAttr> {
     [[nodiscard]] std::string_view bareName() const noexcept;
 
     static constexpr size_t max_name_length = 64;
-    static bool is_valid_simple_name(std::string_view s) noexcept;
-    static bool is_valid_module_name(std::string_view s) noexcept;
+    static bool isValidModuleName(std::string_view s) noexcept;
 
     [[nodiscard]] std::vector<std::string_view> parts() const;
 
-    static std::filesystem::path module_name_to_path(std::string_view module_name, const std::filesystem::path& base_dir,
+    static std::filesystem::path moduleNameToPath(std::string_view module_name, const std::filesystem::path& base_dir,
                                                      const std::filesystem::path& sys_dir = "/");
 
-    static IdentName path_to_module_name(const std::filesystem::path& path, const std::filesystem::path& base_dir);
+    static IdentName pathToModuleName(const std::filesystem::path& path, const std::filesystem::path& base_dir);
 
     friend bool operator==(const IdentName& a, const IdentName& b) noexcept { return a.text() == b.text(); }
     friend bool operator!=(const IdentName& a, const IdentName& b) noexcept { return a.text() != b.text(); }

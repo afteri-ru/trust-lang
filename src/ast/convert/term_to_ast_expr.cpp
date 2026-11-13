@@ -9,10 +9,13 @@
 #include "syntax/check_area.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/token_base.hpp"
+#include "ast/nodes/ast_helpers.hpp"
 #include "ast/token_type.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
 #include "types/typekind.hpp"
+#include "types/reflect.hpp"
+#include "diag/severity.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 
@@ -22,6 +25,22 @@
 #include <vector>
 
 namespace trust {
+
+AstNodePtr TermToAstConverter::visit_OP_MATH(const trust::TermPtr& term, ConvertServices& ctx) {
+    // Унарный минус над числовым литералом — статическая отрицательная константа: сворачиваем
+    // в ЛИТЕРАЛ с текстом `-<literal>` (тип/кодоген далее работают как для отрицательного
+    // литерала; рантайм-проверка переполнения не нужна). Знак лексер отдаёт отдельным MINUS.
+    if (!term->m_left && term->m_right) {
+        const TermID rid = term->m_right->getTermID();
+        if (rid == TermID::INTEGER || rid == TermID::NUMBER || rid == TermID::COMPLEX || rid == TermID::RATIONAL) {
+            TermPtr negative = term->m_right->Clone();
+            negative->setTextOwned("-" + std::string(negative->getText()));
+            negative->m_mapperRange = trust::MapperRange{term->m_mapperRange.begin, term->m_right->m_mapperRange.end};
+            return convertChild(ctx, negative);
+        }
+    }
+    return convertForKind<ParserToken::Kind::MathOp>(term, ctx);
+}
 
 AstNodePtr TermToAstConverter::visit_SWAP(const trust::TermPtr& term, ConvertServices& ctx) {
     // `x :=: y` - swap двух ссылок/переменных. Единый узел Binary(AssignOp) с оператором ":=":;
@@ -56,7 +75,7 @@ AstNodePtr TermToAstConverter::visit_ALIAS_NAME(const trust::TermPtr& term, Conv
     if (areaTarget) {
         const std::string_view area = utils::namespaceAliasName(term->m_right->getText());
         auto ident = std::make_shared<IdentName>(ParserToken::Kind::Ident, term->m_right, &ctx);
-        ident->set_text_interned(area);
+        ident->setTextInterned(area);
         target = std::move(ident);
     } else {
         target = convert(term->m_right);
@@ -199,6 +218,34 @@ AstNodePtr TermToAstConverter::visit_LAMBDA_CALL(const trust::TermPtr& term, Con
     return call;
 }
 
+AstNodePtr TermToAstConverter::visit_SYSTEM_NAME(const trust::TermPtr& term, ConvertServices& ctx) {
+    if (!term || !term->m_args.has_value()) {
+        // Литерал системного имени как аргумент-символ (`funcname(`==`)`): отдельный узел,
+        // потребитель — системные рефлекторы; как значение такой узел запрещён семантикой.
+        return std::make_shared<SystemName>(ParserToken::Kind::SystemName, term, &ctx);
+    }
+    auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, term);
+    // Резервная (dunder) форма — единственная, которую распознаёт обычный call-путь рефлекторов.
+    const std::string reserved = reflect::reflectReservedFormOf(term->getText());
+    auto callee = std::make_shared<IdentName>(reserved, &ctx.attrs());
+    callee->setRange(term->m_mapperRange);
+    call->m_callee = callee;
+    std::vector<AstNodePtr> args;
+    for (const auto& [name, argTerm] : *term->m_args) {
+        (void)name;
+        if (!argTerm || argTerm->getTermID() == trust::TermID::END) {
+            continue;
+        }
+        if (AstNodePtr an = convertChild(ctx, argTerm)) {
+            args.push_back(std::move(an));
+        }
+    }
+    if (!args.empty()) {
+        call->m_args = std::move(args);
+    }
+    return call;
+}
+
 AstNodePtr TermToAstConverter::visit_ARGUMENT(const trust::TermPtr& term, ConvertServices& ctx) {
     // ЕДИНЫЙ узел аргумента (name в m_left, тип в m_type, значение в m_right) → ArgNode.
     // Раскладка слотов - в ArgNode-конструкторе (ast_base.cpp).
@@ -216,6 +263,9 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
         args.reserve(term->m_template->size());
         for (const auto& [aname, argTerm] : *term->m_template) {
             (void)aname;
+            if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
+                ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+            }
             if (argTerm) {
                 if (AstNodePtr a = convertChild(ctx, argTerm)) {
                     args.push_back(TemplateArg{std::move(a), argTerm->m_isPack});
@@ -242,6 +292,13 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
     // литерал/конструкция. Размерности `[dims]` (m_type == ARGS) сохраняются в ОБОИХ случаях
     // (`:Tensor[2,2](:Float32)` - тип; `:Tensor[2,2](1,2,3,4)` - конструкция).
     if (term->m_args) {
+        // `optional` — квалификатор объявления: в позиции типового параметра недопустим.
+        for (const auto& [aname, argTerm] : *term->m_args) {
+            (void)aname;
+            if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
+                ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type parameter");
+            }
+        }
         // Параметризованная АННОТАЦИЯ типа `Tuple(:Rational, sum:Rational)` (все аргументы -
         // типы, `:Rational` / `name:Type`) → IdentType с параметрами (позиционные → IdentType,
         // именованные → ArgNode(name, type)), чтобы тип не терялся. Это решение чисто

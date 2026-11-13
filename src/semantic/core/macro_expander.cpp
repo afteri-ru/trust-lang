@@ -3,6 +3,8 @@
 #include "ast/ident_name.hpp"
 #include "ast/token.hpp"
 #include "types/call.hpp"
+#include "target/target.hpp"
+#include "utils/error.hpp"
 #include "utils/strings.hpp"
 
 namespace trust {
@@ -108,7 +110,9 @@ void ContextMacroExpander::expandContextMacro(AstNodePtr& self) {
 std::string ContextMacroExpander::cppCurrentFuncName() const {
     const FuncDecl* fn = m_actx.namespaces().currentFunc();
     if (fn != nullptr && fn->m_isOperator) {
-        return op::operatorCppNameByFunction(m_actx.namespaces().funcShortName());
+        const std::string_view symbol = op::symbolOfFunction(m_actx.namespaces().funcShortName());
+        EXPECT(!symbol.empty() && "cppCurrentFuncName: the current operator function is not registered in the operator registry");
+        return m_actx.ctx().target().cppOperatorName(symbol);
     }
     return utils::qualifiedCppName(m_actx.namespaces().qualifiedFuncName());
 }

@@ -1,0 +1,15 @@
+# RUN: %not %trust -Wdynamic-type-check=error --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Классическая отключаемая диагностика: severity можно поднять до error.
+\std();
+\exceptions();
+
+@classify(o:OutcomeAny):Bool := {
+  @return o ~ :OutcomeMinus;
+};
+
+@main():Int32 := {
+  @return 0;
+}
+
+# CHECK: error: type-check operator '~' is evaluated at runtime

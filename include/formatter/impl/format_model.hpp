@@ -23,8 +23,6 @@ bool isDoc(TermID id);
 bool isDocInline(TermID id);
 /// Операнд-подобные токены (имя/литерал/закрывающая скобка) — для решения про ':'-аннотацию.
 bool isNameLike(TermID id);
-/// Числовые литералы, способные нести ведущий '-' в тексте токена.
-bool isNumericLiteral(TermID id);
 
 /// Токен с 0-based смещениями и макро-классификацией, актуальной на его позицию.
 struct Token {
@@ -35,10 +33,6 @@ struct Token {
     bool contract = false; // макрос-контракт (trust_* / source/module контракт)
     bool noParen = false;  // no-paren макрос (return/break/...) — пробел после имени
 };
-
-/// Расщепляет отрицательный литерал сразу после операнда на бинарный MINUS + литерал без '-'
-/// (зеркалит грамматику `addition digits`); в позиции не-операнда литерал сохраняется.
-void splitNegativeLiterals(std::vector<Token>& toks);
 
 enum class SegKind { Whitespace, LineComment, BlockComment };
 

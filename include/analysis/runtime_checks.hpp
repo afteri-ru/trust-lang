@@ -36,6 +36,9 @@ enum class RuntimeCheckKind : std::uint8_t {
             return RuntimeCheckKind::kDerefNull; // `trust::checked_deref(...)`
         case RefTakeExpr::TakeLowering::StaticUnique:
         case RefTakeExpr::TakeLowering::UserOperator:
+        case RefTakeExpr::TakeLowering::SharedLocked:
+            // shared/weak: `*(ref.lock())` — сам `lock()/lock_const()` проверяет null/истечение,
+            // отдельная проверка кодогеном не добавляется.
             return RuntimeCheckKind::kNone;
         }
         return RuntimeCheckKind::kNone;

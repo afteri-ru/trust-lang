@@ -103,12 +103,12 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
         return true; // Spread - зона пост-прохода (рантайм-раскрытие не материализуется)
     }
     if (capacity < info.explicitCount) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: явных элементов ({}) больше, чем позиций ({})", what, info.explicitCount, capacity);
+        actx.ctx().diag().report(Severity::Error, node.range(), "{}: more explicit elements ({}) than positions ({})", what, info.explicitCount, capacity);
         discardEllipsisElements(els, acc.arrayElements);
         return false;
     }
     if (info.form == EllipsisForm::Repeat && info.explicitCount == 0) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: '...' нечего повторять - перед ним нет явных элементов", what);
+        actx.ctx().diag().report(Severity::Error, node.range(), "{}: nothing to repeat with '...': no explicit elements before it", what);
         discardEllipsisElements(els, acc.arrayElements);
         return false;
     }
@@ -117,7 +117,7 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
     if (info.form == EllipsisForm::Fill) {
         for (size_t p = info.explicitCount; p < capacity && p < targetTypes.size(); ++p) {
             if (!fillingTypeCompatible(reg, opType, targetTypes[p])) {
-                actx.ctx().diag().report(Severity::Error, node.range(), "{}: тип операнда '{}' несовместим с типом позиции '{}'", what,
+                actx.ctx().diag().report(Severity::Error, node.range(), "{}: operand type '{}' is incompatible with position type '{}'", what,
                                          reg.printer().typeNameOf(opType), reg.printer().typeNameOf(targetTypes[p]));
                 discardEllipsisElements(els, acc.arrayElements);
                 return false;
@@ -183,11 +183,11 @@ bool validateEllipsis(const EllipsisInfo& info, const AstNodeBase& node, Analysi
         return true;
     }
     if (info.count > 1) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: многоточие допустимо только один раз", what);
+        actx.ctx().diag().report(Severity::Error, node.range(), "{}: '...' is allowed only once", what);
         return false;
     }
     if (!info.isLast) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: многоточие обязано быть последним", what);
+        actx.ctx().diag().report(Severity::Error, node.range(), "{}: '...' must be the last element", what);
         return false;
     }
     return true;
@@ -198,7 +198,7 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
         return true;
     }
     if (variadic) {
-        actx.ctx().diag().report(Severity::Error, call.range(), "аргументы вызова: число позиций неизвестно (вариативный вызываемый)");
+        actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of positions is unknown (variadic callee)");
         discardEllipsisElements(*call.m_args, false);
         return false;
     }
@@ -207,7 +207,7 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
     // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из ArgNode-обёртки).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId) { el = operand; };
     return expandImpl(*call.m_args, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, call,
-                      "аргументы вызова");
+                      "call arguments");
 }
 
 bool expandArrayEllipsis(DictLiteralNode& node, AnalysisContext& actx, const EllipsisInfo& info, size_t capacity, TypeId elementType) {
@@ -227,7 +227,7 @@ bool expandArrayEllipsis(DictLiteralNode& node, AnalysisContext& actx, const Ell
         }
     };
     const std::vector<TypeId> targets(capacity, elementType);
-    return expandImpl(node.m_body, actx, info, acc, capacity, targets, node, "элементы массива");
+    return expandImpl(node.m_body, actx, info, acc, capacity, targets, node, "array elements");
 }
 
 void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePtr>& roots) {
@@ -259,13 +259,13 @@ void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePt
                 switch (c.form) {
                 case EllipsisForm::Fill:
                     actx.ctx().diag().report(Severity::Error, c.node->range(),
-                                             "FILLING '... expr ...' требует известного числа позиций (укажите размер массива или сигнатуру вызываемого)");
+                                             "FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)");
                     break;
                 case EllipsisForm::Repeat:
-                    actx.ctx().diag().report(Severity::Error, c.node->range(), "'...' требует известного числа позиций (размер массива/сигнатура вызываемого)");
+                    actx.ctx().diag().report(Severity::Error, c.node->range(), "'...' requires a known number of positions (array size or callee signature)");
                     break;
                 case EllipsisForm::Spread:
-                    actx.ctx().diag().report(Severity::Error, c.node->range(), "раскрытие '... <источник>' в этой позиции не реализовано");
+                    actx.ctx().diag().report(Severity::Error, c.node->range(), "expansion of '... <source>' is not implemented in this position");
                     break;
                 case EllipsisForm::None:
                     break;

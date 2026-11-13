@@ -1,6 +1,6 @@
 // trust/assert.hpp - runtime error helpers for the Trust runtime.
 // Delivery: package file `include/trust/assert.hpp` inside share/trust/stdlib.trust (available via -Istdlib/include).
-// The backing symbols trust::errs() and trust::utils::backtrace_string() are
+// The backing symbols trust::errs() and trust::utils::backtraceString() are
 // provided by the linked trust-runtime library (src/utils/io/io.cpp and
 // src/utils/proc/backtrace.cpp), which is why they are only forward-declared here.
 
@@ -19,7 +19,7 @@ std::ostream& errs();
 
 namespace utils {
 /// Стек вызовов (предоставляется trust-runtime библиотекой).
-std::string backtrace_string(int max_frames);
+std::string backtraceString(int max_frames);
 } // namespace utils
 
 /// Форматирует диагностическое сообщение с префиксом "файл:строка:".
@@ -47,7 +47,7 @@ std::string formatMessage(std::string_view file, int line, std::format_string<Ar
     }
     errs() << std::format("{}:{}: {}", fname, line, expr) << "\n";
     if (trace) {
-        errs() << utils::backtrace_string(3) << std::flush;
+        errs() << utils::backtraceString(3) << std::flush;
     }
     // Завершение БЕЗ core-dump: std::abort() порождает SIGABRT и (при ulimit -c) core-файл.
     // _Exit не запускает деструкторы/atexit, но вся диагностика уже выведена (std::cerr

@@ -93,28 +93,6 @@ struct BoundCallArguments {
     return index < method.entries.size() ? &method.entries[index].params : nullptr;
 }
 
-/// C++-суффикс объявления-перегрузки по индексу набора (`DeclCppFacts::cppSuffixOf` — целевой факт
-/// объявления, R1). Индекс обязан принадлежать набору - иначе это внутренняя ошибка.
-[[nodiscard]] inline std::string declCppSuffix(const Symbol& sym, std::size_t index, const DeclCppFacts& facts) {
-    const AstNodeBase* decl = nullptr;
-    if (index < sym.overloads.size()) {
-        decl = sym.overloads[index].decl;
-    } else {
-        EXPECT(index == 0 && "declCppSuffix: a non-callable symbol has only index 0");
-        decl = sym.decl;
-    }
-    EXPECT(decl != nullptr && decl->is<FuncDecl>() && "declCppSuffix: a function declaration is required");
-    return std::string(facts.cppSuffixOf(decl->as<FuncDecl>()->declId()));
-}
-
-/// C++-суффикс метода по индексу набора: единственный владелец факта — контракт `target`
-/// (`DeclCppFacts::cppSuffixOf` по идентичности объявления метода). Пусто — суффикс не назначался
-/// (native/builtin/синтетический метод без объявления).
-[[nodiscard]] inline std::string methodCppSuffix(const ::trust::MethodRef& method, std::size_t index, const DeclCppFacts& facts) {
-    EXPECT(index < method.entries.size() && "methodCppSuffix: suffix index is out of range");
-    return std::string(facts.cppSuffixOf(method.entries[index].decl));
-}
-
 /// Привязать сырые аргументы вызова к слотам параметров. nullopt - ошибка (error заполнен).
 [[nodiscard]] inline std::optional<BoundCallArguments> bindCallArguments(AnalysisContext& actx, const std::vector<AstNodePtr>& raw,
                                                                          const CallableParamInfo& info, bool variadic, std::string_view what,

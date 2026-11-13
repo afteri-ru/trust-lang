@@ -11,7 +11,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
@@ -49,34 +48,34 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
         if (indices.size() == 1 && indices.front()->kind() == ParserToken::Kind::RangeExpr) {
             const auto& range = static_cast<const RangeExpr&>(*indices.front());
             if (n.m_left) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+                m_ectx.append("(");
                 m_driver.emitExpr(n.m_left.get());
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ").slice(");
+                m_ectx.append(").slice(");
             }
             m_driver.emitExpr(range.start().get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+            m_ectx.append(", ");
             m_driver.emitExpr(range.stop().get());
             if (range.hasStep()) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+                m_ectx.append(", ");
                 m_driver.emitExpr(range.step().get());
             }
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+            m_ectx.append(")");
             return;
         }
         if (n.m_left) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")(");
+            m_ectx.append(")(");
         }
         bool first = true;
         for (const AstNodeBase* idx : indices) {
             if (!first) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+                m_ectx.append(", ");
             }
             first = false;
             m_driver.emitExpr(idx);
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
         return;
     }
     // Оператор индексации пользовательского типа (`__getitem__`): `(obj)[idx]`. При наборе
@@ -84,9 +83,9 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
     if (n.lhsType.getTypeId() != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(n.lhsType.getTypeId()) &&
         m_ectx.m_services.readTypes().methods().findMethodInfo(n.lhsType.getTypeId(), op::indexFunctionName()).has_value()) {
         if (n.m_left) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")[");
+            m_ectx.append(")[");
         }
         if (n.m_right) {
             if (n.resolvedOperatorSignature != INVALID_TYPE_ID) {
@@ -97,7 +96,7 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
                 m_driver.emitExpr(n.m_right.get());
             }
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "]");
+        m_ectx.append("]");
         return;
     }
     // Доступ к элементу массива `a[i]` (структурный Array-тип): `(obj).at(idx)` -
@@ -105,14 +104,14 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
     // (resolveArrayAccess).
     if (n.lhsType.getTypeId() != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isArrayType(n.lhsType.getTypeId())) {
         if (n.m_left) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "(");
+            m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ").at(");
+            m_ectx.append(").at(");
         }
         if (n.m_right) {
             m_driver.emitExpr(n.m_right.get());
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
         return;
     }
     emitDictElementAccess(n);
@@ -122,13 +121,13 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
 // (Binary::tupleIndex). std::get возвращает ссылку на конкретный элемент std::tuple.
 void ExprEmitter::emitTupleElementAccess(const Binary& n) {
     m_driver.m_type.recordRequiredInclude("#include <tuple>");
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "std::get<");
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::to_string(n.tupleIndex));
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ">(");
+    m_ectx.append("std::get<");
+    m_ectx.append(std::to_string(n.tupleIndex));
+    m_ectx.append(">(");
     if (n.m_left) {
         m_driver.emitExpr(n.m_left.get());
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
 }
 
 // namespace
@@ -156,7 +155,8 @@ void ExprEmitter::emitArrayLiteral(const DictLiteralNode& n, QualType arrayType)
     // Многомерный массив (несколько размерностей или вложенные литералы): генерация тензора
     // не реализована → диагностика (анализ/регистрация типа при этом работают).
     if (isMultiDimArray(arrayId, m_ectx.m_services.readTypes())) {
-        m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "многомерные массивы пока не реализованы: транслируются как тензоры (LibTorch)");
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                 "multi-dimensional arrays are not implemented yet: they are translated as tensors (LibTorch)");
         m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
         return;
     }
@@ -166,15 +166,23 @@ void ExprEmitter::emitArrayLiteral(const DictLiteralNode& n, QualType arrayType)
         return;
     }
     // Элементы: семейство многоточия уже раскрыто (МАТЕРИАЛИЗОВАНО) семантикой - обычный список.
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, *container + "{");
-    std::vector<const AstNodeBase*> values;
+    m_ectx.append(*container + "{");
+    // Значение в слот контейнера: при ОТКРЫТОМ элементном типе (`Elem = Any`) конкретный элемент проходит
+    // через единую точку решения «ставить тег» (emitValueForTarget), элемент-носитель не переоборачивается;
+    // для конкретного `Elem` - обычная эмиссия (поведение не меняется).
+    const TypeId elemType = m_ectx.m_services.readTypes().store().arrayElementType(arrayId);
+    bool first = true;
     for (const auto& el : dictElements(n)) {
-        if (el.value) {
-            values.push_back(el.value);
+        if (!el.value) {
+            continue;
         }
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        m_driver.emitValueForTarget(el.value, elemType);
     }
-    emitCommaSeparatedExprs(values);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+    m_ectx.append("}");
 }
 
 // Тензорный литерал/конструкция: `trust::Tensor<Elem>({d1,d2}, {v1,v2,...})`.
@@ -186,14 +194,14 @@ void ExprEmitter::emitTensorLiteral(const DictLiteralNode& n, QualType tensorTyp
         return;
     }
     const auto& dims = m_ectx.m_services.readTypes().store().tensorDimensions(tensorType.getTypeId());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, *typeName + "({");
+    m_ectx.append(*typeName + "({");
     for (size_t i = 0; i < dims.size(); ++i) {
         if (i > 0) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+            m_ectx.append(", ");
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::to_string(dims[i]));
+        m_ectx.append(std::to_string(dims[i]));
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}, {");
+    m_ectx.append("}, {");
     std::vector<const AstNodeBase*> values;
     const auto collectLeaves = [&](const auto& self, const DictLiteralNode& node) -> void {
         for (const auto& el : dictElements(node)) {
@@ -209,7 +217,7 @@ void ExprEmitter::emitTensorLiteral(const DictLiteralNode& n, QualType tensorTyp
     };
     collectLeaves(collectLeaves, n);
     emitCommaSeparatedExprs(values);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "})");
+    m_ectx.append("})");
 }
 
 // Литерал словаря/кортежа: `(1, two="2", name=3,)` → trust::Dict{ {"", expr}, {"two", expr}, ... }.
@@ -236,7 +244,7 @@ void ExprEmitter::visit_DictLiteral(const DictLiteralNode& n) {
 // → std::tuple (именованные элементы конвертируются в индексы по порядку; имена в C++ не попадают).
 void ExprEmitter::visit_Tuple(const DictLiteralNode& n) {
     m_driver.m_type.recordRequiredInclude("#include <tuple>");
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "std::make_tuple(");
+    m_ectx.append("std::make_tuple(");
     std::vector<const AstNodeBase*> values;
     for (const auto& el : dictElements(n)) {
         if (el.value) {
@@ -244,7 +252,7 @@ void ExprEmitter::visit_Tuple(const DictLiteralNode& n) {
         }
     }
     emitCommaSeparatedExprs(values);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
 }
 
 // Литерал диапазона `start..stop` / `start..stop..step` → `trust::Range<Elem>(start, stop[, step])`.
@@ -270,18 +278,18 @@ void ExprEmitter::visit_RangeExpr(const RangeExpr& node) {
     } else {
         elemCpp = m_driver.m_type.anyTypeName();
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::Range<" + elemCpp + ">(");
+    m_ectx.append("trust::Range<" + elemCpp + ">(");
     m_driver.emitExpr(node.start().get());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+    m_ectx.append(", ");
     m_driver.emitExpr(node.stop().get());
     if (node.hasStep()) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+        m_ectx.append(", ");
         m_driver.emitExpr(node.step().get());
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
 }
 
-// Тело словаря trust::Dict{ {"name", TypedValue}, ... } - для голого `(...)` и для типизированного
+// Тело словаря trust::Dict{ {"name", Any}, ... } - для голого `(...)` и для типизированного
 // с аннотацией, резолвящейся в сам Dict.
 void ExprEmitter::emitDictLiteralBody(const DictLiteralNode& n) {
     // Имя и заголовки Dict-типа - через emitTypeName (единая точка сбора; без хардкода пути).
@@ -295,23 +303,23 @@ void ExprEmitter::emitDictLiteralBody(const DictLiteralNode& n) {
         m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
         return;
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, *dictName + "{");
+    m_ectx.append(*dictName + "{");
     bool first = true;
     for (const auto& el : dictElements(n)) {
         if (!el.value) {
             continue;
         }
         if (!first) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+            m_ectx.append(", ");
         }
         first = false;
         // Имя поля (у безымянного - пустая строка). Экранируем для C++-строки.
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "{\"" + utils::escapeCppString(el.name) + "\", ");
-        // Элемент: TypedValue{kind, значение} - конструктор размещает в быструю ветку variant.
+        m_ectx.append("{\"" + utils::escapeCppString(el.name) + "\", ");
+        // Элемент: Any{kind, значение} - конструктор размещает в быструю ветку variant.
         emitTypedDictValue(el.value, el.resultType);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+        m_ectx.append("}");
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+    m_ectx.append("}");
 }
 
 // Типизированная конструкция/каст `:Type(...)`/`(...):Type` (не Tuple). Решение по типу из реестра:
@@ -347,11 +355,12 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     if (tt == type::Void || tt == type::None) {
         typeCpp = "void";
     } else {
-        typeCpp = m_driver.m_type.emitTypeNameForNode(typeNode);
-    }
-    if (typeCpp.empty()) {
-        m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
-        return; // emitTypeNameForNode уже вывел диагностику
+        const std::optional<std::string> resolved = m_driver.m_type.emitTypeNameForNode(typeNode);
+        if (!resolved) {
+            m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
+            return; // имени нет: диагностику уже вывел TypeNameResolver
+        }
+        typeCpp = *resolved;
     }
     // Операнды (значения элементов) в порядке m_body.
     std::vector<const AstNodeBase*> values;
@@ -363,9 +372,9 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     // Явная конструкция record-шаблона `:Box<Int32>(...)`: эмитим `typeCpp(args...)` напрямую -
     // в т.ч. ПУСТОЙ список (default-инициализация), а не каст/placeholder.
     if (m_driver.m_type.isRecordTemplateAnnotation(typeNode)) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, typeCpp + "(");
+        m_ectx.append(typeCpp + "(");
         emitCommaSeparatedExprs(values);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
         return;
     }
     if (values.empty()) {
@@ -374,7 +383,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     }
     if (values.size() == 1) {
         // Явная типизированная конверсия одного значения:
-        //   - источник Any (`std::any` или элемент словаря TypedValue) → `trust::any_to<T>`
+        //   - источник Any (значение `:Any` или элемент словаря) → `trust::any_to<T>`
         //     (runtime-проверка, без silent fallback; `:Any(expr)` — identity/toAny);
         //   - иначе → `trust::checked_cast<T>` (numeric range check / static_cast).
         const AstNodeBase* operand = values[0];
@@ -387,7 +396,7 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         } else if (operand && (operand->kind() == ParserToken::Kind::MemberAccess || operand->kind() == ParserToken::Kind::ArrayAccess)) {
             const auto& b = static_cast<const Binary&>(*operand);
             // Вызов метода (obj.m(...)) возвращает КОНКРЕТНОЕ C++-значение нативного члена
-            // (напр. Range.at(i) → int64), а НЕ trust::TypedValue: для него any_to неприменим.
+            // (напр. Range.at(i) → int64), а НЕ trust::Any: для него any_to неприменим.
             const bool isMethodCall = (b.kind() == ParserToken::Kind::MemberAccess && b.m_right && b.m_right->kind() == ParserToken::Kind::CallExpr);
             if (!isMethodCall) {
                 operandIsAny = (b.resultType.getTypeId() == INVALID_TYPE_ID || isAnyType(b.resultType.getTypeId(), reg));
@@ -395,50 +404,28 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         }
         if (operandIsAny) {
             m_driver.m_type.recordRuntimeSymbolHeaders(RuntimeSymbolId::kAnyTo);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::any_to<" + typeCpp + ">(");
+            m_ectx.append("trust::any_to<" + typeCpp + ">(");
             m_driver.emitExpr(operand);
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+            m_ectx.append(")");
             return;
         }
         m_driver.m_type.recordRuntimeSymbolHeaders(RuntimeSymbolId::kCheckedCast);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "trust::checked_cast<" + typeCpp + ">(");
+        m_ectx.append("trust::checked_cast<" + typeCpp + ">(");
         m_driver.emitExpr(operand);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+        m_ectx.append(")");
         return;
     }
     // Конструктор нескольких значений: Type(v1, ..., vN).
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, typeCpp + "(");
+    m_ectx.append(typeCpp + "(");
     emitCommaSeparatedExprs(values);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+    m_ectx.append(")");
 }
 
-// Эмитит trust::TypedValue{QualType, значение} для элемента словаря. Тип значения (identity +
-// квалификаторы const/inferred) вычислен семантикой и сохранён на элементе.
-// Конструктор TypedValue сам размещает значение в быструю ветку std::variant (по группе типа:
-// числа/bool/строки) либо в std::any-ветку (открытые типы, вложенный Dict).
-// C++-имя выводится из identity того же QualType без дублирования логики диапазонов/маппинга.
-// Единый предикат литералов - ast::is_literal_kind.
+// Элемент словаря: значение как носитель `:Any` с ТОЧНЫМ trust-тегом (тип значения вычислен
+// семантикой и сохранён на элементе). Имя носителя — тип контракта представления, а не имя языкового `:Any`:
+// тип элемента `trust::Dict` фиксирован рантаймом и не зависит от загруженного провайдера.
 void ExprEmitter::emitTypedDictValue(const AstNodeBase* valueNode, QualType state) {
-    // C++-имя - через emitTypeName (единая точка: резолв + запись инклудов типа). Печатается
-    // identity-форма: квалификаторы относятся к типу значения, а не к C++-типу выражения-
-    // конструкции (`const T(...)` не нужен).
-    auto cpp = m_driver.m_type.emitTypeName(state.getTypeId());
-
-    // toRuntimeType приводит identity к рантайм-форме (у встроенных типов registry_index не
-    // входит в ABI-identity: рантайм строит TypeId как TypeId::fromKind). Печатаем полный raw
-    // в hex (0x…), чтобы были наглядны разряды.
-    const QualType tag = m_driver.m_type.toRuntimeType(state);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("trust::TypedValue{{trust::QualType::fromRaw(0x{:x}), ", tag.raw()));
-    // Точный C++-тип значения из реестра для литералов. RationalLiteral уже эмитится как
-    // trust::Rational(...) - не оборачиваем. Не-литералы (вложенный Dict, переменная, вызов) - как есть.
-    if (cpp && !cpp->empty() && is_literal_kind(valueNode->kind()) && valueNode->kind() != ParserToken::Kind::RationalLiteral) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, *cpp + "(");
-        m_driver.emitExpr(valueNode);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
-    } else {
-        m_driver.emitExpr(valueNode);
-    }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+    m_driver.emitAnyValue(valueNode, state, CppTranspiler::AnyCarrier::kRuntimeCarrier);
 }
 
 } // namespace trust

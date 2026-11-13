@@ -1,6 +1,8 @@
 // test/unit/semantic/arg_casts_test.cpp
 // Материализация целей неявных конверсий: семантика записывает argCasts по выбранной
 // сигнатуре, кодоген только печатает (CallExpr - аргументы, Binary - операнды оператора).
+// Параметр `:Any` даёт цель `Any` (эмиттер строит носитель с точным trust-тегом), параметр Auto —
+// INVALID (приводить некуда).
 #include "semantic/typer/arg_casts.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/binary_op.hpp"
@@ -30,7 +32,7 @@ class ArgCastsTest : public ::testing::Test {
 
 } // namespace
 
-TEST_F(ArgCastsTest, CallCastsFollowResolvedSignatureAndSkipAny) {
+TEST_F(ArgCastsTest, CallCastsFollowResolvedSignatureAndTargetAny) {
     TypeSystem& reg = *m_types;
     const TypeId ret = reg.read().getType(type::Bool);
     const TypeId any = reg.read().getType(type_generic::Any);
@@ -45,7 +47,9 @@ TEST_F(ArgCastsTest, CallCastsFollowResolvedSignatureAndSkipAny) {
 
     ASSERT_EQ(call->argCasts.size(), 2u);
     EXPECT_EQ(call->argCasts[0], reg.read().getType(type::Int32));
-    EXPECT_EQ(call->argCasts[1], INVALID_TYPE_ID); // Any приводить некуда
+    // Параметр `:Any` — цель `Any`: эмиттер конструирует НОСИТЕЛЬ с точным trust-тегом значения
+    // (C++-приведение к носителю тег не выражает), поэтому INVALID здесь больше не ставится.
+    EXPECT_EQ(call->argCasts[1], any);
 }
 
 TEST_F(ArgCastsTest, FreeOperatorMaterializesBothOperands) {

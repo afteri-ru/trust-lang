@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Пустой образец-граница вакуумен (подошёл бы любой тип) — явная ошибка, не тихий пропуск.
+\std();
+
+<T ~~ (,)> getN(x:T):Int32 := { @return 0; };
+
+@main():Int32 := { @return 0; }
+
+# CHECK: error: a structural bound pattern must declare at least one field

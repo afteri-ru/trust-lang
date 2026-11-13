@@ -24,6 +24,16 @@ inline constexpr EmitFlags operator&(EmitFlags a, EmitFlags b) {
     return static_cast<EmitFlags>(static_cast<int>(a) & static_cast<int>(b));
 }
 
+inline constexpr EmitFlags& operator|=(EmitFlags& a, EmitFlags b) {
+    a = a | b;
+    return a;
+}
+
+/// Установлен ли флаг `flag` во множестве `flags` (по образцу hasStep для FrontendSteps).
+inline constexpr bool hasEmitFlag(EmitFlags flags, EmitFlags flag) {
+    return (static_cast<int>(flags) & static_cast<int>(flag)) != 0;
+}
+
 /// Бэкенды (C++/SMT) шагами не являются: они запрашиваются через `RunRequest::cpp`/`smt`
 /// (присутствие optional = запрос).
 enum class FrontendSteps {
@@ -109,6 +119,15 @@ struct PipelineOpts {
     /// подключаемости бэкенда данными (строкой `BACKEND_STAGE_LIST`) без правок языковой модели.
     /// Не пользовательская опция.
     bool noop_backend = false;
+    /// `-farg-type-derive` / `-fno-arg-type-derive`: выводить C++-тип неявно нетипизированного
+    /// параметра из фактических типов аргументов на сайтах вызова (T1/T2/hot). `-fno-...` оставляет
+    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check (R52).
+    /// Поведенческий флаг, не диагностика; внутренний (как `--noop-backend`).
+    bool arg_type_derive = true;
+    /// `-farg-type-limit=<any|variant|concrete>` — политика «не шире X» для вывода типа
+    /// параметра по типам аргументов. Пусто = default `variant`; неявный default даёт Warning,
+    /// явное значение поднимает нарушения до Error (явный `-Warg-type-limit` побеждает).
+    std::string arg_type_limit;
     /// `-fsync-deadlock=<ms|s|us|ns|nano>` (без суффикса - секунды); пусто = не передана.
     /// Встраивается в начало main через trust::runtime::setSyncDeadlockFromString.
     std::string sync_deadlock_timeout;
@@ -134,6 +153,13 @@ struct PipelineOpts {
     bool comments = true;
     /// `-foverflow-check`/`-fno-overflow-check`: детекция знакового переполнения (+,-,* и +=,-=,*=).
     bool overflow_check = true;
+    /// `-fruntime-type-info`/`-fno-runtime-type-info`: использовать рантайм-идентичность типа для
+    /// динамических проверок (`~`); выключено — динамическая форма = ошибка компиляции.
+    bool runtime_type_info = true;
+    /// `-fmethod-tables`/`-fno-method-tables`: method/witness-таблицы для `<~`/`<~~`.
+    bool method_tables = true;
+    /// `-freflection`/`-fno-reflection`: name-index для строкового имени типа.
+    bool reflection = false;
     /// Каноничные строки ФАКТИЧЕСКИ заданных codegen-релевантных опций (заполняет applyOption):
     /// смена любой инвалидирует кеш --run (.debug_trust_hash). Нерелевантные (-v/-q/-W/--temp-dir/-o)
     /// не попадают; порядок нормализуется сортировкой.
@@ -176,14 +202,14 @@ struct PipelineOpts {
     bool complete_options = false;
     bool complete_files = false;
 
-    bool should_compile() const { return emit_flags == EmitFlags::None; }
+    bool shouldCompile() const { return emit_flags == EmitFlags::None; }
 };
 
 struct ParseResult {
     PipelineOpts opts;
     std::vector<std::string> remaining_args;
     /// CLI-диагностики `-W...` (в т.ч. `-Whelp`), собранные parseDriverArgs (cli.hpp); применяются
-    /// через applyDiagnostics -> Options::parse_argv.
+    /// через applyDiagnostics -> Options::parseArgv.
     std::vector<std::string> diag_args;
     /// true, если в diag_args есть `-Whelp`: ранний пропуск проверки входного файла в parseCommandLine.
     bool diag_help_requested = false;

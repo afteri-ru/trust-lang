@@ -7,6 +7,7 @@
 #include "diag/diag.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
+#include "types/call.hpp"
 #include "types/type_id.hpp"
 #include "target/target.hpp"
 
@@ -66,12 +67,19 @@ ActiveTemplateParamsGuard::~ActiveTemplateParamsGuard() {
     m_ectx.m_activeTemplateParams = std::move(m_saved);
 }
 
-CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral)
+CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral, const representation::RepresentationTable* representations)
 : m_services(std::move(services))
+, m_representations(representations)
 , m_behavioral(std::move(behavioral)) {
 }
 
 std::string CppEmitContext::cppName(std::string_view trustName, CppEntityKind kind) const {
+    if (kind == CppEntityKind::kOperator) {
+        // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели (R37).
+        const std::string_view symbol = op::symbolOfFunction(trustName);
+        EXPECT(!symbol.empty() && "cppName: operator kind requires a registered system operator name");
+        return m_services.target().cppOperatorName(symbol);
+    }
     return trust::cppName(trustName, kind);
 }
 
@@ -140,8 +148,8 @@ TextLookup DeclFacts::lookupFunctionCppNameByText(std::string_view text) const {
 }
 
 std::string CppEmitContext::operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const {
-    std::string cppOp = op::operatorCppName(symbol);
-    EXPECT(!cppOp.empty() && "operatorCppName: unknown operator symbol");
+    EXPECT(op::isImplementedOperator(symbol) && "operatorCppName: unknown operator symbol");
+    const std::string cppOp = m_services.target().cppOperatorName(symbol);
     std::string out;
     if (!trustNamespacePath.empty()) {
         out += utils::cppNamespacePath(trustNamespacePath);
@@ -157,6 +165,7 @@ std::string OutputState::qualifiedCppName(std::string_view name) const {
     }
     std::string q;
     for (const auto& ns : namespaceStack) {
+        EXPECT(!ns.empty() && "namespaceStack segment must be a non-empty encoded C++ namespace path");
         q += ns;
         q += "::";
     }
@@ -164,23 +173,15 @@ std::string OutputState::qualifiedCppName(std::string_view name) const {
     return q;
 }
 
-std::string OutputState::namespaceCppName(std::string_view text) {
-    std::string_view s = text;
-    if (s.rfind("::", 0) == 0) {
-        s.remove_prefix(2);
-    }
-    if (s.size() >= 2 && s.substr(s.size() - 2) == "::") {
-        s.remove_suffix(2);
-    }
-    return std::string(s);
-}
-
 std::vector<std::string> CppEmitContext::resolveStackCheckAddresses(const std::vector<std::string>& names) {
     std::vector<std::string> out;
     for (const auto& nm : names) {
-        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА: при локальном резолве печатаем C++-имя объявления,
-        // иначе — строку дословно (символ разрешит линкер). Резолв здесь — только ранняя диагностика
-        // (не найдено/неоднозначно => warning), эмиссия от него не зависит.
+        // Имя функции — ДАННЫЕ ДЛЯ ЛИНКЕРА (R53): определение может находиться в ДРУГОЙ единице
+        // трансляции, поэтому строка печатается ДОСЛОВНО и не перекодируется/не манглируется.
+        // Резолв здесь — только ранняя диагностика (не найдено/неоднозначно => warning), эмиссия
+        // от него не зависит. Проверяется ФОРМА (квалифицированный идентификатор-путь): валидатор
+        // опции — владелец этого решения, здесь — защита инварианта в точке записи.
+        EXPECT(utils::isCppQualifiedName(nm) && "stack-check function name must be a C++ qualified identifier path");
         const TextLookup found = m_declFacts.lookupFunctionCppNameByText(nm);
         switch (found.status) {
         case TextLookup::Status::Found:

@@ -49,14 +49,14 @@ inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_p
             const std::string body = arg.substr(2);
             const std::size_t eq = body.find('=');
             if (eq != std::string::npos) {
-                out.args.push_back(body.substr(0, eq), trust::TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), body.substr(eq + 1)));
+                out.args.push_back(body.substr(0, eq), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), body.substr(eq + 1)));
             } else {
-                out.args.push_back(body, trust::TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), std::string("true")));
+                out.args.push_back(body, trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), std::string("true")));
             }
             continue;
         }
         // Позиционный аргумент -> элемент Dict с пустым именем.
-        out.argv.push_back(std::string(), trust::TypedValue(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), arg));
+        out.argv.push_back(std::string(), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrChar)), arg));
     }
     return out;
 }

@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Полевая проверка match на ПОЛИМОРФНОМ статическом типе требует метаданных полей рантайм-типа:
+# явная диагностика вместо неверного статического ответа или тихого `false`. Образец обязан быть
+# непустым (пустой образец вакуумно истинен и динамики не требует).
+:Base ::= :Class{
+    age:Int32 := _;
+    @[virtual] f():Int32 := { @return 1; };
+};
+
+@main():Int32 := {
+    b:Base := Base();
+    @match(b) ~~ {
+        @case(:Base) { y := 1; };
+        @default { y := 0; };
+    };
+    @return 0;
+}
+
+# CHECK: error: structural type check '~~' is compile-time only

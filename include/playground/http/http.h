@@ -1,13 +1,18 @@
-#ifndef TRUST_PLAYGROUND_SERVER_H
-#define TRUST_PLAYGROUND_SERVER_H
+#pragma once
 
 #include "lsp/lsp_protocol.h"
 
 #include <string>
+#include <vector>
 
 namespace trust::playground {
 
 // Core does not own the network: accept/sockets live in playground/server.
+
+/// Медиа-типы ответов — единственный источник (RFC 9110). Литералы по месту запрещены.
+inline constexpr const char* kTextContentType = "text/plain; charset=utf-8";
+inline constexpr const char* kJsonContentType = "application/json; charset=utf-8";
+inline constexpr const char* kHtmlContentType = "text/html; charset=utf-8";
 
 struct HttpRequest {
     std::string method;
@@ -28,7 +33,7 @@ struct HttpRequest {
 
 struct HttpResponse {
     int status = 200;
-    std::string content_type = "text/plain; charset=utf-8";
+    std::string content_type = kTextContentType;
     std::string body;
     bool cors = false;                     // CORS: выводить Access-Control-Allow-*
     std::string corsOrigin;                // если cors && непусто: Access-Control-Allow-Origin: <этот origin>
@@ -75,5 +80,3 @@ std::string sha256Hex(const std::string& data);
 bool constantTimeEqual(const std::string& a, const std::string& b);
 
 } // namespace trust::playground
-
-#endif // TRUST_PLAYGROUND_SERVER_H

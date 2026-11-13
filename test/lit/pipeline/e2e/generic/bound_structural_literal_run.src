@@ -1,0 +1,21 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Литеральный образец-ГРАНИЦА `<T ~~ ( n: Int32, )>`: требования к ПОЛЯМ (методы — образцом-классом).
+# Поле доступно в теле (`x.n`), C++ получает `requires(T p) { { p.n } -> std::convertible_to<...>; }`.
+# Образец-ТИП в полевой границе (`<T ~~ :Dog>`) берёт требования из ПОЛЕЙ Dog (не из методов).
+\std();
+
+:Dog ::= :Class{ n:Int32 := 5; };
+
+<T ~~ ( n: Int32, )> getN(x:T):Int32 := { @return x.n; };
+<T ~~ :Dog> getN2(x:T):Int32 := { @return x.n; };
+
+@main():Int32 := {
+  d := :Dog();
+  @print("n={}\n", getN(d));
+  @print("n2={}\n", getN2(d));
+  @return 0;
+}
+
+# CHECK: n=5
+# CHECK: n2=5

@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Пустой образец «нет полей» — ДОПУСТИМАЯ форма: публичных полей у типа может не быть. Нестрогая
+# проверка `~~` вакуумно истинна (требований нет) и сворачивается в константу `true`.
+\std();
+
+:NoFields ::= :Class{ v():Int32 := { @return 1; }; };
+
+@main():Int32 := {
+    d := :NoFields();
+    b1 := d ~~ :NoFields;   # образец-ТИП без полей
+    b2 := d ~~ (,);         # пустой литерал-образец
+    @return 0;
+}
+
+# CHECK: bool b1 = (true);
+# CHECK: bool b2 = (true);

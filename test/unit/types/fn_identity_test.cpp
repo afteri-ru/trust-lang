@@ -1,7 +1,8 @@
 // test/unit/types/fn_identity_test.cpp
 // FunctionIdentity (types/fn_identity.hpp) - the SINGLE function-signature identity:
 // interning key slot layout (variadic/pack/pack-position), C++ identity (deep aliases,
-// positional template binders, pack binders) and the deterministic C++ suffix.
+// positional template binders, pack binders) and the neutral slot codes projected into the
+// target's C++ name codec.
 
 #include "support/cpp_facts_test_util.hpp"
 #include "types/call.hpp"
@@ -11,6 +12,7 @@
 #include "types/names.hpp"
 #include "types/typekind.hpp"
 #include "session/context.hpp"
+#include "target/target.hpp"
 #include "gtest/gtest.h"
 
 #include <memory>
@@ -85,7 +87,6 @@ TEST_F(FnIdentityFixture, UserAliasIsNominalButBuiltinAliasIsTransparent) {
     const TypeId sigAlias = reg.interner().getOrCreateFunctionType(i32, {arrayAlias});
     const TypeId sigCanon = reg.interner().getOrCreateFunctionType(i32, {arrayCanon});
     EXPECT_FALSE(identity.sameCppOverload(sigAlias, {}, sigCanon, {}));
-    EXPECT_NE(identity.cppSuffix(sigAlias, {}), identity.cppSuffix(sigCanon, {}));
     // Встроенные representation-алиасы прозрачны: Integer == Int64.
     const auto integer = reg.read().findType("Integer");
     ASSERT_TRUE(integer.has_value());
@@ -108,16 +109,13 @@ TEST_F(FnIdentityFixture, TemplateBindersAreCanonicalizedByPosition) {
     EXPECT_FALSE(identity.sameCppOverload(sigT, {}, sigU, {}));
     // ...but with declaration binders both are position 0 - the same C++ template signature.
     EXPECT_TRUE(identity.sameCppOverload(sigT, bindersT, sigU, bindersU));
-    // The suffix uses the SAME positional identity (one projection), so equivalent declarations
-    // mangle alike and distinct ones differ.
-    EXPECT_EQ(identity.cppSuffix(sigT, bindersT), identity.cppSuffix(sigU, bindersU));
+    // The suffix uses the SAME positional identity (one projection): equivalent declarations
+    // produce the same internal identity-token suffix and distinct ones differ (never printed to C++).
     // A pack binder is a different kind of signature: <T> vs <T...>.
     const TypeId sigPack = reg.interner().getOrCreateFunctionType(i32, {}, INVALID_TYPE_ID, false, t, 1);
     const TemplateBinders packBinder{{"T", true}};
     EXPECT_FALSE(identity.sameCppOverload(sigT, bindersT, sigPack, packBinder));
     EXPECT_TRUE(identity.sameCppOverload(sigPack, packBinder, sigPack, packBinder));
-    EXPECT_NE(identity.cppSuffix(sigT, bindersT), identity.cppSuffix(sigPack, packBinder));
-    EXPECT_NE(identity.cppSuffix(sigT, bindersT).find("_P"), std::string::npos);
 }
 
 TEST_F(FnIdentityFixture, SameCppTypeUsesBinderPositions) {
@@ -133,17 +131,6 @@ TEST_F(FnIdentityFixture, SameCppTypeUsesBinderPositions) {
     EXPECT_TRUE(identity.sameSemanticType(t, u, bindersT, bindersU));
 }
 
-TEST_F(FnIdentityFixture, SuffixFormatAndStability) {
-    TypeSystem& reg = *m_types;
-    const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId noParams = reg.interner().getOrCreateFunctionType(i32, {});
-    const TypeId oneParam = reg.interner().getOrCreateFunctionType(i32, {i32});
-    const FunctionIdentity& identity = reg.identity();
-    EXPECT_EQ(identity.cppSuffix(noParams, {}), "_P0_");
-    EXPECT_NE(identity.cppSuffix(noParams, {}), identity.cppSuffix(oneParam, {}));
-    EXPECT_EQ(identity.cppSuffix(oneParam, {}), identity.cppSuffix(oneParam, {})); // deterministic
-}
-
 TEST_F(FnIdentityFixture, CppIdentityIgnoresReturnTypeAndTrust) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
@@ -156,8 +143,6 @@ TEST_F(FnIdentityFixture, CppIdentityIgnoresReturnTypeAndTrust) {
     EXPECT_NE(retI32, trusted);
     EXPECT_TRUE(identity.sameCppOverload(retI32, {}, retI64, {}));  // C++ cannot overload on return type
     EXPECT_TRUE(identity.sameCppOverload(retI32, {}, trusted, {})); // trust is not part of C++ identity
-    EXPECT_EQ(identity.cppSuffix(retI32, {}), identity.cppSuffix(retI64, {}));
-    EXPECT_EQ(identity.cppSuffix(retI32, {}), identity.cppSuffix(trusted, {}));
 }
 
 TEST_F(FnIdentityFixture, RefOverTemplateParamIsNotThePlainParameter) {
@@ -175,7 +160,6 @@ TEST_F(FnIdentityFixture, RefOverTemplateParamIsNotThePlainParameter) {
     const TypeId sigSharedT = reg.interner().getOrCreateFunctionType(i32, {sharedT});
     ASSERT_NE(sigT, sigSharedT);
     EXPECT_FALSE(identity.sameCppOverload(sigT, bindersT, sigSharedT, bindersT));
-    EXPECT_NE(identity.cppSuffix(sigT, bindersT), identity.cppSuffix(sigSharedT, bindersT));
 }
 
 TEST_F(FnIdentityFixture, OverloadIdentityIsPositionalForPermutedBinders) {
@@ -190,7 +174,6 @@ TEST_F(FnIdentityFixture, OverloadIdentityIsPositionalForPermutedBinders) {
     const TemplateBinders tu{{"T", false}, {"U", false}};
     const TemplateBinders ut{{"U", false}, {"T", false}};
     EXPECT_FALSE(identity.sameCppOverload(sig, tu, sig, ut)); // no TypeId early-out for different contexts
-    EXPECT_NE(identity.cppSuffix(sig, tu), identity.cppSuffix(sig, ut));
     // Declaration contract = overload identity + tail; here both parts match.
     EXPECT_TRUE(identity.sameCppOverload(sig, tu, sig, tu));
     EXPECT_TRUE(identity.compare(sig, tu, sig, tu, IdentityScope::kDeclaration) == SignatureRelation::kEquivalent);
@@ -207,45 +190,6 @@ TEST_F(FnIdentityFixture, ParameterizedTypeIdentityIncludesTemplateMarker) {
     ASSERT_NE(other, INVALID_TYPE_ID);
     const FunctionIdentity& identity = reg.identity();
     EXPECT_FALSE(identity.sameSemanticType(range, other));
-}
-
-TEST_F(FnIdentityFixture, SuffixMatchesOverloadIdentity) {
-    // The C++ suffix is a PROJECTION of the same segment list as the overload identity:
-    // equal names <=> equal overload identity (one source, no drift).
-    TypeSystem& reg = *m_types;
-    const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId i64 = reg.read().getType(type::Int64);
-    const TypeId str = reg.read().getType(type::StrChar);
-    const TypeId alias = reg.registrar().registerType("MyInt", i32);
-    const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
-    const TypeId u = reg.interner().getOrCreateTemplateParamType("U");
-    const FunctionIdentity& identity = reg.identity();
-    const TemplateBinders none{};
-    const TemplateBinders bt{{"T", false}};
-    const TemplateBinders btu{{"T", false}, {"U", false}};
-    const TemplateBinders but{{"U", false}, {"T", false}};
-
-    struct Case {
-        TypeId sig;
-        const TemplateBinders* binders;
-    };
-    const std::vector<Case> cases{
-        {reg.interner().getOrCreateFunctionType(i32, {}), &none},         {reg.interner().getOrCreateFunctionType(i32, {i32}), &none},
-        {reg.interner().getOrCreateFunctionType(i32, {i64}), &none},      {reg.interner().getOrCreateFunctionType(i32, {alias}), &none},
-        {reg.interner().getOrCreateFunctionType(i32, {i32}, str), &none}, {reg.interner().getOrCreateFunctionType(i32, {}, INVALID_TYPE_ID, false, t, 1), &bt},
-        {reg.interner().getOrCreateFunctionType(i32, {t}), &bt},          {reg.interner().getOrCreateFunctionType(i32, {t, u}), &btu},
-    };
-    for (std::size_t i = 0; i < cases.size(); ++i) {
-        for (std::size_t j = i; j < cases.size(); ++j) {
-            const bool same = identity.sameCppOverload(cases[i].sig, *cases[i].binders, cases[j].sig, *cases[j].binders);
-            const bool sameName = identity.cppSuffix(cases[i].sig, *cases[i].binders) == identity.cppSuffix(cases[j].sig, *cases[j].binders);
-            EXPECT_EQ(same, sameName) << i << " vs " << j;
-        }
-    }
-    // The same declared TypeId in different binder contexts is a distinct overload and name.
-    const TypeId perm = reg.interner().getOrCreateFunctionType(i32, {t, u});
-    EXPECT_FALSE(identity.sameCppOverload(perm, btu, perm, but));
-    EXPECT_NE(identity.cppSuffix(perm, btu), identity.cppSuffix(perm, but));
 }
 
 TEST_F(FnIdentityFixture, PackPositionRequiresPackSlot) {
@@ -273,7 +217,6 @@ TEST_F(FnIdentityFixture, SameTypeListDifferentSlotsHasDistinctNames) {
     for (std::size_t i = 0; i < sigs.size(); ++i) {
         for (std::size_t j = i + 1; j < sigs.size(); ++j) {
             EXPECT_FALSE(identity.sameCppOverload(sigs[i], {}, sigs[j], {})) << i << " vs " << j;
-            EXPECT_NE(identity.cppSuffix(sigs[i], {}), identity.cppSuffix(sigs[j], {})) << i << " vs " << j;
         }
     }
 }
@@ -291,7 +234,6 @@ TEST_F(FnIdentityFixture, PolicyMatrixDistinguishesTrustAndInterop) {
     const TypeId sigBase = reg.interner().getOrCreateFunctionType(i32, {i32});
     EXPECT_FALSE(identity.sameCppOverload(sigAlias, {}, sigBase, {}));
     EXPECT_TRUE(identity.sameInteropOverload(sigAlias, {}, sigBase, {}));
-    EXPECT_NE(identity.cppSuffix(sigAlias, {}), identity.cppSuffix(sigBase, {}));
 
     // A BUILTIN representation alias (Integer -> Int64) is transparent in both policies.
     const auto integer = reg.read().findType("Integer");
@@ -300,7 +242,6 @@ TEST_F(FnIdentityFixture, PolicyMatrixDistinguishesTrustAndInterop) {
     const TypeId sigInteger = reg.interner().getOrCreateFunctionType(i32, {*integer});
     const TypeId sigI64 = reg.interner().getOrCreateFunctionType(i32, {i64});
     EXPECT_TRUE(identity.sameCppOverload(sigInteger, {}, sigI64, {}));
-    EXPECT_EQ(identity.cppSuffix(sigInteger, {}), identity.cppSuffix(sigI64, {}));
 }
 
 TEST_F(FnIdentityFixture, NestedFunctionTrustIsNotPartOfCppIdentity) {
@@ -316,7 +257,6 @@ TEST_F(FnIdentityFixture, NestedFunctionTrustIsNotPartOfCppIdentity) {
     ASSERT_NE(sigPlain, sigTrusted);
     const FunctionIdentity& identity = reg.identity();
     EXPECT_TRUE(identity.sameCppOverload(sigPlain, {}, sigTrusted, {}));
-    EXPECT_EQ(identity.cppSuffix(sigPlain, {}), identity.cppSuffix(sigTrusted, {}));
 }
 
 TEST_F(FnIdentityFixture, ParameterFlagsAreNotStoredInFunctionType) {
@@ -330,26 +270,10 @@ TEST_F(FnIdentityFixture, ParameterFlagsAreNotStoredInFunctionType) {
     const TypeId plainAfter = reg.interner().getOrCreateFunctionType(i32, {i32});
     EXPECT_EQ(withConstFirst, plainAfter);
     EXPECT_TRUE(identity.sameCppOverload(withConstFirst, {}, plainAfter, {}));
-    EXPECT_EQ(identity.cppSuffix(withConstFirst, {}), identity.cppSuffix(plainAfter, {}));
     const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(withConstFirst);
     ASSERT_NE(fd, nullptr);
     ASSERT_EQ(fd->paramTypes.size(), 1u);
     EXPECT_FALSE(testFlag(fd->paramTypes[0], TypeFlag::Const));
-}
-
-TEST_F(FnIdentityFixture, TypeCodeCacheIsTransparentAcrossReset) {
-    // The canonical-code cache is not observable state: recomputing after reset() yields the
-    // same suffix. Builtin-only types are used because reset() drops user aliases.
-    TypeSystem& reg = *m_types;
-    const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId any = reg.read().getType(type_generic::Any);
-    const FunctionIdentity& identity = reg.identity();
-    const TypeId sig = reg.interner().getOrCreateFunctionType(i32, {i32}, any);
-    const std::string before = identity.cppSuffix(sig, {});
-    EXPECT_EQ(identity.cppSuffix(sig, {}), before); // second call hits the cache
-    reg.reset();
-    const TypeId sigAfter = reg.interner().getOrCreateFunctionType(reg.read().getType(type::Int32), {reg.read().getType(type::Int32)}, reg.read().getType(type_generic::Any));
-    EXPECT_EQ(identity.cppSuffix(sigAfter, {}), before);
 }
 
 TEST_F(FnIdentityFixture, ReturnAndTrustComparesAliasedReturn) {

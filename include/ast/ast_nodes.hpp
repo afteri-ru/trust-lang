@@ -1,6 +1,6 @@
 // Специализированные AST-узлы: Literal, Sequence, ScopeBlock, ModuleNode, Binary,
-// CallExpr, JumpStmt, ControlFlowStmt/IfStmt/WhileStmt/DoWhileStmt, MatchStmt,
-// ArgNode, Decl/VarDecl/FuncDecl, LabelRef, SemicolonStmt, ContextMacro.
+// CallExpr, AwaitExpr, JumpStmt, Sequence (в т.ч. WhenAll|WhenAny), ControlFlowStmt/IfStmt/WhileStmt/DoWhileStmt,
+// MatchStmt, ArgNode, Decl/VarDecl/FuncDecl, LabelRef, SemicolonStmt, ContextMacro.
 // Иерархия (полная - см. ast/MEMORY.md «Полная иерархия»; здесь - главные ветви):
 //   AstNodeBase (token_base.hpp) - kind + MapperRange (provenance); Term НЕ хранится.
 //     └-- AstNodeAttr - +attrs; текст у базовых узлов ОТСУТСТВУЕТ.
@@ -17,18 +17,19 @@
 //           │     └-- RawText      (Document|EmbedExpr: текст как есть, не интерпретируется)
 //           ├-- Sequence   (верхний уровень файла, БЕЗ имени/текста; +m_body)
 //           │     ├-- WithText<Sequence> - именованные области:
-//           │     │     ├-- ScopeBlock  (Block: имя namespace/метки, +m_blockCounter)
+//           │     │     ├-- ScopeBlock  (Block: имя namespace/метки)
 //           │     │     └-- ModuleNode  (module id, +m_moduleIndices/parts)
 //           │     ├-- TryCatchStmt (+TryKind, m_catches, m_else)
 //           │     ├-- CatchBlock, DictLiteralNode, RangeExpr, RefTakeExpr, RefMakeExpr
-//           │     └-- kinds sequence|Attr|TypeSet|Enum*|StructField|Ellipsis|Filling|RefLock*
+//           │     └-- kinds sequence|Attr|TypeSet|Enum*|StructField|Ellipsis|Filling|RefLock*|WhenAll|WhenAny
 //           ├-- Binary      (TypeDecl|NameDecl|AssignOp|MathOp|BitwiseOp|CompareOp|
 //           │                LogicalOp|MemberAccess|ArrayAccess, +m_left, m_right; глиф - m_op)
 //           ├-- CallExpr    (+m_callee, m_args)
+//           ├-- AwaitExpr   (+m_value, resultType: `|*| v |*|` как выражение)
 //           ├-- JumpStmt    (ReturnStmt|ThrowStmt|BreakStmt|ContinueStmt, +m_label, m_value)
 //           ├-- SemicolonStmt (+m_expr) - СИНТЕТИЧЕСКИЙ (lowering)
 //           ├-- ControlFlowStmt (+m_cond, m_body, m_else)
-//           │     ├-- IfStmt       (+m_elseifs)
+//           │     ├-- IfStmt       (+m_init; else-if = вложенный IfStmt в m_else)
 //           │     ├-- WhileStmt
 //           │     └-- DoWhileStmt
 //           └-- AstNodeAttr (leaf-kind'ы: Program|VarRef|...)
@@ -48,7 +49,7 @@
 #include "ast/token_type.hpp"
 #include "diag/severity.hpp"
 #include "ast/trust_prop.hpp"
-#include "ast/nodes/z3_term.hpp"
+#include "ast/nodes/contract_term.hpp"
 #include "types/type_id.hpp"
 #include "utils/error.hpp"
 #include <memory>

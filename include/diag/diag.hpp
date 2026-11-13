@@ -85,6 +85,21 @@ class DiagnosticEngine {
         return output(sev, range, {}, std::format(fmt, std::forward<Args>(args)...));
     }
 
+    /// ЕДИНАЯ точка отчёта по пер-компонентному id (R31): severity разрешается здесь ровно один раз,
+    /// запись сохраняет cli-имя (optName) — источник `code`/`ruleId` для json/sarif. Прямые вызовы
+    /// `report(sev, id, …)` с явной severity сохраняют применение `-W` в `output`.
+    template <typename T, typename... Args>
+        requires std::is_enum_v<T>
+    DiagnosticEntry* reportWithOptions(const Options& opts, T kind, MapperRange range, std::format_string<Args...> fmt,
+                                       Args&&... args) {
+        const Severity sev = opts.get(kind);
+        if (sev == Severity::Ignore) {
+            return nullptr;
+        }
+        return output(sev, range, diagName(kind), std::format(fmt, std::forward<Args>(args)...), /*internal=*/false,
+                      /*optionsResolved=*/true);
+    }
+
     /// С MapperLocation, без id.
     template <typename... Args>
     DiagnosticEntry* report(Severity sev, MapperLocation loc, std::format_string<Args...> fmt, Args&&... args) {
@@ -138,7 +153,8 @@ class DiagnosticEngine {
     void clear();
 
   private:
-    DiagnosticEntry* output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal = false);
+    DiagnosticEntry* output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal = false,
+                            bool optionsResolved = false);
 
     Severity m_minSeverity = Severity::Remark;
     Options* m_opts = nullptr;

@@ -3,8 +3,12 @@
 # RUN: $TD/o2/safety > %t.o2
 # RUN: %trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/safety %s
 # RUN: $TD/o3/safety > %t.o3
+# RUN: mkdir -p $TD/noopt
+# RUN: %trust -q --temp-dir $TD/noopt --options "-O2" -fno-arg-type-derive -o $TD/noopt/safety %s
+# RUN: $TD/noopt/safety > %t.noopt
 # RUN: %FileCheck %s --check-prefix=CHK < %t.o2
 # RUN: %FileCheck %s --check-prefix=CHK < %t.o3
+# RUN: %FileCheck %s --check-prefix=CHK < %t.noopt
 
 # Safety-проверки TrustLang обязаны переживать оптимизацию C++ (-O2/-O3):
 # переполнение, деление и остаток на ноль остаются наблюдаемыми и ловятся trust-блоком.

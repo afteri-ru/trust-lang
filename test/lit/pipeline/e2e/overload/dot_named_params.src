@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+
+# Dot-сигил в ОПРЕДЕЛЕНИИ: `.a:Int32` объявляет параметр `a` (точка защищает имя от макроса,
+# на сопоставление по имени не влияет); `.b:Int32 = 2` — параметр со значением по умолчанию.
+\std();
+f(.a:Int32, .b:Int32 = 2):Int32 := { @return a + b; };
+
+@main() := {
+    @print("{}\n", f(.a = 1));
+    @print("{}\n", f(.a = 1, .b = 5));
+    @return 0;
+}
+
+# CHECK: 3
+# CHECK: 6

@@ -5,9 +5,9 @@
 // тонкими делегирующими методами. Группы: MacroArgParser / MacroMatcher /
 // MacroExpander / MacroValidator.
 
-#include "syntax/macro.h"  // Macro, MacroArgsType, MacroMismatch, MacroKind, MacroScope
-#include "syntax/term/term.h"   // Term, TermID, SequenceType, MapperRange
-#include "syntax/parser.h" // Parser (SkipBrackets / predef() в expandMacros)
+#include "syntax/macro.h"     // Macro, MacroArgsType, MacroMismatch, MacroKind, MacroScope
+#include "syntax/term/term.h" // Term, TermID, SequenceType, MapperRange
+#include "syntax/parser.h"    // Parser (SkipBrackets / predef() в expandMacros)
 
 #include <string>
 #include <string_view>
@@ -19,8 +19,11 @@ namespace syntax {
 
 SequenceType makeMacroId(trust::ParserServices& ctx, const SequenceType& seq);
 SequenceType getMacroId(trust::ParserServices& ctx, TermPtr& term);
-void insertArg(MacroArgsType& args, std::string name, SequenceType& buffer, size_t pos = static_cast<size_t>(-1));
+void insertArg(MacroArgsType& args, std::string name, const SequenceType& buffer, size_t pos = static_cast<size_t>(-1));
 SequenceType symbolSeparateArg(const SequenceType& buffer, size_t pos, std::vector<std::string> sym, std::string& error);
+/// Разбиение диапазона [begin,end) буфера по separator на верхнем уровне вложенности скобок.
+/// Скобочные группы (Parser::SkipBrackets) входят в элемент целиком - их разделители не режут.
+std::vector<SequenceType> splitTopLevel(const SequenceType& buffer, size_t begin, size_t end, TermID separator);
 size_t extractArgs(trust::ParserServices& ctx, SequenceType& buffer, TermPtr& term, MacroArgsType& args);
 
 std::string toMacroHashName(std::string_view str);
@@ -29,6 +32,11 @@ size_t matchMacro(trust::ParserServices& ctx, const SequenceType& buffer, TermPt
 bool identityMacro(trust::ParserServices& ctx, const SequenceType& buffer, TermPtr& macro);
 std::string toMacroHash(trust::ParserServices& ctx, TermPtr& term);
 TermID markerToken(const Macro& macro, std::string_view key);
+
+/// Поиск макроопределения по ключу группы и ПОЛНОЙ сигнатуре (список текстов термов).
+/// Сигнатура сравнивается через compareMacroName (образцы `$...` матчат любой терм).
+/// Единая точка поиска для RemoveMacro и GetMacro (не дублировать цикл сравнения).
+TermPtr findDefinitionBySignature(Macro& macro, std::string_view key, const std::vector<std::string_view>& signature);
 
 SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& parser, MapperRange callRange);
 std::string expandString(const TermPtr& macro, MacroArgsType& args);

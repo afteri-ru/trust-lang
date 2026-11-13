@@ -21,4 +21,4 @@
 # CHECK: while (dictionary) {
 # CHECK-NEXT: if (dictionary.size() < 1) trust::trust__abort__("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
 # CHECK-NEXT: int64_t item = trust::detail::anyToInt64(dictionary.pop_front());
-# CHECK-NEXT: (__builtin_add_overflow(summa, item, &summa) ? throw trust::IntMinus(trust::formatMessage("{{[^\"]*}}", 17, "integer overflow in '+='")) : summa);
+# CHECK-NEXT: (__builtin_add_overflow(summa, item, &summa) ? throw trust::OutcomeMinus(trust::formatMessage("{{[^\"]*}}", 17, "integer overflow in '+='")) : summa);

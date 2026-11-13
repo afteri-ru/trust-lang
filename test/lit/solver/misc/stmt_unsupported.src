@@ -13,4 +13,4 @@ g(x:Int32):Int32 trust_pre( x > 0 ) trust_post( g > 0 ) := {
 };
 
 # WARN: outside verification envelope: call to 'add' has no contract (result is not modeled)
-# WARN: условие(й) вне области проверки
+# WARN: condition(s) outside the verification envelope

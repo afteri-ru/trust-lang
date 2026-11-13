@@ -55,6 +55,8 @@ class ModuleLoader : public ModuleResolver {
     /// Факты интерфейса, посчитанные загрузчиком ОДИН раз. Наличие гарантируется загрузкой
     /// (при ранней ошибке интерфейса факты всё равно фиксируются); иначе — EXPECT.
     [[nodiscard]] const ModuleInterfaceFacts& interfaceFacts(ModuleIndex index);
+    /// Посчитаны ли факты интерфейса модуля (главный модуль может не иметь интерфейса).
+    [[nodiscard]] bool hasInterfaceFacts(ModuleIndex index) const;
     /// Экспорт-набор модуля (проекция `interfaceFacts().entries`).
     [[nodiscard]] const std::vector<ExportEntry>& exportEntries(ModuleIndex index);
 

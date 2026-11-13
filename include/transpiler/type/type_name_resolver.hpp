@@ -26,11 +26,15 @@ class TypeNameResolver {
     bool isRecordTemplateAnnotation(const AstNodeBase* type_node) const;
     std::optional<std::string> emitTypeName(TypeId type_id);
     std::optional<std::string> emitTypeName(QualType state);
-    std::string emitTypeNameForNode(const AstNodeBase* type_node);
-    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(TypeId type_id) const;
-    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(QualType state) const;
+    /// C++-имя типа из AST-аннотации. `nullopt` — имени нет: либо узел не является аннотацией
+    /// типа (нет факта), либо имя невыразимо — в этом случае диагностика УЖЕ выдана
+    /// (`errorCount > 0`), поэтому «нет аннотации» и «ошибка» различаются по диагностике,
+    /// а не по пустой строке (R9: без строки-сентинела).
+    std::optional<std::string> emitTypeNameForNode(const AstNodeBase* type_node);
+    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(TypeId type_id);
+    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(QualType state);
 
-    /// Приводит identity к рантайм-форме для ABI-границы `trust::TypedValue`: у встроенных типов
+    /// Приводит identity к рантайм-форме для границы контракта `trust::Any`: у встроенных типов
     /// (и их прозрачных алиасов) identity — только TypeKind (registry_index = 0), т.к. слот
     /// реестра компилятора в рантайме не воспроизводим; у пользовательских (номинальных) типов
     /// index входит в identity и сохраняется. Квалификаторы (const/inferred) сохраняются всегда.
@@ -44,16 +48,17 @@ class TypeNameResolver {
     using CppTypeName = std::pair<std::string, std::string_view>;
     using CppTypeNameResult = std::optional<CppTypeName>;
 
-    CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderRange(TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderArray(QualType state, TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderTensor(TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderTuple(TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderNominal(QualType state, TypeId canonical) const;
-    CppTypeNameResult renderRecord(QualType state, TypeId canonical) const;
-    CppTypeNameResult renderNativeTemplate(TypeId canonical, RefType refKind) const;
-    CppTypeNameResult renderNativeClass(TypeId canonical, RefType refKind) const;
+    CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
+    CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
+    CppTypeNameResult renderRange(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderArray(QualType state, TypeId canonical, RefType refKind);
+    CppTypeNameResult renderTensor(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderTuple(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderTypeSet(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderNominal(QualType state, TypeId canonical);
+    CppTypeNameResult renderRecord(QualType state, TypeId canonical);
+    CppTypeNameResult renderNativeTemplate(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderNativeClass(TypeId canonical, RefType refKind);
     static std::string wrapRefKind(RefType refKind, std::string base);
 
     CppEmitContext& m_ectx;

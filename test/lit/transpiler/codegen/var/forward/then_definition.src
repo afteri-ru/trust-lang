@@ -5,8 +5,8 @@
 # в C++ - декларация без тела, затем определение с телом.
 add(a:Int32, b:Int32):Int32 := ...;
 add(a:Int32, b:Int32):Int32 := { add |+ b +|; };
-# CHECK: int32_t add_P10N5_3AInt32_P10N5_3AInt32_(int32_t a, int32_t b);
-# CHECK: int32_t add_P10N5_3AInt32_P10N5_3AInt32_(int32_t a, int32_t b) {
+# CHECK: int32_t add(int32_t a, int32_t b);
+# CHECK: int32_t add(int32_t a, int32_t b) {
 
 # Forward-объявление переменной `x:Int32 := ...;` завершается определением: extern-декларация,
 # затем определение с инициализатором.

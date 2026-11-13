@@ -3,24 +3,24 @@
 using namespace trust;
 TEST_F(ParserTest, DocCommentAnywhereInSequence) {
     // Док перед объявлением, standalone док, док внутри блока функции.
-    ASSERT_TRUE(Parse("/// перед переменной\nx := 42;\n/// после\nf():Void := {\n/// внутри функции\n|+ 1 +|;\n};"));
+    ASSERT_TRUE(Parse("## перед переменной\nx := 42;\n## после\nf():Void := {\n## внутри функции\n|+ 1 +|;\n};"));
     // Доки, привязанные к объявлениям (`x`, `f`), лежат в m_docs терма-идентификатора и
-    // НЕ являются отдельными DOCUMENT-термами. Док перед не-объявлением (`/// внутри функции`
+    // НЕ являются отдельными DOCUMENT-термами. Док перед не-объявлением (`## внутри функции`
     // перед `|+ 1 +|;`) остаётся sibling-узлом DOCUMENT. Без ошибок синтаксиса.
     ASSERT_EQ(countDeclDocs(ast), 2) << "x and f must carry their leading docs in m_docs";
     ASSERT_EQ(countDocTerms(ast), 1) << "only the non-decl doc remains a DOCUMENT term";
 }
 
 TEST_F(ParserTest, DocCommentFullTextInTerm) {
-    ASSERT_TRUE(Parse("/// док\nx := 42;"));
-    // Док привязан к терму-идентификатору объявления (m_docs) и сохраняется целиком с маркером '///'.
+    ASSERT_TRUE(Parse("## док\nx := 42;"));
+    // Док привязан к терму-идентификатору объявления (m_docs) и сохраняется целиком с маркером '##'.
     bool found = false;
     std::function<void(const trust::TermPtr&)> visit = [&](const trust::TermPtr& t) {
         if (!t || found) {
             return;
         }
         for (const auto& d : t->m_docs) {
-            EXPECT_EQ("/// док", std::string(d->getText()));
+            EXPECT_EQ("## док", std::string(d->getText()));
             found = true;
             return;
         }

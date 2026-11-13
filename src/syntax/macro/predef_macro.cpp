@@ -31,39 +31,7 @@ namespace {
 // Контракт макроса — строка фиксированной длины; диагностика здесь недопустима (анализ идёт).
 constexpr std::string_view kUnavailableFileHash = "?????????????????????????????????";
 
-// Реестры (имя -> описание), строятся ОДИН раз из x-macro TRUST_VALUE_MACROS / TRUST_CONTEXT_MACROS.
-// Доки макросов сидируются в ctor резолвера (нужен порт, см. PredefMacroResolver). Все макросы
-// известны на этапе компиляции - ручная регистрация не нужна. Разделение: значение-макросы
-// (парсер) vs контекст-макросы (информация анализатора, разрешение в NameResolutionPass).
-std::map<std::string, std::string>& valueRegistry() {
-    static std::map<std::string, std::string> reg = [] {
-        std::map<std::string, std::string> m;
-        for (int i = 0; i < static_cast<int>(PredefMacroId::Count); ++i) {
-            const auto id = static_cast<PredefMacroId>(i);
-            m.emplace(predefMacroName(id), predefMacroDesc(id));
-        }
-        return m;
-    }();
-    return reg;
-}
-
-std::map<std::string, std::string>& contextRegistry() {
-    static std::map<std::string, std::string> reg = [] {
-        std::map<std::string, std::string> m;
-        for (int i = 0; i < static_cast<int>(ContextMacroId::Count); ++i) {
-            const auto id = static_cast<ContextMacroId>(i);
-            m.emplace(contextMacroName(id), contextMacroDesc(id));
-        }
-        return m;
-    }();
-    return reg;
-}
-
-// Монотонный счётчик @__COUNTER__.
-int& counter() {
-    static int c = 0;
-    return c;
-}
+// Монотонный счётчик @__COUNTER__ — член PredefMacroResolver (единица разбора): см. `m_counter` (R42/E9).
 
 } // namespace
 
@@ -103,16 +71,12 @@ const std::vector<std::string>& PredefMacroResolver::pragmaMacroNames() {
 
 std::vector<std::string> PredefMacroResolver::predefMacroNames() {
     std::vector<std::string> out;
-    const auto& vreg = valueRegistry();
-    const auto& creg = contextRegistry();
-    out.reserve(vreg.size() + creg.size() + pragmaMacroNames().size());
-    for (const auto& [k, v] : vreg) {
-        (void)v;
-        out.push_back(k);
+    out.reserve(static_cast<size_t>(PredefMacroId::Count) + static_cast<size_t>(ContextMacroId::Count) + pragmaMacroNames().size());
+    for (int i = 0; i < static_cast<int>(PredefMacroId::Count); ++i) {
+        out.emplace_back(predefMacroName(static_cast<PredefMacroId>(i)));
     }
-    for (const auto& [k, v] : creg) {
-        (void)v;
-        out.push_back(k);
+    for (int i = 0; i < static_cast<int>(ContextMacroId::Count); ++i) {
+        out.emplace_back(contextMacroName(static_cast<ContextMacroId>(i)));
     }
     for (const auto& name : pragmaMacroNames()) {
         out.push_back(name);
@@ -124,20 +88,14 @@ bool PredefMacroResolver::checkPredefMacro(const TermPtr& term) {
     if (term->m_id != TermID::NAME) {
         return false;
     }
-
-    std::string_view text = term->getText();
-    if (text.find("@") == 0) {
-        text.remove_prefix(1);
-    }
-
-    return valueRegistry().find("@" + std::string(text)) != valueRegistry().end();
+    return predefMacroId(term->getText()).has_value();
 }
 
 bool PredefMacroResolver::checkContextMacro(const TermPtr& term) {
     if (!term) {
         return false;
     }
-    return contextRegistry().find(std::string(term->getText())) != contextRegistry().end();
+    return contextMacroId(term->getText()).has_value();
 }
 
 void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const MapperRange& range) {
@@ -160,7 +118,7 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                 const std::string cand = "@" + std::string(name); // "@__LINE__" и т.п.
                 const MapperLocation occ = MapperLocation::makeLoc(base.fileIdx(), base.offset() + i);
                 const MapperRange occRange(occ, occ);
-                if (valueRegistry().find(cand) != valueRegistry().end()) {
+                if (predefMacroId(cand).has_value()) {
                     // Значение-макрос: строковые (@__FILE__, @__DATE__) → C++-строковый
                     // литерал, целочисленные/имена - как есть.
                     TermPtr t = Term::Create(TermID::MACRO, cand, occRange, parser::token_type::MACRO);
@@ -183,7 +141,7 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                         continue;
                     }
                     m_ctx.diag().report(Severity::Error, occRange, "predefined macro '{}' cannot be expanded inside {{% %}} (context/not-implemented)", cand);
-                } else if (contextRegistry().find(cand) != contextRegistry().end()) {
+                } else if (contextMacroId(cand).has_value()) {
                     // Контекст-макрос: статически вычислимые (@__MODULE_NAME__ → NAME) раскрываются
                     // на парсере; требующие контекста функции/неймспейса (@__FUNCTION__ и др.) в
                     // {% %} не транслируются в C++ - диагностика вместо тихого fallback.
@@ -195,7 +153,7 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                         continue;
                     }
                     m_ctx.diag().report(Severity::Error, occRange, "context macro '{}' cannot be expanded inside {{% %}} (requires analyzer context)", cand);
-                } else if (std::find(pragmaMacroNames().begin(), pragmaMacroNames().end(), cand) != pragmaMacroNames().end()) {
+                } else if (pragmaMacroId(cand).has_value()) {
                     // Прагма-макрос внутри {% %} не раскрывается - диагностика вместо тихого
                     // «ухода в сырой C++».
                     m_ctx.diag().report(Severity::Error, occRange, "pragma macro '{}' cannot be used inside {{% %}}", cand);
@@ -221,10 +179,10 @@ parser::token_type PredefMacroResolver::expandPredefMacro(TermPtr& term) {
     }
 
     const std::string_view text = term->getText();
-    if (valueRegistry().find(std::string(text)) != valueRegistry().end()) {
+    if (predefMacroId(text).has_value()) {
         return expandValueMacro(term);
     }
-    if (contextRegistry().find(std::string(text)) != contextRegistry().end()) {
+    if (contextMacroId(text).has_value()) {
         return stampContextMacro(term);
     }
     // Прагма (@__OPTION__ и т.п.) обрабатывается PragmaEvaluator ниже в GetNextToken - без ошибки.
@@ -248,16 +206,29 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
     }
     const PredefMacroId id = *idOpt;
 
-    const TermID str_type = TermID::STRCHAR;
-    const parser::token_type str_token = parser::token_type::STRCHAR;
+    // Единые сеттеры вида значения: один TermID/lexer_type на вид (терм мутируется in place).
+    const auto setInt = [&](std::string text) -> parser::token_type {
+        term->m_id = TermID::INTEGER;
+        term->setTextOwned(std::move(text));
+        term->m_lexer_type = parser::token_type::INTEGER;
+        return term->m_lexer_type;
+    };
+    const auto setStr = [&](std::string text) -> parser::token_type {
+        term->m_id = TermID::STRCHAR;
+        term->setTextOwned(std::move(text));
+        term->m_lexer_type = parser::token_type::STRCHAR;
+        return term->m_lexer_type;
+    };
+    const auto setName = [&](std::string text) -> parser::token_type {
+        term->m_id = TermID::NAME;
+        term->setTextOwned(std::move(text));
+        term->m_lexer_type = parser::token_type::NAME;
+        return term->m_lexer_type;
+    };
 
     switch (id) {
     case PredefMacroId::Counter:
-        term->m_id = TermID::INTEGER;
-        term->setTextOwned(std::to_string(counter()));
-        counter()++;
-        term->m_lexer_type = parser::token_type::INTEGER;
-        return term->m_lexer_type;
+        return setInt(std::to_string(m_counter++));
 
     case PredefMacroId::TrustVersionMajor:
     case PredefMacroId::TrustVersionMinor:
@@ -265,113 +236,67 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
         const int v = id == PredefMacroId::TrustVersionMajor   ? TRUST_VERSION_MAJOR
                       : id == PredefMacroId::TrustVersionMinor ? TRUST_VERSION_MINOR
                                                                : TRUST_VERSION_PATCH;
-        term->m_id = TermID::INTEGER;
-        term->setTextOwned(std::to_string(v));
-        term->m_lexer_type = parser::token_type::INTEGER;
-        return term->m_lexer_type;
+        return setInt(std::to_string(v));
     }
 
     case PredefMacroId::TrustVersion:
-        term->setTextOwned(TRUST_VERSION_SHORT);
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(TRUST_VERSION_SHORT);
 
     case PredefMacroId::TrustGitHash:
-        term->setTextOwned(TRUST_GIT_HASH);
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(TRUST_GIT_HASH);
 
     case PredefMacroId::TrustVersionFull:
-        term->setTextOwned(TRUST_VERSION_FULL);
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(TRUST_VERSION_FULL);
 
     case PredefMacroId::TrustDateBuild:
-        term->setTextOwned(TRUST_DATE_BUILD);
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(TRUST_DATE_BUILD);
 
     case PredefMacroId::Line:
     case PredefMacroId::FileLine:
         EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__LINE__/@__FILE_LINE__: invalid location");
         EXPECT(term->m_mapperRange.begin.offset() > 0 && "@__LINE__/@__FILE_LINE__: zero offset (not mapped)");
-        term->m_id = TermID::INTEGER;
-        term->setTextOwned(std::to_string(sourceLocation(m_ctx.source(), term->m_mapperRange).line));
-        term->m_lexer_type = parser::token_type::INTEGER;
-        return term->m_lexer_type;
+        return setInt(std::to_string(sourceLocation(m_ctx.source(), term->m_mapperRange).line));
 
     case PredefMacroId::File:
     case PredefMacroId::FileName:
         EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__FILE__/@__FILE_NAME__: invalid location");
         EXPECT(!term->m_mapperRange.begin.fileIdx().isInvalid() && "@__FILE__/@__FILE_NAME__: invalid file index");
-        term->m_id = str_type;
-        term->setTextOwned(sourceLocation(m_ctx.source(), term->m_mapperRange).file);
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(sourceLocation(m_ctx.source(), term->m_mapperRange).file);
 
-    case PredefMacroId::FileTimestamp:
-        term->m_id = str_type;
-        {
-            std::string fname = std::string(m_ctx.source().filename(term->m_mapperRange.begin));
-            struct stat st;
-            if (stat(fname.c_str(), &st) == 0) {
-                term->setTextOwned(utils::formatTimestamp(st.st_mtime, "%a %b %d %H:%M:%S %Y"));
-            } else {
-                term->setTextOwned("??? ??? ?? ??:??:?? ????");
-            }
+    case PredefMacroId::FileTimestamp: {
+        std::string fname = std::string(m_ctx.source().filename(term->m_mapperRange.begin));
+        struct stat st;
+        if (stat(fname.c_str(), &st) == 0) {
+            return setStr(utils::formatTimestamp(st.st_mtime, "%a %b %d %H:%M:%S %Y"));
         }
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr("??? ??? ?? ??:??:?? ????");
+    }
 
-    case PredefMacroId::FileMd5:
-        term->m_id = str_type;
-        {
-            auto fileIdx = term->m_mapperRange.begin.fileIdx();
-            if (!fileIdx.isInvalid()) {
-                uint64_t hash = m_ctx.source().getFileHash(fileIdx);
-                char hex[17];
-                snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(hash));
-                term->setTextOwned(std::string(hex));
-            } else {
-                term->setTextOwned(std::string(kUnavailableFileHash));
-            }
+    case PredefMacroId::FileMd5: {
+        auto fileIdx = term->m_mapperRange.begin.fileIdx();
+        if (!fileIdx.isInvalid()) {
+            uint64_t hash = m_ctx.source().fileHashOf(fileIdx);
+            char hex[17];
+            snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(hash));
+            return setStr(std::string(hex));
         }
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(std::string(kUnavailableFileHash));
+    }
 
     case PredefMacroId::Date:
-        term->setTextOwned(utils::formatTimestamp(m_timestamp, "%b %e %Y"));
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(utils::formatTimestamp(m_timestamp, "%b %e %Y"));
 
     case PredefMacroId::Time:
-        term->setTextOwned(utils::formatTimestamp(m_timestamp, "%T"));
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(utils::formatTimestamp(m_timestamp, "%T"));
 
     case PredefMacroId::Timestamp:
-        term->setTextOwned(utils::formatTimestamp(m_timestamp, "%a %b %e %T %Y"));
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(utils::formatTimestamp(m_timestamp, "%a %b %e %T %Y"));
 
     case PredefMacroId::TimestampISO:
-        term->setTextOwned(utils::formatTimestamp(m_timestamp, "%FT%TZ"));
-        term->m_id = str_type;
-        term->m_lexer_type = str_token;
-        return term->m_lexer_type;
+        return setStr(utils::formatTimestamp(m_timestamp, "%FT%TZ"));
 
     case PredefMacroId::RootDir:
-        term->m_id = TermID::NAME;
-        term->setTextOwned(std::string(m_ctx.source().filename(term->m_mapperRange.begin)));
-        term->m_lexer_type = parser::token_type::NAME;
-        return term->m_lexer_type;
+        return setName(std::string(m_ctx.source().filename(term->m_mapperRange.begin)));
 
     case PredefMacroId::Count:
         break;
@@ -389,21 +314,22 @@ parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
     if (!idOpt.has_value()) {
         return term->m_lexer_type;
     }
+    const auto setKind = [&](TermID id, parser::token_type tok) -> parser::token_type {
+        term->m_id = id;
+        term->m_lexer_type = tok;
+        return tok;
+    };
     switch (*idOpt) {
     case ContextMacroId::Namespace:
     case ContextMacroId::NamespaceFull:
     case ContextMacroId::Function:
     case ContextMacroId::FuncDName:
     case ContextMacroId::FuncSig:
-        term->m_id = TermID::MACRO_CONTEXT;
-        term->m_lexer_type = parser::token_type::MACRO_CONTEXT;
-        return term->m_lexer_type;
+        return setKind(TermID::MACRO_CONTEXT, parser::token_type::MACRO_CONTEXT);
 
     case ContextMacroId::Class:
     case ContextMacroId::BareNamespace: // @$$ - «внешний блок или функция»
-        term->m_id = TermID::NAMESPACE;
-        term->m_lexer_type = parser::token_type::NAMESPACE;
-        return term->m_lexer_type;
+        return setKind(TermID::NAMESPACE, parser::token_type::NAMESPACE);
 
     case ContextMacroId::ModuleName: {
         EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__MODULE_NAME__: invalid location");
@@ -417,16 +343,12 @@ parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
         } else {
             term->setTextOwned(m_ctx.source().moduleName(term->m_mapperRange.begin.fileIdx()));
         }
-        term->m_id = TermID::NAME;
-        term->m_lexer_type = parser::token_type::NAME;
-        return term->m_lexer_type;
+        return setKind(TermID::NAME, parser::token_type::NAME);
     }
 
     case ContextMacroId::ModuleFull: // $\
         term->setTextOwned("");
-        term->m_id = TermID::MODULE;
-        term->m_lexer_type = parser::token_type::MODULE;
-        return term->m_lexer_type;
+        return setKind(TermID::MODULE, parser::token_type::MODULE);
 
     case ContextMacroId::CheckArea:
         // @__CHECK_AREA__(...) обрабатывается в PragmaEvaluator::evalCheckArea (GetNextToken)

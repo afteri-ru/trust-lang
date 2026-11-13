@@ -1,4 +1,5 @@
 #include "driver/cli.hpp"
+#include "diag/flag_ids.hpp"
 #include "diag/flag_values.hpp"
 
 #include "diag/options.hpp"
@@ -6,6 +7,8 @@
 #include "utils/utils.hpp"
 
 #include <cstdlib>
+#include <string>
+#include <string_view>
 
 namespace trust {
 
@@ -48,10 +51,15 @@ enum class DriverOptId {
     SemanticOnErrors,
     SolverMode,
     SolverLoopUnroll,
+    RuntimeTypeInfo,
+    MethodTables,
+    Reflection,
     StackCheck,
     StackCheckReserve,
     StackCheckFunctions,
     Verify,
+    ArgTypeDerive,
+    ArgTypeLimit,
     NoopBackend,
     SyncDeadlock,
     Format,
@@ -107,19 +115,19 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         note("--package-path=" + value);
         break;
     case DriverOptId::EmitTokens:
-        opts.emit_flags = opts.emit_flags | EmitFlags::Tokens;
+        opts.emit_flags |= EmitFlags::Tokens;
         break;
     case DriverOptId::EmitAst:
-        opts.emit_flags = opts.emit_flags | EmitFlags::AST;
+        opts.emit_flags |= EmitFlags::AST;
         break;
     case DriverOptId::EmitCpp:
-        opts.emit_flags = opts.emit_flags | EmitFlags::Cpp;
+        opts.emit_flags |= EmitFlags::Cpp;
         break;
     case DriverOptId::EmitLexemes:
-        opts.emit_flags = opts.emit_flags | EmitFlags::LexemesOnly;
+        opts.emit_flags |= EmitFlags::LexemesOnly;
         break;
     case DriverOptId::EmitMacros:
-        opts.emit_flags = opts.emit_flags | EmitFlags::Macros;
+        opts.emit_flags |= EmitFlags::Macros;
         break;
     case DriverOptId::EmitModuleDeps:
         opts.emit_module_deps = true;
@@ -235,6 +243,30 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
             return false;
         }
         break;
+    case DriverOptId::RuntimeTypeInfo:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.runtime_type_info = *v;
+            note(diag::boolFlagSpelling(diag::flag_id::kRuntimeTypeInfo, *v));
+        } else {
+            return false;
+        }
+        break;
+    case DriverOptId::MethodTables:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.method_tables = *v;
+            note(diag::boolFlagSpelling(diag::flag_id::kMethodTables, *v));
+        } else {
+            return false;
+        }
+        break;
+    case DriverOptId::Reflection:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.reflection = *v;
+            note(diag::boolFlagSpelling(diag::flag_id::kReflection, *v));
+        } else {
+            return false;
+        }
+        break;
     case DriverOptId::StackCheck:
         // Сырое значение; валидация - в applyBehavioralFlags.
         opts.stack_check_mode = value;
@@ -253,6 +285,19 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         // Сырое значение; валидация - в applyBehavioralFlags (отклоняет всё, кроме all).
         opts.verify = value;
         note("--verify=" + value);
+        break;
+    case DriverOptId::ArgTypeDerive:
+        if (const auto v = parseBoolFlagValue(value)) {
+            opts.arg_type_derive = *v;
+            note(*v ? "-farg-type-derive" : "-fno-arg-type-derive");
+        } else {
+            return false; // no silent fallback: невалидное значение - ошибка
+        }
+        break;
+    case DriverOptId::ArgTypeLimit:
+        // Сырое значение; валидация — в applyBehavioralFlags (словарь значений — метаданные флага).
+        opts.arg_type_limit = value;
+        note("-farg-type-limit=" + value);
         break;
     case DriverOptId::SyncDeadlock:
         // Сырое значение; встраивается в начало main (trust::runtime::setSyncDeadlockFromString).
@@ -332,7 +377,7 @@ std::vector<DriverOption> buildTrustTable() {
          "-fcomments/-fno-comments",
          CliCategory::CompileModel},
         {int(DriverOptId::OverflowCheck), "overflow-check", "", CliOpt::Flag, "",
-         "Detect signed integer overflow in arithmetic (+,-,* and +=,-=,*=) and throw trust::IntMinus at "
+         "Detect signed integer overflow in arithmetic (+,-,* and +=,-=,*=) and throw trust::OutcomeMinus at "
          "runtime (default: on). Behavioral flag, not a diagnostic: -foverflow-check/-fno-overflow-check. "
          "Unsigned integers, BigInteger/Rational, '/'/'//' and bitwise ops are not checked.",
          CliCategory::CompileModel},
@@ -365,6 +410,16 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::LinkRuntime), "link-runtime", "", CliOpt::Value, "mode", "How to link the trust runtime: static (default) or shared",
          CliCategory::Linking},
         {int(DriverOptId::Compiler), "compiler", "", CliOpt::Value, "path", "Compiler path", CliCategory::Toolchain},
+        {int(DriverOptId::ArgTypeDerive), std::string(diag::flag_id::kArgTypeDerive), "", CliOpt::Flag, "",
+         "Internal: derive the C++ type of untyped parameters from actual argument types at call "
+         "sites (T1/T2/hot specialization). Disabled (-fno-arg-type-derive) keeps the generic "
+         "trust::Any form; used for the A/B cross-check (R52). Behavioral flag, not a diagnostic.",
+         CliCategory::ProjectSpecific},
+        {int(DriverOptId::ArgTypeLimit), std::string(diag::flag_id::kArgTypeLimit), "", CliOpt::Value, "mode",
+         "Policy for deriving an untyped parameter's C++ type from argument types: any | variant | concrete "
+         "(default: variant). Explicitly setting it makes violations errors; explicit -Warg-type-limit wins. "
+         "Behavioral flag, not a diagnostic.",
+         CliCategory::ProjectSpecific},
         {int(DriverOptId::NoopBackend), "noop-backend", "", CliOpt::Flag, "", "Internal: run the stub backend stage (R37 pluggability proof)",
          CliCategory::ProjectSpecific},
         {int(DriverOptId::CompilerOptions), "options", "", CliOpt::Value, "opts", "Additional compiler options (quoted)", CliCategory::Toolchain},
@@ -401,7 +456,8 @@ std::vector<DriverOption> buildTrustTable() {
     // только id из DriverOptId.
     auto common =
         commonAnalysisOptions(int(DriverOptId::SolverMode), int(DriverOptId::Keywords), int(DriverOptId::SolverLoopUnroll), int(DriverOptId::StackCheck),
-                              int(DriverOptId::StackCheckReserve), int(DriverOptId::StackCheckFunctions), int(DriverOptId::Verify));
+                              int(DriverOptId::StackCheckReserve), int(DriverOptId::StackCheckFunctions), int(DriverOptId::Verify),
+                              int(DriverOptId::RuntimeTypeInfo), int(DriverOptId::MethodTables), int(DriverOptId::Reflection));
     out.insert(out.end(), common.begin(), common.end());
     return out;
 }
@@ -458,9 +514,9 @@ std::vector<std::string> driverFileValueTokens() {
 
 std::span<char*> applyDiagnostics(Options& opts, std::span<char*> args) {
     // args уже содержит только `-W...`-токены (собраны parseDriverArgs в ParseResult::diag_args):
-    // единая точка применения -W-диагностик. При `-Whelp` parse_argv ставит opts.helpRequested().
+    // единая точка применения -W-диагностик. При `-Whelp` parseArgv ставит opts.helpRequested().
     if (!args.empty()) {
-        opts.parse_argv(args);
+        opts.parseArgv(args);
     }
     return args;
 }

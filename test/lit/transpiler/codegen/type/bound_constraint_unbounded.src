@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Constraint генерируется ТОЛЬКО из ГРАНИЦЫ: у параметра без границы ограничения нет
+# (generic-функция сама по себе не накладывает типовых требований).
+<T> id(x:T):T := { @return x; };
+
+@main() := { a : Int32 := id(:Int32(1)); @return 0; }
+
+# CHECK: template <typename T> T id(T x)
+# CHECK-NOT: requires(

@@ -4,6 +4,7 @@
 // во всех форматах (второй модели данных нет).
 #include "diag/diag.hpp"
 #include "diag/diag_formatter.hpp"
+#include "diag/base_diags.hpp"
 #include "diag/serialize/json_formatter.hpp"
 #include "diag/serialize/sarif_formatter.hpp"
 #include "diag/serialize/text_formatter.hpp"
@@ -19,13 +20,13 @@ namespace {
 
 TEST(DiagOneEntryAllFormats, AllFormatsProjectSameRecord) {
     Context ctx;
-    const MapperFile f = ctx.source().add_source("t.trust", "aaaa\n");
+    const MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
 
     DiagnosticEntry entry;
     entry.severity = Severity::Warning;
     entry.optName = "some-warn";
     entry.message = "shared message";
-    entry.range = {ctx.source().loc_from_line(f, 1), ctx.source().loc_from_line(f, 1)};
+    entry.range = {ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)};
 
     std::ostringstream text;
     std::ostringstream json;
@@ -60,6 +61,29 @@ TEST(DiagOneEntryAllFormats, AllFormatsProjectSameRecord) {
 
     // Ни один формат не добавляет собственного сообщения: текст записи один и тот же.
     EXPECT_EQ(jsonOut.find("shared message") == std::string::npos, false);
+}
+
+// R31: путь Context::report (reportWithOptions) сохраняет cli-имя диагностики в записи —
+// это источник json `code` / sarif `ruleId`.
+TEST(DiagOneEntryAllFormats, ReportPathKeepsDiagnosticId) {
+    Context ctx;
+    const MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
+    const MapperRange range{ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)};
+
+    ctx.report(range, diag::DiagId::ParseError, "sample");
+
+    ASSERT_EQ(ctx.diag().diagnostics().size(), 1u);
+    EXPECT_EQ(ctx.diag().diagnostics().back().optName, "parse-error");
+}
+
+// Ignore по-прежнему подавляет диагностику в единственной точке отчёта.
+TEST(DiagOneEntryAllFormats, ReportPathHonoursIgnoreOption) {
+    Context ctx;
+    ctx.opts().setByName("parse-error", Severity::Ignore);
+
+    ctx.report(MapperRange{}, diag::DiagId::ParseError, "ignored");
+
+    EXPECT_TRUE(ctx.diag().diagnostics().empty());
 }
 
 } // namespace

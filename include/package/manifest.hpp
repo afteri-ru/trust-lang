@@ -2,9 +2,7 @@
 // обязательных полей (name/version) и запись. Формат - TOML (библиотека toml++).
 #pragma once
 
-#include <cstdint>
 #include <filesystem>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -66,9 +64,14 @@ struct PackageManifest {
     std::string_view version() const;
     /// Корень для заголовков/путей пакетных файлов (`module-root`, по умолчанию ".").
     std::string_view moduleRoot() const;
-    /// Версия ABI-контракта рантайма, под которую собран пакет (`[build].runtime-abi`);
-    /// отсутствует у пакета-каталога без таблицы `[build]`.
-    std::optional<std::uint32_t> runtimeAbiVersion() const;
+    /// Логические имена пакетов, требуемых ДЛЯ ЗАГРУЗКИ (`dependencies = [...]`).
+    /// Разрешение версий и подпись — вне компилятора (отдельный менеджер пакетов).
+    std::vector<std::string> dependencies() const;
+    /// Версия компилятора, собравшего пакет (`[build].toolchain`, provenance); пусто — таблицы
+    /// `[build]` нет. Для пользовательских пакетов — только provenance
+    /// (версии/зависимости — `trust-pm`); для ресурсных пакетов тулчейна — маркер целостности
+    /// установки.
+    std::string_view toolchain() const;
     /// Раскладка пакета из таблицы `[[layout.layers]]` (пусто — пакет = всё дерево каталога).
     std::vector<PackageLayer> layers() const;
     /// Нативные артефакты пакета из массива `[[artifact]]`.

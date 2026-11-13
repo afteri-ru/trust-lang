@@ -2,20 +2,14 @@
 
 > scope: include/playground/server (+ src/playground/server)
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
-Ядро `trust-playground`:
-- `server.hpp` — `PlaygroundServer`: сеть, accept-цикл, семафоры соединений, маршрутизация
-  (`handle` → `handleRun/Poll/Result/Download/Stats*/Challenge`), композиция сервисов;
-- `worker.hpp` — worker-режим: long-poll `/poll`, выполнение кода через `trust-lsp --json`, `/result`;
-- `util.hpp` — общие утилиты сервера.
-
-Эндпоинты: `POST /run` (постановка задачи в очередь + ожидание результата), `POST /poll` +
-`POST /result` (протокол воркера), `POST /download` (ленивая сборка build-архива), `GET /challenge`
-(PoW), `GET /health`, `GET|POST /stats*` (админ-статистика, вход/выход).
+Ядро `trust-playground`: `PlaygroundServer` (сеть, accept-цикл, маршрутизация, композиция сервисов),
+worker-режим (long-poll `/poll`, выполнение кода через `trust-lsp --json`, `/result`) и общие утилиты
+сервера. Эндпоинты и протокол — `playground/README.md`.
 
 ## Facts and invariants
 
@@ -23,9 +17,11 @@
   (вычислений не выполняет), worker-режим — исполнение кода.
 - **Порядок инициализации полей `PlaygroundServer` = порядок объявления в `server.hpp`**
   (`-Wreorder-ctor` в проекте = ошибка).
-
-## Decisions
+- **⚠ Сетевые правила — единственный владелец `playground/http`:** `isLoopbackHost`/`isLoopbackOrigin`
+  (разбор URL/Origin, IPv6 в скобках — внутренний `hostOfUrl`); `server` использует их, второй разбор запрещён.
+- **Медиа-типы ответов — константы `playground/http/http.h`** (`kJsonContentType`/`kHtmlContentType`/
+  `kTextContentType`); литералы по месту запрещены. `htmlEscape` — свободная функция `server/util.h`.
 
 ## Relations
 
-- `playground/http`, `playground/limits`, `lsp` (`trust-lsp --json`).
+- `playground/http`, `playground/limits`, `lsp` (`trust-lsp --json`), `playground/README.md`.

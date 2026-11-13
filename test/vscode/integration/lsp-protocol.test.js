@@ -183,7 +183,7 @@ class LspClient {
                 this._processExited = true;
                 if (this._waiter) {
                     clearTimeout(this._waiter.timer);
-                    this._waiter.reject(new Error(`Process exited with code ${code} while waiting`));
+                    this._waiter.reject(new Error(`Process exited with code ${code} while waiting${stderrData ? `\nstderr:\n${stderrData}` : ''}`));
                     this._waiter = null;
                 }
                 if (!started) {
@@ -787,7 +787,7 @@ async function main() {
             await client.waitForResponse(initId);
             client.sendNotification('initialized', {});
 
-            // transpileSourceFile reads from DISK, so create a file with invalid syntax first
+            // didOpen без текста читает файл с ДИСКА, поэтому сначала создаём файл с невалидным синтаксисом
             const tmpDir2 = makeTestWorkDir(opts, 'lsp_invalid_syntax');
             const badFilePath = path.join(tmpDir2, 'invalid.src');
             fs.writeFileSync(badFilePath, 'x := ;\n');

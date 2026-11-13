@@ -20,10 +20,7 @@ namespace trust {
 
 class SourceMapReader;
 
-// ══════════════════════════════════════════════════════════════
-//  SourceMapWriter: mutable (writer space) - интеграция всего
-//  функционала из бывшего Context, связанного с SourceMap.
-// ══════════════════════════════════════════════════════════════
+// SourceMapWriter: mutable-сторона (builder space): файлы, выходные буферы, маппинги.
 
 class SourceMapWriter : public SourceMap<MapperFile> {
   public:
@@ -40,24 +37,21 @@ class SourceMapWriter : public SourceMap<MapperFile> {
     // Если normalize == true: path нормализуется (приводится к относительному от baseDir).
     // Если normalize == false: filename проверяется - должен содержать только [a-zA-Z0-9_].
     // Возвращает MapperFile или {0} при ошибке.
-    [[nodiscard]] MapperFile add_source(std::string filename, std::string content, bool normalize = true);
+    [[nodiscard]] MapperFile addSource(std::string filename, std::string content, bool normalize = true);
 
     // Загружает файл с диска.
-    [[nodiscard]] MapperFile load_file(std::string path);
+    [[nodiscard]] MapperFile loadFile(std::string path);
 
-    uint32_t file_count() const { return static_cast<uint32_t>(m_inputs.size()); }
-
-    // add_output: регистрирует выходной файл.
-    [[nodiscard]] MapperFile add_output(std::string filename, bool normalize = true);
-    bool output_append(MapperFile idx, std::string_view text);
+    // addOutput: регистрирует выходной файл.
+    [[nodiscard]] MapperFile addOutput(std::string filename, bool normalize = true);
+    bool outputAppend(MapperFile idx, std::string_view text);
     /// Удаляет последний временный output (используется для рендера выражения в строку).
-    bool output_drop(MapperFile idx);
-    bool output_prepend(MapperFile idx, std::string_view text, std::string_view ns = "");
-    bool output_prepend_leading(MapperFile idx, std::string_view text);
-    [[nodiscard]] std::string output_result(MapperFile idx) const;
-    [[nodiscard]] std::string_view output_body(MapperFile idx) const;
-    [[nodiscard]] bool save_output(std::string_view outputDir);
-    uint32_t output_count() const { return static_cast<uint32_t>(m_outputs.size()); }
+    bool outputDrop(MapperFile idx);
+    bool outputPrepend(MapperFile idx, std::string_view text, std::string_view ns = "");
+    bool outputPrependLeading(MapperFile idx, std::string_view text);
+    [[nodiscard]] std::string outputResult(MapperFile idx) const;
+    [[nodiscard]] std::string_view outputBody(MapperFile idx) const;
+    [[nodiscard]] bool saveOutput(std::string_view outputDir);
 
     [[nodiscard]] MapperRange makeRange(MapperLocation begin, MapperLocation end) const;
     [[nodiscard]] bool isValid(MapperLocation loc) const;
@@ -87,18 +81,16 @@ class SourceMapWriter : public SourceMap<MapperFile> {
 
     [[nodiscard]] std::string_view filename(MapperLocation loc) const;
     [[nodiscard]] std::string_view source(MapperLocation loc) const;
-    using SourceMap::column;
+    using SourceMap::fileHashOf;
     using SourceMap::filename;
     using SourceMap::findFileIdx;
-    using SourceMap::get_file;
-    using SourceMap::getFileHash;
-    using SourceMap::getText;
     using SourceMap::line;
-    using SourceMap::line_column;
+    using SourceMap::lineColumn;
     using SourceMap::lineCount;
-    using SourceMap::loc_from_line;
+    using SourceMap::locFromLine;
     using SourceMap::makeLoc;
     using SourceMap::source;
+    using SourceMap::textOf;
 
     MapperFile findFileIdx(std::string_view filePath) const;
 
@@ -129,8 +121,7 @@ class SourceMapWriter : public SourceMap<MapperFile> {
     static bool validateSimpleName(std::string_view name);
     std::string normalizePath(std::string_view path) const;
 
-    std::string get_prepend(MapperFile idx, unsigned indentSize = 4) const;
-    uint32_t get_output_size(MapperFile idx) const;
+    std::string prependOf(MapperFile idx, unsigned indentSize = 4) const;
 
     // Буферы prepend-данных, ключ = FileIdx.raw
     std::unordered_map<uint32_t, OutputBuffer> m_outputBuffers;

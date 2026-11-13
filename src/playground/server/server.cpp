@@ -252,7 +252,7 @@ HttpResponse PlaygroundServer::handle(const HttpRequest& req, const std::string&
         // CORS preflight. Если задан allowlist Origin - пропускаем только разрешённые.
         if (!cfg_.allowedOrigins.empty() && !browserOriginAllowed(req)) {
             resp.status = 403;
-            resp.content_type = "application/json; charset=utf-8";
+            resp.content_type = kJsonContentType;
             resp.body = "{\"error\":\"origin not allowed\"}";
             return resp;
         }
@@ -269,12 +269,12 @@ HttpResponse PlaygroundServer::handle(const HttpRequest& req, const std::string&
         // (curl/оператор) проходят - browserOriginAllowed разрешает пустой Origin.
         if (!browserOriginAllowed(req)) {
             resp.status = 403;
-            resp.content_type = "application/json; charset=utf-8";
+            resp.content_type = kJsonContentType;
             resp.body = "{\"error\":\"forbidden\"}";
             return resp;
         }
         resp.status = 200;
-        resp.content_type = "application/json; charset=utf-8";
+        resp.content_type = kJsonContentType;
         resp.cors = true;
         resp.corsOrigin = corsOriginFor(req);
         // Число «живых» воркеров - для статусной строки песочницы (публичный пинг готовности).
@@ -321,7 +321,7 @@ HttpResponse PlaygroundServer::handle(const HttpRequest& req, const std::string&
     }
 
     resp.status = 404;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
     resp.body = "{\"error\":\"not found\"}";
     return resp;
 }
@@ -395,7 +395,7 @@ int PlaygroundServer::run() {
         // переходом на событийную модель (epoll/io_uring, без потока на соединение) и/или
         // горизонтальным масштабированием нескольких процессов балансировщика.
         if (!connSlots_.try_acquire()) {
-            const std::string busy = serializeHttpResponse({503, "application/json; charset=utf-8", "{\"error\":\"too many connections\"}", true});
+            const std::string busy = serializeHttpResponse({503, kJsonContentType, "{\"error\":\"too many connections\"}", true});
             utils::writeAllToFd(client_fd, busy);
             ::close(client_fd);
             continue;
@@ -442,7 +442,7 @@ int PlaygroundServer::run() {
                 HttpRequest req;
                 if (raw.empty() || !parseHttpRequest(raw, req)) {
                     resp.status = 400;
-                    resp.content_type = "application/json; charset=utf-8";
+                    resp.content_type = kJsonContentType;
                     resp.body = "{\"error\":\"bad request\"}";
                     resp.cors = true; // 400 может попасть на браузерный запрос
                 } else {
@@ -455,7 +455,7 @@ int PlaygroundServer::run() {
                     auto& class_used = is_worker ? workerConnsInUse_ : clientConnsInUse_;
                     if (!class_slots.try_acquire()) {
                         resp.status = 503;
-                        resp.content_type = "application/json; charset=utf-8";
+                        resp.content_type = kJsonContentType;
                         resp.body = "{\"error\":\"too many connections\"}";
                         resp.cors = true;
                     } else {

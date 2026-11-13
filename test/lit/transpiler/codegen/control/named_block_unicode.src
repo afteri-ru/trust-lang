@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Имя именованного блока — trust-идентификатор; C++-метка печатается ЕДИНЫМ кодеком
+# (`utils::cppIdent`): не-ASCII имя блока даёт валидную C++-метку с `_u_`-маркером,
+# а не сырые UTF-8 байты (R5: одно C++-имя — один кодек).
+# «блок» = D0 B1 D0 BB D0 BE D0 BA.
+f():Void := {
+    блок {
+        z:Int32 := 0;
+        [z < 3] <-> {
+            блок |>|;
+            блок |<|;
+        };
+    };
+};
+# CHECK: void {{.*}}() {
+# CHECK: {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_continue:;
+# CHECK: goto {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_break;
+# CHECK: goto {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_continue;
+# CHECK: {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_break:;

@@ -156,7 +156,7 @@
 @@ continue $label @@ @__CHECK_AREA__(loop); @$label |<| @@@@;         ##<  continue <метка>;
 
 
-@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( "=>", "==>", "===>", "~>", "~~>", "~~~>" ) @@@@;
+@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
 # @case(...) { ... } / @default { ... } - ветки match ОБЯЗАНЫ иметь тело в фигурных скобках.
 # Макрос потребляет открывающую '{' тела и пере-излучает её + маркер @__CHECK_AREA__(match, error)
 # первым оператором блока ветки. Т.о. ветки допустимы ТОЛЬКО внутри match: вне match маркер даёт
@@ -165,14 +165,15 @@
 @@ default { @@ [...] --> { @__CHECK_AREA__(match, error); @@@@;
 
 
-## Перехват прерываний (классический синтаксис). try/try_error/try_return открывают {* / {- / {+,
+## Перехват исходов (классический синтаксис). try/try_error/try_return открывают {* / {- / {+,
 ## а прагма @__PRAGMA_TRY_CLOSE__ превращает финальную '}' тела в закрывающий (*} / -} / +}).
-##   try { A } catch(:IntMinus){ B } catch(_){ C } else { D };
-## catch(ARG) → [ ARG ] --> (match-item); ARG = :Тип | имя:Тип | _ | none (catch-any → IntAny).
+##   try { A } catch(:OutcomeMinus){ B } catch(_){ C } else { D };
+## catch(ARG) → [ ARG ] --> (match-item); ARG = :Тип | имя:Тип | _ | none (catch-any → OutcomeAny).
 @@ try { @@ {* @__PRAGMA_TRY_CLOSE__("*}") @@@@;
 @@ try_error { @@ {- @__PRAGMA_TRY_CLOSE__("-}") @@@@;
 @@ try_return { @@ {+ @__PRAGMA_TRY_CLOSE__("+}") @@@@;
 @@ catch( ... ) @@ [ @$... ] --> @__PRAGMA_EXPECTED__("{") @@@@;
+@@ finally @@ --> @__PRAGMA_EXPECTED__("{") @@@@;
 
 
 ## Мнемонические макросы для зарезервированных ключевых слов.
@@ -200,10 +201,15 @@
 @@ move( $arg ) @@ @$arg :=: _ @@@@;
 
 
-# @@ coroutine @@ ::= @@ __ANNOTATION_SET__(coroutine) @@;
-# @@ co_yield  $val  @@ ::= @@ __ANNOTATION_CHECK__(coroutine) @__FUNC_BLOCK__ :: |^| @$val |^| @@;
-# @@ co_await        @@ ::= @@ __ANNOTATION_CHECK__(coroutine) @__FUNC_BLOCK__ :: |*| @@;
-# @@ co_return $val  @@ ::= @@ __ANNOTATION_CHECK__(coroutine) @__FUNC_BLOCK__ :: |+ @$val +| @@;
+## Корутины. Маркер — атрибут `@[coroutine]` (в TrustLang корутину делает атрибут функции,
+## а НЕ наличие `co_*`-операции, как в C++). `@co_return` — та же конструкция, что `@return`
+## (в корутинной функции кодоген эмитит `co_return`). `@co_yield`/`@co_await` разворачиваются
+## в операторы `|^| v |^|` / `|*| v |*|`; вне `@[coroutine]` функция-анализатор выдаёт ошибку.
+@@ coroutine @@ @[coroutine@] @@@@;
+@@ co_return @@ @__CHECK_AREA__(function); @__FUNCTION__ |+| @@@@;
+@@ co_return $... @@ @__CHECK_AREA__(function); @__FUNCTION__ |+ @$... +| @@@@;
+@@ co_yield $... @@ |^| @$... |^| @@@@;
+@@ co_await $... @@ |*| @$... |*| @@@@;
 
 
 ## Вывод в stdout (trust::outs) в стиле std::format: `print(fmt, args...)`.

@@ -12,12 +12,8 @@ TEST(TargetContractTest, DeclFactsRoundTrip) {
     DeclCppFacts& facts = target.declCppFacts();
     const DeclId id = DeclId::fromParts(7u, 3u);
     facts.setCppName(id, "std::sqrt");
-    facts.setCppSuffix(id, "_P0i");
     EXPECT_EQ(facts.cppNameOf(id), "std::sqrt");
-    EXPECT_EQ(facts.cppSuffixOf(id), "_P0i");
-    // Имя и суффикс — разные факты одного id (не затирают друг друга); чужой id пуст.
     EXPECT_TRUE(facts.cppNameOf(DeclId::fromParts(7u, 4u)).empty());
-    EXPECT_TRUE(facts.cppSuffixOf(DeclId::fromParts(7u, 4u)).empty());
 }
 
 /// Порт доступа: `Context::declCppFacts()` — та же зона, что `Context::target().declCppFacts()`.
@@ -29,6 +25,16 @@ TEST(TargetContractTest, ContextPortIsInjected) {
     ctx.declCppFacts().setCppName(id, "ext");
     EXPECT_EQ(ctx.target().declCppFacts().cppNameOf(id), "ext");
     EXPECT_EQ(&ctx.declCppFacts(), &target.declCppFacts());
+}
+
+/// Целевой C++-шаблон, унифицируемый с `:Array` (mutable → std::vector, const → std::array),
+/// — целевой факт бэкенда (R37): `TargetContract::isArrayUnifiedTemplate`.
+TEST(TargetContractTest, ArrayUnifiedTemplatesAreTargetFacts) {
+    EXPECT_TRUE(TargetContract::isArrayUnifiedTemplate("std::vector"));
+    EXPECT_TRUE(TargetContract::isArrayUnifiedTemplate("std::array"));
+    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate("std::vector<int>"));
+    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate("std::pair"));
+    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate(""));
 }
 
 } // namespace

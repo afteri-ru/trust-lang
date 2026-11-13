@@ -8,6 +8,7 @@ namespace trust {
 namespace {
 
 constexpr std::string_view kCstdintInclude = "#include <cstdint>";
+constexpr std::string_view kOptionalInclude = "#include <optional>";
 
 /// Seed встроенных интринсиков: единственный источник целевых C++-фактов этих типов (R1/R37).
 /// Пользовательские факты приходят из реализации/объявления (см. `BuiltinRegistry`/semantic).
@@ -24,6 +25,7 @@ const std::vector<BuiltinCppSeedEntry> kBuiltinCppSeed = {
     {.name = "Float32", .cppName = "float", .includes = {}},
     {.name = "Float64", .cppName = "double", .includes = {}},
     {.name = "CString", .cppName = "const char*", .includes = {}},
+    {.name = "Optional", .cppName = {}, .includes = {kOptionalInclude}, .cppTemplate = "std::optional"},
 };
 
 } // namespace

@@ -18,10 +18,34 @@
 #include "ast/binary_op.hpp"
 
 #include <algorithm>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace trust {
+
+/// Абстрактный builtin `Optional` (арность 1). INVALID — тип не зарегистрирован (ошибка загрузки ядра).
+[[nodiscard]] inline TypeId optionalBaseType(const TypeReadModel& reg) noexcept {
+    const std::optional<TypeId> id = reg.findType(type_category::Optional);
+    return id.value_or(INVALID_TYPE_ID);
+}
+
+/// Инстанциация `Optional<inner>`. INVALID inner — INVALID (вызывающий уже диагностировал).
+[[nodiscard]] inline TypeId makeOptionalType(TypeSystem& reg, TypeId inner) {
+    const TypeId base = optionalBaseType(reg.read());
+    EXPECT(base != INVALID_TYPE_ID && "builtin Optional type must be registered");
+    if (inner == INVALID_TYPE_ID || base == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    return reg.interner().getOrCreateNativeTemplateType(base, {inner});
+}
+
+/// Тип — инстанциация builtin `Optional<T>`.
+[[nodiscard]] inline bool isOptionalTypeId(const TypeReadModel& reg, TypeId id) {
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);
+    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(nt->templateOf) == optionalBaseType(reg);
+}
 
 // Границы целых типов и соответствие ширина↔тип заданы единым источником
 // `types/int_literal.hpp` (fitsSignedIntMagnitude / intTypeForSignedMagnitude / intTypeForWidth /

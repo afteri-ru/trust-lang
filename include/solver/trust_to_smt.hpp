@@ -115,7 +115,7 @@ class TrustToSmt {
     /// Узел по PlaceId (внутренняя ошибка при выходе за диапазон).
     [[nodiscard]] const AstNodeBase* slotNode(flow::PlaceId id) const;
 
-    /// Компонент маппинга trust-типов → SMT-сорта (sortOf/isSignedType). Типы приходят
+    /// Компонент маппинга trust-типов → SMT-сорта (sortOf/integerSignOf). Типы приходят
     /// материализованными фактами (`TypeId`), резолва имён по тексту здесь нет.
     SortMapper m_sorts;
 

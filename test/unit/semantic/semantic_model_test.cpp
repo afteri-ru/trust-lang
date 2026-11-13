@@ -23,7 +23,7 @@ TEST(SemanticModel, ProducedBySemanticStepWithoutFlags) {
 
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src = ctx.source().add_source("test.src", "x := 1;\nf():Int32 := { y := 2; @return y; };\n");
+    const MapperFile src = ctx.source().addSource("test.src", "x := 1;\nf():Int32 := { y := 2; @return y; };\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -44,7 +44,7 @@ TEST(SemanticModel, LocalScopeSurvivesBlockExit) {
 
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src = ctx.source().add_source("test.src", "f():Int32 := { y := 2; @return y; };\n");
+    const MapperFile src = ctx.source().addSource("test.src", "f():Int32 := { y := 2; @return y; };\n");
     PipelineResult result = pipeline.run(RunRequest::analysis(), src);
 
     ASSERT_EQ(ctx.diag().errorCount(), 0);
@@ -114,10 +114,10 @@ TEST(SemanticModel, PipelineRejectsSecondRun) {
     Context ctx;
     PipelineOpts opts;
     Pipeline pipeline(ctx, opts);
-    const MapperFile src1 = ctx.source().add_source("a.src", "x := 1;\n");
+    const MapperFile src1 = ctx.source().addSource("a.src", "x := 1;\n");
     EXPECT_TRUE(pipeline.run(RunRequest::analysis(), src1).isValid());
 
-    const MapperFile src2 = ctx.source().add_source("b.src", "y := 2;\n");
+    const MapperFile src2 = ctx.source().addSource("b.src", "y := 2;\n");
     EXPECT_ANY_THROW((void)pipeline.run(RunRequest::analysis(), src2));
 }
 

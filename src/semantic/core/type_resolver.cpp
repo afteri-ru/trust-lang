@@ -3,6 +3,9 @@
 #include "semantic/core/type_resolver.hpp"
 
 #include "semantic/core/namespace_scope.hpp"
+#include "semantic/typer/type_inference.hpp"
+#include "semantic/typer/template_param.hpp"
+#include "semantic/typer/type_set.hpp"
 #include "semantic/ref/ref_qualifiers.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "attrs/attr.hpp"
@@ -123,6 +126,22 @@ void TypeResolution::pushTemplateParamScope(std::vector<std::pair<std::string, T
 void TypeResolution::popTemplateParamScope() {
     EXPECT(!m_templateParamScopes.empty() && "popTemplateParamScope without push");
     m_templateParamScopes.pop_back();
+}
+
+void TypeResolution::pushFuncTemplateParamScope(const FuncDecl& func_node) {
+    EXPECT(func_node.m_templateParams.has_value() && "pushFuncTemplateParamScope requires type parameters");
+    std::vector<std::pair<std::string, TypeId>> params;
+    params.reserve(func_node.m_templateParams->size());
+    for (const auto& p : *func_node.m_templateParams) {
+        if (!p || !p->is<ArgNode>()) {
+            continue;
+        }
+        // Единый путь интернирования параметра: граница `T:Bound` входит в identity параметра,
+        // поэтому scope и прочие потребители обязаны получать один TypeId (semantic/template_param.hpp).
+        const TypeId paramId = semantic::templateParamTypeId(*this, m_registry, static_cast<const ArgNode&>(*p), INVALID_TYPE_ID, 0, 0);
+        params.emplace_back(std::string(requiredText(*p)), paramId);
+    }
+    pushTemplateParamScope(std::move(params));
 }
 
 std::optional<TypeId> TypeResolution::resolveTupleAnnotation(const IdentType& it, std::string_view name) const {
@@ -254,11 +273,7 @@ void TypeResolution::aliasTypeKeys(TypeId id, const std::vector<StorageKey>& key
     }
 }
 
-std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) const {
-    if (const Symbol* s = m_symbols.resolve(name);
-        s != nullptr && s->decl != nullptr && isTypeDeclKind(s->decl->kind()) && s->type.getTypeId() != INVALID_TYPE_ID) {
-        return s->type.getTypeId();
-    }
+std::optional<TypeId> TypeResolution::lookupTypeNameInRegistry(std::string_view name) const {
     // Ключи visibility: private/hidden текущего модуля, затем квалифицированное имя, затем плоское.
     const std::string qualified = utils::qualifyTrustName(m_namespaces.namespacePath(), name);
     for (const auto& key : m_symbols.storageKeyVariants(qualified)) {
@@ -273,7 +288,34 @@ std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) cons
             }
         }
     }
+    // Плоская экспортируемая привязка (site-binding либо единственный экспорт по имени):
+    // устойчива к резолву ВНЕ текущего импорт-скоупа (верификация сигнатуры после обхода).
+    if (auto id = m_ctx.readTypes().findType(name)) {
+        const TypeReadModel& reg = m_ctx.readTypes();
+        const ModuleIndex module = reg.store().moduleOf(*id);
+        if (!module.isValid()) {
+            return id; // встроенный/глобальный домен: сайт-видимость не применима
+        }
+        const std::string qualified = utils::qualifyTrustName(reg.store().namespacePath(*id), reg.store().nameOf(*id));
+        // Прямой сайт импорта модуля-владельца: `maskBypass` находит и скрытые маской имена —
+        // это признак того, что имя пришло НЕ реэкспортом, поэтому применяем обычную видимость.
+        if (m_symbols.findVisibleFromModule(module, qualified, /*maskBypass=*/true) == nullptr) {
+            return id; // нет прямого сайта: уникальный экспорт виден через реэкспорт
+        }
+        if (m_symbols.findVisibleFromModule(module, qualified) != nullptr) {
+            return id; // прямо импортировано и не скрыто маской
+        }
+        // прямо импортировано, но скрыто маской — невидимо (visibility-aware)
+    }
     return std::nullopt;
+}
+
+std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) const {
+    if (const Symbol* s = m_symbols.resolve(name);
+        s != nullptr && s->decl != nullptr && isTypeDeclKind(s->decl->kind()) && s->type.getTypeId() != INVALID_TYPE_ID) {
+        return s->type.getTypeId();
+    }
+    return lookupTypeNameInRegistry(name);
 }
 
 std::string TypeResolution::moduleLabel(ModuleIndex index) const {
@@ -283,6 +325,14 @@ std::string TypeResolution::moduleLabel(ModuleIndex index) const {
 }
 
 std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type_node) const {
+    // Inline-набор типов (`:(:A + :B)`) как ТИП: единый вход построения набора (`internTypeSet`).
+    // Позиция значения — без структурных веток (`~~`/`<~` выражают границу/интерфейс, не значение).
+    if (type_node.kind() == ParserToken::Kind::TypeSet) {
+        const std::optional<TypeId> set =
+            semantic::internTypeSet(*this, m_registry, m_ctx.diag(), "", static_cast<const Sequence&>(type_node), /*allowStructural=*/false);
+        // Возвращаем ЗНАЧЕНИЕ (INVALID при ошибке): причина уже выдана, generic «unknown type» не дублируем.
+        return std::optional<TypeId>{set.value_or(INVALID_TYPE_ID)};
+    }
     if (type_node.kind() == ParserToken::Kind::RefMakeExpr || type_node.kind() == ParserToken::Kind::RefTakeExpr) {
         return resolveRefAnnotation(type_node);
     }
@@ -305,6 +355,16 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     if (it.isTemplate()) {
         auto& reg = m_registry;
         auto base = lookupTypeName(name);
+        // Шаблонная позиция: symbol-резолв мог вернуть ПРЕДОБЪЯВЛЕНИЕ (non-template), затеняющее
+        // зарегистрированный provider-шаблон (интерфейс импортируется позже, чем резолвится
+        // сигнатура). Для синтаксической формы `Name<...>` база обязана быть шаблоном: если
+        // найденный тип — не шаблон, используем зарегистрированный шаблон (тот же кодек ключей).
+        if (base.has_value() && !reg.read().store().isRecordTemplate(*base) && !reg.read().store().isNativeTemplateType(*base)) {
+            if (auto registered = lookupTypeNameInRegistry(name);
+                registered.has_value() && (reg.read().store().isRecordTemplate(*registered) || reg.read().store().isNativeTemplateType(*registered))) {
+                base = *registered;
+            }
+        }
         // Резолв типовых аргументов (общий для record- и native-шаблонов): `:Int32`, `:MyClass<:Int8>`
         // либо голое имя `Int32`.
         const auto resolveArgs = [&]() {
@@ -319,6 +379,10 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     }
                     TypeId at = INVALID_TYPE_ID;
                     if (a->kind() == ParserToken::Kind::TypeName) {
+                        at = resolveTypeRef(*a).value_or(INVALID_TYPE_ID);
+                    } else if (a->kind() == ParserToken::Kind::RefMakeExpr || a->kind() == ParserToken::Kind::RefTakeExpr) {
+                        // Типовой аргумент-ссылка (`Optional<&*T>`, `Optional<*T>`): резолв тем же
+                        // единым путём, что и обычная type-позиция.
                         at = resolveTypeRef(*a).value_or(INVALID_TYPE_ID);
                     } else if (a->kind() == ParserToken::Kind::Ident) {
                         // Голое `T` в типовых аргументах generic-функции/шаблона: тип живёт
@@ -391,6 +455,12 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         const CppTypeFacts* baseFacts = m_ctx.target().typeCppFacts().factsOf(trend.store().cppFactsKeyOf(trend.store().desugaredTypeId(*base)));
         const std::string cppTpl = baseFacts != nullptr ? baseFacts->cppTemplate : std::string{};
         std::vector<TypeId> args = resolveArgs();
+        // `Optional` — встроенный шаблон ровно с одним типовым аргументом; явная диагностика
+        // вместо надежды на C++ static_assert (`std::optional<T, U>`).
+        if (trend.store().desugaredTypeId(*base) == trend.store().desugaredTypeId(optionalBaseType(trend)) && args.size() != 1) {
+            m_ctx.diag().report(Severity::Error, it.range(), "template '{}' expects exactly one type argument", name);
+            return INVALID_TYPE_ID;
+        }
         // Встроенные контейнеры: `std::vector` → `:Array` (mutable, std::vector<Elem>); `std::array`
         // → константный `:Array^` (B2, std::array<Elem,N>). Инстанциация объединяется с `:Array`.
         if (cppTpl == "std::vector" && !args.empty()) {
@@ -439,6 +509,12 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         m_ctx.diag().report(Severity::Error, it.range(), "template '{}' requires type arguments (e.g. {}<Int32>)", name, name);
         return INVALID_TYPE_ID;
     }
+    // Голый native-шаблон (`:Optional`, `:vector`) без аргументов — не тип-значение:
+    // инстанциация требует типовых аргументов (`:Optional<Int32>`).
+    if (m_ctx.readTypes().store().isNativeTemplateType(*base)) {
+        m_ctx.diag().report(Severity::Error, it.range(), "template '{}' requires type arguments (e.g. {}<Int32>)", name, name);
+        return INVALID_TYPE_ID;
+    }
     // Тензорный тип `:Tensor[dims]`: dtype выводится из инициализатора (аннотации элементов
     // или значений). `:Tensor(...)` с типовым аргументом не является синтаксисом языка.
     const bool tensorBase =
@@ -471,7 +547,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     if (it.dims() && it.dims()->size() > 1) {
         const TypeId baseCanon = m_ctx.readTypes().store().desugaredTypeId(*base);
         const Group elemGroup = typeGroupOf(baseCanon);
-        const bool scalarElem = elemGroup == Group::kLogical || elemGroup == Group::kIntegers || elemGroup == Group::kUnsigned || elemGroup == Group::kNumbers;
+        const bool scalarElem = isArithmeticOrLogicalGroup(elemGroup);
         if (scalarElem) {
             auto parsed = parseDimensions(it, m_ctx.diag(), "tensor shape dimensions must be integer literals", "tensor dimension");
             if (!parsed) {
@@ -523,6 +599,10 @@ TypeId TypeResolution::buildFuncType(const FuncDecl& func_node) const {
             TypeId pt = INVALID_TYPE_ID;
             if (pd.m_type) {
                 pt = annotationIdentity(pd.m_type.get(), resolveTypeRef(*pd.m_type).value_or(INVALID_TYPE_ID));
+            }
+            // Optional-параметр (`a? : T`): тип параметра — Optional<T> (маркер объявления).
+            if (pd.has_attr(m_ctx.attrs(), attr::Optional) && pt != INVALID_TYPE_ID) {
+                pt = makeOptionalType(m_registry, pt);
             }
             // Типовой пакет параметров (`xs: T...`): отдельный слот сигнатуры. Форму
             // (один pack, trailing) валидирует analyzeFuncDecl ДО buildFuncType - здесь только

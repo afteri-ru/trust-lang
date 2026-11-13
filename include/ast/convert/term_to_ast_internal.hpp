@@ -2,13 +2,12 @@
 // Shared helpers used by several Term->AST conversion TUs.
 
 #include "ast/ast_nodes.hpp"
+#include "ast/term_to_ast.hpp"
 #include "ast/token.hpp"
 
 #include <vector>
 
 namespace trust {
-
-struct ConvertServices;
 
 namespace detail {
 
@@ -20,9 +19,6 @@ bool hasConvertibleChildren(const TermPtr& term);
 
 } // namespace detail
 
-AstNodePtr convertChild(ConvertServices& ctx, const TermPtr& term);
-void convertChildren(ConvertServices& ctx, const TermPtr& term, std::vector<AstNodePtr>& out);
-void convertModuleBody(ConvertServices& ctx, const TermPtr& term, std::vector<AstNodePtr>& out);
 void appendDictElementsFromArgs(ConvertServices& ctx, const TermPtr& term, DictLiteralNode& node);
 bool argIsTypeForm(const TermPtr& argTerm);
 bool isAllTupleTypeArgs(const TermPtr& term);

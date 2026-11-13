@@ -14,7 +14,7 @@ class AttrParserTest : public ::testing::Test {
   protected:
     void SetUp() override {
         // Register a source file so we can build valid MapperRanges.
-        m_file = m_ctx.source().add_source("attr_test.src", "test source");
+        m_file = m_ctx.source().addSource("attr_test.src", "test source");
         ASSERT_FALSE(m_file.isInvalid());
         m_range = MapperRange(m_file, 1, 4);
     }
@@ -25,7 +25,7 @@ class AttrParserTest : public ::testing::Test {
 };
 
 TEST_F(AttrParserTest, ParseSimpleNameAttr) {
-    auto result = parse_attr(m_ctx, m_range, "readonly");
+    auto result = parseAttr(m_ctx, m_range, "readonly");
     ASSERT_TRUE(result.has_value());
 
     // Should match built-in readonly (единый атрибут иммутабельности)
@@ -34,8 +34,8 @@ TEST_F(AttrParserTest, ParseSimpleNameAttr) {
 }
 
 TEST_F(AttrParserTest, ParseAttrWithoutParamsDefaultNullopt) {
-    // parse_attr(ctx, range, name) - params defaults to nullopt
-    auto result = parse_attr(m_ctx, m_range, "readonly");
+    // parseAttr(ctx, range, name) - params defaults to nullopt
+    auto result = parseAttr(m_ctx, m_range, "readonly");
     ASSERT_TRUE(result.has_value());
 
     const Attr& attr = m_ctx.attrs().get(*result);
@@ -44,11 +44,11 @@ TEST_F(AttrParserTest, ParseAttrWithoutParamsDefaultNullopt) {
 
 TEST_F(AttrParserTest, ParseAttrWithStringParam) {
     // @[my_attr(42)] - the attribute must be registered first.
-    AttrId reg = m_ctx.attrs().register_attr("my_attr", {"42"}, m_range);
+    AttrId reg = m_ctx.attrs().registerAttr("my_attr", {"42"}, m_range);
     ASSERT_FALSE(detail::is_builtin(reg));
 
     std::vector<std::string_view> params = {"42"};
-    auto result = parse_attr(m_ctx, m_range, "my_attr", params);
+    auto result = parseAttr(m_ctx, m_range, "my_attr", params);
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, reg);
 
@@ -61,55 +61,55 @@ TEST_F(AttrParserTest, ParseAttrWithStringParam) {
 
 TEST_F(AttrParserTest, ParseAttrWithStringParamFromString) {
     // @[labeled("warning")] - the attribute must be registered first.
-    AttrId reg = m_ctx.attrs().register_attr("labeled", {"warning"}, m_range);
+    AttrId reg = m_ctx.attrs().registerAttr("labeled", {"warning"}, m_range);
     ASSERT_FALSE(detail::is_builtin(reg));
 
     std::vector<std::string_view> params = {"warning"};
-    auto result = parse_attr(m_ctx, m_range, "labeled", params);
+    auto result = parseAttr(m_ctx, m_range, "labeled", params);
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, reg);
 }
 
 TEST_F(AttrParserTest, ParseLinkAttrWithArbitraryValue) {
     // @[link("m")] - имя нативной библиотеки; произвольное строковое значение.
-    auto result = parse_attr(m_ctx, m_range, "link", std::vector<std::string_view>{"m"});
+    auto result = parseAttr(m_ctx, m_range, "link", std::vector<std::string_view>{"m"});
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(m_ctx.attrs().get(*result).m_name, attr::Link);
 
-    auto z = parse_attr(m_ctx, m_range, "link", std::vector<std::string_view>{"z"});
+    auto z = parseAttr(m_ctx, m_range, "link", std::vector<std::string_view>{"z"});
     ASSERT_TRUE(z.has_value());
 
     // Без параметров (голый @[link]) атрибут резолвится (валидация выполняется только
     // при предоставлении параметров), но значения не несёт.
-    auto none = parse_attr(m_ctx, m_range, "link");
+    auto none = parseAttr(m_ctx, m_range, "link");
     ASSERT_TRUE(none.has_value());
     // Неверная арность (2 параметра при зарегистрированной 1) - не совпадает → ошибка.
-    auto two = parse_attr(m_ctx, m_range, "link", std::vector<std::string_view>{"a", "b"});
+    auto two = parseAttr(m_ctx, m_range, "link", std::vector<std::string_view>{"a", "b"});
     EXPECT_FALSE(two.has_value());
 }
 
 TEST_F(AttrParserTest, AttrValueStorageOnNode) {
-    // set_attr_args/attr_args - хранение списка аргументов атрибута на узле.
+    // setAttrArgs/attr_args - хранение списка аргументов атрибута на узле.
     auto link_id = m_ctx.attrs().lookup(attr::Link);
     ASSERT_TRUE(link_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::FuncDecl);
-    node->add_attr(link_id.value());
+    node->addAttr(link_id.value());
     EXPECT_EQ(node->attr_args(link_id.value()), nullptr);
 
-    node->set_attr_args(link_id.value(), {"m"});
+    node->setAttrArgs(link_id.value(), {"m"});
     const std::vector<std::string>* v = node->attr_args(link_id.value());
     ASSERT_NE(v, nullptr);
     ASSERT_EQ(v->size(), 1u);
     EXPECT_EQ((*v)[0], "m");
 
     // Несколько аргументов.
-    node->set_attr_args(link_id.value(), {"a", "b"});
+    node->setAttrArgs(link_id.value(), {"a", "b"});
     ASSERT_EQ(node->attr_args(link_id.value())->size(), 2u);
     EXPECT_EQ((*node->attr_args(link_id.value()))[1], "b");
 
     // Перезапись.
-    node->set_attr_args(link_id.value(), {"z"});
+    node->setAttrArgs(link_id.value(), {"z"});
     ASSERT_EQ(node->attr_args(link_id.value())->size(), 1u);
     EXPECT_EQ((*node->attr_args(link_id.value()))[0], "z");
 
@@ -119,26 +119,26 @@ TEST_F(AttrParserTest, AttrValueStorageOnNode) {
 }
 
 TEST_F(AttrParserTest, ParseEmptyNameReturnsNullopt) {
-    auto result = parse_attr(m_ctx, m_range, "");
+    auto result = parseAttr(m_ctx, m_range, "");
     EXPECT_FALSE(result.has_value());
 }
 
 TEST_F(AttrParserTest, ParseUnknownAttrReturnsNulloptWithDiagnostic) {
     auto before = m_ctx.diag().errorCount();
-    auto result = parse_attr(m_ctx, m_range, "definitely_unknown_attr");
+    auto result = parseAttr(m_ctx, m_range, "definitely_unknown_attr");
     EXPECT_FALSE(result.has_value());
     EXPECT_GT(m_ctx.diag().errorCount(), before) << "unknown attribute must produce a diagnostic";
 }
 
 TEST_F(AttrParserTest, ParseTwiceWithSameNameReturnsSameId) {
     // Register dynamic(1) - the same name always maps to the same AttrId.
-    AttrId reg = m_ctx.attrs().register_attr("dynamic", {"1"}, m_range);
+    AttrId reg = m_ctx.attrs().registerAttr("dynamic", {"1"}, m_range);
 
     std::vector<std::string_view> p1 = {"1"};
     std::vector<std::string_view> pBad = {"2"};
 
-    auto r1 = parse_attr(m_ctx, m_range, "dynamic", p1);
-    auto rBad = parse_attr(m_ctx, m_range, "dynamic", pBad);
+    auto r1 = parseAttr(m_ctx, m_range, "dynamic", p1);
+    auto rBad = parseAttr(m_ctx, m_range, "dynamic", pBad);
     ASSERT_TRUE(r1.has_value());
     EXPECT_EQ(*r1, reg);
     // Mismatched params must fail with a diagnostic.
@@ -153,27 +153,27 @@ TEST_F(AttrParserTest, BuiltinAttrsHaveBuiltinBit) {
 }
 
 TEST_F(AttrParserTest, UserDefinedAttrsDoNotHaveBuiltinBit) {
-    AttrId reg = m_ctx.attrs().register_attr("my_user_attr", {}, m_range);
+    AttrId reg = m_ctx.attrs().registerAttr("my_user_attr", {}, m_range);
     EXPECT_FALSE(detail::is_builtin(reg)) << "user-defined attribute must not have the builtin bit set";
 
-    auto result = parse_attr(m_ctx, m_range, "my_user_attr");
+    auto result = parseAttr(m_ctx, m_range, "my_user_attr");
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(*result, reg);
 }
 
 TEST_F(AttrParserTest, RegisterUserAttrHasNoBuiltinBit) {
-    AttrId id = m_ctx.attrs().register_attr("custom_attr", {}, m_range);
+    AttrId id = m_ctx.attrs().registerAttr("custom_attr", {}, m_range);
     EXPECT_FALSE(detail::is_builtin(id));
 }
 
 TEST_F(AttrParserTest, RegisterBuiltinAttrHasBuiltinBit) {
-    AttrId id = m_ctx.attrs().register_builtin_attr("my_builtin_attr");
+    AttrId id = m_ctx.attrs().registerBuiltinAttr("my_builtin_attr");
     EXPECT_TRUE(detail::is_builtin(id));
     EXPECT_FALSE(detail::is_manual(id));
 }
 
 TEST_F(AttrParserTest, UserDefinedAttrStoresRange) {
-    AttrId id = m_ctx.attrs().register_attr("custom_attr", {}, m_range);
+    AttrId id = m_ctx.attrs().registerAttr("custom_attr", {}, m_range);
     const Attr& attr = m_ctx.attrs().get(id);
     EXPECT_FALSE(attr.m_def_range.isInvalid());
     EXPECT_EQ(attr.m_def_range, m_range);
@@ -181,7 +181,7 @@ TEST_F(AttrParserTest, UserDefinedAttrStoresRange) {
 }
 
 TEST_F(AttrParserTest, ParseAttrReturnsSameRangeAsRegistered) {
-    AttrId reg = m_ctx.attrs().register_attr("parsed_user_attr", {}, m_range);
+    AttrId reg = m_ctx.attrs().registerAttr("parsed_user_attr", {}, m_range);
     ASSERT_FALSE(detail::is_builtin(reg));
     const Attr& attr = m_ctx.attrs().get(reg);
     EXPECT_FALSE(attr.m_def_range.isInvalid());
@@ -197,7 +197,7 @@ TEST_F(AttrParserTest, BuiltinAttrHasInvalidRange) {
 }
 
 TEST_F(AttrParserTest, RegisterBuiltinAttrHasInvalidRange) {
-    AttrId id = m_ctx.attrs().register_builtin_attr("my_builtin_attr");
+    AttrId id = m_ctx.attrs().registerBuiltinAttr("my_builtin_attr");
     const Attr& attr = m_ctx.attrs().get(id);
     EXPECT_TRUE(attr.m_def_range.isInvalid());
     EXPECT_TRUE(detail::is_builtin(id));
@@ -208,10 +208,10 @@ TEST_F(AttrParserTest, AddAttrSetsManualBit) {
     ASSERT_TRUE(readonly_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->add_attr(readonly_id.value());
+    node->addAttr(readonly_id.value());
 
     ASSERT_EQ(node->attrs().size(), 1u);
-    EXPECT_TRUE(detail::is_manual(node->attrs()[0])) << "add_attr must set the manual bit automatically";
+    EXPECT_TRUE(detail::is_manual(node->attrs()[0])) << "addAttr must set the manual bit automatically";
     // The base index must match the registered id
     EXPECT_EQ(node->attrs()[0] & detail::kAttrIndexMask, readonly_id.value() & detail::kAttrIndexMask);
 }
@@ -221,10 +221,10 @@ TEST_F(AttrParserTest, AddAttrAutoDoesNotSetManualBit) {
     ASSERT_TRUE(readonly_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->add_attr(readonly_id.value(), false);
+    node->addAttr(readonly_id.value(), false);
 
     ASSERT_EQ(node->attrs().size(), 1u);
-    EXPECT_FALSE(detail::is_manual(node->attrs()[0])) << "add_attr(id, false) must not set the manual bit";
+    EXPECT_FALSE(detail::is_manual(node->attrs()[0])) << "addAttr(id, false) must not set the manual bit";
 }
 
 TEST_F(AttrParserTest, HasAttrMatchesByIndexIgnoringBits) {
@@ -232,7 +232,7 @@ TEST_F(AttrParserTest, HasAttrMatchesByIndexIgnoringBits) {
     ASSERT_TRUE(readonly_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->add_attr(readonly_id.value());
+    node->addAttr(readonly_id.value());
 
     // Query by the same index but with different flag bits must still match.
     AttrId bare = readonly_id.value() & detail::kAttrIndexMask;
@@ -292,28 +292,28 @@ TEST_F(AttrParserTest, AttrCapabilityHelpers) {
 }
 
 TEST_F(AttrParserTest, RegisterAttrWithCapabilityFlags) {
-    AttrId both = m_ctx.attrs().register_builtin_attr("cap_both", {}, /*analyzer=*/true, /*codegen=*/true);
+    AttrId both = m_ctx.attrs().registerBuiltinAttr("cap_both", {}, /*analyzer=*/true, /*codegen=*/true);
     EXPECT_TRUE(detail::is_builtin(both));
     EXPECT_TRUE(detail::is_analyzer_supported(both));
     EXPECT_TRUE(detail::is_codegen_supported(both));
     EXPECT_TRUE(detail::is_handled(both));
 
-    AttrId analyzer = m_ctx.attrs().register_builtin_attr("cap_analyzer", {}, /*analyzer=*/true, /*codegen=*/false);
+    AttrId analyzer = m_ctx.attrs().registerBuiltinAttr("cap_analyzer", {}, /*analyzer=*/true, /*codegen=*/false);
     EXPECT_TRUE(detail::is_analyzer_supported(analyzer));
     EXPECT_FALSE(detail::is_codegen_supported(analyzer));
     EXPECT_TRUE(detail::is_handled(analyzer));
 
-    AttrId codegen = m_ctx.attrs().register_builtin_attr("cap_codegen", {}, /*analyzer=*/false, /*codegen=*/true);
+    AttrId codegen = m_ctx.attrs().registerBuiltinAttr("cap_codegen", {}, /*analyzer=*/false, /*codegen=*/true);
     EXPECT_FALSE(detail::is_analyzer_supported(codegen));
     EXPECT_TRUE(detail::is_codegen_supported(codegen));
 
-    AttrId none = m_ctx.attrs().register_builtin_attr("cap_none", {});
+    AttrId none = m_ctx.attrs().registerBuiltinAttr("cap_none", {});
     EXPECT_FALSE(detail::is_analyzer_supported(none));
     EXPECT_FALSE(detail::is_codegen_supported(none));
     EXPECT_FALSE(detail::is_handled(none)) << "attribute without any processing stage is unhandled";
 
     // User-defined attribute: not processed by the built-in stages -> unhandled by default.
-    AttrId user = m_ctx.attrs().register_attr("cap_user", {}, m_range);
+    AttrId user = m_ctx.attrs().registerAttr("cap_user", {}, m_range);
     EXPECT_FALSE(detail::is_handled(user));
 }
 
@@ -366,9 +366,9 @@ TEST_F(AttrParserTest, AddAttrKeepsCapabilityFlags) {
     ASSERT_TRUE(ro.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->add_attr(*ro); // manual=true по умолчанию
+    node->addAttr(*ro); // manual=true по умолчанию
     ASSERT_EQ(node->attrs().size(), 1u);
-    // add_attr выставляет ручной бит, но НЕ должен затирать capability-флаги атрибута.
+    // addAttr выставляет ручной бит, но НЕ должен затирать capability-флаги атрибута.
     EXPECT_TRUE(detail::is_manual(node->attrs()[0]));
     EXPECT_TRUE(detail::is_analyzer_supported(node->attrs()[0]));
     EXPECT_TRUE(detail::is_codegen_supported(node->attrs()[0]));
@@ -376,18 +376,18 @@ TEST_F(AttrParserTest, AddAttrKeepsCapabilityFlags) {
 }
 
 TEST_F(AttrParserTest, CoroutineRegistered) {
-    // @coroutine - маркер корутинной (асинхронной) функции. Зарегистрирован как built-in;
-    // обрабатывается анализатором (потребитель - семантика), кодогенератором - нет.
-    // Наличие analyzer-флага => -Wunhandled-attr не выдаётся.
+    // @coroutine - маркер корутинной функции. Маркер корутины в TrustLang - именно атрибут
+    // (а не наличие `co_*`-операции): анализатор проверяет допустимость await/yield, а кодоген
+    // выбирает co_return вместо return. Поэтому атрибут поддерживают ОБА потребителя.
     auto cor = m_ctx.attrs().lookup(attr::Coroutine);
     ASSERT_TRUE(cor.has_value());
     EXPECT_TRUE(detail::is_builtin(*cor));
     EXPECT_TRUE(detail::is_analyzer_supported(*cor));
-    EXPECT_FALSE(detail::is_codegen_supported(*cor));
+    EXPECT_TRUE(detail::is_codegen_supported(*cor));
     EXPECT_TRUE(detail::is_handled(*cor));
 
     // Разбор @[coroutine] резолвится в зарегистрированный атрибут (не unknown).
-    auto parsed = parse_attr(m_ctx, m_range, attr::Coroutine);
+    auto parsed = parseAttr(m_ctx, m_range, attr::Coroutine);
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(*parsed, *cor);
 }

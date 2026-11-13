@@ -14,7 +14,7 @@ using namespace trust;
 
 TEST(ContextTest, MakeLoc_Valid) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 1);
     EXPECT_FALSE(loc.isInvalid());
     EXPECT_EQ(loc, 1);
@@ -31,7 +31,7 @@ TEST(ContextTest, MakeLoc_Valid) {
 
 TEST(ContextTest, MakeRange_Valid) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello world");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello world");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(src, 6);
     auto range = ctx.source().makeRange(begin, end);
@@ -41,7 +41,7 @@ TEST(ContextTest, MakeRange_Valid) {
 
 TEST(ContextTest, MakeRange_Point) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 1);
     auto range = ctx.source().makeRange(loc, loc);
     EXPECT_TRUE(range.is_point());
@@ -49,7 +49,7 @@ TEST(ContextTest, MakeRange_Point) {
 
 TEST(ContextTest, MakeRange_EndLessThanBegin) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto begin = ctx.source().makeLoc(src, 5);
     auto end = ctx.source().makeLoc(src, 3);
     EXPECT_THROW(ctx.source().makeRange(begin, end), std::runtime_error);
@@ -57,8 +57,8 @@ TEST(ContextTest, MakeRange_EndLessThanBegin) {
 
 TEST(ContextTest, MakeRange_DifferentFiles) {
     Context ctx;
-    MapperFile src1 = ctx.source().add_source("a.cpp", "hello");
-    MapperFile src2 = ctx.source().add_source("b.cpp", "world");
+    MapperFile src1 = ctx.source().addSource("a.cpp", "hello");
+    MapperFile src2 = ctx.source().addSource("b.cpp", "world");
     auto begin = ctx.source().makeLoc(src1, 1);
     auto end = ctx.source().makeLoc(src2, 1);
     EXPECT_THROW(ctx.source().makeRange(begin, end), std::runtime_error);
@@ -66,23 +66,23 @@ TEST(ContextTest, MakeRange_DifferentFiles) {
 
 TEST(ContextTest, MakeRange_InvalidBegin) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto end = ctx.source().makeLoc(src, 1);
     EXPECT_THROW(ctx.source().makeRange(MapperLocation(), end), std::runtime_error);
 }
 
 TEST(ContextTest, MakeRange_InvalidEnd) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     EXPECT_THROW(ctx.source().makeRange(begin, MapperLocation()), std::runtime_error);
 }
 
 TEST(ContextTest, MakeRange_DifferentFilesSameIdxDifferentFlag) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
-    MapperFile out = ctx.source().add_output("test.cpp.cpp");
-    ctx.source().output_append(out, "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
+    MapperFile out = ctx.source().addOutput("test.cpp.cpp");
+    ctx.source().outputAppend(out, "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(out, 1);
     EXPECT_THROW(ctx.source().makeRange(begin, end), std::runtime_error);
@@ -94,7 +94,7 @@ TEST(ContextTest, MakeRange_DifferentFilesSameIdxDifferentFlag) {
 
 TEST(ContextTest, AddSource_And_Retrieve) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("myfile.cpp", "content");
+    MapperFile src = ctx.source().addSource("myfile.cpp", "content");
     EXPECT_FALSE(src.isInvalid());
     EXPECT_FALSE(src.isOutput());
     EXPECT_EQ(ctx.source().filename(src), "myfile.cpp");
@@ -103,7 +103,7 @@ TEST(ContextTest, AddSource_And_Retrieve) {
 
 TEST(ContextTest, AddOutput_And_Retrieve) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("output.cpp");
+    MapperFile out = ctx.source().addOutput("output.cpp");
     EXPECT_TRUE(out.isOutput());
     EXPECT_EQ(ctx.source().filename(out), "output.cpp");
     EXPECT_TRUE(ctx.source().source(out).empty());
@@ -111,9 +111,9 @@ TEST(ContextTest, AddOutput_And_Retrieve) {
 
 TEST(ContextTest, AddMultipleSources) {
     Context ctx;
-    MapperFile a = ctx.source().add_source("a.cpp", "aaa");
-    MapperFile b = ctx.source().add_source("b.cpp", "bbb");
-    MapperFile c = ctx.source().add_source("c.cpp", "ccc");
+    MapperFile a = ctx.source().addSource("a.cpp", "aaa");
+    MapperFile b = ctx.source().addSource("b.cpp", "bbb");
+    MapperFile c = ctx.source().addSource("c.cpp", "ccc");
 
     EXPECT_EQ(ctx.source().filename(a), "a.cpp");
     EXPECT_EQ(ctx.source().filename(b), "b.cpp");
@@ -123,13 +123,13 @@ TEST(ContextTest, AddMultipleSources) {
     EXPECT_EQ(ctx.source().source(b), "bbb");
     EXPECT_EQ(ctx.source().source(c), "ccc");
 
-    EXPECT_EQ(ctx.source().file_count(), 3);
+    EXPECT_EQ(ctx.source().inputCount(), 3);
 }
 
 TEST(ContextTest, AddMultipleOutputs) {
     Context ctx;
-    MapperFile o1 = ctx.source().add_output("o1.cpp");
-    MapperFile o2 = ctx.source().add_output("o2.cpp");
+    MapperFile o1 = ctx.source().addOutput("o1.cpp");
+    MapperFile o2 = ctx.source().addOutput("o2.cpp");
 
     EXPECT_EQ(ctx.source().filename(o1), "o1.cpp");
     EXPECT_EQ(ctx.source().filename(o2), "o2.cpp");
@@ -137,24 +137,24 @@ TEST(ContextTest, AddMultipleOutputs) {
 
 TEST(ContextTest, OutputAppendAndPrepend) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
+    MapperFile out = ctx.source().addOutput("out.cpp");
 
-    EXPECT_TRUE(ctx.source().output_append(out, "body"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "prefix"));
-    // output_prepend добавляет '\n' в конец
-    EXPECT_EQ(ctx.source().output_result(out), "prefix\nbody");
+    EXPECT_TRUE(ctx.source().outputAppend(out, "body"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "prefix"));
+    // outputPrepend добавляет '\n' в конец
+    EXPECT_EQ(ctx.source().outputResult(out), "prefix\nbody");
 }
 
 TEST(ContextTest, OutputAppendToInputFile_Fails) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "content");
-    EXPECT_THROW(ctx.source().output_append(src, "extra"), std::runtime_error);
+    MapperFile src = ctx.source().addSource("test.cpp", "content");
+    EXPECT_THROW(ctx.source().outputAppend(src, "extra"), std::runtime_error);
 }
 
 TEST(ContextTest, OutputBodyForInputFile_Fails) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "content");
-    EXPECT_THROW((void)ctx.source().output_body(src), std::runtime_error);
+    MapperFile src = ctx.source().addSource("test.cpp", "content");
+    EXPECT_THROW((void)ctx.source().outputBody(src), std::runtime_error);
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -163,7 +163,7 @@ TEST(ContextTest, OutputBodyForInputFile_Fails) {
 
 TEST(ContextTest, AddSource_WithNormalize) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("subdir/test.cpp", "content", true);
+    MapperFile src = ctx.source().addSource("subdir/test.cpp", "content", true);
     EXPECT_FALSE(src.isInvalid());
     EXPECT_FALSE(src.isOutput());
     EXPECT_EQ(ctx.source().filename(src), "subdir/test.cpp");
@@ -172,7 +172,7 @@ TEST(ContextTest, AddSource_WithNormalize) {
 
 TEST(ContextTest, AddSource_WithoutNormalize_ValidName) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("my_buffer", "content", false);
+    MapperFile src = ctx.source().addSource("my_buffer", "content", false);
     EXPECT_FALSE(src.isInvalid());
     EXPECT_FALSE(src.isOutput());
     EXPECT_EQ(ctx.source().filename(src), "my_buffer");
@@ -181,51 +181,51 @@ TEST(ContextTest, AddSource_WithoutNormalize_ValidName) {
 
 TEST(ContextTest, AddSource_WithoutNormalize_InvalidNameSlashes) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_source("path/to/file", "content", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addSource("path/to/file", "content", false), std::runtime_error);
 }
 
 TEST(ContextTest, AddSource_WithoutNormalize_InvalidNameDots) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_source("file.txt", "content", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addSource("file.txt", "content", false), std::runtime_error);
 }
 
 TEST(ContextTest, AddSource_WithoutNormalize_InvalidNameEmpty) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_source("", "content", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addSource("", "content", false), std::runtime_error);
 }
 
 TEST(ContextTest, AddOutput_WithNormalize) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("subdir/out.cpp", true);
+    MapperFile out = ctx.source().addOutput("subdir/out.cpp", true);
     EXPECT_TRUE(out.isOutput());
     EXPECT_EQ(ctx.source().filename(out), "subdir/out.cpp");
 }
 
 TEST(ContextTest, AddOutput_WithoutNormalize_ValidName) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("my_output", false);
+    MapperFile out = ctx.source().addOutput("my_output", false);
     EXPECT_TRUE(out.isOutput());
     EXPECT_EQ(ctx.source().filename(out), "my_output");
 }
 
 TEST(ContextTest, AddOutput_WithoutNormalize_InvalidName) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_output("my/output", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addOutput("my/output", false), std::runtime_error);
 }
 
 TEST(ContextTest, AddOutput_WithoutNormalize_InvalidNameDots) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_output("out.txt", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addOutput("out.txt", false), std::runtime_error);
 }
 
 TEST(ContextTest, AddOutput_WithoutNormalize_EmptyName) {
     Context ctx;
-    EXPECT_THROW((void)ctx.source().add_output("", false), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().addOutput("", false), std::runtime_error);
 }
 
 TEST(ContextTest, FilenameViaLocation) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 1);
     EXPECT_EQ(ctx.source().filename(loc), "test.cpp");
 }
@@ -237,46 +237,46 @@ TEST(ContextTest, FilenameViaInvalidLocation_Empty) {
 
 TEST(ContextTest, SourceViaLocation) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 1);
     EXPECT_EQ(ctx.source().source(loc), "hello");
 }
 
 TEST(ContextTest, SourceViaOutputLocation_Empty) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, " ");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, " ");
     auto loc = ctx.source().makeLoc(out, 1);
     // source() для output файла возвращает source (не пустой)
     EXPECT_EQ(ctx.source().source(loc), " ");
 }
 TEST(ContextTest, EmptyContext) {
     Context ctx;
-    EXPECT_EQ(ctx.source().file_count(), 0);
+    EXPECT_EQ(ctx.source().inputCount(), 0);
 }
 
 TEST(ContextTest, LocFromLine_EmptyFile) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("empty.cpp", "");
-    auto loc = ctx.source().loc_from_line(src, 1);
+    MapperFile src = ctx.source().addSource("empty.cpp", "");
+    auto loc = ctx.source().locFromLine(src, 1);
     EXPECT_FALSE(loc.isInvalid());
     EXPECT_EQ(loc, 1);
 }
 
 TEST(ContextTest, LocFromLine_WithContent) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "abc\ndef\n");
-    auto loc1 = ctx.source().loc_from_line(src, 1);
+    MapperFile src = ctx.source().addSource("test.cpp", "abc\ndef\n");
+    auto loc1 = ctx.source().locFromLine(src, 1);
     EXPECT_EQ(loc1, 1);
-    auto loc2 = ctx.source().loc_from_line(src, 2);
+    auto loc2 = ctx.source().locFromLine(src, 2);
     EXPECT_EQ(loc2, 5); // "abc\n" = 4 байта, 5-й - начало "def"
 }
 
 TEST(ContextTest, LocFromLine_LineAtEnd) {
     std::string source = "line1\nline2\n";
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", source);
-    auto loc = ctx.source().loc_from_line(src, 2);
+    MapperFile src = ctx.source().addSource("test.cpp", source);
+    auto loc = ctx.source().locFromLine(src, 2);
     EXPECT_FALSE(loc.isInvalid());
     EXPECT_EQ(loc, 7);
 }
@@ -287,7 +287,7 @@ TEST(ContextTest, LocFromLine_LineAtEnd) {
 
 TEST(ContextTest, Location_PackUnpack_Input) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 3);
     EXPECT_FALSE(loc.isOutput());
     EXPECT_EQ(loc.fileIdx(), src);
@@ -296,8 +296,8 @@ TEST(ContextTest, Location_PackUnpack_Input) {
 
 TEST(ContextTest, Location_PackUnpack_Output) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     auto loc = ctx.source().makeLoc(out, 3);
     EXPECT_TRUE(loc.isOutput());
     EXPECT_EQ(loc.fileIdx(), out);
@@ -315,7 +315,7 @@ TEST(ContextTest, Location_FileIdx_Invalid) {
 
 TEST(ContextTest, IsValid_Location_Valid) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 1);
     EXPECT_TRUE(ctx.source().isValid(loc));
 }
@@ -327,7 +327,7 @@ TEST(ContextTest, IsValid_Location_Invalid) {
 
 TEST(ContextTest, IsValid_Location_OutOfBounds) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     // offset > size файла (5)
     auto loc = MapperLocation::makeLoc(src, 100);
     EXPECT_FALSE(ctx.source().isValid(loc));
@@ -335,16 +335,16 @@ TEST(ContextTest, IsValid_Location_OutOfBounds) {
 
 TEST(ContextTest, IsValid_Location_OutputFile) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     auto loc = ctx.source().makeLoc(out, 3);
     EXPECT_TRUE(ctx.source().isValid(loc));
 }
 
 TEST(ContextTest, IsValid_Location_OutputFile_OutOfBounds) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     auto loc = MapperLocation::makeLoc(out, 100);
     EXPECT_FALSE(ctx.source().isValid(loc));
 }
@@ -355,7 +355,7 @@ TEST(ContextTest, IsValid_Location_OutputFile_OutOfBounds) {
 
 TEST(ContextTest, IsValid_Range_Valid) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello world");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello world");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(src, 6);
     auto range = ctx.source().makeRange(begin, end);
@@ -364,7 +364,7 @@ TEST(ContextTest, IsValid_Range_Valid) {
 
 TEST(ContextTest, IsValid_Range_Point) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 3);
     auto range = ctx.source().makeRange(loc, loc);
     EXPECT_TRUE(ctx.source().isValid(range));
@@ -372,7 +372,7 @@ TEST(ContextTest, IsValid_Range_Point) {
 
 TEST(ContextTest, IsValid_Range_InvalidBegin) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto end = ctx.source().makeLoc(src, 1);
     MapperRange range;
     range.end = end;
@@ -381,7 +381,7 @@ TEST(ContextTest, IsValid_Range_InvalidBegin) {
 
 TEST(ContextTest, IsValid_Range_InvalidEnd) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     MapperRange range;
     range.begin = begin;
@@ -390,8 +390,8 @@ TEST(ContextTest, IsValid_Range_InvalidEnd) {
 
 TEST(ContextTest, IsValid_Range_DifferentFiles) {
     Context ctx;
-    MapperFile src1 = ctx.source().add_source("a.cpp", "hello");
-    MapperFile src2 = ctx.source().add_source("b.cpp", "world");
+    MapperFile src1 = ctx.source().addSource("a.cpp", "hello");
+    MapperFile src2 = ctx.source().addSource("b.cpp", "world");
     auto begin = ctx.source().makeLoc(src1, 1);
     auto end = ctx.source().makeLoc(src2, 1);
     MapperRange range;
@@ -402,7 +402,7 @@ TEST(ContextTest, IsValid_Range_DifferentFiles) {
 
 TEST(ContextTest, IsValid_Range_EndBeforeBegin) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello world");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello world");
     auto begin = ctx.source().makeLoc(src, 5);
     auto end = ctx.source().makeLoc(src, 3);
     MapperRange range;
@@ -413,7 +413,7 @@ TEST(ContextTest, IsValid_Range_EndBeforeBegin) {
 
 TEST(ContextTest, IsValid_Range_OutOfBoundsBegin) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto begin = MapperLocation::makeLoc(src, 100);
     auto end = ctx.source().makeLoc(src, 1);
     MapperRange range;
@@ -424,7 +424,7 @@ TEST(ContextTest, IsValid_Range_OutOfBoundsBegin) {
 
 TEST(ContextTest, IsValid_Range_OutOfBoundsEnd) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = MapperLocation::makeLoc(src, 100);
     MapperRange range{begin, end};
@@ -432,81 +432,81 @@ TEST(ContextTest, IsValid_Range_OutOfBoundsEnd) {
 }
 
 // ══════════════════════════════════════════════════════════════
-//              Context - getText
+//              Context - textOf
 // ══════════════════════════════════════════════════════════════
 
 TEST(ContextTest, SourceText_Basic) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "hello world");
+    MapperFile src = ctx.source().addSource("test.trust", "hello world");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(src, 6);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "hello");
+    EXPECT_EQ(ctx.source().textOf(range), "hello");
 }
 
 TEST(ContextTest, SourceText_MidRange) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "abcdefgh");
+    MapperFile src = ctx.source().addSource("test.trust", "abcdefgh");
     auto begin = ctx.source().makeLoc(src, 3);
     auto end = ctx.source().makeLoc(src, 7);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "cdef");
+    EXPECT_EQ(ctx.source().textOf(range), "cdef");
 }
 
 TEST(ContextTest, SourceText_PointRange_Empty) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "hello");
+    MapperFile src = ctx.source().addSource("test.trust", "hello");
     auto loc = ctx.source().makeLoc(src, 3);
     MapperRange range = ctx.source().makeRange(loc, loc);
-    EXPECT_EQ(ctx.source().getText(range), "");
+    EXPECT_EQ(ctx.source().textOf(range), "");
 }
 
 TEST(ContextTest, SourceText_WholeString) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "hello");
+    MapperFile src = ctx.source().addSource("test.trust", "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(src, 6);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "hello");
+    EXPECT_EQ(ctx.source().textOf(range), "hello");
 }
 
 TEST(ContextTest, SourceText_OnOutputFile) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "some code");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "some code");
     auto begin = ctx.source().makeLoc(out, 1);
     auto end = ctx.source().makeLoc(out, 5);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "some");
+    EXPECT_EQ(ctx.source().textOf(range), "some");
 }
 
 TEST(ContextTest, SourceText_RangeOutOfBounds_Fault) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "abc");
-    // end offset > source.size() + 1 - getText бросает FAULT
+    MapperFile src = ctx.source().addSource("test.trust", "abc");
+    // end offset > source.size() + 1 - textOf бросает FAULT
     auto begin = ctx.source().makeLoc(src, 2);
     auto end = ctx.source().makeLoc(src, 100); // намного больше размера
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_THROW((void)ctx.source().getText(range), std::runtime_error);
+    EXPECT_THROW((void)ctx.source().textOf(range), std::runtime_error);
 }
 
 // -- outputBodyText --
 
 TEST(ContextTest, OutputBodyText_Basic) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "int x = 1;");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "int x = 1;");
     auto begin = ctx.source().makeLoc(out, 1);
     auto end = ctx.source().makeLoc(out, 6);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "int x");
+    EXPECT_EQ(ctx.source().textOf(range), "int x");
 }
 
 TEST(ContextTest, OutputBodyText_WithPrepend) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_prepend(out, "// header\n");
-    (void)ctx.source().output_append(out, "int main() {}");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputPrepend(out, "// header\n");
+    (void)ctx.source().outputAppend(out, "int main() {}");
     // body = "int main() {}" (13 байт), prependSize = 10 ("// header\n")
     // makeLoc валидирует offset по body.size() (13), поэтому offset в body, не в result
     // "int m" в body → offset = 1 в body (1-based)
@@ -514,25 +514,25 @@ TEST(ContextTest, OutputBodyText_WithPrepend) {
     auto end = ctx.source().makeLoc(out, 6); // "int m" (1-based body [1..5])
     MapperRange range = ctx.source().makeRange(begin, end);
     // outputBodyText берёт из body (не result), поэтому offset уже в body
-    EXPECT_EQ(ctx.source().getText(range), "int m");
+    EXPECT_EQ(ctx.source().textOf(range), "int m");
 }
 
 TEST(ContextTest, GetText_OnInputFile) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.trust", "hello");
+    MapperFile src = ctx.source().addSource("test.trust", "hello");
     auto begin = ctx.source().makeLoc(src, 1);
     auto end = ctx.source().makeLoc(src, 6);
     MapperRange range = ctx.source().makeRange(begin, end);
-    EXPECT_EQ(ctx.source().getText(range), "hello");
+    EXPECT_EQ(ctx.source().textOf(range), "hello");
 }
 
 TEST(ContextTest, OutputBodyText_PointRange_Empty) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "body");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "body");
     auto loc = ctx.source().makeLoc(out, 2);
     MapperRange range = ctx.source().makeRange(loc, loc);
-    EXPECT_EQ(ctx.source().getText(range), "");
+    EXPECT_EQ(ctx.source().textOf(range), "");
 }
 
 // ══════════════════════════════════════════════════════════════
@@ -541,70 +541,70 @@ TEST(ContextTest, OutputBodyText_PointRange_Empty) {
 
 TEST(ContextTest, OutputPrepend_Global) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <vector>"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <string>"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <vector>")); // дубликат
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <vector>"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <string>"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <vector>")); // дубликат
+    std::string result = ctx.source().outputResult(out);
     EXPECT_EQ(result, "#include <string>\n#include <vector>\n");
 }
 
 TEST(ContextTest, OutputPrepend_WithNs) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class vector;", "std"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class string;", "std"));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class vector;", "std"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class string;", "std"));
+    std::string result = ctx.source().outputResult(out);
     // std::set сортирует строки лексикографически: "class string;" < "class vector;"
     EXPECT_EQ(result, "namespace std {\n    class string;\n    class vector;\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_DedupInSameNs) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class vector;", "std"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class vector;", "std")); // дубликат
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class vector;", "std"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class vector;", "std")); // дубликат
+    std::string result = ctx.source().outputResult(out);
     EXPECT_EQ(result, "namespace std {\n    class vector;\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_SamePrefixDifferentNs_BothAppear) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class foo;", "ns1"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class foo;", "ns2"));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class foo;", "ns1"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class foo;", "ns2"));
+    std::string result = ctx.source().outputResult(out);
     EXPECT_EQ(result, "namespace ns1 {\n    class foo;\n}\nnamespace ns2 {\n    class foo;\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_MixedGlobalAndNs) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <vector>"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class vector;", "std"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class string;", "std"));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <vector>"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class vector;", "std"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class string;", "std"));
+    std::string result = ctx.source().outputResult(out);
     // std::set сортирует строки лексикографически: "class string;" < "class vector;"
     EXPECT_EQ(result, "#include <vector>\nnamespace std {\n    class string;\n    class vector;\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_MultipleNsOrdering) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class z;", "zzz"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class a;", "aaa"));
-    EXPECT_TRUE(ctx.source().output_prepend(out, "class m;", "mmm"));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class z;", "zzz"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class a;", "aaa"));
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "class m;", "mmm"));
+    std::string result = ctx.source().outputResult(out);
     // map упорядочен по ключу (алфавитно)
     EXPECT_EQ(result, "namespace aaa {\n    class a;\n}\nnamespace mmm {\n    class m;\n}\nnamespace zzz {\n    class z;\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_DefaultNs_Global) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <vector>", "")); // явный пустой ns = глобальный
-    EXPECT_TRUE(ctx.source().output_prepend(out, "#include <string>", ""));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <vector>", "")); // явный пустой ns = глобальный
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "#include <string>", ""));
+    std::string result = ctx.source().outputResult(out);
     EXPECT_EQ(result, "#include <string>\n#include <vector>\n");
 }
 
@@ -618,46 +618,46 @@ TEST(ContextTest, OutputPrepend_CustomIndent) {
 
 TEST(ContextTest, OutputPrepend_MultipleOutputs) {
     Context ctx;
-    MapperFile o1 = ctx.source().add_output("o1.cpp");
-    MapperFile o2 = ctx.source().add_output("o2.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(o1, "#include <a>"));
-    EXPECT_TRUE(ctx.source().output_prepend(o2, "#include <b>", "ns"));
-    EXPECT_EQ(ctx.source().output_result(o1), "#include <a>\n");
-    EXPECT_EQ(ctx.source().output_result(o2), "namespace ns {\n    #include <b>\n}\n");
+    MapperFile o1 = ctx.source().addOutput("o1.cpp");
+    MapperFile o2 = ctx.source().addOutput("o2.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(o1, "#include <a>"));
+    EXPECT_TRUE(ctx.source().outputPrepend(o2, "#include <b>", "ns"));
+    EXPECT_EQ(ctx.source().outputResult(o1), "#include <a>\n");
+    EXPECT_EQ(ctx.source().outputResult(o2), "namespace ns {\n    #include <b>\n}\n");
 }
 
 TEST(ContextTest, OutputPrepend_EmptyText) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, ""));     // empty string, всё равно добавится в set
-    EXPECT_TRUE(ctx.source().output_prepend(out, "", "")); // ещё один пустой - дубликат
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, ""));     // empty string, всё равно добавится в set
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "", "")); // ещё один пустой - дубликат
+    std::string result = ctx.source().outputResult(out);
     // пустая строка будет в set, build выведет её как пустую строку + \n
     EXPECT_EQ(result, "\n");
 }
 
 TEST(ContextTest, OutputPrepend_AppendAfterPrepend_OutputResultOrder) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_prepend(out, "// header"));
-    EXPECT_TRUE(ctx.source().output_append(out, "int main() {}"));
-    std::string result = ctx.source().output_result(out);
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputPrepend(out, "// header"));
+    EXPECT_TRUE(ctx.source().outputAppend(out, "int main() {}"));
+    std::string result = ctx.source().outputResult(out);
     EXPECT_EQ(result, "// header\nint main() {}");
 }
 
 TEST(ContextTest, OutputPrepend_NoPrepend_OutputBodyUnchanged) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    EXPECT_TRUE(ctx.source().output_append(out, "int x = 1;"));
-    EXPECT_EQ(ctx.source().output_result(out), "int x = 1;");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    EXPECT_TRUE(ctx.source().outputAppend(out, "int x = 1;"));
+    EXPECT_EQ(ctx.source().outputResult(out), "int x = 1;");
 }
 
 // Документирующий комментарий перед макроопределением записывается в MacroDef.
 TEST(ContextTest, RecordMacroCapturesDocComment) {
     Context ctx;
     StringInternerScope stringsScope(ctx.strings());
-    MapperFile src = ctx.source().add_source("test.src", "/// macro doc\n@foo");
-    auto loc = ctx.source().loc_from_line(src, 2);
+    MapperFile src = ctx.source().addSource("test.src", "## macro doc\n@foo");
+    auto loc = ctx.source().locFromLine(src, 2);
     ctx.recordMacro("foo", MapperRange{loc, loc});
 
     ASSERT_EQ(ctx.macroDefs().size(), 1);
@@ -665,27 +665,27 @@ TEST(ContextTest, RecordMacroCapturesDocComment) {
     EXPECT_FALSE(ctx.macroDefs()[0].documentation.empty());
 }
 
-// Хвостовой inline-док (`///<`) после определения макроса тоже привязывается к макроопределению.
+// Хвостовой inline-док (`##<`) после определения макроса тоже привязывается к макроопределению.
 TEST(ContextTest, RecordMacroCapturesTrailingDocComment) {
     Context ctx;
     StringInternerScope stringsScope(ctx.strings());
-    MapperFile src = ctx.source().add_source("test.src", "@foo := 42 ///< macro trail");
+    MapperFile src = ctx.source().addSource("test.src", "@foo := 42 ##< macro trail");
     auto begin = ctx.source().makeLoc(src, 1);
-    auto end = ctx.source().makeLoc(src, 11); // после `42`, перед `///<`
+    auto end = ctx.source().makeLoc(src, 11); // после `42`, перед `##<`
     ctx.recordMacro("foo", MapperRange{begin, end});
 
     ASSERT_EQ(ctx.macroDefs().size(), 1);
     EXPECT_NE(ctx.macroDefs()[0].documentation.find("macro trail"), std::string::npos) << ctx.macroDefs()[0].documentation;
-    EXPECT_NE(ctx.macroDefs()[0].documentation.find("///<"), std::string::npos);
+    EXPECT_NE(ctx.macroDefs()[0].documentation.find("##<"), std::string::npos);
 }
 
 // Доки макросов принадлежат прогону: интернируются в пул Context и живут, пока жив Context.
 TEST(ContextTest, MacroDocsAreInternedInRunPoolAndLiveWithContext) {
     Context ctx;
     StringInternerScope stringsScope(ctx.strings());
-    MapperFile src = ctx.source().add_source("test.src", "@durable_macro_doc_test := 42 ///< durable macro doc");
+    MapperFile src = ctx.source().addSource("test.src", "@durable_macro_doc_test := 42 ##< durable macro doc");
     auto begin = ctx.source().makeLoc(src, 1);
-    auto end = ctx.source().makeLoc(src, 30); // после `42`, перед `///<`
+    auto end = ctx.source().makeLoc(src, 30); // после `42`, перед `##<`
     ctx.recordMacro("durable_macro_doc_test", MapperRange{begin, end});
 
     ASSERT_EQ(ctx.macroDefs().size(), 1u);
@@ -704,7 +704,7 @@ TEST(ContextTest, MacroDocsDoNotLeakBetweenRuns) {
     {
         Context first;
         StringInternerScope stringsScope(first.strings());
-        MapperFile src = first.source().add_source("first.src", "@run_leak_probe := 1 ///< first run doc");
+        MapperFile src = first.source().addSource("first.src", "@run_leak_probe := 1 ##< first run doc");
         auto begin = first.source().makeLoc(src, 1);
         auto end = first.source().makeLoc(src, 21);
         first.recordMacro("run_leak_probe", MapperRange{begin, end});

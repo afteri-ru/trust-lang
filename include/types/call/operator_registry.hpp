@@ -1,8 +1,9 @@
 #pragma once
 
 // Реестр ПЕРЕГРУЖАЕМЫХ ОПЕРАТОРОВ TrustLang - ЕДИНЫЙ источник сопоставления:
-//   системное имя (dunder) <-> символ оператора <-> C++-конструкция `operator<sym>`.
-// Один источник для валидации (semantic) и кодогенерации (transpiler).
+//   системное имя (dunder) <-> символ оператора.
+// Один источник для валидации (semantic) и кодогенерации (transpiler); C++-написание
+// (`operator<symbol>`) — целевой кодек контракта бэкенда (`TargetContract::cppOperatorName`, R37).
 // Объявление оператора - обычная функция с системным именем:
 //   `__eq__(o:T):Bool := { ... };` (member - в теле класса/struct, free - на верхнем уровне).
 // Символ (`==`, `[]`, `()`, ...) остаётся ТОЛЬКО синтаксическим сахаром в выражениях и в
@@ -11,11 +12,11 @@
 // Строки-глифы задаются в ОДНОМ месте - `utils/operator_spelling.hpp` (`trust::spell`).
 
 #include "utils/operator_spelling.hpp"
+#include "utils/strings.hpp"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <string>
 #include <string_view>
 
 namespace trust::op {
@@ -86,11 +87,6 @@ namespace detail {
     return nullptr;
 }
 
-/// ЕДИНАЯ точка сборки C++-имени (`operator<symbol>`). nullptr/пусто - не оператор.
-[[nodiscard]] inline std::string cppNameOf(const OperatorInfo* op) {
-    return op != nullptr ? "operator" + std::string(op->symbol) : std::string{};
-}
-
 [[nodiscard]] inline bool isIncDecOf(const OperatorInfo* op) noexcept {
     return op != nullptr && op->arity == Arity::kIncDec;
 }
@@ -108,8 +104,9 @@ namespace detail {
 }
 
 /// Имя вида `__...__` (ведущие и хвостовые двойные подчёркивания) - системное пространство имён.
+/// Единственный владелец предиката - `utils::isCompilerReservedName` (R1).
 [[nodiscard]] inline bool isSystemName(std::string_view name) noexcept {
-    return name.size() > 4 && name.substr(0, 2) == "__" && name.substr(name.size() - 2) == "__";
+    return utils::isCompilerReservedName(name);
 }
 
 /// Системное имя зарегистрировано как оператор.
@@ -140,16 +137,6 @@ namespace detail {
 
 [[nodiscard]] inline bool isIncDecFunction(std::string_view functionName) noexcept {
     return detail::isIncDecOf(detail::findByFunction(functionName));
-}
-
-/// C++-имя оператора (`==` → "operator==", `()` → "operator()"). Пусто - символ не реализован.
-[[nodiscard]] inline std::string operatorCppName(std::string_view symbol) {
-    return detail::cppNameOf(detail::findBySymbol(symbol));
-}
-
-/// C++-имя по системному имени-идентичности (`__eq__` → "operator=="). Пусто - не оператор.
-[[nodiscard]] inline std::string operatorCppNameByFunction(std::string_view functionName) {
-    return detail::cppNameOf(detail::findByFunction(functionName));
 }
 
 /// Dunder-имя индексного оператора (`__getitem__`) - без символьного литерала на call-site.

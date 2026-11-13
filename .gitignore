@@ -1,7 +1,5 @@
 # CLine workflow
 .tasklog
-.mcp.json
-
 
 # npm
 **/node_modules/
@@ -11,14 +9,13 @@
 **/CMakeFiles/
 **/CMakeCache.txt
 cmake_install.cmake
-Makefile
 
 # Build abd contrib artifacts
-output/
-_output/
-contrib/
-build/
-_build/
+/output*/
+/_output*/
+/contrib/
+/build*/
+/_build*/
 examples/trust/
 examples/LICENSE
 *.src_map

@@ -28,6 +28,7 @@ corresponding pages of the section):
 | Integers | `:Int8`…`:Int64`, unsigned synonyms (`:Byte`, `:Word`, `:DWord`), `:Bool` | [Numbers and tensors](numbers/) |
 | Floating-point numbers | `:Float16`, `:Float32`, `:Float64` | [Numbers and tensors](numbers/) |
 | Arbitrary precision | rational `m\n` and `:BigInteger` (GMP) | [Numbers and tensors](numbers/) |
+| Optional | declaration marker `x? : T`, explicit `:Optional<T>` (`std::optional<T>`) | [Optional values](optional/) |
 | Strings | `:StrChar` (UTF-8), `:StrWide` | [Character strings](strings/) |
 | Ranges and arrays | `:Range`, `:Array` (one-dimensional, `std::vector`) | [Ranges, arrays and tensors](containers/) |
 | Dictionaries | `:Dictionary` (positional and named elements) | [Dictionaries and sets](dicts/) |
@@ -50,8 +51,9 @@ in this case an explicit qualification of the name is required when calling the 
 Of the "object-oriented" capabilities, the basic `:Struct`/`:Class` (fields, methods,
 inheritance), the types `Enum`/`Variant`/`Tuple` and the forward declaration of native classes
 are implemented (see [Classes](class/)). Complex numbers (`:Complex16/32/64`), multidimensional tensors (full-fledged
-`:Tensor`), virtual methods/`@[override]` (full-fledged OOP), coroutines and automatic purity checking are not
-implemented — more in [Implementation status and limitations](../status/).
+`:Tensor`), virtual methods/`@[override@]` (full-fledged OOP) and automatic purity checking are not
+implemented — more in [Implementation status and limitations](../status/). Coroutines and awaitable types
+are implemented (see [Functions](../types/funcs/#coro) and [Multithreading and asynchrony](../safety/concurrency/)).
 
 ## Type conversion
 

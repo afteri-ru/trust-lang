@@ -29,9 +29,9 @@ Build options and the invocation limits (parallelism / OOM protection) are docum
 from the memory budget by `cmake/parallelism.cmake`; never pass `-j` by hand.
 
 ```bash
-cmake -B _build
-make build                                                # builds with the computed -j
-timeout 900 make test                                     # all suites
+cmake -B _build -G "Unix Makefiles"                  # CMake generates _build/Makefile
+_build/trust-build.sh                                # builds with the computed -j
+timeout 900 _build/trust-build.sh --target run_tests # all suites (ctest)
 ```
 
 Run one build at a time. A memory-limited cgroup is optional: when present, the computed job

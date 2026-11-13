@@ -2,7 +2,7 @@
 
 > scope: include/builddriver
 > role: persistent-memory
-> last_reviewed: 2026-11-12
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
@@ -19,6 +19,8 @@
 - **⚠ Кеш `--run` валидируется по ELF-секции** (`.debug_trust_hash`) через `toolchain::runCacheValid`;
   формат записи — `utils/build_record.hpp` (владелец формата), строку опций даёт `driver::codegenArgsRecord`.
 - **⚠ Entry-имя — единственная формула** `moduleEntryIdent(Pipeline::moduleLogicalName(mainIdx))`.
+- **⚠ Запуск готовой программы готовит окружение** (`toolchain::prepareRunEnvironment` до
+  `runExecutable`): путь загрузчика должен быть выставлен и на кеш-пути `--run`, где компиляции нет.
 
 ## Decisions
 

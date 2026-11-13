@@ -4,9 +4,9 @@
 // регистрируется и дальнейшие зоны НЕ выполняются; `report-only` - объявление продолжается;
 // `control` - не проверка. Реализация проверок сигнатуры - src/semantic/decl/func_signature_check.cpp.
 //   Z1  системное имя                                   fatal
-//   Z2  generic-методы (заглушка)                        fatal
-//   Z3  type-set в типе возврата (заглушка)              fatal
-//   Z4  type-set в типе параметра (заглушка)             fatal
+//   Z2  generic-операторы (не поддержаны)                fatal
+//   Z3  type-set в типе возврата                        fatal
+//   Z4  type-set в типе параметра                       fatal
 //   Z5  форма оператора (member/free)                    fatal, вычисляет isMemberOperator
 //   Z6  нативный forward без типа возврата               fatal
 //   Z7  аргумент @[stack_check]                          report-only
@@ -18,20 +18,23 @@
 //   Z13 buildFuncType + типовой параметр в сигнатуре      предусловие + fatal
 //   Z14 свободный оператор: пользовательский операнд     fatal
 //   Z15 использование pack в типах сигнатуры             fatal
-//   Z16 символ/cppSuffix/declareOrComplete/onDeclare     регистрация
+//   Z16 символ/declareOrComplete/onDeclare                регистрация
+//   Z17 потоковые атрибуты @[thread]/@[thread_safe]     report-only (пост-тело, validateThreadAttrs)
 // Порядок закреплён lit-кейсами test/lit/pipeline/diag/funcdecl/order_*.src.
 #include "semantic/decl/func_decl_analyzer.hpp"
 #include "semantic/core/ast_view.hpp"
-#include "semantic/decl/exported_signature_check.hpp"
+#include "semantic/decl/type_declaration.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/decl/type_completeness.hpp"
+#include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "symbols/symbol_table.hpp"
 #include "module_api/module_resolver.hpp"
 #include "types/call.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "attrs/attr_pool.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
@@ -65,6 +68,18 @@ bool referencesParameter(const AstNodeBase* node, const std::vector<std::string>
     return false;
 }
 
+/// Атрибут на узле параметра ИЛИ на узле его типа (парсер может привязать к любому).
+bool attrOnParamOrType(const AstNodeBase& param, const AttrPool& attrs, std::string_view name) {
+    const auto* self = param.as_attr();
+    if (self != nullptr && self->has_attr(attrs, name)) {
+        return true;
+    }
+    const auto* argNode = param.is<ArgNode>() ? param.as<ArgNode>() : nullptr;
+    const AstNodeBase* typeNode = argNode != nullptr ? argNode->m_type.get() : nullptr;
+    const auto* typeAttr = typeNode != nullptr ? typeNode->as_attr() : nullptr;
+    return typeAttr != nullptr && typeAttr->has_attr(attrs, name);
+}
+
 } // namespace
 
 // АЛИАС имени: `f :- g;` / `f :- ns::g;`. Имя `f` адресует НАБОР перегрузок цели; объявление-цель
@@ -84,31 +99,59 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
         m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias requires both an alias and a target area");
         return;
     }
-    // Область резолвится по ВИДИМЫМ модулям: цель обязана быть ОДНОЗНАЧНОЙ (иначе неизвестно, чью
-    // область подставлять). Модульная квалификация в синтаксисе не требуется.
-    ModuleResolver* resolver = m_actx.ctx().moduleResolver();
-    EXPECT(resolver != nullptr && "namespace alias requires a module resolver");
+    // Цепочка алиасов: целью служит уже привязанный namespace-алиас этого модуля (`a :- b::`).
+    // Запись хранит КОНЕЧНУЮ цель (один хоп); цикл недостижим — семантика однопроходна (цель
+    // объявлена до алиаса), порядок создания строго убывает.
+    const NamespaceAliasRecord* aliasTarget = nullptr;
+    m_actx.symbols().forEachScope([&](const Scope& scope) {
+        if (aliasTarget != nullptr) {
+            return;
+        }
+        for (const std::size_t ref : scope.aliasRefs) {
+            const NamespaceAliasRecord& candidate = m_actx.symbols().aliases().aliasAt(ref);
+            if (candidate.owner == m_actx.symbols().currentModule() && candidate.alias == path) {
+                aliasTarget = &candidate;
+                return;
+            }
+        }
+    });
     ModuleIndex module = ModuleIndex::invalid();
     std::size_t matches = 0;
-    for (std::size_t i = 0; i < resolver->moduleCount(); ++i) {
-        if (m_actx.symbols().hasNamespaceInModule(ModuleIndex{i}, path)) {
-            module = ModuleIndex{i};
-            ++matches;
+    std::string_view effectivePath = path;
+    if (aliasTarget != nullptr) {
+        if (alias == path) {
+            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' aliases itself", alias);
+            return;
         }
-    }
-    if (matches == 0) {
-        m_actx.ctx().diag().report(Severity::Error, target->range(), "namespace '{}' not found", path);
-        return;
+        // Цепочка уже схлопнута на конечную цель записи; невалидный targetModule — отложенный резолв.
+        module = aliasTarget->targetModule;
+        effectivePath = aliasTarget->path;
+        matches = 1;
+    } else {
+        // Область резолвится по ВИДИМЫМ модулям: цель обязана быть ОДНОЗНАЧНОЙ (иначе неизвестно, чью
+        // область подставлять). Модульная квалификация в синтаксисе не требуется.
+        ModuleResolver* resolver = m_actx.ctx().moduleResolver();
+        EXPECT(resolver != nullptr && "namespace alias requires a module resolver");
+        for (std::size_t i = 0; i < resolver->moduleCount(); ++i) {
+            if (m_actx.symbols().hasNamespaceInModule(ModuleIndex{i}, path)) {
+                module = ModuleIndex{i};
+                ++matches;
+            }
+        }
+        if (matches == 0) {
+            m_actx.ctx().diag().report(Severity::Error, target->range(), "namespace '{}' not found", path);
+            return;
+        }
     }
     // matches > 1: область есть в нескольких модулях — ОТЛОЖЕННЫЙ резолв (targetModule невалиден):
     // префикс раскрывается, и имя решается обычным поиском (неоднозначность ловится им же).
     const ModuleIndex deferred = ModuleIndex::invalid();
     const ModuleIndex recordModule = matches == 1 ? module : deferred;
-    if (recordModule.isValid() && recordModule == m_actx.symbols().currentModule() && alias == path) {
+    if (recordModule.isValid() && recordModule == m_actx.symbols().currentModule() && alias == effectivePath) {
         m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' aliases itself", alias);
         return;
     }
-    const NamespaceAliasRecord record{m_actx.symbols().currentModule(),     internText(alias), recordModule, internText(path),
+    const NamespaceAliasRecord record{m_actx.symbols().currentModule(),     internText(alias), recordModule, internText(effectivePath),
                                       m_actx.symbols().currentScopeRange(), AliasOrigin::Local};
     if (!m_actx.symbols().aliases().recordAlias(m_actx.symbols().current(), record)) {
         m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' is already bound in this scope", alias);
@@ -134,7 +177,7 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
         return;
     }
     // Цель импортирована из другого модуля: фиксируем модуль-владельца на узле цели, чтобы кодоген
-    // подтянул заголовок владельца (identity-суффикс и объявление C++-функции — у цели).
+    // подтянул заголовок владельца (объявление C++-функции — у цели).
     if (target_sym->decl != nullptr && target_sym->decl->module.isValid()) {
         const_cast<IdentName&>(target).moduleRef = target_sym->decl->module;
     }
@@ -183,10 +226,44 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     // `@[borrowed]` на функции-методе помечает метод (см. borrow_flow). Метка регистрируется в
     // TypeSystem, чтобы borrow-анализ видел методы, пришедшие ИМПОРТОМ.
     if (func_node.has_attr(m_actx.ctx().attrs(), attr::Borrowed)) {
-        m_actx.registry().markBorrowedMethod(std::string(func_node.text()));
+        m_actx.registry().annotations().markBorrowedMethod(std::string(func_node.text()));
     }
     // Драйверное состояние вычисляется ОДИН раз и передаётся проверкам значением.
     const bool in_type_body = m_actx.namespaces().insideTypeBody();
+
+    // Применимость атрибутов хранения/полиморфизма: `@[thread_local]` — переменная/поле;
+    // `@[virtual]`/`@[override]` — только метод класса (валидируется анализатором типа).
+    {
+        const AttrPool& attrs = m_actx.ctx().attrs();
+        if (func_node.has_attr(attrs, attr::ThreadLocal)) {
+            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[thread_local]' applies to a variable/field, not to a function");
+        }
+        // Подсказки горячести — только на функции и взаимоисключающи (cost-model `Optimize`).
+        if (func_node.has_attr(attrs, attr::Hot) && func_node.has_attr(attrs, attr::Cold)) {
+            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attributes '@[hot]' and '@[cold]' are mutually exclusive on the same function");
+        }
+        if (!in_type_body) {
+            for (std::string_view name : {std::string_view(attr::Virtual), std::string_view(attr::Override)}) {
+                if (func_node.has_attr(attrs, name)) {
+                    m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[{}]' applies only to a method of a Class type", name);
+                }
+            }
+        }
+        if (func_node.m_params) {
+            for (const auto& pnode : *func_node.m_params) {
+                if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                    continue;
+                }
+                const auto& param = *pnode;
+                for (std::string_view name : {std::string_view(attr::ThreadLocal), std::string_view(attr::Virtual), std::string_view(attr::Override),
+                                              std::string_view(attr::Hot), std::string_view(attr::Cold)}) {
+                    if (attrOnParamOrType(param, attrs, name)) {
+                        m_actx.ctx().diag().report(Severity::Error, param.range(), "attribute '@[{}]' does not apply to a function parameter", name);
+                    }
+                }
+            }
+        }
+    }
 
     if (!semantic::validateReservedFuncName(m_actx.ctx(), func_node)) {
         return;
@@ -194,7 +271,7 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     if (!semantic::validateGenericMethodDecl(m_actx.ctx(), func_node, in_type_body)) {
         return;
     }
-    if (!semantic::validateTypeSetSignature(m_actx, func_node)) {
+    if (!semantic::desugarTypeSetSignature(m_actx, func_node)) {
         return;
     }
 
@@ -212,6 +289,7 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     }
 
     semantic::checkStackCheckAttr(m_actx.ctx(), func_node);
+    semantic::checkCoroutineAttr(m_actx.ctx(), func_node);
     semantic::checkReturnTypeQualifiers(m_actx.ctx(), func_node);
     semantic::checkReturnRefMarkers(m_actx.ctx(), func_node);
 
@@ -232,10 +310,13 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     }
     const TypeId func_type = m_actx.types().buildFuncType(func_node);
     EXPECT(func_type != INVALID_TYPE_ID && "buildFuncType must always produce a function type");
-    if (!semantic::validateTemplateParamsUsed(m_actx.registry(), m_actx.ctx(), func_node, func_type)) {
+    if (!semantic::validateTemplateParamsUsed(m_actx.types(), m_actx.registry(), m_actx.ctx(), func_node, func_type)) {
         return;
     }
     if (!semantic::validateFreeOperatorOperand(m_actx.ctx(), func_node, func_type)) {
+        return;
+    }
+    if (!semantic::validateCoroutineReturn(m_actx, func_node, func_type)) {
         return;
     }
     if (!semantic::validatePackUsage(m_actx.ctx(), func_node, func_type, pack_info)) {
@@ -243,9 +324,7 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     }
     // S1: file-private тип в сигнатуре экспортируемой функции недопустим (в TU импортёра
     // forward-decl ссылается на C++-имя из anonymous namespace).
-    if (semantic::isExportedTopLevel(m_actx)) {
-        semantic::checkExportedTypeVisibility(m_actx, func_type, func_node.range(), "function '" + std::string(func_node.text()) + "'");
-    }
+    semantic::checkDeclarationExportVisibility(m_actx, func_type, func_node.range(), "function '" + std::string(func_node.text()) + "'");
     // Неполный (forward) тип возврата: значение передаётся как объявлено, поэтому полнота
     // обязательна в ОПРЕДЕЛЕНИИ (объявление-прототип легально; параметры - в declareFuncParams).
     if (func_node.hasBody()) {
@@ -267,17 +346,6 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     sym.type = QualType::fromTypeId(func_type);
     sym.decl = &func_node;
     sym.overloads.push_back(SymbolOverload{func_type, callableParamInfo(func_node), &func_node});
-
-    // Детерминированный C++-суффикс по идентичности объявления (позиционные binder'ы, алиасы
-    // раскрыты). Ставим всегда: C++-имя функции - чистая функция от её identity и не зависит
-    // от того, перегружено ли имя в текущем скоупе (иначе имена рассинхронизируются между
-    // раздельно компилируемыми модулями).
-    const FunctionIdentity& identity = m_actx.registry().identity();
-    if (func_node.declId().isValid()) {
-        // C++-суффикс — целевой факт объявления (вне языковой модели, R1): хранится в `DeclCppFacts`
-        // по `declId()`. Синтетические узлы без id суффикса не несут (не эмитятся как C++-функции).
-        m_actx.ctx().declCppFacts().setCppSuffix(func_node.declId(), identity.cppSuffix(sym.type.getTypeId(), bindersOf(func_node)));
-    }
 
     // Forward-объявление (без тела) может быть завершено последующим определением.
     switch (m_actx.symbols().declareOrComplete(sym)) {
@@ -302,6 +370,16 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     for (auto& hook : m_core.hooks()) {
         hook->onDeclare(sym);
     }
+}
+
+// `@[thread]` на функции объявляет её телом потока: все её ссылочные параметры обязаны нести
+// `@[thread_safe]` (или синхронизирующую политику доступа). Владелец правил — semantic/ref/thread_check.
+void FuncDeclAnalyzer::validateThreadAttrs(const FuncDecl& func_node) {
+    checkThreadAttrApplicability(m_actx, func_node);
+    if (func_node.isLambda() || !func_node.has_attr(m_actx.ctx().attrs(), attr::Thread)) {
+        return;
+    }
+    checkThreadBodyParams(m_actx, func_node, "thread body function");
 }
 
 // Проверка параметров со значениями по умолчанию после анализа тела: defaults только в хвосте,
@@ -364,8 +442,7 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
         }
         auto& pd = static_cast<ArgNode&>(*p);
         if (!pd.text().empty() && pd.text().front() == '%') {
-            m_actx.ctx().diag().report(Severity::Error, p->range(),
-                                       "parameter '{}' cannot declare a native name: use a trust identifier", pd.text());
+            m_actx.ctx().diag().report(Severity::Error, p->range(), "parameter '{}' cannot declare a native name: use a trust identifier", pd.text());
             continue;
         }
         if (op::isSystemName(pd.text())) {

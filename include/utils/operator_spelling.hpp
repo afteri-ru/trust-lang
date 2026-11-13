@@ -23,21 +23,18 @@ inline constexpr std::string_view kMulAssign = "*=";
 inline constexpr std::string_view kDivAssign = "/=";
 inline constexpr std::string_view kIntDivAssign = "//=";
 inline constexpr std::string_view kModAssign = "%=";
-inline constexpr std::string_view kShlAssign = "<<=";
-inline constexpr std::string_view kShrAssign = ">>=";
-inline constexpr std::string_view kAndAssign = "&=";
-inline constexpr std::string_view kOrAssign = "|=";
-inline constexpr std::string_view kXorAssign = "^=";
 
 // Присваивание/определение/прочее.
 inline constexpr std::string_view kAssign = "=";
 inline constexpr std::string_view kSwap = ":=:";
-inline constexpr std::string_view kTypeIsA = "<~";
-inline constexpr std::string_view kTypeDuck = "~~";
-inline constexpr std::string_view kTypeStrict = "~~~";
+inline constexpr std::string_view kTypeInherits = "~";
+inline constexpr std::string_view kTypeFields = "~~";
+inline constexpr std::string_view kTypeFieldsStrict = "~~~";
+inline constexpr std::string_view kTypeIface = "<~";
+inline constexpr std::string_view kTypeIfaceStrict = "<~~";
 inline constexpr std::string_view kLogicalAnd = "&&";
 inline constexpr std::string_view kLogicalOr = "||";
-inline constexpr std::string_view kLogicalXor = "^^";
+inline constexpr std::string_view kLogicalNot = "!";
 inline constexpr std::string_view kDeclare = ":=";
 inline constexpr std::string_view kTypeCreate = "::=";
 inline constexpr std::string_view kTypeAlias = "::-";
@@ -50,7 +47,6 @@ inline constexpr std::string_view kEq = "==";
 inline constexpr std::string_view kEqExact = "===";
 inline constexpr std::string_view kNe = "!=";
 inline constexpr std::string_view kNeExact = "!==";
-inline constexpr std::string_view kNeNoCast = "=/=";
 inline constexpr std::string_view kLt = "<";
 inline constexpr std::string_view kGt = ">";
 inline constexpr std::string_view kLe = "<=";
@@ -62,7 +58,9 @@ inline constexpr std::string_view kBitOr = ".|.";
 inline constexpr std::string_view kBitXor = ".^.";
 inline constexpr std::string_view kBitNot = ".~.";
 inline constexpr std::string_view kShl = ".<.";
+// `.>>.` — сдвиг по знаку типа (signed -> арифметический, unsigned -> логический).
 inline constexpr std::string_view kShr = ".>>.";
+// `.>.` — всегда логический (беззнаковый) сдвиг; не дубль `.>>.`.
 inline constexpr std::string_view kShrAlt = ".>.";
 
 // Операторные символы перегружаемых операторов.

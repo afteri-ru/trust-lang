@@ -16,7 +16,7 @@ void reportUnhandledAttributes(const RunServices& services, const std::vector<As
     }
     // Диагностика semantic-уровня: если не зарегистрирована (parse-only путь без семантики) -
     // пропускаем. Severity::Ignore = "ignore" (пользователь выключил -Wunhandled-attr=ignore).
-    if (!services.opts().is_registered(semantic::DiagId::UnhandledAttr)) {
+    if (!services.opts().isRegistered(semantic::DiagId::UnhandledAttr)) {
         return;
     }
     const Severity sev = services.opts().get(semantic::DiagId::UnhandledAttr);

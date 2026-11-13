@@ -23,7 +23,7 @@ not at runtime.
 
 - **Source** (owner) — the object whose data the view was obtained from.
 - **Derived view** (dependent) — a variable addressing the source's data: a view object
-  (iterator/span), the result of a `@[borrowed]` method, a native reference/pointer, or a `&?`
+  (iterator/span), the result of a `@[borrowed@]` method, a native reference/pointer, or a `&?`
   observer (`weak`) obtained from `shared`.
 - **Invalidation**: mutating/moving/resetting the source makes a previously obtained view invalid.
   Therefore the diagnostic is reported **at the mutation point**, not on later use.
@@ -33,25 +33,25 @@ not at runtime.
 - **Flow-sensitive analysis**: view liveness is computed over the CFG (branches, loops,
   `break`/`continue`/`return`/`throw`); for `&?` observers the last use is taken into account.
   Same-named variables in different scopes are never conflated.
-- **Escape**: returning a `@[borrowed]` view or storing it into a non-view place is reported as
+- **Escape**: returning a `@[borrowed@]` view or storing it into a non-view place is reported as
   `borrow-escape`; a `&?` observer is refcount-safe.
 
 ## Three distinct mechanisms
 
 | Mechanism | What it controls | Diagnostic |
 |---|---|---|
-| The `@[borrowed]` attribute | the contract "this object holds a view into someone else's data"; set on a class/type, method, or variable | `-Wborrowed=ignore\|warning\|error` |
+| The `@[borrowed@]` attribute | the contract "this object holds a view into someone else's data"; set on a class/type, method, or variable | `-Wborrowed=ignore\|warning\|error` |
 | Smart-reference views | a `&?` observer from `shared`: source mutation/move while the observer is alive | `-Wborrow-owner-mutated`, `-Wborrow-owner-moved`, `-Wborrow-region-mismatch`, `-Wborrow-escape` |
 | `Shared::borrow()` | a **runtime** observer (`SharedBorrowedRef`): expiry is checked at runtime (`valid()`/`access()`) | — (not a static analysis) |
 
-## What the `@[borrowed]` attribute tracks
+## What the `@[borrowed@]` attribute tracks
 
-- a **class/type** marked with `@[borrowed]` (by contract it holds a view/pointer to someone else's
+- a **class/type** marked with `@[borrowed@]` (by contract it holds a view/pointer to someone else's
   data — any variable of such a type is dependent). The attribute is **inherited by derived types**
   (specializations/aliases, e.g. `Iterator<T>`); no separate marking of methods is required;
-- a **method** marked with `@[borrowed]` (it returns a view into internal data — the result is
+- a **method** marked with `@[borrowed@]` (it returns a view into internal data — the result is
   dependent on the object);
-- a **variable** marked with `@[borrowed]` (it explicitly declares the variable dependent).
+- a **variable** marked with `@[borrowed@]` (it explicitly declares the variable dependent).
 
 There is NO auto-tracking by expression form: value-copies (including `obj[i]` — a **copy** of an
 element) are not dependent. For smart references (`shared`/`weak`) their views are tracked by a
@@ -67,7 +67,7 @@ separate analyzer (`-Wborrow-*`); `unique` is monopolistic ownership and has no 
 
 ## Examples
 
-The `@[borrowed]` contract can be attached to a variable (explicit dependency), to a class/type
+The `@[borrowed@]` contract can be attached to a variable (explicit dependency), to a class/type
 (all variables of the type are dependent), or to a method (its result is dependent on the object):
 
 ```trust
@@ -98,7 +98,7 @@ x :=: _;                    # ERROR: source moved while a view is alive
 ## Regions and lifetimes
 
 The view's lifetime must not exceed the source's lifetime (`borrow-region-mismatch`). The region is
-inferred from the storage: local/temporary — `scope`, `@[thread_local]` — `thread`,
+inferred from the storage: local/temporary — `scope`, `@[thread_local@]` — `thread`,
 static/global — `program`. For a refcount observer, exceeding the source's region is not UB
 (expiry is safe) — it is a contract check; native references are governed by D3–D7.
 

@@ -41,7 +41,7 @@ SequenceType makeMacroId(trust::ParserServices& ctx, const SequenceType& seq) {
         }
 
         // Прямая сборка элемента сигнатуры из лексем (без Parser::ParseTerm / ParseText /
-        // add_source - новых источников не создаём, location берём из реальных лексем).
+        // addSource - новых источников не создаём, location берём из реальных лексем).
         // Группируем ТОЛЬКО скобочную группу, сразу следующую за именем (call-элемент):
         //   имя ( ... )  /  имя [ ... ]  ->  call-элемент: текст = имя (как в исходнике),
         //   аргументы группы кладём в m_args (isCall()=true). Голое имя (в т.ч. `$name`,
@@ -110,18 +110,18 @@ SequenceType getMacroId(trust::ParserServices& ctx, TermPtr& term) {
     // Новый формат: терм MACRO_SEQ с сигнатурой (именем) в m_sequence и телом в m_right
     // (собирается в Parser::GetNextToken, оператора `:=` нет).
     if (term->m_id == TermID::MACRO_DEL) {
-        ASSERT(!term->m_sequence.empty());
+        DEBUG_ASSERT(!term->m_sequence.empty());
         return makeMacroId(ctx, term->m_sequence);
     }
 
-    ASSERT(term->m_id == TermID::MACRO_SEQ);
-    ASSERT(term->m_right && "Macro definition has no body!");
-    ASSERT(!term->m_sequence.empty() && "Macro sequence is empty!");
+    DEBUG_ASSERT(term->m_id == TermID::MACRO_SEQ);
+    DEBUG_ASSERT(term->m_right && "Macro definition has no body!");
+    DEBUG_ASSERT(!term->m_sequence.empty() && "Macro sequence is empty!");
 
     return makeMacroId(ctx, term->m_sequence);
 }
 
-void insertArg(MacroArgsType& args, std::string name, SequenceType& buffer, size_t pos) {
+void insertArg(MacroArgsType& args, std::string name, const SequenceType& buffer, size_t pos) {
 
     if (args.find(name) != args.end()) {
         throw ParserError("Duplicate arg %s!", name.c_str());
@@ -177,9 +177,37 @@ SequenceType symbolSeparateArg(const SequenceType& buffer, size_t pos, std::vect
     return result;
 }
 
+std::vector<SequenceType> splitTopLevel(const SequenceType& buffer, size_t begin, size_t end, TermID separator) {
+    std::vector<SequenceType> groups;
+    SequenceType current;
+    size_t pos = begin;
+    while (pos < end && pos < buffer.size()) {
+        const size_t skip = Parser::SkipBrackets(buffer, pos); // скобочная группа входит в элемент целиком
+        if (skip) {
+            current.insert(current.end(), buffer.begin() + static_cast<std::ptrdiff_t>(pos), buffer.begin() + static_cast<std::ptrdiff_t>(pos + skip));
+            pos += skip;
+            continue;
+        }
+        if (buffer[pos]->getTermID() == separator) {
+            if (!current.empty()) {
+                groups.push_back(std::move(current));
+                current.clear();
+            }
+            ++pos;
+            continue;
+        }
+        current.push_back(buffer[pos]);
+        ++pos;
+    }
+    if (!current.empty()) {
+        groups.push_back(std::move(current));
+    }
+    return groups;
+}
+
 size_t extractArgs(trust::ParserServices& ctx, SequenceType& buffer, TermPtr& term, MacroArgsType& args) {
 
-    ASSERT(term);
+    DEBUG_ASSERT(term);
 
     if (!term->isMacro()) {
         throw ParserError("Term is not a macro! '%s'", term->toString().c_str());
@@ -241,7 +269,7 @@ size_t extractArgs(trust::ParserServices& ctx, SequenceType& buffer, TermPtr& te
 
                 pos_buf += arg_seq.size();
 
-                ASSERT(pos_buf < buffer.size());
+                DEBUG_ASSERT(pos_buf < buffer.size());
 
                 arg_count++;
 
@@ -391,28 +419,29 @@ size_t extractArgs(trust::ParserServices& ctx, SequenceType& buffer, TermPtr& te
     // есть внескобочные группы (иначе @$... уже покрывает все аргументы и лишний ключ
     // меняет подсчёт аргументов для обычных макросов).
     if (!extraGroups.empty()) {
+        // Метаданные группы k: @$#k (переданных) и канон. @$k.# (кол-во группы k) — один повтор.
+        const auto emitGroupMeta = [&](int groupNo, size_t count) {
+            const std::string number = std::to_string(groupNo);
+            SequenceType meta{Term::Create(TermID::INTEGER, std::to_string(count), {}, parser::token_type::INTEGER)};
+            insertArg(args, "@$#" + number, meta);
+            insertArg(args, "@$" + number + ".#", meta);
+        };
+
         insertArg(args, "@$1...", args_exta);
-        // Количество ПЕРЕДАННЫХ аргументов группы 1 (@$#1) - для перебора по @$1.N.
-        // (arg_count - число ФИКСИРОВАННЫХ аргументов; для `( ... )` оно 0, а переданных - group1_elems.)
-        SequenceType cnt1{Term::Create(TermID::INTEGER, std::to_string(group1_elems.size()), {}, parser::token_type::INTEGER)};
-        insertArg(args, "@$#1", cnt1);
-        insertArg(args, "@$1.#", cnt1); // канон. форма: @$1.# = кол-во группы 1 (симм. @$1.N)
+        emitGroupMeta(1, group1_elems.size());
         // Элементы группы 1 по номеру (@$1.1, @$1.2, ...).
         for (size_t j = 0; j < group1_elems.size(); j++) {
             insertArg(args, "@$1." + std::to_string(j + 1), group1_elems[j]);
         }
         for (size_t g = 0; g < extraGroups.size(); g++) {
-            std::string gkey = "@$" + std::to_string(g + 2) + "...";
-            insertArg(args, gkey, extraGroups[g]);
-            // Количество элементов внескобочной группы k (@$#k) - для перебора элементов группы.
-            SequenceType cntg{Term::Create(TermID::INTEGER, std::to_string(extraGroups[g].size()), {}, parser::token_type::INTEGER)};
-            insertArg(args, "@$#" + std::to_string(g + 2), cntg);
-            insertArg(args, "@$" + std::to_string(g + 2) + ".#", cntg); // канон. форма: @$k.# = кол-во группы k
+            const int groupNo = static_cast<int>(g + 2);
+            const std::string number = std::to_string(groupNo);
+            insertArg(args, "@$" + number + "...", extraGroups[g]);
+            emitGroupMeta(groupNo, extraGroups[g].size());
             // Элементы внескобочной группы по номеру: @$k.1 .. @$k.N (N - номер токена в группе).
             for (size_t j = 0; j < extraGroups[g].size(); j++) {
                 SequenceType one{extraGroups[g][j]};
-                std::string ekey = "@$" + std::to_string(g + 2) + "." + std::to_string(j + 1);
-                insertArg(args, ekey, one);
+                insertArg(args, "@$" + number + "." + std::to_string(j + 1), one);
             }
         }
     }
@@ -426,7 +455,7 @@ size_t extractArgs(trust::ParserServices& ctx, SequenceType& buffer, TermPtr& te
     if (((pos_id == static_cast<int>(getMacroId(ctx, term).size())) ||
          (term->getTermID() == TermID::MACRO_SEQ && pos_id == static_cast<int>(getMacroId(ctx, term).size()))) &&
         pos_buf + arg_offset <= buffer.size()) {
-        ASSERT(pos_buf + arg_offset <= buffer.size());
+        DEBUG_ASSERT(pos_buf + arg_offset <= buffer.size());
 
         return pos_buf + arg_offset;
     }

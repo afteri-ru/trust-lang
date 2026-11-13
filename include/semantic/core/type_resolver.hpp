@@ -35,6 +35,9 @@ class TypeResolution {
     // а resolveTypeRef обязан видеть `T`.
     void pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params);
     void popTemplateParamScope();
+    /// Активировать типовые параметры объявления функции (`<T> f(...)`, метод) как scope для
+    /// resolveTypeRef ДО buildFuncType. Парная — popTemplateParamScope().
+    void pushFuncTemplateParamScope(const FuncDecl& func_node);
     [[nodiscard]] std::optional<TypeId> lookupTemplateParam(std::string_view name) const;
 
     [[nodiscard]] std::vector<StorageKey> typeStorageKeys(std::string_view name) const;
@@ -45,6 +48,11 @@ class TypeResolution {
     [[nodiscard]] std::optional<TypeId> resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType = nullptr) const;
     /// Поиск типа по имени: скоуп-стек (алиасы/shadowing), затем реестр типов.
     [[nodiscard]] std::optional<TypeId> lookupTypeName(std::string_view name) const;
+    /// Поиск типа ТОЛЬКО в реестре (те же ключи видимости). Фолбэк для шаблонной позиции: symbol-
+    /// резолв мог вернуть предобъявление non-template, затеняющее зарегистрированный шаблон
+    /// (provider-интерфейс импортируется позже, чем резолвится сигнатура). Не второй путь
+    /// вычисления факта: тот же кодек ключей, что у `lookupTypeName`.
+    [[nodiscard]] std::optional<TypeId> lookupTypeNameInRegistry(std::string_view name) const;
     /// Материализует «идентификатор обозначает тип» (`IdentName`/`IdentType::resolvedTypeId`).
     void recordTypeName(const AstNodeBase& node, TypeId type_id) const;
     /// Тип, если символ обозначает ТИП, иначе INVALID_TYPE_ID.

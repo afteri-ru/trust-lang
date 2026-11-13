@@ -8,6 +8,7 @@
 #include "semantic/core/namespace_scope.hpp"
 #include "semantic/core/pass.hpp"
 #include "semantic/core/type_predicates.hpp"
+#include "types/type_subtype.hpp"
 #include "diag/diag.hpp"
 #include "diag/severity.hpp"
 #include "location/location.hpp"
@@ -32,7 +33,7 @@ inline bool checkMemberAccess(AnalysisContext& actx, MapperRange range, TypeId o
         const bool sameOwner = reg.store().desugaredTypeId(current) == reg.store().desugaredTypeId(owner);
         allowed = access == Visibility::Private
                       ? sameOwner
-                      : sameOwner || (isSubtypeOrEqual(reg, current, owner) && objectType.isValid() && isSubtypeOrEqual(reg, objectType, current));
+                      : sameOwner || (isSubtypeOf(reg, current, owner) && objectType.isValid() && isSubtypeOf(reg, objectType, current));
     }
     if (allowed) {
         return true;

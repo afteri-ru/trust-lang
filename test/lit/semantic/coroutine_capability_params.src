@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Возможности frame-типы — это `awaitable`/`yieldable`; неизвестный или повторный параметр —
+# ошибка (молчаливый игнор запрещён, AGENTS п.5). Параметры допустимы только на объявлении типа.
+@[coroutine(wibble)@]
+<T> BadFrame ::= %trust::Task<T> { };
+
+@[coroutine(awaitable, awaitable)@]
+<T> DupFrame ::= %trust::Task<T> { };
+
+@main():Int32 := { 0 }
+
+# CHECK: error: @[coroutine(wibble)@]: unknown capability (expected 'awaitable' or 'yieldable')
+# CHECK: error: @[coroutine(awaitable)@]: duplicate capability

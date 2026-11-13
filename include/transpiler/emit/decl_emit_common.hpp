@@ -3,6 +3,7 @@
 // Помощники эмиссии объявлений, общие для decl_emit/type_decl_emit/module_emit.
 
 #include "transpiler/emit/emit_ctx.hpp"
+#include "transpiler/emit/diag.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/declaration_ids.hpp"
 #include "ast/token_base.hpp"
@@ -55,7 +56,7 @@ inline bool headerBodyUnpublishable(CppEmitContext& ectx, const FuncDecl& func, 
         return false;
     }
     const std::string qualified = owner.empty() ? std::string(func.text()) : utils::qualifyTrustName(owner, func.text());
-    ectx.m_services.report(func.range(), diag::DiagId::ParseError,
+    ectx.m_services.report(func.range(), trust::transpiler::DiagId::Codegen,
                            "{} '{}' references a module-level entity that the module header does not publish "
                            "(e.g. a '__::' helper): a template or constexpr {} must be defined in the header; "
                            "move the helper out of '__::' or drop the template",
@@ -122,8 +123,8 @@ inline bool methodBodyMustBeInHeader(const FuncDecl& func, bool recordIsTemplate
         outValue = nullptr; // безнарный член - имя в значении, значения нет
     }
     if (outValue != nullptr && !is_literal_kind(outValue->kind())) {
-        ectx.m_services.report(element.range, diag::DiagId::ParseError, "значение члена {} '{}' (массив/словарь/диапазон) ещё не реализовано", containerKind,
-                               containerTrust);
+        ectx.m_services.report(element.range, trust::transpiler::DiagId::Codegen, "member value {} '{}' (array/dictionary/range) is not implemented yet",
+                               containerKind, containerTrust);
         return false;
     }
     return true;

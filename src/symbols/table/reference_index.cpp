@@ -5,17 +5,12 @@
 #include "ast/ast_nodes.hpp"
 #include "sourcemap/writer.hpp"
 
-#include <cctype>
+#include "utils/strings.hpp"
 #include <string_view>
 
 namespace trust {
 
 namespace {
-
-bool isQualifiedNameChar(char c) {
-    const auto u = static_cast<unsigned char>(c);
-    return u >= 0x80 || std::isalnum(u) != 0 || c == '_' || c == ':' || c == '\\' || c == '@' || c == '%' || c == '$';
-}
 
 // Диапазон ссылки расширяется до конца qualified-токена: AST-диапазон модульной ссылки может
 // покрывать только префикс, а текст нормализован до короткого имени.
@@ -26,7 +21,7 @@ MapperRange referenceRange(const IdentName& ident, const SourceMapWriter& source
     }
     const std::string_view file = source.source(ref.begin.fileIdx());
     std::size_t next = ref.end.offset();
-    while (next > 0 && next <= file.size() && isQualifiedNameChar(file[next - 1])) {
+    while (next > 0 && next <= file.size() && utils::isQualifiedNameExtentByte(file[next - 1])) {
         ++next;
     }
     if (next > ref.end.offset()) {

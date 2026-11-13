@@ -98,9 +98,17 @@ class NameResolutionPass {
     void doVarDecl(AstNodePtr& self, bool consumed);
     void doTypeDecl(AstNodePtr& self, bool consumed);
     void doReturnStmt(AstNodePtr& self, bool consumed);
+    /// Корутинная передача (`await`/`yield`): допустима только в функции с `@[coroutine]`.
+    void doCoroutineTransfer(AstNodePtr& self, bool consumed);
+    /// Комбинатор ожидания (`when_all`/`when_any`): guard `@[coroutine]` + непустой набор операндов.
+    void doWhen(AstNodePtr& self, bool consumed);
     void doIdentOrArg(AstNodePtr& self, bool consumed);
     void doEmbedExpr(AstNodePtr& self, bool consumed);
+    /// Литерал системного имени (`SYSTEM_NAME`): как значение запрещён (потребитель — рефлекторы).
+    void doSystemName(AstNodePtr& self, bool consumed);
     void doAppendStmt(AstNodePtr& self, bool consumed);
+    /// Встроенный рефлектор компилятора `__name__(...)`: разрешение (reflect_expander).
+    void doCall(AstNodePtr& self, bool consumed);
 
     /// Единая диагностика неразрешённой псевдопеременной `$^` (Ident/ArgNode).
     void reportResultCaptureError(const AstNodePtr& self);
@@ -109,6 +117,10 @@ class NameResolutionPass {
     void handleVarDecl(AstNodePtr& self);
     void handleTypeDecl(AstNodePtr& self);
     void handleReturnStmt(AstNodePtr& self);
+    /// Проверка: `await`/`yield` вне функции с `@[coroutine]` — ошибка.
+    void handleCoroutineTransfer(AstNodePtr& self);
+    /// Guard комбинатора ожидания: только в `@[coroutine]`, набор операндов непуст.
+    void handleWhen(AstNodePtr& self);
     void handleIdent(AstNodePtr& self);
     void handleEmbedExpr(AstNodePtr& self);
     void handleAppendNode(AstNodePtr& self);
@@ -186,6 +198,16 @@ class NameResolutionPass {
     /// `bool fn(T_value, T_pattern)` и проверяет её объявление (арность=2, возврат bool). Вызывается
     /// пост-порядково для MatchingStmt (типы scrutinee/pattern уже известны). Код не генерирует.
     void analyzeMatchMatcher(MatchStmt& match);
+
+    /// Проверка применимости сравнения по значению (`tmp == pattern`) для value-шаблонов match:
+    /// синтезирует узел `==` и типизирует его ЕДИНОЙ логикой `ExprTyper` (без дублирования правил).
+    /// Type-match и matcher-режим пропускаются (у них своя семантика).
+    void analyzeMatchPatterns(MatchStmt& match);
+
+    /// План type-ветвей match (`~`/`~~`/`~~~`/`<~`/`<~~`): валидирует вид паттерна и пишет
+    /// `MatchCasePattern::check` через ЕДИНЫЙ `planTypeCheck` (тот же, что у выражений).
+    /// Полевые проверки (`~~`/`~~~`) на полиморфном/стёртом типе — явная ошибка (нет метаданных).
+    void analyzeMatchTypeBranches(MatchStmt& match);
 
     /// Общий контекст семантики (разделяется между драйвером и анализаторами).
     AnalysisContext& m_actx;

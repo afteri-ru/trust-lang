@@ -2,7 +2,7 @@
 
 > scope: include/ir/hir
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-21
 > review_period: 30
 
 ## Architecture
@@ -16,6 +16,8 @@ lowering, верификатор и диагностики (`ir/hir/diag.hpp`).
 
 - **⚠ Lowering — только в `ir/hir` и только на КЛОНЕ:** исходная AST остаётся pre-lowering.
   `captureLastResult` (`$^`) — пре-семантический проход в `semantic`.
+- **⚠ Init-условия:** `lowerIf/lowerWhile/lowerMatch` понижают `m_init` ДО условия/scrutinee; else-if —
+  вложенный `IfStmt` в `m_else`, понижается рекурсивно (`lowerBodyNode`).
 - **⚠ `verifyHir` — единственный гейт контракта HIR:** recovery-узлов нет, тип-имена материализованы, каждый
   `goto` имеет одну метку, именованные break/continue развёрнуты, у нетипизированной переменной есть
   `inferredType`, `argCasts` согласован по арности, контролируемая арифметика классифицирована, временные

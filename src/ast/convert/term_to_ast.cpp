@@ -9,6 +9,7 @@
 #include "syntax/check_area.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/token_base.hpp"
+#include "ast/nodes/ast_helpers.hpp"
 #include "ast/token_type.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
@@ -16,6 +17,7 @@
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 #include "utils/string_interner.hpp"
+#include "utils/strings.hpp"
 
 #include <memory>
 #include <optional>
@@ -46,67 +48,76 @@ AstNodePtr dispatchTerm(const trust::TermPtr& term, TermVisitor& visitor, Conver
     case trust::TermID::END:
         FAULT("dispatchTerm: TermID::END");
     default:
-        // TermID без Kind (AWAIT/YIELD/WHEN_ALL/WHEN_ANY/FILLING и т.п.): синтаксис
+        // TermID без Kind (символьные терминалы грамматики): синтаксис
         // распознан лексером/грамматикой, но конвертация в AstNode не реализована.
         // Это НЕ внутренняя ошибка - пользовательская конструкция, требующая диагностики
         // с позицией в исходном файле. Возвращаем nullptr: convert/convertSeq его
         // безопасно пропускают, а конвейер (pipeline) не запускает semantic/transpile
         // при наличии ошибок (см. Pipeline::run: проверка errorCount после ParseAST).
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "Конструкция '{}' не реализована", trust::toString(term->getTermID()));
+        ctx.diag().report(Severity::Error, term->m_mapperRange, "construct '{}' is not implemented", trust::toString(term->getTermID()));
         return nullptr;
     }
 }
 
 namespace detail {
 
+namespace {
+
+/// Перенести `@[...]`-атрибуты и `^`-иммутабельность из терма `src` в узел.
+void applyAttrsFromSource(AstNodeAttr& attrNode, const trust::TermPtr& src, ConvertServices& ctx) {
+    if (!src) {
+        return;
+    }
+    for (const auto& attrTerm : src->m_attr) {
+        if (!attrTerm) {
+            continue;
+        }
+        std::vector<std::string_view> params;
+        if (attrTerm->m_args) {
+            for (const auto& [name, argTerm] : *attrTerm->m_args) {
+                (void)name;
+                if (argTerm) {
+                    params.push_back(argTerm->getText());
+                }
+            }
+        }
+        std::optional<std::vector<std::string_view>> optParams;
+        if (!params.empty()) {
+            optParams = std::move(params);
+        }
+        if (auto id = parseAttr(ctx, attrTerm->m_mapperRange, attrTerm->getText(), optParams)) {
+            if (!attrNode.has_attr(*id)) {
+                attrNode.addAttr(*id);
+            }
+            if (optParams && !optParams->empty()) {
+                std::vector<std::string> args;
+                args.reserve(optParams->size());
+                for (const auto& p : *optParams) {
+                    args.emplace_back(p);
+                }
+                attrNode.setAttrArgs(*id, std::move(args));
+            }
+        }
+    }
+    applyReadonlyFromCaret(attrNode, src->getText(), &ctx.attrs());
+}
+
+} // namespace
+
 void convertAttrsToNode(const trust::TermPtr& term, AstNodePtr& node, ConvertServices& ctx) {
     if (!node) {
         return;
     }
     if (auto* attrNode = node->as_attr()) {
-        // Для объявлений (VarDecl/FuncDecl) признак имени ('^' и @[ ... @]) живёт на терме-имени
-        // (m_left оператора `:=`/`::=`), а не на самом операторном терме - берём атрибуты оттуда.
-        // Для остальных узлов источник атрибутов - сам терм.
-        const trust::TermPtr source = (node->kind() == ParserToken::Kind::VarDecl || node->kind() == ParserToken::Kind::FuncDecl) ? term->m_left : term;
-        if (source) {
-            // Пользовательские атрибуты @[ ... @], собранные парсером в source->m_attr.
-            for (const auto& attrTerm : source->m_attr) {
-                if (!attrTerm) {
-                    continue;
-                }
-                std::vector<std::string_view> params;
-                if (attrTerm->m_args) {
-                    for (const auto& [name, argTerm] : *attrTerm->m_args) {
-                        (void)name;
-                        if (argTerm) {
-                            params.push_back(argTerm->getText());
-                        }
-                    }
-                }
-                std::optional<std::vector<std::string_view>> optParams;
-                if (!params.empty()) {
-                    optParams = std::move(params); // params переносится → далее читаем optParams
-                }
-                if (auto id = parse_attr(ctx, attrTerm->m_mapperRange, attrTerm->getText(), optParams)) {
-                    attrNode->add_attr(*id);
-                    // Аргументы атрибута (напр. @[link("m")] → ["m"]). Сохраняем полный
-                    // список (params уже перемещён в optParams), конвертируя в std::string,
-                    // чтобы потребитель (транспилятор) прочитал их через attr_args(*id).
-                    if (optParams && !optParams->empty()) {
-                        std::vector<std::string> args;
-                        args.reserve(optParams->size());
-                        for (const auto& p : *optParams) {
-                            args.emplace_back(p);
-                        }
-                        attrNode->set_attr_args(*id, std::move(args));
-                    }
-                }
-            }
-            // Иммутабельность ('^' в имени) → attr::ReadOnly с ручным признаком.
-            // Для name-node атрибут уже применён в assignNameFromRaw; здесь - идемпотентная
-            // страховка для не-имён (`*^`, `&^`, `method^()`). Текст не срезается: '^' остаётся
-            // частью spelling (name-node хранит уже каноническое имя без '^').
-            applyReadonlyFromCaret(*attrNode, source->getText(), &ctx.attrs());
+        // У VarDecl/FuncDecl атрибуты имени лежат в m_left оператора; у ArgNode атрибут-префикс
+        // `@[optional] a` относится к имени-параметру, поэтому читается и m_left.
+        const bool nameOwnedByDecl = (node->kind() == ParserToken::Kind::VarDecl || node->kind() == ParserToken::Kind::FuncDecl);
+        const trust::TermPtr source = nameOwnedByDecl ? term->m_left : term;
+        const trust::TermPtr nameSource = node->is<ArgNode>() ? term->m_left : nullptr;
+
+        applyAttrsFromSource(*attrNode, source, ctx);
+        if (nameSource && nameSource != source) {
+            applyAttrsFromSource(*attrNode, nameSource, ctx);
         }
     }
 }
@@ -176,20 +187,18 @@ void applyExportBinding(const AstNodePtr& node, ConvertServices& ctx) {
     }
     const std::string& name = args->at(0);
     if (isFunction && static_cast<const FuncDecl&>(*node).isLambda()) {
-        ctx.diag().report(Severity::Error, node->range(), "native export is not applicable to a lambda: the exported C/C++ symbol must be a named free function");
+        ctx.diag().report(Severity::Error, node->range(),
+                          "native export is not applicable to a lambda: the exported C/C++ symbol must be a named free function");
         return;
     }
     auto& decl = static_cast<Decl&>(*node);
     if (decl.bindsNativeCpp()) {
-        ctx.diag().report(Severity::Error, node->range(),
-                          "native name is set twice: by the right-hand side ':= %name ...' and by '@[export(\"{}\")]'", name);
+        ctx.diag().report(Severity::Error, node->range(), "native name is set twice: by the right-hand side ':= %name ...' and by '@[export(\"{}\")]'", name);
         return;
     }
-    const bool hasBody = isFunction ? static_cast<const FuncDecl&>(decl).hasBody()
-                                    : static_cast<const VarDecl&>(decl).initKind() == VarInitKind::Initialized;
+    const bool hasBody = isFunction ? static_cast<const FuncDecl&>(decl).hasBody() : static_cast<const VarDecl&>(decl).initKind() == VarInitKind::Initialized;
     if (!hasBody) {
-        ctx.diag().report(Severity::Error, node->range(),
-                          "native export '{}' requires a definition (function body / variable initializer)", name);
+        ctx.diag().report(Severity::Error, node->range(), "native export '{}' requires a definition (function body / variable initializer)", name);
         return;
     }
     if (isFunction && static_cast<const FuncDecl&>(decl).m_templateParams.has_value()) {
@@ -219,8 +228,7 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
         return;
     }
     const ParserToken::Kind k = node->kind();
-    if (k != ParserToken::Kind::FuncDecl && k != ParserToken::Kind::VarDecl && k != ParserToken::Kind::ClassDecl &&
-        k != ParserToken::Kind::StructDecl) {
+    if (k != ParserToken::Kind::FuncDecl && k != ParserToken::Kind::VarDecl && k != ParserToken::Kind::ClassDecl && k != ParserToken::Kind::StructDecl) {
         return;
     }
     const auto& decl = static_cast<const Decl&>(*node);
@@ -228,12 +236,11 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
     if (name.empty() || name.front() != '%') {
         return;
     }
-    const char* hint = (k == ParserToken::Kind::ClassDecl || k == ParserToken::Kind::StructDecl)
-                           ? "declare the trust name on the left and the C++ name on the right: 'Name ::= %cpp { };'"
-                           : (k == ParserToken::Kind::VarDecl ? "write '<name>:Type := %cpp ...;' (native import)"
-                                                              : "write '<name>(...):T := %cpp ...;' (native import)");
-    ctx.diag().report(Severity::Error, node->range(),
-                      "native name '{}' cannot be declared: a declaration creates a trust identifier only; {}", name, hint);
+    const char* hint =
+        (k == ParserToken::Kind::ClassDecl || k == ParserToken::Kind::StructDecl)
+            ? "declare the trust name on the left and the C++ name on the right: 'Name ::= %cpp { };'"
+            : (k == ParserToken::Kind::VarDecl ? "write '<name>:Type := %cpp ...;' (native import)" : "write '<name>(...):T := %cpp ...;' (native import)");
+    ctx.diag().report(Severity::Error, node->range(), "native name '{}' cannot be declared: a declaration creates a trust identifier only; {}", name, hint);
 }
 
 } // namespace detail
@@ -243,20 +250,17 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
 
 template <ParserToken::Kind K>
 AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, ConvertServices& ctx) {
-    if constexpr (K == ParserToken::Kind::NotApplicable) {
+    if constexpr (K == ParserToken::Kind::InitCond) {
+        // INIT_COND — Term-only носитель: его распаковывают терм-конструкторы If/While/Match.
+        // Попадание сюда означает нарушение контракта конвертации.
+        FAULT("INIT_COND reached generic conversion: init-condition must be unpacked by its parent node");
+        return nullptr;
+    } else if constexpr (K == ParserToken::Kind::NotApplicable) {
         // TermID с Kind=NotApplicable (например COMMA_LEXEME) НИКОГДА не должен доходить
         // до конвертации в AstNode. Если он сюда попал - это ошибка логики (в отличие от
-        // Unimplemented, где конструкция лишь не реализована). Диагностируем как фатальную.
-        ctx.diag().report(Severity::Fatal, term->m_mapperRange, "Конструкция '{}' неприменима (не должна появляться в AST)",
+        // TermID без Kind, где конструкция лишь не реализована). Диагностируем как фатальную.
+        ctx.diag().report(Severity::Fatal, term->m_mapperRange, "construct '{}' is not applicable (must not appear in AST)",
                           trust::toString(term->getTermID()));
-        return nullptr;
-    } else if constexpr (K == ParserToken::Kind::Unimplemented) {
-        // TermID с Kind=Unimplemented (AWAIT/YIELD/WHEN_ALL/WHEN_ANY/FILLING/TYPENAME/PARENT и т.п.):
-        // синтаксис распознан лексером/грамматикой, но конвертация в AstNode не реализована.
-        // Это НЕ внутренняя ошибка - пользовательская конструкция, требующая диагностики с позицией
-        // в исходном файле. Узел не строится; convert/convertSeq его безопасно пропускают, а конвейер
-        // (pipeline) не запускает semantic/transpile при наличии ошибок (Pipeline::run: errorCount после ParseAST).
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "Конструкция '{}' не реализована", trust::toString(term->getTermID()));
         return nullptr;
     } else if constexpr (K == ParserToken::Kind::Ident) {
         // Класс-селекция Ident→CallExpr vs IdentName: структурный предикат
@@ -285,7 +289,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         using NT = node_type_for_kind_t<K>;
         if constexpr (std::is_same_v<NT, AstNodeBase>) {
             // Kind=END (TermID::NONE) - не конвертируется.
-            FAULT("convertForKind: TermID с Kind=END достиг конвертации");
+            FAULT("convertForKind: TermID with Kind=END reached conversion");
             return nullptr;
         } else {
             // Охват операторного терма (Binary) вычисляется на лету в Binary::range() - Term не мутируется.
@@ -311,13 +315,13 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
 }
 
 #define TRUST_TVD_DEF_NOCASE(name)
-#define TRUST_TVD_DEF_GENCASE(name, kind)                                                   \
+#define TRUST_TVD_DEF_GENCASE(name, kind)                                                           \
     AstNodePtr TermVisitorDefault::visit_##name(const trust::TermPtr& term, ConvertServices& ctx) { \
-        return this->convertForKind<ParserToken::Kind::kind>(term, ctx);                    \
+        return this->convertForKind<ParserToken::Kind::kind>(term, ctx);                            \
     }
-#define TRUST_TVD_DEF_GENCASE3(name, kind, T)                                               \
+#define TRUST_TVD_DEF_GENCASE3(name, kind, T)                                                       \
     AstNodePtr TermVisitorDefault::visit_##name(const trust::TermPtr& term, ConvertServices& ctx) { \
-        return this->convertForKind<ParserToken::Kind::kind>(term, ctx);                    \
+        return this->convertForKind<ParserToken::Kind::kind>(term, ctx);                            \
     }
 #define TRUST_TVD_DEF_GET(_1, _2, _3, NAME, ...) NAME
 #define TRUST_TVD_DEF_DISPATCH(...) TRUST_TVD_DEF_GET(__VA_ARGS__, TRUST_TVD_DEF_GENCASE3, TRUST_TVD_DEF_GENCASE, TRUST_TVD_DEF_NOCASE)(__VA_ARGS__)
@@ -374,7 +378,7 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
             if (id.has_value()) {
                 // manual=false: семантика (analyzeCheckAreaStmt) читает эти attr как требования
                 // области - они обрабатываются, а не «unhandled» (иначе reportUnhandledAttributes).
-                marker->add_attr(*id, /*manual=*/false);
+                marker->addAttr(*id, /*manual=*/false);
             } else {
                 m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__CHECK_AREA__: unknown attribute '{}'", argTexts[i]);
             }
@@ -431,14 +435,14 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
     // Нормализация ':' (TypeName) и '^' (иммутабельность) выполняется ТОЛЬКО при создании
     // name-node (assignNameFromRaw). Здесь остаётся диагностика для контекстов, где '^'
     // синтаксически является квалификатором, но не применим: метки блоков/namespace и
-    // объявления без поддержки квалификатора. Литералы ('"abc^"'), операторы ('^^') и прочие
+    // объявления без поддержки квалификатора. Литералы ('"abc^"'), операторы и прочие
     // носители текста НЕ диагностируются: их '^' - часть spelling.
     const auto termId = term->getTermID();
     const bool jumpLabel =
-        termId == trust::TermID::INT_PLUS || termId == trust::TermID::INT_MINUS || termId == trust::TermID::INT_BREAK || termId == trust::TermID::INT_CONTINUE;
+        termId == trust::TermID::TRANSFER_PLUS || termId == trust::TermID::TRANSFER_MINUS || termId == trust::TermID::TRANSFER_BREAK || termId == trust::TermID::TRANSFER_CONTINUE;
     const bool immutableContext = node && ((node->kind() == ParserToken::Kind::ScopeBlock || node->kind() == ParserToken::Kind::ModuleDecl) || jumpLabel ||
                                            (isNameCarrierKind(node->kind()) && !canHaveImmutableQualifier(node->kind())));
-    if (!text.empty() && text.back() == '^' && immutableContext) {
+    if (utils::isConstName(text) && immutableContext) {
         const bool typeCallPrefix = node->kind() == ParserToken::Kind::DictLiteral && static_cast<const DictLiteralNode*>(node.get())->prefix;
         if (!typeCallPrefix) {
             m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Immutable qualifier '^' is not applicable in block labels or namespaces");
@@ -505,7 +509,7 @@ void TermToAstConverter::convertSeq(const trust::TermPtr& term, std::vector<AstN
         }
     }
 
-    // Для jump-термов (INT_PLUS/INT_MINUS/INT_BREAK/INT_CONTINUE) m_left всегда null: значение живёт
+    // Для jump-термов (TRANSFER_PLUS/TRANSFER_MINUS/TRANSFER_BREAK/TRANSFER_CONTINUE) m_left всегда null: значение живёт
     // в m_right, label/namespace - в тексте терма (переносится в JumpStmt::m_label конструктором).
     // Поэтому спец-исключение не требуется - jump-терм обходится единообразно.
     if (term->m_left) {
@@ -568,6 +572,10 @@ void appendDictElementsFromArgs(ConvertServices& ctx, const trust::TermPtr& term
         return;
     }
     for (const auto& [name, argTerm] : *term->m_args) {
+        // `optional` — квалификатор объявления; у элемента словаря/enum/variant объявления нет.
+        if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
+            ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a list element");
+        }
         AstNodePtr value;
         AstNodePtr typeAnn; // явная аннотация типа члена (`name:Type`)
         if (argTerm && argTerm->getTermID() == trust::TermID::ARGUMENT) {
@@ -662,6 +670,10 @@ void convertChildren(ConvertServices& ctx, const trust::TermPtr& term, std::vect
     conv.convertSeq(term, out);
 }
 
+void attachTermAttrs(ConvertServices& ctx, const trust::TermPtr& term, AstNodePtr& node) {
+    detail::convertAttrsToNode(term, node, ctx);
+}
+
 void convertModuleBody(ConvertServices& ctx, const trust::TermPtr& term, std::vector<AstNodePtr>& out) {
     if (!term) {
         return;
@@ -677,10 +689,10 @@ void convertModuleBody(ConvertServices& ctx, const trust::TermPtr& term, std::ve
     }
 }
 
-// Блоки перехвата прерываний {+}/{ -}/{*} → TryCatchStmt. Обычный { ... } (BLOCK)
+// Блоки перехвата исходов {+}/{ -}/{*} → TryCatchStmt. Обычный { ... } (BLOCK)
 // конвертируется как ScopeBlock; эти три вида - как try/catch-блок. Синтетических веток НЕ добавляем:
-// при отсутствии явных catch кодогенерация берёт тип по TryKind (Plus→IntPlus, Minus→IntMinus,
-// Any→IntAny) как пустой catch-перехват (swallow). {*} (try/catch/else из макросов) - visit_BLOCK_TRY.
+// при отсутствии явных catch кодогенерация берёт тип по TryKind (Plus→OutcomePlus, Minus→OutcomeMinus,
+// Any→OutcomeAny) как пустой catch-перехват (swallow). {*} (try/catch/else из макросов) - visit_BLOCK_TRY.
 AstNodePtr TermToAstConverter::visit_BLOCK_PLUS(const trust::TermPtr& term, ConvertServices& ctx) {
     return std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, term, &ctx);
 }

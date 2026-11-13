@@ -15,5 +15,5 @@
 };
 
 # CHECK: struct Box {
-# CHECK: int32_t get{{_[A-Za-z0-9_]+}}() {
-# CHECK: return const_cast<const Box&>(b).get{{_[A-Za-z0-9_]+}}();
+# CHECK: int32_t get() {
+# CHECK: return const_cast<const Box&>(b).get();

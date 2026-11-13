@@ -143,20 +143,6 @@ class Context : public SourceTextProvider {
     /// Прозрачный компаратор std::less<> - поиск по string_view без временной строки.
     const std::map<std::string, std::string_view, std::less<>>& macroDocs() const noexcept { return m_macroDocs; }
 
-    /// Возвращает текущее значение счётчика макросов и инкрементирует его.
-    int nextMacroCounter() { return m_macroCounter++; }
-    /// Возвращает текущее значение гигиенического счётчика и инкрементирует его.
-    int nextHygienicCounter() { return m_hygienicCounter++; }
-    /// Сброс счётчика макросов (для тестов).
-    void resetMacroCounter(int val = 1) { m_macroCounter = val; }
-    /// Сброс гигиенического счётчика (для тестов).
-    void resetHygienicCounter(int val = 1) { m_hygienicCounter = val; }
-
-    /// Возвращает текущее значение счётчика блоков и инкрементирует его.
-    int nextBlockCounter() { return m_blockCounter++; }
-    /// Сброс счётчика блоков (для тестов).
-    void resetBlockCounter(int val = 1) { m_blockCounter = val; }
-
     // report - convenience-метод: берёт severity из Options, вызывает DiagnosticEngine::report.
     // kind - пер-компонентный id (ADL: diagName(kind) из namespace компоненты).
     template <typename T, typename... Args>
@@ -186,10 +172,6 @@ class Context : public SourceTextProvider {
     // (`m_strings`), поэтому живут, пока жив Context/результат его прогона.
     // Прозрачный компаратор std::less<> - heterogeneous lookup (поиск по string_view без аллокации).
     std::map<std::string, std::string_view, std::less<>> m_macroDocs;
-
-    int m_macroCounter{1};
-    int m_hygienicCounter{1};
-    int m_blockCounter{1};
 };
 
 } // namespace trust

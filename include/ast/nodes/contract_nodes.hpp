@@ -10,7 +10,7 @@
 #include "ast/token_type.hpp"
 #include "diag/severity.hpp"
 #include "ast/trust_prop.hpp"
-#include "ast/nodes/z3_term.hpp"
+#include "ast/nodes/contract_term.hpp"
 #include "types/type_id.hpp"
 #include "utils/error.hpp"
 #include <memory>
@@ -36,7 +36,7 @@ struct ConvertServices;
 class TrustContract : public AstNodeBase {
   public:
     AST_SLOT_METHOD(AstNodeBase, SLOTS_TrustContract)
-    TrustContract() { m_kind = ParserToken::Kind::TrustContract; }
+    TrustContract() { setKind(ParserToken::Kind::TrustContract); }
 
     /// Терм-конструктор: выражение строится из term->m_right (грамматика
     /// `trust_contract: BEGIN [kind COLON] logical END`); kind резолвится из префикса
@@ -57,26 +57,26 @@ class TrustContract : public AstNodeBase {
 
 /// TrustElem - узел термина решателя (SMT/Z3) внутри выражения trust-контракта:
 /// `@( term, args... @)` → old/forall/exists/fresh/length/result. Первый аргумент
-/// (маркер) резолвится в Z3TermKind::kind; остальные - в m_args. Для кванторов (Forall/Exists)
+/// (маркер) резолвится в ContractTermKind; остальные - в m_args. Для кванторов (Forall/Exists)
 /// первый аргумент m_args - переменная-связка, последний - тело. НЕ входит в children().
 class TrustElem : public AstNodeBase {
   public:
     AST_SLOT_METHOD(AstNodeBase, SLOTS_TrustElem)
-    TrustElem() { m_kind = ParserToken::Kind::TrustElem; }
+    TrustElem() { setKind(ParserToken::Kind::TrustElem); }
 
     /// Терм-конструктор: kind резолвится из первого аргумента (маркера), остальные аргументы -
     /// в m_args. Объявлен здесь, определён в ast_base.cpp.
     TrustElem(ParserToken::Kind k, TermPtr term, ConvertServices* ctx = nullptr);
 
     /// Manual-конструктор (test-only/синтетический).
-    TrustElem(ParserToken::Kind k, Z3TermKind term, std::vector<AstNodePtr> args)
+    TrustElem(ParserToken::Kind k, ContractTermKind term, std::vector<AstNodePtr> args)
     : AstNodeBase(k)
     , kind(term)
     , m_args(std::move(args)) {}
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
-    Z3TermKind kind = Z3TermKind::kUnknown; ///< Маркер термина решателя (резолвится из первого аргумента).
+    ContractTermKind kind = ContractTermKind::kUnknown; ///< Маркер контрактного термина (резолвится из первого аргумента).
     std::vector<AstNodePtr> m_args;         ///< Аргументы (для forall/exists: [var, body]).
     /// Разрешённый тип переменной-связки квантора (`@( forall, i, P @)`): берётся из объявления
     /// `i` ранее (разрешение имён), НЕ выводится. Ставит семантика; solver читает его как сорт.

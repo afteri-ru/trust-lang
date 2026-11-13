@@ -4,6 +4,7 @@
 #include "pipeline/commands.hpp"
 #include "builddriver/build.hpp"
 #include "driver/cli.hpp"
+#include "driver/project_config.hpp"
 #include "driver/analysis_options.hpp"
 #include "diag/diag_formatter.hpp"
 #include "formatter/command.hpp"
@@ -12,6 +13,7 @@
 #include "semantic/solver.hpp"
 #include "session/context.hpp"
 #include "diag/diag.hpp"
+#include "types/reflect.hpp"
 #include "trust/version.h"
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
@@ -174,6 +176,19 @@ int printPredefMacroHelp() {
     return 0;
 }
 
+// Печать встроенных рефлекторов компилятора с описанием (реестр types/reflect; поверхностная форма и
+// reserved-дублер — полные аналоги). `__<имя>__` — обозначение семейства, а не имя рефлектора.
+int printReflectBuiltinHelp() {
+    std::ostream& os = trust::outs();
+    os << "Compiler builtins (static reflection) with their descriptions:\n";
+    for (std::size_t i = 0; i < trust::reflect::kReflectBuiltinCount; ++i) {
+        const auto id = static_cast<trust::reflect::ReflectId>(i);
+        os << "  " << trust::reflect::reflectName(id) << " (alias " << trust::reflect::reflectReservedName(id) << ")  " << trust::reflect::reflectDesc(id)
+           << "\n";
+    }
+    return 0;
+}
+
 // Список синтаксических областей для `@__CHECK_AREA__` (источник - x-macro TRUST_CHECK_AREAS).
 int printCheckAreasHelp() {
     std::ostream& os = trust::outs();
@@ -228,7 +243,6 @@ int main(int argc, char* argv[], char* envp[]) {
         return result.exit_code;
     }
 
-    // Создаём контекст и передаём его в Pipeline
     trust::Context ctx;
     // Формат диагностик: text по умолчанию; json/sarif — машиночитаемый вывод для CI/LSP.
     // Форматтер выбирается ДО первой диагностики (applyAnalysisOptions может отчитываться).
@@ -265,6 +279,8 @@ int main(int argc, char* argv[], char* envp[]) {
                 return trust::printPredefMacroHelp();
             case trust::Options::HelpTopic::CheckAreas:
                 return trust::printCheckAreasHelp();
+            case trust::Options::HelpTopic::ReflectBuiltins:
+                return trust::printReflectBuiltinHelp();
             case trust::Options::HelpTopic::None:
                 break;
             }
@@ -273,7 +289,7 @@ int main(int argc, char* argv[], char* envp[]) {
     const trust::PipelineOpts& opts = result.opts;
 
     if (opts.format_dump_config) {
-        trust::outs() << trust::formatter::dumpConfig({});
+        trust::outs() << trust::config::dumpConfig({});
         return 0;
     }
     if (opts.complete_options) {
@@ -313,14 +329,14 @@ int main(int argc, char* argv[], char* envp[]) {
         trust::errs() << "error: input file not found: " << opts.input_file << "\n";
         return 1;
     }
-    trust::MapperFile inputFile = ctx.source().load_file(opts.input_file);
+    trust::MapperFile inputFile = ctx.source().loadFile(opts.input_file);
     if (opts.verbose) {
         trust::errs() << "info: loaded " << opts.input_file << "\n";
     }
 
     trust::Pipeline pipeline(ctx, opts);
 
-    if ((opts.emit_flags & trust::EmitFlags::LexemesOnly) != trust::EmitFlags::None) {
+    if (trust::hasEmitFlag(opts.emit_flags, trust::EmitFlags::LexemesOnly)) {
         return trust::runLexemesCommand(ctx, opts, inputFile);
     }
 
@@ -329,16 +345,19 @@ int main(int argc, char* argv[], char* envp[]) {
         if (smode == trust::analysis::SolverMode::kExport || smode == trust::analysis::SolverMode::kCalculate) {
             return trust::runSolverCommand(pipeline, ctx, opts, inputFile);
         }
-        if (opts.should_compile()) {
+        if (opts.shouldCompile()) {
             if (opts.emit_module_deps) {
                 return pipeline.emitModuleDepsToStdout(inputFile);
             }
             return trust::compileProgram(pipeline, opts, inputFile);
         }
-        if ((opts.emit_flags & trust::EmitFlags::Cpp) != trust::EmitFlags::None) {
+        if (trust::hasEmitFlag(opts.emit_flags, trust::EmitFlags::Cpp)) {
             return pipeline.emitCppToStdout(inputFile);
         }
         return trust::runOtherEmitCommand(pipeline, ctx, opts, inputFile);
+    } catch (const trust::ice::InternalCompilerError&) {
+        // ICE напечатан единым каналом (id/место/контекст/backtrace) до броска.
+        return 1;
     } catch (const trust::FatalError&) {
         // Диагностика уже выведена в diag(); Fatal прерывает выполнение.
         return 1;

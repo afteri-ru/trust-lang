@@ -1,6 +1,7 @@
 #include "module_loader/interface/interface_install.hpp"
 
 #include "diag/diag.hpp"
+#include "ast/definitions.hpp"
 #include "module_loader/module_export.hpp"
 #include "module_loader/module_loader.hpp"
 #include "session/context.hpp"
@@ -192,9 +193,7 @@ std::unordered_set<std::string> collectDefinedNames(const ModuleBodyScan& scan) 
         if (!entry.node) {
             continue;
         }
-        const bool defines = (entry.node->is<FuncDecl>() && entry.node->as<FuncDecl>()->hasBody()) ||
-                             (entry.node->is<VarDecl>() && entry.node->as<VarDecl>()->m_initializer != nullptr);
-        if (defines) {
+        if (definesEntity(*entry.node)) {
             definedNames.insert(entry.qualifiedName);
         }
     }
@@ -212,8 +211,8 @@ void validateDeclaredOnly(Context& ctx, const std::vector<ExportEntry>& exports,
         if (entry.node->is<FuncDecl>() && entry.node->as<FuncDecl>()->aliasKind() != AliasKind::None) {
             continue;
         }
-        const bool declaredOnly = entry.node->is<FuncDecl>() ? !entry.node->as<FuncDecl>()->hasBody()
-                                                             : entry.node->is<VarDecl>() && !entry.node->as<VarDecl>()->m_initializer;
+        const bool declaredOnly =
+            entry.node->is<FuncDecl>() ? !entry.node->as<FuncDecl>()->hasBody() : entry.node->is<VarDecl>() && !entry.node->as<VarDecl>()->m_initializer;
         if (!declaredOnly || definedNames.contains(entry.qualifiedName)) {
             continue;
         }
@@ -226,7 +225,7 @@ void validateDeclaredOnly(Context& ctx, const std::vector<ExportEntry>& exports,
         ctx.diag().report(Severity::Error, entry.node->range(), "'{}' is declared in the file interface but not defined in this file", entry.qualifiedName);
     }
 }
-}
+} // namespace
 
 // Интерфейс файла (`\path { ... };`): путь заголовка маскируется, блок разбирается обычной
 // грамматикой и остаётся в AST одним ScopeBlock, начинающимся с `{` заголовка.
@@ -246,8 +245,8 @@ void installFileInterface(Context& ctx, ModuleLoader& loader, ModuleIndex idx, c
     for (const AstNodeBase* aliasNode : scan.nonExportableNamespaceAliases) {
         if (aliasNode != nullptr) {
             const auto& aliasDecl = *static_cast<const FuncDecl*>(aliasNode);
-            ctx.diag().report(Severity::Warning, aliasDecl.range(),
-                              "namespace alias '{}' targets a namespace area and is not exported to importers", aliasDecl.text());
+            ctx.diag().report(Severity::Warning, aliasDecl.range(), "namespace alias '{}' targets a namespace area and is not exported to importers",
+                              aliasDecl.text());
         }
     }
     std::vector<ExportEntry> reExportedEntries;

@@ -1,12 +1,13 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -Wwiden-variant=warning --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Записи несовместимых категорий (число потом строка) в нетипизированную `:= _` нельзя вывести
-# монотонно → Error с требованием явной аннотации `x:Any := _` (никакого тихого std::any).
+# Записи несовместимых КАТЕГОРИЙ (число потом строка) в нетипизированную `:= _` расширяются до
+# ЗАМКНУТОГО набора-значения (`std::variant`) с настраиваемой диагностикой -Wwiden-variant.
+# ПО УМОЛЧАНИЮ смена группы ЗАПРЕЩЕНА (Error); auto-variant включается `-Wwiden-variant=warning`.
+\std();
 @main() := {
     x := _;
     x = 5;
-    x = 's';
-    @print("{}", x);
+    x = "s";
 };
-# CHECK: error: cannot assign type 'StrWide'
-# CHECK: untyped 'x := _' declaration; use explicit 'x :Any := _'
+# CHECK: warning: 'x' was inferred as 'Int8' but is assigned a value of incompatible type 'StrChar'; a group change is not an allowed widening
+# CHECK: std::variant<int8_t, trust::StrChar>

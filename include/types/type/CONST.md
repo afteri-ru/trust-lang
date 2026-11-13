@@ -133,9 +133,9 @@ Trust разделяет **тип-квалификатор**, **констант
 
 - `kConstFlag` + `QualType::withConst`/`isConst`; `getRegistryIndex`/`getUnqualifiedType` снимают
   qualifier-байт (`runtime/trust/type_state.hpp` — единственное определение `TypeId`/`QualType`).
-- `trust::TypedValue` (рантайм словаря) хранит `QualType`: квалификаторы доезжают до рантайма, а
+- `trust::Any` (рантайм словаря) хранит `QualType`: квалификаторы доезжают до рантайма, а
   равенство (`Dict::operator==`) идёт по identity (`TypeId::operator==`), поэтому `const` не создаёт
-  «другой тип» значения. ABI-identity встроенных типов нормализуется (`toRuntimeType`, index = 0).
+  «другой тип» значения. Identity контракта представления встроенных типов нормализуется (`toRuntimeType`, index = 0).
 - `CppTypeRenderer::render(QualType)` даёт `const ` при `QualType::isConst()` (TypeId-перегрузка — identity-only);
   `getDesugaredTypeId` снимает qualifier-байт; `getOrCreateStructuralType` запрещает флаги в детях (`types/registry/structural_interner.cpp`).
 - `resolveCppTypeId` учитывает const-бит (добавляет `const ` к базовому имени и к trust-имени алиаса)

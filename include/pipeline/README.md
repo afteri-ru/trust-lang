@@ -7,7 +7,7 @@
 ## Особенности реализации
 
 - **Полный конвейер** — единая декларативная таблица фаз `PIPELINE_PHASE_LIST` (`pipeline/run/phases.hpp`):
-  ReadParse → Semantic → LowerHir → BuildMir → FlowAnalyses → Finalize → Backends. Оркестратор
+  ReadParse → Semantic → LowerHir → BuildMir → FlowAnalyses → Optimize → Finalize → Backends. Оркестратор
   `Pipeline::runPhases` условий реализации не содержит (порядок = порядок строк x-macro, NoWork/остановку
   решают сами фазы; гейты остановки — `PhaseRun::stopped`).
 - **FrontendSteps** — публичный ЗАПРОС шагов (`ParseAST`, `Semantic`), а не описание порядка фаз.
@@ -23,4 +23,4 @@
 - **Кодогенерация/emit** — C++-артефакт `backend/backend_cpp.cpp` (`emitCppArtifact`), SMT — `backend/backend_solver.cpp`; `backend/emit.{hpp,cpp}` — emit-вывод и заголовки модулей; проверка необработанных атрибутов — `backend/checks.{hpp,cpp}`.
 - **Сборка** — НЕ в `pipeline`: оркестрация сборки/запуска (слой `toolchain`, Makefile/build.conf/entry) — в нижестоящем `builddriver`; `pipeline` производит артефакты (`.cppt`/`.hpp`).
 - **Пути** — `pipeline/paths.{hpp,cpp}` (`computeBuildDir`, `computeCpptPath`).
-- **Обработка ошибок** — все ошибки проходят через `diag`, с немедленным прерыванием при фатальных.
+- **Обработка ошибок** — все ошибки проходят через `diag`, с немедленной остановкой при фатальных.

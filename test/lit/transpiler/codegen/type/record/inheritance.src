@@ -20,8 +20,8 @@
 };
 # CHECK: struct Shape {
 # CHECK-NEXT:     int32_t kind{7};
-# CHECK: int32_t describe{{_[A-Za-z0-9_]+}}() {
-# CHECK: int32_t area{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t describe() {
+# CHECK: int32_t area() {
 
 :Rect ::= :Shape{
     w:Int32 := 10;
@@ -31,7 +31,7 @@
 # CHECK: struct Rect : public Shape {
 # CHECK-NEXT:     int32_t w{10};
 # CHECK-NEXT:     int32_t h{5};
-# CHECK: int32_t area{{_[A-Za-z0-9_]+}}() {
+# CHECK: int32_t area() {
 
 :Square ::= :Rect{ side:Int32 := 4; };
 # CHECK: struct Square : public Rect {
@@ -46,7 +46,7 @@ s:Square := Square();
 # CHECK: Rect r = Rect();
 # CHECK: Square s = Square();
 # CHECK: (p).x
-# CHECK: (r).describe{{_[A-Za-z0-9_]+}}()
-# CHECK: (r).area{{_[A-Za-z0-9_]+}}()
-# CHECK: (s).area{{_[A-Za-z0-9_]+}}()
+# CHECK: (r).describe()
+# CHECK: (r).area()
+# CHECK: (s).area()
 # CHECK: (s).side

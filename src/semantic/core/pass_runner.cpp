@@ -23,7 +23,7 @@ namespace trust {
 void reportInternalError(DiagnosticEngine& diag, bool recover, std::string_view what) {
     if (!recover) {
         // Fatal печатает диагностику и бросает FatalError (composition root -> код 1).
-        diag.report(Severity::Fatal, MapperRange{}, "internal compiler error during semantic analysis: {}\n{}", what, utils::backtrace_string());
+        diag.report(Severity::Fatal, MapperRange{}, "internal compiler error during semantic analysis: {}\n{}", what, utils::backtraceString());
     }
     diag.report(Severity::Error, MapperRange{}, "internal error during semantic analysis: {}", what);
 }
@@ -85,6 +85,18 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
     bool crashed = false;
     try {
         core.run(ast_nodes);
+    } catch (const FatalError&) {
+        throw; // Fatal уже выведен единой моделью диагностики (R31); не переклассифицируем
+    } catch (const ice::InternalCompilerError& error) {
+        // ICE уже опубликован владельцем (R31). CLI-политика — прервать прогон (R32),
+        // LSP — зафиксировать частичный результат и продолжить.
+        if (!m_recoverOnInternalError) {
+            throw;
+        }
+        if (!error.published()) {
+            m_ctx.diag().report(Severity::Error, MapperRange{}, "internal compiler error (details printed above)");
+        }
+        crashed = true;
     } catch (const std::exception& e) {
         reportInternalError(m_ctx.diag(), m_recoverOnInternalError, e.what());
         crashed = true;

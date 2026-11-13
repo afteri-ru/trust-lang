@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Init-переменная не видна после оператора (как в C++).
+@main():Int32 := {
+    [loc := 1; loc > 0] --> {
+        0;
+    };
+    loc;
+    return 0;
+};
+# CHECK: error: undefined name 'loc'

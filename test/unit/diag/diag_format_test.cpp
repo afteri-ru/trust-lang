@@ -134,8 +134,8 @@ TEST(DiagFormatTest, TextFixitNoteOmitsCoordinatesWithoutLocation) {
 
 TEST(DiagFormatTest, TextFixitNoteWithLocation) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\n");
-    const MapperLocation b = ctx.source().loc_from_line(f, 1);
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
+    const MapperLocation b = ctx.source().locFromLine(f, 1);
     std::ostringstream oss;
     TextFormatter fmt(oss);
     fmt.writeFixitNote(FixitSuggestion{MapperRange::point(b), "x"}, &ctx);
@@ -144,12 +144,12 @@ TEST(DiagFormatTest, TextFixitNoteWithLocation) {
 
 TEST(DiagFormatTest, SarifFormatterWritesAllFixits) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\nbbbb\n");
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\nbbbb\n");
     DiagnosticEntry entry;
     entry.severity = Severity::Error;
     entry.message = "m";
-    entry.fixits.push_back(FixitSuggestion{{ctx.source().loc_from_line(f, 1), ctx.source().loc_from_line(f, 1)}, "first"});
-    entry.fixits.push_back(FixitSuggestion{{ctx.source().loc_from_line(f, 2), ctx.source().loc_from_line(f, 2)}, "second"});
+    entry.fixits.push_back(FixitSuggestion{{ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)}, "first"});
+    entry.fixits.push_back(FixitSuggestion{{ctx.source().locFromLine(f, 2), ctx.source().locFromLine(f, 2)}, "second"});
     std::ostringstream oss;
     {
         SarifFormatter fmt(ToolInfo{"TrustLang", "0.0.0-test"}, oss);
@@ -166,8 +166,8 @@ TEST(DiagFormatTest, SarifFormatterWritesAllFixits) {
 
 TEST(DiagFormatTest, SarifFixUsesDecodedRegion) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\nbbbb\n");
-    const MapperLocation b = ctx.source().loc_from_line(f, 2);
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\nbbbb\n");
+    const MapperLocation b = ctx.source().locFromLine(f, 2);
     DiagnosticEntry entry;
     entry.severity = Severity::Error;
     entry.message = "m";

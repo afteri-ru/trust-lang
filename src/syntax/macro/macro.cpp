@@ -5,11 +5,15 @@
 #include "syntax/parser.h"
 #include "sourcemap/mapper.hpp"
 #include "syntax/util/diag.hpp"
+#include "syntax/util/sigil_option.hpp"
+#include "utils/error.hpp"
+#include "utils/ice.hpp"
 #include "utils/strings.hpp"
 #include "diag/diag.hpp"
 
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
@@ -93,13 +97,13 @@ const SequenceType* Macro::FindMacroList(std::string_view key) const {
 }
 
 bool Macro::isBaseScopeGroup(std::string_view key) const {
-    ASSERT(!m_scopes.empty());
+    DEBUG_ASSERT(!m_scopes.empty());
     // Базовый скоуп (индекс 0) заполняется DSL; скоупы модулей добавляются выше него.
     return m_scopes.front().find(key) != m_scopes.front().end();
 }
 
 bool Macro::isDslScopeGroup(const TermPtr& definition) {
-    ASSERT(!m_scopes.empty());
+    DEBUG_ASSERT(!m_scopes.empty());
     if (m_scopes.size() <= 1) {
         return false; // действия самого DSL (загрузка базового скоупа) - разрешены
     }
@@ -116,24 +120,6 @@ TermID Macro::MarkerToken(std::string_view key) const {
 }
 
 // replase
-
-TermPtr ProcessMacro(Parser& parser, TermPtr& term) {
-
-    if (!parser.m_macro) {
-        return term;
-    }
-
-    if (parser.m_macro) {
-        return parser.m_macro->EvalOpMacros(term);
-    }
-    return term;
-}
-
-// replase
-
-SequenceType Macro::MakeMacroId(const SequenceType& seq) {
-    return syntax::makeMacroId(m_ctx, seq);
-}
 
 SequenceType Macro::GetMacroId(TermPtr& term) {
     return syntax::getMacroId(m_ctx, term);
@@ -165,7 +151,7 @@ bool Macro::CheckMacro(const TermPtr& term) {
 
 TermPtr Macro::EvalOpMacros(TermPtr& term) {
 
-    ASSERT(term);
+    DEBUG_ASSERT(term);
 
     if (term->getTermID() == TermID::MACRO_DEL) {
         if (!RemoveMacro(term)) {
@@ -239,7 +225,7 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
             if (!mid.empty() && mid[0]) {
                 m_ctx.recordMacro(std::string(mid[0]->getText()), macro->m_mapperRange);
                 const MacroKind k = classifyMacro(macro);
-                const std::string name = toMacroHashName(mid[0]->getText());
+                const std::string name = syntax::toMacroHashName(mid[0]->getText());
                 // Группа могла существовать и раньше (в любом скоупе) - обновляем класс у её записи.
                 if (MacroScope* sc = FindScope(name)) {
                     const auto it = sc->find(name);
@@ -251,7 +237,13 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
                     on_macro_kind(name, k, /*removed=*/false, macro->m_mapperRange.begin.offset());
                 }
             }
-        } catch (...) {
+        } catch (const ice::InternalCompilerError&) {
+            throw; // ICE уже опубликован каналом: best-effort метаданные не должны его глотать
+        } catch (const FatalError&) {
+            throw; // Fatal опубликован единой моделью (R31)
+        } catch (const std::exception& e) {
+            // Метаданные для LSP (имя/класс/коллбек) — best-effort, но ошибка не теряется.
+            m_ctx.diag().report(Severity::Warning, macro->m_mapperRange, "macro registration metadata error: {}", e.what());
         }
     }
     return macro;
@@ -260,7 +252,7 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
 bool Macro::RemoveMacro(TermPtr& term) {
 
     SequenceType list = GetMacroId(term);
-    ASSERT(!list.empty());
+    DEBUG_ASSERT(!list.empty());
 
     MacroScope* scope = FindScope(toMacroHash(term));
     if (!scope) {
@@ -276,37 +268,29 @@ bool Macro::RemoveMacro(TermPtr& term) {
     }
 
     auto found = scope->find(toMacroHash(term));
-    for (SequenceType::iterator iter = found->second.defs.begin(); iter != found->second.defs.end(); ++iter) {
-
-        SequenceType names = GetMacroId(*iter);
-
-        if (names.size() != list.size()) {
-            continue;
-        }
-
-        for (int pos = 0; pos < list.size(); pos++) {
-            if (!CompareMacroName(list[pos]->getText(), names[pos]->getText())) {
-                goto skip_remove;
-            }
-        }
-
-        found->second.defs.erase(iter);
-
-        // Если группа (имя) стала пустой - запись целиком удаляется, класс пропадает вместе с ней.
-        // Если в группе остались другие арности, имя макроса всё ещё живо -> класс сохраняется.
-        if (found->second.defs.empty()) {
-            const MacroKind groupKind = found->second.kind;
-            scope->erase(found);
-            if (on_macro_kind) {
-                on_macro_kind(toMacroHashName(list[0]->getText()), groupKind, /*removed=*/true, term->m_mapperRange.begin.offset());
-            }
-        }
-
-        return true;
-
-    skip_remove:;
+    std::vector<std::string_view> signature;
+    signature.reserve(list.size());
+    for (const auto& name : list) {
+        signature.push_back(name->getText());
     }
-    return false;
+    TermPtr target = syntax::findDefinitionBySignature(*this, found->first, signature);
+    if (!target) {
+        return false;
+    }
+    auto& defs = found->second.defs;
+    defs.erase(std::find(defs.begin(), defs.end(), target));
+
+    // Если группа (имя) стала пустой - запись целиком удаляется, класс пропадает вместе с ней.
+    // Если в группе остались другие арности, имя макроса всё ещё живо -> класс сохраняется.
+    if (defs.empty()) {
+        const MacroKind groupKind = found->second.kind;
+        scope->erase(found);
+        if (on_macro_kind) {
+            on_macro_kind(syntax::toMacroHashName(list[0]->getText()), groupKind, /*removed=*/true, term->m_mapperRange.begin.offset());
+        }
+    }
+
+    return true;
 }
 
 bool Macro::isEmpty() const {
@@ -370,60 +354,6 @@ std::string Macro::Dump() {
     return result;
 }
 
-std::string Macro::Dump(const MacroArgsType& var) {
-    std::string result;
-    auto iter = var.begin();
-    while (iter != var.end()) {
-        if (!result.empty()) {
-            result += ", ";
-        }
-
-        std::string str;
-        for (int pos = 0; pos < iter->second.size(); pos++) {
-            if (!str.empty()) {
-                str += " ";
-            }
-            str += iter->second[pos]->toString();
-        }
-
-        result += iter->first + "->'" + str + "'";
-        iter++;
-    }
-    return result;
-}
-
-std::string Macro::Dump(const SequenceType& arr) {
-    std::string result;
-    auto iter = arr.begin();
-    while (iter != arr.end()) {
-        if (!result.empty()) {
-
-            result += " ";
-        }
-        result += (*iter)->toString();
-        iter++;
-    }
-    return result;
-}
-
-std::string Macro::DumpText(const SequenceType& arr) {
-    std::string result;
-    auto iter = arr.begin();
-    while (iter != arr.end()) {
-        if (!result.empty()) {
-
-            result += " ";
-        }
-        result += (*iter)->getText();
-        iter++;
-    }
-    return result;
-}
-
-bool Macro::CompareMacroName(std::string_view term_name, std::string_view macro_name) {
-    return syntax::compareMacroName(term_name, macro_name);
-}
-
 /*
  * < first second >
  * first != first second
@@ -460,7 +390,7 @@ bool Macro::CompareMacroName(std::string_view term_name, std::string_view macro_
  * isAnnotationPresent(). Аннотации с одним значением содержат только один атрибут, который принято называть value. Полные аннотации (из нескольких пар
  * "имя-значение". Например, Company(name = "ABC", city = "XYZ"). )
  *
- * Аннотации в NewLang всегда сожержат только один атрибут, маркертные имитируются установкой значения 1,
+ * Аннотации в TrustLang всегда содержат только один атрибут, маркертные имитируются установкой значения 1,
  * а полные аннотации не поддериватся (по крайнемй мера пока)
  *
  * Прагмы обработываются и доступны только во время компиляции,
@@ -537,12 +467,33 @@ bool Macro::IdentityMacro(const SequenceType& buffer, TermPtr& macro) {
     return syntax::identityMacro(m_ctx, buffer, macro);
 }
 
-void Macro::InsertArg_(MacroArgsType& args, std::string name, SequenceType& buffer, size_t pos) {
-    syntax::insertArg(args, name, buffer, pos);
+std::string Macro::Dump(const MacroArgsType& var) {
+    std::string result;
+    for (auto iter = var.begin(); iter != var.end(); ++iter) {
+        if (!result.empty()) {
+            result += ", ";
+        }
+        std::string str;
+        for (const auto& term : iter->second) {
+            if (!str.empty()) {
+                str += " ";
+            }
+            str += term->toString();
+        }
+        result += iter->first + "->'" + str + "'";
+    }
+    return result;
 }
 
-SequenceType Macro::SymbolSeparateArg_(const SequenceType& buffer, size_t pos, std::vector<std::string> sym, std::string& error) {
-    return syntax::symbolSeparateArg(buffer, pos, sym, error);
+std::string Macro::Dump(const SequenceType& arr) {
+    std::string result;
+    for (const auto& term : arr) {
+        if (!result.empty()) {
+            result += " ";
+        }
+        result += term->toString();
+    }
+    return result;
 }
 
 size_t Macro::ExtractArgs(SequenceType& buffer, TermPtr& term, MacroArgsType& args) {
@@ -597,6 +548,14 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
 
     if (parser.m_macro) {
 
+        // `%name`/`%a::b` — нативная привязка: имя после префиксного `%` (и вся цепочка `::`)
+        // защищено от макроподстановки. Для бинарного модуля `a % b` защита не срабатывает
+        // (предыдущий токен перед `%` — завершение операнда). Проверка ДО поиска макроса:
+        // режим защиты должен продолжаться и при отсутствии макроса с таким именем.
+        if (parser.consumeMacroProtection(parser.m_macro_analisys_buff[0])) {
+            return ExpandMacroResult::Break;
+        }
+
         // Макрос должне начинаться всегда с термина
         if (!(parser.m_macro_analisys_buff[0]->getTermID() == TermID::MACRO || parser.m_macro_analisys_buff[0]->getTermID() == TermID::NAME)) {
             return ExpandMacroResult::Break;
@@ -634,7 +593,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             }
         }
 
-        ASSERT(macro_list);
+        DEBUG_ASSERT(macro_list);
 
         if (macro_done) {
             // Блок интерфейса файла: раскрытие макросов запрещено (интерфейс обязан быть
@@ -649,13 +608,10 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             {
                 const auto& call0 = parser.m_macro_analisys_buff[0];
                 if (call0 && call0->getTermID() == TermID::NAME && !isKeywordSigilSuppressed(parser.m_ctx, call0->getText())) {
-                    if (parser.m_ctx.opts().isRegisteredByName("sigil")) {
-                        const Severity sev = parser.m_ctx.opts().getByName("sigil");
-                        if (sev != Severity::Ignore) {
-                            auto* entry = parser.m_ctx.diag().report(sev, call0->m_mapperRange, "macro '{}' is missing '@' sigil", call0->getText());
-                            if (entry != nullptr && !call0->m_mapperRange.isInvalid()) {
-                                parser.m_ctx.diag().fixit(entry, call0->m_mapperRange, "@" + std::string(call0->getText()));
-                            }
+                    if (const std::optional<Severity> sev = sigilSeverity(parser.m_ctx.opts()); sev.has_value()) {
+                        auto* entry = parser.m_ctx.diag().report(*sev, call0->m_mapperRange, "macro '{}' is missing '@' sigil", call0->getText());
+                        if (entry != nullptr && !call0->m_mapperRange.isInvalid()) {
+                            parser.m_ctx.diag().fixit(entry, call0->m_mapperRange, "@" + std::string(call0->getText()));
                         }
                     }
                 }
@@ -691,13 +647,13 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
 
             parser.m_macro_depth++;
 
-            ASSERT(parser.m_macro_analisys_buff.size() >= macro_done->m_sequence.size());
-            ASSERT(macro_done->m_right);
+            DEBUG_ASSERT(parser.m_macro_analisys_buff.size() >= macro_done->m_sequence.size());
+            DEBUG_ASSERT(macro_done->m_right);
 
             MacroArgsType macro_args;
             size_t size_remove = parser.m_macro->ExtractArgs(parser.m_macro_analisys_buff, macro_done, macro_args);
 
-            ASSERT(size_remove >= 1 && size_remove <= parser.m_macro_analisys_buff.size());
+            DEBUG_ASSERT(size_remove >= 1 && size_remove <= parser.m_macro_analisys_buff.size());
 
             // Диапазон вызова макроса: от начала первого токена до конца последнего
             // потреблённого токена (индекс size_remove-1). Токен на индексе size_remove
@@ -802,7 +758,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                 auto expanded_str = parser.m_macro->ExpandString(macro_done, macro_args);
                 macro_block = Scanner::ParseLexem(parser.lexer->m_ctx, expanded_str);
             } else {
-                ASSERT(macro_done->m_right);
+                DEBUG_ASSERT(macro_done->m_right);
                 macro_block = parser.m_macro->ExpandMacros(macro_done, macro_args, parser, call_range);
             }
 

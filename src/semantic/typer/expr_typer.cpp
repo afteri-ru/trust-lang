@@ -53,8 +53,8 @@ void ExprTyper::analyzeArrayInit(DictLiteralNode& node) {
 void ExprTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     m_container->analyzeTensorInit(node, target);
 }
-TypeId ExprTyper::arrayElementJoin(const std::vector<TypeId>& elementTypes) const {
-    return m_container->arrayElementJoin(elementTypes);
+TypeId ExprTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const {
+    return m_container->resolveUnionType(types, policy);
 }
 void ExprTyper::analyzeRangeExpr(RangeExpr& range_node) {
     m_container->analyzeRangeExpr(range_node);
@@ -73,9 +73,6 @@ std::vector<QualType> ExprTyper::dictElementTypes(const AstNodeBase* src) const 
 }
 TypeId ExprTyper::naturalRuntimeType(TypeId nominal) const {
     return m_container->naturalRuntimeType(nominal);
-}
-TypeId ExprTyper::joinElementTypes(const std::vector<TypeId>& naturalized) const {
-    return m_container->joinElementTypes(naturalized);
 }
 TypeId ExprTyper::dictFieldTypeOf(const Binary& access) const {
     return m_container->dictFieldTypeOf(access);
@@ -112,6 +109,10 @@ void ExprTyper::typeExpr(AstNodeBase* node) {
     }
     if (node->is<CallExpr>()) {
         m_call->typeCallNode(*node->as<CallExpr>());
+        return;
+    }
+    if (node->is<AwaitExpr>()) {
+        typeAwaitNode(*node->as<AwaitExpr>());
         return;
     }
     // Ссылочные выражения (address-of/borrow, take, нативные операторы) - отдельная зона
@@ -153,6 +154,32 @@ void reportLiteralAnnotProblem(trust::Context& ctx, const Literal& lit, std::opt
 // Типизация `... expr ...` (Filling) как элемента списка: тип = тип операнда (нужен для
 // вывода элементного типа массива). Расширение списка/capacity - в analyzeArrayInit/
 // analyzeCallFilling; самостоятельным выражением FILLING не является.
+void ExprTyper::typeAwaitNode(AwaitExpr& node) {
+    // Guard «await только в @[coroutine]» и «операнд обязателен» — у драйвера (name_resolution).
+    if (!node.m_value) {
+        return;
+    }
+    const FuncDecl* fn = m_actx.namespaces().currentFunc();
+    if (fn == nullptr || !fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine)) {
+        return;
+    }
+    TypeSystem& reg = m_actx.registry();
+    const TypeId operand = m_actx.facts().exprType(*node.m_value);
+    if (operand == INVALID_TYPE_ID) {
+        return; // ошибка операнда уже диагностирована
+    }
+    const TypeId awaited = reg.awaitedTypeOf(operand);
+    if (awaited == INVALID_TYPE_ID) {
+        m_actx.ctx().diag().report(Severity::Error, node.range(),
+                                   "co_await operand of type '{}' is not awaitable: expected a frame type marked "
+                                   "@[coroutine(awaitable)] or an @[awaitable] type",
+                                   m_actx.ctx().readTypes().printer().typeNameOf(operand));
+        return;
+    }
+    m_actx.facts().setExprType(&node, awaited);
+    node.m_moveOperand = reg.isCoroutineFrameType(operand);
+}
+
 void ExprTyper::typeFillingNode(Sequence& f) {
     if (!f.m_body.empty() && f.m_body[0]) {
         const QualType t = m_actx.facts().exprState(*f.m_body[0]);

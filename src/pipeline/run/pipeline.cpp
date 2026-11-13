@@ -8,9 +8,12 @@
 #include "target/target.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
+#include "trust/version.h"
 #include "utils/error.hpp"
+#include "utils/ice.hpp"
 #include "utils/string_interner.hpp"
 
+#include <format>
 #include <memory>
 #include <optional>
 #include <string>
@@ -19,6 +22,36 @@
 #include <vector>
 
 namespace trust {
+
+/// Контекст ICE-диагностики прогона: описание строится ЛЕНИВО в момент внутренней ошибки из
+/// владельцев фактов (Pipeline/ModuleLoader/TargetContract) — второй модели фактов не создаётся.
+class PipelineIceContext final : public ice::ContextProvider {
+  public:
+    explicit PipelineIceContext(const Pipeline& pipeline)
+    : m_pipeline(pipeline) {}
+
+    [[nodiscard]] std::string describe() const override {
+        const Pipeline& p = m_pipeline;
+        std::string module = (p.m_current_module.isValid() && p.loader().isLoaded(p.m_current_module))
+                                 ? std::string(p.loader().moduleLogicalName(p.m_current_module))
+                                 : std::string("<none>");
+        const TargetInfo& target = p.m_target->targetInfo();
+        return std::format("phase:   {}\nmodule:  {}\ninput:   {}\ntarget:  {} (c++{})\nversion: {}", phaseName(p.m_current_phase), module, p.m_opts.input_file,
+                           target.triple.empty() ? "host" : target.triple, target.cpp_standard, TRUST_VERSION);
+    }
+
+    /// R31/R32: ICE принадлежит единой модели диагностики. CLI — Fatal (прерывает прогон),
+    /// LSP (recover) — Error и продолжение с частичным результатом.
+    [[nodiscard]] bool publishIce(std::string_view text) const override {
+        const Pipeline& p = m_pipeline;
+        const Severity severity = p.m_opts.allow_semantic_on_errors ? Severity::Error : Severity::Fatal;
+        p.m_ctx.diag().report(severity, MapperRange{}, "{}", text);
+        return true;
+    }
+
+  private:
+    const Pipeline& m_pipeline;
+};
 
 // Документирующие комментарии к объявлениям привязываются ГРАММАТИКОЙ к терму-идентификатора
 // (term->m_docs, см. include/syntax/grammar/parser.y.in: attachLeadingDoc/attachTrailingDoc) и переносятся
@@ -44,6 +77,9 @@ Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts)
     // Значения считаются ОДИН раз здесь и хранятся у владельца контракта (R37/E20).
     m_target = std::make_unique<TargetContract>(targetInfoFromOptions(m_opts));
     m_ctx.setTarget(m_target.get());
+    // ICE-контекст прогона: провайдер читает фазу/модуль/target лениво в момент ошибки.
+    m_ice_provider = std::make_unique<PipelineIceContext>(*this);
+    m_ice_scope = std::make_unique<ice::ScopedContextProvider>(m_ice_provider.get());
     seedIntrinsicCppFacts();
 }
 
@@ -59,6 +95,7 @@ void Pipeline::seedIntrinsicCppFacts() {
         }
         CppTypeFacts facts;
         facts.cppName = std::string(entry.cppName);
+        facts.cppTemplate = std::string(entry.cppTemplate);
         for (const std::string_view include : entry.includes) {
             facts.preprocIncludes.emplace_back(include);
         }

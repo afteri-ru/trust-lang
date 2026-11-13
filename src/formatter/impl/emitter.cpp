@@ -10,7 +10,7 @@
 
 namespace trust::formatter {
 
-Emitter::Emitter(std::vector<Token> tokens, const FormatOptions& opts)
+Emitter::Emitter(std::vector<Token> tokens, const config::FormatOptions& opts)
 : toks_(std::move(tokens))
 , opts_(opts) {
     precomputeGroups();
@@ -260,8 +260,8 @@ bool Emitter::computeNewline(int prev, int i) {
     if (p.id == TermID::DOCUMENT) {
         return true; // после документирующего комментария
     }
-    // '@]' лексится как ATTR_COMPLETE, но распознаём по тексту (маркер стабилен).
-    if (p.text == "@]" && !inParen_[i]) {
+    // Атрибут закрыт (каноническое `@]` или равнозначное `]`) — оба варианта дают ATTR_COMPLETE.
+    if (p.id == TermID::ATTR_COMPLETE && !inParen_[i]) {
         const TermID nid = tok.id;
         if (isNameLike(nid) || nid == TermID::PERCENT || nid == TermID::NATIVE || isKeywordText(tok.text)) {
             return true;
@@ -269,7 +269,7 @@ bool Emitter::computeNewline(int prev, int i) {
     }
     // Ключевое слово (управляющий макрос) после ведущего термина/макроса на уровне
     // statement — начинается с новой строки (не только после атрибута).
-    if (!inParen_[i] && isKeywordLike(tok.text) && (p.text == "@]" || p.id == TermID::MACRO)) {
+    if (!inParen_[i] && isKeywordLike(tok.text) && (p.id == TermID::ATTR_COMPLETE || p.id == TermID::MACRO)) {
         return true;
     }
     // Контракт/инвариант (trust_* или @{...@}) после объявления — на новой строке с отступом.
@@ -324,11 +324,11 @@ std::string Emitter::keywordText(const Token& tok) const {
     }
     const std::string_view bare = trust::utils::stripMacroSigil(tok.text);
     switch (opts_.keyword_sigil) {
-    case KeywordSigil::Remove:
+    case config::KeywordSigil::Remove:
         return std::string(bare);
-    case KeywordSigil::Add:
+    case config::KeywordSigil::Add:
         return (!tok.text.empty() && tok.text[0] == '@') ? tok.text : "@" + std::string(bare);
-    case KeywordSigil::None:
+    case config::KeywordSigil::None:
     default:
         return tok.text;
     }
@@ -345,7 +345,7 @@ bool Emitter::computeSpace(int prev, int i) {
     const Token& tok = toks_[i];
     const Token& p = toks_[prev];
 
-    // `%` — префикс нативного вызова/метода (%printf, x.%method): нет пробела после.
+    // `%` — префикс нативного вызова/привязки (%printf, %name): нет пробела после.
     if (p.id == TermID::PERCENT) {
         return false;
     }
@@ -371,6 +371,7 @@ bool Emitter::computeSpace(int prev, int i) {
     case TermID::COMMA:
     case TermID::SEMICOLON:
     case TermID::DOT:
+    case TermID::DOTNAME: // сигил `.name` приклеен к предыдущему объекту/имени (`obj.name`)
         return false;
     case TermID::COLON:
         // No-paren keyword-макрос (return/@return): пробел перед ':' (return :Tuple(...)).
@@ -426,6 +427,16 @@ bool Emitter::computeSpace(int prev, int i) {
         return true;
     }
     // Бинарный оператор — пробел после.
+    if (p.id == TermID::MINUS) {
+        // Унарный минус (`-5`, `a * -1`, `return -1`): пробел перед ним решают общие правила,
+        // а после него пробела нет. Позицию определяет токен ПЕРЕД минусом.
+        const int pp = prev - 1;
+        const bool unary = pp < 0 || isBinaryOperator(toks_[pp].id) || toks_[pp].id == TermID::LPAREN || toks_[pp].id == TermID::LBRACKET ||
+                           toks_[pp].id == TermID::LBRACE || toks_[pp].id == TermID::COMMA || toks_[pp].id == TermID::COLON || isNoParenKeyword(pp);
+        if (unary) {
+            return false;
+        }
+    }
     if (isBinaryOperator(p.id)) {
         return true;
     }

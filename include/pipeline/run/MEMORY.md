@@ -2,7 +2,7 @@
 
 > scope: include/pipeline/run
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-16
 > review_period: 30
 
 ## Architecture
@@ -32,8 +32,9 @@ DSL-bootstrap (`dsl.cpp`).
   принадлежит оркестратору (`--solver-mode`).
 - **⚠ Два представления результата:** `astNodes` — AST после семантики (pre-lowering; мутации — только
   ErrorExpr-recovery и pre-semantic переписывание), `hirNodes` — HIR (вход C++-бэкенда и solver'а), `mir` — MIR
-  (nullopt при нарушении гейта). Режимы
-  (`behavioralModesFromOptions`) — ЕДИНСТВЕННАЯ точка разрешения флагов для кодогена и solver'а. HIR-фаза
+  (nullopt при нарушении гейта). Режимы разрешает `codegenBehavioralModes`
+  (композиция `semantic::behavioralModesFromOptions` + `transpiler::codegenModes`) — ЕДИНСТВЕННАЯ точка
+  разрешения флагов для кодогена и solver'а. HIR-фаза
   выполняется и на частичном AST (LSP recover), гейты верификаторов — только на успешной семантике.
 - **⚠ Однофайловый режим `-fsingle-file`:** `int main` встраивается в тот же `.cppt` (нет
   `_main.cppt`/`SRC_MAIN`); по умолчанию при `--run`. «Модуль-скрипт» (top-level без `__main__`): операторы

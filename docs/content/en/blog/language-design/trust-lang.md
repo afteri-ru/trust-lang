@@ -423,7 +423,7 @@ For example:
 ~~~bash
     func_and(arg1, arg2) &&= arg1==3, arg2 > 0;  # A simple pure function, logical AND
     func_or(arg1, arg2) ||= arg1==3, arg2 > 0; # A simple pure function, logical OR
-    func_xor(arg1, arg2) ^^= arg1==3, arg2 > 0;  # A simple pure function, exclusive OR
+    func_xor(arg1, arg2) := (arg1==3) != (arg2 > 0);  # A simple pure function, exclusive OR
 ~~~
 
 ### Special data types:

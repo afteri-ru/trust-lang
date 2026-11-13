@@ -77,7 +77,7 @@ TEST_F(MacroTest, OptionUnknownSeverityError) {
 
 TEST_F(MacroTest, OptionTRUE_FlagEnabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, true);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
     ASSERT_NO_THROW(Parse("@__OPTION_TRUE__(\"assert\", 42)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -87,8 +87,8 @@ TEST_F(MacroTest, OptionTRUE_FlagEnabled) {
 TEST_F(MacroTest, OptionTRUE_FlagDisabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     // assert выключен явно (по умолчанию включён) → TRUE не срабатывает
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, false);
-    ASSERT_FALSE(m_ctx.opts().is_enabled(transpiler::FlagKind::Assert));
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
+    ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
     ASSERT_NO_THROW(Parse("@__OPTION_TRUE__(\"assert\", 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -98,7 +98,7 @@ TEST_F(MacroTest, OptionTRUE_FlagDisabled) {
 TEST_F(MacroTest, OptionFALSE_FlagDisabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     // assert выключен → срабатывает FALSE
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, false);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
     ASSERT_NO_THROW(Parse("@__OPTION_FALSE__(\"assert\", 777)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_STREQ("777", LexOut().c_str());
@@ -106,7 +106,7 @@ TEST_F(MacroTest, OptionFALSE_FlagDisabled) {
 
 TEST_F(MacroTest, OptionFALSE_FlagEnabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, true);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
     ASSERT_NO_THROW(Parse("@__OPTION_FALSE__(\"assert\", 777)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -121,7 +121,7 @@ TEST_F(MacroTest, OptionFALSE_FlagEnabled) {
 // возвращённому прагмой вызову с настоящей запятой.
 TEST_F(MacroTest, OptionTRUE_CommaLexeme) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, true);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
     ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_TRUE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -132,8 +132,8 @@ TEST_F(MacroTest, OptionTRUE_CommaLexeme) {
 // assert выключен → TRUE не срабатывает: возвращённого вызова g(1, 2) в AST нет.
 TEST_F(MacroTest, OptionTRUE_CommaLexemeFlagDisabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, false);
-    ASSERT_FALSE(m_ctx.opts().is_enabled(transpiler::FlagKind::Assert));
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
+    ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
     ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_TRUE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -142,8 +142,8 @@ TEST_F(MacroTest, OptionTRUE_CommaLexemeFlagDisabled) {
 
 TEST_F(MacroTest, OptionFALSE_CommaLexeme) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, false);
-    ASSERT_FALSE(m_ctx.opts().is_enabled(transpiler::FlagKind::Assert));
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
+    ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
     ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_FALSE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -165,7 +165,7 @@ TEST_F(MacroTest, BareMarkerInNamePhaseOpensBody) {
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
 
     // Определение макроса через bare-мнемоники (macro_body/macro_end без '@').
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, true);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
     ASSERT_NO_THROW(Parse("@macro assert( $cond ) macro_body\n@__OPTION_TRUE__(\"assert\" @$cond)\n@__OPTION_FALSE__(\"assert\")\nmacro_end;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
 
@@ -178,7 +178,7 @@ TEST_F(MacroTest, BareMarkerInNamePhaseOpensBody) {
 
 TEST_F(MacroTest, OptionIIF_TrueBranch) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, true);
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
     ASSERT_NO_THROW(Parse("@__OPTION_IIF__(\"assert\", 42, 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
@@ -187,8 +187,8 @@ TEST_F(MacroTest, OptionIIF_TrueBranch) {
 
 TEST_F(MacroTest, OptionIIF_FalseBranch) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    m_ctx.opts().set_enabled(transpiler::FlagKind::Assert, false);
-    ASSERT_FALSE(m_ctx.opts().is_enabled(transpiler::FlagKind::Assert));
+    m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
+    ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
     ASSERT_NO_THROW(Parse("@__OPTION_IIF__(\"assert\", 42, 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();

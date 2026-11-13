@@ -22,13 +22,13 @@ std::string lintDisplayName(std::string_view name) {
 LintHook::LintHook(AnalysisContext& actx)
 : m_actx(actx)
 , m_aggressive(false) {
-    if (auto value = actx.ctx().opts().flag_value(semantic::FlagKind::Lint)) {
+    if (auto value = actx.ctx().opts().flagValue(semantic::FlagKind::Lint)) {
         m_aggressive = (*value == "aggressive");
     }
 }
 
 bool LintHook::isEnabled() const {
-    return m_actx.ctx().opts().is_enabled(semantic::FlagKind::Lint);
+    return m_actx.ctx().opts().isEnabled(semantic::FlagKind::Lint);
 }
 
 void LintHook::onDeclare(const Symbol& sym) {

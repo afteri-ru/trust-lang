@@ -54,7 +54,7 @@ TypeId NamedTypeRegistrar::registerBuiltinAlias(std::string_view name, TypeId ta
 }
 
 TypeId NamedTypeRegistrar::registerAlias(TypeKind kind, std::string_view name, TypeId baseTypeId, std::vector<AttrId> attrs, MapperRange sourceRange,
-                                         const StorageKey& key, bool processPool) {
+                                         const StorageKey& key, bool process_pool) {
     TypeDescriptor desc{
         std::string(name), // name - владеющая копия
         std::move(attrs),  // attrs
@@ -64,7 +64,7 @@ TypeId NamedTypeRegistrar::registerAlias(TypeKind kind, std::string_view name, T
     };
     desc.canonicalType = m_store.desugaredTypeId(baseTypeId);
     const TypeId id = m_store.push(kind, std::move(desc), key);
-    m_names.bind(key, id, processPool ? TypeNameIndex::KeyPool::kProcess : TypeNameIndex::KeyPool::kCompilation);
+    m_names.bind(key, id, process_pool ? TypeNameIndex::KeyPool::kProcess : TypeNameIndex::KeyPool::kCompilation);
     return id;
 }
 
@@ -237,7 +237,7 @@ TypeId NamedTypeRegistrar::defineRecord(std::string_view name, Group group, std:
     return id;
 }
 
-TypeId NamedTypeRegistrar::registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey) {
+TypeId NamedTypeRegistrar::registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey, bool process_pool) {
     const StorageKey key = m_names.registrationKey(storageKey, name);
     if (!m_names.reserve(key, name, sourceRange)) {
         return INVALID_TYPE_ID;
@@ -257,7 +257,7 @@ TypeId NamedTypeRegistrar::registerNativeTemplate(std::string_view name, MapperR
         {}                 // baseClasses
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
-    m_names.bind(key, id);
+    m_names.bind(key, id, process_pool ? TypeNameIndex::KeyPool::kProcess : TypeNameIndex::KeyPool::kCompilation);
     return id;
 }
 

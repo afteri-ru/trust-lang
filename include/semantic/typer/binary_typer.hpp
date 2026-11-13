@@ -22,6 +22,12 @@ class BinaryTyper : public TyperBase {
   private:
     /// Унарный минус (`-x`): продвижение типа операнда + флаг переполнения.
     TypeId typeUnaryMinus(Binary& b);
+    /// Логическое отрицание `!x`: операнд обязан быть Bool, результат Bool.
+    TypeId typeLogicalNot(Binary& b);
+    /// Поразрядное отрицание `.~.x` (унарный префикс): операнд обязан быть целым, результат - продвинутый тип.
+    TypeId typeBitNot(Binary& b);
+    /// `&&`/`||`: оба операнда обязаны быть Bool, результат Bool.
+    TypeId typeLogicalBinary(Binary& b, TypeId lt, TypeId rt);
     /// `++`/`--` (унарные): пользовательский operator++/-- либо numeric-проверки и ±1 overflow.
     TypeId typeIncDec(Binary& b);
     /// Swap `a :=: b` / `var :=: _`: проверка совместимости и тип результата (lt).

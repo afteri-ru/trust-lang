@@ -4,6 +4,7 @@
 #include "sourcemap/mapper.hpp"
 #include "utils/utils.hpp"
 #include "utils/error.hpp"
+#include "utils/strings.hpp"
 
 #include "llvm/Support/MD5.h"
 
@@ -18,7 +19,8 @@ namespace trust {
 FileEntry::FileEntry(std::string filename, std::string source)
 : m_filename(std::move(filename))
 , m_source(std::move(source))
-, m_hash(std::nullopt) {}
+, m_hash(std::nullopt) {
+}
 
 uint64_t FileEntry::getHash() const noexcept {
     if (!m_hash.has_value()) {
@@ -82,7 +84,7 @@ FileEntry::LineColumn FileEntry::calc_column(size_t offset) const {
         if (c == '\n') {
             ++line;
             column = 1;
-        } else if ((c & 0xC0) != 0x80) {
+        } else if (!utils::isUtf8ContinuationByte(c)) {
             // Колонка считается в СИМВОЛАХ UTF-8: continuation-байты (0x80..0xBF)
             // многобайтового символа не инкрементируют колонку, иначе при кириллице
             // указатель диагностики съезжает вправо (байтовая vs символьная колонка).
@@ -160,7 +162,7 @@ bool SourceMapReader::readFilesFromDisk(std::string_view baseDir) {
 }
 
 bool SourceMapReader::verifyHash(ReaderFile idx) const {
-    const auto& entry = get_file(idx);
+    const auto& entry = fileEntryOf(idx);
     if (!entry.m_hash_original.has_value()) {
         return true;
     }

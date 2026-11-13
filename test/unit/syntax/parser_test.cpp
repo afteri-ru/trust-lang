@@ -160,8 +160,8 @@ Data ::= (i=42,):Variant;)"));
     ASSERT_NE(syntax, nullptr) << "must report a syntax error";
 
     // Пропущенный ';' - конец строки "Level ::= (LOW="low", HIGH="high",):Enum".
-    const auto begin = m_ctx.source().line_column(syntax->range.begin);
-    const auto end = m_ctx.source().line_column(syntax->range.end);
+    const auto begin = m_ctx.source().lineColumn(syntax->range.begin);
+    const auto end = m_ctx.source().lineColumn(syntax->range.end);
     EXPECT_EQ(1u, begin.line) << "error must point at the line of the missing ';', not the next decl";
     EXPECT_GE(begin.column, 37u);
     EXPECT_TRUE(syntax->range.is_point()) << "multi-line gap must collapse to a point at the missing ';'";
@@ -196,11 +196,11 @@ TEST_F(ParserTest, SyntaxErrorMissingCommaSameLineIsGap) {
         }
     }
     ASSERT_NE(syntax, nullptr) << "must report a syntax error";
-    EXPECT_EQ(1u, m_ctx.source().line_column(syntax->range.begin).line);
+    EXPECT_EQ(1u, m_ctx.source().lineColumn(syntax->range.begin).line);
     EXPECT_FALSE(syntax->range.is_point()) << "same-line gap must be a range, not a point";
 }
 
-TEST_F(ParserTest, DISABLED_LiteralComplex) {
+TEST_F(ParserTest, LiteralComplex) {
     ASSERT_TRUE(Parse("1+0j;"));
     ASSERT_EQ(TermID::COMPLEX, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("1+0j", ast->toString());
@@ -217,7 +217,7 @@ TEST_F(ParserTest, TermSimple) {
     ASSERT_EQ("term", ast->getText());
 }
 
-TEST_F(ParserTest, InternalName) {
+TEST_F(ParserTest, FieldAccessCall) {
     ASSERT_TRUE(Parse("term.filed();"));
     // `.filed` - доступ по имени: FIELD-терм (объект в m_left, ключ в m_right);
     // `()` - вызов на поле.
@@ -366,7 +366,11 @@ TEST_F(ParserTest, ScalarType) {
     ASSERT_EQ("2_2", ast->toString());
 
     ASSERT_TRUE(Parse("-1;"));
-    ASSERT_EQ("-1", ast->toString());
+    // Терм-дерево: знак — унарный MINUS, литерал — операнд.
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID());
+    ASSERT_EQ("-", ast->getText());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_EQ("1", ast->m_right->getText());
 
     ASSERT_TRUE(Parse("256;"));
     ASSERT_EQ("256", ast->toString());
@@ -431,14 +435,17 @@ TEST_F(ParserTest, ScalarType) {
     ASSERT_EQ(":Int32", ast->m_type->getText());
 
     ASSERT_TRUE(Parse("-1:Int8;"));
-    ASSERT_EQ("-1:Int8", ast->toString());
-    ASSERT_TRUE(ast->m_type);
-    ASSERT_EQ(":Int8", ast->m_type->getText());
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID());
+    ASSERT_EQ("-", ast->getText());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_TRUE(ast->m_right->m_type);
+    ASSERT_EQ(":Int8", ast->m_right->m_type->getText());
 
     ASSERT_TRUE(Parse("-1 :Int64;"));
-    ASSERT_EQ("-1:Int64", ast->toString());
-    ASSERT_TRUE(ast->m_type);
-    ASSERT_EQ(":Int64", ast->m_type->getText());
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_TRUE(ast->m_right->m_type);
+    ASSERT_EQ(":Int64", ast->m_right->m_type->getText());
 
     ASSERT_TRUE(Parse("256 :Int16;"));
     ASSERT_EQ("256:Int16", ast->toString());
@@ -456,9 +463,10 @@ TEST_F(ParserTest, ScalarType) {
     ASSERT_EQ(":Int32", ast->m_type->getText());
 
     ASSERT_TRUE(Parse("-100_000:  Int32;"));
-    ASSERT_EQ("-100_000:Int32", ast->toString());
-    ASSERT_TRUE(ast->m_type);
-    ASSERT_EQ(":Int32", ast->m_type->getText());
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_TRUE(ast->m_right->m_type);
+    ASSERT_EQ(":Int32", ast->m_right->m_type->getText());
 
     ASSERT_TRUE(Parse("1.0  :  Float32;"));
     ASSERT_EQ("1.0:Float32", ast->toString());
@@ -466,9 +474,10 @@ TEST_F(ParserTest, ScalarType) {
     ASSERT_EQ(":Float32", ast->m_type->getText());
 
     ASSERT_TRUE(Parse("-0.0   :Float64;"));
-    ASSERT_EQ("-0.0:Float64", ast->toString());
-    ASSERT_TRUE(ast->m_type);
-    ASSERT_EQ(":Float64", ast->m_type->getText());
+    ASSERT_EQ(TermID::OP_MATH, ast->getTermID());
+    ASSERT_TRUE(ast->m_right);
+    ASSERT_TRUE(ast->m_right->m_type);
+    ASSERT_EQ(":Float64", ast->m_right->m_type->getText());
 }
 
 TEST_F(ParserTest, TensorType) {
@@ -689,6 +698,36 @@ TEST_F(ParserTest, TermArgTake) {
     ASSERT_EQ("value", ast->at(0).second->m_right->m_right->getText());
 }
 
+// Dot-сигил в `()`: `.a:Int32` объявляет параметр `a`, `.a=1` — именованный аргумент без сигила.
+TEST_F(ParserTest, DotNamedArgumentAndParameter) {
+    ASSERT_TRUE(Parse("f(.a = 1);"));
+    ASSERT_EQ(0, m_ctx.diag().errorCount());
+    {
+        std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
+        ASSERT_EQ(1, nodes.size());
+        auto* call = dynamic_cast<CallExpr*>(nodes[0].get());
+        ASSERT_TRUE(call && call->m_args && call->m_args->size() == 1);
+        auto* arg = dynamic_cast<ArgNode*>(call->m_args->at(0).get());
+        ASSERT_TRUE(arg);
+        EXPECT_EQ("a", arg->text());
+        EXPECT_EQ("a = 1", m_ctx.source().textOf(arg->range()));
+    }
+    m_ctx.diag().clear();
+    ASSERT_TRUE(Parse("f(.a:Int32, .b:Int32 = 2) := { };"));
+    ASSERT_EQ(0, m_ctx.diag().errorCount());
+    {
+        std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
+        ASSERT_EQ(1, nodes.size());
+        auto* fd = dynamic_cast<FuncDecl*>(nodes[0].get());
+        ASSERT_TRUE(fd && fd->m_params && fd->m_params->size() == 2);
+        auto* p0 = dynamic_cast<ArgNode*>(fd->m_params->at(0).get());
+        auto* p1 = dynamic_cast<ArgNode*>(fd->m_params->at(1).get());
+        ASSERT_TRUE(p0 && p1);
+        EXPECT_EQ("a", p0->text());
+        EXPECT_EQ("b", p1->text());
+    }
+}
+
 TEST_F(ParserTest, FieldTake) {
     ASSERT_TRUE(Parse("obj.field"));
     ASSERT_TRUE(Parse("obj.*field"));
@@ -811,7 +850,7 @@ TEST_F(ParserTest, TermArgsRef) {
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(2, ast->size());
 
-    ASSERT_TRUE(Parse("term(. name1=*arg1, . name2=*^arg2);"));
+    ASSERT_TRUE(Parse("term(.name1=*arg1, .name2=*^arg2);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
 
     ASSERT_TRUE(Parse("term(name1=*arg1, name2=*^arg2);"));
@@ -1023,7 +1062,11 @@ TEST_F(ParserTest, MathNeg) {
     ASSERT_EQ("test", ast->m_left->getText());
     TermPtr op = ast->m_right;
     ASSERT_TRUE(op);
-    ASSERT_EQ("-456", op->getText());
+    // Терм-дерево: знак — унарный MINUS, литерал — операнд.
+    ASSERT_EQ(TermID::OP_MATH, op->getTermID());
+    ASSERT_EQ("-", op->getText());
+    ASSERT_TRUE(op->m_right);
+    ASSERT_EQ("456", op->m_right->getText());
 
     ASSERT_TRUE(Parse("1000-456"));
     ASSERT_EQ("-", ast->getText());
@@ -1112,4 +1155,10 @@ TEST_F(ParserTest, TypeCheckOperators) {
 
     ASSERT_TRUE(Parse("r := x ~~~ :Int32;"));
     ASSERT_EQ("~~~", ast->m_right->getText());
+
+    ASSERT_TRUE(Parse("r := x ~ :Int32;"));
+    ASSERT_EQ("~", ast->m_right->getText());
+
+    ASSERT_TRUE(Parse("r := x <~~ :Int32;"));
+    ASSERT_EQ("<~~", ast->m_right->getText());
 }

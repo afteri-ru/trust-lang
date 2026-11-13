@@ -148,10 +148,35 @@ bool identityMacro(trust::ParserServices& ctx, const SequenceType& buffer, TermP
 
 std::string toMacroHash(trust::ParserServices& ctx, TermPtr& term) {
     if (term->isMacro()) {
-        ASSERT(!getMacroId(ctx, term).empty());
+        DEBUG_ASSERT(!getMacroId(ctx, term).empty());
         return toMacroHashName(getMacroId(ctx, term)[0]->getText());
     }
     return toMacroHashName(term->getText());
+}
+
+TermPtr findDefinitionBySignature(Macro& macro, std::string_view key, const std::vector<std::string_view>& signature) {
+    SequenceType* macro_list = macro.FindMacroList(key);
+    if (!macro_list) {
+        return nullptr;
+    }
+    for (const auto& candidate : *macro_list) {
+        TermPtr candidate_term = candidate;
+        const SequenceType kNames = getMacroId(macro.m_ctx, candidate_term);
+        if (kNames.size() != signature.size()) {
+            continue;
+        }
+        bool matched = true;
+        for (size_t pos = 0; pos < signature.size(); ++pos) {
+            if (!compareMacroName(signature[pos], kNames[pos]->getText())) {
+                matched = false;
+                break;
+            }
+        }
+        if (matched) {
+            return candidate;
+        }
+    }
+    return nullptr;
 }
 
 TermID markerToken(const Macro& macro, std::string_view key) {

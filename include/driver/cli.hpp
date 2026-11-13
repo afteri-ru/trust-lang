@@ -1,5 +1,7 @@
 #pragma once
 
+#include "diag/flag_ids.hpp"
+
 #include <cstddef>
 #include <functional>
 #include <span>
@@ -164,24 +166,25 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
                         analysis_passthrough->push_back(tok);
                         continue;
                     }
-                    return "unknown option '-f" + fname + "'";
+                    return "unknown option '" + diag::boolFlagSpelling(fname, !fnegated) + "'";
                 }
                 if (fo->kind == CliOpt::Flag) {
                     if (fhas_val) {
-                        return "option '-f" + fname + "' does not take a value";
+                        return "option '" + diag::boolFlagSpelling(fname, true) + "' does not take a value";
                     }
                     if (!apply(fo->id, fnegated ? "off" : "on")) {
-                        return "invalid value for option '-f" + fname + "'";
+                        return "invalid value for option '" + diag::boolFlagSpelling(fname, !fnegated) + "'";
                     }
                 } else {
                     if (fnegated) {
-                        return "option '-fno-" + fname + "' is not a boolean flag";
+                        return "option '" + diag::boolFlagSpelling(fname, false) + "' is not a boolean flag";
                     }
                     if (!fhas_val) {
-                        return "option '-f" + fname + "' requires a value ('-f" + fname + "=<value>')";
+                        return "option '" + diag::boolFlagSpelling(fname, true) + "' requires a value ('" +
+                               diag::boolFlagSpelling(fname, true) + "=<value>')";
                     }
                     if (!apply(fo->id, fvalue)) {
-                        return "invalid value for option '-f" + fname + "'";
+                        return "invalid value for option '" + diag::boolFlagSpelling(fname, true) + "'";
                     }
                 }
                 continue;
@@ -191,7 +194,7 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
                 // `-Whelp-check-areas`: ранний сигнал для пропуска проверки входного файла
                 // (печать - в приложении; `-Whelp` печатается через Options, макро-справки - в trust.cpp).
                 diag_args.push_back(tok);
-                if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas") {
+                if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas" || tok == "-Whelp-reflect") {
                     diag_help_requested = true;
                 }
                 continue;
@@ -263,6 +266,7 @@ inline std::string driverHelp(std::span<const DriverOption> table) {
     out += "\nDiagnostics: use `-Whelp` to list all diagnostics and -Wall/-Wextra/-Werror.\n";
     out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-predef-macros` (predefined @__...__ macros).\n";
     out += "Areas: use `-Whelp-check-areas` (syntactic areas for @__CHECK_AREA__).\n";
+    out += "Compiler builtins: use `-Whelp-reflect` (static reflection builtins, name form `__<имя>__`).\n";
 
     return out;
 }
@@ -284,7 +288,8 @@ inline bool extractServerCommand(std::vector<std::string>& args, int& out_port, 
 /// Общие опции АНАЛИЗА: ЕДИНЫЙ источник имён/арности/help/категорий; id каждой опции передаёт
 /// бинарник (значение своего enum). Обрабатываются центрально (analysis_options.hpp).
 inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int keywordsId, int solverLoopUnrollId, int stackCheckId = -1,
-                                                       int stackCheckReserveId = -1, int stackCheckFunctionsId = -1, int verifyId = -1) {
+                                                       int stackCheckReserveId = -1, int stackCheckFunctionsId = -1, int verifyId = -1, int runtimeTypeInfoId = -1,
+                                                       int methodTablesId = -1, int reflectionId = -1) {
     std::vector<DriverOption> opts = {
         {solverModeId, "solver-mode", "", CliOpt::Value, "mode",
          "Behavior for trust conditions (pre/post-conditions and assertions): "
@@ -330,6 +335,24 @@ inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int key
                         ".stack_sizes); empty = all functions; a name not declared in this unit is emitted verbatim "
                         "as an external linker symbol (-Wstack-check-fn-symbol). "
                         "Also settable via @__OPTION__(\"stack-check-functions\", ...).",
+                        CliCategory::ProjectSpecific});
+    }
+    if (runtimeTypeInfoId >= 0) {
+        opts.push_back({runtimeTypeInfoId, std::string(diag::flag_id::kRuntimeTypeInfo), "", CliOpt::Flag, "",
+                        "Use runtime type information for dynamic type checks (RTTI/descriptors). "
+                        "Disabled: dynamic '~' is a compile-time error. Behavioral flag, not a diagnostic.",
+                        CliCategory::ProjectSpecific});
+    }
+    if (methodTablesId >= 0) {
+        opts.push_back({methodTablesId, std::string(diag::flag_id::kMethodTables), "", CliOpt::Flag, "",
+                        "Emit runtime method tables for dynamic interface checks ('<~'/'<~~'). "
+                        "Disabled: dynamic interface checks are a compile-time error. Behavioral flag, not a diagnostic.",
+                        CliCategory::ProjectSpecific});
+    }
+    if (reflectionId >= 0) {
+        opts.push_back({reflectionId, std::string(diag::flag_id::kReflection), "", CliOpt::Flag, "",
+                        "Opt-in runtime type-name index for a string type variable (e.g. x ~ name). "
+                        "Disabled: a string type name is a compile-time error. Behavioral flag, not a diagnostic.",
                         CliCategory::ProjectSpecific});
     }
     return opts;

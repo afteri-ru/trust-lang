@@ -70,10 +70,10 @@ void appendLabel(AstNodePtr& bodyNode, const std::string& label) {
 }
 
 bool isOperandSequenceKind(ParserToken::Kind k) noexcept {
-    // Dict/Tuple/Range/Filling/Ellipsis - Sequence структурно, но m_body - ОПЕРАНДЫ, а не
+    // Dict/Tuple/Range/Filling/Ellipsis/When* - Sequence структурно, но m_body - ОПЕРАНДЫ, а не
     // список операторов: SemicolonStmt им не ставится.
     return k == ParserToken::Kind::DictLiteral || k == ParserToken::Kind::Tuple || k == ParserToken::Kind::RangeExpr || k == ParserToken::Kind::Filling ||
-           k == ParserToken::Kind::Ellipsis;
+           k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::WhenAll || k == ParserToken::Kind::WhenAny;
 }
 
 void lowerSequenceBody(Sequence& seq, LowerCtx& ctx) {
@@ -319,16 +319,19 @@ void lowerFunc(FuncDecl& func, LowerCtx& ctx) {
 }
 
 void lowerIf(IfStmt& stmt, LowerCtx& ctx) {
+    for (auto& init : stmt.m_init) {
+        lowerNode(init, ctx);
+    }
     lowerNode(stmt.m_cond, ctx);
     lowerBodyNode(stmt.m_body, ctx);
-    for (auto& [cond, body] : stmt.m_elseifs) {
-        lowerNode(cond, ctx);
-        lowerBodyNode(body, ctx);
-    }
+    // m_else — хвостовой блок или вложенный IfStmt (else-if): рекурсивное понижение.
     lowerBodyNode(stmt.m_else, ctx);
 }
 
 void lowerWhile(WhileStmt& stmt, LowerCtx& ctx) {
+    for (auto& init : stmt.m_init) {
+        lowerNode(init, ctx);
+    }
     // While-else эмулируется флагом «вошёл ли цикл хотя бы раз».
     if (stmt.m_else) {
         const std::string flagName = "_we" + std::to_string(++ctx.whileElseCounter);
@@ -350,12 +353,15 @@ void lowerDoWhile(DoWhileStmt& stmt, LowerCtx& ctx) {
 }
 
 void lowerMatch(MatchStmt& stmt, LowerCtx& ctx) {
+    for (auto& init : stmt.m_init) {
+        lowerNode(init, ctx);
+    }
     // Scrutinee-временная создана СЕМАНТИКОЙ; здесь только понижаем её и значение.
     lowerNode(stmt.m_tempDecl, ctx);
     lowerNode(stmt.m_value, ctx);
     for (auto& c : stmt.m_cases) {
-        for (auto& p : c.patterns) {
-            lowerNode(p, ctx);
+        for (auto& pattern : c.patterns) {
+            lowerNode(pattern.node, ctx);
         }
         lowerBodyNode(c.body, ctx);
     }
@@ -404,7 +410,7 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
         auto lock_expr = std::make_shared<Sequence>(ParserToken::Kind::RefLockExpr);
         if (immutable) {
             if (auto readonly_id = ctx.ctx->attrs().lookup(attr::ReadOnly); readonly_id) {
-                lock_expr->add_attr(readonly_id.value());
+                lock_expr->addAttr(readonly_id.value());
             }
         }
         lock_expr->m_body.push_back(std::move(operand));

@@ -1,6 +1,8 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type sets in a function return type are not implemented yet
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Inline-набор в возврате: распознаётся, разворот отложен.
-f(x:Int64):(:Int8 + :Int16) := { @return x; };
+# Inline-набор в ПОЗИЦИИ ВОЗВРАТА — замкнутый набор-значение (`std::variant`); разворот в скрытый
+# типовой параметр не нужен (он только для параметров).
+\std();
+f(x:Int64):(:Int8 + :Float64) := { @return :Float64(x); };
 @main() := { @return 0; }
+# CHECK: std::variant<int8_t, double> f(

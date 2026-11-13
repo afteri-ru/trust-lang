@@ -35,27 +35,47 @@ class SourceMapReader : public SourceMap<ReaderFile> {
     /// Возвращает nullptr, если ELF невалиден, секция не найдена или данные повреждены.
     static std::unique_ptr<SourceMapReader> fromElf(const std::string& elfPath);
 
-    static bool readFileArray(msgpack_object array, std::deque<FileEntry>& files, bool filenames);
-
     bool readFilesFromDisk(std::string_view baseDir);
 
     // Проверяет хеш файла с заданным индексом.
     [[nodiscard]] bool verifyHash(ReaderFile idx) const;
 
-    std::optional<Range> mappedOutRange(Location trustLoc) const;
-    std::optional<Range> mappedTrustRange(Location cppLoc) const;
-
-    std::vector<Range> findRangesByLine(ReaderFile idx, uint32_t line, std::optional<uint32_t> column = std::nullopt) const;
-
     std::optional<NameMap> outNameOf(Location trustLoc, std::string_view trustName) const;
     std::optional<NameMap> trustNameOf(Location outLoc, std::string_view outName) const;
 
-    std::vector<RangeMap> trustFileMappings(ReaderFile trustFileIdx) const;
+    /// Именованный обход карты: сторона выбирается вызывающим, хранилище не отдаётся (R12).
+    enum class MappingDirection : uint8_t {
+        kForward,
+        kBackward,
+    };
 
-    [[nodiscard]] const std::vector<NameMap>& nameMappings() const { return m_nameMappings; }
+    template <typename F>
+    void forEachMapping(MappingDirection direction, F&& fn) const {
+        const auto& ranges = direction == MappingDirection::kForward ? m_forward : m_backward;
+        for (const auto& [key, entry] : ranges) {
+            (void)key;
+            fn(entry);
+        }
+    }
 
-    [[nodiscard]] const std::map<uint32_t, RangeMap>& forwardMappings() const { return m_forward; }
-    [[nodiscard]] const std::map<uint32_t, RangeMap>& backwardMappings() const { return m_backward; }
+    template <typename F>
+    void forEachNameMapping(F&& fn) const {
+        for (const auto& entry : m_nameMappings) {
+            fn(entry);
+        }
+    }
+
+    /// Read-model: записи forward-карты, начинающиеся в файле `idx` (копия, не хранилище).
+    [[nodiscard]] std::vector<RangeMap> mappingsFrom(ReaderFile idx) const {
+        std::vector<RangeMap> result;
+        for (const auto& [key, entry] : m_forward) {
+            (void)key;
+            if (entry.from.begin.fileIdx() == idx && !entry.from.end.isInvalid() && !entry.to.end.isInvalid()) {
+                result.push_back(entry);
+            }
+        }
+        return result;
+    }
 
     std::optional<Range> macroDefinitionAt(Location useLoc) const;
 
@@ -65,17 +85,12 @@ class SourceMapReader : public SourceMap<ReaderFile> {
 
     [[nodiscard]] std::string rangeToFragmentString(Range range) const;
 
-    [[nodiscard]] std::optional<RangeMap> findRangeMap(Location loc) const;
-
     [[nodiscard]] static bool isTrustFileExt(const std::string& path) noexcept;
     [[nodiscard]] static bool isCppFileExt(const std::string& path) noexcept;
     /// True, если имя source-map файла помечено как фиктивный (in-memory) источник
     /// префиксом '@' - такого файла нет на диске, искать его не нужно.
     [[nodiscard]] static bool isInMemoryName(std::string_view name) noexcept;
     [[nodiscard]] ReaderFile findFile(const std::string& path) const;
-    [[nodiscard]] std::optional<Range> findTrustToCpp(const std::string& trustPath, int line) const;
-    [[nodiscard]] std::optional<Range> findCppToTrust(const std::string& cppPath, int line) const;
-    [[nodiscard]] std::optional<std::pair<std::string, int>> calcCppToTrustLine(const std::string& cppPath, int cppLine) const;
 
     void packRanges(MsgpackWriter& wr, const std::map<uint32_t, RangeMap>& forward) const;
     void packNames(MsgpackWriter& wr, const std::vector<NameMap>& nameMappings) const;
@@ -83,19 +98,16 @@ class SourceMapReader : public SourceMap<ReaderFile> {
 
     [[nodiscard]] std::vector<unsigned char> packToMsgpack() const;
 
-    void setFiles(std::deque<FileEntry> inputs, std::deque<FileEntry> outputs) {
-        m_inputs = std::move(inputs);
-        m_outputs = std::move(outputs);
-    }
-
   private:
+    friend class SourceMapWriter;
+
     bool unpackRanges(msgpack_object rangesArray);
     bool unpackNames(msgpack_object namesArray);
     bool unpackMacros(msgpack_object macrosArray);
 
-    static bool readSingleFile(FileEntry& entry, const std::filesystem::path& basePath);
+    static bool readFileArray(msgpack_object array, std::deque<FileEntry>& files, bool filenames);
 
-    static std::optional<Range> findRange(const std::map<uint32_t, RangeMap>& ranges, Location loc);
+    static bool readSingleFile(FileEntry& entry, const std::filesystem::path& basePath);
 
     template <typename NameMatcher>
     static std::optional<NameMap> findNameInMappings(const std::vector<NameMap>& nameMappings, uint32_t locPacked, NameMatcher&& nameMatcher,

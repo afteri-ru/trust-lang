@@ -4,15 +4,15 @@
 # Регистрация нового типа-синонима (Int32) и работа с переменными этого типа.
 # Пользовательский алиас сохраняет своё имя в генерируемом C++ (не раскрывается в int32_t).
 MyInt ::= :Int32;
-# CHECK: using MyInt = int32_t;
+# CHECK: using MyInt = trust::Nominal<struct MyInt_tag, int32_t>;
 
 x:MyInt := 10;
 # CHECK: MyInt x = 10;
 
-# Алиас-цепочка: Big ::= MyInt → using Big = MyInt; переменная в области имён - Big y = 20;
+# Алиас-цепочка: Big ::= MyInt → база раскрывается до канонического C++-типа (int32_t); переменная в области имён - Big y = 20;
 # Область имён на верхнем уровне → namespace ns { ... } (область видимости сохраняется).
 Big ::= MyInt;
-# CHECK: using Big = MyInt;
+# CHECK: using Big = trust::Nominal<struct Big_tag, int32_t>;
 
 ns:: { y:Big := 20; };
 # CHECK: namespace ns {

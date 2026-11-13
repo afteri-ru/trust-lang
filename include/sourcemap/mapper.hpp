@@ -25,8 +25,8 @@ struct SourceLocation {
 [[nodiscard]] inline SourceLocation sourceLocation(const SourceMapWriter& map, MapperRange range) {
     SourceLocation loc;
     if (!range.begin.isInvalid()) {
-        loc.file = std::string(map.get_file(range.begin.fileIdx()).getFilename());
-        loc.line = static_cast<int>(map.line_column(range.begin).line);
+        loc.file = std::string(map.fileEntryOf(range.begin.fileIdx()).getFilename());
+        loc.line = static_cast<int>(map.lineColumn(range.begin).line);
     }
     return loc;
 }

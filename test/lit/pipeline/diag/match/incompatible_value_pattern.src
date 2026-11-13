@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Value-шаблон match несовместимого со scrutinee типа — Trust-диагностика (а не ошибка C++-сборки).
+\std();
+x:Int32 := 1;
+[x] == {
+    ["str"] --> { };
+    [...] --> { };
+};
+# CHECK: error: operator '==' cannot compare 'Int32' and 'StrChar'

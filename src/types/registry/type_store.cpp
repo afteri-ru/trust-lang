@@ -3,6 +3,7 @@
 
 #include "types/names/storage_key.hpp"
 #include "types/registry/type_traits.hpp"
+#include "types/type/data_record_access.hpp"
 #include "utils/error.hpp"
 
 namespace trust {
@@ -57,8 +58,26 @@ const std::optional<TypeData>& TypeStore::getTypeData(TypeId id) const noexcept 
     return kEmpty;
 }
 
+bool TypeStore::updateRecordFieldType(TypeId id, DeclId fieldDeclId, QualType type) noexcept {
+    TypeDescriptor* desc = writableDescriptor(desugaredTypeId(id));
+    if (desc == nullptr || !desc->data.has_value()) {
+        return false;
+    }
+    auto* record = std::get_if<RecordTypeData>(&*desc->data);
+    if (record == nullptr) {
+        return false;
+    }
+    for (TupleElementData& field : RecordTypeAccess::fieldsOf(*record)) {
+        if (field.declId == fieldDeclId) {
+            field.type = type;
+            return true;
+        }
+    }
+    return false;
+}
+
 bool TypeStore::isTypeDataKind(TypeId id, TypeDataKind kind) const noexcept {
-    ASSERT(isValidTypeDataKind(kind) && "isTypeDataKind: unknown TypeDataKind value");
+    INVARIANT_TERMINATE("type.dataKind.known", isValidTypeDataKind(kind));
     const auto& data = getTypeData(id);
     // O(1): значение TypeDataKind — индекс альтернативы в std::variant TypeData
     // (инвариант закреплён static_assert в types/registry/type_traits.hpp).
@@ -87,7 +106,7 @@ TypeId TypeStore::desugaredTypeId(TypeId id) const noexcept {
     const TypeDescriptor* desc = descriptorOf(id);
     if (desc != nullptr && desc->baseType != INVALID_TYPE_ID) {
         // Инвариант registerType: алиас всегда имеет заполненный canonicalType (корень baseType-цепочки).
-        ASSERT(desc->canonicalType != INVALID_TYPE_ID);
+        INVARIANT_TERMINATE("type.alias.canonical_missing", desc->canonicalType != INVALID_TYPE_ID);
         return desc->canonicalType;
     }
     return id; // non-alias: preserve the exact kind (fast-path RefType bits included)

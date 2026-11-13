@@ -59,13 +59,16 @@ class NamedTypeRegistrar {
     TypeId defineRecord(std::string_view name, Group group, std::vector<TupleElementData> fields, std::vector<BaseClass> baseClasses = {},
                         MapperRange sourceRange = {}, bool hasTrust = false, std::optional<StorageKey> storageKey = std::nullopt);
 
-    TypeId registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt);
+    /// `process_pool=true` — builtin-ядро: ключ имени интернируется в ПРОЦЕССНЫЙ пул (ключ обязан
+    /// пережить компиляцию, иначе имя встроенного типа становится висячим после первого Context).
+    TypeId registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt,
+                                  bool process_pool = false);
     TypeId registerNativeClass(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt);
 
   private:
     /// Единая транзакция алиаса: reserve выполнен вызывающим, key уже зарезервирован.
     TypeId registerAlias(TypeKind kind, std::string_view name, TypeId baseTypeId, std::vector<AttrId> attrs, MapperRange sourceRange, const StorageKey& key,
-                         bool processPool);
+                         bool process_pool);
 
     TypeStore& m_store;
     TypeNameIndex& m_names;

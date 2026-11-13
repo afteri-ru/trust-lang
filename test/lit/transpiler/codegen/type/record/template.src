@@ -13,8 +13,8 @@
 # CHECK: template <typename T>
 # CHECK-NEXT: struct Box {
 # CHECK-NEXT:     T value;
-# CHECK: T get{{_[A-Za-z0-9_]+}}() {
-# CHECK: void set{{_[A-Za-z0-9_]+}}(T v) {
+# CHECK: T get() {
+# CHECK: void set(T v) {
 # CHECK:     value = v;
 
 <T,U> :Pair ::= :Class{

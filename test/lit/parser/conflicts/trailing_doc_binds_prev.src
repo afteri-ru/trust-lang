@@ -1,0 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# S/R-конфликты 3-4 (• DOCUMENT_INLINE) разрешаются shift'ом: хвостовой `##<` на строке оператора
+# привязывается к ПРЕДЫДУЩЕМУ объявлению (не к следующему).
+a := 1; ##< trailing for a
+b := 2;
+# CHECK: int8_t a = 1; ///< trailing for a
+# CHECK-NEXT: int8_t b = 2;

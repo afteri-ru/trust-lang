@@ -28,7 +28,7 @@ value).
 
 Arithmetic of signed machine integers (`+`, `-`, `*` and the compound `+=`, `-=`, `*=`) is controlled for
 overflow: the result of the operation is checked by the built-in function `__builtin_*_overflow`, and on
-overflow a **program exception `trust::IntMinus`** is thrown (caught by the trust block
+overflow a **program exception `trust::OutcomeMinus`** is thrown (caught by the trust block
 `{- ... -}` and the `try` construct), rather than undefined behavior (UB), as in C++.
 The exception message contains the source code location in the format `file:line:` (as with `@assert`),
 for example `rational.src:8: integer overflow in '*='`.
@@ -40,7 +40,7 @@ definition wrap, `:BigInteger`/`:Rational` have arbitrary precision, and `/`,
 
 Additionally, **unary minus** is controlled (`-x`: overflow at `-INT_MIN`) and
 **integer division** `//`/`//=` — safeguards against division by zero and against `INT64_MIN / -1`
-(undefined behavior in C++). All violations also lead to a catchable `trust::IntMinus`.
+(undefined behavior in C++). All violations also lead to a catchable `trust::OutcomeMinus`.
 
 ### Boolean type {#bool}
 

@@ -9,9 +9,9 @@
 #include "driver/cli.hpp"
 #include "pipeline/pipeline.hpp"
 #include "driver/analysis_options.hpp"
-#include "transpiler/transpiler.hpp"
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
+#include "utils/strings.hpp"
 
 #include <nlohmann/json.hpp>
 
@@ -28,21 +28,6 @@
 namespace trust::lsp {
 
 using json = nlohmann::json;
-
-std::string jsonEscape(const std::string& s) {
-    std::string out = json(s).dump();
-    // HTML/JS-safety: встроенный в <script> JSON не должен содержать сырую
-    // последовательность "</script" (она завершит блок скрипта). Экранируем
-    // '<' как "\u003c" (валидный JSON-escape, корректно декодируется в JS).
-    constexpr const char* kFrom = "<";
-    constexpr const char* kTo = "\\u003c";
-    size_t pos = 0;
-    while ((pos = out.find(kFrom, pos)) != std::string::npos) {
-        out.replace(pos, 1, kTo);
-        pos += 6;
-    }
-    return out;
-}
 
 std::vector<LspExample> loadExamplesFromDir(const std::string& dir) {
     namespace fs = std::filesystem;
@@ -100,20 +85,19 @@ static void buildLineMapping(const trust::SourceMapReader& reader, trust::Reader
     r.trust_to_cpp.assign(t_lines + 1, {});
     r.cpp_to_trust.assign(c_lines + 1, {});
 
-    auto line_of = [&](const trust::SourceMapReader::Location& loc) -> int { return reader.line_column(loc).line; };
+    auto line_of = [&](const trust::SourceMapReader::Location& loc) -> int { return reader.lineColumn(loc).line; };
 
-    // forward: trust → cpp (m_forward: from=trust, to=cpp)
-    for (const auto& [key, rm] : reader.forwardMappings()) {
-        (void)key;
+    // forward: trust → cpp (from=trust, to=cpp)
+    reader.forEachMapping(trust::SourceMapReader::MappingDirection::kForward, [&](const trust::SourceMapReader::RangeMap& rm) {
         const auto& from = rm.from;
         const auto& to = rm.to;
         if (from.begin.isInvalid() || to.begin.isInvalid() || from.begin.fileIdx() != trust_idx) {
-            continue;
+            return;
         }
         const int tb = line_of(from.begin), te = line_of(from.end);
         const int cb = line_of(to.begin), ce = line_of(to.end);
         if (te < tb || ce < cb) {
-            continue;
+            return;
         }
         for (int L = tb; L <= te; ++L) {
             if (L < 1 || L >= static_cast<int>(r.trust_to_cpp.size())) {
@@ -125,20 +109,19 @@ static void buildLineMapping(const trust::SourceMapReader& reader, trust::Reader
                 }
             }
         }
-    }
+    });
 
-    // backward: cpp → trust (m_backward: from=cpp, to=trust)
-    for (const auto& [key, rm] : reader.backwardMappings()) {
-        (void)key;
+    // backward: cpp → trust (from=cpp, to=trust)
+    reader.forEachMapping(trust::SourceMapReader::MappingDirection::kBackward, [&](const trust::SourceMapReader::RangeMap& rm) {
         const auto& from = rm.from;
         const auto& to = rm.to;
         if (from.begin.isInvalid() || to.begin.isInvalid() || from.begin.fileIdx() != cpp_idx) {
-            continue;
+            return;
         }
         const int cb = line_of(from.begin), ce = line_of(from.end);
         const int tb = line_of(to.begin), te = line_of(to.end);
         if (ce < cb || te < tb) {
-            continue;
+            return;
         }
         for (int C = cb; C <= ce; ++C) {
             if (C < 1 || C >= static_cast<int>(r.cpp_to_trust.size())) {
@@ -150,7 +133,7 @@ static void buildLineMapping(const trust::SourceMapReader& reader, trust::Reader
                 }
             }
         }
-    }
+    });
 
     for (auto& v : r.trust_to_cpp) {
         std::sort(v.begin(), v.end());
@@ -181,8 +164,8 @@ HtmlResult transpileToResult(const std::string& trust_code, const std::string& f
     pipeline_opts.input_file = file_name;
 
     try {
-        trust::MapperFile trust_idx = ctx->source().add_source(file_name, std::string(trust_code));
-        trust::MapperFile cpp_idx = ctx->source().add_output("playground.cppt");
+        trust::MapperFile trust_idx = ctx->source().addSource(file_name, std::string(trust_code));
+        trust::MapperFile cpp_idx = ctx->source().addOutput("playground.cppt");
 
         trust::Pipeline pipeline(*ctx, pipeline_opts);
         pipeline.run(trust::RunRequest::withCpp(cpp_idx), trust_idx);
@@ -256,18 +239,18 @@ static const std::string kPlaygroundPage(reinterpret_cast<const char*>(kPlaygrou
 
 static std::string buildConfigJson(const HtmlResult& r, const std::string& monaco_url, const std::string& server_url, const std::vector<LspExample>& examples) {
     std::string cfg = "{";
-    cfg += "\"monacoUrl\":" + jsonEscape(monaco_url) + ",";
-    cfg += "\"serverUrl\":" + jsonEscape(server_url) + ",";
+    cfg += "\"monacoUrl\":" + utils::jsonQuote(monaco_url) + ",";
+    cfg += "\"serverUrl\":" + utils::jsonQuote(server_url) + ",";
     // Трансляция (cpp/маппинги/ok/error) НЕ хранится в шаблоне страницы -
     // она получается только от балансировщика при каждом изменении кода.
-    cfg += "\"source\":" + jsonEscape(r.source);
+    cfg += "\"source\":" + utils::jsonQuote(r.source);
     cfg += ",\"examples\":[";
     for (size_t i = 0; i < examples.size(); ++i) {
         if (i != 0) {
             cfg += ",";
         }
-        cfg += "{\"name\":" + jsonEscape(examples[i].name) + ",";
-        cfg += "\"source\":" + jsonEscape(examples[i].source) + "}";
+        cfg += "{\"name\":" + utils::jsonQuote(examples[i].name) + ",";
+        cfg += "\"source\":" + utils::jsonQuote(examples[i].source) + "}";
     }
     cfg += "]";
     cfg += "}";

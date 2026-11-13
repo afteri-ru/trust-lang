@@ -19,7 +19,7 @@ namespace trust::utils {
 // Формат строки (после деманга):
 //   #<num> <demangled_symbol> + <offset>
 
-std::string backtrace_string(int max_frames) {
+std::string backtraceString(int max_frames) {
     // Вычисляем размер буфера:
     //   max_frames <= 0  → 128 (выводим весь стек без ограничения)
     //   max_frames  > 0  → max_frames + 2 (фрейм 0 + небольшая страховка)
@@ -46,7 +46,7 @@ std::string backtrace_string(int max_frames) {
 
     std::string result;
 
-    // Пропускаем frame 0 (саму backtrace_string)
+    // Пропускаем frame 0 (саму backtraceString)
     int first = 1;
     int count = frames - first;
     if (max_frames > 0 && count > max_frames) {
@@ -110,7 +110,7 @@ namespace {
 extern "C" void sigabrt_handler(int signum) {
     std::signal(signum, SIG_DFL);
 
-    std::string bt = backtrace_string();
+    std::string bt = backtraceString();
     // Используем write(2) чтобы не зависеть от FILE
     ::write(STDERR_FILENO, bt.data(), bt.size());
     ::write(STDERR_FILENO, "\n", 1);
@@ -120,7 +120,7 @@ extern "C" void sigabrt_handler(int signum) {
 
 // terminate_handler - выводит backtrace и завершает процесс
 [[noreturn]] void terminate_handler() {
-    std::string bt = backtrace_string();
+    std::string bt = backtraceString();
     ::write(STDERR_FILENO, bt.data(), bt.size());
     ::write(STDERR_FILENO, "\n", 1);
     _exit(EXIT_FAILURE);
@@ -128,7 +128,7 @@ extern "C" void sigabrt_handler(int signum) {
 
 } // anonymous namespace
 
-void install_fault_handler() {
+void installFaultHandler() {
     std::signal(SIGABRT, sigabrt_handler);
     std::set_terminate(terminate_handler);
 }

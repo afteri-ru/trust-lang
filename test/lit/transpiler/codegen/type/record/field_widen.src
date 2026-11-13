@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Тип выведенного ПОЛЯ record расширяется тем же путём, что переменная (монотонно, в рамках группы):
+# запись `f = 300` расширяет поле Int8 → Int16, и владелец-ФОРМА (TupleElementData::type) обновляется
+# (R1) — кодоген эмитит широкий тип, а не устаревший.
+\std();
+:Cls ::= :Class{
+    f := 1;
+    set():Void := { f = 300; };
+};
+# CHECK: struct Cls {
+# CHECK: int16_t f{1};
+# CHECK: f = 300;

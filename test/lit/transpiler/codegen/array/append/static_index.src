@@ -10,8 +10,8 @@
     d := (1, two=2, name="3",);
     d []= 999;
     d []= "x";
-    # CHECK: d.push_back("", trust::TypedValue
-    # CHECK: d.push_back("", trust::TypedValue
+    # CHECK: d.push_back("", trust::Any
+    # CHECK: d.push_back("", trust::Any
     print("x={}\n", :String( d.4 ));
     # CHECK: d.at(4).getAs<trust::StrChar>()
     return 0;

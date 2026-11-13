@@ -6,6 +6,7 @@
 
 #include "lsp/html_emit.h"
 #include "utils/utils.hpp"
+#include "utils/strings.hpp"
 
 #include <arpa/inet.h>
 #include <cerrno>
@@ -18,6 +19,7 @@
 #include <unistd.h>
 
 #include <chrono>
+#include <array>
 #include <cctype>
 #include <cstdint>
 #include <string>
@@ -194,7 +196,7 @@ HttpResponse handleHttpRequest(const HttpRequest& req, const LspOptions& opts) {
 
     if (req.method == "GET" && (req.target == "/health" || req.target == "/health/")) {
         resp.status = 200;
-        resp.content_type = "application/json; charset=utf-8";
+        resp.content_type = kJsonContentType;
         resp.body = "{\"status\":\"ok\"}";
         return resp;
     }
@@ -202,19 +204,19 @@ HttpResponse handleHttpRequest(const HttpRequest& req, const LspOptions& opts) {
     if (req.method == "POST" && req.target == "/run") {
         if (req.body.empty()) {
             resp.status = 400;
-            resp.content_type = "application/json; charset=utf-8";
+            resp.content_type = kJsonContentType;
             resp.body = "{\"error\":\"empty request body\"}";
             return resp;
         }
         const HtmlResult result = transpileToResult(req.body, "playground.src", opts);
         resp.status = 200;
-        resp.content_type = "application/json; charset=utf-8";
+        resp.content_type = kJsonContentType;
         resp.body = resultToJson(result);
         return resp;
     }
 
     resp.status = 404;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
     resp.body = "{\"error\":\"not found\"}";
     return resp;
 }
@@ -548,17 +550,13 @@ std::string sha256Hex(const std::string& data) {
         process(tail + b);
     }
 
-    static constexpr const char* kHex = "0123456789abcdef";
-    std::string out;
-    out.reserve(64);
+    std::array<std::uint8_t, 32> digest{};
     for (int i = 0; i < 8; ++i) {
-        for (int k = 3; k >= 0; --k) {
-            const uint8_t byte = static_cast<uint8_t>(h[i] >> (8 * k));
-            out += kHex[byte >> 4];
-            out += kHex[byte & 0x0f];
+        for (int k = 0; k < 4; ++k) {
+            digest[static_cast<size_t>(i * 4 + 3 - k)] = static_cast<std::uint8_t>(h[i] >> (8 * k));
         }
     }
-    return out;
+    return utils::hexEncode(digest);
 }
 
 } // namespace trust::playground

@@ -19,6 +19,7 @@
 #include "types/type_system.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
+#include "utils/strings.hpp"
 #include "utils/utils.hpp"
 
 #include <algorithm>
@@ -254,7 +255,7 @@ std::string Analyzer::normalizeMethodName(std::string_view name) {
     if (!r.empty() && r[0] == '.') {
         r.erase(0, 1);
     }
-    if (!r.empty() && r.back() == '^') {
+    if (utils::isConstName(r)) {
         r.pop_back();
     }
     return r;
@@ -741,10 +742,10 @@ void Analyzer::run() {
     }
     // Метки из ИМПОРТИРУЕМЫХ модулей: их AST не входит в корневой AST, но `@[borrowed]` на
     // классе/методе регистрируется семантикой в TypeSystem (см. analyzeClassDecl/analyzeFuncDecl).
-    for (const std::string& name : m_ctx.types().borrowedClasses()) {
+    for (const std::string& name : m_ctx.types().annotations().borrowedClasses()) {
         m_markedClasses.insert(name);
     }
-    for (const std::string& name : m_ctx.types().borrowedMethods()) {
+    for (const std::string& name : m_ctx.types().annotations().borrowedMethods()) {
         m_markedMethods.insert(normalizeMethodName(name));
     }
     m_functions.reserve(m_mir.functions.size());

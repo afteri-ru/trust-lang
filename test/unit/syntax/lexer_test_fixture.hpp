@@ -30,7 +30,7 @@ class Lexer : public ::testing::Test {
     void TearDown() {}
 
     int64_t TokenParse(const char* str) {
-        trust::MapperFile src = ctx.source().add_source("test", str);
+        trust::MapperFile src = ctx.source().addSource("test", str);
 
         Scanner lexer(ctx, src);
 

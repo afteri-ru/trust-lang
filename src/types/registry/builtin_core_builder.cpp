@@ -29,33 +29,6 @@
 
 namespace trust {
 
-namespace {
-
-constexpr bool isAbstractGroup(Group group) noexcept {
-    switch (group) {
-    case Group::kAny:
-    case Group::kTensors:
-    case Group::kContainers:
-    case Group::kStructured:
-    case Group::kCallable:
-    case Group::kClasses:
-    case Group::kRanges:
-    case Group::kIterators:
-    case Group::kDateTime:
-    case Group::kAsync:
-    case Group::kSync:
-    case Group::kExceptions:
-    case Group::kNative:
-    case Group::kArithmetics:
-    case Group::kTemplateParam:
-        return true;
-    default:
-        return false;
-    }
-}
-
-} // namespace
-
 TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data, std::string_view cpp_name,
                                                bool markAttrs) {
     if (isAbstractGroup(group)) {

@@ -2,20 +2,42 @@
 # async.src - coroutine/async library types (standard library).
 #
 # Loaded explicitly by the umbrella `\std();` (re-exported interface); --no-stdlib removes the
-# stdlib search root. Includes and link requirements are applied ON-USE only:
-# a program that never mentions an async type gets neither the headers nor -lpthread.
+# stdlib search root. Its headers are part of `std.hppt`, so `-pthread` is present for any stdlib
+# program (not only on first async use).
 #
 # The C++ implementation lives in @stdlib/async/*.hpp and uses only the standard C++
 # coroutine machinery (<coroutine>, <thread>, <mutex>).
 
 @[include("@stdlib/async/task.hpp")@]
+# Возможности frame-типы (`awaitable` — operator co_await; `yieldable` — yield_value у promise).
+@[coroutine(awaitable)@]
 <T> AsyncTask ::= %trust::Task<T> { };
 
 @[include("@stdlib/async/generator.hpp")@]
-<T> AsyncGenerator ::= %trust::AsyncGenerator<T> { };
+@[coroutine(yieldable)@]
+<T> AsyncGenerator ::= %trust::AsyncGenerator<T> {
+    # Pull-потребление: результат — frame-тип задачи (co_await даёт Optional<T>).
+    .next(): AsyncTask<Optional<T>> := ...;
+};
+@[coroutine(yieldable)@]
+<T> SyncGenerator ::= %trust::SyncGenerator<T> { };
 
 @[include("@stdlib/async/thread_pool.hpp")@]
-AsyncPool ::= %trust::ThreadPool { };
+AsyncPool ::= %trust::ThreadPool {
+    .schedule(): Awaitable := ...;
+};
 
 @[include("@stdlib/async/mutex.hpp")@]
-AsyncMutex ::= %trust::AsyncMutex { };
+AsyncMutex ::= %trust::AsyncMutex {
+    .lock(): Awaitable := ...;
+    .try_lock^(): Bool := ...;
+    .unlock(): Void := ...;
+};
+
+@[include("@stdlib/async/task.hpp")@]
+<T> sync_wait(task: AsyncTask<T>): T := %trust::sync_wait ...;
+
+# Отмена задачи (async-слой): builtin-предобъявление, реализация — trust::OperationCancelled
+# (cancellation.hpp). Отмена видна ожидающему как исключение OperationCancelled.
+@[include("@stdlib/async/cancellation.hpp")@]
+OperationCancelled = %trust::OperationCancelled { };

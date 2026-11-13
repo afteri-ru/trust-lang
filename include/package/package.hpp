@@ -33,13 +33,10 @@ bool readPackageEntry(const std::filesystem::path& archive, std::string_view rel
 /// `version` — semver ПАКЕТА: сохраняется авторское значение, а при отсутствии подставляется
 /// версия компилятора (`TRUST_VERSION_SHORT`) как provenance; версия toolchain — `[build].toolchain`.
 /// В архив кладётся КОПИЯ манифеста с добавленными таблицами `[build]`
-/// (formatVersion/toolchain/runtime-abi/created) и `[files]` (MD5 каждого файла — контроль целостности);
+/// (formatVersion/toolchain/created) и `[files]` (MD5 каждого файла — контроль целостности);
 /// исходный `trust.toml` НЕ изменяется. Собираются все файлы каталога (включая `*.src`,
 /// C++-заголовки пакета и вложенные `*.trust`); исключаются build-артефакты
 /// (`.trust/`, `*.cppt`, `*.src_map`, `*.o`, `*.so`, `app`).
-/// @param package_dir  каталог-пакет (содержит trust.toml).
-/// @param output_file  путь архива; пусто -> `<name>.trust` в текущем каталоге.
-/// @return 0 при успехе; 1 при ошибке (диагностика - в stderr).
 int createTrustPackage(const std::filesystem::path& package_dir, const std::filesystem::path& output_file);
 
 /// Распаковка пакета `.trust` в каталог назначения.
@@ -47,10 +44,6 @@ int createTrustPackage(const std::filesystem::path& package_dir, const std::file
 /// Записи архива проверяются на выход за пределы каталога назначения (path traversal).
 /// После распаковки выполняется сверка целостности по таблице `[files]` (MD5); её отсутствие -
 /// ошибка (нет данных о целостности).
-/// @param archive   путь к архиву `.trust`.
-/// @param dest_dir  каталог назначения (создаётся при отсутствии); пусто -> подкаталог
-///                  `<name>/` в текущем каталоге (name из манифеста архива).
-/// @return 0 при успехе; 1 при ошибке (диагностика - в stderr).
 int extractTrustPackage(const std::filesystem::path& archive, const std::filesystem::path& dest_dir);
 
 /// Пакет ли это: gzip-подпись (1f 8b) в начале файла.

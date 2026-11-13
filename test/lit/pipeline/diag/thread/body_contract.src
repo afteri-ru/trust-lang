@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Контракт тела: результат Void; только value/shared/weak (raw/native/unique запрещены).
+\std();
+
+@[thread]
+returnsInt(): Int32 := { @return 1; };
+
+@[thread]
+rawRef(p: @[reftype("ref")@] Int32): Void := { };
+
+@[thread]
+rawPtr(p: @[reftype("ptr")@] @[thread_safe] Int32): Void := { };
+
+@[thread]
+own(p: @[reftype("unique")@] Int32): Void := { };
+
+# CHECK: error: thread body function must return Void
+# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary
+# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary
+# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary

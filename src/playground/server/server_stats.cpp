@@ -94,7 +94,7 @@ HttpResponse PlaygroundServer::handleStats(const HttpRequest& req) {
         }
     }
     if (!authorized) {
-        resp.content_type = "application/json; charset=utf-8";
+        resp.content_type = kJsonContentType;
         resp.status = 403;
         resp.body = "{\"error\":\"forbidden\"}";
         return resp;
@@ -102,10 +102,10 @@ HttpResponse PlaygroundServer::handleStats(const HttpRequest& req) {
 
     resp.status = 200;
     if (want_html) {
-        resp.content_type = "text/html; charset=utf-8";
+        resp.content_type = kHtmlContentType;
         resp.body = currentStatsHtml();
     } else {
-        resp.content_type = "application/json; charset=utf-8";
+        resp.content_type = kJsonContentType;
         resp.body = currentStatsJson();
     }
     return resp;
@@ -113,7 +113,7 @@ HttpResponse PlaygroundServer::handleStats(const HttpRequest& req) {
 
 HttpResponse PlaygroundServer::handleChallenge(const HttpRequest& req) {
     HttpResponse resp;
-    resp.content_type = "application/json; charset=utf-8";
+    resp.content_type = kJsonContentType;
     resp.cors = true;
     resp.corsOrigin = corsOriginFor(req);
     if (cfg_.powMinDifficulty <= 0) {
@@ -133,7 +133,7 @@ HttpResponse PlaygroundServer::handleChallenge(const HttpRequest& req) {
 
 HttpResponse PlaygroundServer::handleStatsLogin(const HttpRequest& req) {
     HttpResponse resp;
-    resp.content_type = "text/html; charset=utf-8";
+    resp.content_type = kHtmlContentType;
     if (req.method == "GET") {
         // Форма входа (токен доступа к статистике).
         resp.status = 200;
@@ -182,7 +182,7 @@ HttpResponse PlaygroundServer::handleStatsLogin(const HttpRequest& req) {
 
 HttpResponse PlaygroundServer::handleStatsLogout(const HttpRequest& req) {
     HttpResponse resp;
-    resp.content_type = "text/html; charset=utf-8";
+    resp.content_type = kHtmlContentType;
     const std::string sid = cookieSessionId(req);
     statsSessions_.destroy(sid);
     resp.status = 302;

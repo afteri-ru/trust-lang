@@ -10,8 +10,8 @@
 #include "ir/lowering.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
+#include "types/type_data.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
@@ -24,6 +24,19 @@
 #include <string_view>
 
 namespace trust {
+
+namespace {
+/// Цель — инстанциация builtin `Optional<T>` (для `x = _` → `std::nullopt`).
+bool isOptionalTarget(const TypeReadModel& types, TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const auto* nt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
+    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base != INVALID_TYPE_ID &&
+           types.store().desugaredTypeId(nt->templateOf) == types.store().desugaredTypeId(base);
+}
+} // namespace
 
 void StmtEmitter::emitBlockBodyToFile(const std::vector<AstNodePtr>& body, MapperRange blockRange, MapperFile output_idx, bool mapBlock,
                                       const std::string& beforeCloseLabel, const std::string& afterOpen, const std::vector<AstNodePtr>* preTrust,
@@ -40,18 +53,18 @@ void StmtEmitter::emitBlockBodyToFile(const std::vector<AstNodePtr>& body, Mappe
 
     // Нормальное многострочное форматирование: '{' в конце строки, операторы - с отступом.
     // Входим во вложенный скоуп: отступ +1 (функция/блок - только уровень отступа).
-    m_ectx.m_services.source().output_append(output_idx, " {");
+    m_ectx.appendTo(output_idx, " {");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-    m_ectx.m_services.source().output_append(output_idx, "\n");
+    m_ectx.appendTo(output_idx, "\n");
     // Внутри C++ compound statement: пользовательские блоки эмитятся как `{ }`, не как
     // `namespace { }` (namespace внутри compound statement в C++ недопустим).
     const bool savedCppBlock = m_ectx.m_mode.inCppBlock;
     m_ectx.m_mode.inCppBlock = true;
     // afterOpen - текст сразу после '{' (например, установка флага while-else).
     if (!afterOpen.empty()) {
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, afterOpen);
-        m_ectx.m_services.source().output_append(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, afterOpen);
+        m_ectx.appendTo(output_idx, "\n");
     }
     // Пред-условия функции (--solver-mode=assert): проверка сразу после '{' (параметры в скоупе).
     if (preTrust) {
@@ -65,27 +78,31 @@ void StmtEmitter::emitBlockBodyToFile(const std::vector<AstNodePtr>& body, Mappe
         if (m_driver.isSuppressedDoc(child->kind())) {
             continue;
         }
-        const size_t before = m_ectx.m_services.source().output_body(output_idx).size();
+        // Документация объявления/оператора: ведущие строки — перед узлом, хвостовые (`///<`) — после него.
+        m_driver.emitLeadingDocumentation(*child, output_idx);
+        const size_t before = m_ectx.m_services.source().outputBody(output_idx).size();
         // Для блочных детей (ScopeBlock/sequence/ModuleDecl) отступ выставляет их собственный обход;
         // для остальных операторов - отступ текущего блока.
         if (!is_block_kind(child->kind())) {
-            m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
+            m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
         }
         m_driver.generateNodeToFile(*child, output_idx);
+        // Хвостовой док печатается после узла (на той же строке, если эмиттер её не закрыл).
+        m_driver.emitTrailingDocumentation(*child, output_idx);
         // Не оставлять пустую строку, если узел ничего не эмитил (напр. подавленный doc-bundle),
         // и не дублировать перевод строки, если блок уже закончился '\n' (emitSequenceBody).
-        if (m_ectx.m_services.source().output_body(output_idx).size() != before) {
-            const std::string_view body = m_ectx.m_services.source().output_body(output_idx);
+        if (m_ectx.m_services.source().outputBody(output_idx).size() != before) {
+            const std::string_view body = m_ectx.m_services.source().outputBody(output_idx);
             if (body.empty() || body.back() != '\n') {
-                m_ectx.m_services.source().output_append(output_idx, "\n");
+                m_ectx.appendTo(output_idx, "\n");
             }
         }
     }
     // continue-метка do-while / именованного блока вставляется перед закрывающей '}'.
     if (!beforeCloseLabel.empty()) {
-        m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(output_idx, beforeCloseLabel);
-        m_ectx.m_services.source().output_append(output_idx, "\n");
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, beforeCloseLabel);
+        m_ectx.appendTo(output_idx, "\n");
     }
     // Пост-условия функции (--solver-mode=assert): проверка перед '}' (возвращаемое значение в скоупе).
     if (postTrust) {
@@ -93,8 +110,8 @@ void StmtEmitter::emitBlockBodyToFile(const std::vector<AstNodePtr>& body, Mappe
     }
     m_ectx.m_mode.inCppBlock = savedCppBlock;
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(output_idx, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(output_idx, "}");
+    m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+    m_ectx.appendTo(output_idx, "}");
 }
 
 std::string StmtEmitter::emitSyntheticVar(const VarDecl& vd, MapperFile output_idx) {
@@ -107,7 +124,7 @@ std::string StmtEmitter::emitSyntheticVar(const VarDecl& vd, MapperFile output_i
         auto cppType = m_driver.m_type.emitTypeName(vt);
         EXPECT(cppType.has_value() && !cppType->empty() && "synthetic temporary type must render to a C++ name");
         if (vd.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly)) {
-            m_ectx.m_services.source().output_append(output_idx, "const ");
+            m_ectx.appendTo(output_idx, "const ");
         }
         typePart = *cppType + " ";
     } else {
@@ -120,39 +137,39 @@ std::string StmtEmitter::emitSyntheticVar(const VarDecl& vd, MapperFile output_i
         }
         typePart = "auto ";
     }
-    m_ectx.m_services.source().output_append(output_idx, typePart + name + " = ");
+    m_ectx.appendTo(output_idx, typePart + name + " = ");
     m_driver.emitExpr(vd.m_initializer.get());
-    m_ectx.m_services.source().output_append(output_idx, ";");
-    m_ectx.m_services.source().output_append(output_idx, "\n");
+    m_ectx.appendTo(output_idx, ";");
+    m_ectx.appendTo(output_idx, "\n");
     // Хвостовой отступ НЕ добавляем: вызывающий позиционирует следующую строку (match/while-else
     // добавляют indentPrefix; деструктуризация использует собственный `ind` для каждой строки).
     return name;
 }
 
 void StmtEmitter::emitCompoundScope(const ScopeBlock& n) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "{");
+    m_ectx.append(m_ectx.m_output.indentPrefix());
+    m_ectx.append("{");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\n");
+    m_ectx.append("\n");
     m_driver.emitSequenceBody(n, m_ectx.m_output.out);
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+    m_ectx.append(m_ectx.m_output.indentPrefix());
+    m_ectx.append("}");
 }
 
 void StmtEmitter::emitNamespaceScope(const ScopeBlock& n, const std::string& name) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "namespace");
+    m_ectx.append(m_ectx.m_output.indentPrefix());
+    m_ectx.append("namespace");
     if (!name.empty()) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, " " + name);
+        m_ectx.append(" " + name);
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, " {");
+    m_ectx.append(" {");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\n");
+    m_ectx.append("\n");
     m_driver.emitSequenceBody(n, m_ectx.m_output.out);
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "}");
+    m_ectx.append(m_ectx.m_output.indentPrefix());
+    m_ectx.append("}");
 }
 
 void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
@@ -174,9 +191,10 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
     if (isCodeBlock || isLabel) {
         if (!m_ectx.m_mode.inCppBlock) {
             if (isLabel) {
-                m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "named block '{}' is only allowed inside a function", std::string(n.name()));
+                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "named block '{}' is only allowed inside a function",
+                                         std::string(n.name()));
             } else {
-                m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "unnamed code block is only allowed inside a function");
+                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unnamed code block is only allowed inside a function");
             }
             return;
         }
@@ -186,7 +204,7 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
 
     // Область имён (`ns::`, `_`) разрешена только на верхнем уровне модуля.
     if (!isGlobalNs && m_ectx.m_mode.inCppBlock) {
-        m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "namespace block is not allowed inside a function");
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "namespace block is not allowed inside a function");
         return;
     }
 
@@ -203,7 +221,7 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
         return;
     }
     const bool hidden = n.is_private();
-    const std::string nsName = hidden ? "" : utils::cppNamespacePath(m_ectx.m_output.namespaceCppName(text));
+    const std::string nsName = hidden ? "" : utils::cppNamespacePath(text);
     if (hidden) {
         ++m_ectx.m_output.hiddenNamespaceDepth;
     } else {
@@ -218,19 +236,19 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
 }
 
 void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
-    // НЕИМЕНОВАННОЕ `++ value ++` - ВСЕГДА «положительное прерывание» (сквозной возврат через
-    // вызовы функций), НЕ зависит от наличия/глубины обработчиков перехвата: throw trust::IntPlus.
+    // НЕИМЕНОВАННОЕ `++ value ++` - ВСЕГДА «положительный исход» (сквозной возврат через
+    // вызовы функций), НЕ зависит от наличия/глубины обработчиков перехвата: throw trust::OutcomePlus.
     // ИМЕНОВАННОЕ `func ++ value ++` - обычный return из функции.
     if (!n.m_label) {
-        m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
+        m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
         MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
         if (n.m_value) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "throw trust::IntPlus(");
+            m_ectx.append("throw trust::OutcomePlus(");
             m_driver.emitExpr(n.m_value.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ");");
+            m_ectx.append(");");
         } else {
-            // `++ _ ++` - void-прерывание (`_` - пустое значение).
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "throw trust::IntPlus();");
+            // `++ _ ++` - void-исход (`_` - пустое значение).
+            m_ectx.append("throw trust::OutcomePlus();");
         }
         return;
     }
@@ -238,6 +256,9 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
     // к возвращаемому значению (hoist в temp, чтобы выражение вычислялось один раз). Для void-return
     // (без значения) пост-условия не проверяются (нет возвращаемого значения). Функция известна из
     // узла (m_funcDecl, помечает семантика) - без текущего контекста в транспиляторе.
+    // ЕДИНАЯ конструкция return/co_return: в корутинной функции (@[coroutine]) та же передача
+    // эмитится как co_return; вид выбирается по атрибуту функции, а не по написанию оператора.
+    const bool coReturn = n.m_funcDecl != nullptr && n.m_funcDecl->has_attr(m_ectx.m_services.attrs(), attr::Coroutine);
     if (n.m_funcDecl && n.m_value) {
         std::vector<AstNodePtr> post;
         for (const auto& t : n.m_funcDecl->m_trust) {
@@ -258,38 +279,67 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
                 temp = static_cast<const VarDecl*>(n.m_tempDecl.get());
             }
             if (!temp) {
-                m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "return value temporary is missing (analyzer did not synthesize it)");
+                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "return value temporary is missing (analyzer did not synthesize it)");
                 return;
             }
             const std::string tmp = emitSyntheticVar(*temp, m_ectx.m_output.out);
             if (tmp.empty()) {
-                m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "unable to generate C++ type for return temporary '{}'", requiredText(*temp));
+                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for return temporary '{}'",
+                                         requiredText(*temp));
                 return;
             }
             { // RAII: имя функции → temp возврата (восстанавливается в деструкторе).
                 ResultGuard guard(m_ectx, std::string(requiredText(*n.m_funcDecl)), tmp);
                 m_driver.m_contract.emitTrustChecks(post);
             }
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, m_ectx.m_output.indentPrefix());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "return " + tmp + ";\n");
+            m_ectx.append(m_ectx.m_output.indentPrefix());
+            m_ectx.append(std::string(coReturn ? "co_return " : "return ") + tmp + ";\n");
             return;
         }
     }
-    m_driver.emitJumpValue("return", n);
+    m_driver.emitJumpValue(coReturn ? "co_return" : "return", n);
 }
 
 void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
-    // Отрицательное прерывание (-- err -- / -- --) - ошибка: бросаем trust::IntMinus
-    // (переносимое значение - в value(); классификация по классу прерывания, см. errors.md).
-    m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
+    // Отрицательный исход (-- err -- / -- --) - ошибка: бросаем trust::OutcomeMinus
+    // (переносимое значение - в value(); классификация по классу исхода, см. errors.md).
+    m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     if (n.m_value) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "throw trust::IntMinus(");
+        m_ectx.append("throw trust::OutcomeMinus(");
         m_driver.emitExpr(n.m_value.get());
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ");");
+        m_ectx.append(");");
     } else {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "throw trust::IntMinus();");
+        m_ectx.append("throw trust::OutcomeMinus();");
     }
+}
+
+void StmtEmitter::visit_CoroutineYield(const JumpStmt& n) {
+    // `|^| value |^|` → `co_yield value`. Допустимость (только @[coroutine]) проверена семантикой.
+    m_driver.emitJumpValue("co_yield", n);
+}
+
+void StmtEmitter::visit_When(const Sequence& n) {
+    // Операнды — frame-типы (проверено семантикой); Task move-only, поэтому каждый перемещается.
+    const bool all = n.kind() == ParserToken::Kind::WhenAll;
+    m_driver.m_type.recordRequiredInclude("@stdlib/async/when.hpp");
+    m_driver.m_type.recordRequiredInclude("#include <utility>");
+    MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
+    m_ectx.append(all ? "co_await trust::when_all(" : "co_await trust::when_any(");
+    bool first = true;
+    for (const auto& arg : n.m_body) {
+        if (!arg) {
+            continue;
+        }
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        m_ectx.append("std::move(");
+        m_driver.emitExpr(arg.get());
+        m_ectx.append(")");
+    }
+    m_ectx.append(");");
 }
 
 void StmtEmitter::visit_BreakStmt(const JumpStmt& n) {
@@ -297,25 +347,27 @@ void StmtEmitter::visit_BreakStmt(const JumpStmt& n) {
     // в GotoStmt (или void-ReturnStmt при break по имени функции), поэтому сюда доходит
     // только безымянный.
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "break;");
+    m_ectx.append("break;");
 }
 
 void StmtEmitter::visit_ContinueStmt(const JumpStmt& n) {
     // Безымянный continue - обычный C++ continue;. Именованный continue анализатор
     // переписывает в GotoStmt, поэтому сюда доходит только безымянный.
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "continue;");
+    m_ectx.append("continue;");
 }
 
 // Goto/Label - синтетические узлы lowering: goto по метке / определение метки.
 // Маппинг НЕ строится: у синтетических узлов нет исходного trust-текста, а их range
 // (блок/цикл) уже смапплен реальными узлами (иначе коллизия trustKey в mapStop).
 void StmtEmitter::visit_GotoStmt(const LabelRef& n) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, "goto " + std::string(n.text()) + ";");
+    // Имя метки — C++-идентификатор из trust-имени блока: единый кодек (`utils::cppIdent`),
+    // иначе не-ASCII имя блока дало бы невалидную C++-метку (R5: одно имя — один кодек).
+    m_ectx.append("goto " + utils::cppIdent(n.text()) + ";");
 }
 
 void StmtEmitter::visit_LabelStmt(const LabelRef& n) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::string(n.text()) + ":;");
+    m_ectx.append(utils::cppIdent(n.text()) + ":;");
 }
 
 // SemicolonStmt - выражение в позиции оператора: выражение в statement-root (без скобок) +
@@ -327,41 +379,26 @@ void StmtEmitter::visit_SemicolonStmt(const SemicolonStmt& n) {
     if (n.m_expr && n.m_expr->kind() == ParserToken::Kind::AssignOp) {
         const auto& b = static_cast<const Binary&>(*n.m_expr);
         if (isPlainAssignOp(b.m_op) && isNoneMarker(b.m_right.get())) {
-            return; // reset `x = _;`: без записи значения (и без ';')
+            // Optional-цель: `_` означает сброс в пустой optional (`std::nullopt`),
+            // а не «нет записи». Для не-optional цели сброс остаётся no-op.
+            if (isOptionalTarget(m_ectx.m_services.readTypes(), b.lhsType.getTypeId())) {
+                m_driver.emitExpr(b.m_left.get());
+                m_ectx.append(" = std::nullopt;");
+            }
+            return;
         }
     }
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     if (n.m_expr) {
         m_driver.generateNodeToFile(*n.m_expr, m_ectx.m_output.out);
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, ";");
+    m_ectx.append(";");
     // После присваивания в переменную типа с trust-условиями проверяем значение заново
     // (тип-утверждение; при создании/объявлении проверка уже была).
     m_driver.m_contract.emitTypeChecksAfterAssignment(n.m_expr.get());
 }
 
 // Control flow.
-void StmtEmitter::visit_LastResultCapture(const LastResultCapture& n) {
-    // Синтетический узел «результат последней операции»: открывает собственный скоуп { }.
-    // Внутри: (1) временная m_temp (const VarDecl `__trust_last_N`), объявленная в начале узла,
-    // (2) источник m_source (значение перед выходом сохраняется во временную), (3) потребитель
-    // m_sink (лист `$^` уже заменён ссылкой на временную). Временная живёт до закрытия скоупа.
-    std::vector<AstNodePtr> body;
-    body.reserve(3);
-    if (n.m_temp) {
-        body.push_back(n.m_temp);
-    }
-    if (n.m_source) {
-        body.push_back(n.m_source);
-    }
-    if (n.m_sink) {
-        body.push_back(n.m_sink);
-    }
-    // emitBlockBodyToFile: маппинг по n.range() (у синтетического узла может быть невалидным ->
-    // hasBlockRange=false, скобки { } всё равно эмитятся, скоуп закрывается).
-    emitBlockBodyToFile(body, n.range(), m_ectx.m_output.out, /*mapBlock=*/true, /*beforeCloseLabel=*/"", /*afterOpen=*/"");
-}
-
 void StmtEmitter::visit_IfStmt(const IfStmt& n) {
     generateIfToFile(n, m_ectx.m_output.out);
 }
@@ -397,22 +434,22 @@ void StmtEmitter::generateWithToFile(const WithStmt& node, MapperFile output_idx
             f = static_cast<const VarDecl*>(node.m_failFlag.get());
         }
         if (!f) {
-            m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "with-else flag temporary is missing (lowering did not synthesize it)");
+            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "with-else flag temporary is missing (lowering did not synthesize it)");
             return;
         }
         flag = emitSyntheticVar(*f, output_idx);
         if (flag.empty()) {
-            m_ectx.m_services.report(node.range(), diag::DiagId::ParseError, "unable to generate C++ type for with-else flag '{}'", requiredText(*f));
+            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for with-else flag '{}'", requiredText(*f));
             return;
         }
         // emitSyntheticVar закончил строкой перевода; позиционируем `try {` на отступ statement'а.
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, "try {");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "try {");
     } else {
-        m_ectx.m_services.source().output_append(out, "{");
+        m_ectx.appendTo(out, "{");
     }
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-    m_ectx.m_services.source().output_append(out, "\n");
+    m_ectx.appendTo(out, "\n");
 
     // Захваты (m_locks - пары (lock, binding)): объявлены ВНУТРИ try (скоуп RAII; при исключении
     // в последующем инициализаторе уже созданные объекты уничтожаются автоматически).
@@ -424,50 +461,50 @@ void StmtEmitter::generateWithToFile(const WithStmt& node, MapperFile output_idx
     //   (nullptr, binding VarDecl)              → обычный value-биндинг.
     for (const auto& [lock, binding] : node.m_locks) {
         if (lock) {
-            m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
+            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
             if (lock->kind() == ParserToken::Kind::VarDecl) {
                 // Locker-темп: auto __cap_N = ref.lock(); (держится; emitSyntheticVar завершает переводом).
                 emitSyntheticVar(static_cast<const VarDecl&>(*lock), out);
             } else {
                 // Голый лок `with(*ref)`: временный Locker, снимается сразу после выражения.
                 m_driver.emitExpr(lock.get());
-                m_ectx.m_services.source().output_append(out, ";");
-                m_ectx.m_services.source().output_append(out, "\n");
+                m_ectx.appendTo(out, ";");
+                m_ectx.appendTo(out, "\n");
             }
         }
         if (binding) {
-            m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
+            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
             m_driver.m_decl.generateVarDeclToFile(static_cast<const VarDecl&>(*binding), out);
-            m_ectx.m_services.source().output_append(out, "\n");
+            m_ectx.appendTo(out, "\n");
         }
     }
     // Флаг «все биндинги захвачены» - только ПОСЛЕ всех инициализаторов (исключение в теле → throw).
     if (!flag.empty()) {
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, flag + " = true;\n");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, flag + " = true;\n");
     }
     if (node.m_body) {
         m_driver.emitBodyNode(node.m_body, out, /*mapBlock=*/false);
     }
 
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(out, "}");
+    m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+    m_ectx.appendTo(out, "}");
     if (!flag.empty()) {
         // catch(...): если исключение из инициализатора (флаг не установлен) → else (объекты уже
         // уничтожены размоткой стека); если из тела (флаг установлен) → пробрасываем дальше.
-        m_ectx.m_services.source().output_append(out, " catch (...) {");
+        m_ectx.appendTo(out, " catch (...) {");
         m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-        m_ectx.m_services.source().output_append(out, "\n");
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, "if (" + flag + ") throw;");
-        m_ectx.m_services.source().output_append(out, "\n");
+        m_ectx.appendTo(out, "\n");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "if (" + flag + ") throw;");
+        m_ectx.appendTo(out, "\n");
         if (node.m_else) {
             m_driver.emitBodyNode(node.m_else, out, /*mapBlock=*/false);
         }
         m_ectx.m_output.scopeStack.pop_back();
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, "}");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "}");
     }
 }
 
@@ -503,23 +540,38 @@ void StmtEmitter::visit_WhileElseBlock(const AstNodeAttr& node) {
 void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
     // Оператор перехвата `try { A } catch(:T){B} catch(...){C} else{D};` (Вариант A, нативный C++ catch).
     // Диспетчеризация - самим C++ по типу исключения (учёт подтипов); else сворачивается последним
-    // оператором try (Python-семантика: выполняется, если прерываний НЕ было).
-    // catch(...) (m_type==nullptr) → catch(trust::IntAny&) - любые не перечисленные, должен быть последним.
-    m_driver.m_type.recordRequiredInclude("@stdlib/interrupts.hpp");
+    // оператором try (Python-семантика: выполняется, если исходов НЕ было).
+    // catch(...) (m_type==nullptr) → catch(trust::OutcomeAny&) - любые не перечисленные, должен быть последним.
+    m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     auto& out = m_ectx.m_output.out;
+    // finally: RAII scope guard. Тело finally выполняется деструктором при любом выходе
+    // (нормальном, return, throw, goto); в самом теле анализатор запрещает control-transfer.
+    if (n.m_finally) {
+        const std::string guard = "__trust_finally_" + std::to_string(m_finallySeq++);
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "auto " + guard + " = [&]() {\n");
+        m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
+        m_driver.emitBodyNode(n.m_finally, out);
+        m_ectx.m_output.scopeStack.pop_back();
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "};\n");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "struct __TrustFinallyGuard_" + guard + " { decltype(" + guard + ")& fn; ~__TrustFinallyGuard_" + guard +
+                                                          "() { fn(); } } " + guard + "_guard{" + guard + "};\n");
+    }
     // Отступ перед 'try {' выставляет родитель (TryCatchStmt не блочный kind - см. is_block_kind).
-    m_ectx.m_services.source().output_append(out, "try {");
+    m_ectx.appendTo(out, "try {");
     m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-    m_ectx.m_services.source().output_append(out, "\n");
+    m_ectx.appendTo(out, "\n");
     m_driver.emitSequenceBody(n, out);
     if (n.m_else) {
-        // else - последним оператором try (Python-семантика: выполняется, если прерываний НЕ было).
+        // else - последним оператором try (Python-семантика: выполняется, если исходов НЕ было).
         // Документирующий маркер else-ветки (подавляется -fno-comments). Маппинг для него НЕ создаётся:
         // маппинг тела else автоматический (MapperScope на уровне statements ниже).
         if (m_ectx.m_behavioral.comments) {
-            m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-            m_ectx.m_services.source().output_append(out, "// else\n");
+            m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+            m_ectx.appendTo(out, "// else\n");
         }
         if (const auto* eseq = n.m_else->as_sequence()) {
             m_driver.emitSequenceBody(*eseq, out); // расплющиваем блок else в try
@@ -528,36 +580,38 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
         }
     }
     m_ectx.m_output.scopeStack.pop_back();
-    m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-    m_ectx.m_services.source().output_append(out, "}");
-    if (n.m_catches.empty()) {
-        // Без веток (напр. `try { A };` = {* A *}, `{- A -}`, `{+ A +}`) - дефолтный catch по классу
-        // блока (TermID): BLOCK_PLUS→IntPlus, BLOCK_MINUS→IntMinus, иначе IntAny. Имя типа - из реестра
-        // (type::-константы + emitTypeName дают C++-имя trust::IntPlus/IntMinus/IntAny).
+    m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+    m_ectx.appendTo(out, "}");
+    // Дефолтный тип перехвата по классу блока (TryKind): BLOCK_PLUS→OutcomePlus, BLOCK_MINUS→OutcomeMinus,
+    // иначе OutcomeAny. Имя из реестра (type::-константы + emitTypeName). Единый источник для авто-catch
+    // без явных ветвей и для синтезированной `$^`-ветви, тип которой в AST не задан.
+    auto defaultCatchCppName = [&]() -> std::string {
         TypeId tid;
         switch (n.m_tryKind) {
         case TryKind::Plus:
-            tid = m_ectx.m_services.readTypes().getType(type::IntPlus);
+            tid = m_ectx.m_services.readTypes().getType(type::OutcomePlus);
             break;
         case TryKind::Minus:
-            tid = m_ectx.m_services.readTypes().getType(type::IntMinus);
+            tid = m_ectx.m_services.readTypes().getType(type::OutcomeMinus);
             break;
         case TryKind::Any:
-            tid = m_ectx.m_services.readTypes().getType(type::IntAny);
+            tid = m_ectx.m_services.readTypes().getType(type::OutcomeAny);
             break;
         }
-        std::string defaultCatch;
-        if (auto cpp = m_driver.m_type.emitTypeName(tid); cpp) {
-            defaultCatch = *cpp;
-        }
-        m_ectx.m_services.source().output_append(out, " catch (" + defaultCatch + "&) {}");
+        auto cpp = m_driver.m_type.emitTypeName(tid);
+        EXPECT(cpp.has_value() && !cpp->empty() && "outcome type must have a registered C++ name before codegen");
+        return *cpp;
+    };
+    if (n.m_catches.empty()) {
+        // Без веток (напр. `try { A };` = {* A *}, `{- A -}`, `{+ A +}`) - дефолтный catch по классу блока.
+        m_ectx.appendTo(out, " catch (" + defaultCatchCppName() + "&) {}");
         return;
     }
     for (const auto& cbPtr : n.m_catches) {
         const auto& cb = static_cast<const CatchBlock&>(*cbPtr);
-        m_ectx.m_services.source().output_append(out, "\n");
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, "catch (");
+        m_ectx.appendTo(out, "\n");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "catch (");
         std::string ctype;
         std::string varName;
         if (cb.m_binding) {
@@ -569,32 +623,34 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
                 varName = std::string(vd.text());
             }
             if (typeNode) {
-                // Явная ветка catch(:T) - C++-имя из реестра (IntMinus/IntPlus/IntAny и пользовательские
+                // Явная ветка catch(:T) - C++-имя из реестра (OutcomeMinus/OutcomePlus/OutcomeAny и пользовательские
                 // типы зарегистрированы). Пустой результат — нарушение контракта анализа, не fallback.
-                ctype = m_driver.m_type.emitTypeNameForNode(typeNode.get());
-                EXPECT(!ctype.empty() && "catch type must render to a C++ name; semantic analysis must resolve it");
+                const std::optional<std::string> resolved = m_driver.m_type.emitTypeNameForNode(typeNode.get());
+                EXPECT(resolved.has_value() && "catch type must render to a C++ name; semantic analysis must resolve it");
+                ctype = *resolved;
             } else {
-                FAULT("catch binding VarDecl must carry a type annotation");
+                // Синтезированная ветвь авто-catch `$^`: тип в AST не задан - дефолтный по TryKind.
+                ctype = defaultCatchCppName();
             }
         } else {
-            // catch-any (_ / none / ...) → IntAny (имя из реестра).
-            auto intAnyName = m_driver.m_type.emitTypeName(m_ectx.m_services.readTypes().getType(type::IntAny));
-            EXPECT(intAnyName.has_value() && !intAnyName->empty() && "IntAny must have a registered C++ name before codegen");
+            // catch-any (_ / none / ...) → OutcomeAny (имя из реестра).
+            auto intAnyName = m_driver.m_type.emitTypeName(m_ectx.m_services.readTypes().getType(type::OutcomeAny));
+            EXPECT(intAnyName.has_value() && !intAnyName->empty() && "OutcomeAny must have a registered C++ name before codegen");
             ctype = *intAnyName;
         }
-        m_ectx.m_services.source().output_append(out, ctype + "&");
+        m_ectx.appendTo(out, ctype + "&");
         if (!varName.empty()) {
             // Имя связанной переменной catch манглится как обычная локальная (e → c_e),
             // чтобы ссылки из тела catch (visit_Ident → cppName) совпадали с C++-параметром.
-            m_ectx.m_services.source().output_append(out, " " + utils::cppDeclName(varName));
+            m_ectx.appendTo(out, " " + utils::cppDeclName(varName));
         }
-        m_ectx.m_services.source().output_append(out, ") {");
+        m_ectx.appendTo(out, ") {");
         m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
-        m_ectx.m_services.source().output_append(out, "\n");
+        m_ectx.appendTo(out, "\n");
         m_driver.emitSequenceBody(cb, out);
         m_ectx.m_output.scopeStack.pop_back();
-        m_ectx.m_services.source().output_append(out, m_ectx.m_output.indentPrefix());
-        m_ectx.m_services.source().output_append(out, "}");
+        m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(out, "}");
     }
 }
 

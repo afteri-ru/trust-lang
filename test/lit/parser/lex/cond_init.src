@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-lexemes %s > %t.out && %FileCheck %s <%t.out
+#
+# Init-условия: объявления перед финальным условием. Грамматика собирает их в INIT_COND
+# (AST/семантика/кодоген — отдельная задача); форма без объявлений остаётся прежним термом.
+
+[a := 1; b := 2; a < b] --> { x; };
+# CHECK: if	FOLLOW
+# CHECK-NEXT: {	BLOCK
+# CHECK-NEXT: x	NAME
+# CHECK-NEXT: 	INIT_COND
+# CHECK-NEXT: :=	CREATE_NAME
+# CHECK-NEXT: a	NAME
+# CHECK-NEXT: 1	INTEGER
+# CHECK-NEXT: :=	CREATE_NAME
+# CHECK-NEXT: b	NAME
+# CHECK-NEXT: 2	INTEGER
+# CHECK-NEXT: <	OP_COMPARE
+# CHECK-NEXT: a	NAME
+# CHECK-NEXT: b	NAME
+
+[&* r := ref; r] <-> { x; };
+# CHECK: <->
+# CHECK-NEXT: {	BLOCK
+# CHECK-NEXT: x	NAME
+# CHECK-NEXT: 	INIT_COND
+# CHECK-NEXT: :=	CREATE_NAME
+# CHECK-NEXT: &*	OPERATOR_PTR
+# CHECK-NEXT: r	NAME
+# CHECK-NEXT: ref	NAME
+# CHECK-NEXT: r	NAME

@@ -9,11 +9,13 @@
 //   - Two constructors: from a range/container (`begin()/end()`) and from a pair of standard
 //     C++ iterators (`first`, `last`), including `std::reverse_iterator`.
 //   - C++-unified interface: `*`, prefix/postfix `++`, prefix/postfix `--`, `explicit bool`.
-//     `hasNext()` is the completion check used by Trust conditions (`it.%hasNext()`).
+//     `hasNext()` is the completion check used by Trust conditions (`it.hasNext()`).
 //   - Borrowed view: the underlying sequence must outlive the iterator.
 //   - Errors are explicit (`std::out_of_range` / `std::logic_error`), no silent fallbacks.
 
 #pragma once
+
+#include "outcomes.hpp"
 
 #include <concepts>
 #include <cstddef>
@@ -68,7 +70,7 @@ class Iterator {
     [[nodiscard]] T operator*() const {
         checkActive("operator*");
         if (m_impl->atEnd()) {
-            throw std::out_of_range("trust::Iterator::operator*: iterator is exhausted");
+            throw trust::OutcomeMinus("trust::Iterator::operator*: iterator is exhausted");
         }
         return m_impl->get();
     }
@@ -77,7 +79,7 @@ class Iterator {
     Iterator& operator++() {
         checkActive("operator++");
         if (m_impl->atEnd()) {
-            throw std::out_of_range("trust::Iterator::operator++: iterator is exhausted");
+            throw trust::OutcomeMinus("trust::Iterator::operator++: iterator is exhausted");
         }
         m_impl->advance();
         return *this;
@@ -136,7 +138,7 @@ class Iterator {
             if constexpr (std::bidirectional_iterator<It>) {
                 --m_first;
             } else {
-                throw std::logic_error("trust::Iterator::operator--: source is not bidirectional");
+                throw trust::OutcomeMinus("trust::Iterator::operator--: source is not bidirectional");
             }
         }
         [[nodiscard]] bool atEnd() const override { return m_first == m_last; }
@@ -144,7 +146,7 @@ class Iterator {
             if constexpr (std::copy_constructible<It> && std::copy_constructible<Sent>) {
                 return std::make_unique<Model>(m_first, m_last);
             } else {
-                throw std::logic_error("trust::Iterator: source iterators are not copyable");
+                throw trust::OutcomeMinus("trust::Iterator: source iterators are not copyable");
             }
         }
     };
@@ -154,12 +156,12 @@ class Iterator {
             return;
         }
         if (std::string_view(operation) == "operator++") {
-            throw std::out_of_range("trust::Iterator::operator++: iterator is empty");
+            throw trust::OutcomeMinus("trust::Iterator::operator++: iterator is empty");
         }
         if (std::string_view(operation) == "operator--") {
-            throw std::out_of_range("trust::Iterator::operator--: iterator is empty");
+            throw trust::OutcomeMinus("trust::Iterator::operator--: iterator is empty");
         }
-        throw std::out_of_range("trust::Iterator::operator*: iterator is empty");
+        throw trust::OutcomeMinus("trust::Iterator::operator*: iterator is empty");
     }
 
     std::unique_ptr<Concept> m_impl;

@@ -53,7 +53,7 @@ TEST(AsyncPoolTest, ReportsThreadCount) {
 }
 
 TEST(AsyncPoolTest, RejectsZeroThreads) {
-    EXPECT_THROW(ThreadPool(0), std::invalid_argument);
+    EXPECT_THROW(ThreadPool(0), trust::OutcomeMinus);
 }
 
 TEST(AsyncPoolTest, CurrentInsideWorker) {

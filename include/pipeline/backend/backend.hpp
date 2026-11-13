@@ -14,6 +14,7 @@
 #include "ir/cfg.hpp"
 #include "ir/hir_module.hpp"
 #include "location/location.hpp"
+#include "representation/table.hpp"
 #include "session/run_services.hpp"
 
 #include <filesystem>
@@ -40,7 +41,7 @@ struct CppArtifact {
     bool saved = false;                      ///< файл записан по CppTarget::path
 };
 
-/// Заголовок модуля (`<enc>.hpp`) — интерфейсная проекция модуля для клиентов.
+/// Заголовок модуля (`<enc>.hppt`) — интерфейсная проекция модуля для клиентов.
 struct HeaderArtifact {
     MapperFile index;                        ///< output-запись в source map
     std::filesystem::path path;              ///< путь назначения
@@ -89,6 +90,10 @@ struct BackendRequest {
     ModuleIndex mainModuleIndex{};
     std::optional<CppTarget> cpp; ///< запрос C++/codegen-стадии
     std::optional<SmtTarget> smt; ///< запрос SMT-стадии
+    /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — не передан
+    /// (бэкенд использует языковой тип слота). Читатель — ТОЛЬКО C++-кодоген; solver работает
+    /// на языковых типах и факт не читает (R39).
+    const representation::RepresentationTable* representations = nullptr;
 
     /// Гейт доказательств (`--verify=all`): все обязательства обязаны быть доказаны.
     bool verifyAll = false;
@@ -128,6 +133,9 @@ struct CodegenRequest {
     const HeaderArtifact* moduleHeader = nullptr;
     /// Поведенческие режимы кодогена — данные стадии (R39), разрешены один раз за прогон.
     const analysis::BehavioralModes& modes;
+    /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — факт не передан, кодоген
+    /// выводит C++-тип из языкового типа слота.
+    const representation::RepresentationTable* representations = nullptr;
 };
 
 } // namespace backend

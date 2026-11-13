@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Поля НЕ переносятся структурной границей-классом (интерфейс = поведение): у образца без методов
+# требований нет, и доступ к полю образца через параметр невозможен — явная ошибка, а не тихий
+# «любой тип подходит».
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:Field ::= :Class{ n:Int32 := 5; };
+
+<T <~ :Field> read(x:T):Int32 := { @return x.n; };
+
+@main() := { @return 0; }
+
+# CHECK: error: structural bound pattern 'Field' has no public methods: a structural bound requires behavior (fields are expressed by a member list)

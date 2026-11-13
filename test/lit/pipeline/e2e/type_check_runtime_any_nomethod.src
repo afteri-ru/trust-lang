@@ -1,0 +1,16 @@
+# RUN: %trust -Wdynamic-type-check=ignore -fno-method-tables -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `-fno-method-tables` отключает только `<~`/`<~~>`, но не номинальный runtime `~` на `Any`:
+# дескриптор типа (identity/bases) нужен и эмитится независимо от method-таблиц.
+\std();
+
+:Base ::= :Class{ b:Int32 := 1; };
+:Derived ::= :Base{ d:Int32 := 2; };
+
+@main():Int32 := {
+  v:Any := Derived();
+  @print("base={}\n", v ~ :Base);
+  @return 0;
+}
+
+# CHECK: base=true

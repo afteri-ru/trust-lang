@@ -36,7 +36,7 @@ inline constexpr std::string_view Complex64 = "Complex64";
 inline constexpr std::string_view StrChar = "StrChar";
 inline constexpr std::string_view StrWide = "StrWide";
 
-// Результат метода StrChar.%c_str(); транслируется в `const char*` (C++).
+// Результат метода StrChar.c_str(); транслируется в `const char*` (C++).
 inline constexpr std::string_view CString = "CString";
 
 inline constexpr std::string_view Rational = "Rational";
@@ -44,17 +44,22 @@ inline constexpr std::string_view Rational = "Rational";
 // Та же группа kArbitraryPrecision, что и у Rational (Data: Rational=1, BigInteger=2).
 inline constexpr std::string_view BigInteger = "BigInteger";
 
-// C++-классы прерываний потока (IntAny - база, IntPlus - возврат, IntMinus - ошибка).
-// C++-имена `trust::IntAny`/`IntPlus`/`IntMinus` приходят из `stdlib/core/exceptions.src`
+// C++-классы исходов потока (OutcomeAny - база, OutcomePlus - возврат, OutcomeMinus - ошибка).
+// C++-имена `trust::OutcomeAny`/`OutcomePlus`/`OutcomeMinus` приходят из `stdlib/core/exceptions.src`
 // (при регистрации — forward-интерфейс без cppName).
-inline constexpr std::string_view IntAny = "IntAny";
-inline constexpr std::string_view IntPlus = "IntPlus";
-inline constexpr std::string_view IntMinus = "IntMinus";
+inline constexpr std::string_view OutcomeAny = "OutcomeAny";
+inline constexpr std::string_view OutcomePlus = "OutcomePlus";
+inline constexpr std::string_view OutcomeMinus = "OutcomeMinus";
+
+// Отмена асинхронной операции (async-слой): ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации; C++-имя/заголовок
+// `trust::OperationCancelled` приходят из async-модуля stdlib (`async.src` → cancellation.hpp).
+// Отмена видна ожидающему как это исключение (без silent fallback).
+inline constexpr std::string_view OperationCancelled = "OperationCancelled";
 
 // Базовый C++-класс исключений (catch(:StdException) → `catch (std::exception&)`).
 // Ловит ЛЮБОЕ std::exception-производное (в т.ч. ошибки конверсии std::stoll/BigInteger
-// и trust::IntMinus, т.к. тот наследует std::runtime_error). catch - обобщённый аргумент,
-// не только IntAny/IntPlus/IntMinus.
+// и trust::OutcomeMinus, т.к. тот наследует std::runtime_error). catch - обобщённый аргумент,
+// не только OutcomeAny/OutcomePlus/OutcomeMinus.
 inline constexpr std::string_view StdException = "StdException";
 
 inline constexpr std::string_view Dict = "Dict";
@@ -65,11 +70,6 @@ inline constexpr std::string_view DenseTensor = "DenseTensor";
 inline constexpr std::string_view SparseTensor = "SparseTensor";
 
 inline constexpr std::string_view Array = "Array";
-
-/// C++-имя встроенного контейнера `:Array` (mutable → std::vector, const → std::array).
-[[nodiscard]] inline bool isBuiltinContainerCppName(std::string_view cpp_name) noexcept {
-    return cpp_name == "std::vector" || cpp_name == "std::array";
-}
 
 // Группа Group::kAccessPolicy; C++-имя (trust::Access*) приходит из stdlib/core/mem.src
 // (при регистрации — forward-интерфейс). Имя в реестре = РЕАЛЬНОЕ имя класса:

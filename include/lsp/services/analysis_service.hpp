@@ -1,6 +1,6 @@
 #pragma once
 
-// Транспиляция/анализ/диагностика LSP: transpileSource/transpileSourceFile/publishDiagnostics.
+// Транспиляция/анализ/диагностика LSP: transpileSource/publishDiagnostics.
 // Вынесены из монолита TrustLsp. Владеет opts_/documents_/transport_ ссылками; TrustLsp
 // делегирует. Также предоставляет общий конвертер LspOptions → PipelineOpts.
 
@@ -8,6 +8,7 @@
 #include "lsp/services/document_manager.hpp"
 
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -30,10 +31,10 @@ class AnalysisService {
   public:
     AnalysisService(trust::transport::Transport& transport, LspOptions& opts, DocumentManager& documents);
 
-    /// Транспиляция файла с диска. Пустая строка при успехе, текст ошибки при неудаче.
-    std::string transpileSourceFile(const std::string& trustFilePath);
-    /// Транспиляция текста буфера (без чтения с диска). Пустая строка при успехе, текст ошибки.
-    std::string transpileSource(const std::string& trustFilePath, const std::string& trustCode);
+    /// Транспиляция текста буфера (без чтения с диска). `std::nullopt` — прогон выполнен;
+    /// значение — текст ошибки для лога (диагностики публикуются отдельно publishDiagnostics).
+    /// Пустая строка как признак успеха не используется (R9): ошибка и успех различимы по типу.
+    std::optional<std::string> transpileSource(const std::string& trustFilePath, const std::string& trustCode);
     /// Публикация диагностик файла (textDocument/publishDiagnostics).
     void publishDiagnostics(const std::string& uri);
 

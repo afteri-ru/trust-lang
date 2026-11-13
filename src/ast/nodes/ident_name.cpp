@@ -23,7 +23,7 @@ std::string_view nameSpellingFromRaw(ParserToken::Kind kind, std::string_view ra
     if (raw == "$^") {
         return raw;
     }
-    while (!raw.empty() && raw.back() == '^') {
+    while (utils::isConstName(raw)) {
         raw.remove_suffix(1);
     }
     return raw;
@@ -37,7 +37,7 @@ void assignNameFromRaw(AstNodeAttr& node, HasText& text, ParserToken::Kind kind,
     // (callee-имя CallExpr, метка jump): spelling нормализуется, а ReadOnly применяет
     // конвертер (convertAttrsToNode). Manual-конструкторы с '^' требуют pool (EXPECT выше
     // в IdentName/ArgNode): молча терять квалификатор нельзя.
-    text.set_text_interned(nameSpellingFromRaw(kind, raw));
+    text.setTextInterned(nameSpellingFromRaw(kind, raw));
     if (raw == "$^" || pool == nullptr) {
         return;
     }
@@ -68,94 +68,6 @@ IdentName::IdentName(ParserToken::Kind k, TermPtr term, std::string_view rawName
 : WithText<AstNodeAttr>(k, term, NoTextTag{}) {
     EXPECT(term && "IdentName term-constructor requires a source Term");
     assignNameFromRaw(*this, *this, k, rawName, pool);
-}
-
-static bool isUnicodeLetter(char32_t c) {
-    return (c >= 0x0041 && c <= 0x005A) || // A-Z
-           (c >= 0x0061 && c <= 0x007A) || // a-z
-           (c >= 0x00C0 && c <= 0x024F) || // Latin Extended
-           (c >= 0x0400 && c <= 0x04FF) || // Cyrillic
-           (c >= 0x0500 && c <= 0x052F) || // Cyrillic Supplement
-           (c >= 0x2DE0 && c <= 0x2DFF) || // Cyrillic Extended-A
-           (c >= 0xA640 && c <= 0xA69F) || // Cyrillic Extended-B
-           (c >= 0x0370 && c <= 0x03FF) || // Greek and Coptic
-           (c >= 0x1F00 && c <= 0x1FFF) || // Greek Extended
-           (c >= 0x0100 && c <= 0x017F) || // Latin Extended-A
-           (c >= 0x0180 && c <= 0x024F) || // Latin Extended-B
-           (c >= 0x1E00 && c <= 0x1EFF) || // Latin Extended Additional
-           (c >= 0x4E00 && c <= 0x9FFF) || // CJK Unified Ideographs
-           (c >= 0x3040 && c <= 0x309F) || // Hiragana
-           (c >= 0x30A0 && c <= 0x30FF);   // Katakana
-}
-
-static bool isUnicodeDigit(char32_t c) {
-    return (c >= 0x0030 && c <= 0x0039) || // 0-9
-           (c >= 0x0660 && c <= 0x0669) || // Arabic-Indic digits
-           (c >= 0x06F0 && c <= 0x06F9) || // Extended Arabic-Indic
-           (c >= 0x0966 && c <= 0x096F) || // Devanagari
-           (c >= 0xFF10 && c <= 0xFF19);   // Fullwidth digits
-}
-
-static bool isUtf8Letter(const char*& p, const char* end) {
-    if (p >= end) {
-        return false;
-    }
-    unsigned char c = static_cast<unsigned char>(*p);
-    if (c < 0x80) {
-        char32_t ch = static_cast<char32_t>(c);
-        if (isUnicodeLetter(ch) || ch == '_') {
-            ++p;
-            return true;
-        }
-        return false;
-    }
-    int extra;
-    char32_t code;
-    if ((c & 0xE0) == 0xC0) {
-        extra = 1;
-        code = c & 0x1F;
-    } else if ((c & 0xF0) == 0xE0) {
-        extra = 2;
-        code = c & 0x0F;
-    } else if ((c & 0xF8) == 0xF0) {
-        extra = 3;
-        code = c & 0x07;
-    } else {
-        return false;
-    }
-
-    if (p + extra >= end) {
-        return false;
-    }
-    for (int i = 0; i < extra; ++i) {
-        ++p;
-        if ((static_cast<unsigned char>(*p) & 0xC0) != 0x80) {
-            return false;
-        }
-        code = (code << 6) | (static_cast<unsigned char>(*p) & 0x3F);
-    }
-    ++p;
-    return isUnicodeLetter(code);
-}
-
-static bool isUtf8LetterOrDigit(const char*& p, const char* end) {
-    if (p >= end) {
-        return false;
-    }
-    unsigned char c = static_cast<unsigned char>(*p);
-    if (c < 0x80) {
-        char32_t ch = static_cast<char32_t>(c);
-        if (isUnicodeLetter(ch) || ch == '_' || isUnicodeDigit(ch)) {
-            ++p;
-            return true;
-        }
-        return false;
-    }
-    return isUtf8Letter(p, end);
-}
-
-static bool isAsciiLetter(char c) {
-    return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
 }
 
 static bool isLowerLetter(char c) {
@@ -305,44 +217,7 @@ std::string_view IdentName::bareName() const noexcept {
     return s.substr(start, end - start);
 }
 
-bool IdentName::is_valid_simple_name(std::string_view s) noexcept {
-    if (s.empty()) {
-        return false;
-    }
-    if (s.size() > max_name_length) {
-        return false;
-    }
-
-    const char* p = s.data();
-    const char* end = p + s.size();
-
-    if (p < end) {
-        unsigned char c = static_cast<unsigned char>(*p);
-        if (c < 0x80) {
-            if (c >= '0' && c <= '9') {
-                return false;
-            }
-            if (c != '_' && !isAsciiLetter(c)) {
-                return false;
-            }
-            ++p;
-        } else {
-            if (!isUtf8Letter(p, end)) {
-                return false;
-            }
-        }
-    }
-
-    while (p < end) {
-        if (!isUtf8LetterOrDigit(p, end)) {
-            return false;
-        }
-    }
-
-    return true;
-}
-
-bool IdentName::is_valid_module_name(std::string_view s) noexcept {
+bool IdentName::isValidModuleName(std::string_view s) noexcept {
     if (s.empty()) {
         return false;
     }
@@ -399,7 +274,7 @@ std::vector<std::string_view> IdentName::parts() const {
     return result;
 }
 
-std::filesystem::path IdentName::module_name_to_path(std::string_view module_name, const std::filesystem::path& base_dir,
+std::filesystem::path IdentName::moduleNameToPath(std::string_view module_name, const std::filesystem::path& base_dir,
                                                      const std::filesystem::path& sys_dir) {
     if (module_name.empty()) {
         return {};
@@ -481,7 +356,7 @@ std::filesystem::path IdentName::module_name_to_path(std::string_view module_nam
     return {};
 }
 
-IdentName IdentName::path_to_module_name(const std::filesystem::path& path, const std::filesystem::path& base_dir) {
+IdentName IdentName::pathToModuleName(const std::filesystem::path& path, const std::filesystem::path& base_dir) {
     if (path.empty()) {
         return IdentName();
     }
@@ -502,7 +377,7 @@ IdentName IdentName::path_to_module_name(const std::filesystem::path& path, cons
                 result.push_back('\\');
             }
             std::string comp_str = component.generic_string();
-            if (!IdentName::is_valid_module_name(comp_str)) {
+            if (!IdentName::isValidModuleName(comp_str)) {
                 FAULT("Invalid module name component: '{}'", comp_str);
                 return IdentName();
             }
@@ -522,7 +397,7 @@ IdentName IdentName::path_to_module_name(const std::filesystem::path& path, cons
         }
         first = false;
         std::string comp_str = component.generic_string();
-        if (!IdentName::is_valid_module_name(comp_str)) {
+        if (!IdentName::isValidModuleName(comp_str)) {
             FAULT("Invalid module name component: '{}'", comp_str);
             return IdentName();
         }
@@ -538,7 +413,7 @@ bool IdentName::expandQualified(std::string_view namespace_path) {
     }
     const std::string rest(name.substr(3));
     std::string expanded = utils::qualifyTrustName(namespace_path, rest);
-    set_text_interned(expanded);
+    setTextInterned(expanded);
     return true;
 }
 
@@ -558,7 +433,7 @@ bool applyReadonlyFromCaret(AstNodeAttr& node, std::string_view raw, AttrPool* p
     if (node.has_attr(readonly_id.value())) {
         return true;
     }
-    node.add_attr(readonly_id.value());
+    node.addAttr(readonly_id.value());
     return true;
 }
 

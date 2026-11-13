@@ -3,6 +3,7 @@
 #include "playground/limits/stats_session_store.h"
 
 #include "playground/server/util.h"
+#include "utils/strings.hpp"
 
 namespace trust {
 namespace playground {
@@ -27,14 +28,8 @@ bool StatsSessionStore::ok(const std::string& sessionId, int ttlSec, int maxSec)
 }
 
 std::string StatsSessionStore::create() {
-    static constexpr const char* kHex = "0123456789abcdef";
     const std::string bytes = randomBytes(16);
-    std::string id;
-    id.reserve(32);
-    for (const unsigned char c : bytes) {
-        id += kHex[c >> 4];
-        id += kHex[c & 0x0f];
-    }
+    const std::string id = utils::hexEncode(std::string_view(bytes));
     Session s;
     s.created = std::chrono::steady_clock::now();
     s.lastAccess = s.created;

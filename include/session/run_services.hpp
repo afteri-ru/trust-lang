@@ -29,6 +29,17 @@ namespace trust {
 /// Порт-набор сервисов прогона: владельцы фактов живут дольше порта; порт лишь связывает их
 /// (R12). `TypeReadModel` хранится ПО ЗНАЧЕНИЮ — view, не владеющий хранилищем (R1).
 struct RunServices {
+    RunServices(TypeReadModel types, DiagnosticEngine& diag, SourceMapWriter& map, const AttrPool& attrs, const Options& opts,
+                const DeclCppFacts& declCppFacts, const TargetContract& target, const ModuleResolver* moduleResolver) noexcept
+    : m_types(std::move(types))
+    , m_diag(diag)
+    , m_map(map)
+    , m_attrs(attrs)
+    , m_opts(opts)
+    , m_declCppFacts(declCppFacts)
+    , m_target(target)
+    , m_moduleResolver(moduleResolver) {}
+
     [[nodiscard]] const TypeReadModel& readTypes() const noexcept { return m_types; }
     [[nodiscard]] DiagnosticEngine& diag() const noexcept { return m_diag; }
     [[nodiscard]] SourceMapWriter& source() const noexcept { return m_map; }
@@ -45,6 +56,7 @@ struct RunServices {
         ::trust::diag::reportWithOptions(m_diag, m_opts, kind, range, std::move(fmt), std::forward<Args>(args)...);
     }
 
+    private:
     const TypeReadModel m_types;
     DiagnosticEngine& m_diag;
     SourceMapWriter& m_map;

@@ -2,22 +2,22 @@
 
 > scope: include/trust
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
-Компонент `include/trust` содержит ТОЛЬКО инфраструктуру сборки самого КОМПИЛЯТОРА: C++20-модуль
-`trust` (PCM/объект собираются здесь: `trust.pcm`, `trust_module.o`) и генерируемый заголовок версии
-`version.h`. Рантайм-заголовки ВСТРОЕННЫХ типов — в `include/runtime/trust/`; исходники и заголовки
-СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
+Компонент `include/trust` — ДЕКЛАРАЦИЯ пространства имён компилятора: библиотечной цели нет
+(`trust_component(trust NO_LIB)`), каталог даёт генерируемый заголовок версии `trust/version.h`
+(подключается как `<build>/include/trust/version.h`) и README. Рантайм-заголовки ВСТРОЕННЫХ типов — в
+`include/runtime/trust/`; исходники и заголовки СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
 
 ## Facts and invariants
 
-- **Общий ABI-заголовок типов:** `TypeId`/`QualType` определены в `include/runtime/trust/type_state.hpp`
+- **Общий заголовок контракта представления типов:** `TypeId`/`QualType` определены в `include/runtime/trust/type_state.hpp`
   и подключаются компилятором как `runtime/trust/type_state.hpp` (через `-I${PROJECT_INCLUDE_DIR}`).
-  Поэтому `TRUST_COMPILE_OPTIONS` НЕ добавляет `-I${PROJECT_INCLUDE_DIR}/runtime`: прочие
-  переопределяемые runtime-заголовки компилятору не видны (и `utils/error.hpp` от них не зависит).
+  `include/runtime` НЕ входит в общие include-пути компилятора: переопределяемые runtime-заголовки
+  доступны только самой runtime-библиотеке (и `utils/error.hpp` от них не зависит).
 
 ## Decisions
 

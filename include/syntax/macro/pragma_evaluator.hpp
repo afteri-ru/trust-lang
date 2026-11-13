@@ -8,7 +8,7 @@
 #include "syntax/term/term_types.h"
 #include "syntax/pragma_macro_x.hpp"
 #include "syntax/parser_services.hpp"
-#include "parser.yy.h"   // parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END)
+#include "parser.yy.h" // parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END)
 
 #include <map>
 #include <optional>
@@ -118,6 +118,21 @@ class PragmaEvaluator {
     void clearTryClose() { m_tryClose = parser::token_type::END; }
 
   private:
+    /// Распознанный встроенный вызов `@__NAME__( ... )` во входном буфере (единая точка разбора
+    /// формы для @__CHECK_AREA__, @__DEBUG__/@__DEBUG_SCOPE__, @__OPTION_TRUE__/@__OPTION_FALSE__).
+    /// recognized — имя из набора и терм ещё НЕ материализованный маркер; ok — форма name(...) с
+    /// корректно закрытой скобкой; close — индекс ')' в буфере; callRange — диапазон всего вызова.
+    struct BuiltinCall {
+        bool recognized = false;
+        bool ok = false;
+        bool unbalanced = false; ///< '(' найдена, но закрывающая ')' отсутствует
+        std::string_view name;
+        MapperRange nameRange;
+        MapperRange callRange;
+        size_t close = 0;
+    };
+    BuiltinCall parseBuiltinCall(const SequenceType& buf, std::initializer_list<std::string_view> names) const;
+
     trust::ParserServices m_ctx;
     const syntax::PredefMacroResolver& m_predef;
     std::map<std::string, std::string> m_hygienic_names;

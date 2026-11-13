@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include "big_integer.hpp"
 
 #include <cstdint>
@@ -134,7 +136,7 @@ inline Rational::Rational(std::string_view value)
     // Однострочная форма рационального литерала "num\\den": парсинг по обратной косой.
     const std::size_t sep = value.find('\\');
     if (sep == std::string_view::npos) {
-        throw std::runtime_error("Rational string must be in form 'num\\den'");
+        throw trust::OutcomeMinus("Rational string must be in form 'num\\den'");
     }
     set_(value.substr(0, sep), value.substr(sep + 1));
 }
@@ -173,7 +175,7 @@ inline int64_t Rational::GetAsBoolean() const noexcept {
 
 inline int64_t Rational::GetAsInteger() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator must be different from zero!");
+        throw trust::OutcomeMinus("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsInteger();
@@ -184,7 +186,7 @@ inline int64_t Rational::GetAsInteger() const {
 
 inline double Rational::GetAsNumber() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator must be different from zero!");
+        throw trust::OutcomeMinus("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsNumber();
@@ -216,7 +218,7 @@ inline Rational& Rational::set_(std::string_view numerator, std::string_view den
     m_pimpl->m_numerator = BigInteger(numerator);
     m_pimpl->m_denominator = BigInteger(denominator);
     if (m_pimpl->m_denominator.isZero()) {
-        throw std::runtime_error("Denominator cannot be zero");
+        throw trust::OutcomeMinus("Denominator cannot be zero");
     }
     NormalizeSign();
     reduce();
@@ -239,7 +241,7 @@ inline bool Rational::isInteger() const noexcept {
 
 inline Rational Rational::reciprocal() const {
     if (m_pimpl->m_numerator.isZero()) {
-        throw std::runtime_error("Cannot compute reciprocal of zero");
+        throw trust::OutcomeMinus("Cannot compute reciprocal of zero");
     }
     Rational result;
     result.m_pimpl->m_numerator = m_pimpl->m_denominator;
@@ -269,7 +271,7 @@ inline Rational& Rational::operator*=(const Rational& rhs) noexcept {
 
 inline Rational& Rational::operator/=(const Rational& rhs) {
     if (rhs.m_pimpl->m_numerator.isZero()) {
-        throw std::runtime_error("Division by zero");
+        throw trust::OutcomeMinus("Division by zero");
     }
     BigInteger new_num(m_pimpl->m_numerator);
     new_num *= rhs.m_pimpl->m_denominator;

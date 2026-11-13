@@ -17,6 +17,10 @@
     M(Format, "format", Error, "Format string / argument mismatch", WG_Wall | WG_Wformat)                                                                      \
     M(StackCheckInfer, "stack-check-infer", Warning, "Recursive function not protected by stack guard (with --stack-check=recursion|auto)", WG_None)           \
     M(WidenAny, "widen-any", Warning, "Implicit widening numeric conversion", WG_Wextra | WG_Wconversion)                                                      \
+    M(WidenVariant, "widen-variant", Error,                                                                                                                  \
+      "Incompatible value types in one variable/field: a group change is not an allowed automatic widening (Error by default; allow with -Wwiden-variant=warning)", WG_Wextra | WG_Wconversion) \
+    M(DynamicTypeCheck, "dynamic-type-check", Warning,                                                                                                         \
+      "Type-check operator is evaluated at runtime (dynamic type information is used; silence with -Wdynamic-type-check=ignore)", WG_None)                     \
     M(Solver, "solver", Warning, "Trust condition(s) present (severity of the presence diagnostic; silence with -Wsolver=ignore)", WG_None)                    \
     M(BuiltinOverride, "builtin-override", Warning,                                                                                                            \
       "Explicit implementation of a built-in type replaces the default standard library implementation (severity; silence with -Wbuiltin-override=ignore)",    \
@@ -26,6 +30,8 @@
     M(DoubleCapture, "double-capture", Warning,                                                                                                                \
       "The same reference is captured ('*ref') more than once in one expression (self-deadlock risk for synchronized references)", WG_Wextra)                  \
     M(ClassMemberDot, "class-member-dot", Warning, "Class field/method should be registered with a leading '.'", WG_Wextra)                                    \
+    M(FieldSelectorWithoutObject, "field-selector-without-object", Error,                                                                                    \
+      "Field selector '.name' requires an object ('obj.name'); implicit-this access is not supported", WG_None)                                              \
     M(StaticMemberAsField, "static-member-as-field", Warning, "Accessing a static member of a class as an instance field", WG_Wextra)                          \
     M(Borrowed, "borrowed", Warning, "Mutation/move of a source while a dependent view is alive (severity; silence with -Wborrowed=ignore)", WG_Wextra)        \
     M(NativeRef, "native-ref", Warning, "Use of a native (raw) C++ reference (transitional compat axis; silence with -Wnative-ref=ignore)", WG_Wextra)         \
@@ -51,7 +57,21 @@
     M(EmptyImport, "empty-import", Warning,                                                                                                                    \
       "Import brings no declarations into scope (the module exports nothing); indicates a wrong module path or an empty group", WG_None)                       \
     M(DuplicateImport, "duplicate-import", Error,                                                                                                              \
-      "Duplicate import of the same file with the same normalized masks in one scope (severity; silence with -Wduplicate-import=ignore)", WG_None)
+      "Duplicate import of the same file with the same normalized masks in one scope (severity; silence with -Wduplicate-import=ignore)", WG_None)             \
+    M(ReflectUnknown, "reflect-unknown", Error,                                                                                                                \
+      "Unknown compiler builtin '__name__' (the __...__ name space is reserved; the registry of builtins is closed)", WG_None)                                 \
+    M(ReflectArg, "reflect-arg", Error,                                                                                                                        \
+      "Compiler builtin argument does not match its registry contract (arity, type argument ':T' vs value, declaration form)", WG_None)                        \
+    M(ReflectUnsupported, "reflect-unsupported", Error,                                                                                                        \
+      "Compiler builtin is applied to an entity that has no such reflection fact (non-record, forward declaration, non-enum, overload set)", WG_None)          \
+    M(ThreadExternalAccess, "thread-external-access", Error,                                                                                                   \
+      "Thread body accesses an external variable without a thread-safe marker ('@[thread_safe]'), a synchronizing access policy, or '@[readonly]' (severity; " \
+      "silence with -Wthread-external-access=ignore)",                                                                                                         \
+      WG_None)                                                                                                                                                 \
+    M(ThreadUnsafeCall, "thread-unsafe-call", Warning,                                                                                                         \
+      "Thread body calls a function that is neither '@[thread]' nor '@[func_pure]'/'@[func_const]': its effect on shared state is not proven thread-safe "     \
+      "(severity; silence with -Wthread-unsafe-call=ignore)",                                                                                                  \
+      WG_None)
 
 TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
 
@@ -63,27 +83,34 @@ TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
 // Формат строки SEMANTIC_FLAG_LIST: M(EnumName, "cli", "default_value", DiagGroup, "help").
 // Значение по умолчанию value-флага идёт СРАЗУ ПОСЛЕ имени опции, описание - последним аргументом
 // ("" = нет значения по умолчанию); валидаторы значений - функции, регистрируются отдельно
-// в регистраторе (set_flag_validator).
-#define SEMANTIC_FLAG_LIST(M)                                                                                                                           \
-    M(Lint, "lint", "", DiagGroup::Analysis, "Lint analyzer (unused variables/parameters); =aggressive for errors")                                     \
-    M(Effect, "effect", "", DiagGroup::Analysis, "Effect/effects analyzer")                                                                             \
-    M(Trust, "trust", "", DiagGroup::Analysis, "Trust checker (memory safety)")                                                                         \
-    M(Extended, "extended", "", DiagGroup::Analysis, "Extended analysis")                                                                               \
-    M(SolverLoop, "solver-loop", "warning", DiagGroup::Analysis, "Loop verification when no invariant/unroll: ignore|warning|error (default: warning)") \
-    M(SolverLoopUnroll, diag::flag_id::kSolverLoopUnroll, "", DiagGroup::Analysis, "Unroll loops without an invariant (behavioral; default: off)")      \
-    M(SolverMode, diag::flag_id::kSolverMode, "", DiagGroup::Analysis, "Solver behavior: assert|export|calculate (runtime checks / SMT export + run)")  \
-    M(Keywords, diag::flag_id::kKeywords, "", DiagGroup::Analysis,                                                                                      \
-      "Macro names that may be written without the '@' sigil (keyword-like); comma-separated, entries may keep a leading '@'")                          \
-    M(StackCheck, diag::flag_id::kStackCheck, "explicit", DiagGroup::Analysis,                                                                          \
-      "Stack overflow protection mode: off|explicit|recursion|auto (default: explicit)")                                                                \
-    M(StackCheckReserve, diag::flag_id::kStackCheckReserve, "", DiagGroup::Analysis,                                                                    \
-      "Minimum stack reserve (bytes) for exception handling, added to all stack checks; empty = runtime default (8192)")                                \
-    M(StackCheckFunctions, diag::flag_id::kStackCheckFunctions, "", DiagGroup::Analysis,                                                                \
-      "Comma-separated function names limiting the automatic stack limit (m_stack_limit from .stack_sizes); empty = all functions; a name not declared in this unit is emitted verbatim as an external linker symbol (-Wstack-check-fn-symbol)")
+// в регистраторе (setFlagValidator).
+#define SEMANTIC_FLAG_LIST(M)                                                                                                                               \
+    M(Lint, "lint", "", DiagGroup::Analysis, "Lint analyzer (unused variables/parameters); =aggressive for errors")                                         \
+    M(Effect, "effect", "", DiagGroup::Analysis, "Effect/effects analyzer")                                                                                 \
+    M(Trust, "trust", "", DiagGroup::Analysis, "Trust checker (memory safety)")                                                                             \
+    M(Extended, "extended", "", DiagGroup::Analysis, "Extended analysis")                                                                                   \
+    M(SolverLoop, "solver-loop", "warning", DiagGroup::Analysis, "Loop verification when no invariant/unroll: ignore|warning|error (default: warning)")     \
+    M(SolverLoopUnroll, diag::flag_id::kSolverLoopUnroll, "", DiagGroup::Analysis, "Unroll loops without an invariant (behavioral; default: off)")          \
+    M(RuntimeTypeInfo, diag::flag_id::kRuntimeTypeInfo, "on", DiagGroup::Analysis,                                                                        \
+      "Use runtime type information for dynamic type checks (on|off); disabling it turns dynamic '~' into a compile-time error")                            \
+    M(MethodTables, diag::flag_id::kMethodTables, "on", DiagGroup::Analysis,                                                                              \
+      "Emit runtime method tables for dynamic interface checks (on|off); disabling it turns dynamic '<~'/'<~~' into a compile-time error")                   \
+    M(Reflection, diag::flag_id::kReflection, "off", DiagGroup::Analysis,                                                                                \
+      "Opt-in runtime type-name index for string type names (on|off); off makes a string type variable a compile-time error")                             \
+    M(SolverMode, diag::flag_id::kSolverMode, "", DiagGroup::Analysis, "Solver behavior: assert|export|calculate (runtime checks / SMT export + run)")      \
+    M(Keywords, diag::flag_id::kKeywords, "", DiagGroup::Analysis,                                                                                          \
+      "Macro names that may be written without the '@' sigil (keyword-like); comma-separated, entries may keep a leading '@'")                              \
+    M(StackCheck, diag::flag_id::kStackCheck, "explicit", DiagGroup::Analysis,                                                                              \
+      "Stack overflow protection mode: off|explicit|recursion|auto (default: explicit)")                                                                    \
+    M(StackCheckReserve, diag::flag_id::kStackCheckReserve, "", DiagGroup::Analysis,                                                                        \
+      "Minimum stack reserve (bytes) for exception handling, added to all stack checks; empty = runtime default (8192)")                                    \
+    M(StackCheckFunctions, diag::flag_id::kStackCheckFunctions, "", DiagGroup::Analysis,                                                                    \
+      "Comma-separated function names limiting the automatic stack limit (m_stack_limit from .stack_sizes); empty = all functions; a name not declared in " \
+      "this unit is emitted verbatim as an external linker symbol (-Wstack-check-fn-symbol)")
 
 TRUST_FLAG_SET(trust::semantic, FlagKind, SEMANTIC_FLAG_LIST)
 
 // SEMANTIC_FLAG_LIST намеренно НЕ #undef'ится: регистратор диагностик переиспользует его для
-// авто-регистрации ВСЕХ флагов. Каждый член списка → `opts.add_flag(FlagKind::X, defval)`; значение
-// по умолчанию задаётся внутри add_flag (валидированная регистрация); валидаторы - функции, ручные.
-#define SEMANTIC_FL_ADD_OPT(NAME, cli, defval, grp, help) opts.add_flag(trust::semantic::FlagKind::NAME, defval);
+// авто-регистрации ВСЕХ флагов. Каждый член списка → `opts.addFlag(FlagKind::X, defval)`; значение
+// по умолчанию задаётся внутри addFlag (валидированная регистрация); валидаторы - функции, ручные.
+#define SEMANTIC_FL_ADD_OPT(NAME, cli, defval, grp, help) opts.addFlag(trust::semantic::FlagKind::NAME, defval);

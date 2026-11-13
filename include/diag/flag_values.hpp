@@ -8,6 +8,8 @@
 #include <charconv>
 #include <cstddef>
 #include <optional>
+#include <span>
+#include <string>
 #include <string_view>
 #include <system_error>
 
@@ -37,6 +39,19 @@ namespace trust {
     }
     out = value;
     return true;
+}
+
+/// Словарь допустимых значений value-флага — ПЕРЕЧИСЛЕНИЕ имён (метаданные флага, `FlagDesc::values`).
+/// ОДИН текстовый рендер списка для сообщения драйвера и диагностики стадии; разбора текста нет.
+[[nodiscard]] inline std::string joinFlagValues(std::span<const std::string_view> values) {
+    std::string out;
+    for (const std::string_view value : values) {
+        if (!out.empty()) {
+            out += '|';
+        }
+        out += value;
+    }
+    return out;
 }
 
 } // namespace trust

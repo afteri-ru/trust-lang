@@ -2,7 +2,8 @@
 #include "semantic/decl/var_decl_analyzer.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/local_name.hpp"
-#include "semantic/decl/exported_signature_check.hpp"
+#include "semantic/decl/type_declaration.hpp"
+#include "semantic/decl/type_attr_check.hpp"
 #include "semantic/decl/type_completeness.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/type_set.hpp"
@@ -37,10 +38,46 @@ namespace trust {
 void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     std::string var_name{var_node.text()};
     MapperRange var_range = var_node.range();
+    // Потоковые атрибуты на переменной/её типе неприменимы: явная диагностика вместо тихого игнора.
+    // Исключение — `@[thread_safe]`: на ВНЕШНЕЙ переменной он маркирует безопасный для доступа из
+    // тела `@[thread]` объект (читается semantic/ref/thread_check), поэтому здесь разрешён.
+    {
+        const AttrPool& attrs = m_actx.ctx().attrs();
+        const auto misplaced = [&](std::string_view name) {
+            if (var_node.has_attr(attrs, name)) {
+                return true;
+            }
+            const AstNodeBase* typeNode = var_node.m_type.get();
+            const auto* attributed = typeNode != nullptr ? typeNode->as_attr() : nullptr;
+            return attributed != nullptr && attributed->has_attr(attrs, name);
+        };
+        for (std::string_view name : {std::string_view(attr::Thread)}) {
+            if (misplaced(name)) {
+                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to functions/parameters, not to a variable/field", name);
+            }
+        }
+        for (std::string_view name : {std::string_view(attr::Virtual), std::string_view(attr::Override)}) {
+            if (misplaced(name)) {
+                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to a method of a Class type", name);
+            }
+        }
+        // Подсказки горячести читает cost-model `Optimize` у объявления функции: на переменной/поле
+        // они неприменимы (явная диагностика вместо тихого игнора).
+        for (std::string_view name : {std::string_view(attr::Hot), std::string_view(attr::Cold)}) {
+            if (misplaced(name)) {
+                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to a function declaration, not to a variable/field",
+                                           name);
+            }
+        }
+    }
     if (op::isSystemName(var_name)) {
         m_actx.ctx().diag().report(Severity::Error, var_range, "system name '{}' is reserved for compiler-generated entities", var_name);
         return;
     }
+
+    // Асинхронные метки объявляют протокол на функции/нативном типе; на переменной/поле или её
+    // типе-использовании их нет — явная диагностика вместо тихого игнора (AGENTS п.5).
+    semantic::reportAsyncMarksOnInvalidCarrier(m_actx.ctx(), {&var_node, var_node.m_type.get()}, "the variable/field '" + var_name + "'");
 
     // Резолв необязательной аннотации типа.
     TypeId var_type = INVALID_TYPE_ID;
@@ -148,9 +185,26 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а (R39: кодоген
     // читает `VarDecl::deleterType`, а не резолвит имя по тексту).
     var_state = m_core.applyRefAttrs(var_state, var_node, var_range, &var_node.m_deleterType);
+    // Optional-маркер объявления (`x?`): итоговый тип — Optional<внутренний тип>.
+    // Ref-вид применяется ДО optional-обёртки: `x? : &*T` = Optional<Shared<T>>.
+    const bool isOptionalDecl = var_node.has_attr(m_actx.ctx().attrs(), attr::Optional);
+    if (isOptionalDecl && var_state.isValid()) {
+        const bool wasConst = var_state.isConst();
+        const TypeId optionalId = makeOptionalType(m_actx.registry(), var_state.getTypeId());
+        if (optionalId == INVALID_TYPE_ID) {
+            m_actx.ctx().diag().report(Severity::Error, var_range, "cannot materialize Optional type for '{}'", var_name);
+            return;
+        }
+        var_state = QualType::fromTypeId(optionalId);
+        if (wasConst) {
+            var_state = var_state.withConst();
+        }
+    }
     sym.type = var_state;
-    // Кодоген рендерит ссылочную переменную из материализованного типа (без повторного reftype).
-    if (typeRefOf(var_state.getTypeId()) != RefType::kValue) {
+    // Кодоген рендерит ссылочную/optional переменную из материализованного типа.
+    // Тип-набор (`x : (:A + :B)`) тоже материализуется сюда: у узла-набора нет имена-аннотации
+    // `IdentType`, и без этого кодоген не смог бы отрендерить `std::variant<...>`.
+    if (isOptionalDecl || typeRefOf(var_state.getTypeId()) != RefType::kValue || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
         var_node.inferredType = QualType::fromTypeId(var_state.getTypeId());
     }
     // `^` на переменной и `@[readonly]` на типе уже применены applyRefAttrs к var_type;
@@ -163,8 +217,12 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Взятие слабой ссылки из shared-переменной (`w := & x`) требует, чтобы вид weak был задан
     // (в ЛЮБОЙ позиции: `&? w := & x` или `w : &?Int32 := & x`). Если вид weak не задан нигде -
     // ошибка + fixit с маркером у переменной.
+    // `& f` - адрес ФУНКЦИИ, а НЕ weak-заём из shared: маркер `&?` к нему не относится. Операнд
+    // проверяется по имени: объявление переменной анализируется ДО типизации инициализатора.
     if (var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr && !(refKind.has_value() && *refKind == RefType::kWeak)) {
-        // Уточнение: заём у unique (borrow, `& u`) НЕ требует weak-маркера - это другой вид.
+        // Уточнение: заём у unique (borrow, `& u`) НЕ требует weak-маркера - это другой вид;
+        // адрес функции (`& body`) - тоже (это указатель на функцию, а не заём из shared).
+        bool operandIsFunction = false;
         bool operandIsUnique = false;
         const auto& mke = static_cast<const RefMakeExpr&>(*var_node.m_initializer);
         if (!mke.m_body.empty() && mke.m_body[0] && mke.m_body[0]->kind() == ParserToken::Kind::Ident) {
@@ -173,11 +231,14 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             if (s == nullptr && !on.empty() && on[0] != '$') {
                 s = m_actx.symbols().resolve("$" + on); // локальные имена нормализованы в '$name'
             }
-            if (s != nullptr && s->type.getTypeId() != INVALID_TYPE_ID) {
-                operandIsUnique = typeRefOf(s->type.getTypeId()) == RefType::kUnique;
+            if (s != nullptr) {
+                operandIsFunction = !s->overloads.empty() || (s->decl != nullptr && s->decl->is<FuncDecl>());
+                if (s->type.getTypeId() != INVALID_TYPE_ID) {
+                    operandIsUnique = typeRefOf(s->type.getTypeId()) == RefType::kUnique;
+                }
             }
         }
-        if (!operandIsUnique) {
+        if (!operandIsFunction && !operandIsUnique) {
             // Исходное (bare) имя переменной для сообщения/fixit (без сигила '$').
             std::string bare(var_node.text());
             if (!bare.empty() && bare[0] == '$') {
@@ -224,9 +285,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Регистрация в текущем скоупе (дубликат - ошибка). Forward-объявление (init == nullptr)
     // может быть завершено последующим определением того же имени (declareOrComplete → Completed).
     // S1: file-private тип в типе экспортируемой переменной недопустим.
-    if (semantic::isExportedTopLevel(m_actx)) {
-        semantic::checkExportedTypeVisibility(m_actx, sym.type.getTypeId(), var_range, "variable '" + var_name + "'");
-    }
+    semantic::checkDeclarationExportVisibility(m_actx, sym.type.getTypeId(), var_range, "variable '" + var_name + "'");
     // Неполный (forward) тип допустим только за невладеющей ссылкой. Поля record
     // анализируются этим же путём (VarDecl в теле типа) - текст диагностики различается.
     // Вывод типа (`h := make();`) проверяется по объявлению callee в VarTyper — здесь `sym.type`

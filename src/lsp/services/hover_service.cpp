@@ -24,14 +24,16 @@ namespace hover {
 namespace {
 
 /// Док макроса для конкретного файла — из хранилища прогона (Context файла): predef/DSL-сидинг,
-/// `##`-доки и прагма-переопределения.
-std::string_view fileMacroDoc(const DocumentManager& documents, const std::string& trustFilePath, std::string_view key) {
+/// `##`-доки и прагма-переопределения. `nullopt` — прогона для файла нет (документ ещё не
+/// транспилировался); пустой view — прогон есть, но дока по ключу нет. Состояния различимы:
+/// «кэша нет» не выдаётся за «документации нет» (R9).
+std::optional<std::string_view> fileMacroDoc(const DocumentManager& documents, const std::string& trustFilePath, std::string_view key) {
     const auto cacheIt = documents.sourceCache().find(trustFilePath);
     if (cacheIt == documents.sourceCache().end() || !cacheIt->second.sourceMap) {
-        return {};
+        return std::nullopt;
     }
     const std::string_view* doc = cacheIt->second.sourceMap->macroDoc(key);
-    return doc != nullptr ? *doc : std::string_view{};
+    return doc != nullptr ? std::optional<std::string_view>(*doc) : std::optional<std::string_view>(std::string_view{});
 }
 
 } // namespace
@@ -76,10 +78,10 @@ nlohmann::json buildHoverContents(const trust::SourceMapReader& reader, bool isC
                     lspLog(opts, "    macro hover def-link: " + formatRange(reader, defRange, dslFilePath));
                 }
             }
-            auto maybeStmt = reader.findRangeMap(cursorLoc);
-            if (maybeStmt.has_value() && !maybeStmt->to.isInvalid() && maybeStmt->to.begin.fileIdx().isOutput()) {
-                std::string_view cppText = reader.getText(maybeStmt->to);
-                std::string targetUri = makeFragmentUri(reader, cppFilePath, maybeStmt->to);
+            auto maybeStmt = reader.mappingAt(cursorLoc);
+            if (maybeStmt.has_value() && !maybeStmt->entry.to.isInvalid() && maybeStmt->entry.to.begin.fileIdx().isOutput()) {
+                std::string_view cppText = reader.textOf(maybeStmt->entry.to);
+                std::string targetUri = makeFragmentUri(reader, cppFilePath, maybeStmt->entry.to);
                 hoverContents.push_back("[→ C++: " + std::string(cppText) + "](" + targetUri + ")");
             }
         }
@@ -90,10 +92,10 @@ nlohmann::json buildHoverContents(const trust::SourceMapReader& reader, bool isC
             std::string targetUri = makeFragmentUri(reader, trustFilePath, targetRange);
             hoverContents.push_back("[← Trust: " + maybeName->toName + "](" + targetUri + ")");
         } else {
-            auto maybeStmt = reader.findRangeMap(cursorLoc);
-            if (maybeStmt.has_value() && !maybeStmt->to.isInvalid() && !maybeStmt->to.begin.fileIdx().isOutput()) {
-                std::string_view srcText = reader.getText(maybeStmt->to);
-                std::string targetUri = makeFragmentUri(reader, trustFilePath, maybeStmt->to);
+            auto maybeStmt = reader.mappingAt(cursorLoc);
+            if (maybeStmt.has_value() && !maybeStmt->entry.to.isInvalid() && !maybeStmt->entry.to.begin.fileIdx().isOutput()) {
+                std::string_view srcText = reader.textOf(maybeStmt->entry.to);
+                std::string targetUri = makeFragmentUri(reader, trustFilePath, maybeStmt->entry.to);
                 hoverContents.push_back("[← Trust: " + std::string(srcText) + "](" + targetUri + ")");
             }
         }
@@ -116,7 +118,7 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
     if (!word.has_value()) {
         return false;
     }
-    const std::string key = std::string(trust::lsp::completion::stripSigil(*word));
+    const std::string key = std::string(trust::utils::stripLeadingSigil(*word));
     const trust::VisibilitySites visibility{model.mainModuleIndex(), &model.importSites(), &model.reExports()};
     const std::optional<trust::MapperRange> refTarget = findReferenceTarget(model.references(), loc);
     std::vector<const trust::SymbolInfo*> documented;
@@ -130,7 +132,7 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
                 refTarget->begin.offset() < si.nameRange.begin.offset() || refTarget->begin.offset() > si.nameRange.end.offset()) {
                 continue;
             }
-        } else if (trust::lsp::completion::stripSigil(si.name) != key) {
+        } else if (trust::utils::stripLeadingSigil(si.name) != key) {
             continue;
         }
         if (si.isMacro ? !trust::isMacroVisible(si, model.mainModuleIndex()) : !trust::isSymbolVisible(si, visibility)) {
@@ -161,9 +163,9 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
     }
     // Макросы без source map (напр. @func, @__...__) - док у владельца прогона (Context файла).
     if (!refTarget.has_value() && !docFound) {
-        const std::string_view doc = fileMacroDoc(documents, trustFilePath, key);
-        if (!doc.empty()) {
-            hoverContents.insert(hoverContents.begin(), "**" + *word + "**\n\n```trust\n" + std::string(doc) + "\n```");
+        const std::optional<std::string_view> doc = fileMacroDoc(documents, trustFilePath, key);
+        if (doc && !doc->empty()) {
+            hoverContents.insert(hoverContents.begin(), "**" + *word + "**\n\n```trust\n" + std::string(*doc) + "\n```");
             return true;
         }
     }
@@ -202,7 +204,7 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
     trust::ReaderFile queryIdx = cr.isCppRequest ? cr.cppReaderIdx : cr.trustReaderIdx;
     trust::SourceMapReader::Location loc = reader.lspToLocation(queryIdx, line, character);
 
-    auto maybeMap = reader.findRangeMap(loc);
+    auto maybeMap = reader.mappingAt(loc);
     if (!maybeMap.has_value()) {
         // Ссылка без маппинга оператора (напр. top-level инициализатор): документ РАЗРЕШЁННОГО
         // объявления берётся из проекции семантики; C++-блок не добавляется.
@@ -225,11 +227,11 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
         if (!cr.isCppRequest && !referenceUnderCursor) {
             auto word = reader.wordAt(loc);
             if (word.has_value()) {
-                const std::string key = std::string(trust::lsp::completion::stripSigil(*word));
-                const std::string_view doc = fileMacroDoc(documents, filePath, key);
-                if (!doc.empty()) {
+                const std::string key = std::string(trust::utils::stripLeadingSigil(*word));
+                const std::optional<std::string_view> doc = fileMacroDoc(documents, filePath, key);
+                if (doc && !doc->empty()) {
                     json hoverContents = json::array();
-                    hoverContents.push_back("**" + *word + "**\n\n```trust\n" + std::string(doc) + "\n```");
+                    hoverContents.push_back("**" + *word + "**\n\n```trust\n" + std::string(*doc) + "\n```");
                     sendLspResponse(transport, id, json{{"contents", hoverContents}});
                     return;
                 }
@@ -240,10 +242,10 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
         return;
     }
 
-    const auto& rangeMap = *maybeMap;
+    const auto& rangeMap = maybeMap->entry;
     // Показываем противоположную сторону (куда маппится)
     const auto& targetRange = rangeMap.to;
-    std::string_view text = reader.getText(targetRange);
+    std::string_view text = reader.textOf(targetRange);
     lspLog(opts, "  hover: from " + formatRange(reader, rangeMap.from, filePath) + "  ->  " +
                      formatRange(reader, rangeMap.to, cr.isCppRequest ? documents.cppToTrustCache().at(filePath) : filePath));
 
@@ -261,7 +263,7 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
     {
         auto cacheIt = documents.sourceCache().find(trustFilePath);
         if (cacheIt != documents.sourceCache().end()) {
-            const auto* ctx = cacheIt->second.sourceMap.get(); // Context для line_column конверсии
+            const auto* ctx = cacheIt->second.sourceMap.get(); // Context для lineColumn конверсии
             const auto& diagnostics = ctx->diag().diagnostics();
             for (const auto& entry : diagnostics) {
                 if (entry.fixits.empty() || entry.range.begin.isInvalid()) {
@@ -270,16 +272,15 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
                 if (entry.range.begin.fileIdx().isOutput()) {
                     continue;
                 }
-                auto beginLC = ctx->source().line_column(entry.range.begin);
+                auto beginLC = ctx->source().lineColumn(entry.range.begin);
                 auto endLC = !entry.range.end.isInvalid() && entry.range.begin.fileIdx() == entry.range.end.fileIdx()
-                                 ? ctx->source().line_column(entry.range.end)
+                                 ? ctx->source().lineColumn(entry.range.end)
                                  : beginLC;
                 int diagStartLine = static_cast<int>(beginLC.line) - 1;
                 int diagStartChar = static_cast<int>(beginLC.column) - 1;
                 int diagEndLine = static_cast<int>(endLC.line) - 1;
                 int diagEndChar = static_cast<int>(endLC.column) - 1;
 
-                // Проверяем попадание курсора (line, character) в диапазон диагностики
                 if ((line > diagStartLine || (line == diagStartLine && character >= diagStartChar)) &&
                     (line < diagEndLine || (line == diagEndLine && character <= diagEndChar))) {
                     for (const auto& fixit : entry.fixits) {

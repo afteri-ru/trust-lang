@@ -81,6 +81,12 @@ class DeclEmitter {
     /// (они уже выведены в прототипе заголовка; повтор в определении запрещён C++).
     void generateFuncDeclToFile(const FuncDecl& func_node, MapperFile output_idx, bool isMember = false, std::string_view memberOwner = {},
                                 bool suppressDefaults = false);
+    /// ` requires (...)` для типовых параметров объявления — ГЕНЕРИРУЕТСЯ из границы параметра
+    /// (второй проверяющий: C++ перепроверяет контракт trust при инстанцировании). Пустая строка —
+    /// ограничение невыразимо в C++ (проверка остаётся в trust; ложных отказов быть не должно):
+    /// покрыты номинальная граница класса/записи (`std::derived_from`) и структурная (`~~`: поля и
+    /// методы образца), их объединение и исключения; числовые цепочки набора не выражаются.
+    [[nodiscard]] std::string templateRequiresClause(const std::optional<std::vector<AstNodePtr>>& binders);
     /// Лямбда-выражение `[captures](params):Ret { body }` как ЗНАЧЕНИЕ: C++ `[c_x](...) -> Ret { ... }`.
     /// НЕ top-level функция - эмитится в позиции выражения (инициализатор/аргумент/немедленный вызов).
     void emitLambdaExpr(const FuncDecl& func_node);
@@ -125,6 +131,9 @@ class DeclEmitter {
     /// Record (`emitRecordDecl`), и обёрткой/генерируемым builtin-классом (`emitNativeClassWrapper`) —
     /// различия вынесены в `CppClassSpec`, отдельных путей эмиссии класса нет.
     void emitCppClass(const CppClassSpec& spec, MapperFile output_idx);
+    /// Эмиссия ОДНОЙ единицы объявления (без выбора специализации); вызывается из
+    /// `generateFuncDeclToFile` под `ActiveSpecializationGuard`.
+    void emitFuncDeclUnit(const FuncDecl& func_node, MapperFile output_idx, bool isMember, std::string_view memberOwner, bool suppressDefaults);
     /// Секция доступа `public:/protected:/private:` в буфер — печатается при смене уровня.
     void emitAccessSection(std::string& buffer, MapperFile output_idx, Visibility level, Visibility& current) const;
     /// Смещение имени внутри буфера относительно точки mapStart (source-map).
@@ -137,11 +146,16 @@ class DeclEmitter {
     void emitOutOfLineMethods(const std::vector<AstNodePtr>& members, std::string_view ownerCpp, bool recordIsTemplate,
                               const std::vector<std::string>& namespaces = {});
     bool prepareFunctionSignature(const FuncDecl& func_node, bool isMember, std::string_view memberOwner, bool suppressDefaults, Signature& sig);
+    /// Структурное требование `~~Образец` как C++ `(requires(...) { ... })`: наличие публичных членов
+    /// образца (поля и методы) у параметра `paramName`. Пустая строка — невыразимо (constraint не эмитится).
+    [[nodiscard]] std::string structuralRequirementExpression(const TypeReadModel& reg, TypeId pattern, std::string_view paramName);
     void emitFunctionSignature(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
     void emitFunctionBody(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
     /// ЕДИНЫЙ рендер C++-типа параметра (функции и лямбды): аннотация → Void/None/Any/const/pack.
     /// false — тип невыразим (диагностика уже выдана TypeEmitter).
-    bool resolveParamCppType(const ArgNode& param, std::string& cppType) const;
+    /// C++-тип параметра: представление ИЗ ЕДИНИЦЫ специализации (если эмитится она и позиция в неё
+    /// входит), иначе базовое представление слота, иначе языковой тип.
+    bool resolveParamCppType(const FuncDecl& decl, const ArgNode& param, std::size_t position, std::string& cppType) const;
     /// ЕДИНЫЙ рендер C++-типа возврата (функции и лямбды). false — тип невыразим (диагностика выдана).
     bool resolveReturnCppType(const AstNodePtr& typeNode, std::string& cppType) const;
     /// C++-имя явно аннотированного ссылочного типа. false — диагностика уже выдана

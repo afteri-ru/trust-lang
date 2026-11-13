@@ -26,7 +26,7 @@ CppArtifact emitCppArtifact(BackendServices& services, const CodegenRequest& req
     // Кодоген читает только HIR и материализованные в узлах факты: таблица символов анализа
     // (и любые её fallback-и) в бэкенд не передаётся.
     CodegenServices codegen = services.services;
-    CppTranspiler transpiler(codegen, request.modes);
+    CppTranspiler transpiler(codegen, request.modes, request.representations);
     if (request.entryFunctionName) {
         transpiler.configureSingleFile(true, *request.entryFunctionName);
     }
@@ -69,7 +69,7 @@ StageOutcome runCppStage(BackendServices& services, const BackendRequest& req, S
     if (!req.cpp->path.empty()) {
         program_record = buildProgramRecord(std::filesystem::path(services.opts.input_file), services.loader, req.mainModuleIndex, services.opts);
     }
-    out.cpp = emitCppArtifact(services, CodegenRequest{*req.hir, *req.cpp, entry_function_name, std::move(program_record), nullptr, req.modes});
+    out.cpp = emitCppArtifact(services, CodegenRequest{*req.hir, *req.cpp, entry_function_name, std::move(program_record), nullptr, req.modes, req.representations});
     const bool write_failed = !req.cpp->path.empty() && !out.cpp->saved;
     return (services.services.diag().errorCount() > 0 || write_failed) ? StageOutcome::Error : StageOutcome::Done;
 }

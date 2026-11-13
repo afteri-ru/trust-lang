@@ -15,17 +15,18 @@ A macro is one or several consecutive terms that are replaced by another term
 or by a whole syntactic construct (a sequence of lexemes) and
 act as specialized regular expressions for searching and replacing sequences of terms.
 
-Macros are processed by the **lexer** before sending tokens to the parser for syntax analysis,
-which makes it possible to change even the syntax of the language, for example, to turn the *TrustLang* syntax based on grammar rules
+Macros are expanded **in the parser read loop** (`Parser::GetNextToken`): the lexer feeds terms into a buffer,
+and the macro processor (`Macro`) replaces the term sequence before it is passed to the grammar. There is no
+separate stage between the lexer and the parser. This makes it possible to change even the syntax of the language, for example, to turn the *TrustLang* syntax based on grammar rules
 into the more familiar keyword-based syntax,
 since such text is easier to perceive when subsequently reading the program source code.
 
 ### Defining macros
 
-Defining macros is similar to the [definition](/en/docs/operators/create/) of other objects and consists of three parts
-**<macro name> <creation/assignment operator> <macro body>** and ends with the semicolon "**;**",
-i.e. the usual operators **:=** or **=** are used to create a new or redefine an existing object,
-and the macro name is specified between two characters "**@@**" and may contain one or several lexemes (terms).
+Defining a macro is written without creation/assignment operators and consists of three parts:
+**`@@` <macro name> <body marker> <macro body> `@@@@` ;**, where the body marker is `@@`
+(a term sequence) or `@@@` (a text string), and `@@@@` is the universal terminator.
+The macro name is specified between two characters "**@@**" and may contain one or several lexemes (terms).
 
 Macros have **file scope**. Macros defined in an imported file are local to it and are **not visible** to the
 importer after the import completes. Macros of the calling file that are defined **before** the import statement are
@@ -82,14 +83,14 @@ with the same first name can coexist (the bracketless form is also matched to a 
 only the first term; the call-form — the whole call).
 
 ```bash
-    @@ macro @@ := term; # Macro without arguments
-    @@ macro $value @@ := term(@$value); # Macro with an additional pattern term (different arity)
+    @@ macro @@ term @@@@; # Macro without arguments
+    @@ macro $value @@ term(@$value) @@@@; # Macro with an additional pattern term (different arity)
 
     macro;        # OK -> term;          (the arity-1 form)
     macro 42;     # OK -> term(42);      (the arity-2 form, longest-match)
 
     # But 
-    @@ call() @@ := term(); 
+    @@ call() @@ term() @@@@; 
 
     call(); # OK -> term();
     call;   # OK -> term;  (the bracketless form `call`, if it is defined)
@@ -106,18 +107,18 @@ then the place for inserting them into the macro body is marked by the lexeme "*
 
 By analogy with the C/C++ preprocessor, to join two lexemes into one in the macro body, the operator "**@##**" is used,
 and to convert a lexeme into a text string, the operators **@#**, **@#"** or **@#'** are used, for example
-`@@macro($arg)@@ := @@ func_ @## @$arg( @#" arg ) @;`, then the call `macro(name);` will be transformed into `func_name ("name");`
+`@@ macro($arg) @@ func_ @## @$arg( @#" arg ) @@@@;`, then the call `macro(name);` will be transformed into `func_name ("name");`
 
 Examples of using macros:
 ```python
-    # Ordinary macros (the macro body is a valid expression)
-    @@ macro @@        := replace();
-    @@ macro2(arg) @@  := { call(@$arg); call()};
+    # Macros with a term-sequence body
+    @@ macro @@        replace() @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
 
-    # Macro bodies from a sequence of lexemes
-    @@ if(...) @@    := @@ [ @$... ]--> @@; # The expression may be incomplete
-    @@ elif(...) @@  := @@ ,[ @$... ]--> @@;
-    @@ else @@       := @@ ,[...]--> @@;
+    # The macro body may be an incomplete expression
+    @@ if(...) @@    [ @$... ]--> @@@@;
+    @@ elif(...) @@  ,[ @$... ]--> @@@@;
+    @@ else @@       ,[...]--> @@@@;
  
     # Writing a conditional statement using
     # the macros defined above
@@ -188,7 +189,6 @@ Output (a fragment): `prog.src:1: @__DEBUG__: debug messages ENABLED, filter='sc
 
 ### Keyword syntax (DSL): the familiar keyword-based syntax
 
-### Peculiarities of associative memory
 The *TrustLang* syntax is based on strict rules without using keywords,
 and however logical it may look, association by keywords is recalled much more easily, for example **if**,
 than the combination *minus minus right angle bracket* **-->**.

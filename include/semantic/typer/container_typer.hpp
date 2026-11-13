@@ -18,14 +18,15 @@ class ContainerTyper : public TyperBase {
     void analyzeDictLiteral(Sequence& dict_node);
     void analyzeArrayInit(DictLiteralNode& node);
     void analyzeTensorInit(DictLiteralNode& node, TypeId target);
-    TypeId arrayElementJoin(const std::vector<TypeId>& elementTypes) const;
+    /// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу (R2): если множество
+    /// сводится — общий тип, иначе INVALID (нет общего типа). Классификация — по Group.
+    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const;
     void analyzeRangeExpr(RangeExpr& range_node);
     void coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType);
     int64_t dictSizeOf(const AstNodeBase* obj) const;
     QualType dictElementType(const AstNodeBase* valueNode) const;
     std::vector<QualType> dictElementTypes(const AstNodeBase* src) const;
     TypeId naturalRuntimeType(TypeId nominal) const;
-    TypeId joinElementTypes(const std::vector<TypeId>& naturalized) const;
     TypeId dictFieldTypeOf(const Binary& access) const;
 };
 

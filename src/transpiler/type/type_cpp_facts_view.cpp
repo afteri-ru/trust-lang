@@ -15,14 +15,14 @@ std::string_view TypeCppFactsView::declaredCppName(TypeId id) const noexcept {
     return m_facts.cppNameOf(m_types.store().cppFactsKeyOf(id));
 }
 
-std::string_view TypeCppFactsView::nativeTemplateCppName(TypeId id) const noexcept {
+std::string_view TypeCppFactsView::nativeTemplateCppName(TypeId id) const {
     const auto* td = m_types.store().getTypeDataAs<NativeTemplateTypeData>(m_types.store().desugaredTypeId(id));
-    if (td == nullptr) {
-        return {};
-    }
+    EXPECT(td != nullptr && "nativeTemplateCppName: type must be a native template instance");
     // Факт хранится на абстрактном шаблоне (маркер) либо на его TypeId для инстанциации.
     const TypeId owner = (td->templateOf != INVALID_TYPE_ID) ? m_types.store().desugaredTypeId(td->templateOf) : m_types.store().desugaredTypeId(id);
     const CppTypeFacts* facts = m_facts.factsOf(m_types.store().cppFactsKeyOf(owner));
+    // Пустая строка здесь означает «у шаблона нет C++-имени в фактах» — это отказ рендера
+    // (диагностика выдаётся рендерером), а не признак «не шаблон» (R9).
     return facts != nullptr ? std::string_view(facts->cppTemplate) : std::string_view{};
 }
 
@@ -44,11 +44,10 @@ const CppTypeFacts* TypeCppFactsView::effective(TypeId id) const noexcept {
 }
 
 const std::vector<std::string>& TypeCppFactsView::preprocIncludesOf(TypeId id) const noexcept {
-    static const std::vector<std::string> kEmpty;
-    static const std::vector<std::string> kFunctional{std::string("#include <functional>")};
     if (m_types.store().getTypeDataAs<FunctionTypeData>(id) != nullptr) {
-        return kFunctional;
+        return TargetContract::functionValueIncludes();
     }
+    static const std::vector<std::string> kEmpty;
     if (const CppTypeFacts* facts = effective(id); facts != nullptr && !facts->preprocIncludes.empty()) {
         return facts->preprocIncludes;
     }

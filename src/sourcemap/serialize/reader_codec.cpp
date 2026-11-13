@@ -228,7 +228,7 @@ std::unique_ptr<SourceMapReader> SourceMapReader::fromMsgpack(const unsigned cha
     }
 
     MsgpackReader reader_(decompressed.data(), decompressed.size());
-    if (!reader_.is_valid()) {
+    if (!reader_.isValid()) {
         return nullptr;
     }
 
@@ -385,7 +385,7 @@ std::vector<unsigned char> SourceMapReader::packToMsgpack() const {
     // macros
     packMacros(wr);
 
-    msgpack_sbuffer sbuf = std::move(wr).take_sbuf();
+    msgpack_sbuffer sbuf = std::move(wr).takeSbuf();
     auto compressed = detail::zstd_compress(reinterpret_cast<const unsigned char*>(sbuf.data), sbuf.size);
     msgpack_sbuffer_destroy(&sbuf);
     if (compressed.empty()) {

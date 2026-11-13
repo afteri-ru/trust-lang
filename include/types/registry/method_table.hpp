@@ -34,12 +34,12 @@ class MethodTable {
     /// Нативность в имени не кодируется: для C++-проекции (builtin-контейнеры) признак записи
     /// выводится из дескриптора владельца (native class/template) или static-ключа.
     void addMethod(TypeId type, std::string_view trustSpelling, TypeId funcType, std::vector<std::string_view> aliases = {}, CallableParamInfo params = {},
-                   TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {});
+                   TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
     /// Регистрация по готовому ключу (AST-путь: `^` уже в attr::ReadOnly).
     /// `isNative` ВЫВОДИТСЯ из дескриптора владельца (native class/template) или `isStatic`.
     void addMethod(TypeId type, MethodKey key, TypeId funcType, std::vector<MethodKey> aliases = {}, CallableParamInfo params = {},
-                   TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {});
+                   TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
     /// Регистрация метода, объявленного ШИРЕ ядрового интерфейса ВСТРОЕННОГО типа (`=`-тело
     /// модуля). Дескриптор встроенного типа иммутабелен (ядро), поэтому метод попадает в
@@ -68,10 +68,14 @@ class MethodTable {
     /// Статический член нативного класса по последнему сегменту имени.
     [[nodiscard]] std::vector<TypeId> findStaticMethod(TypeId type, std::string_view name) const;
 
+    /// Ключи методов, объявленных на типе и его базовых классах (обход как в `findMethodInfo`).
+    /// Источник требований СТРУКТУРНОЙ границы (`~~V`): «какие члены обязана иметь запись».
+    [[nodiscard]] std::vector<MethodKey> methodKeysOf(TypeId type) const;
+
   private:
     /// Единая реализация: key уже без '%', isNative — ВЫЧИСЛЕННЫЙ вызывающим признак записи.
     void addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
-                       TemplateBinders binders, Visibility access = Visibility::Public, DeclId decl = {});
+                       TemplateBinders binders, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
     /// Поиск метода в per-instance overlay встроенного типа (методы, объявленные ШИРЕ ядрового интерфейса).
     [[nodiscard]] std::optional<MethodRef> findInBuiltinExtras(TypeId builtinId, const MethodKey& want) const;

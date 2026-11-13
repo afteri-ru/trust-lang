@@ -45,7 +45,7 @@ bool isBinaryOperator(TermID id) {
 
 bool isUnaryOperator(TermID id) {
     switch (id) {
-    case TermID::BANG:         // !
+    case TermID::NOT:          // !
     case TermID::TILDE:        // ~
     case TermID::TAKE:         // * (deref)
     case TermID::OPERATOR_PTR: // & (ptr)
@@ -66,6 +66,7 @@ bool isDocInline(TermID id) {
 bool isNameLike(TermID id) {
     switch (id) {
     case TermID::NAME:
+    case TermID::DOTNAME:
     case TermID::LOCAL:
     case TermID::MACRO:
     case TermID::MODULE:
@@ -75,7 +76,7 @@ bool isNameLike(TermID id) {
     case TermID::RATIONAL:
     case TermID::STRWIDE:
     case TermID::STRCHAR:
-    case TermID::REFLECTION:
+    case TermID::SYSTEM_NAME:
     case TermID::ARGUMENT:
     case TermID::DOLLAR:
     case TermID::RPAREN:
@@ -83,38 +84,6 @@ bool isNameLike(TermID id) {
         return true;
     default:
         return false;
-    }
-}
-
-bool isNumericLiteral(TermID id) {
-    switch (id) {
-    case TermID::INTEGER:
-    case TermID::NUMBER:
-    case TermID::COMPLEX:
-    case TermID::RATIONAL:
-        return true;
-    default:
-        return false;
-    }
-}
-
-void splitNegativeLiterals(std::vector<Token>& toks) {
-    for (size_t i = 1; i < toks.size(); ++i) {
-        const Token& t = toks[i];
-        if (!t.text.empty() && t.text[0] == '-' && isNumericLiteral(t.id) && isNameLike(toks[i - 1].id)) {
-            Token minus = t;
-            minus.id = TermID::MINUS;
-            minus.text = "-";
-            minus.end = t.begin + 1;
-
-            Token literal = t;
-            literal.begin += 1;
-            literal.text = t.text.substr(1);
-
-            toks[i] = std::move(literal);
-            toks.insert(toks.begin() + static_cast<std::ptrdiff_t>(i), std::move(minus));
-            ++i; // пропускаем новый MINUS (и литерал — инкремент цикла)
-        }
     }
 }
 

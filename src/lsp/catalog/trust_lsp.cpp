@@ -78,13 +78,13 @@ void TrustLsp::handleRequest(const json& req) {
         trust::errs() << "trust-lsp: " << msg << "\n";
         json logParams = {{"type", 1}, {"message", msg}}; // type=1 = Error
         sendLspNotification(transport_, "window/logMessage", logParams);
-        sendLspError(transport_, id, -32803, "Internal error: " + std::string(e.what()));
+        sendLspError(transport_, id, kLspInternalErrorCode, "Internal error: " + std::string(e.what()));
     } catch (...) {
         std::string msg = std::string("UNEXPECTED ERROR in request '") + method + "': unknown exception";
         trust::errs() << "trust-lsp: " << msg << "\n";
         json logParams = {{"type", 1}, {"message", msg}};
         sendLspNotification(transport_, "window/logMessage", logParams);
-        sendLspError(transport_, id, -32803, "Internal error: unknown exception");
+        sendLspError(transport_, id, kLspInternalErrorCode, "Internal error: unknown exception");
     }
 }
 
@@ -137,11 +137,8 @@ void TrustLsp::handleShutdown(const json& req) {
     json id = req.value("id", json());
     sendLspResponse(transport_, id, json());
 
-    // Очищаем кеш для корректного re-initialize
-    documents_.sourceCache().clear();
-    documents_.cppToTrustCache().clear();
-    documents_.openDocuments().clear();
-    documents_.pendingTranspile().clear();
+    // Очищаем кэш для корректного re-initialize (единственная точка записи — DocumentManager).
+    documents_.clearAll();
 }
 
 void TrustLsp::flushPendingTranspile() {

@@ -8,11 +8,29 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace trust::utils {
+
+/// Байты -> строчная hex-строка (`2 * bytes.size()` символов). Единственный кодировщик.
+[[nodiscard]] inline std::string hexEncode(std::span<const std::uint8_t> bytes) {
+    static constexpr char kHex[] = "0123456789abcdef";
+    std::string out;
+    out.reserve(bytes.size() * 2);
+    for (const std::uint8_t b : bytes) {
+        out += kHex[b >> 4];
+        out += kHex[b & 0x0f];
+    }
+    return out;
+}
+
+/// Уже-байтовый буфер (`std::string_view`) -> hex.
+[[nodiscard]] inline std::string hexEncode(std::string_view bytes) {
+    return hexEncode(std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()));
+}
 
 /// Имя файла без каталогов (после последнего '/' или '\\'); пустая строка - если путь пуст.
 inline std::string_view fileNameOf(std::string_view path) noexcept {

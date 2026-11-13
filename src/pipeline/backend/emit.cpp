@@ -12,10 +12,8 @@
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 #include <algorithm>
-#include <fstream>
 #include <optional>
 #include <set>
-#include <unordered_set>
 namespace trust {
 
 namespace {
@@ -37,8 +35,10 @@ void addModuleInclude(std::vector<std::string>& includes, const std::filesystem:
     }
 }
 
-std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path) {
-    MapperFile output_idx = m_ctx.source().add_output(path.filename().string());
+std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path,
+                                                                  const SemanticModel& semantics) {
+    m_current_module = moduleIdx; // ICE-контекст: модуль, чей заголовок эмитится
+    MapperFile output_idx = m_ctx.source().addOutput(path.filename().string());
     if (output_idx.isInvalid()) {
         trust::errs() << "error: failed to create output file entry: " << path.filename().string() << "\n";
         return std::nullopt;
@@ -48,19 +48,21 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
     std::vector<AstNodePtr> headerNodes;                   // узлы, эмитируемые в заголовок
     std::vector<const AstNodeBase*> publishedDeclarations; // определения, которые `.cppt` не повторяет
     std::set<DeclId> headerPublishedDecls;                 // всё, что заголовок объявляет (для проверки тела)
-    std::unordered_set<ExportedFunctionKey, ExportedFunctionKeyHash> seenFunctions;
-    std::vector<ExportEntry> headerEntries = interfaceFacts.entries;
-    headerEntries.insert(headerEntries.end(), interfaceFacts.protectedEntries.begin(), interfaceFacts.protectedEntries.end());
+    const auto sameOverload = [&semantics](const FuncDecl& a, const FuncDecl& b) { return semantics.canonicalDeclOf(a) == semantics.canonicalDeclOf(b); };
+    // forward + определение одной перегрузки — ОДНА запись: проекция владельца фактов интерфейса.
+    const std::vector<const ExportEntry*> headerEntries = interfaceFacts.headerDeclarations(sameOverload);
     // Umbrella: заголовки РЕЭКСПОРТИРУЕМЫХ модулей и модулей-владельцев АЛИАСОВ интерфейса
     // (их объявления живут в собственных заголовках и здесь не дублируются). Владельцы берутся
     // из самого экспорт-набора: чужая запись несёт `node->module` модуля-владельца.
     std::vector<std::string> moduleIncludes;
-    for (const ExportEntry& entry : headerEntries) {
+    for (const ExportEntry* entryPtr : headerEntries) {
+        const ExportEntry& entry = *entryPtr;
         if (entry.node && entry.node->module.isValid() && entry.node->module != moduleIdx) {
             addModuleInclude(moduleIncludes, path.parent_path(), loader(), entry.node->module);
         }
     }
-    for (const ExportEntry& entry : headerEntries) {
+    for (const ExportEntry* entryPtr : headerEntries) {
+        const ExportEntry& entry = *entryPtr;
         if (!entry.node) {
             continue;
         }
@@ -82,17 +84,11 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
         }
         if (entry.node->is<FuncDecl>()) {
             const FuncDecl& fn = *entry.node->as<FuncDecl>();
-            const std::string_view exportSuffix = m_ctx.declCppFacts().cppSuffixOf(fn.declId());
-            const ExportedFunctionKey key{entry.qualifiedName, std::string(exportSuffix)};
-            if (!seenFunctions.insert(key).second) {
-                continue; // forward + definition одного объявления: в заголовке одна запись
-            }
             AstNodePtr definition;
             if (fn.hasBody()) {
                 definition = entry.node;
             } else {
-                definition = interfaceFacts.findFunctionDefinition(entry.qualifiedName, exportSuffix,
-                                                                   [this](const FuncDecl& f) { return m_ctx.declCppFacts().cppSuffixOf(f.declId()); });
+                definition = interfaceFacts.findFunctionDefinition(entry.qualifiedName, fn, sameOverload);
             }
             const FuncDecl& definitionFn = definition ? *definition->as<FuncDecl>() : fn;
             const bool bodyInHeader = bodyMustBeInModuleHeader(fn, m_ctx.attrs()) || bodyMustBeInModuleHeader(definitionFn, m_ctx.attrs());
@@ -130,7 +126,7 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
     }
     // Umbrella уже собран (реэкспорт + владельцы алиасов).
     CodegenServices codegen = m_ctx.runServices();
-    CppTranspiler transpiler(codegen, codegenModes(semantic::behavioralModesFromOptions(m_ctx.opts()), m_ctx.opts()));
+    CppTranspiler transpiler(codegen, codegenBehavioralModes(m_ctx.opts()));
     transpiler.generateHeaderToFile(hir, output_idx, moduleIdx, headerNodes, moduleIncludes, headerPublishedDecls, path.filename().string());
     if (m_ctx.diag().errorCount() > 0) {
         return std::nullopt; // диагностика уже выдана
@@ -141,12 +137,14 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
     artifact.packageHeaders.assign(transpiler.packageHeaders().begin(), transpiler.packageHeaders().end());
     artifact.linkLibs.assign(transpiler.linkLibs().begin(), transpiler.linkLibs().end());
     artifact.publishedDeclarations = std::move(publishedDeclarations);
-    std::ofstream ofs(path);
-    if (!ofs) {
+    // Заголовок — артефакт ТОЙ ЖЕ карты, что `.cppt` (R40): сохраняется единственным путём
+    // `saveCppAndEmbedSourceMap` (карта + `.src_map`), без встраивания байтов карты в заголовок
+    // (его включают клиентские TU).
+    if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), output_idx, path, m_opts.verbose, /*program_record=*/{},
+                                  /*embed_source_map=*/false)) {
         trust::errs() << "error: failed to write header file: " << path << "\n";
         return std::nullopt;
     }
-    ofs << m_ctx.source().output_result(output_idx);
     artifact.saved = true;
     if (m_opts.verbose) {
         trust::errs() << "info: generated " << path << "\n";
@@ -157,7 +155,7 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
 int printEmitOutput(const PipelineOpts& opts, Context& ctx, const PipelineResult& result) {
     auto flags = opts.emit_flags;
 
-    if ((flags & EmitFlags::Tokens) != EmitFlags::None) {
+    if (hasEmitFlag(flags, EmitFlags::Tokens)) {
         EXPECT(result.astNodes.has_value() && "runAst must produce astNodes");
         for (const auto& nodePtr : *result.astNodes) {
             if (nodePtr) {
@@ -168,7 +166,7 @@ int printEmitOutput(const PipelineOpts& opts, Context& ctx, const PipelineResult
         return 0;
     }
 
-    if ((flags & EmitFlags::AST) != EmitFlags::None) {
+    if (hasEmitFlag(flags, EmitFlags::AST)) {
         EXPECT(result.astNodes.has_value() && "runAst must produce astNodes");
         // AST-режим идёт без семантики (ParseAST): HIR в нём не строится, печатается дерево разбора.
         for (const auto& nodePtr : *result.astNodes) {
@@ -179,7 +177,7 @@ int printEmitOutput(const PipelineOpts& opts, Context& ctx, const PipelineResult
         return 0;
     }
 
-    if ((flags & EmitFlags::Macros) != EmitFlags::None) {
+    if (hasEmitFlag(flags, EmitFlags::Macros)) {
         // Дамп макроопределений (для отладки/диагностики макропроцессора).
         for (const auto& md : ctx.macroDefs()) {
             trust::outs() << md.name << "\n";

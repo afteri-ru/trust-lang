@@ -2,25 +2,33 @@
 
 > scope: include/driver
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
 Драйверный слой опций: модель разобранных опций (`driver/options.hpp`) + arity-aware CLI
 (`driver/cli.hpp`) + единая точка применения опций анализа (`driver/analysis_options.hpp`) + нормализация
-codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--run` / шапки `.cppt`). Вынесен из
-`pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки конвейера. Логика конвейера/режимов —
-`pipeline`, детали — `driver/README.md`.
+codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--run` / шапки `.cppt`) + **конфигурация
+проекта** `driver/project_config.hpp` (`.trust-format`: поиск/разбор/дамп, `FormatOptions`, `KeywordSigil`,
+`splitKeywordList`). Вынесен из `pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки
+конвейера. Логика конвейера/режимов — `pipeline`, детали — `driver/README.md`.
 
 ## Facts and invariants
+
+- **⚠ `.trust-format` — ЕДИНЫЙ владелец разбора — здесь:** файл читают и компиляторный конвейер
+  (эффективный список keywords: `pipeline/dsl`), и инструмент форматирования (`formatter`),
+  но второго парсера файла нет. Аналог Cargo/clang-format: проектную конфигурацию читает драйвер,
+  ядро получает разрешённые ДАННЫЕ (R19/R39). `pipeline` НЕ зависит от `formatter`.
 
 - **Единый CLI: arity-aware `parseDriverArgs`.** Каждый бинарник объявляет СВОЮ таблицу (enum +
   `vector<DriverOption>` + switch); парсер съедает ровно заявленную арность, поэтому повторяемые `-l/-L` не
   «доедают» входной файл. `-W` применяются позже (`applyDiagnostics`). Две справки: `--help` и `-Whelp`.
 - **Общие опции анализа — ОДИН раз** (`commonAnalysisOptions`); `-ferror-limit` — в таблице `trust`.
   `trust-lsp` их не объявляет: `analysis_passthrough` отдаёт неизвестные `--name=value`/`-fname=value` в
-  `applyAnalysisArgs`.
+  `applyAnalysisArgs`. Булевы `-f`-флаги (`-fruntime-type-info`, `-fmethod-tables`, `-freflection`,
+  `-farg-type-derive`/`-fno-arg-type-derive` — внутренний A/B стадии `Optimize`) —
+  один `DriverOptId` + ветка `switch`; имена берутся из `diag/flag_ids.hpp` (не литералом).
 - **`-f<name>=<value>` — значение небулевой поведенческой опции:** `-f<name>`/`-fno-<name>` остаются булевыми;
   для не-Flag опции `=` обязателен (иначе ошибка).
 - **Лимит ошибок** — поведенческая опция (`PipelineOpts::error_limit`, 0 = без лимита), НЕ severity.

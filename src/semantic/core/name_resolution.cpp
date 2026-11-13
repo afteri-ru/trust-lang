@@ -1,6 +1,7 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/local_name.hpp"
+#include "semantic/core/reflect_expander.hpp"
 #include "semantic/core/type_predicates.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/typer/ellipsis.hpp"
@@ -18,19 +19,39 @@
 #include "semantic/diag.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
+#include "utils/strings.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
-#include "utils/strings.hpp"
 #include "utils/utils.hpp"
 #include <algorithm>
 #include <format>
 #include <string>
 
 namespace trust {
+namespace {
+
+/// Frame-тип текущей корутинной функции: аннотация возврата материализована семантикой
+/// (`IdentType::resolvedTypeId`) при построении сигнатуры — повторного резолва имени нет (R2).
+TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
+    if (fn.m_type == nullptr || fn.m_type->kind() != ParserToken::Kind::TypeName) {
+        return INVALID_TYPE_ID;
+    }
+    return fn.m_type->as<IdentType>()->resolvedTypeId;
+}
+
+} // namespace
 
 // Регистрирует на static-init severity-диагностики и feature-флаги, которыми владеет
 // компонент semantic (сообщаются в name_resolution.cpp / lint.cpp / pass_runner.cpp).
 namespace {
+
+/// Валидатор `--stack-check-functions`: список квалифицированных идентификатор-путей.
+bool isStackCheckFunctionList(std::string_view value) {
+    return semantic::parseStackCheckFunctionNames(value).has_value();
+}
+
+// Регистрирует на static-init severity-диагностики и feature-флаги, которыми владеет
+// компонент semantic (сообщаются в name_resolution.cpp / lint.cpp / pass_runner.cpp).
 struct SemanticDiagnosticsRegistrar {
     SemanticDiagnosticsRegistrar() {
         registerDiagnostics([](Options& opts) {
@@ -41,20 +62,26 @@ struct SemanticDiagnosticsRegistrar {
             // ВЫКЛЮЧЕН (Severity::Ignore): включается явно `-Wclass-member-dot=warning|error` (или
             // -Wextra, т.к. член группы WG_Wextra). Остальные severity-диагностики - по умолчанию Warning.
             opts.set(semantic::DiagId::ClassMemberDot, Severity::Ignore);
-            // Авто-регистрация ВСЕХ флагов из SEMANTIC_FLAG_LIST: `opts.add_flag(FlagKind::X)` +
-            // (если задано значение по умолчанию в списке) `opts.set_flag_value(...)`.
+            // Авто-регистрация ВСЕХ флагов из SEMANTIC_FLAG_LIST: `opts.addFlag(FlagKind::X)` +
+            // (если задано значение по умолчанию в списке) `opts.setFlagValue(...)`.
             // `-Wsolver=...` (severity) и `--solver-mode`/`-Wsolver-loop`/`-fsolver-loop-unroll`/
             // `--keywords` (поведенческие флаги) регистрируются здесь автоматически.
             SEMANTIC_FLAG_LIST(SEMANTIC_FL_ADD_OPT)
             // Валидаторы допустимых значений value-флагов (функции, не данные - остаются ручными;
             // гарантируют «no silent fallback»: потребитель видит только валидные значения).
-            opts.set_flag_validator(semantic::FlagKind::SolverMode, [](std::string_view v) { return analysis::parseSolverMode(v).has_value(); });
-            opts.set_flag_validator(semantic::FlagKind::SolverLoop, [](std::string_view v) { return analysis::parseSolverLoopMode(v).has_value(); });
-            opts.set_flag_validator(semantic::FlagKind::SolverLoopUnroll, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            opts.setFlagValidator(semantic::FlagKind::SolverMode, [](std::string_view v) { return analysis::parseSolverMode(v).has_value(); });
+            opts.setFlagValidator(semantic::FlagKind::SolverLoop, [](std::string_view v) { return analysis::parseSolverLoopMode(v).has_value(); });
+            opts.setFlagValidator(semantic::FlagKind::SolverLoopUnroll, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            opts.setFlagValidator(semantic::FlagKind::RuntimeTypeInfo, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            opts.setEnabled(semantic::FlagKind::RuntimeTypeInfo, true);
+            opts.setFlagValidator(semantic::FlagKind::MethodTables, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            opts.setEnabled(semantic::FlagKind::MethodTables, true);
+            opts.setFlagValidator(semantic::FlagKind::Reflection, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            opts.setEnabled(semantic::FlagKind::Reflection, false);
             // Контроль переполнения стека: режим (off|explicit|recursion|auto), резерв (десятичное число)
             // и перечень функций (comma-separated trust-имена).
-            opts.set_flag_validator(semantic::FlagKind::StackCheck, [](std::string_view v) { return analysis::parseStackCheckMode(v).has_value(); });
-            opts.set_flag_validator(semantic::FlagKind::StackCheckReserve, [](std::string_view v) {
+            opts.setFlagValidator(semantic::FlagKind::StackCheck, [](std::string_view v) { return analysis::parseStackCheckMode(v).has_value(); });
+            opts.setFlagValidator(semantic::FlagKind::StackCheckReserve, [](std::string_view v) {
                 if (v.empty()) {
                     return false;
                 }
@@ -65,12 +92,9 @@ struct SemanticDiagnosticsRegistrar {
                 }
                 return true;
             });
-            opts.set_flag_validator(semantic::FlagKind::StackCheckFunctions, [](std::string_view v) {
-                // Допускаем непустой список имён, разделённых запятыми/пробелами (имена - идентификаторы).
-                return !v.empty();
-            });
+            opts.setFlagValidator(semantic::FlagKind::StackCheckFunctions, isStackCheckFunctionList);
             // Режим по умолчанию - explicit (безопасность по умолчанию): флаг включён, значение "explicit".
-            opts.set_enabled(semantic::FlagKind::StackCheck, true);
+            opts.setEnabled(semantic::FlagKind::StackCheck, true);
         });
     }
 };
@@ -78,14 +102,14 @@ const SemanticDiagnosticsRegistrar kSemanticDiagnostics;
 } // namespace
 
 namespace {
-// Метка именованного прерывания без ':' (для сравнения с именем функции).
-std::string interruptLabelName(std::string_view raw) {
+// Метка именованного исхода без ':' (для сравнения с именем функции).
+std::string outcomeLabelName(std::string_view raw) {
     std::string s(utils::stripNativePrefix(raw));
     s.erase(std::remove(s.begin(), s.end(), ':'), s.end());
     return s;
 }
-// Имя функции без ':' (как funcNameOf в lowering) - для валидации меток прерываний.
-std::string interruptFuncName(const FuncDecl* fd) {
+// Имя функции без ':' (как funcNameOf в lowering) - для валидации меток исходов.
+std::string outcomeFuncName(const FuncDecl* fd) {
     if (!fd) {
         return {};
     }
@@ -228,6 +252,14 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
         return;
     }
 
+    // `optional` — квалификатор объявления; иной носитель в финальном AST (функция/тип/
+    // выражение) — явная ошибка. Роли аргументов/элементов проверяются в своих местах.
+    if (const auto* attrNode = self->as_attr();
+        attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<ArgNode>()) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(),
+                                   "attribute 'optional' is only applicable to a variable, field or function parameter declaration");
+    }
+
     // Раскрытие контекст-макросов (ContextMacro → Literal/IdentName, квалификатор @::
     // в именах) выполняет всегда-подключённый хук ContextMacroExpander. Он вызывается
     // ДО обработки ядра, чтобы имя объявления было раскрыто до регистрации, а ContextMacro
@@ -237,6 +269,30 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     for (auto& hook : m_hooks) {
         if (hook->onNode(self)) {
             consumed = true;
+        }
+    }
+
+    // КЛАССИФИКАЦИЯ РОЛИ образца: список справа у `~~`/`~~~` — ПЕРЕЧИСЛЕНИЕ ТРЕБОВАНИЙ к членам,
+    // а не значение. Ставится ДО обхода детей (единственная точка), поэтому ни этот проход, ни
+    // последующие (типизация/проверки) не видят элементы образца как выражения.
+    if (self && self->kind() == ParserToken::Kind::CompareOp) {
+        if (Binary* b = self->as<Binary>(); b != nullptr && (b->m_op == BinaryOp::TypeFields || b->m_op == BinaryOp::TypeFieldsStrict) && b->m_right &&
+                                            b->m_right->kind() == ParserToken::Kind::DictLiteral) {
+            b->m_right->as<DictLiteralNode>()->isRequirement = true;
+        }
+    }
+
+    // РОЛЬ образца в позиции НАБОРА/границы (`~~ ( n: Int32, )`): член-ЛИТЕРАЛ набора — требования к
+    // ПОЛЯМ, а не значения. Ставится ДО обхода детей (как для CompareOp выше), поэтому ни этот проход,
+    // ни последующие не видят элементы как выражения.
+    if (self && self->kind() == ParserToken::Kind::TypeSet) {
+        for (AstNodePtr& member : static_cast<Sequence&>(*self).m_body) {
+            if (member && member->kind() == ParserToken::Kind::ArgNode) {
+                ArgNode& arg = static_cast<ArgNode&>(*member);
+                if (arg.m_type && arg.m_type->kind() == ParserToken::Kind::DictLiteral) {
+                    arg.m_type->as<DictLiteralNode>()->isRequirement = true;
+                }
+            }
         }
     }
 
@@ -297,10 +353,16 @@ const NameResolutionPass::NodeHandlerTable& NameResolutionPass::semaActions() {
         t[kindIndex(K::VarDecl)] = &NameResolutionPass::doVarDecl;
         t[kindIndex(K::TypeDecl)] = &NameResolutionPass::doTypeDecl;
         t[kindIndex(K::ReturnStmt)] = &NameResolutionPass::doReturnStmt;
+        t[kindIndex(K::AwaitExpr)] = &NameResolutionPass::doCoroutineTransfer;
+        t[kindIndex(K::CoroutineYield)] = &NameResolutionPass::doCoroutineTransfer;
+        t[kindIndex(K::WhenAll)] = &NameResolutionPass::doWhen;
+        t[kindIndex(K::WhenAny)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::Ident)] = &NameResolutionPass::doIdentOrArg;
         t[kindIndex(K::ArgNode)] = &NameResolutionPass::doIdentOrArg;
         t[kindIndex(K::EmbedExpr)] = &NameResolutionPass::doEmbedExpr;
+        t[kindIndex(K::SystemName)] = &NameResolutionPass::doSystemName;
         t[kindIndex(K::AppendStmt)] = &NameResolutionPass::doAppendStmt;
+        t[kindIndex(K::CallExpr)] = &NameResolutionPass::doCall;
         return t;
     }();
     return kTable;
@@ -335,6 +397,13 @@ void NameResolutionPass::doWith(AstNodePtr& self, bool) {
 }
 
 void NameResolutionPass::doFuncDecl(AstNodePtr& self, bool) {
+    const std::string_view name = requiredText(*self);
+    const bool typeMemberDecl = m_actx.namespaces().insideTypeBody() && m_actx.namespaces().currentFunc() == nullptr;
+    if (!typeMemberDecl && !name.empty() && name.front() == '.') {
+        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+        return;
+    }
     analyzeFuncDeclNode(self);
 }
 
@@ -355,6 +424,11 @@ void NameResolutionPass::doDestructure(AstNodePtr& self, bool) {
 }
 
 void NameResolutionPass::doDict(AstNodePtr& self, bool) {
+    // ОБРАЗЕЦ (`~~`/`~~~`): тело перечисляет ТРЕБОВАНИЯ к членам, а не значения — значения
+    // элементов НЕ анализируются (имя поля и тип читает построитель требования).
+    if (self && self->as<DictLiteralNode>()->isRequirement) {
+        return;
+    }
     // Литерал словаря: анализируем значения элементов (имена-метки не резолвим).
     m_typer.analyzeDictLiteral(*self->as<Sequence>());
 }
@@ -362,6 +436,21 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
 void NameResolutionPass::doArray(AstNodePtr& self, bool) {
     // Литерал массива `[1,2,3,]` / `[1,2,3,]:Int32`: анализ элементов + вывод элемента.
     m_typer.analyzeArrayInit(*self->as<DictLiteralNode>());
+}
+
+void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
+    // Встроенный рефлектор `__name__(...)`: контракт — reflect_expander.hpp.
+    if (!consumed && self) {
+        const ReflectExpandResult result = expandReflectCall(m_actx, *this, self);
+        if (result == ReflectExpandResult::kReplaced) {
+            analyzeNode(self); // замена типизируется штатным конвейером
+            return;
+        }
+        if (result == ReflectExpandResult::kFailed) {
+            return; // ErrorExpr уже содержит причину
+        }
+    }
+    finishTraverse(self);
 }
 
 void NameResolutionPass::doRange(AstNodePtr& self, bool) {
@@ -390,7 +479,17 @@ void NameResolutionPass::doTrustElem(AstNodePtr& self, bool) {
 
 void NameResolutionPass::doAccess(AstNodePtr& self, bool) {
     // Доступ к элементу словаря: объект анализируется, поле-имя не резолвится.
-    m_access.analyzeAccess(*self->as<Binary>());
+    auto& access = *self->as<Binary>();
+    if (self->kind() == ParserToken::Kind::MemberAccess && !access.m_left) {
+        // Dot-сигил без объекта: имя защищено от макроса (лексический слой), но доступа к
+        // несуществующему «текущему объекту» язык не имеет. Явная ошибка вместо тихого
+        // `{}.at("name")` в кодогене.
+        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
+                            "field selector '.{}' requires an object ('obj.{}')", requiredText(*access.m_right), requiredText(*access.m_right));
+        m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        return;
+    }
+    m_access.analyzeAccess(access);
 }
 
 void NameResolutionPass::doAssign(AstNodePtr& self, bool consumed) {
@@ -412,30 +511,31 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
     enterScope(*self);
     if (self->kind() == ParserToken::Kind::IfStmt) {
         auto& n = static_cast<IfStmt&>(*self);
+        // Init-объявления — ДО условия; вложенный else-if — отдельный IfStmt в m_else,
+        // его doBranch откроет собственный вложенный скоуп (видимость как в C++).
+        for (auto& init : n.m_init) {
+            analyzeNode(init);
+        }
         if (n.m_cond) {
             analyzeNode(n.m_cond);
         }
         if (n.m_body) {
             analyzeNode(n.m_body);
         }
-        for (auto& eif : n.m_elseifs) {
-            if (eif.first) {
-                analyzeNode(eif.first);
-            }
-            if (eif.second) {
-                analyzeNode(eif.second);
-            }
-        }
         if (n.m_else) {
             analyzeNode(n.m_else);
         }
     } else { // MatchingStmt
         auto& m = static_cast<MatchStmt&>(*self);
+        for (auto& init : m.m_init) {
+            analyzeNode(init);
+        }
         if (m.m_value) {
             analyzeNode(m.m_value);
         }
         for (auto& c : m.m_cases) {
-            for (auto& p : c.patterns) {
+            for (auto& pattern : c.patterns) {
+                AstNodePtr& p = pattern.node;
                 if (!p) {
                     continue;
                 }
@@ -473,6 +573,14 @@ void NameResolutionPass::finishTraverse(AstNodePtr& self) {
 }
 
 void NameResolutionPass::doVarDecl(AstNodePtr& self, bool consumed) {
+    const std::string_view name = requiredText(*self);
+    const bool typeMemberDecl = m_actx.namespaces().insideTypeBody() && m_actx.namespaces().currentFunc() == nullptr;
+    if (!typeMemberDecl && !name.empty() && name.front() == '.') {
+        // `.x := ...` вне тела класса: dot-сигил обозначает поле/метку, а не имя переменной.
+        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
+                            "field selector '{}' requires an object ('obj{}'); implicit-this access is not supported", name, name);
+        return;
+    }
     if (!consumed) {
         handleVarDecl(self);
     }
@@ -489,6 +597,20 @@ void NameResolutionPass::doTypeDecl(AstNodePtr& self, bool consumed) {
 void NameResolutionPass::doReturnStmt(AstNodePtr& self, bool consumed) {
     if (!consumed) {
         handleReturnStmt(self);
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doCoroutineTransfer(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        handleCoroutineTransfer(self);
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doWhen(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        handleWhen(self);
     }
     finishTraverse(self);
 }
@@ -518,12 +640,21 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
 }
 
 void NameResolutionPass::reportResultCaptureError(const AstNodePtr& self) {
-    m_actx.ctx().diag().report(Severity::Error, self->range(), "pseudo-variable '$^' (result of the last operation) is not implemented yet");
+    m_actx.ctx().diag().report(Severity::Error, self->range(),
+                               "pseudo-variable '$^' (result of the last operation) cannot be bound here: it must be used in a statement that "
+                               "directly follows a value-producing statement in the same block");
 }
 
 void NameResolutionPass::doEmbedExpr(AstNodePtr& self, bool consumed) {
     if (!consumed) {
         handleEmbedExpr(self);
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doSystemName(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(), "system name literal is not a value");
     }
     finishTraverse(self);
 }
@@ -548,18 +679,83 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
     // узел самодостаточен, транспилятору не нужен текущий контекст функции).
     auto& js = *self->as<JumpStmt>();
     js.m_funcDecl = m_actx.namespaces().currentFunc();
-    // Именованное положительное прерывание `name ++ value ++` = return по имени функции:
+    // Форма co_return vs протокол frame-типы: значение требует return_value, пустая — return_void
+    // (у генератора — только пустая форма, у frame над Void — только пустая). Проверка ДО кодогена.
+    if (js.m_funcDecl != nullptr && js.m_funcDecl->has_attr(m_actx.ctx().attrs(), attr::Coroutine)) {
+        const TypeId frame = coroutineFrameTypeOf(*js.m_funcDecl);
+        if (frame != INVALID_TYPE_ID) {
+            const TypeSystem& reg = m_actx.registry();
+            const bool yieldable = reg.isYieldableFrameType(frame);
+            const TypeId voidType = reg.read().getType(type::Void);
+            const TypeId element = reg.frameResultTypeOf(frame); // frame-тип всегда даёт тип результата
+            if (js.m_value != nullptr) {
+                if (yieldable) {
+                    m_actx.ctx().diag().report(Severity::Error, js.range(),
+                                               "coroutine frame type '{}' produces values with '|^| v |^|': return with a value is not its protocol",
+                                               m_actx.ctx().readTypes().printer().typeNameOf(frame));
+                } else if (element == voidType) {
+                    m_actx.ctx().diag().report(Severity::Error, js.range(),
+                                               "coroutine frame type '{}' is over Void: return with a value has no form (use 'return;')",
+                                               m_actx.ctx().readTypes().printer().typeNameOf(frame));
+                }
+            } else if (!yieldable && element != voidType) {
+                // Пустая форма требует `return_void` — он есть только у Void-специализации.
+                m_actx.ctx().diag().report(Severity::Error, js.range(),
+                                           "coroutine frame type '{}' requires a return value: use return with a value (or a frame over Void)",
+                                           m_actx.ctx().readTypes().printer().typeNameOf(frame));
+            }
+        }
+    }
+    // Именованное положительный исход `name ++ value ++` = return по имени функции:
     // метка обязана быть текущей функцией либо глобальной `::` (exit/проброс). Иначе ошибка.
-    // Неименованное `++ value ++` - «положительное прерывание» (throw IntPlus), валидно всегда.
+    // Неименованное `++ value ++` - «положительный исход» (throw OutcomePlus), валидно всегда.
     if (js.m_label) {
         const std::string labelText = std::string(requiredText(*js.m_label));
         if (labelText != "::") {
-            const std::string fn = interruptFuncName(js.m_funcDecl);
-            if (fn.empty() || interruptLabelName(labelText) != fn) {
-                m_actx.ctx().diag().report(Severity::Error, js.m_label->range(), "named interrupt '{}' is not a return label of the current function '{}'",
+            const std::string fn = outcomeFuncName(js.m_funcDecl);
+            if (fn.empty() || outcomeLabelName(labelText) != fn) {
+                m_actx.ctx().diag().report(Severity::Error, js.m_label->range(), "named outcome '{}' is not a return label of the current function '{}'",
                                            labelText, fn);
             }
         }
+    }
+}
+
+void NameResolutionPass::handleCoroutineTransfer(AstNodePtr& self) {
+    // Маркер корутины в TrustLang — атрибут @[coroutine] функции, а НЕ наличие `co_*`-операции
+    // (обратно C++). await/yield вне такой функции — ошибка.
+    const FuncDecl* fn = m_actx.namespaces().currentFunc();
+    const bool coroutine = fn != nullptr && fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine);
+    const bool isYield = self->kind() == ParserToken::Kind::CoroutineYield;
+    const char* what = isYield ? "yield" : "await";
+    if (!coroutine) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine {} is only valid inside a function marked @[coroutine]", what);
+    } else if (isYield) {
+        // `co_yield` требует `yield_value` у promise frame-типы (capability `yieldable`).
+        const TypeId frame = coroutineFrameTypeOf(*fn);
+        if (frame != INVALID_TYPE_ID && !m_actx.registry().isYieldableFrameType(frame)) {
+            m_actx.ctx().diag().report(Severity::Error, self->range(),
+                                       "coroutine frame type '{}' has no yield protocol: '|^| v |^|' requires a frame type marked @[coroutine(yieldable)]",
+                                       m_actx.ctx().readTypes().printer().typeNameOf(frame));
+        }
+    }
+    const bool hasValue = isYield ? (self->as<JumpStmt>()->m_value != nullptr) : (self->as<AwaitExpr>()->m_value != nullptr);
+    if (!hasValue) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine {} requires an operand", what);
+    }
+}
+
+void NameResolutionPass::handleWhen(AstNodePtr& self) {
+    // Комбинатор ожидания — оператор корутинной функции; типы операндов проверяются пост-порядково.
+    const auto& when = *self->as<Sequence>();
+    const char* what = self->kind() == ParserToken::Kind::WhenAll ? "when_all" : "when_any";
+    const FuncDecl* fn = m_actx.namespaces().currentFunc();
+    const bool coroutine = fn != nullptr && fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine);
+    if (!coroutine) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine combinator '{}' is only valid inside a function marked @[coroutine]", what);
+    }
+    if (when.m_body.empty()) {
+        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine combinator '{}' requires at least one operand", what);
     }
 }
 
@@ -738,7 +934,7 @@ void NameResolutionPass::normalizeResolvedRef(AstNodeBase* node, const Symbol& s
     if (text == nullptr || text->text() == sym.name) {
         return;
     }
-    text->set_text_interned(sym.name);
+    text->setTextInterned(sym.name);
     if (auto* ident = node->as<IdentName>(); ident != nullptr) {
         ident->moduleRef = sym.decl->module;
     }
@@ -753,7 +949,7 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
             if (node && node->kind() == ParserToken::Kind::Ident) {
                 HasText* text = node->as_text();
                 EXPECT(text && "Ident node must carry text");
-                text->set_text_interned(sigil_name);
+                text->setTextInterned(sigil_name);
             }
             return s;
         }
@@ -785,7 +981,7 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
                 HasText* text = node->as_text();
                 EXPECT(text != nullptr && "Ident node must carry text");
                 if (text != nullptr) {
-                    text->set_text_interned(resolved.qualifiedText);
+                    text->setTextInterned(resolved.qualifiedText);
                 }
             }
             return resolved.symbol;

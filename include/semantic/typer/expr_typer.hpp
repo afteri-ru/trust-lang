@@ -31,17 +31,18 @@ class ExprTyper : public TyperBase {
     void analyzeDictLiteral(Sequence& dict_node);
     void analyzeArrayInit(DictLiteralNode& node);
     void analyzeTensorInit(DictLiteralNode& node, TypeId target);
-    TypeId arrayElementJoin(const std::vector<TypeId>& elementTypes) const;
+    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const;
     void analyzeRangeExpr(RangeExpr& range_node);
     int64_t dictSizeOf(const AstNodeBase* obj) const;
     QualType dictElementType(const AstNodeBase* valueNode) const;
     std::vector<QualType> dictElementTypes(const AstNodeBase* src) const;
     TypeId naturalRuntimeType(TypeId nominal) const;
-    TypeId joinElementTypes(const std::vector<TypeId>& naturalized) const;
     TypeId dictFieldTypeOf(const Binary& access) const;
     void typeExpr(AstNodeBase* node);
     /// Базовые листовые обработчики (Filling, литералы) — остаются в фасаде.
     void typeFillingNode(Sequence& f);
+    /// `co_await v`: ожидаемость операнда и тип результата (`awaitedTypeOf`).
+    void typeAwaitNode(AwaitExpr& node);
     void typeLiteralNode(Literal& lit);
     /// Типизация вызова метода (делегируется MethodCallTyper; вызывается AccessResolver).
     void typeMethodCall(Binary& n);

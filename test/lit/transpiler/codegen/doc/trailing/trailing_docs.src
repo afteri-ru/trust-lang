@@ -1,0 +1,43 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Хвостовой документирующий комментарий (`##<`): «сохранять позицию» — док печатается ПОСЛЕ
+# документируемого объявления/оператора (на его строке), а не переносится перед ним.
+# Ведущий (`##`) остаётся перед объявлением; смешанный случай не склеивается в один ведущий блок.
+
+f():Void := { f |+ 1 +|; };
+# CHECK: void f() {
+
+x := 1; ##< doc of x
+y := 2;
+# CHECK: int8_t x = 1; ///< doc of x
+# CHECK-NEXT: int8_t y = 2;
+
+## lead doc
+z := 3; ##< trail doc
+# CHECK: /// lead doc
+# CHECK-NEXT: int8_t z = 3; ///< trail doc
+
+g():Void := {
+    v := 1; ##< mid doc in block
+    ## leading doc of w
+    w := 2;
+    f(); ##< doc after call
+};
+# CHECK: void g() {
+# CHECK-NEXT:     int8_t v = 1; ///< mid doc in block
+# CHECK-NEXT:     /// leading doc of w
+# CHECK-NEXT:     int8_t w = 2;
+# CHECK-NEXT:     f();
+# CHECK-NEXT:     ///< doc after call
+# CHECK-NEXT: }
+
+k := 4; ##< hash trailing doc
+# CHECK: int8_t k = 4; ///< hash trailing doc
+
+# Хвостовой док в конце блока не теряется и не ломает разбор следующего объявления.
+h():Void := {
+    hv := 5; ##< tail doc in block
+};
+# CHECK: void h() {
+# CHECK-NEXT:     int8_t hv = 5; ///< tail doc in block
+# CHECK-NEXT: }

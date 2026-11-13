@@ -7,6 +7,7 @@
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/core/pass.hpp"
+#include "semantic/typer/template_param.hpp"
 #include "types/call.hpp"
 
 #include <algorithm>
@@ -86,11 +87,26 @@ inline OverloadResolution resolveCallOverloadWithTemplates(AnalysisContext& actx
     if (r.failure == OverloadResolution::Failure::Conflict) {
         actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for {}: conflicting deductions", what);
     } else if (r.failure == OverloadResolution::Failure::Unbound) {
-        const std::string param = r.unboundParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.unboundParam)) : std::string{};
-        if (!param.empty()) {
+        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
+        if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
+            actx.ctx().diag().report(Severity::Error, range,
+                                     "cannot deduce the parameter type from the type set bound of {} (the argument's type is not fixed)", what);
+        } else if (!param.empty()) {
             actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for {} from the call arguments", param, what);
         } else {
             actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for {} from the call arguments", what);
+        }
+    } else if (r.failure == OverloadResolution::Failure::BoundViolation) {
+        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
+        if (!r.failureDetail.empty()) {
+            // Причина сгенерирована предикатом границы (какого члена/типа не хватает) — печатаем её.
+            actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of {}: {}", what, r.failureDetail);
+        } else if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
+            actx.ctx().diag().report(Severity::Error, range, "argument type is not a member of the parameter's type set bound in the call to {}", what);
+        } else if (!param.empty()) {
+            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy the bound of parameter '{}' in the call to {}", param, what);
+        } else {
+            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy a template parameter bound in the call to {}", what);
         }
     } else if (r.failure == OverloadResolution::Failure::ReturnPack) {
         actx.ctx().diag().report(Severity::Error, range, "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position",

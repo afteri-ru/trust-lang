@@ -20,7 +20,7 @@ ns:: {
     ref := @:: st;
 };
 # CHECK: namespace ns {
-# CHECK-NEXT:     void foo{{_[A-Za-z0-9_]+}}() {
+# CHECK-NEXT:     void foo() {
 # CHECK-NEXT:         trust::StrChar x = "::ns::";
 # CHECK-NEXT:         trust::StrChar fn = "foo";
 # CHECK-NEXT:         trust::StrChar sig = "ns::foo():Void";

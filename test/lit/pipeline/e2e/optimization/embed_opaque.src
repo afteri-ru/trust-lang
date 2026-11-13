@@ -1,0 +1,21 @@
+# RUN: %trust -q -Wembed=ignore --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
+# RUN: %trust -q -Wembed=ignore --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt
+# RUN: %trust -q -Wembed=ignore --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt
+# RUN: diff %t.opt %t.noopt
+
+# C++-вставка в теле: имена внутри неё стадия не наблюдает, поэтому параметр остаётся `trust::Any`.
+# `sizeof($x)`: при ошибочной де-эрэйз до `int8_t` размер меняется — A/B cross-check ловит это.
+\std();
+
+f(x):Int32 := {
+    {% return (int)sizeof(x); %}
+};
+
+@main():Int32 := {
+    @print("{}\n", f(:Int8(1)));
+    @return 0;
+};
+
+# GEN: int32_t f(trust::Any x)
+# GEN-NOT: int32_t f(int8_t x

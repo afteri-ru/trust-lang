@@ -13,6 +13,27 @@
 
 namespace trust {
 
+namespace {
+
+/// Единственный формат ICE «ключ карты уже занят» для ОБЕИХ сторон карты (forward/backward):
+/// `addRangeMapping` и `mapStop` вызывают его, а не печатают аргументы заново.
+template <typename Map>
+void expectUnmapped(std::string_view call, std::string_view side, const Map& map, uint32_t key, MapperRange trustRange, MapperRange outRange) {
+    const auto it = map.find(key);
+    if (it == map.end()) {
+        return;
+    }
+    FAULT("{}: {} already mapped: "
+          "key={:#x} new=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}] "
+          "existing=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}]",
+          call, side, key, trustRange.begin.fileIdx().as_index(), trustRange.begin.offset(), trustRange.end.fileIdx().as_index(), trustRange.end.offset(),
+          outRange.begin.fileIdx().as_index(), outRange.begin.offset(), outRange.end.fileIdx().as_index(), outRange.end.offset(),
+          it->second.from.begin.fileIdx().as_index(), it->second.from.begin.offset(), it->second.from.end.fileIdx().as_index(), it->second.from.end.offset(),
+          it->second.to.begin.fileIdx().as_index(), it->second.to.begin.offset(), it->second.to.end.fileIdx().as_index(), it->second.to.end.offset());
+}
+
+} // namespace
+
 MapperRange SourceMapWriter::makeRange(MapperLocation begin, MapperLocation end) const {
     if (begin.isInvalid() || end.isInvalid()) {
         FAULT("Location is invalid (packed == 0)");
@@ -30,7 +51,7 @@ bool SourceMapWriter::isValid(MapperLocation loc) const {
     if (loc.isInvalid()) {
         return false;
     }
-    return loc.offset() <= get_file(loc.fileIdx()).size();
+    return loc.offset() <= fileEntryOf(loc.fileIdx()).size();
 }
 
 bool SourceMapWriter::isValid(MapperRange range) const {
@@ -60,28 +81,8 @@ bool SourceMapWriter::addRangeMapping(MapperRange trustRange, MapperRange outRan
     uint32_t trustKey = trustRange.begin.packed;
     uint32_t outKey = outRange.begin.packed;
 
-    auto trustIt = m_forward.find(trustKey);
-    if (trustIt != m_forward.end()) {
-        FAULT("addRangeMapping: trustKey already mapped: "
-              "key={:#x} new=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}] "
-              "existing=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}]",
-              trustKey, trustRange.begin.fileIdx().as_index(), trustRange.begin.offset(), trustRange.end.fileIdx().as_index(), trustRange.end.offset(),
-              outRange.begin.fileIdx().as_index(), outRange.begin.offset(), outRange.end.fileIdx().as_index(), outRange.end.offset(),
-              trustIt->second.from.begin.fileIdx().as_index(), trustIt->second.from.begin.offset(), trustIt->second.from.end.fileIdx().as_index(),
-              trustIt->second.from.end.offset(), trustIt->second.to.begin.fileIdx().as_index(), trustIt->second.to.begin.offset(),
-              trustIt->second.to.end.fileIdx().as_index(), trustIt->second.to.end.offset());
-    }
-    auto cppIt = m_backward.find(outKey);
-    if (cppIt != m_backward.end()) {
-        FAULT("addRangeMapping: outKey already mapped: "
-              "key={:#x} new=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}] "
-              "existing=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}]",
-              outKey, trustRange.begin.fileIdx().as_index(), trustRange.begin.offset(), trustRange.end.fileIdx().as_index(), trustRange.end.offset(),
-              outRange.begin.fileIdx().as_index(), outRange.begin.offset(), outRange.end.fileIdx().as_index(), outRange.end.offset(),
-              cppIt->second.from.begin.fileIdx().as_index(), cppIt->second.from.begin.offset(), cppIt->second.from.end.fileIdx().as_index(),
-              cppIt->second.from.end.offset(), cppIt->second.to.begin.fileIdx().as_index(), cppIt->second.to.begin.offset(),
-              cppIt->second.to.end.fileIdx().as_index(), cppIt->second.to.end.offset());
-    }
+    expectUnmapped("addRangeMapping", "trustKey", m_forward, trustKey, trustRange, outRange);
+    expectUnmapped("addRangeMapping", "outKey", m_backward, outKey, trustRange, outRange);
 
     m_forward[trustKey] = RangeMap{trustRange, outRange};
     m_backward[outKey] = RangeMap{outRange, trustRange};
@@ -165,7 +166,7 @@ MapperRange SourceMapWriter::mapStart(MapperRange from, MapperFile to, bool reco
         return from; // подавлено: не пушим и не маппим
     }
 
-    Location outputBegin = makeLoc(to, get_file(to).size() + 1);
+    Location outputBegin = makeLoc(to, fileEntryOf(to).size() + 1);
 
     m_mapStack.push_back({from, outputBegin, recordRange});
     return from;
@@ -195,7 +196,7 @@ MapperRange SourceMapWriter::mapStop(MapperRange from) {
     }
 
     MapperFile to = entry.outputBegin.fileIdx();
-    uint32_t currentOffset = get_file(to).size() + 1;
+    uint32_t currentOffset = fileEntryOf(to).size() + 1;
     Location outputEnd = makeLoc(to, currentOffset);
 
     MapperRange outRange{entry.outputBegin, outputEnd};
@@ -208,28 +209,8 @@ MapperRange SourceMapWriter::mapStop(MapperRange from) {
     uint32_t trustKey = entry.inputRange.begin.packed;
     uint32_t outKey = outRange.begin.packed;
 
-    auto trustIt = m_forward.find(trustKey);
-    if (trustIt != m_forward.end()) {
-        FAULT("mapStop: trustKey already mapped: "
-              "key={:#x} new=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}] "
-              "existing=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}]",
-              trustKey, entry.inputRange.begin.fileIdx().as_index(), entry.inputRange.begin.offset(), entry.inputRange.end.fileIdx().as_index(),
-              entry.inputRange.end.offset(), outRange.begin.fileIdx().as_index(), outRange.begin.offset(), outRange.end.fileIdx().as_index(),
-              outRange.end.offset(), trustIt->second.from.begin.fileIdx().as_index(), trustIt->second.from.begin.offset(),
-              trustIt->second.from.end.fileIdx().as_index(), trustIt->second.from.end.offset(), trustIt->second.to.begin.fileIdx().as_index(),
-              trustIt->second.to.begin.offset(), trustIt->second.to.end.fileIdx().as_index(), trustIt->second.to.end.offset());
-    }
-    auto cppIt = m_backward.find(outKey);
-    if (cppIt != m_backward.end()) {
-        FAULT("mapStop: outKey already mapped: "
-              "key={:#x} new=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}] "
-              "existing=[f{}:{}-f{}:{}] -> [f{}:{}-f{}:{}]",
-              outKey, entry.inputRange.begin.fileIdx().as_index(), entry.inputRange.begin.offset(), entry.inputRange.end.fileIdx().as_index(),
-              entry.inputRange.end.offset(), outRange.begin.fileIdx().as_index(), outRange.begin.offset(), outRange.end.fileIdx().as_index(),
-              outRange.end.offset(), cppIt->second.from.begin.fileIdx().as_index(), cppIt->second.from.begin.offset(),
-              cppIt->second.from.end.fileIdx().as_index(), cppIt->second.from.end.offset(), cppIt->second.to.begin.fileIdx().as_index(),
-              cppIt->second.to.begin.offset(), cppIt->second.to.end.fileIdx().as_index(), cppIt->second.to.end.offset());
-    }
+    expectUnmapped("mapStop", "trustKey", m_forward, trustKey, entry.inputRange, outRange);
+    expectUnmapped("mapStop", "outKey", m_backward, outKey, entry.inputRange, outRange);
 
     m_forward[trustKey] = RangeMap{entry.inputRange, outRange};
     m_backward[outKey] = RangeMap{outRange, entry.inputRange};

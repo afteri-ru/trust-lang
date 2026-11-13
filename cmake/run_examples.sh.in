@@ -38,6 +38,12 @@ run_one() {
     if [[ -z "$args" ]]; then
         timeout "$TIMEOUT_SEC" "$TRUST_BIN" -q --run "$src" >"$dir/stdout.log" 2>&1
         rc=$?
+        if (( rc == 0 )); then
+            # Повторный --run идёт по кеш-пути (без перекомпиляции): окружение запуска
+            # (загрузчик toolchain-плагинов) обязано работать и там.
+            timeout "$TIMEOUT_SEC" "$TRUST_BIN" -q --run "$src" >>"$dir/stdout.log" 2>&1
+            rc=$?
+        fi
     else
         timeout "$TIMEOUT_SEC" "$TRUST_BIN" -q "$src" -o "$dir/$stem" >"$dir/build.log" 2>&1
         rc=$?

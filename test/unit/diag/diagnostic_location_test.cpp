@@ -12,9 +12,9 @@ namespace {
 TEST(DiagnosticLocationTest, DecodesFileLineColumn) {
     Context ctx;
     std::string src = "aaaa\nbbbb\ncccc\n";
-    MapperFile f = ctx.source().add_source("t.trust", src);
+    MapperFile f = ctx.source().addSource("t.trust", src);
 
-    const MapperLocation b = ctx.source().loc_from_line(f, 2);
+    const MapperLocation b = ctx.source().locFromLine(f, 2);
     const MapperRange range{b, b.inc(2)}; // строка 2, колонки 1..3 (1-based)
 
     const DiagnosticLocation dl = decodeRange(range, &ctx);
@@ -29,8 +29,8 @@ TEST(DiagnosticLocationTest, DecodesFileLineColumn) {
 TEST(DiagnosticLocationTest, PointClampsEndToBegin) {
     Context ctx;
     std::string src = "aaaa\n";
-    MapperFile f = ctx.source().add_source("t.trust", src);
-    const MapperLocation b = ctx.source().loc_from_line(f, 1);
+    MapperFile f = ctx.source().addSource("t.trust", src);
+    const MapperLocation b = ctx.source().locFromLine(f, 1);
     const DiagnosticLocation dl = decodeRange(MapperRange::point(b), &ctx);
     EXPECT_TRUE(dl.valid());
     EXPECT_EQ(dl.end.line, dl.begin.line);
@@ -39,9 +39,9 @@ TEST(DiagnosticLocationTest, PointClampsEndToBegin) {
 
 TEST(DiagnosticLocationTest, CrossFileClampsEnd) {
     Context ctx;
-    MapperFile f1 = ctx.source().add_source("a.trust", "aaaa\n");
-    MapperFile f2 = ctx.source().add_source("b.trust", "bbbb\n");
-    const MapperRange cross{ctx.source().loc_from_line(f1, 1), ctx.source().loc_from_line(f2, 1)};
+    MapperFile f1 = ctx.source().addSource("a.trust", "aaaa\n");
+    MapperFile f2 = ctx.source().addSource("b.trust", "bbbb\n");
+    const MapperRange cross{ctx.source().locFromLine(f1, 1), ctx.source().locFromLine(f2, 1)};
     const DiagnosticLocation dl = decodeRange(cross, &ctx);
     EXPECT_TRUE(dl.valid());
     EXPECT_EQ(dl.end.line, dl.begin.line);
@@ -57,17 +57,17 @@ TEST(DiagnosticLocationTest, InvalidRangeIsNotValid) {
 
 TEST(DiagnosticLocationTest, MissingProviderIsNotValid) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\n");
-    const MapperRange r{ctx.source().loc_from_line(f, 1), ctx.source().loc_from_line(f, 1)};
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
+    const MapperRange r{ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)};
     const DiagnosticLocation dl = decodeRange(r, nullptr);
     EXPECT_FALSE(dl.valid());
 }
 
 TEST(DiagnosticLocationTest, DiagnosticConvenienceUsesEntryRange) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\n");
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
     DiagnosticEntry entry;
-    entry.range = {ctx.source().loc_from_line(f, 1), ctx.source().loc_from_line(f, 1)};
+    entry.range = {ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)};
     entry.message = "m";
     const DiagnosticLocation dl = diagnosticLocation(entry, &ctx);
     EXPECT_TRUE(dl.valid());
@@ -75,7 +75,7 @@ TEST(DiagnosticLocationTest, DiagnosticConvenienceUsesEntryRange) {
 
 TEST(DiagnosticLocationTest, ZeroOffsetBeginIsNotResolvable) {
     Context ctx;
-    MapperFile f = ctx.source().add_source("t.trust", "aaaa\n");
+    MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
     const MapperRange r{MapperLocation::makeLoc(f, 0), MapperLocation::makeLoc(f, 0)};
     const DiagnosticLocation dl = decodeRange(r, &ctx);
     EXPECT_FALSE(dl.valid());

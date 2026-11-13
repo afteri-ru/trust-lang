@@ -50,14 +50,15 @@ struct CallableParamInfo {
 struct CallableSignature {
     TypeId signature{INVALID_TYPE_ID}; ///< интернированный FunctionTypeData (identity)
     CallableParamInfo params;          ///< имена/defaults (не входят в TypeKey)
-    /// Идентичность объявления метода — КЛЮЧ целевого C++-суффикса в контракте `target`
-    /// (`DeclCppFacts::cppSuffixOf`), а не сам факт (R1): второй копии суффикса в `types` нет.
-    /// Языковая идентичность (не целевой факт). Пусто — у синтетического/builtin-метода нет
-    /// объявления, целевой суффикс не назначается.
+    /// Идентичность объявления метода — ЯЗЫКОВЫЙ ключ (R1): второй копии сигнатуры в `types` нет.
+    /// Пусто — у синтетического/builtin-метода нет объявления.
     DeclId decl{};
     /// C++-доступ МЕТОДА тела класса (Public по умолчанию; у свободных функций/встроенных
     /// методов всегда Public). Ставит семантика из `AstNodeBase::visibility`; читает проверка доступа.
     Visibility access{Visibility::Public};
+    /// Метод объявлен `@[virtual]` (или `@[override]`, который сохраняет виртуальность). Факт
+    /// хранится на сигнатуре-перегрузке: проверка `@[override]` ищет ВИРТУАЛЬНЫЙ метод базы.
+    bool isVirtual = false;
 };
 
 } // namespace trust

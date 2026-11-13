@@ -28,7 +28,7 @@
   (`MapperScope`) на каждый statement.
 - **backward** (`m_backward`, cpp→trust): зеркалируется автоматически.
 
-`findRangeMap(loc)` выбирает нужную карту по типу файла: input → `m_forward`, output → `m_backward`.
+`mappingAt(loc)` выбирает нужную карту по типу файла: input → `m_forward`, output → `m_backward`.
 Используется для hover / definition, когда NameMap нет.
 
 ### 1.2 Name-маппинг `NameMap { rangeMap, fromName, toName }`
@@ -42,7 +42,7 @@
 - Для макроса отдельной name-записи нет: `outNameOf` при отсутствии записи синтезирует `NameMap`
   с `macroDefRange` (проекция пары `m_macroForward`); имя раскрытия — слово текстового буфера.
 
-> **Инвариант (оффсет):** cpp-оффсет имени нельзя считать от начала вывода. `output_prepend`
+> **Инвариант (оффсет):** cpp-оффсет имени нельзя считать от начала вывода. `outputPrepend`
 > (инклуды) сдвигает `mapStackTop().outputBegin`. Оффсет считается только от
 > `outputBegin.offset() + длина префикса` сгенерированной строки. (см. memory компонента `transpiler`).
 
@@ -162,7 +162,7 @@ buildHoverContents(reader, isCppRequest, cursorLoc, hoverText, hoverLang, trustF
         `[Macro: <word>](<каталог cppt>/stdlib/dsl.src#fragment)` по `macroDefRange`. Диапазон
         выделяет **весь макрос целиком** (имя + тело).
      b. **Ссылка «→ C++»** на раскрытый код в `.cppt` — вторая, через
-        `reader.findRangeMap(cursorLoc)` → `to` (если это output). **Переход по клику на текст идёт
+        `reader.mappingAt(cursorLoc)` → `to` (если это output). **Переход по клику на текст идёт
         только в `.cppt`.** Идёт второй, чтобы большое тело макроса не скрывало ссылку на определение.
      c. Если имя не макрос и не нашлось statement-маппинга в output — ссылок на C++ не добавляется.
 
@@ -171,7 +171,7 @@ buildHoverContents(reader, isCppRequest, cursorLoc, hoverText, hoverLang, trustF
 1. `reader.trustNameOf(cursorLoc, word)`: найден NameMap → ссылка
    `[← Trust: <toName>](trustFilePath#fragment)` на `NameMap.rangeMap.from`;
 2. если NameMap нет (expression-операторы, embed и т.п.) — **fallback** на statement-маппинг
-   `findRangeMap(cursorLoc)` (backward cpp→trust), если `to` не является output:
+   `mappingAt(cursorLoc)` (backward cpp→trust), если `to` не является output:
    `[← Trust: <text>](trustFilePath#fragment)`.
 
 ### 4.3 Общие правила оформления
@@ -194,7 +194,7 @@ buildHoverContents(reader, isCppRequest, cursorLoc, hoverText, hoverLang, trustF
   `Location { uri, range }` и возвращает его целиком.
 - `textDocument/documentLink` — собирает по файлу все ссылки:
   - cpp→trust: statement-маппинги (backward) + NameMap(to ∈ cpp);
-  - trust→cpp: `trustFileMappings` + NameMap(from ∈ trust);
+  - trust→cpp: `mappingsFrom`/`forEachMapping(kForward)` + NameMap(from ∈ trust);
   - **для макросов и операторов цель одна — раскрытый код в `.cppt`** (клик ведёт только в `.cppt`).
     Определение макроса навигируемо из ховера (ссылка «Macro:»), а **не** из documentLink: координаты
     определения из `@stdlib/dsl` относятся к другому файлу и не применяются к `.src`.

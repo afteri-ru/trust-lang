@@ -142,15 +142,12 @@ inline std::string_view mapLogicalOp(std::string_view op) {
     if (op == "||") {
         return "or";
     }
-    if (op == "^^") {
-        return "xor";
-    }
     return {};
 }
 
 /// Сравнение «не равно».
 inline bool isNeqOp(std::string_view op) {
-    return op == "!=" || op == "~=" || op == "=/=" || op == "!~" || op == "!~~" || op == "!~~~" || op == "!==";
+    return op == "!=" || op == "!==";
 }
 /// Сравнение «равно».
 inline bool isEqOp(std::string_view op) {

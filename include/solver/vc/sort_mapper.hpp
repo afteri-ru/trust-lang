@@ -48,13 +48,10 @@ class SortMapper {
     /// пользовательские → uninterpreted, структурные массивы → (Array (BitVec 64) elem)).
     std::optional<SmtSort> sortOf(TypeId id) const;
 
-    /// Знаковый ли целочисленный тип (kIntegers → sign-extend; kUnsigned → zero-extend).
-    bool isSignedType(TypeId id) const;
-
-    /// Знак ЦЕЛОЧИСЛЕННОГО типа: true — знаковый (kIntegers), false — беззнаковый (kUnsigned),
-    /// nullopt — тип не целочисленный (Bool/Real/функциональный/пользовательский/INVALID).
-    /// Нужен там, где факт типа может оказаться не-целым (напр. имя функции в пост-условии):
-    /// такой тип не является источником знака, кандидат пропускается.
+    /// Знак ЦЕЛОЧИСЛЕННОГО типа — ЕДИНСТВЕННЫЙ аксессор факта: true — знаковый (kIntegers),
+    /// false — беззнаковый (kUnsigned), nullopt — ответа нет (не-целый тип или неизвестный `TypeId`).
+    /// Вызывающий принимает решение явно (`== true`); выдуманный `false` для неизвестного типа
+    /// запрещён (R9/AGENTS §5).
     std::optional<bool> integerSignOf(TypeId id) const;
 
   private:

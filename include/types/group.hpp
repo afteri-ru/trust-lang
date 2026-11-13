@@ -1,16 +1,15 @@
 #pragma once
 
 #include <cstdint>
-#include <string_view>
 
 #include "types/typekind.hpp"
 
 namespace trust {
 
-// `Group` объявлен в общем ABI-заголовке `runtime/trust/type_state.hpp` (рядом с TypeKind),
-// чтобы компилятор и рантайм использовали ОДНИ числовые коды. Здесь - только Category и
-// таблица принадлежности.
-enum class Category : uint8_t {
+// `Group` объявлен в общем заголовке контракта представления `runtime/trust/type_state.hpp`
+// (рядом с TypeKind),
+// чтобы компилятор и рантайм использовали ОДНИ числовые коды. Здесь — классификация групп.
+enum class ValueCategory : uint8_t {
     kVoid,
     kAny,
     kArithmetics,
@@ -33,22 +32,205 @@ enum class Category : uint8_t {
 
 using CategoryMask = uint32_t;
 
-// Каждый элемент - битовая маска категорий для данной группы.
-// Индекс = static_cast<uint8_t>(Group).
-extern const CategoryMask kGroupCategoryMask[256];
-
-constexpr bool belongsToCategory(Group g, Category c) noexcept {
-    return (kGroupCategoryMask[static_cast<uint8_t>(g)] & (1u << static_cast<uint8_t>(c))) != 0;
+/// Принадлежность группы категории значения — ЕДИНСТВЕННЫЙ источник (запись на `Group`).
+/// `switch` без `default`: новый `Group` обязан получить строку здесь (иначе `-Wswitch` -> `-Werror`).
+constexpr CategoryMask categoryMaskOf(Group g) noexcept {
+    switch (g) {
+    case Group::kAuto:
+    case Group::kTemplateParam:
+    case Group::kReftype:
+    case Group::kPackExpansion:
+    case Group::kTypeSets:
+    case Group::kRequirements:
+        return 0;
+    case Group::kVoid:
+        return 1u << static_cast<uint8_t>(ValueCategory::kVoid);
+    case Group::kAny:
+        return 1u << static_cast<uint8_t>(ValueCategory::kAny);
+    case Group::kLogical:
+    case Group::kIntegers:
+    case Group::kUnsigned:
+    case Group::kNumbers:
+    case Group::kBFloat:
+    case Group::kComplex:
+    case Group::kArbitraryPrecision:
+    case Group::kArithmetics:
+        return 1u << static_cast<uint8_t>(ValueCategory::kArithmetics);
+    case Group::kStrChar:
+    case Group::kStrWide:
+        return 1u << static_cast<uint8_t>(ValueCategory::kStrings);
+    case Group::kDicts:
+    case Group::kContainers:
+    case Group::kNativeTemplate:
+        return 1u << static_cast<uint8_t>(ValueCategory::kContainers);
+    case Group::kTensors:
+        return 1u << static_cast<uint8_t>(ValueCategory::kTensors);
+    case Group::kStructured:
+    case Group::kEnums:
+    case Group::kVariants:
+    case Group::kStructs:
+        return 1u << static_cast<uint8_t>(ValueCategory::kStructured);
+    case Group::kCallable:
+        return 1u << static_cast<uint8_t>(ValueCategory::kCallable);
+    case Group::kClasses:
+    case Group::kClassDefs:
+        return 1u << static_cast<uint8_t>(ValueCategory::kClasses);
+    case Group::kRanges:
+        return 1u << static_cast<uint8_t>(ValueCategory::kRanges);
+    case Group::kIterators:
+        return 1u << static_cast<uint8_t>(ValueCategory::kIterators);
+    case Group::kDateTime:
+        return 1u << static_cast<uint8_t>(ValueCategory::kDateTime);
+    case Group::kAsync:
+        return 1u << static_cast<uint8_t>(ValueCategory::kAsync);
+    case Group::kSync:
+    case Group::kAccessPolicy:
+        return 1u << static_cast<uint8_t>(ValueCategory::kSync);
+    case Group::kExceptions:
+        return 1u << static_cast<uint8_t>(ValueCategory::kExceptions);
+    case Group::kNative:
+    case Group::kNativeClass:
+    case Group::kDeleterPolicy:
+        return 1u << static_cast<uint8_t>(ValueCategory::kNative);
+    case Group::kEllipsis:
+        return 1u << static_cast<uint8_t>(ValueCategory::kEllipsis);
+    }
+    // Значение вне перечислителя: категории нет.
+    return 0;
 }
 
-constexpr CategoryMask categoryMask(Group g) noexcept {
-    return kGroupCategoryMask[static_cast<uint8_t>(g)];
+constexpr bool belongsToCategory(Group g, ValueCategory c) noexcept {
+    return (categoryMaskOf(g) & (1u << static_cast<uint8_t>(c))) != 0;
 }
 
-// Единый классификатор числовых групп (целые со знаком/без знака и числа с плавающей
-// точкой), используемый типизацией выражений и продвижением (promotion.hpp).
+/// Трейты группы — независимые оси классификации (разные вопросы; не сливаются в один предикат).
+enum class GroupTrait : uint8_t {
+    kNone = 0,
+    /// Не материализуется как значение: builtin-регистрация требует Data=0.
+    kAbstract = 1u << 0,
+    /// Provider-gate: реализации не требует.
+    kMarker = 1u << 1,
+    /// Участвует в проверках class-подобных типов (планировщик type-check).
+    kClassLike = 1u << 2,
+    /// C++-полиморфизм не виден в MethodTable: статический ответ «не подтип» может быть неверен.
+    kRuntimePolymorphic = 1u << 3,
+};
+
+using GroupTraits = uint8_t;
+
+/// Одна запись на `Group` (исчерпывающий `switch` без `default`).
+constexpr GroupTraits traitsOf(Group g) noexcept {
+    switch (g) {
+    case Group::kAuto:
+    case Group::kVoid:
+    case Group::kEllipsis:
+        return static_cast<GroupTraits>(GroupTrait::kMarker);
+    case Group::kLogical:
+    case Group::kIntegers:
+    case Group::kUnsigned:
+    case Group::kNumbers:
+    case Group::kBFloat:
+    case Group::kComplex:
+    case Group::kArbitraryPrecision:
+    case Group::kStrChar:
+    case Group::kStrWide:
+    case Group::kDicts:
+    case Group::kReftype:
+    case Group::kEnums:
+    case Group::kVariants:
+    case Group::kAccessPolicy:
+    case Group::kDeleterPolicy:
+    case Group::kPackExpansion:
+    case Group::kTypeSets:
+    case Group::kRequirements:
+        return static_cast<GroupTraits>(GroupTrait::kNone);
+    case Group::kTensors:
+    case Group::kContainers:
+    case Group::kRanges:
+    case Group::kAny:
+        return static_cast<GroupTraits>(GroupTrait::kAbstract);
+    case Group::kStructured:
+    case Group::kCallable:
+    case Group::kIterators:
+    case Group::kDateTime:
+    case Group::kArithmetics:
+    case Group::kTemplateParam:
+        return static_cast<GroupTraits>(GroupTrait::kAbstract) | static_cast<GroupTraits>(GroupTrait::kMarker);
+    case Group::kStructs:
+    case Group::kClassDefs:
+        return static_cast<GroupTraits>(GroupTrait::kClassLike);
+    case Group::kNativeTemplate:
+    case Group::kNativeClass:
+        return static_cast<GroupTraits>(GroupTrait::kClassLike) | static_cast<GroupTraits>(GroupTrait::kRuntimePolymorphic);
+    case Group::kExceptions:
+        return static_cast<GroupTraits>(GroupTrait::kAbstract) | static_cast<GroupTraits>(GroupTrait::kClassLike) |
+               static_cast<GroupTraits>(GroupTrait::kRuntimePolymorphic);
+    case Group::kClasses:
+    case Group::kAsync:
+    case Group::kSync:
+    case Group::kNative:
+        return static_cast<GroupTraits>(GroupTrait::kAbstract) | static_cast<GroupTraits>(GroupTrait::kMarker) |
+               static_cast<GroupTraits>(GroupTrait::kClassLike) | static_cast<GroupTraits>(GroupTrait::kRuntimePolymorphic);
+    }
+    return static_cast<GroupTraits>(GroupTrait::kNone);
+}
+
+constexpr bool hasGroupTrait(Group g, GroupTrait trait) noexcept {
+    return (traitsOf(g) & static_cast<GroupTraits>(trait)) != 0;
+}
+
+constexpr bool isAbstractGroup(Group g) noexcept {
+    return hasGroupTrait(g, GroupTrait::kAbstract);
+}
+
+constexpr bool isMarkerGroup(Group g) noexcept {
+    return hasGroupTrait(g, GroupTrait::kMarker);
+}
+
+constexpr bool isClassLikeGroup(Group g) noexcept {
+    return hasGroupTrait(g, GroupTrait::kClassLike);
+}
+
+constexpr bool isRuntimePolymorphicGroup(Group g) noexcept {
+    return hasGroupTrait(g, GroupTrait::kRuntimePolymorphic);
+}
+
+// Узкая классификация машинной арифметики (целые со знаком/без знака и float), используемая
+// продвижением (promotion.hpp). Это НЕ то же самое, что числовая категория: Bool/BFloat/Complex/
+// ArbitraryPrecision в неё не входят.
 constexpr bool isArithmeticGroup(Group g) noexcept {
     return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kNumbers;
+}
+
+// Числовая категория целиком (все `ValueCategory::kArithmetics`): машинная арифметика, Bool,
+// BFloat, Complex и произвольная точность. Единственный владелец — эта функция.
+[[nodiscard]] inline bool isNumericGroup(Group g) noexcept {
+    return belongsToCategory(g, ValueCategory::kArithmetics);
+}
+
+// Скалярные группы, сравнимые встроенными операторами: числовая категория и строки.
+[[nodiscard]] inline bool isComparableScalarGroup(Group g) noexcept {
+    return isNumericGroup(g) || belongsToCategory(g, ValueCategory::kStrings);
+}
+
+// C++-integral: машинные целые (со знаком/без знака) и Bool.
+[[nodiscard]] inline bool isIntegralGroup(Group g) noexcept {
+    return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kLogical;
+}
+
+// Машинная арифметика либо произвольная точность (Rational/BigInteger).
+[[nodiscard]] inline bool isArithmeticOrBigGroup(Group g) noexcept {
+    return isArithmeticGroup(g) || g == Group::kArbitraryPrecision;
+}
+
+// Машинная арифметика и Bool (скалярные элементы с числовым представлением).
+[[nodiscard]] inline bool isArithmeticOrLogicalGroup(Group g) noexcept {
+    return isArithmeticGroup(g) || g == Group::kLogical;
+}
+
+// Группы с плавающей точкой (float и bfloat16).
+[[nodiscard]] inline bool isFloatingGroup(Group g) noexcept {
+    return g == Group::kNumbers || g == Group::kBFloat;
 }
 
 } // namespace trust

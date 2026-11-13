@@ -67,6 +67,10 @@ class TypePrinter {
     /// Номинальное имя типа (Trust-форма). Отсутствие дескриптора — FAULT.
     [[nodiscard]] std::string typeNameOf(TypeId id) const;
 
+    /// Каноническое имя с namespace-путём (для runtime name-index). File-private остаётся
+    /// коротким: модуль-квалификацию добавляет владелец runtime-имени.
+    [[nodiscard]] std::string typeNameOfQualified(TypeId id) const;
+
   private:
     const TypeStore& m_store;
     const BuiltinRegistry& m_builtins;

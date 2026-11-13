@@ -6,6 +6,6 @@ choose(x: Int32): Int32 := { @return x + 1; };
 
 r : Int32 := choose(3:Int32);
 
-# CHECK: template <typename T> T choose_
-# CHECK: choose_{{.*}}Int32{{.*}}(3)
-# CHECK-NOT: choose_{{.*}}<int32_t>(3)
+# CHECK: template <typename T> T choose(T x)
+# CHECK: choose(static_cast<int32_t>(3))
+# CHECK-NOT: choose<int32_t>(3)

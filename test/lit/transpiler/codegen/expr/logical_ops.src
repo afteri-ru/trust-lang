@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Логические операторы: операнды Bool; `!`, `&&`, `||` (XOR для Bool — `a != b`).
+@main():Int32 := {
+    a : Bool := true;
+    b : Bool := false;
+    n : Bool := !a;
+    m : Bool := !!a;
+    x : Bool := a && b;
+    y : Bool := a || b;
+    return 0;
+};
+
+# CHECK: bool n = (!a);
+# CHECK: bool m = (!((!a)));
+# CHECK: bool x = (a && b);
+# CHECK: bool y = (a || b);

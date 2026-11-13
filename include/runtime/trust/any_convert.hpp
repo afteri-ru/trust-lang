@@ -1,17 +1,18 @@
-// trust/any_convert.hpp - типизированная конверсия из элемента словаря (TypedValue).
-// Public runtime header. Используется кодогенерацией для `:Type(d.field)` - когда операнд
-// каста является элементом словаря (TypedValue: QualType + значение). Категория и размерность
-// значения закодированы в identity QualType (TypeKind: Group|Data) и декодируются методами
-// TypedValue - автономно, без TypeSystem:
+// trust/any_convert.hpp - типизированная конверсия из значения `:Any` (носитель Any).
+// Public runtime header. Используется кодогенерацией для `:Type(expr)`, когда операнд — значение
+// `:Any` (переменная/параметр/результат вызова либо элемент словаря): носитель Any
+// (QualType + значение). Категория и размерность значения закодированы в identity QualType
+// (TypeKind: Group|Data) и декодируются методами Any - автономно, без TypeSystem:
 //   - числовой целевой тип ← kind-число       → checked_cast (контроль диапазона);
 //   - std::string          ← kind-строка      → конверсия;
 //   - иной целевой тип                          → std::any_cast (точное совпадение);
 //   - несовместимое                              → std::runtime_error (не bad_any_cast).
-// Зависит от stdlib/builtin/dict.hpp (TypedValue) и trust/checked_cast.hpp.
+// Зависит от stdlib/builtin/dict.hpp (Any) и trust/checked_cast.hpp.
 
 #pragma once
 
 #include <any>
+#include <complex>
 #include <cstdint>
 #include <stdexcept>
 #include <string>
@@ -34,8 +35,8 @@ namespace detail {
     return s;
 }
 
-/// Извлечение числового значения из TypedValue по TypeKind (число/bool). Не-число → исключение.
-[[nodiscard]] inline long double typedToNumber(const TypedValue& tv) {
+/// Извлечение числового значения из Any по TypeKind (число/bool). Не-число → исключение.
+[[nodiscard]] inline long double typedToNumber(const Any& tv) {
     if (tv.isBool()) {
         if (const bool* p = std::get_if<bool>(&tv.storage)) {
             return *p ? 1.0L : 0.0L;
@@ -56,6 +57,10 @@ namespace detail {
         if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
             return static_cast<long double>(p->GetAsNumber());
         }
+    } else if (tv.isBigInteger()) {
+        if (const BigInteger* p = std::get_if<BigInteger>(&tv.storage)) {
+            return static_cast<long double>(p->GetAsNumber());
+        }
     }
     // std::any-ветка (открытые типы / несоответствие) - попытка числовой конверсии.
     if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
@@ -64,9 +69,9 @@ namespace detail {
     throw std::runtime_error("trust::any_to: dict element of kind 0x" + kindHex(kindOf(tv.type)) + " is not numeric");
 }
 
-/// Извлечение строки из TypedValue по TypeKind (StrChar→std::string, StrWide→сужение в
+/// Извлечение строки из Any по TypeKind (StrChar→std::string, StrWide→сужение в
 /// std::string). Не-строка → исключение.
-[[nodiscard]] inline std::string typedToString(const TypedValue& tv) {
+[[nodiscard]] inline std::string typedToString(const Any& tv) {
     if (tv.isStrChar()) {
         if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
             return *p;
@@ -84,23 +89,38 @@ namespace detail {
 
 } // namespace detail
 
-/// Типизированная конверсия из элемента словаря (TypedValue). Поведение зависит от To:
+/// Типизированная конверсия из элемента словаря (Any). Поведение зависит от To:
 /// числовой (интеграл/float) - извлечение числа по kind + checked_cast; std::string - из
 /// строки; иначе - точный std::any_cast.
 template <typename To>
-[[nodiscard]] To any_to(const TypedValue& tv) {
+[[nodiscard]] To any_to(const Any& tv) {
     if constexpr (std::is_arithmetic_v<To>) {
         return checked_cast<To>(detail::typedToNumber(tv));
     } else if constexpr (std::is_same_v<To, std::string> || std::is_base_of_v<std::string, To>) {
         // To — std::string или производный от него тип-строка (напр. trust::StrChar).
         return To(detail::typedToString(tv));
+    } else if constexpr (std::is_same_v<To, Any>) {
+        // `:Any(expr)` — идентичность носителя (значение уже `:Any`).
+        return tv;
     } else if constexpr (std::is_same_v<To, std::any>) {
-        // `:Any(expr)` — значение как std::any его естественного типа (см. TypedValue::toAny).
+        // Явная C++-интероп-конверсия значения `:Any` в std::any его естественного типа (см. Any::toAny).
         return tv.toAny();
     } else if constexpr (std::is_same_v<To, Rational>) {
         // Rational - быстрая ветка variant (по значению).
         if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
             return *p;
+        }
+        throw std::bad_any_cast();
+    } else if constexpr (std::is_same_v<To, BigInteger>) {
+        // BigInteger - быстрая ветка variant (по значению).
+        if (const BigInteger* p = std::get_if<BigInteger>(&tv.storage)) {
+            return *p;
+        }
+        throw std::bad_any_cast();
+    } else if constexpr (std::is_same_v<To, std::complex<double>> || std::is_same_v<To, std::complex<float>>) {
+        // Complex - быстрая ветка variant (обобщение complex<double>).
+        if (const std::complex<double>* p = std::get_if<std::complex<double>>(&tv.storage)) {
+            return static_cast<To>(*p);
         }
         throw std::bad_any_cast();
     } else {
@@ -109,25 +129,6 @@ template <typename To>
             return std::any_cast<To>(*a);
         }
         throw std::bad_any_cast();
-    }
-}
-
-/// Явная конверсия `:T(anyExpr)` из `std::any` (переменная/параметр/результат вызова).
-/// В отличие от TypedValue-версии здесь НЕТ kind: числовые цели извлекаются универсальными
-/// runtime-конвертерами (anyToInt64/anyToDouble), строки - anyToString, иначе - точный
-/// std::any_cast. Несовместимый тип - std::bad_any_cast (явная runtime-ошибка, не fallback).
-template <typename To>
-[[nodiscard]] To any_to(const std::any& value) {
-    if constexpr (std::is_same_v<To, std::any>) {
-        return value; // `:Any(anyExpr)` — identity (std::any уже есть)
-    } else if constexpr (std::is_integral_v<To>) {
-        return checked_cast<To>(detail::anyToInt64(value));
-    } else if constexpr (std::is_floating_point_v<To>) {
-        return checked_cast<To>(detail::anyToDouble(value));
-    } else if constexpr (std::is_same_v<To, std::string> || std::is_base_of_v<std::string, To>) {
-        return To(detail::anyToString(value));
-    } else {
-        return std::any_cast<To>(value);
     }
 }
 

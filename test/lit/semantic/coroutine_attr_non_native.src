@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# RUN: ( %trust -q --emit-cpp %s 2>&1 || true ) | grep -c "declares a native async protocol" | grep -q '^2$'
+#
+# Асинхронные метки объявляют НАТИВНЫЙ протокол: на record-типе и алиасе реализации нет —
+# явная диагностика вместо молчаливого игнора. Метка на имени с ':' ставится ПОСЛЕ двоеточия
+# (каноническая форма), `type_class: COLON attr name_no_attr`.
+\std();
+
+: @[coroutine@] Point ::= :Struct{
+    get^():Int32 := { return 1; };
+};
+
+: @[awaitable@] MyTask ::- :AsyncTask<Int32>;
+
+@main():Int32 := { 0 }
+
+# CHECK: error: @[coroutine] declares a native async protocol
+# CHECK: error: @[awaitable] declares a native async protocol

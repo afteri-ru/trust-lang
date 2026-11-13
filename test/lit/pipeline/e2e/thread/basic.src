@@ -1,0 +1,24 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: grep -q -- '-pthread' $TD/build.conf
+# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+#
+# POSIX threads (stdlib `thread`): задача собирается статическим фабричным методом `ThreadJob::create`, запуск —
+# статический член `PThread::spawn`. Параметр тела несёт синхронизирующую ПОЛИТИКУ доступа
+# (AccessMutex): синхронизация — факт типа ссылки, а не обещание.
+
+\std();
+@[thread]
+body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
+    *p = 42;
+};
+
+@main():Int32 := {
+    d : @[reftype("shared", AccessMutex)@] Int32 := 0;
+    t : PThread := PThread::spawn(ThreadJob::create(&body, d));
+    t.join();
+    print("{}\n", *d);
+    @return 0;
+};
+
+# CHECK: 42

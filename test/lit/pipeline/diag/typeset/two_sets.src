@@ -1,5 +1,7 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type set definitions are not implemented yet
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: int16_t v = 5;
 
-a ::= :Int8 + :Int16;
+# Объявление именованного набора допустимо (набор регистрируется как тип).
+v : Int16 := 5;
+a ::= :Int16 + :Float64;
 @main() := { @return 0; }

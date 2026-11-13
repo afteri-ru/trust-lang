@@ -22,6 +22,30 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             return;
         }
         const AstNodeBase* operand = ref.m_body[0].get();
+        // `& f` — адрес ФУНКЦИИ: результат — указатель на функцию (kPtr поверх функционального
+        // типа объявления). В отличие от `& shared_ref` (weak) type-state операнда не нужен.
+        if (const auto* ident = (operand->kind() == ParserToken::Kind::Ident) ? operand->as<IdentName>() : nullptr;
+            ident != nullptr && ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) {
+            const auto& fn = *ident->resolvedDecl->as<FuncDecl>();
+            if (fn.m_templateParams.has_value()) {
+                m_actx.ctx().diag().report(Severity::Error, node->range(),
+                                           "cannot take the address of generic function '{}'; a template has no single signature", requiredText(*ident));
+                return;
+            }
+            if (const Symbol* sym = m_actx.symbols().resolve(requiredText(*ident)); sym != nullptr && sym->overloads.size() > 1) {
+                m_actx.ctx().diag().report(Severity::Error, node->range(),
+                                           "cannot take the address of overloaded function '{}'; the target signature is ambiguous", requiredText(*ident));
+                return;
+            }
+            const TypeId funcType = m_actx.types().buildFuncType(fn);
+            if (funcType == INVALID_TYPE_ID) {
+                return;
+            }
+            const QualType fnPtr = m_actx.registry().interner().applyRefType(QualType::fromTypeId(funcType), RefType::kPtr);
+            ref.m_resultType = fnPtr;
+            m_actx.facts().setExprState(node, fnPtr);
+            return;
+        }
         TypeSystem& treg = m_actx.registry();
         const QualType opState = m_actx.facts().exprState(*operand);
         const TypeId opType = opState.getTypeId();

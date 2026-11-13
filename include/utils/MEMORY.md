@@ -2,16 +2,15 @@
 
 > scope: include/utils
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
 
-Общие утилиты. Публичный API — корень: `utils.hpp` (umbrella + `resolveTempDir`/`executablePath`),
-`error.hpp` (`FAULT`/`EXPECT`), `hash.hpp` (MD5), `build_record.hpp` (формат записи кеша `--run` +
-раскладка build-каталога), `string_interner.hpp` (пул строк),
-`import_masks.hpp`, `partial_switch.hpp`, `string_view_hash.hpp`, `strings.hpp` (umbrella строковых
-утилит). Другие компоненты включают ТОЛЬКО эти заголовки.
+Общие утилиты. Публичный API — корневые заголовки (`utils.hpp` — umbrella + `resolveTempDir`/
+`executablePath`, `error.hpp` — `FAULT`/`EXPECT`/`INVARIANT`, `ice.hpp`, `hash.hpp`, `build_record.hpp`,
+`string_interner.hpp`, `import_masks.hpp`, `partial_switch.hpp`, `string_view_hash.hpp`, `strings.hpp`).
+Другие компоненты включают ТОЛЬКО эти заголовки; детали реализации — в internal-подкаталогах.
 
 Детали реализации — в internal-подкаталогах:
 
@@ -25,6 +24,16 @@
 
 ## Facts and invariants
 
+- **⚠ ICE-канал — ЕДИНСТВЕННЫЙ путь внутренней ошибки:** `utils/ice.hpp`; `TRUST_ICE_KIND_LIST` — единственный
+  источник `Kind` и его текстовых меток (x-macro, ручная стрингификация enum запрещена).
+  `EXPECT/INVARIANT/FAULT/FAULT_ID/UNREACHABLE` формируют текст и публикуют его через
+  `ContextProvider::publishIce` в `DiagnosticEngine` владельца (R31): CLI — Fatal, LSP — Error (R32);
+  без владельца — явный stderr-fallback. Публикация происходит ДО броска `InternalCompilerError`
+  (`published()` запрещает повторную публикацию). `DEBUG_ASSERT` — только debug-предположение;
+  `terminate` — для `noexcept`-зон.
+  **⚠ Контекст-провайдер обязан быть непроваливающимся:** `describe()` читает только предикаты
+  (`isLoaded`/валидность), а канал запрещает рекурсию (`providerContext` → `describe` внутри ICE
+  даёт `<context unavailable: recursive ICE>`), иначе provider→EXPECT→provider — stack overflow.
 - **⚠ `StringInterner` (пул строк):** append-only, адреса стабильны (`deque` + `unordered_set`);
   `internText()` пишет в АКТИВНЫЙ пул (`StringInternerScope`, thread-local). Вне компиляции —
   только по явному `ManualInternerScope` (процессный пул), иначе `EXPECT`: молчаливого fallback в

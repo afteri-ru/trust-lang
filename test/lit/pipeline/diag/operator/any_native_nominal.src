@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `Any ~ :OutcomeAny`: native/exception-цель не имеет runtime-дескриптора. Точный `typeid`
+# неверен для подтипа, поэтому это явная ошибка компиляции, а не молчаливый `false`.
+\std();
+\exceptions();
+
+@main():Int32 := {
+  a:Any := 5;
+  r := a ~ :OutcomeAny;
+  @return 0;
+}
+
+# CHECK: error: runtime nominal check '~' on a type-erased value requires a runtime descriptor

@@ -87,7 +87,7 @@ void StackCheckInferHook::finalize() {
         if (mode == analysis::StackCheckMode::kAuto && stackCheckId.has_value() && !guarded) {
             // Авто-маркировка рекурсивной функции: транспилятор увидит атрибут при резолве callee
             // и вставит check_stack_limit() перед каждым вызовом.
-            const_cast<FuncDecl*>(f)->add_attr(*stackCheckId, /*manual=*/false);
+            const_cast<FuncDecl*>(f)->addAttr(*stackCheckId, /*manual=*/false);
             continue;
         }
         if (mode == analysis::StackCheckMode::kRecursion && !guarded) {

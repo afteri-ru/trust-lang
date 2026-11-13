@@ -178,10 +178,10 @@ TEST(BackendStageMetadataTest, CombinedSolverAndCppAreBothRequested) {
 TEST(BackendStageIntegrationTest, EmptySolverWorkDoesNotSuppressCpp) {
     Context ctx;
     PipelineOpts opts;
-    MapperFile source = ctx.source().add_source("combined.src", "@main() := { };\n", true);
+    MapperFile source = ctx.source().addSource("combined.src", "@main() := { };\n", true);
     Pipeline pipeline(ctx, opts);
 
-    MapperFile cppOut = ctx.source().add_output("combined.cppt");
+    MapperFile cppOut = ctx.source().addOutput("combined.cppt");
     RunRequest req;
     req.smt.emplace();
     req.cpp.emplace();

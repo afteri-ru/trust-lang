@@ -56,12 +56,35 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         // 2) Binary: специальные операторы обязаны иметь материализованную классификацию.
         if (node.is<Binary>()) {
             const auto& b = static_cast<const Binary&>(node);
-            if (isTypeCheckOp(b.m_op) && !b.m_typeCheckConst.has_value()) {
-                fail(kindFieldMessage(node, "m_typeCheckConst") + " is not classified");
+            if (isTypeCheckOp(b.m_op) && !b.m_typeCheck.isClassified()) {
+                fail(kindFieldMessage(node, "m_typeCheck") + " is not classified");
                 return;
             }
             if (isOverflowCheckableOp(b.m_op) && !b.m_overflowCheck.has_value()) {
                 fail(kindFieldMessage(node, "m_overflowCheck") + " is not classified");
+                return;
+            }
+        }
+
+        // 2b) MatchStmt: каждая ветка type-match обязана иметь план проверки (читает кодоген).
+        if (node.is<MatchStmt>()) {
+            const auto& match = static_cast<const MatchStmt&>(node);
+            if (isTypeMatchOp(match.m_op)) {
+                for (const MatchStmt::MatchCase& matchCase : match.m_cases) {
+                    for (const MatchStmt::MatchCasePattern& pattern : matchCase.patterns) {
+                        if (!pattern.node || !pattern.check.isClassified()) {
+                            fail("MatchStmt::MatchCasePattern::check is not classified");
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3) AwaitExpr: тип результата ожидания материализует семантика.
+        if (node.is<AwaitExpr>()) {
+            if (!node.as<AwaitExpr>()->resultType.isValid()) {
+                fail(kindFieldMessage(node, "resultType") + " is not materialized");
                 return;
             }
         }

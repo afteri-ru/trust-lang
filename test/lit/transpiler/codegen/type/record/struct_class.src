@@ -33,7 +33,7 @@
 # Определение с прототипом метода (`:= ...`) - это ПОЛНОЕ определение (не forward): прототип внутри struct.
 :Proto ::= :Class{ run():Int32 := ...; };
 # CHECK: struct Proto {
-# CHECK-NEXT: int32_t run{{_[A-Za-z0-9_]+}}();};
+# CHECK-NEXT: int32_t run();};
 
 p:Point := Point(1, 2);
 # CHECK: Point p = Point(1, 2);
@@ -42,5 +42,5 @@ d:Dog := Dog();
 # CHECK: Dog d = Dog();
 
 @print("{} {} {}", p.x, d.name, d.speak());
-# CHECK: trust__print__("{} {} {}", (p).x, (d).name, (d).speak{{_[A-Za-z0-9_]+}}());
+# CHECK: trust__print__("{} {} {}", (p).x, (d).name, (d).speak());
 

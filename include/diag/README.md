@@ -16,7 +16,7 @@
   компонента - свой enum в своём заголовке (`syntax/util/diag.hpp`, `semantic/diag.hpp`,
   `transpiler/emit/diag.hpp`, `diag/base_diags.hpp`). Единственный источник данных - пер-компонентный
   набор (enum + имя + help + severity + группы + категория). Регистрация - `Options::add<T>`/
-  `Options::add_flag<T>` (метаданные через ADL). Управление: `-W<имя>[=severity]`, `-Wno-<имя>`,
+  `Options::addFlag<T>` (метаданные через ADL). Управление: `-W<имя>[=severity]`, `-Wno-<имя>`,
   группы `-Wall/-Wextra/...`, `-Werror`; справка - `-Whelp`.
 - **Пер-компонентная регистрация** - регистрация выполняется компонентом-владельцем на static-init
   через `diag/registry.hpp` (`registerDiagnostics`); базовая применяется при создании `Context`

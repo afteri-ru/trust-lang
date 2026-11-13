@@ -107,8 +107,8 @@
 - Any use of the `git` (including reading history ) is prohibited.
 - Deny reading of the `.git` directory.
 - Not allowed reading `git` history or creating stash.
-- `grep` MUST **exclude** `.tasklog`, `.git`, `_build`, `.trust`, `node_modules` and other temporary/derived dirs (never scan them for patterns; never `grep -r` over the whole repo so they get included). **Обязательная форма** - явные `--exclude-dir` для всех временных/производных каталогов, а лучше и сужение корня поиска:
-  - `grep -rn '<pattern>' src include test examples cmake --exclude-dir={_build,.tasklog,.git,_trust,.trust,node_modules}`
+- `grep` MUST **exclude** `.tasklog`, `.git`, `_build`, `.trust`, `node_modules`, `.cache` and other temporary/derived dirs (never scan them for patterns; never `grep -r` over the whole repo so they get included). **Обязательная форма** - явные `--exclude-dir` для всех временных/производных каталогов, а лучше и сужение корня поиска:
+  - `grep -rn '<pattern>' src include test examples cmake --exclude-dir={_build,.tasklog,.git,_trust,.trust,node_modules,.cache}`
   - Нельзя: `grep -rn '<pattern>' .` (без исключений), `grep -rn '<pattern>' src` (если в `src` попадают производные файлы), поиск в `_build`/`.tasklog`/`.git` целиком.
   - `search_codebase`/поиск по коду - только по исходным каталогам (`src`, `include`, `test`, `examples`), без `_build`, `.tasklog`, `.git`.
 
@@ -138,15 +138,15 @@
 **For an architectural refactor whose intermediate states deliberately violate consistency
 (second owner of a fact, partially migrated consumers) and whose test surface is rewritten
 en masse, the test suites may be temporarily excluded from the build** — only with explicit
-user permission and only for the duration of the stage. Purpose: keep `make build` green for
-the product while the language model / component boundaries are being reworked, instead of
+user permission and only for the duration of the stage. Purpose: keep the product build green
+(`_build/trust-build.sh`) while the language model / component boundaries are being reworked, instead of
 failing every suite on every intermediate step.
 
 Order of execution (mandatory for such stages):
 
 1. **Isolate tests.** Flip the single explicit switch `TRUST_REFACTOR_SKIP_TESTS=ON`
    (root `CMakeLists.txt`; default OFF) so `test/` suites are excluded from the build.
-   The product libraries and binaries MUST still build (`make build` → 0 errors).
+   The product libraries and binaries MUST still build (`_build/trust-build.sh` → 0 errors).
 2. **Refactor + tests for the NEW contract only.** Perform the rework and add tests that pin
    the NEW behaviour/contract (intermediate goal: proof that the refactor itself is correct).
 3. **Restore tests stage by stage.** Re-enable the previously isolated suites in
@@ -154,7 +154,7 @@ Order of execution (mandatory for such stages):
    time, never "all at once").
 
 **Why this order (rationale).** The order is deliberate and cannot be collapsed:
-- **Isolate first** keeps `make build` clean from the very first step, so a broken intermediate
+- **Isolate first** keeps the build clean (`_build/trust-build.sh`) from the very first step, so a broken intermediate
   state (second owner of a fact, unmigrated consumer) is never mistaken for a product defect,
   and the refactor can proceed through deliberately inconsistent states.
 - **New-contract tests are the ONLY verification while the rewrite is in flight.** They pin the
@@ -175,13 +175,13 @@ Constraints:
 - (a) allowed ONLY inside a declared architecture-refactor stage (the isolation window);
 - (b) the temporary name MUST carry a comment marking it as a second owner of the refactoring window
   and naming the stage that removes it (e.g. `// ВТОРОЙ ВЛАДЕЛЕЦ (окно рефакторинга 09b-2ε), удаляется в ε4`);
-- (c) it exists ONLY to keep `make build` green between steps and MUST be deleted by the stage's
+- (c) it exists ONLY to keep the build green (`_build/trust-build.sh`) between steps and MUST be deleted by the stage's
   final step (ε4 / "deletion test" — `grep` finds no reference to the alias);
 - (d) a temporary alias left in a finished stage is a defect (same weight as a leftover previous
   implementation); collapse `grep` by the alias name is part of the final DoD.
 
 Target DoD of the stage: switch back to `TRUST_REFACTOR_SKIP_TESTS=OFF` (tests are the
-default again); `make build` — 0 errors; `timeout 900 make test` — all suites green; no
+default again); `_build/trust-build.sh` — 0 errors; `timeout 900 _build/trust-build.sh --target run_tests` — all suites green; no
 leftovers of previous implementations (`grep` / "deletion test").
 
 Rules: the switch is TEMPORARY and explicit — leaving it ON in a finished stage is a defect;
@@ -193,7 +193,7 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
 - All tests **MUST** be executed with a timeout (e.g., via `timeout` command) to prevent infinite loops or resource exhaustion.
 - **Ожидание фоновой сборки/тестов:** при опросе фоновых команд использовать РАЗНЫЕ интервалы и не повторять одинаковые паузы подряд; одинаковые повторяющиеся вызовы могут быть ошибочно приняты за зацикливание модели.
 - **Tests are ALWAYS adapted to code changes, NEVER the reverse.** If a change intentionally alters behavior/structure (incl. AST/term shape, grammar, codegen), update the affected tests to reflect the new contract. Do NOT revert/weaken a correct change to keep outdated tests passing. This also applies to parser tests that pin internal term/AST structure: they must be updated alongside the change.
-- **Тест обязан проверять ТРЕБУЕМОЕ (целевое) поведение, а не фиксировать текущее.** Тест — спецификация контракта: он утверждает, что система обязана делать, и падает, когда это нарушено. Тест, закрепляющий ошибочное/нецелевое поведение (в т.ч. «зелёный» тест на баг, ослабленное ожидание, `GTEST_SKIP` на месте проверки), — дефект теста.
+- **Тест обязан проверять ТРЕБУЕМОЕ (целевое) поведение, а не фиксировать текущее.** Тест — КОНТРОЛЬ требований, а не спецификация: требования фиксируются в `ARCHITECTURE.md` (каталог R/E) и `MEMORY.md` компонента; тест проверяет соответствие им и падает при нарушении. Тест, закрепляющий ошибочное/нецелевое поведение (в т.ч. «зелёный» тест на баг, ослабленное ожидание, `GTEST_SKIP` на месте проверки), — дефект теста. Изменение требования ради «зелёного» теста запрещено: правка теста допустима только после того, как целевое поведение установлено архитектурой.
 - **Запрещено использовать наблюдаемое (ошибочное) поведение теста как аргумент для подгонки кода под неверные ожидания.** Нельзя менять/ослаблять корректный код, чтобы «удовлетворить» неверный тест; нельзя объявлять задачу выполненной на основании зелёного теста, чьё ожидание не соответствует целевому поведению. Правильное действие — исправить тест под целевой контракт (и, при необходимости, устранить дефект в коде). Ссылка на «тест так ожидает» не является основанием ни для правки кода в сторону неверного поведения, ни для отказа от требования `ARCHITECTURE.md`.
 
 ### 11. Architecture and Persistent Memory (`MEMORY.md`)
@@ -236,7 +236,8 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
 - Корень компонента не добавляется в публичные include-пути (`INCLUDE_PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}`
   запрещён): иначе граница обходится короткой формой `#include "<dir>/..."`.
 - Гейты: `subdir_layout_guard` (раскладка), `internal_boundary_guard` (чужие internal-подкаталоги),
-  `public_api_guard` (полнота/доступность API). Существующий долг
+  `public_api_guard` (полнота/доступность API), `component_kind_guard` (вид компонента и чистота
+  декларации; `PUBLIC_COMPILE_OPTIONS` не ослабляет `-Werror`). Существующий долг
   фиксируется allowlist'ом в `cmake/check_subdir_layout.cmake` и может только сокращаться:
   неиспользованная запись — ошибка.
 - Термин для каталога — «internal-подкаталог» / «публичный подкаталог» («зона»/`zone` — запрещены).
@@ -267,15 +268,16 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
 
 ---
 
-### 14. Build: options in root `CMakeLists.txt`, memory-aware parallelism
+### 14. Build: options in `cmake/` zones, memory-aware parallelism
 
-Опции сборки объявлены в корневом [`CMakeLists.txt`](CMakeLists.txt). Политика параллелизма
+Корневой `CMakeLists.txt` содержит только последовательность `include(...)`; опции сборки объявлены в зонах `cmake/`: [`cmake/project_options.cmake`](cmake/project_options.cmake) (режимы, целевая матрица `TRUST_SECOND_CXX`, трассировка, отладочная информация), `cmake/ccache.cmake` (`TRUST_USE_CCACHE`/`TRUST_CCACHE_MAXSIZE`), `cmake/parallelism.cmake` (`TRUST_BUILD_JOBS`/`TRUST_BUILD_MEMORY_*`), `cmake/build_wrapper.cmake` (`TRUST_TEST_JOBS`), `cmake/test.cmake` (per-test пределы), `cmake/testing.cmake` (`TRUST_REFACTOR_SKIP_TESTS`) и `test/**/CMakeLists.txt` (тестовые). Политика параллелизма
 реализована ОДИН раз в `cmake/parallelism.cmake` (числа и формула — только там); соглашения о путях,
 манифесте компонента и публичном API проверяются автоматически (`trust_component` + `cmake/check_*.cmake`).
 
-- Сборка: `make` (корневой `Makefile` делегирует в `_build/trust-build.sh`); `-j` вручную
+- Сборка: `_build/trust-build.sh` (единственная точка запуска; `_build/Makefile` создаёт сам CMake
+  автоматически при configure — рукописного Makefile-прокси нет). `-j` вручную
   НЕ передаётся — число задач вычисляется из ДОСТУПНОЙ памяти (MemAvailable) и запаса в cgroup.
-- Тесты: `timeout 900 make test` (эквивалент `timeout 900 cmake --build _build --target run_tests`).
+- Тесты: `timeout 900 _build/trust-build.sh --target run_tests`.
 - Фоновая сборка: `_build/trust-build.sh --background <name> [args...]`; ожидание — ОДИН вызов
   `_build/trust-build.sh --wait <name>` (должны быть разные временные интервалы, чтобы повторяющиеся одинаковые вызовы не были приняты за зацикливание).
 
@@ -340,3 +342,30 @@ checks - are defined in `.clinerules/README.md`.
 
 - Key principles: store only brief facts that are **difficult to determine** from code/API/documentation;
 no timestamps, no error/task statuses, no plans (these should be in `.tasklog/`); Before adding, check for duplicates and, if necessary, shorten the information in the file, keeping the most important information in a more compact form; update the `last_reviewed` value after each review;
+
+## Autonomous mode (AUTONOMY)
+
+When the user activates the autonomy workflow (`.clinerules/workflows/AUTONOMY.md`), it takes
+priority over every "stop and ask / stop and report options" clause of `.clinerules/TASK.md`
+(see its "Autonomy override"). In autonomy:
+
+- **Never stop to ask for a decision and never stop merely to present options.** Make the
+  architecturally sound choice (analogous solutions in this codebase or industry practice), execute
+  it, and record it under "Autonomous decisions" in the tasklog with the rationale.
+- **An architecture change required to complete the agreed DoD is not a reason to stop.** It is a
+  necessary consequence of the task: proceed, applying the consistency-break exception
+  (`.clinerules/TASK.md`) and, for a mass test-surface rewrite, the `TRUST_REFACTOR_SKIP_TESTS`
+  isolation (AGENTS §10.1).
+- **Deferred / unrelated work is not a reason to stop:** record it in the tasklog (a backlog file
+  only with explicit user approval) and continue with the agreed scope.
+- **A merely large stage is not a reason to stop:** split it into independently verifiable
+  sub-steps and continue (`.clinerules/TASK.md`, scope rule 6).
+- **Control of correctness is on the FINAL stage, not on intermediate states.** Intermediate states
+  may be red (consistency-break exception); "green" is never required of every intermediate step.
+  The task is complete only when the final `_build/trust-build.sh` is 0 errors, the final
+  `_build/trust-build.sh --target run_tests` is green,
+  and no leftovers of previous implementations remain ("deletion test").
+- Report instead of continuing only when progress or verification is genuinely impossible for a
+  reason outside the repository (missing toolchain/compiler/dependency, unavailable resource), or
+  when the action is irreversible/destructive. Otherwise the agent continues to completion and
+  publishes the list of autonomous decisions at the end of the task.

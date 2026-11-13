@@ -32,7 +32,7 @@ bool isNativeMember(const TypeDescriptor& desc, const MethodKey& key, const Meth
 } // namespace
 
 void MethodTable::addMethod(TypeId type, std::string_view trustSpelling, TypeId funcType, std::vector<std::string_view> aliases, CallableParamInfo params,
-                            TemplateBinders binders, Visibility access, DeclId decl) {
+                            TemplateBinders binders, Visibility access, DeclId decl, bool isVirtual) {
     EXPECT(trustSpelling.find('%') == std::string_view::npos && "addMethod: method name is trust-only ('%' is a binding, not a name)");
     std::vector<MethodKey> aliasKeys;
     aliasKeys.reserve(aliases.size());
@@ -40,16 +40,16 @@ void MethodTable::addMethod(TypeId type, std::string_view trustSpelling, TypeId 
         EXPECT(alias.find('%') == std::string_view::npos && "addMethod: method alias is trust-only ('%' is a binding, not a name)");
         aliasKeys.push_back(methodKeyFromSpelling(alias));
     }
-    addMethodImpl(type, methodKeyFromSpelling(trustSpelling), false, funcType, std::move(aliasKeys), std::move(params), binders, access, decl);
+    addMethodImpl(type, methodKeyFromSpelling(trustSpelling), false, funcType, std::move(aliasKeys), std::move(params), binders, access, decl, isVirtual);
 }
 
 void MethodTable::addMethod(TypeId type, MethodKey key, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params, TemplateBinders binders,
-                            Visibility access, DeclId decl) {
+                            Visibility access, DeclId decl, bool isVirtual) {
     const TypeDescriptor* desc = m_store.descriptorOf(m_store.desugaredTypeId(type));
     const bool isNative =
         key.isStatic || (desc != nullptr && desc->data.has_value() &&
                          (std::holds_alternative<NativeClassTypeData>(*desc->data) || std::holds_alternative<NativeTemplateTypeData>(*desc->data)));
-    addMethodImpl(type, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, access, decl);
+    addMethodImpl(type, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, access, decl, isVirtual);
 }
 
 namespace {
@@ -58,7 +58,7 @@ namespace {
 /// overlay встроенного): проверки формы ключа, добавление перегрузки и алиасов. ЕДИНАЯ точка для
 /// addMethodImpl и addBuiltinExtraMethod (без дублирования правил).
 void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
-                                  TemplateBinders binders, const FunctionIdentity& identity, Visibility access, DeclId decl) {
+                                  TemplateBinders binders, const FunctionIdentity& identity, Visibility access, DeclId decl, bool isVirtual) {
     EXPECT(isUnqualifiedType(funcType) && "addMethod: function type id must not carry type-state flags");
     EXPECT(!key.name.empty() && "addMethod: empty method name");
     EXPECT(key.name.find('%') == std::string::npos && "addMethod: method name is trust-only ('%' is a binding, not a name)");
@@ -88,7 +88,7 @@ void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNa
     }
     // Целевой C++-суффикс метода НЕ хранится здесь: его владелец — контракт `target`
     // (`DeclCppFacts` по `DeclId`), сюда пишется только ключ-идентичность объявления (R1).
-    overloads.push_back(CallableSignature{sig, std::move(params), decl, access});
+    overloads.push_back(CallableSignature{sig, std::move(params), decl, access, isVirtual});
     // Алиасы: новые доверенные имена этого метода. Обязаны повторять семантику цели
     // (static/const совпадают; нативность — свойство записи, не ключа) и не конфликтовать.
     for (const MethodKey& aliasKey : aliases) {
@@ -107,11 +107,11 @@ void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNa
 } // namespace
 
 void MethodTable::addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
-                                TemplateBinders binders, Visibility access, DeclId decl) {
+                                TemplateBinders binders, Visibility access, DeclId decl, bool isVirtual) {
     const TypeId canonical = m_store.desugaredTypeId(type);
     TypeDescriptor* desc = m_store.writableDescriptor(canonical);
     EXPECT(desc != nullptr && "addMethod: unknown type (methods can only be added to user-defined types)");
-    registerMethodIntoDescriptor(*desc, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, m_identity, access, decl);
+    registerMethodIntoDescriptor(*desc, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, m_identity, access, decl, isVirtual);
 }
 
 void MethodTable::addBuiltinExtraMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params) {
@@ -121,7 +121,7 @@ void MethodTable::addBuiltinExtraMethod(TypeId type, MethodKey key, TypeId funcT
     EXPECT(m_store.isBuiltinType(canonical) && "addBuiltinExtraMethod: methods beyond the core interface are only allowed on built-in types");
     TypeDescriptor& desc = m_builtinExtras[canonical];
     registerMethodIntoDescriptor(desc, std::move(key), /*isNative=*/false, funcType, /*aliases=*/{}, std::move(params), /*binders=*/{}, m_identity,
-                                 /*access=*/Visibility::Public, /*decl=*/{});
+                                 /*access=*/Visibility::Public, /*decl=*/{}, /*isVirtual=*/false);
 }
 
 void MethodTable::clearBuiltinExtraMethods() noexcept {

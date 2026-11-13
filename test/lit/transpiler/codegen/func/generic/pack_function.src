@@ -8,7 +8,7 @@ r0 : Int32 := count();
 r1 : Int32 := count(1:Int32);
 r2 : Int32 := count(1:Int32, 2:Int32);
 
-# CHECK: template <typename... T> int32_t count{{_[A-Za-z0-9_]+}}(T... xs)
-# CHECK: count{{_[A-Za-z0-9_]+}}()
-# CHECK: count{{_[A-Za-z0-9_]+}}<int32_t>(1)
-# CHECK: count{{_[A-Za-z0-9_]+}}<int32_t, int32_t>(1, 2)
+# CHECK: template <typename... T> int32_t count(T... xs)
+# CHECK: count()
+# CHECK: count<int32_t>(static_cast<int32_t>(1))
+# CHECK: count<int32_t, int32_t>(static_cast<int32_t>(1), static_cast<int32_t>(2))

@@ -1,5 +1,5 @@
 // test/unit/transpiler/runtime_type_tag_test.cpp
-// Контракт ABI-границы «компилятор → trust::TypedValue»: toRuntimeType приводит identity к
+// Контракт ABI-границы «компилятор → trust::Any»: toRuntimeType приводит identity к
 // рантайм-форме. Встроенные типы (и их прозрачные алиасы) в рантайме идентифицируются только
 // TypeKind (registry_index = 0); номинальные пользовательские типы сохраняют index.
 // Квалификаторы (const/inferred) сохраняются всегда.

@@ -26,7 +26,7 @@ TEST(RangeTest, DefaultStepAscending) {
     EXPECT_FALSE(r.empty());
     EXPECT_EQ(r.at(0), 1);
     EXPECT_EQ(r.at(9), 10);
-    EXPECT_THROW(r.at(10), std::out_of_range);
+    EXPECT_THROW(r.at(10), trust::OutcomeMinus);
 }
 
 TEST(RangeTest, DefaultStepDescending) {
@@ -74,7 +74,7 @@ TEST(RangeTest, ContainsIntegral) {
 }
 
 TEST(RangeTest, StepZeroThrows) {
-    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), std::invalid_argument);
+    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), trust::OutcomeMinus);
 }
 
 TEST(RangeTest, LazyIteratorForward) {
@@ -184,7 +184,7 @@ TEST(RangeTest, AnyRange) {
 }
 
 TEST(RangeTest, AnyStepZeroThrows) {
-    EXPECT_THROW(Range<std::any>(std::any(0), std::any(10), std::any(0)), std::invalid_argument);
+    EXPECT_THROW(Range<std::any>(std::any(0), std::any(10), std::any(0)), trust::OutcomeMinus);
 }
 
 } // namespace

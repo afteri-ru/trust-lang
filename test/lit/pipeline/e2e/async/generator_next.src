@@ -1,0 +1,27 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# AsyncGenerator<T> потребляется из TrustLang через объявленный в async.src `next()`:
+# `|*| g.next() |*|` даёт Optional<T> (результат frame-типа). Здесь значения не распаковываются —
+# проверяется, что pull-протокол доступен языку и программа доходит до завершения;
+# значения проверяются unit-тестами trust::AsyncGenerator.
+\std();
+
+@[coroutine@] gen():AsyncGenerator<Int32> := {
+    |^| 7 |^|;
+    |^| 8 |^|;
+};
+
+@[coroutine@] consume():AsyncTask<Int32> := {
+    g : AsyncGenerator<Int32> := gen();
+    |*| g.next() |*|;
+    |*| g.next() |*|;
+    |*| g.next() |*|;   # поток завершён -> Optional пуст
+    @return 7;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(consume()));
+    @return 0;
+}
+
+# CHECK: 7

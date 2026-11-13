@@ -10,7 +10,7 @@
 # H-модель: тело шаблона публикуется в заголовке модуля, поэтому клиент инстанцирует его.
 # HDR: template <typename T>
 # HDR: return x;
-# HDR-NOT: template <typename T> T id_P5T0_3B_(T x);
+# HDR-NOT: template <typename T> T id(T x);
 
 //--- main.src
 \gen(id);

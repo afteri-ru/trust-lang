@@ -22,6 +22,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 using trust::MacroPtr;
@@ -72,6 +73,70 @@ inline int countDeclDocs(const trust::TermPtr& t) {
     if (t->m_args) {
         for (const auto& [name, v] : *t->m_args) {
             (void)name, n += countDeclDocs(v);
+        }
+    }
+    return n;
+}
+// Рекурсивный поиск term-узла по TermID и тексту (без лямбд в тестах).
+inline const trust::Term* findTermWithText(const trust::TermPtr& t, TermID id, std::string_view text) {
+    if (!t) {
+        return nullptr;
+    }
+    if (t->getTermID() == id && t->getText() == text) {
+        return t.get();
+    }
+    for (const auto& c : t->m_sequence) {
+        if (const trust::Term* found = findTermWithText(c, id, text)) {
+            return found;
+        }
+    }
+    if (t->m_left) {
+        if (const trust::Term* found = findTermWithText(t->m_left, id, text)) {
+            return found;
+        }
+    }
+    if (t->m_right) {
+        if (const trust::Term* found = findTermWithText(t->m_right, id, text)) {
+            return found;
+        }
+    }
+    if (t->m_type) {
+        if (const trust::Term* found = findTermWithText(t->m_type, id, text)) {
+            return found;
+        }
+    }
+    if (t->m_args) {
+        for (const auto& [name, v] : *t->m_args) {
+            (void)name;
+            if (const trust::Term* found = findTermWithText(v, id, text)) {
+                return found;
+            }
+        }
+    }
+    return nullptr;
+}
+
+inline int countTermsWithText(const trust::TermPtr& t, TermID id, std::string_view text) {
+    if (!t) {
+        return 0;
+    }
+    int n = (t->getTermID() == id && t->getText() == text) ? 1 : 0;
+    for (const auto& c : t->m_sequence) {
+        n += countTermsWithText(c, id, text);
+    }
+    if (t->m_left) {
+        n += countTermsWithText(t->m_left, id, text);
+    }
+    if (t->m_right) {
+        n += countTermsWithText(t->m_right, id, text);
+    }
+    if (t->m_type) {
+        n += countTermsWithText(t->m_type, id, text);
+    }
+    if (t->m_args) {
+        for (const auto& [name, v] : *t->m_args) {
+            (void)name;
+            n += countTermsWithText(v, id, text);
         }
     }
     return n;

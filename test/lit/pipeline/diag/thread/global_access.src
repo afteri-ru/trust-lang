@@ -1,0 +1,32 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Доступ тела потока к ВНЕШНЕЙ переменной без маркера thread-safety — ошибка (Error);
+# thread-safe shared / @[thread_safe] / @[readonly] — можно.
+\std();
+
+counter : Int32 := 0;
+safe : @[reftype("shared", AccessMutex)@] Int32 := 0;
+
+@[thread_safe]
+SafeMarked ::= :Class{ value:Int32 := 0; };
+
+marked : SafeMarked := SafeMarked();
+
+@[thread]
+badBody(): Void := {
+    counter = 1;
+};
+
+@[thread]
+goodBody(): Void := {
+    *safe = 1;
+};
+
+@[thread]
+markedBody(): Void := {
+    marked.value = 1;
+};
+
+# CHECK: error: thread body function accesses external variable 'counter'
+# CHECK-NOT: error: thread body function accesses external variable 'safe'
+# CHECK-NOT: error: thread body function accesses external variable 'marked'

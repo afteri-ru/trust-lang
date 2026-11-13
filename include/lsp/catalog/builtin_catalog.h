@@ -1,54 +1,46 @@
 #pragma once
 
-// Глобальный read-only каталог встроенных имён для автодополнения LSP.
-// Единый источник встроенных имён (типы, методы, предопределённые и DSL-макросы)
-// для всех открытых документов. Строится ОДИН раз (лениво, thread-safe) из общего
-// иммутабельного ядра TypeSystem::builtinCore() + реестра предопределённых
-// макросов парсера + встроенного DSL. Каталог НЕ копируется в CachedSource и не
-// дублирует общее ядро.
-// Пользовательские имена (переменные/функции/типы/макросы кода) живут в таблице
-// анализатора (SymbolIndex). Каталог дополняет её только встроенными именами,
-// которых в таблице может и не быть (если они не встречаются в коде).
+// Встроенные имена для автодополнения LSP. Каталог НЕ хранит копию встроенного домена:
+// типы/методы/члены вычисляются из общего иммутабельного ядра (`TypeSystem::builtinCore()`)
+// при каждом обращении, предопределённые макросы — проекция статического реестра парсера.
+// Единственный кэш — имена DSL-макросов: их разбор (`pipeline::loadDslMacros`) дорог и не
+// выводится из ядра; кэш неизменяем с момента старта процесса (инвалидации не требует).
+// Пользовательские имена живут в таблице анализатора (`SymbolIndex`).
 
-#include <functional>
-#include <map>
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace trust {
 
-/// Информация о встроенном типе в каталоге (только встроенные, иммутабельные).
-struct BuiltinTypeInfo {
-    /// true для пользовательских типов. В каталоге всегда false (только встроенные);
-    /// поле сохранено для единообразия с представлением пользовательских типов.
-    bool userDefined = false;
-    /// Методы типа: имя (может начинаться с '%' у нативных) → true, если это функция.
-    std::map<std::string, bool> methods;
-};
-
-/// Глобальный каталог встроенных имён (см. комментарий к файлу).
 class BuiltinCatalog {
   public:
     /// Единственный экземпляр (ленивый, thread-safe magic static).
     static const BuiltinCatalog& instance();
 
-    /// Встроенные типы и их методы (ключ - каноническое trust-имя типа).
-    const std::map<std::string, BuiltinTypeInfo>& types() const noexcept { return m_types; }
-    /// Предопределённые макросы (@__...__ и др.) - из реестра парсера. Имена (с '@'),
-    /// для автодополнения. Доки см. `Context::macroDoc`.
-    const std::vector<std::string>& predefMacros() const noexcept { return m_predefMacros; }
-    /// DSL-макросы стандартной библиотеки (из stdlib/dsl.src). Имена (первый терм группы, без '@'),
-    /// для автодополнения. Доки см. `Context::macroDoc`.
-    const std::set<std::string>& dslMacros() const noexcept { return m_dslMacros; }
+    /// Канонические имена встроенных типов (порядок регистрации ядра — детерминирован).
+    [[nodiscard]] static std::vector<std::string> typeNames();
+    /// true — имя принадлежит встроенному типу.
+    [[nodiscard]] static bool isBuiltinTypeName(std::string_view name);
+    /// Члены встроенного типа: (имя, isFunction). Пусто — имя не встроенный тип.
+    /// Дедупликация/сортировка — у потребителя (автодополнение).
+    [[nodiscard]] static std::vector<std::pair<std::string, bool>> membersOf(std::string_view typeName);
+
+    /// Имена предопределённых макросов (`@__...__`) — проекция реестра парсера.
+    [[nodiscard]] static std::vector<std::string> predefMacros();
+
+    /// Имена встроенных рефлекторов компилятора (форма `__<имя>__`) — проекция реестра `types`.
+    [[nodiscard]] static std::vector<std::string> reflectBuiltins();
+
+    /// Имена DSL-макросов (первый терм группы, без `@`); доки — в хранилище прогона (`Context::macroDoc`).
+    [[nodiscard]] const std::set<std::string>& dslMacros() const noexcept { return m_dslMacros; }
 
   private:
     BuiltinCatalog();
 
-    std::map<std::string, BuiltinTypeInfo> m_types;
-    std::vector<std::string> m_predefMacros; ///< Имена предdef-макросов (с '@'), для автодополнения
-    std::set<std::string> m_dslMacros;       ///< Имена DSL-макросов (первый терм группы), для автодополнения
+    std::set<std::string> m_dslMacros;
 };
 
 } // namespace trust

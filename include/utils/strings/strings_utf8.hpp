@@ -7,16 +7,15 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 namespace trust::utils {
 
-namespace detail {
-
-/// Возвращает длину UTF8 последовательности по ведущему байту.
-inline int utf8SeqLen(uint8_t lead) noexcept {
+/// Длина UTF-8 последовательности по ведущему байту (`1` — невалидный lead).
+inline int utf8SequenceLength(uint8_t lead) noexcept {
     if (lead < 0x80) {
         return 1;
     }
@@ -29,53 +28,114 @@ inline int utf8SeqLen(uint8_t lead) noexcept {
     if ((lead & 0xF8) == 0xF0) {
         return 4;
     }
-    return 1; // невалидный lead, считаем 1 байтом
+    return 1;
 }
 
-/// Проверяет, является ли байт continuation-байтом UTF8 (10xxxxxx).
-inline bool isUtf8Cont(uint8_t b) noexcept {
+/// Байт — continuation-байт UTF-8 (`10xxxxxx`).
+inline bool isUtf8ContinuationByte(uint8_t b) noexcept {
     return (b & 0xC0) == 0x80;
 }
 
-/// Декодирует один UTF8 символ из s[offset], возвращает code point
-/// и продвигает offset на длину последовательности.
-/// Если символ некорректен, возвращает 0xFFFFFFFF и offset не меняется.
-inline uint32_t decode_utf8_at(std::string_view s, size_t& offset) {
-    if (offset >= s.size()) {
-        return 0xFFFFFFFF;
+/// Декодирует ОДИН code point из `[p, end)`; продвигает `p` только при успехе.
+/// `nullopt` — невалидная последовательность (p не меняется).
+[[nodiscard]] inline std::optional<char32_t> decodeUtf8CodePoint(const char*& p, const char* end) noexcept {
+    if (p >= end) {
+        return std::nullopt;
     }
-    uint8_t b0 = static_cast<uint8_t>(s[offset]);
-    if (b0 < 0x80) {
-        uint32_t cp = b0;
-        offset += 1;
+    const auto lead = static_cast<uint8_t>(*p);
+    if (lead < 0x80) {
+        const char32_t cp = static_cast<char32_t>(lead);
+        ++p;
         return cp;
     }
-    int seq_len = utf8SeqLen(b0);
-    if (seq_len < 2 || offset + seq_len > s.size()) {
-        // невалидный UTF8 - пропускаем один байт
-        offset += 1;
-        return 0xFFFFFFFF;
+    int seq_len = 0;
+    char32_t cp = 0;
+    if ((lead & 0xE0) == 0xC0) {
+        seq_len = 2;
+        cp = lead & 0x1F;
+    } else if ((lead & 0xF0) == 0xE0) {
+        seq_len = 3;
+        cp = lead & 0x0F;
+    } else if ((lead & 0xF8) == 0xF0) {
+        seq_len = 4;
+        cp = lead & 0x07;
+    } else {
+        return std::nullopt;
     }
-    uint32_t cp;
-    switch (seq_len) {
-    case 2:
-        cp = (static_cast<uint32_t>(b0 & 0x1F) << 6) | static_cast<uint32_t>(s[offset + 1] & 0x3F);
-        break;
-    case 3:
-        cp = (static_cast<uint32_t>(b0 & 0x0F) << 12) | (static_cast<uint32_t>(s[offset + 1] & 0x3F) << 6) | static_cast<uint32_t>(s[offset + 2] & 0x3F);
-        break;
-    case 4:
-        cp = (static_cast<uint32_t>(b0 & 0x07) << 18) | (static_cast<uint32_t>(s[offset + 1] & 0x3F) << 12) |
-             (static_cast<uint32_t>(s[offset + 2] & 0x3F) << 6) | static_cast<uint32_t>(s[offset + 3] & 0x3F);
-        break;
-    default:
-        offset += 1;
-        return 0xFFFFFFFF;
+    if (end - p < seq_len) {
+        return std::nullopt;
     }
-    offset += seq_len;
+    for (int i = 1; i < seq_len; ++i) {
+        const auto b = static_cast<uint8_t>(p[i]);
+        if (!isUtf8ContinuationByte(b)) {
+            return std::nullopt;
+        }
+        cp = (cp << 6) | (b & 0x3F);
+    }
+    p += seq_len;
     return cp;
 }
 
+/// Декодирует code point из `s[offset]`; при ошибке продвигает `offset` на 1 байт и
+/// возвращает `0xFFFFFFFF`.
+inline uint32_t decodeUtf8At(std::string_view s, size_t& offset) {
+    if (offset >= s.size()) {
+        return 0xFFFFFFFF;
+    }
+    const char* p = s.data() + offset;
+    const char* end = s.data() + s.size();
+    const std::optional<char32_t> cp = decodeUtf8CodePoint(p, end);
+    if (!cp.has_value()) {
+        offset += 1;
+        return 0xFFFFFFFF;
+    }
+    offset = static_cast<size_t>(p - s.data());
+    return static_cast<uint32_t>(*cp);
+}
+
+namespace detail {
+
+/// Длина code point в UTF-16 code units: вне BMP (4-байтовый UTF-8) — суррогатная пара.
+inline int utf16UnitsOfCodePoint(uint8_t lead) noexcept {
+    return lead < 0xF0 ? 1 : 2;
+}
+
 } // namespace detail
+
+// ─── UTF-16 ↔ UTF-8 смещения ───
+// ЕДИНСТВЕННАЯ реализация конверсии позиций (LSP `character` — UTF-16 code units, смещения в
+// буфере — байты UTF-8). Второй такой конверсии в проекте быть не должно: расхождение кодировок
+// между сервисами даёт правки, попавшие внутрь UTF-8 последовательности.
+
+/// LSP `character` (UTF-16 units) → байтовый offset внутри строки.
+/// Позиция внутри суррогатной пары недопустима — клампится к началу code point.
+inline int utf16ToByteOffset(std::string_view line, int utf16_pos) noexcept {
+    int b = 0;
+    int u = 0;
+    const int n = static_cast<int>(line.size());
+    while (b < n && u < utf16_pos) {
+        const auto lead = static_cast<uint8_t>(line[static_cast<std::size_t>(b)]);
+        const int units = detail::utf16UnitsOfCodePoint(lead);
+        if (u + units > utf16_pos) {
+            break;
+        }
+        b += utf8SequenceLength(lead);
+        u += units;
+    }
+    return b;
+}
+
+/// Байтовый offset внутри строки → LSP `character` (UTF-16 units).
+inline int byteOffsetToUtf16(std::string_view line, int byte_offset) noexcept {
+    int b = 0;
+    int u = 0;
+    const int n = static_cast<int>(line.size());
+    while (b < byte_offset && b < n) {
+        const auto lead = static_cast<uint8_t>(line[static_cast<std::size_t>(b)]);
+        u += detail::utf16UnitsOfCodePoint(lead);
+        b += utf8SequenceLength(lead);
+    }
+    return u;
+}
 
 } // namespace trust::utils

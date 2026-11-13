@@ -12,7 +12,7 @@
 #include <memory>
 
 int main(int argc, const char* argv[]) {
-    trust::utils::install_fault_handler();
+    trust::utils::installFaultHandler();
     LspOptions opts = parseLspOptions(argc, argv);
 
     if (opts.help) {
@@ -91,14 +91,23 @@ int main(int argc, const char* argv[]) {
                 if (r == 0) {
                     continue;
                 }
-                auto req = readLspPacket(*transport);
-                if (req.is_null() || req.empty()) {
-                    break;
+                const LspPacket packet = readLspPacket(*transport);
+                if (packet.status == LspPacketStatus::kNoData) {
+                    break; // транспорт закрыт: цикл завершается
                 }
-                if (req.contains("id")) {
-                    server.handleRequest(req);
+                if (packet.status == LspPacketStatus::kMalformed) {
+                    // Битый пакет — ошибка клиента, а не выход сервера.
+                    sendLspError(*transport, nlohmann::json(), kLspParseErrorCode, "Parse error");
+                    continue;
+                }
+                if (!packet.message.is_object()) {
+                    sendLspError(*transport, nlohmann::json(), kLspInvalidRequestCode, "Invalid Request: message must be a JSON object");
+                    continue;
+                }
+                if (packet.message.contains("id")) {
+                    server.handleRequest(packet.message);
                 } else {
-                    server.handleNotification(req);
+                    server.handleNotification(packet.message);
                 }
             } catch (const std::exception& e) {
                 trust::errs() << "trust-lsp: FATAL ERROR (tcp): " << e.what() << "\n";
@@ -130,16 +139,25 @@ int main(int argc, const char* argv[]) {
                 continue;
             }
 
-            auto req = readLspPacket(*transport);
-            if (req.is_null() || req.empty()) {
-                break;
+            const LspPacket packet = readLspPacket(*transport);
+            if (packet.status == LspPacketStatus::kNoData) {
+                break; // транспорт закрыт: цикл завершается
+            }
+            if (packet.status == LspPacketStatus::kMalformed) {
+                // Битый пакет — ошибка клиента, а не выход сервера.
+                sendLspError(*transport, nlohmann::json(), kLspParseErrorCode, "Parse error");
+                continue;
+            }
+            if (!packet.message.is_object()) {
+                sendLspError(*transport, nlohmann::json(), kLspInvalidRequestCode, "Invalid Request: message must be a JSON object");
+                continue;
             }
 
             // requests have "id", notifications don't
-            if (req.contains("id")) {
-                server.handleRequest(req);
+            if (packet.message.contains("id")) {
+                server.handleRequest(packet.message);
             } else {
-                server.handleNotification(req);
+                server.handleNotification(packet.message);
             }
         } catch (const std::exception& e) {
             trust::errs() << "trust-lsp: FATAL ERROR (interactive): " << e.what() << "\n";

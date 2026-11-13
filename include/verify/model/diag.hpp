@@ -14,4 +14,4 @@
 TRUST_FLAG_SET(trust::verify, FlagKind, VERIFY_FLAG_LIST)
 
 // VERIFY_FLAG_LIST намеренно НЕ #undef'ится: регистратор переиспользует его для авто-регистрации.
-#define VERIFY_FL_ADD_OPT(NAME, cli, defval, grp, help) opts.add_flag(trust::verify::FlagKind::NAME, defval);
+#define VERIFY_FL_ADD_OPT(NAME, cli, defval, grp, help) opts.addFlag(trust::verify::FlagKind::NAME, defval);

@@ -139,6 +139,20 @@ std::string CallExpr::dump(size_t indent) const {
     return result;
 }
 
+AwaitExpr::AwaitExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: AstNodeAttr(k, term) {
+    EXPECT(term && "AwaitExpr term-constructor requires a source Term");
+    if (ctx != nullptr && term->m_right) {
+        m_value = convertChild(*ctx, term->m_right);
+    }
+}
+
+std::string AwaitExpr::dump(size_t indent) const {
+    std::string result = AstNodeAttr::dump(indent);
+    dumpLabeled(result, indent, "value", m_value);
+    return result;
+}
+
 std::string RangeExpr::dump(size_t indent) const {
     std::string result = AstNodeAttr::dump(indent);
     if (elementType.getTypeId() != INVALID_TYPE_ID) {

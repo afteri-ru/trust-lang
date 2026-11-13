@@ -10,5 +10,5 @@ copy ::= :vector<Int32>;
 x:copy := [1, 2, 3,];
 
 # CHECK: #include <vector>
-# CHECK: using copy = std::vector<int32_t>;
+# CHECK: using copy = trust::Nominal<struct copy_tag, std::vector<int32_t>>;
 # CHECK: std::vector<int32_t> x = std::vector<int32_t>{1, 2, 3};

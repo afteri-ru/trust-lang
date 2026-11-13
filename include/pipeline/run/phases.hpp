@@ -20,7 +20,9 @@
 #include "driver/options.hpp"
 #include "ir/cfg.hpp"
 #include "ir/hir_module.hpp"
+#include "ir/hotness.hpp"
 #include "location/module_index.hpp"
+#include "representation/table.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -39,6 +41,7 @@ class SemanticPassRunner;
     M(LowerHir, "lower-hir", runLowerHirPhase)             \
     M(BuildMir, "build-mir", runBuildMirPhase)             \
     M(FlowAnalyses, "flow-analyses", runFlowAnalysesPhase) \
+    M(Optimize, "optimize", runOptimizePhase)              \
     M(Finalize, "finalize", runFinalizePhase)              \
     M(Backends, "backends", runBackendsPhase)
 
@@ -68,6 +71,8 @@ struct PhaseRun {
     PipelineResult result;                 ///< astNodes/semantics; hirNodes/mir заполняет Finalize
     std::optional<HirModule> hir;          ///< продукт LowerHir (единственный держатель до публикации Finalize)
     std::optional<flow::MirModule> mir;    ///< продукт BuildMir (потребитель — FlowAnalyses; публикует Finalize)
+    std::optional<flow::HotnessModel> hotness; ///< продукт FlowAnalyses (read-model горячести; потребитель — Optimize)
+    std::optional<representation::RepresentationTable> representations; ///< продукт Optimize (факт представления; публикует Finalize)
     ModuleIndex mainModuleIndex{};         ///< индекс главного модуля (модуль входного файла)
     bool semanticOk = false;               ///< runner.run(): false — блокирующие ошибки ядра
     bool stopped = false;                  ///< конвейер остановлен (бэкенды не запускаются)

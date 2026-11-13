@@ -5,6 +5,7 @@
 #include "semantic/verify/format_check.hpp"
 #include "semantic/typer/call_typer.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/verify/format_check.hpp"
 #include "semantic/solver.hpp"
@@ -12,6 +13,7 @@
 #include "semantic/typer/call_binding.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "semantic/typer/template_param.hpp"
 #include "types/call.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
@@ -37,6 +39,32 @@ bool isStaticMemberSymbol(const Symbol& sym) {
     return sym.storage == Storage::Static && sym.decl != nullptr && sym.decl->is<FuncDecl>() && utils::isStaticName(sym.name);
 }
 
+/// Типовые аргументы вызова в порядке ОБЪЯВЛЕНИЯ (для явного `f<T...>(...)`): проекция привязок
+/// вывода. Общая для свободных generic-функций и generic-статических членов.
+void materializeResolvedTemplateArgs(AnalysisContext& actx, CallExpr& call, const FuncDecl& fdecl, const TemplateBindings& bindings) {
+    if (!fdecl.m_templateParams.has_value()) {
+        return;
+    }
+    for (const auto& tp : *fdecl.m_templateParams) {
+        if (!tp || !tp->is<ArgNode>()) {
+            continue;
+        }
+        // Единый путь: тот же TypeId параметра (с границей `T:Bound`), что и в scope сигнатуры.
+        const TypeId pid = semantic::templateParamTypeId(actx.types(), actx.registry(), static_cast<const ArgNode&>(*tp), INVALID_TYPE_ID, 0, 0);
+        for (const auto& b : bindings) {
+            if (b.param != pid) {
+                continue;
+            }
+            if (b.isPack) {
+                call.resolvedTemplateArgs.insert(call.resolvedTemplateArgs.end(), b.types.begin(), b.types.end());
+            } else if (!b.types.empty()) {
+                call.resolvedTemplateArgs.push_back(b.types.front());
+            }
+            break;
+        }
+    }
+}
+
 } // namespace
 
 void CallTyper::failCall(CallExpr& call) const {
@@ -46,6 +74,20 @@ void CallTyper::failCall(CallExpr& call) const {
 
 // Типизация вызова: проверка формата, результат функции/лямбды, чтение аргументов, многоточие.
 void CallTyper::typeCallNode(CallExpr& call) {
+    // Потоковые атрибуты: аргумент параметра `@[thread]` обязан быть ссылкой на функцию/лямбдой,
+    // а её ссылочные параметры — с `@[thread_safe]` (semantic/ref/thread_check). Проверка
+    // пост-порядковая: аргументы (в т.ч. `& fn`) уже разрешены/типизированы.
+    checkThreadCallArgs(m_actx, call);
+    // `optional` — квалификатор объявления (параметр функции), не аргумента вызова:
+    // маркер `?`/`@[optional]` у аргумента — явная ошибка (не молчаливое игнорирование).
+    if (call.m_args) {
+        for (const auto& a : *call.m_args) {
+            if (a && a->as_attr() && a->as_attr()->has_attr(m_actx.ctx().attrs(), attr::Optional)) {
+                m_actx.ctx().diag().report(Severity::Error, a->range(),
+                                           "optional marker is not allowed on a call argument; declare the parameter as optional in the function signature");
+            }
+        }
+    }
     // Строка-формат `"{}"(args)` / `'{}'(args)`: callee - строковый литерал. Результат -
     // строка той же ширины (StrWide/StrChar), как у литерала. + компиляйт-тайм проверка.
     if (call.m_callee && (call.m_callee->kind() == ParserToken::Kind::StrWide || call.m_callee->kind() == ParserToken::Kind::StrChar)) {
@@ -205,7 +247,6 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         EXPECT(r.chosenIndex < boundArgs.size() && "call: chosen candidate index is out of range");
         call.boundArgs = boundArgumentNodes(boundArgs[r.chosenIndex]);
         call.resolvedSignature = chosen;
-        call.resolvedCalleeSuffix = declCppSuffix(s, r.chosenIndex, m_actx.ctx().declCppFacts());
         materializeQualifiedCallee(call, s, r.chosenIndex);
         const auto* chosenFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(chosen);
         m_actx.facts().setExprType(&call, chosenFd != nullptr ? chosenFd->returnType : INVALID_TYPE_ID);
@@ -222,7 +263,6 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
             failCall(call);
         } else if (sigs.size() == 1) {
             call.resolvedSignature = sigs.front();
-            call.resolvedCalleeSuffix = declCppSuffix(s, 0, m_actx.ctx().declCppFacts());
             materializeQualifiedCallee(call, s, 0);
             if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sigs.front())) {
                 m_actx.facts().setExprType(&call, fd->returnType);
@@ -248,29 +288,9 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
                 return true;
             }
             call.resolvedSignature = r.effectiveSig;
-            // C++-имя функции - ПОРОЖДЁННОЕ ИДЕНТИЧНОСТЬЮ объявления (не зависит от
-            // перегруженности имени в скоупе): суффикс берётся у выбранного кандидата.
-            call.resolvedCalleeSuffix = declCppSuffix(s, r.chosenIndex, m_actx.ctx().declCppFacts());
             materializeQualifiedCallee(call, s, r.chosenIndex);
             // Типовые аргументы в порядке объявления (для явного `c_f<T...>(...)`).
-            if (fdecl->m_templateParams.has_value()) {
-                for (const auto& tp : *fdecl->m_templateParams) {
-                    if (!tp) {
-                        continue;
-                    }
-                    const TypeId pid = m_actx.registry().interner().getOrCreateTemplateParamType(requiredText(*tp));
-                    for (const auto& b : r.bindings) {
-                        if (b.param == pid) {
-                            if (b.isPack) {
-                                call.resolvedTemplateArgs.insert(call.resolvedTemplateArgs.end(), b.types.begin(), b.types.end());
-                            } else if (!b.types.empty()) {
-                                call.resolvedTemplateArgs.push_back(b.types.front());
-                            }
-                            break;
-                        }
-                    }
-                }
-            }
+            materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
             const auto* effectiveFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
             EXPECT(effectiveFd != nullptr && "resolved call signature must be a function type");
             m_actx.facts().setExprType(&call, effectiveFd->returnType);
@@ -394,7 +414,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
             const EllipsisInfo einfo = scanCallEllipsis(call);
             const size_t nargs = call.m_args ? call.m_args->size() : 0;
             if (einfo.form != EllipsisForm::None) {
-                if (!validateEllipsis(einfo, call, m_actx, "аргументы вызова")) {
+                if (!validateEllipsis(einfo, call, m_actx, "call arguments")) {
                     discardEllipsisElements(*call.m_args, false);
                     failCall(call);
                     return true;
@@ -442,7 +462,7 @@ void CallTyper::materializeQualifiedCallee(CallExpr& call, const Symbol& symbol,
     // путь достраивается единственной доменной функцией.
     const HasText* declText = overload.decl != nullptr ? overload.decl->as_text() : nullptr;
     const std::string_view entityName = declText != nullptr && !declText->text().empty() ? declText->text() : symbol.name;
-    text->set_text_interned(utils::qualifyTrustName(overload.namespacePath, utils::shortNameOf(entityName)));
+    text->setTextInterned(utils::qualifyTrustName(overload.namespacePath, utils::shortNameOf(entityName)));
 }
 
 void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s) {
@@ -454,6 +474,27 @@ void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s) {
     TypeSystem& sreg = m_actx.registry();
     const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
     const std::vector<TypeId> sigs = overloadSignatures(s);
+    const FuncDecl* fdecl = (s.decl != nullptr && s.decl->is<FuncDecl>()) ? s.decl->as<FuncDecl>() : nullptr;
+    // Generic статический метод: явный вывод типовых аргументов (тот же конвейер, что у
+    // свободной generic-функции). C++-имя члена НЕ манглируется — выведенные аргументы кодоген
+    // печатает явно (`Owner::member<T...>(...)`).
+    if (fdecl != nullptr && fdecl->m_templateParams.has_value()) {
+        const OverloadResolution r =
+            resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), std::format("static member '{}'", requiredText(*call.m_callee)));
+        if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+            failCall(call);
+            return;
+        }
+        call.resolvedSignature = r.effectiveSig;
+        if (call.m_callee->is<IdentName>()) {
+            call.m_callee->as<IdentName>()->resolvedDecl = s.decl;
+        }
+        materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
+        const auto* fd = sreg.read().store().getTypeDataAs<FunctionTypeData>(call.resolvedSignature);
+        EXPECT(fd != nullptr && "static member signature must be a function type");
+        m_actx.facts().setExprType(&call, fd->returnType);
+        return;
+    }
     const CallFailureText failure{std::format("call to overloaded static member '{}' is ambiguous", requiredText(*call.m_callee)),
                                   std::format("no matching overload for static member '{}' with {} argument(s)", requiredText(*call.m_callee), argTypes.size()),
                                   std::format("static member '{}' cannot be instantiated", requiredText(*call.m_callee)),
@@ -561,7 +602,10 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
     try {
         stringIdx = std::stoi(fargs->at(1));
         firstToCheck = std::stoi(fargs->at(2));
-    } catch (...) {
+    } catch (const std::exception&) {
+        // Аргументы атрибута — часть контракта объявления: нечисловой индекс не игнорируется
+        // молча (AGENTS §5), а диагностируется в точке вызова.
+        m_actx.ctx().report(call.range(), semantic::DiagId::Format, "@[format] argument indices must be integer literals");
         return;
     }
     if (stringIdx < 1 || firstToCheck < 1 || !call.m_args || static_cast<int>(call.m_args->size()) < stringIdx) {
@@ -606,7 +650,7 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
             const TypeId c = reg.store().desugaredTypeId(argType);
             std::string typeName = (c != INVALID_TYPE_ID) ? std::string(reg.printer().typeNameOf(c)) : "?";
             m_actx.ctx().report(arg->range(), semantic::DiagId::Format, "format argument {} expects {} (conversion '{}') but argument has type '{}'",
-                                argPos + 1, format_expect_name(convs[j].expect), std::string(1, convs[j].conv), typeName);
+                                argPos + 1, formatExpectName(convs[j].expect), std::string(1, convs[j].conv), typeName);
         }
     }
 }
@@ -672,7 +716,7 @@ void CallTyper::analyzeCallFilling(CallExpr& call) {
     }
     // Структурные правила (единственное, последнее) - ДО резолва сигнатуры: форма проверяется
     // независимо от вызываемого.
-    if (!validateEllipsis(info, call, m_actx, "аргументы вызова")) {
+    if (!validateEllipsis(info, call, m_actx, "call arguments")) {
         discardEllipsisElements(*call.m_args, false);
         return;
     }
@@ -690,7 +734,7 @@ void CallTyper::analyzeCallFilling(CallExpr& call) {
         fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sym->type.getTypeId());
     }
     if (fd == nullptr) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "аргументы вызова: число параметров вызываемой функции неизвестно");
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of parameters of the called function is unknown");
         discardEllipsisElements(*call.m_args, false);
         return;
     }

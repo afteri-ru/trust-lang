@@ -67,8 +67,6 @@ struct Attr {
     std::vector<std::string_view> m_default_params;
     MapperRange m_def_range{}; // valid for user-defined, invalid for built-in
 
-    [[nodiscard]] std::size_t param_count() const noexcept { return m_default_params.size(); }
-
     [[nodiscard]] bool has_params() const noexcept { return !m_default_params.empty(); }
 
     /// Пустой (wildcard) дефолт-параметр совпадает с ЛЮБЫМ строковым значением того же

@@ -15,7 +15,8 @@ namespace {
 /// Полный набор обработчиков - база «исчерпывающего» потребителя.
 struct AllHandlersStub {
 #define KIND_STUB(name, node_type, category) \
-    void visit_##name(const node_type&) {}
+    void visit_##name(const node_type&) {    \
+    }
     PARSER_TOKEN_KINDS(KIND_STUB)
 #undef KIND_STUB
 };
@@ -159,6 +160,21 @@ TEST(SetKindTest, EndIsUnsetKindInitialisation) {
     EXPECT_EQ(ifStmt.kind(), ParserToken::Kind::END);
     ifStmt.setKind(ParserToken::Kind::IfStmt);
     EXPECT_EQ(ifStmt.kind(), ParserToken::Kind::IfStmt);
+}
+
+TEST(KindDispatchTest, ManualDeclConstructorsInitialiseKindInBase) {
+    // Ручные конструкторы объявлений задают kind при построении базы, а не переклассификацией
+    // Ident→Decl (смена класса ловится EXPECT в setKind).
+    FuncDecl func("f");
+    ClassDecl native_class("C");
+    RecordDecl record("R");
+    VarDecl var("x");
+    DestructureDecl destructure;
+    EXPECT_EQ(func.kind(), ParserToken::Kind::FuncDecl);
+    EXPECT_EQ(native_class.kind(), ParserToken::Kind::ClassDecl);
+    EXPECT_EQ(record.kind(), ParserToken::Kind::StructDecl);
+    EXPECT_EQ(var.kind(), ParserToken::Kind::VarDecl);
+    EXPECT_EQ(destructure.kind(), ParserToken::Kind::DestructureDecl);
 }
 
 } // namespace

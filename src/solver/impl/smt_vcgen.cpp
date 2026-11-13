@@ -82,14 +82,14 @@ constexpr std::size_t kNoHeader = std::numeric_limits<std::size_t>::max();
 [[nodiscard]] SmtTerm iteValue(const SmtTerm& cond, SmtTerm thenValue, SmtTerm elseValue) {
     const SmtSort sort = thenValue.sort;
     return sb::makeApp("ite", sort,
-                   {std::make_shared<SmtTerm>(cond), std::make_shared<SmtTerm>(std::move(thenValue)), std::make_shared<SmtTerm>(std::move(elseValue))});
+                       {std::make_shared<SmtTerm>(cond), std::make_shared<SmtTerm>(std::move(thenValue)), std::make_shared<SmtTerm>(std::move(elseValue))});
 }
 
 /// Директива решателя `z3_unroll(N)` в инварианте цикла: N итераций разворачивания, 0 - не задана.
 int invariantUnrollCount(const AstNodeBase* inv) {
     if (inv != nullptr && inv->kind() == ParserToken::Kind::TrustElem) {
         const auto& te = static_cast<const TrustElem&>(*inv);
-        if (te.kind == Z3TermKind::Unroll && !te.m_args.empty() && te.m_args[0]) {
+        if (te.kind == ContractTermKind::Unroll && !te.m_args.empty() && te.m_args[0]) {
             try {
                 return std::stoi(std::string(requiredText(*te.m_args[0])));
             } catch (...) {
@@ -115,16 +115,6 @@ int invariantUnrollCount(const AstNodeBase* inv) {
         return "//";
     case BinaryOp::ModAssign:
         return "%";
-    case BinaryOp::AndAssign:
-        return ".&.";
-    case BinaryOp::OrAssign:
-        return ".|.";
-    case BinaryOp::XorAssign:
-        return ".^.";
-    case BinaryOp::ShlAssign:
-        return ".<.";
-    case BinaryOp::ShrAssign:
-        return ".>>.";
     default:
         return std::nullopt;
     }
@@ -637,7 +627,7 @@ std::vector<TrustToSmt::BodyEncoder::ExitState> TrustToSmt::BodyEncoder::runLoop
         case analysis::SolverLoopMode::kWarning:
         default:
             self.m_services.diag().report(Severity::Warning, loop.node->range(),
-                                     "loop without an invariant is not verified by the solver; add an invariant or enable unrolling");
+                                          "loop without an invariant is not verified by the solver; add an invariant or enable unrolling");
             break;
         }
         self.reportOutsideEnvelope(*loop.node, "loop body without an invariant or unroll is not verified");
@@ -809,7 +799,7 @@ SmtTerm TrustToSmt::BodyEncoder::coerceToPlaceSort(SmtTerm value, const AstNodeB
     if (!sort || sort->kind != SmtSortKind::kBitVec || value.sort.kind != SmtSortKind::kBitVec || sort->bv_width <= value.sort.bv_width) {
         return value;
     }
-    return sb::coerceToWidth(std::move(value), *sort, self.m_sorts.isSignedType(type));
+    return sb::coerceToWidth(std::move(value), *sort, self.m_sorts.integerSignOf(type) == true);
 }
 
 bool TrustToSmt::BodyEncoder::applyElements(std::size_t block, State& state) {
@@ -1078,7 +1068,7 @@ bool TrustToSmt::BodyEncoder::applyWrite(const MirInstruction& element, State& s
                 return false;
             }
             value = sb::makeApp(std::string(smtOp), current->second.sort,
-                            {std::make_shared<SmtTerm>(current->second), std::make_shared<SmtTerm>(std::move(*value))}, binary.range());
+                                {std::make_shared<SmtTerm>(current->second), std::make_shared<SmtTerm>(std::move(*value))}, binary.range());
         }
         state.values[self.slotOf(element.place)] = coerceToPlaceSort(std::move(*value), element.place);
         return true;

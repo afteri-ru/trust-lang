@@ -71,8 +71,9 @@ std::filesystem::path locateRuntimeLibrary(RuntimeLink link) {
 
 namespace {
 
-/// Каталоги поиска toolchain-библиотек: exe, exe/lib, exe/../lib, LD_LIBRARY_PATH, cwd.
-std::vector<std::filesystem::path> toolchainSearchDirs() {
+/// Каталоги РЯДОМ с реальным исполняемым файлом (exe, exe/lib, exe/../lib), где лежат
+/// toolchain-библиотеки: рантайм и плагины (`artifact kind="toolchain"`).
+std::vector<std::filesystem::path> toolchainExeDirs() {
     namespace fs = std::filesystem;
     std::vector<fs::path> dirs;
     const fs::path exe = utils::executablePath();
@@ -82,6 +83,13 @@ std::vector<std::filesystem::path> toolchainSearchDirs() {
         dirs.push_back(base / "lib");
         dirs.push_back(base / ".." / "lib");
     }
+    return dirs;
+}
+
+/// Каталоги поиска toolchain-библиотек: exe, exe/lib, exe/../lib, LD_LIBRARY_PATH, cwd.
+std::vector<std::filesystem::path> toolchainSearchDirs() {
+    namespace fs = std::filesystem;
+    std::vector<fs::path> dirs = toolchainExeDirs();
     if (const char* llp = std::getenv("LD_LIBRARY_PATH")) {
         std::string paths(llp);
         std::size_t pos = 0;
@@ -128,6 +136,29 @@ std::filesystem::path locateToolchainLibrary(std::string_view name) {
         }
     }
     return {};
+}
+
+void prependToolchainLibraryPath() {
+#ifndef _WIN32
+    std::string prefix;
+    for (const std::filesystem::path& dir : toolchainExeDirs()) {
+        if (dir.empty()) {
+            continue;
+        }
+        if (!prefix.empty()) {
+            prefix += ':';
+        }
+        prefix += dir.string();
+    }
+    if (prefix.empty()) {
+        return;
+    }
+    if (const char* current = std::getenv("LD_LIBRARY_PATH"); current != nullptr && *current != '\0') {
+        prefix += ':';
+        prefix += current;
+    }
+    ::setenv("LD_LIBRARY_PATH", prefix.c_str(), 1);
+#endif
 }
 
 } // namespace toolchain

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Несоответствие интерфейсу — членство `X ∈ ICount`, а не «нет подходящей перегрузки»: диагностика
+# называет КОНКРЕТНО недостающий член.
+:IView ::= :Class{ f(): Int32 := { @return 7; }; };
+ICount ::= <~:IView;
+
+use(x: ICount): Int32 := { @return x.f(); };
+
+:Impl ::= :Class { g:Int32 := _; };
+
+@main() := { o := :Impl(); r := use(o); @return 0; }
+
+# CHECK: error: argument does not satisfy the bound of function 'use': type 'Impl' does not contain method 'f' required by structural bound 'IView'

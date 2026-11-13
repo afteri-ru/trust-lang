@@ -1,0 +1,31 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
+# RUN: %trust -q --emit-cpp main.src > %t.main.cpp 2>&1 && %FileCheck %s --check-prefix=MAIN <%t.main.cpp
+# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/lib.hppt
+# RUN: %FileCheck %s --check-prefix=MOD <$TD/build/lib-*.cppt
+# RUN: $TD/app > %t.out
+# RUN: %FileCheck %s <%t.out
+#
+# Интерфейс модуля строится БЕЗ факта представления: заголовок и `.cppt` одной функции обязаны
+# совпадать по C++-сигнатуре. Специализация функции интерфейса изменила бы сигнатуру по-разному в
+# разных юнитах (раздельная компиляция), поэтому модульные артефакты остаются в языковых типах.
+# Функция ИМПОРТИРУЕМОГО модуля не входит в HIR программного юнита — её вызов из программы тоже
+# не специализируется (иначе приведение аргумента разошлось бы с сигнатурой владельца).
+# MAIN: one(
+# MAIN-NOT: one(int8_t
+# HDR: int32_t one(trust::Any x)
+# MOD: int32_t one(trust::Any x)
+# CHECK: 1
+
+//--- main.src
+\std();
+\lib(one);
+@main():Int32 := {
+    @print("{}\n", one(:Int8(1)));
+    @return 0;
+};
+
+//--- lib.src
+\lib;
+one(x):Int32 := { @return 1; };

@@ -30,6 +30,16 @@ TEST(DeclIdTest, OwnerHashStableAndDistinct) {
     EXPECT_NE(declarationOwnerHash("\\a"), declarationOwnerHash("\\b"));
 }
 
+/// Коллизия ownerHash слила бы домены `DeclId` двух модулей — предикат обязан НЕ считать
+/// коллизией одно и то же имя и обязан срабатывать ровно при совпадении хешей разных имён.
+TEST(DeclIdTest, OwnerHashCollisionPredicate) {
+    EXPECT_FALSE(declarationOwnerHashCollision("\\a", "\\a"));
+    EXPECT_FALSE(declarationOwnerHashCollision("\\a", "\\b"));
+    const std::string_view a = "\\pkg\\alpha";
+    const std::string_view b = "\\pkg\\beta";
+    EXPECT_EQ(declarationOwnerHashCollision(a, b), declarationOwnerHash(a) == declarationOwnerHash(b));
+}
+
 TEST(DeclIdTest, AssignIsDeterministicAndIdempotent) {
     auto a = std::make_shared<VarDecl>("a", nullptr, nullptr);
     auto b = std::make_shared<FuncDecl>("b");

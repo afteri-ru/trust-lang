@@ -13,8 +13,19 @@ inline constexpr std::string_view Pure = "pure";
 inline constexpr std::string_view Send = "send";
 inline constexpr std::string_view Sync = "sync";
 inline constexpr std::string_view Thread = "thread";
+// Обязательство межпоточной синхронизации ДОСТУПА — АТРИБУТ ТИПА (тип переменной/поля/параметра).
+// В теле потока снимает требование синхронизирующей политики доступа у ссылочного параметра.
+// Для `shared`/`weak` согласуется с политикой доступа (AccessSingleThread + `@[thread_safe]` —
+// противоречие). Обрабатывается анализатором (semantic/ref/thread_check).
+inline constexpr std::string_view ThreadSafe = "thread_safe";
 inline constexpr std::string_view Optional = "optional";
 inline constexpr std::string_view NoExcept = "noexcept";
+
+// Подсказки горячести пути (стадия `Optimize`): `@[hot]` — специализировать (де-эрэйз многовариантного
+// параметра разрешён), `@[cold]` — НЕ специализировать (уровень представления выбирается по набору
+// типов общим правилом). Оба взаимоисключающи.
+inline constexpr std::string_view Hot = "hot";
+inline constexpr std::string_view Cold = "cold";
 
 // Без аргумента - limit (макс. размер стека функции из .stack_sizes + reserve); с целым N -
 // явный размер свободного места (check_overflow(N)). На функции вставляет проверку ПЕРЕД каждым
@@ -36,7 +47,7 @@ inline constexpr std::string_view Export = "export";
 
 // Переопределяемая функция сравнения в match: ОДИН строковый параметр - имя предиката
 // `bool fn(T_value, T_pattern)`; вместо сравнения по значению эмитится `fn(tmp, <pattern>)`.
-// Неприменим к сопоставлению по типу (`~>`/`~~>`/`~~~>`); эмиссия всегда if/else, не switch.
+// Неприменим к сопоставлению по типу (`~`/`~~`/`~~~`); эмиссия всегда if/else, не switch.
 inline constexpr std::string_view Matcher = "matcher";
 
 // Компиляйт-тайм проверка аргументов против форматной строки printf. ТРИ параметра
@@ -64,7 +75,7 @@ inline constexpr std::string_view Deleter = "deleter";
 inline constexpr std::string_view Borrowed = "borrowed";
 
 // Стабильность адреса: адрес - часть идентичности объекта, поэтому move/copy недопустимы.
-// Без параметров; авто-вывод помечается add_attr(..., manual=false). Обрабатывается анализатором.
+// Без параметров; авто-вывод помечается addAttr(..., manual=false). Обрабатывается анализатором.
 inline constexpr std::string_view Pin = "pin";
 
 // Область жизни невладеющего view. area (обязателен): self|param|var|named|program|thread|scope|_;
@@ -78,11 +89,25 @@ inline constexpr std::string_view FuncPure = "func_pure";
 inline constexpr std::string_view FuncConstexpr = "constexpr";
 inline constexpr std::string_view ThreadLocal = "thread_local";
 
-// Корутинная (асинхронная) функция: передачи `|^|`/`|*|` допустимы только под этим атрибутом.
+// Корутина; на ФУНКЦИИ — тело корутины, на ТИПЕ/ШАБЛОНЕ — экземпляры являются frame-типами.
+// Необязательные параметры объявляют ВОЗМОЖНОСТИ frame-типы (`@[coroutine(awaitable, yieldable)]`):
+// `awaitable` — у типа есть `operator co_await`; `yieldable` — promise поддерживает `co_yield`.
+// Возможности объявляются ТОЛЬКО на объявлении типа; проверки тела — по ним (метки в TypeSystem).
 inline constexpr std::string_view Coroutine = "coroutine";
 
-// ЗАРЕГИСТРИРОВАНЫ как встроенные (чтобы не выдавать -Wunknown-attributes), но НЕ реализованы:
-// анализатор выдаёт явную ошибку «не реализовано» при использовании.
+// Токены возможностей в параметрах `@[coroutine(...)]` — объявляют API нативной frame-типы:
+// `awaitable` — есть `operator co_await`; `yieldable` — promise поддерживает `co_yield`.
+inline constexpr std::string_view CoroutineAwaitable = "awaitable";
+inline constexpr std::string_view CoroutineYieldable = "yieldable";
+
+// Метка ожидаемости `@[awaitable]` — для НЕ-frame awaiter-объектов (результат — типовой аргумент 0,
+// у не-шаблонного класса — Void). Frame-типы объявляют ожидаемость параметром `@[coroutine(awaitable)]`:
+// frame-тип сам по себе awaitable НЕ является (генераторы — frame без `operator co_await`).
+inline constexpr std::string_view Awaitable = "awaitable";
+
+// Полиморфизм: `@[virtual]` — виртуальный метод (без тела — чисто виртуальный слот),
+// `@[override]` — переопределение виртуального метода базы. Реализованы анализатором типа
+// (`record_decl_analyzer`) и кодогеном (`virtual`/`override`/`= 0`).
 inline constexpr std::string_view Virtual = "virtual";
 inline constexpr std::string_view Override = "override";
 

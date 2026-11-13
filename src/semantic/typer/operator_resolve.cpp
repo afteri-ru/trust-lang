@@ -51,12 +51,11 @@ void reportAmbiguous(AnalysisContext& actx, TypeSystem& reg, std::string_view sy
     }
     EXPECT(operands.size() <= 2 && "resolveUserOperator: ambiguous diagnostic supports one or two operands");
     if (operands.size() == 1) {
-        actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for type '{}'", symbol,
-                                 reg.read().printer().typeNameOf(operands.front()));
+        actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for type '{}'", symbol, reg.read().printer().typeNameOf(operands.front()));
         return;
     }
-    actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for types '{}' and '{}'", symbol,
-                             reg.read().printer().typeNameOf(operands[0]), reg.read().printer().typeNameOf(operands[1]));
+    actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for types '{}' and '{}'", symbol, reg.read().printer().typeNameOf(operands[0]),
+                             reg.read().printer().typeNameOf(operands[1]));
 }
 
 } // namespace
@@ -65,7 +64,8 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
     if (type == INVALID_TYPE_ID) {
         return false;
     }
-    const TypeId canonical = reg.store().desugaredTypeId(type);
+    // Типовой параметр с границей-классом: операторы ищутся от имени границы (как члены в теле).
+    const TypeId canonical = reg.store().desugaredTypeId(boundViewOf(reg, type));
     return canonical != INVALID_TYPE_ID &&
            (reg.store().isRecordType(canonical) || reg.store().isNativeClassType(canonical) || reg.store().isNativeTemplateType(canonical));
 }
@@ -91,7 +91,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         actx.ctx().diag().report(Severity::Error, range, "operator '{}' is not implemented", symbol);
         return std::nullopt;
     }
-    const TypeId receiver = reg.read().store().desugaredTypeId(operands.front());
+    const TypeId receiver = reg.read().store().desugaredTypeId(boundViewOf(reg.read(), operands.front()));
     std::optional<::trust::MethodRef> member;
     if (receiver != INVALID_TYPE_ID) {
         member = reg.read().methods().findMethodInfo(receiver, fname);
@@ -105,6 +105,13 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     std::vector<TypeId> args(operands.begin(), operands.end());
     if (postfix) {
         args.push_back(reg.read().getType(type::Int32));
+    }
+    // Операнд типового параметра ранжируется ВИДОМ его границы (тело видит операторы головного типа
+    // границы); выбранная сигнатура и кодоген остаются на самом параметре.
+    std::vector<TypeId> rankArgs;
+    rankArgs.reserve(args.size());
+    for (const TypeId a : args) {
+        rankArgs.push_back(boundViewOf(reg.read(), a));
     }
     std::vector<OverloadCandidate> candidates;
     std::size_t memberCount = 0;
@@ -121,14 +128,14 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
             return std::nullopt;
         }
         for (const TypeId sig : memberSigs) {
-            candidates.push_back(OverloadCandidate{sig, args, 0, false, false, owner});
+            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, false, false, owner});
             ++memberCount;
         }
     }
     if (freeSym != nullptr) {
         const std::vector<TypeId> sigs = overloadSignatures(*freeSym);
         for (const TypeId sig : sigs) {
-            candidates.push_back(OverloadCandidate{sig, args, 0, false, false});
+            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, false, false});
             ++freeCount;
         }
     }

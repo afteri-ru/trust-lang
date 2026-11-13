@@ -1,0 +1,39 @@
+# RUN: %trust --emit-cpp %s 2>&1 >/dev/null | %FileCheck %s --check-prefix=WARN
+# RUN: %trust -Warg-type-widen=remark --emit-cpp %s 2>&1 >/dev/null | %FileCheck %s --check-prefix=AUDIT
+# RUN: %trust -farg-type-limit=variant --emit-cpp %s > %t.explicit 2>&1 || true
+# RUN: %FileCheck %s --check-prefix=EXPLICIT <%t.explicit
+# RUN: %trust -farg-type-limit=variant -Warg-type-limit=warning -Warg-wide-arg=ignore --emit-cpp %s 2>&1 >/dev/null | %FileCheck %s --check-prefix=OVERRIDE
+# RUN: ! %trust -farg-type-limit=any --emit-cpp %s 2>&1 >/dev/null | grep -q "arg-type-limit is 'variant'"
+# RUN: %trust -farg-type-limit=concrete --emit-cpp %s > %t.concrete 2>&1 || true
+# RUN: %FileCheck %s --check-prefix=CONCRETE <%t.concrete
+
+# Политика `arg-type-limit` (default: variant) + динамический default-severity:
+#   неявный default → Warning; явный -farg-type-limit → Error; явный -W... побеждает.
+# Audit `arg-type-widen` — отдельный (default Ignore); причина `arg-wide-arg` — в точке аргумента.
+\std();
+
+observed(x):Int32 := { y : Any := x; @return 1; };
+
+pick(x):Int32 := { @return 7; };
+
+wide(x):Int32 := { @return 2; };
+
+@main() := {
+    v : Any := :Int8(1);
+    @print("{} {} {}\n", observed(:Int8(1)), pick(:Int8(1)), wide(v));
+    @print("{}\n", pick(:Float64(1.5)));
+    @return 0;
+}
+
+# WARN: warning: representation is 'trust::Any' (T3), but arg-type-limit is 'variant'
+# WARN-NOT: the parameter is observed in the body/contract/default value
+# WARN: argument type 'trust::Any' is wider than concrete
+# WARN-NOT: closed set of incomparable types
+# AUDIT: remark: representation is 'trust::Any' (arg-type-widen): the parameter is observed
+# AUDIT: remark: representation is 'closed set of incomparable types'
+# AUDIT: remark: representation is 'trust::Any' (arg-type-widen): the argument-type set is open
+# EXPLICIT: error: representation is 'trust::Any' (T3), but arg-type-limit is 'variant'
+# OVERRIDE: warning: representation is 'trust::Any' (T3), but arg-type-limit is 'variant'
+# UNLIMITED-NOT: arg-type-limit is 'variant'
+# CONCRETE: error: representation is 'closed set of incomparable types'
+# CONCRETE: error: representation is 'trust::Any' (T3), but arg-type-limit is 'concrete'

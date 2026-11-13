@@ -77,7 +77,7 @@ int64_t shapeProduct(const std::vector<uint64_t>& shape) {
 // m_value), строятся из канонических пар грамматики `args` (term_to_ast::visit_DICT).
 // Значение анализируем полностью (резолв/типизация); имя-метку НЕ резолвим как переменную и
 // НЕ регистрируем в таблице символов. Тип значения сохраняем на элементе (ArgNode::resultType
-// из exprType) - единый источник для кодогенерации TypedValue (не только Literal::typeState).
+// из exprType) - единый источник для кодогенерации Any (не только Literal::typeState).
 void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`): это правая часть `::=`,
     // обрабатывается analyzeTypeDecl (analyzeEnumDecl/analyzeVariantDecl); как обычный словарь НЕ
@@ -176,7 +176,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 std::vector<TypeId> raw;
                 int64_t count = 0;
                 collectTensorLeaves(dl, raw, count);
-                elem = arrayElementJoin(raw);
+                elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
             }
             const TypeId targetTensor = (elem != INVALID_TYPE_ID) ? reg.interner().getOrCreateTensorType(elem, dims, sparse) : *baseTid;
             analyzeTensorInit(dl, targetTensor);
@@ -248,7 +248,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 }
             }
             // Узкая разрядность (как у литерала `[...]`): `:Array(1,2,3)` → std::vector<int8_t>.
-            elemType = arrayElementJoin(raw);
+            elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
         }
         if (elemType == INVALID_TYPE_ID) {
             elemType = reg.read().getType(type_generic::Any);
@@ -297,7 +297,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
     // Семейство «замыкающего» многоточия (`... expr ...` / `...`): структурные правила проверяются
     // здесь (не зависят от типа-цели); capacity/типы и МАТЕРИАЛИЗАЦИЯ - в coerceArrayInitToTarget.
     const EllipsisInfo ell = scanArrayEllipsis(node);
-    if (!validateEllipsis(ell, node, m_actx, "элементы массива")) {
+    if (!validateEllipsis(ell, node, m_actx, "array elements")) {
         discardEllipsisElements(node.m_body, true);
     }
     std::vector<TypeId> raw;           // сырые (clearInferred) типы элементов
@@ -348,7 +348,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         }
     }
     // Тип элемента: явная аннотация `]:Type` приоритетнее; затем явные аннотации элементов
-    // (`2:Int8` типизирует весь массив); затем общий тип (узкая разрядность, arrayElementJoin).
+    // (`2:Int8` типизирует весь массив); затем общий тип (узкая разрядность, resolveUnionType).
     TypeId elemType = INVALID_TYPE_ID;
     if (node.m_type) {
         if (auto ann = m_actx.types().resolveTypeRef(*node.m_type); ann) {
@@ -359,7 +359,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         elemType = getUnqualifiedType(explicitTypes.front());
     }
     if (elemType == INVALID_TYPE_ID) {
-        elemType = arrayElementJoin(raw);
+        elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
     }
     // Многомерный литерал: если есть элементы-массивы, а выведенный элементный тип не массив
     // (гетерогенные внутренние массивы, напр. `[[1,2],[3,4]]`), берём тип первого массива-элемента -
@@ -426,7 +426,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     int64_t count = 0;
     collectTensorLeaves(node, raw, count);
     if (elem == INVALID_TYPE_ID) {
-        elem = arrayElementJoin(raw);
+        elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
     }
     if (elem == INVALID_TYPE_ID) {
         m_actx.ctx().diag().report(Severity::Error, node.range(),
@@ -533,6 +533,20 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
         analyzeTensorInit(node, targetType);
         return;
     }
+    // Цель — набор-значение (variant): контейнерный литерал относится к КОНТЕЙНЕРНОЙ ветке.
+    // Коэрцируем литерал к типу этой ветки (иначе элементы остались бы узкой разрядности —
+    // `std::vector<int8_t>` вместо `std::vector<int32_t>` — и C++ не собрался бы).
+    if (isTypeSetType(targetType, reg.read())) {
+        if (const auto* set = reg.read().store().getTypeDataAs<TypeSetTypeData>(reg.read().store().desugaredTypeId(targetType)); set != nullptr) {
+            for (const TypeSetBranchData& branch : set->branches) {
+                if (reg.read().store().isArrayType(branch.root)) {
+                    coerceArrayInitToTarget(node, branch.root);
+                    return;
+                }
+            }
+        }
+        return;
+    }
     if (!reg.read().store().isArrayType(targetType)) {
         return;
     }
@@ -550,7 +564,7 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
         if (targetDims.empty()) {
             return; // размер неизвестен (диагностику выдаст пост-проход семантики)
         }
-        if (!validateEllipsis(ell, node, m_actx, "элементы массива")) {
+        if (!validateEllipsis(ell, node, m_actx, "array elements")) {
             discardEllipsisElements(node.m_body, true);
             return;
         }
@@ -579,50 +593,62 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
     }
 }
 
-// Общий тип элементов массива с сохранением узкой разрядности (в отличие от naturalRuntimeType,
-// который для словарей/диапазонов расширяет целые до Int64). Для литералов массивов это даёт
-// `[1,2,3,]` → Int8, `[100,300,]` → Int16, `[1.5,2.5,]` → Float64. Если все элементы одного
-// канонического типа - берём его; строки не смешиваются с числами; несовместимое → INVALID (Any).
-TypeId ContainerTyper::arrayElementJoin(const std::vector<TypeId>& elementTypes) const {
+// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу (R2). Политика `policy`
+// задаёт ширину результата: `kDeclared` сохраняет узкую разрядность (`[1,2,3,]` → Int8,
+// `[100,300,]` → Int16, `[1.5,2.5,]` → Float64), `kRuntime` берёт ширину хранилища Dict
+// (целые → Int64, unsigned → UInt64, float → Double). Строки не смешиваются с числами/прочим;
+// несводимое множество → INVALID (нет общего типа). Классификация — по Group (TypeKind), без
+// строковых имён типов. Именно эта точка решает «общий тип или нет»; разрешение замкнутого
+// множества (variant) добавляется здесь же.
+TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const {
     const TypeReadModel& reg = m_actx.registry();
-    if (elementTypes.empty()) {
+    if (types.empty()) {
         return INVALID_TYPE_ID;
     }
-    // Все одного канонического типа → он (в т.ч. вложенные однотипные Array<Elem>).
-    const TypeId first = reg.store().desugaredTypeId(elementTypes[0]);
-    bool allSame = true;
-    for (const TypeId t : elementTypes) {
-        if (reg.store().desugaredTypeId(t) != first) {
-            allSame = false;
-            break;
+    // kDeclared: однотипный нечисловой/вложенный набор литерала массива сохраняется как есть
+    // (`[true,true]` → Bool, вложенные однотипные Array<Elem>). Для kRuntime вход уже нормализован
+    // naturalRuntimeType, поэтому ярлык не применяется (иначе изменил бы «сырые» вызовы).
+    if (policy == ScalarWidthPolicy::kDeclared) {
+        const TypeId first = reg.store().desugaredTypeId(types[0]);
+        bool allSame = true;
+        for (const TypeId t : types) {
+            if (reg.store().desugaredTypeId(t) != first) {
+                allSame = false;
+                break;
+            }
+        }
+        if (allSame) {
+            return first;
         }
     }
-    if (allSame) {
-        return first;
-    }
-    // Числовое продвижение / строки по битовой структуре TypeKind (без строковых имён).
-    bool hasStrChar = false, hasStrWide = false, hasOther = false, hasFloat = false, hasInt = false;
-    uint8_t maxWidth = 0;
+    bool hasInt = false, hasUInt = false, hasFloat = false, hasBool = false;
+    bool hasStrChar = false, hasStrWide = false, hasOther = false;
+    uint8_t widestWidth = 0;
     TypeId widestNumeric = INVALID_TYPE_ID;
-    for (const TypeId t : elementTypes) {
+    for (const TypeId t : types) {
         const TypeId c = reg.store().desugaredTypeId(t);
-        const Group g = typeGroupOf(c);
-        switch (g) {
+        switch (typeGroupOf(c)) {
         case Group::kLogical:
-            hasInt = true; // Bool - вырожденное целое
+            hasBool = true; // Bool - вырожденное целое
             break;
         case Group::kIntegers:
-        case Group::kUnsigned:
             hasInt = true;
-            if (typeDataOf(c) > maxWidth) {
-                maxWidth = typeDataOf(c);
+            if (typeDataOf(c) > widestWidth) {
+                widestWidth = typeDataOf(c);
+                widestNumeric = c;
+            }
+            break;
+        case Group::kUnsigned:
+            hasUInt = true;
+            if (typeDataOf(c) > widestWidth) {
+                widestWidth = typeDataOf(c);
                 widestNumeric = c;
             }
             break;
         case Group::kNumbers:
             hasFloat = true;
-            if (typeDataOf(c) > maxWidth) {
-                maxWidth = typeDataOf(c);
+            if (typeDataOf(c) > widestWidth) {
+                widestWidth = typeDataOf(c);
                 widestNumeric = c;
             }
             break;
@@ -638,12 +664,40 @@ TypeId ContainerTyper::arrayElementJoin(const std::vector<TypeId>& elementTypes)
         }
     }
     const bool hasStr = hasStrChar || hasStrWide;
-    if (hasStr) {
-        // строки не смешиваются с числами/прочим
-        if (hasInt || hasFloat || hasOther) {
-            return INVALID_TYPE_ID;
-        }
+    const bool hasNumeric = hasInt || hasUInt || hasFloat || hasBool;
+    const auto strResult = [&]() {
         return hasStrWide ? reg.store().desugaredTypeId(reg.getType(type::StrWide)) : reg.store().desugaredTypeId(reg.getType(type::StrChar));
+    };
+    // Нет общего типа у ЗАМКНУТОГО конкретного множества → интернируется набор-значение (variant);
+    // открытое множество (есть Auto/Any) → INVALID (вызывающий даёт `Any`).
+    const auto closedOrInvalid = [&]() -> TypeId { return closedUnionOf(m_actx.registry(), types, UnionReduction::kMaximalTypes).type.value_or(INVALID_TYPE_ID); };
+    if (policy == ScalarWidthPolicy::kRuntime) {
+        if (hasOther) {
+            return INVALID_TYPE_ID; // неизвестный элемент → открытый набор
+        }
+        if (hasStr) {
+            return hasNumeric ? closedOrInvalid() : strResult(); // строки не смешиваются с числами
+        }
+        if (hasFloat) {
+            return reg.store().desugaredTypeId(reg.getType(type::Double));
+        }
+        if (hasInt) {
+            return reg.store().desugaredTypeId(reg.getType(type::Int64));
+        }
+        if (hasUInt) {
+            return reg.store().desugaredTypeId(reg.getType(type::UInt64));
+        }
+        if (hasBool) {
+            return reg.store().desugaredTypeId(reg.getType(type::Bool));
+        }
+        return INVALID_TYPE_ID;
+    }
+    // kDeclared: сохранение узкой разрядности.
+    if (hasStr) {
+        if (hasNumeric) {
+            return closedOrInvalid(); // строки не смешиваются с числами → замкнутый набор
+        }
+        return hasOther ? INVALID_TYPE_ID : strResult();
     }
     if (hasOther) {
         return INVALID_TYPE_ID;
@@ -653,7 +707,7 @@ TypeId ContainerTyper::arrayElementJoin(const std::vector<TypeId>& elementTypes)
         return (widestNumeric != INVALID_TYPE_ID && typeGroupOf(widestNumeric) == Group::kNumbers) ? widestNumeric
                                                                                                    : reg.store().desugaredTypeId(reg.getType(type::Double));
     }
-    if (hasInt) {
+    if (hasNumeric) {
         // Наибольшая целая разрядность (Int8/16/32/64, UInt); только Bool → Int8.
         return widestNumeric != INVALID_TYPE_ID ? widestNumeric : reg.store().desugaredTypeId(reg.getType(type::Int8));
     }
@@ -827,7 +881,7 @@ TypeId ContainerTyper::naturalRuntimeType(TypeId nominal) const {
     if (nominal == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }
-    const Group g = typeGroupOf(reg.store().desugaredTypeId(nominal));
+    const Group g = reg.groupOf(nominal);
     switch (g) {
     case Group::kIntegers:
         return reg.store().desugaredTypeId(reg.getType(type::Int64));
@@ -846,59 +900,7 @@ TypeId ContainerTyper::naturalRuntimeType(TypeId nominal) const {
     }
 }
 
-// JOIN (максимальный) элементных runtime-типов для widening В ЦИКЛЕ: Bool+Int → Int64,
-// любой float → Double, однородные строки → Str; несовместимое/неизвестное → INVALID (Any).
-// Классификация - по Group (TypeKind), без строковых имён типов.
-TypeId ContainerTyper::joinElementTypes(const std::vector<TypeId>& naturalized) const {
-    const TypeReadModel& reg = m_actx.registry();
-    bool hasDouble = false, hasInt = false, hasBool = false, hasUInt = false, hasStrChar = false, hasStrWide = false;
-    for (const TypeId et : naturalized) {
-        const Group g = typeGroupOf(reg.store().desugaredTypeId(et));
-        switch (g) {
-        case Group::kIntegers:
-            hasInt = true;
-            break;
-        case Group::kUnsigned:
-            hasUInt = true;
-            break;
-        case Group::kNumbers:
-            hasDouble = true;
-            break;
-        case Group::kLogical:
-            hasBool = true;
-            break;
-        case Group::kStrChar:
-            hasStrChar = true;
-            break;
-        case Group::kStrWide:
-            hasStrWide = true;
-            break;
-        default:
-            return INVALID_TYPE_ID; // неизвестный элемент → Any
-        }
-    }
-    const bool hasNumeric = hasInt || hasBool || hasUInt || hasDouble;
-    if (hasStrChar || hasStrWide) {
-        // строки не смешиваются с числами
-        if (hasNumeric) {
-            return INVALID_TYPE_ID;
-        }
-        return hasStrWide ? reg.store().desugaredTypeId(reg.getType(type::StrWide)) : reg.store().desugaredTypeId(reg.getType(type::StrChar));
-    }
-    if (hasDouble) {
-        return reg.store().desugaredTypeId(reg.getType(type::Double));
-    }
-    if (hasInt) {
-        return reg.store().desugaredTypeId(reg.getType(type::Int64));
-    }
-    if (hasUInt) {
-        return reg.store().desugaredTypeId(reg.getType(type::UInt64));
-    }
-    if (hasBool) {
-        return reg.store().desugaredTypeId(reg.getType(type::Bool));
-    }
-    return INVALID_TYPE_ID; // пусто
-}
+// «Естественный» runtime-тип элемента словаря (как хранит Dict): integers → Int64,
 
 // Тип поля объекта по ключу доступа (имя/статический индекс для MemberAccess, индекс для
 // ArrayAccess). INVALID - тип неизвестен (гетерогенный/динамический) → Any.

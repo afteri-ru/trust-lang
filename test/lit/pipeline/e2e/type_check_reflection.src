@@ -1,0 +1,21 @@
+# RUN: %trust -Wdynamic-type-check=ignore -freflection -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Opt-in строковое имя типа: name-index дескрипторов, nominal/interface проверки по имени.
+\std();
+
+:IView ::= :Class{ v():Int32 := { @return 1; }; };
+:Widget ::= :Class{ v():Int32 := { @return 2; }; };
+
+@main():Int32 := {
+  a:Any := Widget();
+  n := "Widget";
+  i := "IView";
+  @print("nom={}\n", a ~ n);
+  @print("iface={}\n", a <~ i);
+  @print("strict={}\n", a <~~ i);
+  @return 0;
+}
+
+# CHECK: nom=true
+# CHECK: iface=true
+# CHECK: strict=true

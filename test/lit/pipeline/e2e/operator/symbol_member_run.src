@@ -1,0 +1,20 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: idx=7 call=5
+
+# Операторы-МЕТОДЫ, заданные литералом SYSTEM_NAME: `[]` → __getitem__, `()` → __call__.
+\std();
+:Box ::= :Class{
+    v: Int32 := _;
+    `[]`(i: Int32): Int32 := { return v; };
+    `()`(a: Int32): Int32 := { return a; };
+};
+@main(): Int32 := {
+    b: Box := :Box(7);
+    x := b[0];
+    y := b(5);
+    @print("idx={} call={}\n", x, y);
+    @return 0;
+}

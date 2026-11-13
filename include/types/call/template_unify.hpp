@@ -12,6 +12,7 @@
 #include "types/func/fn_identity.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
+#include "types/call/template_bound.hpp"
 #include "types/type/type_traversal.hpp"
 
 #include <span>
@@ -22,11 +23,14 @@
 namespace trust {
 
 struct TemplateDeduction {
-    enum class Status { Ok, NotMatch, Conflict, Unbound };
+    enum class Status { Ok, NotMatch, Conflict, Unbound, BoundViolation };
 
     TemplateBindings bindings;
     Status status = Status::Ok;
     TypeId conflictingParam = INVALID_TYPE_ID;
+    /// Человекочитаемая ПРИЧИНА отказа (сейчас — нарушение границы: какого члена не хватает).
+    /// Пустая строка — причина не детализирована. Сам предикат остаётся в types/call/template_bound.
+    std::string failureDetail;
 
     [[nodiscard]] bool ok() const noexcept { return status == Status::Ok; }
     [[nodiscard]] bool hasBinding(TypeId param) const noexcept {
@@ -154,6 +158,35 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
     }
     const RefType pr = typeRefOf(p);
     const RefType ar = typeRefOf(a);
+    // Голый типовой параметр (`<F> f(fn: F)`) связывается с любым типом аргумента, включая
+    // ссылочный вид (`& f` → F = указатель на функцию). Проверка идёт ДО ветки ref-вида, т.к.
+    // fast-path ref-бит поверх TemplateParam (`shared<T>`) по группе выглядит как сам T.
+    if (pr == RefType::kValue && reg.store().isTemplateParamType(p)) {
+        // ГРАНИЦА параметра `T:Bound` (bound): задаёт допустимое МНОЖЕСТВО типов, поэтому проверка —
+        // ЧЛЕНСТВО `X ∈ Bound`, а не только сужение (внутри границы `+` расширяет множество, `-` сужает).
+        // Проверяется ДО связывания (иначе T связался бы с недопустимым типом, диагностика была бы поздней).
+        if (std::optional<std::string> reason = boundViolationReason(reg, p, a)) {
+            ded.status = TemplateDeduction::Status::BoundViolation;
+            ded.conflictingParam = p;
+            ded.failureDetail = std::move(*reason);
+            return false;
+        }
+        if (TemplateBinding* existing = ded.findBinding(p); existing != nullptr) {
+            if (existing->isPack) {
+                ded.status = TemplateDeduction::Status::Conflict;
+                ded.conflictingParam = p;
+                return false;
+            }
+            if (existing->types.empty() || !identity.sameSemanticType(existing->types.front(), a)) {
+                ded.status = TemplateDeduction::Status::Conflict;
+                ded.conflictingParam = p;
+                return false;
+            }
+            return true;
+        }
+        ded.bindings.push_back(TemplateBinding{p, false, {a}});
+        return true;
+    }
     if (pr != RefType::kValue || ar != RefType::kValue) {
         if (pr != ar) {
             ded.status = TemplateDeduction::Status::NotMatch;
@@ -179,23 +212,6 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         const TypeId pi = prd != nullptr ? prd->implType : INVALID_TYPE_ID;
         const TypeId ai = ard != nullptr ? ard->implType : INVALID_TYPE_ID;
         return unifyTemplateType(reg, pi, ai, ded);
-    }
-    if (reg.store().isTemplateParamType(p)) {
-        if (TemplateBinding* existing = ded.findBinding(p); existing != nullptr) {
-            if (existing->isPack) {
-                ded.status = TemplateDeduction::Status::Conflict;
-                ded.conflictingParam = p;
-                return false;
-            }
-            if (existing->types.empty() || !identity.sameSemanticType(existing->types.front(), a)) {
-                ded.status = TemplateDeduction::Status::Conflict;
-                ded.conflictingParam = p;
-                return false;
-            }
-            return true;
-        }
-        ded.bindings.push_back(TemplateBinding{p, false, {a}});
-        return true;
     }
     // Не-generic параметр: форму проверяет обычное ранжирование (включая числовые конверсии),
     // унификация здесь не должна отвергать совместимые по C++ типы.

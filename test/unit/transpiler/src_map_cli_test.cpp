@@ -59,14 +59,14 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
     ASSERT_NE(reader, nullptr) << "src_map does not deserialize";
 
     // 3. Output filename must be the real .cppt basename (not the old "out").
-    ASSERT_EQ(reader->output_count(), 1u);
+    ASSERT_EQ(reader->outputCount(), 1u);
     std::string outName(reader->filename(ReaderFile::make_output(0)));
     EXPECT_EQ(outName, "prog.cppt") << "output filename in src_map = '" << outName << "'";
 
     // 4. The first input must be the real source: a clean, non-absolute path
     //    ending with the source basename (not resolved against the process CWD
     //    into a useless absolute path, which would break readback).
-    ASSERT_GE(reader->input_count(), 1u);
+    ASSERT_GE(reader->inputCount(), 1u);
     std::string inName(reader->filename(ReaderFile::make_input(0)));
     fs::path inPath(inName);
     EXPECT_FALSE(inPath.is_absolute()) << "input filename in src_map = '" << inName << "'";
@@ -74,26 +74,26 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
     EXPECT_EQ(inName.find("home/"), std::string::npos) << "input filename leaked absolute home path: '" << inName << "'";
 
     // 5. Mappings must be present in both directions.
-    EXPECT_FALSE(reader->forwardMappings().empty());
-    EXPECT_FALSE(reader->backwardMappings().empty());
+    const auto forwardMappings = reader->mappingsFrom(ReaderFile::make_input(0));
+    ASSERT_FALSE(forwardMappings.empty());
+    EXPECT_TRUE(reader->mappingAt(forwardMappings.front().to.begin).has_value());
 
     // 5b. The forward mappings must be attached to the REAL source file
-    //     (input[0] = prog.src), so LSP navigation (findRangeMap on the cursor
+    //     (input[0] = prog.src), so LSP navigation (mappingAt on the cursor
     //     position of the actual .src) can resolve trust -> cpp.
-    EXPECT_FALSE(reader->trustFileMappings(ReaderFile::make_input(0)).empty()) << "no mappings on the real source file (prog.src)";
 
     // 6. Serialize -> deserialize round-trip must preserve the mappings.
     auto repacked = reader->packToMsgpack();
     ASSERT_FALSE(repacked.empty());
     auto reader2 = SourceMapReader::fromMsgpack(repacked.data(), repacked.size());
     ASSERT_NE(reader2, nullptr);
-    EXPECT_EQ(reader2->forwardMappings().size(), reader->forwardMappings().size());
+    EXPECT_EQ(reader2->mappingsFrom(ReaderFile::make_input(0)).size(), reader->mappingsFrom(ReaderFile::make_input(0)).size());
 
     // 6b. In-memory (fictitious) sources are marked with the '@' prefix, so
     //     consumers know there is no file on disk (DSL -> "@stdlib/dsl", macro bodies
     //     -> "@input").
     bool sawInMemory = false;
-    for (uint32_t i = 0; i < reader->input_count(); ++i) {
+    for (uint32_t i = 0; i < reader->inputCount(); ++i) {
         sawInMemory = sawInMemory || trust::SourceMapReader::isInMemoryName(reader->filename(ReaderFile::make_input(i)));
     }
     EXPECT_TRUE(sawInMemory) << "expected at least one '@'-prefixed in-memory input (DSL/macro)";
@@ -155,7 +155,7 @@ TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
             continue;
         }
         std::optional<uint32_t> headerIdx;
-        for (uint32_t i = 0; i < reader->output_count(); ++i) {
+        for (uint32_t i = 0; i < reader->outputCount(); ++i) {
             const std::string name(reader->filename(ReaderFile::make_output(i)));
             constexpr std::string_view kHeaderSuffix = ".hppt";
             if (name.size() >= kHeaderSuffix.size() && name.compare(name.size() - kHeaderSuffix.size(), kHeaderSuffix.size(), kHeaderSuffix) == 0) {
@@ -167,7 +167,7 @@ TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
         }
         const ReaderFile srcFile = reader->findFile((dir / "lib.src").string());
         ASSERT_FALSE(srcFile.isInvalid()) << "module source file not found in map";
-        for (const auto& mapping : reader->trustFileMappings(srcFile)) {
+        for (const auto& mapping : reader->mappingsFrom(srcFile)) {
             const auto target = mapping.to.begin.fileIdx();
             if (target.isOutput() && target.as_index() == *headerIdx) {
                 headerMapped = true;

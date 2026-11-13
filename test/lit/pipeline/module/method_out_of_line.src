@@ -11,8 +11,8 @@
 # До этого тела методов публикуемых типов не эмитились вообще (undefined reference у клиента).
 
 # HDR: struct Shape {
-# HDR: int32_t describe_P0_();
-# IMPL: Shape::describe_P0_()
+# HDR: int32_t describe();
+# IMPL: Shape::describe()
 
 //--- main.src
 \lib(Shape, mk);

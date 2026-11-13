@@ -42,10 +42,10 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
     //   @__PRAGMA_MESSAGE__("Compiling ", __FILE__, "...")  - информационное сообщение
     //   @__PRAGMA_WARNING__("...")                          - предупреждение
     //   @__PRAGMA_ERROR__("...")                            - ошибка
-    //   @__PRAGMA_EXPECTED__("=>", "==>", ...)              - ожидаемый следующий токен
+    //   @__PRAGMA_EXPECTED__("==", "===", ...)                - ожидаемый следующий токен
     //   @__OPTION__ / @__OPTION_PUSH__ / @__OPTION_POP__ / @__OPTION_TRUE__/FALSE__/IIF__
     //   @__HYGIENIC__(name)                                 - гигиеническое имя
-    ASSERT(term);
+    DEBUG_ASSERT(term);
 
     const auto idOpt = pragmaMacroId(term->getText());
     if (!idOpt.has_value()) {

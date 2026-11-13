@@ -3,6 +3,7 @@
 #include "symbols/scope_path.hpp"
 #include "symbols/decl_binders.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ast/token.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
@@ -84,7 +85,18 @@ bool isForeignDeclaration(const Symbol& sym, ModuleIndex currentModule) {
     return module.isValid() && module != currentModule;
 }
 
-DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types) {
+/// Записать канон «forward → определение» в том же скоупе: узел forward-объявления заменяется в записи
+/// перегрузки, поэтому его `DeclId` иначе потерялся бы. Синтетика без id каноном не адресуется.
+void recordCanonical(std::map<DeclId, DeclId>& canonical, const AstNodeBase& previous, const AstNodeBase& completing) {
+    const DeclId previousId = declarationIdOf(previous);
+    const DeclId completingId = declarationIdOf(completing);
+    if (!previousId.isValid() || !completingId.isValid() || previousId == completingId) {
+        return;
+    }
+    canonical[previousId] = completingId;
+}
+
+DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types, std::map<DeclId, DeclId>& canonical) {
     auto it = scope.symbols.find(key);
     if (it == scope.symbols.end()) {
         scope.symbols.emplace(key, sym);
@@ -167,6 +179,7 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
                 }
                 // Default-аргументы принадлежат API forward-объявления; определение может их не
                 // повторять — переносим их в completing-символ.
+                const AstNodeBase* const previous = entries[found].decl;
                 SymbolOverload completed = incoming;
                 const CallableParamInfo& oldInfo = entries[found].params;
                 if (oldInfo.slots.size() == completed.params.slots.size()) {
@@ -177,6 +190,7 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
                     }
                 }
                 entries[found] = std::move(completed);
+                recordCanonical(canonical, *previous, *sym.decl);
                 if (found == 0) {
                     existing.type = sym.type;
                     existing.decl = sym.decl;
@@ -192,6 +206,7 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
 
     // Завершение forward-объявления определением того же kind в том же скоупе (не-функции).
     if (isForwardDeclaration(existing) && !isForwardDeclaration(*sym.decl) && existing.decl->kind() == sym.decl->kind()) {
+        recordCanonical(canonical, *existing.decl, *sym.decl);
         existing = sym;
         return DeclResult::Completed;
     }
@@ -358,7 +373,7 @@ DeclResult DeclarationRegistry::store(Scope& scope, const Symbol& sym, std::span
             insertedAny = true;
             continue;
         }
-        const DeclResult step = declareOrCompleteInScope(scope, sym, key, m_types);
+        const DeclResult step = declareOrCompleteInScope(scope, sym, key, m_types, m_canonical);
         if (step == DeclResult::Duplicate || step == DeclResult::SignatureMismatch) {
             return step;
         }
@@ -420,7 +435,7 @@ void DeclarationRegistry::completeType(const Symbol& sym, const StorageKey& key)
 }
 
 DeclResult DeclarationRegistry::storeGlobal(const Symbol& sym) {
-    return declareOrCompleteInScope(m_scopes->front(), sym, m_keys->localKey(sym.name), m_types);
+    return declareOrCompleteInScope(m_scopes->front(), sym, m_keys->localKey(sym.name), m_types, m_canonical);
 }
 
 void DeclarationRegistry::storeGlobalIfAbsent(const Symbol& sym) {
@@ -502,6 +517,11 @@ std::optional<StorageKey> DeclarationRegistry::surfaceKeyForPosition(const Symbo
 
 Symbol* DeclarationRegistry::findDeclaringSymbol(const AstNodeBase* decl) const noexcept {
     return trust::findDeclaringSymbol(*m_scopes, *m_module, decl);
+}
+
+DeclId DeclarationRegistry::canonicalDeclOf(DeclId decl) const noexcept {
+    const auto it = m_canonical.find(decl);
+    return it == m_canonical.end() ? decl : it->second;
 }
 
 Symbol* findDeclaringSymbol(ScopeStack& scopes, ModuleContext& module, const AstNodeBase* decl) {

@@ -24,11 +24,10 @@ namespace trust {
 template <class Target>
 class JumpTargetsT {
   public:
-    /// Именованный блок в стеке: цель break и (после привязки) цель continue.
+    /// Именованный блок в стеке: имя (pending-цель continue) и цель break.
     struct NamedBlock {
         std::string name;
         Target breakTarget;
-        std::optional<Target> continueTarget;
     };
 
     /// Точка восстановления стека перед входом в именованный блок.
@@ -59,7 +58,7 @@ class JumpTargetsT {
     /// Открывает именованный блок; pending-целью становится его имя.
     SavePoint enterNamedBlock(std::string name, Target breakTarget) {
         SavePoint saved{.pending = m_pending, .depth = m_blocks.size()};
-        m_blocks.push_back(NamedBlock{.name = std::move(name), .breakTarget = std::move(breakTarget), .continueTarget = std::nullopt});
+        m_blocks.push_back(NamedBlock{.name = std::move(name), .breakTarget = std::move(breakTarget)});
         m_pending = m_blocks.back().name;
         return saved;
     }
@@ -69,22 +68,6 @@ class JumpTargetsT {
         EXPECT(saved.depth <= m_blocks.size() && "jump scope save point does not match the label stack");
         m_blocks.resize(saved.depth);
         m_pending = saved.pending;
-    }
-
-    /// Привязывает pending continue к цели цикла. false - pending отсутствует.
-    bool bindContinue(Target target) {
-        if (!m_pending.has_value()) {
-            return false;
-        }
-        const std::string name = *m_pending;
-        m_pending.reset();
-        for (auto it = m_blocks.rbegin(); it != m_blocks.rend(); ++it) {
-            if (it->name == name) {
-                it->continueTarget = std::move(target);
-                return true;
-            }
-        }
-        FAULT("pending continue '{}' has no named block", name);
     }
 
     /// Забирает pending continue (lowering вставляет метку). nullopt - pending отсутствует.
@@ -97,29 +80,10 @@ class JumpTargetsT {
         return name;
     }
 
-    [[nodiscard]] bool hasNamedBlock(std::string_view name) const {
-        for (auto it = m_blocks.rbegin(); it != m_blocks.rend(); ++it) {
-            if (it->name == name) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     [[nodiscard]] std::optional<Target> breakTarget(std::string_view name) const {
         for (auto it = m_blocks.rbegin(); it != m_blocks.rend(); ++it) {
             if (it->name == name) {
                 return it->breakTarget;
-            }
-        }
-        return std::nullopt;
-    }
-
-    /// Цель continue именованного блока; nullopt - блок не найден или цикл ещё не привязан.
-    [[nodiscard]] std::optional<Target> continueTarget(std::string_view name) const {
-        for (auto it = m_blocks.rbegin(); it != m_blocks.rend(); ++it) {
-            if (it->name == name) {
-                return it->continueTarget;
             }
         }
         return std::nullopt;

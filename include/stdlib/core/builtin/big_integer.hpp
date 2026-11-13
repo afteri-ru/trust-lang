@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "../outcomes.hpp"
+
 #include <compare>
 #include <cstdint>
 #include <cstdlib>
@@ -131,12 +133,12 @@ class BigInteger::Impl {
 
     bool SetFromString(std::string_view str) {
         if (str.empty()) {
-            throw std::invalid_argument("String cannot be empty");
+            throw trust::OutcomeMinus("String cannot be empty");
         }
         std::string temp(str);
         int result = mpz_set_str(value, temp.c_str(), 10);
         if (result != 0) {
-            throw std::runtime_error("Failed to create BigInteger from string '" + std::string(str) + "'");
+            throw trust::OutcomeMinus("Failed to create BigInteger from string '" + std::string(str) + "'");
         }
         return true;
     }
@@ -193,7 +195,7 @@ inline int64_t BigInteger::GetAsBoolean() const noexcept {
 
 inline int64_t BigInteger::GetAsInteger() const {
     if (m_pimpl->isOverflow()) {
-        throw std::overflow_error("BigInteger integer overflow!");
+        throw trust::OutcomeMinus("BigInteger integer overflow!");
     }
     return mpz_get_si(m_pimpl->value);
 }
@@ -204,7 +206,7 @@ inline double BigInteger::GetAsNumber() const noexcept {
 
 inline std::string BigInteger::display(int64_t head_tail) const {
     if (head_tail < 1) {
-        throw std::invalid_argument("BigInteger::display: L must be >= 1");
+        throw trust::OutcomeMinus("BigInteger::display: L must be >= 1");
     }
     const std::size_t l = static_cast<std::size_t>(head_tail);
     std::string s = GetAsString();
@@ -265,7 +267,7 @@ inline BigInteger& BigInteger::operator*=(const BigInteger& rhs) noexcept {
 
 inline BigInteger& BigInteger::operator/=(const BigInteger& rhs) {
     if (rhs.m_pimpl->isZero()) {
-        throw std::runtime_error("Division by zero");
+        throw trust::OutcomeMinus("Division by zero");
     }
     mpz_tdiv_q(m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
     return *this;
@@ -277,7 +279,7 @@ inline void BigInteger::negate() noexcept {
 
 inline std::pair<BigInteger, BigInteger> BigInteger::divmod(const BigInteger& rhs) const {
     if (rhs.m_pimpl->isZero()) {
-        throw std::runtime_error("Division by zero");
+        throw trust::OutcomeMinus("Division by zero");
     }
     BigInteger q, r;
     mpz_fdiv_qr(q.m_pimpl->value, r.m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
@@ -286,7 +288,7 @@ inline std::pair<BigInteger, BigInteger> BigInteger::divmod(const BigInteger& rh
 
 inline BigInteger BigInteger::divideExact(const BigInteger& rhs) const {
     if (rhs.m_pimpl->isZero()) {
-        throw std::runtime_error("Division by zero");
+        throw trust::OutcomeMinus("Division by zero");
     }
     BigInteger result;
     mpz_divexact(result.m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);

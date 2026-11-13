@@ -1,5 +1,4 @@
-#ifndef TRUST_TRANSPORT_HPP
-#define TRUST_TRANSPORT_HPP
+#pragma once
 
 #include "utils/io/io.hpp"
 
@@ -239,4 +238,3 @@ inline int acceptConnection(int serverFd) {
 } // namespace transport
 } // namespace trust
 
-#endif // TRUST_TRANSPORT_HPP

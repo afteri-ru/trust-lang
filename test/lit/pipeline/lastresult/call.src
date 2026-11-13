@@ -11,12 +11,12 @@ g():Int32 := {
     r := $^;
     return r + a;
 };
-# CHECK: int32_t f_P0_() {
+# CHECK: int32_t f() {
 # CHECK-NEXT:     return 42;
 # CHECK-NEXT: }
-# CHECK: int32_t g_P0_() {
+# CHECK: int32_t g() {
 # CHECK-NEXT:     int8_t a = 7;
-# CHECK-NEXT:     int32_t __trust_last_1 = f_P0_();
+# CHECK-NEXT:     int32_t __trust_last_1 = f();
 # CHECK-NEXT:     int32_t r = __trust_last_1;
 # CHECK-NEXT:     return (r + a);
 # CHECK-NEXT: }

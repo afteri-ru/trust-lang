@@ -11,6 +11,89 @@
 #include <vector>
 namespace trust {
 
+namespace {
+bool hasControlTransfer(const AstNodePtr& node) {
+    if (!node) {
+        return false;
+    }
+    switch (node->kind()) {
+    case ParserToken::Kind::ReturnStmt:
+    case ParserToken::Kind::ThrowStmt:
+    case ParserToken::Kind::BreakStmt:
+    case ParserToken::Kind::ContinueStmt:
+        return true;
+    case ParserToken::Kind::FuncDecl:
+        return false;
+    default:
+        break;
+    }
+    for (const auto& child : node->children()) {
+        if (hasControlTransfer(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Init-условие Term→AST: `INIT_COND` хранит объявления в `m_sequence`, условие — в `m_left`.
+/// Объявления обязаны конвертироваться в `VarDecl` (грамматика допускает только `:=`-переменные).
+struct InitCondParts {
+    std::vector<AstNodePtr> init;
+    AstNodePtr cond;
+};
+
+InitCondParts convertInitCond(const TermPtr& term, ConvertServices& ctx) {
+    InitCondParts parts;
+    if (!term) {
+        return parts;
+    }
+    const bool wrapped = term->getTermID() == trust::TermID::INIT_COND;
+    const TermPtr& condTerm = wrapped ? term->m_left : term;
+    if (wrapped) {
+        parts.init.reserve(term->m_sequence.size());
+        for (const TermPtr& decl : term->m_sequence) {
+            if (!decl) {
+                continue;
+            }
+            AstNodePtr node = convertChild(ctx, decl);
+            if (!node) {
+                continue; // ошибка уже диагностирована конвертером
+            }
+            EXPECT(node->is<VarDecl>() && "init-condition declaration must convert to VarDecl");
+            parts.init.push_back(std::move(node));
+        }
+    }
+    if (condTerm) {
+        parts.cond = convertChild(ctx, condTerm);
+    }
+    return parts;
+}
+
+/// Ветвь else-if (`follow`-терм: m_left = init_cond/cond, m_right = тело) → вложенный IfStmt.
+/// Диапазон оператора вычисляется БЕЗ m_init: init-объявления маппятся собственными диапазонами.
+AstNodePtr buildBranchIf(const TermPtr& branch, ConvertServices& ctx, AstNodePtr elseNode) {
+    EXPECT(branch && "else-if branch term is null");
+    auto nested = std::make_shared<IfStmt>(ParserToken::Kind::IfStmt, branch);
+    InitCondParts parts = convertInitCond(branch->m_left, ctx);
+    nested->m_init = std::move(parts.init);
+    nested->m_cond = std::move(parts.cond);
+    if (branch->m_right) {
+        nested->m_body = convertChild(ctx, branch->m_right);
+    }
+    nested->m_else = std::move(elseNode);
+    if (auto r = rangeOfNodes({nested->m_cond, nested->m_body, nested->m_else})) {
+        nested->setRange(*r);
+    }
+    return nested;
+}
+
+void dumpInitList(std::string& out, size_t indent, const std::vector<AstNodePtr>& init) {
+    for (size_t i = 0; i < init.size(); ++i) {
+        dumpLabeled(out, indent, "init" + std::to_string(i), init[i]);
+    }
+}
+} // namespace
+
 JumpStmt::JumpStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 : AstNodeAttr(k, term) {
     EXPECT(term && "JumpStmt term-constructor requires a source Term");
@@ -23,19 +106,20 @@ JumpStmt::JumpStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 
     const auto id = term->getTermID();
     // Роль задаётся терминалом-маркером (после унификации передач управления):
-    //   INT_PLUS (|+|)      → return
-    //   INT_MINUS (|-|)     → throw
-    //   INT_BREAK (|>|)     → break
-    //   INT_CONTINUE (|<|)  → continue
-    if (id == trust::TermID::INT_PLUS || id == trust::TermID::INT_MINUS || id == trust::TermID::INT_BREAK || id == trust::TermID::INT_CONTINUE) {
-        if (id == trust::TermID::INT_MINUS) {
-            m_kind = ParserToken::Kind::ThrowStmt;
-        } else if (id == trust::TermID::INT_BREAK) {
-            m_kind = ParserToken::Kind::BreakStmt;
-        } else if (id == trust::TermID::INT_CONTINUE) {
-            m_kind = ParserToken::Kind::ContinueStmt;
-        } else { // INT_PLUS
-            m_kind = ParserToken::Kind::ReturnStmt;
+    //   TRANSFER_PLUS (|+|)      → return
+    //   TRANSFER_MINUS (|-|)     → throw
+    //   TRANSFER_BREAK (|>|)     → break
+    //   TRANSFER_CONTINUE (|<|)  → continue
+    if (id == trust::TermID::TRANSFER_PLUS || id == trust::TermID::TRANSFER_MINUS || id == trust::TermID::TRANSFER_BREAK ||
+        id == trust::TermID::TRANSFER_CONTINUE) {
+        if (id == trust::TermID::TRANSFER_MINUS) {
+            setKind(ParserToken::Kind::ThrowStmt);
+        } else if (id == trust::TermID::TRANSFER_BREAK) {
+            setKind(ParserToken::Kind::BreakStmt);
+        } else if (id == trust::TermID::TRANSFER_CONTINUE) {
+            setKind(ParserToken::Kind::ContinueStmt);
+        } else { // TRANSFER_PLUS
+            setKind(ParserToken::Kind::ReturnStmt);
         }
 
         // Метка/namespace берётся из текста терма; собственного текста у JumpStmt нет.
@@ -66,33 +150,24 @@ IfStmt::IfStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     if (!ctx) {
         return;
     }
-    // Единая раскладка: m_left=условие, m_right=else,
-    // m_sequence=[тело then, branch2, branch3, ...] (branch_i = терм cond_i→body_i).
-    if (term->m_left) {
-        m_cond = convertChild(*ctx, term->m_left);
-    }
+    // Раскладка: m_left=init_cond первой ветви; m_sequence=[тело then, branch2, ...];
+    // m_right=хвостовой else. Каждая branch_i — `follow`-терм (m_left=init_cond/cond,
+    // m_right=тело) и становится ВЛОЖЕННЫМ IfStmt в m_else (как в C++/Clang/Go/Rust).
+    InitCondParts first = convertInitCond(term->m_left, *ctx);
+    m_init = std::move(first.init);
+    m_cond = std::move(first.cond);
     if (!term->m_sequence.empty() && term->m_sequence[0]) {
         m_body = convertChild(*ctx, term->m_sequence[0]);
     }
-    for (size_t i = 1; i < term->m_sequence.size(); ++i) {
-        const auto& br = term->m_sequence[i];
-        if (!br) {
-            continue;
+    AstNodePtr tail = term->m_right ? convertChild(*ctx, term->m_right) : nullptr;
+    for (size_t i = term->m_sequence.size(); i-- > 1;) {
+        if (term->m_sequence[i]) {
+            tail = buildBranchIf(term->m_sequence[i], *ctx, std::move(tail));
         }
-        AstNodePtr c = br->m_left ? convertChild(*ctx, br->m_left) : nullptr;
-        AstNodePtr b = br->m_right ? convertChild(*ctx, br->m_right) : nullptr;
-        m_elseifs.emplace_back(std::move(c), std::move(b));
     }
-    if (term->m_right) {
-        m_else = convertChild(*ctx, term->m_right);
-    }
-    std::vector<AstNodePtr> all{m_cond, m_body};
-    for (const auto& [cond, body] : m_elseifs) {
-        all.push_back(cond);
-        all.push_back(body);
-    }
-    all.push_back(m_else);
-    if (auto r = rangeOfNodes(all)) {
+    m_else = std::move(tail);
+    // Диапазон оператора НЕ включает m_init: init-объявления маппятся своими диапазонами.
+    if (auto r = rangeOfNodes({m_cond, m_body, m_else})) {
         setRange(*r);
     }
 }
@@ -103,10 +178,10 @@ WhileStmt::WhileStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     if (!ctx) {
         return;
     }
-    // m_left=cond, m_sequence=[body], m_right=else.
-    if (term->m_left) {
-        m_cond = convertChild(*ctx, term->m_left);
-    }
+    // m_left=init_cond, m_sequence=[body], m_right=else. Init виден в условии, теле и else.
+    InitCondParts parts = convertInitCond(term->m_left, *ctx);
+    m_init = std::move(parts.init);
+    m_cond = std::move(parts.cond);
     if (!term->m_sequence.empty() && term->m_sequence[0]) {
         m_body = convertChild(*ctx, term->m_sequence[0]);
     }
@@ -155,15 +230,8 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
         m_body = convertChild(*ctx, term->m_right);
     }
     if (!term->m_sequence.empty() && term->m_sequence[0]) {
-        // Ветка else из body_else: FOLLOW-терм `[ELLIPSIS] --> body` (COMMA [ ... ] --> body).
-        // Конвертация целиком дала бы IfStmt(Ellipsis, body) - извлекаем тело (m_right) напрямую.
-        const auto& elseTerm = term->m_sequence[0];
-        if (elseTerm->getTermID() == trust::TermID::FOLLOW && elseTerm->m_left && elseTerm->m_left->getTermID() == trust::TermID::ELLIPSIS &&
-            elseTerm->m_right) {
-            m_else = convertChild(*ctx, elseTerm->m_right);
-        } else {
-            m_else = convertChild(*ctx, elseTerm);
-        }
+        // else-ветка `, [...] --> { ... }`: else_body возвращает тело ветки напрямую.
+        m_else = convertChild(*ctx, term->m_sequence[0]);
     }
     // Биндинги → ЕДИНЫЙ список пар (lock, binding) в m_locks:
     //   * `lock`   = RefTakeExpr (источник захвата, из `*ref`/`*^ref`) или nullptr (обычное значение);
@@ -174,6 +242,9 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
             const auto& argTerm = entry.second;
             if (!argTerm) {
                 continue;
+            }
+            if (const Term* marker = optionalMarkerTerm(argTerm)) {
+                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a 'with' binding");
             }
             AstNodePtr lock;    // RefTakeExpr (источник захвата) или nullptr
             AstNodePtr binding; // VarDecl (значение) или nullptr
@@ -204,8 +275,8 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
                     auto& bindingDecl = static_cast<VarDecl&>(*binding);
                     bindingDecl.m_inWith = true;
                     if (!bindingDecl.text().empty() && bindingDecl.text().front() == '%') {
-                        ctx->diag().report(Severity::Error, bindingDecl.range(),
-                                           "'with' binding '{}' cannot declare a native name: use a trust identifier", bindingDecl.text());
+                        ctx->diag().report(Severity::Error, bindingDecl.range(), "'with' binding '{}' cannot declare a native name: use a trust identifier",
+                                           bindingDecl.text());
                     }
                 }
             }
@@ -240,12 +311,12 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     if (!ctx) {
         return;
     }
-    // Раскладка MATCHING-терма: m_left=значение, m_right=match_body (BLOCK);
+    // Раскладка MATCHING-терма: m_left=init_cond/значение, m_right=match_body (BLOCK);
     // m_right->m_sequence = [item1, ..., elseItem]; item: m_left=шаблоны (m_sequence=list),
     // m_right=тело; else: m_left=ELLIPSIS.
-    if (term->m_left) {
-        m_value = convertChild(*ctx, term->m_left);
-    }
+    InitCondParts parts = convertInitCond(term->m_left, *ctx);
+    m_init = std::move(parts.init);
+    m_value = std::move(parts.cond);
     if (term->m_right) {
         for (const auto& item : term->m_right->m_sequence) {
             if (!item) {
@@ -258,9 +329,9 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
                 MatchCase c;
                 if (item->m_left) {
                     // matches: первый шаблон - сам терм, остальные - в его m_sequence
-                    c.patterns.push_back(convertChild(*ctx, item->m_left));
+                    c.patterns.push_back(MatchCasePattern{convertChild(*ctx, item->m_left)});
                     for (const auto& p : item->m_left->m_sequence) {
-                        c.patterns.push_back(convertChild(*ctx, p));
+                        c.patterns.push_back(MatchCasePattern{convertChild(*ctx, p)});
                     }
                 }
                 c.body = item->m_right ? convertChild(*ctx, item->m_right) : nullptr;
@@ -270,7 +341,9 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     }
     std::vector<AstNodePtr> all{m_value};
     for (const auto& c : m_cases) {
-        all.insert(all.end(), c.patterns.begin(), c.patterns.end());
+        for (const auto& pattern : c.patterns) {
+            all.push_back(pattern.node);
+        }
         all.push_back(c.body);
     }
     all.push_back(m_default);
@@ -321,17 +394,20 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
         auto cb = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock);
         const auto& arg = br->m_left;
         if (arg) {
+            if (const Term* marker = optionalMarkerTerm(arg)) {
+                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a catch binding");
+            }
             if (arg->getTermID() == trust::TermID::ELLIPSIS) {
-                cb->m_binding = nullptr; // catch(...) → IntAny (любые не перечисленные)
+                cb->m_binding = nullptr; // catch(...) → OutcomeAny (любые не перечисленные)
             } else if (arg->getTermID() == trust::TermID::NONE) {
-                cb->m_binding = nullptr; // catch(_) / catch(none) → catch-any (IntAny); «_» — лексема NONE, распознана парсером
+                cb->m_binding = nullptr; // catch(_) / catch(none) → catch-any (OutcomeAny); «_» — лексема NONE, распознана парсером
             } else if (arg->m_type) {
                 // catch(e:Type) → единый узел VarDecl(e, Type): имя+тип «в одном блоке».
                 // Значение задаёт конструкция, поэтому это Bound, а не Forward (см. initKind).
                 auto binding = std::make_shared<VarDecl>(std::string(arg->getText()), convertChild(*ctx, arg->m_type));
                 if (!binding->text().empty() && binding->text().front() == '%') {
-                    ctx->diag().report(Severity::Error, binding->range(),
-                                       "catch binding '{}' cannot declare a native name: use a trust identifier", binding->text());
+                    ctx->diag().report(Severity::Error, binding->range(), "catch binding '{}' cannot declare a native name: use a trust identifier",
+                                       binding->text());
                 }
                 binding->m_isCatchBinding = true;
                 cb->m_binding = std::move(binding);
@@ -349,6 +425,13 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
             m_else = convertChild(*ctx, term->m_right->m_right);
         } else {
             m_else = convertChild(*ctx, term->m_right);
+        }
+    }
+    if (term->m_left) {
+        // finally: блок из finally_part (маркер --> после try/catch/else-блока).
+        m_finally = convertChild(*ctx, term->m_left);
+        if (m_finally && hasControlTransfer(m_finally)) {
+            ctx->diag().report(Severity::Error, m_finally->range(), "control transfer (return/throw/break/continue) is not allowed in a finally block");
         }
     }
 }
@@ -370,33 +453,22 @@ std::string JumpStmt::dump(size_t indent) const {
     return result;
 }
 
-std::string ControlFlowStmt::dumpControlFlow(size_t indent) const {
-    std::string result = AstNodeAttr::dump(indent);
-    dumpLabeled(result, indent, "cond", m_cond);
-    dumpLabeled(result, indent, "body", m_body);
-    dumpLabeled(result, indent, "else", m_else);
-    return result;
-}
-
 std::string IfStmt::dump(size_t indent) const {
     std::string result = AstNodeAttr::dump(indent);
+    dumpInitList(result, indent, m_init);
     dumpLabeled(result, indent, "cond", m_cond);
     dumpLabeled(result, indent, "then", m_body);
-    for (size_t i = 0; i < m_elseifs.size(); ++i) {
-        result += "\n" + std::string(indent, ' ') + "elseif" + std::to_string(i) + ":";
-        if (m_elseifs[i].first) {
-            result += "\n" + std::string(indent + 2, ' ') + "cond: " + m_elseifs[i].first->dump(indent + 4);
-        }
-        if (m_elseifs[i].second) {
-            result += "\n" + std::string(indent + 2, ' ') + "body: " + m_elseifs[i].second->dump(indent + 4);
-        }
-    }
     dumpLabeled(result, indent, "else", m_else);
     return result;
 }
 
 std::string WhileStmt::dump(size_t indent) const {
-    return dumpControlFlow(indent);
+    std::string result = AstNodeAttr::dump(indent);
+    dumpInitList(result, indent, m_init);
+    dumpLabeled(result, indent, "cond", m_cond);
+    dumpLabeled(result, indent, "body", m_body);
+    dumpLabeled(result, indent, "else", m_else);
+    return result;
 }
 
 std::string DoWhileStmt::dump(size_t indent) const {
@@ -408,11 +480,13 @@ std::string DoWhileStmt::dump(size_t indent) const {
 
 std::string MatchStmt::dump(size_t indent) const {
     std::string result = AstNodeAttr::dump(indent);
+    dumpInitList(result, indent, m_init);
     dumpLabeled(result, indent, "value", m_value);
     for (size_t i = 0; i < m_cases.size(); ++i) {
         result += "\n" + std::string(indent, ' ') + "case" + std::to_string(i) + ":";
         for (size_t j = 0; j < m_cases[i].patterns.size(); ++j) {
-            result += "\n" + std::string(indent + 2, ' ') + "pat" + std::to_string(j) + ": " + m_cases[i].patterns[j]->dump(indent + 4);
+            const AstNodePtr& pattern = m_cases[i].patterns[j].node;
+            result += "\n" + std::string(indent + 2, ' ') + "pat" + std::to_string(j) + ": " + (pattern ? pattern->dump(indent + 4) : std::string("<null>"));
         }
         if (m_cases[i].body) {
             result += "\n" + std::string(indent + 2, ' ') + "body: " + m_cases[i].body->dump(indent + 4);
@@ -445,14 +519,6 @@ std::string LabelRef::dump(size_t indent) const {
 std::string SemicolonStmt::dump(size_t indent) const {
     std::string result = AstNodeAttr::dump(indent);
     dumpLabeled(result, indent, "expr", m_expr);
-    return result;
-}
-
-std::string LastResultCapture::dump(size_t indent) const {
-    std::string result = AstNodeAttr::dump(indent);
-    dumpLabeled(result, indent, "temp", m_temp);
-    dumpLabeled(result, indent, "source", m_source);
-    dumpLabeled(result, indent, "sink", m_sink);
     return result;
 }
 

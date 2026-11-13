@@ -7,7 +7,7 @@
 #include "ast/term_to_ast.hpp"
 #include "ast/token_type.hpp"
 #include "ast/trust_prop.hpp"
-#include "ast/nodes/z3_term.hpp"
+#include "ast/nodes/contract_term.hpp"
 #include "attrs/attr_pool.hpp"
 #include "diag/base_diags.hpp"
 #include "diag/diag.hpp"
@@ -24,9 +24,8 @@ Sequence::Sequence(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     }
 }
 
-ScopeBlock::ScopeBlock(TermPtr term, ConvertServices* ctx, int blockCounter)
-: WithText<Sequence>(ParserToken::Kind::ScopeBlock, term, ctx)
-, m_blockCounter(blockCounter) {
+ScopeBlock::ScopeBlock(TermPtr term, ConvertServices* ctx)
+: WithText<Sequence>(ParserToken::Kind::ScopeBlock, term, ctx) {
 }
 
 ArgNode::ArgNode(TermPtr term, AstNodePtr type, AstNodePtr value, AttrPool* pool)
@@ -94,8 +93,6 @@ std::string ScopeBlock::dump(size_t indent) const {
     std::string result = AstNodeAttr::dump(indent);
     if (!text().empty()) {
         result += text();
-    } else if (m_blockCounter > 0) {
-        result += std::to_string(m_blockCounter);
     }
     dumpBody(result, m_body, indent, indent + 2);
     return result;
@@ -120,22 +117,13 @@ AstNodeBase::AstNodeBase(ParserToken::Kind k, TermPtr term)
 // (написание задаётся либо Term, либо явным текстом/manual-конструктором, см. WithText).
 HasText::HasText(TermPtr term) {
     EXPECT(term && "text carrier requires a source Term (use an explicit-text ctor instead)");
-    set_text_interned(term->getText());
+    setTextInterned(term->getText());
 }
 
 std::string AstNodeBase::dump(size_t indent) const {
     std::string result(indent, ' ');
     result += ParserToken::name(kind());
-    if (!m_trust.empty()) {
-        for (const auto& t : m_trust) {
-            if (t) {
-                result += "\n";
-                result += std::string(indent, ' ');
-                result += "trust: ";
-                result += t->dump(indent + 2);
-            }
-        }
-    }
+    dumpContractList(result, indent, m_trust);
     return result;
 }
 
@@ -147,10 +135,10 @@ bool AstNodeAttr::has_attr(const AttrPool& pool, std::string_view name) const {
     return has_attr(id.value());
 }
 
-// AstNodeAttr::set_attr_args / attr_args - аргументы атрибута (напр. @[link("m")] → ["m"]).
+// AstNodeAttr::setAttrArgs / attr_args - аргументы атрибута (напр. @[link("m")] → ["m"]).
 // Хранятся по индексу атрибута в пуле (id & kAttrIndexMask).
 
-void AstNodeAttr::set_attr_args(AttrId id, std::vector<std::string> args) {
+void AstNodeAttr::setAttrArgs(AttrId id, std::vector<std::string> args) {
     const AttrId key = id & detail::kAttrIndexMask;
     m_attrArgs[key] = std::move(args);
 }
@@ -204,7 +192,7 @@ bool AstNodeBase::hasTrustProperty(PropertyKind kind) const {
     return false;
 }
 
-std::optional<AttrId> parse_attr(ConvertServices& ctx, MapperRange range, std::string_view name, std::optional<std::vector<std::string_view>> params) {
+std::optional<AttrId> parseAttr(ConvertServices& ctx, MapperRange range, std::string_view name, std::optional<std::vector<std::string_view>> params) {
 
     if (name.empty()) {
         ctx.diag().report(Severity::Error, range, "expected attribute name");
@@ -260,7 +248,7 @@ std::string TrustContract::dump(size_t indent) const {
 TrustElem::TrustElem(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 : AstNodeBase(k, term) {
     if (term && term->m_left && !term->m_left->getText().empty()) {
-        kind = parseZ3Term(term->m_left->getText()).value_or(Z3TermKind::kUnknown);
+        kind = parseContractTerm(term->m_left->getText()).value_or(ContractTermKind::kUnknown);
     }
     if (ctx && term) {
         // Аргументы `@( term, args... @)` хранятся в m_args (ArgsList, из args-терма грамматики).
@@ -277,7 +265,7 @@ TrustElem::TrustElem(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 std::string TrustElem::dump(size_t indent) const {
     std::string result = AstNodeBase::dump(indent);
     result += " term=";
-    result += z3TermName(kind);
+    result += contractTermName(kind);
     for (const auto& a : m_args) {
         result += "\n";
         result += std::string(indent + 1, ' ');

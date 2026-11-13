@@ -22,7 +22,7 @@ trust_component(lsp
     LINK_PUBLIC
         trust_include_dirs driver_lib symbols_lib session_lib sourcemap_lib semantic_lib
     LINK_PRIVATE
-        transpiler_lib pipeline_lib formatter_lib nlohmann_json::nlohmann_json
+        pipeline_lib formatter_lib nlohmann_json::nlohmann_json
     # Для доступа к макропроцессору (syntax/macro.h) и реестру предопределённых макросов
     # (syntax/parser.h), которые тянут генерируемый bison-заголовок parser.yy.h.
     # generated/ — байтовые .inc встроенных ассетов (cmake/embed_assets.cmake).

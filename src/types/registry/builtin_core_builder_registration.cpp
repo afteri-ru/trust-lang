@@ -68,7 +68,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Живёт в той же группе kArbitraryPrecision (Data: Rational=1, BigInteger=2).
     auto bigIntegerId = registerBuiltinType(z, type::BigInteger, Group::kArbitraryPrecision, 2);
     // Метод показа BigInteger: `x.display(L)` → StrChar, голова = хвост = L цифр (только для
-    // вывода, не round-trip). Const-метод (как Dict.%size^); параметр L - Int64.
+    // вывода, не round-trip). Const-метод (как Dict.size^); параметр L - Int64.
     // Чистый Trust-интерфейс: C++-имя члена и привязка приходят из rational.src.
     z.methods.addMethod(bigIntegerId, "display^", z.interner.getOrCreateFunctionType(strCharId, {z.read.getType(type::Int64)}));
     // Метод показа Rational: `x.display(L)` → StrChar; каждый из num\den сокращается как BigInteger.
@@ -131,7 +131,10 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type_category::Enum, Group::kStructured);
     registerBuiltinType(z, type_category::Variant, Group::kStructured);
     registerBuiltinType(z, type_category::Tuple, Group::kStructured);
-    registerBuiltinType(z, type_category::Optional, Group::kStructured);
+    // `Optional<T>` — встроенный нативный шаблон (арность 1): языковой ключ хранится в
+    // NativeTemplateTypeData, C++-имя `std::optional` — целевой факт seed-таблицы `target`.
+    // Builtin-ness определяется позицией в ядре (`TypeStore::isBuiltinType`), отдельный флаг не нужен.
+    z.registrar.registerNativeTemplate(type_category::Optional, {}, std::nullopt, /*process_pool=*/true);
     registerBuiltinType(z, type_category::Expected, Group::kStructured);
     registerBuiltinType(z, type_category::Function, Group::kCallable);
     registerBuiltinType(z, type_category::Closure, Group::kCallable);
@@ -156,14 +159,16 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type_category::Condition, Group::kSync);
     registerBuiltinType(z, type_category::Exception, Group::kExceptions);
     registerBuiltinType(z, type_category::Error, Group::kExceptions);
-    // Interruptions: IntAny - база, IntPlus - возврат, IntMinus - ошибка. ПРЕДОБЪЯВЛЕНИЕ БЕЗ
-    // реализации: cppName/include приходят из stdlib/core/exceptions.src (заголовок interrupts.hpp).
-    registerBuiltinType(z, type::IntAny, Group::kExceptions, 0);
-    registerBuiltinType(z, type::IntPlus, Group::kExceptions, 0);
-    registerBuiltinType(z, type::IntMinus, Group::kExceptions, 0);
+    // Outcomes: OutcomeAny - база, OutcomePlus - возврат, OutcomeMinus - ошибка. ПРЕДОБЪЯВЛЕНИЕ БЕЗ
+    // реализации: cppName/include приходят из stdlib/core/exceptions.src (заголовок outcomes.hpp).
+    registerBuiltinType(z, type::OutcomeAny, Group::kExceptions, 0);
+    registerBuiltinType(z, type::OutcomePlus, Group::kExceptions, 0);
+    registerBuiltinType(z, type::OutcomeMinus, Group::kExceptions, 0);
+    // Отмена асинхронной операции: реализация (`trust::OperationCancelled`) — в async-модуле stdlib.
+    registerBuiltinType(z, type::OperationCancelled, Group::kExceptions, 0);
     // Базовый C++-класс исключений: catch(:StdException) → `catch (std::exception&)`.
     // Обобщённый catch - ловит любое std::exception-производное (ошибки конверсии и т.п.),
-    // а не только прерывания trust. Инклуд <stdexcept> обязателен (std::exception).
+    // а не только исхода trust. Инклуд <stdexcept> обязателен (std::exception).
     registerBuiltinType(z, type::StdException, Group::kExceptions, 0);
     registerBuiltinType(z, type_category::Arithmetics, Group::kArithmetics);
     registerBuiltinType(z, type_category::Native, Group::kNative);

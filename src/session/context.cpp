@@ -21,7 +21,7 @@ std::string precedingDocComment(const SourceMapWriter& src, MapperLocation defBe
         return "";
     }
     std::string_view text = src.source(defBegin.fileIdx());
-    const auto lc = src.line_column(defBegin);
+    const auto lc = src.lineColumn(defBegin);
     const size_t defLine = lc.line; // 1-based номер строки определения
 
     // Разбиваем текст файла на строки (0-based индексы).
@@ -43,7 +43,7 @@ std::string precedingDocComment(const SourceMapWriter& src, MapperLocation defBe
         while (i < l.size() && (l[i] == ' ' || l[i] == '\t')) {
             ++i;
         }
-        return l.substr(i).starts_with("///") || l.substr(i).starts_with("##") || l.substr(i).starts_with("/**");
+        return l.substr(i).starts_with("##") || l.substr(i).starts_with("/**");
     };
 
     // Строка, идущая сразу перед defLine (1-based) = индекс defLine-2 (0-based).
@@ -65,7 +65,7 @@ std::string precedingDocComment(const SourceMapWriter& src, MapperLocation defBe
     return out;
 }
 
-// Хвостовой inline-док (`///<`/`##<`) после конца определения (на той же строке).
+// Хвостовой inline-док (`##<`) после конца определения (на той же строке).
 // Возвращает комментарий целиком с маркером или "".
 std::string trailingInlineDoc(const SourceMapWriter& src, MapperLocation defEnd) {
     if (defEnd.isInvalid()) {
@@ -82,7 +82,7 @@ std::string trailingInlineDoc(const SourceMapWriter& src, MapperLocation defEnd)
     while (i < rest.size() && (rest[i] == ' ' || rest[i] == '\t')) {
         ++i;
     }
-    if (rest.substr(i).starts_with("///<") || rest.substr(i).starts_with("##<")) {
+    if (rest.substr(i).starts_with("##<")) {
         return std::string(rest.substr(i));
     }
     return "";
@@ -138,15 +138,15 @@ const SourceMapWriter& Context::source() const {
 }
 
 std::string_view Context::fileName(MapperLocation loc) const {
-    return m_sourceMap->get_file(loc.fileIdx()).getFilename();
+    return m_sourceMap->fileEntryOf(loc.fileIdx()).getFilename();
 }
 
 std::string_view Context::fileContents(MapperLocation loc) const {
-    return m_sourceMap->get_file(loc.fileIdx()).getSource();
+    return m_sourceMap->fileEntryOf(loc.fileIdx()).getSource();
 }
 
 SourceTextProvider::LineColumn Context::lineColumn(MapperLocation loc) const {
-    const auto lc = m_sourceMap->line_column(loc);
+    const auto lc = m_sourceMap->lineColumn(loc);
     return SourceTextProvider::LineColumn{lc.line, lc.column};
 }
 

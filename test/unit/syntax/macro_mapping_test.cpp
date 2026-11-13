@@ -68,7 +68,7 @@ TEST_F(MacroTest, MacroMapping_SimpleCall_MapsToBody) {
     ASSERT_TRUE(atCall.has_value());
 
     // defRange указывает на ВЕСЬ макрос (имя + тело): `@@alias@@ replace`
-    EXPECT_EQ(reader->getText(*atCall), "@@alias@@ replace");
+    EXPECT_EQ(reader->textOf(*atCall), "@@alias@@ replace");
     EXPECT_EQ(atCall->begin.fileIdx(), rFile);
 
     // Позиция внутри последнего символа вызова тоже отображается (delta-проекция)
@@ -97,7 +97,7 @@ TEST_F(MacroTest, MacroMapping_CallWithArgs_MapsWholeCall) {
 
     auto atCall = reader->macroDefinitionAt(static_cast<ReaderLocation>(m_ctx.source().makeLoc(mFile, off1(callIdx))));
     ASSERT_TRUE(atCall.has_value());
-    EXPECT_EQ(reader->getText(*atCall), "@@foo($a)@@ bar(@$a)");
+    EXPECT_EQ(reader->textOf(*atCall), "@@foo($a)@@ bar(@$a)");
 
     // Позиция внутри аргументов вызова (открывающая скобка) тоже в пределах вызова
     size_t argIdx = src.find('(', callIdx);
@@ -135,7 +135,7 @@ TEST_F(MacroTest, MacroMapping_DoesNotSwallowNextToken) {
 // Прямое раскрытие предопределённого макроса @__MODULE_NAME__: имя файла модуля
 // без расширения, относительно главного файла, разделители каталога → '_'.
 TEST_F(MacroTest, PredefinedModuleName) {
-    m_ctx.source().setMainModuleFile(m_ctx.source().add_source("main.src", ""));
+    m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     // Подмодуль sub/mod.src → "sub/mod" → "sub_mod"
@@ -149,7 +149,7 @@ TEST_F(MacroTest, PredefinedModuleName) {
 
 // Макрос `module` (тело = @__MODULE_NAME__) раскрывается корректно.
 TEST_F(MacroTest, ModuleMacroExpansion) {
-    m_ctx.source().setMainModuleFile(m_ctx.source().add_source("main.src", ""));
+    m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     ASSERT_NO_THROW(Parse("@@ module @@ @__MODULE_NAME__ @@@@;", macro));
@@ -160,7 +160,7 @@ TEST_F(MacroTest, ModuleMacroExpansion) {
 // Макрос `main` (тело = @__MODULE_NAME__ @## __main__): конкатенация предопределённого
 // макроса должна раскрыть имя модуля до склейки → "<mod>__main__".
 TEST_F(MacroTest, MainMacroConcat) {
-    m_ctx.source().setMainModuleFile(m_ctx.source().add_source("main.src", ""));
+    m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     ASSERT_NO_THROW(Parse("@@ main @@ @__MODULE_NAME__ @## __main__ @@@@;", macro));
@@ -217,6 +217,17 @@ TEST_F(MacroTest, MnemonicFuncWithAttr) {
     ASSERT_STREQ("@[ thread @] t ( a , b ) : Int32 := { body }", LexOut().c_str());
 }
 
+// Закрытие атрибута `]` (без '@') не оставляет парсер «внутри атрибута»: следующий макрос
+// раскрывается, а не диагностируется как «macro ... is not allowed inside an attribute».
+TEST_F(MacroTest, BareAttributeClosingKeepsFollowingMacrosExpandable) {
+    MacroPtr macro = std::make_shared<Macro>(m_ctx);
+    ASSERT_NO_THROW(Parse("@@ foo @@ 42 @@@@;", macro));
+    m_ctx.diag().clear();
+    ASSERT_NO_THROW(Parse("@[readonly] x := @foo;", macro));
+    EXPECT_EQ(0, m_ctx.diag().errorCount()) << LexOut();
+    EXPECT_EQ(std::string(LexOut()).find("not allowed inside an attribute"), std::string::npos) << LexOut();
+    EXPECT_NE(std::string(LexOut()).find("42"), std::string::npos) << "macro after a bare-closed attribute must expand";
+}
 // Внутри скобок атрибута `@[ ... @]` макросы запрещены: содержимое атрибута - имя и
 // параметры-литералы, не код. Явный `@`-макрос (TermID::MACRO) внутри атрибута - ошибка.
 TEST_F(MacroTest, AttributeRejectsAtMacro) {

@@ -5,7 +5,7 @@
 # CHECK: caught=1
 
 # Классический синтаксис try/catch через МАКРОСЫ (НЕ нативные {- ... -}): try_error { ... }
-# открывает {- @__PRAGMA_TRY_CLOSE__ ... , catch(_) → [ _ ] --> (IntAny), else → если прерываний
+# открывает {- @__PRAGMA_TRY_CLOSE__ ... , catch(_) → [ _ ] --> (OutcomeAny), else → если исходов
 # не было. При исполнении это покрывает путь прагмы @__PRAGMA_TRY_CLOSE__ end-to-end.
 
 \std();

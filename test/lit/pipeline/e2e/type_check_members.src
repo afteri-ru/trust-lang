@@ -1,0 +1,43 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# УТИНОЕ сравнение = ПЕРЕЧИСЛЕНИЕ ТРЕБОВАНИЙ в правой части:
+#   `( name, )`        - поле (только наличие);      `( name: Type, )` - поле + точный тип;
+#   `:Class` (с `<~`)  - ПУБЛИЧНЫЕ МЕТОДЫ образца-класса (поля не переносятся: интерфейс = поведение);
+#   `~~~`              - то же + точный набор ПОЛЕЙ;  `~` - номинальное наследование.
+\std();
+
+:Dog ::= :Class{ age:Int32 := _; name:Int8 := _; v():Int32 := { @return 1; }; };
+:ConstV ::= :Class{ v^():Int32 := { @return 5; }; };   # константный метод (ключ с cv)
+:PlainV ::= :Class{ v():Int32 := { @return 6; }; };    # не-константный метод
+:IView ::= :Class{ v():Int32 := { @return 7; }; };
+:NoV ::= :Class{ age:Int32 := _; };
+
+@main():Int32 := {
+  d := :Dog();
+  @print("typed_ok={}\n", d ~~ (age:Int32,));
+  @print("typed_bad={}\n", d ~~ (age:Int8,));
+  @print("present={}\n", d ~~ (age,));
+  @print("missing={}\n", d ~~ (nope,));
+  @print("multi={}\n", d ~~ (age:Int32, name:Int8,));
+  @print("iface={}\n", d <~ :IView);
+  @print("strict_exact={}\n", d ~~~ (age:Int32, name:Int8,));
+  @print("strict_short={}\n", d ~~~ (age:Int32,));
+  @print("nominal={}\n", :Dog ~ :IView);
+  cv := :ConstV();
+  pv := :PlainV();
+  @print("const_ok={}\n", cv <~ :ConstV);
+  @print("const_req_nonconst={}\n", pv <~ :ConstV);
+  @return 0;
+}
+
+# CHECK: typed_ok=true
+# CHECK: typed_bad=false
+# CHECK: present=true
+# CHECK: missing=false
+# CHECK: multi=true
+# CHECK: iface=true
+# CHECK: strict_exact=true
+# CHECK: strict_short=false
+# CHECK: nominal=false
+# CHECK: const_ok=true
+# CHECK: const_req_nonconst=false

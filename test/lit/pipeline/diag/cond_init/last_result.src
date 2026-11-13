@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# $^ в init/условии запрещён: значение нужно сохранить в отдельную переменную.
+@main():Int32 := {
+    [loc := $^; loc > 0] --> {
+        loc;
+    };
+    return 0;
+};
+# CHECK: error: pseudo-variable '$^' (result of the last operation) cannot be used in an init-condition or its condition: store the value in a separate variable first and use that variable in the condition

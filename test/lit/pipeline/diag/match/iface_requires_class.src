@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Интерфейсный match (`<~`/`<~~`) требует образец-КЛАСС/record: не-класс в роли образца —
+# явная диагностика (поля и методы образца не определены).
+x:Int32 := 5;
+
+@main():Int32 := {
+    @match(x) <~ {
+        @case(:Int32) { y := 1; };
+        @default { y := 0; };
+    };
+    @return 0;
+}
+
+# CHECK-NOT: expected one of
+# CHECK: error: interface check '<~' requires a class/record sample

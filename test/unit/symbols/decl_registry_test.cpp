@@ -10,6 +10,7 @@
 #include "types/type_system.hpp"
 #include "types/names.hpp"
 
+#include <map>
 #include <memory>
 #include <span>
 #include <vector>
@@ -69,6 +70,8 @@ class DeclRegistryTest : public ::testing::Test {
     Context m_ctx;
     std::unique_ptr<TypeSystem> m_types;
     Scope m_scope;
+    /// Журнал канона «forward → определение» (владелец — `DeclarationRegistry`; здесь — вход вызова).
+    std::map<DeclId, DeclId> m_canonical;
 };
 
 TEST_F(DeclRegistryTest, InsertThenIdempotentReRegistration) {
@@ -77,10 +80,10 @@ TEST_F(DeclRegistryTest, InsertThenIdempotentReRegistration) {
     auto func = makeFunc("f", false);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get()), DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
     EXPECT_EQ(m_scope.symbols.size(), 1u);
     // Тот же узел — идемпотентно.
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get()), DeclResult::AlreadyRegistered);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, func.get()), key, m_types.get(), m_canonical), DeclResult::AlreadyRegistered);
 }
 
 TEST_F(DeclRegistryTest, ForwardThenDefinitionCompletes) {
@@ -90,8 +93,8 @@ TEST_F(DeclRegistryTest, ForwardThenDefinitionCompletes) {
     auto definition = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, forward.get()), key, m_types.get()), DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, definition.get()), key, m_types.get()), DeclResult::Completed);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, forward.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, definition.get()), key, m_types.get(), m_canonical), DeclResult::Completed);
     ASSERT_EQ(m_scope.symbols.at(key).overloads.size(), 1u);
     EXPECT_EQ(m_scope.symbols.at(key).overloads.front().decl, definition.get());
 }
@@ -103,9 +106,9 @@ TEST_F(DeclRegistryTest, DifferentSignatureBecomesOverload) {
     auto f64 = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i32}), f32.get()), key, m_types.get()),
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i32}), f32.get()), key, m_types.get(), m_canonical),
               DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i64}), f64.get()), key, m_types.get()),
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", m_types->interner().getOrCreateFunctionType(i32, {i64}), f64.get()), key, m_types.get(), m_canonical),
               DeclResult::Overloaded);
     EXPECT_EQ(m_scope.symbols.at(key).overloads.size(), 2u);
 }
@@ -117,8 +120,8 @@ TEST_F(DeclRegistryTest, TwoDefinitionsOfSameSignatureAreDuplicate) {
     auto second = makeFunc("f", true);
     const StorageKey key = exportedKey("", "f");
 
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, first.get()), key, m_types.get()), DeclResult::Inserted);
-    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, second.get()), key, m_types.get()), DeclResult::Duplicate);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, first.get()), key, m_types.get(), m_canonical), DeclResult::Inserted);
+    EXPECT_EQ(declareOrCompleteInScope(m_scope, symbol("f", signature, second.get()), key, m_types.get(), m_canonical), DeclResult::Duplicate);
 }
 
 TEST_F(DeclRegistryTest, AmbiguityRecordsModulesAndDecls) {

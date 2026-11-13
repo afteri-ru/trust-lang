@@ -12,7 +12,7 @@ C++-кодом, msgpack-сериализация source-map и протокол�
 - **`output_buffer.hpp`** - `OutputBuffer` (prepend-буфер выходного файла).
 - **`writer.hpp`** - `SourceMapWriter`: входные/выходные файлы, prepend, `mapStart`/`mapStop`,
   регистрация маппингов, `toReader`.
-- **`reader.hpp`** - `SourceMapReader`: чтение/поиск диапазонов и имён, msgpack-сериализация.
+- **`reader.hpp`** - `SourceMapReader`: единый `mappingAt`/`rangesAtLine`, имена (`outNameOf`/`trustNameOf`), read-model обход (`forEachMapping`/`forEachNameMapping`), msgpack-сериализация.
 - **`mapper.hpp`** - зонтик над перечисленными заголовками + `SourceLocation` («файл:строка»).
 - **`protocol.hpp`** - header-only конверсии `severityToLsp`/`mapperRangeToProtocol` (LSP/DAP).
 

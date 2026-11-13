@@ -14,6 +14,7 @@
 #include "location/decl_id.hpp"
 #include "location/location.hpp"
 #include "location/module_index.hpp"
+#include "representation/table.hpp"
 #include "session/run_services.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "target/runtime_symbols.hpp"
@@ -36,6 +37,7 @@ namespace trust {
 
 class CppEmitContext;
 class ModuleResolver;
+class CallExpr;
 
 /// Вид защиты стека вызова функции (из атрибута @[stack_check@]),
 /// собираемый при эмиссии объявления/определения функции (см. DeclEmitter).
@@ -123,7 +125,7 @@ struct OutputState {
     int hiddenNamespaceDepth = 0;
     ModuleIndex currentModule = ModuleIndex::invalid();
     std::string selfHeaderInclude;
-    /// Директива `#include "<own>.hpp"` собственного заголовка модуля: при генерации
+    /// Директива `#include "<own>.hppt"` собственного заголовка модуля: при генерации
     /// заголовка/`.cppt` include типа из ТОГО ЖЕ модуля не эмитится (self-include бессмыслен).
     std::string ownHeaderInclude;
     /// Выражение приёмника для системного имени `$0` (текущий объект): `(*this)` внутри
@@ -132,8 +134,10 @@ struct OutputState {
 
     [[nodiscard]] int indentLevel() const noexcept { return scopeStack.empty() ? 0 : scopeStack.back().indent; }
     [[nodiscard]] std::string indentPrefix() const { return std::string(static_cast<std::size_t>(indentLevel()) * 4, ' '); }
+    /// C++-имя сущности внутри текущих namespace-областей: `<ns>::...::<name>`.
+    /// `namespaceStack` хранит уже закодированные C++-пути (`utils::cppNamespacePath`), поэтому здесь
+    /// только конкатенация — кодек применяется один раз, на входе стека (R5).
     [[nodiscard]] std::string qualifiedCppName(std::string_view name) const;
-    [[nodiscard]] static std::string namespaceCppName(std::string_view text);
 };
 
 /// Переключатели текущей точки эмиссии.
@@ -147,15 +151,19 @@ struct EmitModeState {
 /// Факты объявлений: identity объявления (`DeclId`, R23) → значение/индекс по тексту.
 /// Адресная идентичность узлов не используется: `DeclId` переживает клонирование AST→HIR.
 struct DeclFacts {
-    /// Опубликовано заголовком текущей единицы трансляции — идентичности объявлений (`DeclId`).
-    /// `TypeDecl`-обёртка alias-объявления несёт собственный id (`assignDeclarationIds`), для типа
-    /// с телом id принадлежит `ClassDecl`/`RecordDecl` (одна идентичность на объявление).
+    /// Объявления, чьи ОПРЕДЕЛЕНИЯ заголовок модуля уже опубликовал: `.cppt` их не повторяет
+    /// (иначе redefinition). Заполняется оркестратором на единицу `.cppt` (`configureModuleUnit`).
     std::set<DeclId> publishedByHeader;
+    /// Всё, что заголовок ОБЪЯВЛЯЕТ (включая прототипы без тела): инвариант для проверки
+    /// «тело обязано быть в заголовке, но ссылается на непубликуемую сущность». Заполняется
+    /// только на проходе заголовка; с `publishedByHeader` не смешивается (разные наборы и фазы).
     std::set<DeclId> headerPublishedDecls;
     std::map<DeclId, StackCheckGuard> stackCheck;
     std::map<DeclId, std::string> functionNames;
     /// Поиск по spelling, введённому пользователем (`--stack-check-functions`), — не identity
     /// объявления: второй кандидат с тем же текстом делает запись неоднозначной.
+    /// Запись существует ТОЛЬКО ради раннего предупреждения; эмиссия печатает строку дословно
+    /// (определение функции может быть в другой единице трансляции, R53).
     std::unordered_map<std::string, TextDeclarationIndex> userNamesByText;
     std::set<std::string> forwardFunctionDefaults;
 
@@ -168,10 +176,10 @@ struct DeclFacts {
 
 /// Накопители требований сгенерированного кода (инклуды/типы/линковка/POD-проверки).
 struct EmissionAccumulators {
-    mutable std::set<std::string> packageHeaders;
-    mutable std::set<std::string> requiredIncludes;
-    mutable std::set<TypeId> usedTypes;
-    mutable std::vector<std::string> structPodAsserts;
+    std::set<std::string> packageHeaders;
+    std::set<std::string> requiredIncludes;
+    std::set<TypeId> usedTypes;
+    std::vector<std::string> structPodAsserts;
     std::set<std::string> linkLibs;
 };
 
@@ -197,7 +205,13 @@ using CodegenServices = RunServices;
 /// Общий контекст кодогенерации: зависимости и именованные зоны mutable-состояния.
 class CppEmitContext {
   public:
-    explicit CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral = {});
+    explicit CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral = {},
+                            const representation::RepresentationTable* representations = nullptr);
+
+    /// Единственный sink вывода кодогена (R1 по имени): append в текущий артефакт прогона.
+    void append(std::string_view text) { m_services.source().outputAppend(m_output.out, text); }
+    /// Append в явно названный артефакт (заголовок/исходник модуля).
+    void appendTo(MapperFile file, std::string_view text) { m_services.source().outputAppend(file, text); }
 
     /// Резолв имён функций в C++-адреса (`reinterpret_cast<void*>(&c_name)`) для ограничения
     /// `m_stack_limit`. Неизвестное или неоднозначное имя — диагностика; возвращаются адреса
@@ -217,7 +231,46 @@ class CppEmitContext {
     /// без локальной копии. Пусто — привязки нет (объявление не нативное/не экспортное).
     [[nodiscard]] std::string_view nativeCppNameOf(const AstNodeBase* decl) const noexcept;
 
+    /// Представление слота значения (владелец факта — стадия `Optimize`, R39). `nullopt` — факта нет,
+    /// кодоген выводит C++-тип из языкового типа слота. Специализированный слот базовой записи не
+    /// имеет: его представление читается из активной единицы по ПОЗИЦИИ (`representationOfParameter`).
+    [[nodiscard]] std::optional<TypeId> representationOf(const AstNodeBase* slot) const {
+        return m_representations != nullptr ? m_representations->representationOf(slot) : std::nullopt;
+    }
+
+    /// Представление параметра в АКТИВНОЙ единице специализации — только при эмиссии ИМЕННО её
+    /// объявления (иначе единица внешней функции не применялась бы к лямбде/вложенному объявлению).
+    /// `nullopt` — позиция не входит в единицу (читать базовое `representationOf`).
+    [[nodiscard]] std::optional<TypeId> representationOfParameter(const FuncDecl& decl, std::size_t position) const {
+        if (m_activeUnit == nullptr || m_activeUnitDecl != &decl) {
+            return std::nullopt;
+        }
+        const TypeId* representation = m_activeUnit->representationOf(position);
+        return representation != nullptr ? std::optional<TypeId>(*representation) : std::nullopt;
+    }
+
+    /// Единица специализации, выбранная САЙТОМ вызова (вхождение, R14): из неё читается представление
+    /// параметра для аргумента этой позиции. `nullptr` — сайт не специализируется (T1/T2: базовые
+    /// записи) либо функция не специализирована.
+    [[nodiscard]] const representation::SpecializationUnit* specializationUnitOf(const CallExpr& call) const noexcept {
+        return m_representations != nullptr ? m_representations->specializationUnitOf(call) : nullptr;
+    }
+
+    /// Единицы специализации объявления (порядок вставки — порядок эмиссии, R42).
+    [[nodiscard]] const std::vector<representation::SpecializationUnit>* specializationsOf(const AstNodeBase* decl) const noexcept {
+        return m_representations != nullptr ? m_representations->specializationsOf(decl) : nullptr;
+    }
+
     CodegenServices m_services;
+
+    /// Факт представления значений (владелец — стадия `Optimize`, R39): `nullptr` — кодоген
+    /// использует языковой тип слота. Читается через `representationOf`, не пересчитывается.
+    const representation::RepresentationTable* m_representations = nullptr;
+
+    /// Текущая единица специализации при эмиссии объявления (`nullptr` — обычная эмиссия).
+    const representation::SpecializationUnit* m_activeUnit = nullptr;
+    /// Объявление, к которому относится `m_activeUnit` (единица — факт ФУНКЦИИ, не вложенного узла).
+    const FuncDecl* m_activeUnitDecl = nullptr;
 
     /// Поведенческие режимы кодогена — ДАННЫЕ, разрешённые владельцем флагов (`transpiler`,
     /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` (R39).
@@ -234,6 +287,29 @@ class CppEmitContext {
 
     /// Активные имена типовых параметров шаблон-класса (стек времени эмиссии).
     std::vector<std::string> m_activeTemplateParams;
+};
+
+/// Скоуп эмиссии одной единицы специализации: представление параметров читается из её ключа.
+class ActiveSpecializationGuard {
+  public:
+    ActiveSpecializationGuard(CppEmitContext& ectx, const FuncDecl& decl, const representation::SpecializationUnit* unit)
+    : m_ectx(ectx)
+    , m_savedUnit(ectx.m_activeUnit)
+    , m_savedDecl(ectx.m_activeUnitDecl) {
+        m_ectx.m_activeUnit = unit;
+        m_ectx.m_activeUnitDecl = &decl;
+    }
+    ~ActiveSpecializationGuard() {
+        m_ectx.m_activeUnit = m_savedUnit;
+        m_ectx.m_activeUnitDecl = m_savedDecl;
+    }
+    ActiveSpecializationGuard(const ActiveSpecializationGuard&) = delete;
+    ActiveSpecializationGuard& operator=(const ActiveSpecializationGuard&) = delete;
+
+  private:
+    CppEmitContext& m_ectx;
+    const representation::SpecializationUnit* m_savedUnit;
+    const FuncDecl* m_savedDecl;
 };
 
 } // namespace trust

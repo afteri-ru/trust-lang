@@ -9,7 +9,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
@@ -28,7 +27,7 @@ void StmtEmitter::visit_DestructureDecl(const DestructureDecl& n) {
     if (n.m_targets.empty() || !n.m_source) {
         // Семантика всегда заполняет цели и источник; пустой узел - инвариантное нарушение.
         // Вместо тихого no-op (AGENTS rule 5 «no silent fallback») - явная диагностика.
-        m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "destructuring requires at least one target and a source expression");
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "destructuring requires at least one target and a source expression");
         return;
     }
     // DestructureDecl - НЕ statement-выражение (не оборачивается SemicolonStmt, который добавляет
@@ -71,7 +70,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         const VarDecl* tmp = static_cast<const VarDecl*>(n.m_sourceTemp.get());
         srcRef = emitSyntheticVar(*tmp, m_ectx.m_output.out);
         if (srcRef.empty()) {
-            m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "unable to generate C++ type for destructuring source temporary '{}'", requiredText(*tmp));
+            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for destructuring source temporary '{}'", requiredText(*tmp));
             return;
         }
     }
@@ -95,7 +94,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         // Префикс '@' означает «quoted include из пакета»: заголовок берётся из
         // `include/trust/` распакованного `stdlib.trust`, доступного через -Istdlib/include.
         m_driver.m_type.recordRequiredInclude("@trust/assert.hpp");
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ind + "if (" + srcRef + ".size() < " + std::to_string(needPops) +
+        m_ectx.append(ind + "if (" + srcRef + ".size() < " + std::to_string(needPops) +
                                                                      ") trust::trust__abort__(\"" + utils::escapeCppString(nloc.file) + "\", " +
                                                                      std::to_string(nloc.line) + ", \"destructuring: not enough elements in source\");\n");
     }
@@ -115,18 +114,20 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         if (!t || t->kind() != ParserToken::Kind::Ident) {
             continue;
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ind);
+        m_ectx.append(ind);
         if (requiredText(*t) == "_") {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, srcRef + ".pop_front();\n");
+            m_ectx.append(srcRef + ".pop_front();\n");
             continue;
         }
         const std::string cppName = utils::cppDeclName(requiredText(*t));
         const TypeId et = target.anyCastType;
         const TypeId etC = (et != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(et) : INVALID_TYPE_ID;
-        // Префикс объявления: присваивание (`a = ...`) - без типа; объявление - тип + имя.
-        const std::string anyPrefix = n.m_isAssign ? "" : "std::any ";
         if (etC == INVALID_TYPE_ID) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, anyPrefix + cppName + " = " + srcRef + ".pop_front();\n");
+            // Тип элемента неизвестен (открытый `:Any`): тип цели ВЫВОДИТСЯ из самого значения
+            // (auto от результата pop_front — носителя `trust::Any`). Имя носителя здесь НЕ
+            // резолвится через реестр: материализация `:Any` требует явного провайдера (`\any()`),
+            // а при неизвестном типе элемента тип определяется значением, а не тегом.
+            m_ectx.append((n.m_isAssign ? std::string() : std::string("auto ")) + cppName + " = " + srcRef + ".pop_front();\n");
             continue;
         }
         // Тип переменной: аннотация цели (target.declaredType) или выведенный (et).
@@ -136,35 +137,34 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
             // Тип цели уже резолвлен семантикой (naturalRuntimeType возвращает только типы с
             // C++-именем: Int64/Double/Bool/StrChar/StrWide/Any); сбой emitTypeName - инвариантное
             // нарушение. Не тихий fallback на std::any (AGENTS rule 5) - явная диагностика.
-            m_ectx.m_services.report(n.range(), diag::DiagId::ParseError, "unable to emit C++ type for destructuring target '{}'", cppName);
+            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to emit C++ type for destructuring target '{}'", cppName);
             return;
         }
-        // Тип any_cast: natural runtime тип ЭЛЕМЕНТА (target.anyCastType) - соответствует хранению Dict
+        // Тип извлечения: natural runtime тип ЭЛЕМЕНТА (target.anyCastType) - соответствует хранению Dict
         // (int → int64_t); переменная объявляется типом declared (аннотация/выведенный).
         const auto castName = m_driver.m_type.emitTypeName(et);
         const std::string castType = (castName && !castName->empty()) ? *castName : *tname;
         const std::string prefix = n.m_isAssign ? "" : (*tname + " ");
         if (n.m_inLoop) {
             if (etC == i64C) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, prefix + cppName + " = trust::detail::anyToInt64(" + srcRef + ".pop_front());\n");
+                m_ectx.append(prefix + cppName + " = trust::detail::anyToInt64(" + srcRef + ".pop_front());\n");
             } else if (etC == dblC) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, prefix + cppName + " = trust::detail::anyToDouble(" + srcRef + ".pop_front());\n");
+                m_ectx.append(prefix + cppName + " = trust::detail::anyToDouble(" + srcRef + ".pop_front());\n");
             } else if (etC == scC) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, prefix + cppName + " = trust::detail::anyToString(" + srcRef + ".pop_front());\n");
+                m_ectx.append(prefix + cppName + " = trust::detail::anyToString(" + srcRef + ".pop_front());\n");
             } else {
-                // Bool и пр. - однородные: строгий any_cast безопасен (хранится как есть).
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out,
-                                                    prefix + cppName + " = std::any_cast<" + castType + ">(" + srcRef + ".pop_front());\n");
+                // Bool и пр. - однородные: строгое извлечение по ветке носителя безопасно.
+                m_ectx.append(prefix + cppName + " = (" + srcRef + ".pop_front()).getAs<" + castType + ">();\n");
             }
         } else {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, prefix + cppName + " = std::any_cast<" + castType + ">(" + srcRef + ".pop_front());\n");
+            m_ectx.append(prefix + cppName + " = (" + srcRef + ".pop_front()).getAs<" + castType + ">();\n");
         }
     }
     // Именованный rest: «остаток» - копия источника после pop'ов (источник не мутируется);
     // в режиме присваивания - `rest = src` (цель уже существует).
     if (!mutatingRest && !restCpp.empty()) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ind);
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, (n.m_isAssign ? "" : "trust::Dict ") + restCpp + " = " + srcRef + ";\n");
+        m_ectx.append(ind);
+        m_ectx.append((n.m_isAssign ? "" : "trust::Dict ") + restCpp + " = " + srcRef + ";\n");
     }
     // mutatingRest - источник уже мутирован pop'ами и является rest; присвоение не нужно.
     // `_...` (отброс остатка) - ничего не генерируем: остаток остаётся во временной переменной.
@@ -198,7 +198,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             continue;
         }
         if (!first) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ind);
+            m_ectx.append(ind);
         }
         first = false;
         // Префикс объявления: присваивание (`a = ...`) - без типа; иначе - конкретный тип цели
@@ -209,19 +209,19 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             prefix.clear();
         } else {
             if (target.anyCastType == INVALID_TYPE_ID) {
-                m_ectx.m_services.report(t->range(), diag::DiagId::ParseError, "internal: destructuring target '{}' has no resolved type", requiredText(*t));
+                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "internal: destructuring target '{}' has no resolved type", requiredText(*t));
                 return;
             }
             const auto tname = m_driver.m_type.emitTypeName(target.anyCastType);
             if (!tname || tname->empty()) {
-                m_ectx.m_services.report(t->range(), diag::DiagId::ParseError, "unable to generate C++ type for destructuring target '{}'", requiredText(*t));
+                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for destructuring target '{}'", requiredText(*t));
                 return;
             }
             prefix = *tname + " ";
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, prefix + utils::cppDeclName(requiredText(*t)) + " = std::get<" + std::to_string(idx) + ">(");
+        m_ectx.append(prefix + utils::cppDeclName(requiredText(*t)) + " = std::get<" + std::to_string(idx) + ">(");
         m_driver.emitExpr(n.m_source.get());
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ");\n");
+        m_ectx.append(");\n");
         ++idx;
     }
     // Именованный rest (`rest...`): остаток как make_tuple оставшихся элементов (std::get<k>).
@@ -235,7 +235,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             continue;
         }
         if (!first) {
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ind);
+            m_ectx.append(ind);
         }
         first = false;
         std::string restPrefix;
@@ -243,26 +243,26 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             // Конкретный тип rest-кортежа выведен семантикой (std::tuple<Elem...>); `auto` здесь
             // был бы silent fallback.
             if (target.anyCastType == INVALID_TYPE_ID) {
-                m_ectx.m_services.report(t->range(), diag::DiagId::ParseError, "internal: rest target '{}' has no resolved tuple type", requiredText(*t));
+                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "internal: rest target '{}' has no resolved tuple type", requiredText(*t));
                 return;
             }
             const auto tname = m_driver.m_type.emitTypeName(target.anyCastType);
             if (!tname || tname->empty()) {
-                m_ectx.m_services.report(t->range(), diag::DiagId::ParseError, "unable to generate C++ type for rest target '{}'", requiredText(*t));
+                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for rest target '{}'", requiredText(*t));
                 return;
             }
             restPrefix = *tname + " ";
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, restPrefix + utils::cppDeclName(requiredText(*t)) + " = std::make_tuple(");
+        m_ectx.append(restPrefix + utils::cppDeclName(requiredText(*t)) + " = std::make_tuple(");
         for (size_t k = idx; k < elemCount; ++k) {
             if (k != idx) {
-                m_ectx.m_services.source().output_append(m_ectx.m_output.out, ", ");
+                m_ectx.append(", ");
             }
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, "std::get<" + std::to_string(k) + ">(");
+            m_ectx.append("std::get<" + std::to_string(k) + ">(");
             m_driver.emitExpr(n.m_source.get());
-            m_ectx.m_services.source().output_append(m_ectx.m_output.out, ")");
+            m_ectx.append(")");
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, ");\n");
+        m_ectx.append(");\n");
     }
 }
 

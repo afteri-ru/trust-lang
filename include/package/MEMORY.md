@@ -2,7 +2,7 @@
 
 > scope: include/package
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-11-22
 > review_period: 30
 
 ## Architecture
@@ -19,9 +19,13 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
   идентичность, имя архива совпадает, граф плоский.
 - **Версия — semver ПАКЕТА, не компилятора:** `trust --package` сохраняет авторскую `version`, при отсутствии —
   версию компилятора как provenance. Версия toolchain — `[build].toolchain`.
-- **⚠ `[build].runtime-abi` — версия ABI-контракта рантайма** (E14/R48), проставляется упаковщиком из
-  `trust::kRuntimeAbiVersion`; резолвер пакета отвергает пакет с чужой версией (несовместимый рантайм —
-  ошибка, а не UB).
+- **⚠ `dependencies` — только проверка НАЛИЧИЯ для загрузки:** `PackageStore::resolveRoot` сверяет, что
+  объявленные пакеты есть на тех же путях поиска (диагностика «package 'X' requires package 'Y'»);
+  разрешение версий и подпись — вне компилятора (отдельный `trust-pm`).
+- **⚠ `[build].toolchain` — provenance компилятора, собравшего пакет:** для пользовательских пакетов
+  версия/зависимости не гейт (разрешение — `trust-pm`); для ресурсных пакетов тулчейна
+  (`stdlib.trust`/`tensor.trust`) `package::verifyToolchainPackageProvenance` требует совпадения с
+  `TRUST_VERSION` (целостность установки: рантайм-заголовки — из той же сборки, что и компилятор).
 - **`module-root` (default `.`)** — scope root пакетных файлов; путь относительный, без `..`; `name` обязан
   совпадать с запрошенным.
 - **⚠ Целостность обязательна:** `[files]` — MD5 каждого файла, кроме `trust.toml`. Нет манифеста/таблицы,
@@ -35,6 +39,10 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
   `--package <каталог>`. В архив кладётся копия `trust.toml` с `[build]`/`[files]`.
 - **Пакет ресурсов toolchain** — `<share/trust>/<name>.trust` относительно exe (`TRUST_RESOURCE_DIR`); кэш
   извлечения — `<packageCacheDir>/<name>-<md5(archive)[0..12]>/`.
+- **⚠ Provenance ресурсного пакета — единая точка `extractAndVerifyPackage`:** при распаковке архива из
+  `<share/trust>` проверяется `[build].toolchain` (совпадение с текущим компилятором); проверка также
+  выполняется при валидации stdlib-кеша и при чтении записи архива без распаковки
+  (`readResourcePackageEntry`). Пользовательские пакеты не гейтятся (версии/зависимости — `trust-pm`).
 - **⚠ Кэш распаковки stdlib (≠ packageCacheDir):** XDG_CACHE_HOME/trust-lang/stdlib/<md5>, атомарный rename,
   LRU 30 сут; пользовательские пакеты НЕ кэшируются.
 - **⚠ Пакеты воспроизводимы:** createTarGz — `--sort=name --mtime=@0`, [build].created — дата (не время);

@@ -113,15 +113,15 @@ TEST_F(SemanticTest, ExprStateKeepsInferredQualifier) {
 // ссылки (RefType) на тип переменной - fast-path бит (первая ссылка на тип без признака).
 // Нативные виды (ptr/ref) глобально теперь запрещены (D4) - здесь проверяется сам механизм атрибута.
 TEST_F(SemanticTest, VarDeclReftypeSetsRefType) {
-    MapperFile input_file = m_ctx.source().add_source("reftype.src", "x:Int32 := 42;", true);
+    MapperFile input_file = m_ctx.source().addSource("reftype.src", "x:Int32 := 42;", true);
     MapperRange nameRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
     auto nameTerm = Term::Create(TermID::NAME, "x", nameRange, parser::token_type::NAME);
     // Вид ссылки - часть ТИПА: @[reftype("shared")] вешаем на аннотацию типа (x : @[reftype] Int32).
     auto typeNode = std::make_shared<IdentType>("Int32");
     auto rid = m_ctx.attrs().lookup(attr::Reftype);
     ASSERT_TRUE(rid.has_value());
-    typeNode->add_attr(*rid);
-    typeNode->set_attr_args(*rid, {"shared"});
+    typeNode->addAttr(*rid);
+    typeNode->setAttrArgs(*rid, {"shared"});
     auto var = std::make_shared<VarDecl>(std::move(nameTerm), std::move(typeNode), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
 
     std::vector<AstNodePtr> seq;
@@ -673,7 +673,7 @@ TEST_F(SemanticTest, LoweringWrapsSemicolonStmt) {
     // x += 3 → в HIR (клон AST + lowering) обёрнут в SemicolonStmt: решение о ';' для
     // statement-выражений зашивается при построении HIR, а не выводится транспилятором.
     // Исходная AST при этом остаётся неизменённой (lowering не мутирует вход анализа).
-    MapperFile input_file = m_ctx.source().add_source("low.src", "x := 0; x += 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("low.src", "x := 0; x += 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "+=", range, parser::token_type::END);
@@ -867,7 +867,7 @@ TEST_F(SemanticTest, LoweringRewritesNamedBreakToGoto) {
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
 
     // Именованный break: L:: |>| (BreakStmt с label L).
-    auto breakTerm = Term::Create(TermID::INT_BREAK, "L::");
+    auto breakTerm = Term::Create(TermID::TRANSFER_BREAK, "L::");
     auto breakStmt = std::make_shared<JumpStmt>(ParserToken::Kind::BreakStmt, std::move(breakTerm));
 
     func->m_definition = Definition::fromBody({std::move(breakStmt)});
@@ -905,7 +905,7 @@ TEST_F(SemanticTest, LintDisabledByDefault) {
 
 TEST_F(SemanticTest, LintUnusedVarWarning) {
     // -Wlint → включён LintHook: неиспользуемая x порождает warning (semantic::DiagId::UnusedVariable).
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
     std::vector<AstNodePtr> seq;
@@ -918,7 +918,7 @@ TEST_F(SemanticTest, LintUnusedVarWarning) {
 
 TEST_F(SemanticTest, LintUsedVarNoWarning) {
     // -Wlint: a используется в b := a → a без warning, b (неиспользуемый) - с warning.
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
 
     auto ta = Term::Create(TermID::NAME, "a", {}, parser::token_type::NAME);
     auto a = std::make_shared<VarDecl>(std::move(ta), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
@@ -944,7 +944,7 @@ TEST_F(SemanticTest, LintUsedVarNoWarning) {
 
 TEST_F(SemanticTest, LintUnusedVarInModule) {
     // -Wlint: корневой узел реального pipeline - ModuleNode; ядро обходит m_body модуля.
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
 
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
@@ -962,7 +962,7 @@ TEST_F(SemanticTest, LintUnusedVarInModule) {
 TEST_F(SemanticTest, LintUnusedParameterWarning) {
     // -Wlint: неиспользуемый параметр функции → диагностика semantic::DiagId::UnusedParameter
     // ("unused parameter"), отдельная от unused-variable.
-    m_ctx.opts().set_enabled(semantic::FlagKind::Lint, true);
+    m_ctx.opts().setEnabled(semantic::FlagKind::Lint, true);
 
     auto funcTerm = Term::Create(TermID::NAME, "func", {}, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
@@ -987,7 +987,7 @@ TEST_F(SemanticTest, LintUnusedParameterWarning) {
 
 TEST_F(SemanticTest, ContextMacroNamespaceStringified) {
     // ns:: { x := @# @::; };  → инициализатор становится StrChar "::ns::"
-    auto ns = std::make_shared<ScopeBlock>("ns::", 0);
+    auto ns = std::make_shared<ScopeBlock>("ns::");
     auto var = std::make_shared<VarDecl>("x", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@#@::"));
     ns->m_body.push_back(std::move(var));
 
@@ -1096,7 +1096,7 @@ TEST_F(SemanticTest, CheckAreaMissingAttributeError) {
     marker->behavior = Severity::Error;
     const auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
     ASSERT_TRUE(ro.has_value());
-    marker->add_attr(*ro); // требование: у текущей области должен быть @[readonly]; у g его нет
+    marker->addAttr(*ro); // требование: у текущей области должен быть @[readonly]; у g его нет
     fn->m_definition = Definition::fromBody({std::move(marker)});
 
     std::vector<AstNodePtr> seq;
@@ -1250,7 +1250,7 @@ TEST_F(SemanticTest, ReadOnlyVarSetsConstBitTyped) {
     // x^: Int32 := 1 → тип несёт бит kConstFlag («константность в типе»); структурный базис - Int32.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), std::make_shared<IdentType>("Int32"), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
-    var->add_attr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -1269,7 +1269,7 @@ TEST_F(SemanticTest, ReadOnlyVarSetsConstBitUntyped) {
     // x^ := 42 → выведенный минимальный Int8 несёт биты inferred и const.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->add_attr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -1304,7 +1304,7 @@ TEST_F(SemanticTest, BecomeConstViaCaretAssignment) {
     auto opTerm = Term::Create(TermID::ASSIGN, "+=", {}, parser::token_type::END);
     auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
     auto lhs = std::make_shared<IdentName>("x");
-    lhs->add_attr(ReadOnlyAttr(m_ctx));
+    lhs->addAttr(ReadOnlyAttr(m_ctx));
     assign->m_left = std::move(lhs);
     assign->m_right = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1");
 
@@ -1326,7 +1326,7 @@ TEST_F(SemanticTest, WriteToConstDeclarationIsError) {
     // x^ := 42; x = 5 → ошибка записи в константную переменную.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->add_attr(ReadOnlyAttr(m_ctx));
+    var->addAttr(ReadOnlyAttr(m_ctx));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "=", {}, parser::token_type::END);
     auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
@@ -1351,7 +1351,7 @@ TEST_F(SemanticTest, WriteToBecomeConstIsError) {
         auto opTerm = Term::Create(TermID::ASSIGN, "+=", {}, parser::token_type::END);
         auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
         auto lhs = std::make_shared<IdentName>("x");
-        lhs->add_attr(ReadOnlyAttr(m_ctx));
+        lhs->addAttr(ReadOnlyAttr(m_ctx));
         assign->m_left = std::move(lhs);
         assign->m_right = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1");
         return assign;

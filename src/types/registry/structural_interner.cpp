@@ -52,9 +52,26 @@ struct StructuralTagVisitor {
             // а не только type-аргументы. children содержат только args.
             return TemplateMarkerTag{d.templateTypeId};
         } else if constexpr (std::is_same_v<D, TemplateParamTypeData>) {
-            // Идентичность типового параметра: владелец+позиция (depth,index) — не-типовые поля, но
-            // задают уникальность (TemplateParamTag). Имя в identity НЕ входит (только диагностика).
-            return TemplateParamTag{d.owner, d.depth, d.index};
+            // Идентичность типового параметра: владелец+позиция (depth,index) + ОГРАНИЧЕНИЕ (bound) —
+            // не-типовые поля, но задают уникальность (TemplateParamTag). Имя в identity НЕ входит
+            // (только диагностика). Bound различает `<T:Integer>` и `<T>`.
+            return TemplateParamTag{d.owner, d.depth, d.index, d.bound};
+        } else if constexpr (std::is_same_v<D, TypeSetTypeData>) {
+            // Структура набора — не-типовой факт identity: разбиение членов по веткам (размер каждой
+            // ветки). Сами члены-типы — в children; группировка живёт в типизированном теге (не в
+            // TypeKeyChild::name — строковое кодирование было бы second serialized representation).
+            TypeSetShapeTag shape;
+            shape.branchSizes.reserve(d.branches.size());
+            shape.branchRelations.reserve(d.branches.size());
+            for (const TypeSetBranchData& branch : d.branches) {
+                shape.branchSizes.push_back(static_cast<uint32_t>(1 + branch.excluded.size()));
+                // Отношение ветки — часть identity: `<T ~~ V>` и `<T:V>` это РАЗНЫЕ предикаты.
+                shape.branchRelations.push_back(branch.relation);
+            }
+            return shape;
+        } else if constexpr (std::is_same_v<D, RequirementTypeData>) {
+            // Identity требования = ровно список членов (вид+имя+тип) в каноническом порядке.
+            return d.shape;
         } else if constexpr (std::is_same_v<D, SimpleTypeData> || std::is_same_v<D, MemberPointerTypeData> || std::is_same_v<D, RefTypeData> ||
                              std::is_same_v<D, PackExpansionTypeData> || std::is_same_v<D, TupleTypeData> || std::is_same_v<D, EnumTypeData> ||
                              std::is_same_v<D, VariantTypeData> || std::is_same_v<D, NativeClassTypeData> || std::is_same_v<D, RecordTypeData>) {

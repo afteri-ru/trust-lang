@@ -21,6 +21,9 @@ namespace semantic {
     m.stackCheckFunctions = stackCheckFunctionsFromOptions(opts);
     m.solverLoop = solverLoopModeFromOptions(opts);
     m.solverLoopUnroll = solverLoopUnrollEnabled(opts);
+    m.runtimeTypeInfo = opts.isEnabled(FlagKind::RuntimeTypeInfo);
+    m.methodTables = opts.isEnabled(FlagKind::MethodTables);
+    m.reflection = opts.isEnabled(FlagKind::Reflection);
     return m;
 }
 

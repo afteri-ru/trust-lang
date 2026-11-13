@@ -1,0 +1,11 @@
+# RUN: %trust -q -farg-type-limit=concrete --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# «Нет сайтов вызова» — отсутствие наблюдений, а не выбор стадии: политика `arg-type-limit`
+# не применяется (иначе `-farg-type-limit=concrete` давал бы Error на мёртвой функции).
+\std();
+
+unused(x):Int32 := { @return 1; };
+
+@main():Int32 := { @return 0; };
+
+# GEN: int32_t unused(trust::Any x)

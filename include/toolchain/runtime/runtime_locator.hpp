@@ -22,5 +22,11 @@ std::filesystem::path locateRuntimeLibrary(RuntimeLink link);
 /// Пустой путь = не найдена.
 std::filesystem::path locateToolchainLibrary(std::string_view name);
 
+/// Добавляет каталоги toolchain-библиотек (exe, exe/lib, exe/../lib) в начало LD_LIBRARY_PATH,
+/// чтобы запускаемая сгенерированная программа загрузила разделяемые toolchain-библиотеки
+/// (плагины, `--link-runtime shared`). Нужно и на кеш-пути `--run`, где компиляция пропущена.
+/// Вне Linux — no-op.
+void prependToolchainLibraryPath();
+
 } // namespace toolchain
 } // namespace trust

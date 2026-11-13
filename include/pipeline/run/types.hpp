@@ -10,6 +10,7 @@
 #include "ir/hir_module.hpp"
 #include "location/location.hpp"
 #include "location/module_index.hpp"
+#include "representation/table.hpp"
 #include "semantic/semantic_model.hpp"
 #include "solver/smt_ast.hpp"
 #include "utils/string_interner.hpp"
@@ -66,6 +67,10 @@ struct PipelineResult : backend::StageOutputs {
     /// Заполняется только если гейты HIR/MIR пройдены. Ссылается на узлы HIR; время жизни
     /// обеспечивают `hirNodes` и собственная копия корней в `MirModule::roots`.
     std::optional<flow::MirModule> mir;
+    /// Факт представления значений (уровень стирания T1/T2/T3) — продукт фазы `Optimize` (владелец
+    /// факта — стадия `Optimize`, аксессор `representationOf`). Читает ТОЛЬКО C++-кодоген;
+    /// solver работает на языковых типах и факт не читает.
+    std::optional<representation::RepresentationTable> representations;
     /// Пул строк компиляции (владелец текстов AST/HIR/SymbolIndex). Держится вместе с
     /// результатом, чтобы тексты были валидны и после разрушения Context.
     std::shared_ptr<StringInterner> strings;

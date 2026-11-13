@@ -1,11 +1,11 @@
 // test/unit/pipeline/package_test.cpp
 // Юнит-тесты манифеста пакета (trust.toml), создания (--package) и распаковки (--extract) пакета .trust.
+#include "package/archive/archive_io.hpp"
 #include "package/manifest.hpp"
 #include "package/package.hpp"
 #include "trust/version.h"
 #include "location/module_path.hpp"
 #include "module_loader/package/package_store.hpp"
-#include "runtime/trust/type_state.hpp"
 
 #include <gtest/gtest.h>
 
@@ -14,7 +14,9 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "test_data.hpp"
@@ -38,6 +40,31 @@ std::string readFile(const fs::path& p) {
     std::ifstream ifs(p, std::ios::binary);
     return std::string{std::istreambuf_iterator<char>(ifs), std::istreambuf_iterator<char>()};
 }
+
+// Временная подмена env-переменной с восстановлением прежнего значения.
+class ScopedEnv {
+  public:
+    ScopedEnv(const char* name, const std::string& value)
+    : m_name(name) {
+        if (const char* old = std::getenv(name); old != nullptr) {
+            m_old = old;
+        }
+        ::setenv(name, value.c_str(), 1);
+    }
+    ~ScopedEnv() {
+        if (m_old.has_value()) {
+            ::setenv(m_name.c_str(), m_old->c_str(), 1);
+        } else {
+            ::unsetenv(m_name.c_str());
+        }
+    }
+    ScopedEnv(const ScopedEnv&) = delete;
+    ScopedEnv& operator=(const ScopedEnv&) = delete;
+
+  private:
+    std::string m_name;
+    std::optional<std::string> m_old;
+};
 
 int runShell(const std::string& cmd) {
     return std::system(cmd.c_str());
@@ -412,7 +439,7 @@ TEST(PackageCreate, ProducesArchiveWithBuildBlock) {
     EXPECT_NE(mf.find("[build]"), std::string::npos);
     EXPECT_NE(mf.find("formatVersion"), std::string::npos);
     EXPECT_NE(mf.find("toolchain"), std::string::npos);
-    EXPECT_NE(mf.find("runtime-abi"), std::string::npos);
+    EXPECT_EQ(mf.find("runtime-abi"), std::string::npos);
     EXPECT_NE(mf.find("created"), std::string::npos);
     EXPECT_NE(mf.find("demo"), std::string::npos);
     EXPECT_NE(mf.find(TRUST_VERSION_SHORT), std::string::npos);
@@ -862,49 +889,91 @@ TEST(PackageLayout, AbsentLayoutPacksWholeTree) {
     EXPECT_NE(list.find("./notes.txt"), std::string::npos) << list;
 }
 
-// R48/E14: упаковщик фиксирует версию ABI-контракта рантайма в [build].runtime-abi.
-TEST(PackageManifest, RuntimeAbiVersionFromBuildBlock) {
+// `[build].toolchain` — provenance компилятора, собравшего пакет.
+TEST(PackageManifest, ToolchainProvenanceFromBuildBlock) {
     PackageManifest mf;
     std::string err;
-    ASSERT_TRUE(parseManifest("name = 'p'\n[build]\nruntime-abi = 7\n", mf, err, ManifestVersion::Optional)) << err;
-    ASSERT_TRUE(mf.runtimeAbiVersion().has_value());
-    EXPECT_EQ(*mf.runtimeAbiVersion(), 7u);
+    ASSERT_TRUE(parseManifest("name = 'p'\n[build]\ntoolchain = '9.9.9'\n", mf, err, ManifestVersion::Optional)) << err;
+    EXPECT_EQ(mf.toolchain(), std::string_view{"9.9.9"});
 }
 
-TEST(PackageManifest, RuntimeAbiVersionAbsentWithoutBuildBlock) {
+TEST(PackageManifest, ToolchainProvenanceAbsentWithoutBuildBlock) {
     PackageManifest mf;
     std::string err;
     ASSERT_TRUE(parseManifest("name = 'p'\n", mf, err, ManifestVersion::Optional)) << err;
-    EXPECT_FALSE(mf.runtimeAbiVersion().has_value());
+    EXPECT_TRUE(mf.toolchain().empty());
 }
 
-// R48: пакет-каталог, собранный под другую версию ABI-контракта рантайма, отвергается при резолве.
-TEST(PackageStoreResolve, RejectsRuntimeAbiMismatch) {
-    const fs::path root = freshDir("pkgstore_abi");
-    const fs::path pkg = root / "badabi";
-    writeFile(pkg / "trust.toml", "name = 'badabi'\n[build]\nruntime-abi = 999999\n");
-    writeFile(pkg / "badabi.src", "\\\\badabi;\n");
+// Пользовательский/провайдерский пакет — исходники: версия тулчейна не гейт
+// (версии/зависимости — `trust-pm`).
+TEST(PackageStoreResolve, ProviderPackageWithForeignToolchainIsAccepted) {
+    const fs::path root = freshDir("pkgstore_foreign_toolchain");
+    const fs::path pkg = root / "oldpkg";
+    writeFile(pkg / "trust.toml", "name = 'oldpkg'\n[build]\ntoolchain = '0.0.1-old'\n");
+    writeFile(pkg / "oldpkg.src", "\\\\oldpkg;\n");
 
     PackageStore store;
-    const ModulePath path = ModulePath::fromComponents("badabi", {});
-    fs::path out_root;
-    std::string out_error;
-    EXPECT_FALSE(store.resolveRoot(path, {root}, out_root, out_error));
-    EXPECT_NE(out_error.find("runtime ABI"), std::string::npos) << out_error;
-    EXPECT_NE(out_error.find("999999"), std::string::npos) << out_error;
-}
-
-// R48: совпадающая версия ABI резолвится без изменений поведения.
-TEST(PackageStoreResolve, AcceptsMatchingRuntimeAbi) {
-    const fs::path root = freshDir("pkgstore_abi_ok");
-    const fs::path pkg = root / "goodabi";
-    writeFile(pkg / "trust.toml", "name = 'goodabi'\n[build]\nruntime-abi = " + std::to_string(trust::kRuntimeAbiVersion) + "\n");
-    writeFile(pkg / "goodabi.src", "\\\\goodabi;\n");
-
-    PackageStore store;
-    const ModulePath path = ModulePath::fromComponents("goodabi", {});
+    const ModulePath path = ModulePath::fromComponents("oldpkg", {});
     fs::path out_root;
     std::string out_error;
     ASSERT_TRUE(store.resolveRoot(path, {root}, out_root, out_error)) << out_error;
     EXPECT_EQ(fs::weakly_canonical(out_root), fs::weakly_canonical(pkg));
+}
+
+// Ресурсный пакет тулчейна: provenance обязан совпадать с текущим компилятором
+// (целостность установки).
+TEST(PackageProvenance, ResourcePackageAcceptsMatchingToolchain) {
+    const fs::path dir = freshDir("pkg_provenance_ok");
+    writeFile(dir / "trust.toml", "name = 'stdlib'\n[build]\ntoolchain = '" + std::string(TRUST_VERSION) + "'\n");
+    std::string error;
+    EXPECT_TRUE(package::detail::verifyToolchainPackageProvenance(dir, error)) << error;
+}
+
+TEST(PackageProvenance, ResourcePackageRejectsForeignToolchain) {
+    const fs::path dir = freshDir("pkg_provenance_bad");
+    writeFile(dir / "trust.toml", "name = 'stdlib'\n[build]\ntoolchain = '0.0.1-old'\n");
+    std::string error;
+    EXPECT_FALSE(package::detail::verifyToolchainPackageProvenance(dir, error));
+    EXPECT_NE(error.find("mixed installation"), std::string::npos) << error;
+}
+
+TEST(PackageProvenance, ResourcePackageWithoutBuildBlockIsRejected) {
+    const fs::path dir = freshDir("pkg_provenance_missing");
+    writeFile(dir / "trust.toml", "name = 'stdlib'\n");
+    std::string error;
+    EXPECT_FALSE(package::detail::verifyToolchainPackageProvenance(dir, error));
+    EXPECT_NE(error.find("no [build].toolchain"), std::string::npos) << error;
+}
+
+// Распаковка архива ИЗ resource-каталога проверяет provenance (валидный и чужой toolchain).
+TEST(PackageProvenance, ResourceArchiveProvenanceIsCheckedOnExtraction) {
+    const fs::path src = makePackage(freshDir("pkg_prov_archive_src"), manifestText("res"));
+    const fs::path current_archive = src.parent_path() / "res-current.trust";
+    ASSERT_EQ(createTrustPackage(src, current_archive), 0);
+
+    const fs::path resource_dir = freshDir("pkg_prov_archive_res");
+    const fs::path resource_archive = resource_dir / "stdlib.trust";
+    std::error_code copy_ec;
+    ASSERT_TRUE(fs::copy_file(current_archive, resource_archive, copy_ec)) << copy_ec.message();
+    const ScopedEnv resource_env("TRUST_RESOURCE_DIR", resource_dir.string());
+
+    std::string error;
+    const fs::path valid_dest = freshDir("pkg_prov_archive_ok");
+    ASSERT_TRUE(extractAndVerifyPackage(resource_archive, valid_dest, error)) << error;
+
+    // Тот же пакет, но с чужим toolchain в манифесте (trust.toml не входит в [files]).
+    const fs::path work = freshDir("pkg_prov_archive_work");
+    ASSERT_TRUE(extractAndVerifyPackage(current_archive, work, error)) << error;
+    std::string manifest = readFile(work / "trust.toml");
+    const std::string current_toolchain = "toolchain = '" + std::string(TRUST_VERSION) + "'";
+    const std::size_t pos = manifest.find(current_toolchain);
+    ASSERT_NE(pos, std::string::npos);
+    manifest.replace(pos, current_toolchain.size(), "toolchain = '0.0.1-old'");
+    writeFile(work / "trust.toml", manifest);
+
+    const fs::path old_archive = resource_dir / "tensor.trust";
+    ASSERT_TRUE(createTarGz(work, old_archive, error)) << error;
+    const fs::path invalid_dest = freshDir("pkg_prov_archive_bad");
+    EXPECT_FALSE(extractAndVerifyPackage(old_archive, invalid_dest, error));
+    EXPECT_NE(error.find("mixed installation"), std::string::npos) << error;
 }

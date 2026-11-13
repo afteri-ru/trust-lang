@@ -13,10 +13,12 @@
 #include "symbols/table/symbol.hpp"
 #include "symbols/table/symbol_arena.hpp"
 #include "symbols/table/symbol_key_factory.hpp"
+#include "location/decl_id.hpp"
 #include "location/module_index.hpp"
 #include "types/names.hpp"
 
 #include <array>
+#include <map>
 #include <optional>
 #include <span>
 #include <string_view>
@@ -39,8 +41,11 @@ class TypeSystem;
 /// `nullptr`-объявление (ручной/тестовый символ) считается публичным.
 [[nodiscard]] SiteDeclVisibility declVisibilityOf(const Symbol& sym) noexcept;
 
-/// Регистрация одного ключа с поддержкой перегрузок/завершения forward-объявления.
-[[nodiscard]] DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types);
+/// Регистрация одного ключа с поддержкой перегрузок/завершения forward-объявления. `canonical` —
+/// журнал канона «id forward-узла → id определения»: завершение forward заменяет узел в записи
+/// перегрузки, и без записи в момент `Completed` его `DeclId` теряется.
+[[nodiscard]] DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const StorageKey& key, const TypeSystem* types,
+                                                  std::map<DeclId, DeclId>& canonical);
 
 /// Зафиксировать неоднозначность плоской привязки: кандидат-модуль существующего объявления,
 /// модуль входящего и текущий модуль; узлы-кандидаты для слияния callable-наборов.
@@ -125,6 +130,11 @@ class DeclarationRegistry {
     /// (global → корень модуля → внутренние). Указатель стабилен: `ScopeStack` persistent.
     [[nodiscard]] Symbol* findDeclaringSymbol(const AstNodeBase* decl) const noexcept;
 
+    /// Канонический `DeclId` объявления: определение для forward-узла, собственный id — иначе.
+    /// Факт записывается в момент завершения forward (`Completed`); для HIR-клона доступен только так
+    /// (таблица символов ссылается на AST-узлы, а не на клоны).
+    [[nodiscard]] DeclId canonicalDeclOf(DeclId decl) const noexcept;
+
   private:
     /// Привязать одно объявление к текущему сайту импорта (плоский экспорт либо site-hidden ключи,
     /// маски сайта учитываются `types/site_visibility.hpp`). Единая точка для собственных
@@ -139,6 +149,10 @@ class DeclarationRegistry {
     /// (private vs экспорт-идентичность vs site-hidden). Ключи из `keys` не проверяются: на них
     /// решение принимает регистрация per-key (перегрузка/завершение forward).
     [[nodiscard]] bool hasConflictingDeclaration(const Scope& scope, const Symbol& sym, std::span<const StorageKey> keys) const;
+
+    /// Канон объявлений: id forward-узла → id определения (ключ — `DeclId`, переживает клонирование).
+    /// `std::map` — детерминированный порядок, `DeclId` имеет полный порядок и не требует hash.
+    std::map<DeclId, DeclId> m_canonical;
 
     ScopeStack* m_scopes;
     ModuleSurface* m_surface;

@@ -16,11 +16,14 @@
 #include "ir/hir_verify.hpp"
 #include "module_loader/import_exports.hpp"
 #include "module_loader/module_loader.hpp"
+#include "optimize/stage.hpp"
 #include "package/package.hpp"
 #include "semantic/analysis_api.hpp"
 #include "session/context.hpp"
 #include "symbols/reference_index.hpp"
 #include "transpiler/transpiler.hpp"
+#include "types/type_read.hpp"
+#include "types/type_system.hpp"
 #include "ast/declaration_ids.hpp"
 #include "utils/build_record.hpp"
 #include "utils/hash.hpp"
@@ -31,11 +34,16 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
 
 namespace trust {
+
+analysis::BehavioralModes codegenBehavioralModes(const Options& opts) {
+    return codegenModes(semantic::behavioralModesFromOptions(opts), opts);
+}
 
 void Pipeline::runPhases(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run) {
     struct PhaseEntry {
@@ -52,6 +60,7 @@ void Pipeline::runPhases(SemanticPassRunner& runner, MapperFile inputFile, Phase
         if (run.stopped) {
             break; // гейт остановки (ошибки уже диагностированы фазами фронтенда)
         }
+        m_current_phase = entry.kind; // ICE-контекст: текущая фаза прогона
         if ((this->*entry.fn)(runner, inputFile, run) == backend::StageOutcome::Error) {
             run.stopped = true; // ошибка стадии уже диагностирована
             break;
@@ -141,6 +150,7 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
     const bool allowNoHeader = rootProgram;
     const ModuleIndex idx = loader().parseSourceModule(moduleId, inputFile, {}, moduleRoot, {}, allowNoHeader);
     run.mainModuleIndex = idx; // главный модуль — всегда модуль входного файла
+    m_current_module = idx;    // ICE-контекст: модуль, который компилируется
 
     // Идентичность объявлений (R23) для ВСЕХ загруженных модулей (главный + импорты) ДО семантики:
     // форма record хранит `DeclId` поля как ключ связи «член AST ↔ поле формы» (R14). Идемпотентно.
@@ -239,6 +249,45 @@ backend::StageOutcome Pipeline::runLowerHirPhase(SemanticPassRunner& runner, Map
     return backend::StageOutcome::Done;
 }
 
+backend::StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+    // A/B cross-check (ARCHITECTURE §6, R52): без стадии артефакт строится на языковых типах
+    // (`trust::Any` для untyped-параметров) — тот же путь, что уже используется модульными
+    // артефактами и заголовками. Стадия не строит факт, бэкенды получают `nullptr`.
+    if (!m_opts.arg_type_derive) {
+        return backend::StageOutcome::NoWork;
+    }
+    // Ошибочный прогон (parser/semantic ERROR): представление недостоверно — факт не строится,
+    // бэкенды не запускаются (Finalize выставляет `stopped`). Останавливающий гейт — не эта фаза.
+    // `semanticOk=false` — частичная семантика (recover/LSP): типы недостоверны, вывод не делаем.
+    // `errorCount>0` — прогон с диагностированными ошибками (в т.ч. обычными Error): Optimize не
+    // работает на недостоверном представлении, даже если `semanticOk` не был сброшен.
+    if (!run.hir || !run.mir || !run.result.semantics || !run.semanticOk || m_ctx.diag().errorCount() > 0) {
+        return backend::StageOutcome::NoWork;
+    }
+    // Валидный прогон обязан иметь hotness: FlowAnalyses идёт до Optimize и не пропускается при
+    // достоверном MIR. Отсутствие — нарушение порядка фаз (R19), а не «нечего делать».
+    EXPECT(run.hotness.has_value() && "Optimize requires hotness: FlowAnalyses must precede it on a valid run");
+    // Публикуемые заголовком объявления: главный юнит этой сборки — ПРОГРАММА; заголовок для него
+    // не эмитится, а импортируемые модули компилируются отдельными (fact-free) юнитами. Поэтому
+    // множество публикаций пусто: правило «интерфейс — без факта» обеспечивается тем, что таблица
+    // передаётся только программному юниту. Точка расширения (будущая header-only-сборка главного
+    // модуля) — заполнить set из `loader().interfaceFacts(mainModuleIndex)`.
+    const std::set<DeclId>* publishedDecls = nullptr;
+    // Фаза только ВЫЗЫВАЕТ стадию (R19): логика анализа принадлежит компоненту `optimize`
+    // (`optimize::buildRepresentations`), а не оркестратору. Сигнатура функции читается у владельца
+    // (`semantic`), реестр типов — единственная точка интернирования набора (T2). Факт представления —
+    // данные стадии, публикует `Finalize`; бэкенды читают его через аксессор `representationOf` (R39).
+    run.representations = optimize::buildRepresentations(optimize::OptimizeInputs{.hir = *run.hir,
+                                                                                  .semantics = *run.result.semantics,
+                                                                                  .closures = *m_types,
+                                                                                  .attrs = m_ctx.attrs(),
+                                                                                  .hotness = *run.hotness,
+                                                                                  .diag = m_ctx.diag(),
+                                                                                  .options = m_ctx.opts(),
+                                                                                  .publishedDecls = publishedDecls});
+    return backend::StageOutcome::Done;
+}
+
 backend::StageOutcome Pipeline::runBuildMirPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     if (!run.hir) {
         return backend::StageOutcome::NoWork;
@@ -266,6 +315,9 @@ backend::StageOutcome Pipeline::runFlowAnalysesPhase(SemanticPassRunner&, Mapper
     manager.add(std::make_unique<semantic::DefiniteAssignmentPass>(m_ctx));
     manager.add(std::make_unique<semantic::BorrowFlowPass>(m_ctx));
     manager.run(*run.mir);
+    // Read-model горячести (A: статическая частота по CFG/циклам; B: подсказки `@[hot]`/`@[cold]`).
+    // Потребитель — `Optimize` (cost-model специализации); факт не хранится между прогонами.
+    run.hotness = flow::computeHotness(*run.mir, m_ctx.attrs(), run.hir->nodes());
     return backend::StageOutcome::Done;
 }
 
@@ -279,10 +331,11 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
     }
     // Экспортированный generic без определения в компиляции (declaration-only форма не
     // выражает шаблоны). Диагностика добавляет ошибки - error-gate ниже её учитывает.
-    checkExportedGenericDeclarations(run.mainModuleIndex);
+    EXPECT(run.result.semantics.has_value() && "Finalize requires the semantic model");
+    checkExportedGenericDeclarations(run.mainModuleIndex, *run.result.semantics);
     // Коллизии одноимённых определений разных модулей: C++-ABI модуль-независим -> диагностируем
     // раньше линкера (см. `checkCrossModuleCollisions`).
-    checkCrossModuleCollisions();
+    checkCrossModuleCollisions(*run.result.semantics);
     // Flow-анализы и верификатор выполняются ДО Finalize, поэтому их ошибки (uninit,
     // borrow, ICE-политика) обязаны так же останавливать бэкенды, как и ошибки семантики.
     if (m_ctx.diag().errorCount() > 0) {
@@ -292,6 +345,7 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
     EXPECT(run.hir.has_value() && "successful semantic run must produce HIR");
     run.result.hirNodes = std::move(*run.hir);
     run.result.mir = std::move(run.mir);
+    run.result.representations = std::move(run.representations);
     return backend::StageOutcome::Done;
 }
 
@@ -300,7 +354,7 @@ backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile
         return backend::StageOutcome::NoWork;
     }
     // Режимы разрешаются ОДИН раз (единственная точка) и передаются стадиям данными.
-    const analysis::BehavioralModes modes = codegenModes(semantic::behavioralModesFromOptions(m_ctx.opts()), m_ctx.opts());
+    const analysis::BehavioralModes modes = codegenBehavioralModes(m_ctx.opts());
     backend::BackendRequest back_req{run.result.hirNodes ? &*run.result.hirNodes : nullptr,
                                      run.result.mir ? &*run.result.mir : nullptr,
                                      modes,
@@ -310,6 +364,9 @@ backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile
     // Целевой контракт — данные стадии (R37/E20): невладеющая ссылка на per-run владельца значений.
     back_req.target = &m_ctx.target();
     back_req.noop = m_opts.noop_backend;
+    // Факт представления (владелец — стадия `Optimize`) — данные стадии (R39): бэкенды читают его
+    // через аксессор `representationOf`, не пересчитывая.
+    back_req.representations = run.result.representations ? &*run.result.representations : nullptr;
     // Гейт доказательств: режим — данные стадии; сертификат пишется рядом с входом.
     if (verify::verifyModeFromOptions(m_ctx.opts()).has_value()) {
         back_req.verifyAll = true;

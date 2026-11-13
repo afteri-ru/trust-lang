@@ -129,16 +129,6 @@ inline constexpr std::string_view kSetLimit = intrinsicName(IntrinsicId::kStackC
 
 inline constexpr std::string_view kAll[] = {kCheck, kSetReserve, kGetReserve, kGetLimit, kSetLimit};
 
-/// true, если имя - нативная функция контроля стека из рантайма.
-[[nodiscard]] inline bool isStackCheckNativeFunc(std::string_view name) noexcept {
-    for (std::string_view n : kAll) {
-        if (name == n) {
-            return true;
-        }
-    }
-    return false;
-}
-
 } // namespace stack_check_fn
 
 /// Значения, разрешённые владельцем флагов (`semantic`) из `diag::Options` и переданные
@@ -153,6 +143,9 @@ struct BehavioralModes {
     bool overflowCheck = true;                             ///< `-foverflow-check` (владелец флага — transpiler).
     bool comments = true;                                  ///< `-fcomments` (владелец флага — transpiler).
     bool backtrace = true;                                 ///< `-Wbacktrace` (владелец флага — transpiler).
+    bool runtimeTypeInfo = true;                           ///< `-fruntime-type-info` (RTTI/номинальные дескрипторы).
+    bool methodTables = true;                              ///< `-fmethod-tables` (method/witness-таблицы `<~`/`<~~`).
+    bool reflection = false;                               ///< `-freflection` (name-index строкового имени типа).
 };
 
 /// Включены ли рантайм-проверки trust-условий (`--solver-mode=assert`).

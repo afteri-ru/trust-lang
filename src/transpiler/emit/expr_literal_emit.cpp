@@ -10,7 +10,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
@@ -47,7 +46,7 @@ void ExprEmitter::visit_IntLiteral(const Literal& n) {
         if (!cpp) {
             return; // emitTypeName уже сообщил диагностику
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("{}(\"{}\")", *cpp, cleaned));
+        m_ectx.append(std::format("{}(\"{}\")", *cpp, cleaned));
         return;
     }
     if (tid == rat) {
@@ -55,10 +54,10 @@ void ExprEmitter::visit_IntLiteral(const Literal& n) {
         if (!cpp) {
             return;
         }
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("{}(\"{}\", \"1\")", *cpp, cleaned));
+        m_ectx.append(std::format("{}(\"{}\", \"1\")", *cpp, cleaned));
         return;
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, cleaned);
+    m_ectx.append(cleaned);
 }
 
 void ExprEmitter::visit_RationalLiteral(const Literal& n) {
@@ -85,7 +84,7 @@ void ExprEmitter::visit_RationalLiteral(const Literal& n) {
             escaped += c;
         }
     }
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("{}(\"{}\")", *cpp, escaped));
+    m_ectx.append(std::format("{}(\"{}\")", *cpp, escaped));
 }
 
 void ExprEmitter::visit_StrChar(const Literal& n) {
@@ -93,18 +92,18 @@ void ExprEmitter::visit_StrChar(const Literal& n) {
     // поэтому сырая " в теле невозможна (закрыла бы строку); в C++-литерале "…" экранируем
     // её в \" (страховка для синтезированных узлов). Escape-последовательности trust сохранены
     // как есть и валидны в C++ без изменений - копируем их (backslash + следующий символ) не трогая.
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("\"{}\"", escapeCppStringBody(n.text())));
+    m_ectx.append(std::format("\"{}\"", escapeCppStringBody(n.text())));
 }
 
 void ExprEmitter::visit_StrWide(const Literal& n) {
     // Строка в одинарных кавычках '…' → StrWide → wide-строка L"…". Ограничитель StrWide - ',
     // поэтому сырая " в теле допустима; в C++-литерале L"…" её экранируем в \". Escape-
     // последовательности trust сохранены как есть и валидны в C++ без изменений.
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, std::format("L\"{}\"", escapeCppStringBody(n.text())));
+    m_ectx.append(std::format("L\"{}\"", escapeCppStringBody(n.text())));
 }
 
 void ExprEmitter::visit_FloatLiteral(const Literal& n) {
-    m_ectx.m_services.source().output_append(m_ectx.m_output.out, n.text());
+    m_ectx.append(n.text());
 }
 
 // Контекст-макросы (@__NAMESPACE__, @::, @__FUNCTION__, @__FUNCSIG__, @__FUNCDNAME__)
@@ -149,20 +148,13 @@ void ExprEmitter::visit_Document(const RawText& n) {
         return;
     }
     // Комментарий всегда с новой строки: если текущая позиция НЕ в начале строки (напр. сразу после
-    // '}' функции — комментарий раскрытого макроса `/// expanded macro ...`), добавляем перевод
-    // ПЕРЕД комментарием, чтобы не сливать `} /// ...` в одну строку. Отступ (только пробелы после
-    // '\n') строкой не считается — лишний перевод не дублируется.
-    const std::string_view body = m_ectx.m_services.source().output_body(m_ectx.m_output.out);
+    // '}' функции — комментарий раскрытого макроса `/// expanded macro ...`), добавляем перевод ПЕРЕД
+    // комментарием. Отступ (пробелы после '\n') строкой не считается — лишний перевод не дублируется.
+    const std::string_view body = m_ectx.m_services.source().outputBody(m_ectx.m_output.out);
     if (!outputAtLineStart(body)) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "\n");
+        m_ectx.append("\n");
     }
-    std::string_view t = n.text();
-    if (t.starts_with("##")) {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, "///");
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, t.substr(2));
-    } else {
-        m_ectx.m_services.source().output_append(m_ectx.m_output.out, t);
-    }
+    m_ectx.append(cppDocLine(n.text()));
 }
 
 void ExprEmitter::visit_Ident(const IdentName& n) {

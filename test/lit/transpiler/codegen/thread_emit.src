@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Кодоген потоков (golden): статические generic-фабрики `ThreadJob::create` эмитятся с ЯВНЫМИ
+# типовыми аргументами (C++-имя статического члена НЕ манглируется); запуск — `PThread::spawn`.
+# Тело `@[thread]` — свободная функция; обработчик guarded-задачи — тоже параметр `@[thread]`.
+
+\std();
+
+@[thread]
+body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
+    *p = 42;
+};
+
+onError(): Void := { };
+
+@main():Int32 := {
+    d : @[reftype("shared", AccessMutex)@] Int32 := 0;
+    t : PThread := PThread::spawn(ThreadJob::create(&body, d));
+    t.join();
+    a : ThreadAttributes := ThreadAttributes();
+    a.name("trust-gen");
+    t2 : PThread := PThread::spawn(ThreadJob::createGuarded(&body, &onError, d), a);
+    t2.join();
+    @return 0;
+};
+
+# CHECK: void body(trust::AccessShared<int32_t, trust::AccessMutex> p)
+# CHECK: PThread::spawn(
+# CHECK: ThreadJob::create<
+# CHECK: ThreadJob::createGuarded<

@@ -5,8 +5,14 @@
 #include "semantic/solver.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "symbols/symbol_table.hpp"
+#include "semantic/core/type_check_planner.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "semantic/typer/type_set.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "ast/binary_op.hpp"
+#include "ast/ident_name.hpp"
+#include "ast/ast_nodes.hpp"
+#include "ast/token_base.hpp"
 #include "ast/ref_syntax.hpp"
 #include "semantic/ref/ref_kind.hpp"
 #include "ast/token.hpp"
@@ -172,7 +178,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
     // Префикс локации МАКРОСА в исходнике (.src) - ставится на КАЖДУЮ строку его вывода.
     // Каталоги сокращаются до многоточия: `.../file.src:строка`.
     const MapperRange markerRange = st->range();
-    const auto lc = m_actx.ctx().source().line_column(markerRange.begin);
+    const auto lc = m_actx.ctx().source().lineColumn(markerRange.begin);
     const std::string loc = std::format("{}:{}: ", trust::utils::shortenedPath(m_actx.ctx().source().filename(markerRange.begin)), lc.line);
 
     if (st->mode == DebugMode::Filter) {
@@ -216,7 +222,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
     self = nullptr; // маркер всегда удаляется (кода не даёт)
 }
 
-// Переопределяет сравнение по значению (==/===>): вместо (tmp == pattern) в каждой ветке
+// Переопределяет сравнение по значению (==/===): вместо (tmp == pattern) в каждой ветке
 // кодогенерация эмитит вызов fn(tmp, pattern). Семантика резолвит имя функции и проверяет,
 // что это объявленная функция-предикат с сигнатурой `bool fn(T_value, T_pattern)`.
 void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
@@ -267,6 +273,87 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
     if (!returnsBool) {
         m_actx.ctx().diag().report(Severity::Error, rng, "@[matcher(\"{}\")]: predicate must return bool (got '{}')", name,
                                    fd->returnType == INVALID_TYPE_ID ? "void" : std::string(reg.printer().typeNameOf(fd->returnType)));
+    }
+}
+
+// Статические/runtime type-ветви match: единый планировщик, как в выражениях.
+void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
+    if (!isTypeMatchOp(match.m_op)) {
+        return;
+    }
+    if (!match.m_tempDecl || !match.m_value) {
+        return; // структура match повреждена - диагностирует другой проход
+    }
+    const TypeId scrutinee = m_actx.facts().exprType(*match.m_tempDecl);
+    const TypeRelation relation = typeRelationOfGlyph(matchOpSpelling(match.m_op));
+    const std::string_view spelling = matchOpSpelling(match.m_op);
+    for (MatchStmt::MatchCase& c : match.m_cases) {
+        for (MatchStmt::MatchCasePattern& pattern : c.patterns) {
+            if (!pattern.node) {
+                m_actx.ctx().diag().report(Severity::Error, match.range(), "type-matching operator '{}' requires a pattern", spelling);
+                continue;
+            }
+            TypeCheckRequest request;
+            request.range = pattern.node->range();
+            request.warningRange = match.range();
+            request.relation = relation;
+            request.candidate = scrutinee;
+            request.operatorSpelling = spelling;
+            std::optional<std::vector<MemberRequirementTag>> literalMembers;
+            if (pattern.node->kind() == ParserToken::Kind::DictLiteral) {
+                const auto* dict = pattern.node->as<DictLiteralNode>();
+                literalMembers = semantic::requirementMembersOfPattern(m_actx.types(), &m_actx.ctx().diag(), *dict);
+                if (!literalMembers.has_value()) {
+                    continue;
+                }
+                request.form = TypeCheckPatternForm::kLiteralMembers;
+                request.literalRequirements = *literalMembers;
+            } else if (pattern.node->kind() == ParserToken::Kind::TypeName) {
+                const auto* ident = pattern.node->as<IdentType>();
+                if (ident == nullptr || ident->resolvedTypeId == INVALID_TYPE_ID) {
+                    continue; // неизвестный тип уже диагностирован
+                }
+                request.form = TypeCheckPatternForm::kType;
+                request.pattern = ident->resolvedTypeId;
+            } else {
+                m_actx.ctx().diag().report(Severity::Error, pattern.node->range(), "type-matching operator '{}' requires a type pattern", spelling);
+                continue;
+            }
+            const TypeCheckDecision decision = planTypeCheck(m_actx, request);
+            if (!decision.error) {
+                pattern.check = decision.plan;
+            }
+        }
+    }
+}
+
+void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
+    // Value-сравнение в кодогене — `tmp == pattern`; при отсутствии применимого '==' конструкция
+    // доходила до C++ и ломалась там. Проверяем ЕДИНОЙ типизацией бинарного '==' (без дублирования
+    // правил), синтезируя узел сравнения (в AST не входит). Type-match и matcher пропускаются.
+    if (isTypeMatchOp(match.m_op) || match.m_matcherDecl != nullptr || !match.m_tempDecl || !match.m_value) {
+        return;
+    }
+    const TypeId scrutineeType = m_actx.facts().exprType(*match.m_tempDecl);
+    if (scrutineeType == INVALID_TYPE_ID) {
+        return;
+    }
+    for (const auto& c : match.m_cases) {
+        for (const auto& pattern : c.patterns) {
+            const AstNodePtr& p = pattern.node;
+            if (!p || p->kind() == ParserToken::Kind::TypeName) {
+                continue;
+            }
+            if (m_actx.facts().exprType(*p) == INVALID_TYPE_ID) {
+                continue; // паттерн уже ошибочен - без каскада
+            }
+            auto scrutinee = std::make_shared<IdentName>(std::string(requiredText(*match.m_value)));
+            m_actx.facts().setExprState(scrutinee.get(), QualType::fromTypeId(scrutineeType));
+            Binary comparison(ParserToken::Kind::CompareOp, std::move(scrutinee), p);
+            comparison.m_op = BinaryOp::Eq;
+            comparison.setRange(p->range());
+            m_typer.typeExpr(&comparison);
+        }
     }
 }
 

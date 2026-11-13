@@ -2,7 +2,7 @@
 
 > scope: include/toolchain/runtime (+ src/toolchain/runtime)
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
@@ -17,6 +17,11 @@ Internal-подкаталог `toolchain`: поиск `trust-runtime` и toolcha
   бинарника в другой каталог находит другую (или не находит) рантайм-библиотеку.
 - **`RuntimeLink::Static` по умолчанию в сгенерированных программах** — `.so` нужен только при
   явном выборе shared-варианта.
+- **⚠ Разделяемые toolchain-библиотеки ищутся РЯДОМ с реальным exe** (`toolchainExeDirs()`:
+  exe, exe/lib, exe/../lib) — единый источник для `locateToolchainLibrary` и
+  `prependToolchainLibraryPath`. Запуск сгенерированной программы ОБЯЗАН подготовить
+  `LD_LIBRARY_PATH` (`prependToolchainLibraryPath`), иначе плагин (напр. `libtensor_cpu.so`) не
+  грузится; на кеш-пути `--run` компиляции нет, поэтому путь загрузчика готовит сам запуск.
 
 ## Decisions
 

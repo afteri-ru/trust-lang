@@ -4,7 +4,7 @@
 trust_component(formatter
     INTERNAL_DIRS command impl
     PUBLIC_HEADERS command.hpp format.hpp
-    SOURCES impl/format.cpp impl/token_gap.cpp impl/emitter.cpp impl/config.cpp command/command.cpp
+    SOURCES impl/format.cpp impl/token_gap.cpp impl/emitter.cpp command/command.cpp
     LINK_PUBLIC trust_include_dirs driver_lib syntax_lib
     LINK_PRIVATE session_lib utils_lib
     # build/include (для trust/version.h) приходит транзитивно через trust_include_dirs.

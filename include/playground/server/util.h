@@ -4,6 +4,7 @@
 // их в нескольких исходниках и держать зоны ответственности изолированными.
 
 #include <string>
+#include <string_view>
 
 namespace trust {
 namespace playground {
@@ -14,6 +15,9 @@ std::string randomBytes(size_t n);
 
 // Текущее время UTC в ISO8601-виде "%Y-%m-%dT%H:%M:%SZ".
 std::string utcNowString();
+
+// Экранирует строку для безопасной вставки в HTML (страницы /stats, формы логина).
+std::string htmlEscape(std::string_view s);
 
 } // namespace playground
 } // namespace trust

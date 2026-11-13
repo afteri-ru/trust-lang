@@ -11,7 +11,6 @@
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
-#include "syntax/term/term.h"
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
@@ -65,7 +64,7 @@ void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
 // '@' срезается, путь заголовка запоминается в m_accumulators.packageHeaders (ТОЛЬКО реально
 // использованные), а в файл пишется настоящая директива #include "<path>".
 
-void TypeIncludeCollector::recordRequiredInclude(std::string_view include) const {
+void TypeIncludeCollector::recordRequiredInclude(std::string_view include) {
     if (include.empty()) {
         return;
     }
@@ -91,7 +90,7 @@ void TypeIncludeCollector::recordRequiredInclude(std::string_view include) const
 // (канонические TypeId) в m_accumulators.usedTypes. Сами директивы инклудов из типов формируются
 // ПОСЛЕ полного обхода AST (collectTypeIncludes → emitCollectedIncludes).
 
-void TypeIncludeCollector::recordUsedType(TypeId type_id) const {
+void TypeIncludeCollector::recordUsedType(TypeId type_id) {
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
     // Порядок первого использования — порядок обхода HIR (порядок объявлений), поэтому
     // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` (R42).
@@ -108,7 +107,7 @@ void TypeIncludeCollector::recordUsedType(TypeId type_id) const {
     }
 }
 
-void TypeIncludeCollector::collectTypeIncludes() const {
+void TypeIncludeCollector::collectTypeIncludes() {
     // Обход с рекурсией в структурные ссылочные узлы (RefTypeData): у узла пустые
     // preprocIncludes, а инклуды его детей (pointee/deleter) должны попасть в вывод
     // (напр. unique<T,D>: T и D - нативные классы с @[include]/@stdlib/resource.hpp).
@@ -150,7 +149,7 @@ void TypeIncludeCollector::collectTypeIncludes() const {
 // static_assert над шаблоном зависит от T). Регистрируется при ПЕРВОМ использовании типа, поэтому
 // порядок проверок = порядок объявлений (R42).
 
-void TypeIncludeCollector::recordStructPodAssert(TypeId id) const {
+void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
     if (!m_ectx.m_services.readTypes().store().isStructType(id)) {
         return;
     }
@@ -159,21 +158,25 @@ void TypeIncludeCollector::recordStructPodAssert(TypeId id) const {
         return; // обычный Struct - assert уже эмитирован при объявлении
     }
     auto cpp = CppTypeRenderer(m_ectx.m_services.readTypes(), m_ectx.cppFactsView()).render(id);
+    const std::string tmplName(m_ectx.m_services.readTypes().printer().typeNameOf(instance->templateOf));
     if (!cpp) {
+        // POD-гарантия инстанциации — часть контракта артефакта (R47): её молчаливый пропуск
+        // оставил бы Struct-шаблон без проверки тривиальности.
+        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "unable to emit the POD guarantee of Struct instantiation '{}': {}",
+                                 tmplName, cpp.error());
         return;
     }
     recordRequiredInclude("#include <type_traits>");
-    const std::string tmplName(m_ectx.m_services.readTypes().printer().typeNameOf(instance->templateOf));
     m_ectx.m_accumulators.structPodAsserts.push_back(podAssertText(*cpp, tmplName));
 }
 
 void TypeIncludeCollector::emitStructPodAsserts(MapperFile output_idx) const {
     for (const std::string& a : m_ectx.m_accumulators.structPodAsserts) {
-        m_ectx.m_services.source().output_append(output_idx, a + "\n");
+        m_ectx.appendTo(output_idx, a + "\n");
     }
 }
 
-void TypeIncludeCollector::recordRuntimeSymbolHeaders(RuntimeSymbolId id) const {
+void TypeIncludeCollector::recordRuntimeSymbolHeaders(RuntimeSymbolId id) {
     for (const auto& h : runtimeSymbolHeaders(id)) {
         recordRequiredInclude(h);
     }
@@ -183,7 +186,7 @@ void TypeIncludeCollector::recordRuntimeSymbolHeaders(RuntimeSymbolId id) const 
 // заголовков через recordRuntimeSymbolHeaders(id). Для EMBED типа нет - это единственный
 // способ определить нужные заголовки. Отдельный хелпер, не перегрузка записи.
 
-void TypeIncludeCollector::recordRuntimeSymbolsInText(std::string_view text) const {
+void TypeIncludeCollector::recordRuntimeSymbolsInText(std::string_view text) {
     for (size_t i = 0; i < static_cast<size_t>(RuntimeSymbolId::kCount); ++i) {
         const auto id = static_cast<RuntimeSymbolId>(i);
         const std::string_view sym = runtimeSymbolName(id);
@@ -195,7 +198,7 @@ void TypeIncludeCollector::recordRuntimeSymbolsInText(std::string_view text) con
 
 void TypeIncludeCollector::emitCollectedIncludes(MapperFile output_idx) {
     for (const auto& inc : m_ectx.m_accumulators.requiredIncludes) {
-        m_ectx.m_services.source().output_prepend(output_idx, inc);
+        m_ectx.m_services.source().outputPrepend(output_idx, inc);
     }
 }
 

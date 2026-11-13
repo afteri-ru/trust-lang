@@ -1,0 +1,10 @@
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: type set branch 'Int32' overlaps branch 'Int64'; branch heads must be incomparable (from different type chains)
+# CHECK: error: type set branch 'Integer' overlaps branch 'Int8'; branch heads must be incomparable (from different type chains)
+
+# Головные типы веток обязаны быть из РАЗНЫХ цепочек (несравнимы) — иначе выбор цепочки для
+# конкретного типа неоднозначен. Ошибка в ОБЕ стороны: и «уже уже» (в т.ч. ветка с исключениями),
+# и «шире уже объявленной».
+a ::= :Int64 + :Int32 - :Int8;
+b ::= :Int8 + :Integer;
+@main() := { @return 0; }

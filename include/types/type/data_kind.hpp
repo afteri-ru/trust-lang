@@ -17,14 +17,15 @@
 #include "location/module_index.hpp"
 #include "types/call/callable_info.hpp"
 #include "types/group.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type/ref_type.hpp"
 #include "types/type_id.hpp"
 
 namespace trust {
 
-using TypeData =
-    std::variant<SimpleTypeData, FunctionTypeData, TemplateTypeData, ArrayTypeData, TensorTypeData, MemberPointerTypeData, RefTypeData, PackExpansionTypeData,
-                 TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData, RecordTypeData, TemplateParamTypeData>;
+using TypeData = std::variant<SimpleTypeData, FunctionTypeData, TemplateTypeData, ArrayTypeData, TensorTypeData, MemberPointerTypeData, RefTypeData,
+                              PackExpansionTypeData, TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData, RecordTypeData,
+                              TemplateParamTypeData, TypeSetTypeData, RequirementTypeData>;
 
 enum class TypeDataKind : uint8_t {
     kSimple,
@@ -42,6 +43,8 @@ enum class TypeDataKind : uint8_t {
     kNativeClass,
     kRecord,
     kTemplateParam,
+    kTypeSet,
+    kRequirement,
 };
 
 /// Slot layout of a function signature: parameter count, C-variadic slot, pack position.
@@ -87,6 +90,19 @@ struct TemplateMarkerTag {
     friend bool operator==(const TemplateMarkerTag&, const TemplateMarkerTag&) = default;
 };
 
+/// Структура НАБОРА допустимых типов: разбиение упорядоченного списка членов по веткам (число членов
+/// каждой ветки: первый — начальный тип, остальные — исключения `-`) + ОТНОШЕНИЕ каждой ветки. Сами
+/// члены-типы живут в `TypeKey::children` В КАНОНИЧЕСКОМ порядке (ветки и исключения отсортированы по
+/// identity-коду), поэтому порядок записи набора в исходнике в identity не входит. Группировка и
+/// отношение — не-типовые факты identity, поэтому они здесь (типизированный тег), а НЕ в
+/// `TypeKeyChild::name` (строковое кодирование было бы second serialized representation).
+struct TypeSetShapeTag {
+    std::vector<uint32_t> branchSizes;
+    std::vector<BoundRelation> branchRelations;
+
+    friend bool operator==(const TypeSetShapeTag&, const TypeSetShapeTag&) = default;
+};
+
 /// Identity типового параметра: владелец-шаблон + позиция (depth, index) — C++-модель
 /// TemplateTypeParmDecl. Уникальность даёт ПРИНАДЛЕЖНОСТЬ параметра своему шаблону (`owner`), а не
 /// только имя: `A<T>` и `B<T>` имеют разные `owner`, поэтому их `T` — разные TypeId. Имя — только
@@ -96,12 +112,16 @@ struct TemplateParamTag {
     TypeId owner{INVALID_TYPE_ID};
     uint32_t depth{0};
     uint32_t index{0};
+    /// ГРАНИЦА `T:Bound` (bound): TypeId типа-набора, задающего допустимое множество типов параметра;
+    /// INVALID = без границы. Входит в identity: `<T:Integer>` и `<T>` — разные TypeId параметра.
+    TypeId bound{INVALID_TYPE_ID};
 
     friend bool operator==(const TemplateParamTag&, const TemplateParamTag&) = default;
 };
 
 /// Typed identity discriminator DERIVED from TypeData (never a caller responsibility).
 /// `std::monostate` - identity is fully expressed by kind/children.
-using StructuralTag = std::variant<std::monostate, SlotLayoutTag, NativeTemplateTag, ArrayShapeTag, TensorShapeTag, TemplateMarkerTag, TemplateParamTag>;
+using StructuralTag = std::variant<std::monostate, SlotLayoutTag, NativeTemplateTag, ArrayShapeTag, TensorShapeTag, TemplateMarkerTag, TemplateParamTag,
+                                   TypeSetShapeTag, RequirementShapeTag>;
 
 } // namespace trust

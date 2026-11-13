@@ -28,11 +28,6 @@ inline void writeStringOrNull(std::ostream& out, std::string_view s) {
     }
 }
 
-/// `true`/`false`.
-inline void writeBool(std::ostream& out, bool v) {
-    out << (v ? "true" : "false");
-}
-
 /// Число (size_t) либо `null` при флаге.
 inline void writeSizeOrNull(std::ostream& out, std::size_t v, bool present) {
     if (present) {

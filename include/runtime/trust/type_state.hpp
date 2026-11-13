@@ -11,8 +11,8 @@
 //   QualType — qualifier-view ТОГО ЖЕ raw: identity + qualifier-байт (bits 24..31: const/inferred).
 // Identity — БИТЫ БЕЗ qualifier-байта, поэтому operator==/operator<=>/std::hash<TypeId> сравнивают и
 // хешируют ТОЛЬКО identity: qualified значение равно своей identity-проекции и не создаёт
-// второй ключ в контейнере. raw() — полное сырое представление (ABI/диагностика), НЕ значение
-// для сравнения типов.
+// второй ключ в контейнере. raw() — полное сырое представление (граница контракта/
+// диагностика), НЕ значение для сравнения типов.
 
 #include <cassert>
 #include <compare>
@@ -23,61 +23,71 @@
 
 namespace trust {
 
-/// Версия ABI-контракта рантайма (E14/R48): раскладка и семантика TypeId/QualType/TypeKind
-/// и поставляемых рантайм-заголовков. Меняется только при несовместимом изменении контракта;
-/// упаковщик фиксирует её в пакете, компилятор сверяет с ней.
-inline constexpr std::uint32_t kRuntimeAbiVersion = 1;
-
+/// Контракт представления (R48): раскладка и семантика TypeId/QualType/TypeKind и
+/// поставляемых рантайм-заголовков. Идентичность контракта — версия компилятора:
+/// межверсионной совместимости не поддерживается, артефакты/кеши действительны только
+/// для создавшего их компилятора.
 /// TypeKind — упакованные характеристики типа (битовая структура — types/type/TYPE.md).
 /// Единственный источник алиаса: `types/typekind.hpp` включает этот заголовок, а не объявляет
 /// собственный `TypeKind` (иначе layout мог бы разойтись между компилятором и рантаймом).
 using TypeKind = std::uint32_t;
 
-// Рантайм-заголовки (dict/range/args) используют эти же значения; отдельного дублирования
-// числовых кодов в runtime/trust/*.hpp нет.
+// Единственный источник перечня `Group` (генерирует enum; макрос локален для
+// этого заголовка).
+// Числовые значения — часть контракта представления (R48): менять их можно только
+// вместе с версией компилятора. Порядок строк = порядок значений (значения явные).
+#define TRUST_GROUP_LIST(X)                                                             \
+    X(kAuto, 0)                 /* Sentinel «тип не выведен» / default решётки (Data=0) */ \
+    X(kVoid, 1)                 /* Void(Data=1), None(Data=2) */                        \
+    X(kLogical, 2)              /* Bool(Data=1) */                                      \
+    X(kIntegers, 3)             /* 8,16,32,64 */                                        \
+    X(kUnsigned, 4)             /* 8,16,32,64 */                                        \
+    X(kNumbers, 5)              /* 16,32,64 */                                          \
+    X(kBFloat, 6)               /* 16 */                                                \
+    X(kComplex, 7)              /* 32,64 */                                             \
+    X(kArbitraryPrecision, 8)   /* Rational(Data=1), BigInteger(Data=2) */              \
+    X(kStrChar, 9)              /* 1 */                                                 \
+    X(kStrWide, 10)             /* 1 */                                                 \
+    X(kDicts, 11)               /* 1 */                                                 \
+    X(kTensors, 12)                                                                     \
+    X(kContainers, 13)                                                                  \
+    X(kStructured, 14)                                                                  \
+    X(kCallable, 15)                                                                    \
+    X(kClasses, 16)                                                                     \
+    X(kRanges, 17)                                                                      \
+    X(kIterators, 18)                                                                   \
+    X(kDateTime, 19)                                                                    \
+    X(kAsync, 20)                                                                       \
+    X(kSync, 21)                                                                        \
+    X(kExceptions, 22)                                                                  \
+    X(kNative, 23)                                                                      \
+    X(kEllipsis, 24)                                                                    \
+    X(kArithmetics, 25)                                                                 \
+    X(kTemplateParam, 26)                                                               \
+    X(kReftype, 27)                                                                     \
+    X(kEnums, 28)                                                                       \
+    X(kVariants, 29)                                                                    \
+    X(kNativeTemplate, 30)                                                              \
+    X(kAccessPolicy, 31)                                                                \
+    X(kNativeClass, 32)  /* forward-объявление нативного класса */                      \
+    X(kDeleterPolicy, 33) /* встроенные deleter-типы ресурсов */                        \
+    X(kStructs, 34)      /* пользовательские Struct-типы */                              \
+    X(kClassDefs, 35)    /* пользовательские Class-типы */                              \
+    X(kPackExpansion, 36)                                                               \
+    X(kAny, 37)          /* верхний тип (std::any), Data=0 */                            \
+    X(kTypeSets, 38)     /* набор допустимых типов, Data=1 */                            \
+    X(kRequirements, 39) /* ТРЕБОВАНИЕ к членам, Data=1: не тип значения */
+
 enum class Group : std::uint8_t {
-    kAuto = 0, // Sentinel «тип не выведен» / default решётки (Data=0, registry)
-    kVoid = 1, // Void(Data=1), None(Data=2)
-
-    kLogical,  // Bool(Data=1)
-    kIntegers, // 8,16,32,64
-    kUnsigned, // 8,16,32,64
-    kNumbers,  // 16,32,64
-    kBFloat,   // 16
-    kComplex,  // 32,64
-    // Произвольная точность: Rational (Data=1) и BigInteger (Data=2).
-    kArbitraryPrecision,
-    kStrChar, // 1
-    kStrWide, // 1
-    kDicts,   // 1
-
-    kTensors,
-    kContainers,
-    kStructured,
-    kCallable,
-    kClasses,
-    kRanges,
-    kIterators,
-    kDateTime,
-    kAsync,
-    kSync,
-    kExceptions,
-    kNative,
-    kEllipsis,
-    kArithmetics,
-    kTemplateParam,
-    kReftype,
-    kEnums,
-    kVariants,
-    kNativeTemplate,
-    kAccessPolicy,
-    kNativeClass,
-    kDeleterPolicy,
-    kStructs,
-    kClassDefs,
-    kPackExpansion,
-    kAny // Верхний тип (std::any), Data=0. Реализуется `builtin/any.src`, грузится ЯВНО.
+#define TRUST_GROUP_ENUM(name, value) name = value,
+    TRUST_GROUP_LIST(TRUST_GROUP_ENUM)
+#undef TRUST_GROUP_ENUM
 };
+
+#undef TRUST_GROUP_LIST
+
+/// Последнее значение группы: перечень только дополняется В КОНЕЦ (новые коды > 39).
+static_assert(static_cast<std::uint8_t>(Group::kRequirements) == 39, "Group codes changed: a representation change requires a compiler version bump");
 
 constexpr std::uint32_t kTypeKindGroupShift = 0;
 constexpr std::uint32_t kTypeKindGroupMask = 0x000000FFu;
@@ -132,7 +142,7 @@ class TypeId {
   public:
     constexpr TypeId() noexcept = default; // invalid
 
-    /// Полное сырое представление (в т.ч. с qualifier-битами). Используется для ABI-границ
+    /// Полное сырое представление (в т.ч. с qualifier-битами). Используется на границе контракта
     /// (сгенерированный C++), диагностики и тестов; как ключ сравнения — только identity-проекция.
     static constexpr TypeId fromRaw(std::uint64_t raw) noexcept { return TypeId{raw}; }
 
@@ -191,7 +201,7 @@ class QualType {
     /// Конструктор из identity: TypeId по контракту не несёт квалификаторов, поэтому
     /// результат НЕквалифицирован. Квалификаторы задаются явно (`withConst`/`withInferred`).
     static constexpr QualType fromTypeId(TypeId id) noexcept { return QualType{getUnqualifiedType(id).raw()}; }
-    /// Полное сырое представление (ABI-граница: сгенерированный C++ передаёт QualType целиком).
+    /// Полное сырое представление (граница контракта: сгенерированный C++ передаёт QualType целиком).
     static constexpr QualType fromRaw(std::uint64_t raw) noexcept { return QualType{raw}; }
 
     [[nodiscard]] constexpr TypeId getTypeId() const noexcept { return getUnqualifiedType(TypeId::fromRaw(m_raw)); }

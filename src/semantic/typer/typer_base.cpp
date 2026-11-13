@@ -3,25 +3,65 @@
 #include "semantic/typer/literal_annotation.hpp"
 #include "semantic/typer/typer_base.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/namespace_scope.hpp"
 #include "semantic/core/pass.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "symbols/symbol_table.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
 #include "types/group.hpp"
+#include "semantic/diag.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
+#include "types/union_closure.hpp"
 #include "types/names.hpp"
 #include "types/typekind.hpp"
 #include <format>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace trust {
+
+namespace {
+/// Совместимость значения с ВНУТРЕННИМ типом optional-цели: exact, numeric (с последующей
+/// проверкой сужения), создание ссылки из значения, либо рекурсивно для вложенного Optional.
+bool optionalInnerCompatible(const TypeReadModel& reg, TypeId target, TypeId source) {
+    if (target == INVALID_TYPE_ID || source == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId tc = reg.store().desugaredTypeId(target);
+    const TypeId sc = reg.store().desugaredTypeId(source);
+    if (tc == sc) {
+        return true;
+    }
+    const auto* opt = reg.store().getTypeDataAs<NativeTemplateTypeData>(tc);
+    if (opt != nullptr && opt->templateOf != INVALID_TYPE_ID && opt->args.size() == 1 &&
+        reg.store().desugaredTypeId(opt->templateOf) == optionalBaseType(reg)) {
+        return optionalInnerCompatible(reg, opt->args[0], source);
+    }
+    if (isArithmeticGroup(typeGroupOf(tc)) && isArithmeticGroup(typeGroupOf(sc))) {
+        return true;
+    }
+    // Создание владеющей ссылки из значения (`Optional<Shared<T>> ← value`).
+    if (typeRefOf(tc) != RefType::kValue && typeRefOf(sc) == RefType::kValue) {
+        return true;
+    }
+    return false;
+}
+
+} // namespace
 
 TyperBase::TyperBase(AnalysisContext& actx, NameResolutionPass& core)
 : m_actx(actx)
 , m_core(core) {
+}
+
+void TyperBase::recordInferredWriteSite(const AstNodeBase* decl, Binary* assign) {
+    if (decl != nullptr && assign != nullptr) {
+        m_inferredWriteSites[decl].push_back(assign);
+    }
 }
 
 void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
@@ -32,44 +72,127 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
     if (!s || !s->type.isInferred()) {
         return;
     }
-    // Нетипизированная `x := _;` (deferred-вывод по записям): первая запись задаёт категорию типа.
-    // Последующая запись НЕСОВМЕСТИМОЙ категории (напр. число потом строка) не может быть выведена
-    // монотонно → явная Error с требованием аннотации `x:Any := _` (никакого тихого std::any-fallback).
-    // Совместимые категории (числовые промоции / одинаковый тип) ведут тип как у обычного inferred.
-    if (s->decl && s->decl->kind() == ParserToken::Kind::VarDecl) {
-        const auto* vd = static_cast<const VarDecl*>(s->decl);
-        if (vd->initKind() == VarInitKind::DeferredInit) {
-            const TypeId cur = s->type.getTypeId();
-            const TypeId nw = getUnqualifiedType(result);
-            if (cur != INVALID_TYPE_ID && nw != INVALID_TYPE_ID && cur != nw) {
-                const TypeReadModel& reg = m_actx.registry();
-                const TypeId cc = reg.store().desugaredTypeId(cur);
-                const TypeId nc = reg.store().desugaredTypeId(nw);
-                const bool compatible = (cc == nc) || (isArithmeticGroup(typeGroupOf(cc)) && isArithmeticGroup(typeGroupOf(nc)));
+    const TypeReadModel& reg = m_actx.registry();
+    const VarDecl* vd = (s->decl && s->decl->kind() == ParserToken::Kind::VarDecl) ? static_cast<const VarDecl*>(s->decl) : nullptr;
+    TypeId stored = result;
+    const bool isOptionalDecl = vd != nullptr && vd->has_attr(m_actx.ctx().attrs(), attr::Optional);
+    if (isOptionalDecl) {
+        const TypeId cur = s->type.getTypeId();
+        const bool resultIsOptional = isOptionalTypeId(reg, result);
+        if (cur == INVALID_TYPE_ID) {
+            if (resultIsOptional) {
+                // Нельзя вывести внутренний тип: источник уже Optional — нужен явный тип.
+                m_actx.ctx().diag().report(Severity::Error, lhs->range(),
+                                           "cannot infer the inner type of optional '{}' from an optional assignment; "
+                                           "use an explicit '{}? : Optional<...>' type",
+                                           requiredText(*lhs), requiredText(*lhs));
+                return;
+            }
+            stored = makeOptionalType(m_actx.registry(), result);
+        } else {
+            const auto* curOpt = reg.store().getTypeDataAs<NativeTemplateTypeData>(reg.store().desugaredTypeId(cur));
+            if (resultIsOptional) {
+                return; // Optional<T> = Optional<U>: совместимость проверит checkAssignmentNarrowing
+            }
+            if (curOpt != nullptr && !curOpt->args.empty()) {
+                const TypeId curInner = reg.store().desugaredTypeId(curOpt->args[0]);
+                const TypeId nwInner = reg.store().desugaredTypeId(result);
+                const bool compatible = curInner == nwInner || (isArithmeticGroup(typeGroupOf(curInner)) && isArithmeticGroup(typeGroupOf(nwInner)));
                 if (!compatible) {
-                    std::string disp{requiredText(*lhs)};
-                    if (!disp.empty() && disp.front() == '$') {
-                        disp.erase(0, 1); // DSL-сигил: показываем имя без служебного '$'
-                    }
-                    m_actx.ctx().diag().report(Severity::Error, lhs->range(),
-                                               "cannot assign type '{}' to '{}' whose type was inferred as '{}' from an earlier assignment to the untyped "
-                                               "'{} := _' declaration; use explicit '{} :Any := _' to allow values of different types",
-                                               reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp, disp);
-                    return; // тип категории не перетираем; ошибка останавливает конвейер
+                    m_actx.ctx().diag().report(Severity::Error, lhs->range(), "cannot assign type '{}' to optional '{}' whose inner type was inferred as '{}'",
+                                               reg.printer().typeNameOf(nwInner), requiredText(*lhs), reg.printer().typeNameOf(curInner));
+                    return;
                 }
+            }
+            stored = makeOptionalType(m_actx.registry(), result);
+        }
+        if (stored == INVALID_TYPE_ID) {
+            m_actx.ctx().diag().report(Severity::Error, lhs->range(), "cannot materialize Optional type for '{}'", requiredText(*lhs));
+            return;
+        }
+    }
+    // Тип-состояние выводимой переменной расширяется по записям. Совместимые (равный тип или
+    // арифметические) записи ведут общий тип (как раньше); НЕСОВМЕСТИМЫЕ конкретные категории
+    // (число ↔ строка и т.п.) расширяются до ЗАМКНУТОГО набора-значения (variant) с настраиваемой
+    // диагностикой (default Warning). Открытое множество (нетипизированный источник) — явная ошибка
+    // с требованием аннотации `:Any` (тихий std::any-fallback запрещён, AGENTS §5).
+    {
+        const TypeId cur = s->type.getTypeId();
+        const TypeId nw = getUnqualifiedType(stored);
+        if (cur != INVALID_TYPE_ID && nw != INVALID_TYPE_ID) {
+            const TypeId cc = reg.store().desugaredTypeId(cur);
+            const TypeId nc = reg.store().desugaredTypeId(nw);
+            const bool compatible = (cc == nc) || (isArithmeticGroup(typeGroupOf(cc)) && isArithmeticGroup(typeGroupOf(nc)));
+            if (!compatible) {
+                std::string disp{requiredText(*lhs)};
+                if (!disp.empty() && disp.front() == '$') {
+                    disp.erase(0, 1); // DSL-сигил: показываем имя без служебного '$'
+                }
+                std::vector<TypeId> members = unionMemberTypes(reg, cc);
+                members.push_back(nc);
+                // Представление ЗНАЧЕНИЯ by-value не уже объединения наблюдаемых типов: сведение только
+                // арифметики; иерархия записей НЕ сводится к базе (копия в базу срезала бы значение —
+                // copy/dtor наблюдаемы, R52). Иначе тип переменной не выводится — нужна аннотация.
+                const UnionClosure widened = closedUnionOf(m_actx.registry(), members, UnionReduction::kRepresentableTypes);
+                if (!widened.type.has_value()) {
+                    if (widened.rejection == UnionRejection::kOpenMember) {
+                        // Набор не замкнут (есть Auto/Any/нетипизированный источник) — требуется аннотация.
+                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
+                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types are not a closed set — "
+                                                   "use an explicit '{} :Any := _' to allow values of different types",
+                                                   reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
+                    } else if (widened.rejection == UnionRejection::kNominalSubtype) {
+                        // Набор замкнут, но связанные типы записей невыразимы by-value: молчаливая
+                        // срезка запрещена, тип не выводится.
+                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
+                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types have no single by-value "
+                                                   "representation (related record types would be sliced) — annotate '{}' explicitly",
+                                                   reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
+                    } else {
+                        // Набор замкнут, но невыразим by-value по иной причине (член-набор/нехранимый член):
+                        // тип не выводится, нужна аннотация.
+                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
+                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types have no single by-value "
+                                                   "representation — annotate '{}' explicitly",
+                                                   reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
+                    }
+                    return; // тип не перетираем; ошибка останавливает конвейер
+                }
+                stored = *widened.type;
+                m_actx.ctx().report(lhs->range(), semantic::DiagId::WidenVariant,
+                                    "'{}' was inferred as '{}' but is assigned a value of incompatible type '{}'; a group change is not an allowed widening "
+                                    "(use an explicit type set or ':Any'; allow with -Wwiden-variant=warning)",
+                                    disp, reg.printer().typeNameOf(cc), reg.printer().typeNameOf(nc));
             }
         }
     }
     // Живой type-state расширяется; ранее установленный const сохраняется, inferred взводится.
     const bool wasConst = s->type.isConst();
-    s->type = QualType::fromTypeId(result).withInferred();
+    s->type = QualType::fromTypeId(stored).withInferred();
     if (wasConst) {
         s->type = s->type.withConst();
+    }
+    // Отложенная материализация (R47): все ранее типизированные записи цели получают ФИНАЛЬНЫЙ
+    // тип. Без этого кодоген видел бы у ранних присваиваний до-widening тип и не выбирал
+    // альтернативу variant (артефакт не собирался).
+    if (const auto sites = m_inferredWriteSites.find(s->decl); sites != m_inferredWriteSites.end()) {
+        for (Binary* site : sites->second) {
+            site->lhsType = QualType::fromTypeId(stored);
+        }
+    }
+    // Поле record — ТОТ ЖЕ путь, что переменная (R1): финальный тип материализуется во
+    // ВЛАДЕЛЬЦА-форму. Если цель — поле текущего тела типа, обновляем запись формы по `DeclId`
+    // (R14); для локальной переменной формы нет — вызов вернёт false (не ошибка).
+    if (vd != nullptr) {
+        const TypeId body = m_actx.namespaces().currentTypeBodyId();
+        if (body != INVALID_TYPE_ID) {
+            (void)m_actx.registry().store().updateRecordFieldType(body, vd->declId(), QualType::fromTypeId(stored).withoutInferred());
+        }
     }
     // Обновить выведенный тип на узле объявления (VarDecl), чтобы декларация использовала
     // финальный join после сброса скоуп-стека (транспилятор читает VarDecl::inferredType).
     if (s->decl && s->decl->kind() == ParserToken::Kind::VarDecl) {
-        static_cast<VarDecl*>(s->decl)->inferredType = QualType::fromTypeId(result).withoutInferred();
+        static_cast<VarDecl*>(s->decl)->inferredType = QualType::fromTypeId(stored).withoutInferred();
     }
 }
 
@@ -81,6 +204,39 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     const TypeReadModel& reg = m_actx.registry();
     const TypeId sc = reg.store().desugaredTypeId(sourceType);
     const TypeId dc = reg.store().desugaredTypeId(targetType);
+    // Optional-совместимость: цель Optional<T> принимает значение, совместимое с T
+    // (рекурсивно по существующим правилам: value, reference-kind, numeric narrowing).
+    const auto* dstOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(dc);
+    if (dstOptional != nullptr && dstOptional->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(dstOptional->templateOf) == optionalBaseType(reg)) {
+        const auto* srcOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(sc);
+        const bool sourceIsOptional = srcOptional != nullptr && srcOptional->templateOf != INVALID_TYPE_ID &&
+                                      reg.store().desugaredTypeId(srcOptional->templateOf) == optionalBaseType(reg);
+        if (sourceIsOptional) {
+            if (dstOptional->args.size() == 1 && srcOptional->args.size() == 1 &&
+                reg.store().desugaredTypeId(dstOptional->args[0]) == reg.store().desugaredTypeId(srcOptional->args[0])) {
+                return;
+            }
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "optional inner type mismatch: cannot assign '{}' to '{}'",
+                                       reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+            return;
+        }
+        if (dstOptional->args.size() == 1) {
+            if (!optionalInnerCompatible(reg, dstOptional->args[0], sourceType)) {
+                m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "type '{}' is incompatible with optional '{}'", reg.printer().typeNameOf(sc),
+                                           reg.printer().typeNameOf(dc));
+                return;
+            }
+            checkAssignmentNarrowing(valueNode, sourceType, dstOptional->args[0], targetName);
+        }
+        return;
+    }
+    // Optional-источник нельзя молча положить в не-optional цель: нужен явный доступ к значению.
+    const auto* srcOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(sc);
+    if (srcOptional != nullptr && srcOptional->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(srcOptional->templateOf) == optionalBaseType(reg)) {
+        m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot copy optional '{}' into non-optional '{}'; use an explicit optional access",
+                                   reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+        return;
+    }
     const TypeKind sKind = getTypeKind(sc);
     const TypeKind dKind = getTypeKind(dc);
     const Group sg = typeGroupOf(sKind);

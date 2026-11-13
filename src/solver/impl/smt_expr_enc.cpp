@@ -290,8 +290,8 @@ std::optional<SmtTerm> TrustToSmt::encodeOperatorTerm(const AstNodeBase* node, c
         }
         // Оба операнда приводим к общему сорту операции (не уже фактической ширины операнда).
         const SmtSort target = opSort ? widenOperandSort(*opSort, l, r) : (l ? l->sort : r->sort);
-        *l = sb::coerceToWidth(std::move(*l), target, m_sorts.isSignedType(b.lhsType.getTypeId()));
-        *r = sb::coerceToWidth(std::move(*r), target, m_sorts.isSignedType(b.rhsType.getTypeId()));
+        *l = sb::coerceToWidth(std::move(*l), target, m_sorts.integerSignOf(b.lhsType.getTypeId()) == true);
+        *r = sb::coerceToWidth(std::move(*r), target, m_sorts.integerSignOf(b.rhsType.getTypeId()) == true);
         auto cmp = sb::makeApp(cmpOp, sb::boolSort(), {std::make_shared<SmtTerm>(std::move(*l)), std::make_shared<SmtTerm>(std::move(*r))}, b.range());
         return isNeq ? sb::mkNot(std::make_shared<SmtTerm>(std::move(cmp)), b.range()) : cmp;
     }
@@ -311,8 +311,8 @@ std::optional<SmtTerm> TrustToSmt::encodeOperatorTerm(const AstNodeBase* node, c
         return std::nullopt;
     }
     // Mixed-width BV (2.5): расширение операндов до общего сорта результата.
-    *l = sb::coerceToWidth(std::move(*l), *opSort, m_sorts.isSignedType(b.lhsType.getTypeId()));
-    *r = sb::coerceToWidth(std::move(*r), *opSort, m_sorts.isSignedType(b.rhsType.getTypeId()));
+    *l = sb::coerceToWidth(std::move(*l), *opSort, m_sorts.integerSignOf(b.lhsType.getTypeId()) == true);
+    *r = sb::coerceToWidth(std::move(*r), *opSort, m_sorts.integerSignOf(b.rhsType.getTypeId()) == true);
     return sb::makeApp(std::string(smtOp), *opSort, {std::make_shared<SmtTerm>(std::move(*l)), std::make_shared<SmtTerm>(std::move(*r))}, b.range());
 }
 
@@ -410,7 +410,7 @@ std::optional<SmtTerm> TrustToSmt::encodeCallTerm(const AstNodeBase* node, const
             // Аргумент приводится к типу параметра (расширение разрядности), иначе приложение
             // uninterpreted-функции не совпадёт по сорту с declare-fun.
             if (exp.has_value() && exp->kind == SmtSortKind::kBitVec && t->sort.kind == SmtSortKind::kBitVec) {
-                const bool signedArg = i < paramTypes.size() && paramTypes[i] != INVALID_TYPE_ID ? m_sorts.isSignedType(paramTypes[i]) : true;
+                const bool signedArg = i < paramTypes.size() && paramTypes[i] != INVALID_TYPE_ID ? m_sorts.integerSignOf(paramTypes[i]) == true : true;
                 *t = sb::coerceToWidth(std::move(*t), *exp, signedArg);
             }
             args.push_back(std::make_shared<SmtTerm>(std::move(*t)));
@@ -502,8 +502,8 @@ std::optional<SmtTerm> TrustToSmt::encodeArrayInitTerm(const AstNodeBase* node, 
         }
         *idx = sb::coerceToWidth(std::move(*idx), idxSort, false);
         arr = sb::makeApp("store", *arrSort,
-                      {std::make_shared<SmtTerm>(std::move(arr)), std::make_shared<SmtTerm>(std::move(*idx)), std::make_shared<SmtTerm>(std::move(*val))},
-                      node->range());
+                          {std::make_shared<SmtTerm>(std::move(arr)), std::make_shared<SmtTerm>(std::move(*idx)), std::make_shared<SmtTerm>(std::move(*val))},
+                          node->range());
         ++autoIdx;
     }
     return arr;
@@ -514,7 +514,7 @@ std::optional<SmtTerm> TrustToSmt::encodeTrustElemTerm(const AstNodeBase* node, 
     // fresh/length (и прочее) - вне фаз: выдаётся диагностика (не тихий пропуск).
     const auto& te = static_cast<const TrustElem&>(*node);
     switch (te.kind) {
-    case Z3TermKind::Result: {
+    case ContractTermKind::Result: {
         // Результат функции (в пост-условии/теле). Если тело закодировано - фактический терм
         // возврата; иначе функция как uninterpreted-вызов от параметров (как имя функции).
         if (!m_buildAxiom && m_curReturn) {
@@ -542,7 +542,7 @@ std::optional<SmtTerm> TrustToSmt::encodeTrustElemTerm(const AstNodeBase* node, 
         }
         return sb::makeApp(m_curFuncName, *m_curResultSort, std::move(args), node->range());
     }
-    case Z3TermKind::Old: {
+    case ContractTermKind::Old: {
         // Старое (входное) значение аргумента: кодируется в начальном состоянии функции.
         if (te.m_args.empty() || !te.m_args[0]) {
             report(*node, "old expects an argument");
@@ -550,8 +550,8 @@ std::optional<SmtTerm> TrustToSmt::encodeTrustElemTerm(const AstNodeBase* node, 
         }
         return toTerm(te.m_args[0].get(), expected, &m_entryState);
     }
-    case Z3TermKind::Forall:
-    case Z3TermKind::Exists: {
+    case ContractTermKind::Forall:
+    case ContractTermKind::Exists: {
         if (te.m_args.size() < 2 || !te.m_args[0] || !te.m_args[1]) {
             report(*node, "quantifier expects (var, body)");
             return std::nullopt;
@@ -578,13 +578,13 @@ std::optional<SmtTerm> TrustToSmt::encodeTrustElemTerm(const AstNodeBase* node, 
         if (!body) {
             return std::nullopt;
         }
-        if (te.kind == Z3TermKind::Forall) {
+        if (te.kind == ContractTermKind::Forall) {
             return sb::makeForall({varName}, {*varSort}, std::move(*body), node->range());
         }
         return sb::makeExists({varName}, {*varSort}, std::move(*body), node->range());
     }
     default:
-        reportOutsideEnvelope(*node, "solver term '{}' is not modelable", z3TermName(te.kind));
+        reportOutsideEnvelope(*node, "solver term '{}' is not modelable", contractTermName(te.kind));
         return std::nullopt;
     }
 }

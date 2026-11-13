@@ -9,9 +9,10 @@
 #include "ast/token_type.hpp"
 #include "diag/severity.hpp"
 #include "ast/trust_prop.hpp"
-#include "ast/nodes/z3_term.hpp"
+#include "ast/nodes/contract_term.hpp"
 #include "types/type_id.hpp"
 #include "utils/error.hpp"
+#include "utils/operator_spelling.hpp"
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -72,7 +73,7 @@ class JumpStmt : public AstNodeAttr {
 /// ControlFlowStmt - общий базовый класс для операторов управления потоком
 /// (if / while / do-while). Концентрирует общие поля m_cond (условие),
 /// m_body (тело) и m_else (ветка else, nullptr если нет).
-/// Производные добавляют специфичные поля (IfStmt::m_elseifs) и переопределяют dump().
+/// Производные добавляют специфичные поля (IfStmt::m_init, WhileStmt::m_init) и переопределяют dump().
 class ControlFlowStmt : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_ControlFlowStmt)
@@ -81,8 +82,7 @@ class ControlFlowStmt : public AstNodeAttr {
     ControlFlowStmt(ParserToken::Kind k, TermPtr term)
     : AstNodeAttr(k, term) {}
 
-    /// Дамп общих полей cond/body/else в порядке WhileStmt (cond → body → else).
-    [[nodiscard]] std::string dumpControlFlow(size_t indent) const;
+    
 
     AstNodePtr m_cond{}; ///< Условие
     AstNodePtr m_body{}; ///< Тело
@@ -93,39 +93,45 @@ class ControlFlowStmt : public AstNodeAttr {
 /// kind = IfStmt.
 /// Единая раскладка из Term (parser.y): m_left=условие, m_right=else,
 /// m_sequence=[тело then, branch2, branch3, ...] (branch_i = терм cond_i→body_i).
-/// Здесь хранятся сконвертированные AST-дети: m_cond, m_body(=then), m_elseifs, m_else.
+/// Здесь хранятся сконвертированные AST-дети: m_init, m_cond, m_body(=then), m_else
+/// (else-if — вложенный IfStmt в m_else, как в C++/Clang/Go/Rust).
 class IfStmt : public ControlFlowStmt {
   public:
-    AST_SLOT_METHOD(ControlFlowStmt, SLOTS_IfStmt)
+    AST_SLOT_METHOD_OWN_ROWS_FIRST(ControlFlowStmt, SLOTS_IfStmt)
     IfStmt() = default;
 
     IfStmt(ParserToken::Kind k, TermPtr term)
     : ControlFlowStmt(k, term) {}
 
-    /// Терм-конструктор: при `ctx != nullptr` сам строит детей (m_cond/m_body/m_elseifs/m_else)
+    /// Терм-конструктор: при `ctx != nullptr` сам строит детей (m_init/m_cond/m_body/m_else)
     /// через TermToAstConverter (единая раскладка из parser.y). Объявлен здесь, определён в ast_stmt.cpp.
     IfStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx);
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
-    std::vector<std::pair<AstNodePtr, AstNodePtr>> m_elseifs; ///< (условие, тело) для else-if
+    /// Init-объявления ветви (`:=` без явного типа; только `VarDecl`). Видимость — как в C++:
+    /// условие, тело и вложенный `m_else` (else-if — отдельный IfStmt в m_else).
+    std::vector<AstNodePtr> m_init;
 };
 
 /// WhileStmt - цикл while с опциональным else.
 /// kind = WhileStmt.
 class WhileStmt : public ControlFlowStmt {
   public:
-    AST_SLOT_METHOD(ControlFlowStmt, SLOTS_WhileStmt)
+    AST_SLOT_METHOD_OWN_ROWS_FIRST(ControlFlowStmt, SLOTS_WhileStmt)
     WhileStmt() = default;
 
     WhileStmt(ParserToken::Kind k, TermPtr term)
     : ControlFlowStmt(k, term) {}
 
-    /// Терм-конструктор: при `ctx != nullptr` сам строит детей (m_cond/m_body/m_else)
+    /// Терм-конструктор: при `ctx != nullptr` сам строит детей (m_init/m_cond/m_body/m_else)
     /// через TermToAstConverter. Объявлен здесь, определён в ast_stmt.cpp.
     WhileStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx);
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
+
+    /// Init-объявления предусловия (только `VarDecl`); видны в условии, теле и `else`.
+    std::vector<AstNodePtr> m_init;
 
     /// Синтезированный lowering флаг while-else `bool _weN := 0;` (в C++ нет while...else; else
     /// эмулируется флагом «вошёл ли цикл хотя бы раз»). Создаёт lowering (инвариант «временные —
@@ -163,13 +169,16 @@ class DoWhileStmt : public ControlFlowStmt {
 
 /// Оператор сопоставления `match` (текст MATCHING-терма). Enum-opcode: потребители различают
 /// вид по значению; исходный текст остаётся только в Term-фазе.
-/// Единый источник глифов операторов: X-макрос (ValueDefault — дефолт без оператора, глиф "==", вне таблицы).
+/// Единый источник глифов — глифы ВЫРАЖЕНИЙ (`utils/operator_spelling.hpp`): match использует
+/// обычные операторы сравнения без стрелок (ValueDefault — дефолт без оператора, вне таблицы).
 #define TRUST_MATCH_OP_GLYPHS(O) \
-    O(Value, "==>")              \
-    O(ValueExact, "===>")        \
-    O(TypeIsA, "~>")             \
-    O(TypeDuck, "~~>")           \
-    O(TypeStrict, "~~~>")
+    O(Value, spell::kEq)             \
+    O(ValueExact, spell::kEqExact)   \
+    O(TypeIsA, spell::kTypeInherits) \
+    O(TypeDuck, spell::kTypeFields)  \
+    O(TypeStrict, spell::kTypeFieldsStrict) \
+    O(TypeIface, spell::kTypeIface) \
+    O(TypeIfaceStrict, spell::kTypeIfaceStrict)
 
 enum class MatchOp : uint8_t {
     ValueDefault, ///< manual-узел без оператора: сравнение по значению (==)
@@ -188,9 +197,9 @@ enum class MatchOp : uint8_t {
     FAULT("matchOpFromSpelling: unknown match operator '{}'", spelling);
 }
 
-/// TypeIsA..TypeStrict - непрерывный диапазон type-matching операторов.
+/// TypeIsA..TypeIfaceStrict - непрерывный диапазон type-matching операторов.
 [[nodiscard]] constexpr bool isTypeMatchOp(MatchOp op) noexcept {
-    return op >= MatchOp::TypeIsA && op <= MatchOp::TypeStrict;
+    return op >= MatchOp::TypeIsA && op <= MatchOp::TypeIfaceStrict;
 }
 
 /// Trust-глиф оператора match (для диагностик); ValueDefault -> "==".
@@ -198,7 +207,7 @@ enum class MatchOp : uint8_t {
 [[nodiscard]] inline std::string_view matchOpSpelling(MatchOp op) {
     switch (op) {
     case MatchOp::ValueDefault:
-        return "==";
+        return spell::kEq;
 #define TRUST_MATCH_OP_SPELLING(name, glyph) \
     case MatchOp::name:                      \
         return glyph;
@@ -216,9 +225,15 @@ enum class MatchOp : uint8_t {
 class MatchStmt : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_MatchStmt)
+    /// Паттерн ветки и его ЕДИНЫЙ план проверки (семантика — писатель, кодоген — читатель).
+    /// Два независимых контейнера «паттерн/план» запрещены (R14): связь задаётся записью.
+    struct MatchCasePattern {
+        AstNodePtr node;               ///< Узел шаблона
+        TypeCheckPlan check;           ///< План сравнения/проверки типа (kFolded — статический ответ)
+    };
     struct MatchCase {
-        std::vector<AstNodePtr> patterns; ///< Шаблоны ветки (объединяются через ||)
-        AstNodePtr body{};                ///< Тело ветки
+        std::vector<MatchCasePattern> patterns; ///< Шаблоны ветки (объединяются через ||)
+        AstNodePtr body{};                      ///< Тело ветки
     };
 
     MatchStmt() = default;
@@ -232,6 +247,8 @@ class MatchStmt : public AstNodeAttr {
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
+    /// Init-объявления перед scrutinee (только `VarDecl`); видны в значении и всех ветвях.
+    std::vector<AstNodePtr> m_init;
     AstNodePtr m_value{}; ///< Выражение для сопоставления (после анализа — ссылка на временную _matchN)
     /// Синтезированная СЕМАНТИКОЙ временная const-переменная `_matchN := <m_value>;` (scrutinee
     /// вычисляется один раз). Семантика выводит её тип в VarDecl::inferredType (exprType(*m_value));
@@ -296,9 +313,9 @@ class WithStmt : public AstNodeAttr {
 /// m_binding - ЕДИНЫЙ узел catch-аргумента (имя+тип «в одном блоке»):
 ///   VarDecl(e, T) - `catch(e:Type)` (связывает перехваченное значение как локальную e);
 ///   IdentType(T)  - `catch(:Type)` (тип без связывания имени);
-///   nullptr       - `catch(_)`/`catch(...)` (catch-any → IntAny).
+///   nullptr       - `catch(_)`/`catch(...)` (catch-any → OutcomeAny).
 /// Анализатор регистрирует имя (если VarDecl) как локальную переменную скоупа ветки;
-/// кодогенерация диспетчеризует: VarDecl → `catch (T& e)`, IdentType → `catch (T&)`, nullptr → `catch (trust::IntAny&)`.
+/// кодогенерация диспетчеризует: VarDecl → `catch (T& e)`, IdentType → `catch (T&)`, nullptr → `catch (trust::OutcomeAny&)`.
 class CatchBlock : public Sequence {
   public:
     AST_SLOT_METHOD(Sequence, SLOTS_CatchBlock)
@@ -311,15 +328,15 @@ class CatchBlock : public Sequence {
 /// `{* A *}` → Any) и определяет ТИП дефолтного catch при отсутствии явных веток.
 /// Текст-маркер `{+`/`{-`/`{*` не хранится (Sequence текст не несёт).
 enum class TryKind : std::uint8_t {
-    Any,   ///< BLOCK_TRY `{* ... *}` - ловить IntAny
-    Plus,  ///< BLOCK_PLUS `{+ ... +}` - ловить IntPlus
-    Minus, ///< BLOCK_MINUS `{- ... -}` - ловить IntMinus
+    Any,   ///< BLOCK_TRY `{* ... *}` - ловить OutcomeAny
+    Plus,  ///< BLOCK_PLUS `{+ ... +}` - ловить OutcomePlus
+    Minus, ///< BLOCK_MINUS `{- ... -}` - ловить OutcomeMinus
 };
 
 /// TryCatchStmt - оператор перехвата `try { A } catch(:T){B} catch(...){C} else{D};`.
 /// kind = TryCatchStmt. m_body = тело try (последовательность операторов).
-/// m_catches - ветки catch (порядок важен; catch(...)/IntAny должна быть последней).
-/// m_else - тело else (выполняется, если прерываний НЕ было); nullptr если нет.
+/// m_catches - ветки catch (порядок важен; catch(...)/OutcomeAny должна быть последней).
+/// m_else - тело else (выполняется, если исходов НЕ было); nullptr если нет.
 /// Текст не хранится: вид перехвата - `TryKind`, имена - в дочерних узлах.
 class TryCatchStmt : public Sequence {
   public:
@@ -335,7 +352,8 @@ class TryCatchStmt : public Sequence {
     TryKind m_tryKind{TryKind::Any};
 
     std::vector<AstNodePtr> m_catches; ///< Ветки catch (каждая - CatchBlock; порядок важен)
-    AstNodePtr m_else{};               ///< Тело else (нет прерываний) или nullptr
+    AstNodePtr m_else{};               ///< Тело else (нет исходов) или nullptr
+    AstNodePtr m_finally{};            ///< Тело finally (scope guard) или nullptr
 };
 
 /// GotoStmt - безусловный переход к метке. СИНТЕТИЧЕСКИЙ узел: вставляется анализатором
@@ -385,37 +403,6 @@ class SemicolonStmt : public AstNodeAttr {
     AstNodePtr m_expr{}; ///< Выражение-оператор (эмитится без скобок, затем ';')
 };
 
-/// LastResultCapture - СИНТЕТИЧЕСКИЙ узел «результат последней операции» (read-only псевдо-
-/// переменная `$^`). Вставляется АНАЛИЗАТОРОМ (семантика), когда в операторе найден лист `$^`:
-/// вокруг предыдущего сиблинга (m_source) и оператора-потребителя (m_sink) создаётся этот узел,
-/// открывающий собственный скоуп. На кодогенерации в начале узла объявляется неинициализированная
-/// временная `m_temp` (синтетический const VarDecl `__trust_last_N`), в m_source перед выходом
-/// значение пишется во временную, а в m_sink лист `$^` заменён ссылкой на неё. Временная
-/// автоматически удаляется при закрытии скоупа узла. Парсер узел НЕ создаёт (без term,
-/// невалидный range). kind = LastResultCapture.
-class LastResultCapture : public AstNodeAttr {
-  public:
-    AST_SLOT_METHOD(AstNodeAttr, SLOTS_LastResultCapture)
-    LastResultCapture() { m_kind = ParserToken::Kind::LastResultCapture; }
-
-    /// Manual-конструктор (синтетический): источник (предыдущий сиблинг), потребитель
-    /// (оператор с `$^`), временная-носитель захваченного значения.
-    LastResultCapture(AstNodePtr source, AstNodePtr sink, AstNodePtr temp)
-    : AstNodeAttr(ParserToken::Kind::LastResultCapture)
-    , m_source(std::move(source))
-    , m_sink(std::move(sink))
-    , m_temp(std::move(temp)) {}
-
-    /// range делегируется источнику (нет собственного Term); у синтетического узла может быть невалидным.
-    [[nodiscard]] MapperRange range() const noexcept override { return m_source ? m_source->range() : MapperRange{}; }
-
-    [[nodiscard]] std::string dump(size_t indent = 0) const override;
-
-    AstNodePtr m_source{}; ///< Предыдущий сиблинг (источник значения, захватываемого в `$^`).
-    AstNodePtr m_sink{};   ///< Оператор-потребитель, где лист `$^` заменён ссылкой на m_temp.
-    AstNodePtr m_temp{};   ///< Синтетическая временная (`const VarDecl`, `__trust_last_N`).
-};
-
 /// ErrorExpr - УНИВЕРСАЛЬНАЯ error/recovery-заглушка (архитектурное решение для диагностики, НЕ
 /// привязано к `$^`). Принцип: пасс, который первым обнаружил ошибку и обладает нужным контекстом,
 /// сообщает её СРАЗУ в момент выявления и заменяет ошибочный под-узел на ErrorExpr-владельца, чтобы:
@@ -427,7 +414,7 @@ class LastResultCapture : public AstNodeAttr {
 class ErrorExpr : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_ErrorExpr)
-    ErrorExpr() { m_kind = ParserToken::Kind::ErrorExpr; }
+    ErrorExpr() { setKind(ParserToken::Kind::ErrorExpr); }
 
     /// Manual-конструктор (синтетический): владелец заменённого (уже-ошибочного) узла.
     explicit ErrorExpr(AstNodePtr original)

@@ -96,7 +96,7 @@ void TrustToSmt::processFuncContract(const FuncDecl& f, const flow::MirFunction*
         return;
     }
     m_curResultSort = resSort;
-    m_curResultSigned = m_sorts.isSignedType(resultType);
+    m_curResultSigned = m_sorts.integerSignOf(resultType) == true;
     std::vector<SmtSort> paramSorts;
     paramSorts.reserve(m_curParams.size());
     for (const auto& pname : m_curParams) {

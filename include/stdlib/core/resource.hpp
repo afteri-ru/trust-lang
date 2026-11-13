@@ -7,8 +7,7 @@
 // Здесь собраны типовые deleter'ы, пригодные для общих случаев; пользовательские
 // deleter-функторы объявляются в TrustLang как нативные классы.
 
-#ifndef TRUST_RESOURCE_HPP
-#define TRUST_RESOURCE_HPP
+#pragma once
 
 #include <cstdio>
 #include <cstdlib>
@@ -34,4 +33,3 @@ struct FileDeleter {
 
 } // namespace trust
 
-#endif // TRUST_RESOURCE_HPP

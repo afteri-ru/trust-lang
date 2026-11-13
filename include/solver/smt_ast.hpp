@@ -2,6 +2,7 @@
 
 #include "solver/smt/smt_op.hpp"
 #include "location/location.hpp"
+#include "utils/ice.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,13 +37,13 @@ struct SmtSort {
 /// Вид обязательства проверки (источник цели). Источники — только те, что реально порождают
 /// цели в плане; рантайм-проверки операций появятся отдельными видами вместе с backlog D1/D2.
 /// Единый словарь для плана (`VcGoal`), скрипта (`SmtCommand`) и отчёта (`VcCheckResult`).
-#define SOLVER_OBLIGATION_LIST(M)                 \
-    M(kPost, "постусловие")                       \
-    M(kAssert, "утверждение")                     \
-    M(kInvariantEstablishment, "инвариант цикла (вход)")     \
-    M(kInvariantPreservation, "инвариант цикла (сохранение)") \
-    M(kCallPre, "предусловие вызова")             \
-    M(kTypeAssert, "утверждение типа")
+#define SOLVER_OBLIGATION_LIST(M)                                \
+    M(kPost, "postcondition")                                    \
+    M(kAssert, "assertion")                                      \
+    M(kInvariantEstablishment, "loop invariant (establishment)") \
+    M(kInvariantPreservation, "loop invariant (preservation)")   \
+    M(kCallPre, "call precondition")                             \
+    M(kTypeAssert, "type assertion")
 
 #define SOLVER_OBLIGATION_ENUM(name, label) name,
 enum class VcObligationKind { SOLVER_OBLIGATION_LIST(SOLVER_OBLIGATION_ENUM) };
@@ -53,10 +54,14 @@ inline constexpr std::string_view kVcObligationLabels[] = {SOLVER_OBLIGATION_LIS
 #undef SOLVER_OBLIGATION_LABEL
 #undef SOLVER_OBLIGATION_LIST
 
-/// Человекочитаемая метка вида обязательства (для отчёта). Известное значение обязательно.
-[[nodiscard]] inline constexpr std::string_view vcObligationLabel(VcObligationKind kind) noexcept {
+/// Человекочитаемая метка вида обязательства (для отчёта). Известное значение обязательно:
+/// неизвестное — ICE (silent fallback R9 запрещён), а не заглушка-строка.
+[[nodiscard]] inline std::string_view vcObligationLabel(VcObligationKind kind) noexcept {
     const int idx = static_cast<int>(kind);
-    return (idx >= 0 && idx < static_cast<int>(std::size(kVcObligationLabels))) ? kVcObligationLabels[idx] : "обязательство";
+    if (idx < 0 || idx >= static_cast<int>(std::size(kVcObligationLabels))) {
+        ::trust::ice::terminate(::trust::ice::Kind::kInvariant, "solver.obligation.label_unknown", "known VcObligationKind", "unknown VcObligationKind value");
+    }
+    return kVcObligationLabels[idx];
 }
 
 /// Command kind in SMT-LIB 2

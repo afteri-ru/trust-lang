@@ -1,5 +1,4 @@
-#ifndef TRUST_SYNTAX_LEXER_H_INCLUDED_
-#define TRUST_SYNTAX_LEXER_H_INCLUDED_
+#pragma once
 
 #include "syntax/term/term.h"
 #include "syntax/parser.h"
@@ -15,10 +14,10 @@
 #define YY_DECL trust::parser::token_type trust::Scanner::lex(TermPtr* yylval)
 
 #ifndef __FLEX_LEXER_H
-#define yyFlexLexer NewLangFlexLexer
+#define yyFlexLexer TrustFlexLexer
 #include "FlexLexer.h"
 #undef yyFlexLexer
-#endif
+#endif // __FLEX_LEXER_H
 
 namespace trust {
 
@@ -27,7 +26,7 @@ namespace trust {
  * macros to ExampleFlexLexer. However we change the context of the generated
  * yylex() function to be contained within the Scanner class. This is required
  * because the yylex() defined in ExampleFlexLexer has no parameters. */
-class Scanner : public NewLangFlexLexer {
+class Scanner : public TrustFlexLexer {
   public:
     /** Create a new scanner object. Uses Context and SourceMapper to read input. */
     Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t skipPrefix = 0);
@@ -75,6 +74,17 @@ class Scanner : public NewLangFlexLexer {
     /** Позиция начала содержимого для состояний, где накапливается буфер */
     int m_content_begin{0};
 
+    /** Длина накопленного содержимого (от m_content_begin до текущей позиции).
+     *  includeClose=true — включает только что распознанный закрывающий маркер (док-комментарий),
+     *  false — исключает его (строки, {% %}, `символ`, текст макроса). */
+    int contentLength(bool includeClose) const { return m_current_pos - m_content_begin - (includeClose ? 0 : yyleng); }
+
+    /** Открывающая кавычка текущего строкового литерала (`\"` — STRCHAR, `'` — STRWIDE).
+     *  Одно состояние state_STRING обслуживает оба вида; вид терма/токена — в m_string_term/m_string_token. */
+    char m_string_quote{'"'};
+    TermID m_string_term{TermID::STRCHAR};
+    parser::token_type m_string_token{parser::token_type::STRCHAR};
+
     /** Закрывающий разделитель raw string в формате ')' + разделитель + кавычка.
      *  Для R"foo(...)foo" хранит ")foo\"" (3 символа). */
     std::string m_raw_closing;
@@ -87,6 +97,18 @@ class Scanner : public NewLangFlexLexer {
     /// Отдельный от m_macro_count флаг: m_macro_count мутирует и парсер (GetNextToken),
     /// поэтому его паритет ненадёжен для определения «внутри макроса». Тумблится в правиле `@@`.
     bool m_inMacroSeq{false};
+
+    /// Глубина вложенности атрибутов `@[...]`. `]` на нулевой глубине скобок внутри атрибута
+    /// закрывает атрибут (ATTR_COMPLETE), поэтому `m_in_attr` парсера сбрасывается и макросы
+    /// после закрытия раскрываются. Каноническое `@]` сохранено (меняются только эти счётчики).
+    int m_attr_depth{0};
+    /// Глубина `[`/`]` ВНУТРИ текущего атрибута: закрывающий `]` относится к атрибуту только
+    /// при нулевой глубине (иначе это закрытие вложенного массива/индекса в параметрах).
+    int m_attr_bracket_depth{0};
+
+    /// Диагностика неканонического закрытия атрибута `]` (без '@'): severity -Wsigil,
+    /// fixit заменяет `]` на `@]`. Каноническое `@]` не диагностируется.
+    void reportAttrClosingSigil();
 
     static SequenceType ParseLexem(trust::ParserServices ctx, const std::string str);
 
@@ -154,4 +176,3 @@ class Scanner : public NewLangFlexLexer {
 
 } // namespace trust
 
-#endif // TRUST_SYNTAX_LEXER_H_INCLUDED_

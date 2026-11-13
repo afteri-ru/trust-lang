@@ -135,4 +135,60 @@ std::optional<std::vector<unsigned char>> readElfSection(const std::string& elfP
     return parseElfSection(data.data(), data.size(), sectionName);
 }
 
+namespace {
+
+// ar-архив: глобальный заголовок `!<arch>\n`, далее 60-байтовые заголовки членов
+// (name/16, mtime/12, uid/6, gid/6, mode/8, size/10, terminator/2) и данные, выровненные до 2.
+constexpr std::string_view kArMagic = "!<arch>\n";
+constexpr std::size_t kArMemberHeaderSize = 60;
+
+std::optional<std::vector<unsigned char>> readSectionFromAr(const unsigned char* data, std::size_t size, const std::string& sectionName) {
+    if (size < kArMagic.size() || std::string_view(reinterpret_cast<const char*>(data), kArMagic.size()) != kArMagic) {
+        return std::nullopt;
+    }
+    std::size_t off = kArMagic.size();
+    while (off + kArMemberHeaderSize <= size) {
+        const char* header = reinterpret_cast<const char*>(data + off);
+        // Размер члена — ASCII-поле из 10 символов, завершается пробелом.
+        std::size_t memberSize = 0;
+        for (std::size_t i = 0; i < 10; ++i) {
+            const char c = header[48 + i];
+            if (c == ' ') {
+                break;
+            }
+            if (c < '0' || c > '9') {
+                return std::nullopt;
+            }
+            memberSize = memberSize * 10 + static_cast<std::size_t>(c - '0');
+        }
+        off += kArMemberHeaderSize;
+        if (memberSize > size - off) {
+            return std::nullopt;
+        }
+        // Член может быть ELF-объектом: секция ищется только в валидных ELF.
+        if (auto section = parseElfSection(data + off, memberSize, sectionName)) {
+            return section;
+        }
+        off += memberSize + (memberSize % 2); // данные выровнены до чётного смещения
+    }
+    return std::nullopt;
+}
+
+} // namespace
+
+std::optional<std::vector<unsigned char>> readSectionFromLibrary(const std::string& libraryPath, const std::string& sectionName) {
+    std::ifstream file(libraryPath, std::ios::binary);
+    if (!file) {
+        return std::nullopt;
+    }
+    std::vector<unsigned char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    if (file.bad()) {
+        return std::nullopt;
+    }
+    if (data.size() >= kArMagic.size() && std::string_view(reinterpret_cast<const char*>(data.data()), kArMagic.size()) == kArMagic) {
+        return readSectionFromAr(data.data(), data.size(), sectionName);
+    }
+    return parseElfSection(data.data(), data.size(), sectionName);
+}
+
 } // namespace trust::utils

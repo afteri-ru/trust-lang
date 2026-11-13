@@ -92,8 +92,8 @@ const SourceMapReader* SourceMapWriter::toReader() const {
     offsetPrepends(reader->m_forward, false);
 
     // Ключи m_backward - это cpp-begin (устанавливаются в mapStop как body-выровненные
-    // `get_file(to).size()+1`). offsetPrepends сдвинул cpp-RANGE (value) на prependSize,
-    // но ключ остался body-выровненным. Без пере-ключения findRangeMap/findRange
+    // `fileEntryOf(to).size()+1`). offsetPrepends сдвинул cpp-RANGE (value) на prependSize,
+    // но ключ остался body-выровненным. Без пере-ключения mappingAt
     // (upper_bound по ключу) не совпадёт с full-выровненным запросом (lspToLocation),
     // и обратный маппинг попадёт в «соседний» statement. Пере-ключаем на from.begin.
     {

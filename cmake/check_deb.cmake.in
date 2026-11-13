@@ -9,7 +9,7 @@ set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
 if(NOT EXISTS "${_deb}")
     message(FATAL_ERROR
         "debian package not found: ${_deb}\n"
-        "Build it first:  make build   (or: _build/trust-build.sh --target deb)")
+        "Build it first:  _build/trust-build.sh --target deb")
 endif()
 
 # -- Verify control fields (Version / Architecture) --

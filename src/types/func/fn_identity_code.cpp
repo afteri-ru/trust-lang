@@ -49,6 +49,10 @@ std::string FunctionIdentity::typeCode(TypeId type, const TemplateBinders& binde
     return computeTypeCode(id, binders, depth, scope);
 }
 
+std::string FunctionIdentity::canonicalCode(TypeId type) const {
+    return typeCode(type, {}, 0, TypeIdentityScope::kCanonical);
+}
+
 std::string FunctionIdentity::returnTypeCode(TypeId type, const TemplateBinders& binders, int depth, TypeIdentityScope scope) const {
     if (type == INVALID_TYPE_ID) {
         return "void";
@@ -107,14 +111,16 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
             if constexpr (std::is_same_v<D, TemplateParamTypeData>) {
                 // Binder canonicalization: a template parameter is identified by its position in the
                 // enclosing declaration, not by its source name (C++-like). Packs are a distinct kind.
+                // Ограничение `T:Bound` входит в код: `<T:Integer>` и `<T>` — разные сигнатуры.
+                const std::string boundCode = d.bound != INVALID_TYPE_ID ? "B" + typeCode(d.bound, binders, depth + 1, scope) : std::string();
                 for (std::size_t i = 0; i < binders.size(); ++i) {
                     if (binders[i].name == d.name) {
-                        return std::string(binders[i].isPack ? "P" : "T") + std::to_string(i) + ";";
+                        return std::string(binders[i].isPack ? "P" : "T") + std::to_string(i) + ";" + boundCode;
                     }
                 }
                 // Not part of the current declaration's binder list: fall back to the declared name
                 // (declaration-less contexts and template parameters of an outer scope).
-                return "T#" + atom(d.name) + "#";
+                return "T#" + atom(d.name) + "#" + boundCode;
             } else if constexpr (std::is_same_v<D, FunctionTypeData>) {
                 std::string text = "F(" + returnTypeCode(d.returnType, binders, depth + 1, scope) + ")N=" + std::to_string(d.paramTypes.size()) + ";";
                 for (const TypeId param : d.paramTypes) {
@@ -201,6 +207,38 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                     text += ",I:" + typeCode(d.implType, binders, depth + 1, scope);
                 }
                 return text + ">";
+            } else if constexpr (std::is_same_v<D, TypeSetTypeData>) {
+                // Набор типов — СТРУКТУРНАЯ идентичность: состав (ветки/исключения) в порядке
+                // объявления. Имя объявления в код НЕ входит: `Name ::= :A + :B;` и inline-
+                // набор дают один и тот же код типа (и, значит, один TypeId).
+                std::string text = "TS(";
+                for (const auto& branch : d.branches) {
+                    text += typeCode(branch.root, binders, depth + 1, scope);
+                    for (const TypeId excluded : branch.excluded) {
+                        text += "-" + typeCode(excluded, binders, depth + 1, scope);
+                    }
+                    text += ";";
+                }
+                return text + ")";
+            } else if constexpr (std::is_same_v<D, RequirementTypeData>) {
+                // Требование к членам: вид + имя + тип (для метода — сигнатура) в КАНОНИЧЕСКОМ порядке.
+                // `(f)` (поле) и `(f())` (метод) дают разные коды: вид члена — часть identity.
+                std::string text = "RQ(";
+                for (const MemberRequirementTag& member : d.shape.members) {
+                    text += member.kind == MemberRequirementKind::kField ? "F:" : "M:";
+                    text += member.name;
+                    if (member.isConst) {
+                        text += "^";
+                    }
+                    if (member.isStatic) {
+                        text += "@";
+                    }
+                    if (member.type != INVALID_TYPE_ID) {
+                        text += "=" + typeCode(member.type, binders, depth + 1, scope);
+                    }
+                    text += ";";
+                }
+                return text + ")";
             } else if constexpr (std::is_same_v<D, SimpleTypeData> || std::is_same_v<D, EnumTypeData> || std::is_same_v<D, VariantTypeData> ||
                                  std::is_same_v<D, NativeClassTypeData>) {
                 // Nominal identity is fully expressed by the full name.

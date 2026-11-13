@@ -18,7 +18,7 @@ std::vector<std::string> messagesOf(const DiagnosticEngine& engine) {
 }
 
 MapperRange pointAt(Context& ctx, MapperFile file, int line) {
-    const MapperLocation loc = ctx.source().loc_from_line(file, line);
+    const MapperLocation loc = ctx.source().locFromLine(file, line);
     return MapperRange{loc, loc};
 }
 
@@ -28,7 +28,7 @@ MapperRange pointAt(Context& ctx, MapperFile file, int line) {
 // кадра к внешнему; владелец стека — движок диагностики (diag).
 TEST(DiagContextStack, NotesFollowErrorInInnerToOuterOrder) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "line1\n");
+    const MapperFile file = ctx.source().addSource("t.src", "line1\n");
     const MapperRange range = pointAt(ctx, file, 1);
 
     {
@@ -47,7 +47,7 @@ TEST(DiagContextStack, NotesFollowErrorInInnerToOuterOrder) {
 // RAII-кадр снимается при выходе из области видимости (в т.ч. по исключению): состояние не «протекает».
 TEST(DiagContextStack, ScopeIsBalancedAndEmptyAfterDestruction) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "line1\n");
+    const MapperFile file = ctx.source().addSource("t.src", "line1\n");
     const MapperRange range = pointAt(ctx, file, 1);
 
     {
@@ -61,7 +61,7 @@ TEST(DiagContextStack, ScopeIsBalancedAndEmptyAfterDestruction) {
 // Note-кадров контекста не должно инвалидировать этот указатель (стабильные адреса записей).
 TEST(DiagContextStack, ReturnedEntrySurvivesContextNotesForFixit) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "line1\n");
+    const MapperFile file = ctx.source().addSource("t.src", "line1\n");
     const MapperRange range = pointAt(ctx, file, 1);
 
     {
@@ -80,7 +80,7 @@ TEST(DiagContextStack, ReturnedEntrySurvivesContextNotesForFixit) {
 // Без активного контекста диагностика остаётся единственной записью (нет ложных Notes).
 TEST(DiagContextStack, NoNotesWithoutContext) {
     Context ctx;
-    const MapperFile file = ctx.source().add_source("t.src", "line1\n");
+    const MapperFile file = ctx.source().addSource("t.src", "line1\n");
     const MapperRange range = pointAt(ctx, file, 1);
 
     ctx.diag().report(Severity::Error, range, "plain error");

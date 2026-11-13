@@ -12,8 +12,6 @@
 //   - declaration identity (overload identity + return type + trust) used for duplicates and
 //     forward/definition completion - exposed as a TRI-STATE relation (`compare`), so a caller
 //     cannot check only half of the contract;
-//   - deterministic, injective C++ name suffix derived from the SAME overload identity that
-//     the duplicate/exact checks use (one projection: name == identity);
 //   - interning key of FunctionTypeData (the trust flag is carried by TypeKind, not by the tag).
 // Relation to TypeSystem (see the comment at TypeSystem::getOrCreateFunctionType):
 //   FunctionIdentity BUILDS the identity/key only; StructuralInterner OWNS the interning table
@@ -81,13 +79,11 @@ class FunctionIdentity {
     /// return type/trust - нет), что нужно для forward/definition completion.
     [[nodiscard]] SignatureRelation compare(TypeId a, const TemplateBinders& aBinders, TypeId b, const TemplateBinders& bBinders, IdentityScope scope) const;
 
-    /// Deterministic C++ suffix for a function name. Format: `_P<len><code>_..._`,
-    /// no parameters -> `_P0_`, variadic `_V<len><code>`, pack `_K<pos>_P<len><code>`.
-    /// Derived from the SAME positional overload identity as `sameCppOverload`, so two
-    /// declarations have the same C++ name iff they are the same C++ overload. The declaration
-    /// and every call site use the declaration's own binder list (the suffix is stored on the
-    /// declaration and copied to call sites, never recomputed without context).
-    [[nodiscard]] std::string cppSuffix(TypeId signature, const TemplateBinders& binders) const;
+    /// Канонический identity-КЛЮЧ типа (без binder-ов, `kCanonical`): тот же код, что входит в
+    /// `TypeKey::children`, поэтому он инъективен и не зависит от порядка интернирования модулей.
+    /// Единственный повод для публичного доступа — КАНОНИЧЕСКОЕ УПОРЯДОЧИВАНИЕ типов там, где
+    /// identity задаётся составом, а не порядком записи (ветки набора допустимых типов).
+    [[nodiscard]] std::string canonicalCode(TypeId type) const;
 
     /// Typed identity tag of a functional signature slot layout (parameter count, variadic slot,
     /// pack position). The return type and the trust bit are encoded by the interning key
@@ -106,7 +102,8 @@ class FunctionIdentity {
     /// ('P' fixed parameter, 'V' C-variadic slot, 'K' type-pack slot), `position` is the pack
     /// position (only meaningful for 'K'), `code` is the canonical type code of the slot.
     /// The SAME segment list is the single source of the overload identity (equality) and of
-    /// the C++ name suffix (one projection: name == identity).
+    /// the internal overload-identity token (one projection: token == identity). The token is
+    /// NOT printed into generated C++ — C++ names are distinguished by the C++ ABI.
     struct Segment {
         char tag;
         uint8_t position; ///< pack position; 0 for non-pack slots

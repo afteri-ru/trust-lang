@@ -1,4 +1,5 @@
 #include "ast/ast_nodes.hpp"
+#include "ast/definitions.hpp"
 #include "location/decl_id.hpp"
 #include "target/decl_cpp_facts.hpp"
 
@@ -59,7 +60,7 @@ TEST(DefinitionKindTest, NativeCppNameIsSeparateFact) {
     fn.m_bindsNativeCpp = true;
     EXPECT_TRUE(fn.isNativeImport());
     EXPECT_TRUE(fn.bindsNativeCpp());
-    EXPECT_FALSE(fn.isDelegate()); // нативная привязка — НЕ вид определения
+    EXPECT_FALSE(fn.isDelegate());       // нативная привязка — НЕ вид определения
     EXPECT_TRUE(fn.hasImplementation()); // импорт = реализация предоставлена внешним символом
     // C++-имя — ЦЕЛЕВОЙ факт хранилища `DeclCppFacts` (вне языковой модели, R1), не поле AST.
     DeclCppFacts facts;
@@ -81,7 +82,7 @@ TEST(DefinitionKindTest, NativeExportIsSeparateFact) {
 TEST(DefinitionKindTest, ResetReturnsToForward) {
     FuncDecl fn(std::string("f"));
     fn.m_definition = Definition::fromBody({});
-    fn.m_definition = Definition{};               // сброс к forward
+    fn.m_definition = Definition{}; // сброс к forward
     EXPECT_TRUE(fn.isForward());
     EXPECT_FALSE(fn.hasImplementation());
 }
@@ -168,6 +169,26 @@ TEST(DefinitionKindTest, NativeRoleOnFunctionDeclaration) {
     EXPECT_EQ(fn.nativeRole(), Decl::NativeRole::Import);
     fn.m_definition = Definition::fromBody({});
     EXPECT_EQ(fn.nativeRole(), Decl::NativeRole::Export);
+}
+
+// Единственный предикат «объявление задаёт сущность»: тело функции / инициализатор переменной.
+TEST(DefinesEntityTest, FunctionBodyIsDefinition) {
+    FuncDecl fn(std::string("f"));
+    EXPECT_FALSE(definesEntity(fn));
+    fn.m_definition = Definition::fromBody({});
+    EXPECT_TRUE(definesEntity(fn));
+}
+
+TEST(DefinesEntityTest, VariableInitializerIsDefinition) {
+    VarDecl forward(std::string("fwd"), intType());
+    EXPECT_FALSE(definesEntity(forward));
+    VarDecl initialized(std::string("i"), nullptr, intLiteral());
+    EXPECT_TRUE(definesEntity(initialized));
+}
+
+TEST(DefinesEntityTest, NonEntityNodesAreNotDefinitions) {
+    IdentName name(std::string("x"));
+    EXPECT_FALSE(definesEntity(name));
 }
 
 } // namespace
