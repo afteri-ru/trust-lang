@@ -3,11 +3,7 @@
 // члены, поля, операторы, нативные символы, entry. Квалифицированное имя разбирается здесь;
 // `nameToCpp` получает только один сегмент.
 #include "transpiler/emit/emit_common.hpp"
-#include "target/target.hpp"
-#include "types/call.hpp"
 #include "gtest/gtest.h"
-
-#include <string_view>
 
 namespace trust {
 namespace {
@@ -27,19 +23,12 @@ TEST(CppNameTest, FieldNeverQualified) {
 }
 
 TEST(CppNameTest, EntryUsesRawName) {
-    EXPECT_EQ(cppName("mod__main__", CppEntityKind::kEntry), "mod__main__");
-}
-
-/// C++-написание оператора — кодек контракта цели (R37): символ даёт языковый реестр операторов,
-/// написание `operator<sym>` строит `target` (не `emit_common.hpp`).
-TEST(CppNameTest, OperatorSpellingIsTargetCodec) {
-    const std::string_view symbol = op::symbolOfFunction("__eq__");
-    ASSERT_FALSE(symbol.empty());
-    EXPECT_EQ(TargetContract::cppOperatorName(symbol), "operator==");
+    EXPECT_EQ(cppName("mod_main_", CppEntityKind::kEntry), "mod_main_");
 }
 
 /// Единственная точка маппинга namespace-сегментов: маркеры области (`::` в начале/конце) и
 /// пустые сегменты отбрасываются здесь, поэтому отдельного «нормализатора» пути в кодогене нет.
+/// C++-написание оператора проверяется владельцем — `test/unit/target/cpp_name_test.cpp`.
 TEST(CppNameTest, NamespacePathNormalizesAreaMarkers) {
     EXPECT_EQ(utils::cppNamespacePath("ns"), "ns");
     EXPECT_EQ(utils::cppNamespacePath("::ns"), "ns");

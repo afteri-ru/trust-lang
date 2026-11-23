@@ -4,6 +4,7 @@
 // базовой записи не имеет. Адресация сайта — по вхождению вызова.
 #include "optimize/analysis/materialize.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "optimize/analysis/inventory.hpp"
 #include "support/function_group_test_access.hpp"
 #include "gtest/gtest.h"
@@ -51,11 +52,11 @@ TEST(MaterializeGroup, BaseRepresentationsGoToEveryNodeAndUnitsOnce) {
     materializeGroup(group, decision, table);
 
     // Базовая запись — у каждого узла свой ArgNode.
-    EXPECT_EQ(table.representationOf(parameterAt(*prototype, 0)).value(), concrete);
-    EXPECT_EQ(table.representationOf(parameterAt(*definition, 0)).value(), concrete);
+    EXPECT_EQ(table.representationOf(ast::parameterAt(*prototype, 0)).value(), concrete);
+    EXPECT_EQ(table.representationOf(ast::parameterAt(*definition, 0)).value(), concrete);
     // Специализированная позиция базовой записи не имеет (единственный носитель — единица).
-    EXPECT_FALSE(table.representationOf(parameterAt(*prototype, 1)).has_value());
-    EXPECT_FALSE(table.representationOf(parameterAt(*definition, 1)).has_value());
+    EXPECT_FALSE(table.representationOf(ast::parameterAt(*prototype, 1)).has_value());
+    EXPECT_FALSE(table.representationOf(ast::parameterAt(*definition, 1)).has_value());
 
     // Единицы — один объект факта на функцию: оба узла адресуют его.
     const auto* units = table.specializationsOf(prototype.get());
@@ -96,7 +97,7 @@ TEST(MaterializeGroup, CallSiteIsAddressedToItsSpecializationUnit) {
     ASSERT_NE(chosen->representationOf(0), nullptr);
     EXPECT_EQ(*chosen->representationOf(0), TypeId::fromRaw(12));
     // Специализированная позиция базовой записи не имеет.
-    EXPECT_FALSE(table.representationOf(parameterAt(*fn, 0)).has_value());
+    EXPECT_FALSE(table.representationOf(ast::parameterAt(*fn, 0)).has_value());
 }
 
 // Решение T1/T2 (без единиц) — сайты к единицам не адресуются: кодоген читает базовые записи параметра.
@@ -117,7 +118,7 @@ TEST(MaterializeGroup, ConcreteDecisionWritesNoSiteUnit) {
     representation::RepresentationTable table;
     materializeGroup(group, decision, table);
 
-    EXPECT_EQ(table.representationOf(parameterAt(*fn, 0)).value(), TypeId::fromRaw(11));
+    EXPECT_EQ(table.representationOf(ast::parameterAt(*fn, 0)).value(), TypeId::fromRaw(11));
     EXPECT_EQ(table.specializationUnitOf(call), nullptr);
 }
 

@@ -14,7 +14,7 @@ namespace trust::semantic {
 
 namespace {
 
-/// Имя типа под узлом аннотации: маркер вида ссылки (`&&`/`&*`) — обёртка без текста, имя типа
+/// Имя типа под узлом аннотации: маркер вида ссылки (`&!`/`&*`) — обёртка без текста, имя типа
 /// лежит в её операнде (`m_body[0]`).
 const AstNodeBase* typeNameOperand(const AstNodeBase& typeNode) {
     const ParserToken::Kind kind = typeNode.kind();
@@ -26,7 +26,7 @@ const AstNodeBase* typeNameOperand(const AstNodeBase& typeNode) {
 }
 
 /// Объявление имени типа, видимое в этой точке (`decl` символа), либо nullptr.
-/// Аннотация может быть узлом-маркером без текста (`&&`/`&*`) - имя берётся из его операнда.
+/// Аннотация может быть узлом-маркером без текста (`&!`/`&*`) - имя берётся из его операнда.
 const AstNodeBase* visibleTypeDecl(const AnalysisContext& actx, const AstNodeBase& typeNode) {
     const AstNodeBase* operand = typeNameOperand(typeNode);
     if (operand == nullptr) {

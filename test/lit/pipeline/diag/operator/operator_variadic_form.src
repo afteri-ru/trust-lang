@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Вариадический оператор-ТЕЛО (`_getitem_(i, ...)` с реализацией, не нативный `:= %at`) невыразим
+# C++ `operator[]` (нельзя переслать `...` делегатором) — явная ошибка вместо генерации невалидного C++.
+:T ::= :Class{
+    x: Int32 := _;
+    _getitem_(i: Int32, ...): Int32 := { return i; };
+};
+@main():Int32 := {
+    t : T := :T(0);
+    @return t[1];
+};
+# CHECK: error: operator '[]' with a variadic '...' parameter cannot be represented as a C++ operator

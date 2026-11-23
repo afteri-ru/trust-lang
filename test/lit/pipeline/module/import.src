@@ -13,7 +13,7 @@
 
 //--- module_import.src
 \mod_import_mod(x);
-{% int module_import__main__() {
+{% int module_import_main_() {
     return @x == 42 ? 0 : 1;
 }
 %}

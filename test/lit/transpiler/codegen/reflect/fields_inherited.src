@@ -10,9 +10,9 @@
   bark():Void := { };
 };
 d:Dog := _;
-all := __allfields__(:Dog);
-bs := __bases__(:Dog);
-ms := __methods__(:Dog);
+all := _allfields_(:Dog);
+bs := _bases_(:Dog);
+ms := _methods_(:Dog);
 # CHECK: trust::Dict all = trust::Dict
 # CHECK: "breed",
 # CHECK: "age",

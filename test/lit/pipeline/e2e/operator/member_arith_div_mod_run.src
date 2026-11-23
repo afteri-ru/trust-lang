@@ -1,0 +1,20 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: div=3 mod=1
+
+# MEMBER-формы `_div_`/`_mod_` (ранее member-путь этих операторов не был покрыт):
+# `a / b` → `(a).operator/(b)`, `a % b` → `(a).operator%(b)` (единый explicit-дисплейч).
+\std();
+:V ::= :Class{
+    x: Int32 := _;
+    _div_(o: V): Int32 := { return x / o.x; };
+    _mod_(o: V): Int32 := { return x % o.x; };
+};
+@main() := {
+    a : V := :V(7);
+    b : V := :V(2);
+    @print("div={} mod={}\n", a / b, a % b);
+    @return 0;
+}

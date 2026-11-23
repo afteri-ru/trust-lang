@@ -25,4 +25,4 @@ chk():Void := {
     big := 9223372036854775808;
     print("z={} q={} rq={} m={} big={}", z, q, rq, m, big);
 };
-{% int rational_arith__main__() { chk(); return 0; } %}
+{% int rational_arith_main_() { chk(); return 0; } %}

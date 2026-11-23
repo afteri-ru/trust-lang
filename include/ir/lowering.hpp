@@ -19,9 +19,9 @@ namespace trust {
 class Context;
 class TypeSystem;
 
-/// Префикс Locker-темпа `with`-захвата (`__cap_N`): тип trust::Locker не является языковым,
+/// Префикс Locker-темпа `with`-захвата (`trust_cap_N`): тип trust::Locker не является языковым,
 /// поэтому транспилятор эмитит его через `auto`. Единый источник для lowering и эмиттера.
-inline constexpr std::string_view kLockerTempPrefix = "__cap_";
+inline constexpr std::string_view kLockerTempPrefix = "trust_cap_";
 
 /// Контекст прохода lowering.
 struct LowerCtx {
@@ -43,8 +43,8 @@ struct LowerCtx {
     /// Флаг `_wN` оператора `with` (для else-ветки): создаёт lowering (инвариант «временные создаёт
     /// анализатор»), транспилятор только читает/эмитит через emitSyntheticVar.
     int withFailCounter = 0;
-    /// Счётчик Locker-темпа `__cap_N` захвата ссылки в `with` (`lock = *ref`): создаёт lowering
-    /// (инвариант «временные создаёт анализатор»), транспилятор эмитит как `auto __cap_N = ref.lock();`.
+    /// Счётчик Locker-темпа `trust_cap_N` захвата ссылки в `with` (`lock = *ref`): создаёт lowering
+    /// (инвариант «временные создаёт анализатор»), транспилятор эмитит как `auto trust_cap_N = ref.lock();`.
     int withCapCounter = 0;
 };
 

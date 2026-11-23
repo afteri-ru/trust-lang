@@ -97,7 +97,7 @@ TEST_F(ParserTest, LiteralString0) {
 
 TEST_F(ParserTest, LiteralString1) {
     ASSERT_TRUE(Parse("'';"));
-    ASSERT_EQ(TermID::STRWIDE, ast->getTermID()) << trust::toString(ast->getTermID());
+    ASSERT_EQ(TermID::STRTCHAR, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("''", ast->toString());
 }
 
@@ -813,10 +813,10 @@ TEST_F(ParserTest, Misc) {
     ASSERT_NO_THROW(Parse("&* var:Int32 := 0;"));
 
     ASSERT_NO_THROW(Parse("var:Int32 := 0;"));
-    ASSERT_NO_THROW(Parse("&(var, __timeout__=1000) var:Int32 := 0;"));
-    ASSERT_NO_THROW(Parse("&?(var, __timeout__=1000) var:Int32 := 0;"));
-    ASSERT_NO_THROW(Parse("&&(var, __timeout__=1000) var:Int32 := 0;"));
-    ASSERT_NO_THROW(Parse("&*(var, __timeout__=1000) var:Int32 := 0;"));
+    ASSERT_NO_THROW(Parse("&(var, _timeout_=1000) var:Int32 := 0;"));
+    ASSERT_NO_THROW(Parse("&?(var, _timeout_=1000) var:Int32 := 0;"));
+    ASSERT_NO_THROW(Parse("&&(var, _timeout_=1000) var:Int32 := 0;"));
+    ASSERT_NO_THROW(Parse("&*(var, _timeout_=1000) var:Int32 := 0;"));
 }
 
 TEST_F(ParserTest, TermArgTermSpace) {
@@ -864,22 +864,23 @@ TEST_F(ParserTest, TermArgsRef) {
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(2, ast->size());
 
-    ASSERT_TRUE(Parse("term(&arg1, &&arg2, &*arg3);"));
+    ASSERT_TRUE(Parse("term(&arg1, &!arg2, &*arg3);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(3, ast->size());
 
-    ASSERT_TRUE(Parse("term(name1=&arg1, name2=&&arg2, name3=&*arg3);"));
+    ASSERT_TRUE(Parse("term(name1=&arg1, name2=&!arg2, name3=&*arg3);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(3, ast->size());
 
-    ASSERT_TRUE(Parse("term(&^arg1, &&^arg2, &*^arg3);"));
+    // `^`-суффиксные маркеры (`&!^`/`&*^`/`&?^` — readonly-владельцы) и `&^` (const-ссылка).
+    ASSERT_TRUE(Parse("term(&^arg1, &!^arg2, &*^arg3);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(3, ast->size());
 
-    ASSERT_TRUE(Parse("term(name1=&^arg1, name2=&&^arg2, name3=&*^arg3);"));
+    ASSERT_TRUE(Parse("term(name1=&^arg1, name2=&!^arg2, name3=&*^arg3);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(3, ast->size());

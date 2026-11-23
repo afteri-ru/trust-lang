@@ -1,0 +1,11 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+
+# L3 e2e: ссылочный захват видит/меняет тот же объект источника.
+\std();
+@main() := {
+    z := 1;
+    add := [&z](d : Int32) : Void { z = z + d; };
+    add(5);
+    @print("{}\n", z);
+}
+# CHECK: 6

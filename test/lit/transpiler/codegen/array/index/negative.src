@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Отрицательный индекс считается от конца (как Dict): проверяемый `trust::seq_at`.
+\std();
+
+a := [10,20,30,];
+b := a[1];
+# CHECK: int8_t b = trust::seq_at(a, static_cast<int64_t>(1));
+c := a[-1];
+# CHECK: int8_t c = trust::seq_at(a, static_cast<int64_t>(-1));
+
+s: StrChar := "abc";
+d := s[-2];
+# CHECK: char d = trust::seq_at(s, static_cast<int64_t>(-2));

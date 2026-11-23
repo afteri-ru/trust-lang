@@ -1,0 +1,6 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# L2: несимметричная сигнатура проверяет ПОРЯДОК аргументов (return-first):
+# (Int32)->Float64 = :Function<:Float64, :Int32>.
+v :Function<:Float64, :Int32> := [](x : Int32) : Float64 { @return :Float64(x); };
+# CHECK: std::function<double(int32_t)> v

@@ -78,7 +78,7 @@ std::string CppEmitContext::cppName(std::string_view trustName, CppEntityKind ki
         // Идентичность оператора — системное имя (языковая модель), C++-написание — контракт цели (R37).
         const std::string_view symbol = op::symbolOfFunction(trustName);
         EXPECT(!symbol.empty() && "cppName: operator kind requires a registered system operator name");
-        return m_services.target().cppOperatorName(symbol);
+        return operatorCppName(symbol, {});
     }
     return trust::cppName(trustName, kind);
 }
@@ -90,6 +90,14 @@ bool DeclFacts::isPublishedByHeader(const AstNodeBase* node) const {
     const DeclId id = declarationIdOf(*node);
     EXPECT(id.isValid() && "published-header check requires declaration identity (R23)");
     return publishedByHeader.count(id) != 0;
+}
+
+bool DeclFacts::isDeclaredByHeader(const AstNodeBase* node) const {
+    if (node == nullptr || declaredByHeader.empty()) {
+        return false;
+    }
+    const DeclId id = declarationIdOf(*node);
+    return id.isValid() && declaredByHeader.count(id) != 0;
 }
 
 namespace {
@@ -157,6 +165,14 @@ std::string CppEmitContext::operatorCppName(std::string_view symbol, std::string
     }
     out += cppOp;
     return out;
+}
+
+std::string CppEmitContext::operatorImplName(std::string_view functionName) const {
+    return m_services.target().cppOperatorImplName(functionName);
+}
+
+std::string_view CppEmitContext::operatorCppGlyph(std::string_view symbol) const {
+    return m_services.target().cppOperatorGlyph(symbol);
 }
 
 std::string OutputState::qualifiedCppName(std::string_view name) const {

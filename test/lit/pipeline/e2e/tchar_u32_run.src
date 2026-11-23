@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# TChar-провайдер с проекцией char32_t: та же общая реализация Str<Elem>, другая проекция элемента.
+\std();
+\\builtin\str_tchar_u32();
+
+@main(): Int32 := {
+    t: StrTChar := 'ёж 😀';
+    n := t.toNarrow();
+    @print("{} {} {}\n", n, t.size(), t.toWide().toNarrow());
+    @return 0;
+};
+# чар32-единиц: ё, ж, пробел, 😀 = 4
+# CHECK: ёж 😀 4 ёж 😀

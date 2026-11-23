@@ -12,9 +12,9 @@ assigns the result to the left operand (`a += 1;`):
 
 | Operator | Action |
 |---|---|
-| `+` / `+=` | addition |
+| `+` / `+=` | addition (for strings — concatenation) |
 | `-` / `-=` | subtraction |
-| `*` / `*=` | multiplication (also applicable for repeating strings) |
+| `*` / `*=` | multiplication (for strings — repetition: `s * n`, `n * s`) |
 | `/` / `/=` | division (the result is a floating-point number) |
 | `//` / `//=` | integer division rounded toward the smaller value (as in Python) |
 | `%` / `%=` | remainder of integer division |
@@ -50,21 +50,31 @@ Applying them to constants or non-numeric values is a compilation error.
 
 ### Logical operators {#logical}
 
-Logical operators apply **only to `Bool`**; there is no implicit truthiness conversion.
-The result is `Bool`.
+`&&` and `||` apply **only to `Bool`**; there is no implicit truthiness conversion. The result is `Bool`.
 
 | Operator | Meaning | C++ |
 |---|---|---|
-| `!x` | logical negation | `!x` |
+| `!x` | logical negation (logical conversion to `Bool`, then inversion) | `!x` |
 | `a && b` | logical AND (short-circuit) | `a && b` |
 | `a \|\| b` | logical OR (short-circuit) | `a \|\| b` |
 
-`!1` or `1 && true` is a compile-time error: the operand must be `Bool`.
+`!x` performs a **logical conversion to `Bool`**: the operand is converted to its logical value, then inverted.
+Forms: `Bool` — the value itself; number/char — "not zero" (`!0` is `true`, `!5` is `false`); string —
+non-emptiness; `Optional` — presence of a value; `:Any` — a runtime check; a user type — a declared
+`_bool_(): Bool` conversion (member, no parameters). Writing `!!x` yields the logical value itself (`Bool`).
+
+`1 && true` is a compile-time error: `&&`/`||` operands must be `Bool` (obtain one via `!!x`).
 There is no separate logical `XOR` operator: for `Bool` use `a != b`.
 
-> **Precedence:** the grammar uses a flat, left-associative chain for logical and comparison
-> operators. Use parentheses when mixing them: `(a < b) && (c < d)`. Do not rely on C++
-> precedence rules.
+> **Comparison chains:** `a < b < c` unfolds into `a < b && b < c`; the middle operand is
+> evaluated **once**, left-to-right, with short-circuit preserved (as in Python). Only arithmetic
+> comparisons (`< > <= >= == !=`) are allowed; `===`/`!==`, member/interface checks
+> (`~`/`~~`/`<~`/`<~~`) and casts are not part of a chain. A chain is not allowed in a loop
+> condition (`while`/`do-while`) — the middle operand would be re-evaluated per iteration; store
+> the comparison in a variable.
+>
+> **Precedence:** logical and comparison operators form a flat, left-associative chain. Use
+> parentheses when mixing them: `(a < b) && (c < d)`.
 
 ### Bitwise operators {#bitwise}
 
@@ -73,7 +83,9 @@ logical for unsigned), `.>.` (always logical/unsigned shift right), `.&.`, `.|.`
 are **binary** operators; `.~.` (NOT) is a **prefix** operator. All of them generate executable C++ code:
 `.&.`→`&`, `.|.`→`|`, `.^.`→`^`, `.<.`→`<<`, `.>>.`→`>>` (for a signed type C++ `>>` is an arithmetic
 shift, for an unsigned type it is a logical shift, which matches the "shift by the sign" rule), `.>.` —
-a cast to the unsigned type of the same width followed by `>>`, `.~.`→`~`. In SMT verification of
+a cast to the unsigned type of the same width followed by `>>`, `.~.`→`~`. Bitwise operators apply
+**only to integer** types (a floating-point operand is a compile error). Integer division
+`//`/`//=` also requires **integer** operands. In SMT verification of
 contracts the same operators are translated into the BV operators
 (`bvshl`/`bvashr`/`bvlshr`/`bvand`/`bvor`/`bvxor`/`bvnot`). Status — in the section
 [Implementation status](../status/).
@@ -86,9 +98,13 @@ also allow comparing composite values.
 
 ## Value comparison
 
-- `==` and `!=` — comparison with automatic casting of compatible types for any objects.
-- `===` and `!==` — exact comparison for any objects (no automatic casting is performed);
-  for objects, the placement addresses are compared.
+- `==` and `!=` — comparison with automatic casting of compatible numeric types for any objects.
+- `===` and `!==` — **strict** comparison: both operands must have the **same canonical type**
+  (no implicit numeric conversions; `Int8 === Int32` is a compile error). The result is `Bool`.
+  For user-defined types `===`/`!==` are ordinary overloadable operators (system names
+  `_eqexact_`/`_neexact_`, member or free form); for built-in scalars the built-in C++
+  comparison is used under the "same type" precondition. In `match`, `===` checks a value pattern
+  with the same strict typing.
 
 ## Type comparison
 
@@ -155,3 +171,82 @@ in `if`/`match`, or a comparison with `false`.
   `<~`/`<~~`. A type name from a string **variable** is an opt-in `-freflection` feature (descriptor
   name-index with canonical namespace-qualified names); without the flag it is an explicit compilation
   error.
+
+## Dynamic cast `~>` {#cast}
+
+`x ~> :T` is a dynamic (nominal) cast: it converts a value to type `T` along the inheritance relation.
+Unlike the `~` checks, it returns not `Bool` but a value of type `T`.
+
+- If the relation is **statically provable** (the static type of `x` is `T` or its subtype), the check is
+  elided and `static_cast` is emitted (zero cost).
+- Otherwise the source must be `:Any`: a runtime subtype check is performed against the trust tag
+  (`anyTypeMatches`) followed by typed extraction (`getAs`); on failure — the `OutcomeMinus` outcome.
+- A source that is neither `:Any` nor a subtype of `T` is a compile error.
+
+> **`:T(...)` for `:Any`→class is forbidden.** Casting an erased `:Any` value to a class/record type
+> via `:T(x)` is a nominal cast; use `~> :T` (dynamic) or `~>? :T` (safe). Numeric/string conversions
+> and construction from a dictionary (`:T(dict)`) are not affected.
+
+`x ~>? :T` is a safe cast: it returns `Optional<T>` — the value on success or the empty `_` on
+failure (no exception). The statically proven case always yields a non-empty `Optional<T>`.
+
+```trust
+:Animal ::= :Class{ age:Int32 := _; };
+:Dog ::= :Animal{ breed:Int32 := _; };
+up(x:Dog):Animal := { return x ~> :Animal; };   # static_cast (proven)
+a:Any := 5;
+n := a ~> :Int32;                              # runtime check + getAs; failure -> OutcomeMinus
+```
+
+## Safe navigation `?.` {#safe-nav}
+
+`obj?.field` accesses a field **through `Optional`**: if the object is empty (`_`), the result is
+also empty (`Optional<field>`), with no dereference. Otherwise it is the field value wrapped in
+`Optional`:
+
+- The object must be an `Optional<Record>` (the `x? : Rec` form); the result is `Optional<field type>`.
+- A non-Optional object is a compile error.
+- The object is evaluated **exactly once**; it composes well with `??`:
+
+```trust
+:Point ::= :Class{ x: Int32 := _; };
+p? : Point := :Point(3);
+q? : Point := _;
+a := p?.x ?? 0;     # 3 (p is present)
+b := q?.x ?? 7;     # 7 (q is empty -> default value)
+```
+
+## Coalescing `??` {#coalesce}
+
+`a ?? b` returns the **value** of the left operand; if it is empty (`_`), it returns the right
+operand (the default value):
+
+- The left operand must be an `Optional<T>` (the `x? : T` form); the result is a value of type `T`.
+- The right operand is a value of the same type `T` (the default value).
+- The left operand is evaluated **exactly once**.
+
+```trust
+x? : Int32 := 5;
+y? : Int32 := _;
+a := x ?? 0;      # 5 (x has a value)
+b := y ?? 7;      # 7 (y is empty -> default value)
+```
+
+A non-`Optional` left operand is a compile error. Coalescing an `Optional` of a reference value
+(`Optional<Shared<T>>`) is **not supported** in the current version — an explicit error.
+
+## Indexing `[]` and call `()`
+
+`[]` and `()` are overloadable member operators of a type, declared with the system names `_getitem_`
+and `_call_` (like the other operators; the correspondence table is in
+[Classes and structs](../types/class/)).
+
+- `a[i]` → `_getitem_` — a **variadic** operator (1..N indices, akin to C++23 multidimensional
+  `operator[]`): `a[i]` — an element, `a[i, j]` — a multi-index. Built-in containers
+  (`:Array`/`:Str`/`:Tensor`) use the SAME operator: bounds are checked by default, a negative index
+  counts from the end, and a slice `a[i..j]` yields a non-owning view.
+- `a(args)` → `_call_` — calling a value of the type (any number of arguments).
+
+The form of the target C++ access is given by the implementation binding (`[]` → `obj[i]`,
+`()` → `obj(...)`).
+

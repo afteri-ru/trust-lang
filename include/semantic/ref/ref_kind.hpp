@@ -32,17 +32,18 @@ enum class RefNameStyle {
     if (args == nullptr || args->size() < 2 || args->at(1).empty()) {
         return INVALID_TYPE_ID;
     }
-    if (kind != RefType::kShared && kind != RefType::kWeak && kind != RefType::kUnique) {
-        ctx.diag().report(Severity::Error, range, "access policy is only valid for reference kinds 'shared'/'weak'/'unique', got '{}'", refTypeName(kind));
+    // `unique` МОНОПОЛЕН: политик доступа НЕ имеет (REFType.md §13) — политика только у shared/weak.
+    if (kind != RefType::kShared && kind != RefType::kWeak) {
+        ctx.diag().report(Severity::Error, range, "access policy is only valid for reference kinds 'shared'/'weak', got '{}'", refTypeName(kind));
         return INVALID_TYPE_ID;
     }
     const TypeReadModel reg = ctx.readTypes();
     const auto pid = reg.findType(args->at(1));
     if (!pid.has_value() || !reg.store().isAccessPolicyTypeFor(kind, *pid)) {
-        ctx.diag().report(Severity::Error, range,
-                          "unknown access policy type '{}' for reference kind '{}' (expected a policy registered for this kind, e.g. AccessMutex for "
-                          "shared/weak; 'unique' is monopolistic and takes no access policy)",
-                          args->at(1), refTypeName(kind));
+        ctx.diag().report(
+            Severity::Error, range,
+            "unknown access policy type '{}' for reference kind '{}' (expected a policy registered for this kind, e.g. AccessMutex for shared/weak)",
+            args->at(1), refTypeName(kind));
         return INVALID_TYPE_ID;
     }
     return *pid;
@@ -83,28 +84,23 @@ enum class RefNameStyle {
 /// @param subjectName имя переменной для сообщения (пусто - без имени);
 /// @param actualLabel как назвать фактический тип в сообщении («type» / «deduced type»);
 /// @param style       формат отображения фактического вида.
-/// @param accessPolicy  РЕАЛЬНЫЙ тип политики доступа (shared/weak/unique): входит в тип.
+/// @param accessPolicy  РЕАЛЬНЫЙ тип политики доступа (shared/weak): входит в тип.
 /// @param impl          класс реализации механизма доступа (3-й аргумент reftype): входит в тип.
-[[nodiscard]] inline QualType applyDeclaredRefKind(TypeSystem& reg, Context& ctx, QualType base, RefType declared, MapperRange range, std::string_view subjectName,
-                                                   std::string_view actualLabel, RefNameStyle style, TypeId accessPolicy = INVALID_TYPE_ID,
-                                                   TypeId impl = INVALID_TYPE_ID) {
-    // Зарезервированные, но нереализованные виды (`rref`/`ptrptr`) достижимы через
-    // `@[reftype(...)]`; операций/lowering для них нет - явная диагностика (без тихого fallback).
-    if (!isSupportedRefKind(declared)) {
-        ctx.diag().report(Severity::Error, range, "reference kind '{}' is not implemented; use value/shared/weak/unique/ptr/ref/locker", refTypeName(declared));
-        return base;
-    }
+[[nodiscard]] inline QualType applyDeclaredRefKind(TypeSystem& reg, Context& ctx, QualType base, RefType declared, MapperRange range,
+                                                   std::string_view subjectName, std::string_view actualLabel, RefNameStyle style,
+                                                   TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false) {
     const RefType actual = typeRefOf(base.getTypeId());
     if (refKindCompatible(declared, actual)) {
         if (actual == RefType::kValue) {
-            return reg.interner().applyRefType(base, declared, INVALID_TYPE_ID, accessPolicy, impl);
+            return reg.interner().applyRefType(base, declared, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
         }
-        // Базовый тип уже несёт вид: при заданной политике/реализации пересобираем узел
-        // (fast-path бит политику/impl не хранит) - `shared<T>` + policy -> `shared<T, policy[, impl]>`.
-        if (accessPolicy != INVALID_TYPE_ID || impl != INVALID_TYPE_ID) {
+        // Базовый тип уже несёт вид: при заданной политике/реализации/pointee-const пересобираем узел
+        // (fast-path бит политику/impl/pointee-const не хранит) — `shared<T>` + policy -> `shared<T, policy>`,
+        // `ptr<T>` + `^` -> `ptr<const T>` (bit 26 identity).
+        if (accessPolicy != INVALID_TYPE_ID || impl != INVALID_TYPE_ID || pointeeConst) {
             const QualType pointee = reg.read().store().getPointeeType(base);
             if (pointee.isValid()) {
-                return reg.interner().applyRefType(pointee, actual, INVALID_TYPE_ID, accessPolicy, impl);
+                return reg.interner().applyRefType(pointee, actual, INVALID_TYPE_ID, accessPolicy, impl, pointeeConst);
             }
         }
         return base;
@@ -120,7 +116,7 @@ enum class RefNameStyle {
 /// (types/type/REFType.md §14). Проверяет ПРИМЕНИМОСТЬ квалификатора (аргументы - в профильных хелперах):
 ///   deleter  -> владеющие виды (unique/shared);
 ///   lifetime -> невладеющий view (Native-ось: ptr/ref/rref/ptrptr);
-///   pin      -> механика не реализована -> Error (пока не поддержан, консистентно с rref/ptrptr).
+///   pin      -> применим к объявлениям (analysis-only; enforcement — в типере).
 /// @return true, если квалификатор применим (иначе - диагностика и false).
 inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, RefType kind, MapperRange range) {
     if (qualifier == attr::Deleter) {
@@ -133,15 +129,17 @@ inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, R
     }
     if (qualifier == attr::Lifetime) {
         if (!isNativeRefKind(kind)) {
-            ctx.diag().report(Severity::Error, range, "attribute '{}' is only valid for non-owning reference views (ptr/ref/rref), got '{}'", attr::Lifetime,
-                              refTypeName(kind));
+            ctx.diag().report(Severity::Error, range, "attribute '{}' is only valid for native non-owning views (ptr/ref/rref/ptrptr), got '{}'",
+                              attr::Lifetime, refTypeName(kind));
             return false;
         }
         return true;
     }
     if (qualifier == attr::Pin) {
-        ctx.diag().report(Severity::Error, range, "attribute '{}' is not implemented yet (address-stability enforcement is a separate track)", attr::Pin);
-        return false;
+        // `pin` (стабильность адреса) — analysis-only контракт: применим к объявлениям
+        // переменных/полей/параметров; его enforcement — в типере (запрет записи/move/swap),
+        // в identity типа и в манgлинг C++ он НЕ входит.
+        return true;
     }
     return true;
 }
@@ -152,7 +150,7 @@ inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, R
 /// `_` = «выведи здесь» (элизия позиции) - принимается без диагностики; отсутствие атрибута =
 /// вывод по умолчанию. Применимость (только Native-ось) проверяет общая матрица
 /// checkQualifierApplicable(attr::Lifetime, ...). Сверка area (`scope|thread|program`) с регионом
-/// места выполняется flow-анализом (`semantic/ref/borrow_flow.hpp`).
+/// места выполняется flow-анализом (`semantic/ref/dependent_flow.hpp`).
 /// @return true, если контракт валиден (иначе - диагностика и false).
 inline bool validateLifetimeArgs(Context& ctx, const std::vector<std::string>* args, RefType kind, MapperRange range) {
     if (!checkQualifierApplicable(ctx, attr::Lifetime, kind, range)) {

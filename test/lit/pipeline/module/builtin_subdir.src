@@ -1,0 +1,14 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %trust --temp-dir $TD --emit-cpp %s > /dev/null 2>&1
+# RUN: test -f $TD/builtin/iterator.hppt
+# RUN: %not test -f $TD/iterator.hppt
+# RUN: %FileCheck %s <$TD/builtin_subdir.cppt
+#
+# Артефакты stdlib-модулей (builtin) лежат в подкаталоге сборки `builtin/`, а не в корне программы;
+# их `#include` в главном TU — по БАЗОВОМУ имени (доступность даёт `-Ibuiltin` в build.conf).
+# CHECK: #include "iterator.hppt"
+
+\iterator();
+@f() : Int32 := {
+    @return 0;
+};

@@ -10,7 +10,7 @@ try {
 } finally {
     c := 3;
 };
-# CHECK: auto __trust_finally_
+# CHECK: auto trust_finally_
 # CHECK:     int8_t c = 3;
 # CHECK: try {
 # CHECK:     int8_t a = 1;

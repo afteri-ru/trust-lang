@@ -6,6 +6,7 @@
 #include "ast/declaration_ids.hpp"
 #include "attrs/attr_pool.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "optimize/analysis/inventory.hpp"
 #include "session/context.hpp"
 #include "support/function_group_test_access.hpp"
@@ -62,7 +63,7 @@ class EligibilityFixture : public ::testing::Test {
         return result;
     }
 
-    [[nodiscard]] const ArgNode* param(const FuncDecl& fn, std::size_t position) const { return parameterAt(fn, position); }
+    [[nodiscard]] const ArgNode* param(const FuncDecl& fn, std::size_t position) const { return ast::parameterAt(fn, position); }
 
     void admitDeclaration(FunctionGroup& facts) { optimize::admitDeclaration(facts, m_attrs, /*publishedDecls=*/nullptr, m_ctx.diag(), m_ctx.opts()); }
 
@@ -204,8 +205,8 @@ TEST_F(EligibilityFixture, PublishedDeclarationIsNotAdmitted) {
 // Причины отказа — данные ОДНОГО списка (`INELIGIBILITY_LIST`): у каждой (кроме kNone) есть текст.
 TEST(IneligibilityReason, EveryNonNoneReasonHasText) {
     const std::vector<Ineligibility> reasons{
-        Ineligibility::kExternalAbi, Ineligibility::kInterfacePublished, Ineligibility::kOperator, Ineligibility::kTemplate,
-        Ineligibility::kPackShape, Ineligibility::kNoDefinition, Ineligibility::kUnnamedParameter, Ineligibility::kOpaqueCppBody,
+        Ineligibility::kExternalAbi, Ineligibility::kInterfacePublished, Ineligibility::kOperator,         Ineligibility::kTemplate,
+        Ineligibility::kPackShape,   Ineligibility::kNoDefinition,       Ineligibility::kUnnamedParameter, Ineligibility::kOpaqueCppBody,
     };
     for (const Ineligibility reason : reasons) {
         EXPECT_FALSE(ineligibilityReason(reason).empty());

@@ -44,7 +44,9 @@ bool DeclEmitter::declaredRefCppType(const VarDecl& var_node, QualType declared,
                                  var_node.text());
         return false;
     }
-    auto nm = m_driver.m_type.emitTypeName(declared.getTypeId());
+    // QualType (не identity-TypeId): top-level const ссылки (`const Shared<T>`) — qualifier-факт,
+    // который обязан доехать до C++-имени.
+    auto nm = m_driver.m_names.emitTypeName(declared);
     if (!nm || nm->empty()) {
         m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for reference variable '{}'",
                                  var_node.text());
@@ -62,7 +64,7 @@ bool DeclEmitter::resolveRefPointee(const VarDecl& var_node, QualType refType, s
     }
     ref_base_id = pointee.getTypeId();
     // Pointee C++-имя (для trust::make_unique<PoT> у эксклюзивного владения).
-    auto pn = m_driver.m_type.emitTypeName(*ref_base_id);
+    auto pn = m_driver.m_names.emitTypeName(*ref_base_id);
     if (!pn || pn->empty()) {
         m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ pointee type for reference variable '{}'",
                                  var_node.text());
@@ -74,15 +76,17 @@ bool DeclEmitter::resolveRefPointee(const VarDecl& var_node, QualType refType, s
 
 void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile output_idx) {
     // Флаг линковки нативной библиотеки из @[link("имя")].
-    m_driver.m_type.collectLinkLib(var_node);
+    m_driver.m_includes.collectLinkLib(var_node);
     // Зависимый C++-заголовок из @[include(\"header\")@] на нативной переменной/типе.
-    m_driver.m_type.collectInclude(var_node);
+    m_driver.m_includes.collectInclude(var_node);
     // Нативный импорт переменной: trust-имя — алиас внешнего C/C++-символа; собственный
     // C++-код не эмитится (forward-декларация обязана прийти из @[include]). Регистрируем
     // C++-имя для ссылок и выходим.
     if (var_node.isNativeImport()) {
         const std::string_view nativeName = m_ectx.m_services.declCppFacts().cppNameOf(var_node.declId());
         EXPECT(!nativeName.empty() && "native import requires a C/C++ name");
+        // Нативный импорт не эмитит C++-декларацию; применимость стандартных атрибутов к такому
+        // носителю отвергает семантика (единая матрица), поэтому кодоген не повторяет диагностику.
         return;
     }
 
@@ -109,7 +113,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     const bool hasDeleterAttr = var_node.has_attr(attrs, attr::Deleter) || (annotation != nullptr && annotation->has_attr(attrs, attr::Deleter));
     EXPECT((!hasDeleterAttr || deleterType.isValid()) && "deleter attribute must be materialized by semantic analysis (R39)");
     if (deleterType.isValid()) {
-        const auto nm = m_driver.m_type.emitTypeName(deleterType);
+        const auto nm = m_driver.m_names.emitTypeName(deleterType);
         EXPECT(nm.has_value() && !nm->empty() && "deleter type must have a C++ name (semantic validated the policy type)");
         deleter_cpp = *nm;
     }
@@ -132,7 +136,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             if (!resolveRefPointee(var_node, declared, ref_base_id, ref_pointee_cpp)) {
                 return;
             }
-        } else if (isNativeRefKind(var_rt)) {
+        } else if (isViewRefKind(var_rt)) {
             if (!declaredRefCppType(var_node, declared, cpp_type)) {
                 return;
             }
@@ -141,18 +145,18 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             // (`:Tensor[dims]`) или сужение абстрактного `:Tuple`/`:Range`/`:Array` по
             // инициализатору. Если он есть - эмитим его; иначе - обычное имя аннотации.
             if (var_node.inferredType.getTypeId() != INVALID_TYPE_ID) {
-                if (auto n = m_driver.m_type.emitTypeName(var_node.inferredType)) {
+                if (auto n = m_driver.m_names.emitTypeName(var_node.inferredType)) {
                     cpp_type = std::move(*n);
                 }
             } else {
-                const std::optional<std::string> resolved = m_driver.m_type.emitTypeNameForNode(var_node.m_type.get());
+                const std::optional<std::string> resolved = m_driver.m_names.emitTypeNameForNode(var_node.m_type.get());
                 if (!resolved) {
                     return; // имени нет (диагностику выдал TypeResolver / аннотация невыразима)
                 }
                 cpp_type = *resolved;
             }
             if (cpp_type.empty()) {
-                return; // выведенный тип не отрендерился (диагностика выдана TypeEmitter)
+                return; // выведенный тип не отрендерился (диагностика выдана TypeNameResolver)
             }
         }
     } else {
@@ -181,12 +185,17 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                 return;
             }
         }
-        std::optional<std::string> name = m_driver.m_type.emitTypeName(inferred);
-        if (!name || name->empty()) {
+        const bool closureValue = m_ectx.m_services.readTypes().store().isClosureType(inferred.getTypeId());
+        if (closureValue) {
+            // Тип замыкания определён анализатором и имеет ИМЕНОВАННЫЙ C++-класс (`auto` запрещён):
+            // имя строится из номинальной идентичности closure-типа (`DeclId`).
+            cpp_type = "trust_lambda_" + std::to_string(m_ectx.m_services.readTypes().store().closureNominalOf(inferred.getTypeId()));
+        } else if (std::optional<std::string> name = m_driver.m_names.emitTypeName(inferred); name && !name->empty()) {
+            cpp_type = std::move(*name);
+        } else {
             m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type '{}'", type_generic::Any);
             return;
         }
-        cpp_type = std::move(*name);
     }
 
     // Инклуды типа не нужны здесь: emitTypeName отметил тип (m_ectx.m_accumulators.usedTypes), инклуды будут
@@ -236,34 +245,40 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         }
     }
 
+    // Generic-лямбды инициализатора: closure-классы — до объявления переменной.
+    if (var_node.m_initializer) {
+        emitGenericLambdaFunctors(*var_node.m_initializer, output_idx);
+    }
     MapperScope scope(m_ectx.m_services.source(), var_node.range(), output_idx, m_ectx.m_mode.forwardDeclOnly || m_ectx.m_output.selfHeaderInclude.empty());
     // Константность ОБЪЯВЛЕНИЯ переменной - attr::ReadOnly на узле ('^' на имени или
     // @[readonly@]). Became-const (`x := 42; x^ += 1;`) — flow-факт DA-прохода; декларация
     // остаётся не-const. Признак на узле = const «в типе» объявления.
     // Префикс влияет на смещение имени в выводе (source-map): имя идёт после "<prefix> <cpp_type> ".
-    std::string prefix;
-    if (var_node.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly)) {
-        prefix += "const ";
+    const bool readonlyVar = var_node.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
+    std::string storagePrefix;
+    if (readonlyVar) {
+        storagePrefix += "const ";
     }
     if (var_node.has_attr(m_ectx.m_services.attrs(), attr::ThreadLocal)) {
-        prefix += "thread_local ";
+        storagePrefix += "thread_local ";
     }
-    // Экспорт readonly: у namespace-scope const внутреннее сцепление — нужен explicit extern.
-    if (!nativeName.empty() && !prefix.empty()) {
-        prefix = "extern " + prefix;
-    }
+    // ISO/GNU-атрибуты объявления переменной — лидирующий префикс: стандартные атрибуты обязаны
+    // стоять ПЕРЕД decl-specifiers (`extern [[...]]` невалиден в C++).
+    const std::string attrPrefix = cppVarAttrPrefix(m_ectx.m_services.attrs(), var_node);
+    // `extern`: forward-декларация — всегда; для экспорта — только у const (у прочих типов
+    // внешнее сцепление уже дефолтное). Атрибуты идут раньше `extern`.
+    const bool forwardDecl = !var_node.m_initializer || m_ectx.m_mode.forwardDeclOnly;
+    const bool needsExtern = forwardDecl || (!nativeName.empty() && readonlyVar);
+    const std::string prefix = attrPrefix + (needsExtern ? "extern " : "") + storagePrefix;
     // Forward-объявление `x:Type := ...;` → C++ extern-декларация переменной (объявление без
-    // определения); иначе - определение с инициализатором. Смещение имени в выводе зависит
-    // от наличия префикса "extern " (source-map).
+    // определения); иначе - определение с инициализатором.
     // Маркер `_` в позиции инициализатора (`x := _;` / `x:Type := _;`) - «объявить без значения»,
     // не инициализатор-значение: кодоген эмитит определение без инициализатора `T c_x;`
     // (запись до чтения гарантирует анализатор). Проверяем по kind (Ident) ДО text(), т.к.
     // text() требует source-терм, а ручные тестовые узлы (RangeExpr/CallExpr и т.п.) его не имеют.
     uint32_t namePrefixLen = static_cast<uint32_t>(prefix.length()) + static_cast<uint32_t>(cpp_type.length()) + 1;
-    if (!var_node.m_initializer || m_ectx.m_mode.forwardDeclOnly) {
-        const std::string_view externPrefix = "extern ";
-        m_ectx.appendTo(output_idx, std::string(externPrefix) + prefix + cpp_type + " " + var_name + ";");
-        namePrefixLen += static_cast<uint32_t>(externPrefix.size());
+    if (forwardDecl) {
+        m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + ";");
     } else {
         // Reference-wrapper (trust::Shared/Weak/Take): explicit-конструкторы, поэтому инициализируем
         // конструкторным стилем `cpp_type name(<init>);` (покрывает и создание нового объекта
@@ -275,7 +290,7 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
         if (optionalRefInit) {
             // Optional<Shared<T>>/Optional<StaticUnique<T>>: внутренний C++-объект создаётся
             // явно, затем кладётся в optional (converting ctor optional из готового T).
-            const auto innerCpp = m_driver.m_type.emitTypeName(optionalInnerRef);
+            const auto innerCpp = m_driver.m_names.emitTypeName(optionalInnerRef);
             if (!innerCpp.has_value() || innerCpp->empty()) {
                 m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for optional reference '{}'",
                                          var_node.text());

@@ -33,14 +33,14 @@ std::string formatMessage(std::string_view file, int line, std::format_string<Ar
 }
 
 /// Проверка утверждения/завершение (единая точка abort для assert/verify и ручного abort).
-/// Вызывается ТОЛЬКО при провале условия через short-circuit `cond || trust__abort__(...)`
+/// Вызывается ТОЛЬКО при провале условия через short-circuit `cond || _abort_(...)`
 /// в макросе: печатает сообщение вида `file:line: expr` в trust::errs() (и, если trace == true,
 /// стек вызовов) и завершает процесс БЕЗ core-dump (std::_Exit(EXIT_FAILURE)).
 /// `expr` - текст сообщения; для форматной формы `@assert(cond, 'fmt', args...)` это результат
 /// `std::format(fmt, args...)`, вычисляемый в точке вызова.
 /// `[[noreturn]]` и возврат `bool` нужны, чтобы использовать её как правый операнд `||`
 /// (при ложном cond вызов происходит, при истинном - short-circuit пропускает вызов).
-[[noreturn]] inline bool trust__abort__(std::string_view file, int line, std::string_view expr, bool trace = true) {
+[[noreturn]] inline bool _abort_(std::string_view file, int line, std::string_view expr, bool trace = true) {
     std::string_view fname = file;
     if (auto pos = file.rfind('/'); pos != std::string_view::npos) {
         fname = file.substr(pos + 1);

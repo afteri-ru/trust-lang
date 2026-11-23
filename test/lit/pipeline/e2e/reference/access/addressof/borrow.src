@@ -1,0 +1,16 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/ref_borrow %s
+# RUN: $TD/ref_borrow > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: r=5
+
+# `& value` — ЗАВИСИМЫЙ заём (borrow): r : &Int32 := & v кодируется C++-ссылкой `int32_t& r = v;`
+# (а НЕ weak — weak получается только из shared). Зависимость отслеживает -Wdependent/-Wdependent-*.
+
+\std();
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &Int32 := & v;
+    print("r={}\n", *r);
+    return 0;
+};

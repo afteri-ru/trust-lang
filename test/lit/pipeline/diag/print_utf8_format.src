@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Форматная строка @print — только StrChar/StrWChar: std::format не принимает u8/u/U/'…'
+# форматные строки. Явная trust-диагностика вместо ошибки C++ (значения любых семейств
+# печатать можно — перекодируются кодеком).
+\std();
+@main() := {
+    @print(u8"{}", 1);
+}
+# CHECK: error: @print format string literal of another string family is not supported

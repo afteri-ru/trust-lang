@@ -36,4 +36,4 @@ MIR — analysis/verification IR (CFG-over-places): структура тела 
 ## Relations
 
 - `ir/hir` (вход), `ir` (движок и публичные заголовки), `attrs` (`buildCfg` классифицирует
-  readonly-цели), `semantic` (DA/borrow), `solver` (CFG/элементы/места).
+  readonly-цели), `semantic` (DA/dependent), `solver` (CFG/элементы/места).

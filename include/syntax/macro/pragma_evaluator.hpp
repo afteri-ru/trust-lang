@@ -1,9 +1,9 @@
 #pragma once
 
-// Обработка прагм и опций компилятора (@__PRAGMA_*, @__OPTION_*, @__HYGIENIC__).
+// Обработка прагм и опций компилятора (@_PRAGMA_*, @_OPTION_*, @_HYGIENIC_).
 // Вынесен из монолита Parser (src/syntax/parser/parser.cpp) в отдельный класс - одна
 // ответственность. Владеет связанным состоянием: гигиенические имена (общие с
-// раскрытием макросов) и список ожидаемых токенов @__PRAGMA_EXPECTED__.
+// раскрытием макросов) и список ожидаемых токенов @_PRAGMA_EXPECTED_.
 
 #include "syntax/term/term_types.h"
 #include "syntax/pragma_macro_x.hpp"
@@ -71,46 +71,46 @@ class PragmaEvaluator {
     : PragmaEvaluator(trust::makeParserServices(ctx), predef) {}
 
     /// Проверяет, является ли терм прагмой (препроцессорной командой) с учётом того,
-    /// что контекст-макросы (@__NAMESPACE__, @__FUNCTION__) прагмами не являются.
+    /// что контекст-макросы (@_NAMESPACE_, @_FUNCTION_) прагмами не являются.
     bool pragmaCheck(const TermPtr& term) const;
     /// Выполняет прагму; buffer - буфер макросов (модифицируется: вставка результата).
     bool pragmaEval(const TermPtr& term, SequenceType& buffer);
-    /// Сырая обработка @__OPTION_TRUE__/@__OPTION_FALSE__ прямо в GetNextToken:
+    /// Сырая обработка @_OPTION_TRUE_/@_OPTION_FALSE_ прямо в GetNextToken:
     /// содержимое после имени флага берётся «сырым» (токены до закрывающей скобки),
     /// без разбивки по запятым и без ParseTerm-пре-парсинга. При срабатывании флага
     /// токены вставляются как есть. Возвращает true, если прагма распознана и обработана.
     bool evalOptionTrueFalseRaw(SequenceType& macroBuf);
 
-    /// Захват встроенного контекст-макроса `@__CHECK_AREA__(<area> [, <behavior>] [, <attr>...])`
+    /// Захват встроенного контекст-макроса `@_CHECK_AREA_(<area> [, <behavior>] [, <attr>...])`
     /// прямо в GetNextToken (ДО expandPredefMacro/прагм): вызов стирается из буфера и заменяется
-    /// ОДНИМ терм-маркером (TermID::MACRO_CONTEXT, текст "@__CHECK_AREA__", аргументы - дочерние
+    /// ОДНИМ терм-маркером (TermID::MACRO_CONTEXT, текст "@_CHECK_AREA_", аргументы - дочерние
     /// NAME-термы: [area, behavior?, attr...]). Терм term_to_ast превращает в узел CheckAreaStmt,
     /// семантика валидирует по текущей области и удаляет (кода не даёт). Разбор/валидация области
     /// и поведения строгие (не-поведение во 2-й позиции - ошибка). Возвращает true, если токен
-    /// был @__CHECK_AREA__ (независимо от успеха разбора: при ошибке вызов удалён + диагностика).
+    /// был @_CHECK_AREA_ (независимо от успеха разбора: при ошибке вызов удалён + диагностика).
     bool evalCheckArea(SequenceType& macroBuf);
 
     /// Захват встроенных системных макросов отладочного вывода (УРОВЕНЬ 1) прямо в GetNextToken
     /// (ДО expandPredefMacro/прагм):
-    ///   - `@__DEBUG__(<masks>)` / `@__DEBUG__()` - включить фильтр/выключить вывод;
-    ///   - `@__DEBUG_SCOPE__(<keywords> [, <spec>])` - дамп состояния скоупа анализатора в точке.
+    ///   - `@_DEBUG_(<masks>)` / `@_DEBUG_()` - включить фильтр/выключить вывод;
+    ///   - `@_DEBUG_SCOPE_(<keywords> [, <spec>])` - дамп состояния скоупа анализатора в точке.
     /// Аргументы захватываются, вызов стирается и заменяется ОДНИМ терм-маркером
     /// (TermID::MACRO_CONTEXT, текст = имя макроса, аргументы - дочерние NAME-термы).
     /// term_to_ast строит узел DebugStmt, семантика применяет эффект и удаляет узел (кода не даёт).
     /// В release-сборке компилятора (TRUST_TRACE_ENABLED == 0) вызов стирается без маркера и даёт
     /// диагностику-предупреждение «debug output is not available in a release build».
-    /// Возвращает true, если токен был @__DEBUG__/@__DEBUG_SCOPE__ (независимо от успеха разбора).
+    /// Возвращает true, если токен был @_DEBUG_/@_DEBUG_SCOPE_ (независимо от успеха разбора).
     bool evalDebug(SequenceType& macroBuf);
 
     /// Сброс кэша гигиенических имён при новом дереве раскрытия макроса (вызывает macro.cpp).
     void clearHygienicNames() { m_hygienic_names.clear(); }
 
-    /// Список ожидаемых токенов, заданный @__PRAGMA_EXPECTED__ (читает GetNextToken).
+    /// Список ожидаемых токенов, заданный @_PRAGMA_EXPECTED_ (читает GetNextToken).
     const std::vector<std::string>& expected() const { return m_expected; }
     /// Очистка списка ожидаемых токенов (после одноразовой проверки в GetNextToken).
     void clearExpected() { m_expected.clear(); }
 
-    /// Закрывающий try-блока из @__PRAGMA_TRY_CLOSE__ (parser::token_type::TRY_ALL_END/
+    /// Закрывающий try-блока из @_PRAGMA_TRY_CLOSE_ (parser::token_type::TRY_ALL_END/
     /// TRY_MINUS_END/TRY_PLUS_END). END = нет ожидания. GetNextToken конвертирует финальную
     /// '}' в этот токен TRY_*_END.
     parser::token_type tryClose() const { return m_tryClose; }
@@ -118,8 +118,8 @@ class PragmaEvaluator {
     void clearTryClose() { m_tryClose = parser::token_type::END; }
 
   private:
-    /// Распознанный встроенный вызов `@__NAME__( ... )` во входном буфере (единая точка разбора
-    /// формы для @__CHECK_AREA__, @__DEBUG__/@__DEBUG_SCOPE__, @__OPTION_TRUE__/@__OPTION_FALSE__).
+    /// Распознанный встроенный вызов `@_NAME_( ... )` во входном буфере (единая точка разбора
+    /// формы для @_CHECK_AREA_, @_DEBUG_/@_DEBUG_SCOPE_, @_OPTION_TRUE_/@_OPTION_FALSE_).
     /// recognized — имя из набора и терм ещё НЕ материализованный маркер; ok — форма name(...) с
     /// корректно закрытой скобкой; close — индекс ')' в буфере; callRange — диапазон всего вызова.
     struct BuiltinCall {

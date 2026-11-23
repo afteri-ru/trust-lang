@@ -27,6 +27,7 @@ struct CppClassSpec {
     std::string_view keyword;            ///< "struct" (record) | "class" (обёртка/builtin)
     std::string templateHeader;          ///< "" либо "template <...>\n"
     std::vector<std::string> namespaces; ///< namespace-сегменты C++-имени (обёртка); record — пусто
+    std::string attributePrefix;         ///< стандартные/GNU-атрибуты типа (после ключевого слова)
     std::string className;               ///< локальное C++-имя класса
     std::vector<CppBase> bases;
     std::string preamble;            ///< после `{\n` (обёртка: `public:` + using/ctor); "" для record
@@ -58,8 +59,10 @@ class DeclEmitter {
     , m_driver(driver) {}
     void generateVarDeclToFile(const VarDecl& var_node, MapperFile output_idx);
     void generateTypeDeclToFile(const Binary& binary_node, MapperFile output_idx);
-    void emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange);
-    void emitVariantStruct(std::string_view variant_trust, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx, MapperRange typeNameRange);
+    void emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
+                        std::string_view attributePrefix = {});
+    void emitVariantStruct(std::string_view variant_trust, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx, MapperRange typeNameRange,
+                           std::string_view attributePrefix = {});
     /// Эмиссия пользовательского Record-типа (Struct/Class): `struct Name [: public Base...] { ... };`.
     /// Struct (Group::kStructs) дополнительно получает static_assert POD.
     void emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFile output_idx, MapperRange typeNameRange);
@@ -90,6 +93,10 @@ class DeclEmitter {
     /// Лямбда-выражение `[captures](params):Ret { body }` как ЗНАЧЕНИЕ: C++ `[c_x](...) -> Ret { ... }`.
     /// НЕ top-level функция - эмитится в позиции выражения (инициализатор/аргумент/немедленный вызов).
     void emitLambdaExpr(const FuncDecl& func_node);
+    /// Определения именованных closure-классов (`trust_lambda_<DeclId>`) для generic-лямбд,
+    /// входящих в `owner` (тело функции / инициализатор). Пост-порядок: вложенные — раньше внешних.
+    /// Генерируемый C++ не использует `auto`: тип замыкания определён анализатором.
+    void emitGenericLambdaFunctors(const AstNodeBase& owner, MapperFile output_idx);
     void visit_ModuleDecl(const ModuleNode& n);
     /// Тело модульного юнита (символы — в их trust-namespace; entry/embed — вне областей).
     void emitModuleBodyIsolated(const ModuleNode& n, MapperFile out);
@@ -111,7 +118,7 @@ class DeclEmitter {
     /// Проход по типам (`kTypes`), forward-декларациям (`kForwardDecls`) либо прочим объявлениям.
     void emitImportScope(const std::vector<AstNodePtr>& body, const std::set<DeclId>& terms, MapperFile out, HeaderPass pass);
     /// Forward-декларация класса для типа, чьё определение печатается в этом заголовке: сигнатуры
-    /// членов могут ссылаться на тип, определённый НИЖЕ (`StrChar::toWide` → `StrWide`).
+    /// членов могут ссылаться на тип, определённый НИЖЕ (`StrChar::toWide` → `StrWChar`).
     void emitClassForwardDecl(const AstNodeBase& node, MapperFile out);
     void visit_VarDecl(const VarDecl& n);
     void visit_FuncDecl(const FuncDecl& n);
@@ -151,8 +158,11 @@ class DeclEmitter {
     [[nodiscard]] std::string structuralRequirementExpression(const TypeReadModel& reg, TypeId pattern, std::string_view paramName);
     void emitFunctionSignature(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
     void emitFunctionBody(const FuncDecl& func_node, const Signature& sig, MapperFile output_idx);
+    /// Делегатор C++-оператора (`operator…`) над именованной реализацией (dunder-имя):
+    /// генерируется только при наличии C++-аналога; тело — вызов реализации (R37).
+    void emitOperatorDelegator(const FuncDecl& func_node, const Signature& implSig, bool isMember, std::string_view memberOwner, MapperFile output_idx);
     /// ЕДИНЫЙ рендер C++-типа параметра (функции и лямбды): аннотация → Void/None/Any/const/pack.
-    /// false — тип невыразим (диагностика уже выдана TypeEmitter).
+    /// false — тип невыразим (диагностика уже выдана TypeNameResolver).
     /// C++-тип параметра: представление ИЗ ЕДИНИЦЫ специализации (если эмитится она и позиция в неё
     /// входит), иначе базовое представление слота, иначе языковой тип.
     bool resolveParamCppType(const FuncDecl& decl, const ArgNode& param, std::size_t position, std::string& cppType) const;

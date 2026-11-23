@@ -7,7 +7,7 @@
 namespace trust {
 
 /// Тело строкового литерала для C++-вывода: escape-последовательности Trust копируются
-/// как есть, сырая `"` экранируется (актуально для StrWide, где ограничитель - `'`).
+/// как есть, сырая `"` экранируется (актуально для StrWChar, где ограничитель - `'`).
 inline std::string escapeCppStringBody(std::string_view text) {
     std::string body;
     body.reserve(text.size());

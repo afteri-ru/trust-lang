@@ -2,7 +2,7 @@
 
 > scope: include/toolchain/build (+ src/toolchain/build)
 > role: persistent-memory
-> last_reviewed: 2026-11-23
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -23,11 +23,19 @@
   логическое имя без провайдера — системная `-l<name>`.
 - **⚠ stdlib материализуется в `<build>/stdlib`** (маркер `.trust-archive-md5`), provider-пакеты —
   в `<build>/packages/<stem>-<md5[0..12]>`; package-relative пути в build.conf относительны сборки.
+- **⚠ Артефакты stdlib-модулей — в подкаталоге `<build>/builtin`, а `#include` — по базовому имени:**
+  поэтому `SRC_MODULES` содержит ОТНОСИТЕЛЬНЫЙ каталога сборки путь (`builtin/x.cppt`, не basename),
+  а `BuildRequest::moduleArtifactSubdir` (ставит `builddriver`) добавляет каталог в `-I`. Абсолютные
+  пути в переносимый build.conf не запекаются.
 - **⚠ Рантайм-заголовки вкомпилированы ELF-секциями в trust-runtime** и извлекаются
   `utils::readSectionFromLibrary` (владелец ELF-разбора — `utils`); пакетные заголовки не
   извлекаются, а обязаны существовать в распакованных пакетах.
 - **⚠ `_main.cppt` — только многофайловый executable:** в `-fsingle-file` main-обёртка уже
   встроена транспилятором, `SRC_MAIN` в build.conf не появляется.
+- **⚠ main-обёртка — ЕДИНЫЙ `buildEntryMainSource` для обоих режимов:** выделяет системные опции
+  `--trust:` (в т.ч. `--trust:tensor-device=cpu|cuda[:N]` → `TRUST_TENSOR_DEVICE`) ДО аргументов программы
+  (entry с параметрами — через `parseArgs`+`applySystemOptions`; entry без параметров — скан argv) и
+  оборачивает вызов entry в `try/catch`: runtime-исключение печатается в stderr, код возврата 1 (без SIGABRT).
 - **⚠ `-ltrust-runtime` резолвится симлинком `libtrust-runtime.*`** во временном каталоге +
   `LIBRARY_PATH`; временный каталог не попадает в build-каталог/архив.
 - **⚠ Окружение запуска = `prepareRunEnvironment()`** (LD_LIBRARY_PATH для toolchain-библиотек):

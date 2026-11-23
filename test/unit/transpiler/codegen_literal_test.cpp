@@ -97,11 +97,11 @@ TEST_F(TranspilerTest, GenerateToFileDictLiteral) {
     // `1`→Bool→int8_t(1); `2`→Int8→int8_t(2); `"3"`→StrChar→std::string("3").
     EXPECT_NE(result.find("int8_t(1)"), std::string::npos) << result;
     EXPECT_NE(result.find("int8_t(2)"), std::string::npos) << result;
-    EXPECT_NE(result.find("std::string(\"3\")"), std::string::npos) << result;
+    EXPECT_NE(result.find("trust::StrChar(\"3\")"), std::string::npos) << result;
 }
 
 /// Test: generateToFile для литерала диапазона `1..10` (RangeExpr, 2 операнда без шага)
-/// → `auto r = trust::Range<int64_t>(1, 10);` + include `stdlib/builtin/range.hpp`.
+/// → `auto r = trust::Range<int32_t>(1, 10);` + include `stdlib/builtin/range.hpp`. (малые целые → int)
 TEST_F(TranspilerTest, GenerateToFileRangeLiteral) {
     MapperFile input_file = m_ctx.source().addSource("range.src", "r := 1..10;", true);
     MapperRange nameRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
@@ -130,7 +130,7 @@ TEST_F(TranspilerTest, GenerateToFileRangeLiteral) {
     // Инклуд рантайм-заголовка диапазона.
     EXPECT_NE(result.find("#include \"stdlib/builtin/range.hpp\""), std::string::npos) << result;
     // Переменная типа Range<Int64> (структурный параметризованный тип) → trust::Range<int64_t>.
-    EXPECT_NE(result.find("trust::Range<int64_t> r = trust::Range<int64_t>(1, 10);"), std::string::npos) << result;
+    EXPECT_NE(result.find("trust::Range<int32_t> r = trust::Range<int32_t>(1, 10);"), std::string::npos) << result;
 }
 
 /// Test: составной литерал (ArrayInit) как значение члена Variant - анализ/регистрация работают,
@@ -223,17 +223,17 @@ TEST_F(TranspilerTest, GenerateToFileRangeConstCall) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    // const-вызов → const_cast<const trust::Range<int64_t>&>(r).size().
-    EXPECT_NE(result.find("const_cast<const trust::Range<int64_t>&>(r).size()"), std::string::npos) << result;
+    // const-вызов → const_cast<const trust::Range<int32_t>&>(r).size().
+    EXPECT_NE(result.find("const_cast<const trust::Range<int32_t>&>(r).size()"), std::string::npos) << result;
 }
 
-/// Test: entry-функция (*__main__) без явного типа возврата → сырое имя, тип `int`,
-/// и `return 0;` в конце тела (согласовано с `extern int <имя>__main__()` в _main.cppt).
+/// Test: entry-функция (*_main_) без явного типа возврата → сырое имя, тип `int`,
+/// и `return 0;` в конце тела (согласовано с `extern int <имя>_main_()` в _main.cppt).
 TEST_F(TranspilerTest, GenerateEntryFunction) {
     MapperFile input_file = m_ctx.source().addSource("entry.src", "@main():={}", true);
     MapperRange fnRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 12));
     MapperRange bodyRange(m_ctx.source().makeLoc(input_file, 11), m_ctx.source().makeLoc(input_file, 12));
-    auto funcTerm = Term::Create(TermID::NAME, "foo__main__", fnRange, parser::token_type::NAME);
+    auto funcTerm = Term::Create(TermID::NAME, "foo_main_", fnRange, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     auto bodyTerm = Term::Create(TermID::INTEGER, "1", bodyRange, parser::token_type::END);
     func->m_definition = Definition::fromBody({std::make_shared<Literal>(ParserToken::Kind::IntLiteral, std::move(bodyTerm))});
@@ -251,7 +251,7 @@ TEST_F(TranspilerTest, GenerateEntryFunction) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_NE(result.find("int foo__main__()"), std::string::npos);
+    EXPECT_NE(result.find("int foo_main_()"), std::string::npos);
     EXPECT_NE(result.find("return 0;"), std::string::npos);
 }
 
@@ -433,7 +433,7 @@ TEST_F(TranspilerTest, GenerateToFileStringVar) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("std::string s = \"hello\";") != std::string::npos);
+    EXPECT_TRUE(result.find("trust::StrChar s = \"hello\";") != std::string::npos);
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);

@@ -4,7 +4,7 @@
 # обычная перегрузка (C++ допускает перегрузку по параметрам).
 :P ::= :Class{
     x: Int32 := _;
-    __eq__(a: P): Bool := { return true; };
-    __eq__(b: P): Bool := { return true; };
+    _eq_(a: P): Bool := { return true; };
+    _eq_(b: P): Bool := { return true; };
 };
 # CHECK: error: operator '==' with the same parameter types is already declared in this type

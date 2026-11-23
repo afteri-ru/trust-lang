@@ -3,6 +3,7 @@
 // будущие формы наборов (Sum/serialization-порядок) расширяют только её.
 
 #include "semantic/decl/decl_analyzer.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/type_declaration.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/name_resolution.hpp"
@@ -36,6 +37,23 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
     const auto& body = dict.m_body;
     const auto isMember = [](const AstNodePtr& el) { return el && el->kind() == ParserToken::Kind::ArgNode; };
 
+    // Атрибуты членов: единая матрица применимости (носитель — static const член генерируемого struct).
+    for (const auto& el : body) {
+        semantic::checkSumMemberAttributes(m_actx, el);
+    }
+
+    // -Wreserved-identifier: имя элемента enum эмитится C++-идентификатором (static const член).
+    for (const auto& el : body) {
+        if (!isMember(el)) {
+            continue;
+        }
+        const auto& member = static_cast<const ArgNode&>(*el);
+        if (utils::isCppReservedIdent(utils::encodeIdent(member.text()))) {
+            m_actx.ctx().report(member.range(), semantic::DiagId::ReservedIdentifier,
+                                "enum member identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", member.text());
+        }
+    }
+
     size_t memberCount = 0;
     for (const auto& el : body) {
         if (isMember(el)) {
@@ -68,12 +86,10 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
             if (!ta) {
                 continue;
             }
-            auto tid = m_actx.types().resolveTypeRef(*ta);
-            if (!tid.has_value()) {
-                m_actx.ctx().diag().report(Severity::Error, ta->range(), "enum '{}': unknown member type", enum_name);
-                continue;
+            const TypeId c = semantic::resolveSumMemberAnnotationType(m_actx, *ta, "enum", enum_name);
+            if (c == INVALID_TYPE_ID) {
+                continue; // аннотация не разрешилась (диагностика выдана)
             }
-            const TypeId c = reg.read().store().desugaredTypeId(*tid);
             if (valueType == INVALID_TYPE_ID) {
                 valueType = c;
             } else if (valueType != c) {
@@ -118,7 +134,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
                 for (const TypeId vt : explicitTypes) {
                     nat.push_back(m_core.typer().naturalRuntimeType(vt));
                 }
-                valueType = m_core.typer().resolveUnionType(nat, ScalarWidthPolicy::kRuntime);
+                valueType = m_core.typer().resolveUnionType(nat, ScalarWidthPolicy::kRuntime, nullptr);
                 if (valueType == INVALID_TYPE_ID) {
                     valueType = reg.read().getType(type_generic::Any);
                     m_actx.ctx().report(decl_range, semantic::DiagId::WidenAny, "enum '{}' members have incompatible value types; value type widened to Any",
@@ -180,17 +196,14 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
         return;
     }
     semantic::checkDeclarationExportVisibility(m_actx, valueType, decl_range, "enum type '" + enum_name + "'");
-    m_actx.types().aliasTypeKeys(enum_id, enum_keys);
-
-    if (!semantic::bindTypeName(m_actx, m_core, enum_name, enum_id, &binary_node, decl_range)) {
+    if (!semantic::finalizeSumTypeName(m_actx, m_core, enum_id, enum_keys, binary_node, decl_range, enum_name)) {
         return;
     }
 
-    // count() -> Int64; fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
-    const TypeId int64Id = reg.read().getType(type::Int64);
+    // Enum-специфичные методы: fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
+    // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.)
     const TypeId strCharId = reg.read().getType(type::StrChar);
     auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
-    reg.methods().addMethod(enum_id, "count", ftype(int64Id, {}));
     reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}));
     reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}));
 }

@@ -1,0 +1,23 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# ISO-атрибуты: применимость проверяется единой матрицей (semantic/decl/attr_applicability).
+@[no_unique_address@] x:Int32 := 0;
+# CHECK: error: attribute '@[no_unique_address]' does not apply to a variable declaration
+
+@[nodiscard@] v:Int32 := 0;
+# CHECK: error: attribute '@[nodiscard]' does not apply to a variable declaration
+
+f():Int32 := { [v > 0] @[likely@] @[unlikely@] --> { } };
+# CHECK: error: attributes '@[likely]' and '@[unlikely]' are mutually exclusive on the same declaration
+
+: @[nodiscard@] Alias ::= :Int32;
+# CHECK: error: attribute '@[nodiscard]' does not apply to a type alias declaration
+
+@[maybe_unused@] g(@[no_unique_address@] a:Int32):Int32 := { a };
+# CHECK: error: attribute '@[no_unique_address]' does not apply to a function parameter
+
+@[nodiscard@] vf():Void := { };
+# CHECK: error: attribute '@[nodiscard]' requires a non-void return type
+
+:Lib ::= :Class{ ~ @[nodiscard@] Lib() := { }; };
+# CHECK: error: attribute '@[nodiscard]' cannot be applied to a destructor

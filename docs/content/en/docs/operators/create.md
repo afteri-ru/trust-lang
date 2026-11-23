@@ -100,6 +100,19 @@ the old value is not *removed*, but a stack of overridden names is created (a ki
 and the old (previous) object can be accessed from the new function by the system name "**$$**".*~~
 -->
 
+#### Walrus (declaration expression) {#walrus}
+
+`(name := expr)` declares `name` right inside an expression: the subexpression's value equals the
+value of `name`, and the declared `name` is visible further in the current block (the declaration is
+hoisted to the start of the block):
+
+```python
+r := (n := len(x)) + n;   # n is declared; r = len(x) + n
+```
+
+In unsupported positions (for example, in an `if`/`while` condition) walrus is not lowered and
+produces an explicit compile error.
+
 #### Value swap operator {#swap}
 The operator "**:=:**" (swap) does not create new variables, but only exchanges their values with each other.
 The variables must have identical/compatible data types, or have the type **`:None`**, i.e. **"`_`"**.

@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "applies only to a named function or method" %t.out
+#
+# func_const/func_pure применимы только к именованной функции/методу.
+@[func_const@]
+x : Int32 := 0;
+
+@main():Int32 := { @return 0; };

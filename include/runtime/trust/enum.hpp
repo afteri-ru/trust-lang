@@ -24,7 +24,10 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <string_view>
+
+#include "outcomes.hpp" // trust::OutcomeMinus: промах поиска члена — перехватываемый исход {- ... -}
 
 namespace trust {
 
@@ -90,26 +93,27 @@ struct Enum {
 
     static constexpr std::size_t count() { return N; } // число членов
 
-    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → default Self.
-    // Не constexpr: Self::kMembers может содержать не-литеральные типы (Rational), инициализируемые
-    // в рантайме; поэтому поиск выполняется во время выполнения.
+    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
+    // (перехватываемый {- ... -}). Не constexpr: Self::kMembers может содержать не-литеральные типы
+    // (Rational), инициализируемые в рантайме; поэтому поиск выполняется во время выполнения.
     static Self fromName(std::string_view name) {
         for (std::size_t i = 0; i < N; ++i) {
             if (Self::kMembers[i].name == name) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        return Self{};
+        throw trust::OutcomeMinus(std::string("trust::Enum: no member named '") + std::string(name) + "'");
     }
 
-    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → default Self.
+    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
+    // (перехватываемый {- ... -}; тихого default нет - множество значений замкнуто на члены).
     static Self fromValue(Value v) {
         for (std::size_t i = 0; i < N; ++i) {
             if (Self::kMembers[i].value == v) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        return Self{};
+        throw trust::OutcomeMinus("trust::Enum: no member with the given value");
     }
 };
 

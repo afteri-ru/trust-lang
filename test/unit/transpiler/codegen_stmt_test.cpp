@@ -704,7 +704,7 @@ TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("std::string s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("trust::StrChar s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
 }
 
 /// Test: атрибут иммутабельности (attr::ReadOnly) не меняет генерируемый код (current behaviour).

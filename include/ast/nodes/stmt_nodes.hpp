@@ -61,7 +61,7 @@ class JumpStmt : public AstNodeAttr {
     /// отслеживания текущего контекста. nullptr для не-return jump'ов и ручных/тестовых узлов.
     const FuncDecl* m_funcDecl = nullptr;
 
-    /// Синтезированная СЕМАНТИКОЙ временная const-переменная `__trust_res_N := <m_value>;`
+    /// Синтезированная СЕМАНТИКОЙ временная const-переменная `trust_res_N := <m_value>;`
     /// (hoist возвращаемого значения для пост-условий: выражение вычисляется один раз, имя
     /// функции связывается со значением). Создаётся только для ИМЕНОВАННОГО return (m_label) из
     /// функции с пост-условиями. Семантика выводит её тип в VarDecl::inferredType
@@ -302,6 +302,9 @@ class WithStmt : public AstNodeAttr {
     std::vector<std::pair<AstNodePtr, AstNodePtr>> m_locks{};
     AstNodePtr m_body{}; ///< Тело блока (ScopeBlock)
     AstNodePtr m_else{}; ///< Ветка else при исключении в инициализаторе (nullptr если нет)
+    /// Ветка finally (`--> { ... }`): очистка после тела и после else, до деструкторов/снятия лока.
+    /// Собственный скоуп: биндинги оператора НЕ видит (ветка выполняется и в пути отказа захвата).
+    AstNodePtr m_finally{};
     /// Синтезированный LOWERING флаг `bool _wN := 0;` (в C++ `catch(...){ if(_wN) throw; else }`).
     /// Создаёт lowering (инвариант «временные - уровень анализатора»), транспилятор эмитит его и
     /// читает имя. nullptr - нет else/не синтезирован.

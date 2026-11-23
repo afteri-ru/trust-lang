@@ -1,7 +1,9 @@
 // Общая база типизаторов выражений: сервисы драйвера и проверки присваивания.
 #include "types/type_read.hpp"
+#include "types/call.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "semantic/typer/typer_base.hpp"
+#include "semantic/typer/tensor_source_check.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/namespace_scope.hpp"
 #include "semantic/core/pass.hpp"
@@ -17,6 +19,7 @@
 #include "types/union_closure.hpp"
 #include "types/names.hpp"
 #include "types/typekind.hpp"
+#include "types/tensor_source.hpp"
 #include <format>
 #include <optional>
 #include <string>
@@ -196,6 +199,23 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
     }
 }
 
+void TyperBase::checkConstViewAssignment(const AstNodeBase* valueNode, QualType sourceState, QualType targetState, std::string_view targetName) {
+    if (valueNode == nullptr || !sourceState.isValid() || !targetState.isValid()) {
+        return;
+    }
+    // Правило — только для ссылок: константную цель (`&^`/`const T*`/`const Shared<T>`) нельзя
+    // присвоить неконстантной ссылке. Обратное (const-цель из неконстантного источника) — разрешено.
+    if (typeRefOf(sourceState.getTypeId()) == RefType::kValue || typeRefOf(targetState.getTypeId()) == RefType::kValue) {
+        return;
+    }
+    if (isConstView(sourceState) && !isConstView(targetState)) {
+        m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
+                                   "cannot make a non-const reference '{}' from a const reference; declare the target as const "
+                                   "(e.g. '&^...' / `@[readonly]`)",
+                                   targetName);
+    }
+}
+
 void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName) {
     (void)targetName;
     if (valueNode == nullptr || sourceType == INVALID_TYPE_ID || targetType == INVALID_TYPE_ID) {
@@ -204,6 +224,34 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     const TypeReadModel& reg = m_actx.registry();
     const TypeId sc = reg.store().desugaredTypeId(sourceType);
     const TypeId dc = reg.store().desugaredTypeId(targetType);
+    // Closure-тип не имеет C++-имени для trust-тега носителя `:Any` — явная семантическая ошибка.
+    if (isAnyType(dc, reg) && reg.store().isClosureType(sc)) {
+        m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "a closure type cannot be converted to ':Any' (no C++ type name)");
+        return;
+    }
+    // Функциональная цель: совместимость сигнатур — единое правило
+    // `functionValueTypesCompatible` (types/call). Не-вызываемое значение в функцию — явная
+    // ошибка анализатора, а не отказ C++-компилятора.
+    if (reg.store().getTypeDataAs<FunctionTypeData>(dc) != nullptr) {
+        if (reg.store().getTypeDataAs<FunctionTypeData>(sc) == nullptr) {
+            if (reg.store().isClosureType(sc)) {
+                if (!functionValueTypesCompatible(reg, sourceType, targetType)) {
+                    m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
+                                               "a closure type cannot be converted to functional type '{}': a generic lambda has a templated call operator",
+                                               reg.printer().typeNameOf(dc));
+                }
+                return;
+            }
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot assign a non-callable value of type '{}' to functional type '{}'",
+                                       reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+            return;
+        }
+        if (!functionValueTypesCompatible(reg, sourceType, targetType)) {
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "functional signature mismatch: cannot assign '{}' to '{}'",
+                                       reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+        }
+        return;
+    }
     // Optional-совместимость: цель Optional<T> принимает значение, совместимое с T
     // (рекурсивно по существующим правилам: value, reference-kind, numeric narrowing).
     const auto* dstOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(dc);
@@ -272,10 +320,10 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
             }
             return;
         }
-        // Обе ссылки: запрещено смешение нативных (сырых) и умных (shared/weak/unique) ссылок
-        // (D8): нельзя положить нативную ссылку в умную и наоборот - разная идеология владения.
-        // Классификатор вида - единый (isNativeRefKind, types/typekind.hpp).
-        if (isNativeRefKind(srt) != isNativeRefKind(drt) && (isNativeRefKind(srt) || isNativeRefKind(drt))) {
+        // Обе ссылки: запрещено смешение невладеющих view (сырые нативные + `dependent`) и умных
+        // (shared/weak/unique/locker) ссылок (D8): разная идеология владения. Классификатор вида -
+        // единый (isViewRefKind/isSmartRefKind, types/typekind.hpp).
+        if (isViewRefKind(srt) != isViewRefKind(drt) && (isViewRefKind(srt) || isViewRefKind(drt))) {
             m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot mix native and smart references: cannot assign '{}' to '{}'", srcName,
                                        dstName);
             return;
@@ -306,6 +354,16 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         }
         return;
     }
+    // Семейство символа/строки — часть идентичности типа: между разными семействами одной группы
+    // нет неявного преобразования (`Char`≠`Char16`, `StrChar`≠`StrChar16`, …). Смешение — ошибка типа;
+    // явная конверсия — методы семейства (`toWide`/`toNarrow`, `c_str`) или формат-строка.
+    const bool sameFamilyGroup = (sg == dg) && isCharStringFamilyGroup(sg);
+    if (sameFamilyGroup && sc != dc) {
+        m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
+                                   "character/string family mismatch: cannot assign '{}' to '{}' (families are distinct types; use an explicit conversion)",
+                                   reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+        return;
+    }
     // Сверхразрядный целочисленный литерал (BigInteger-источник): валиден как BigInteger.
     // В фиксированную целую цель (`x:Int64 := <huge>`) не влезает → ошибка переполнения.
     const TypeId bi = reg.store().desugaredTypeId(reg.getType(type::BigInteger));
@@ -323,13 +381,54 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
             return;
         }
     }
-    // Строки: сужение StrWide (широкая) → StrChar (узкая) - всегда ошибка (значение литерала
-    // не влияет: любой '…' уже широкий; безопасного сужения и строкового cast нет).
-    if (sg == Group::kStrWide && dg == Group::kStrChar) {
-        std::string srcName(reg.printer().typeNameOf(sc));
-        m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                   "value of type '{}' cannot be narrowed to 'StrChar' (wide string into narrow); use double-quoted \"…\" for a narrow string",
-                                   srcName);
+    // Тензор-цель: ОБЪЯВЛЕННЫЕ языковые конверсии (единственный владелец — tensorSourceKindOf).
+    // Источник-тензор — конверсия Tensor→Tensor (проверка dtype/статической формы); из строки —
+    // коды символов, из словаря — структурная конверсия (реализация — фабрики провайдера
+    // Tensor::fromString/fromDict, кодоген эмитит именованный вызов). Прочие источники — ошибка:
+    // тихого проскока проверки для тензорной цели нет.
+    if (reg.store().isTensorType(dc)) {
+        // Тензорный литерал/конструкция (`[...]:Float32`, `:Tensor[2,2](...)`): форма и dtype
+        // материализованы analyzeTensorInit в node.tensorType (exprType слота - сырой Array).
+        const ParserToken::Kind valueKind = valueNode->kind();
+        if ((valueKind == ParserToken::Kind::ArrayInit || valueKind == ParserToken::Kind::DictLiteral) &&
+            static_cast<const DictLiteralNode&>(*valueNode).tensorType.getTypeId() != INVALID_TYPE_ID) {
+            return;
+        }
+        const TensorSourceKind srcKind = tensorSourceKindOf(reg, sc);
+        switch (srcKind) {
+        case TensorSourceKind::Str:
+        case TensorSourceKind::Dict:
+        case TensorSourceKind::Range:
+            // Размер источника-литерала против статической формы цели — ЕДИНОЕ правило
+            // (tensor_source_check), то же, что у конструкции `:Tensor[dims](...)`: несовпадение
+            // (лишние/недостающие элементы) — ошибка компиляции, а не рантайм-reshape.
+            if (const auto shapeError = tensor_source::tensorSourceShapeError(valueNode, reg.store().tensorDimensions(dc))) {
+                m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "{}", *shapeError);
+            }
+            return;
+        case TensorSourceKind::Tensor:
+            break; // dtype/форма источника-тензора проверяются ниже
+        case TensorSourceKind::Other:
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot initialize a tensor from '{}': a tensor, a string or a dict is required",
+                                       reg.printer().typeNameOf(sc));
+            return;
+        }
+        // Tensor→Tensor: элементные типы (если оба конкретны) и статические формы (если обе известны)
+        // обязаны совпадать; иначе конверсия формы/dtype не выражена (нет неявного приведения).
+        const TypeId autoType = reg.getType(type_generic::Auto);
+        const TypeId se = reg.store().tensorElementType(sc);
+        const TypeId de = reg.store().tensorElementType(dc);
+        if (se != INVALID_TYPE_ID && se != autoType && de != INVALID_TYPE_ID && de != autoType &&
+            reg.store().desugaredTypeId(se) != reg.store().desugaredTypeId(de)) {
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot convert '{}' to '{}': tensor element types differ",
+                                       reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
+            return;
+        }
+        const auto& sourceShape = reg.store().tensorDimensions(sc);
+        const auto& targetShape = reg.store().tensorDimensions(dc);
+        if (!sourceShape.empty() && !targetShape.empty() && sourceShape != targetShape) {
+            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "tensor initializer shape does not match the declared shape");
+        }
         return;
     }
     // Проверка только для целых групп одной категории: сужение по ширине.

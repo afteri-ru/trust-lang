@@ -382,9 +382,11 @@ void lowerTryCatch(TryCatchStmt& stmt, LowerCtx& ctx) {
 namespace {
 
 void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
-    // With-else: флаг `bool _wN := 0;` создаёт lowering; транспилятор эмитит
-    //   try { биндинги; _wN = true; тело } catch(...) { if(_wN) throw; else }
-    if (stmt.m_else) {
+    // With-else/finally: флаг `bool _wN := 0;` создаёт lowering; транспилятор эмитит
+    //   try { биндинги; _wN = true; тело } catch(...) { if(_wN) throw; else/finally }
+    // Флаг нужен и без else, если есть finally: он отличает исключение инициализатора
+    // (finally ещё не выполнялся) от исключения тела (RAII-страж уже выполнил finally).
+    if (stmt.m_else || stmt.m_finally) {
         const std::string flagName = "_w" + std::to_string(++ctx.withFailCounter);
         auto flag = std::make_shared<VarDecl>(flagName, nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, std::string("0")));
         if (ctx.types) {
@@ -394,7 +396,7 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
     }
     lowerNode(stmt.m_failFlag, ctx);
 
-    // Захват ссылки (`*ref` / `*^ref`): Locker-темп `__cap_N` (auto) + биндинг `T& name = *__cap_N`.
+    // Захват ссылки (`*ref` / `*^ref`): Locker-темп `trust_cap_N` (auto) + биндинг `T& name = *trust_cap_N`.
     for (auto& [lock, binding] : stmt.m_locks) {
         lowerNode(lock, ctx);
         lowerNode(binding, ctx);
@@ -429,7 +431,7 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
             binding = nullptr;
             continue;
         }
-        // Именованный биндинг: темп (auto, держится) + `T& name = *__cap_N;`.
+        // Именованный биндинг: темп (auto, держится) + `T& name = *trust_cap_N;`.
         auto deref = std::make_shared<Sequence>(ParserToken::Kind::RefLockDeref);
         deref->m_body.push_back(std::make_shared<IdentName>(cap_name));
         vd.m_initializer = std::move(deref);
@@ -441,6 +443,7 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
 
     lowerBodyNode(stmt.m_body, ctx);
     lowerBodyNode(stmt.m_else, ctx);
+    lowerBodyNode(stmt.m_finally, ctx);
 }
 
 void lowerDestructure(DestructureDecl& decl, LowerCtx& ctx) {
@@ -459,7 +462,7 @@ void lowerDestructure(DestructureDecl& decl, LowerCtx& ctx) {
         }
         const bool mutatingRest = !restCpp.empty() && restCpp == srcCpp;
         if (!mutatingRest) {
-            const std::string tmpName = "__trust_dst_" + std::to_string(ctx.destructureCounter++);
+            const std::string tmpName = "trust_dst_" + std::to_string(ctx.destructureCounter++);
             decl.m_sourceTemp = std::make_shared<VarDecl>(tmpName, nullptr, decl.m_source);
             // Тип источника вычислен семантикой ДО lowering: временная сразу типизирована.
             static_cast<VarDecl&>(*decl.m_sourceTemp).inferredType = decl.m_sourceType;

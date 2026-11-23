@@ -27,4 +27,4 @@ marker:Int32 := 1;
 //--- main.src
 \\\mod_header\mod_header(marker);
 
-{% int main__main__() { return 0; } %}
+{% int main_main_() { return 0; } %}

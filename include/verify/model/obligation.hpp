@@ -27,7 +27,7 @@ namespace verify {
     /* выход за границы */                               \
     O(Bounds, "bounds")                                  \
     /* заимствование/владение */                         \
-    O(Borrow, "borrow")                                  \
+    O(Dependent, "dependent")                            \
     /* контракт функции (pre/post/assert/type-assert) */ \
     O(Contract, "contract")                              \
     /* инвариант цикла (вход/сохранение) */              \

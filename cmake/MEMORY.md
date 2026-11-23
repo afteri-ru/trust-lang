@@ -2,13 +2,14 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-11-23
+> last_reviewed: 2026-12-02
 > review_period: 30
 
 ## Architecture
 
 `cmake/` — build-хелперы, НЕ компоненты: `version`, `package` (+`trust_artifact_target`), `generate_*`,
-`component`+`component_manifest`+`internal_dirs`, `dependencies`, `release_checks`/`clean_tree`, `test`,
+`component`+`component_manifest`+`internal_dirs`, `dependencies`, `vendor_deps`+`fetch_archive` (CMake-fetch
+тяжёлых вендоренных зависимостей: libtorch-варианты/stdexec), `release_checks`/`clean_tree`, `test`,
 `run_examples`, PCH (`torch_pch`), политика параллелизма (`parallelism`+`build_jobs`+`trust-build.sh.in`),
 рантайм-цели (`runtime_targets`) и структурные гейты среды сборки
 (`check_public_api`/`check_internal_boundary`/`check_component_deps`/`check_subdir_layout` +
@@ -34,8 +35,34 @@ include-цели), `project_options` (опции/режимы/целевая м�
 - **⚠ Per-test пределы времени/памяти (НЕ бюджет)** (`cmake/test.cmake`): `trust_add_test_suite` оборачивает
   команду в `cmake/test_guard.sh` — `timeout --kill-after` + RLIMIT_AS (`prlimit --as`,
   `TRUST_TEST_MEMORY_LIMIT_MIB`); число параллельных тестов/воркеров от памяти и ядер НЕ выводится.
-- **⚠ `torch_pch` только при `WITH_TORCH=ON`** (`-fno-modules`, `-fPIC`): libtorch несовместим с модулями,
+- **⚠ `torch_pch` строится всегда** (`-fno-modules`, `-fPIC`): libtorch несовместим с модулями,
   clang отвергает смешивание PCH/TU с разным PIC. Проектные TU — из явных `#include`.
+- **⚠ Компилятор torch-агностичен; тензор = loader `libtrust_tensor.so` + сменные backend-плагины:** отдельного
+  флага сборки нет. Набор torch-вариантов И их runtime-фактов владеет ЕДИНАЯ in-code X-macro таблица
+  `include/runtime/backends/tensor_backend_variants.def` (её читают и сборка — `cmake/vendor_deps.cmake` /
+  `TRUST_TORCH_VARIANTS` — и рантайм); версии — отдельные `TRUST_TORCH_VERSION`/`TRUST_STDEXEC_VERSION`. Архивы
+  скачиваются и распаковываются ПРИ КОНФИГУРИРОВАНИИ (`execute_process` → `cmake/fetch_archive.cmake`) в
+  `contrib/libtorch-<suffix>` (git-ignored; распаковка со strip верхнего `libtorch/`). `runtime_targets.cmake`: цель `tensor` (loader)
+  НЕ линкует torch; плагины `tensor_torch_<suffix>` собираются по каждому объявленному варианту и линкуют
+  СВОЙ libtorch. Артефакты: `libtrust_tensor.so.<TRUST_VERSION_MAJOR>` (loader) +
+  `libtrust_tensor_torch_<suffix>.so.<TRUST_TENSOR_BACKEND_ABI_MAJOR>` (variant в базовом имени, версия
+  плагинного ABI в SONAME — ОТДЕЛЬНАЯ от версии компилятора/R48). **Runtime-факты плагина (vendor/family/
+  driver_min/runtime libtorch preload) берутся из ЕДИНОЙ таблицы** (`describe_backend`,
+  `tensor_backend_select.hpp`) — ТИПИЗИРОВАННЫЕ поля (family + `driver_min`), не разбор имени; до dlopen.
+  **GPU-плагин объявляет ТОЛЬКО GPU-device** (`cuda`/`roc`, БЕЗ `cpu`): он
+  хард-линкует GPU-рантайм и на CPU-only машине не грузится; `cpu` — отдельный плагин (fallback). Сборка
+  НЕ эмитит дескрипторов и не выбирает по приоритетам. При УПАКОВКЕ (`make_package`/`make_deb`) loader идёт
+  в `lib`, плагины — в `<prefix>/share/trust/tensor-backends`. Рантайм-поиск libtorch: loader предзагружает
+  runtime-libs (RTLD_GLOBAL) из каталогов `TRUST_TENSOR_PATH` + стандартных путей ДО `dlopen`; dev-путь в
+  релиз НЕ зашивается (build RPATH — относительный `$ORIGIN` к fetched-дереву, install — `$ORIGIN`).
+  `capabilities` artifact'а НЕ объявляются (`resolveLinkPlan`: kind="toolchain" доступен ⟺ найден
+  `libtrust_tensor.so`).
+- **⚠ `dependencies` объявляет `trust_stdexec` (INTERFACE, SYSTEM):** std::execution (P2300) reference
+  implementation NVIDIA/stdexec, вендоренный в `contrib/stdexec` (пин `v0.11.0`, тем же CMake-механизмом
+  `cmake/vendor_deps.cmake`),
+  т.к. целевой тулчейн ещё не даёт `std::execution`. Отсутствие вендоринга — FATAL_ERROR конфигурации.
+  Потребитель — `trust-runtime` (`src/runtime/thread_pool_engine.cpp`, исполнитель `ThreadPool`); в
+  `trust-runtime` линкуется `trust_stdexec` + `Threads::Threads` (`find_package(Threads)` в `dependencies`).
 - **⚠ Корневой `CMakeLists.txt` — только последовательность `include(...)`:** зоны ответственности
   (`compiler_flags`, `project_options`, `build_wrapper`, `components`, `testing`) живут в `cmake/`;
   порядок includes — контракт (version → dependencies → flags → options → helpers → wrapper → components → tests).
@@ -68,16 +95,22 @@ include-цели), `project_options` (опции/режимы/целевая м�
   ищет ПЕРВЫЙ `"\n)"` в файле, поэтому property-блок перед манифестом обязан закрываться в той же
   строке (`PROPERTIES GENERATED TRUE)`), иначе конец манифеста определяется неверно.
 - **⚠ `trust_artifact_target`** — единственная регистрация `package`/`deb`/`vsix` (clean-tree pre-check); тесты
-  артефактов проект не пересобирают.
+  артефактов проект не пересобирают. Цель **`dist`** — агрегат всех дистрибутивных артефактов
+  (`package`+`deb`[+`vsix-trust-lang`]) в `<build>/dist` (определена только при `TRUST_BUILD_PACKAGE=ON`).
+  Инвариант упаковки: loader `libtrust_tensor.so*` и ВСЕ объявленные плагины
+  `libtrust_tensor_torch_<suffix>.so.<abi>` ОБЯЗАНЫ попасть в архив (`lib/`, `share/trust/tensor-backends/`)
+  и в deb (`usr/lib/`, `usr/share/trust/tensor-backends/`); `make_package`/`make_deb` при отсутствии —
+  FATAL (не тихий пропуск), а `check_package`/`check_deb` пиннят ТОЧНЫЙ набор вариантов
+  (`TRUST_PKG_EXPECTED_PLUGINS` из `TRUST_TORCH_VARIANTS`) + `stdlib.trust` (единственный пакет stdlib).
 
 ## Decisions
 
 - Build-хелперы и гейты — в `cmake/`; `include/*` — только компоненты, `src/<component>/` — их TU.
 - `PROJECT_INCLUDE_DIR`/`TRUST_SRC_DIR` — пути проекта; встроенные переменные CMake не переопределяются.
 - Компоненты подключаются автообнаружением (`include/*/CMakeLists.txt`): порядок алфавитный, исключения —
-  `trust` (первым) и пакеты `stdlib/*`.
+  `trustc` (первым) и пакеты `stdlib/*`.
 
 ## Relations
 
-- `include/runtime` (`tensor_cpu`) — потребитель `torch_pch`; `test/guards` — фикстуры гейтов;
+- `include/runtime` (`tensor`) — потребитель `torch_pch`; `test/guards` — фикстуры гейтов;
   корневой `CMakeLists.txt` — единственная точка подключения модулей.

@@ -1,9 +1,9 @@
-#!../_build/trust --run -Wsigil=ignore
+#!../_build/trustc --run -Wsigil=ignore
 #
 # Concept syntax case for working with reference variables
 # The reference type can appear before the variable name (and/or before the type):
 #   `&*` - shared (shared ownership),
-#   `&&` - unique (exclusive ownership; inline, zero-cost),
+#   `&!` - unique (exclusive ownership; inline, zero-cost),
 #   `&?` - weak   (weak reference; created from shared via `& var`).
 #
 # Accessing data via a reference (dereferencing) `*var`
@@ -17,7 +17,7 @@
 @main():Int32 := {
     &* s := 5:Int32;              # shared
     &? w := & s;                  # weak (из shared через address-of `& s`)
-    && u := 10:Int32;             # unique
+    &! u := 10:Int32;             # unique
 
     @print("s={} w={} u={}\n", *s, *w, *u);
 
@@ -36,7 +36,7 @@
     @print("weak c={}\n", *c);
 
     &* p := 100:Int32;            # shared
-    && q := 200:Int32;            # unique
+    &! q := 200:Int32;            # unique
     @print("value-swap before: *p={} *q={}\n", *p, *q);
     *p :=: *q;                    # std::swap data (not reference)
     @print("value-swap after : *p={} *q={}\n", *p, *q);

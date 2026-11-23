@@ -6,4 +6,4 @@
     x : @[reftype("unique", "AccessMutex")@] Int32 := 5;
     return *x;
 };
-# CHECK: error: unknown access policy type 'AccessMutex' for reference kind 'unique'
+# CHECK: error: access policy is only valid for reference kinds 'shared'/'weak', got 'unique'

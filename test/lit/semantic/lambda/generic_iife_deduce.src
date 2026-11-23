@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Generic-лямбда: типовой параметр, не выводимый из параметров (в т.ч. только в возврате),
+# невыразим — C++ выводит типы лямбды только из её параметров.
+@main() := {
+    y := ( <T> [](): T { @return 0; } )();
+}
+# CHECK: error: template parameter 'T' of a generic lambda is not deducible from its parameters

@@ -29,6 +29,7 @@
 #include <algorithm>
 #include <format>
 #include <string>
+#include <optional>
 
 namespace trust {
 // Проверка области применения макроса: маркер встречается в теле макроса на сайте раскрытия.
@@ -155,15 +156,15 @@ void NameResolutionPass::analyzeCheckAreaStmt(AstNodePtr& self) {
         curList = "module(top-level)";
     }
     if (!attrsOk) {
-        m_actx.ctx().diag().report(sev, rng, "@__CHECK_AREA__: current area '{}' lacks required attribute(s)", curList);
+        m_actx.ctx().diag().report(sev, rng, "@_CHECK_AREA_: current area '{}' lacks required attribute(s)", curList);
     } else {
-        m_actx.ctx().diag().report(sev, rng, "@__CHECK_AREA__: macro allowed only inside area '{}', but current area is '{}'", areaKindName(required), curList);
+        m_actx.ctx().diag().report(sev, rng, "@_CHECK_AREA_: macro allowed only inside area '{}', but current area is '{}'", areaKindName(required), curList);
     }
 }
 
-// `@__DEBUG__(<masks>)` / `@__DEBUG__()` - устанавливает (пустой => сбрасывает) фильтр сообщений
+// `@_DEBUG_(<masks>)` / `@_DEBUG_()` - устанавливает (пустой => сбрасывает) фильтр сообщений
 // TRUST_DEBUG и ЭХОМ печатает применённый фильтр (подтверждение, что параметры применились/
-// изменились/выключены). `@__DEBUG_SCOPE__(...)` - печатает ТЕКУЩЕЕ СОСТОЯНИЕ анализатора в точке
+// изменились/выключены). `@_DEBUG_SCOPE_(...)` - печатает ТЕКУЩЕЕ СОСТОЯНИЕ анализатора в точке
 // (независимо от фильтра сообщений). Каждая строка вывода префиксуется локацией самого МАКРОСА
 // в исходном `.src` (`файл:строка: `). Маркер кода не генерирует и УДАЛЯЕТСЯ после обработки.
 void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
@@ -186,14 +187,14 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
         trust::trace::setFilter(st->args.empty() ? std::string_view{} : st->args[0]);
         // ЭХО применения фильтра - безусловно (в т.ч. при выключении), чтобы в выводе было видно,
         // какие параметры фильтрации применились.
-        trust::trace::out() << trust::utils::prefixEachLine(st->args.empty() ? std::string("@__DEBUG__: debug messages DISABLED (empty filter)")
-                                                                             : std::format("@__DEBUG__: debug messages ENABLED, filter='{}'", st->args[0]),
+        trust::trace::out() << trust::utils::prefixEachLine(st->args.empty() ? std::string("@_DEBUG_: debug messages DISABLED (empty filter)")
+                                                                             : std::format("@_DEBUG_: debug messages ENABLED, filter='{}'", st->args[0]),
                                                             loc);
         self = nullptr;
         return;
     }
 
-    // `@__DEBUG_SCOPE__` печатает ТЕКУЩЕЕ СОСТОЯНИЕ анализатора в точке: как только узел достигнут,
+    // `@_DEBUG_SCOPE_` печатает ТЕКУЩЕЕ СОСТОЯНИЕ анализатора в точке: как только узел достигнут,
     // вызывается функция дампа с опциями макроса. Аргументы: позиционные — ФИЛЬТР ИМЁН (маски;
     // пусто — полный дамп), затем именованные опции (валидированы на парсинге макроса).
     std::vector<std::string_view> named;
@@ -211,7 +212,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
     trust::debug::ScopeDumpOpts opts;
     std::string err;
     if (!trust::debug::parseScopeDumpArgs(named, opts, err)) {
-        m_actx.ctx().diag().report(Severity::Error, st->range(), "@__DEBUG_SCOPE__: {} (supported options: {})", err, trust::trace::scopeDumpOptionsUsage());
+        m_actx.ctx().diag().report(Severity::Error, st->range(), "@_DEBUG_SCOPE_: {} (supported options: {})", err, trust::trace::scopeDumpOptionsUsage());
     } else {
         if (!nameMasks.empty()) {
             opts.name_mask = nameMasks;
@@ -315,6 +316,28 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
                 }
                 request.form = TypeCheckPatternForm::kType;
                 request.pattern = ident->resolvedTypeId;
+            } else if (pattern.node->kind() == ParserToken::Kind::MemberAccess) {
+                // Вариант-паттерн `Shape.Member`: член-АЛЬТЕРНАТИВА → сравнение ИНДЕКСА
+                // активной альтернативы значения-варианта (без RTTI).
+                const auto* b = pattern.node->as<Binary>();
+                const auto* leftIdent = (b && b->m_left && b->m_left->kind() == ParserToken::Kind::Ident) ? b->m_left->as<IdentName>() : nullptr;
+                const TypeId vtype = (leftIdent != nullptr && leftIdent->isTypeName()) ? leftIdent->resolvedTypeId : INVALID_TYPE_ID;
+                const auto* vd = (vtype != INVALID_TYPE_ID) ? m_actx.registry().read().store().getTypeDataAs<VariantTypeData>(vtype) : nullptr;
+                const std::string mname = (b && b->m_right) ? std::string(requiredText(*b->m_right)) : std::string();
+                const std::optional<int64_t> idx = vd ? vd->alternativeIndexOf(mname) : std::nullopt;
+                if (idx) {
+                    // Образец обязан принадлежать типу scrutinee (иначе сравнение индексов ложно).
+                    const TypeId cand = m_actx.registry().read().store().desugaredTypeId(scrutinee);
+                    if (cand != m_actx.registry().read().store().desugaredTypeId(vtype)) {
+                        m_actx.ctx().diag().report(Severity::Error, pattern.node->range(),
+                                                   "type-matching operator '{}': alternative pattern belongs to a different variant type", spelling);
+                        continue;
+                    }
+                    pattern.check = TypeCheckPlan::runtimeNominalVariantMemberIndex(*idx);
+                    continue;
+                }
+                m_actx.ctx().diag().report(Severity::Error, pattern.node->range(), "type-matching operator '{}' requires a type pattern", spelling);
+                continue;
             } else {
                 m_actx.ctx().diag().report(Severity::Error, pattern.node->range(), "type-matching operator '{}' requires a type pattern", spelling);
                 continue;
@@ -350,7 +373,10 @@ void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
             auto scrutinee = std::make_shared<IdentName>(std::string(requiredText(*match.m_value)));
             m_actx.facts().setExprState(scrutinee.get(), QualType::fromTypeId(scrutineeType));
             Binary comparison(ParserToken::Kind::CompareOp, std::move(scrutinee), p);
-            comparison.m_op = BinaryOp::Eq;
+            // `===` (ValueExact) проверяется СТРОГОЙ типизацией (`EqExact`, один канонический тип);
+            // `==` (Value/ValueDefault) — обычным сравнением. Оба идут ЕДИНЫМ путём `typeExpr`, без
+            // второй реализации правил сравнения.
+            comparison.m_op = (match.m_op == MatchOp::ValueExact) ? BinaryOp::EqExact : BinaryOp::Eq;
             comparison.setRange(p->range());
             m_typer.typeExpr(&comparison);
         }

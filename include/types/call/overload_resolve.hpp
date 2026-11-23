@@ -19,6 +19,7 @@
 #include "types/group.hpp"
 #include "types/type_system.hpp"
 #include "types/call/template_unify.hpp"
+#include "types/call/function_type_match.hpp"
 #include "types/type_id.hpp"
 #include "types/type_data.hpp"
 #include "utils/error.hpp"
@@ -77,6 +78,20 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     if (from == INVALID_TYPE_ID || to == INVALID_TYPE_ID || isAutoType(from, reg) || isAutoType(to, reg)) {
         return conversion_rank::rank(conversion_rank::Tier::kAnyLike);
     }
+    // Нативный ссылочный параметр (`@[reftype("ref")@]`/dependent, C++ `T&`): аргумент связывается
+    // с lvalue-ссылкой на pointee (C++-binding lvalue→T&). Ранг — по pointee; прочие виды ссылок
+    // (`ptr`/`rref`/`shared`/…) сохраняют собственную классификацию. Позволяет свободному
+    // мутирующему оператору (`+=`) получать изменяемую ссылку-получателя (R1: единая точка
+    // ранжирования).
+    {
+        const RefType refKind = typeRefOf(reg.store().desugaredTypeId(to));
+        if (refKind == RefType::kRef || refKind == RefType::kDependent) {
+            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(to));
+            if (pointee != INVALID_TYPE_ID) {
+                return overloadConversionRank(reg, from, pointee);
+            }
+        }
+    }
     const TypeId fc = reg.store().identityOf(from, TypeIdentityScope::kCanonical);
     const TypeId tc = reg.store().identityOf(to, TypeIdentityScope::kCanonical);
     // Exact match — НОМИНАЛЬНАЯ Trust-идентичность (пользовательский алиас отличен от базы;
@@ -87,7 +102,22 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     if (identity.sameSemanticType(from, to)) {
         return conversion_rank::rank(conversion_rank::Tier::kExact);
     }
+    // Функциональное значение-цель (`std::function<...>`) принимает адрес функции с совместимой
+    // сигнатурой (C++-конверсия указателя/ссылки на функцию). Обратная конверсия НЕ разрешена:
+    // функциональное значение (возможно, с захватами) не становится указателем на функцию.
+    const TypeId toCanonical = reg.store().desugaredTypeId(to);
+    if (typeRefOf(toCanonical) == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(toCanonical) != nullptr) {
+        if (const std::optional<TypeId> fromSignature = callableSignatureOf(reg, from);
+            fromSignature.has_value() && functionValueTypesCompatible(reg, *fromSignature, to)) {
+            return conversion_rank::rank(conversion_rank::Tier::kExact);
+        }
+    }
     if (isAnyType(to, reg)) {
+        // Closure-значение нельзя положить в `:Any`: у анонимного closure-типа нет C++-имени для
+        // trust-тега носителя (явная ошибка, не тихая подмена).
+        if (reg.store().isClosureType(reg.store().desugaredTypeId(from))) {
+            return conversion_rank::kNotViable;
+        }
         return conversion_rank::rank(conversion_rank::Tier::kAnyLike); // параметр `:Any` принимает любой тип
     }
     // `:Any` — конкретный тип (`std::any`) БЕЗ неявной конверсии в другие типы: передача
@@ -230,23 +260,46 @@ struct OverloadResolution {
 };
 
 /// Один кандидат вызова. Форма вызова (свободная функция/метод/оператор) влияет только на
-/// СПОСОБ заполнения `argTypes` (позиционно или после named/default binding) и на флаг
+/// СПОСОБ заполнения `arguments` (позиционно или после named/default binding) и на флаг
 /// `templateAware`; сам выбор — один алгоритм для всех форм.
+/// Один аргумент кандидата: тип значения + целевой тип параметра в его СЛОТЕ.
+/// `ranked=false` — подставленный default (в C++ conversion ranking не участвует, но остаётся
+/// в каноническом списке для эмиссии полного вызова).
+struct OverloadArgument {
+    TypeId type{INVALID_TYPE_ID};
+    TypeId target{INVALID_TYPE_ID};
+    bool ranked = true;
+};
+
 struct OverloadCandidate {
     TypeId declaredSig = INVALID_TYPE_ID;
-    /// Типы аргументов В ПОРЯДКЕ ПАРАМЕТРОВ (после binding, если он применялся).
-    std::vector<TypeId> argTypes;
+    /// Аргументы в каноническом порядке параметров (после binding, если он применялся).
+    std::vector<OverloadArgument> arguments;
     /// Минимум явно переданных позиций (для defaults; 0 = полная арность).
     std::size_t requiredCount = 0;
     /// Унифицировать типовые параметры и инстанцировать эффективную сигнатуру.
     bool templateAware = false;
     /// Разрешить хвостовые default-параметры (bound-путь).
     bool allowDefaults = false;
-    /// Тип, объявивший member-оператор: `argTypes[0]` - получатель, неявный object-параметр
-    /// имеет тип `objectOwner` (объявленные параметры выровнены с `argTypes[1..]`).
+    /// Тип, объявивший member-оператор: `arguments[0]` - получатель, неявный object-параметр
+    /// имеет тип `objectOwner` (объявленные параметры выровнены с `arguments[1..]`).
     /// INVALID - кандидат без неявного объекта (free-форма). Позволяет ранжировать member и
     /// free формы в ОДНОМ наборе (C++ [over.match.oper]).
     TypeId objectOwner = INVALID_TYPE_ID;
+
+    OverloadCandidate() = default;
+    /// Позиционный кандидат: все аргументы переданы явно (ranked=true), цели — из сигнатуры.
+    OverloadCandidate(TypeId sig, std::vector<TypeId> types, std::size_t required, bool templateAware_, bool allowDefaults_, TypeId owner = INVALID_TYPE_ID)
+    : declaredSig(sig)
+    , requiredCount(required)
+    , templateAware(templateAware_)
+    , allowDefaults(allowDefaults_)
+    , objectOwner(owner) {
+        arguments.reserve(types.size());
+        for (const TypeId type : types) {
+            arguments.push_back(OverloadArgument{type, INVALID_TYPE_ID, true});
+        }
+    }
 };
 
 /// Кандидат с уже вычисленными рангами аргументов (общая часть всех путей).
@@ -271,9 +324,8 @@ inline OverloadResolution chooseBestOverload(std::vector<OverloadRankedCandidate
     if (cands.empty()) {
         return res;
     }
-    // Инвариант: все кандидаты одного вызова подготовлены по ОДНОМУ набору фактических
-    // аргументов (binding даёт одинаковую длину). Разные длины нельзя «тихо» считать
-    // несравнимыми (это маскировало бы баг будущих форм: materialization defaults и т.п.).
+    // Инвариант: все кандидаты одного вызова имеют одинаковое число РАНЖИРУЕМЫХ компонент
+    // (явно переданные аргументы; подставленные defaults не ранжируются).
     const std::size_t rankCount = cands.front().ranks.size();
     for (const auto& c : cands) {
         EXPECT(c.ranks.size() == rankCount && "chooseBestOverload: all candidates must have the same number of rank components");
@@ -354,7 +406,7 @@ inline OverloadResolution chooseBestOverload(std::vector<OverloadRankedCandidate
 }
 
 /// ЕДИНЫЙ путь РАНЖИРОВАНИЯ/ВЫБОРА кандидата для всех форм вызова (free/method/operator/[]/()).
-/// Кандидаты отличаются только заполнением `argTypes` (позиционно/после binding), флагом
+/// Кандидаты отличаются только заполнением `arguments` (позиционно/после binding), флагом
 /// `templateAware` и неявным object-параметром member-формы (`objectOwner`); алгоритм один.
 /// ⚠ READ-ONLY: унификация и ранги БЕЗ подстановки и БЕЗ интернирования (StructuralInterner сюда
 /// не передаётся — DoD). Шаблонная позиция после успешной унификации ранжируется `kExact`;
@@ -385,14 +437,24 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
         const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(sig);
         EXPECT(fd != nullptr && "selectCallCandidate: candidate signature must be a function type");
         const bool variadic = (fd->variadicType != INVALID_TYPE_ID);
-        const std::size_t nargs = cand.argTypes.size();
+        const std::size_t nargs = std::count_if(cand.arguments.begin(), cand.arguments.end(), [](const OverloadArgument& a) { return a.ranked; });
         TemplateDeduction ded;
         bool generic = false;
         std::vector<int> ranks;
 
         if (cand.templateAware) {
-            EXPECT(cand.objectOwner == INVALID_TYPE_ID && "resolveCall: template-aware member candidates are not supported");
-            if (!unifyTemplateSignature(reg, sig, cand.argTypes, ded)) {
+            // Member-форма с собственными типовыми параметрами (generic-оператор): неявный объект —
+            // `arguments[0]`, объявленные параметры выровнены с `arguments[1..]` (C++ [over.match.oper]).
+            const std::size_t objectOffset = (cand.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
+            std::vector<TypeId> declaredArgTypes;
+            declaredArgTypes.reserve(cand.arguments.size());
+            for (std::size_t i = objectOffset; i < cand.arguments.size(); ++i) {
+                if (cand.arguments[i].ranked) {
+                    declaredArgTypes.push_back(cand.arguments[i].type);
+                }
+            }
+            const std::span<const TypeId> declaredArgs(declaredArgTypes);
+            if (!unifyTemplateSignature(reg, sig, declaredArgs, ded)) {
                 if (ded.status == TemplateDeduction::Status::Conflict) {
                     sawConflict = true;
                 } else if (ded.status == TemplateDeduction::Status::Unbound) {
@@ -412,38 +474,49 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
             std::vector<TypeId> typeParams;
             collectTemplateParams(reg, sig, typeParams);
             generic = !typeParams.empty();
-            ranks.assign(nargs, 0);
             bool ok = true;
+            // Неявный объект ранжируется как обычный параметр (точная форма — exact).
+            for (std::size_t i = 0; i < objectOffset && ok; ++i) {
+                const int k = overloadConversionRank(reg, cand.arguments[i].type, cand.objectOwner);
+                if (k < 0) {
+                    ok = false;
+                    break;
+                }
+                ranks.push_back(k);
+            }
             // Read-only: реестр здесь не мутируется, но поля держим в локальных копиях как
             // защиту от будущего интернирования (дескрипторы живут в deque - адреса стабильны).
             const std::vector<TypeId> paramTypes = fd->paramTypes;
             const TypeId variadicType = fd->variadicType;
             const bool hasPack = fd->paramPackType != INVALID_TYPE_ID;
             const std::size_t fixed = paramTypes.size();
-            for (std::size_t i = 0; i < nargs && ok; ++i) {
-                if (i < fixed) {
+            for (std::size_t i = objectOffset; i < cand.arguments.size() && ok; ++i) {
+                if (!cand.arguments[i].ranked) {
+                    continue;
+                }
+                const std::size_t pos = i - objectOffset;
+                if (pos < fixed) {
                     // ⚠ Read-only: БЕЗ подстановки/интернирования на этапе выбора. Шаблонная
                     // позиция после успешной унификации — exact (подставленный тип канонически
                     // равен аргументу); конкретная позиция ранжируется напрямую.
                     std::vector<TypeId> pparams;
-                    collectTemplateParams(reg, paramTypes[i], pparams);
-                    const int k =
-                        pparams.empty() ? overloadConversionRank(reg, cand.argTypes[i], paramTypes[i]) : conversion_rank::rank(conversion_rank::Tier::kExact);
+                    collectTemplateParams(reg, paramTypes[pos], pparams);
+                    const int k = pparams.empty() ? overloadConversionRank(reg, cand.arguments[i].type, paramTypes[pos])
+                                                  : conversion_rank::rank(conversion_rank::Tier::kExact);
                     if (k < 0) {
                         ok = false;
                         break;
                     }
-                    ranks[i] = k;
+                    ranks.push_back(k);
                 } else if (hasPack) {
-                    ranks[i] = 0; // pack-позиция: унификация уже гарантировала совместимость
-                    continue;
+                    ranks.push_back(0); // pack-позиция: унификация уже гарантировала совместимость
                 } else if (variadic) {
-                    const int k = overloadConversionRank(reg, cand.argTypes[i], variadicType);
+                    const int k = overloadConversionRank(reg, cand.arguments[i].type, variadicType);
                     if (k < 0) {
                         ok = false;
                         break;
                     }
-                    ranks[i] = k;
+                    ranks.push_back(k);
                 } else {
                     ok = false;
                     break;
@@ -459,8 +532,8 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 sawPackWithoutTemplate = true;
                 continue;
             }
-            // Member-форма: `argTypes[0]` - неявный object-параметр объявившего типа,
-            // объявленные параметры выровнены с `argTypes[1..]` (C++ [over.match.oper]).
+            // Member-форма: `arguments[0]` - неявный object-параметр объявившего типа,
+            // объявленные параметры выровнены с `arguments[1..]` (C++ [over.match.oper]).
             const std::size_t implicitObject = (cand.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
             const std::size_t declaredParams = fd->paramTypes.size() + implicitObject;
             bool arityOk = true;
@@ -475,17 +548,23 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 sawNonPackMismatch = true;
                 continue;
             }
-            ranks.assign(nargs, 0);
             bool ok = true;
-            for (std::size_t i = 0; i < nargs && ok; ++i) {
-                const TypeId pt = (i < implicitObject) ? cand.objectOwner
-                                                       : ((i - implicitObject < fd->paramTypes.size()) ? fd->paramTypes[i - implicitObject] : fd->variadicType);
-                const int k = overloadConversionRank(reg, cand.argTypes[i], pt);
+            for (std::size_t i = 0; i < cand.arguments.size() && ok; ++i) {
+                const OverloadArgument& argument = cand.arguments[i];
+                if (!argument.ranked) {
+                    continue;
+                }
+                TypeId pt = argument.target;
+                if (pt == INVALID_TYPE_ID) {
+                    pt = (i < implicitObject) ? cand.objectOwner
+                                              : ((i - implicitObject < fd->paramTypes.size()) ? fd->paramTypes[i - implicitObject] : fd->variadicType);
+                }
+                const int k = overloadConversionRank(reg, argument.type, pt);
                 if (k < 0) {
                     ok = false;
                     break;
                 }
-                ranks[i] = k;
+                ranks.push_back(k);
             }
             if (!ok) {
                 sawNonPackMismatch = true;
@@ -558,7 +637,18 @@ inline OverloadResolution resolveCall(TypeWriteContext ctx, std::span<const Over
     EXPECT(res.chosenIndex < candidates.size() && "resolveCall: chosen index must be in-bounds");
     const OverloadCandidate& chosen = candidates[res.chosenIndex];
     if (chosen.templateAware) {
-        res.effectiveSig = instantiateCallSignature(ctx, res.chosen, res.bindings, chosen.argTypes);
+        // Member-форма: неявный объект (slot 0) в инстанцирование сигнатуры не входит —
+        // pack-развёртывание считается от объявленных параметров.
+        const std::size_t objectOffset = (chosen.objectOwner != INVALID_TYPE_ID) ? 1 : 0;
+        std::vector<TypeId> declaredArgTypes;
+        declaredArgTypes.reserve(chosen.arguments.size());
+        for (std::size_t i = objectOffset; i < chosen.arguments.size(); ++i) {
+            if (chosen.arguments[i].ranked) {
+                declaredArgTypes.push_back(chosen.arguments[i].type);
+            }
+        }
+        const std::span<const TypeId> declaredArgs(declaredArgTypes);
+        res.effectiveSig = instantiateCallSignature(ctx, res.chosen, res.bindings, declaredArgs);
         if (res.effectiveSig != INVALID_TYPE_ID) {
             std::vector<TypeId> remaining;
             collectTemplateParams(ctx.read, res.effectiveSig, remaining);

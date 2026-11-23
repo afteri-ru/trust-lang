@@ -130,6 +130,9 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                 text += "K=" + std::to_string(static_cast<unsigned>(d.paramPackPosition)) + "," +
                         (d.paramPackType != INVALID_TYPE_ID ? typeCode(d.paramPackType, binders, depth + 1, scope) : std::string("-")) + ";";
                 return text;
+            } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
+                // Номинальный тип замыкания: идентичность лямбды + сигнатура call-оператора.
+                return "L" + std::to_string(d.nominal) + "(" + typeCode(d.signature, binders, depth + 1, scope) + ")";
 
             } else if constexpr (std::is_same_v<D, NativeTemplateTypeData>) {
                 // Native template identity — LANGUAGE key: abstract template (nominal trust name) +

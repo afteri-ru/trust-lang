@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Набор типов в возврате лямбды требует generic-представления — явная диагностика.
+f := []() : (:Int8 + :StrChar) { @return 0; };
+@main() := { }
+# CHECK: error: a type set in a lambda return type is not supported

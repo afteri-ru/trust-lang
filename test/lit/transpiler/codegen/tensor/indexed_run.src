@@ -1,0 +1,24 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Расширенный тензорный индекс: `...` (остальные оси) и `:`None` (`_`, новая ось) через единый `[]`.
+# Результат — под-тензор по оставшимся осям (элементный доступ `t[i,j]` не затронут).
+
+\std();
+
+a :Int32[2,2] := [1,2,3,4,];
+
+col0 := a[..., 0];
+@print("{}\n", col0);
+# CHECK: tensor(shape=[2], data=[1, 3])
+
+r0 := a[0, ...];
+@print("{}\n", r0);
+# CHECK: tensor(shape=[2], data=[1, 2])
+
+row1 := a[_, 1];
+@print("{}\n", row1);
+# CHECK: tensor(shape=[1, 2], data=[3, 4])
+
+all := a[...];
+@print("{}\n", all);
+# CHECK: tensor(shape=[2, 2], data=[1, 2, 3, 4])

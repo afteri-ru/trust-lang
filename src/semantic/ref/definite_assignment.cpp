@@ -36,7 +36,11 @@ using flow::PlaceTable;
 struct Places {
     PlaceTable<const AstNodeBase*> table;                    ///< PlaceId -> узел объявления
     std::unordered_set<PlaceId, PlaceIdHash> preInitialized; ///< параметры/catch-bindings/захваты
-    std::vector<const VarDecl*> untyped;                     ///< кандидаты `x := _` (проверка cannot infer)
+    /// Места типа `Optional<T>`: пустой optional — ЛЕГАЛЬНОЕ значение (`std::nullopt`), а не
+    /// «неинициализированная память». Их значение всегда определено (проверка read-before-init
+    /// не применяется; `x? := _`/`x = _` дают пустой optional, а не неинициализированную ячейку).
+    std::unordered_set<PlaceId, PlaceIdHash> optionalPlaces;
+    std::vector<const VarDecl*> untyped; ///< кандидаты `x := _` (проверка cannot infer)
 };
 
 void addPlace(Places& places, const AstNodeBase* node, bool preInitialized = false) {
@@ -53,7 +57,7 @@ bool isUntypedUnderscore(const VarDecl& var) {
     return var.initKind() == VarInitKind::DeferredInit;
 }
 
-void collectPlacesInNode(AstNodeBase& node, Places& places) {
+void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs) {
     // Тела вложенных функций/лямбд - отдельные CFG.
     if (node.is<FuncDecl>() || node.is<RecordDecl>() || node.is<ClassDecl>()) {
         return;
@@ -61,6 +65,12 @@ void collectPlacesInNode(AstNodeBase& node, Places& places) {
     if (node.is<VarDecl>()) {
         const auto& var = *node.as<VarDecl>();
         addPlace(places, &node);
+        // Optional<T>-место: пустой optional — легальное значение, read-before-init не применяется.
+        if (var.has_attr(attrs, attr::Optional)) {
+            if (const auto id = places.table.find(&node); id) {
+                places.optionalPlaces.insert(*id);
+            }
+        }
         if (isUntypedUnderscore(var)) {
             places.untyped.push_back(&var);
         }
@@ -101,7 +111,7 @@ void collectPlacesInNode(AstNodeBase& node, Places& places) {
     node.collectChildren(children);
     for (AstNodePtr* child : children) {
         if (child && *child) {
-            collectPlacesInNode(**child, places);
+            collectPlacesInNode(**child, places, attrs);
         }
     }
 }
@@ -127,7 +137,7 @@ void collectExternalRefs(AstNodeBase& node, Places& places) {
     }
 }
 
-Places collectPlaces(const FuncDecl& func) {
+Places collectPlaces(const FuncDecl& func, const AttrPool& attrs) {
     Places places;
     if (func.m_params) {
         for (const AstNodePtr& param : *func.m_params) {
@@ -147,7 +157,7 @@ Places collectPlaces(const FuncDecl& func) {
     if (func.hasBody()) {
         for (const AstNodePtr& stmt : *func.body()) {
             if (stmt) {
-                collectPlacesInNode(*stmt, places);
+                collectPlacesInNode(*stmt, places, attrs);
             }
         }
         if (func.isLambda()) {
@@ -251,7 +261,10 @@ class DaAnalysis {
     void setAssigned(State& state, const AstNodeBase* decl, bool value) const {
         const auto id = m_places.table.find(decl);
         if (id) {
-            state.facts[id->value].assigned = value ? 1 : 0;
+            // Optional<T>-место: значение всегда определено (пустой optional — легальное значение);
+            // `x? := _`/`x = _` дают пустой optional, а не неинициализированную ячейку.
+            const bool effective = value || m_places.optionalPlaces.find(*id) != m_places.optionalPlaces.end();
+            state.facts[id->value].assigned = effective ? 1 : 0;
         }
     }
 
@@ -378,7 +391,7 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
     if (!func.hasBody()) {
         return;
     }
-    Places places = collectPlaces(func);
+    Places places = collectPlaces(func, ctx.attrs());
     if (places.table.size() == 0) {
         return;
     }

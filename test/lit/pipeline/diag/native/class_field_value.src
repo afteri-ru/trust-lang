@@ -3,7 +3,7 @@
 # Поле нативного класса не имеет trust-места хранения: значение не эмитится и недопустимо.
 @include("string")
 MyStr ::= %std::string {
-    data: CString := "x";
+    data: @[reftype(ptr)@] Char^ := "x";
 };
 @main():Int32 := { @return 0; };
 # CHECK: error: native class field 'data' must be a forward declaration

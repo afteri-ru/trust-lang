@@ -4,7 +4,7 @@
 // `-f<name>=<value>`/`--<name>=<value>`). Драйвер передаёт boolean-значение как
 // ""/"on" (включено) или "off" (выключено); иное значение - ошибка (no silent fallback).
 // Используется в applyOption (driver/cli.cpp) и в валидаторах реестра флагов
-// (transpiler/semantic) для пути @__OPTION__.
+// (transpiler/semantic) для пути @_OPTION_.
 #include <charconv>
 #include <cstddef>
 #include <optional>

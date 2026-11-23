@@ -1,5 +1,5 @@
 // ЕДИНАЯ формула имени модуля в C++-идентификаторах. Один encoder обслуживает:
-//   * предопределённый макрос `@__MODULE_NAME__`;
+//   * предопределённый макрос `@_MODULE_NAME_`;
 //   * имя entry-функции (`moduleEntryIdent`);
 //   * модульную изоляцию C++-имён (префикс/namespace, этап B);
 //   * проверку уникальности загруженных модулей.
@@ -72,10 +72,16 @@ class ModuleNameLookup {
     return out;
 }
 
-/// Имя entry-функции модуля в C++: `<кодированное имя модуля>__main__`.
+/// Суффикс entry-функции модуля (`_main_`): маркер точки входа в C++-имени `<enc>_main_`.
+/// ЕДИНСТВЕННЫЙ владелец маркера (R1): и построение имени, и распознавание входа — здесь.
+[[nodiscard]] inline constexpr std::string_view moduleEntrySuffix() noexcept {
+    return "_main_";
+}
+
+/// Имя entry-функции модуля в C++: `<кодированное имя модуля>_main_`.
 /// ЕДИНСТВЕННАЯ формула: её строит DSL-макрос `main`, её же проверяет обёртка `_main.cppt`.
 [[nodiscard]] inline std::string moduleEntryIdent(std::string_view logicalPath) {
-    return encodeModuleNameForIdent(logicalPath) + "__main__";
+    return encodeModuleNameForIdent(logicalPath) + std::string(moduleEntrySuffix());
 }
 
 /// Модуль ИМПОРТИРУЕМ (есть заголовок `\path…`): только такие юниты изолируются в C++.
@@ -100,6 +106,11 @@ class ModuleNameLookup {
 [[nodiscard]] inline std::string moduleHeaderFileName(std::string_view encodedModule) {
     return std::string(encodedModule) + ".hppt";
 }
+
+/// Подкаталог каталога сборки для артефактов stdlib-модулей (builtin): убирает builtin-файлы
+/// из корня программы. `#include` эмитится по БАЗОВОМУ имени, а доступность обеспечивает
+/// include-путь `-I<subdir>` (добавляет build.conf).
+inline constexpr std::string_view kBuiltinModuleArtifactSubdir = "builtin";
 
 /// Проверяет логическое имя модуля: 1–3 ведущих '\' (корни), затем компоненты через '\'.
 /// Символы — строчные латинские, цифры и '_'; '_' не может начинать/завершать имя или

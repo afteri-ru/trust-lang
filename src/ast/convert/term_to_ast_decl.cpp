@@ -25,6 +25,32 @@
 
 namespace trust {
 
+namespace detail {
+
+std::vector<AstNodePtr> convertTemplateBinders(const TermPtr& term, ConvertServices& ctx) {
+    std::vector<AstNodePtr> params;
+    if (!term || !term->m_template.has_value()) {
+        return params;
+    }
+    params.reserve(term->m_template->size());
+    for (const auto& [pname, pterm] : *term->m_template) {
+        (void)pname;
+        if (!pterm) {
+            continue;
+        }
+        auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, &ctx.attrs());
+        // Ограничение типового параметра `<T:Bound>` (грамматика кладёт аннотацию в m_type
+        // терма): материализуем как тип биндера - семантика включит его в identity параметра.
+        if (pterm->m_type) {
+            binder->m_type = convertChild(ctx, pterm->m_type);
+        }
+        params.push_back(std::move(binder));
+    }
+    return params;
+}
+
+} // namespace detail
+
 AstNodePtr TermToAstConverter::visit_MODULE(const trust::TermPtr& term, ConvertServices& ctx) {
     // MODULE-терм — только сайт импорта `\path(...)` (`m_right` на MODULE-терме не производится:
     // модуль не является префиксом разрешения имён).
@@ -177,23 +203,8 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
         //   2) `<T> name(...) := %native...;`        - шаблонный native-import (ФУНКЦИЯ-алиас);
         //   3) `<T> name(...) := { ... };` / `...;`  - пользовательская generic-функция.
         if (term->m_template.has_value()) {
-            // Типовые параметры сохраняем - семантика выдаст явную ошибку для шаблонного оператора.
-            std::vector<AstNodePtr> params;
-            params.reserve(term->m_template->size());
-            for (const auto& [pname, pterm] : *term->m_template) {
-                (void)pname;
-                if (!pterm) {
-                    continue;
-                }
-                auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, &ctx.attrs());
-                // Ограничение типового параметра `<T:Bound>` (грамматика кладёт аннотацию в m_type
-                // терма): материализуем как тип биндера - семантика включит его в identity параметра.
-                if (pterm->m_type) {
-                    binder->m_type = convertChild(ctx, pterm->m_type);
-                }
-                params.push_back(std::move(binder));
-            }
-            fd->m_templateParams = std::move(params);
+            // Типовые параметры `<...>`: единый разбор (общий с generic-лямбдой).
+            fd->m_templateParams = detail::convertTemplateBinders(term, ctx);
 
             // Нативная привязка шаблонного объявления задаётся ТОЛЬКО справа: ctor уже
             // выставил временный носитель C++-имени (`Decl::m_pendingNativeCppName`) для `:= %cpp ...;`.
@@ -209,7 +220,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
         }
         return fd;
     }
-    // Префиксный сигл ссылочного типа `&& x : Int32 := 5` / `&& x := 5` / `&* u := 10` / `&? w := & x`:
+    // Префиксный сигл ссылочного типа `&! x : Int32 := 5` / `&! x := 5` / `&* u := 10` / `&? w := & x`:
     // assign_item = `ptr lval` (`&`/`&?` → OPERATOR_PTR) или `take rval_name` (`*` → TAKE), где левый
     // терм `:=` - ref-оператор, обёртывающий lval-имя (`x : Int32` в m_right; тип - в m_right->m_type,
     // может отсутствовать - авто-вывод pointee из инициализатора). Разворачиваем: имя берём из m_right
@@ -219,10 +230,11 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
     // В visit_ASSIGN (`*x = 7`) - это разыменование-мутация, НЕ сигл (обрабатывается отдельно).
     if (term->m_left && (term->m_left->getTermID() == trust::TermID::OPERATOR_PTR || term->m_left->getTermID() == trust::TermID::TAKE) &&
         term->m_left->m_right) {
-        // Вид из сигла (refTypeFromTypeSigil). Константность задаётся атрибутом @[readonly@]
-        // (`^` на имени) и применяется стандартно (convertAttrsToNode / applyRefAttrs).
-        const auto kind = refTypeFromTypeSigil(term->m_left->getText());
-        if (kind) {
+        // Вид из сигла (refSigilOf: вид + необязательный `^`-readonly). Константность `^` у маркера
+        // умного вида — КОНСТАНТНОСТЬ ПРИВЯЗКИ (top-level const ссылки), а не цели: два канона
+        // не смешивать (REFType.md §15.3).
+        const auto sig = refSigilOf(term->m_left->getText());
+        if (sig) {
             const TermPtr nameTerm = term->m_left->m_right;
             term->m_left = nameTerm; // `:=`: слева - имя (с типом, если был), справа - инициализатор
             auto vd = std::make_shared<VarDecl>(ParserToken::Kind::VarDecl, term, &ctx);
@@ -231,7 +243,12 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
                 // manual=false: вид задан КОРОТКИМ символьным маркером (а не явным @[reftype(...)]).
                 // Флаг используется правилом «короткие маркеры запрещены на границе API» (decl_analyzer).
                 vd->addAttr(*rid, /*manual=*/false);
-                vd->setAttrArgs(*rid, {std::string(refTypeName(*kind))});
+                vd->setAttrArgs(*rid, {std::string(refTypeName(sig->kind))});
+                if (sig->readonly) {
+                    if (const auto ro = ap.lookup(attr::ReadOnly); ro.has_value()) {
+                        vd->addAttr(*ro, /*manual=*/false);
+                    }
+                }
             }
             return vd;
         }

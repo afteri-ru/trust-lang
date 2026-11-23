@@ -70,13 +70,13 @@ TEST(ReprLevel, TagAndDisplayAreDeclaredPerLevel) {
 // Открытость — ОДИН классификатор (как в `closedUnionOf`): INVALID/Auto/Any → T3, набор → T2.
 TEST_F(ReprLevelFixture, OpenAndClosedTypesFollowTheSingleClassifier) {
     const TypeReadModel& reg = m_types->read();
-    EXPECT_EQ(reprLevelOf(INVALID_TYPE_ID, reg), ReprLevel::Any);
-    EXPECT_EQ(reprLevelOf(typeOf(type_generic::Any), reg), ReprLevel::Any);
-    EXPECT_EQ(reprLevelOf(typeOf(type_generic::Auto), reg), ReprLevel::Any);
-    EXPECT_EQ(reprLevelOf(typeOf(type::Int32), reg), ReprLevel::Concrete);
+    EXPECT_EQ(valueLevelOf(INVALID_TYPE_ID, reg), ReprLevel::Any);
+    EXPECT_EQ(valueLevelOf(typeOf(type_generic::Any), reg), ReprLevel::Any);
+    EXPECT_EQ(valueLevelOf(typeOf(type_generic::Auto), reg), ReprLevel::Any);
+    EXPECT_EQ(valueLevelOf(typeOf(type::Int32), reg), ReprLevel::Concrete);
     const TypeId set = m_types->interner().getOrCreateTypeSetType("", {{typeOf(type::Int32), {}}, {typeOf(type::StrChar), {}}});
     ASSERT_NE(set, INVALID_TYPE_ID);
-    EXPECT_EQ(reprLevelOf(set, reg), ReprLevel::Variant);
+    EXPECT_EQ(valueLevelOf(set, reg), ReprLevel::Variant);
 }
 
 } // namespace

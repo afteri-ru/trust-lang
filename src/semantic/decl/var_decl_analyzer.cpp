@@ -1,5 +1,6 @@
 // Анализ объявлений переменных.
 #include "semantic/decl/var_decl_analyzer.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/local_name.hpp"
 #include "semantic/decl/type_declaration.hpp"
@@ -16,6 +17,7 @@
 #include "semantic/typer/type_inference.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/ast_nodes.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
 #include "diag/diag.hpp"
@@ -56,19 +58,25 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
                 m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to functions/parameters, not to a variable/field", name);
             }
         }
-        for (std::string_view name : {std::string_view(attr::Virtual), std::string_view(attr::Override)}) {
-            if (misplaced(name)) {
-                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to a method of a Class type", name);
-            }
-        }
-        // Подсказки горячести читает cost-model `Optimize` у объявления функции: на переменной/поле
-        // они неприменимы (явная диагностика вместо тихого игнора).
-        for (std::string_view name : {std::string_view(attr::Hot), std::string_view(attr::Cold)}) {
-            if (misplaced(name)) {
-                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to a function declaration, not to a variable/field",
-                                           name);
-            }
-        }
+    }
+    // Стандартные C++-атрибуты: применимость зависит от вида носителя (модульная/локальная
+    // переменная, поле, статический член). Тип-использование — не объявление: атрибут на нём отвергается.
+    {
+        const bool inTypeBody = m_actx.namespaces().insideTypeBody();
+        const bool staticMember = inTypeBody && var_name.find("::") != std::string::npos;
+        const bool localVariable = !inTypeBody && m_actx.namespaces().currentFunc() != nullptr;
+        const semantic::AttrCarrier carrier =
+            var_node.isNativeImport()
+                ? semantic::AttrCarrier::NativeImport
+                : (staticMember ? semantic::AttrCarrier::StaticMember
+                                : (inTypeBody ? semantic::AttrCarrier::Field
+                                              : (localVariable ? semantic::AttrCarrier::LocalVariable : semantic::AttrCarrier::Variable)));
+        semantic::checkAttrApplicability(m_actx.ctx(), {&var_node}, carrier);
+        semantic::checkAttrApplicability(m_actx.ctx(), {var_node.m_type.get()}, semantic::AttrCarrier::TypeUsage);
+    }
+    if (utils::isCppReservedIdent(utils::encodeIdent(var_name))) {
+        m_actx.ctx().report(var_range, semantic::DiagId::ReservedIdentifier,
+                            "identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", var_name);
     }
     if (op::isSystemName(var_name)) {
         m_actx.ctx().diag().report(Severity::Error, var_range, "system name '{}' is reserved for compiler-generated entities", var_name);
@@ -152,7 +160,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     const bool isLocal = m_actx.namespaces().isInLocalScope();
     // Граница API: короткие (символьные) маркеры ссылки допустимы ТОЛЬКО в локальном скоупе.
     // На уровне модуля (экспортируемое имя) вид задаётся исключительно явным @[reftype(...)].
-    if (!isLocal && ((sigilKind.has_value() && isSmartRefKind(*sigilKind)) || hasAutoRefKindAttr(var_node, declAttrs))) {
+    if (!isLocal && ((sigilKind.has_value() && hasShortRefMarker(*sigilKind)) || hasAutoRefKindAttr(var_node, declAttrs))) {
         m_actx.ctx().diag().report(Severity::Error, var_range,
                                    "short reference markers are only allowed in local scope; use the explicit attribute @[reftype(\"...\")] on the module API");
     }
@@ -181,6 +189,13 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         if (annotation.resolvedState.isValid()) {
             var_state = annotation.resolvedState;
         }
+    } else if (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::RefMakeExpr) {
+        // Символический маркер вида ссылки в аннотации (`x : &*^Int32`): resolveRefAnnotation
+        // материализовала QualType на узле (identity сохраняет только вид; const привязки — в state).
+        const auto& marker = static_cast<const RefMakeExpr&>(*var_node.m_type);
+        if (marker.m_resultType.isValid()) {
+            var_state = marker.m_resultType;
+        }
     }
     // Квалификаторы УЗЛА переменной применяются с материализацией факта deleter'а (R39: кодоген
     // читает `VarDecl::deleterType`, а не резолвит имя по тексту).
@@ -205,7 +220,9 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Тип-набор (`x : (:A + :B)`) тоже материализуется сюда: у узла-набора нет имена-аннотации
     // `IdentType`, и без этого кодоген не смог бы отрендерить `std::variant<...>`.
     if (isOptionalDecl || typeRefOf(var_state.getTypeId()) != RefType::kValue || (var_node.m_type && var_node.m_type->kind() == ParserToken::Kind::TypeSet)) {
-        var_node.inferredType = QualType::fromTypeId(var_state.getTypeId());
+        // withoutInferred: identity-квалификатор «выведен» снимается, но const (type-level/привязки)
+        // сохраняется — иначе кодоген терял `const` для ref-переменных (D2/D3).
+        var_node.inferredType = var_state.withoutInferred();
     }
     // `^` на переменной и `@[readonly]` на типе уже применены applyRefAttrs к var_type;
     // QualType несёт const как type-state (identity — getTypeId()).
@@ -220,10 +237,12 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // `& f` - адрес ФУНКЦИИ, а НЕ weak-заём из shared: маркер `&?` к нему не относится. Операнд
     // проверяется по имени: объявление переменной анализируется ДО типизации инициализатора.
     if (var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr && !(refKind.has_value() && *refKind == RefType::kWeak)) {
-        // Уточнение: заём у unique (borrow, `& u`) НЕ требует weak-маркера - это другой вид;
-        // адрес функции (`& body`) - тоже (это указатель на функцию, а не заём из shared).
+        // Уточнение: заём `& value` (dependent/borrow) и заём у unique (`& u`) weak-маркера
+        // НЕ требуют - это другие виды; адрес функции (`& body`) - указатель на функцию.
+        // Weak-маркер обязателен ТОЛЬКО для заёма из shared (единственный источник weak).
         bool operandIsFunction = false;
         bool operandIsUnique = false;
+        bool operandIsShared = false;
         const auto& mke = static_cast<const RefMakeExpr&>(*var_node.m_initializer);
         if (!mke.m_body.empty() && mke.m_body[0] && mke.m_body[0]->kind() == ParserToken::Kind::Ident) {
             const std::string on(requiredText(*mke.m_body[0]));
@@ -234,11 +253,13 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             if (s != nullptr) {
                 operandIsFunction = !s->overloads.empty() || (s->decl != nullptr && s->decl->is<FuncDecl>());
                 if (s->type.getTypeId() != INVALID_TYPE_ID) {
-                    operandIsUnique = typeRefOf(s->type.getTypeId()) == RefType::kUnique;
+                    const RefType ok = typeRefOf(s->type.getTypeId());
+                    operandIsUnique = ok == RefType::kUnique;
+                    operandIsShared = ok == RefType::kShared;
                 }
             }
         }
-        if (!operandIsFunction && !operandIsUnique) {
+        if (operandIsShared && !operandIsFunction && !operandIsUnique) {
             // Исходное (bare) имя переменной для сообщения/fixit (без сигила '$').
             std::string bare(var_node.text());
             if (!bare.empty() && bare[0] == '$') {

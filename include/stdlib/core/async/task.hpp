@@ -306,7 +306,7 @@ SyncWaitCoroutine syncWaitDriver(Task<T> task, std::shared_ptr<SyncWaitState<T>>
 } // namespace detail
 
 /// Blocks the current thread until the task completes and returns its result.
-/// Must not be called from a ThreadPool worker (it blocks the worker).
+/// Must not be called from a AsyncPool worker (it blocks the worker).
 template <typename T>
 T sync_wait(Task<T> task) {
     if (task.empty()) {
@@ -332,7 +332,7 @@ T sync_wait(Task<T> task) {
 
 /// Блокирует поток до завершения задачи, используя `root` как состояние отмены дерева.
 /// Уже запрошенная отмена означает: тело не стартует, вместо результата — OperationCancelled.
-/// Вызов на воркере ThreadPool запрещён (воркер будет заблокирован).
+/// Вызов на воркере AsyncPool запрещён (воркер будет заблокирован).
 template <typename T>
 T sync_wait(Task<T> task, CancelStatePtr root) {
     if (!task.empty() && task.cancelState() == nullptr && root != nullptr) {

@@ -11,7 +11,7 @@ g(a:Int64):None := { @return; };
 
 @main() := { @return 0; };
 
-# CHECK: void f(int32_t a);
-# CHECK: void f(int32_t a) {
-# CHECK: void g(int64_t a);
-# CHECK: void g(int64_t a) {
+# CHECK: void f(int32_t a){{( noexcept)?}};
+# CHECK: void f(int32_t a){{( noexcept)?}} {
+# CHECK: void g(int64_t a){{( noexcept)?}};
+# CHECK: void g(int64_t a){{( noexcept)?}} {

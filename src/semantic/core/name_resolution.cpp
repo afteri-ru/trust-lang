@@ -1,4 +1,5 @@
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/local_name.hpp"
 #include "semantic/core/reflect_expander.hpp"
@@ -13,6 +14,7 @@
 #include "ast/ref_syntax.hpp"
 #include "semantic/ref/ref_kind.hpp"
 #include "ast/token.hpp"
+#include "ast/enum_variant_decl.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -346,7 +348,9 @@ const NameResolutionPass::NodeHandlerTable& NameResolutionPass::semaActions() {
         t[kindIndex(K::TrustContract)] = &NameResolutionPass::doTrustContract;
         t[kindIndex(K::TrustElem)] = &NameResolutionPass::doTrustElem;
         t[kindIndex(K::MemberAccess)] = &NameResolutionPass::doAccess;
+        t[kindIndex(K::SafeField)] = &NameResolutionPass::doAccess;
         t[kindIndex(K::ArrayAccess)] = &NameResolutionPass::doAccess;
+        t[kindIndex(K::WalrusExpr)] = &NameResolutionPass::doWalrus;
         t[kindIndex(K::AssignOp)] = &NameResolutionPass::doAssign;
         t[kindIndex(K::IfStmt)] = &NameResolutionPass::doBranch;
         t[kindIndex(K::MatchingStmt)] = &NameResolutionPass::doBranch;
@@ -359,6 +363,7 @@ const NameResolutionPass::NodeHandlerTable& NameResolutionPass::semaActions() {
         t[kindIndex(K::WhenAny)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::Ident)] = &NameResolutionPass::doIdentOrArg;
         t[kindIndex(K::ArgNode)] = &NameResolutionPass::doIdentOrArg;
+        t[kindIndex(K::ContextTypeValue)] = &NameResolutionPass::doContextTypeValue;
         t[kindIndex(K::EmbedExpr)] = &NameResolutionPass::doEmbedExpr;
         t[kindIndex(K::SystemName)] = &NameResolutionPass::doSystemName;
         t[kindIndex(K::AppendStmt)] = &NameResolutionPass::doAppendStmt;
@@ -376,23 +381,27 @@ void NameResolutionPass::doReject(AstNodePtr& self, bool) {
 void NameResolutionPass::doScopeContainer(AstNodePtr& self, bool) {
     // Скоуп-контейнеры (модуль/блок) открывают вложенный скоуп на время обхода тела.
     // ЛЮБОЙ блок (в т.ч. цикл while/do-while) создаёт скоуп - это локальность переменных.
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     analyzeScopeContainer(self);
 }
 
 void NameResolutionPass::doLoop(AstNodePtr& self, bool) {
     // CFG/dataflow-пост-проход вычисляет DA; здесь - обход тела в отдельном скоупе.
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
     exitScope();
 }
 
 void NameResolutionPass::doDoWhile(AstNodePtr& self, bool) {
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
     exitScope();
 }
 
 void NameResolutionPass::doWith(AstNodePtr& self, bool) {
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     analyzeWithStmt(self);
 }
 
@@ -427,19 +436,42 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     // ОБРАЗЕЦ (`~~`/`~~~`): тело перечисляет ТРЕБОВАНИЯ к членам, а не значения — значения
     // элементов НЕ анализируются (имя поля и тип читает построитель требования).
     if (self && self->as<DictLiteralNode>()->isRequirement) {
+        // ОБРАЗЕЦ: тело — ТРЕБОВАНИЯ к членам, а не объявления; стандартные атрибуты невыразимы.
+        for (const AstNodePtr& el : self->as<DictLiteralNode>()->m_body) {
+            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+                semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
+            }
+        }
         return;
     }
     // Литерал словаря: анализируем значения элементов (имена-метки не резолвим).
-    m_typer.analyzeDictLiteral(*self->as<Sequence>());
+    auto& dict = *self->as<DictLiteralNode>();
+    m_typer.analyzeDictLiteral(dict);
+    // Члены `:Enum`/`:Variant` — объявления (атрибуты проверяет их анализатор); элемент обычного
+    // литерала объявлением не является, поэтому стандартные атрибуты на нём отвергаются.
+    // Форму различает единый предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call.
+    if (enumVariantDeclKindOf(dict) == EnumVariantDeclKind::None) {
+        for (const AstNodePtr& el : dict.m_body) {
+            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+                semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
+            }
+        }
+    }
 }
 
 void NameResolutionPass::doArray(AstNodePtr& self, bool) {
     // Литерал массива `[1,2,3,]` / `[1,2,3,]:Int32`: анализ элементов + вывод элемента.
-    m_typer.analyzeArrayInit(*self->as<DictLiteralNode>());
+    auto& array = *self->as<DictLiteralNode>();
+    m_typer.analyzeArrayInit(array);
+    for (const AstNodePtr& el : array.m_body) {
+        if (el && el->kind() == ParserToken::Kind::ArgNode) {
+            semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
+        }
+    }
 }
 
 void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
-    // Встроенный рефлектор `__name__(...)`: контракт — reflect_expander.hpp.
+    // Встроенный рефлектор `_name_(...)`: контракт — reflect_expander.hpp.
     if (!consumed && self) {
         const ReflectExpandResult result = expandReflectCall(m_actx, *this, self);
         if (result == ReflectExpandResult::kReplaced) {
@@ -459,12 +491,12 @@ void NameResolutionPass::doRange(AstNodePtr& self, bool) {
 }
 
 void NameResolutionPass::doCheckArea(AstNodePtr& self, bool) {
-    // `@__CHECK_AREA__(area[, behavior][, attrs...])`: проверяет область и УДАЛЯЕТ маркер.
+    // `@_CHECK_AREA_(area[, behavior][, attrs...])`: проверяет область и УДАЛЯЕТ маркер.
     analyzeCheckAreaStmt(self);
 }
 
 void NameResolutionPass::doDebug(AstNodePtr& self, bool) {
-    // `@__DEBUG__`/`@__DEBUG_SCOPE__`: применяет эффект и УДАЛЯЕТ маркер.
+    // `@_DEBUG_`/`@_DEBUG_SCOPE_`: применяет эффект и УДАЛЯЕТ маркер.
     analyzeDebugStmt(self);
 }
 
@@ -484,12 +516,20 @@ void NameResolutionPass::doAccess(AstNodePtr& self, bool) {
         // Dot-сигил без объекта: имя защищено от макроса (лексический слой), но доступа к
         // несуществующему «текущему объекту» язык не имеет. Явная ошибка вместо тихого
         // `{}.at("name")` в кодогене.
-        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject,
-                            "field selector '.{}' requires an object ('obj.{}')", requiredText(*access.m_right), requiredText(*access.m_right));
+        m_actx.ctx().report(self->range(), semantic::DiagId::FieldSelectorWithoutObject, "field selector '.{}' requires an object ('obj.{}')",
+                            requiredText(*access.m_right), requiredText(*access.m_right));
         m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
         return;
     }
     m_access.analyzeAccess(access);
+}
+
+void NameResolutionPass::doWalrus(AstNodePtr& self, bool) {
+    // Walrus `(name := expr)` разворачивается ПРЕ-семантически (captureLastResult) в объявление +
+    // ссылку на имя. Выживший узел (напр. внутри условия управляющей конструкции, где разворот не
+    // применяется) - явная ошибка, а не тихая типизация.
+    m_actx.ctx().diag().report(Severity::Error, self->range(), "walrus declaration is not supported in this position; declare the variable first and use it");
+    m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
 }
 
 void NameResolutionPass::doAssign(AstNodePtr& self, bool consumed) {
@@ -505,10 +545,12 @@ void NameResolutionPass::doAssign(AstNodePtr& self, bool consumed) {
 
 void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
     // Ветвящиеся statement'ы (if / match) открывают вложенный скоуп НА ВРЕМЯ обхода детей:
-    // маркер @__CHECK_AREA__(if/match) и локальные объявления видят область конструкта.
+    // маркер @_CHECK_AREA_(if/match) и локальные объявления видят область конструкта.
     // Flow-факты (DA/became-const) вычисляет CFG/dataflow-пост-проход; здесь — только
     // последовательный обход условий/паттернов и тел в собственных скоупах.
     enterScope(*self);
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()},
+                                     self->kind() == ParserToken::Kind::IfStmt ? semantic::AttrCarrier::IfStatement : semantic::AttrCarrier::Statement);
     if (self->kind() == ParserToken::Kind::IfStmt) {
         auto& n = static_cast<IfStmt&>(*self);
         // Init-объявления — ДО условия; вложенный else-if — отдельный IfStmt в m_else,
@@ -544,6 +586,20 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
                     // для кодогена (тот рендерит паттерн без повторного резолва имени).
                     if (!m_actx.types().resolveTypeRef(*p).has_value()) {
                         m_actx.ctx().diag().report(Severity::Error, p->range(), "unknown type '{}' in match pattern", requiredText(*p));
+                    }
+                } else if (p->kind() == ParserToken::Kind::MemberAccess) {
+                    // Вариант-паттерн `Shape.Member`: резолвим ТИП-имя слева; сам паттерн
+                    // НЕ является значением-выражением (план проверки строит analyzeMatchTypeBranches).
+                    auto* b = p->as<Binary>();
+                    if (b && b->m_left) {
+                        analyzeNode(b->m_left);
+                    }
+                    const auto* li = (b && b->m_left && b->m_left->kind() == ParserToken::Kind::Ident) ? b->m_left->as<IdentName>() : nullptr;
+                    const bool variantPattern =
+                        li != nullptr && li->isTypeName() && li->resolvedTypeId != INVALID_TYPE_ID &&
+                        m_actx.registry().read().store().getTypeDataAs<VariantTypeData>(li->resolvedTypeId) != nullptr;
+                    if (!variantPattern) {
+                        analyzeNode(p); // обычный value-паттерн (доступ к полю и т.п.)
                     }
                 } else {
                     analyzeNode(p);
@@ -599,6 +655,7 @@ void NameResolutionPass::doReturnStmt(AstNodePtr& self, bool consumed) {
         handleReturnStmt(self);
     }
     finishTraverse(self);
+    checkFunctionReturnValue(*self->as<JumpStmt>());
 }
 
 void NameResolutionPass::doCoroutineTransfer(AstNodePtr& self, bool consumed) {
@@ -609,6 +666,7 @@ void NameResolutionPass::doCoroutineTransfer(AstNodePtr& self, bool consumed) {
 }
 
 void NameResolutionPass::doWhen(AstNodePtr& self, bool consumed) {
+    semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     if (!consumed) {
         handleWhen(self);
     }
@@ -634,6 +692,23 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
             }
         } else if (self->is<IdentName>()) {
             handleIdent(self);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doContextTypeValue(AstNodePtr& self, bool consumed) {
+    // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`), тип — нативный
+    // `:TypeInfo`. Текущий объект доступен только в теле метода (символ `$0` в класс-скоупе).
+    if (!consumed) {
+        if (m_actx.symbols().resolveMutable("$0") != nullptr) {
+            const TypeId typeInfo = m_actx.ctx().readTypes().getType(type::TypeInfo);
+            if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
+                arg->resultType = QualType::fromTypeId(typeInfo);
+            }
+            m_actx.facts().setExprType(self.get(), typeInfo);
+        } else {
+            m_actx.ctx().diag().report(Severity::Error, self->range(), "':$0' (runtime type of the current object) is only valid inside a method");
         }
     }
     finishTraverse(self);
@@ -718,6 +793,30 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
                                            labelText, fn);
             }
         }
+    }
+}
+
+void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
+    // Только функциональный тип возврата: для значений иных типов остаются существующие
+    // проверки/кодоген. Значение `@return` типизировано пост-порядково (finishTraverse).
+    if (!jump.m_value || jump.m_funcDecl == nullptr || !jump.m_funcDecl->m_type) {
+        return;
+    }
+    const std::optional<TypeId> target = m_actx.types().resolveTypeRef(*jump.m_funcDecl->m_type);
+    if (!target.has_value() || *target == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel& reg = m_actx.ctx().readTypes();
+    if (reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(*target)) == nullptr) {
+        return;
+    }
+    const TypeId source = m_actx.facts().exprType(*jump.m_value);
+    if (source == INVALID_TYPE_ID) {
+        return; // тип значения уже диагностирован
+    }
+    if (!functionValueTypesCompatible(reg, source, *target)) {
+        m_actx.ctx().diag().report(Severity::Error, jump.m_value->range(), "functional return mismatch: cannot return '{}' as '{}'",
+                                   reg.printer().typeNameOf(source), reg.printer().typeNameOf(*target));
     }
 }
 
@@ -872,7 +971,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
                                        "cannot use function '{}' (return value) in a precondition; use it only in a postcondition", name);
         }
     }
-    // Зарегистрированные runtime-символы (например trust::trust__abort__) и интринсики языка
+    // Зарегистрированные runtime-символы (например trust::_abort_) и интринсики языка
     // (например trust::intrinsic_assert) - известные имена (публичный
     // runtime-заголовок / распознаваемые компилятором); «undefined name» для них не выдаём
     // (транспилер эмитит их разворачиванием на этапе генерации, см. CppTranspiler::emitIntrinsic).

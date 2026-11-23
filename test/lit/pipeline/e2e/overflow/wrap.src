@@ -14,7 +14,7 @@ chk():Void := {
     s := a + b;
     print("s={}", s);
 };
-{% int wrap__main__() {
+{% int wrap_main_() {
     chk();
     return 0;
 }

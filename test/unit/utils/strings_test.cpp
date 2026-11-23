@@ -94,21 +94,23 @@ TEST(NameToCppTest, CppQualified) {
 }
 
 TEST(NameToCppTest, KeywordEscaped) {
-    // Ключевое слово C++ экранируется маркером (иначе генерируемый C++ не скомпилируется).
-    EXPECT_EQ(nameToCpp("int"), "_u_int");
-    EXPECT_EQ(nameToCpp("class"), "_u_class");
+    // Ключевое слово C++ экранируется `u_`-hex-схемой (иначе генерируемый C++ не скомпилируется).
+    EXPECT_EQ(nameToCpp("int"), "u_696e74");
+    EXPECT_EQ(nameToCpp("class"), "u_636c617373");
     EXPECT_EQ(decodeIdent(nameToCpp("int")), "int");
 }
 
 TEST(NameToCppTest, UnicodeEscapedReversibly) {
-    // "привет" в UTF8; юникод экранируется и ОБРАТИМО восстанавливается.
-    const char* privet = "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82";
+    // Полностью русское имя транслитерируется с `ru_`-префиксом и ОБРАТИМО восстанавливается.
+    const char* privet = "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82"; // "привет"
     const std::string encoded = nameToCpp(privet);
-    EXPECT_TRUE(encoded.starts_with(std::string(kIdentEscapeMarker)));
+    EXPECT_EQ(encoded, "ru_privet");
     EXPECT_EQ(decodeIdent(encoded), privet);
-    // Смешанный идентификатор (юникод + ASCII) - та же обратимая схема.
-    const std::string mixed = std::string("\xD0\xAE") + "A";
-    EXPECT_EQ(decodeIdent(nameToCpp(mixed)), mixed);
+    // Смешанный идентификатор (кириллица + ASCII) - `u_`-hex-схема, обратимая.
+    const std::string mixed = std::string("\xD0\xAE") + "A"; // "ЮA"
+    const std::string mixedEnc = nameToCpp(mixed);
+    EXPECT_TRUE(mixedEnc.starts_with(std::string(kUtfIdentMarker)));
+    EXPECT_EQ(decodeIdent(mixedEnc), mixed);
 }
 
 TEST(NameToCppTest, RoundTrip) {
@@ -162,15 +164,15 @@ TEST(StringsTest, EscapeCppStringAllSpecial) {
     EXPECT_EQ(escapeCppString("\n"), "\\n");
     EXPECT_EQ(escapeCppString("\t"), "\\t");
     EXPECT_EQ(escapeCppString("\r"), "\\r");
-    EXPECT_EQ(escapeCppString(std::string("\0", 1)), "\\0");
+    EXPECT_EQ(escapeCppString(std::string("\0", 1)), "\\000");
     EXPECT_EQ(escapeCppString("\a"), "\\a");
     EXPECT_EQ(escapeCppString("\b"), "\\b");
     EXPECT_EQ(escapeCppString("\f"), "\\f");
     EXPECT_EQ(escapeCppString("\v"), "\\v");
     EXPECT_EQ(escapeCppString("?"), "\\?");
-    // Прочие управляющие (0x1B, 0x01) → hex-escape.
-    EXPECT_EQ(escapeCppString(std::string("\x1B", 1)), "\\x1B");
-    EXPECT_EQ(escapeCppString(std::string("\x01", 1)), "\\x01");
+    // Прочие управляющие (0x1B, 0x01) → octal-escape фиксированной ширины.
+    EXPECT_EQ(escapeCppString(std::string("\x1B", 1)), "\\033");
+    EXPECT_EQ(escapeCppString(std::string("\x01", 1)), "\\001");
     // UTF-8 / печатные - без изменений.
     EXPECT_EQ(escapeCppString("abc_123"), "abc_123");
 }
@@ -186,6 +188,21 @@ TEST(StringsTest, UnescapeCppString) {
     EXPECT_EQ(unescapeCppString("\\q"), "q");
     // Строка без escapes - без изменений.
     EXPECT_EQ(unescapeCppString("plain"), "plain");
+}
+
+TEST(StringsTest, EscapeCppStringDigitBoundary) {
+    // Escape фиксированной octal-ширины не поглощает следующую цифру/hex-символ.
+    const std::string nulDigit("\0"
+                               "1",
+                               2);
+    EXPECT_EQ(escapeCppString(nulDigit), "\\0001");
+    EXPECT_EQ(unescapeCppString(escapeCppString(nulDigit)), nulDigit);
+
+    const std::string escA("\x1B"
+                           "A",
+                           2);
+    EXPECT_EQ(escapeCppString(escA), "\\033A");
+    EXPECT_EQ(unescapeCppString(escapeCppString(escA)), escA);
 }
 
 TEST(StringsTest, EscapeUnescapeRoundTrip) {
@@ -293,7 +310,9 @@ TEST(StringsTest, DecodeUtf8CodePoint) {
 }
 
 TEST(StringsTest, DecodeUtf8AtSkipsInvalidByte) {
-    const std::string_view text("\xFF" "A", 2);
+    const std::string_view text("\xFF"
+                                "A",
+                                2);
     std::size_t offset = 0;
     EXPECT_EQ(decodeUtf8At(text, offset), 0xFFFFFFFFu);
     EXPECT_EQ(offset, static_cast<std::size_t>(1));
@@ -305,6 +324,15 @@ TEST(StringsTest, JsonQuote) {
     EXPECT_EQ(jsonQuote("a<b"), "\"a\\u003cb\"");
     EXPECT_EQ(jsonQuote(std::string_view("\x01", 1)), "\"\\u0001\"");
     EXPECT_EQ(jsonQuote("line\n"), "\"line\\n\"");
+}
+
+TEST(StringsTest, IsCppReservedIdent) {
+    EXPECT_TRUE(isCppReservedIdent("_Foo"));    // '_' + заглавная ([lex.name]/3.2-bis), любая область
+    EXPECT_TRUE(isCppReservedIdent("foo__bar")); // '__' где угодно ([lex.name]/3.1)
+    EXPECT_TRUE(isCppReservedIdent("__x"));
+    EXPECT_FALSE(isCppReservedIdent("_foo"));    // '_' + строчная — запрет только в глобальном ПИ
+    EXPECT_FALSE(isCppReservedIdent("foo"));
+    EXPECT_FALSE(isCppReservedIdent("_main_"));  // системное trust-имя, но C++-допустимо
 }
 
 } // namespace trust::utils

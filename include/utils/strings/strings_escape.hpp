@@ -14,7 +14,9 @@
 namespace trust::utils {
 
 // Экранирует строку для встраивания в C++-строковый литерал: все специальные символы
-// превращаются в C++-escape-последовательности. Прочие управляющие (< 0x20, 0x7F) - в hex-escape.
+// превращаются в C++-escape-последовательности. Прочие управляющие (< 0x20, 0x7F) - в
+// octal-escape фиксированной ширины (три цифры): иначе следующая цифра/hex-символ была бы
+// поглощена escape-последовательностью и изменила бы смысл литерала.
 // Обратная операция - unescapeCppString. Единый источник для кодогенерации строковых литералов.
 inline std::string escapeCppString(std::string_view s) {
     std::string out;
@@ -38,7 +40,7 @@ inline std::string escapeCppString(std::string_view s) {
             out += "\\r";
             break;
         case '\0':
-            out += "\\0";
+            out += "\\000";
             break;
         case '\a':
             out += "\\a";
@@ -57,10 +59,10 @@ inline std::string escapeCppString(std::string_view s) {
             break;
         default:
             if (c < 0x20 || c == 0x7F) {
-                const char hex[] = "0123456789ABCDEF";
-                out += "\\x";
-                out += hex[(c >> 4) & 0xF];
-                out += hex[c & 0xF];
+                out += '\\';
+                out += static_cast<char>('0' + ((c >> 6) & 0x07));
+                out += static_cast<char>('0' + ((c >> 3) & 0x07));
+                out += static_cast<char>('0' + (c & 0x07));
             } else {
                 out += static_cast<char>(c);
             }
@@ -98,8 +100,22 @@ inline std::string unescapeCppString(std::string_view s) {
             out += '\r';
             break;
         case '0':
-            out += '\0';
+        case '1':
+        case '2':
+        case '3':
+        case '4':
+        case '5':
+        case '6':
+        case '7': {
+            int v = e - '0';
+            int n = 1;
+            while (n < 3 && i + 1 < s.size() && s[i + 1] >= '0' && s[i + 1] <= '7') {
+                v = v * 8 + (s[++i] - '0');
+                ++n;
+            }
+            out += static_cast<char>(v);
             break;
+        }
         case 'a':
             out += '\a';
             break;

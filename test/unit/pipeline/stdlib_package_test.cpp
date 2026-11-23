@@ -48,7 +48,7 @@ TEST(StdlibPackage, PreludeFilesAreReadableWithoutExtraction) {
 
     const auto strings = readResourcePackageEntry("stdlib", "builtin/string.src");
     ASSERT_TRUE(strings.has_value());
-    EXPECT_NE(strings->find("StrChar = %trust::StrChar"), std::string::npos);
+    EXPECT_NE(strings->find("<Elem> Str = %trust::Str<Elem>"), std::string::npos);
 }
 
 TEST(StdlibPackage, MissingEntryIsAnError) {

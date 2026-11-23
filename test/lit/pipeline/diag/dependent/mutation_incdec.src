@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Инкремент источника при живом заёме — диагностика в точке мутации.
+@main():Int32 := {
+    a := 1;
+    @[dependent@] w := a;
+    a++;
+    @return 0;
+}
+# CHECK: error: cannot change the owner 'a' while dependent variable(s) 'w' are alive

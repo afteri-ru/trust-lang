@@ -5,7 +5,7 @@
 :Point ::= :Class{
     x : Int32 := _;
 };
-__deref__(p:Int32):Int32 := { @return p; };
+_deref_(p:Int32):Int32 := { @return p; };
 @main() := {
     a : Point := :Point(1);
     y : Int32 := *a;

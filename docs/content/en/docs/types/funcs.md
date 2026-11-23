@@ -150,22 +150,72 @@ is separated from the value by the sign `=`. First the mandatory parameters are 
 values. A function that allows an arbitrary number of arguments ends the parameter list
 with an ellipsis `...`.
 
-> **Current implementation limitation:** a default value cannot reference another parameter (a C++
-> restriction for default arguments); named arguments for generic functions are not supported, and
-> named arguments for native functions/constructors are an explicit diagnostic. A default expression
-> is emitted as an ordinary C++ expression (without overflow wrappers)
-> (see [Status](../status/)).
+> **Default semantics:** a default value **cannot reference another parameter** (the C++ rule for
+> default arguments). A parameter with a default can be omitted **at any position** in a named call:
+> the analyzer substitutes the declaration's expression into the correct slot (a full argument list),
+> and codegen calls a generated accessor of the declaration. The default value is compiled in the
+> declaration context (including cross-module) and is not wrapped by overflow checks. Free functions,
+> methods and generic functions are supported; an immediately invoked lambda (IIFE) uses an inline
+> expression. Through a variable/`:Function` (`std::function`) defaults are erased by the type, so all
+> arguments are required. Named/default arguments of native functions and constructors are an explicit
+> diagnostic (the C++ default expression is unknown to the trust side). See [Status](../status/).
 
 ## Pure functions {#pure}
 
 A pure function has no side effects: it returns a result only from its arguments and does not
-change the state of the program. Purity is expressed by declaration **attributes**, not by a
-dedicated syntax: `@[func_pure@]` → C++ `__attribute__((pure))`, `@[func_const@]` →
-`__attribute__((const))`, `@[constexpr@]` — compile-time evaluation; automatic **checking** of
-purity by the compiler is not implemented (see [Status](../status/)). The notion of purity also
-includes the requirement of immutability of arguments by reference (see
-[Naming of objects](../syntax/naming/)). The `:-` operator is a name alias and `::-` is a type
-alias (see [Module hierarchy](../syntax/hierarchy/#func-alias)).
+change the state of the program. Purity is expressed by declaration **attributes**: `@[func_pure@]` →
+C++ `__attribute__((pure))` (reading global variables is allowed), `@[func_const@]` →
+`__attribute__((const))` (reading global variables is forbidden), `@[constexpr@]` — compile-time
+evaluation. The compiler **automatically infers** the strongest proven attribute (`func_const` or
+`func_pure`) from the body analysis, including transitive calls; an automatically set attribute
+carries the "set automatically" flag (`manual=false`). Automatic inference is limited to C++-safe
+cases: scalar parameters/return, not a template, not `@[virtual]`/`@[override]`, the body cannot
+throw (checked arithmetic, `throw`, index-bounds checks and native calls block inference), and the body has no non-scalar
+values/copies (`String`, containers, `:Any`, records) — their construction/copy in C++ may throw.
+Calling a virtual method or a method through a generic/structural receiver is opaque: the body of
+the statically selected implementation is not a contract (the actual implementation is determined by
+the dynamic type). **Manually** set attributes are checked against the body analysis (global
+reads/writes, writes through references/`$0`, possible `throw`, virtual calls, non-scalar body
+values); a contradiction is
+the `-Wfunc-attr-mismatch` diagnostic (**error** by default, can be disabled). If the body calls
+opaque code (native/import) and therefore cannot be proven, the informational `-Wfunc-attr-unverified`
+warning is reported. A contradicted manual
+attribute is **not removed** (user code is inviolable): it stays on the node and is materialized in
+C++; when the severity is lowered (`warning`/`ignore`), the consequences are the programmer's
+responsibility. Exceptions fully caught inside `try` are still treated as a possible `throw`
+(exception types are not modelled — conservative). The notion of purity also includes the
+requirement of immutability of arguments by reference (see [Naming of objects](../syntax/naming/)).
+The `:-` operator is a name alias and `::-` is a type alias (see
+[Module hierarchy](../syntax/hierarchy/#func-alias)).
+
+Manual `@[func_const]`/`@[func_pure]` require an **explicit non-void** return and do not apply to a
+constructor/destructor: C++ rejects `__attribute__((const/pure))` on `void`. `func_const` also forbids
+reading **through a reference parameter** (C++ `const` does not allow examining pointed-to data — the
+compiler may optimize such a read away); reading receiver fields (`$0`) is allowed and inference then
+yields `pure`, not `const`. `func_const`/`func_pure` are **incompatible** with `@[noreturn]` (g++
+rejects the pair); when both `func_const` and `func_pure` are present, only the stronger
+`__attribute__((const))` is emitted.
+
+### Effect attributes inferred from the body {#effect-attrs}
+
+Besides purity, the compiler infers three more function contracts from the body (through the same
+effect and exit-path analysis; an automatically set attribute carries the `manual=false` mark):
+
+- `@[noexcept@]` → C++ `noexcept`: the body cannot throw an exception. Inference uses the same
+  C++-safety criteria as purity;
+- `@[noreturn@]` → C++ `[[noreturn]]`: the body never returns to the caller (every path throws or
+  loops forever). Inference is conservative: only when no return/fall-through path is provable;
+- `@[willreturn@]` — the contract "every path returns to the caller". There is no C++ source-level
+  counterpart (the IR attribute `willreturn` belongs to LLVM), so the attribute is **not emitted**:
+  it is an analysis fact for diagnostics and a future LLVM backend; inference is conservative (no
+  loops, no uncaught throws, no calls).
+
+An unnamed `|+ value +|` is a "positive outcome": codegen emits `throw trust::OutcomePlus(...)`, so
+the analysis treats such a path as a **throw**, not a return. Manual `@[noexcept@]`/`@[noreturn@]`/
+`@[willreturn@]` are checked for contradiction with the body (`-Wfunc-attr-mismatch`, error by
+default, disableable) and are not removed; these attributes apply only to a named function/method and
+are incompatible with `func_const`/`func_pure` on the same declaration (`noreturn` + const/pure is
+invalid C++).
 
 ## Generic functions {#generic}
 
@@ -201,8 +251,17 @@ class template:
 
 Current limitations:
 
-- generic methods **are supported** (both static `@::name` and instance `.name`); generic operators and
-  generic lambdas are not supported (explicit error);
+- generic methods **are supported** (both static `@::name` and instance `.name`);
+- generic operators **are supported**: the member form in a class body and the free form with its own
+  `<T>` (`<T:Bound> _eq_(a:T, b:T)`). A free generic operator must have a parameter whose bound is a
+  user-defined type (module isolation of free operators); a type pack in an operator declaration is
+  not supported;
+- generic lambdas **are supported** in the form `<T> [](x:T):T {...}`. A generic lambda value has its
+  own **nominal closure type** (a named closure class with a templated `operator()` in C++; no `auto`):
+  a call deduces `T`; assignment between different lambdas is an ordinary type mismatch (nominal
+  typing), and conversion to `:Function<...>` is rejected (templated call operator). Captures and default
+  arguments in a generic lambda are not supported. Type packs/type sets in a lambda signature
+  are explicit errors;
 - using a generic function as a value (function pointer) is not supported;
 - a type parameter that appears only in the return type cannot be deduced (error);
 - arithmetic/field access on `T` without constraints is not supported;
@@ -251,9 +310,10 @@ marked `@[coroutine@]`). `|*| v |*|` is an **expression** `co_await`: its result
 ## Anonymous functions {#anonymous}
 
 An anonymous function is declared at the place of use and does not get its own name (a unique
-identifier). In *TrustLang* an anonymous function is specified by a [lambda expression](#lambda) and
-represents a **value of a functional type** `std::function<...>`: it can be saved in a
-variable, passed as an argument (a callback function, a predicate) or called in place.
+identifier). In *TrustLang* an anonymous function is specified by a [lambda expression](#lambda).
+An ordinary lambda is a functional-type value (`std::function<...>`); a **generic lambda** has its
+own **nominal closure type**, emitted in C++ as a named closure class (a functor with a templated
+`operator()`), and the type is computed by the analyzer (`auto` is not used).
 
 ## Lambda expressions (closures) {#lambda}
 
@@ -263,16 +323,26 @@ A lambda expression declares an anonymous function at the place of application:
 [ captures ] (params) : Ret { body }
 ```
 
-- **`captures`** — the capture list: only **names** of previously declared variables, **by value**
-  (a copy). Empty brackets `[]` — no capture. A reference capture `[&x]` is **not
-  supported** in the current version (an error diagnostic).
-- **`params`** — parameters like those of an ordinary function (`x:Type`, the type is optional).
-- **`: Ret`** — the return type; if the body returns a value, the annotation is required: inference of
-  the return type from the body is not implemented (see [Status](../status/)); without the annotation
-  the functional type is incompatible with the body.
-- **`body`** — the code block `{ ... }`; the value of the block is the result of the lambda.
+- **`captures`** — the capture list: only **names** of local automatic variables and parameters of the
+  enclosing function. A by-value capture `[name]` copies the value; changes to the copy inside the lambda
+  are not visible to the source (C++ `mutable`). A reference capture `[&name]` is an alias to a local
+  variable/value parameter (inside the body the name is used as a value). Empty brackets `[]` — no
+  capture. Global/static variables are forbidden in the capture list (they are visible in the body by
+  name). Smart handles (`shared`/`weak`) are captured by value `[name]`; `[&*x]`/`[&?x]`/`[&!x]` and
+  a reference capture of `unique` are errors.
+- **`params`** — parameters like those of an ordinary function (`x:Type`, the type is optional);
+  signature checks (defaults, unique names, return ref markers) are the same as for a function.
+  Own type parameters are given by the `<T>` prefix (a generic lambda); type packs and type sets in a
+  lambda signature are explicit errors.
+- **`: Ret`** — the return type; when the annotation is omitted the type is **inferred** from the
+  `@return` values (all branches; no value-return -> `Void`). Mixing value/void, non-unifiable types and
+  a trust type with conditions require an explicit annotation — otherwise an error (no silent
+  `void`/`Any`).
+- **`body`** — the code block `{ ... }`; the value is returned via `@return`.
 
-A lambda value is typed by a functional type and can be stored/passed. Returning a value —
+A lambda value has its own closure type (nominal) and can be stored/passed; in an explicitly typed
+`:Function<...>` target / `std::function` parameter it is initialized by conversion (monomorphic
+signature only). Returning a value —
 as in an ordinary function (`@return` / the named form); a lambda internally has its own return
 label:
 
@@ -280,6 +350,34 @@ label:
 f := [](x:Int32):Int32 { @return x * x; };
 y := f(5);
 ```
+
+### Functional type {#function-type}
+
+The type of a callable value is written as `:Function<:Ret, :P1, ..., :T...>`: the **first** argument is
+the return type, the rest are parameter types; the trailing `:T...` is variadic (`...` in C++). The name
+`Function` is reserved. Parameter defaults are not part of the functional type: when calling through a
+variable/`std::function` all arguments are required, while defaults apply only to an immediate inline
+call `( lambda )(args)`.
+
+```python
+apply(f :Function<:Int32, :Int32>, x :Int32) : Int32 := { @return f(x); };
+y := apply([](n:Int32):Int32 { @return n * n; }, 6);   # 36
+
+# (Int32) -> Float64: the first argument is the return type
+conv :Function<:Float64, :Int32> := [](n:Int32):Float64 { @return :Float64(n); };
+```
+
+A signature mismatch on initialization/assignment/passing/return and a wrong arity/type on calling a
+functional value are explicit analyzer errors (before C++).
+
+### Reference capture and lifetime {#capture-reference}
+
+`[&x]` is an alias: changes through the lambda are visible in the source. While the lambda value is
+alive, the captured local source **must not be mutated/moved** (`-Wdependent`); passing such a lambda
+as a value argument, returning it, storing it into a field/outer variable and launching it in a thread
+is an **escape** (`dependent-escape`): use a by-value capture `[x]` or invoke the lambda where it is
+declared. The source must be initialized at the lambda creation point. The model and its limitations
+are described in [Dependent view invalidation analysis](../safety/dependent/).
 
 ### Immediate call {#iiife}
 
@@ -290,13 +388,16 @@ y := ( [](x:Int32):Int32 { @return x * x; } )(5);
 ```
 
 The direct form `[](x){... }(5)` (without wrapping) is **not supported** and produces an error with a hint
-to use `( lambda )(args)`.
+to use `( lambda )(args)`. Argument arity and types of an immediate call are checked by the analyzer;
+defaults of the inline lambda are available there.
 
-### Not supported (first iteration)
+### Not supported
 
-A reference capture `[&x]`, an implicit capture `[=]`/`[&]`, a capture with a value/type
-(`[x = expr]`, `[x:Type]`) and a capture of non-copyable values (exclusive ownership `unique`) —
-are **not supported** and produce an explicit diagnostic. "A closure by definition cannot be a pure
+An implicit capture `[=]`/`[&]`, an init-capture `[name = expr]`, a typed capture `[name:Type]`, a
+reference capture of a smart handle (`[&*x]`/`[&?x]`) or of `unique` (`[&!x]`), and a capture of the
+receiver `$0`, a function, a type name, a global/static variable, type packs and type sets in the
+signature — are **not supported** and produce a precise diagnostic.
+"A closure by definition cannot be a pure
 function" — purity checking for closures is not implemented (purity is set by declaration attributes).
 
 ### Function reference (address) {#function-address}
@@ -351,7 +452,7 @@ of a signature is an error; if there is no suitable variant — the `no matching
 variants are incomparable — `ambiguous`. Overloading on the return type alone is impossible (C++ cannot
 distinguish such functions): such a declaration is diagnosed as a duplicate.
 
-Operators are the same kind of system functions (`__eq__`, `__getitem__`, `__call__`, ...): their
+Operators are the same kind of system functions (`_eq_`, `_getitem_`, `_call_`, ...): their
 signature sets are resolved by the same algorithm (see [Operator overloading](class/#operators)).
 
 Overloading of **free functions and methods** of user classes/Struct is supported:

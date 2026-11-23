@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -20,6 +20,15 @@
 
 ## Facts and invariants
 
+- **⚠ Литерал строки — префикс из СЕМЕЙСТВА (Kind), а `'…'` — из C++-типа `TChar`:** `StrChar`→`"…"`,
+  `StrChar8`→`u8"…"`, `StrChar16`→`u"…"`, `StrChar32`→`U"…"`, `StrWChar`→`L"…"`; `StrTChar` (`'…'`)
+  берёт префикс у ЦЕЛЕВОГО C++-типа `TChar` (`wchar_t→L`, `char16_t→u`, `char32_t→U`) через
+  `TargetContract` — отдельного поля-хардкода нет, иной C++-тип `TChar` — диагностика кодогена.
+  Формат-вызов (`"…"(args)` → `std::format`) допустим ТОЛЬКО на `StrChar`/`StrWChar`.
+- **⚠ Строковые операторы `+`/`*`/`*=` — `ExprEmitter::emitStringBinary`:** `+` → `(lhs + rhs)` (C++
+  `operator+` класса Str), `*`/`*=` → рантайм-примитив `trust::str_repeat`. Строковые ЛИТЕРАЛЫ
+  оборачиваются в свой C++-тип (`emitTypeName`), иначе `"-" + "-"` — арифметика указателей, а
+  `str_repeat("-", n)` — вывод `char[N]` (шаблонный примитив не принимает литерал-массив).
 - **⚠ Init-условия:** `m_init` эмитится отдельным C++-блоком с вложенным оператором:
   `{ init; if ... else { init2; if ... } }`, `{ init; flag; while ... }`, `{ init; temp; match ... }`.
   `m_init` НЕ входит в `range()` оператора (init-объявления маппятся собственными диапазонами — без
@@ -90,7 +99,8 @@
   (on-use); для простых алиасов `::=` этот путь НЕ работает (канонизация теряет инклуды).
 - **⚠ Именованные блоки-метки** для break/continue — РУЧНЫМИ goto-метками в lowering, НЕ нативный C++26
   `break label` (clang++-22 не поддерживает). Имя метки печатается ЕДИНЫМ кодеком C++-имени
-  (`utils::cppIdent`): не-ASCII имя блока даёт валидную C++-метку `_u_…` (иначе — сырые UTF-8 байты).
+  (`utils::cppIdent`): небезопасное имя блока даёт валидную C++-метку (`u_`-hex / `ru_`-транслитерация;
+  иначе — сырые UTF-8 байты).
 - **⚠ trap (stack-check — инжекция из накопленного реестра объявлений):** на кодогенерации скоуп-стек
   сброшен; функция ищется по ИДЕНТИЧНОСТИ объявления в `CppEmitContext::m_declFacts.stackCheck` (заполняют
   DeclEmitter и сайт импорта для функций импортируемых модулей). Атрибутная вставка оборачивает callee в
@@ -104,8 +114,9 @@
   индекс: неоднозначный текст даёт диагностику, импортируемые функции в CLI-домене не адресуемы.
 - **⚠ Два разных набора «опубликовано заголовком» — не путать:** `DeclFacts::publishedByHeader` —
   определения, которые `.cppt` НЕ повторяет (заполняет `configureModuleUnit`), и
-  `DeclFacts::headerPublishedDecls` — всё объявленное заголовком, инвариант проверки тела
-  (заполняет `pipeline` на проходе заголовка). Наборы и фазы разные, взаимной синхронизации нет.
+  `DeclFacts::declaredByHeader` — всё объявленное заголовком, инвариант проверки тела и запрет повторной
+  эмиссии default-аксессоров (заполняет `pipeline` на проходе заголовка и `.cppt` из `headerDeclIds`).
+  Наборы и фазы разные, взаимной синхронизации нет.
 - **⚠ Специализация горячего пути — ОДНО объявление эмитится N раз (source-map — первая единица):**
   `representation::RepresentationTable::specializationsOf(decl)` даёт единицы (наборы представлений
   многовариантных параметров); `generateFuncDeclToFile` эмитит их подряд под `ActiveSpecializationGuard`
@@ -126,7 +137,10 @@
   (`emit_common.hpp`); пустая строка группы не включается. Блочный `/**< ... */` — группа строк до `*/`.
 - **⚠ `finally` эмитится локальным scope guard:** C++ не имеет `finally`, локальный класс не видит
   автоматические переменные, поэтому тело — capture-lambda `[&]`; имя guard уникально через
-  `StmtEmitter::m_finallySeq` (не source-offset).
+  `StmtEmitter::m_finallySeq` (не source-offset). Для `with`-finally лямбда объявляется ОДИН раз
+  (до `try`), объект-страж — после биндингов (деструктор-очистка раньше деструкторов захватов), а в
+  `catch` (отказ захвата, страж не создан) вызывается та же лямбда. Тело finally НЕЛЬЗЯ эмитить
+  дважды: повторная эмиссия даёт mapStop-коллизию одного trustKey (ICE).
 - **⚠ Накопители эмиссии пишутся только non-const путём:** `EmissionAccumulators` (`requiredIncludes`,
   `packageHeaders`, `usedTypes`, `structPodAsserts`) не `mutable`; регистрация — через
   неконстантные методы коллекторов (R1: запись видна в типе, а не прячется за `const`).
@@ -166,27 +180,48 @@
   std::optional<std::vector<AstNodePtr>>&)` из AST `m_templateParams`; шаблонность = НЕПУСТЫЕ
   `names` (НЕ `has_value`/`!empty()`: nullopt, пустой список и пустой/нулевой параметр-узел — не
   шаблон). Один критерий обязателен, иначе эмиссия шапки и out-of-line-проход расходятся (выбор
-  «тело в заголовке»). Имена не манглируются (их видит `TypeEmitter` при рендере `:T`).
+  «тело в заголовке»). Имена не манглируются (их видит `TypeNameResolver` при рендере `:T`).
 - **Параметр/возврат:** C++-тип параметра и возврата рендерятся ЕДИНЫМИ `resolveParamCppType`/
   `resolveReturnCppType` для функций И лямбд (аннотация → Void/None/Any/const/pack) — две политики
   расходились (лямбда молча подставляла Any). Плюс ЕДИНЫЕ хелперы: `splitCppName` (`ns::name`),
   `requiresCppLinkage`, `cppNamespaceOpen|Close`, `cppClassFrame` (каркас — Record/обёртка/Enum/Variant).
   ⚠ Объявление печатает ЛОКАЛЬНОЕ C++-имя из trust-текста (`cppDeclName`) либо из нативного C++-имени
   (`splitCppName`) — единый кодек C++-имени класса.
-- **⚠ Лямбда-значение — отдельный `emitLambdaExpr`, НЕ `generateFuncDeclToFile`:** тип значения — из
-  `FunctionTypeData` (`std::function<...>`); в `resolveCppTypeId` функциональный тип НЕ маппится как
-  пользовательский алиас. Немедленный вызов `( lambda )(args)` — generic-путь `visit_CallExpr`.
+- **⚠ Лямбда-значение — отдельный `emitLambdaExpr`, НЕ `generateFuncDeclToFile`:** обычная лямбда — C++
+  lambda-выражение (цель `std::function`); generic-лямбда эмитится ИМЕНОВАННЫМ closure-классом
+  `struct __trust_lambda_<DeclId> { template<...> Ret operator()(...) }` (класс эмитится владельцем
+  ДО сигнатуры, `auto` запрещён). Захват по значению — `[name]`, ссылочный — `[&name]`;
+  value-захват даёт C++ `mutable`. Немедленный вызов `( lambda )(args)` — generic-путь `visit_CallExpr`.
+  **⚠ Generic-лямбда** (`m_templateParams`): `<typename T, ...>` + `requires(...)`; захваты и
+  default-аргументы не поддержаны семантикой.
+- **⚠ Операторы:** explicit-dispatch печатает приведение операндов к ИНСТАНЦИРОВАННЫМ типам и вызов
+  `operator…`; явные template-аргументы НЕ печатаются — вывод C++ детерминирован приведёнными типами.
 - **⚠ Кодоген НЕ знает о многоточии:** семейство МАТЕРИАЛИЗУЕТ семантика — в AST готовый список;
   `visit_Filling`/`visit_Ellipsis` → FAULT.
 - **⚠ Операторы — C++-имя `operator<sym>` — ЕДИНАЯ точка `cppName(name, CppEntityKind::kOperator)`/
-  `CppEmitContext::operatorCppName`,** общая для кодогена и экспорта модуля; dunder-имя НИКОГДА не эмитится (`nameToCpp` к нему не применяется). `a[i]` с `__getitem__` →
-  `(obj)[idx]`, не `.at()`. Перегруженный набор (>1 сигнатура) — explicit вызов со `static_cast` операндов.
+  `CppEmitContext::operatorCppName`,** общая для кодогена и экспорта модуля; dunder-имя НИКОГДА не эмитится (`nameToCpp` к нему не применяется). `a[i]` с `_getitem_` →
+  `(obj)[idx]`, не `.at()`. Оператор (любой набор, в т.ч. единственная сигнатура) — explicit вызов со `static_cast`
+  операндов (единый кодоген для всех форм).
+  **⚠ Факт «выбранный оператор» — единая структура `resolvedOperator` на узле (семантика ставит её ВСЕГДА,
+  единственная сигнатура тоже)** → `emitBinaryOpRaw`/`emitIncDec`/call/index/deref выбирают форму по
+  `resolvedOperator.form` (единый explicit-dispatch); инфиксный C++-глиф для встроенной арифметики — `CppEmitContext::operatorCppGlyph`
+  (целевой кодек `target`, R1/R37): второй таблицы trust-глиф→C++-глиф в кодогене нет. Для операторов без
+  C++-аналога (`//`/`//=`) глиф пуст, а `operatorCppName` даёт dunder-имя (`trust::_floordiv_`); встроенные
+  ветки `.~.`/`.>.` применяются только при `resolvedOperator.form == OperatorForm::None`.
+  **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки (R37):** форма берётся из
+  `MethodDelegates::subscriptFormOf` (member-method → `(obj).at(args)`, subscript → `(obj)[args]`,
+  call → `(obj)(args)`); веток по виду контейнера нет. Пользовательский `operator[]` (без привязки)
+  → подписочная форма по умолчанию. Встроенные Array/Str привязаны к `at` (bounds-check).
   Свободные операторы ЭКСПОРТИРУЮТСЯ в интерфейс модуля.
 - **Пользовательские `*`, `++`, `--`:** при user-типе эмитятся как `++obj`/`obj++` без `+= 1` и overflow;
   postfix dummy-параметр объявляется `operator++(int)`.
 - **⚠ C++-defaults:** рендерятся в строку через временный output с подавленным mapping. В `m_inDefaultArg`
   overflow-проверки ОТКЛЮЧЕНЫ: default — не тело функции, lambda-обёртки с захватом недопустимы. Тот же путь
   (`renderExprToString`, НЕ `emitExpr`) — у default-аргумента лямбды (`emitLambdaExpr`).
+  **⚠ Default-выражение эмитится ТОЛЬКО в аксессор объявления:** C++-default = `<accessor>()`, аксессор —
+  `inline` (free) / `static` (метод) в области объявления; имя — единый кодек `defaultAccessorName(DeclId,slot)`.
+  Подставленный в вызове default эмитится вызовом аксессора (`scope::name<T...>()`), а не текстом выражения
+  (межмодульная корректность: выражение компилируется в контексте объявления).
   Forward-объявление с defaults запоминается (`m_declFacts.forwardFunctionDefaults`) по C++-имени,
   определение повторный default не эмитит. ⚠ Ключ — ИМЯ, не идентичность: это отношение ДВУХ разных
   объявлений (forward и определение), у которых нет общего узла.
@@ -200,20 +235,32 @@
   `CppTranspiler`).
 - **⚠ Подстановка имени функции значением возврата — только `ResultGuard`:** ручная запись `m_result`
   запрещена (второй путь мутации состояния эмиссии; RAII восстанавливает внешнюю привязку).
-- **⚠ Члены Enum/Variant:** единый `dictElements`, сверяется с реестром через `EXPECT`; связь «член
-  реестра ↔ элемент AST» — по ИМЕНИ члена (`dictElementByName`), НЕ по индексу двух контейнеров (R14);
-  декларация члена —
+- **⚠ Члены Enum/Variant:** единый `enumVariantElements` (имя члена — проекцией `enumVariantMemberName`
+  из `ast/nodes/expr_nodes.hpp`: у БЕЗНАРНОГО члена `HIGH` имя лежит в значении-Ident, и значение
+  обнуляется — `dictElements` для Enum/Variant непригоден), сверяется с реестром через `EXPECT`; связь
+  «член реестра ↔ элемент AST» — единая сверка `enumVariantRegistryOrder` (порядок членов реестра, поиск
+  элемента по ИМЕНИ через `dictElementByName`), НЕ по индексу двух контейнеров (R14); декларация члена —
   единый `emitStaticConstMember`, out-of-class определение — единый `appendStaticConstDefinition`, разбор
-  значения-узла (литеральность/безнарный член/диагностика) — единый `resolveEnumVariantMemberValue`.
+  значения-узла (литеральность/диагностика) — единый `resolveEnumVariantMemberValue`.
   Значения Enum — из реестра (автоинкремент — семантика), Variant — из
   AST-литерала (реестр хранит только тип); имя — ВСЕГДА из реестра. POD-assert — `podAssertText` (общий с
   инстанциациями Struct-шаблонов); отказ рендера C++-имени инстанциации — ДИАГНОСТИКА (не тихий пропуск
   проверки, R47).
+- **⚠ Печать enum (`@print("{}", c)`) — `std::formatter` эмитится ВНЕ тела типа (semantic trap):**
+  clang/g++ требуют ПОЛНЫЙ тип в точке определения частичной специализации `formatter<Enum, CharT>`,
+  поэтому тело `format` не обращается к членам напрямую, а вызывает helper `trustEnumNameOf_<Cpp>`
+  (объявлен заранее — тогда специализация валидна для неполного типа). Prologue — forward-объявление типа,
+  объявление helper (в namespace типа), специализация в ГЛОБАЛЬНОЙ `namespace std` — кладётся в
+  prepend-буфер (`outputPrepend`, окно «после includes, перед телом»), ибо специализация обязана быть
+  ОБЪЯВЛЕНА до первого использования (эмиссия в конце TU ломает `@print` в ранних функциях); определение
+  helper эмитится сразу ПОСЛЕ типа (там тип полный). Имя члена — по ИНДЕКСУ `v.ordinal` в `kMembers`
+  (граница `N` — из типа; поиск значения и ветка «нет совпадения» не нужны).
 - **⚠ Вызов: `CallExpr::boundArgs` приоритетнее `m_args`;** его эмитят `emitCallArgs`/`emitCastCallArgs`.
   native-объявления C++-defaults не получают.
 - **⚠ Приведения аргументов/операндов НЕ пересчитываются из сигнатуры:** читаются `CallExpr::argCasts`/
-  `Binary::argCasts` (материализованы семантикой). Для Binary слоты заполняются только на пути
-  `emitOperatorDispatch`. INVALID в слоте CallExpr = без приведения.
+  `Binary::argCasts` (материализованы семантикой). Для Binary слоты заполняются и на пути
+  `emitOperatorDispatch`, и для `ArrayAccess` (единственный владелец целей приведения индексов —
+  `n.argCasts`). INVALID в слоте CallExpr/Binary = без приведения.
 - **⚠ C++-имя функции/метода = trust-имя** (identity-суффикс — внутренний факт модульной идентичности
   в `DeclCppFacts`, в C++ не печатается). Перегрузки различает C++-ABI; выбор фиксируют приведения
   аргументов к объявленным типам — `emitCallArgsWithCasts`/`emitCastCallArgs` по `argCasts` (заполняется
@@ -260,6 +307,23 @@
   (descriptor/methods/names), header-pass — по включённым capability-флагам. Имя — каноническое
   namespace-qualified (file-private — с module-квалификацией). Один эмиттер условия проверки —
   `CppTranspiler::emitTypeCheckPlan` (выражения и `match`).
+
+- **⚠ Стандартные/GNU-атрибуты объявлений — ЕДИНЫЙ владелец спеллинга (`emit_common.hpp`):**
+  ISO-атрибуты печатаются `[[...]]` (`nodiscard`/`deprecated` с reason через `escapeCppString`,
+  `noreturn`), GNU-набор — `[[gnu::...]]`. `cppFuncAttrPrefix`/`cppVarAttrPrefix`/`cppFieldAttrPrefix`/
+  `cppParamAttrPrefix`/`cppTypeAttrPrefix`/`cppTypeAliasAttrPrefix`/`cppMemberAttrPrefix` — единственные
+  строители; `cppTrailingAttrSuffix` даёт `[[gnu::unused]]` после имени декларатора (поля/параметры —
+  clang требует эту позицию); `cppMemberDefinitionAttrPrefix` — `[[gnu::used]]` только на out-of-class
+  определении члена `:Enum`/`:Variant`. **⚠ `[[noreturn]]` — часть `cppFuncAttrPrefix`** (стандартный
+  атрибут стоит ДО decl-specifiers: `[[noreturn]] virtual …`; `virtual [[noreturn]]` отвергается clang/g++).
+  **⚠ `func_const` сильнее `func_pure`: печатается только один GNU-атрибут** (пара
+  `const`+`pure` конфликтует в g++/clang под `-Werror`). **⚠ `^`/`readonly` на методе — завершающий
+  C++ `const`** (перед `noexcept`/`override`; ctor/dtor отвергает семантика). **Атрибуты типа ставятся ПОСЛЕ ключевого слова**
+  (`struct [[nodiscard]] Name`): префиксная форма `[[nodiscard]] struct` отвергается clang;
+  `cppClassFrame` принимает готовый префикс. Атрибуты номинального `::=`-алиаса — `using Name
+  [[deprecated]] = ...`. **Атрибуты переменной — ПЕРЕД decl-specifiers** (`[[...]] extern const T`
+  валиден; `extern [[...]]` — нет). Неприменимый к носителю атрибут отвергает семантика
+  (`semantic/decl/attr_applicability`), кодоген лишь EXPECT-ит аргументы.
 
 ## Relations
 

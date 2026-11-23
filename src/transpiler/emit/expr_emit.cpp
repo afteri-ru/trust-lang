@@ -17,6 +17,7 @@
 #include "types/group.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
+#include "target/target.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
@@ -45,36 +46,15 @@ TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
     }
     return typeRefOf(types.store().desugaredTypeId(opt->args[0])) == RefType::kValue ? INVALID_TYPE_ID : opt->args[0];
 }
-
-/// C++-оператор для trust-операции: совпадает с trust-глифом ВЕЗДЕ, кроме битовых/сдвиговых
-/// (`.&.`/`.|.`/`.^.`/`.<.`/`.>>.`) - их trust-глифы C++-операторами не являются. Сдвиг `.>.`
-/// (всегда логический) требует приведения к беззнаковому типу и обрабатывается отдельно в
-/// `emitBinaryOpRaw` (зависит от типа операнда, а не только от opcode).
-std::string_view cppBinaryOperator(BinaryOp op) noexcept {
-    switch (op) {
-    case BinaryOp::BitAnd:
-        return "&";
-    case BinaryOp::BitOr:
-        return "|";
-    case BinaryOp::BitXor:
-        return "^";
-    case BinaryOp::Shl:
-        return "<<";
-    case BinaryOp::Shr:
-        return ">>";
-    default:
-        return binaryOpSpelling(op);
-    }
-}
 } // namespace
 
 void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign) {
     // Целочисленное деление/остаток: проверка нулевого делителя и `INT_MIN / -1` (UB) -> OutcomeMinus.
     // Проверка безусловна (не зависит от -foverflow-check): деление на ноль не «wrap-арифметика».
     const bool remainder = binary_node.m_op == BinaryOp::Mod || binary_node.m_op == BinaryOp::ModAssign;
-    const std::string langOp = remainder ? (compoundAssign ? "%=" : "%") : (compoundAssign ? "//=" : "//");
-    m_driver.m_type.recordRequiredInclude("@stdlib/outcomes.hpp");
-    m_driver.m_type.recordRequiredInclude("@trust/assert.hpp");
+    const std::string langOp(binaryOpSpelling(binary_node.m_op));
+    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     if (compoundAssign) {
         m_driver.emitExpr(binary_node.m_left.get());
         m_ectx.append(" = ([&]{ int64_t __l = static_cast<int64_t>(");
@@ -90,24 +70,100 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
                                       : std::string("std::string(");
     const std::string zeroMsg = msgPrefix + (remainder ? "\"integer remainder by zero\")" : "\"integer division by zero\")");
     const std::string ovMsg = msgPrefix + "\"integer overflow in '" + langOp + "'\")";
-    m_ectx.append("); if (__r == 0) throw trust::OutcomeMinus(" + zeroMsg + "); "
-                  "if (__r == -1) { int64_t __q = 0; if (__builtin_sub_overflow(static_cast<int64_t>(0), __l, &__q)) throw "
-                  "trust::OutcomeMinus(" + ovMsg + "); return " +
-                  (remainder ? std::string("static_cast<int64_t>(0)") : std::string("__q")) + "; } return __l " + (remainder ? "%" : "/") + " __r; }())");
+    m_ectx.append("); if (__r == 0) throw trust::OutcomeMinus(" + zeroMsg +
+                  "); "
+                  "if (__r == -1) { int64_t __q = 0; if (" +
+                  std::string(TargetContract::cppOverflowBuiltin(ArithOverflowOp::kSub)) +
+                  "(static_cast<int64_t>(0), __l, &__q)) throw "
+                  "trust::OutcomeMinus(" +
+                  ovMsg + "); return " + (remainder ? std::string("static_cast<int64_t>(0)") : std::string("__q")) + "; } return __l " +
+                  (remainder ? "%" : "/") + " __r; }())");
 }
 
 void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
-    // Логическое отрицание `!x` — унарный оператор: без бинарных пробелов.
-    if (binary_node.m_op == BinaryOp::LogicalNot && !binary_node.m_left && binary_node.m_right) {
-        const bool needParens = binary_node.m_right->is<Binary>();
-        m_ectx.append(needParens ? "!(" : "!");
-        emitBinaryOperand(binary_node.m_right.get(), binary_node.rhsType.getTypeId(), binary_node.commonType.getTypeId());
-        if (needParens) {
-            m_ectx.append(")");
-        }
+    // Инкремент/декремент (`++`/`--`): собственная эмиссия (в т.ч. пользовательский operator++/--).
+    if (isIncDecOp(binary_node.m_op)) {
+        emitIncDec(binary_node);
         return;
     }
-    // Поразрядное отрицание `.~.x` — унарный префикс (операнд в m_right): C++ `~`.
+    // Объявленный пользовательский оператор (member/free): семантика выбрала форму — эмитим
+    // explicit member/free вызов с приведением операндов (C++ не выбирает; свободный — в trust-namespace).
+    if (binary_node.resolvedOperator.form != OperatorForm::None) {
+        emitOperatorDispatch(binary_node);
+        return;
+    }
+    // Логическое отрицание `!x`: форма приведения операнда решена СЕМАНТИКОЙ (`m_logicalConversion`);
+    // кодоген только читает её. `!x` = инверсия логического значения; `!!x` = само значение (`Bool`).
+    if (binary_node.m_op == BinaryOp::LogicalNot && !binary_node.m_left && binary_node.m_right) {
+        const AstNodeBase* operand = binary_node.m_right.get();
+        const bool needParens = operand->is<Binary>();
+        switch (binary_node.m_logicalConversion) {
+        case LogicalConversion::Identity:
+        case LogicalConversion::NotZero: {
+            // C++ built-in: Bool — значение, число/символ — «не ноль».
+            m_ectx.append(needParens ? "!(" : "!");
+            emitBinaryOperand(operand, binary_node.rhsType.getTypeId(), binary_node.commonType.getTypeId());
+            if (needParens) {
+                m_ectx.append(")");
+            }
+            return;
+        }
+        case LogicalConversion::NonEmpty: {
+            // Логическое значение = «непусто»; `!x` = `x.empty()`.
+            // Строковый ЛИТЕРАЛ эмитится как C-строка (`""`), у которой нет `.empty()` — материализуем
+            // его в C++-тип строки семейства (значение-переменная уже является объектом строки).
+            if (operand->is<Literal>()) {
+                const std::optional<std::string> cppType = m_driver.m_names.emitTypeName(binary_node.rhsType.getTypeId());
+                if (!cppType) {
+                    m_ectx.m_services.report(operand->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a string operand of '!'");
+                    return;
+                }
+                m_ectx.append("static_cast<" + *cppType + ">(");
+                m_driver.emitExpr(operand);
+                m_ectx.append(").empty()");
+                return;
+            }
+            if (needParens) {
+                m_ectx.append("(");
+            }
+            m_driver.emitExpr(operand);
+            if (needParens) {
+                m_ectx.append(")");
+            }
+            m_ectx.append(".empty()");
+            return;
+        }
+        case LogicalConversion::HasValue: {
+            // Логическое значение = «есть значение»; `!x` = `!x.has_value()`.
+            m_ectx.append("!(");
+            if (needParens) {
+                m_ectx.append("(");
+            }
+            m_driver.emitExpr(operand);
+            if (needParens) {
+                m_ectx.append(")");
+            }
+            m_ectx.append(".has_value())");
+            return;
+        }
+        case LogicalConversion::RuntimeAny: {
+            m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kAnyToBool);
+            m_ectx.append("!(" + std::string(runtimeSymbolName(RuntimeSymbolId::kAnyToBool)) + "(");
+            m_driver.emitExpr(operand);
+            m_ectx.append("))");
+            return;
+        }
+        case LogicalConversion::UserConversion: {
+            m_ectx.append("!((");
+            m_driver.emitExpr(operand);
+            m_ectx.append(")." + std::string(op::boolConversionFunctionName()) + "())");
+            return;
+        }
+        case LogicalConversion::None:
+            FAULT("logical '!': conversion form was not classified by semantic");
+        }
+    }
+    // Поразрядное отрицание `.~.x` — унарный префикс (операнд в m_right): C++ `~` (встроенный).
     if (binary_node.m_op == BinaryOp::BitNot && !binary_node.m_left && binary_node.m_right) {
         const bool needParens = binary_node.m_right->is<Binary>();
         m_ectx.append(needParens ? "~(" : "~");
@@ -117,25 +173,35 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         }
         return;
     }
+    // Унарный плюс `+x` — унарный префикс (операнд в m_right): C++ `+` (встроенный, промоушен).
+    // Пользовательский `_pos_` уже обработан выше (resolvedOperator != None -> explicit dispatch).
+    if (binary_node.m_op == BinaryOp::Add && !binary_node.m_left && binary_node.m_right) {
+        m_ectx.append("(+");
+        emitBinaryOperand(binary_node.m_right.get(), binary_node.rhsType.getTypeId(), binary_node.commonType.getTypeId());
+        m_ectx.append(")");
+        return;
+    }
     // Сдвиг `.>.` — ВСЕГДА логический (независимо от знака типа): приводим LHS к беззнаковому
     // типу той же ширины, тогда C++ `>>` даёт логический сдвиг. Отдельная ветка, т.к. зависит от
     // типа операнда, а не только от opcode.
     if (binary_node.m_op == BinaryOp::ShrAlt && binary_node.m_left && binary_node.m_right) {
-        const auto uns = m_driver.m_type.emitTypeName(binary_node.lhsType.getTypeId());
+        const auto uns = m_driver.m_names.emitTypeName(binary_node.lhsType.getTypeId());
         if (!uns) {
-            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "unable to generate C++ type for logical right shift operand");
+            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for logical right shift operand");
             return;
         }
-        m_driver.m_type.recordRequiredInclude("#include <type_traits>");
+        m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
         m_ectx.append("static_cast<std::make_unsigned_t<" + *uns + ">>(");
         emitBinaryOperand(binary_node.m_left.get(), binary_node.lhsType.getTypeId(), binary_node.commonType.getTypeId());
         m_ectx.append(") >> ");
         emitBinaryOperand(binary_node.m_right.get(), binary_node.rhsType.getTypeId(), binary_node.commonType.getTypeId());
         return;
     }
-    // Логический XOR в C++ отсутствует как отдельный оператор: для Bool используйте `a != b`.
-    const auto op = cppBinaryOperator(binary_node.m_op);
+    // Coalescing `a ?? b` (`Optional<T>`): значение левого либо правый операнд.
+    if (binary_node.m_op == BinaryOp::Coalesce) {
+        emitCoalesce(binary_node);
+        return;
+    }
     // Присваивание в Optional<Shared<T>>/Optional<Unique<T>>: C++ optional присваивает
     // только готовый внутренний тип; значение оборачивается явно.
     if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && binary_node.m_left && binary_node.m_right) {
@@ -146,7 +212,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
             if (binary_node.m_right->kind() == ParserToken::Kind::RefMakeExpr) {
                 m_driver.emitExpr(binary_node.m_right.get());
             } else {
-                const auto innerCpp = m_driver.m_type.emitTypeName(inner);
+                const auto innerCpp = m_driver.m_names.emitTypeName(inner);
                 if (!innerCpp) {
                     m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
                                              "unable to generate C++ type for optional reference assignment");
@@ -165,9 +231,10 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && binary_node.m_left && binary_node.m_right &&
         isTypeSetType(binary_node.lhsType.getTypeId(), m_ectx.m_services.readTypes()) &&
         !isTypeSetType(binary_node.rhsType.getTypeId(), m_ectx.m_services.readTypes())) {
-        const auto altCpp = m_driver.m_type.emitTypeName(binary_node.rhsType.getTypeId());
+        const auto altCpp = m_driver.m_names.emitTypeName(binary_node.rhsType.getTypeId());
         if (!altCpp) {
-            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a variant alternative assignment");
+            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
+                                     "unable to generate C++ type for a variant alternative assignment");
             return;
         }
         m_driver.emitExpr(binary_node.m_left.get());
@@ -178,24 +245,14 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         m_ectx.append(")");
         return;
     }
-    // Инкремент/декремент (`++`/`--`) - унарная мутация-выражение: своя эмиссия.
-    if (isIncDecOp(binary_node.m_op)) {
-        emitIncDec(binary_node);
-        return;
-    }
     // Оператор сравнения типов (`<~`/`~~`/`~~~`): статически свёрнут семантикой в константу.
     if (isTypeCheckOp(binary_node.m_op)) {
         emitTypeCheckOp(binary_node);
         return;
     }
-    // Перегруженный пользовательский оператор либо СВОБОДНЫЙ оператор модуля: семантика выбрала
-    // конкретную сигнатуру/объявление - эмитим explicit member/free вызов с приведением операндов
-    // (C++ не должен выбирать; свободный оператор к тому же живёт в trust-namespace).
-    // Свободный оператор объявлен в trust-namespace (модуль в имя не входит): семантика выбрала
-    // конкретную сигнатуру/объявление - эмитим explicit free-вызов с приведением операндов.
-    const bool isolatedOperator = binary_node.resolvedOperatorIsFree;
-    if (binary_node.resolvedOperatorSignature != INVALID_TYPE_ID || isolatedOperator) {
-        emitOperatorDispatch(binary_node);
+    // Динамический номинальный каст `~>`: static-элизия или runtime `:Any`-каст (провал → OutcomeMinus).
+    if (isCastOp(binary_node.m_op)) {
+        emitCastOp(binary_node);
         return;
     }
     // Swap `x :=: y` / `var :=: _`: интринсик обмена/перемещения.
@@ -204,16 +261,25 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     if (isSwapOp(binary_node.m_op)) {
         const bool moveDiscard = binary_node.m_right && binary_node.m_right->kind() == ParserToken::Kind::Ident && requiredText(*binary_node.m_right) == "_";
         if (moveDiscard) {
-            // `x :=: _` - перемещение значения в discard. МАТЕРИАЛИЗУЕМ временное: move-ctor
-            // вызывается РЕАЛЬНО, временное разрушается в конце блока. Для владеющих ссылок
-            // (Unique/Shared) это освобождает ресурс, x остаётся moved-from; для тривиальных
-            // типов результат по значению не меняется. Блок - немедленное разрушение (не конец
-            // функции); имя уникально (__trust_discard_N). Форма `std::move(x);` без
-            // материализации - no-op (отбрасываемый xvalue не вызывает move).
-            const std::string tmp = "__trust_discard_" + std::to_string(m_discardCounter++);
-            m_ectx.append("{ auto " + tmp + " = std::move(");
-            m_driver.emitExpr(binary_node.m_left.get());
-            m_ectx.append("); (void)" + tmp + "; }");
+            if (m_ectx.m_mode.exprDepth > 0) {
+                // Позиция выражения (аргумент/инициализатор): перемещение БЕЗ материализации —
+                // параметр/объект сам вызывает move-ctor на rvalue `std::move(x)`. Это вход в
+                // move-только значения (Task/unique) через `(x :=: _)`/`@move(x)`.
+                m_ectx.append("std::move(");
+                m_driver.emitExpr(binary_node.m_left.get());
+                m_ectx.append(")");
+            } else {
+                // `x :=: _` - перемещение значения в discard. МАТЕРИАЛИЗУЕМ временное: move-ctor
+                // вызывается РЕАЛЬНО, временное разрушается в конце блока. Для владеющих ссылок
+                // (Unique/Shared) это освобождает ресурс, x остаётся moved-from; для тривиальных
+                // типов результат по значению не меняется. Блок - немедленное разрушение (не конец
+                // функции); имя уникально (trust_discard_N). Форма `std::move(x);` без
+                // материализации - no-op (отбрасываемый xvalue не вызывает move).
+                const std::string tmp = "trust_discard_" + std::to_string(m_discardCounter++);
+                m_ectx.append("{ auto " + tmp + " = std::move(");
+                m_driver.emitExpr(binary_node.m_left.get());
+                m_ectx.append("); (void)" + tmp + "; }");
+            }
         } else {
             m_ectx.append("std::swap(");
             m_driver.emitExpr(binary_node.m_left.get());
@@ -230,6 +296,16 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         emitCheckedArith(binary_node);
         return;
     }
+    // Встроенные строковые операторы: `+` (конкатенация) и `*`/`*=` (повторение через
+    // trust::str_repeat). Семантику (типы/диагностика) владеет `BinaryTyper::typeStringBinary`.
+    // `+=` идёт общей инфиксной веткой (C++ operator+= класса Str принимает литерал по конверсии).
+    if ((binary_node.m_op == BinaryOp::Add || binary_node.m_op == BinaryOp::Mul || binary_node.m_op == BinaryOp::MulAssign)) {
+        const TypeReadModel& reg = m_ectx.m_services.readTypes();
+        if (reg.groupOf(binary_node.lhsType.getTypeId()) == Group::kStrings || reg.groupOf(binary_node.rhsType.getTypeId()) == Group::kStrings) {
+            emitStringBinary(binary_node);
+            return;
+        }
+    }
     // Целочисленное деление/остаток — проверка нулевого делителя (единый классификатор).
     // `//=`/`%=` — только statement (присваивание); как вложенное выражение не используется.
     if (runtimeCheckOf(binary_node) == RuntimeCheckKind::kDivZero && (!isCompoundAssignOp(binary_node.m_op) || m_ectx.m_mode.exprDepth == 0)) {
@@ -237,6 +313,9 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     } else {
         // LHS: для простого присвоения "=" - это адрес хранения (any_cast неприменим);
         // иначе (арифметика/составные) - значение, может требовать извлечения значения из носителя.
+        // C++-глиф — целевой кодек (R37/R1): единственный владелец trust-глиф → C++-глиф.
+        const std::string_view op = m_ectx.operatorCppGlyph(binaryOpSpelling(binary_node.m_op));
+        EXPECT(!op.empty() && "binary emission: operator has no C++ infix glyph (semantic must dispatch explicitly)");
         const bool plainAssign = isPlainAssignOp(binary_node.m_op);
         if (binary_node.m_left) {
             if (plainAssign) {
@@ -264,7 +343,7 @@ void ExprEmitter::emitBinaryOperand(const AstNodeBase* operand, TypeId operandTy
     // типа Any → универсальный runtime-конвертер (anyToInt64).
     if (operand && operandType != INVALID_TYPE_ID && castType != INVALID_TYPE_ID) {
         if (isAnyType(operandType, m_ectx.m_services.readTypes())) {
-            auto cpp = m_driver.m_type.emitTypeName(castType);
+            auto cpp = m_driver.m_names.emitTypeName(castType);
             if (cpp) {
                 const bool dictElement = operand->kind() == ParserToken::Kind::MemberAccess || operand->kind() == ParserToken::Kind::ArrayAccess;
                 if (dictElement) {
@@ -276,7 +355,7 @@ void ExprEmitter::emitBinaryOperand(const AstNodeBase* operand, TypeId operandTy
                     // извлечение по C++-типу ломалось на гетерогенных значениях словаря (bool, int8,
                     // int64...), а конвертер принимает любую числовую/bool-категорию (any.hpp).
                     // Конвертер принимает носитель по типу операнда.
-                    m_driver.m_type.recordUsedType(operandType);
+                    m_driver.m_includes.recordUsedType(operandType);
                     m_ectx.append("trust::detail::anyToInt64(");
                     m_driver.emitExpr(operand);
                     m_ectx.append(")");
@@ -290,43 +369,84 @@ void ExprEmitter::emitBinaryOperand(const AstNodeBase* operand, TypeId operandTy
 
 void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) {
     EXPECT(operand != nullptr && "operator dispatch: missing operand");
-    auto cpp = m_driver.m_type.emitTypeName(paramType);
+    auto cpp = m_driver.m_names.emitTypeName(paramType);
     EXPECT(cpp && !cpp->empty() && "operator dispatch: cannot emit the declared parameter type");
     m_ectx.append("static_cast<" + *cpp + ">(");
     m_driver.emitExpr(operand);
     m_ectx.append(")");
 }
 
-void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
-    const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
-    // Цели приведений материализованы СЕМАНТИКОЙ (argCasts): форма member - 1 (правый
-    // операнд), free - 2 (левый, правый). Неперегруженный свободный оператор кастов не несёт:
-    // в его namespace ровно один кандидат, приведение не требуется.
-    if (binary_node.resolvedOperatorIsMember) {
+void ExprEmitter::emitUserOperatorCall(std::string_view symbol, OperatorForm form, std::string_view namespacePath, std::span<const OperatorCallOperand> args) {
+    EXPECT(!args.empty() && args[0].node != nullptr && "emitUserOperatorCall: at least one operand is required");
+    const auto emitArg = [&](const OperatorCallOperand& arg) {
+        if (arg.castTarget != INVALID_TYPE_ID) {
+            emitCastOperand(arg.node, arg.castTarget);
+        } else {
+            m_driver.emitExpr(arg.node);
+        }
+    };
+    if (form == OperatorForm::Member) {
+        // Форма member: получатель — args[0] (неявный *this, приведение к получателю не применяется),
+        // остальные — аргументы вызова `operator…`.
         const std::string cppOp = m_ectx.operatorCppName(symbol, std::string_view{});
-        EXPECT(!cppOp.empty() && "operator dispatch: unknown operator symbol");
-        EXPECT(binary_node.argCasts.size() == 1 && "member operator dispatch: expected one materialized operand cast");
+        EXPECT(!cppOp.empty() && "emitUserOperatorCall: unknown operator symbol");
         m_ectx.append("((");
-        m_driver.emitExpr(binary_node.m_left.get());
+        m_driver.emitExpr(args[0].node);
         m_ectx.append(")." + cppOp + "(");
-        emitCastOperand(binary_node.m_right.get(), binary_node.argCasts[0]);
+        for (std::size_t i = 1; i < args.size(); ++i) {
+            if (i > 1) {
+                m_ectx.append(", ");
+            }
+            emitArg(args[i]);
+        }
         m_ectx.append("))");
         return;
     }
-    const std::string cppOp = m_ectx.operatorCppName(symbol, binary_node.resolvedOperatorNamespace);
-    EXPECT(!cppOp.empty() && "operator dispatch: unknown operator symbol");
-    m_ectx.append("(" + cppOp + "(");
-    if (binary_node.argCasts.size() == 2) {
-        emitCastOperand(binary_node.m_left.get(), binary_node.argCasts[0]);
-        m_ectx.append(", ");
-        emitCastOperand(binary_node.m_right.get(), binary_node.argCasts[1]);
+    // Форма free: квалифицированный вызов. Для операторов с C++-аналогом — делегатор
+    // `operator…` в namespace модуля объявления (namespacePath). Для операторов БЕЗ C++-формы
+    // (`//`,`//=`,`===`,`!==`,`.>.`) единственная реализация живёт в `namespace trust` (dunder).
+    std::string cppOp;
+    if (m_ectx.m_services.target().cppOperatorHasCppForm(symbol)) {
+        cppOp = m_ectx.operatorCppName(symbol, namespacePath);
     } else {
-        EXPECT(binary_node.argCasts.empty() && "free operator dispatch: expected 0 or 2 materialized operand casts");
-        m_driver.emitExpr(binary_node.m_left.get());
-        m_ectx.append(", ");
-        m_driver.emitExpr(binary_node.m_right.get());
+        cppOp = "trust::" + std::string(m_ectx.operatorCppName(symbol, std::string_view{}));
+    }
+    EXPECT(!cppOp.empty() && "emitUserOperatorCall: unknown operator symbol");
+    m_ectx.append("(" + cppOp + "(");
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        if (i > 0) {
+            m_ectx.append(", ");
+        }
+        emitArg(args[i]);
     }
     m_ectx.append("))");
+}
+
+void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
+    const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
+    const OperatorForm form = binary_node.resolvedOperator.form;
+    const std::string_view ns = binary_node.resolvedOperator.namespacePath;
+    // Унарная форма (`-x`/`.~.x`): операнд в m_right, m_left пуст.
+    if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
+        const TypeId cast = (binary_node.argCasts.size() == 1) ? binary_node.argCasts[0] : INVALID_TYPE_ID;
+        const OperatorCallOperand args[] = {{binary_node.m_right.get(), cast}};
+        emitUserOperatorCall(symbol, form, ns, args);
+        return;
+    }
+    // Бинарная форма. member — получатель m_left (без приведения), аргумент m_right с приведением
+    // (семантика материализовала ровно одну цель); free — оба операнда с приведением, если
+    // материализованы (единственный кандидат без кастов — приведения не требует).
+    if (form == OperatorForm::Member) {
+        EXPECT(binary_node.argCasts.size() == 1 && "member operator dispatch: expected one materialized operand cast");
+        const OperatorCallOperand args[] = {{binary_node.m_left.get(), INVALID_TYPE_ID}, {binary_node.m_right.get(), binary_node.argCasts[0]}};
+        emitUserOperatorCall(symbol, form, ns, args);
+        return;
+    }
+    const bool twoCasts = binary_node.argCasts.size() == 2;
+    EXPECT((twoCasts || binary_node.argCasts.empty()) && "free operator dispatch: expected 0 or 2 materialized operand casts");
+    const OperatorCallOperand args[] = {{binary_node.m_left.get(), twoCasts ? binary_node.argCasts[0] : INVALID_TYPE_ID},
+                                        {binary_node.m_right.get(), twoCasts ? binary_node.argCasts[1] : INVALID_TYPE_ID}};
+    emitUserOperatorCall(symbol, form, ns, args);
 }
 
 void ExprEmitter::emitBinaryStmtOrExpr(const Binary& binary_node) {
@@ -348,8 +468,86 @@ void ExprEmitter::emitBinaryStmtOrExpr(const Binary& binary_node) {
 // сюда он не доходит; ничего не эмитим (диагностика НЕ дублируется).
 void ExprEmitter::emitTypeCheckOp(const Binary& n) {
     m_driver.emitTypeCheckPlan(
-        n.range(), n.m_typeCheck, [&](std::string_view text) { m_ectx.append(text); },
-        [&] { m_driver.emitExpr(n.m_left.get()); }, [&] { m_driver.emitExpr(n.m_right.get()); });
+        n.range(), n.m_typeCheck, [&](std::string_view text) { m_ectx.append(text); }, [&] { m_driver.emitExpr(n.m_left.get()); },
+        [&] { m_driver.emitExpr(n.m_right.get()); });
+}
+
+// ЕДИНАЯ форма однократного вычисления операнда: `([&]{ [->RET] { auto&& TMP = (LEFT); MIDDLE }())`.
+void ExprEmitter::emitSingleEval(const AstNodeBase* left, std::string_view tmp, std::string_view retType, const std::function<void()>& middle) {
+    m_ectx.append("([&]");
+    if (!retType.empty()) {
+        m_ectx.append("() -> ");
+        m_ectx.append(retType);
+    }
+    m_ectx.append("{ auto&& ");
+    m_ectx.append(tmp);
+    m_ectx.append(" = (");
+    m_driver.emitExpr(left);
+    m_ectx.append("); ");
+    middle();
+    m_ectx.append("}())");
+}
+
+// Динамический номинальный каст `~>` (см. semantic typeCastBinaryResult): статический подтип — элизия
+// в `static_cast<T>`; `:Any` — runtime-проверка подтипа + getAs, провал → trust::OutcomeMinus.
+void ExprEmitter::emitCastOp(const Binary& n) {
+    const std::optional<std::string> cpp = m_driver.m_names.emitTypeNameForNode(n.m_right.get());
+    if (!cpp.has_value()) {
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a dynamic cast target");
+        return;
+    }
+    const bool safe = (n.m_op == BinaryOp::CastSafe);
+    if (n.m_castStatic) {
+        if (safe) {
+            m_driver.m_includes.recordRequiredInclude("#include <optional>");
+            m_ectx.append("std::optional<" + *cpp + ">(static_cast<" + *cpp + ">(");
+            m_driver.emitExpr(n.m_left.get());
+            m_ectx.append("))");
+        } else {
+            m_ectx.append("static_cast<" + *cpp + ">(");
+            m_driver.emitExpr(n.m_left.get());
+            m_ectx.append(")");
+        }
+        return;
+    }
+    // Источник — `:Any`: проверка подтипа по trust-тегу + типизированное извлечение (однократное
+    // вычисление источника во временной `__cv`).
+    const TypeId runtimeTarget = m_driver.m_names.toRuntimeType(QualType::fromTypeId(n.m_castTarget)).getTypeId();
+    const std::string match = "trust::anyTypeMatches<" + *cpp + ">(__cv, " + runtimeTypeIdLiteral(runtimeTarget) + ")";
+    m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
+    if (safe) {
+        // `~>?`: значение или пусто — `std::optional<T>` (провал → `std::optional<T>()`).
+        m_driver.m_includes.recordRequiredInclude("#include <optional>");
+        const std::string opt = "std::optional<" + *cpp + ">";
+        emitSingleEval(n.m_left.get(), "__cv", opt,
+                       [&] { m_ectx.append("if (!" + match + ") return " + opt + "(); return " + opt + "(__cv.getAs<" + *cpp + ">());"); });
+        return;
+    }
+    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    emitSingleEval(n.m_left.get(), "__cv", *cpp,
+                   [&] { m_ectx.append("if (!" + match + ") throw trust::OutcomeMinus(\"dynamic cast failed\"); return __cv.getAs<" + *cpp + ">();"); });
+}
+
+// Coalescing `a ?? b` (`Optional<T>`): значение левого (если есть) либо правый операнд. Левый
+// вычисляется РОВНО ОДИН раз (низкоуровневая лямбда с `auto&&`), результат — значение `T`.
+void ExprEmitter::emitCoalesce(const Binary& n) {
+    EXPECT(n.m_left && n.m_right && "coalesce operator ?? requires two operands");
+    m_driver.m_includes.recordRequiredInclude("#include <optional>");
+    emitSingleEval(n.m_left.get(), "__co", {}, [&] {
+        m_ectx.append("return __co.has_value() ? *__co : (");
+        m_driver.emitExpr(n.m_right.get());
+        m_ectx.append(");");
+    });
+}
+
+void ExprEmitter::visit_CoalesceOp(const Binary& n) {
+    emitBinaryStmtOrExpr(n);
+}
+
+// Динамический номинальный каст `~>`/`~>?` (Kind CastOp): диспетчер опкода выбирает static-элизию
+// или runtime `:Any`-каст внутри emitBinaryOpRaw (`isCastOp`).
+void ExprEmitter::visit_CastOp(const Binary& n) {
+    emitBinaryStmtOrExpr(n);
 }
 
 // AwaitExpr - корутинное ожидание как ВЫРАЖЕНИЕ: `co_await <operand>`.
@@ -362,7 +560,7 @@ void ExprEmitter::visit_AwaitExpr(const AwaitExpr& n) {
     }
     m_ectx.append("co_await ");
     if (n.m_moveOperand) {
-        m_driver.m_type.recordRequiredInclude("#include <utility>");
+        m_driver.m_includes.recordRequiredInclude("#include <utility>");
         m_ectx.append("std::move(");
         m_driver.emitExpr(n.m_value.get());
         m_ectx.append(")");
@@ -386,6 +584,14 @@ void ExprEmitter::visit_ArgNode(const ArgNode& node) {
     }
     // Значения аргументов эмитит emitCallArgValues; автономный ArgNode не выводится.
     skipNode(node);
+}
+
+void ExprEmitter::visit_ContextTypeValue(const ArgNode& node) {
+    // `:$0` — значение рантайм-дескриптора текущего объекта (полиморфно: `typeid(*this)`).
+    // Приёмник доступен только в теле метода-члена (как `$0` без ведущего `:`).
+    EXPECT(!m_ectx.m_output.selfExpr.empty() && "`:$0` (runtime type of the current object) is only valid inside a method");
+    m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
+    m_driver.emitExprText("trust::runtimeTypeInfoOf(typeid(" + m_ectx.m_output.selfExpr + "))");
 }
 
 } // namespace trust

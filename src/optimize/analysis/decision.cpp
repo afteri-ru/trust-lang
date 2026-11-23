@@ -1,6 +1,7 @@
 #include "optimize/analysis/decision.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "ir/hotness.hpp"
 #include "optimize/analysis/classify.hpp"
 #include "optimize/analysis/inventory.hpp"
@@ -20,16 +21,18 @@ namespace trust::optimize {
 
 namespace {
 
-/// C++-идентичность кортежа представлений: позиционное сравнение типов ЕДИНЫМ владельцем
-/// (`FunctionIdentity::sameSemanticType`: структурная форма, встроенные representation-алиасы
-/// раскрываются, пользовательский алиас остаётся номинальным). Равенство TypeId здесь неверно:
-/// разные TypeId могут отображаться в один C++-тип, и перегрузки станут неразличимы.
+/// C++-идентичность кортежа представлений специализированных позиций: совпадают и ПОЗИЦИИ, и типы
+/// (единственный владелец сравнения типов — `FunctionIdentity::sameSemanticType`: структурная форма,
+/// встроенные representation-алиасы раскрываются, пользовательский алиас остаётся номинальным).
+/// Равенство TypeId здесь неверно: разные TypeId могут отображаться в один C++-тип, и перегрузки
+/// стали бы неразличимы. Сравнение позиций делает схлопывание fail-closed при нарушении инварианта
+/// «набор специализированных позиций один для всех сайтов».
 bool sameUnit(const FunctionIdentity& identity, const std::vector<std::pair<std::size_t, TypeId>>& a, const std::vector<std::pair<std::size_t, TypeId>>& b) {
     if (a.size() != b.size()) {
         return false;
     }
     for (std::size_t i = 0; i < a.size(); ++i) {
-        if (!identity.sameSemanticType(a[i].second, b[i].second)) {
+        if (a[i].first != b[i].first || !identity.sameSemanticType(a[i].second, b[i].second)) {
             return false;
         }
     }
@@ -57,10 +60,10 @@ bool sameUnit(const FunctionIdentity& identity, const std::vector<std::pair<std:
     FAULT("rejectionReason: kNone is not a rejection");
 }
 
-/// Имя типа аргумента для диагностики: уровень — из единой таблицы уровней (`kReprLevels`),
-/// конкретный тип — из реестра владельца. Второго текста про тот же уровень нет (R1).
+/// Имя типа аргумента для диагностики. Для уровня — текст `kReprLevels` (R1: второго текста про тот
+/// же уровень нет), для конкретного типа — имя реестра владельца.
 [[nodiscard]] std::string describeArgumentType(TypeId argType, const TypeReadModel& reg) {
-    const ReprLevel level = reprLevelOf(argType, reg);
+    const ReprLevel level = valueLevelOf(argType, reg);
     if (level != ReprLevel::Concrete) {
         return std::string(reprLevelDisplay(level));
     }
@@ -99,7 +102,7 @@ FunctionDecision decideRepresentation(UnionClosurePort port, const FunctionGroup
 
     const TypeReadModel& reg = port.readTypes();
     const auto paramRange = [&](std::size_t slotIndex) {
-        const ArgNode* param = parameterAt(repr, decision.slots[slotIndex].position);
+        const ArgNode* param = ast::parameterAt(repr, decision.slots[slotIndex].position);
         if (param != nullptr) {
             return param->range();
         }
@@ -115,10 +118,10 @@ FunctionDecision decideRepresentation(UnionClosurePort port, const FunctionGroup
         const std::size_t position = decision.slots[slotIndex].position;
         for (const CallExpr* call : sites) {
             const TypeId argType = argumentTypeAt(*call, position);
-            if (reprLevelOf(argType, reg) == ReprLevel::Concrete) {
+            if (valueLevelOf(argType, reg) == ReprLevel::Concrete) {
                 continue;
             }
-            const AstNodeBase* arg = argumentValueAt(*call, position);
+            const AstNodeBase* arg = ast::argumentValueAt(*call, position);
             if (arg == nullptr) {
                 continue; // аргумента нет — он не «шире concrete» (нет предмета диагностики)
             }

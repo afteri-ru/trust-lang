@@ -154,7 +154,7 @@ Rules:
   the name was found in at least one file of the group. `-Wunmatched-mask` is reported only for a mask
   that matched no file at all.
 
-`@__MODULE_NAME__` is derived from the file's logical path: **the scope kind is part of the name** —
+`@_MODULE_NAME_` is derived from the file's logical path: **the scope kind is part of the name** —
 `m_` for a group file, `p_` for a package file; the `\` separator is encoded as `_`. For
 **compound** paths the `_` character is additionally encoded as `__`
 (`\\util\open_file` → `m_util_open__file`, `\\\tensor\math\matrix` → `p_tensor_math_matrix`), so
@@ -164,13 +164,13 @@ name (a program stem or `\file`) is used as is; if two DIFFERENT paths produce t
 name, the compiler reports an error.
 
 The encoded name is used as the **module header name** (`<enc>.hpp`) and the base of the entry
-function name (`<enc>__main__`) — structural consistency of build artifacts. The module name does
+function name (`<enc>_main_`) — structural consistency of build artifacts. The module name does
 **not** enter the symbol ABI: an entity's C++ name comes only from its namespace path (`ns::f` →
 `ns::f`, `MyStr.count` → `MyStr::count`), so a module is fully transparent relative to C++ (like a
 translation unit). Isolation of same-named exports of different modules is the programmer's
 responsibility via ordinary namespaces (`a:: { ... }`); without it, same-named definitions cause
 `multiple definition` — the compiler diagnoses the collision before the linker. The entry function
-(`<module>__main__`) and top-level `{% %}` embeds stay outside namespaces. A headerless root program
+(`<module>_main_`) and top-level `{% %}` embeds stay outside namespaces. A headerless root program
 cannot be imported: nothing can reference its symbols.
 
 ### File loading principles {#module-loading}
@@ -226,7 +226,7 @@ library umbrella file.
 
 ### File dependency output {#module-deps}
 
-`trust --emit-module-deps <input file>` prints the file dependency graph as make rules
+`trustc --emit-module-deps <input file>` prints the file dependency graph as make rules
 (`<target>: <deps>`): a rule for the input file's `.cppt` and a rule for each module's artifacts
 (`.hpp`, plus `.cppt` when out-of-line definitions exist). Dependencies are transitive: a module
 header includes the headers of its imports, so an artifact depends on ALL compilation sources and
@@ -425,7 +425,7 @@ description = "Demo package"
 The compiler creates a package:
 
 ```
-trust --package <directory> [-o <file>.trust]
+trustc --package <directory> [-o <file>.trust]
 ```
 
 By default the whole directory tree is packed (sources `*.src`, C++ headers, other files, and
@@ -504,14 +504,14 @@ libs = ["trust-runtime"]
 
 Required fields: `kind`, `provides`; for `source` — `sources`, for the other kinds — `libs`.
 Optional: `link-options` (e.g. `-pthread`; for `source` they apply to both compilation and
-linking), `capabilities` (e.g. `with-torch`; absence is diagnosed before linking) and `requires`
+linking), `capabilities` (e.g. `with-<feature>`; absence is diagnosed before linking) and `requires`
 (logical libraries the artifact itself needs: they are linked transitively whenever the artifact
 is; referring to the artifact's own `provides` is an error). Provider
 headers always live in the package `include/` directory (added automatically); artifacts have no
 separate include fields. A `provides` name must be unique among used packages; a collision is an
 error.
 
-`trust-runtime` and `gmp` are ordinary artifacts, just like `tensor_cpu`/`pthread`. In the
+`trust-runtime` and `gmp` are ordinary artifacts, just like `tensor`/`pthread`. In the
 standard library package `trust-runtime` is declared as `kind="toolchain"` with
 `requires = ["gmp"]`: the `trust-runtime.a` archive contains objects built against GMP, so `-lgmp`
 is needed for **any** runtime link, not only when `BigInteger`/`Rational` are used. The
@@ -523,7 +523,7 @@ A program without runtime headers (a plain hello world) still does **not** link 
 The compiler extracts a package:
 
 ```
-trust --extract <file>.trust [-o <directory>]
+trustc --extract <file>.trust [-o <directory>]
 ```
 
 Archive entries are checked for escaping the destination directory (path traversal protection), and the
@@ -591,16 +591,16 @@ and version resolution are outside the compiler (a separate package manager).
 | `source-dir` | `[[layout.layers]]` | source dir relative to the manifest, walked **recursively**; default `.` |
 | `archive-dir` | `[[layout.layers]]` | directory inside the archive; the file path relative to `source-dir` is preserved; default `.` |
 | `patterns` | `[[layout.layers]]` | required list of file-name glob masks (e.g. `["*.src"]`); unmatched files are not packed |
-| `kind` | `[[artifact]]` | required: `source` (sources in the package → `libtrust_third_party.a`; `libs` forbidden), `package` (files in the package; `libs` are relative paths), `toolchain` (next to `trust`, `lib/`, `../lib/`, `LD_LIBRARY_PATH`; `libs` are `-l<name>`), `system` (`-l<name>`, resolved by the linker) |
+| `kind` | `[[artifact]]` | required: `source` (sources in the package → `libtrust_third_party.a`; `libs` forbidden), `package` (files in the package; `libs` are relative paths), `toolchain` (next to `trustc`, `lib/`, `../lib/`, `LD_LIBRARY_PATH`; `libs` are `-l<name>`), `system` (`-l<name>`, resolved by the linker) |
 | `provides` | `[[artifact]]` | required list of logical library names (for `@[link("...")@]`/`[[link.headers]]`) |
 | `sources` | `[[artifact]]` | required for `kind="source"`: package-relative `.cpp` paths |
 | `libs` | `[[artifact]]` | required for `package`/`toolchain`/`system`: package-relative paths or `-l` names |
 | `link-options` | `[[artifact]]` | optional flags; for `source` they apply to both compilation and linking (`-pthread`) |
-| `capabilities` | `[[artifact]]` | optional toolchain capability requirements (e.g. `with-torch`) |
+| `capabilities` | `[[artifact]]` | optional toolchain capability requirements (e.g. `with-<feature>`) |
 | `header`, `libs` | `[[link.headers]]` | required: used header → logical libraries (demand-driven linking) |
 | `[build]`, `[files]` | archive `trust.toml` | generated by the packager: provenance and MD5 integrity |
-| `trust --package <dir> [-o <file>.trust]` | CLI | create a package from a directory |
-| `trust --extract <file>.trust [-o <dir>]` | CLI | extract and verify a package |
+| `trustc --package <dir> [-o <file>.trust]` | CLI | create a package from a directory |
+| `trustc --extract <file>.trust [-o <dir>]` | CLI | extract and verify a package |
 | `TRUST_RESOURCE_DIR` | env | override the `share/trust` root for `\\\pkg` |
 | `TRUST_PACKAGE_PATH` | env | extra search directories for `\\\pkg` (`:`) |
 

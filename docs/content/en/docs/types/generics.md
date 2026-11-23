@@ -36,15 +36,17 @@ v  : Any := id(v0);       # T := Any   -> c_id<trust::Any>(c_v0)  (:Any is a con
 
 If nothing can be deduced (e.g. `T` appears only in the return type) it is an explicit error
 (`cannot deduce template parameter ...`); a structural mismatch is `no matching overload`.
-Type packs (`<T...>`, `xs:T...`) are supported only as a trailing function parameter.
+Type packs (`<T...>`, `xs:T...`) are supported only as a trailing function parameter. The type of
+the pack slot may be a type-constructor application over the pack (zip pattern, e.g.
+`AsyncTask<T>...`): the pack parameter `T` is deduced from the corresponding argument of each element.
 
 Inside the **body**, a type parameter bounded by a class (`<T:Base>`) *sees* the members of its bound:
 fields, methods, `[]` and declared operators are looked up from the head type of the single-branch bound,
 while the static type of the value stays the parameter (in C++ — `x.v()`, no cast to the class).
-Not supported: named/default arguments for generic functions, generic operators and generic lambdas,
-explicit template arguments at a call site (deduction is always automatic). Generic METHODS **are
-supported** (static `@::name` and instance `.name`). See
-[Functions](funcs/#overload) for overload resolution details.
+Not supported: named/default arguments for generic functions, explicit template arguments at a call
+site (deduction is always automatic). Generic METHODS, generic OPERATORS (member and free with its own
+bound) and generic LAMBDAS (`<T> [](x:T):T`; the value is a nominal closure type, a named closure
+class in C++) **are supported**. See [Functions](funcs/#overload) for overload resolution details.
 
 ## Native template types {#native-template}
 

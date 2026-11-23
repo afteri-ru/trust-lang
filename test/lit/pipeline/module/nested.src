@@ -14,7 +14,7 @@
 \mod_a(a);
 \\sub\mod_b(b);
 \\sub\deep\mod_c(c);
-{% int nested_main__main__() {
+{% int nested_main_main_() {
     return (@a + @b + @c) == 6 ? 0 : 1;
 }
 %}

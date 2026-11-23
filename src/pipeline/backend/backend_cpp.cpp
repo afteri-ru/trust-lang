@@ -31,10 +31,11 @@ CppArtifact emitCppArtifact(BackendServices& services, const CodegenRequest& req
         transpiler.configureSingleFile(true, *request.entryFunctionName);
     }
     if (request.moduleHeader != nullptr) {
-        transpiler.configureModuleUnit(request.moduleHeader->path.filename().string(), request.moduleHeader->publishedDeclarations);
+        transpiler.configureModuleUnit(request.moduleHeader->path.filename().string(), request.moduleHeader->publishedDeclarations,
+                                       request.moduleHeader->headerDeclIds);
     }
     transpiler.generateToFile(request.hir, request.target.index);
-    reportUnhandledAttributes(services.services, request.hir);
+    reportUnhandledAttributes(services.services, request.hir.nodes());
 
     CppArtifact artifact;
     artifact.index = request.target.index;

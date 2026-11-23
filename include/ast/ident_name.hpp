@@ -38,7 +38,7 @@ class IdentName : public WithText<AstNodeAttr> {
     /// Терм-конструктор: имя читается из Term и нормализуется ровно в одном месте
     /// (assignNameFromRaw): срез '^' (кроме "$^") + attr::ReadOnly. Объявлен здесь, определён в .cpp.
     IdentName(TermPtr term, AttrPool* pool = nullptr);
-    /// Uniform term-constructor for the generated factory (kind всегда Ident).
+    /// Uniform терм-конструктор генерируемой фабрики (kind всегда Ident).
     /// Дети не строятся (Ident→CallExpr решается в override visit_NAME).
     IdentName(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* /*ctx*/ = nullptr)
     : IdentName(term) {}

@@ -81,8 +81,8 @@
         "properties": {
           "trust.compilerPath": {
             "type": "string",
-            "default": "trust",
-            "description": "Executable name or path for the Trust compiler (trust)."
+            "default": "trustc",
+            "description": "Executable name or path for the Trust compiler (trustc)."
           },
           "trust.dapPath": {
             "type": "string",

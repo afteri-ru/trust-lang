@@ -46,7 +46,7 @@ pkg_header::value():Int32 := %pkg_header...;
 marker:Int32 := 42;
 //--- main.src
 \\\mod_header\mod_header(marker);
-{% int main__main__() {
+{% int main_main_() {
     return @marker == 42 ? 0 : 1;
 }
 %}

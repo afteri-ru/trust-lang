@@ -2,7 +2,7 @@
 
 > scope: include/ast/nodes
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -12,6 +12,9 @@
 
 ## Facts and invariants
 
+- **⚠ `CallExpr::boundArgs` — записи `BoundArgument{value, defaultDecl}` (R14):** узел значения
+  невладеющий; `defaultDecl` валиден ⇔ аргумент подставлен из default-выражения объявления. Кодоген
+  эмитит для такого слота вызов аксессора (не выражение). Единая проекция — `ast/value_slots.hpp`.
 - **⚠ Наборы типов (`:A + :B`) — узел `Sequence` (kind `TypeSet`), НЕ отдельный класс:** члены — `ArgNode`,
   знак — в тексте. Разворота в N `FuncDecl` нет: комбинации проверяет семантика; в кодоген набор попадает
   только как ЗНАЧЕНИЕ и даёт явную ошибку.
@@ -30,8 +33,15 @@
   типу-цели (`Box(...)` → инстанциация); кодоген не полагается на CTAD.
 - **`RecordDecl` (kind `StructDecl`) — единый Struct/Class:** отличие — имя абстрактной базы, не флаг.
   `m_body = nullopt` — forward.
-- **Лямбда — `FuncDecl`:** признак `isLambda()`; синтетическое имя `__lambda__<idx>_<offset>` (в скоуп не
-  регистрируется, C++ не эмитится); захваты вне `children()`.
+- **Лямбда — `FuncDecl`:** признак `isLambda()`; синтетическое имя `_lambda_<idx>_<offset>` (в скоуп не
+  регистрируется, C++ не эмитится); захваты вне `children()`. Вид захвата — `ArgNode::m_refCapture`
+  (единственный владелец; value/reference). **⚠ Тип ЗНАЧЕНИЯ лямбды — `FuncDecl::inferredValueType`
+  (писатель — `VarTyper::typeLambdaNode`):** обычная лямбда — `FunctionTypeData` (`std::function`);
+  generic-лямбда — номинальный closure-тип (`ClosureTypeData`). `ExprFacts::exprState` только читает
+  факт. **⚠ Атрибуты захвата переносятся в
+  `ArgNode` (`attachTermAttrs`)** — для ref-формы атрибут лежит на ИМЕНИ-цели (`&`-терм его не несёт),
+  поэтому переносятся оба источника; иначе атрибут молча теряется и матрица применимости
+  (`LambdaCapture`) не может его отвергнуть.
 - **Сравнение типов (`~`/`~~`/`~~~`/`<~`/`<~~`) — единый факт `Binary::m_typeCheck` (`TypeCheckPlan`):**
   `kFolded` — статический ответ; `kRuntimeNominal` + `NominalRuntimeMode` — runtime `~`;
   `kRuntimeInterface` — method-таблица `<~`/`<~~`; `kRuntimeName` — строковое имя; `kUnclassified` — ошибка.
@@ -47,7 +57,19 @@
 - **⚠ `argCasts` (CallExpr/Binary) — материализованные цели неявных конверсий** (`materializeArgCasts`);
   эмиттеры печатают строго по слотам.
 - **⚠ Оператор-объявление — `FuncDecl` с `m_isOperator`;** отдельных kind/классов нет, идентичность —
-  системное имя. `__...__` зарезервировано. Dispatch-поля ставятся только при >1 сигнатуре.
+  системное имя. `_..._` зарезервировано. Факт «выбранный оператор» — единая структура `resolvedOperator`
+  (R1/R2), ставится ВСЕГДА (в т.ч. для единственной сигнатуры) — единый explicit-диспетч.
+- **⚠ `Binary::m_indices` (ArrayAccess) и `m_right` — РАЗНЫЕ узлы:** `m_right` — отдельный узел первого
+  индекса (его читают SMT- и C++-кодоген), `m_indices` — полный список индексов (`a[i,j]`). Это не один
+  объект: анализировать нужно ОБА, иначе `m_right` остаётся неразобранным (тип не выведен).
+- **⚠ `isRangeIndexAccess(Binary)` — ЕДИНЫЙ предикат СРЕЗА `a[i..j]`:** единственный индекс —
+  `RangeExpr`; срез Array/Str (view) и тензора (Tensor-срез). Читают семантика (`AccessResolver`) и
+  кодоген для маршрутизации спецпутей (R1: одно решение — один предикат). Мульти-индекс `a[i,j]`
+  спецпутём НЕ маршрутизируется — идёт единым оператором `_getitem_`.
+- **⚠ Расширенный тензорный индекс (`...`/`:None`) — ЕДИНЫЙ разбор `expandTensorIndex` + предикат
+  `isExtendedTensorIndex`:** `...` раскрывается в «остальные оси» (`Keep`), `_` (`:None`) вставляет новую ось
+  (`NewAxis`), прочие — `Select`. Общий для семантики (тип под-тензора) и кодогена (цепочка `select`/`unsqueeze`;
+  R1/R2). `:None` распознаётся каноническим `isNoneMarker` (не текстовым сравнением `"_"`).
 - **⚠ Вариант наследования баз — ПОЛЕ рядом с базой:** `RecordDecl`/`ClassDecl` хранят базы как
   `TypeBase{type, access}` / `NativeBase{cppName, access}` (`access` — `trust::Visibility`). Маркер в
   синтаксисе — standalone-элемент списка (`::`/`_::`/`__::`), действует на все последующие базы до нового;

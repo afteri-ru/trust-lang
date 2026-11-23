@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: p=1 q=2 r=1 s=0 x=0
+
+# Пользовательские `++`/`--` (prefix/postfix) — ПОВЕДЕНИЕ (не только текст кодогена): оператор
+# возвращает значение, записанное его телом; prefix/postfix различаются dummy-параметром.
+\std();
+:Counter ::= :Class{
+    x: Int32 := 0;
+    _inc_(): Int32 := { x += 1; return x; };
+    _inc_(dummy: Int32): Int32 := { x += 1; return x; };
+    _dec_(): Int32 := { x -= 1; return x; };
+    _dec_(dummy: Int32): Int32 := { x -= 1; return x; };
+};
+@main() := {
+    c : Counter := :Counter(0);
+    p := c++;
+    q := ++c;
+    r := c--;
+    s := --c;
+    @print("p={} q={} r={} s={} x={}\n", p, q, r, s, c.x);
+    @return 0;
+}

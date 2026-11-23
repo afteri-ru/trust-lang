@@ -9,10 +9,10 @@ g():Int32 := {
     return b;
 };
 # CHECK: int32_t g() {
-# CHECK-NEXT:     int8_t __trust_last_1;
+# CHECK-NEXT:     int8_t trust_last_1;
 # CHECK-NEXT:     {
-# CHECK-NEXT:         __trust_last_1 = 7;
+# CHECK-NEXT:         trust_last_1 = 7;
 # CHECK-NEXT:     }
-# CHECK-NEXT:     int8_t b = __trust_last_1;
+# CHECK-NEXT:     int8_t b = trust_last_1;
 # CHECK-NEXT:     return b;
 # CHECK-NEXT: }

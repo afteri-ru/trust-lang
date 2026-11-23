@@ -8,6 +8,8 @@
 
 set(_stem "trust-lang-@TRUST_VERSION@-@TRUST_PKG_OS@-@TRUST_PKG_ARCH@")
 set(_archive "@CMAKE_BINARY_DIR@/dist/${_stem}.tar.gz")
+# Every declared tensor backend variant ships its plugin (single owner: tensor_backend_variants.def).
+set(_expected_plugins "@TRUST_PKG_EXPECTED_PLUGINS@")
 
 if(NOT EXISTS "${_archive}")
     message(FATAL_ERROR
@@ -26,12 +28,14 @@ if(NOT _tf_res EQUAL 0)
 endif()
 
 set(_required
-    "bin/trust"
+    "bin/trustc"
     "bin/trust-lsp"
     "bin/trust-playground"
     "lib/trust-runtime.a"
     "lib/trust-runtime.so"
-    "share/bash-completion/completions/trust"
+    "lib/libtrust_tensor.so"
+    "share/trust/stdlib.trust"
+    "share/bash-completion/completions/trustc"
     "manifest.txt"
 )
 foreach(_need IN LISTS _required)
@@ -39,9 +43,31 @@ foreach(_need IN LISTS _required)
         message(FATAL_ERROR "archive missing member: ${_stem}/${_need}")
     endif()
 endforeach()
+
+# Manual (post-install documentation) must be present, exactly as in the .deb.
+include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+foreach(_doc IN LISTS TRUST_MANUAL_DOC_RELPATHS)
+    get_filename_component(_name "${_doc}" NAME)
+    if(NOT _list MATCHES "${_stem}/manual/${_name}")
+        message(FATAL_ERROR "archive missing manual document: manual/${_name}")
+    endif()
+endforeach()
+if(NOT _list MATCHES "${_stem}/manual/AGENTS.md")
+    message(FATAL_ERROR "archive missing manual/AGENTS.md")
+endif()
+if(NOT _list MATCHES "${_stem}/manual/README.md")
+    message(FATAL_ERROR "archive missing manual/README.md")
+endif()
 if(NOT _list MATCHES "${_stem}/share/trust/[^/]+\\.trust")
     message(FATAL_ERROR "archive has no toolchain packages under share/trust")
 endif()
+
+# Every declared tensor backend variant ships its plugin under share/trust/tensor-backends.
+foreach(_plugin IN LISTS _expected_plugins)
+    if(NOT _list MATCHES "${_stem}/share/trust/tensor-backends/${_plugin}")
+        message(FATAL_ERROR "archive missing tensor backend plugin: ${_plugin}")
+    endif()
+endforeach()
 
 # All toolchain packages are shipped uniformly: every share/trust/*.trust must contain
 # a trust.toml and the generated [files] integrity table. No package names are hardcoded.
@@ -62,7 +88,7 @@ foreach(_pkg IN LISTS _packages)
     if(_pos EQUAL -1)
         message(FATAL_ERROR "package missing trust.toml: ${_pkg}")
     endif()
-    set(_pkg_tmp "@CMAKE_BINARY_DIR@/pkg-check-tmp")
+    set(_pkg_tmp "@CMAKE_BINARY_DIR@/pkg-check-package-tmp")
     file(REMOVE_RECURSE "${_pkg_tmp}")
     file(MAKE_DIRECTORY "${_pkg_tmp}")
     execute_process(

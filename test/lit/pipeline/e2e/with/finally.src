@@ -1,0 +1,92 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/finally %s
+# RUN: $TD/finally > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: body=1
+# CHECK: finally=1
+# CHECK: else=1
+# CHECK: finally=2
+# CHECK: finally=3
+# CHECK: body_throw=1
+# CHECK: noelse=body
+# CHECK: noelse=finally
+# CHECK: noelsecap=finally
+# CHECK: noelsecap=caught
+
+# Семантика `with(...) {...} else {...} finally {...}`:
+#   * успех: тело, затем finally;
+#   * отказ захвата: else, затем finally;
+#   * исключение в теле: finally (RAII-страж при размотке), затем проброс наружу.
+
+\std();
+MaybeThrow():Int32 := {
+    |- 1 -|;
+    return 0;
+};
+
+@[export("test_success")@]
+test_success():Void := {
+    with(a = 1) {
+        print("body=1");
+    } else {
+        print("else=BAD");
+    } finally {
+        print("finally=1");
+    };
+};
+
+@[export("test_capture_fail")@]
+test_capture_fail():Void := {
+    with(a = 1, b = MaybeThrow()) {
+        print("body=BAD");
+    } else {
+        print("else=1");
+    } finally {
+        print("finally=2");
+    };
+};
+
+@[export("test_body_throw")@]
+test_body_throw():Void := {
+    {-
+        with(a = 1) {
+            |- 2 -|;
+        } else {
+            print("else=BAD");
+        } finally {
+            print("finally=3");
+        };
+    -};
+    print("body_throw=1");
+};
+
+@[export("test_no_else")@]
+test_no_else():Void := {
+    with(a = 1) {
+        print("noelse=body");
+    } finally {
+        print("noelse=finally");
+    };
+};
+
+@[export("test_no_else_capture_fail")@]
+test_no_else_capture_fail():Void := {
+    {-
+        with(a = MaybeThrow()) {
+            print("noelsecap=BAD");
+        } finally {
+            print("noelsecap=finally");
+        };
+    -};
+    print("noelsecap=caught");
+};
+
+{% int finally_main_() {
+    test_success();
+    test_capture_fail();
+    test_body_throw();
+    test_no_else();
+    test_no_else_capture_fail();
+    return 0;
+}
+%}

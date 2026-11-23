@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+\std();
+# Передача ref-лямбды-значения именованным аргументом — тоже побег по значению.
+use(fn :Function<:Int32>) : Int32 := { @return fn(); };
+@main() := {
+    z := 1;
+    f := [&z]() : Int32 { @return z; };
+    use(.fn = f);
+}
+# CHECK: error: reference-captured lambda escapes its scope

@@ -9,6 +9,7 @@
 
 #include "types/type_read.hpp"
 #include <algorithm>
+#include <vector>
 #include <cstdint>
 
 #include "types/group.hpp"
@@ -46,6 +47,8 @@ inline TypeId promoteSingleNumeric(const TypeReadModel& reg, TypeId id) {
     if (g == Group::kUnsigned) {
         return typeDataOf(k) >= 64 ? reg.getType(type::UInt64) : reg.getType(type::UInt32);
     }
+    // Символьные типы (Group::kChars) не продвигаются: символ — не число; арифметика только через
+    // явное преобразование (`:Int32(ch)`), поэтому смешение с числами — несовместимость типов.
     return INVALID_TYPE_ID;
 }
 
@@ -57,6 +60,12 @@ inline TypeId commonArithmeticType(const TypeReadModel& reg, TypeId lhs, TypeId 
     const TypeId rc = reg.store().desugaredTypeId(rhs);
     const Group lg = typeGroupOf(lc);
     const Group rg = typeGroupOf(rc);
+
+    // Операнды обязаны быть машинной арифметикой (isArithmeticGroup): общий арифметический тип для
+    // не-числовых групп не существует. Символы (kChars) и строки сюда не относятся — они не числа.
+    if (!isArithmeticGroup(lg) || !isArithmeticGroup(rg)) {
+        return INVALID_TYPE_ID;
+    }
 
     const bool lFloat = (lg == Group::kNumbers);
     const bool rFloat = (rg == Group::kNumbers);
@@ -102,6 +111,35 @@ inline TypeId arbitraryPrecisionArithmeticType(const TypeReadModel& reg, TypeId 
         return INVALID_TYPE_ID;
     }
     return (ll >= rl) ? lc : rc;
+}
+
+
+// Общий арифметический тип НАБОРА операндов — ЕДИНСТВЕННЫЙ владелец числового расширения
+// (fold бинарного продвижения: machine int/uint/float через commonArithmeticType, Rational/
+// BigInteger через arbitraryPrecisionArithmeticType). Bool/символы/строки сюда не входят —
+// несовместимость (INVALID); один числовой элемент возвращается как есть; пустой набор — INVALID.
+inline TypeId commonArithmeticType(const TypeReadModel& reg, const std::vector<TypeId>& types) {
+    TypeId acc = INVALID_TYPE_ID;
+    for (const TypeId t : types) {
+        if (t == INVALID_TYPE_ID) {
+            continue;
+        }
+        if (acc == INVALID_TYPE_ID) {
+            acc = reg.store().desugaredTypeId(t);
+            continue;
+        }
+        const Group ag = typeGroupOf(reg.store().desugaredTypeId(acc));
+        const Group tg = typeGroupOf(reg.store().desugaredTypeId(t));
+        if (ag == Group::kArbitraryPrecision || tg == Group::kArbitraryPrecision) {
+            acc = arbitraryPrecisionArithmeticType(reg, acc, t);
+        } else {
+            acc = commonArithmeticType(reg, acc, t);
+        }
+        if (acc == INVALID_TYPE_ID) {
+            return INVALID_TYPE_ID;
+        }
+    }
+    return acc;
 }
 
 } // namespace trust

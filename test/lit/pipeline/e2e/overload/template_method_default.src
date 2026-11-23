@@ -12,6 +12,6 @@
     @print("{} {}\n", b.f(1), b.f(.a = 5));
     @return 0;
 }
-# CHECK: f(int32_t a, int32_t b = 2)
-# CHECK: (b).f(static_cast<int32_t>(1))
-# CHECK: (b).f(static_cast<int32_t>(5))
+# CHECK: int32_t b = trust_default_
+# CHECK: (b).f(static_cast<int32_t>(1), Box<int32_t>::trust_default_
+# CHECK: (b).f(static_cast<int32_t>(5), Box<int32_t>::trust_default_

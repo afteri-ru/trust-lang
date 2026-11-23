@@ -1,5 +1,5 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# __call__/__getitem__ - только member-формы (требование C++: operator()/operator[] не бывают свободными).
-__call__(a: Int32): Int32 := { return a; };
+# _call_/_getitem_ - только member-формы (требование C++: operator()/operator[] не бывают свободными).
+_call_(a: Int32): Int32 := { return a; };
 # CHECK: error: operator '()' must be declared as a class method

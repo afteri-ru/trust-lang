@@ -15,7 +15,10 @@ TypeId BuiltinRegistry::abstractBuiltinOf(TypeId id) const noexcept {
         return m_store.builtinIdByName(type_category::Range);
     }
     if (m_store.isTensorType(canonical)) {
-        return m_store.builtinIdByName(m_store.isSparseTensorType(canonical) ? type::SparseTensor : type::Tensor);
+        return m_store.abstractTensorOf(canonical);
+    }
+    if (m_store.isStringType(canonical)) {
+        return m_store.builtinIdByName(type::Str);
     }
     return INVALID_TYPE_ID;
 }

@@ -136,7 +136,7 @@ bool compileAndLink(const BuildRequest& spec) {
     }
     for (const fs::path& dir : libraryDirs) {
         prependEnvPath("LIBRARY_PATH", dir.string());
-        // Каталоги toolchain-плагинов (напр. libtensor_cpu.so) должны быть видны загрузчику
+        // Каталоги toolchain-плагинов (напр. libtrust_tensor.so) должны быть видны загрузчику
         // при `--run`: программа запускается в этом же процессе после make.
         prependEnvPath("LD_LIBRARY_PATH", dir.string());
     }

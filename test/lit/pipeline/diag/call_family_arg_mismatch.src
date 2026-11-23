@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Кросс-семейный аргумент нативной функции: семейство Char/Str<Element> — часть идентичности,
+# неявного понижения нет. Раньше ошибку давал только C++ (checked_cast), теперь — trust-диагностика.
+\std();
+nat(s: StrChar):Int32 := %family_native_string...;
+
+@main() := {
+    nat(L"x");
+}
+# CHECK: error: call argument 1: character/string family mismatch: cannot pass 'StrWChar' as 'StrChar'

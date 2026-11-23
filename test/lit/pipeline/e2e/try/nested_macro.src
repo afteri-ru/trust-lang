@@ -6,7 +6,7 @@
 # CHECK: after-inner
 # CHECK: outer_else=1
 
-# Вложенный try через МАКРОСЫ (стек кадров @__PRAGMA_TRY_CLOSE__). Внутренний try_error
+# Вложенный try через МАКРОСЫ (стек кадров @_PRAGMA_TRY_CLOSE_). Внутренний try_error
 # перехватывает OutcomeMinus; внешний try_error завершается нормально → срабатывает его else.
 
 \std();
@@ -27,7 +27,7 @@ chk():Void := {
         print("outer_else=1");
     };
 };
-{% int nested_macro__main__() {
+{% int nested_macro_main_() {
     chk();
     return 0;
 }

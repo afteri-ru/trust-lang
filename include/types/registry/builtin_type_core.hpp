@@ -7,6 +7,7 @@
 // иначе та же структура получила бы второй TypeId.
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <string>
 #include <string_view>
@@ -15,8 +16,10 @@
 #include <vector>
 
 #include "types/names/storage_key.hpp"
+#include "types/names/type_names.hpp"
 #include "types/type_data.hpp"
 #include "types/type_id.hpp"
+#include "types/typekind.hpp"
 
 namespace trust {
 
@@ -52,6 +55,17 @@ struct BuiltinTypeCore {
     /// `TypeDescriptor` напрямую. Пусто — имя не встроенный тип.
     [[nodiscard]] std::vector<std::pair<std::string, bool>> membersOf(std::string_view type_name) const {
         std::vector<std::pair<std::string, bool>> members;
+        // Проекция вызываемых членов дескриптора: методы + алиасы (оба — функции).
+        const auto appendInvokableMembers = [&members](const TypeDescriptor& descriptor) {
+            for (const auto& [key, info] : descriptor.methods) {
+                (void)info;
+                members.emplace_back(key.name, true);
+            }
+            for (const auto& [alias, target] : descriptor.methodAliases) {
+                (void)target;
+                members.emplace_back(alias, true);
+            }
+        };
         const TypeDescriptor* descriptor = nullptr;
         for (const TypeDescriptor& candidate : descriptors) {
             if (candidate.name == type_name) {
@@ -62,13 +76,16 @@ struct BuiltinTypeCore {
         if (descriptor == nullptr) {
             return members;
         }
-        for (const auto& [key, info] : descriptor->methods) {
-            (void)info;
-            members.emplace_back(key.name, true);
-        }
-        for (const auto& [alias, target] : descriptor->methodAliases) {
-            (void)target;
-            members.emplace_back(alias, true);
+        appendInvokableMembers(*descriptor);
+        // Строковые семейства: методы объявлены ОДИН раз на абстрактном `:Str` (Str<Elem>);
+        // seed-инстанс несёт только данные шаблона. Каталог/автодополнение — проекция владельца.
+        if (descriptor->data.has_value()) {
+            if (const auto* stringData = std::get_if<TemplateTypeData>(&*descriptor->data)) {
+                const auto strIt = name_to_id.find(exportedKeyOf(type::Str));
+                if (strIt != name_to_id.end() && getRegistryIndex(stringData->templateTypeId) == getRegistryIndex(strIt->second)) {
+                    appendInvokableMembers(descriptors[getRegistryIndex(strIt->second) - 1]);
+                }
+            }
         }
         if (!descriptor->data.has_value()) {
             return members;

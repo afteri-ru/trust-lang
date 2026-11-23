@@ -52,7 +52,7 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     typedVar->m_typeDecl = decl.get();
     auto ret = std::make_shared<JumpStmt>(ParserToken::Kind::ReturnStmt);
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("g"));
-    call->boundArgs = std::vector<const AstNodeBase*>{use.get()};
+    call->boundArgs = std::vector<BoundArgument>{BoundArgument{use.get(), {}}};
 
     auto fn = std::make_shared<FuncDecl>("f");
     std::vector<AstNodePtr> body;
@@ -90,7 +90,7 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     const auto& callClone = static_cast<const CallExpr&>(*out[4]);
     ASSERT_TRUE(callClone.boundArgs.has_value());
     ASSERT_EQ(callClone.boundArgs->size(), 1u);
-    EXPECT_EQ((*callClone.boundArgs)[0], identClone) << "CallExpr::boundArgs";
+    EXPECT_EQ((*callClone.boundArgs)[0].value, identClone) << "CallExpr::boundArgs";
 
     const auto& argClone = static_cast<const ArgNode&>(*out[5]);
     EXPECT_EQ(argClone.resolvedDecl, declClone) << "ArgNode::resolvedDecl";

@@ -24,7 +24,7 @@ class ContractEmitter {
     : m_ectx(ectx)
     , m_driver(driver) {}
     void emitRuntimeAssertCheck(const CallExpr& call);
-    /// Эмитит проверку `if (!(cond)) trust::trust__abort__(...)`. Сообщение: если задан `fmtArgs`
+    /// Эмитит проверку `if (!(cond)) trust::_abort_(...)`. Сообщение: если задан `fmtArgs`
     /// (начиная с fmtOffset - форматная строка, далее значения) - `std::format(...)`; иначе
     /// явный `message` (если непустой) либо текст условия из исходника.
     void emitRuntimeAssert(const AstNodeBase* cond, MapperRange range, std::string_view message = "", const std::vector<AstNodePtr>* fmtArgs = nullptr,

@@ -1,9 +1,9 @@
 # RUN: %trust -q --emit-cpp --solver-mode=assert %s > %t.out && %FileCheck %s <%t.out
 
 # Утверждение ПЕРЕМЕННОЙ (`y @{ check --> cond @} := ...`): генерируется сразу после объявления/инициализации
-# через единый интринсик intrinsic_assert → trust::trust__abort__.
+# через единый интринсик intrinsic_assert → trust::_abort_.
 
 y @{ check --> y < 0 @} := 5;
 
 # CHECK: int8_t y = 5;
-# CHECK: if (!((y < 0))) trust::trust__abort__("{{.*}}var_assert.src", {{[0-9]+}}, "y < 0", 1);
+# CHECK: if (!((y < 0))) trust::_abort_("{{.*}}var_assert.src", {{[0-9]+}}, "y < 0", 1);

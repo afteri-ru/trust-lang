@@ -7,6 +7,7 @@
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/type_printer_detail.hpp"
 #include "types/registry/type_store.hpp"
+#include "types/type/ref_type.hpp"
 #include "types/typekind.hpp"
 #include "utils/strings.hpp"
 
@@ -36,7 +37,8 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
             if (!cls) {
                 return cls;
             }
-            return *mem + " " + *cls + "::*";
+            // Единый формат отображения mptr (не дублировать `MemberType Class::*`).
+            return refTypeDisplayName(RefType::kMptr, *mem, {}, *cls);
         }
         auto pointee = printTrustName(reg, reg.store().getPointeeType(id), scope);
         if (!pointee) {
@@ -83,8 +85,19 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         }
         return "Array<" + *elem + ">";
     }
+    if (reg.store().isStringType(id) && reg.store().nameOf(id).empty()) {
+        auto elem = printTrustName(reg, reg.store().stringElementType(id), scope);
+        if (!elem) {
+            return elem;
+        }
+        return "Str<" + *elem + ">";
+    }
     const std::string_view name = reg.store().nameOf(id);
     if (name.empty()) {
+        // Тип замыкания — НОМИНАЛЬНЫЙ, но безымянный (анонимный class в C++): печатаем явную метку.
+        if (const auto* closure = reg.store().getTypeDataAs<ClosureTypeData>(id); closure != nullptr) {
+            return std::format("lambda#{}", closure->nominal);
+        }
         // Структурные типы (кортеж, сигнатура функции) НОМИНАЛЬНОГО имени не имеют: в
         // диагностике такое имя было бы пустой строкой. Печатаем явную метку отсутствия
         // имени (отличается от «нет типа» и от «неизвестный тип id»).

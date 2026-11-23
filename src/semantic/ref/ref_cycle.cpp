@@ -5,55 +5,13 @@
 #include "diag/diag.hpp"
 #include "types/group.hpp"
 #include "types/type_data.hpp"
+#include "types/type_system.hpp"
+#include "utils/graph.hpp"
 
 #include <algorithm>
-#include <functional>
 #include <set>
 
 namespace trust {
-
-namespace {
-// Компоненты сильной связности (Tarjan) над ориентированным графом по индексам. Возвращает
-// список компонент; вершины одной компоненты взаимно достижимы (каждая лежит на цикле).
-std::vector<std::vector<int>> tarjanScc(int n, const std::vector<std::vector<int>>& adj) {
-    std::vector<int> num(static_cast<size_t>(n), -1);
-    std::vector<int> low(static_cast<size_t>(n), 0);
-    std::vector<bool> onStk(static_cast<size_t>(n), false);
-    std::vector<int> stk;
-    std::vector<std::vector<int>> sccs;
-    int counter = 0;
-    std::function<void(int)> strongconnect = [&](int v) {
-        num[static_cast<size_t>(v)] = low[static_cast<size_t>(v)] = counter++;
-        stk.push_back(v);
-        onStk[static_cast<size_t>(v)] = true;
-        for (const int w : adj[static_cast<size_t>(v)]) {
-            if (num[static_cast<size_t>(w)] == -1) {
-                strongconnect(w);
-                low[static_cast<size_t>(v)] = std::min(low[static_cast<size_t>(v)], low[static_cast<size_t>(w)]);
-            } else if (onStk[static_cast<size_t>(w)]) {
-                low[static_cast<size_t>(v)] = std::min(low[static_cast<size_t>(v)], num[static_cast<size_t>(w)]);
-            }
-        }
-        if (low[static_cast<size_t>(v)] == num[static_cast<size_t>(v)]) {
-            std::vector<int> comp;
-            int w = 0;
-            do {
-                w = stk.back();
-                stk.pop_back();
-                onStk[static_cast<size_t>(w)] = false;
-                comp.push_back(w);
-            } while (w != v);
-            sccs.push_back(std::move(comp));
-        }
-    };
-    for (int i = 0; i < n; ++i) {
-        if (num[static_cast<size_t>(i)] == -1) {
-            strongconnect(i);
-        }
-    }
-    return sccs;
-}
-} // namespace
 
 RefCycleHook::RefCycleHook(AnalysisContext& actx)
 : m_actx(actx) {
@@ -135,7 +93,7 @@ void RefCycleHook::finalize() {
     // Полнота: цикл лежит в SCC своего ПОДМНОЖЕСТВА рёбер, поэтому три анализа независимы.
     // (1) shared: shared-ребро внутри SCC полного графа лежит на цикле -> refcount-утечка.
     {
-        const auto sccs = tarjanScc(n, adjAll);
+        const auto sccs = trust::utils::stronglyConnectedComponents(n, adjAll);
         std::vector<int> compOf(static_cast<size_t>(n), -1);
         for (int c = 0; c < static_cast<int>(sccs.size()); ++c) {
             for (const int v : sccs[static_cast<size_t>(c)]) {
@@ -155,7 +113,7 @@ void RefCycleHook::finalize() {
     }
     // (2) value: цикл ТОЛЬКО из inline-рёбер (вложение по значению) -> бесконечный размер.
     {
-        const auto sccs = tarjanScc(n, adjInline);
+        const auto sccs = trust::utils::stronglyConnectedComponents(n, adjInline);
         for (const auto& comp : sccs) {
             const int v = comp.front();
             const auto& outs = adjInline[static_cast<size_t>(v)];
@@ -168,7 +126,7 @@ void RefCycleHook::finalize() {
     // (3) unique: цикл ТОЛЬКО из unique-указательных рёбер с >=2 типами = взаимное монопольное
     //     владение (неконструируемо). Self-loop unique-указателя - легальный owned-список (size 1).
     {
-        const auto sccs = tarjanScc(n, adjUnique);
+        const auto sccs = trust::utils::stronglyConnectedComponents(n, adjUnique);
         for (const auto& comp : sccs) {
             if (comp.size() >= 2) {
                 reportScc(comp, semantic::DiagId::RecursiveUnique,
@@ -231,6 +189,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
         case RefType::kRef:
         case RefType::kRref:
         case RefType::kPtrPtr:
+        case RefType::kDependent:
         case RefType::kLocker:
         case RefType::kMptr:
             return; // невладеющее/наблюдающее - владельческого/размерного цикла не создаёт
@@ -257,7 +216,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
         // `:Range` - невладеющий view (не содержит элементы) → владельческого/размерного цикла нет.
         return;
     }
-    if (reg.store().isTypeDataKind(t, TypeDataKind::kTuple)) {
+    if (isTupleType(t, reg)) {
         if (const auto* td = reg.store().getTypeDataAs<TupleTypeData>(t); td != nullptr) {
             for (const auto& el : td->elements) {
                 collectHolds(el.type.getTypeId(), kind, out);

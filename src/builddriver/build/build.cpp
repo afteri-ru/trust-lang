@@ -89,8 +89,7 @@ bool appendSingleFileMain(const toolchain::BuildRequest& spec, const PipelineOpt
     }
     const std::string text((std::istreambuf_iterator<char>(input)), std::istreambuf_iterator<char>());
     if (text.find(spec.entryFunctionName + "(") == std::string::npos) {
-        trust::errs() << "error: single-file mode requires entry function '" << spec.entryFunctionName << "' in "
-                      << spec.cpptPath.string() << "\n";
+        trust::errs() << "error: single-file mode requires entry function '" << spec.entryFunctionName << "' in " << spec.cpptPath.string() << "\n";
         return false;
     }
     const bool usesStackCheck = containsHeader(spec.runtimeHeaders, "trust/stack_check.hpp");
@@ -124,6 +123,10 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     toolchain::BuildRequest spec;
     spec.cpptPath = out->cpp->path;
     spec.moduleCpptPaths = modules.cpptPaths;
+    // Артефакты stdlib-модулей лежат в подкаталоге сборки; include-путь на него добавляет build.conf.
+    if (opts.use_stdlib) {
+        spec.moduleArtifactSubdir = std::string(kBuiltinModuleArtifactSubdir);
+    }
     // Рантайм-заголовки и @[link]-библиотеки главного файла + модулей — только реально использованные.
     spec.runtimeHeaders = out->cpp->packageHeaders;
     spec.runtimeHeaders.insert(spec.runtimeHeaders.end(), modules.packageHeaders.begin(), modules.packageHeaders.end());
@@ -134,6 +137,8 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     spec.entryParams = out->cpp->entryParams;
     // Стандарт целевого C++ — из контракта прогона (единственный источник значения, R37).
     spec.cppStandard = pipeline.targetContract().targetInfo().cpp_standard;
+    // Целевое устройство — из того же контракта (R37); отражается в generated C++ build.conf.
+    spec.targetDevice = pipeline.targetContract().targetInfo().device;
     spec.compileMode = opts.compile_mode;
     spec.runtimeLink = opts.runtime_link;
     spec.singleFile = opts.single_file;

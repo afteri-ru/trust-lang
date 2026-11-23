@@ -24,7 +24,9 @@ class AccessResolver {
     void analyzeAccess(Binary& n);
     void resolveTupleAccess(Binary& n, TypeId tupleType);
     void resolveArrayAccess(Binary& n, TypeId arrayType);
-    void resolveTensorAccess(Binary& n, TypeId tensorType);
+    /// Срез тензора `t[a..b]` (rank-1): результат — Tensor<Elem, [size]>; полуоткрытый `[a, b)`,
+    /// тип зависит от данных/shape. Элементный доступ `t[i]`/`t[i,j]` идёт оператором `[]`.
+    void resolveTensorSlice(Binary& n, TypeId tensorType);
     /// Тензорные методы `sum()/matmul(t)/reshape(dims...)` (не объявлены в реестре: сигнатура
     /// зависит от самого тензора). true - вызов обработан (успех или диагностика).
     bool resolveTensorMethodCall(Binary& n, TypeId tensorType);
@@ -34,7 +36,19 @@ class AccessResolver {
 
   private:
     bool resolveObjectAccess(Binary& n, TypeId leftT);
+    /// `obj?.field` (SafeField): объект — `Optional<Record>`, результат — `Optional<тип поля>`.
+    void resolveSafeFieldAccess(Binary& n, TypeId leftT);
     void resolveDictAccess(Binary& n);
+    /// Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (native-шаблон `trust::SeqView`,
+    /// НЕ владеет буфером; результат — проверяемое представление диапазона).
+    void resolveContainerSlice(Binary& n, TypeId containerType);
+    /// Валидация элементного доступа к тензору (`t[i]`/`t[i,j]`): ранг и постоянные границы.
+    /// Единая тензорная зона; тип результата даёт объявленный `_getitem_`. true — ошибка выдана.
+    bool checkTensorElementIndices(const Binary& n, TypeId tensorType);
+    /// Статическая проверка ПОСТОЯННОГО индекса по известной размерности контейнера (массив/тензор):
+    /// границы проверяются по умолчанию (языковое правило, единое для всех форм доступа `[]`).
+    /// true — индекс вне диапазона (диагностика выдана). Динамический индекс — рантайм-проверка.
+    bool reportStaticIndexOutOfRange(const Binary& n, TypeId containerType, const AstNodeBase* idxNode);
 
   private:
     AnalysisContext& m_actx;

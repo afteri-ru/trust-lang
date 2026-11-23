@@ -29,7 +29,7 @@ namespace trust::ast {
         // конструктора шаблона, зеркалируется в resultState при её установке).
         return node.as<CallExpr>()->resultState;
     }
-    if (kind == ParserToken::Kind::ArgNode) {
+    if (node.is<ArgNode>()) {
         return node.as<ArgNode>()->resultType;
     }
     if (kind == ParserToken::Kind::AwaitExpr) {

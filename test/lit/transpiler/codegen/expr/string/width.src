@@ -1,18 +1,17 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Ширина строк: двойные кавычки "…" → StrChar (узкая, "…");
-# одинарные '…' → StrWide (широкая, L"…").
-# Несколько символов в любых кавычках - это строка (не одиночный char).
+# Семейство строк: "…" → StrChar (байтовая, "…"); L"…" → StrWChar (широкая, L"…");
+# u8"…"/u"…"/U"…" → StrChar8/16/32. Несколько символов - строка (не одиночный char).
 \std();
 a := "abc";
 # CHECK: trust::StrChar a = "abc";
 
-b := 'abc';
-# CHECK-NEXT: trust::StrWide b = L"abc";
+b := L"abc";
+# CHECK-NEXT: trust::StrWChar b = L"abc";
 
-# Явные аннотации ширины.
+# Явные аннотации семейства.
 c:StrChar := "x";
 # CHECK-NEXT: trust::StrChar c = "x";
 
-d:StrWide := 'y';
-# CHECK-NEXT: trust::StrWide d = L"y";
+d:StrWChar := L"y";
+# CHECK-NEXT: trust::StrWChar d = L"y";

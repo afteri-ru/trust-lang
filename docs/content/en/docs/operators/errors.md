@@ -80,6 +80,17 @@ Implementation status (important clarifications):
   variable `e` in the branch (`CatchBlock::m_binding`, C++ `catch (trust::OutcomeMinus& e)`);
   `catch(:T)` captures by type without binding; `catch(_)` — any class not captured earlier (`OutcomeAny`).
 
+## `try` value (try as an expression) {#try-expr}
+
+`try` may appear on the right-hand side of an assignment — then its value is written to the target:
+the success path yields the tail value of the `try` body, the outcome path yields the tail value of
+the corresponding `catch` branch (or of a synthesized branch when there are no explicit `catch`
+branches — the caught outcome):
+
+```trust
+r := try { f(); } catch(e:OutcomeMinus) { 0; };   # the value of f() or 0 on an outcome
+```
+
 ## `finally` block {#finally}
 
 After `try`/`catch`/`else` you can specify a `finally` block that runs on **any** exit from the

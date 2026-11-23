@@ -20,7 +20,9 @@ class ContainerTyper : public TyperBase {
     void analyzeTensorInit(DictLiteralNode& node, TypeId target);
     /// ЕДИНСТВЕННЫЙ владелец сведения множества элементов к общему типу (R2): если множество
     /// сводится — общий тип, иначе INVALID (нет общего типа). Классификация — по Group.
-    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const;
+    /// `literal` — узел ЛИТЕРАЛА коллекции (для диагностики смешения семейств; nullptr — контекст
+    /// не литерала: enum/destructuring, где набор значений не является элементами коллекции).
+    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy, const AstNodeBase* literal) const;
     void analyzeRangeExpr(RangeExpr& range_node);
     void coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType);
     int64_t dictSizeOf(const AstNodeBase* obj) const;

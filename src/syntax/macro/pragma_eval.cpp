@@ -19,7 +19,7 @@ namespace syntax {
 
 bool PragmaEvaluator::pragmaCheck(const TermPtr& term) const {
     if (term && looksLikePredefMacro(term->getText())) {
-        // Контекст-макросы (@__NAMESPACE__, @__FUNCTION__, @__CLASS__, ...) - не прагмы,
+        // Контекст-макросы (@_NAMESPACE_, @_FUNCTION_, @_CLASS_, ...) - не прагмы,
         // а значения/имена, раскрываемые анализатором (информация анализатора). Иначе после
         // expandPredefMacro (m_id = MACRO_CONTEXT/NAMESPACE) они попадали бы в ветку прагм и съедались.
         if (term->m_id == TermID::MACRO_CONTEXT) {
@@ -39,12 +39,12 @@ bool PragmaEvaluator::pragmaCheck(const TermPtr& term) const {
 
 bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
     // Директива препроцессора в стиле C `#pragma message` / GCC `_Pragma`:
-    //   @__PRAGMA_MESSAGE__("Compiling ", __FILE__, "...")  - информационное сообщение
-    //   @__PRAGMA_WARNING__("...")                          - предупреждение
-    //   @__PRAGMA_ERROR__("...")                            - ошибка
-    //   @__PRAGMA_EXPECTED__("==", "===", ...)                - ожидаемый следующий токен
-    //   @__OPTION__ / @__OPTION_PUSH__ / @__OPTION_POP__ / @__OPTION_TRUE__/FALSE__/IIF__
-    //   @__HYGIENIC__(name)                                 - гигиеническое имя
+    //   @_PRAGMA_MESSAGE_("Compiling ", __FILE__, "...")  - информационное сообщение
+    //   @_PRAGMA_WARNING_("...")                          - предупреждение
+    //   @_PRAGMA_ERROR_("...")                            - ошибка
+    //   @_PRAGMA_EXPECTED_("==", "===", ...)                - ожидаемый следующий токен
+    //   @_OPTION_ / @_OPTION_PUSH_ / @_OPTION_POP_ / @_OPTION_TRUE_/FALSE__/IIF__
+    //   @_HYGIENIC_(name)                                 - гигиеническое имя
     DEBUG_ASSERT(term);
 
     const auto idOpt = pragmaMacroId(term->getText());
@@ -59,7 +59,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
     switch (id) {
     case PragmaMacroId::Hygienic:
         if (term->size() != 1) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__HYGIENIC__ expects exactly one argument!");
+            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_HYGIENIC_ expects exactly one argument!");
             return false;
         }
         {
@@ -79,7 +79,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     case PragmaMacroId::Option:
         if (term->size() != 2) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__OPTION__ expects exactly two arguments!");
+            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_OPTION_ expects exactly two arguments!");
             return false;
         }
         {
@@ -92,19 +92,19 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
                 } else if (v == "off" || v == "0" || v == "false" || v == "ignore") {
                     m_ctx.opts().setEnabledByName(name, false);
                 } else if (!m_ctx.opts().setFlagValueByName(name, v)) {
-                    m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Invalid value '{}' for option '{}' in @__OPTION__!", v, name);
+                    m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Invalid value '{}' for option '{}' in @_OPTION_!", v, name);
                     return false;
                 }
                 return true;
             }
             if (!m_ctx.opts().isRegisteredByName(name)) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown option '{}' in @__OPTION__!", name);
+                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown option '{}' in @_OPTION_!", name);
                 return false;
             }
             // Значения severity берутся из x-macro SEVERITIES (severityFromName), в т.ч. "ignore".
             const auto parsed = severityFromName(sev_name);
             if (!parsed.has_value()) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown status '{}' in @__OPTION__!", sev_name);
+                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown status '{}' in @_OPTION_!", sev_name);
                 return false;
             }
             m_ctx.opts().setByName(name, *parsed);
@@ -195,7 +195,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     case PragmaMacroId::PragmaExpected:
         if (term->size() == 0) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__PRAGMA_EXPECTED__ expects at least one expected token!");
+            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_EXPECTED_ expects at least one expected token!");
             return false;
         }
         m_expected.clear();
@@ -205,11 +205,11 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         return true;
 
     case PragmaMacroId::TryClose:
-        // @__PRAGMA_TRY_CLOSE__("*}") / ("-}") / ("+}") — финальная '}' текущего try-блока станет этим
+        // @_PRAGMA_TRY_CLOSE_("*}") / ("-}") / ("+}") — финальная '}' текущего try-блока станет этим
         // закрывающим (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END). Используется макросами try/try_error/
         // try_return, чтобы дать классический синтаксис try { ... }.
         if (term->size() != 1) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__PRAGMA_TRY_CLOSE__ expects exactly one argument (\"*}}\" | \"-}}\" | \"+}}\")!");
+            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_TRY_CLOSE_ expects exactly one argument (\"*}}\" | \"-}}\" | \"+}}\")!");
             return false;
         }
         // Резолвим закрывающий в parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END) здесь.
@@ -222,7 +222,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
             } else if (closer == "+}") {
                 m_tryClose = parser::token_type::TRY_PLUS_END;
             } else {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__PRAGMA_TRY_CLOSE__: invalid closer '{}' (expected \"*}}\" | \"-}}\" | \"+}}\")",
+                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_TRY_CLOSE_: invalid closer '{}' (expected \"*}}\" | \"-}}\" | \"+}}\")",
                                     closer);
 
                 return false;
@@ -232,16 +232,16 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     case PragmaMacroId::PragmaDoc:
         // Переопределение/установка документирующего комментария макроса (ЕДИНОЕ хранилище
-        // Context::macroDocs, ключ = первый терм без '@'): @__PRAGMA_DOC__("имя", "текст").
+        // Context::macroDocs, ключ = первый терм без '@'): @_PRAGMA_DOC_("имя", "текст").
         // setMacroDoc переопределяет только УЖЕ СУЩЕСТВУЮЩИЙ макрос; если ключа нет - error.
         if (term->size() != 2) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__PRAGMA_DOC__ expects exactly two arguments (macro name, documentation)!");
+            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_DOC_ expects exactly two arguments (macro name, documentation)!");
             return false;
         }
         {
             const std::string name(term->at(0).second->getText());
             if (!m_ctx.setMacroDoc(name, std::string(term->at(1).second->getText()))) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__PRAGMA_DOC__: unknown macro '{}' (no doc to override)", name);
+                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_DOC_: unknown macro '{}' (no doc to override)", name);
             }
         }
         return true;

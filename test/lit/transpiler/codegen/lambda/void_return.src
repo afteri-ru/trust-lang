@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Нет value-return → Void: аннотированный `:Void` печатает `-> void`,
+# неаннотированный — C++ выводит void сам.
+@main() := {
+    f := []() { };
+    g := []() : Void { @return; };
+}
+# CHECK: std::function<void()> f = []() {
+# CHECK: std::function<void()> g = []() -> void {

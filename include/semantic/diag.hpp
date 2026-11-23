@@ -17,8 +17,10 @@
     M(Format, "format", Error, "Format string / argument mismatch", WG_Wall | WG_Wformat)                                                                      \
     M(StackCheckInfer, "stack-check-infer", Warning, "Recursive function not protected by stack guard (with --stack-check=recursion|auto)", WG_None)           \
     M(WidenAny, "widen-any", Warning, "Implicit widening numeric conversion", WG_Wextra | WG_Wconversion)                                                      \
-    M(WidenVariant, "widen-variant", Error,                                                                                                                  \
-      "Incompatible value types in one variable/field: a group change is not an allowed automatic widening (Error by default; allow with -Wwiden-variant=warning)", WG_Wextra | WG_Wconversion) \
+    M(WidenVariant, "widen-variant", Error,                                                                                                                    \
+      "Incompatible value types in one variable/field: a group change is not an allowed automatic widening (Error by default; allow with "                     \
+      "-Wwiden-variant=warning)",                                                                                                                              \
+      WG_Wextra | WG_Wconversion)                                                                                                                              \
     M(DynamicTypeCheck, "dynamic-type-check", Warning,                                                                                                         \
       "Type-check operator is evaluated at runtime (dynamic type information is used; silence with -Wdynamic-type-check=ignore)", WG_None)                     \
     M(Solver, "solver", Warning, "Trust condition(s) present (severity of the presence diagnostic; silence with -Wsolver=ignore)", WG_None)                    \
@@ -26,23 +28,29 @@
       "Explicit implementation of a built-in type replaces the default standard library implementation (severity; silence with -Wbuiltin-override=ignore)",    \
       WG_None)                                                                                                                                                 \
     M(Shadow, "shadow", Warning, "Declaration shadows an outer name (variable/parameter)", WG_Wextra)                                                          \
+    M(ReservedIdentifier, "reserved-identifier", Warning,                                                                                                      \
+      "Identifier encodes to a name reserved by C++ ('__' anywhere or '_' followed by an uppercase letter)", WG_None)                                                          \
     M(WithRefWithoutCapture, "with-ref-without-capture", Warning, "with binding copies a reference without '*'; use '*ref' to lock access", WG_Wextra)         \
     M(DoubleCapture, "double-capture", Warning,                                                                                                                \
       "The same reference is captured ('*ref') more than once in one expression (self-deadlock risk for synchronized references)", WG_Wextra)                  \
     M(ClassMemberDot, "class-member-dot", Warning, "Class field/method should be registered with a leading '.'", WG_Wextra)                                    \
-    M(FieldSelectorWithoutObject, "field-selector-without-object", Error,                                                                                    \
-      "Field selector '.name' requires an object ('obj.name'); implicit-this access is not supported", WG_None)                                              \
+    M(FieldSelectorWithoutObject, "field-selector-without-object", Error,                                                                                      \
+      "Field selector '.name' requires an object ('obj.name'); implicit-this access is not supported", WG_None)                                                \
     M(StaticMemberAsField, "static-member-as-field", Warning, "Accessing a static member of a class as an instance field", WG_Wextra)                          \
-    M(Borrowed, "borrowed", Warning, "Mutation/move of a source while a dependent view is alive (severity; silence with -Wborrowed=ignore)", WG_Wextra)        \
+    M(Dependent, "dependent", Warning, "Mutation/move of a source while a dependent view is alive (severity; silence with -Wdependent=ignore)", WG_Wextra)     \
     M(NativeRef, "native-ref", Warning, "Use of a native (raw) C++ reference (transitional compat axis; silence with -Wnative-ref=ignore)", WG_Wextra)         \
-    M(BorrowRegionMismatch, "borrow-region-mismatch", Warning,                                                                                                 \
+    M(DependentRegionMismatch, "dependent-region-mismatch", Warning,                                                                                           \
       "Derived view outlives its source (region mismatch); keep the view within the source's lifetime", WG_None)                                               \
-    M(BorrowOwnerMoved, "borrow-owner-moved", Warning, "Source is moved/reset while a derived view is alive", WG_None)                                         \
-    M(BorrowOwnerMutated, "borrow-owner-mutated", Warning, "Source is mutated while a derived view is alive", WG_None)                                         \
-    M(BorrowEscape, "borrow-escape", Warning, "Derived @[borrowed] view escapes its scope (returned/stored out)", WG_None)                                     \
+    M(DependentOwnerMoved, "dependent-owner-moved", Warning, "Source is moved/reset while a derived view is alive", WG_None)                                   \
+    M(DependentOwnerMutated, "dependent-owner-mutated", Warning, "Source is mutated while a derived view is alive", WG_None)                                   \
+    M(DependentEscape, "dependent-escape", Warning, "Derived @[dependent] view escapes its scope (returned/stored out)", WG_None)                              \
     M(UnhandledAttr, "unhandled-attr", Warning,                                                                                                                \
       "Attribute is not handled by the analyzer or the C++ code generator (severity; silence with -Wunhandled-attr=ignore)", WG_None)                          \
-    M(CheckArea, "check-area", Warning, "Macro used in a forbidden syntactic area (violates @__CHECK_AREA__; severity; silence with -Wcheck-area=ignore)",     \
+    M(FuncAttrMismatch, "func-attr-mismatch", Error,                                                                                                           \
+      "Manually set '@[func_const]'/'@[func_pure]' contradicts the analyzed function body (its effects read/write global state or write through "              \
+      "reference arguments); remove the attribute or fix the body (severity; silence with -Wfunc-attr-mismatch=ignore)",                                       \
+      WG_None)                                                                                                                                                 \
+    M(CheckArea, "check-area", Warning, "Macro used in a forbidden syntactic area (violates @_CHECK_AREA_; severity; silence with -Wcheck-area=ignore)",     \
       WG_None)                                                                                                                                                 \
     M(RecursiveShared, "recursive-shared", Error,                                                                                                              \
       "Recursive strong (shared) reference cycle in class fields (owning loops leak); break it with 'weak' (severity; silence with "                           \
@@ -59,7 +67,7 @@
     M(DuplicateImport, "duplicate-import", Error,                                                                                                              \
       "Duplicate import of the same file with the same normalized masks in one scope (severity; silence with -Wduplicate-import=ignore)", WG_None)             \
     M(ReflectUnknown, "reflect-unknown", Error,                                                                                                                \
-      "Unknown compiler builtin '__name__' (the __...__ name space is reserved; the registry of builtins is closed)", WG_None)                                 \
+      "Unknown compiler builtin '_name_' (the _..._ name space is reserved; the registry of builtins is closed)", WG_None)                                 \
     M(ReflectArg, "reflect-arg", Error,                                                                                                                        \
       "Compiler builtin argument does not match its registry contract (arity, type argument ':T' vs value, declaration form)", WG_None)                        \
     M(ReflectUnsupported, "reflect-unsupported", Error,                                                                                                        \
@@ -68,9 +76,25 @@
       "Thread body accesses an external variable without a thread-safe marker ('@[thread_safe]'), a synchronizing access policy, or '@[readonly]' (severity; " \
       "silence with -Wthread-external-access=ignore)",                                                                                                         \
       WG_None)                                                                                                                                                 \
-    M(ThreadUnsafeCall, "thread-unsafe-call", Warning,                                                                                                         \
-      "Thread body calls a function that is neither '@[thread]' nor '@[func_pure]'/'@[func_const]': its effect on shared state is not proven thread-safe "     \
+    M(ThreadUnsafeCall, "thread-unsafe-call", Error,                                                                                                           \
+      "Thread-safe function calls a function/method that has no proven '@[thread]' contract: its effect on shared state is not proven thread-safe "            \
       "(severity; silence with -Wthread-unsafe-call=ignore)",                                                                                                  \
+      WG_None)                                                                                                                                                 \
+    M(ThreadUnsafeLaunch, "thread-unsafe-launch", Error,                                                                                                       \
+      "Launch target is not proven thread-safe (no '@[thread]' contract); execution in a separate thread is unsafe (severity; silence with "                   \
+      "-Wthread-unsafe-launch=ignore)",                                                                                                                        \
+      WG_None)                                                                                                                                                 \
+    M(FuncAttrUnverified, "func-attr-unverified", Warning,                                                                                                     \
+      "A manually set '@[func_const]'/'@[func_pure]' could not be verified: the body calls opaque code (native/import) with no analyzable contract "           \
+      "(severity; silence with -Wfunc-attr-unverified=ignore)",                                                                                                \
+      WG_None)                                                                                                                                                 \
+    M(InboundsAttr, "inbounds-attr", Error,                                                                                                                    \
+      "'@[inbounds]' applies only to the index operator '[]' (unchecked-access opt-out); it is meaningless on other operators or on a range slice (silence "   \
+      "with -Winbounds-attr=ignore)",                                                                                                                          \
+      WG_None)                                                                                                                                                 \
+    M(EmptyRange, "empty-range", Error,                                                                                                                        \
+      "Statically empty range: with the default ascending step start must be < stop; for a descending range write an explicit negative step (e.g. 'a..b..-1') "  \
+      "(severity; silence with -Wempty-range=ignore)",                                                                                                         \
       WG_None)
 
 TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
@@ -91,12 +115,12 @@ TRUST_DIAG_SET(trust::semantic, DiagId, SEMANTIC_DIAG_LIST)
     M(Extended, "extended", "", DiagGroup::Analysis, "Extended analysis")                                                                                   \
     M(SolverLoop, "solver-loop", "warning", DiagGroup::Analysis, "Loop verification when no invariant/unroll: ignore|warning|error (default: warning)")     \
     M(SolverLoopUnroll, diag::flag_id::kSolverLoopUnroll, "", DiagGroup::Analysis, "Unroll loops without an invariant (behavioral; default: off)")          \
-    M(RuntimeTypeInfo, diag::flag_id::kRuntimeTypeInfo, "on", DiagGroup::Analysis,                                                                        \
+    M(RuntimeTypeInfo, diag::flag_id::kRuntimeTypeInfo, "on", DiagGroup::Analysis,                                                                          \
       "Use runtime type information for dynamic type checks (on|off); disabling it turns dynamic '~' into a compile-time error")                            \
-    M(MethodTables, diag::flag_id::kMethodTables, "on", DiagGroup::Analysis,                                                                              \
-      "Emit runtime method tables for dynamic interface checks (on|off); disabling it turns dynamic '<~'/'<~~' into a compile-time error")                   \
-    M(Reflection, diag::flag_id::kReflection, "off", DiagGroup::Analysis,                                                                                \
-      "Opt-in runtime type-name index for string type names (on|off); off makes a string type variable a compile-time error")                             \
+    M(MethodTables, diag::flag_id::kMethodTables, "on", DiagGroup::Analysis,                                                                                \
+      "Emit runtime method tables for dynamic interface checks (on|off); disabling it turns dynamic '<~'/'<~~' into a compile-time error")                  \
+    M(Reflection, diag::flag_id::kReflection, "off", DiagGroup::Analysis,                                                                                   \
+      "Opt-in runtime type-name index for string type names (on|off); off makes a string type variable a compile-time error")                               \
     M(SolverMode, diag::flag_id::kSolverMode, "", DiagGroup::Analysis, "Solver behavior: assert|export|calculate (runtime checks / SMT export + run)")      \
     M(Keywords, diag::flag_id::kKeywords, "", DiagGroup::Analysis,                                                                                          \
       "Macro names that may be written without the '@' sigil (keyword-like); comma-separated, entries may keep a leading '@'")                              \

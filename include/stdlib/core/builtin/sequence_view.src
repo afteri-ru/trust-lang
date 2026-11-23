@@ -1,0 +1,13 @@
+\\builtin\sequence_view;
+# builtin/sequence_view.src — view-срез над непрерывной последовательностью (Array/Str).
+# C++-представление `trust::SeqView<Elem>` — НЕ владеет буфером (view-семантика Rust/Go:
+# `&v[a..b]` / `s[a:b]`); создаётся срезом `a[a..b]`/`s[a..b]` (см. `trust::seq_slice`).
+# Тело типа — в C++-заголовке; члены объявляются forward-формами (`:= ...`, без `%`), C++-имя
+# члена = trust-имени (`_getitem_` → `operator[]`).
+
+@[include("@trust/sequence_access.hpp")@]
+<Elem> SeqView ::= %trust::SeqView<Elem> {
+    size^(): UInt64 := ...;
+    empty^(): Bool := ...;
+    _getitem_(i: Int64): Elem := ...;
+};

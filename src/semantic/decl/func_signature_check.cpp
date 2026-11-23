@@ -1,7 +1,9 @@
 // Проверки сигнатуры объявления функции (см. include/semantic/decl/func_signature_check.hpp).
 #include "types/type_read.hpp"
+#include "location/module_name.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/decl/func_signature_check.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/type_attr_check.hpp"
 #include "semantic/core/pass.hpp"
 #include "semantic/typer/operator_check.hpp"
@@ -13,6 +15,7 @@
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
+#include "semantic/diag.hpp"
 #include "session/context.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
@@ -31,23 +34,15 @@ namespace trust::semantic {
 
 bool validateReservedFuncName(Context& ctx, const FuncDecl& func_node) {
     const std::string name{func_node.text()};
-    if (!op::isSystemName(name) || name == "__main__" || op::isOperatorFunctionName(name)) {
+    if (utils::isCppReservedIdent(utils::encodeIdent(name))) {
+        ctx.report(func_node.range(), semantic::DiagId::ReservedIdentifier,
+                   "function identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", name);
+    }
+    if (!op::isSystemName(name) || name == moduleEntrySuffix() || name == op::boolConversionFunctionName() || op::isOperatorFunctionName(name)) {
         return true;
     }
     ctx.diag().report(Severity::Error, func_node.range(), "system name '{}' is reserved; only registered operator system functions may be declared", name);
     return false;
-}
-
-bool validateGenericMethodDecl(Context& ctx, const FuncDecl& func_node, bool in_type_body) {
-    if (!func_node.m_templateParams.has_value() || func_node.isNativeImport() || !in_type_body) {
-        return true;
-    }
-    // Generic-МЕТОДЫ реализованы; generic-операторы остаются неподдержанными.
-    if (func_node.m_isOperator) {
-        ctx.diag().report(Severity::Error, func_node.range(), "generic operators are not implemented yet");
-        return false;
-    }
-    return true;
 }
 
 namespace {
@@ -76,7 +71,8 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
                 return;
             }
             if (binder.m_type->kind() == ParserToken::Kind::TypeSet) {
-                if (!validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*binder.m_type), /*allowStructural=*/true)) {
+                if (!validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*binder.m_type),
+                                     /*allowStructural=*/true)) {
                     bound_valid = false;
                 }
                 return;
@@ -112,7 +108,8 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
                 continue;
             }
             const bool inline_set = arg.m_type->kind() == ParserToken::Kind::TypeSet;
-            if (inline_set && !validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*arg.m_type), /*allowStructural=*/true)) {
+            if (inline_set &&
+                !validateTypeSet(actx.types(), actx.registry(), actx.ctx().diag(), static_cast<const Sequence&>(*arg.m_type), /*allowStructural=*/true)) {
                 return false;
             }
             if (!inline_set && !isNamedTypeSet(actx, arg.m_type.get())) {
@@ -145,7 +142,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
                                   "function signature may use at most one distinct type set; two different sets would need combined dispatch");
                 return false;
             }
-            auto annotation = std::make_shared<IdentType>(std::string(kTypeSetParamName));
+            auto annotation = std::make_shared<IdentType>(kTypeSetParamName);
             // Скрытый параметр не объявлен в шаблонном скоупе (он появился после его открытия):
             // аннотация несёт готовый факт, чтобы резолв не искал это имя в реестре типов.
             annotation->resolvedTypeId = hidden_id;
@@ -169,7 +166,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
         EXPECT(returnSet != INVALID_TYPE_ID && "return type set must intern into a set type");
         if (hidden_set != INVALID_TYPE_ID && returnSet == hidden_set) {
             // Позиционное сопоставление: возврат есть сам скрытый параметр `T`.
-            auto annotation = std::make_shared<IdentType>(std::string(kTypeSetParamName));
+            auto annotation = std::make_shared<IdentType>(kTypeSetParamName);
             annotation->setRange(func_node.m_type->range());
             annotation->resolvedTypeId = hidden_id;
             annotation->resolvedState = QualType::fromTypeId(hidden_id);
@@ -177,7 +174,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
         } else if (inline_return_set) {
             // Материализуем тип возврата как аннотацию с ГОТОВЫМ фактом (у узла-набора нет
             // `IdentType::resolvedTypeId`, который читает кодоген) — замкнутый набор-значение.
-            auto annotation = std::make_shared<IdentType>(std::string(actx.registry().read().printer().typeNameOf(returnSet)));
+            auto annotation = std::make_shared<IdentType>(actx.registry().read().printer().typeNameOf(returnSet));
             annotation->setRange(func_node.m_type->range());
             annotation->resolvedTypeId = returnSet;
             annotation->resolvedState = QualType::fromTypeId(returnSet);
@@ -272,6 +269,9 @@ void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node) {
     if (!func_node.m_type) {
         return;
     }
+    // Стандартные C++-атрибуты на типе возврата не применимы (all new attrs reject):
+    // qualifiers belong to variable/parameter declarations, protocols — to declarations.
+    semantic::checkAttrApplicability(ctx, {func_node.m_type.get()}, semantic::AttrCarrier::ReturnType);
     const AstNodeAttr* type_attr = func_node.m_type->as_attr();
     if (type_attr == nullptr) {
         return;
@@ -289,9 +289,6 @@ void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node) {
     reject(attr::Lifetime);
     reject(attr::Pin);
     reject(attr::Thread);
-    reject(attr::ThreadLocal);
-    reject(attr::Virtual);
-    reject(attr::Override);
 }
 
 void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node) {
@@ -299,7 +296,7 @@ void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node) {
         return;
     }
     const auto kind = refKindOfTypeNode(func_node.m_type.get());
-    if (!kind.has_value() || !isSmartRefKind(*kind)) {
+    if (!kind.has_value() || !hasShortRefMarker(*kind)) {
         return;
     }
     ctx.diag().report(Severity::Error, func_node.m_type->range(),
@@ -357,7 +354,9 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
         bool same_module = false;
         if (sig != nullptr) {
             for (const TypeId param : sig->paramTypes) {
-                if (ctx.readTypes().store().moduleOf(getUnqualifiedType(param)) == func_node.module) {
+                // Граница типового параметра — языковой «владелец» оператора: его модуль.
+                const TypeId operandType = ctx.readTypes().store().desugaredTypeId(boundViewOf(ctx.readTypes(), param));
+                if (operandType != INVALID_TYPE_ID && ctx.readTypes().store().moduleOf(operandType) == func_node.module) {
                     same_module = true;
                     break;
                 }
@@ -369,6 +368,26 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
                               std::string_view{func_node.text()});
             return false;
         }
+    }
+    return true;
+}
+
+bool validateBoolConversionDecl(Context& ctx, const FuncDecl& func_node, bool isMember) {
+    if (func_node.text() != op::boolConversionFunctionName()) {
+        return true;
+    }
+    if (!isMember) {
+        ctx.diag().report(Severity::Error, func_node.range(), "the boolean conversion '_bool_' must be declared as a member of a type");
+        return false;
+    }
+    const std::size_t params = func_node.m_params ? func_node.m_params->size() : 0;
+    if (params != 0) {
+        ctx.diag().report(Severity::Error, func_node.range(), "boolean conversion '_bool_' takes no parameters, got {}", params);
+        return false;
+    }
+    if (!func_node.m_type) {
+        ctx.diag().report(Severity::Error, func_node.range(), "boolean conversion '_bool_' must declare the return type ':Bool'");
+        return false;
     }
     return true;
 }
@@ -547,12 +566,24 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
     // Форму слота проверил validatePackSlotShape (до buildFuncType): объявленный pack без слота
     // невозможен. Это внутренний инвариант, а не входные данные - fallback не предусмотрен.
     EXPECT(pack_slot != nullptr && "declared type parameter pack must have a trailing parameter slot");
-    // Тип pack-слота: ровно типовой параметр, объявленный как `<T...>`.
+    // Тип pack-слота: одиночный пакетный типовой параметр, возможно применённый через типовой
+    // конструктор (zip-паттерн, напр. `AsyncTask<T>...`). В паттерне РОВНО один типовой параметр,
+    // и он объявлен как `<T...>`.
     const TypeId pattern = fn_data->paramPackType;
     const TypeId pattern_canonical = pattern == INVALID_TYPE_ID ? INVALID_TYPE_ID : types.store().desugaredTypeId(pattern);
-    if (pattern_canonical == INVALID_TYPE_ID || !types.store().isTemplateParamType(pattern_canonical) ||
-        pack_info.names.count(std::string(types.store().templateParamName(pattern_canonical))) == 0) {
-        ctx.diag().report(Severity::Error, pack_slot->range(), "the type of pack parameter '{}' must be a type parameter declared with '...'",
+    std::vector<TypeId> pattern_params;
+    if (pattern_canonical != INVALID_TYPE_ID) {
+        collectTemplateParams(types, pattern_canonical, pattern_params);
+    }
+    bool pattern_ok = pattern_params.size() == 1;
+    if (pattern_ok) {
+        const TypeId pattern_param = types.store().desugaredTypeId(pattern_params.front());
+        pattern_ok = types.store().isTemplateParamType(pattern_param) &&
+                     pack_info.names.count(std::string(types.store().templateParamName(pattern_param))) != 0;
+    }
+    if (!pattern_ok) {
+        ctx.diag().report(Severity::Error, pack_slot->range(),
+                          "the type of pack parameter '{}' must use exactly one type parameter declared with '...' (bare 'T...' or a zip pattern such as 'Ctor<T>...')",
                           pack_slot->text());
         return false;
     }

@@ -31,8 +31,8 @@ class IdentType : public IdentName {
     IdentType()
     : IdentName(ParserToken::Kind::TypeName) {}
 
-    explicit IdentType(std::string name)
-    : IdentName(ParserToken::Kind::TypeName, std::string_view(name), nullptr) {}
+    explicit IdentType(std::string_view name)
+    : IdentName(ParserToken::Kind::TypeName, name, nullptr) {}
 
     /// Терм-конструктор: имя читается из Term; правило имени (срез ведущего ':' и хвостового '^')
     /// применяет assignNameFromRaw в базовом IdentName.
@@ -42,7 +42,7 @@ class IdentType : public IdentName {
     , m_dims(std::move(dims))
     , m_params(std::move(params)) {}
 
-    /// Uniform term-constructor for the generated factory (kind всегда TypeName).
+    /// Uniform терм-конструктор генерируемой фабрики (kind всегда TypeName).
     /// При ctx != nullptr сам строит детей: m_dims из term->m_type (ARGS-терм `[...]`),
     /// m_params из term->m_args (call-аргументы `(...)`). Объявлен здесь, определён в token_type.cpp.
     IdentType(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr);

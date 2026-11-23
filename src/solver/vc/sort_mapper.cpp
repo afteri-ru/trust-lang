@@ -3,6 +3,7 @@
 #include "solver/vc/sort_mapper.hpp"
 
 #include "session/run_services.hpp"
+#include "target/target.hpp"
 #include "types/type_system.hpp"
 #include "types/typekind.hpp"
 #include "types/group.hpp"
@@ -18,6 +19,18 @@ std::optional<SmtSort> SortMapper::sortOf(TypeId id) const {
     const TypeId canon = reg.store().desugaredTypeId(id);
     const TypeKind kind = getTypeKind(canon);
     const Group g = typeGroupOf(kind);
+    // Представление типа, у которого нет модельного сорта: неинтерпретированный сорт по имени.
+    // Единая точка: символ без C++-ширины и прочие пользовательские типы используют её же.
+    const auto uninterpreted = [&]() -> std::optional<SmtSort> {
+        const std::string_view typeName = reg.store().nameOf(canon);
+        if (typeName.empty()) {
+            return std::nullopt;
+        }
+        SmtSort u;
+        u.kind = SmtSortKind::kUninterpreted;
+        u.name = std::string(typeName);
+        return u;
+    };
     SmtSort s;
     switch (g) {
     case Group::kLogical:
@@ -28,6 +41,19 @@ std::optional<SmtSort> SortMapper::sortOf(TypeId id) const {
         s.kind = SmtSortKind::kBitVec;
         s.bv_width = static_cast<uint32_t>((kind & kTypeKindDataMask) >> kTypeKindDataShift);
         return s;
+    case Group::kChars: {
+        // Символьная группа: Data — код семейства, а не ширина. Ширину даёт ЦЕЛЕВОЙ C++-факт
+        // типа (`TargetContract::charWidthOf`); `wchar_t` — по целевому triple.
+        const std::string_view cppName = m_services.target().typeCppFacts().cppNameOf(reg.store().cppFactsKeyOf(canon));
+        if (const std::optional<std::uint32_t> width = m_services.target().charWidthOf(cppName)) {
+            s.kind = SmtSortKind::kBitVec;
+            s.bv_width = *width;
+            return s;
+        }
+        // C++-тип ещё не реализован (например, `TChar` до provider-модуля): ширины нет —
+        // представляем символ неинтерпретированным сортом по имени типа (не выдумываем ширину).
+        return uninterpreted();
+    }
     case Group::kNumbers:
         s.kind = SmtSortKind::kReal;
         return s;
@@ -49,13 +75,7 @@ std::optional<SmtSort> SortMapper::sortOf(TypeId id) const {
                 return s;
             }
         }
-        const std::string_view typeName = reg.store().nameOf(canon);
-        if (!typeName.empty()) {
-            s.kind = SmtSortKind::kUninterpreted;
-            s.name = std::string(typeName);
-            return s;
-        }
-        return std::nullopt;
+        return uninterpreted();
     }
     }
 }

@@ -1,14 +1,14 @@
 #pragma once
 
-// NativeRefHook: диагностики нативных (сырых) C++-ссылок D3–D7.
-// Инвалидация производных представлений (`@[borrowed]`, `&?`-weak) выполняется отдельным
-// flow-анализом (`BorrowFlowPass`, `semantic/ref/borrow_flow.hpp`); здесь — только контракт
+// NativeRefHook: диагностики нативных (сырых) C++-ссылок NR1–NR4.
+// Инвалидация производных представлений (`@[dependent]`, `&?`-weak) выполняется отдельным
+// flow-анализом (`DependentFlowPass`, `semantic/ref/dependent_flow.hpp`); здесь — только контракт
 // нативных ссылок:
-//   D3/D7 — нативный маркер в возврате/параметрах функции;
-//   D4   — нативная ссылка в static/global/TLS-переменной;
-//   D5   — сохранение нативной ссылки в переменную внешнего скоупа;
-//   D6   — swap нативных ссылок разных уровней скоупа.
-// Реализация - InlineAnalysisHook: onDeclare (D4 + регистрация), onNode (D3/D5/D6/D7).
+//   NR1 — нативный маркер в возврате/параметрах функции;
+//   NR2 — нативная ссылка в static/global/TLS-переменной;
+//   NR3 — сохранение нативной ссылки в переменную внешнего скоупа;
+//   NR4 — swap нативных ссылок разных уровней скоупа.
+// Реализация - InlineAnalysisHook: onDeclare (NR2 + регистрация), onNode (NR1/NR3/NR4).
 
 #include "semantic/core/inline_hook.hpp"
 #include "semantic/core/pass.hpp"
@@ -49,13 +49,13 @@ class NativeRefHook : public InlineAnalysisHook {
 
     /// Вид нативной ссылки из аннотации типа (`@[reftype("ptr"|"ref")]`). kValue - не нативная.
     static RefType nativeKindOfTypeNode(const AstNodeBase* typeNode);
-    /// Регистрирует нативную переменную в текущем фрейме + D4 (static/global native -> error).
+    /// Регистрирует нативную переменную в текущем фрейме + NR2 (static/global native -> error).
     void registerNativeVar(const Symbol& sym, RefType kind);
-    /// D3+D7: нативные маркеры в сигнатуре функции (возврат/параметры) -> error.
+    /// NR1: нативные маркеры в сигнатуре функции (возврат/параметры) -> error.
     void checkFuncSignature(const FuncDecl& fn);
-    /// D5: сохранение нативной ссылки в переменную внешнего скоупа -> error.
+    /// NR3: сохранение нативной ссылки в переменную внешнего скоупа -> error.
     void checkAssignIntoOuterNative(const Binary& b);
-    /// D6: swap нативных ссылок на разных уровнях скоупов -> error.
+    /// NR4: swap нативных ссылок на разных уровнях скоупов -> error.
     void checkSwapNativeAcrossScopes(const Binary& b);
     /// Находит нативную переменную по bare-имени (фреймы сверху вниз). nullptr - не нативная.
     const std::pair<size_t, RefType>* findNativeVar(const std::string& bare) const;

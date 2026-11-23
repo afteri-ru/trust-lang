@@ -5,9 +5,11 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <charconv>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -170,6 +172,22 @@ inline bool isNumber(std::string_view s) {
         }
     }
     return true;
+}
+
+/// Разбор целого: полное потребление строки и диапазон int. `nullopt` — не число/переполнение.
+/// Единая точка декодирования целых для конфигов (синтаксис — тот же, что у `isNumber`).
+[[nodiscard]] inline std::optional<int> parseInt(std::string_view s) {
+    if (!isNumber(s)) {
+        return std::nullopt;
+    }
+    int value = 0;
+    const char* const begin = s.data();
+    const char* const end = s.data() + s.size();
+    const std::from_chars_result parsed = std::from_chars(begin, end, value);
+    if (parsed.ec != std::errc() || parsed.ptr != end) {
+        return std::nullopt;
+    }
+    return value;
 }
 
 inline std::vector<std::string_view> tokenize(std::string_view s) {

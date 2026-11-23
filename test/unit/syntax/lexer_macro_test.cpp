@@ -211,7 +211,7 @@ TEST_F(Lexer, MacroBodyArithmeticAndLiterals) {
     ASSERT_EQ(15, TokenParse("@@ r @@ 1 + 2.5 'str' ( a , b , ) @@@@;")) << Dump();
     ASSERT_EQ(TermID::INTEGER, tokens[3]->getTermID());
     ASSERT_EQ(TermID::NUMBER, tokens[5]->getTermID());
-    ASSERT_EQ(TermID::STRWIDE, tokens[6]->getTermID());
+    ASSERT_EQ(TermID::STRTCHAR, tokens[6]->getTermID());
     ASSERT_EQ(TermID::LPAREN, tokens[7]->getTermID());
 }
 

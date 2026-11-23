@@ -336,10 +336,39 @@ module      \\?{module_name}+
 } /* End of state_MACRO_STR state */
 
 
+[uU]8R["'] {
+                yy_push_state(state_RAW_STRING);
+                m_raw_closing = ")";
+                m_raw_closing += yytext[3];
+                m_raw_term = TermID::STRCHAR8;
+                m_raw_token = token::STRCHAR8;
+            }
+
+[uU]R["'] {
+                yy_push_state(state_RAW_STRING);
+                m_raw_closing = ")";
+                m_raw_closing += yytext[2];
+                /* uR'…' — UTF-16, UR'…' — UTF-32 (та же схема префиксов, что у обычных строк). */
+                const bool utf32 = (yytext[0] == 'U');
+                m_raw_term = utf32 ? TermID::STRCHAR32 : TermID::STRCHAR16;
+                m_raw_token = utf32 ? token::STRCHAR32 : token::STRCHAR16;
+            }
+
+LR["'] {
+                yy_push_state(state_RAW_STRING);
+                m_raw_closing = ")";
+                m_raw_closing += yytext[2];
+                m_raw_term = TermID::STRWCHAR;
+                m_raw_token = token::STRWCHAR;
+            }
 R["']    {
                 yy_push_state(state_RAW_STRING);
                 m_raw_closing = ")";
                 m_raw_closing += yytext[1];
+                /* Непрефиксный raw: R"…" — StrChar, R'…' — StrTChar (выбираемое семейство). */
+                const bool wide = (yytext[1] == '\'');
+                m_raw_term = wide ? TermID::STRTCHAR : TermID::STRCHAR;
+                m_raw_token = wide ? token::STRTCHAR : token::STRCHAR;
             }
 
 <state_RAW_STRING>{
@@ -379,12 +408,13 @@ R["']    {
                      yy_pop_state(); /* RAW_BODY */
                      yy_pop_state(); /* RAW_STRING */
                      int body_len = contentLength(false);
-                     // Ширина raw-строки задаётся ограничителем: R"…" - StrChar, R'…' - StrWide.
-                     if (m_raw_closing.back() == '\'') {
-                         YY_TOKEN_SRC(STRWIDE, src.data() + m_content_begin, body_len);
-                     } else {
-                         YY_TOKEN_SRC(STRCHAR, src.data() + m_content_begin, body_len);
-                     }
+                     // yyinput() не проходит через YY_USER_ACTION: позиция курсора обязана
+                     // учитывать потреблённые символы закрывающего маркера, иначе следующий токен
+                     // после raw-литерала получает смещённый range/text.
+                     m_current_pos += closing_len - 1;
+                     // Вид raw-литерала задан префиксом (u8/u/U/L) либо ограничителем (R" — StrChar, R' — StrTChar).
+                     *yylval = buildRawStringLiteralTerm(m_raw_term, m_raw_token, src.data() + m_content_begin, body_len);
+                     return m_raw_token;
                  }
                  /* Не совпало - flex сам продолжит сканирование после ')'.
                   * Символы не нужно возвращать или сохранять: YY_USER_ACTION уже обновил
@@ -396,6 +426,38 @@ R["']    {
 } /* End of state_RAW_BODY state */
 
 
+u8\"     { /* UTF-8 строка: u8"…" → StrChar8 */ 
+            BEGIN(state_STRING);
+            m_string_quote = '"';
+            m_string_term = TermID::STRCHAR8;
+            m_string_token = token::STRCHAR8;
+            m_content_begin = m_current_pos;
+}
+
+u\"      { /* UTF-16 строка: u"…" → StrChar16 */
+            BEGIN(state_STRING);
+            m_string_quote = '"';
+            m_string_term = TermID::STRCHAR16;
+            m_string_token = token::STRCHAR16;
+            m_content_begin = m_current_pos;
+}
+
+U\"      { /* UTF-32 строка: U"…" → StrChar32 */
+            BEGIN(state_STRING);
+            m_string_quote = '"';
+            m_string_term = TermID::STRCHAR32;
+            m_string_token = token::STRCHAR32;
+            m_content_begin = m_current_pos;
+}
+
+L\"      { /* широкая строка с префиксом: L"…" → StrWChar */
+            BEGIN(state_STRING);
+            m_string_quote = '"';
+            m_string_term = TermID::STRWCHAR;
+            m_string_token = token::STRWCHAR;
+            m_content_begin = m_current_pos;
+}
+
 \"      { /* узкая строка: состояние state_STRING, закрытие — по m_string_quote */
             BEGIN(state_STRING);
             m_string_quote = '"';
@@ -404,11 +466,11 @@ R["']    {
             m_content_begin = m_current_pos;
 }
 
-'      { /* широкая строка: то же состояние, отличается кавычкой/видом терма */
+'      { /* строка выбираемого семейства TChar: то же состояние, кавычка ' и вид терма */ 
             BEGIN(state_STRING);
             m_string_quote = '\'';
-            m_string_term = TermID::STRWIDE;
-            m_string_token = token::STRWIDE;
+            m_string_term = TermID::STRTCHAR;
+            m_string_token = token::STRTCHAR;
             m_content_begin = m_current_pos;
 }
 
@@ -479,8 +541,9 @@ R["']    {
 "$"[0-9]+"^"?   YY_TOKEN(ARGUMENT);
 
 "_"         YY_TOKEN(NONE);  /* «_» - отдельная лексема NONE (none-значение, catch-any), не NAME */
-{name}"^"?  YY_TOKEN(NAME);
+{name}"^"?  { checkMixedEncodingIdentifier(); YY_TOKEN(NAME); }
 "."{name}"^"?  YY_TOKEN(DOTNAME); /* dot-сигил `.name` - один токен (защита имени от макроса); `.` остаётся для `d.1` */
+"?""."{name}"^"?  YY_TOKEN(SAFE_DOTNAME); /* safe-dot-сигил `?.name` - безопасный доступ к полю Optional */
 @{name}"^"? YY_TOKEN(MACRO);
 ${name}"^"? YY_TOKEN(LOCAL);
 "\\\\\\"{module_tail}{module_name}*    YY_TOKEN(MODULE);
@@ -582,9 +645,13 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "&&"        YY_TOKEN(OPERATOR_AND);
 
     /* Links and dereference. Числовые маркеры `&N` удалены: вид ссылки задаётся
-     * только символьно (`&`/`&&`/`&*`/`&?`), суффикс `^` — иммутабельность. */
+     * только символьно (`&`/`&!`/`&*`/`&?`); суффикс `^` — иммутабельность (`&^` — const-ссылка,
+     * `&!^`/`&*^`/`&?^` — readonly-владельцы).
+     * `&!` — unique (второй символ `!`); логический И `&&` — отдельный токен OPERATOR_AND
+     * (`&!` длиннее `&` — flex longest-match предпочитает маркер односимвольному AMP). */
 "&^"        YY_TOKEN(OPERATOR_PTR);
-"&&^"       YY_TOKEN(OPERATOR_PTR);
+"&!"        YY_TOKEN(OPERATOR_PTR);
+"&!^"       YY_TOKEN(OPERATOR_PTR);
 "&*"        YY_TOKEN(OPERATOR_PTR);
 "&*^"       YY_TOKEN(OPERATOR_PTR);
 "&?"        YY_TOKEN(OPERATOR_PTR);
@@ -620,6 +687,16 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "!="        YY_TOKEN(OP_COMPARE);
 "<="        YY_TOKEN(OP_COMPARE);
 ">="        YY_TOKEN(OPERATOR_ANGLE_EQ);
+
+    /* Динамический номинальный каст: `~>` (провал -> исход) и `~>?` (значение или пусто).
+     * В семействе `~` (проверка типа); `>` — «приведи и верни значение». flex longest-match:
+     * `~>?` (3) предпочтительнее `~>` (2) предпочтительнее `~` (1). */
+"~>?"       YY_TOKEN(OP_CAST_SAFE);
+"~>"        YY_TOKEN(OP_CAST);
+
+    /* Coalescing `??` (двухсимвольный; longest-match предпочитает его `?` OPTIONAL).
+     * `a ?? b` — значение левого `Optional<T>` либо правый операнд (значение-по-умолчанию). */
+"??"        YY_TOKEN(OP_COALESCE);
 
     /* Async: операции над awaitable/корутиной (рамка передач |...|; счёт звёзд - квантор).
      *   await     |*|    (один;        симметричная форма: |*| a |*|)

@@ -26,6 +26,7 @@
 namespace trust {
 
 struct ConvertServices;
+class DeclNodeIndex;
 class DeclCppFacts;
 
 /// Нативное имя trust-сущности (функции/переменной) — ОПЦИОНАЛЬНЫЙ факт объявления.
@@ -39,7 +40,6 @@ enum class CppLinkage { C, Cpp };
     return cppName.find("::") == std::string_view::npos ? CppLinkage::C : CppLinkage::Cpp;
 }
 
-/// Добавляет m_type - тип объявления (может быть nullptr).
 class Decl : public IdentName {
   public:
     AST_SLOT_METHOD(IdentName, SLOTS_Decl)
@@ -60,7 +60,6 @@ class Decl : public IdentName {
     /// R1/R4/R37), читается через аксессор хранилища по `declId()`.
     bool m_bindsNativeCpp = false;
 
-    /// Есть ли у объявления нативная C/C++-привязка (языковой предикат).
     [[nodiscard]] bool bindsNativeCpp() const noexcept { return m_bindsNativeCpp; }
 
     /// ВРЕМЕННЫЙ носитель целевого C/C++-имени на фазе конвертации Term→AST (до появления `DeclId`).
@@ -112,7 +111,8 @@ class Decl : public IdentName {
 
   private:
     // Запись id — только у зоны-владельца (`assignDeclarationIds`); потребители читают через `declId()`.
-    friend void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts);
+    friend void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts,
+                                     DeclNodeIndex* declIndex);
     DeclId m_declId{};
 };
 
@@ -172,7 +172,7 @@ class FuncDecl : public Decl {
     /// Терм-конструктор: имя функции читается из Term (у операторного терма `::=` - из m_left).
     explicit FuncDecl(TermPtr term, AttrPool* pool = nullptr);
 
-    /// Uniform term-constructor for the generated factory (kind = FuncDecl).
+    /// Uniform терм-конструктор генерируемой фабрики (kind = FuncDecl).
     /// При ctx != nullptr строит m_params/m_body/m_type; для CREATE_NAME-функции (сигнатура
     /// в m_left) - ещё и мутацию term->m_mapperRange до [имя, оператор] (признак функции).
     FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr);
@@ -183,7 +183,7 @@ class FuncDecl : public Decl {
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
-    /// Строка сигнатуры функции (для контекст-макроса @__FUNCSIG__):
+    /// Строка сигнатуры функции (для контекст-макроса @_FUNCSIG_):
     /// "ns::name(params):Ret". namespace_path - текущая область имён (для полного имени),
     /// пустая - имя без префикса.
     [[nodiscard]] std::string signature(std::string_view namespace_path) const;
@@ -217,7 +217,8 @@ class FuncDecl : public Decl {
     std::optional<std::vector<AstNodePtr>> m_templateParams;
 
     /// Захваты лямбды: каждый - ArgNode с именем захваченной переменной (тип резолвит семантика).
-    /// Первая итерация - ТОЛЬКО захват по значению `[x]`. Источник истины «это лямбда»:
+    /// Поддержаны захват по значению `[x]` и по ссылке `[&x]` (алиас value-источника; вид —
+    /// `ArgNode::m_refCapture`). Источник истины «это лямбда»:
     /// `has_value()` (у лямбды список захватов есть всегда, возможно ПУСТОЙ `[]`); у именованной
     /// функции - `std::nullopt`. Отдельного bool-флага нет (единый источник, как `m_body`/`m_template`).
     std::optional<std::vector<AstNodePtr>> m_captures;
@@ -226,7 +227,12 @@ class FuncDecl : public Decl {
     /// наличием списка захватов (у лямбды он есть всегда, в т.ч. пустой `[]`).
     [[nodiscard]] bool isLambda() const noexcept { return m_captures.has_value(); }
 
-    /// Перегружаемый ОПЕРАТОР (объявление через СИСТЕМНОЕ имя - dunder: `__eq__(...)`). Признак
+    /// Тип ЗНАЧЕНИЯ лямбды, материализованный семантикой (`VarTyper::typeLambdaNode` — писатель;
+    /// `ExprFacts::exprState` только читает). Для generic-лямбды — closure-тип (функциональный тип
+    /// с непустым `FunctionTypeData::templateParams`); кодоген хранит значение в `auto`.
+    QualType inferredValueType{};
+
+    /// Перегружаемый ОПЕРАТОР (объявление через СИСТЕМНОЕ имя - dunder: `_eq_(...)`). Признак
     /// производный от имени (types/operator_registry.hpp); member-форма - в теле класса/struct,
     /// free - на верхнем уровне модуля. Проверка «имя реализовано» и правила member/free -
     /// в types/operator_registry.hpp.
@@ -394,7 +400,7 @@ class VarDecl : public Decl {
     /// тип/инициализатор задаются отдельно.
     VarDecl(TermPtr term, AstNodePtr type = nullptr, AstNodePtr initializer = nullptr, AttrPool* pool = nullptr);
 
-    /// Uniform term-constructor for the generated factory (kind = VarDecl).
+    /// Uniform терм-конструктор генерируемой фабрики (kind = VarDecl).
     /// При ctx != nullptr строит m_type (из m_left->m_type) и m_initializer (из m_right).
     VarDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr);
 
@@ -439,8 +445,8 @@ class VarDecl : public Decl {
     /// ссылочного типа без захвата (`with(v = ref)` без `*`/`*^`) - предупреждение.
     bool m_inWith = false;
 
-    /// Синтетическая временная прохода capture `$^`: `__trust_last_N := <source>;` (простой источник)
-    /// либо `__trust_last_N := _;` с присваиванием хвоста каждой ветви (составной источник). Ставит
+    /// Синтетическая временная прохода capture `$^`: `trust_last_N := <source>;` (простой источник)
+    /// либо `trust_last_N := _;` с присваиванием хвоста каждой ветви (составной источник). Ставит
     /// captureLastResult. Семантика использует для точечной диагностики: void/no-value источника
     /// (только простой источник) и несовместимых типов ветвей составного источника.
     bool m_lastResultTemp = false;

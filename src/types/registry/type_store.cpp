@@ -139,7 +139,9 @@ TypeId TypeStore::getPointeeType(TypeId id) const noexcept {
     }
     // Fast-path бит ссылки: pointee — тот же identity-тип со снятыми битами RefType.
     if (typeRefOf(structural) != RefType::kValue) {
-        const TypeKind kind = withRefType(getTypeKind(structural), RefType::kValue);
+        // Низкоуровневый const pointee — часть identity САМОГО узла ссылки; в pointee-identity
+        // не переносится (иначе бит «утечёт» на не-ссылочный тип).
+        const TypeKind kind = clearPointeeConstFlag(withRefType(getTypeKind(structural), RefType::kValue));
         return QualType::fromTypeId(structural).withKind(kind).getTypeId();
     }
     return structural;

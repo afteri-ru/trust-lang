@@ -15,7 +15,7 @@ chk():Void := {
     -};
     print("unary-caught");
 };
-{% int unary__main__() {
+{% int unary_main_() {
     chk();
     return 0;
 }

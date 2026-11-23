@@ -4,7 +4,7 @@
 # trust::Unique и trust::Shared несовместимы). Значения обмениваются через `*a :=: *b`.
 
 @main():Int32 := {
-    && a := 10:Int32;
+    &! a := 10:Int32;
     &* b := 20:Int32;
     a :=: b;
     return 0;

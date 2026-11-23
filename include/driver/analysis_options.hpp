@@ -116,7 +116,7 @@ inline std::string applyAnalysisArgs(Options& opts, std::span<const std::string>
     // иначе первая опция списка «съедалась» бы как имя программы.
     std::vector<std::string> mutable_args;
     mutable_args.reserve(args.size() + 1);
-    mutable_args.emplace_back("trust");
+    mutable_args.emplace_back("trustc");
     mutable_args.insert(mutable_args.end(), args.begin(), args.end());
     ParseResult result;
     std::string err = parseDriverArgs(result, mutable_args);

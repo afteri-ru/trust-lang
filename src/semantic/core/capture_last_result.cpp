@@ -319,7 +319,74 @@ void captureRejectInitCond(AstNodePtr& node, CaptureLastResultContext& ctx) {
     }
 }
 } // namespace
+/// Walrus `(name := expr)` в позиции ПОДВЫРАЖЕНИЯ: объявление `name := <expr>` поднимается в начало
+/// блока (перед содержащим оператором), узел-выражение заменяется ссылкой на имя. НЕ заходит в
+/// вложенные скоупы (их списки операторов обрабатываются рекурсией).
+void hoistWalrusInSubexpression(AstNodePtr& node, std::vector<AstNodePtr>& hoisted) {
+    if (!node) {
+        return;
+    }
+    if (node->kind() == ParserToken::Kind::WalrusExpr) {
+        auto& walrus = static_cast<Binary&>(*node);
+        const std::string name(requiredText(*walrus.m_left));
+        hoisted.push_back(std::make_shared<VarDecl>(name, nullptr, std::move(walrus.m_right)));
+        node = std::make_shared<IdentName>(name);
+        return;
+    }
+    if (is_block_kind(node->kind()) || isScopeFormingKind(node->kind())) {
+        return; // вложенный скоуп - обрабатывается рекурсией по спискам операторов
+    }
+    std::vector<AstNodePtr*> children;
+    node->collectChildren(children);
+    for (AstNodePtr* child : children) {
+        if (child && *child) {
+            hoistWalrusInSubexpression(*child, hoisted);
+        }
+    }
+}
+
 void captureLastResult(std::vector<AstNodePtr>& body, CaptureLastResultContext& ctx) {
+    // 0) `x := <try>` — try как ВЫРАЖЕНИЕ (RHS присваивания): значение ветвей пишется в `x`.
+    //    Пара разворачивается в `x := _;` + тот же try-оператор, ветви которого привязывают
+    //    `x = <хвост>` (тот же механизм, что для `$^`-источника). Тип `x` выводится из присваиваний.
+    for (size_t i = 0; i < body.size(); ++i) {
+        AstNodePtr& statement = body[i];
+        if (!statement || statement->kind() != ParserToken::Kind::VarDecl) {
+            continue;
+        }
+        auto& var = static_cast<VarDecl&>(*statement);
+        if (!var.m_initializer || var.m_initializer->kind() != ParserToken::Kind::TryCatchStmt) {
+            continue;
+        }
+        const std::string name(requiredText(var));
+        if (name.empty() || name == "_" || name == "$_") {
+            continue;
+        }
+        AstNodePtr composite = std::move(var.m_initializer);
+        var.m_initializer = std::make_shared<IdentName>("_");
+        if (captureBindComposite(composite, name, /*commit=*/false) != BindOutcome::Assigned) {
+            var.m_initializer = std::move(composite); // не источник значения - оставить как есть
+            continue;
+        }
+        captureBindComposite(composite, name, /*commit=*/true);
+        body.insert(body.begin() + static_cast<std::ptrdiff_t>(i + 1), std::move(composite));
+        ++i;
+    }
+    // 0b) Walrus `(name := expr)`: объявление поднимается в начало блока (перед содержащим
+    //     оператором), узел-выражение заменяется ссылкой на имя. Вложенные тела - рекурсией ниже.
+    for (size_t i = 0; i < body.size(); ++i) {
+        AstNodePtr& statement = body[i];
+        if (!statement || is_block_kind(statement->kind()) || statement->is<FuncDecl>() || statement->is<RecordDecl>() || statement->is<ClassDecl>() ||
+            isScopeFormingKind(statement->kind())) {
+            continue;
+        }
+        std::vector<AstNodePtr> hoisted;
+        hoistWalrusInSubexpression(statement, hoisted);
+        if (!hoisted.empty()) {
+            body.insert(body.begin() + static_cast<std::ptrdiff_t>(i), hoisted.begin(), hoisted.end());
+            i += hoisted.size();
+        }
+    }
     // 1) Переписывание соседних пар в ЭТОМ списке операторов.
     for (size_t i = 1; i < body.size(); ++i) {
         AstNodePtr& cur = body[i];
@@ -359,7 +426,7 @@ void captureLastResult(std::vector<AstNodePtr>& body, CaptureLastResultContext& 
             captureReplaceLastResult(cur, held);
             continue;
         }
-        const std::string tmpName = "__trust_last_" + std::to_string(++ctx.lastResultCounter);
+        const std::string tmpName = "trust_last_" + std::to_string(++ctx.lastResultCounter);
         if (prevExpr) {
             // Источник = голое выражение-оператор E; - синтетическая временная.
             auto temp = std::make_shared<VarDecl>(tmpName, nullptr, std::move(prev));
@@ -369,7 +436,7 @@ void captureLastResult(std::vector<AstNodePtr>& body, CaptureLastResultContext& 
             continue;
         }
         // Источник = составной оператор: значение ветвей пишется во временную с ОТЛОЖЕННЫМ типом
-        // (`__trust_last_N := _;`), тип выводится из первого присваивания в ветви. Сначала ПРОБА
+        // (`trust_last_N := _;`), тип выводится из первого присваивания в ветви. Сначала ПРОБА
         // (AST не меняется), чтобы неудачная привязка не оставила присваиваний без объявления.
         const BindOutcome probe = captureBindComposite(prev, tmpName, /*commit=*/false);
         if (probe != BindOutcome::Assigned) {
@@ -498,6 +565,9 @@ void captureNode(AstNodePtr& node, CaptureLastResultContext& ctx) {
         }
         if (w.m_else) {
             captureNode(w.m_else, ctx);
+        }
+        if (w.m_finally) {
+            captureNode(w.m_finally, ctx);
         }
         return;
     }

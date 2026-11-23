@@ -194,7 +194,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
         registry().setIdentity(idx, *fileIdentity);
     }
 
-    // `@__MODULE_NAME__` уникально по компиляции; проверка — по уже загруженным логическим путям.
+    // `@_MODULE_NAME_` уникально по компиляции; проверка — по уже загруженным логическим путям.
     const std::string& logical = registry().logicalName(idx);
     const std::string encoded = encodeModuleNameForIdent(logical);
     // Коллизия ownerHash (R23): два разных логических имени дали бы один `DeclId`-домен, и
@@ -218,7 +218,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
         const std::string& otherLogical = registry().logicalName(other);
         if (otherLogical != logical && encodeModuleNameForIdent(otherLogical) == encoded) {
             m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header),
-                                "module paths '{}' and '{}' produce the same @__MODULE_NAME__ '{}'; rename one of them", otherLogical, logical, encoded);
+                                "module paths '{}' and '{}' produce the same @_MODULE_NAME_ '{}'; rename one of them", otherLogical, logical, encoded);
             break;
         }
     }
@@ -712,6 +712,20 @@ ModuleIndex ModuleLoader::currentModuleIndex() const {
         FAULT("ModuleLoader::currentModuleIndex() called on empty stack");
     }
     return m_moduleStack.back();
+}
+
+void ModuleLoader::setStdlibRoot(std::filesystem::path root) {
+    std::error_code ec;
+    std::filesystem::path canonical = std::filesystem::weakly_canonical(root, ec);
+    m_stdlibRoot = ec ? std::move(root) : std::move(canonical);
+}
+
+bool ModuleLoader::isStdlibModule(ModuleIndex index) const {
+    if (m_stdlibRoot.empty() || !index.isValid() || index.value >= registry().count()) {
+        return false;
+    }
+    // scope-root модуля канонизирован загрузчиком (collectTargetFiles); корень stdlib — тоже.
+    return registry().scopeRoot(index) == m_stdlibRoot;
 }
 
 } // namespace trust

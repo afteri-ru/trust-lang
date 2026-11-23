@@ -6,6 +6,8 @@
 # CHECK: argv[0]=one
 # CHECK: name=World
 # CHECK: flag=true
+# CHECK: argv-tag=StrChar
+# CHECK: args-tag=StrChar
 #
 # Аргументы командной строки скомпилированной trust-программы:
 #   argv (Dict) - позиционные аргументы (элементы с пустым именем, доступ argv[0]);
@@ -13,7 +15,7 @@
 #                 (доступ args['key']).
 # Аргументы с префиксом среды "--trust:" (напр. --trust:verbosity=2) отделяются рантаймом
 # в `main()` и в argv/args НЕ попадают. Параметры объявлены read-only (`^`) - в C++
-# эмитится `const trust::Dict` (мутация невозможна). Разделитель __dec__: всё после него -
+# эмитится `const trust::Dict` (мутация невозможна). Разделитель _dec_: всё после него -
 # позиционные аргументы.
 
 \std();
@@ -22,5 +24,13 @@
     @print("argv[0]={}\n", argv[0]);
     @print("name={}\n", args["name"]);
     @print("flag={}\n", args["flag"]);
+a0: Any := argv[0];
+    n0: Any := args["name"];
+    @if( a0 ~ :StrChar ) {
+        @print("argv-tag=StrChar\n");
+    };
+    @if( n0 ~ :StrChar ) {
+        @print("args-tag=StrChar\n");
+    };
     @return 0;
 }

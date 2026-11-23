@@ -99,6 +99,7 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
         std::string cache_error;
         if (const std::optional<std::filesystem::path> stdlib_root = ensureStdlibCacheEntry(cache_error)) {
             modulePaths.push_back(*stdlib_root);
+            loader().setStdlibRoot(*stdlib_root);
         } else if (!cache_error.empty()) {
             FAULT("standard library package could not be extracted: {}", cache_error);
         } else {
@@ -114,6 +115,7 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
                 FAULT("standard library package could not be extracted: {}", extract_error);
             }
             modulePaths.push_back(fallback);
+            loader().setStdlibRoot(fallback);
         }
     }
     loader().setModuleSearchPaths(std::move(modulePaths));
@@ -124,7 +126,7 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
     }
     loader().setPackageSearchPaths(std::move(packagePaths));
     if (run.req.mode == RunMode::kProgram) {
-        // Главный файл программы - от него отсчитывается имя модуля (@__MODULE_NAME__)
+        // Главный файл программы - от него отсчитывается имя модуля (@_MODULE_NAME_)
         // и имя entry-функции. Должен быть установлен до парсинга (parseSourceModule).
         m_ctx.source().setMainModuleFile(inputFile);
     }
@@ -149,15 +151,15 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
     const bool rootProgram = (inputDir == moduleRoot);
     const bool allowNoHeader = rootProgram;
     const ModuleIndex idx = loader().parseSourceModule(moduleId, inputFile, {}, moduleRoot, {}, allowNoHeader);
-    run.mainModuleIndex = idx; // главный модуль — всегда модуль входного файла
-    m_current_module = idx;    // ICE-контекст: модуль, который компилируется
+    run.result.mainModuleIndex = idx; // главный модуль — всегда модуль входного файла
+    m_current_module = idx;           // ICE-контекст: модуль, который компилируется
 
     // Идентичность объявлений (R23) для ВСЕХ загруженных модулей (главный + импорты) ДО семантики:
     // форма record хранит `DeclId` поля как ключ связи «член AST ↔ поле формы» (R14). Идемпотентно.
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         const ModuleIndex midx{i};
         if (loader().isLoaded(midx)) {
-            assignDeclarationIds(loader().bodyAst(midx), loader().moduleLogicalName(midx), &m_ctx.declCppFacts());
+            assignDeclarationIds(loader().bodyAst(midx), loader().moduleLogicalName(midx), &m_ctx.declCppFacts(), &m_ctx.declNodes());
         }
     }
 
@@ -202,7 +204,7 @@ backend::StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, Map
     // Макросы дособираются до передачи контекста анализа в модель (дальше она неизменяема).
     appendMacroSymbols(m_ctx, runner.symbolIndex());
     ModuleProjection modules;
-    modules.mainModuleIndex = run.mainModuleIndex;
+    modules.mainModuleIndex = run.result.mainModuleIndex;
     modules.moduleNames.reserve(loader().moduleCount());
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         modules.moduleNames.emplace_back(loader().moduleLogicalName(ModuleIndex{i}));
@@ -313,7 +315,7 @@ backend::StageOutcome Pipeline::runFlowAnalysesPhase(SemanticPassRunner&, Mapper
     // Анализы запускаются менеджером в порядке зависимостей (DA → borrow).
     flow::AnalysisManager manager;
     manager.add(std::make_unique<semantic::DefiniteAssignmentPass>(m_ctx));
-    manager.add(std::make_unique<semantic::BorrowFlowPass>(m_ctx));
+    manager.add(std::make_unique<semantic::DependentFlowPass>(m_ctx));
     manager.run(*run.mir);
     // Read-model горячести (A: статическая частота по CFG/циклам; B: подсказки `@[hot]`/`@[cold]`).
     // Потребитель — `Optimize` (cost-model специализации); факт не хранится между прогонами.
@@ -332,7 +334,7 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
     // Экспортированный generic без определения в компиляции (declaration-only форма не
     // выражает шаблоны). Диагностика добавляет ошибки - error-gate ниже её учитывает.
     EXPECT(run.result.semantics.has_value() && "Finalize requires the semantic model");
-    checkExportedGenericDeclarations(run.mainModuleIndex, *run.result.semantics);
+    checkExportedGenericDeclarations(run.result.mainModuleIndex, *run.result.semantics);
     // Коллизии одноимённых определений разных модулей: C++-ABI модуль-независим -> диагностируем
     // раньше линкера (см. `checkCrossModuleCollisions`).
     checkCrossModuleCollisions(*run.result.semantics);
@@ -350,41 +352,52 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
 }
 
 backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
-    if (!run.req.cpp && !run.req.smt) {
+    const bool verify_requested = verify::verifyModeFromOptions(m_ctx.opts()).has_value();
+    // Присутствие target-слота = запрос стадии (единая конвенция для всех бэкендов).
+    if (!run.req.cpp && !run.req.smt && !verify_requested && !m_opts.noop_backend) {
         return backend::StageOutcome::NoWork;
     }
     // Режимы разрешаются ОДИН раз (единственная точка) и передаются стадиям данными.
     const analysis::BehavioralModes modes = codegenBehavioralModes(m_ctx.opts());
-    backend::BackendRequest back_req{run.result.hirNodes ? &*run.result.hirNodes : nullptr,
-                                     run.result.mir ? &*run.result.mir : nullptr,
-                                     modes,
-                                     run.mainModuleIndex,
-                                     run.req.cpp,
-                                     run.req.smt};
+    backend::BackendRequest back_req{.hir = run.result.hirNodes ? &*run.result.hirNodes : nullptr,
+                                     .mir = run.result.mir ? &*run.result.mir : nullptr,
+                                     .modes = modes,
+                                     .mainModuleIndex = run.result.mainModuleIndex,
+                                     .cpp = run.req.cpp,
+                                     .smt = run.req.smt};
     // Целевой контракт — данные стадии (R37/E20): невладеющая ссылка на per-run владельца значений.
     back_req.target = &m_ctx.target();
-    back_req.noop = m_opts.noop_backend;
     // Факт представления (владелец — стадия `Optimize`) — данные стадии (R39): бэкенды читают его
     // через аксессор `representationOf`, не пересчитывая.
     back_req.representations = run.result.representations ? &*run.result.representations : nullptr;
+    if (m_opts.noop_backend) {
+        back_req.noop.emplace();
+    }
     // Гейт доказательств: режим — данные стадии; сертификат пишется рядом с входом.
-    if (verify::verifyModeFromOptions(m_ctx.opts()).has_value()) {
-        back_req.verifyAll = true;
+    if (verify_requested) {
+        backend::VerifyTarget verify_target;
         if (!m_opts.input_file.empty()) {
             // Сертификат — артефакт сборки: <build_dir>/<stem>.trustcert (тот же каталог, что .cppt).
             const std::filesystem::path build_dir = computeBuildDir(m_opts);
             std::filesystem::path cert = build_dir / std::filesystem::path(m_opts.input_file).stem();
             cert += ".trustcert";
-            back_req.certificatePath = cert;
+            verify_target.certificatePath = cert;
             const auto inputHash = utils::md5HexFile(m_opts.input_file);
-            EXPECT(inputHash.has_value() && "certificate input hash requires a readable input file");
-            back_req.inputHash = *inputHash;
+            if (!inputHash.has_value()) {
+                FAULT("certificate input hash requires a readable input file: {}", m_opts.input_file);
+            }
+            verify_target.inputHash = *inputHash;
         }
+        back_req.verify = std::move(verify_target);
     }
     backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
-    if (!backend::runBackendStages(backend::kBackendStages, services, back_req, run.result)) {
+    backend::StageOutputs outputs;
+    if (!backend::runBackendStages(backend::kBackendStages, services, back_req, outputs)) {
         return backend::StageOutcome::Error; // ошибка стадии уже диагностирована
     }
+    // Артефакты стадий публикует оркестратор: стадии не знают про агрегат прогона (R12/R39).
+    run.result.cpp = std::move(outputs.cpp);
+    run.result.smt = std::move(outputs.smt);
     return backend::StageOutcome::Done;
 }
 

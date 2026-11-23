@@ -110,6 +110,20 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
         switch (provider.artifact.kind) {
             case ArtifactKind::System:
             case ArtifactKind::Toolchain: {
+                // A declared toolchain capability is a DEPLOYMENT fact, not a compiler build
+                // flag (R1: single owner — the toolchain resource set). A kind="toolchain"
+                // artifact that declares capabilities is usable only if its backing toolchain
+                // libraries are present next to the compiler; otherwise the requirement is
+                // diagnosed BEFORE linking instead of surfacing as a raw "-l..." link error.
+                if (provider.artifact.kind == ArtifactKind::Toolchain && !provider.artifact.capabilities.empty()) {
+                    for (const std::string& lib : provider.artifact.libs) {
+                        if (locateToolchainLibrary(lib).empty()) {
+                            out_error = "provider artifact '" + logical + "' requires capability '" + provider.artifact.capabilities.front() +
+                                        "' (toolchain library '" + lib + "' is not available)";
+                            return false;
+                        }
+                    }
+                }
                 for (const std::string& lib : provider.artifact.libs) {
                     out.libs.push_back("-l" + lib);
                 }

@@ -2,7 +2,7 @@
 
 > scope: include/semantic (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -11,7 +11,7 @@
 (обход и скоуп-стек, события), анализаторы — через `InlineAnalysisHook`; `SemanticPassRunner` держит
 упорядоченный реестр хуков, НЕ понижает AST и НЕ строит HIR. После прогона AST неизменяема (кроме
 ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту проверяет `verifyTypedAst`. Производные представления
-(buildHir→verifyHir→buildMir→DA/borrow) — у `Pipeline`. Публичные заголовки корня: `analysis_api.hpp`,
+(buildHir→verifyHir→buildMir→DA/dependent) — у `Pipeline`. Публичные заголовки корня: `analysis_api.hpp`,
 `semantic_model.hpp`, `diag.hpp`, `solver.hpp`, `literal_type_name.hpp`.
 
 | internal-подкаталог | ответственность |
@@ -19,11 +19,12 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 | `semantic/core/` | обход/скоуп-стек, `AnalysisContext`, resolution, импорт/видимость, макросы |
 | `semantic/decl/` | анализаторы объявлений, сигнатуры, полнота типов, record/class |
 | `semantic/typer/` | вывод типов, перегрузка/вызовы, операторы, `argCasts`, многоточие |
-| `semantic/ref/` | ссылочные виды, DA, borrow/инвалидация, рекурсивные ссылки, stack-check, thread-контракты |
-| `semantic/verify/` | `verifyTypedAst`, lint, format-check, trust-анализ |
+| `semantic/ref/` | ссылочные виды, DA, dependent/инвалидация, рекурсивные ссылки, stack-check, thread-контракты |
+| `semantic/verify/` | `verifyTypedAst`, lint, format-check, trust-анализ, функциональные атрибуты (`function_attrs`) |
 
 ## Facts and invariants
 
+- **⚠ Значение-вариант `:Variant`: единственный путь создания — явный вызов альтернативы `Shape.Member(args)`** (зона `typer/variant_access`, `resolveVariantConstruction(actx, core, n)`); извлечение payload — `v.Member` (тип = payload; кодоген `std::get<I>`); `~`-match по альтернативе — сравнение ИНДЕКСА (`NominalRuntimeMode::kVariantMemberIndex`, паттерн `Shape.Member`). Неявного биндинга нет; ошибочные формы (payload без аргументов, извлечение из bare, константа как конструктор) — диагностика без fallback.
 - **⚠ Единственность фактов проверяется в точке записи:** `verifyTypedAst` видит только корневой AST
   (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель (R13).
 - **⚠ Снимок реестра в `SemanticModel` действителен только до `TypeSystem::reset()`:** модель запоминает

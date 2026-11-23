@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Константную ссылку (`&^`) нельзя присвоить неконстантной ссылке: цель обязана быть const
+# (`&^Int32`/`@[readonly]`). Обратное (const из неконстантного источника) разрешено.
+
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &Int32 := &^ v;
+    return *r;
+};
+# CHECK: error: cannot make a non-const reference '$r' from a const reference

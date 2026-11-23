@@ -129,3 +129,45 @@ TEST(LinkPlan, RequiresCycleTerminates) {
     const std::vector<std::string> expected = {"-la", "-lb"};
     EXPECT_EQ(plan.libs, expected);
 }
+
+// A kind="toolchain" artifact that declares a capability is a continuous deployment fact:
+// it is usable only when its toolchain library is present. Its absence is diagnosed as a
+// missing capability BEFORE linking (not as a raw "-l..." link error).
+TEST(LinkPlan, MissingToolchainCapabilityIsDiagnosed) {
+    const fs::path root = trust::test::makeTestDataDir("link_plan_capability");
+    const fs::path stdlib = root / "stdlib";
+    writeProvider(stdlib, "[[artifact]]\n"
+                          "provides = [\"tensor\"]\n"
+                          "kind = \"toolchain\"\n"
+                          "libs = [\"trust_absent_plugin_xyz\"]\n"
+                          "capabilities = [\"with-example-cap\"]\n"
+                          "[[link.headers]]\n"
+                          "header = \"stdlib/tensor.hpp\"\n"
+                          "libs = [\"tensor\"]\n");
+
+    toolchain::LinkPlan plan;
+    std::string error;
+    ASSERT_FALSE(toolchain::resolveLinkPlan(root, stdlib, {"stdlib/tensor.hpp"}, {}, plan, error));
+    EXPECT_NE(error.find("requires capability 'with-example-cap'"), std::string::npos) << error;
+}
+
+// A kind="toolchain" artifact WITHOUT declared capabilities keeps resolving to "-l<name>"
+// even when the library is not locatable (system/plain toolchain libraries remain the linker's
+// responsibility) — the capability path must not regress this.
+TEST(LinkPlan, ToolchainArtifactWithoutCapabilityIsNotGated) {
+    const fs::path root = trust::test::makeTestDataDir("link_plan_no_capability");
+    const fs::path stdlib = root / "stdlib";
+    writeProvider(stdlib, "[[artifact]]\n"
+                          "provides = [\"rt\"]\n"
+                          "kind = \"toolchain\"\n"
+                          "libs = [\"some_toolchain_lib\"]\n"
+                          "[[link.headers]]\n"
+                          "header = \"h.hpp\"\n"
+                          "libs = [\"rt\"]\n");
+
+    toolchain::LinkPlan plan;
+    std::string error;
+    ASSERT_TRUE(toolchain::resolveLinkPlan(root, stdlib, {"h.hpp"}, {}, plan, error)) << error;
+    const std::vector<std::string> expected = {"-lsome_toolchain_lib"};
+    EXPECT_EQ(plan.libs, expected);
+}

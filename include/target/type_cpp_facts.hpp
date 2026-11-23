@@ -3,7 +3,7 @@
 // `target`), а НЕ языковая модель (`types`). Ключ — КАНОНИЧЕСКИЙ `TypeId` (канонизация — у
 // вызывающего через `TypeStore::cppFactsKeyOf`; `target` не зависит от `types`).
 //
-// Seed встроенных интринсиков (Bool/Int*/UInt*/Float32/64/CString) объявляется статической таблицей
+// Seed встроенных интринсиков (Bool/Int*/UInt*/Float32/64/Char/WChar) объявляется статической таблицей
 // (см. `target::builtinCppSeed()`); `Pipeline` связывает её «имя↔TypeId» и засевает контракт.
 //
 

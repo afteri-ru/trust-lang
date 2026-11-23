@@ -47,8 +47,4 @@ void reportUnhandledAttributes(const RunServices& services, const std::vector<As
     }
 }
 
-void reportUnhandledAttributes(const RunServices& services, const HirModule& hir) {
-    reportUnhandledAttributes(services, hir.nodes());
-}
-
 } // namespace trust

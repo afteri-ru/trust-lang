@@ -24,7 +24,7 @@ namespace trust {
 namespace {
 
 TEST(RefTypeTest, StringMapping) {
-    // Все 9 мнемонических имён → RefType.
+    // Все 11 мнемонических имён → RefType.
     EXPECT_EQ(refTypeFromString("value"), RefType::kValue);
     EXPECT_EQ(refTypeFromString("shared"), RefType::kShared);
     EXPECT_EQ(refTypeFromString("weak"), RefType::kWeak);
@@ -35,6 +35,7 @@ TEST(RefTypeTest, StringMapping) {
     EXPECT_EQ(refTypeFromString("rref"), RefType::kRref);
     EXPECT_EQ(refTypeFromString("ptrptr"), RefType::kPtrPtr);
     EXPECT_EQ(refTypeFromString("locker"), RefType::kLocker);
+    EXPECT_EQ(refTypeFromString("dependent"), RefType::kDependent);
     // Неизвестное имя - nullopt (без тихого fallback).
     EXPECT_EQ(refTypeFromString("raw"), std::nullopt);
     EXPECT_EQ(refTypeFromString(""), std::nullopt);
@@ -42,16 +43,16 @@ TEST(RefTypeTest, StringMapping) {
 
 TEST(RefTypeTest, TypeSigilMapping) {
     // Символические сиглы декларации ссылочного типа всегда начинаются с `&`:
-    // `&& x` (unique) / `&* x` (shared) / `&? w` (weak). Нативная ось (`ptr`/`ref`) краткой
+    // `&! x` (unique) / `&* x` (shared) / `&? w` (weak). Нативная ось (`ptr`/`ref`) краткой
     // символьной нотации НЕ имеет - только явный `@[reftype("ptr"|"ref")]`.
-    EXPECT_EQ(refTypeFromTypeSigil("&&"), RefType::kUnique);
+    EXPECT_EQ(refTypeFromTypeSigil("&!"), RefType::kUnique);
     EXPECT_EQ(refTypeFromTypeSigil("&*"), RefType::kShared);
     EXPECT_EQ(refTypeFromTypeSigil("&?"), RefType::kWeak);
     // Удалённые нативные маркеры - nullopt (без тихого fallback).
     EXPECT_EQ(refTypeFromTypeSigil("%&"), std::nullopt);
     EXPECT_EQ(refTypeFromTypeSigil("%*"), std::nullopt);
-    // Одиночные `&`/`*` - операторы address-of/разыменования, не сиглы декларации - nullopt.
-    EXPECT_EQ(refTypeFromTypeSigil("&"), std::nullopt);
+    // Зависимая ссылка (`&`) - маркер вида (C++-аналог `T&`); `*` маркером не является.
+    EXPECT_EQ(refTypeFromTypeSigil("&"), RefType::kDependent);
     EXPECT_EQ(refTypeFromTypeSigil("*"), std::nullopt);
     // Неизвестный сигл - nullopt.
     EXPECT_EQ(refTypeFromTypeSigil(""), std::nullopt);
@@ -62,16 +63,23 @@ TEST(RefTypeTest, KindClassifiers) {
     // Нативные (сырые C++): ptr/ref/rref/ptrptr.
     for (RefType k : {RefType::kPtr, RefType::kRef, RefType::kRref, RefType::kPtrPtr}) {
         EXPECT_TRUE(isNativeRefKind(k));
+        EXPECT_TRUE(isViewRefKind(k));
         EXPECT_FALSE(isSmartRefKind(k));
     }
+    // `dependent` — безопасный заём (маркер `&`), НЕ нативный сырой вид, но невладеющий view.
+    EXPECT_FALSE(isNativeRefKind(RefType::kDependent));
+    EXPECT_TRUE(isViewRefKind(RefType::kDependent));
+    EXPECT_FALSE(isSmartRefKind(RefType::kDependent));
     // Умные (владеющие/охраняемые): shared/weak/unique/locker.
     for (RefType k : {RefType::kShared, RefType::kWeak, RefType::kUnique, RefType::kLocker}) {
         EXPECT_TRUE(isSmartRefKind(k));
         EXPECT_FALSE(isNativeRefKind(k));
+        EXPECT_FALSE(isViewRefKind(k));
     }
     // Ни нативные, ни умные: value/mptr.
     for (RefType k : {RefType::kValue, RefType::kMptr}) {
         EXPECT_FALSE(isNativeRefKind(k));
+        EXPECT_FALSE(isViewRefKind(k));
         EXPECT_FALSE(isSmartRefKind(k));
     }
     // Совместимость заявленного вида с фактическим: носитель без вида совместим с любым.
@@ -89,12 +97,13 @@ TEST(RefTypeTest, DisplayName) {
     EXPECT_EQ(refTypeDisplayName(RefType::kUnique, "Int32"), "unique<Int32>");
     EXPECT_EQ(refTypeDisplayName(RefType::kUnique, "Int32", "FreeDeleter"), "unique<Int32, FreeDeleter>");
     EXPECT_EQ(refTypeDisplayName(RefType::kPtr, "Int32"), "ptr<Int32>");
-    EXPECT_EQ(refTypeDisplayName(RefType::kMptr, "Int32"), "Int32");
+    EXPECT_EQ(refTypeDisplayName(RefType::kDependent, "Int32"), "dependent<Int32>");
+    EXPECT_EQ(refTypeDisplayName(RefType::kMptr, "Int32", {}, "MpClass"), "Int32 MpClass::*");
 }
 
 TEST(RefTypeTest, NameRoundTrip) {
     for (RefType k : {RefType::kValue, RefType::kShared, RefType::kWeak, RefType::kUnique, RefType::kPtr, RefType::kMptr, RefType::kRef, RefType::kRref,
-                      RefType::kPtrPtr, RefType::kLocker}) {
+                      RefType::kPtrPtr, RefType::kLocker, RefType::kDependent}) {
         EXPECT_EQ(refTypeFromString(refTypeName(k)), k);
     }
 }
@@ -105,7 +114,7 @@ TEST(RefTypeTest, WithGetRefTypeRoundTrip) {
     // Разные виды дают разные TypeKind; round-trip сохраняет вид.
     TypeKind prev = base;
     for (RefType k : {RefType::kShared, RefType::kWeak, RefType::kUnique, RefType::kPtr, RefType::kMptr, RefType::kRef, RefType::kRref, RefType::kPtrPtr,
-                      RefType::kLocker}) {
+                      RefType::kLocker, RefType::kDependent}) {
         const TypeKind with = withRefType(base, k);
         EXPECT_EQ(typeRefOf(with), k);
         EXPECT_NE(with, prev);
@@ -193,6 +202,7 @@ TEST_F(RefTypeFixture, GetCppTypeNameRefKinds) {
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kPtr)).value(), "int32_t*");
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kPtrPtr)).value(), "int32_t**");
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kRef)).value(), "int32_t&");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kDependent)).value(), "int32_t&");
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kRref)).value(), "int32_t&&");
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kShared)).value(), "trust::Shared<int32_t>");
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kWeak)).value(), "trust::Weak<trust::Shared<int32_t>>");
@@ -200,7 +210,8 @@ TEST_F(RefTypeFixture, GetCppTypeNameRefKinds) {
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(refTyped(int32, RefType::kLocker)).value(), "trust::Locker<int32_t>");
 
     // const + ptr → `const int32_t*` (const применяется к pointee перед суффиксом).
-    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(QualType::fromTypeId(refTyped(int32, RefType::kPtr)).withConst()).value(), "const int32_t*");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(QualType::fromTypeId(refTyped(int32, RefType::kPtr)).withConst()).value(),
+              "const int32_t*");
 }
 
 TEST_F(RefTypeFixture, GetCppTypeNameNestedRef) {
@@ -263,7 +274,8 @@ TEST_F(RefTypeFixture, SharedWithImplIsPartOfType) {
     // impl входит в тип: shared<T,P,I> != shared<T,P>.
     EXPECT_FALSE(reg.read().store().typesEqual(withImpl, noImpl));
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(noImpl).value(), "trust::AccessShared<int32_t, trust::AccessMutex>");
-    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(withImpl).value(), "trust::AccessShared<int32_t, trust::AccessMutex, trust::FreeDeleter>");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(withImpl).value(),
+              "trust::AccessShared<int32_t, trust::AccessMutex, trust::FreeDeleter>");
 }
 
 // -- Deleter внешнего ресурса (@[deleter]) ------------------
@@ -320,7 +332,8 @@ TEST_F(RefTypeFixture, SharedWithDeleterKeepsSharedType) {
     TypeSystem& reg = *m_types;
     const TypeId int32 = reg.read().getType("Int32");
     // shared D стирается: C++-тип остаётся trust::Shared<T> (кодоген применяет D при adopt).
-    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(reg.interner().applyRefType(int32, RefType::kShared)).value(), "trust::Shared<int32_t>");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(reg.interner().applyRefType(int32, RefType::kShared)).value(),
+              "trust::Shared<int32_t>");
 }
 
 TEST_F(RefTypeFixture, GetFullTypeNameRefKinds) {
@@ -385,13 +398,89 @@ TEST_F(RefTypeFixture, ApplyRefTypeOverAliasKeepsWrittenName) {
     // Встроенный алиас (`Integer ← Int64`) → канонический C++-тип базового.
     const auto integer = reg.read().findType("Integer");
     ASSERT_TRUE(integer.has_value());
-    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(reg.interner().applyRefType(*integer, RefType::kShared)).value(), "trust::Shared<int64_t>");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(reg.interner().applyRefType(*integer, RefType::kShared)).value(),
+              "trust::Shared<int64_t>");
 
     // unique над алиасом с deleter: D - часть типа, pointee «как написан».
     const auto freeD = reg.read().findType("FreeDeleter");
     ASSERT_TRUE(freeD.has_value());
     const TypeId bor = reg.interner().applyRefType(myint, RefType::kUnique, *freeD);
     EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(bor).value(), "trust::Unique<MyInt, trust::FreeDeleter>");
+}
+
+TEST_F(RefTypeFixture, MemberPointerType) {
+    TypeSystem& reg = *m_types;
+    const TypeId cls = test::registerNativeClassFacts(reg, m_target, "MpClass", "MpClass", MapperRange{});
+    ASSERT_NE(cls, INVALID_TYPE_ID);
+    const TypeId i32 = reg.read().getType("Int32");
+    const TypeId mp = reg.interner().getOrCreateMemberPointerType(cls, i32);
+    ASSERT_NE(mp, INVALID_TYPE_ID);
+    EXPECT_EQ(typeRefOf(mp), RefType::kMptr);
+    const auto* d = reg.read().store().getTypeDataAs<MemberPointerTypeData>(mp);
+    ASSERT_NE(d, nullptr);
+    EXPECT_EQ(d->classType, cls);
+    EXPECT_EQ(d->memberType, i32);
+    // Интернирование: тот же (класс, член) → тот же TypeId; другой член → другой.
+    EXPECT_EQ(reg.interner().getOrCreateMemberPointerType(cls, i32), mp);
+    EXPECT_NE(reg.interner().getOrCreateMemberPointerType(cls, reg.read().getType("Int64")), mp);
+    // C++-имя: `MemberType Class::*`.
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(mp).value(), "int32_t MpClass::*");
+    // Отображаемое Trust-имя (диагностики/hover) включает класс — единый формат mptr.
+    EXPECT_EQ(reg.read().printer().typeNameOf(mp), "Int32 MpClass::*");
+}
+
+TEST_F(RefTypeFixture, PointeeConstIsPartOfIdentity) {
+    TypeSystem& reg = *m_types;
+    const TypeId int32 = reg.read().getType("Int32");
+
+    // Низкоуровневый const pointee (`const T*`) — часть identity (bit 26 TypeKind), а НЕ qualifier.
+    const TypeId plain = reg.interner().applyRefType(int32, RefType::kPtr, /*pointeeConst=*/false);
+    const TypeId cptr = reg.interner().applyRefType(int32, RefType::kPtr, /*pointeeConst=*/true);
+    EXPECT_NE(plain, cptr);
+    EXPECT_TRUE(hasPointeeConstFlag(getTypeKind(cptr)));
+    EXPECT_FALSE(hasPointeeConstFlag(getTypeKind(plain)));
+    // В pointee-identity бит не «утекает».
+    EXPECT_EQ(reg.read().store().getPointeeType(cptr), int32);
+    // Проекция в const-квалификатор pointee (производная для читателей).
+    EXPECT_TRUE(reg.read().store().getPointeeType(QualType::fromTypeId(cptr)).isConst());
+    // C++-имя: `const int32_t*` (единый рендерер).
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(cptr).value(), "const int32_t*");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(plain).value(), "int32_t*");
+    // Интернирование: тот же (вид, const) → тот же TypeId.
+    EXPECT_EQ(reg.interner().applyRefType(int32, RefType::kPtr, /*pointeeConst=*/true), cptr);
+
+    // Структурный узел: pointee-const на узле ссылки входит в TypeKey через kind.
+    const TypeId p = reg.interner().applyRefType(int32, RefType::kPtr);
+    const TypeId sharedPlain = reg.interner().applyRefType(p, RefType::kShared);
+    const TypeId sharedConst = reg.interner().applyRefType(p, RefType::kShared, /*pointeeConst=*/true);
+    EXPECT_NE(sharedPlain, sharedConst);
+    EXPECT_TRUE(hasPointeeConstFlag(getTypeKind(sharedConst)));
+    EXPECT_EQ(reg.interner().applyRefType(p, RefType::kShared, /*pointeeConst=*/true), sharedConst);
+}
+
+TEST_F(RefTypeFixture, BindingConstDoesNotProjectIntoPointee) {
+    TypeSystem& reg = *m_types;
+    const TypeId int32 = reg.read().getType("Int32");
+
+    // Константность ПРИВЯЗКИ умного вида (`const Shared<T>`): перепривязка запрещена, но цель
+    // остаётся mutable. Top-level const НЕ проецируется в pointee (REFType.md §15.3).
+    const QualType shared = reg.interner().applyRefType(QualType::fromTypeId(int32), RefType::kShared);
+    const QualType bindingConst = shared.withConst();
+    EXPECT_TRUE(bindingConst.isConst());
+    EXPECT_FALSE(reg.read().store().getPointeeType(bindingConst).isConst());
+    EXPECT_FALSE(isConstView(bindingConst));
+
+    // Константность ЦЕЛИ владеется битом 26 (identity): проецируется в pointee и в isConstView.
+    const QualType targetConst = QualType::fromTypeId(reg.interner().applyRefType(int32, RefType::kShared, /*pointeeConst=*/true));
+    EXPECT_TRUE(reg.read().store().getPointeeType(targetConst).isConst());
+    EXPECT_TRUE(isConstView(targetConst));
+
+    // У нативных view/`dependent` верхнеуровневый const — это константность ЦЕЛИ (`&^`/`*^`).
+    for (RefType k : {RefType::kPtr, RefType::kRef, RefType::kRref, RefType::kPtrPtr, RefType::kDependent}) {
+        const QualType viewConst = reg.interner().applyRefType(QualType::fromTypeId(int32), k).withConst();
+        EXPECT_TRUE(isConstView(viewConst)) << refTypeName(k);
+        EXPECT_TRUE(reg.read().store().getPointeeType(viewConst).isConst()) << refTypeName(k);
+    }
 }
 
 } // namespace

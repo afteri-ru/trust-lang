@@ -40,7 +40,7 @@ bool ContextMacroExpander::onNode(AstNodePtr& node) {
         return false;
     }
     if (node->is<JumpStmt>()) {
-        // Метка (не переменная) - раскрываем @__FUNCTION__/@::/@__FUNCDNAME__.
+        // Метка (не переменная) - раскрываем @_FUNCTION_/@::/@_FUNCDNAME_.
         expandLabel(node->as<JumpStmt>()->m_label);
         return false;
     }
@@ -64,9 +64,9 @@ void ContextMacroExpander::expandContextMacro(AstNodePtr& self) {
         stringified = true;
     }
 
-    // @__FUNCSIG__ - всегда строковый литерал (сигнатура).
-    if (text == "@__FUNCSIG__") {
-        if (m_actx.namespaces().requireFunction(cm, "@__FUNCSIG__")) {
+    // @_FUNCSIG_ - всегда строковый литерал (сигнатура).
+    if (text == "@_FUNCSIG_") {
+        if (m_actx.namespaces().requireFunction(cm, "@_FUNCSIG_")) {
             self = std::make_shared<Literal>(ParserToken::Kind::StrChar, m_actx.namespaces().currentFunc()->signature(m_actx.namespaces().namespacePath()));
         }
         return;
@@ -76,20 +76,20 @@ void ContextMacroExpander::expandContextMacro(AstNodePtr& self) {
     // вычисляем значение имени ОДИН раз, затем оборачиваем в Literal (стрингификация) или IdentName.
     std::string value;
     bool resolved = true;
-    if (text == "@__NAMESPACE__" || text == "@::") {
+    if (text == "@_NAMESPACE_" || text == "@::") {
         // Стрингификация - полная область (::ns::name::), имя-аналог - путь (ns::name).
         value = stringified ? std::string(m_actx.namespaces().namespaceFull()) : std::string(m_actx.namespaces().namespacePath());
-    } else if (text == "@__FUNCTION__") {
-        resolved = m_actx.namespaces().requireFunction(cm, "@__FUNCTION__");
+    } else if (text == "@_FUNCTION_") {
+        resolved = m_actx.namespaces().requireFunction(cm, "@_FUNCTION_");
         if (resolved) {
             value = m_actx.namespaces().funcShortName();
         }
-    } else if (text == "@__CLASS__") {
+    } else if (text == "@_CLASS_") {
         if (const ClassDecl* c = m_actx.namespaces().currentClass()) {
             value = std::string(requiredText(*c));
         }
-    } else if (text == "@__FUNCDNAME__") {
-        resolved = m_actx.namespaces().requireFunction(cm, "@__FUNCDNAME__");
+    } else if (text == "@_FUNCDNAME_") {
+        resolved = m_actx.namespaces().requireFunction(cm, "@_FUNCDNAME_");
         if (resolved) {
             value = cppCurrentFuncName();
         }
@@ -98,7 +98,7 @@ void ContextMacroExpander::expandContextMacro(AstNodePtr& self) {
         value = text;
     }
     if (!resolved) {
-        return; // @__FUNCTION__/@__FUNCDNAME__ вне функции - уже выдана диагностика
+        return; // @_FUNCTION_/@_FUNCDNAME_ вне функции - уже выдана диагностика
     }
     if (stringified) {
         self = std::make_shared<Literal>(ParserToken::Kind::StrChar, value);
@@ -155,15 +155,15 @@ void ContextMacroExpander::expandLabel(AstNodePtr& self) {
     }
 
     std::string expanded;
-    if (t == "@__FUNCTION__") {
-        if (!m_actx.namespaces().requireFunction(*self, "@__FUNCTION__")) {
+    if (t == "@_FUNCTION_") {
+        if (!m_actx.namespaces().requireFunction(*self, "@_FUNCTION_")) {
             return;
         }
         expanded = m_actx.namespaces().funcShortName();
-    } else if (t == "@__NAMESPACE__" || t == "@::") {
+    } else if (t == "@_NAMESPACE_" || t == "@::") {
         expanded = m_actx.namespaces().namespacePath();
-    } else if (t == "@__FUNCDNAME__") {
-        if (!m_actx.namespaces().requireFunction(*self, "@__FUNCDNAME__")) {
+    } else if (t == "@_FUNCDNAME_") {
+        if (!m_actx.namespaces().requireFunction(*self, "@_FUNCDNAME_")) {
             return;
         }
         // C++-имя - ЕДИНАЯ проекция (qualifiedCppName): квалифицированные функции получают

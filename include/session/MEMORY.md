@@ -2,7 +2,7 @@
 
 > scope: include/session
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-11-28
 > review_period: 30
 
 ## Architecture
@@ -23,6 +23,9 @@
   `PipelineResult`; `StringInternerScope` делает его активным на время жизни `Pipeline` (включая ctor) и
   `Parser`, а также прямого `termToAst`. Это владелец всех текстов AST/HIR/SymbolIndex;
   `manualStringInterner()` — только вне компиляции по явному `ManualInternerScope`.
+- **⚠ `DeclNodeIndex` — производный индекс прогона:** `Context::declNodes()` (`DeclId → узел`) заполняет
+  владелец `DeclId` (`assignDeclarationIds`); AST им не копируется (R1). Нужен потребителям, у которых
+  есть только `DeclId` (default-выражения параметров). Живёт один прогон Context.
 - **⚠ Доки макросов принадлежат ПРОГОНУ:** `Context::macroDocs()/macroDoc()` — хранилище прогона
   (predef/DSL-сидинг + `##`-доки определений + прагма-переопределения); значения — view в пул строк
   прогона (`strings()`), живут, пока жив Context/результат. LSP читает доки у пер-файлового Context.

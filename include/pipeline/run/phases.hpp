@@ -21,7 +21,6 @@
 #include "ir/cfg.hpp"
 #include "ir/hir_module.hpp"
 #include "ir/hotness.hpp"
-#include "location/module_index.hpp"
 #include "representation/table.hpp"
 
 #include <cstddef>
@@ -73,7 +72,6 @@ struct PhaseRun {
     std::optional<flow::MirModule> mir;    ///< продукт BuildMir (потребитель — FlowAnalyses; публикует Finalize)
     std::optional<flow::HotnessModel> hotness; ///< продукт FlowAnalyses (read-model горячести; потребитель — Optimize)
     std::optional<representation::RepresentationTable> representations; ///< продукт Optimize (факт представления; публикует Finalize)
-    ModuleIndex mainModuleIndex{};         ///< индекс главного модуля (модуль входного файла)
     bool semanticOk = false;               ///< runner.run(): false — блокирующие ошибки ядра
     bool stopped = false;                  ///< конвейер остановлен (бэкенды не запускаются)
 };

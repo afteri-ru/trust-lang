@@ -11,6 +11,7 @@
 #include "symbols/symbol_table.hpp"
 #include "semantic/diag.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "semantic/decl/func_signature_check.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "diag/diag.hpp"
 #include "ast/token.hpp"
@@ -100,6 +101,11 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     const std::string rec_name = std::string(rec.text());
     if (rec_name.empty()) {
         m_actx.ctx().diag().report(Severity::Error, decl_range, "record type must have a non-empty name");
+        return;
+    }
+    if (utils::stripTypeSigil(rec_name) == type_category::Function) {
+        m_actx.ctx().diag().report(Severity::Error, decl_range,
+                                   "type name 'Function' is reserved for the builtin functional type constructor ':Function<...>'");
         return;
     }
 
@@ -242,15 +248,8 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     std::vector<AstNodePtr> noMembers;
     std::vector<AstNodePtr>& members = rec.body() ? *rec.body() : noMembers;
 
-    // Атрибуты полиморфизма @[virtual]/@[override] проверяются на членах-МЕТОДАХ; объявление
-    // record-типа полиморфных атрибутов не несёт (явная ошибка, без тихого игнора, AGENTS п.5).
-    if (const AstNodeAttr* declAttr = rec.as_attr(); declAttr != nullptr) {
-        const AttrPool& attrs = m_actx.ctx().attrs();
-        if (declAttr->has_attr(attrs, attr::Virtual) || declAttr->has_attr(attrs, attr::Override)) {
-            m_actx.ctx().diag().report(Severity::Error, rec.range(),
-                                       "attribute '@[virtual]'/'@[override]' applies only to a class method, not to a type declaration");
-        }
-    }
+    // Атрибуты полиморфизма @[virtual]/@[override] на самом типе отвергает единая матрица
+    // применимости (носитель Type); на членах-методах их проверяет validateOverrideAttrs.
     for (const auto& member : members) {
         if (member && member->kind() == ParserToken::Kind::FuncDecl) {
             validateOverrideAttrs(m_actx, bases, group == Group::kStructs, static_cast<const FuncDecl&>(*member));
@@ -291,6 +290,15 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         const TypeId ft = fstate.getTypeId();
         if (ft == INVALID_TYPE_ID) {
             m_actx.ctx().diag().report(Severity::Error, vd.range(), "field '{}' of '{}' must have a resolvable type", vd.text(), rec_name);
+            continue;
+        }
+        // Зависимая ссылка (`&`) не может быть полем: поле переживает владельца -> эскейп.
+        if (typeRefOf(ft) == RefType::kDependent) {
+            m_actx.ctx().diag().report(
+                Severity::Error, vd.range(),
+                "dependent reference '&' cannot be a field '{}' of '{}' (the reference would outlive its owner); use a value or an owning/observing "
+                "wrapper (shared/weak/unique)",
+                vd.text(), rec_name);
             continue;
         }
         // Константность ОБЪЯВЛЕННОГО поля сохраняется в QualType (TupleElementData::type) и
@@ -374,6 +382,21 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             if (bare == "~" + rec_name && f.m_params && !f.m_params->empty()) {
                 m_actx.ctx().diag().report(Severity::Error, f.range(), "destructor of '{}' must take no parameters", rec_name);
             }
+            if (f.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+                m_actx.ctx().diag().report(Severity::Error, f.range(),
+                                           "attribute '@[readonly]' does not apply to a constructor or destructor (no 'const' qualifier)");
+            }
+            continue;
+        }
+        // Логическая конверсия `_bool_(): Bool` (member, без параметров) — разрешает `!x`/`!!x`
+        // для пользовательского типа. Регистрируется как обычный метод (dunder-имя).
+        if (bare == op::boolConversionFunctionName()) {
+            if (!semantic::validateBoolConversionDecl(m_actx.ctx(), f, /*isMember=*/true)) {
+                continue;
+            }
+            const AttrPool& boolAttrs = m_actx.ctx().attrs();
+            const bool boolVirtual = f.has_attr(boolAttrs, attr::Virtual) || f.has_attr(boolAttrs, attr::Override);
+            semantic::registerMethodSignature(m_actx, rec_id, methodKey, f, classBinders, "method", bare, boolVirtual);
             continue;
         }
         if (op::isSystemName(bare) && !op::isOperatorFunctionName(bare)) {

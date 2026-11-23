@@ -18,6 +18,7 @@
 #include <any>
 #include <complex>
 #include <cstdint>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -28,6 +29,8 @@
 // Rational (pimpl, полный тип без gmp.h) + BigInteger (Rational построен на нём) - встраиваются по
 // значению в быструю ветку variant; big_integer.hpp подключается из rational.hpp.
 #include "builtin/rational.hpp"
+// Unicode-кодеки — единственный путь перекодировки строковых семейств (display/parse значений Any).
+#include "trust/unicode.hpp"
 // TypeId/QualType - единственное определение (общее с компилятором, types/type_id.hpp); заголовок
 // контракта представления остаётся в рантайме и доставляется как include/trust/type_state.hpp.
 #include "trust/type_state.hpp"
@@ -48,8 +51,9 @@ struct Any {
     /// Тип значения (identity + квалификаторы). Identity — `type.getTypeId()`; квалификаторы
     /// (const/inferred) — `type.isConst()/isInferred()`, на равенство типов не влияют.
     QualType type = {};
-    std::variant<std::monostate, bool, std::int64_t, std::uint64_t, double, std::string, std::wstring, std::complex<double>, Rational, BigInteger, std::any>
-        storage; ///< Значение: быстрая ветка (обобщённый тип / Rational / BigInteger / Complex) либо std::any (прочие/открытые).
+    std::variant<std::monostate, bool, std::int64_t, std::uint64_t, double, std::string, std::wstring, std::u8string, std::u16string, std::u32string,
+                 std::complex<double>, Rational, BigInteger, std::any>
+        storage; ///< Значение: быстрая ветка (обобщённый тип / строковое семейство / Rational / BigInteger / Complex) либо std::any (прочие/открытые).
 
     Any() = default;
 
@@ -70,7 +74,7 @@ struct Any {
     template <typename T>
         requires(!std::is_same_v<std::decay_t<T>, Any>)
     Any(T&& v)
-    : type(QualType::fromTypeId(TypeId::fromKind(makeGroupTypeKind(Group::kAny, 0)))) {
+    : type(QualType::fromTypeId(TypeId::fromKind(kAnyTypeKind))) {
         store(std::forward<T>(v));
     }
 
@@ -84,9 +88,20 @@ struct Any {
     [[nodiscard]] bool isUnsigned() const noexcept { return group() == Group::kUnsigned; }
     [[nodiscard]] bool isFloat() const noexcept { return group() == Group::kNumbers; }
     [[nodiscard]] bool isNumeric() const noexcept { return isInteger() || isUnsigned() || isFloat(); }
-    [[nodiscard]] bool isStrChar() const noexcept { return group() == Group::kStrChar; }
-    [[nodiscard]] bool isStrWide() const noexcept { return group() == Group::kStrWide; }
-    [[nodiscard]] bool isString() const noexcept { return isStrChar() || isStrWide(); }
+    /// Код семейства в `Data` группы kStrings (элемент байтовой / широкой / UTF-8/16/32 / выбираемой строки).
+    static constexpr uint8_t kStrCharFamily = kStringFamilyChar;
+    static constexpr uint8_t kStrChar8Family = kStringFamilyChar8;
+    static constexpr uint8_t kStrChar16Family = kStringFamilyChar16;
+    static constexpr uint8_t kStrChar32Family = kStringFamilyChar32;
+    static constexpr uint8_t kStrWCharFamily = kStringFamilyWChar;
+    /// `TChar`/`StrTChar`: C++-проекция выбирается программой (wchar_t/char16_t/char32_t) — одна
+    /// trust-идентичность, поэтому быстрая ветка принимает ЛЮБУЮ из трёх базовых строк.
+    static constexpr uint8_t kStrTCharFamily = kStringFamilyTChar;
+    [[nodiscard]] bool isString() const noexcept { return group() == Group::kStrings; }
+    /// Строка конкретного семейства: группа kStrings + код семейства в Data (идентичность семейства).
+    [[nodiscard]] bool isStringFamily(uint8_t family) const noexcept { return isString() && data() == family; }
+    [[nodiscard]] bool isStrChar() const noexcept { return isStringFamily(kStrCharFamily); }
+    [[nodiscard]] bool isStrWChar() const noexcept { return isStringFamily(kStrWCharFamily); }
     [[nodiscard]] bool isDict() const noexcept { return group() == Group::kDicts; }
     [[nodiscard]] bool isComplex() const noexcept { return group() == Group::kComplex; }
     // Произвольная точность - две взаимно ИСКЛЮЧАЮЩИЕ ветки по data(): Rational (Data=1), BigInteger (Data=2).
@@ -166,13 +181,28 @@ struct Any {
                 return;
             }
         } else if constexpr (std::is_same_v<DT, std::string> || std::is_base_of_v<std::string, DT>) {
-            if (g == Group::kStrChar) {
+            if (g == Group::kStrings && data() == kStrCharFamily) {
                 storage = std::string(std::forward<T>(v));
                 return;
             }
         } else if constexpr (std::is_same_v<DT, std::wstring> || std::is_base_of_v<std::wstring, DT>) {
-            if (g == Group::kStrWide) {
+            if (g == Group::kStrings && (data() == kStrWCharFamily || data() == kStrTCharFamily)) {
                 storage = std::wstring(std::forward<T>(v));
+                return;
+            }
+        } else if constexpr (std::is_same_v<DT, std::u8string> || std::is_base_of_v<std::u8string, DT>) {
+            if (g == Group::kStrings && data() == kStrChar8Family) {
+                storage = std::u8string(std::forward<T>(v));
+                return;
+            }
+        } else if constexpr (std::is_same_v<DT, std::u16string> || std::is_base_of_v<std::u16string, DT>) {
+            if (g == Group::kStrings && (data() == kStrChar16Family || data() == kStrTCharFamily)) {
+                storage = std::u16string(std::forward<T>(v));
+                return;
+            }
+        } else if constexpr (std::is_same_v<DT, std::u32string> || std::is_base_of_v<std::u32string, DT>) {
+            if (g == Group::kStrings && (data() == kStrChar32Family || data() == kStrTCharFamily)) {
+                storage = std::u32string(std::forward<T>(v));
                 return;
             }
         } else if constexpr (std::is_same_v<DT, Rational>) {
@@ -196,6 +226,61 @@ struct Any {
 };
 
 namespace detail {
+
+/// Текст строкового значения `Any` в UTF-8: StrChar — байты как есть; прочие семейства — через
+/// единый кодек. Несогласованное хранилище (тег семейства не совпал с вариантом) — ошибка контракта.
+[[nodiscard]] inline std::string anyUtf8Text(const Any& tv) {
+    if (const auto* p = std::get_if<std::string>(&tv.storage)) {
+        return *p;
+    }
+    if (const auto* p = std::get_if<std::wstring>(&tv.storage)) {
+        return trust::unicode::toNarrow(std::wstring_view(*p));
+    }
+    if (const auto* p = std::get_if<std::u8string>(&tv.storage)) {
+        return trust::unicode::toNarrow(std::u8string_view(*p));
+    }
+    if (const auto* p = std::get_if<std::u16string>(&tv.storage)) {
+        return trust::unicode::toNarrow(std::u16string_view(*p));
+    }
+    if (const auto* p = std::get_if<std::u32string>(&tv.storage)) {
+        return trust::unicode::toNarrow(std::u32string_view(*p));
+    }
+    throw std::runtime_error("trust::Any: string storage does not match the string family tag");
+}
+
+/// Текст строкового значения std::any (все строковые семейства и `const char*`) в UTF-8;
+/// `nullopt` — значение не строковое.
+[[nodiscard]] inline std::optional<std::string> anyTextOf(const std::any& v) {
+    if (v.type() == typeid(std::string)) {
+        return std::any_cast<const std::string&>(v);
+    }
+    if (v.type() == typeid(std::wstring)) {
+        return trust::unicode::toNarrow(std::any_cast<const std::wstring&>(v));
+    }
+    if (v.type() == typeid(std::u8string)) {
+        return trust::unicode::toNarrow(std::any_cast<const std::u8string&>(v));
+    }
+    if (v.type() == typeid(std::u16string)) {
+        return trust::unicode::toNarrow(std::any_cast<const std::u16string&>(v));
+    }
+    if (v.type() == typeid(std::u32string)) {
+        return trust::unicode::toNarrow(std::any_cast<const std::u32string&>(v));
+    }
+    if (v.type() == typeid(const char*)) {
+        return std::string(std::any_cast<const char*>(v));
+    }
+    return std::nullopt;
+}
+
+/// Разбор целого из текста значения `Any` (хвост после числа — ошибка, без усечения).
+[[nodiscard]] inline std::int64_t parseInt64Text(const std::string& text) {
+    std::size_t pos = 0;
+    const long long r = std::stoll(text, &pos);
+    if (pos != text.size()) {
+        throw trust::OutcomeMinus("trust::Any: string is not an integer: '" + text + "'");
+    }
+    return static_cast<std::int64_t>(r);
+}
 
 /// Универсальное приведение std::any к int64_t (числа, bool, строка).
 [[nodiscard]] inline int64_t anyToInt64(const std::any& v) {
@@ -233,14 +318,8 @@ namespace detail {
     if (v.type() == typeid(double)) {
         return static_cast<int64_t>(std::any_cast<double>(v));
     }
-    if (v.type() == typeid(std::string)) {
-        const std::string& s = std::any_cast<const std::string&>(v);
-        std::size_t pos = 0;
-        long long r = std::stoll(s, &pos);
-        if (pos != s.size()) {
-            throw trust::OutcomeMinus("trust::Any: string is not an integer: '" + s + "'");
-        }
-        return static_cast<int64_t>(r);
+    if (const std::optional<std::string> text = anyTextOf(v)) {
+        return parseInt64Text(*text);
     }
     return std::any_cast<int64_t>(v); // несовместимый тип → std::bad_any_cast
 }
@@ -283,19 +362,16 @@ namespace detail {
     if (v.type() == typeid(bool)) {
         return std::any_cast<bool>(v) ? 1.0 : 0.0;
     }
-    if (v.type() == typeid(std::string)) {
-        return std::stod(std::any_cast<const std::string&>(v));
+    if (const std::optional<std::string> text = anyTextOf(v)) {
+        return std::stod(*text);
     }
     return std::any_cast<double>(v); // несовместимый тип → std::bad_any_cast
 }
 
 /// Универсальное приведение std::any к std::string (строка, числа, bool).
 [[nodiscard]] inline std::string anyToString(const std::any& v) {
-    if (v.type() == typeid(std::string)) {
-        return std::any_cast<std::string>(v);
-    }
-    if (v.type() == typeid(const char*)) {
-        return std::any_cast<const char*>(v);
+    if (const std::optional<std::string> text = anyTextOf(v)) {
+        return *text;
     }
     return std::to_string(anyToDouble(v));
 }
@@ -318,25 +394,8 @@ namespace detail {
         if (const double* p = std::get_if<double>(&tv.storage)) {
             return static_cast<int64_t>(*p);
         }
-    } else if (tv.isStrChar()) {
-        if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-            std::size_t pos = 0;
-            long long r = std::stoll(*p, &pos);
-            if (pos != p->size()) {
-                throw trust::OutcomeMinus("trust::Any: string is not an integer");
-            }
-            return static_cast<int64_t>(r);
-        }
-    } else if (tv.isStrWide()) {
-        if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-            const std::string narrow(p->begin(), p->end());
-            std::size_t pos = 0;
-            long long r = std::stoll(narrow, &pos);
-            if (pos != narrow.size()) {
-                throw trust::OutcomeMinus("trust::Any: string is not an integer");
-            }
-            return static_cast<int64_t>(r);
-        }
+    } else if (tv.isString()) {
+        return parseInt64Text(anyUtf8Text(tv));
     } else if (tv.isRational()) {
         if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
             return p->GetAsInteger();
@@ -350,7 +409,7 @@ namespace detail {
     if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
         return anyToInt64(*a);
     }
-    return 0;
+    throw std::runtime_error("trust::Any: value has no integer representation");
 }
 
 /// Приведение Any к double по группе (числа/bool/строки).
@@ -371,14 +430,8 @@ namespace detail {
         if (const double* p = std::get_if<double>(&tv.storage)) {
             return *p;
         }
-    } else if (tv.isStrChar()) {
-        if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-            return std::stod(*p);
-        }
-    } else if (tv.isStrWide()) {
-        if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-            return std::stod(std::string(p->begin(), p->end()));
-        }
+    } else if (tv.isString()) {
+        return std::stod(anyUtf8Text(tv));
     } else if (tv.isRational()) {
         if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
             return p->GetAsNumber();
@@ -391,16 +444,13 @@ namespace detail {
     if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
         return anyToDouble(*a);
     }
-    return 0.0;
+    throw std::runtime_error("trust::Any: value has no numeric representation");
 }
 
 /// Приведение Any к std::string по группе (строки; числа → anyToString).
 [[nodiscard]] inline std::string typedToStr(const Any& tv) {
-    if (const std::string* p = std::get_if<std::string>(&tv.storage)) {
-        return *p;
-    }
-    if (const std::wstring* p = std::get_if<std::wstring>(&tv.storage)) {
-        return std::string(p->begin(), p->end());
+    if (tv.isString()) {
+        return anyUtf8Text(tv);
     }
     if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
         return p->GetAsString();
@@ -414,7 +464,7 @@ namespace detail {
     if (const std::any* a = std::get_if<std::any>(&tv.storage)) {
         return anyToString(*a);
     }
-    return "";
+    throw std::runtime_error("trust::Any: value has no string representation");
 }
 
 /// Перегрузки универсальных конвертеров для носителя (значение `:Any`): по тегу (быстрая ветка)
@@ -466,6 +516,21 @@ template <typename T>
             return T(*p);
         }
         throw std::bad_any_cast();
+    } else if constexpr (std::is_same_v<DT, std::u8string> || std::is_base_of_v<std::u8string, DT>) {
+        if (const std::u8string* p = std::get_if<std::u8string>(&tv.storage)) {
+            return T(*p);
+        }
+        throw std::bad_any_cast();
+    } else if constexpr (std::is_same_v<DT, std::u16string> || std::is_base_of_v<std::u16string, DT>) {
+        if (const std::u16string* p = std::get_if<std::u16string>(&tv.storage)) {
+            return T(*p);
+        }
+        throw std::bad_any_cast();
+    } else if constexpr (std::is_same_v<DT, std::u32string> || std::is_base_of_v<std::u32string, DT>) {
+        if (const std::u32string* p = std::get_if<std::u32string>(&tv.storage)) {
+            return T(*p);
+        }
+        throw std::bad_any_cast();
     } else if constexpr (std::is_same_v<DT, Rational>) {
         if (const Rational* p = std::get_if<Rational>(&tv.storage)) {
             return *p;
@@ -489,9 +554,3 @@ template <typename T>
 } // namespace detail
 
 } // namespace trust
-
-
-
-
-
-

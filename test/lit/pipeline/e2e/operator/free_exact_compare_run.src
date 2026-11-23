@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: eq=true ne=false
+
+# СВОБОДНЫЕ формы строгого сравнения `_eqexact_`/`_neexact_` (ранее покрыта только member-форма).
+# C++-аналога нет → целевое написание — именованная реализация `trust::_eqexact_`/`trust::_neexact_`;
+# вызов по идентификатору (единый explicit-дисплейч свободных операторов).
+\std();
+:P ::= :Class{ x: Int32 := _; };
+_eqexact_(a: P, b: P): Bool := { @return a.x === b.x; };
+_neexact_(a: P, b: P): Bool := { @return a.x !== b.x; };
+@main() := {
+    a : P := :P(4);
+    b : P := :P(4);
+    @print("eq={} ne={}\n", a === b, a !== b);
+    @return 0;
+}

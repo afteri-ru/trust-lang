@@ -2,6 +2,7 @@
 // routing-предикаты и identity-сравнение. Читают дескрипторы, состояния не меняют.
 #include "types/registry/type_store.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type_id.hpp"
 #include "types/typekind.hpp"
 
 #include "types/type_system.hpp" // TypeIdentityScope (единственное определение отношения)
@@ -140,7 +141,17 @@ bool TypeStore::typesEqual(TypeId a, TypeId b) const {
 }
 
 QualType TypeStore::getPointeeType(QualType state) const noexcept {
-    return state.withIdentity(getPointeeType(state.getTypeId()));
+    const TypeId refId = state.getTypeId();
+    // Квалификаторы ЦЕЛИ: inferred-вход сохраняется; константность цели решает ЕДИНЫЙ предикат
+    // isConstView (top-level const умного вида — константность ПРИВЯЗКИ, не цели; REFType.md §15.3).
+    QualType pointee = QualType::fromTypeId(getPointeeType(refId));
+    if (state.isInferred()) {
+        pointee = pointee.withInferred();
+    }
+    if (isConstView(state)) {
+        pointee = pointee.withConst();
+    }
+    return pointee;
 }
 
 } // namespace trust

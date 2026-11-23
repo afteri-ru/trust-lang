@@ -136,6 +136,7 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
     artifact.path = path;
     artifact.packageHeaders.assign(transpiler.packageHeaders().begin(), transpiler.packageHeaders().end());
     artifact.linkLibs.assign(transpiler.linkLibs().begin(), transpiler.linkLibs().end());
+    artifact.headerDeclIds = std::move(headerPublishedDecls);
     artifact.publishedDeclarations = std::move(publishedDeclarations);
     // Заголовок — артефакт ТОЙ ЖЕ карты, что `.cppt` (R40): сохраняется единственным путём
     // `saveCppAndEmbedSourceMap` (карта + `.src_map`), без встраивания байтов карты в заголовок

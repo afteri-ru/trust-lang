@@ -37,5 +37,23 @@ TEST(TargetContractTest, ArrayUnifiedTemplatesAreTargetFacts) {
     EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate(""));
 }
 
+/// Ширина символа — целевой факт: `wchar_t` зависит от ЦЕЛЕВОГО triple (не от хоста).
+TEST(TargetContractTest, CharWidthOfIsTargetFact) {
+    EXPECT_EQ(TargetContract().charWidthOf("char"), 8u);
+    EXPECT_EQ(TargetContract().charWidthOf("char8_t"), 8u);
+    EXPECT_EQ(TargetContract().charWidthOf("char16_t"), 16u);
+    EXPECT_EQ(TargetContract().charWidthOf("char32_t"), 32u);
+    EXPECT_EQ(TargetContract().charWidthOf("wchar_t"), static_cast<std::uint32_t>(sizeof(wchar_t) * 8)); // хост-цель
+    EXPECT_EQ(TargetContract().charWidthOf("std::string"), std::nullopt);
+    EXPECT_EQ(TargetContract().charWidthOf(""), std::nullopt);
+
+    TargetInfo windows;
+    windows.triple = "x86_64-w64-windows-gnu";
+    EXPECT_EQ(TargetContract(windows).charWidthOf("wchar_t"), 16u);
+    TargetInfo linuxTarget;
+    linuxTarget.triple = "x86_64-unknown-linux-gnu";
+    EXPECT_EQ(TargetContract(linuxTarget).charWidthOf("wchar_t"), 32u);
+}
+
 } // namespace
 } // namespace trust

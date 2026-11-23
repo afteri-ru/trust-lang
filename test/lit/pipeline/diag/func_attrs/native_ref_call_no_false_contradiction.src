@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %not grep -q "contradicts the body analysis" %t.out
+#
+# Native-вызов непрозрачен: вызов native-функции со ссылочным параметром НЕ является ДОКАЗАННЫМ
+# противоречием ручного func_const (тело native неанализируемо). Такое обращение лишь блокирует
+# авто-вывод (unknownEffects), но не делает ручной атрибут противоречивым.
+\std();
+
+writeIt(p: @[reftype("ref")@] Int32): Void := %trust_test_write...;
+
+@[func_const@]
+g(p: @[reftype("ref")@] Int32): Int32 := {
+    writeIt(p);
+    @return 0;
+};
+
+@main():Int32 := { @return 0; };

@@ -14,8 +14,7 @@ class FuncDeclAnalyzer {
   public:
     FuncDeclAnalyzer(AnalysisContext& actx, NameResolutionPass& core)
     : m_actx(actx)
-    , m_core(core) {
-    }
+    , m_core(core) {}
 
     void analyzeFuncDecl(FuncDecl& func_node);
     /// АЛИАС имени (`f :- g;` / `f :- ns::g;`): привязка имени к набору перегрузок цели. Не объявление
@@ -26,8 +25,8 @@ class FuncDeclAnalyzer {
     /// квалифицированным префиксом.
     void analyzeNamespaceAlias(FuncDecl& func_node);
     void validateFuncDefaults(const FuncDecl& func_node);
-    /// Пост-телесная проверка потоковых атрибутов (`@[thread]`/`@[thread_safe]`):
-    /// тело/параметры уже проанализированы, типы параметров материализованы.
+    /// Пост-телесная проверка потоковых атрибутов (`@[thread]`/`@[thread_safe]`): применимость
+    /// объявления (потоковая безопасность тела — semantic/verify/function_attrs).
     void validateThreadAttrs(const FuncDecl& func_node);
     void declareFuncParams(FuncDecl& func_node);
     void analyzeLambdaCaptures(FuncDecl& func_node);

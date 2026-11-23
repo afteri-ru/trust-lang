@@ -19,4 +19,4 @@ chk():Void := {
     i := 256 :Int16;
     print("b={} r={} bi={} i={}", b, r, bi, i);
 };
-{% int annotation__main__() { chk(); return 0; } %}
+{% int annotation_main_() { chk(); return 0; } %}

@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L3 dependency: пока ref-лямбда жива, мутировать источник нельзя.
+@main() := {
+    z := 10;
+    g := [&z](x : Int32) : Int32 { @return x + z; };
+    z = 20;
+    y := g(1);
+}
+# CHECK: error: cannot change the owner 'z' while dependent variable(s) 'g' are alive

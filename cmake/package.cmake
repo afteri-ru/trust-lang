@@ -73,7 +73,16 @@ message(STATUS "Package stem:  ${TRUST_PKG_STEM}")
 message(STATUS "Package arch:  ${TRUST_PKG_ARCHIVE}")
 
 # Both distribution artifacts depend on the same produced binaries; keep the list in one place.
-set(TRUST_DIST_DEPENDS trust trust-lsp trust-playground trust_runtime trust_runtime_static)
+set(TRUST_DIST_DEPENDS trustc trust-lsp trust-playground trust_runtime trust_runtime_static)
+
+# Every declared tensor backend variant ships a plugin in the distribution; the packaging tests pin
+# this exact set (single owner of the variant list: cmake/vendor_deps.cmake, from the .def table).
+set(TRUST_PKG_EXPECTED_PLUGINS "")
+foreach(_variant_entry IN LISTS TRUST_TORCH_VARIANTS)
+    string(REPLACE "|" ";" _variant_parts "${_variant_entry}")
+    list(GET _variant_parts 0 _variant_suffix)
+    list(APPEND TRUST_PKG_EXPECTED_PLUGINS "libtrust_tensor_torch_${_variant_suffix}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}")
+endforeach()
 
 # -- Build-time script (configured once, run via cmake -P at build time) --
 configure_file(
@@ -143,5 +152,19 @@ else()
     )
     message(STATUS "dpkg-deb not found; .deb package target disabled")
 endif() # DPKG_DEB_EXECUTABLE
+
+# -- `dist`: build ALL distribution artifacts in one call --
+# The archive and the .deb are the distribution outputs when packaging is enabled; the VSIX is added
+# when its target exists (TRUST_BUILD_VSIX). All land in <build>/dist.
+add_custom_target(dist
+    COMMENT "Build all distribution artifacts (archive + deb [+ vsix]) into <build>/dist"
+)
+add_dependencies(dist package)
+if(TARGET deb)
+    add_dependencies(dist deb)
+endif()
+if(TARGET vsix-trust-lang)
+    add_dependencies(dist vsix-trust-lang)
+endif()
 
 endif() # TRUST_BUILD_PACKAGE

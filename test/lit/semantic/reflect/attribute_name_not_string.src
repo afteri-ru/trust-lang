@@ -3,9 +3,9 @@
 # Имя атрибута — строковый ЛИТЕРАЛ (не произвольное значение): значение вычисляется на компиляции.
 # CHECK: error: compiler builtin 'hasattribute' requires a string literal attribute name as its second argument
 \std();
-@[borrowed@]
+@[dependent@]
 Widget ::= :Class{
   id:Int32 := _;
 };
-name := "borrowed";
-ha := __hasattribute__(:Widget, name);
+name := "dependent";
+ha := _hasattribute_(:Widget, name);

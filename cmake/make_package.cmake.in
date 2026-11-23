@@ -18,7 +18,7 @@ file(REMOVE_RECURSE "${_staging}")
 file(MAKE_DIRECTORY "${_staging}/bin" "${_staging}/lib" "${_staging}/share/bash-completion/completions")
 
 # -- Executables --
-file(COPY "@CMAKE_BINARY_DIR@/trust" DESTINATION "${_staging}/bin")
+file(COPY "@CMAKE_BINARY_DIR@/trustc" DESTINATION "${_staging}/bin")
 file(COPY "@CMAKE_BINARY_DIR@/trust-lsp" DESTINATION "${_staging}/bin")
 file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_staging}/bin")
 
@@ -28,27 +28,47 @@ file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_staging}/bin")
 # share/trust/stdlib.trust (see below), located at run time relative to the executable.
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.so" DESTINATION "${_staging}/lib")
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.a" DESTINATION "${_staging}/lib")
-# Tensor provider plugin (built only with -DWITH_TORCH=ON). libtorch itself is a system
-# dependency of the plugin; the plugin lives next to the compiler/trust-runtime.
-if(EXISTS "@CMAKE_BINARY_DIR@/libtensor_cpu.so")
-    file(COPY "@CMAKE_BINARY_DIR@/libtensor_cpu.so" DESTINATION "${_staging}/lib")
+# Tensor runtime (loader, torch-agnostic; libtrust_tensor.so*) stays in lib next to trust-runtime.
+# Backend plugins (libtrust_tensor_torch_*) are installed into the standard package location
+# <prefix>/share/trust/tensor-backends, which the loader searches relative to itself
+# (<prefix>/lib/../share/trust/tensor-backends) — no env setup required. libtorch itself is NOT
+# shipped (a RUNTIME dependency of a loaded plugin, resolved by the loader).
+# The loader and the plugins are ALWAYS built; their absence is a build defect — fail, never ship a
+# package that silently omits them.
+file(GLOB _trust_tensor_loader "@CMAKE_BINARY_DIR@/libtrust_tensor.so*")
+if(NOT _trust_tensor_loader)
+    message(FATAL_ERROR "tensor runtime loader (libtrust_tensor.so*) missing in @CMAKE_BINARY_DIR@")
 endif()
+file(COPY ${_trust_tensor_loader} DESTINATION "${_staging}/lib")
+file(GLOB _trust_tensor_plugins "@CMAKE_BINARY_DIR@/libtrust_tensor_torch_*")
+if(NOT _trust_tensor_plugins)
+    message(FATAL_ERROR "tensor backend plugins (libtrust_tensor_torch_*) missing in @CMAKE_BINARY_DIR@")
+endif()
+file(MAKE_DIRECTORY "${_staging}/share/trust/tensor-backends")
+file(COPY ${_trust_tensor_plugins} DESTINATION "${_staging}/share/trust/tensor-backends")
 
 # -- Toolchain resource packages (share/trust/stdlib.trust) --
 # The compiler locates the standard library package at run time relative to its executable
-# (<prefix>/bin/trust -> <prefix>/share/trust).
+# (<prefix>/bin/trustc -> <prefix>/share/trust).
 file(COPY "@CMAKE_BINARY_DIR@/share/trust" DESTINATION "${_staging}/share")
 
 # -- Metadata --
 file(COPY "@CMAKE_SOURCE_DIR@/VERSION" DESTINATION "${_staging}")
 file(COPY "@CMAKE_SOURCE_DIR@/LICENSE" DESTINATION "${_staging}")
 
+# -- Manual (post-install documentation) --
+# Both artifacts (distribution tarball and .deb) ship the SAME manual/: the self-contained
+# instruction (manual/AGENTS.md, manual/README.md) plus the component description documents
+# it references. Single source of the document list — cmake/manual.cmake.
+include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_staging}")
+
 # -- Bash completion (FHS/bash-completion convention: completions/<command>).
-#    Auto-loaded by bash-completion when the user types `trust`. --
-file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trust-completion.bash"
+#    Auto-loaded by bash-completion when the user types `trustc`. --
+file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trustc-completion.bash"
      DESTINATION "${_staging}/share/bash-completion/completions")
-file(RENAME "${_staging}/share/bash-completion/completions/trust-completion.bash"
-            "${_staging}/share/bash-completion/completions/trust")
+file(RENAME "${_staging}/share/bash-completion/completions/trustc-completion.bash"
+            "${_staging}/share/bash-completion/completions/trustc")
 
 # -- Manifest (build attributes + file list) --
 file(GLOB_RECURSE _files RELATIVE "${_staging}" "${_staging}/*")

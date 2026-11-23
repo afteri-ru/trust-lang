@@ -46,7 +46,7 @@ The compiler checks trust constructs in two ways:
   counterexample on violation.
 
 The behavior is set by the options `-Wsolver` and `--solver-mode`; the values and auxiliary flags
-need not be listed here — they are available in the help `trust --help` / `trust -Whelp`.
+need not be listed here — they are available in the help `trustc --help` / `trustc -Whelp`.
 
 ### How to read the result (plain words)
 

@@ -1,5 +1,6 @@
 #include "syntax/lexer.h"
 
+#include "syntax/util/diag.hpp"
 #include "syntax/util/sigil_option.hpp"
 
 #include <optional>
@@ -14,6 +15,31 @@ Scanner::Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t s
 , m_current_pos(static_cast<int>(skipPrefix))
 , m_macro_count(0)
 , m_macro_del(0) {
+}
+
+void Scanner::checkMixedEncodingIdentifier() {
+    // Триггер — смешение КОДИРОВОК в одном имени: ASCII-буква И не-ASCII (UTF-8) символ.
+    // Такое имя кодируется `u_`-hex-схемой (не `ru_`); предупреждение помогает заметить опечатку.
+    const std::string_view text = tokenText();
+    bool hasAsciiLetter = false;
+    bool hasNonAscii = false;
+    for (const char ch : text) {
+        const auto b = static_cast<unsigned char>(ch);
+        if (b < 0x80) {
+            if ((ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')) {
+                hasAsciiLetter = true;
+            }
+        } else {
+            hasNonAscii = true;
+        }
+    }
+    if (!hasAsciiLetter || !hasNonAscii) {
+        return;
+    }
+    if (!m_mixedReported.emplace(text).second) {
+        return; // одно предупреждение на имя в пределах файла
+    }
+    m_ctx.report(currentTokenRange(), syntax::DiagId::MixedEncoding, "identifier '{}' mixes ASCII and non-ASCII characters", text);
 }
 
 Scanner::~Scanner() {
@@ -149,6 +175,55 @@ TermPtr Scanner::buildStringLiteralTerm(TermID id, parser::token_type tok, const
     }
     // со склейками - собираем однострочное содержимое без маркеров '\'+перевод строки
     return Term::Create(id, StripLineContinuations(text, len), rng, tok);
+}
+namespace {
+
+/// Тело raw-литерала -> escaped-spelling (домен текста обычных строк: `\n`, `\\`, `\"`, octal).
+/// Raw-строка содержит backslash как литеральный символ; downstream-кодоген копирует escape-пары
+/// как есть, поэтому нормализация выполняется ОДИН раз на границе lexer'а.
+std::string rawBodyToEscapedSpelling(const char* text, int len) {
+    std::string out;
+    out.reserve(static_cast<std::size_t>(len));
+    for (int i = 0; i < len; ++i) {
+        const auto c = static_cast<unsigned char>(text[i]);
+        switch (c) {
+        case '\\':
+            out += "\\\\";
+            break;
+        case '"':
+            out += "\\\"";
+            break;
+        case '\n':
+            out += "\\n";
+            break;
+        case '\r':
+            out += "\\r";
+            break;
+        case '\t':
+            out += "\\t";
+            break;
+        default:
+            if (c < 0x20 || c == 0x7F) {
+                out += '\\';
+                out += static_cast<char>('0' + ((c >> 6) & 0x07));
+                out += static_cast<char>('0' + ((c >> 3) & 0x07));
+                out += static_cast<char>('0' + (c & 0x07));
+            } else {
+                out += static_cast<char>(c);
+            }
+            break;
+        }
+    }
+    return out;
+}
+
+} // namespace
+
+TermPtr Scanner::buildRawStringLiteralTerm(TermID id, parser::token_type tok, const char* text, int len) {
+    auto src = m_ctx.source().source(m_srcIdx);
+    const int idx = static_cast<int>(text - src.data());
+    trust::MapperRange rng(m_srcIdx, idx + 1, idx + len + 1);
+    return Term::Create(id, rawBodyToEscapedSpelling(text, len), rng, tok);
 }
 
 TermPtr Scanner::buildNumberTerm(TermID id, parser::token_type tok, const char* /*yytext*/, int len) {

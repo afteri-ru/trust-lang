@@ -29,11 +29,11 @@
 /* start symbol is named "start" */
 %start start
 
-/* Грамматика с задокументированными shift/reduce-конфликтами (%expect 6).
+/* Грамматика с задокументированными shift/reduce-конфликтами (%expect 9).
  * kind trust-контракта — одиночный NAME после `@{`, отделённый стрелкой `-->` (FOLLOW):
  * `@{ kind --> expr @}`. Голой формы `@{ expr @}` НЕТ (kind всегда явный).
  *
- * ── shift/reduce-конфликты (6), всё разрешается shift'ом ──
+ * ── shift/reduce-конфликты (9), всё разрешается shift'ом ──
  * 1-3. `type_class • LT` в трёх контекстах: `type_plain` vs `tmpl_ctor` (позиция значения),
  *    `type_plain` vs `type_name_tmpl` (слой типа), `type_plain` vs `class_item` (база-вызов
  *    конструктора `:Class<T>(args)`); shift — шаблонный тип.
@@ -42,6 +42,16 @@
  *    ELLIPSIS, а `COMMA`/`LBRACE` завершают `class_item` (базис класса).
  * 5-6. `• DOCUMENT_INLINE` на пустом `separator` и на `sequence separator`: shift трактует
  *    хвостовой док как следующий оператор и привязывает его к ПРЕДЫДУЩЕМУ объявлению.
+ * 7-8. `assign_name • ATTRIBUTE` (и его вариант после `OP_INC`): shift — индекс-атрибут
+ *    (`lval_obj: assign_name attr LBRACKET`, `obj @[attr] [i]`), reduce — имя сворачивается
+ *    до `logical`, затем `logical attr <op> logical` (бинарный атрибут `a @[attr] <op> b`).
+ *    Один `ATTRIBUTE` после имени не различает эти два уровня в LR(1); **shift выбирает
+ *    индекс-атрибут**. Следствие: бинарный/префиксный атрибут на «голом имени» слева требует
+ *    скобок — `(a) @[attr] + b` (со скобками имя сворачивается до `logical` без shift-индекса).
+ * 9. `LPAREN … •` после имени с `:=`: walrus-объявление как выражение
+ *    (`factor: LPAREN assign_name CREATE_NAME assign_expr RPAREN`) против `LPAREN logical RPAREN`.
+ *    **shift `:=`** выбирает walrus: в языке `:=` не является оператором выражения и в `logical`
+ *    после имени следовать не может, поэтому выбор корректен.
  *
  * Именованные аргументы/параметры (`.name = …` / `.name: T`) конфликтов НЕ добавляют:
  * dot-сигил приходит слитным токеном DOTNAME, отличаясь от имени-значения по первому токену.
@@ -49,7 +59,7 @@
  * ОБЩЕЕ ПРАВИЛО: число S/R-конфликтов не должно МОЛЧА увеличиваться; уменьшение допустимо
  * (обновляются значение `%expect` и эта шапка). Увеличение — только осознанное решение с объяснением.
  */
-%expect 6
+%expect 9
 
 /* write out a header file containing the token defines */
 %defines
@@ -144,10 +154,34 @@
 
 @@TOKENS@@
 
+/* Приоритеты бинарных операторов выражения (bison-декларации; единый уровень правила `logical`).
+ * По возрастанию: группа `operator` (сравнения/логика/битовые/`~`-проверки/номинал-касты
+ * `~>`/`~>?`/coalescing `??`/составное присваивание)
+ * < `+ -` < `* / // %`. Внутри группы `operator` все операторы — один уровень (left-assoc).
+ * `@[` (ATTRIBUTE) — низший: атрибут перед оператором не ломает ассоциативность. */
+%precedence ATTRIBUTE
+/* `..` — оператор диапазона, НИЗШИЙ приоритет: операнды (`logical`) связываются крепче
+ * (`-5..(b+1)` и `a*b..c` группируются как операнды), `a..b..c` — левоассоциативно
+ * `(a..b)..c`, слияние в 3-операндную форму делает действие `logical RANGE logical`. */
+%left RANGE
+%left OP_MATH OP_ASSIGN OP_LOGICAL OP_BITWISE OP_COMPARE OPERATOR_ANGLE_EQ OPERATOR_DUCK OPERATOR_AND TILDE GT LT OP_CAST OP_CAST_SAFE OP_COALESCE
+%left PLUS MINUS
+%left STAR SLASH OPERATOR_DIV PERCENT
+
+
+
 %% /*** Grammar Rules ***/
 
 /* Разделитель */
 separator: SEMICOLON
+
+/* Хвостовой inline-док: сам DOCUMENT_INLINE либо с предшествующим пустым оператором (`; ///<`).
+ * Возвращает терм дока ($2) - единая точка, чтобы действия `sequence`/`class_props` не дублировались. */
+doc_sep: DOCUMENT_INLINE
+    | separator DOCUMENT_INLINE
+        {
+            $$ = $2;
+        }
 
 ns_part:  NAME
         | NONE
@@ -356,9 +390,16 @@ type_class:  COLON  name_no_attr
                 TERM($$)->AppendLeft(TERM($1));
                 TERM($$)->FinalizeAndTest(TermID::TYPE);
             }
+        | COLON  DOLLAR
+            {
+                // `:$` — статический тип текущего контекста (псевдо-имя `$` в позиции типа).
+                $$ = $2;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->FinalizeAndTest(TermID::TYPE);
+            }
         | COLON  attr  name_no_attr
             {
-                // Атрибуты перед именем типа (напр. `fmt: @[reftype(ptr)@] StrChar^`):
+                // Атрибуты перед именем типа (напр. `fmt: @[reftype(ptr)@] Char^`):
                 // атрибут относится к типу (m_attr), см. convertAttrsToNode/семантику.
                 $$ = $3;
                 driver.mergeAttrs(TERM($$), TERM($2));
@@ -378,12 +419,8 @@ type_class:  COLON  name_no_attr
 ptr: AMP 
         {
             $$ = $1;
-            // Все операторы ссылок (&, &&, &*, &?, &1) хранятся единообразно как OPERATOR_PTR
-            TERM($$)->m_id = TermID::OPERATOR_PTR;
-        }
-    | OPERATOR_AND
-        {
-            $$ = $1;
+            // Все операторы ссылок (&, &!, &*, &?) хранятся единообразно как OPERATOR_PTR.
+            // `&&` — НЕ маркер ссылки, а логический И (OPERATOR_AND).
             TERM($$)->m_id = TermID::OPERATOR_PTR;
         }
     | OPERATOR_PTR
@@ -393,8 +430,6 @@ ptr: AMP
         }
     
 
-/* Базовая часть типа после префиксного оператора: имя + необязательные размерности.
- * Вынесена из `type_name`, чтобы не дублировать `NAME [dims]` для `&`/`&*`/`&?`/`&&` и `*`. */
 /* Базовая часть типа после префиксного оператора: имя + необязательные размерности.
  * Ведущий `:` добавляет `type_name` (реальный токен, без синтетической подмены диапазона). */
 type_ref_core:  NAME
@@ -425,7 +460,7 @@ type_plain:  type_class
 type_name:  type_plain
         |  COLON  type_ref_op  type_ref_core
             {
-                // Префиксный оператор над типом: ':&&Int8', ':&*Int8', ':*Int8' (+ размерности).
+                // Префиксный оператор над типом: ':&!Int8', ':&*Int8', ':*Int8' (+ размерности).
                 $$ = $2;
                 TERM($3)->AppendLeft(TERM($1));
                 TERM($3)->FinalizeAndTest(TermID::TYPE);
@@ -486,7 +521,7 @@ type_call_tmpl:  type_name_tmpl   call
 
 /* Явная конструкция значения шаблон-типа в позиции значения (RHS `:=`/`=`): `:Box<Int32>(...)`.
  * ОТДЕЛЬНОЕ правило (не переиспользование type_call_tmpl): даёт РОВНО один дополнительный
- * S/R-конфликт `type_class • LT` (см. %expect 6). Затрагивает только `:`-формы: `type_class`
+ * S/R-конфликт `type_class • LT` (конфликты 1-3, см. шапку `%expect 9`). Затрагивает только `:`-формы: `type_class`
  * требует ведущего COLON, поэтому обычные сравнения `a < b` / `x:Int32 < 5` НЕ затрагиваются
  * (конфликтует исключительно `:Type < expr` - тип-литерал левым операндом, не используется). */
 tmpl_ctor:  type_class  LT  template_args  GT  call
@@ -529,22 +564,9 @@ digits:  digits_literal
 
         
         
-range_val:  rval_range
-
-        
-range: range_val  RANGE  range_val
-        {
-            $$ = $2;
-            TERM($$)->push_back(TERM($1), "start");
-            TERM($$)->push_back(TERM($3), "stop");
-        }
-    | range_val  RANGE  range_val  RANGE  range_val
-        {
-            $$ = $2;
-            TERM($$)->push_back(TERM($1), "start");
-            TERM($$)->push_back(TERM($3), "stop");
-            TERM($$)->push_back(TERM($5), "step");
-        }
+/* Диапазон `a..b[..step]` — ОПЕРАТОР `logical RANGE logical` (см. уровень выражений):
+ * операнды — произвольные выражения (включая `-5`, `(b+1)`, `a*b`); тернар `a..b..c`
+ * получается слиянием в действии `(a..b)..c`. */
         
         
         
@@ -553,17 +575,6 @@ name_to_concat:  MACRO_ARGUMENT
     |  NAME
     |  MACRO_CONTEXT
     |  MACRO
-
-strwide: STRWIDE
-            {
-                $$ = $1;
-                TERM($$)->m_type = nullptr;
-            }
-        | strwide  STRWIDE
-            {
-                $$ = $1;
-                TERM($$)->mutableText().append(TERM($2)->getText());
-            }
 
 strchar: STRCHAR
             {
@@ -576,8 +587,67 @@ strchar: STRCHAR
                 TERM($$)->mutableText().append(TERM($2)->getText());
             }
 
-strtype: strwide
+strtchar: STRTCHAR
+            {
+                $$ = $1;
+                TERM($$)->m_type = nullptr;
+            }
+        | strtchar  STRTCHAR
+            {
+                $$ = $1;
+                TERM($$)->mutableText().append(TERM($2)->getText());
+            }
+
+strwchar: STRWCHAR
+            {
+                $$ = $1;
+                TERM($$)->m_type = nullptr;
+            }
+        | strwchar  STRWCHAR
+            {
+                $$ = $1;
+                TERM($$)->mutableText().append(TERM($2)->getText());
+            }
+
+strchar8: STRCHAR8
+            {
+                $$ = $1;
+                TERM($$)->m_type = nullptr;
+            }
+        | strchar8  STRCHAR8
+            {
+                $$ = $1;
+                TERM($$)->mutableText().append(TERM($2)->getText());
+            }
+
+strchar16: STRCHAR16
+            {
+                $$ = $1;
+                TERM($$)->m_type = nullptr;
+            }
+        | strchar16  STRCHAR16
+            {
+                $$ = $1;
+                TERM($$)->mutableText().append(TERM($2)->getText());
+            }
+
+strchar32: STRCHAR32
+            {
+                $$ = $1;
+                TERM($$)->m_type = nullptr;
+            }
+        | strchar32  STRCHAR32
+            {
+                $$ = $1;
+                TERM($$)->mutableText().append(TERM($2)->getText());
+            }
+
+strtype: strtchar
+        | strwchar
         | strchar
+        | strchar8
+        | strchar16
+        | strchar32
         |  MACRO_TOSTR   name_to_concat
             {            
                 // Predefined контекст-макрос приходит токеном MACRO - раскрываем его в
@@ -708,6 +778,17 @@ field:  dot_field_name
                 TERM($$)->m_id = TermID::FIELD;
                 TERM($$)->m_right = TERM($2);
             }
+        |  SAFE_DOTNAME
+            {
+                // `obj?.field` — безопасный доступ к полю Optional-объекта (Kind SafeField).
+                // Слитный токен `?.name`; имя нормализуется ЕДИНЫМ `dotNameAsName` (снимает сигил `?.`),
+                // корень несёт текст "?.".
+                TermPtr name = driver.dotNameAsName(TERM($1));
+                TERM($1)->m_id = TermID::SAFE_FIELD;
+                TERM($1)->setTextOwned("?.");
+                TERM($1)->m_right = name;
+                $$ = $1;
+            }
         | DOT  take  take_field_name
             {
                 // Оператор take (* / *^) остаётся в AST как узел RefTakeExpr:
@@ -828,6 +909,19 @@ lval_obj: assign_name
                     TERM($$)->m_right = TERM($$)->m_args->front().second;
                 }
             }
+        |  assign_name  attr  LBRACKET  args  RBRACKET
+            {
+                // Индексный доступ с атрибутом оператора (`obj @[inbounds] [i]`): атрибут относится
+                // к оператору `[]` (INDEX-терму) - например opt-out проверки границ.
+                $$ = $3;
+                TERM($$)->m_id = TermID::INDEX;
+                TERM($$)->m_left = TERM($1);
+                TERM($$)->m_args.swap(TERM($args)->m_args);
+                if (TERM($$)->m_args && !TERM($$)->m_args->empty()) {
+                    TERM($$)->m_right = TERM($$)->m_args->front().second;
+                }
+                driver.mergeAttrs(TERM($$), TERM($2));
+            }
         | field 
         |  lval_obj  field
             {
@@ -904,7 +998,6 @@ eval:  SYSTEM_NAME
     
 rval_var:  rval_range
         |  collection
-        |  range
         |  eval 
         |  type_item
             {
@@ -1034,6 +1127,21 @@ arg: ptr arg_name named_rhs
             TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
         }
     | logical
+    | logical  SWAP  name
+        {
+            // `f(x :=: _)` — move-выражение в позиции аргумента (передача move-только значений,
+            // напр. `AsyncTask`). Допускается ТОЛЬКО move-discard; обмен двух lvalue остаётся
+            // оператором-инструкцией, иное имя справа — ошибка.
+            const std::string rhs(TERM($3)->getText());
+            if (rhs != "_") {
+                driver.m_ctx.diag().report(Severity::Error, TERM($3)->m_mapperRange,
+                    "only a move-discard '(x :=: _)' is allowed in argument position; swap of two lvalues is a statement");
+            }
+            $$ = $2;
+            TERM($$)->AppendLeft(TERM($1));
+            TERM($$)->AppendRight(TERM($3));
+            TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+        }
     | lambda
         {
             // Лямбда-выражение как аргумент вызова: передаётся значение-функция.
@@ -1230,15 +1338,10 @@ class_props: class_elem
                 $$ = $1;
                 TERM($$)->m_sequence.push_back(TERM($3));
             }
-        | class_props   DOCUMENT_INLINE
+        | class_props   doc_sep
             {
                 // Хвостовой док члена (`field:T; ///< doc`): привязывается к члену, эмитится после него.
                 $$ = driver.attachTrailingDoc(TERM($1), TERM($2));
-            }
-        | class_props   separator   DOCUMENT_INLINE
-            {
-                // Тот же хвостовой док при наличии ';' между членом и доком.
-                $$ = driver.attachTrailingDoc(TERM($1), TERM($3));
             }
         /* Восстановление после ошибки в члене класса (см. sequence): пропущенный член ->
          * пустая SEQUENCE; накопленные члены сохраняются (Bison сбрасывает стек до
@@ -1259,7 +1362,7 @@ class_props: class_elem
             }
 
 /* Имя члена класса (декларация): имя с необязательным вызовом и типом возврата.
- * Покрывает `%size():UInt64`, `%data:CString`, `size()`, `@::field:T` (static-член).
+ * Покрывает `%size():UInt64`, `%data:@[reftype(ptr)@] Char^`, `size()`, `@::field:T` (static-член).
  * Отделено от выражения-lvalue: НЕ содержит dot-доступа (см. dot_member_name), чтобы
  * декларация члена `.name` не путалась с доступом к полю `.name` в выражениях. */
 member_type_opt: %empty
@@ -1605,6 +1708,13 @@ assign_expr:  body
                 }
             |  lambda
             |  direct_lambda_call
+            |  try_stmt
+                {
+                    // `x := try { ... } catch(...) { ... };` — try как ВЫРАЖЕНИЕ (RHS присваивания).
+                    // Значение ветвей привязывает capture-проход (captureLastResult): пара
+                    // `x := <try>` превращается в `x := _; <try с `x = <хвост>` в ветвях>`.
+                    $$ = $1;
+                }
            
 
 
@@ -1924,40 +2034,43 @@ block_any: block
             }
 
 block_all: block_any
-        | ns_part  block_any
+        | block_ns  block_any
             {
                 $$ = $2;
-                TERM($1)->FinalizeAndTest(TERM($1)->m_id);
                 TERM($$)->setTextOwned(std::string(TERM($1)->getText()));
             }
-        |  ns_part  NAMESPACE  block_any
+
+/* Квалифицированный префикс блока (`ns:: { ... }`): метка области перед телом.
+ * Порядок альтернатив сохранён из прежнего block_all ради той же раскладки LALR. */
+block_ns: ns_part
             {
-                $$ = $3;
-                TERM($2)->AppendLeft(TERM($1));
-                TERM($2)->FinalizeAndTest(TERM($2)->m_id);
-                TERM($$)->setTextOwned(std::string(TERM($2)->getText()));
+                $$ = $1;
+                TERM($$)->FinalizeAndTest(TERM($$)->m_id);
             }
-        |  ns_start  ns_part  NAMESPACE  block_any
-            {
-                $$ = $4;
-                TERM($3)->AppendLeft(TERM($2));
-                TERM($2)->AppendLeft(TERM($1));
-                TERM($3)->FinalizeAndTest(TERM($3)->m_id);
-                TERM($$)->setTextOwned(std::string(TERM($3)->getText()));
-            }
-        |  ns_start  ns_part  block_any
-            {
-                $$ = $3;
-                TERM($2)->AppendLeft(TERM($1));
-                TERM($2)->FinalizeAndTest(TERM($2)->m_id);
-                TERM($$)->setTextOwned(std::string(TERM($2)->getText()));
-            } 
-        |  ns_start  block_any
+        |  ns_part  NAMESPACE
             {
                 $$ = $2;
-                TERM($1)->FinalizeAndTest(TERM($1)->m_id);
-                TERM($$)->setTextOwned(std::string(TERM($1)->getText()));
-            } 
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->FinalizeAndTest(TERM($$)->m_id);
+            }
+        |  ns_start  ns_part  NAMESPACE
+            {
+                $$ = $3;
+                TERM($$)->AppendLeft(TERM($2));
+                TERM($2)->AppendLeft(TERM($1));
+                TERM($$)->FinalizeAndTest(TERM($$)->m_id);
+            }
+        |  ns_start  ns_part
+            {
+                $$ = $2;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->FinalizeAndTest(TERM($$)->m_id);
+            }
+        |  ns_start
+            {
+                $$ = $1;
+                TERM($$)->FinalizeAndTest(TERM($$)->m_id);
+            }
         
 
 block_type: block_all
@@ -1978,11 +2091,11 @@ body:  condition
         |  exit
 
 // attr_body - тело, допустимое ПЕРЕД атрибутом оператора (do-формы цикла).
-// НЕ содержит exit: exit «пористый» (может продолжаться хвостовым условием с атрибутированным
-// именем), из-за чего `attr` после него неоднозначен (shift/reduce на ATTRIBUTE). Ограничение
-// атрибутных body-форм телом condition|block_type устраняет конфликт (локально, без изменения body).
-attr_body:  condition
-        |  block_type
+// НЕ содержит ни exit, ни condition: `attr` после тела-выражения неоднозначен с атрибутом
+// ОПЕРАТОРА выражения (`obj @[attr] [i]` - индексный атрибут, см. lval_obj) при одном
+// токене предпросмотра (shift/reduce на ATTRIBUTE). Атрибут do-цикла ставится на ТЕЛО-БЛОК
+// (`{ ... } @[attr] <-> [cond]`); бесскриптное `expr <-> [cond]` по-прежнему допустимо (body).
+attr_body:  block_type
 
 
 else_body: COMMA  LBRACKET  ELLIPSIS  RBRACKET  FOLLOW  block
@@ -2121,9 +2234,13 @@ try_any:  try_plus
  */
         
 /*
- * <arithmetic> -> <arithmetic> + <addition> | <arithmetic> - <addition> | <addition>
- * <addition> -> <addition> * <factor> | <addition> / <factor> | <factor>
- * <factor> -> vars | ( <expr> )
+ * Единый уровень бинарных операторов (приоритет — %left-декларации выше):
+ *   <logical> -> <logical> <binop> <logical> | <factor>
+ *   <binop>   -> operator (сравнения/логика/битовые/~-проверки/составное присваивание)
+ *              | plus_minus_op (+ -) | mul_div_op (* // %) | SLASH (/, отдельно ради диагностики деления на 1)
+ *   <factor>  -> первичное/унарное (rval_var | prefix_unary factor | ( logical ) | ...)
+ * Приоритет правила через %prec: NT `operator` скрывает терминал, а группы `plus_minus_op`/`mul_div_op`
+ * — свои (`%prec PLUS`/`%prec STAR`).
  */
 
 operator: GT
@@ -2158,87 +2275,64 @@ operator: GT
                 $$ = $1;
                 TERM($$)->m_id = TermID::OP_COMPARE;
             }
+        |  OP_CAST
+            // Динамический номинальный каст `~>`: результат — тип-цель (Kind CastOp); опкод из текста "~>".
+        |  OP_CAST_SAFE
+            // Безопасный каст `~>?`: результат — Optional<T> (Kind CastOp); опкод из текста "~>?".
         |  OP_MATH
         |  OP_ASSIGN
         |  OP_LOGICAL
         |  OP_BITWISE
         |  OP_COMPARE
+        |  OP_COALESCE
         
 
-
-arithmetic:  arithmetic PLUS addition
-                { 
-                    $$ = $2;
-                    TERM($$)->m_id = TermID::OP_MATH;
-                    TERM($$)->AppendLeft(TERM($1));
-                    TERM($$)->AppendRight(TERM($3));
-                }
-            | arithmetic MINUS  addition
-                { 
-                    $$ = $2;
-                    TERM($$)->m_id = TermID::OP_MATH;
-                    TERM($$)->AppendLeft(TERM($1));
-                    TERM($$)->AppendRight(TERM($3)); 
-                }
-            | addition
-
-
-op_factor: STAR
-        |  SLASH
-        |  OPERATOR_DIV
-        |  PERCENT
-        
-addition:  addition  op_factor  factor
-                { 
-                    if(TERM($1)->getTermID() == TermID::INTEGER && TERM($op_factor)->getTermID() == TermID::SLASH && TERM($3)->getText().compare("1")==0) {
-                        driver.m_ctx.diag().report(Severity::Error, TERM($op_factor)->m_mapperRange,
-                                                   "Do not use division by one (e.g. 123/1), as this operation does not make sense, but it is easy to confuse it with the notation of a rational literal (123\\1).");
-                    }
-    
-                    $$ = $op_factor;
-                    TERM($$)->m_id = TermID::OP_MATH;
-                    TERM($$)->AppendLeft(TERM($1)); 
-                    TERM($$)->AppendRight(TERM($3)); 
-                }
-        |  factor
 
 factor:   rval_var
-        | MINUS  factor
-            { 
-                $$ = Term::Create(TermID::OP_MATH, "-", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($2)->m_mapperRange.end}, token::OP_MATH);
-                TERM($$)->AppendRight(TERM($2)); 
-            }
-        | NOT  factor
+        |  prefix_unary  factor
             {
-                // Логическое отрицание (унарный префикс): операнд в m_right,
-                // пустой m_left - признак префикса.
                 $$ = $1;
-                TERM($$)->m_id = TermID::OP_LOGICAL;
                 TERM($$)->AppendRight(TERM($2));
                 TERM($$)->m_mapperRange.end = TERM($2)->m_mapperRange.end;
             }
-        | OP_BITWISE  factor
+        // Атрибут перед ПРЕФИКСНЫМ оператором (`@[attr] -x` / `@[attr] !x` / `@[attr] .~. x`).
+        |  attr  prefix_unary  factor
             {
-                // Префиксный битовый оператор: допустим ТОЛЬКО `.~.` (поразрядное НЕ).
-                // Остальные битовые глифы (`.&.`/`.|.`/`.^.`/`.<.`/`.>.`/`.>>.`) - только бинарные.
-                if (TERM($1)->getText() != ".~.") {
-                    driver.m_ctx.diag().report(Severity::Error, TERM($1)->m_mapperRange,
-                                               "bitwise operator '{}' is binary; only '.~.' (NOT) is a prefix operator",
-                                               TERM($1)->getText());
-                }
-                $$ = $1;
-                TERM($$)->m_id = TermID::OP_BITWISE;
-                TERM($$)->AppendRight(TERM($2));
-                TERM($$)->m_mapperRange.end = TERM($2)->m_mapperRange.end;
+                $$ = $2;
+                TERM($$)->AppendRight(TERM($3));
+                TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+                driver.mergeAttrs(TERM($$), TERM($1));
             }
         | LPAREN  logical  RPAREN
             {
                 $$ = $2; 
+                TERM($$)->m_parenthesized = true; // маркер явных скобок (см. RANGE-слияние)
+            }
+        | LPAREN  assign_name  CREATE_NAME  assign_expr  RPAREN
+            {
+                // `(name := expr)` — walrus: объявление в позиции ПОДВЫРАЖЕНИЯ. Грамматика переиспользует
+                // существующие нетерминалы (assign_name/CREATE_NAME/assign_expr) и терм `:=`; отдельного
+                // нетерминала нет. AST-носитель — TermID WALRUS (узел WalrusExpr): уникальная идентичность
+                // нужна fail-closed-развороту (captureLastResult поднимает объявление в начало блока).
+                $$ = $3;
+                TERM($$)->m_id = TermID::WALRUS;
+                TERM($$)->AppendLeft(TERM($2));
+                TERM($$)->AppendRight(TERM($4));
+                TERM($$)->m_mapperRange.end = TERM($5)->m_mapperRange.end;
             }
         | lambda_call
             {
                 // Немедленный вызов лямбды `( lambda )(args)` - выражение-значение.
                 $$ = $1;
+            }
+        |  COLON  ARGUMENT
+            {
+                // `:$0` — значение рантайм-дескриптора текущего объекта (аналог `typeid(*this)`).
+                // Отдельный AST-узел (CONTEXT_TYPE_VALUE), НЕ элемент списка аргументов (`$0` без
+                // ведущего `:`). Тип — нативный `:TypeInfo`; вне метода — ошибка (семантика).
+                $$ = $2;
+                TERM($$)->m_id = TermID::CONTEXT_TYPE_VALUE;
+                TERM($$)->m_mapperRange.begin = TERM($1)->m_mapperRange.begin;
             }
         | embed
         | OP_INC  lval
@@ -2274,16 +2368,152 @@ factor:   rval_var
 
 
 
+/* Префиксный унарный оператор выражения (`-x` / `!x` / `.~.x`): терм-оператор; операнд
+ * крепится к нему в правиле `factor`. */
+prefix_unary:  MINUS
+            {
+                $$ = Term::Create(TermID::OP_MATH, "-", TERM($1)->m_mapperRange, token::OP_MATH);
+            }
+        |  PLUS
+            {
+                // Унарный плюс (`+x`): операнд в m_right, пустой m_left - признак префикса (как унарный
+                // `-`). Opcode Add, глиф "+": для числового операнда - промоушен/тождество (C++ operator+()),
+                // для пользовательского типа - объявленный `__pos__`.
+                $$ = Term::Create(TermID::OP_MATH, "+", TERM($1)->m_mapperRange, token::OP_MATH);
+            }
+        |  NOT
+            {
+                // Логическое отрицание (унарный префикс): операнд в m_right, пустой m_left - признак префикса.
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_LOGICAL;
+            }
+        |  OP_BITWISE
+            {
+                // Префиксный битовый оператор: допустим ТОЛЬКО `.~.` (поразрядное НЕ).
+                // Остальные битовые глифы (`.&.`/`.|.`/`.^.`/`.<.`/`.>.`/`.>>.`) - только бинарные.
+                if (TERM($1)->getText() != ".~.") {
+                    driver.m_ctx.diag().report(Severity::Error, TERM($1)->m_mapperRange,
+                                               "bitwise operator '{}' is binary; only '.~.' (NOT) is a prefix operator",
+                                               TERM($1)->getText());
+                }
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_BITWISE;
+            }
+
 embed: EMBED
         
 condition: logical
 
-logical:  arithmetic
-        |  logical  operator  arithmetic
+/* Единый уровень бинарных операторов (приоритет — %left-декларации выше). `factor` — первичное/унарное.
+ * `operator`, `plus_minus_op` и `mul_div_op` — нетерминалы, поэтому приоритет правила задан %prec. */
+logical:  factor
+        |  logical  operator  logical      %prec OP_COMPARE
             {
                 $$ = $2;
-                TERM($$)->AppendLeft(TERM($1)); 
-                TERM($$)->AppendRight(TERM($3)); 
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        |  logical  plus_minus_op  logical      %prec PLUS
+            {
+                $$ = $2;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        |  logical  mul_div_op  logical      %prec STAR
+            {
+                $$ = $2;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        |  logical  SLASH  logical
+            {
+                if(TERM($1)->getTermID() == TermID::INTEGER && TERM($3)->getText().compare("1")==0) {
+                    driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
+                                               "Do not use division by one (e.g. 123/1), as this operation does not make sense, but it is easy to confuse it with the notation of a rational literal (123\\1).");
+                }
+                $$ = $2;
+                TERM($$)->m_id = TermID::OP_MATH;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        // Диапазон как ОПЕРАТОР `..` (низший приоритет): левый/правый операнды — произвольные
+        // выражения (`logical`). `a..b` → RangeExpr(start,stop); `a..b..c` (левоассоц. `(a..b)..c`)
+        // сливается в 3-операндную форму (start,stop из левого, step — правый).
+        |  logical  RANGE  logical
+            {
+                $$ = $2; // терминал RANGE несёт TermID::RANGE (AST-вид RangeExpr)
+                if (TERM($1)->getTermID() == TermID::RANGE && TERM($1)->size() == 2 && !TERM($1)->m_parenthesized) {
+                    TERM($$)->m_args = TERM($1)->m_args; // [start, stop]
+                    TERM($$)->push_back(TERM($3), "step");
+                    TERM($$)->m_mapperRange.begin = TERM($1)->m_mapperRange.begin;
+                } else {
+                    TERM($$)->push_back(TERM($1), "start");
+                    TERM($$)->push_back(TERM($3), "stop");
+                }
+                TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+            }
+        // Атрибут перед бинарным оператором (`a @[attr] <op> b`): привязывается к терму-оператора.
+        |  logical  attr  operator  logical      %prec OP_COMPARE
+            {
+                $$ = $3;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($4));
+                driver.mergeAttrs(TERM($$), TERM($2));
+            }
+        |  logical  attr  plus_minus_op  logical      %prec PLUS
+            {
+                $$ = $3;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($4));
+                driver.mergeAttrs(TERM($$), TERM($2));
+            }
+        |  logical  attr  mul_div_op  logical      %prec STAR
+            {
+                $$ = $3;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($4));
+                driver.mergeAttrs(TERM($$), TERM($2));
+            }
+        |  logical  attr  SLASH  logical
+            {
+                if(TERM($1)->getTermID() == TermID::INTEGER && TERM($4)->getText().compare("1")==0) {
+                    driver.m_ctx.diag().report(Severity::Error, TERM($3)->m_mapperRange,
+                                               "Do not use division by one (e.g. 123/1), as this operation does not make sense, but it is easy to confuse it with the notation of a rational literal (123\\1).");
+                }
+                $$ = $3;
+                TERM($$)->m_id = TermID::OP_MATH;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($4));
+                driver.mergeAttrs(TERM($$), TERM($2));
+            }
+
+/* Приоритетные группы арифметических операторов единого уровня `logical`:
+ * знаковый `+ -` и мультипликативный `* // %` (у `/` — собственная диагностика деления на 1,
+ * поэтому `SLASH` берётся отдельной продукцией). Приоритет правил — `%prec PLUS`/`%prec STAR`. */
+plus_minus_op:  PLUS
+            {
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_MATH;
+            }
+        |  MINUS
+            {
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_MATH;
+            }
+mul_div_op:  STAR
+            {
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_MATH;
+            }
+        |  OPERATOR_DIV
+            {
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_MATH;
+            }
+        |  PERCENT
+            {
+                $$ = $1;
+                TERM($$)->m_id = TermID::OP_MATH;
             }
         
         
@@ -2625,7 +2855,7 @@ with: WITH  lval
                 $$ = $1;
                 TERM($$)->AppendRight(TERM($2)); 
         }
-    | WITH  LPAREN  with_args_opt  RPAREN  body  with_else_opt
+    | WITH  LPAREN  with_args_opt  RPAREN  body  with_tail_opt
         {
                 $$ = $1;
                 if (TERM($3)) {
@@ -2633,7 +2863,13 @@ with: WITH  lval
                 }
                 TERM($$)->AppendRight(TERM($5)); 
                 if (TERM($6)) {
-                    TERM($$)->m_sequence.push_back(TERM($6)); 
+                    // Хвост: m_sequence[0] = else (если есть), m_left = finally (если есть).
+                    if (!TERM($6)->m_sequence.empty()) {
+                        TERM($$)->m_sequence.push_back(TERM($6)->m_sequence[0]);
+                    }
+                    if (TERM($6)->m_left) {
+                        TERM($$)->m_left = TERM($6)->m_left;
+                    }
                 }
         }
 
@@ -2646,11 +2882,32 @@ with_args_opt: %empty
                 $$ = $1;
         }
 
-with_else_opt: %empty
+/* Хвост `with`: else (`,[...] --> { }`) и/или finally (`--> { }`), строго в этом порядке.
+ * Одна продукция устраняет конфликт «оба необязательны»: после тела следующий токен однозначно
+ * выбирает ветвь (COMMA → else, FOLLOW → finally). */
+with_tail_opt: %empty
         {
                 $$ = nullptr;
         }
-    | else_body
+    | else_body  with_finally_opt
+        {
+                $$ = Term::Create(TermID::SEQUENCE, "");
+                TERM($$)->m_sequence.push_back(TERM($1));
+                if (TERM($2)) {
+                    TERM($$)->m_left = TERM($2);
+                }
+        }
+    | finally_part
+        {
+                $$ = Term::Create(TermID::SEQUENCE, "");
+                TERM($$)->m_left = TERM($1);
+        }
+
+with_finally_opt: %empty
+        {
+                $$ = nullptr;
+        }
+    | finally_part
         {
                 $$ = $1;
         }
@@ -2668,13 +2925,27 @@ when:  when_prefix LPAREN  args  RPAREN
         }
     
     
-    /* Список захватов лямбды `[x, y]`: ТОЛЬКО имена, ТОЛЬКО по значению (копия).
-     * Переиспользуется терминал `args` (новых S/R-конфликтов с array `[x,]` не возникает);
-     * допустимость форм захватов валидирует конвертация (FuncDecl/visit_LAMBDA):
-     * тип/значение/многоточие/ссылочный маркер -> явная диагностика «не поддерживается». */
+    /* Список захватов лямбды `[x, y]` / `[&x]`: только имена. Вид захвата (value/reference)
+     * определяет конвертация (FuncDecl/visit_LAMBDA): умный handle по ссылке/unique/иные формы ->
+     * явная диагностика. */
 lambda_op: LBRACKET  RBRACKET
         {   
             $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($2)->m_mapperRange.end});
+        }
+    | LBRACKET  EQ  RBRACKET
+        {
+            // Неявный захват `[=]` не поддерживается: имена обязаны быть перечислены явно.
+            // Диагностика синтаксически обусловлена продукцией (GRAMMAR.md).
+            $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
+            driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
+                                      "implicit capture '[=]' is not supported; list the captured names explicitly: '[a, b]'");
+        }
+    | LBRACKET  ptr  RBRACKET
+        {
+            // Маркер ссылки без имени (`[&]`, `[&*]`, `[&!]`, `[&?]`): захватывать нечего.
+            $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
+            driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
+                                      "a reference capture requires a variable name; write '[&name]' (or capture by value '[name]')");
         }
     | LBRACKET  args  RBRACKET
         {   
@@ -2700,6 +2971,19 @@ lambda:  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
                 }
                 TERM($$)->m_type = TERM($5);
                 TERM($$)->AppendRight(TERM($6)); 
+        }
+    |  template_param_list  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
+        {
+                // Generic-лямбда `<T> [](x:T):T {...}`: типовые параметры — в m_template терма
+                // лямбды (FuncDecl::m_templateParams собирает конвертация).
+                $$ = $2;
+                if (TERM($4)) {
+                    TERM($$)->m_args.swap(TERM($4)->m_args);
+                }
+                TERM($$)->m_type = TERM($6);
+                TERM($$)->AppendRight(TERM($7));
+                TERM($$)->m_template = TERM($1)->m_template;
+                TERM($$)->m_mapperRange.begin = TERM($1)->m_mapperRange.begin;
         }
 
 lambda_args_opt: %empty
@@ -2917,27 +3201,19 @@ sequence:  expression
                 // Хвостовые пустые операторы (`x := 1; ;`).
                 $$ = $1;
             }
-        | sequence DOCUMENT_INLINE
+        | sequence doc_sep
             {
                 // Хвостовой inline-док (`///<`/`##<` на строке оператора): объявление получает док
                 // в m_docs, иначе док остаётся sibling-узлом после оператора (позиция сохраняется).
                 $$ = driver.attachTrailingDoc(TERM($1), TERM($2));
             }
-        | sequence DOCUMENT_INLINE  expression
+        | sequence doc_sep  expression
             {
                 $$ = driver.appendTrailingDocStmt(TERM($1), TERM($2), TERM($3));
             }
         | separator DOCUMENT_INLINE
             {
                 $$ = driver.attachTrailingDoc(Term::Create(TermID::SEQUENCE, "", TERM($1)->m_mapperRange), TERM($2));
-            }
-        | sequence separator DOCUMENT_INLINE
-            {
-                $$ = driver.attachTrailingDoc(TERM($1), TERM($3));
-            }
-        | sequence separator DOCUMENT_INLINE expression
-            {
-                $$ = driver.appendTrailingDocStmt(TERM($1), TERM($3), TERM($4));
             }
 
 

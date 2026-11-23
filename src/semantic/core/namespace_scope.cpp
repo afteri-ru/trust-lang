@@ -29,7 +29,7 @@ std::string NamespaceScope::namespacePath() const {
     std::vector<std::vector<std::string>> scopeSegs;
     m_symbols.forEachScope([&](const Scope& s) {
         // Класс (скоуп с creator=ClassDecl, см. analyzeClassDecl): имя класса - сегмент области
-        // имён, чтобы `@::`/`@__NAMESPACE__` внутри класса раскрывались в `ns::Class`, а статический
+        // имён, чтобы `@::`/`@_NAMESPACE_` внутри класса раскрывались в `ns::Class`, а статический
         // член `@::field` → `ns::Class::field` (затем регистрируется как статическая переменная).
         if (s.creator && s.creator->kind() == ParserToken::Kind::ClassDecl) {
             scopeSegs.push_back({std::string(static_cast<const ClassDecl*>(s.creator)->text())});

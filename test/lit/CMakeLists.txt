@@ -53,4 +53,4 @@ add_custom_target(lit_tests
     USES_TERMINAL
     COMMENT "Running lit tests (native lit parallelism, live output)"
 )
-add_dependencies(lit_tests trust trust_packages generate_lit_cfg_py)
+add_dependencies(lit_tests trustc trust_packages generate_lit_cfg_py)

@@ -1,8 +1,6 @@
 #pragma once
 
-#include "stdlib/tensor/tensor.hpp"
-
-#ifdef TRUST_HAS_TORCH
+#include "stdlib/core/tensor.hpp"
 
 #include <torch/torch.h>
 
@@ -11,7 +9,7 @@
 
 namespace trust {
 
-/// Torch-only helpers. Declared in src/runtime/tensor.cpp (tensor_cpu plugin).
+/// Torch-only helpers. Declared in src/runtime/tensor.cpp (tensor plugin).
 extern "C" {
 void* trust_tensor_native(TrustTensorHandle handle);
 TrustTensorHandle trust_tensor_from_native(const void* at_tensor);
@@ -52,5 +50,3 @@ class TorchTensor {
 };
 
 } // namespace trust
-
-#endif // TRUST_HAS_TORCH

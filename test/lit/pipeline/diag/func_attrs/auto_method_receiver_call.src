@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Транзитивные эффекты через приёмник: метод f вызывает мутирующий метод приёмника ($0.inc(),
+# inc пишет поле v). Запись в состояние приёмника обязана распространяться на f, поэтому
+# авто-func_pure/func_const для f недопустим (f не является чистым).
+:C ::= :Class{
+    v: Int32 := 0;
+
+    inc(): Int32 := { v = 1; @return v; };
+
+    f(): Int32 := { @return $0.inc(); };
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK-NOT: __attribute__((pure)) int32_t f
+# CHECK-NOT: __attribute__((const)) int32_t f
+# CHECK: int32_t f()

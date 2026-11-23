@@ -13,8 +13,10 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/call/template_bound.hpp"
+#include "types/call/function_type_match.hpp"
 #include "types/type/type_traversal.hpp"
 
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -116,6 +118,11 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
             }
             continue;
         }
+        // Тип замыкания — ОПАКЕН: его собственные типовые параметры связаны внутри значения и НЕ
+        // являются свободными переменными вывода (иначе closure-аргумент дал бы ложный Unbound).
+        if (reg.store().isClosureType(t)) {
+            continue;
+        }
         // Все остальные type-поля - ЕДИНЫЙ исчерпывающий обход (types/type_traversal.hpp):
         // PackExpansion, NativeTemplate, Array, Tensor, Tuple, Range, Record, Function и т.д.
         const std::optional<TypeData>& data = reg.store().getTypeData(t);
@@ -186,6 +193,14 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         }
         ded.bindings.push_back(TemplateBinding{p, false, {a}});
         return true;
+    }
+    // Адрес функции (указатель/ссылка) → значение функционального типа: сигнатуры унифицируются
+    // по pointee. Обратная конверсия не допускается (значение, тем более с захватами, не
+    // становится указателем на функцию).
+    if (pr == RefType::kValue && ar != RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(p) != nullptr) {
+        if (const std::optional<TypeId> signature = callableSignatureOf(reg, a)) {
+            return unifyTemplateType(reg, p, *signature, ded);
+        }
     }
     if (pr != RefType::kValue || ar != RefType::kValue) {
         if (pr != ar) {
@@ -390,26 +405,58 @@ inline bool unifyTemplateSignature(const TypeReadModel& reg, TypeId sig, std::sp
             }
         }
         const TypeId pattern = reg.store().identityOf(fd->paramPackType, TypeIdentityScope::kCanonical);
-        if (!reg.store().isTemplateParamType(pattern)) {
-            ded.status = TemplateDeduction::Status::NotMatch; // сложные pack-паттерны пока не поддержаны
+        // Пакетный параметр паттерна: ровно один типовой параметр в слоте — либо сам параметр
+        // (`xs: T...`), либо внутри типового конструктора (zip `xs: Ctor<T>...`).
+        std::vector<TypeId> patternParams;
+        collectTemplateParams(reg, pattern, patternParams);
+        if (patternParams.size() != 1) {
+            ded.status = TemplateDeduction::Status::NotMatch;
             return false;
         }
-        TemplateBinding* binding = ded.findBinding(pattern);
+        const TypeId packParam = reg.store().identityOf(patternParams.front(), TypeIdentityScope::kCanonical);
+        if (!reg.store().isTemplateParamType(packParam)) {
+            ded.status = TemplateDeduction::Status::NotMatch;
+            return false;
+        }
+        const bool barePack = (pattern == packParam);
+        TemplateBinding* binding = ded.findBinding(packParam);
         if (binding == nullptr) {
-            ded.bindings.push_back(TemplateBinding{pattern, true, {}});
+            ded.bindings.push_back(TemplateBinding{packParam, true, {}});
             binding = &ded.bindings.back();
         } else if (!binding->isPack) {
             ded.status = TemplateDeduction::Status::Conflict;
-            ded.conflictingParam = pattern;
+            ded.conflictingParam = packParam;
             return false;
         }
         for (size_t i = fixed; i < argTypes.size(); ++i) {
             if (argTypes[i] == INVALID_TYPE_ID) {
                 ded.status = TemplateDeduction::Status::Unbound;
-                ded.conflictingParam = pattern;
+                ded.conflictingParam = packParam;
                 return false;
             }
-            binding->types.push_back(reg.store().identityOf(argTypes[i], TypeIdentityScope::kCanonical));
+            if (barePack) {
+                binding->types.push_back(reg.store().identityOf(argTypes[i], TypeIdentityScope::kCanonical));
+                continue;
+            }
+            // Zip-паттерн: вывести пакетный параметр из каждого аргумента (`Ctor<T>` ~ `Ctor<Arg>`).
+            TemplateDeduction element;
+            if (!unifyTemplateType(reg, pattern, argTypes[i], element)) {
+                ded.status = element.status;
+                ded.failureDetail = element.failureDetail;
+                return false;
+            }
+            const TemplateBinding* elementBinding = nullptr;
+            for (const auto& b : element.bindings) {
+                if (b.param == packParam) {
+                    elementBinding = &b;
+                    break;
+                }
+            }
+            if (elementBinding == nullptr || elementBinding->isPack || elementBinding->types.size() != 1) {
+                ded.status = TemplateDeduction::Status::NotMatch;
+                return false;
+            }
+            binding->types.push_back(elementBinding->types.front());
         }
     }
     // ВСЕ типовые параметры объявленной сигнатуры (параметры + variadic + pack + возврат)

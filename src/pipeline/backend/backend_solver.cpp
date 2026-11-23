@@ -1,6 +1,5 @@
 #include "pipeline/backend/stages.hpp"
 
-#include "pipeline/run/types.hpp" // PipelineResult: агрегат прогона с SMT-скриптом (владелец — оркестратор)
 #include "session/run_services.hpp"
 #include "solver/smt_printer.hpp"
 #include "solver/trust_to_smt.hpp"
@@ -44,10 +43,6 @@ bool solverStageRequested(const BackendRequest& req) noexcept {
 }
 
 StageOutcome runSolverStage(BackendServices& services, const BackendRequest& req, StageOutputs& out) {
-    // SMT-скрипт — не codegen-артефакт контракта: его читает и печатает/исполняет оркестратор,
-    // поэтому стадия пишет в СВОЙ агрегат (StageOutputs полиморфен, тип владельца — PipelineResult).
-    auto* result = dynamic_cast<PipelineResult*>(&out);
-    EXPECT(result != nullptr && "solver stage requires the PipelineResult aggregate");
     EXPECT(req.hir != nullptr && "solver stage requires HIR");
     EXPECT(req.mir != nullptr && "solver stage requires MIR");
     EXPECT(req.smt.has_value() && "solver stage requested without SmtTarget");
@@ -58,18 +53,16 @@ StageOutcome runSolverStage(BackendServices& services, const BackendRequest& req
         return StageOutcome::Error;
     }
 
-    SmtArtifact artifact;
-    artifact.script = std::move(*script);
-    result->smt = std::move(artifact);
+    out.smt = SmtArtifact{std::move(*script), /*saved=*/false};
 
-    if (result->smt->script.commands.empty()) {
+    if (out.smt->script.commands.empty()) {
         return StageOutcome::NoWork;
     }
     if (req.smt->path.empty()) {
         return StageOutcome::Done;
     }
-    result->smt->saved = saveSmtFile(services.services, *req.smt, result->smt->script);
-    return result->smt->saved ? StageOutcome::Done : StageOutcome::Error;
+    out.smt->saved = saveSmtFile(services.services, *req.smt, out.smt->script);
+    return out.smt->saved ? StageOutcome::Done : StageOutcome::Error;
 }
 
 } // namespace backend

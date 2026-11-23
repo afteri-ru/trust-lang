@@ -30,4 +30,4 @@
 ## Relations
 
 - `pipeline` (артефакты), `toolchain` (build/link/run cache), `driver` (опции), `package`, `session`,
-  `location`, `utils`. Точка входа CLI — `src/trust.cpp`.
+  `location`, `utils`. Точка входа CLI — `src/trustc.cpp`.

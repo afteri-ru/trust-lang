@@ -9,13 +9,14 @@
 
 ## Состав
 
-- `core/` — пакет `stdlib.trust`: модули `.src`, реализации встроенных типов `builtin/*.src` с
-  их C++-заголовками `builtin/*.hpp`; публичный интерфейс — `@stdlib/…`, `@stdlib/builtin/…`.
-- `tensor/` — пакет `tensor.trust`: Trust API и link-контракт с toolchain-плагином `tensor_cpu`.
+- `core/` — пакет `stdlib.trust`: модули `.src` (включая модуль `tensor`), реализации встроенных
+  типов `builtin/*.src` с их C++-заголовками `builtin/*.hpp`; публичный интерфейс — `@stdlib/…`,
+  `@stdlib/builtin/…`. Модуль `tensor` (реализация built-in типа `Tensor`) и его link-контракт
+  `trust_tensor` входят сюда же и грузятся зонтичным `\std();`.
 
 ## Особенности реализации
 
-- Пакеты добавляются корневым `CMakeLists.txt` после появления target `trust`; каждый пакет сам
+- Пакеты добавляются корневым `CMakeLists.txt` после появления target `trustc`; каждый пакет сам
   регистрирует свой target в `TRUST_PACKAGE_TARGETS`.
 - Реализации встроенных типов и библиотечных классов грузятся ЯВНО одним зонтичным модулем `\std();`;
   prelude-автозагрузки нет.

@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/walrus %s
+# RUN: $TD/walrus > %t.out
+# RUN: %FileCheck %s <%t.out
+
+# Walrus `(name := expr)` — объявление в позиции выражения: значение = значение `name`;
+# объявление поднимается в начало блока (видно далее по тексту).
+\std();
+@main():Int32 := {
+    x : Int32 := 5;
+    r := (n := x + 1) + n;
+    @print("r={} n={}", r, n);
+    @return 0;
+}
+# CHECK: r=12 n=6

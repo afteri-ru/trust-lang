@@ -2,4 +2,4 @@
 #
 # Арность фиксирована реестром: неверное число аргументов — ошибка.
 # CHECK: error: compiler builtin 'typename' expects 1 argument(s), got 0
-tn := __typename__();
+tn := _typename_();

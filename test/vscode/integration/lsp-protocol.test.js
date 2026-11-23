@@ -823,7 +823,7 @@ async function main() {
         // Файл со строкой шебанга `#!... --solver-mode=assert -Wsigil=ignore` должен подавлять
         // предупреждения `trust condition(s) present` и `missing '@' sigil` в режиме по умолчанию
         // (env-after-shebang), и показывать их при `--shebang-mode=ignore`.
-        const shebangSrc = '#!trust --run -Wsigil=ignore --solver-mode=assert\n' +
+        const shebangSrc = '#!trustc --run -Wsigil=ignore --solver-mode=assert\n' +
             '%add(x:Int32):Int32\n' +
             '    trust_pre(x >= 0)\n' +
             '    trust_post(add >= 0) := {\n' +
@@ -921,7 +921,7 @@ async function main() {
         });
 
         // -- Test 9d: LSP broken shebang option -> Error diagnostic on the shebang line --
-        const brokenShebangSrc = '#!trust --solver-mode=bogus\n' +
+        const brokenShebangSrc = '#!trustc --solver-mode=bogus\n' +
             '%add(x:Int32):Int32\n' +
             '    trust_pre(x >= 0) := {\n' +
             '    return x + 1;\n' +

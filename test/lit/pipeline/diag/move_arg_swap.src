@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# В позиции аргумента допустим ТОЛЬКО move-discard `(x :=: _)` (передача move-only значения).
+# Обмен двух lvalue `:=:` — оператор-инструкция, в аргументе запрещён.
+
+twice(v: Int32): Int32 := { @return v * 2; };
+
+@main():Int32 := {
+    a : Int32 := 1;
+    b : Int32 := 2;
+    n : Int32 := twice(a :=: b);
+    return n;
+};
+# CHECK: error: only a move-discard '(x :=: _)' is allowed in argument position

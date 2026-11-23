@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "writes through a reference argument" %t.out
+# RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: grep -q "__attribute__((const))" %t.ign
+#
+# Ручной func_const запрещает запись через приёмник/ссылку. Ручной атрибут — код пользователя и
+# НЕ удаляется: при понижении severity он материализуется в кодогене (ответственность программиста).
+:C ::= :Class{
+    v: Int32 := 0;
+
+    @[func_const@]
+    set(): Int32 := {
+        v = 1;
+        @return v;
+    };
+};
+
+@main():Int32 := { @return 0; };

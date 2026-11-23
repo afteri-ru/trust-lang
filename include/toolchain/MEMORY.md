@@ -39,5 +39,5 @@ toolchain-библиотек). Публичный API — `toolchain/build.hpp`/
 ## Relations
 
 - `package`, `driver`, `utils`, `target` (стандарт/контракт), `location`; вызывающий — `builddriver`
-  (`compileProgram`, точка входа `src/trust.cpp`), C++-стадия. `pipeline` от `toolchain` НЕ зависит
+  (`compileProgram`, точка входа `src/trustc.cpp`), C++-стадия. `pipeline` от `toolchain` НЕ зависит
   (E20/R34, `_forbidden_edges`). Детали — `build/MEMORY.md`, `runtime/MEMORY.md`.

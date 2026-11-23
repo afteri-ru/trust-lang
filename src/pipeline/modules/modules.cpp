@@ -4,6 +4,7 @@
 #include "ast/definitions.hpp"
 #include "diag/diag.hpp"
 #include "pipeline/backend/stages.hpp"
+#include "pipeline/modules/artifacts.hpp"
 #include "pipeline/paths/paths.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ir/hir_module.hpp"
@@ -15,7 +16,6 @@
 #include "syntax/term/term.h"
 #include "transpiler/transpiler.hpp"
 #include "utils/utils.hpp"
-#include "diag/diag.hpp"
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -137,7 +137,7 @@ std::vector<AstNodePtr> Pipeline::buildModuleRoot(ModuleIndex idx) {
     roots.push_back(std::move(mn));
     // Идентичность объявлений (R23): назначает владелец представления — детерминированно, в порядке
     // объявлений модуля-владельца (идемпотентно; порядок загрузки независимых модулей на id не влияет).
-    assignDeclarationIds(roots, loader().moduleLogicalName(idx), &m_ctx.declCppFacts());
+    assignDeclarationIds(roots, loader().moduleLogicalName(idx), &m_ctx.declCppFacts(), &m_ctx.declNodes());
     return roots;
 }
 
@@ -188,61 +188,50 @@ std::string Pipeline::moduleLogicalName(ModuleIndex idx) const {
 }
 
 Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics) {
-    namespace fs = std::filesystem;
     ModuleOutputs out;
-    const fs::path build_dir = computeBuildDir(m_opts);
-    for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
-        const ModuleIndex idx{i};
-        if (idx == mainModuleIndex) {
-            continue; // главный файл генерируется как основной .cppt
-        }
-        if (!loader().isLoaded(idx)) {
-            continue; // незагруженный модуль не транслируем
-        }
+    // Один проекционный набор: генерация и `--emit-module-deps` читают одну функцию.
+    for (const ModuleArtifact& artifact : moduleArtifactSet(loader(), m_opts, mainModuleIndex)) {
         // Один lowering на модуль: из него строятся И `<enc>.hppt`, И `.cppt`.
-        ModuleUnitLowering unit = lowerModuleUnit(idx);
+        ModuleUnitLowering unit = lowerModuleUnit(artifact.index);
         if (!unit.hir) {
             out.ok = false; // диагностика уже выдана (frontend/verify)
             return out;
         }
         // Заголовок получает КАЖДЫЙ импортируемый модуль, включая declaration-only: его интерфейс
         // (типы, прототипы, native-декларации) — самостоятельный артефакт для клиентов.
-        const fs::path headerPath = moduleHeaderPath(build_dir, loader().moduleLogicalName(idx));
-        const std::optional<backend::HeaderArtifact> header = emitModuleHeader(*unit.hir, idx, headerPath, semantics);
+        const std::optional<backend::HeaderArtifact> header = emitModuleHeader(*unit.hir, artifact.index, artifact.headerPath, semantics);
         if (!header) {
             out.ok = false; // диагностика уже выдана
             return out;
         }
-        out.headerPaths.push_back(headerPath);
+        out.headerPaths.push_back(artifact.headerPath);
         // `@[include]`/`@[link]` заголовка нужны всегда: опубликованные там типы в `.cppt` не
         // повторяются, а у declaration-only модуля `.cppt` вообще нет.
         out.packageHeaders.insert(out.packageHeaders.end(), header->packageHeaders.begin(), header->packageHeaders.end());
         out.linkLibs.insert(out.linkLibs.end(), header->linkLibs.begin(), header->linkLibs.end());
-        // Declaration-only модуль (объявления/native-импорты без тел) не даёт out-of-line
-        // определений — отдельный `.cppt` не нужен и не должен попадать в SRC_MODULES.
-        if (!loader().interfaceFacts(idx).hasOutOfLineDefinitions) {
-            continue;
+        if (artifact.cppPath.empty()) {
+            continue; // declaration-only модуль: отдельный `.cppt` не нужен
         }
-        const fs::path modPath = moduleCppPath(build_dir, loader().modulePath(idx));
-        MapperFile outputIdx = m_ctx.source().addOutput(modPath.filename().string());
+        MapperFile outputIdx = m_ctx.source().addOutput(artifact.cppPath.filename().string());
         if (outputIdx.isInvalid()) {
-            m_ctx.diag().report(Severity::Error, MapperRange{}, "failed to create output file entry for '{}'", modPath.filename().string());
+            m_ctx.diag().report(Severity::Error, MapperRange{}, "failed to create output file entry for '{}'", artifact.cppPath.filename().string());
             out.ok = false;
             return out;
         }
         // Единый C++-бэкенд с главным юнитом: модульный `.cppt` — проекция готовых фактов.
         // `&*header` передаёт `#include` своего заголовка и набор опубликованных им объявлений.
         backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
-        backend::CppArtifact artifact =
-            backend::emitCppArtifact(services, backend::CodegenRequest{*unit.hir, backend::CppTarget{outputIdx, modPath}, /*entryFunctionName=*/std::nullopt,
-                                                                       /*programRecord=*/{}, &*header, codegenBehavioralModes(m_ctx.opts())});
-        if (!artifact.saved) {
+        backend::CppArtifact codegen =
+            backend::emitCppArtifact(services, backend::CodegenRequest{*unit.hir, backend::CppTarget{outputIdx, artifact.cppPath},
+                                                                       /*entryFunctionName=*/std::nullopt, /*programRecord=*/{}, &*header,
+                                                                       codegenBehavioralModes(m_ctx.opts())});
+        if (!codegen.saved) {
             out.ok = false; // диагностика уже выдана (codegen/запись)
             return out;
         }
-        out.packageHeaders.insert(out.packageHeaders.end(), artifact.packageHeaders.begin(), artifact.packageHeaders.end());
-        out.linkLibs.insert(out.linkLibs.end(), artifact.linkLibs.begin(), artifact.linkLibs.end());
-        out.cpptPaths.push_back(modPath);
+        out.packageHeaders.insert(out.packageHeaders.end(), codegen.packageHeaders.begin(), codegen.packageHeaders.end());
+        out.linkLibs.insert(out.linkLibs.end(), codegen.linkLibs.begin(), codegen.linkLibs.end());
+        out.cpptPaths.push_back(artifact.cppPath);
     }
     return out;
 }

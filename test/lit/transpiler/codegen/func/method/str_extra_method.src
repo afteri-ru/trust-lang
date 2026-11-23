@@ -7,7 +7,7 @@
 @main() := {
     s: StrChar := "abc";
     s.clear();
-    w: StrWide := 'x';
+    w: StrWChar := L"x";
     w.clear();
 }
 # CHECK: (s).clear();

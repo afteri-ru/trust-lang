@@ -1,5 +1,5 @@
 // Test file: public runtime I/O helper (trust/io.hpp).
-//   - trust::trust__print__ - форматирование в стиле std::format и вывод в trust::outs()
+//   - trust::_print_ - форматирование в стиле std::format и вывод в trust::outs()
 //     (бэкенд DSL-макроса `print`).
 //   - Rational форматируется как символьная строка "num\den" через std::format / print.
 
@@ -22,7 +22,7 @@ std::ostream* redirectOuts(std::ostream& target) {
 TEST(PrintTest, FormatsAndWritesToOuts) {
     std::ostringstream oss;
     std::ostream* prev = redirectOuts(oss);
-    trust::trust__print__("val={} str={}", 42, "x");
+    trust::_print_("val={} str={}", 42, "x");
     trust::setOuts(prev);
     EXPECT_EQ(oss.str(), "val=42 str=x");
 }
@@ -30,7 +30,7 @@ TEST(PrintTest, FormatsAndWritesToOuts) {
 TEST(PrintTest, NoArgs) {
     std::ostringstream oss;
     std::ostream* prev = redirectOuts(oss);
-    trust::trust__print__("hello\n");
+    trust::_print_("hello\n");
     trust::setOuts(prev);
     EXPECT_EQ(oss.str(), "hello\n");
 }
@@ -38,8 +38,8 @@ TEST(PrintTest, NoArgs) {
 TEST(PrintTest, MultiplePrintsAccumulate) {
     std::ostringstream oss;
     std::ostream* prev = redirectOuts(oss);
-    trust::trust__print__("{}", 1);
-    trust::trust__print__(" {}", 2);
+    trust::_print_("{}", 1);
+    trust::_print_(" {}", 2);
     trust::setOuts(prev);
     EXPECT_EQ(oss.str(), "1 2");
 }
@@ -52,7 +52,7 @@ TEST(PrintTest, RationalFormatsAsSymbolicString) {
 
     std::ostringstream oss;
     std::ostream* prev = redirectOuts(oss);
-    trust::trust__print__("r={}", trust::Rational("3", "4"));
+    trust::_print_("r={}", trust::Rational("3", "4"));
     trust::setOuts(prev);
     EXPECT_EQ(oss.str(), "r=3\\4");
 }

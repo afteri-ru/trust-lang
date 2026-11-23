@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -40,7 +40,7 @@
   допустим; `unique` к неполному — ошибка. Определение за forward'ом интерфейса помечено
   `isExportImplementation` и в экспортную поверхность НЕ входит. **Cross-file — по МЕСТУ ДИАГНОСТИКИ (`range`),
   а не по узлу аннотации:** при опущенной аннотации узел типа принадлежит callee, поэтому вывод
-  (`h := make();`) проверяется по возвращаемому типу callee; узел-маркер `&&`/`&*` разворачивается до имени.
+  (`h := make();`) проверяется по возвращаемому типу callee; узел-маркер `&!`/`&*` разворачивается до имени.
 - **⚠ Record-типы (Struct/Class) — единый анализ:** `:Struct` → POD, `:Class`/пользовательский → классы.
   **Базой `:Class` может быть и НАТИВНЫЙ класс/шаблон-класс** (`:Derived ::= :NativeBase{}` → C++
   `struct Derived : public NativeBase`) — разрешает расширять нативный базовый класс (абстрактная задача
@@ -79,6 +79,34 @@
   rest-цель == источник — `pop_front`; аннотация на rest-цели — Error.
 - **Нативные шаблоны-типы** регистрируются абстрактным шаблоном (НЕ как функция); резолв `vector<Int32>`
   интернирует инстанциацию; дубль C++-имени со встроенным — Warning.
+
+- **⚠ Применимость C++-атрибутов — единая матрица `attr_applicability`:** анализаторы
+  сообщают только вид носителя (`Variable`(модульная)/`LocalVariable`/`Field`/`StaticMember`/`Parameter`/
+  `ReturnType`/`Function`/`Method`/`FunctionAlias`/`NativeImport`/`Type`/`TypeAlias`/`TypeSynonym`/
+  `TypeUsage`/`NativeMember`/`EnumMember`/`LiteralElement`/`LambdaCapture`/`DestructureNonDeclarationTarget`/
+  `IfStatement`/`Statement`); таблица «атрибут × носитель», аргументы (`reason`/`visibility`/`aligned`/
+  `section`) и взаимоисключения (`likely`×`unlikely`, `always_inline`×`noinline`, `packed`×`aligned`,
+  `hot`×`cold`) — только там. Матрица покрывает и языковые C++-квалификаторы (`readonly`/`thread_local`/
+  `constexpr`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно (R1).
+  `TypeSynonym` (::-/именованный набор), `FunctionAlias`, `NativeImport` и `NativeMember` не имеют
+  C++-декларации → новые атрибуты отвергаются; исключение — `readonly` на `NativeMember` (`^` — const
+  метода/поля интерфейса), на `TypeUsage` (`x : @[readonly] Int32`) и на `Method` (C++ `const`-метод;
+  ctor/dtor запрещены). Синтетический элемент литерала (invalid range) с `ReadOnly` — внутренний маркер
+  `$^`-capture: applicability его пропускает; пользовательский атрибут на элементе литерала отвергается.
+  Атрибут на типе-использовании — `TypeUsage` (кроме readonly — отказ). `aligned` ограничен 2^28;
+  локальная переменная принимает только `deprecated`/`maybe_unused`/`aligned`.
+
+- **⚠ `-Wreserved-identifier` (дефолт warning):** проверяется КОДИРУЕМЫЙ C++-идентификатор
+  (`utils::encodeIdent`), а НЕ сырое trust-имя — иначе смешанные имена (`_Foo中`→`u_…`) дают ложное
+  срабатывание. Единый предикат `utils::isCppReservedIdent` (`__` где угодно | `_`+ПРОПИСНАЯ).
+  Покрытие по анализаторам: var/поле — `var_decl_analyzer`, параметр — `func_decl_analyzer`,
+  функция/метод — `validateReservedFuncName` (`func_signature_check`), тип — `type_decl_analyzer`,
+  элемент enum — `enum_decl_analyzer`. Отдельной проверки в `class_decl_analyzer` НЕТ (поля/методы
+  покрыты перечисленными анализаторами).
+- **⚠ Член сумы-типа (`:Enum`/`:Variant`) — общий резолв и финализация:** `resolveSumMemberAnnotationType`
+  (аннотация члена → канонический TypeId + «unknown member type») и `finalizeSumTypeName` (alias-ключи +
+  биндинг имени + `count()`) — ЕДИНЫЕ точки в `type_declaration`; домены Enum/Variant остаются раздельными
+  (различающаяся семантика — свои зоны).
 
 ## Relations
 

@@ -27,8 +27,8 @@ namespace fs = std::filesystem;
 
 std::optional<fs::path> resourceDirectory() {
     // Корень ресурсов: env TRUST_RESOURCE_DIR либо <...>/share/trust относительно exe
-    // (с подъёмом вверх: dev `_build/trust` -> `_build/share/trust`, install
-    // `<prefix>/bin/trust` -> `<prefix>/share/trust`).
+    // (с подъёмом вверх: dev `_build/trustc` -> `_build/share/trust`, install
+    // `<prefix>/bin/trustc` -> `<prefix>/share/trust`).
     std::error_code ec;
     if (const char* env = std::getenv("TRUST_RESOURCE_DIR"); env != nullptr && *env != '\0') {
         fs::path p(env);

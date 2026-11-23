@@ -110,7 +110,7 @@ TEST(VerifyObligationIds, StableKindAndStatusIds) {
     EXPECT_EQ(verify::obligationKindId(ObligationKind::Overflow), std::string_view("overflow"));
     EXPECT_EQ(verify::obligationKindId(ObligationKind::DivZero), std::string_view("divzero"));
     EXPECT_EQ(verify::obligationKindId(ObligationKind::Bounds), std::string_view("bounds"));
-    EXPECT_EQ(verify::obligationKindId(ObligationKind::Borrow), std::string_view("borrow"));
+    EXPECT_EQ(verify::obligationKindId(ObligationKind::Dependent), std::string_view("dependent"));
     EXPECT_EQ(verify::obligationKindId(ObligationKind::Contract), std::string_view("contract"));
     EXPECT_EQ(verify::obligationKindId(ObligationKind::Invariant), std::string_view("invariant"));
     EXPECT_EQ(verify::obligationKindId(ObligationKind::Stack), std::string_view("stack"));

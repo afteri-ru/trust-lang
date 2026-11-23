@@ -223,8 +223,8 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
 
         // Команды вывода справки (стиль rustc): `-Whelp` — диагностики,
         // `-Whelp-dsl` — макросы загруженного dsl.src, `-Whelp-predef-macros` —
-        // предопределённые макросы @__...__. Options (diag) — «лист» и не знает про DSL,
-        // поэтому здесь фиксируется только тема; печать выполняет приложение (trust.cpp)
+        // предопределённые макросы @_..._. Options (diag) — «лист» и не знает про DSL,
+        // поэтому здесь фиксируется только тема; печать выполняет приложение (trustc.cpp)
         // по helpTopic().
         if (name == "help" || name == "help-dsl" || name == "help-predef-macros" || name == "help-check-areas" || name == "help-reflect") {
             help_topic_ = (name == "help-dsl")             ? HelpTopic::DslMacros
@@ -403,9 +403,9 @@ void Options::printHelp(std::ostream& os) const {
 
     os << "\n  -Whelp                show this list\n";
     os << "  -Whelp-dsl            list DSL macros (from the loaded stdlib/dsl.src) with their doc comments\n";
-    os << "  -Whelp-predef-macros  list predefined macros (@__...__) with their descriptions\n";
-    os << "  -Whelp-check-areas    list syntactic areas checkable via @__CHECK_AREA__\n";
-    os << "  -Whelp-reflect        list compiler builtins (static reflection, name form __<имя>__) with their descriptions\n";
+    os << "  -Whelp-predef-macros  list predefined macros (@_..._) with their descriptions\n";
+    os << "  -Whelp-check-areas    list syntactic areas checkable via @_CHECK_AREA_\n";
+    os << "  -Whelp-reflect        list compiler builtins (static reflection, name form _<имя>_) with their descriptions\n";
 }
 
 std::vector<std::string> Options::allWNames() const {

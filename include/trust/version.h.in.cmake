@@ -17,4 +17,10 @@
 //   dev     -> TRUST_VERSION_FULL (with git hash).
 #define TRUST_VERSION "@TRUST_VERSION@"
 
+// Tensor backend plugin ABI major: interface version of runtime/backends/tensor_backend.hpp.
+// Owned ONCE here; encoded in the plugin SONAME (libtrust_tensor_torch_<variant>.so.<major>) and
+// validated by the loader at load time. Independent of TRUST_VERSION_MAJOR (R48 representation
+// contract): the plugin interface may evolve on its own cadence.
+#define TRUST_TENSOR_BACKEND_ABI_MAJOR @TRUST_TENSOR_BACKEND_ABI_MAJOR@
+
 #define TRUST_DATE_BUILD "@TRUST_DATE_BUILD@"

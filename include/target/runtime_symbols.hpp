@@ -1,6 +1,6 @@
 // Единый источник описания рантайм-символов.
 // Рантайм-символ - функция trust-runtime: имя в trust-коде (`runtimeSymbolSourceName`,
-// напр. `trust__print__`) и C++-символ (`runtimeSymbolName`, напр. `trust::trust__print__`).
+// напр. `_print_`) и C++-символ (`runtimeSymbolName`, напр. `trust::_print_`).
 // Использование в сгенерированном коде требует линковки trust-runtime и инклуда публичных
 // заголовков (см. TypeSystem и CppTranspiler::recordRuntimeSymbolHeaders). Заголовки берутся как директивы с
 // ведущим '@' (путь заголовка внутри пакета стандартной библиотеки stdlib.trust,
@@ -36,14 +36,17 @@ namespace trust {
 // функции доступа и компайлтайм-проверки генерируются из этого списка автоматически
 // (паттерн X-macro, как в syntax/term/term_types.h). Формат записи:
 //   _(Id, "источник-имя", "C++-символ", "@заголовок", ...)
-// Источник-имя — имя, которое встречается в trust-коде (например `trust__print__` после
-// раскрытия `@print`); C++-символ — имя в сгенерированном C++ (`trust::trust__print__`).
-#define TRUST_RUNTIME_SYMBOLS(_)                                                                                  \
-    _(kTrustAbort, "trust__abort__", "trust::trust__abort__", "@trust/assert.hpp")                                \
-    _(kFormatMessage, "trust::formatMessage", "trust::formatMessage", "@trust/assert.hpp")                        \
-    _(kTrustPrint, "trust__print__", "trust::trust__print__", "@trust/io.hpp")                                    \
-    _(kCheckedCast, "trust::checked_cast", "trust::checked_cast", "@trust/checked_cast.hpp", "@trust/assert.hpp") \
-    _(kAnyTo, "trust::any_to", "trust::any_to", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/checked_cast.hpp", "@trust/assert.hpp")
+// Источник-имя — имя, которое встречается в trust-коде (например `_print_` после
+// раскрытия `@print`); C++-символ — имя в сгенерированном C++ (`trust::_print_`).
+#define TRUST_RUNTIME_SYMBOLS(_)                                                                                                                      \
+    _(kTrustAbort, "_abort_", "trust::_abort_", "@trust/assert.hpp")                                                                    \
+    _(kFormatMessage, "trust::formatMessage", "trust::formatMessage", "@trust/assert.hpp")                                                            \
+    _(kTrustPrint, "_print_", "trust::_print_", "@trust/io.hpp")                                                                        \
+    _(kCheckedCast, "trust::checked_cast", "trust::checked_cast", "@trust/checked_cast.hpp", "@trust/assert.hpp")                                     \
+    _(kAnyTo, "trust::any_to", "trust::any_to", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/checked_cast.hpp", "@trust/assert.hpp") \
+    _(kSeqAt, "trust::seq_at", "trust::seq_at", "@trust/sequence_access.hpp")                                                                         \
+    _(kSeqSlice, "trust::seq_slice", "trust::seq_slice", "@trust/sequence_access.hpp")                                                               \
+    _(kAnyToBool, "trust::anyToBool", "trust::anyToBool", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/assert.hpp")
 
 /// Типизированные идентификаторы рантайм-символов (генерируются из списка).
 /// Использование enum вместо строкового литерала даёт компайлтайм-проверку имени.
@@ -147,7 +150,7 @@ TRUST_RUNTIME_SYMBOLS(RS_ASSERT)
 // Символ ищется как подстрока в тексте сгенерированного файла; runtimeHeaders -
 // директивы препроцессора с ведущим '@' (путь заголовка внутри stdlib.trust).
 struct RuntimeSymbol {
-    std::string symbol;                      ///< подстрока C++-кода, напр. "trust__abort__"
+    std::string symbol;                      ///< подстрока C++-кода, напр. "_abort_"
     std::vector<std::string> runtimeHeaders; ///< директивы препроцессора с ведущим '@'
 };
 

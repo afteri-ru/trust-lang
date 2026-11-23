@@ -17,7 +17,7 @@ namespace trust {
 class Pipeline;
 
 /// Компиляция/сборка главного файла (--run, -c/-a/--shared-lib, --emit-build-dir).
-/// CLI-диспетчеризация и выбор режима — вне (см. `driver/commands`, `src/trust.cpp`).
+/// CLI-диспетчеризация и выбор режима — вне (см. `driver/commands`, `src/trustc.cpp`).
 int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inputFile);
 
 /// Транспилирует trust_code и собирает tar.gz-архив build-каталога по пути

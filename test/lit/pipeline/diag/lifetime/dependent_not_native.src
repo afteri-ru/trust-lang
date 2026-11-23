@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# @[lifetime] применим только к НАТИВНЫМ невладеющим view (ptr/ref/rref/ptrptr).
+# `dependent` — безопасный заём; его регион/инвалидацию ведёт DependentFlowPass, а не lifetime-контракт.
+\std();
+@main():Int32 := {
+    v : Int32 := 0;
+    x : @[reftype("dependent")@] @[lifetime("program")@] Int32 := v;
+    return 0;
+};
+# CHECK: error: attribute 'lifetime' is only valid for native non-owning views (ptr/ref/rref/ptrptr), got 'dependent'

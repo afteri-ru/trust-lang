@@ -227,6 +227,19 @@ TEST_F(AttrParserTest, AddAttrAutoDoesNotSetManualBit) {
     EXPECT_FALSE(detail::is_manual(node->attrs()[0])) << "addAttr(id, false) must not set the manual bit";
 }
 
+TEST_F(AttrParserTest, PublicAttrIsManualMatchesStoredBit) {
+    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
+    ASSERT_TRUE(readonly_id.has_value());
+
+    auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
+    node->addAttr(readonly_id.value());
+    node->addAttr(readonly_id.value(), /*manual=*/false);
+
+    ASSERT_EQ(node->attrs().size(), 2u);
+    EXPECT_TRUE(attrIsManual(node->attrs()[0])) << "source-level attribute keeps the manual bit";
+    EXPECT_FALSE(attrIsManual(node->attrs()[1])) << "analysis-derived attribute must report automatic origin";
+}
+
 TEST_F(AttrParserTest, HasAttrMatchesByIndexIgnoringBits) {
     auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
     ASSERT_TRUE(readonly_id.has_value());
@@ -243,6 +256,22 @@ TEST_F(AttrParserTest, HasAttrMatchesByIndexIgnoringBits) {
     // Query by name resolves through the pool.
     EXPECT_TRUE(node->has_attr(m_ctx.attrs(), attr::ReadOnly));
     EXPECT_FALSE(node->has_attr(m_ctx.attrs(), "nonexistent_attr"));
+}
+
+TEST_F(AttrParserTest, RemoveAutoAttrDropsOnlyAutomaticVariant) {
+    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
+    ASSERT_TRUE(readonly_id.has_value());
+
+    auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
+    node->addAttr(readonly_id.value());
+    node->addAttr(readonly_id.value(), /*manual=*/false);
+    ASSERT_EQ(node->attrs().size(), 2u);
+
+    // removeAutoAttr снимает только автоматический вариант: ручной атрибут — код пользователя.
+    node->removeAutoAttr(readonly_id.value());
+    EXPECT_TRUE(node->has_attr(readonly_id.value())) << "manual attribute must survive automatic cleanup";
+    ASSERT_EQ(node->attrs().size(), 1u);
+    EXPECT_TRUE(attrIsManual(node->attrs()[0]));
 }
 
 TEST_F(AttrParserTest, AttrIdHelpers) {
@@ -332,6 +361,15 @@ TEST_F(AttrParserTest, BuiltinHandlingFlags) {
     EXPECT_FALSE(detail::is_codegen_supported(*fmt));
     EXPECT_TRUE(detail::is_handled(*fmt));
 
+    // func_const/func_pure: анализатор выводит/проверяет эффекты тела, кодоген эмитит квалификаторы.
+    for (std::string_view name : {std::string_view(attr::FuncConst), std::string_view(attr::FuncPure)}) {
+        auto id = m_ctx.attrs().lookup(name);
+        ASSERT_TRUE(id.has_value()) << name;
+        EXPECT_TRUE(detail::is_analyzer_supported(*id)) << name;
+        EXPECT_TRUE(detail::is_codegen_supported(*id)) << name;
+        EXPECT_TRUE(detail::is_handled(*id)) << name;
+    }
+
     // pure пока не обрабатывается ни одной стадией -> необработан.
     auto pure = m_ctx.attrs().lookup(attr::Pure);
     ASSERT_TRUE(pure.has_value());
@@ -390,6 +428,35 @@ TEST_F(AttrParserTest, CoroutineRegistered) {
     auto parsed = parseAttr(m_ctx, m_range, attr::Coroutine);
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(*parsed, *cor);
+}
+
+TEST_F(AttrParserTest, StandardAndGnuAttributesRegistered) {
+    // ISO-атрибуты и GNU-набор обрабатываются анализатором И кодогеном (иначе -Wunhandled-attr).
+    for (std::string_view name :
+         {std::string_view(attr::NoDiscard), std::string_view(attr::Deprecated), std::string_view(attr::MaybeUnused), std::string_view(attr::NoUniqueAddress),
+          std::string_view(attr::Likely), std::string_view(attr::Unlikely), std::string_view(attr::AlwaysInline), std::string_view(attr::NoInline),
+          std::string_view(attr::Flatten), std::string_view(attr::Used), std::string_view(attr::Unused), std::string_view(attr::Packed)}) {
+        const auto id = m_ctx.attrs().lookup(name);
+        ASSERT_TRUE(id.has_value()) << name;
+        EXPECT_TRUE(detail::is_analyzer_supported(*id)) << name;
+        EXPECT_TRUE(detail::is_codegen_supported(*id)) << name;
+        EXPECT_TRUE(detail::is_handled(*id)) << name;
+        EXPECT_TRUE(parseAttr(m_ctx, m_range, name).has_value()) << name;
+    }
+    // Атрибуты с обязательным строковым/числовым аргументом принимают ОДИН аргумент.
+    for (std::string_view name : {std::string_view(attr::Visibility), std::string_view(attr::Aligned), std::string_view(attr::Section)}) {
+        const auto id = m_ctx.attrs().lookup(name);
+        ASSERT_TRUE(id.has_value()) << name;
+        EXPECT_TRUE(detail::is_codegen_supported(*id)) << name;
+        EXPECT_TRUE(parseAttr(m_ctx, m_range, name, std::vector<std::string_view>{"x"}).has_value()) << name;
+        EXPECT_FALSE(parseAttr(m_ctx, m_range, name, std::vector<std::string_view>{"a", "b"}).has_value()) << name;
+    }
+    // hot/cold теперь эмитятся как [[gnu::hot]]/[[gnu::cold]] — codegen-флаг обязателен.
+    for (std::string_view name : {std::string_view(attr::Hot), std::string_view(attr::Cold)}) {
+        const auto id = m_ctx.attrs().lookup(name);
+        ASSERT_TRUE(id.has_value()) << name;
+        EXPECT_TRUE(detail::is_codegen_supported(*id)) << name;
+    }
 }
 
 } // namespace trust

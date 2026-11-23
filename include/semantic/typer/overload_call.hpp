@@ -129,11 +129,51 @@ struct CallFailureText {
     bool ambiguousCount = false;
 };
 
-/// ПОЗИЦИОННОЕ разрешение набора сигнатур с диагностикой формы (без binding/template-aware).
-/// Возвращает ЭФФЕКТИВНУЮ сигнатуру вызова (для не-generic совпадает с объявленной);
-/// nullopt - выбора нет (диагностика уже выдана).
-[[nodiscard]] inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes,
-                                                                     MapperRange range, const CallFailureText& text) {
+/// Диагностика НЕУСПЕХА позиционного разрешения по форме вызова: форменные тексты (ambiguous/noMatch)
+/// из `text`; диагностики ВЫВОДА типовых параметров — общие (как у свободных generic-функций).
+/// `templateAware` — включена унификация типовых параметров (generic `[]`/`()`); `what` — описание
+/// вызываемого для диагностик вывода. ЕДИНЫЙ репортёр для `resolveCallablePositional` и операторного
+/// `resolveUserOperator`.
+inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, const CallFailureText& text,
+                                    bool templateAware, std::string_view what) {
+    TypeSystem& reg = actx.registry();
+    if (!r.ambiguous.empty()) {
+        if (text.ambiguousCount) {
+            actx.ctx().diag().report(Severity::Error, range, "{}: {} matching candidates", text.ambiguous, r.ambiguous.size());
+        } else {
+            actx.ctx().diag().report(Severity::Error, range, "{}", text.ambiguous);
+        }
+        return;
+    }
+    if (templateAware && r.failure == OverloadResolution::Failure::Conflict) {
+        actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for {}: conflicting deductions", what);
+    } else if (templateAware && r.failure == OverloadResolution::Failure::Unbound) {
+        const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
+        if (!param.empty()) {
+            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for {} from the call arguments", param, what);
+        } else {
+            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for {} from the call arguments", what);
+        }
+    } else if (templateAware && r.failure == OverloadResolution::Failure::BoundViolation) {
+        if (!r.failureDetail.empty()) {
+            actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of {}: {}", what, r.failureDetail);
+        } else {
+            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy a template parameter bound in the call to {}", what);
+        }
+    } else if (templateAware && r.failure == OverloadResolution::Failure::ReturnPack) {
+        actx.ctx().diag().report(Severity::Error, range,
+                                 "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position", what);
+    } else {
+        actx.ctx().diag().report(Severity::Error, range, "{}", text.noMatch);
+    }
+}
+
+/// ПОЗИЦИОННОЕ разрешение набора сигнатур (без binding) с ЭФФЕКТИВНОЙ сигнатурой результата
+/// (для не-generic совпадает с объявленной); nullopt — выбора нет (диагностика выдана).
+/// `templateAware` — унификация типовых параметров; `what` — описание для диагностик вывода.
+inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes,
+                                                       MapperRange range, const CallFailureText& text, bool templateAware = false,
+                                                       std::string what = {}) {
     TypeSystem& reg = actx.registry();
     if (std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
         actx.ctx().diag().report(Severity::Error, range, "{}", text.uninstantiable);
@@ -142,17 +182,11 @@ struct CallFailureText {
     std::vector<OverloadCandidate> candidates;
     candidates.reserve(sigs.size());
     for (const TypeId sig : sigs) {
-        candidates.push_back(OverloadCandidate{sig, std::vector<TypeId>(argTypes.begin(), argTypes.end()), 0, false, false});
+        candidates.push_back(OverloadCandidate{sig, std::vector<TypeId>(argTypes.begin(), argTypes.end()), 0, templateAware, false});
     }
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
     if (r.chosen == INVALID_TYPE_ID) {
-        if (r.ambiguous.empty()) {
-            actx.ctx().diag().report(Severity::Error, range, "{}", text.noMatch);
-        } else if (text.ambiguousCount) {
-            actx.ctx().diag().report(Severity::Error, range, "{}: {} matching candidates", text.ambiguous, r.ambiguous.size());
-        } else {
-            actx.ctx().diag().report(Severity::Error, range, "{}", text.ambiguous);
-        }
+        reportPositionalFailure(actx, range, r, text, templateAware, what);
         return std::nullopt;
     }
     const TypeId effective = (r.effectiveSig != INVALID_TYPE_ID) ? r.effectiveSig : r.chosen;

@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.bin %s 2>&1 | %FileCheck %s; true
+
+# Тензорную цель можно инициализировать только тензором, строкой или словарём; иное - ошибка
+# (нет тихого проскока проверки конверсии).
+
+\std();
+
+x :Int32 := 5;
+m :Float32[2,2] := x;
+
+# CHECK: cannot initialize a tensor

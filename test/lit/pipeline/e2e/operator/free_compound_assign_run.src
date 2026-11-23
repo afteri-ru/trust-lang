@@ -1,0 +1,21 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: v=10
+
+# Свободная форма составного присваивания (модель C++: первый параметр — неконстантная
+# lvalue-ссылка `T&`, как free `operator+=`): `x += y` мутирует получателя через свободный
+# C++ `operator+=(Acc&, Acc)`. Единый explicit-дисплейч (как у member-формы).
+\std();
+:Acc ::= :Class{
+    v: Int32 := _;
+    addSelf(d: Int32): Void := { v = v + d; };
+};
+_iadd_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.addSelf(b.v); };
+@main() := {
+    x : Acc := :Acc(3);
+    x += :Acc(7);
+    @print("v={}\n", x.v);
+    @return 0;
+}

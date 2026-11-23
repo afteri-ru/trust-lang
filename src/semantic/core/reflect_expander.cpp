@@ -1,4 +1,5 @@
 #include "semantic/core/reflect_expander.hpp"
+#include "location/module_name.hpp"
 
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_pool.hpp"
@@ -8,7 +9,9 @@
 #include "semantic/core/pass.hpp"
 #include "semantic/diag.hpp"
 #include "symbols/symbol_table.hpp"
+#include "target/runtime_symbols.hpp"
 #include "types/call.hpp"
+#include "types/names.hpp"
 #include "types/reflect.hpp"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
@@ -38,7 +41,7 @@ using Kind = ParserToken::Kind;
 /// `Array<Any>` (иначе `__attribute__` без аргументов терял бы тип элемента).
 [[nodiscard]] AstNodePtr makeStringArray(std::vector<std::string> values) {
     auto array = std::make_shared<DictLiteralNode>(Kind::ArrayInit);
-    array->m_type = std::make_shared<IdentType>(std::string("StrChar"));
+    array->m_type = std::make_shared<IdentType>(type::StrChar);
     array->m_body.reserve(values.size());
     for (std::string& value : values) {
         array->m_body.push_back(std::make_shared<ArgNode>(std::string{}, nullptr, makeStringLiteral(std::move(value)), nullptr));
@@ -100,24 +103,38 @@ using Kind = ParserToken::Kind;
 /// Логический литерал `1:Bool`/`0:Bool` — каноническая запись Bool в языке (см. annotatedLiteralType).
 [[nodiscard]] AstNodePtr makeBoolLiteral(bool value) {
     auto literal = std::make_shared<Literal>(Kind::IntLiteral, value ? "1" : "0");
-    literal->typeAnnotation = std::make_shared<IdentType>(std::string("Bool"));
+    literal->typeAnnotation = std::make_shared<IdentType>(type::Bool);
     return literal;
 }
 
-/// Узел-владелец АТРИБУТОВ объявления. Для record/class-типа конвертер переносит атрибуты
-/// с имени `::=` на дочерний RecordDecl/ClassDecl (обёртка TypeDecl их не несёт) — читаем
-/// владельца, а не обёртку (одна проекция, без второго хранилища).
+/// Record-узел объявления типа: StructDecl/ClassDecl — сам узел; TypeDecl (`::=`) — его правая часть.
+/// ЕДИНЫЙ навигатор «тип → record-узел»: им пользуются и атрибуты объявления, и поля record.
+[[nodiscard]] const AstNodeBase* recordNodeOf(const AstNodeBase& node) noexcept {
+    if (node.kind() == Kind::TypeDecl) {
+        const auto& typeDecl = static_cast<const Binary&>(node);
+        if (typeDecl.m_right && (typeDecl.m_right->kind() == Kind::StructDecl || typeDecl.m_right->kind() == Kind::ClassDecl)) {
+            return typeDecl.m_right.get();
+        }
+        return nullptr;
+    }
+    if (node.kind() == Kind::StructDecl || node.kind() == Kind::ClassDecl) {
+        return &node;
+    }
+    return nullptr;
+}
+
+/// Узел-владелец АТРИБУТОВ объявления. Для record/class-типа атрибуты владеет дочерний
+/// RecordDecl/ClassDecl (обёртка TypeDecl их не несёт) — читаем владельца, а не обёртку
+/// (одна проекция, без второго хранилища).
 [[nodiscard]] const AstNodeAttr* attributeOwnerOf(const AstNodeBase& node) {
     const AstNodeAttr* own = node.as_attr();
     if (own == nullptr) {
         return nullptr;
     }
-    if (node.kind() == Kind::TypeDecl) {
-        const auto& typeDecl = static_cast<const Binary&>(node);
-        if (typeDecl.m_right && (typeDecl.m_right->kind() == Kind::StructDecl || typeDecl.m_right->kind() == Kind::ClassDecl)) {
-            if (const AstNodeAttr* inner = typeDecl.m_right->as_attr(); inner != nullptr && !inner->attrs().empty()) {
-                return inner;
-            }
+    const AstNodeBase* record = recordNodeOf(node);
+    if (record != nullptr && record != &node) {
+        if (const AstNodeAttr* inner = record->as_attr(); inner != nullptr && !inner->attrs().empty()) {
+            return inner;
         }
     }
     return own;
@@ -132,6 +149,29 @@ using Kind = ParserToken::Kind;
     }
     std::sort(keys.begin(), keys.end());
     return keys;
+}
+
+/// Record-объявление типа по символу объявления. nullptr — тип не record-объявление.
+[[nodiscard]] const RecordDecl* recordDeclOfSymbol(const Symbol* sym) {
+    if (sym == nullptr || sym->decl == nullptr) {
+        return nullptr;
+    }
+    return static_cast<const RecordDecl*>(recordNodeOf(*sym->decl));
+}
+
+/// Владелец атрибутов поля record по имени: узел `VarDecl`-члена тела (единственный владелец
+/// атрибутов поля — AST-объявление члена, реестр формы их не хранит). nullptr — поля нет.
+[[nodiscard]] const AstNodeAttr* fieldAttrsOf(const RecordDecl& rec, std::string_view fieldName) {
+    const std::vector<AstNodePtr>* body = rec.body();
+    if (body == nullptr) {
+        return nullptr;
+    }
+    for (const AstNodePtr& member : *body) {
+        if (member && member->is<VarDecl>() && requiredText(*member) == fieldName) {
+            return member->as_attr();
+        }
+    }
+    return nullptr;
 }
 
 [[nodiscard]] bool requireRecord(AnalysisContext& actx, AstNodePtr& node, reflect::ReflectId builtin, TypeId type, const TypeReadModel& read) {
@@ -189,7 +229,7 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         return ReflectExpandResult::kNotReflect;
     }
     const std::string_view name = requiredText(*call.m_callee);
-    // Обычный call-путь распознаёт рефлекторы ТОЛЬКО в reserved-пространстве `__...__`.
+    // Обычный call-путь распознаёт рефлекторы ТОЛЬКО в reserved-пространстве `_..._`.
     // Поверхностное имя (`fields`) приходит сюда уже канонизированным конвертером SYSTEM_NAME;
     // голый пользовательский `fields(...)` рефлектором не считается и затеняется штатно.
     std::optional<reflect::ReflectId> builtin;
@@ -197,16 +237,17 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         builtin = reflect::reflectIdOf(name);
     }
     if (!builtin.has_value()) {
-        // Закрытое пространство `__...__`: системное имя, не являющееся ни оператором, ни
-        // рефлектором, — ошибка (не «undefined name», чтобы подсказать ближайшее имя реестра).
-        if (op::isSystemName(name) && name != "__main__" && !op::isOperatorFunctionName(name)) {
+        // Закрытое пространство `_..._`: системное имя, не являющееся ни оператором, ни
+        // рефлектором, ни рантайм-символом, — ошибка (не «undefined name», чтобы подсказать
+        // ближайшее имя реестра). Рантайм-символы (`_print_`/`_abort_`) — обычные вызовы.
+        if (op::isSystemName(name) && name != moduleEntrySuffix() && !op::isOperatorFunctionName(name) && !findRuntimeSymbolBySourceName(name).has_value()) {
             const std::string_view hint = reflect::closestReflectName(name);
             if (!hint.empty()) {
                 actx.ctx().diag().report(Severity::Error, call.range(), semantic::DiagId::ReflectUnknown,
-                                         "unknown compiler builtin '{}'; the __...__ name space is reserved (did you mean '{}'?)", name, hint);
+                                         "unknown compiler builtin '{}'; the _..._ name space is reserved (did you mean '{}'?)", name, hint);
             } else {
                 actx.ctx().diag().report(Severity::Error, call.range(), semantic::DiagId::ReflectUnknown,
-                                         "unknown compiler builtin '{}'; the __...__ name space is reserved for compiler builtins", name);
+                                         "unknown compiler builtin '{}'; the _..._ name space is reserved for compiler builtins", name);
             }
             return failSilent(node);
         }
@@ -224,6 +265,65 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
     }
 
     const AttrPool& pool = actx.ctx().attrs();
+
+    // Поле-адресованные рефлекторы атрибутов: `(:T, "поле"[, "атрибут"])`. Атрибуты поля — у
+    // AST-объявления члена (`VarDecl` тела record); реестр формы их не хранит (единственный владелец).
+    if (argKind == reflect::ReflectArgKind::kTypeAndField || argKind == reflect::ReflectArgKind::kTypeFieldAttr) {
+        AstNodePtr& typeArg = (*args)[0];
+        if (!isTypeArgument(typeArg)) {
+            return fail(actx, node, semantic::DiagId::ReflectArg,
+                        builtinDiagPrefix(*builtin) + "requires a type argument with the ':' sigil (e.g. " + std::string(reflect::reflectName(*builtin)) +
+                            "(:Type, \"field\"))");
+        }
+        AstNodePtr& fieldArg = (*args)[1];
+        if (!fieldArg || fieldArg->kind() != Kind::StrChar) {
+            return fail(actx, node, semantic::DiagId::ReflectArg,
+                        builtinDiagPrefix(*builtin) + "requires a string literal field name as its second argument");
+        }
+        const std::string typeText(requiredText(*typeArg));
+        const std::string fieldName(requiredText(*fieldArg));
+        const RecordDecl* rec = recordDeclOfSymbol(core.resolveSimple(typeArg.get(), typeText));
+        if (rec == nullptr || !rec->hasBody()) {
+            return fail(actx, node, semantic::DiagId::ReflectUnsupported,
+                        quotedBuiltinName(*builtin) + " applies only to a record (struct/class) type declaration with a body, got '" + typeText + "'");
+        }
+        const AstNodeAttr* fieldAttrs = fieldAttrsOf(*rec, fieldName);
+        if (fieldAttrs == nullptr) {
+            return fail(actx, node, semantic::DiagId::ReflectArg,
+                        builtinDiagPrefix(*builtin) + "no field '" + fieldName + "' in record '" + typeText + "'");
+        }
+        if (argKind == reflect::ReflectArgKind::kTypeAndField) {
+            std::vector<std::string> names;
+            names.reserve(fieldAttrs->attrs().size());
+            for (const AttrId id : fieldAttrs->attrs()) {
+                names.emplace_back(pool.get_name(id));
+            }
+            node = makeStringArray(std::move(names));
+            return ReflectExpandResult::kReplaced;
+        }
+        AstNodePtr& attrArg = (*args)[2];
+        if (!attrArg || attrArg->kind() != Kind::StrChar) {
+            return fail(actx, node, semantic::DiagId::ReflectArg,
+                        builtinDiagPrefix(*builtin) + "requires a string literal attribute name as its third argument");
+        }
+        const std::string attrName(requiredText(*attrArg));
+        const std::optional<AttrId> id = pool.lookup(attrName);
+        if (*builtin == reflect::ReflectId::HasFieldAttribute) {
+            node = makeBoolLiteral(id.has_value() && fieldAttrs->has_attr(*id));
+            return ReflectExpandResult::kReplaced;
+        }
+        // ReflectId::FieldAttribute
+        if (!id.has_value() || !fieldAttrs->has_attr(*id)) {
+            return fail(actx, node, semantic::DiagId::ReflectArg,
+                        "field '" + fieldName + "' has no attribute '" + attrName + "' (reflection does not substitute a default)");
+        }
+        std::vector<std::string> values;
+        if (const std::vector<std::string>* attrArgs = fieldAttrs->attr_args(*id)) {
+            values = *attrArgs;
+        }
+        node = makeStringArray(std::move(values));
+        return ReflectExpandResult::kReplaced;
+    }
 
     // Аргументы классифицируются ДО типизации: `kDecl*` — объявление, иначе `:T` (тип) либо значение.
     TypeId operandType = INVALID_TYPE_ID;
@@ -404,17 +504,22 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         return ReflectExpandResult::kReplaced;
     }
     case reflect::ReflectId::EnumeratorNames: {
-        const EnumTypeData* enumData = store.getTypeDataAs<EnumTypeData>(store.desugaredTypeId(operandType));
-        if (enumData == nullptr) {
+        const TypeId canonical = store.desugaredTypeId(operandType);
+        if (store.getTypeDataAs<EnumTypeData>(canonical) == nullptr) {
             return fail(actx, node, semantic::DiagId::ReflectUnsupported,
                         quotedBuiltinName(*builtin) + " applies only to an enum type, got '" + read.printer().typeNameOf(operandType) + "'");
         }
-        std::vector<std::string> names;
-        names.reserve(enumData->members.size());
-        for (const EnumMemberData& member : enumData->members) {
-            names.push_back(member.name);
+        // Единая проекция состава членов сумы (`TypeStore::sumMemberNamesOf`, R1).
+        node = makeStringArray(store.sumMemberNamesOf(canonical));
+        return ReflectExpandResult::kReplaced;
+    }
+    case reflect::ReflectId::AlternativeNames: {
+        const TypeId canonical = store.desugaredTypeId(operandType);
+        if (store.getTypeDataAs<VariantTypeData>(canonical) == nullptr) {
+            return fail(actx, node, semantic::DiagId::ReflectUnsupported,
+                        quotedBuiltinName(*builtin) + " applies only to a variant type, got '" + read.printer().typeNameOf(operandType) + "'");
         }
-        node = makeStringArray(std::move(names));
+        node = makeStringArray(store.sumMemberNamesOf(canonical, /*alternativesOnly=*/true));
         return ReflectExpandResult::kReplaced;
     }
     case reflect::ReflectId::TemplateParams: {
@@ -459,6 +564,12 @@ ReflectExpandResult expandReflectCall(AnalysisContext& actx, NameResolutionPass&
         // `kOperatorSymbol` разрешается в фазе аргументов (dunder по реестру операторов):
         // до общего switch управление не доходит.
         FAULT("reflect builtin 'funcname' must be expanded in the argument phase");
+    case reflect::ReflectId::FieldAttributes:
+    case reflect::ReflectId::FieldAttribute:
+    case reflect::ReflectId::HasFieldAttribute:
+        // `kTypeAndField`/`kTypeFieldAttr` разрешаются в фазе аргументов (доступ к AST-полю):
+        // до общего switch управление не доходит.
+        FAULT("field-attribute reflectors must be expanded in the argument phase");
     case reflect::ReflectId::Count:
         FAULT("ReflectId::Count is a sentinel value, not a compiler builtin");
     }

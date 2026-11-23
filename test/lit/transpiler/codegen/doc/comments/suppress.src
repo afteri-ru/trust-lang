@@ -13,6 +13,6 @@ x := 42;
 foo():Void := {
     foo |+ 7 +|;
 };
-# CHECK: void foo() {
+# CHECK: void foo(){{( noexcept)?}} {
 # CHECK:     return 7;
 # CHECK: }

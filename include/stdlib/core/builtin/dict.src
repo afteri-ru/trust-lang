@@ -8,5 +8,5 @@
 
 @[include("@stdlib/builtin/dict.hpp")@]
 Dict = %trust::Dict {
-    size^(): Int64 := %size ...;
+    size^(): UInt64 := %size ...;
 };

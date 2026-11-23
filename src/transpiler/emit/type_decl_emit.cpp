@@ -4,6 +4,7 @@
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/enum_variant_decl.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/ident_name.hpp"
@@ -49,9 +50,86 @@ std::string joinCpp(const std::vector<std::string>& parts, std::string_view sep)
 /// Имя — тем же кодеком `cppDeclName`, что и объявление (`emitStaticConstMember`). `payload` —
 /// значение (Enum — `value, ordinal`; Variant — значение либо ordinal). Локально (`type_decl_emit`
 /// в allowlist C++-домена: сборка `Owner::name` — C++-имя, не trust-имя).
-void appendStaticConstDefinition(std::string& out, std::string_view memberCpp, std::string_view ownerCpp, std::string_view trustName,
-                                 std::string_view payload) {
-    out += "const " + std::string(memberCpp) + " " + std::string(ownerCpp) + "::" + utils::cppDeclName(trustName) + "{" + std::string(payload) + "};\n";
+void appendStaticConstDefinition(std::string& out, std::string_view definitionAttr, std::string_view memberCpp, std::string_view ownerCpp,
+                                 std::string_view trustName, std::string_view payload) {
+    out += std::string(definitionAttr) + "const " + std::string(memberCpp) + " " + std::string(ownerCpp) + "::" + utils::cppDeclName(trustName) + "{" +
+           std::string(payload) + "};\n";
+}
+
+/// Имя helper-функции печати enum — ЕДИНАЯ точка (prologue и определение не строят его порознь).
+std::string enumNameHelperName(std::string_view plainCpp) {
+    return "trustEnumNameOf_" + std::string(plainCpp);
+}
+
+/// Общий prologue печати значения (enum/Variant): forward-объявление типа, объявление helper-функции
+/// имени (в namespace типа) и `std::formatter`-специализация в ГЛОБАЛЬНОЙ области. Тело `format`
+/// обращается только к helper (тип в этой точке ещё неполный), поэтому специализацию можно объявить
+/// до определения типа. Определение helper эмитится ПОСЛЕ типа.
+std::string printPrologue(std::string_view qualifiedCpp, std::string_view plainCpp, std::string_view helperName) {
+    const std::string q(qualifiedCpp);
+    const std::string p(plainCpp);
+    const std::string helper(helperName);
+    const std::size_t sep = q.rfind("::");
+    const std::string ns = sep == std::string::npos ? std::string() : q.substr(0, sep);
+    const std::string helperQualified = ns.empty() ? ("::" + helper) : (ns + "::" + helper);
+    std::string t;
+    if (!ns.empty()) {
+        t += "namespace " + ns + " {\n";
+    }
+    t += "struct " + p + ";\n";
+    t += "std::string_view " + helper + "(const " + p + "& v);\n";
+    if (!ns.empty()) {
+        t += "} // namespace " + ns + "\n";
+    }
+    t += "namespace std {\n";
+    t += "template <typename CharT>\n";
+    t += "struct formatter<" + q + ", CharT> {\n";
+    t += "    template <class PC>\n";
+    t += "    constexpr auto parse(PC& ctx) {\n";
+    t += "        return ctx.begin();\n";
+    t += "    }\n";
+    t += "    template <class FC>\n";
+    t += "    auto format(const " + q + "& v, FC& ctx) const {\n";
+    t += "        return std::format_to(ctx.out(), \"{}\", " + helperQualified + "(v));\n";
+    t += "    }\n";
+    t += "};\n";
+    t += "} // namespace std\n";
+    return t;
+}
+
+/// Prologue печати enum (helper-имя — `enumNameHelperName`).
+std::string enumPrintPrologue(std::string_view qualifiedCpp, std::string_view plainCpp) {
+    return printPrologue(qualifiedCpp, plainCpp, enumNameHelperName(plainCpp));
+}
+
+/// Определение helper-функции имени enum (в namespace типа, ПОСЛЕ определения типа): имя члена —
+/// по ИНДЕКСУ члена `v.ordinal` в таблице `kMembers` (граница `N` известна из типа, поиск и ветка
+/// «нет совпадения» не нужны; §4 — статическая граница вместо рантайм-проверки). Индекс корректен и
+/// при равных значениях членов (имя — по идентичности члена, а не по первому совпадению значения).
+std::string enumPrintHelperDefinition(std::string_view plainCpp) {
+    const std::string p(plainCpp);
+    const std::string helper = enumNameHelperName(p);
+    std::string t;
+    t += "std::string_view " + helper + "(const " + p + "& v) {\n";
+    t += "    return " + p + "::kMembers[v.ordinal].name;\n";
+    t += "}\n";
+    return t;
+}
+
+/// Имя helper-функции печати значения-варианта — ЕДИНАЯ точка (prologue и определение не строят его порознь).
+std::string variantNameHelperName(std::string_view plainCpp) {
+    return "trustVariantNameOf_" + std::string(plainCpp);
+}
+
+/// Определение helper-функции активной альтернативы variant-значения (эмитится ПОСЛЕ типа): имя члена
+/// берётся по ИНДЕКСУ активной альтернативы `v.value.index()` из таблицы `kMemberNames[N]`.
+std::string variantPrintHelperDefinition(std::string_view plainCpp) {
+    const std::string p(plainCpp);
+    std::string t;
+    t += "std::string_view " + variantNameHelperName(p) + "(const " + p + "& v) {\n";
+    t += "    return " + p + "::kMemberNames[v.value.index()];\n";
+    t += "}\n";
+    return t;
 }
 
 /// Член — конструктор (имя = имя КЛАССА) или деструктор (`~Имя`)? Кодоген эмитит их как C++ ctor/dtor
@@ -76,13 +154,20 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
 
     // Имя типа-алиаса: манглинг trust-имени в C++-идентификатор (MyInt → c_MyInt).
     std::string type_name = utils::cppDeclName(requiredText(*left));
+    // Атрибуты объявления типа (ISO/GNU). Для record они уже скопированы на RecordDecl;
+    // для enum/variant/номинального алиаса носитель — имя слева (+ Binary).
+    const AstNodeAttr* leftAttr = left->as_attr();
+    EXPECT(leftAttr != nullptr && "type declaration name must carry attributes");
+    const std::string typeAttrs = cppTypeAttrPrefix(m_ectx.m_services.attrs(), *leftAttr, binary_node.as_attr());
 
     auto* right = binary_node.m_right.get();
-    // Enum/Variant-объявление: `Color ::= :Enum(...)` / `(...):Enum`, `Value ::= :Variant(...)` /
-    // `(...):Variant` - правая часть DictLiteral с аннотацией типа «Enum»/«Variant».
+    // Enum/Variant-объявление: `(...):Enum`/`(...):Variant` (постфикс) - правая часть DictLiteral
+    // с аннотацией типа «Enum»/«Variant». Форму различает единый предикат `enumVariantDeclKindOf`
+    // (R2); префикс `:Enum(...)`/`:Variant(...)` — type-call, не объявление.
     if (right && right->kind() == ParserToken::Kind::DictLiteral) {
         const auto& dl = static_cast<const DictLiteralNode&>(*right);
-        if (dl.m_type && requiredText(*dl.m_type) == type_category::Enum) {
+        switch (enumVariantDeclKindOf(dl)) {
+        case EnumVariantDeclKind::Enum: {
             // Тип объявления материализован семантикой на имени (`IdentName::resolvedTypeId`) —
             // кодоген не резолвит имя типа в реестре.
             const TypeId typeId = left->as<IdentName>()->resolvedTypeId;
@@ -97,10 +182,10 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
             if (!binary_node.range().begin.isInvalid()) {
                 scope = std::make_unique<MapperScope>(m_ectx.m_services.source(), binary_node.range(), output_idx);
             }
-            emitEnumStruct(requiredText(*left), dl, typeId, output_idx, left->range());
+            emitEnumStruct(requiredText(*left), dl, typeId, output_idx, left->range(), typeAttrs);
             return;
         }
-        if (dl.m_type && requiredText(*dl.m_type) == type_category::Variant) {
+        case EnumVariantDeclKind::Variant: {
             const TypeId typeId = left->as<IdentName>()->resolvedTypeId;
             if (typeId == INVALID_TYPE_ID) {
                 m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen, "variant type '{}' is not resolved by semantic analysis",
@@ -111,8 +196,11 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
             if (!binary_node.range().begin.isInvalid()) {
                 scope = std::make_unique<MapperScope>(m_ectx.m_services.source(), binary_node.range(), output_idx);
             }
-            emitVariantStruct(requiredText(*left), dl, typeId, output_idx, left->range());
+            emitVariantStruct(requiredText(*left), dl, typeId, output_idx, left->range(), typeAttrs);
             return;
+        }
+        case EnumVariantDeclKind::None:
+            break;
         }
     }
     // Объявление пользовательского Record-типа (Struct/Class): RHS - RecordDecl. Struct vs Class
@@ -173,7 +261,7 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
     if (right->kind() == ParserToken::Kind::TypeName) {
         // Полный тип-узел (в т.ч. нативный шаблон `:vector<Int32>` и размерности `[...]`):
         // emitTypeNameForNode рендерит материализованный `resolvedTypeId` (инстанциация/размерности).
-        const std::optional<std::string> resolved = m_driver.m_type.emitTypeNameForNode(right);
+        const std::optional<std::string> resolved = m_driver.m_names.emitTypeNameForNode(right);
         if (!resolved) {
             return; // имени нет: диагностику уже выдал TypeNameResolver (без дубля)
         }
@@ -182,7 +270,7 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
         // База-алиас обозначает тип: факт материализован семантикой на имени.
         const TypeId baseId = right->as<IdentName>()->resolvedTypeId;
         if (baseId != INVALID_TYPE_ID) {
-            if (auto n = m_driver.m_type.emitTypeName(baseId)) {
+            if (auto n = m_driver.m_names.emitTypeName(baseId)) {
                 base_cpp = std::move(*n);
             }
         }
@@ -205,7 +293,7 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
             canonical = next;
         }
         if (canonical != INVALID_TYPE_ID && canonical != directBase) {
-            if (auto n = m_driver.m_type.emitTypeName(canonical)) {
+            if (auto n = m_driver.m_names.emitTypeName(canonical)) {
                 base_cpp = std::move(*n);
             }
         }
@@ -214,9 +302,10 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
     MapperScope scope(m_ectx.m_services.source(), binary_node.range(), output_idx);
     // `::=` — номинал: отдельный C++-тип `trust::Nominal<Tag, Base>` (`Tag` — маркер номинала),
     // иначе две перегрузки, различающиеся лишь номиналом, дали бы одну C++-сигнатуру.
-    m_driver.m_type.recordRequiredInclude("@trust/nominal.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/nominal.hpp");
     const std::string using_prefix = "using ";
-    std::string cpp_line = using_prefix + type_name + " = trust::Nominal<struct " + type_name + "_tag, " + base_cpp + ">;";
+    const std::string aliasAttrs = cppTypeAliasAttrPrefix(m_ectx.m_services.attrs(), *leftAttr, binary_node.as_attr());
+    std::string cpp_line = using_prefix + type_name + " " + aliasAttrs + "= trust::Nominal<struct " + type_name + "_tag, " + base_cpp + ">;";
     m_ectx.appendTo(output_idx, cpp_line);
 
     // Add name mapping for the type name (hover links): name starts right after the "using " prefix.
@@ -229,7 +318,8 @@ void DeclEmitter::generateTypeDeclToFile(const Binary& binary_node, MapperFile o
 // ординал, конструкторы, операторы сравнения по ординалу, count()) - в рантайм-шаблоне trust::Enum;
 // кодогенерация эмитит только данные члена. Члены - static const (out-of-class), т.к.
 // static constexpr собственного типа невозможен (неполный тип в точке объявления).
-void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange) {
+void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
+                                 std::string_view attributePrefix) {
     // Значения членов читаются из EnumTypeData (вычислены семантикой с автоинкрементом);
     // AST-словарь dict нужен только для диапазона диагностики.
     // Объявление эмитится в trust-namespace — имя модуля в C++-символ не входит.
@@ -240,7 +330,7 @@ void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralN
         return;
     }
 
-    auto vn = m_driver.m_type.emitTypeName(ed->valueType);
+    auto vn = m_driver.m_names.emitTypeName(ed->valueType);
     if (!vn) {
         m_ectx.m_services.report(dict.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for enum '{}' value type", enum_trust);
         return;
@@ -249,27 +339,29 @@ void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralN
     const size_t N = ed->members.size();
 
     // Рантайм-шаблон trust::Enum: заголовок из trust-runtime (механизм «@»-заголовков).
-    m_driver.m_type.recordRequiredInclude("@trust/enum.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/enum.hpp");
 
     const std::string base = "trust::Enum<" + valueCpp + ", " + std::to_string(N) + ", " + enum_cpp + ">";
     // Единый список членов из AST (диапазоны/значения) + инвариант соответствия реестру:
     // значения членов ВЫЧИСЛЕНЫ семантикой (автоинкремент) и живут в реестре; AST несёт spelling.
-    const std::vector<DictElement> elements = dictElements(dict);
-    EXPECT(elements.size() == N && "enum: AST member list and registry member list must agree");
-    // Член формы ↔ элемент AST — по ИМЕНИ (R14); одна запись на члена вместо двух проходов по индексам.
+    std::vector<std::string> memberNames;
+    memberNames.reserve(N);
+    for (const EnumMemberData& member : ed->members) {
+        memberNames.push_back(member.name);
+    }
+    // Член формы ↔ элемент AST — по ИМЕНИ (R14); одна запись на члена.
+    const std::vector<DictElement> elements = enumVariantRegistryOrder(dict, memberNames);
     struct MemberEmit {
         const EnumMemberData* member;
         const DictElement* element;
     };
     std::vector<MemberEmit> members;
     members.reserve(N);
-    for (const EnumMemberData& member : ed->members) {
-        const DictElement* element = dictElementByName(elements, member.name);
-        EXPECT(element != nullptr && "enum: AST member list and registry member list must agree by member name");
-        members.push_back(MemberEmit{&member, element});
+    for (std::size_t i = 0; i < N; ++i) {
+        members.push_back(MemberEmit{&ed->members[i], &elements[i]});
     }
     // Каркас — единый `cppClassFrame`; базис trust::Enum печатается без спецификатора доступа.
-    const CppClassFrame frame = cppClassFrame("struct", "", {}, enum_cpp, {CppBase{base, Visibility::Public, /*omitAccessKeyword=*/true}});
+    const CppClassFrame frame = cppClassFrame("struct", "", {}, attributePrefix, enum_cpp, {CppBase{base, Visibility::Public, /*omitAccessKeyword=*/true}});
     std::string out = frame.open;
     out += "    using " + base + "::Enum;\n";
     // Декларации членов + name-маппинг (hover) — единый helper с Variant.
@@ -295,11 +387,19 @@ void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralN
             out += ", ";
         }
         out += "{" + val_str + ", \"" + member.name + "\"}";
-        appendStaticConstDefinition(defs, enum_cpp, enum_cpp, member.name, val_str + ", " + std::to_string(idx));
+        const std::string defAttr =
+            members[idx].element->attr != nullptr ? cppMemberDefinitionAttrPrefix(m_ectx.m_services.attrs(), *members[idx].element->attr) : std::string();
+        appendStaticConstDefinition(defs, defAttr, enum_cpp, enum_cpp, member.name, val_str + ", " + std::to_string(idx));
     }
     out += "};\n";
     out += frame.close;
     out += defs;
+    // Печать значения enum формат-строкой (`@print("{}", c)`): forward-объявление + объявление helper +
+    // специализация `std::formatter` — в prepend-буфере (объявление до первого использования);
+    // определение helper — сразу после типа, в его namespace (тип здесь уже полный).
+    m_driver.m_includes.recordRequiredInclude("#include <format>");
+    m_ectx.m_services.source().outputPrepend(output_idx, enumPrintPrologue(m_ectx.m_output.qualifiedCppName(enum_cpp), enum_cpp));
+    out += enumPrintHelperDefinition(enum_cpp);
     // Маппинг имени типа: оффсет из каркаса (сразу после "struct ").
     if (m_ectx.m_services.source().mappingActive() && !typeNameRange.begin.isInvalid()) {
         mapDeclaredName(output_idx, typeNameRange, frame.nameOffset, enum_trust, enum_cpp);
@@ -307,11 +407,11 @@ void DeclEmitter::emitEnumStruct(std::string_view enum_trust, const DictLiteralN
     m_ectx.appendTo(output_idx, out);
 }
 
-// Эмиссия Variant-типа (гетерогенный): `struct c_Value { using Variant = std::variant<...>;
-// static const <T> c_MEMBER; ... }` + out-of-class определения (значения из DictLiteral RHS).
-// Каждый член - константа СВОЕГО типа (из VariantTypeData); `Value.RED` → c_Value::c_RED.
+// Эмиссия Variant-типа (значение-обёртка): `struct c_V : trust::Variant<c_V, Alts...> { ... }`.
+// Член-альтернатива → своя альтернатива (payload-тип; bare → unit `trust::None`); член-константа остаётся
+// константой уровня типа И даёт альтернативу своего типа (count сохраняется).
 void DeclEmitter::emitVariantStruct(std::string_view variant_trust, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx,
-                                    MapperRange typeNameRange) {
+                                    MapperRange typeNameRange, std::string_view attributePrefix) {
     const std::string vcpp = utils::cppDeclName(variant_trust);
     const auto* vd = m_ectx.m_services.readTypes().store().getTypeDataAs<VariantTypeData>(variant_id);
     if (!vd) {
@@ -319,62 +419,99 @@ void DeclEmitter::emitVariantStruct(std::string_view variant_trust, const DictLi
         return;
     }
 
-    m_driver.m_type.recordRequiredInclude("#include <variant>");
+    m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
 
-    // Один именованный контейнер записей (R14): член формы (реестр) + его C++-тип + элемент AST,
-    // найденный по ИМЕНИ члена.
+    // Один именованный контейнер записей (R14): член формы (реестр) + его C++-тип АЛЬТЕРНАТИВЫ +
+    // элемент AST, найденный по ИМЕНИ члена.
     struct MemberEmit {
         const VariantMemberData* member;
-        std::string cppType;
+        std::string cppType; // тип альтернативы (= тип значения у члена-константы); у альтернативы — payload/bare
         const DictElement* element;
     };
-    const std::vector<DictElement> elements = dictElements(dict);
-    EXPECT(elements.size() == vd->members.size() && "variant: AST member list and registry member list must agree");
+    std::vector<std::string> memberNames;
+    memberNames.reserve(vd->members.size());
+    for (const VariantMemberData& member : vd->members) {
+        memberNames.push_back(member.name);
+    }
+    const std::vector<DictElement> elements = enumVariantRegistryOrder(dict, memberNames);
     std::vector<MemberEmit> members;
     members.reserve(vd->members.size());
-    for (const VariantMemberData& member : vd->members) {
-        const DictElement* element = dictElementByName(elements, member.name);
-        EXPECT(element != nullptr && "variant: AST member list and registry member list must agree by member name");
-        auto cpp = m_driver.m_type.emitTypeName(member.type); // записывает инклуды типа члена
-        if (!cpp) {
-            m_ectx.m_services.report(dict.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for variant '{}' member '{}'",
-                                     variant_trust, member.name);
-            return;
+    for (std::size_t i = 0; i < vd->members.size(); ++i) {
+        const VariantMemberData& member = vd->members[i];
+        const DictElement* element = &elements[i];
+        std::string cppType;
+        if (member.alternative && member.type == INVALID_TYPE_ID) {
+            // bare-альтернатива: payload НЕТ -> тип payload = unit `trust::None` (языковой `:None`),
+            // НЕ std::monostate (STL-деталь не утекает в генерируемый тип). Единственное представление
+            // «нет значения»; различает bare-альтернативы по индексу std::variant.
+            m_driver.m_includes.recordRequiredInclude("@trust/none.hpp");
+            cppType = "trust::None";
+        } else {
+            // Тип альтернативы (в т.ч. Tuple-кортеж) рендерит emitTypeName: он же записывает
+            // рантайм-заголовок (`@trust/tuple.hpp`/`@trust/variant.hpp` и т.п.).
+            auto cpp = m_driver.m_names.emitTypeName(member.type);
+            if (!cpp) {
+                m_ectx.m_services.report(dict.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for variant '{}' member '{}'",
+                                         variant_trust, member.name);
+                return;
+            }
+            cppType = std::move(*cpp);
         }
-        members.push_back(MemberEmit{&member, std::move(*cpp), element});
+        members.push_back(MemberEmit{&member, std::move(cppType), element});
     }
 
-    // Каркас — единый `cppClassFrame`.
-    const CppClassFrame frame = cppClassFrame("struct", "", {}, vcpp, {});
+    // Каркас — единый `cppClassFrame`. Носитель значения (CRTP) хранит std::variant<Alts...>;
+    // базис печатается без спецификатора доступа (как trust::Enum у enum).
+    std::string baseCls = "trust::Variant<" + vcpp;
+    for (const MemberEmit& m : members) {
+        baseCls += ", " + m.cppType;
+    }
+    baseCls += ">";
+    const CppClassFrame frame = cppClassFrame("struct", "", {}, attributePrefix, vcpp, {CppBase{baseCls, Visibility::Public, /*omitAccessKeyword=*/true}});
     std::string out = frame.open;
-    out += "    using Variant = std::variant<";
+    out += "    using Base = " + baseCls + ";\n";
+    out += "    using Variant = Base::Storage;\n";
+    // Константы-члены уровня типа (альтернативы значения константами НЕ являются) — единый helper с Enum.
+    for (const MemberEmit& m : members) {
+        if (!m.member->alternative) {
+            emitStaticConstMember(out, output_idx, m.cppType, m.member->name, *m.element);
+        }
+    }
+    out += "    static constexpr int count() { return static_cast<int>(std::variant_size_v<Variant>); }\n";
+    // Таблица имён альтернатив (для печати значения: имя по индексу активной альтернативы).
+    out += "    static inline const char* const kMemberNames[" + std::to_string(members.size()) + "] = {";
     for (size_t i = 0; i < members.size(); ++i) {
         if (i) {
             out += ", ";
         }
-        out += members[i].cppType;
+        out += "\"" + members[i].member->name + "\"";
     }
-    out += ">;\n";
-    // Декларации членов + name-маппинг (hover) — единый helper с Enum.
-    for (const MemberEmit& m : members) {
-        emitStaticConstMember(out, output_idx, m.cppType, m.member->name, *m.element);
-    }
-    out += "    static constexpr int count() { return " + std::to_string(members.size()) + "; }\n";
+    out += "};\n";
     out += frame.close;
-    // out-of-class определения: ИМЯ члена - из реестра (тот же источник, что у декларации выше),
-    // значение - AST-литерал (`ArgNode::m_value`; реестр VariantMemberData хранит только тип);
-    // без значения → ordinal. Форматирование значения по типу члена - единый memberValueCpp.
+    // Печать значения-варианта формат-строкой: prologue (formatter + forward) — в prepend (объявление
+    // до первого использования); определение helper — сразу после типа (тип уже полный).
+    m_driver.m_includes.recordRequiredInclude("#include <format>");
+    m_ectx.m_services.source().outputPrepend(output_idx, printPrologue(m_ectx.m_output.qualifiedCppName(vcpp), vcpp, variantNameHelperName(vcpp)));
+    out += variantPrintHelperDefinition(vcpp);
+
+    // out-of-class определения — ТОЛЬКО для констант-членов: значение из РЕЕСТРА (единственный владелец,
+    // R1); AST-элемент нужен лишь для attr/range и диагностики «нелитеральное значение не реализовано».
+    // Формат — единый memberValueCpp.
     for (size_t i = 0; i < members.size(); ++i) {
+        if (members[i].member->alternative) {
+            continue;
+        }
         // Единый разбор значения члена с common-helper'ом Enum (диагностика «не реализовано»).
         const AstNodeBase* valNode = nullptr;
         if (!resolveEnumVariantMemberValue(m_ectx, *members[i].element, "variant", variant_trust, valNode)) {
             return;
         }
-        std::string val_str = std::to_string(i);
-        if (valNode != nullptr) {
-            val_str = memberValueCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), members[i].member->type, std::string(requiredText(*valNode)));
-        }
-        appendStaticConstDefinition(out, members[i].cppType, vcpp, members[i].member->name, val_str);
+        const std::string& rawValue = members[i].member->value;
+        std::string val_str = rawValue.empty() ? std::to_string(i)
+                                               : memberValueCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), members[i].member->type, rawValue);
+        appendStaticConstDefinition(
+            out, members[i].element->attr != nullptr ? cppMemberDefinitionAttrPrefix(m_ectx.m_services.attrs(), *members[i].element->attr) : std::string(),
+            members[i].cppType, vcpp, members[i].member->name, val_str);
     }
     // Маппинг имени типа: оффсет из каркаса (сразу после "struct ").
     if (m_ectx.m_services.source().mappingActive() && !typeNameRange.begin.isInvalid()) {
@@ -388,7 +525,10 @@ void DeclEmitter::emitVariantStruct(std::string_view variant_trust, const DictLi
 void DeclEmitter::emitStaticConstMember(std::string& out, MapperFile output_idx, std::string_view memberCpp, std::string_view trustName,
                                         const DictElement& element) {
     const std::string cname = utils::cppDeclName(trustName);
-    out += "    static const ";
+    // Атрибуты члена (deprecated/maybe_unused/unused/visibility/aligned/section) — перед
+    // `static const` (валидная позиция C++-атрибутов для static data member).
+    const std::string memberAttrs = element.attr != nullptr ? cppMemberAttrPrefix(m_ectx.m_services.attrs(), *element.attr) : std::string();
+    out += "    " + memberAttrs + "static const ";
     out += memberCpp;
     out += " ";
     const auto nameOff = static_cast<uint32_t>(out.size());
@@ -407,7 +547,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
 
     // Пользовательский шаблон-класс (`<T> :Box ::= :Class{...}`): заголовок
     // `template <typename T, ...>` и активные имена параметров на время эмиссии членов
-    // (аннотации `: T` рендерятся как `T`; см. TypeEmitter::emitTypeNameForNode).
+    // (аннотации `: T` рендерятся как `T`; см. TypeNameResolver::emitTypeNameForNode).
     // Источник параметров — объявление (единый helper с функциями и обёртками нативных классов);
     // реестр хранит те же имена, поэтому `:T` и шапка совпадают.
     const CppTemplateParams tpl = cppTemplateParams(rec.m_templateParams);
@@ -417,13 +557,14 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
 
     // Предварительное объявление (все члены - forward): C++ - incomplete type `struct c_Name;`
     // (полное определение будет в другом месте). Полное определение - ниже.
+    const std::string recAttrs = cppTypeAttrPrefix(m_ectx.m_services.attrs(), rec);
     if (!rec.hasBody()) {
         // "struct " — тот же текст-префикс используется и для эмиссии, и для offset имени (source-map).
         const std::string_view structKeyword = "struct ";
-        const std::string fwd = tplHeader + std::string(structKeyword) + rec_cpp + ";\n";
+        const std::string fwd = tplHeader + std::string(structKeyword) + recAttrs + rec_cpp + ";\n";
         m_ectx.appendTo(output_idx, fwd);
         if (m_ectx.m_services.source().mappingActive() && !typeNameRange.begin.isInvalid()) {
-            mapDeclaredName(output_idx, typeNameRange, static_cast<uint32_t>(tplHeader.size() + structKeyword.size()), rec.text(), rec_cpp);
+            mapDeclaredName(output_idx, typeNameRange, static_cast<uint32_t>(tplHeader.size() + structKeyword.size() + recAttrs.size()), rec.text(), rec_cpp);
         }
         return;
     }
@@ -442,7 +583,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     std::vector<CppClassSpec::CppFieldSpec> fieldSpecs;
     fieldSpecs.reserve(fields->size());
     for (const auto& f : *fields) {
-        auto tn = m_driver.m_type.emitTypeName(f.type);
+        auto tn = m_driver.m_names.emitTypeName(f.type);
         if (!tn) {
             m_ectx.m_services.report(rec.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for field '{}' of record '{}'", f.name,
                                      rec.text());
@@ -454,7 +595,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     // семантика в baseClasses не кладёт). Дефолт record-типа (C++ `struct`) — public.
     std::vector<CppBase> baseCpp;
     for (const BaseClass& b : m_ectx.m_services.readTypes().store().basesOf(rec_id)) {
-        auto bn = m_driver.m_type.resolveCppTypeId(b.type);
+        auto bn = m_driver.m_names.resolveCppTypeId(b.type);
         if (!bn) {
             m_ectx.m_services.report(rec.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ base type for record '{}'", rec.text());
             return;
@@ -475,6 +616,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     CppClassSpec spec;
     spec.keyword = "struct";
     spec.templateHeader = tplHeader;
+    spec.attributePrefix = recAttrs;
     spec.className = rec_cpp;
     spec.bases = std::move(baseCpp);
     spec.recordIsTemplate = recordIsTemplate;
@@ -485,7 +627,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     // POD-проверка - только для КОНКРЕТНЫХ Struct (не для шаблона: static_assert над шаблоном
     // невыразим/зависит от T). Для Struct-шаблонов assert эмитится на инстанциациях.
     if (isPod && paramNames.empty()) {
-        m_driver.m_type.recordRequiredInclude("#include <type_traits>");
+        m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
         spec.trailer = podAssertText(rec_cpp, rec.text()) + "\n";
     }
     spec.typeNameRange = typeNameRange;
@@ -502,9 +644,11 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     }
     const std::string decl = headerPass ? "inline const " : "static const ";
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
-    const auto runtimeId = [&](TypeId id) { return m_driver.m_type.toRuntimeType(QualType::fromTypeId(id)).getTypeId(); };
+    const auto runtimeId = [&](TypeId id) { return m_driver.m_names.toRuntimeType(QualType::fromTypeId(id)).getTypeId(); };
     const TypeId self = runtimeId(rec_id);
-    const std::string uid = std::format("_u_rt_{:x}", self.raw());
+    // Префикс `u_` зарезервирован кодеком (любое пользовательское `u_...`-имя экранируется),
+    // поэтому сгенерированный uid не пересекается с C++-именами пользователя.
+    const std::string uid = std::format("u_rt_{:x}", self.raw());
     // Methods нужны только реальной runtime-интерфейсной проверке (или header-интерфейсу).
     const bool emitMethods =
         m_ectx.m_behavioral.methodTables && (headerPass || hasRuntimeMetadataNeed(m_driver.runtimeMetadataNeed(), RuntimeMetadataNeed::kMethods));
@@ -512,7 +656,7 @@ void DeclEmitter::emitRecordDecl(const RecordDecl& rec, TypeId rec_id, MapperFil
     const std::vector<MemberRequirementTag> methods =
         emitMethods ? memberRequirementsOfPattern(reg, rec_id, BoundRelation::kIfaceLoose) : std::vector<MemberRequirementTag>{};
 
-    m_driver.m_type.recordRequiredInclude("@trust/type_info.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
     std::string rt;
     std::vector<std::string> methodInits;
     for (std::size_t i = 0; i < methods.size(); ++i) {
@@ -601,7 +745,7 @@ void DeclEmitter::flushOutput(MapperFile output_idx, std::string& buffer) const 
 /// ЕДИНЫЙ генератор C++-класса: каркас, пролог, обход членов в ПОРЯДКЕ ОБЪЯВЛЕНИЯ и секции
 /// доступа. Различия Record/обёртки/builtin-класса — в `CppClassSpec` (данные), не в коде.
 void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) {
-    const CppClassFrame frame = cppClassFrame(spec.keyword, spec.templateHeader, spec.namespaces, spec.className, spec.bases);
+    const CppClassFrame frame = cppClassFrame(spec.keyword, spec.templateHeader, spec.namespaces, spec.attributePrefix, spec.className, spec.bases);
     std::string out = frame.open;
     out += spec.preamble;
     // Старт — Public (C++-default `struct`; у обёртки пролог уже вывел `public:`).
@@ -631,7 +775,11 @@ void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) 
             }
             const std::string& trustName = fs->trustName;
             const std::string cname = utils::cppDeclName(trustName);
-            out += "    " + fs->cppType + " ";
+            // ISO/GNU-атрибуты поля: префикс типа (deprecated/maybe_unused/no_unique_address/
+            // aligned/packed) + gnu::unused после имени декларатора.
+            const std::string fieldAttrs = cppFieldAttrPrefix(m_ectx.m_services.attrs(), vd);
+            const std::string fieldTrailing = cppTrailingAttrSuffix(m_ectx.m_services.attrs(), vd);
+            out += "    " + fieldAttrs + fs->cppType + " ";
             uint32_t nameOff = 0;
             if (m_ectx.m_services.source().mappingActive() && !vd.range().begin.isInvalid()) {
                 nameOff = declaredNameOffset(output_idx, out);
@@ -643,7 +791,7 @@ void DeclEmitter::emitCppClass(const CppClassSpec& spec, MapperFile output_idx) 
             if (!spec.podStruct && vd.initKind() == VarInitKind::Initialized && vd.m_initializer) {
                 init = "{" + m_driver.renderExprToString(vd.m_initializer.get()) + "};";
             }
-            out += cname + init;
+            out += cname + fieldTrailing + init;
             if (m_ectx.m_behavioral.comments) {
                 const std::vector<std::string> trailing = documentationLines(vd.documentation, /*trailing=*/true);
                 for (std::size_t i = 0; i < trailing.size(); ++i) {
@@ -730,8 +878,19 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     // Семантика отклоняет нативный класс без непустого C++-имени (semantic/decl/class_decl_analyzer.cpp):
     // нарушение контракта AST — ICE, а не тихий пропуск объявленного типа.
     EXPECT(!base.empty() && "native class must carry a non-empty C++ name (semantic contract)");
+    const AttrPool& attrs = m_ectx.m_services.attrs();
+    const std::string typeAttrs = cppTypeAttrPrefix(attrs, cls);
+    // Атрибут, не имеющий C++-декларации (алиас внешнего типа/проекция), не может быть
+    // эмитирован: это явная ошибка кодогена, а не тихий пропуск (AGENTS п.5).
+    const auto reportUnemittedAttrs = [&]() {
+        if (!typeAttrs.empty()) {
+            m_ectx.m_services.report(cls.range(), trust::transpiler::DiagId::Codegen,
+                                     "C++ attributes cannot be applied to native class '{}': no C++ declaration is generated for it", cls.text());
+        }
+    };
     // `std::vector`/`std::array` унифицируются с `:Array` — остаются проекцией, не обёрткой.
     if (m_ectx.m_services.target().isArrayUnifiedTemplate(base)) {
+        reportUnemittedAttrs();
         return;
     }
     TypeId clsId = INVALID_TYPE_ID;
@@ -739,7 +898,6 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
         clsId = typeDecl.m_left->as<IdentName>()->resolvedTypeId;
     }
     EXPECT(clsId != INVALID_TYPE_ID && "native class type must be resolved by semantic analysis");
-    const AttrPool& attrs = m_ectx.m_services.attrs();
     const bool builtinImpl = m_ectx.m_services.readTypes().store().isBuiltinType(clsId);
     // Реализация builtin, описывающая СВОЙ класс (базисы в синтаксисе либо метод с телом) —
     // генерируется; реализация только из нативных привязок — проекция на внешний C++-тип.
@@ -748,7 +906,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     CppQualifiedParts classCpp;
     std::vector<CppBase> baseCppList;
     if (generatedBuiltin) {
-        // C++-имя реализации (`trust::StrChar`) задаёт namespace и локальное имя класса; базисы —
+        // C++-имя реализации (`trust::Str`) задаёт namespace и локальное имя класса; базисы —
         // синтаксис объявления (`Name = %cpp, %std::string {...}`): нативный (`%name`) или обычный
         // тип-класс (резолвится семантикой).
         classCpp = splitCppName(base);
@@ -768,7 +926,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
                                          "base type of class '{}' is not resolved by semantic analysis", cls.text());
                 return;
             }
-            auto baseName = m_driver.m_type.resolveCppTypeId(baseId);
+            auto baseName = m_driver.m_names.resolveCppTypeId(baseId);
             if (!baseName.has_value()) {
                 return; // диагностика выдана единым резолвером типов
             }
@@ -776,9 +934,11 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
         }
     } else {
         if (builtinImpl) {
+            reportUnemittedAttrs();
             return; // C++-тип/заголовок приходят извне (`@[include]`), дублировать класс нельзя
         }
         if (base == cls.text()) {
+            reportUnemittedAttrs();
             return; // алиас на существующий C++-класс: определение — в C++-заголовке
         }
         classCpp.name = utils::cppDeclName(cls.text());
@@ -790,9 +950,9 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     }
     // Инклуд/линковка объявления реализации — до определения класса. recordUsedType отмечает тип
     // (его include — заголовок модуля-владельца; собственный отфильтрован collector'ом).
-    m_driver.m_type.collectInclude(cls);
-    m_driver.m_type.collectLinkLib(cls);
-    m_driver.m_type.recordUsedType(clsId);
+    m_driver.m_includes.collectInclude(cls);
+    m_driver.m_includes.collectLinkLib(cls);
+    m_driver.m_includes.recordUsedType(clsId);
 
     // Типовые параметры (`<T1,T2>` / packs): заголовок `template <typename T1, typename T2>`,
     // единый helper (общий с функциями и record-классами).
@@ -824,7 +984,16 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
 
     // Каркас + члены — ЕДИНЫЙ генератор (`emitCppClass`): шапка шаблона, namespace-сегменты
     // C++-имени, `class Name : public Base {`; пролог (`public:` + using/ctor) — данные спеки.
-    const std::string tplHeader = recordIsTemplate ? tpl.header + templateRequiresClause(cls.m_templateParams) + "\n" : std::string();
+    std::string tplHeader = recordIsTemplate ? tpl.header + templateRequiresClause(cls.m_templateParams) + "\n" : std::string();
+    // Единый TrustLang-шаблон строк `<Elem> Str` транслируется в C++-шаблон с ДВУМЯ параметрами:
+    // элемент + код семейства. Второй параметр — целевая деталь представления (различает StrWChar
+    // и StrTChar при одинаковом C++-элементе); в языковой модели он производный.
+    if (recordIsTemplate && generatedBuiltin && clsId == m_ectx.m_services.readTypes().store().builtinIdByName(type::Str)) {
+        const std::size_t lastGt = tplHeader.rfind('>');
+        if (lastGt != std::string::npos) {
+            tplHeader.insert(lastGt, ", std::uint8_t Family");
+        }
+    }
     std::string preamble = "  public:\n";
     for (const CppBase& cppBase : baseCppList) {
         // Наследование конструкторов базиса (`using Base::Base;`): локальное имя — БЕЗ типовых
@@ -839,12 +1008,12 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
         const std::string& primaryBase = baseCppList.front().name;
         // Конвертирующий конструктор из ПЕРВОГО базиса: код, возвращающий базовый C++-тип,
         // должен неявно давать обёртку. Constraint `U == Base` не перехватывает посторонние типы
-        // и не инстанцируется для некопируемых баз (ThreadPool).
+        // и не инстанцируется для некопируемых баз (AsyncPool).
         preamble += "    template <typename U>\n";
         preamble += "    requires std::is_same_v<std::remove_cvref_t<U>, " + primaryBase + ">\n";
         preamble += "    " + classCpp.name + "(U&& b) : " + primaryBase + "(std::forward<U>(b)) { }\n";
-        m_driver.m_type.recordRequiredInclude("#include <type_traits>");
-        m_driver.m_type.recordRequiredInclude("#include <utility>");
+        m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
+        m_driver.m_includes.recordRequiredInclude("#include <utility>");
     }
 
     // Объявление класса — объявление типа: диапазон охватывает весь класс (hover/definition);
@@ -856,6 +1025,7 @@ void DeclEmitter::emitNativeClassWrapper(const Binary& typeDecl, const ClassDecl
     CppClassSpec spec;
     spec.keyword = "class";
     spec.templateHeader = tplHeader;
+    spec.attributePrefix = typeAttrs;
     spec.namespaces = classCpp.namespaces;
     spec.className = classCpp.name;
     spec.bases = std::move(baseCppList);

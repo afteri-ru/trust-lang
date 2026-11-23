@@ -2,6 +2,7 @@
 #include "types/type_read.hpp"
 #include "semantic/core/type_predicates.hpp"
 #include "semantic/decl/destructure_analyzer.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/local_name.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/type_set.hpp"
@@ -69,10 +70,25 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     if (node.m_targets.empty()) {
         return;
     }
+    // Стандартные C++-атрибуты целей: `:=` объявляет переменную (кроме skip `_` и rest-мутации
+    // существующего источника); `=` — присваивание, объявления нет. Тип-аннотация — не объявление.
+    for (const DestructureDecl::Target& target : node.m_targets) {
+        const AstNodeBase* name = target.name.get();
+        if (name == nullptr) {
+            continue;
+        }
+        const std::string_view target_name = requiredText(*name);
+        const bool declares_variable = !node.m_isAssign && target_name != "_" && !(target.isRest && m_actx.symbols().resolve(target_name) != nullptr);
+        const semantic::AttrCarrier carrier =
+            declares_variable ? (m_actx.namespaces().currentFunc() != nullptr ? semantic::AttrCarrier::LocalVariable : semantic::AttrCarrier::Variable)
+                              : semantic::AttrCarrier::DestructureNonDeclarationTarget;
+        semantic::checkAttrApplicability(m_actx.ctx(), {name}, carrier);
+        semantic::checkAttrApplicability(m_actx.ctx(), {target.typeNode.get()}, semantic::AttrCarrier::TypeUsage);
+    }
     // Кортеж (структурный источник, НЕ spread): цели = элементы по индексу.
     if (!node.m_isSpread) {
         const TypeId src = node.m_source ? m_actx.facts().exprType(*node.m_source) : INVALID_TYPE_ID;
-        const bool isTuple = src != INVALID_TYPE_ID && m_actx.ctx().readTypes().store().getTypeDataAs<TupleTypeData>(src) != nullptr;
+        const bool isTuple = isTupleType(src, m_actx.ctx().readTypes());
         if (isTuple) {
             analyzeDestructureTuple(node, src);
             return;
@@ -129,7 +145,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     for (const QualType et : elemTypes) {
         naturalized.push_back(m_core.typer().naturalRuntimeType(et.getTypeId()));
     }
-    const TypeId joined = node.m_inLoop ? m_core.typer().resolveUnionType(naturalized, ScalarWidthPolicy::kRuntime) : INVALID_TYPE_ID;
+    const TypeId joined = node.m_inLoop ? m_core.typer().resolveUnionType(naturalized, ScalarWidthPolicy::kRuntime, nullptr) : INVALID_TYPE_ID;
     bool untyped = elemTypes.empty();
     for (const QualType et : elemTypes) {
         if (et.isValid() && et.isInferred()) {

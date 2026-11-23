@@ -9,7 +9,8 @@
 #include "location/decl_id.hpp"
 #include "location/location.hpp"
 #include "transpiler/emit/emit_ctx.hpp"
-#include "transpiler/type/type_emit.hpp"
+#include "transpiler/type/type_include_collector.hpp"
+#include "transpiler/type/type_name_resolver.hpp"
 #include "transpiler/emit/decl_emit.hpp"
 #include "transpiler/emit/stmt_emit.hpp"
 #include "transpiler/emit/expr_emit.hpp"
@@ -32,8 +33,8 @@ namespace trust {
 [[nodiscard]] analysis::BehavioralModes codegenModes(analysis::BehavioralModes modes, const Options& opts);
 
 /// CppTranspiler - генератор C++ кода из AST (exhaustive consumer, см. ast/kind_dispatch.hpp).
-/// Вся тяжёлая кодогенерация вынесена в компоненты-эмиттеры (TypeEmitter/DeclEmitter/
-/// StmtEmitter/ExprEmitter/ContractEmitter), разделяющие общий CppEmitContext (m_ectx).
+/// Вся тяжёлая кодогенерация вынесена в компоненты-эмиттеры (TypeNameResolver/TypeIncludeCollector/
+/// DeclEmitter/StmtEmitter/ExprEmitter/ContractEmitter), разделяющие общий CppEmitContext (m_ectx).
 /// Здесь - публичный API, обход/диспетчеризация (visit_<Kind> делегируют эмиттерам) и
 /// рекурсивные точки emitExpr/emitSequenceBody. Полнота обработчиков доказывается
 /// `static_assert(hasAllKindHandlers<CppTranspiler>())` (transpiler.cpp): новый kind без
@@ -66,7 +67,7 @@ class CppTranspiler {
     /// Настройка кодогенерации единицы трансляции модуля: `#include "<enc>.hpp"` первой директивой
     /// и набор узлов (AST), которые заголовок уже опубликовал (их не эмитим повторно — иначе
     /// redefinition в том же TU). Вызывается из Pipeline перед `generateToFile`.
-    void configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published);
+    void configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader = {});
 
     /// Пути рантайм-заголовков (например "stdlib/builtin/rational.hpp"), которые реально
     /// понадобились сгенерированному коду (маркер '@' в preprocInclude типа).
@@ -75,20 +76,20 @@ class CppTranspiler {
     /// Флаги линковки нативных библиотек (`-l<имя>`) из атрибутов `@[link("имя")]`.
     const std::set<std::string>& linkLibs() const noexcept { return m_ectx.m_accumulators.linkLibs; }
 
-    /// C++-типы параметров entry-функции (`<модуль>__main__`, без имён, через \", \").
+    /// C++-типы параметров entry-функции (`<модуль>_main_`, без имён, через \", \").
     /// Пусто, если entry без параметров. Pipeline использует их для генерации совпадающего
     /// extern в `_main.cppt`.
     const std::string& entryParams() const noexcept { return m_ectx.m_unit.entryParams; }
 
-    /// True, если в ходе generateToFile эмитилась entry-функция (`<модуль>__main__`).
+    /// True, если в ходе generateToFile эмитилась entry-функция (`<модуль>_main_`).
     /// Pipeline использует это, чтобы отличить программу с точкой входа от библиотеки/скрипта
-    /// без `__main__` (например, в однофайловом режиме генерации `-fsingle-file`).
+    /// без `_main_` (например, в однофайловом режиме генерации `-fsingle-file`).
     bool sawEntry() const noexcept { return m_ectx.m_unit.sawEntry; }
     /// Потребности в runtime-метаданных, выведенные из планов HIR (иначе — zero-cost).
     [[nodiscard]] RuntimeMetadataNeed runtimeMetadataNeed() const noexcept { return m_runtimeMetadataNeed; }
 
     /// Включает однофайловый режим (`-fsingle-file`) для кодогенерации корневого модуля и задаёт
-    /// имя синтезируемого implicit-entry (`<модуль>__main__`), которое ожидает pipeline-обёртка.
+    /// имя синтезируемого implicit-entry (`<модуль>_main_`), которое ожидает pipeline-обёртка.
     /// Вызывается из Pipeline перед generateToFile; для модульных единиц (модульный `.cppt`) и
     /// генерации заголовка (`generateHeaderToFile`) не вызывается.
     void configureSingleFile(bool on, std::string entryName) {
@@ -111,6 +112,11 @@ class CppTranspiler {
     /// значения; при цели-наборе (variant) — значение в СВОЁМ материализованном типе (C++ выбирает
     /// альтернативу); иначе — обычная эмиссия.
     void emitValueForTarget(const AstNodeBase* value, TypeId target);
+
+    /// Единая точка эмиссии приведения формы тензора: `(expr).reshape(d0, d1, …)`. Пустой `dims` —
+    /// без reshape. Используется всеми конверсиями источник→тензор (Str/Dict/Tensor) — второго места
+    /// печати reshape нет.
+    void emitTensorReshape(const std::vector<uint64_t>& dims);
 
     /// Значение как альтернатива набора-значения (variant): эмитится в подходящей альтернативе
     /// целевого набора (точное совпадение по identity, иначе — арифметическая альтернатива).
@@ -176,6 +182,8 @@ class CppTranspiler {
     void visit_ScopeBlock(const ScopeBlock& node);
     void visit_TypeDecl(const Binary& node);
     void visit_NameDecl(const Binary& node);
+    /// `(name := expr)` — walrus: разворачивается ПРЕ-семантически, до кодогена не доходит.
+    void visit_WalrusExpr(const Binary& node);
     void visit_AssignOp(const Binary& node);
     void visit_AppendStmt(const Binary& node);
     void visit_MathOp(const Binary& node);
@@ -183,7 +191,12 @@ class CppTranspiler {
     void visit_BitwiseOp(const Binary& node);
     void visit_CompareOp(const Binary& node);
     void visit_LogicalOp(const Binary& node);
+    /// `a ?? b` — coalescing `Optional<T>`: значение левого либо правый операнд.
+    void visit_CoalesceOp(const Binary& node);
+    /// Динамический номинальный каст `~>`/`~>?`: static-элизия либо runtime `:Any`-каст.
+    void visit_CastOp(const Binary& node);
     void visit_MemberAccess(const Binary& node);
+    void visit_SafeField(const Binary& node);
     void visit_ArrayAccess(const Binary& node);
     void visit_TypeSet(const Sequence& node);
     void visit_Ident(const IdentName& node);
@@ -207,7 +220,11 @@ class CppTranspiler {
     void visit_IntLiteral(const Literal& node);
     void visit_FloatLiteral(const Literal& node);
     void visit_StrChar(const Literal& node);
-    void visit_StrWide(const Literal& node);
+    void visit_StrWChar(const Literal& node);
+    void visit_StrTChar(const Literal& node);
+    void visit_StrChar8(const Literal& node);
+    void visit_StrChar16(const Literal& node);
+    void visit_StrChar32(const Literal& node);
     void visit_RationalLiteral(const Literal& node);
     void visit_ArrayInit(const DictLiteralNode& node);
     void visit_DictLiteral(const DictLiteralNode& node);
@@ -245,6 +262,8 @@ class CppTranspiler {
     void visit_VarDecl(const VarDecl& node);
     void visit_DestructureDecl(const DestructureDecl& node);
     void visit_ArgNode(const ArgNode& node);
+    /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
+    void visit_ContextTypeValue(const ArgNode& node);
     void visit_EnumDecl(const Sequence& node);
     void visit_EnumMember(const Sequence& node);
     void visit_StructDecl(const RecordDecl& node);
@@ -276,13 +295,15 @@ class CppTranspiler {
     RuntimeMetadataNeed m_runtimeMetadataNeed = RuntimeMetadataNeed::kNone;
 
     /// Компоненты-эмиттеры (владеют тяжёлой логикой кодогенерации).
-    TypeEmitter m_type;
+    /// Рендеринг C++-имени типа и сбор include/link/POD — ДВА соседних владельца (без промежуточного
+    /// фасада): `m_names` читает `m_includes` для побочных эффектов включений.
+    TypeIncludeCollector m_includes;
+    TypeNameResolver m_names;
     DeclEmitter m_decl;
     StmtEmitter m_stmt;
     ExprEmitter m_expr;
     ContractEmitter m_contract;
 
-    friend class TypeEmitter;
     friend class DeclEmitter;
     friend class StmtEmitter;
     friend class ExprEmitter;

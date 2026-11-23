@@ -9,7 +9,7 @@
 # ответственность линковщика.
 @[link("m")@] fsqrt(x:Float64):Float64 := %sqrt...;
 
-{% int link__main__() {
+{% int link_main_() {
     return 0;
 }
 %}

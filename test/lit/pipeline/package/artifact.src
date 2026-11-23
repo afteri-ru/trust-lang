@@ -45,6 +45,6 @@ demo_value:Int32 := {% pkg_demo::value() %};
 //--- main.src
 \\\artifact_demo\artifact_demo(demo_value);
 
-{% int main__main__() {
+{% int main_main_() {
     return @demo_value == 42 ? 0 : 1;
 } %}

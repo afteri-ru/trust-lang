@@ -61,6 +61,13 @@ static constexpr AttrId kAttrManualFlag = 1u << 31;
 }
 } // namespace detail
 
+/// Источник привязки атрибута к узлу: `true` — атрибут записан в тексте программы (source-level),
+/// `false` — установлен анализом автоматически (бит `kAttrManualFlag` снят). Владелец бита — `attrs`;
+/// потребители читают origin только через этот аксессор (R1).
+[[nodiscard]] constexpr bool attrIsManual(AttrId id) noexcept {
+    return detail::is_manual(id);
+}
+
 struct Attr {
     AttrId m_id{0};
     std::string_view m_name; // pointer into string pool

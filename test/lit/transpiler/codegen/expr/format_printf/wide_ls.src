@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# %ls: широкая C-строка. Принимается ptr<WChar> (w.c_str()) и широкий литерал.
+\std();
+@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+
+@main() := {
+    w: StrWChar := L"abc";
+    printf("w=%ls\n", w.c_str());
+    printf("lit=%ls\n", L"abc");
+}
+# CHECK: printf("w=%ls\n", (w).c_str());
+# CHECK: printf("lit=%ls\n", L"abc");

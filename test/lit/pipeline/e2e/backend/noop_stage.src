@@ -12,7 +12,7 @@
 run():Void := {
     print("noop-ok");
 };
-{% int noop_stage__main__() {
+{% int noop_stage_main_() {
     run();
     return 0;
 }

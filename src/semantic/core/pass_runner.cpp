@@ -5,11 +5,13 @@
 #include "semantic/core/macro_expander.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
 #include "semantic/verify/lint.hpp"
+#include "semantic/verify/function_attrs.hpp"
 #include "semantic/ref/stack_check_infer.hpp"
 #include "semantic/core/symbol_collector.hpp"
 #include "semantic/ref/nativeref.hpp"
 #include "semantic/ref/ref_cycle.hpp"
 #include "semantic/core/capture_last_result.hpp"
+#include "semantic/core/chained_comparison.hpp"
 #include "ast/ast_nodes.hpp"
 #include "diag/diag.hpp"
 #include "types/type_system.hpp"
@@ -55,9 +57,8 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
     // (обязательная часть семантики, не опциональный анализатор).
     hooks.push_back(std::make_unique<ContextMacroExpander>(*m_analysis));
     hooks.push_back(std::make_unique<LintHook>(*m_analysis));
-    hooks.push_back(std::make_unique<StackCheckInferHook>(*m_analysis));
     hooks.push_back(std::make_unique<SymbolCollectorHook>(*m_analysis));
-    // Нативные (сырые) C++-ссылки: D3–D7 (инвалидация @[borrowed]/weak — flow-анализ BorrowFlowPass).
+    // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent]/weak — flow-анализ DependentFlowPass).
     hooks.push_back(std::make_unique<NativeRefHook>(*m_analysis));
     // Гарантия модели памяти (REFType.md §11.11): включён всегда, настраиваются только severity.
     hooks.push_back(std::make_unique<RefCycleHook>(*m_analysis));
@@ -76,6 +77,15 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
         CaptureLastResultContext capture_ctx;
         capture_ctx.ctx = &m_ctx; // AttrPool/diagnostics for the pre-semantic rewrite
         captureLastResult(ast_nodes, capture_ctx);
+    }
+
+    // chained comparison: `a < b < c` -> `a < T && T < c` (средний операнд один раз). Выполняется
+    // ПОСЛЕ captureLastResult: `$^` уже привязан к своему источнику, а поднятые временные сравнения
+    // не разрывают пару «источник → `$^`». Созданные VarDecl проходят обычную семантическую типизацию.
+    {
+        ChainComparisonContext chain_ctx;
+        chain_ctx.ctx = &m_ctx;
+        rewriteChainedComparison(ast_nodes, chain_ctx);
     }
 
     // Дожимаем finalize() даже если ядро бросило исключение на повреждённом AST
@@ -110,6 +120,16 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
         materializeArgCasts(ast_nodes, m_ctx);
     }
     core.finalize();
+
+    // Функциональные атрибуты: вывод (`manual=false`) и проверка ручных против транзитивных
+    // эффектов тела. Требует материализованных типов/вызовов, поэтому выполняется ПОСЛЕ finalize
+    // хуков и ДО verifyTypedAst. На повреждённом AST (ICE/recover) И на AST с семантическими
+    // ошибками представление недостоверно — как и verifyTypedAst, проход не запускается.
+    if (!crashed && !m_analysis->hasErrors()) {
+        // Единый граф вызовов строит function_attrs; stack-check — его потребитель (та же фаза).
+        const AstCallGraph graph = inferAndValidateFunctionAttrs(*m_analysis, ast_nodes);
+        inferStackCheck(*m_analysis, graph);
+    }
 
     // Согласованность модели семантики с типизированным AST проверяется только на УСПЕШНОМ
     // прогоне: в LSP (recover=true) частичный AST даёт законные «дыры» в фактах, это не ICE.

@@ -5,12 +5,12 @@
 # Пул — глобальный: он обязан пережить задачу (иначе деструктор выполнился бы на воркере).
 \std();
 
-Pool : AsyncPool := {% AsyncPool(1) %};
-Mu : AsyncMutex := {% AsyncMutex() %};
+Pool : AsyncPool := AsyncPool(1);
+Mu : AsyncMutex := AsyncMutex();
 
-@[coroutine@] work():AsyncTask<Int32> := {
-    |*| Pool.schedule() |*|;
-    |*| Mu.lock() |*|;
+@coroutine work():AsyncTask<Int32> := {
+    @co_await Pool.schedule();
+    @co_await Mu.lock();
     Mu.unlock();
     @return 5;
 };

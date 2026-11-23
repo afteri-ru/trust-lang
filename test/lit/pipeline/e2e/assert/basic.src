@@ -8,7 +8,7 @@
 # `stdlib.trust` package via -Istdlib/include, and the runtime library is linked into
 # the executable, which must then format and return 0.
 
-{% int basic__main__() {
+{% int basic_main_() {
     std::string m = trust::formatMessage("/dir/file.cpp", 7, "val={}", 42);
     if (m != "file.cpp:7: val=42")
         return 1;

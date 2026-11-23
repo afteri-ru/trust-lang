@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "constructs or copies a non-scalar value" %t.out
+# RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: grep -q "__attribute__((const))" %t.ign
+#
+# Ручной func_const на теле с не-скалярными значениями недоказуем (конструкция/копия может бросить).
+# Ручной атрибут — код пользователя и НЕ удаляется: при понижении severity он материализуется в кодогене.
+\std();
+
+@[func_const@]
+f(x: Int32): Int32 := {
+    s : String := "a";
+    @return x;
+};
+
+@main():Int32 := { @return 0; };

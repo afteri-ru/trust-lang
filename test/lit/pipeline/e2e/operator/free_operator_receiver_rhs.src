@@ -8,7 +8,7 @@
 :P ::= :Class{
     v: Int32 := _;
 };
-__eq__(i: Int32, p: P): Bool := { return true; };
+_eq_(i: Int32, p: P): Bool := { return true; };
 @main() := {
     p : P := :P(7);
     @print("result={}\n", 5 == p);

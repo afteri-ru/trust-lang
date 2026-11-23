@@ -3,11 +3,11 @@
 # Атрибут @[format("printf", 1, 2)] + форматный параметр-указатель на константную строку:
 # генерируется сигнатура `const char*` с вариативностью `...`. Строковую ПЕРЕМЕННУЮ
 # (std::string) в C-параметр (printf/puts) передаём явно через метод .c_str()
-# (StrChar.c_str(): CString → const char*).
+# (StrChar.c_str(): ptr<const Char> → const char*).
 
 \std();
-@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] StrChar^, ...):Int32 := %printf...;
-puts(s: @[reftype(ptr)@] StrChar^):Int32 := %puts...;
+@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+puts(s: @[reftype(ptr)@] Char^):Int32 := %puts...;
 
 @main() := {
     s: StrChar := "abc";

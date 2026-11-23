@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Семейства символов — разные типы: Char нельзя присвоить Char16 (и наоборот) без явного
+# преобразования; смешение — ошибка типа.
+\std();
+s: StrChar := "abc";
+ch := s.at(0);
+c16: Char16 := ch;
+# CHECK: error: character/string family mismatch: cannot assign 'Char' to 'Char16'

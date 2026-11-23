@@ -62,7 +62,9 @@
 - **Architecture anti-patterns (запрещены):** `double-bookkeeping` (вторая запись о том же факте),
   `shadow-cache` (локальная копия факта без владельца и инвалидации), `recompute-instead-of-query`
   (пересчёт факта мимо владельца), `derived-as-source` (производное как источник истины),
-  `stringly-typed identity` (идентичность по тексту/имени), `eager-derived-materialization`.
+  `stringly-typed identity` (типизированный факт представляется текстом и разбирается из текста вместо
+  типизированного идентификатора/поля таблицы; **строковая идентификация — имя как ключ — сохраняется**),
+  `eager-derived-materialization`.
 - **Чтение производного — только через аксессор владельца;** новый потребитель не копирует данные (R1/R12).
 - **Имя аксессора — по факту:** `fieldsOf`/`identityOf`/`is<Predicate>`; стиль имён (`getData`/`getInfo` и т.п.)
   — предмет `CODESTYLE.md`, а не отдельного архитектурного id.
@@ -122,7 +124,7 @@
 
 - The naming conventions, formatting, prohibited and required patterns, code rules must follow [CODESTYLE.md](CODESTYLE.md)
 - For compiler options and build targent in `CMakeLists.txt`.
-- Run `clang-format` before committing.
+- Run `clang-format` (or the versioned binary `clang-format-<CLANG_VERSION>`) before committing.
 - Run `clang-tidy` and fix all warnings.
 
 ### 10. Tests Are Non-Negotiable

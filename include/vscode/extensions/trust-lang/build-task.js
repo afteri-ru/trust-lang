@@ -27,7 +27,7 @@ class TrustBuildTask {
 
                 fs.mkdirSync(resolvedTempDir, { recursive: true });
 
-                const compilerPath = resolveConfigPath(config.get('compilerPath', 'trust'), cwd);
+                const compilerPath = resolveConfigPath(config.get('compilerPath', 'trustc'), cwd);
                 return createPseudoterminal(
                     'Transpiling ' + baseName + '.src',
                     compilerPath,
@@ -90,7 +90,7 @@ class TrustBuildTask {
 
                 fs.mkdirSync(resolvedTempDir, { recursive: true });
 
-                const compilerPath = resolveConfigPath(config.get('compilerPath', 'trust'), cwd);
+                const compilerPath = resolveConfigPath(config.get('compilerPath', 'trustc'), cwd);
                 const cppCompilerPath = resolveConfigPath(config.get('cppCompilerPath', 'clang++-22'), cwd);
                 const cppCompilerOptions = (config.get('cppCompilerOptions', '-std=c++23 -g3 -O0') || '').split(/\s+/).filter(s => s);
                 const compileArgs = ['-x', 'c++', ...cppCompilerOptions, '-o', targetFile, cppFile];

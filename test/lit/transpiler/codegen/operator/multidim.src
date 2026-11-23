@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Единый оператор индексации: `_getitem_(i, j)` — мульти-индекс.
+# Объявление эмитится как C++23 многомерный operator[]; доступ `m[i, j]` → `(obj)[i, j]`.
+:Matrix ::= :Class{
+    n: Int32 := 0;
+    _getitem_(i: Int32, j: Int32): Int32 := { return i + j; };
+};
+@main():Int32 := {
+    m : Matrix := :Matrix(0);
+    @return m[1, 2];
+}
+# CHECK: int32_t operator[](int32_t i, int32_t j)
+# CHECK: (m)[static_cast<int32_t>(1), static_cast<int32_t>(2)]

@@ -12,7 +12,7 @@ namespace trust {
 namespace {
 
 constexpr CategoryMask kAllCategoryBits = (1u << static_cast<uint8_t>(ValueCategory::kCount)) - 1u;
-constexpr std::size_t kGroupCount = static_cast<std::size_t>(Group::kRequirements) + 1;
+constexpr std::size_t kGroupCount = static_cast<std::size_t>(Group::kStrings) + 1;
 
 TEST(GroupTaxonomyTest, CategoryMasksUseOnlyKnownBits) {
     for (std::size_t i = 0; i < kGroupCount; ++i) {
@@ -36,9 +36,10 @@ TEST(GroupTaxonomyTest, CategoryMembership) {
     EXPECT_TRUE(belongsToCategory(Group::kAny, ValueCategory::kAny));
     EXPECT_TRUE(belongsToCategory(Group::kLogical, ValueCategory::kArithmetics));
     EXPECT_TRUE(belongsToCategory(Group::kBFloat, ValueCategory::kArithmetics));
+    EXPECT_TRUE(belongsToCategory(Group::kChars, ValueCategory::kStrings));
+    EXPECT_TRUE(belongsToCategory(Group::kStrings, ValueCategory::kStrings));
     EXPECT_TRUE(belongsToCategory(Group::kComplex, ValueCategory::kArithmetics));
     EXPECT_TRUE(belongsToCategory(Group::kArbitraryPrecision, ValueCategory::kArithmetics));
-    EXPECT_TRUE(belongsToCategory(Group::kStrWide, ValueCategory::kStrings));
     EXPECT_TRUE(belongsToCategory(Group::kDicts, ValueCategory::kContainers));
     EXPECT_TRUE(belongsToCategory(Group::kNativeTemplate, ValueCategory::kContainers));
     EXPECT_TRUE(belongsToCategory(Group::kTensors, ValueCategory::kTensors));
@@ -61,7 +62,9 @@ TEST(GroupTaxonomyTest, CategoryMembership) {
     EXPECT_EQ(categoryMaskOf(Group::kRequirements), 0u);
 
     EXPECT_FALSE(belongsToCategory(Group::kIntegers, ValueCategory::kStrings));
-    EXPECT_FALSE(belongsToCategory(Group::kStrChar, ValueCategory::kArithmetics));
+    // Символы — категория Strings, не числа: символьные семейства не arithmetic.
+    EXPECT_FALSE(belongsToCategory(Group::kChars, ValueCategory::kArithmetics));
+    EXPECT_FALSE(belongsToCategory(Group::kStrings, ValueCategory::kArithmetics));
     EXPECT_FALSE(belongsToCategory(Group::kStructs, ValueCategory::kClasses));
 }
 

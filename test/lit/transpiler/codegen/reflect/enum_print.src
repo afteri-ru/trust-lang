@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Печать значения enum: кодоген генерирует forward-объявление типа, объявление helper-функции имени
+# и `std::formatter`-специализацию (в глобальной области, в prepend-окне — до первого использования).
+# Печатается ИМЯ активного члена по ИНДЕКСУ (ordinal, граница N — из типа).
+\std();
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+# CHECK: #include <format>
+# CHECK: struct Color;
+# CHECK: std::string_view trustEnumNameOf_Color(const Color& v);
+# CHECK: namespace std {
+# CHECK: struct formatter<Color, CharT> {
+# CHECK: return std::format_to(ctx.out(), "{}", ::trustEnumNameOf_Color(v));
+# CHECK: struct Color : trust::Enum<int8_t, 3, Color>
+# CHECK: kMembers[3] =
+# CHECK: "RED"
+# CHECK: "GREEN"
+# CHECK: "BLUE"
+# CHECK: std::string_view trustEnumNameOf_Color(const Color& v) {
+# CHECK: return Color::kMembers[v.ordinal].name;
+

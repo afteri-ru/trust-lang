@@ -19,6 +19,8 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace trust {
 namespace {
@@ -27,10 +29,12 @@ TEST(TypeHelperTest, IsArithmeticGroup) {
     EXPECT_TRUE(isArithmeticGroup(Group::kIntegers));
     EXPECT_TRUE(isArithmeticGroup(Group::kUnsigned));
     EXPECT_TRUE(isArithmeticGroup(Group::kNumbers));
+    // Символ — не число: символьные группы в машинную арифметику не входят.
+    EXPECT_FALSE(isArithmeticGroup(Group::kChars));
     EXPECT_FALSE(isArithmeticGroup(Group::kAny));
     EXPECT_FALSE(isArithmeticGroup(Group::kLogical));
     EXPECT_FALSE(isArithmeticGroup(Group::kVoid));
-    EXPECT_FALSE(isArithmeticGroup(Group::kStrChar));
+    EXPECT_FALSE(isArithmeticGroup(Group::kStrings));
 }
 
 class TypeHelpersFixture : public ::testing::Test {
@@ -70,7 +74,7 @@ TEST_F(TypeHelpersFixture, LiteralType) {
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "999_999_999_999"), reg), reg.read().getType("Int64"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg), reg.read().getType("Float64"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrChar, "a"), reg), reg.read().getType("StrChar"));
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrWide, "ab"), reg), reg.read().getType("StrWide"));
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrWChar, "ab"), reg), reg.read().getType("StrWChar"));
     // Рациональный литерал `num\den` - отдельная лексема → Rational.
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::RationalLiteral, "1\\1"), reg), reg.read().getType("Rational"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::RationalLiteral, "-55\\3"), reg), reg.read().getType("Rational"));
@@ -159,6 +163,53 @@ TEST_F(TypeHelpersFixture, DictTypeRegistered) {
     EXPECT_TRUE(belongsToCategory(typeGroupOf(dict), ValueCategory::kContainers));
 }
 
+TEST_F(TypeHelpersFixture, CharsAreNotArithmetic) {
+    TypeSystem& reg = *m_types;
+    const TypeId chr = reg.read().getType(type::Char);
+    const TypeId wch = reg.read().getType(type::WChar);
+    ASSERT_NE(chr, INVALID_TYPE_ID);
+    ASSERT_NE(wch, INVALID_TYPE_ID);
+    // Символ — не число: продвижения нет (арифметика только через явное преобразование `:Int32(ch)`).
+    EXPECT_EQ(promoteSingleNumeric(reg.read(), chr), INVALID_TYPE_ID);
+    EXPECT_EQ(promoteSingleNumeric(reg.read(), wch), INVALID_TYPE_ID);
+    EXPECT_EQ(commonArithmeticType(reg.read(), chr, wch), INVALID_TYPE_ID);
+    // Одна группа символов, одна группа строк; категория обеих — Strings.
+    EXPECT_EQ(reg.read().groupOf(chr), Group::kChars);
+    EXPECT_EQ(reg.read().groupOf(wch), Group::kChars);
+    EXPECT_TRUE(belongsToCategory(Group::kChars, ValueCategory::kStrings));
+    EXPECT_FALSE(belongsToCategory(Group::kChars, ValueCategory::kArithmetics));
+}
+
+TEST_F(TypeHelpersFixture, CharAndStringFamilies) {
+    TypeSystem& reg = *m_types;
+    const TypeReadModel& r = reg.read();
+    // Одна группа символов: шесть семейств, Data = код семейства (1..6), НЕ ширина.
+    const std::pair<std::string_view, uint8_t> chars[] = {{type::Char, kStringFamilyChar},     {type::Char8, kStringFamilyChar8},
+                                                          {type::Char16, kStringFamilyChar16}, {type::Char32, kStringFamilyChar32},
+                                                          {type::WChar, kStringFamilyWChar},   {type::TChar, kStringFamilyTChar}};
+    for (const auto& [name, code] : chars) {
+        const TypeId id = r.getType(name);
+        ASSERT_NE(id, INVALID_TYPE_ID) << name;
+        EXPECT_EQ(r.groupOf(id), Group::kChars) << name;
+        EXPECT_EQ(typeDataOf(r.store().desugaredTypeId(id)), code) << name;
+    }
+    // Одна группа строк: те же коды семейств у соответствующих Str<Element>.
+    const std::pair<std::string_view, uint8_t> strings[] = {{type::StrChar, kStringFamilyChar},     {type::StrChar8, kStringFamilyChar8},
+                                                            {type::StrChar16, kStringFamilyChar16}, {type::StrChar32, kStringFamilyChar32},
+                                                            {type::StrWChar, kStringFamilyWChar},   {type::StrTChar, kStringFamilyTChar}};
+    for (const auto& [name, code] : strings) {
+        const TypeId id = r.getType(name);
+        ASSERT_NE(id, INVALID_TYPE_ID) << name;
+        EXPECT_EQ(r.groupOf(id), Group::kStrings) << name;
+        EXPECT_EQ(typeDataOf(r.store().desugaredTypeId(id)), code) << name;
+    }
+    // Системные имена — алиасы широких типов (wchar_t / std::wstring).
+    EXPECT_EQ(r.store().desugaredTypeId(r.getType(type::SysChar)), r.store().desugaredTypeId(r.getType(type::WChar)));
+    EXPECT_EQ(r.store().desugaredTypeId(r.getType(type::StrSysChar)), r.store().desugaredTypeId(r.getType(type::StrWChar)));
+    // TChar/StrTChar — предобъявление БЕЗ C++-реализации (provider-gate диагностирует при использовании).
+    EXPECT_TRUE(r.store().nameOf(r.store().desugaredTypeId(r.getType(type::TChar))) != std::string_view{});
+}
+
 TEST(TypeHelperTest, GroupClassificationPredicates) {
     // Числовая категория (ValueCategory::kArithmetics) — включая Bool/BFloat/Complex/ArbitraryPrecision.
     EXPECT_TRUE(isNumericGroup(Group::kIntegers));
@@ -166,25 +217,27 @@ TEST(TypeHelperTest, GroupClassificationPredicates) {
     EXPECT_TRUE(isNumericGroup(Group::kBFloat));
     EXPECT_TRUE(isNumericGroup(Group::kComplex));
     EXPECT_TRUE(isNumericGroup(Group::kArbitraryPrecision));
-    EXPECT_FALSE(isNumericGroup(Group::kStrChar));
+    EXPECT_FALSE(isNumericGroup(Group::kChars));
+    EXPECT_FALSE(isNumericGroup(Group::kStrings));
     EXPECT_FALSE(isNumericGroup(Group::kAny));
 
-    // Сравнимые скаляры — числовая категория и строки.
-    EXPECT_TRUE(isComparableScalarGroup(Group::kStrChar));
-    EXPECT_TRUE(isComparableScalarGroup(Group::kStrWide));
+    // Сравнимые скаляры — числовая категория и строки (символы входят в Strings).
+    EXPECT_TRUE(isComparableScalarGroup(Group::kStrings));
+    EXPECT_TRUE(isComparableScalarGroup(Group::kChars));
     EXPECT_FALSE(isComparableScalarGroup(Group::kStructured));
 
-    // C++-integral (целые и Bool).
+    // C++-integral (целые и Bool): символы — не числа.
     EXPECT_TRUE(isIntegralGroup(Group::kIntegers));
     EXPECT_TRUE(isIntegralGroup(Group::kUnsigned));
     EXPECT_TRUE(isIntegralGroup(Group::kLogical));
+    EXPECT_FALSE(isIntegralGroup(Group::kChars));
     EXPECT_FALSE(isIntegralGroup(Group::kNumbers));
 
     // Арифметика + произвольная точность, арифметика + Bool.
     EXPECT_TRUE(isArithmeticOrBigGroup(Group::kArbitraryPrecision));
     EXPECT_FALSE(isArithmeticOrBigGroup(Group::kLogical));
     EXPECT_TRUE(isArithmeticOrLogicalGroup(Group::kLogical));
-    EXPECT_FALSE(isArithmeticOrLogicalGroup(Group::kStrChar));
+    EXPECT_FALSE(isArithmeticOrLogicalGroup(Group::kStrings));
 
     // Плавающая точка.
     EXPECT_TRUE(isFloatingGroup(Group::kNumbers));
@@ -399,7 +452,15 @@ TEST(TypeHelperTest, QualTypeKeepsIdentitySeparateFromState) {
 TEST(TypeHelperTest, LiteralTypeNameOfText) {
     const auto name = [](const char* text) { return literalTypeNameOfText(std::string_view(text)); };
     EXPECT_EQ(name("\"abc\""), trust::type::StrChar);
-    EXPECT_EQ(name("'abc'"), trust::type::StrWide); // одинарные кавычки — широкая строка
+    EXPECT_EQ(name("'abc'"), trust::type::StrTChar); // одинарные кавычки — выбираемое семейство TChar
+    EXPECT_EQ(name("R\"abc\""), trust::type::StrChar);
+    EXPECT_EQ(name("R'abc'"), trust::type::StrTChar);
+    EXPECT_EQ(name("u8R\"abc\""), trust::type::StrChar8);
+    EXPECT_EQ(name("U8R'abc'"), trust::type::StrChar8);
+    EXPECT_EQ(name("uR\"abc\""), trust::type::StrChar16);
+    EXPECT_EQ(name("uR'abc'"), trust::type::StrChar16);
+    EXPECT_EQ(name("UR\"abc\""), trust::type::StrChar32);
+    EXPECT_EQ(name("LR'abc'"), trust::type::StrWChar);
     EXPECT_EQ(name("1\\2"), trust::type::Rational);
     EXPECT_EQ(name("-1.5"), trust::type::Float64);
     EXPECT_EQ(name("42"), trust::type::Int64);
@@ -415,7 +476,7 @@ TEST_F(TypeHelpersFixture, LiteralTypeNameOfTextMatchesLiteralType) {
     TypeSystem& reg = *m_types;
     const auto nameOf = [&](TypeId id) { return reg.read().printer().typeNameOf(id); };
     EXPECT_EQ(literalTypeNameOfText("\"x\"").value(), nameOf(literalType(Literal(ParserToken::Kind::StrChar, "\"x\""), reg.read())));
-    EXPECT_EQ(literalTypeNameOfText("'x'").value(), nameOf(literalType(Literal(ParserToken::Kind::StrWide, "'x'"), reg.read())));
+    EXPECT_EQ(literalTypeNameOfText("'x'").value(), nameOf(literalType(Literal(ParserToken::Kind::StrTChar, "'x'"), reg.read())));
     EXPECT_EQ(literalTypeNameOfText("1\\2").value(), nameOf(literalType(Literal(ParserToken::Kind::RationalLiteral, "1\\2"), reg.read())));
     EXPECT_EQ(literalTypeNameOfText("1.5").value(), nameOf(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg.read())));
 }

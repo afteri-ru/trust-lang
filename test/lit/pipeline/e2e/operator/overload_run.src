@@ -10,12 +10,12 @@
 \std();
 :P ::= :Class{
     x: Int32 := _;
-    __getitem__(i: Int32): Int32 := { return 1; };
-    __getitem__(i: Int64): Int32 := { return 2; };
-    __eq__(o: Int32): Bool := { return true; };
-    __eq__(o: Int64): Bool := { return false; };
-    __call__(i: Int32): Int32 := { return 3; };
-    __call__(i: Int64): Int32 := { return 4; };
+    _getitem_(i: Int32): Int32 := { return 1; };
+    _getitem_(i: Int64): Int32 := { return 2; };
+    _eq_(o: Int32): Bool := { return true; };
+    _eq_(o: Int64): Bool := { return false; };
+    _call_(i: Int32): Int32 := { return 3; };
+    _call_(i: Int64): Int32 := { return 4; };
 };
 
 @main() := {

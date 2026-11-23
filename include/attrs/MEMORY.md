@@ -2,7 +2,7 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-11-20
+> last_reviewed: 2026-11-30
 > review_period: 30
 
 ## Architecture
@@ -22,9 +22,10 @@
   (`@[thread_safe]`) зарегистрированы с analyzer-флагом; правила — `semantic/ref/thread_check`
   (`include/semantic/ref/thread_check.hpp`). На параметре атрибут может быть привязан к УЗЛУ ТИПА
   (`fn: @[thread] F`), а не к `ArgNode` — потребитель обязан проверять обе позиции. Применимость
-  валидируется: `@[thread]` — функция/launch-параметр (не переменная/лямбда/член класса),
-  `@[thread_safe]` — маркер ТИПА при его определении; на аннотации допустим только для типа с этим
-  маркером. Обработчик ошибки тела (guarded-задача) — тоже параметр `@[thread]`.
+  валидируется: `@[thread]` — функция/метод/лямбда/launch-параметр (не переменная/поле/тип),
+  `@[thread_safe]` — маркер ТИПА при его определении ЛИБО самодостаточный маркер объявления/
+  поля/ссылочного параметра (обязательство программиста; проверки «тип обязан быть помечен» на
+  параметре нет). Обработчик ошибки тела (guarded-задача) — тоже параметр `@[thread]`.
 - **⚠ `hot`/`cold` — подсказки cost-model, потребитель `optimize` (не семантический анализатор):** обе
   зарегистрированы с analyzer-флагом (иначе `-Wunhandled-attr`), но читает их `flow::computeHotness`/
   `optimize`; на одном объявлении взаимоисключающи (конфликт — диагностика семантики), на переменной/поле
@@ -32,7 +33,24 @@
   представления (T1/T2/T3) от hotness не зависит.
 - **Признак built-in выводится из `MapperRange` регистрации** (валидный диапазон = пользовательский),
   отдельного bool-поля нет. Регистрация уникальна по имени: повтор возвращает существующий `AttrId`.
-- `manual`-бит ставится при ПРИВЯЗКЕ атрибута к узлу, не при регистрации.
+- `manual`-бит ставится при ПРИВЯЗКЕ атрибута к узлу, не при регистрации; единственный публичный
+  читатель origin — `attrIsManual(AttrId)` (`attrs/attr.hpp`). Авто-атрибуты функциональных эффектов
+  (`func_const`/`func_pure`/`thread`) ставятся `addAttr(..., manual=false)` проходом
+  `semantic/verify/function_attrs`.
+- **⚠ `func_const`/`func_pure` — analyzer+codegen:** анализатор выводит/проверяет эффекты тела,
+  кодоген эмитит C++-квалификаторы (включая авто-атрибуты). Атрибут `pure` (`@[pure]`) остаётся
+  без потребителя (`-Wunhandled-attr`). **⚠ Ручные `func_const`/`func_pure` требуют явного не-Void
+  возврата и не применимы к конструктору/деструктору** (C++ отвергает const/pure на `void`);
+  `func_const` запрещает чтение **через ссылочный аргумент** (C++ const не позволяет исследовать
+  pointed-to data), чтение полей приёмника разрешено; `func_const`/`func_pure` **несовместимы с
+  `noreturn`**; при обоих заданных в C++ печатается только сильнейший — `const`.
+- **⚠ Атрибуты эффектов/путей выхода (единый проход `semantic/verify/function_attrs`):**
+  `noexcept` (analyzer+codegen → `noexcept`), `noreturn` (analyzer+codegen → `[[noreturn]]`),
+  `willreturn` (**analyzer only**, codegen снят: в C++ source-level аналога нет, IR-атрибут LLVM).
+  Все три — с авто-выводом (`manual=false`) и ручной проверкой на противоречие телу
+  (`-Wfunc-attr-mismatch`); применимы только к именованной функции/методу. **⚠ `[[noreturn]]`
+  печатается единым builders функций (`cppFuncAttrPrefix`) — до decl-specifiers** (`[[noreturn]] virtual`),
+  иначе комбинация с `virtual` даёт невалидный C++.
 - **⚠ Wildcard-параметры builtin-атрибута принимают ЛЮБУЮ строку** (`matches_params` проверяет только
   число/значения дефолтов), поэтому токены валидирует семантика-потребитель: `@[coroutine(awaitable|yieldable)]`
   разбирает анализатор объявления типа (неизвестный/повторный токен — Error). `@[coroutine]` без скобок
@@ -45,6 +63,37 @@
   атрибута/аргументов/пустом первом) и `includeDirective` — единственное место формы `#include`
   (пустой заголовок — `EXPECT`, молчаливой пустой директивы нет). Функции шаблонны по узлу, поэтому
   `attrs` не зависит от `ast`.
+
+- **⚠ Стандартные C++/GNU-атрибуты объявлений (analyzer+codegen):** `nodiscard`/`deprecated`
+  (необязательный reason-параметр), `maybe_unused`, `no_unique_address`, `likely`/`unlikely` — ISO,
+  эмитятся как `[[...]]`; `always_inline`/`noinline`/`flatten`/`used`/`unused`/`visibility`/`aligned`/
+  `packed`/`section` — GNU, эмитятся как `[[gnu::...]]`. `hot`/`cold` — подсказки `Optimize` И
+  C++-атрибуты `[[gnu::hot]]`/`[[gnu::cold]]`. Применимость и аргументы проверяет
+  `semantic/decl/attr_applicability` (единая матрица), поэтому сам пул только регистрирует флаги.
+- **⚠ Носитель различает область переменной:** `Variable` — только модульная, `LocalVariable` —
+  автоматическая. На локальной выразимы `deprecated`/`maybe_unused`/`aligned`; `used`/`section`
+  требуют non-local storage, `visibility` у локальной игнорируется — эти сочетания отвергаются.
+  `aligned(N)` ограничен 2^28 (предел объектного файла второго компилятора целевой матрицы).
+  Цели `a, b := ...` — те же локальные переменные; skip `_`, `a, b = ...` и rest-мутация — не объявления (`DestructureNonDeclarationTarget`).
+- **⚠ Члены `:Enum`/`:Variant` — отдельный носитель `EnumMember`:** выразимы `deprecated`/`maybe_unused`/
+  `unused`/`visibility`/`aligned`/`section` (атрибуты на `static const` объявлении члена) и `used` —
+  ТОЛЬКО на out-of-class определении (clang игнорирует его на не-определяющей декларации).
+  Атрибуты элемента переносятся в AST при конверсии словаря (`appendDictElementsFromArgs`).
+- **⚠ Носители без C++-декларации отвергают стандартные атрибуты явно:** `FunctionAlias` (`:-`),
+  `NativeImport` (`:= %cpp ...`), `NativeMember`, `TypeSynonym`, `TypeUsage`, `LiteralElement`,
+  `DestructureNonDeclarationTarget` — никакого тихого игнора.
+- **⚠ Единая матрица покрывает и языковые C++-квалификаторы:** `readonly` (переменная/поле/параметр,
+  **TypeUsage**, член нативного интерфейса `^`, метод — C++ `const`; на ctor/dtor запрещён),
+  `thread_local` (модульная/локальная переменная), `constexpr` (функция/метод), `virtual`/`override`
+  (только метод). Тихий игнор на прочих носителях запрещён; захват лямбды — отдельный носитель
+  `LambdaCapture` (атрибуты отвергаются). Синтетический элемент литерала (invalid range) с `ReadOnly`
+  — внутренний маркер `$^`-capture, а не пользовательский атрибут; матрица его пропускает.
+- **⚠ `inbounds` — атрибут ОПЕРАТОРА, а не объявления (analyzer+codegen):** `obj @[inbounds] [i]`
+  (продукция `lval_obj`, `syntax/grammar`) — opt-out проверки границ индексного доступа (прямой
+  `(obj)[i]` вместо `trust::seq_at`). Единственные обработчики — `semantic/typer/access_resolver`
+  (применимость: только Array/Str, не срез `a[i..j]`) + `semantic/typer/binary_typer` (запрет на
+  прочих операторах) и `transpiler/emit/expr_container_emit` (эмиссия).
+  В матрице применимости объявлений записан с carriers=0 → использование на объявлении/типе — ошибка.
 
 ## Relations
 

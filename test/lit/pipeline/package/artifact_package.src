@@ -54,6 +54,6 @@ demo_val:Int32 := {% demo_value() %};
 //--- main.src
 \\\pkg_demo\pkg_demo(demo_val);
 
-{% int main__main__() {
+{% int main_main_() {
     return @demo_val == 7 ? 0 : 1;
 } %}

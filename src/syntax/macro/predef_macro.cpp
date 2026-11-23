@@ -31,7 +31,7 @@ namespace {
 // Контракт макроса — строка фиксированной длины; диагностика здесь недопустима (анализ идёт).
 constexpr std::string_view kUnavailableFileHash = "?????????????????????????????????";
 
-// Монотонный счётчик @__COUNTER__ — член PredefMacroResolver (единица разбора): см. `m_counter` (R42/E9).
+// Монотонный счётчик @_COUNTER_ — член PredefMacroResolver (единица разбора): см. `m_counter` (R42/E9).
 
 } // namespace
 
@@ -108,18 +108,17 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
     out.reserve(n);
     size_t i = 0;
     while (i < n) {
-        // Ищем "@__<NAME>__" (значение-макрос), как в обычном коде. Имя после "@__" читается
-        // единой утилитой utils::extractName (вкл. юникод и '::').
-        if (i + 3 <= n && text.compare(i, 3, "@__") == 0) {
-            const std::string_view name = utils::extractName(text, i + 3);
-            // extractName расширяется влево и включает ведущий "__" макро-имени: для
-            // "@__LINE__" → name = "__LINE__". Имя корректно закрыто "__".
-            if (name.size() >= 2 && name[name.size() - 1] == '_' && name[name.size() - 2] == '_') {
-                const std::string cand = "@" + std::string(name); // "@__LINE__" и т.п.
+        // Ищем "@_<NAME>_" (значение-макрос), как в обычном коде. Имя после "@" читается
+        // единой утилитой utils::extractName (вкл. юникод и '::') и включает ведущий '_'.
+        if (i + 1 < n && text[i] == '@' && text[i + 1] == '_') {
+            const std::string_view name = utils::extractName(text, i + 1);
+            // Для "@_LINE_" → name = "_LINE_": имя открыто и закрыто одиночным '_'.
+            if (name.size() >= 2 && name.front() == '_' && name.back() == '_') {
+                const std::string cand = "@" + std::string(name); // "@_LINE_" и т.п.
                 const MapperLocation occ = MapperLocation::makeLoc(base.fileIdx(), base.offset() + i);
                 const MapperRange occRange(occ, occ);
                 if (predefMacroId(cand).has_value()) {
-                    // Значение-макрос: строковые (@__FILE__, @__DATE__) → C++-строковый
+                    // Значение-макрос: строковые (@_FILE_, @_DATE_) → C++-строковый
                     // литерал, целочисленные/имена - как есть.
                     TermPtr t = Term::Create(TermID::MACRO, cand, occRange, parser::token_type::MACRO);
                     expandValueMacro(t);
@@ -142,8 +141,8 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                     }
                     m_ctx.diag().report(Severity::Error, occRange, "predefined macro '{}' cannot be expanded inside {{% %}} (context/not-implemented)", cand);
                 } else if (contextMacroId(cand).has_value()) {
-                    // Контекст-макрос: статически вычислимые (@__MODULE_NAME__ → NAME) раскрываются
-                    // на парсере; требующие контекста функции/неймспейса (@__FUNCTION__ и др.) в
+                    // Контекст-макрос: статически вычислимые (@_MODULE_NAME_ → NAME) раскрываются
+                    // на парсере; требующие контекста функции/неймспейса (@_FUNCTION_ и др.) в
                     // {% %} не транслируются в C++ - диагностика вместо тихого fallback.
                     TermPtr t = Term::Create(TermID::MACRO, cand, occRange, parser::token_type::MACRO);
                     stampContextMacro(t);
@@ -185,11 +184,11 @@ parser::token_type PredefMacroResolver::expandPredefMacro(TermPtr& term) {
     if (contextMacroId(text).has_value()) {
         return stampContextMacro(term);
     }
-    // Прагма (@__OPTION__ и т.п.) обрабатывается PragmaEvaluator ниже в GetNextToken - без ошибки.
+    // Прагма (@_OPTION_ и т.п.) обрабатывается PragmaEvaluator ниже в GetNextToken - без ошибки.
     if (pragmaMacroId(text).has_value()) {
         return term->m_lexer_type;
     }
-    // Неизвестный предопределённый макрос (токен вида @__...__, но не определён ни как
+    // Неизвестный предопределённый макрос (токен вида @_..._, но не определён ни как
     // значение-макрос, ни как контекст-макрос, ни как прагма) - диагностика вместо тихого пропуска.
     if (looksLikePredefMacro(text)) {
         m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Predef macro '{}' not implemented!", term->toString());
@@ -253,14 +252,14 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
 
     case PredefMacroId::Line:
     case PredefMacroId::FileLine:
-        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__LINE__/@__FILE_LINE__: invalid location");
-        EXPECT(term->m_mapperRange.begin.offset() > 0 && "@__LINE__/@__FILE_LINE__: zero offset (not mapped)");
+        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@_LINE_/@_FILE_LINE_: invalid location");
+        EXPECT(term->m_mapperRange.begin.offset() > 0 && "@_LINE_/@_FILE_LINE_: zero offset (not mapped)");
         return setInt(std::to_string(sourceLocation(m_ctx.source(), term->m_mapperRange).line));
 
     case PredefMacroId::File:
     case PredefMacroId::FileName:
-        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__FILE__/@__FILE_NAME__: invalid location");
-        EXPECT(!term->m_mapperRange.begin.fileIdx().isInvalid() && "@__FILE__/@__FILE_NAME__: invalid file index");
+        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@_FILE_/@_FILE_NAME_: invalid location");
+        EXPECT(!term->m_mapperRange.begin.fileIdx().isInvalid() && "@_FILE_/@_FILE_NAME_: invalid file index");
         return setStr(sourceLocation(m_ctx.source(), term->m_mapperRange).file);
 
     case PredefMacroId::FileTimestamp: {
@@ -306,7 +305,7 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
     return term->m_lexer_type;
 }
 
-// Штампует контекст-макрос транзитным маркером; значение статически вычислимых (@__MODULE_NAME__)
+// Штампует контекст-макрос транзитным маркером; значение статически вычислимых (@_MODULE_NAME_)
 // подставляет на парсере, остальные разрешает анализатор (ContextMacroExpander, NameResolutionPass).
 parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
     const std::string_view text = term->getText();
@@ -332,8 +331,8 @@ parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
         return setKind(TermID::NAMESPACE, parser::token_type::NAMESPACE);
 
     case ContextMacroId::ModuleName: {
-        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@__MODULE_NAME__: invalid location");
-        EXPECT(!term->m_mapperRange.begin.fileIdx().isInvalid() && "@__MODULE_NAME__: invalid file index");
+        EXPECT(!term->m_mapperRange.begin.isInvalid() && "@_MODULE_NAME_: invalid location");
+        EXPECT(!term->m_mapperRange.begin.fileIdx().isInvalid() && "@_MODULE_NAME_: invalid file index");
         std::string logical;
         if (const auto module = m_ctx.currentParseModule(); module && m_ctx.moduleResolver() != nullptr) {
             logical = std::string(m_ctx.moduleResolver()->moduleLogicalName(*module));
@@ -351,7 +350,7 @@ parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
         return setKind(TermID::MODULE, parser::token_type::MODULE);
 
     case ContextMacroId::CheckArea:
-        // @__CHECK_AREA__(...) обрабатывается в PragmaEvaluator::evalCheckArea (GetNextToken)
+        // @_CHECK_AREA_(...) обрабатывается в PragmaEvaluator::evalCheckArea (GetNextToken)
         // ДО раскрытия: он превращается в единый терм-маркер CheckAreaStmt. Если он доходит
         // сюда (напр. внутри {% %}), раскрывать нечего - оставляем без изменений (ниже ->
         // диагностика «context macro ... cannot be expanded inside {% %}/not implemented»).
@@ -359,7 +358,7 @@ parser::token_type PredefMacroResolver::stampContextMacro(TermPtr& term) {
 
     case ContextMacroId::Debug:
     case ContextMacroId::DebugScope:
-        // @__DEBUG__/@__DEBUG_SCOPE__ обрабатываются в PragmaEvaluator::evalDebug (GetNextToken)
+        // @_DEBUG_/@_DEBUG_SCOPE_ обрабатываются в PragmaEvaluator::evalDebug (GetNextToken)
         // ДО раскрытия: аргументы захватываются, вызов заменяется единым терм-маркером DebugStmt.
         // Если макрос доходит сюда (напр. внутри {% %}), раскрывать нечего - оставляем без
         // изменений (ниже -> диагностика о недопустимом раскрытии).

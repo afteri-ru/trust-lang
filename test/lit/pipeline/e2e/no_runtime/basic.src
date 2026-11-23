@@ -10,6 +10,6 @@
 # the stdlib package was extracted. A program with no runtime-backed headers must not
 # link trust-runtime/gmp (hello-world stays runtime-free).
 
-{% int basic__main__() {
+{% int basic_main_() {
     return 0;
 } %}

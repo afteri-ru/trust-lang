@@ -53,8 +53,8 @@ void ExprTyper::analyzeArrayInit(DictLiteralNode& node) {
 void ExprTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     m_container->analyzeTensorInit(node, target);
 }
-TypeId ExprTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const {
-    return m_container->resolveUnionType(types, policy);
+TypeId ExprTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy, const AstNodeBase* literal) const {
+    return m_container->resolveUnionType(types, policy, literal);
 }
 void ExprTyper::analyzeRangeExpr(RangeExpr& range_node) {
     m_container->analyzeRangeExpr(range_node);

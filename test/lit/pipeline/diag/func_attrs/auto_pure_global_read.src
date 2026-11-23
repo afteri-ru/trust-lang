@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Авто-вывод func_pure: тело читает глобальную переменную, но не пишет в неё.
+counter : Int32 := 0;
+
+readCounter(): Int32 := { @return counter; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((pure)) int32_t readCounter()

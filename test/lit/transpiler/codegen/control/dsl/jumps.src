@@ -1,19 +1,19 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # DSL-макросы return / break / continue: void и со значением, без метки и с меткой.
-# return = break по имени функции (@__FUNCTION__); label блока - один идентификатор без '::'.
+# return = break по имени функции (@_FUNCTION_); label блока - один идентификатор без '::'.
 
 f(x:Int32):Int32 := {
     @return x;
 };
-# CHECK: int32_t f(int32_t x) {
+# CHECK: int32_t f(int32_t x){{( noexcept)?}} {
 # CHECK-NEXT:     return x;
 # CHECK-NEXT: }
 
 g():Void := {
     @return;
 };
-# CHECK: void g() {
+# CHECK: void g(){{( noexcept)?}} {
 # CHECK-NEXT:     return;
 # CHECK-NEXT: }
 
@@ -28,11 +28,11 @@ h():Void := {
         };
     };
 };
-# CHECK: void h() {
+# CHECK: void h(){{( noexcept)?}} {
 # CHECK-NEXT:     {
 # CHECK-NEXT:         int32_t z = 0;
 # CHECK-NEXT:         outer_continue:;
-# CHECK-NEXT:         while ((z < 3)) {
+# CHECK-NEXT:         while ((z < 3)){{( noexcept)?}} {
 # CHECK-NEXT:             goto outer_break;
 # CHECK-NEXT:             goto outer_continue;
 # CHECK-NEXT:             break;

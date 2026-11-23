@@ -1,0 +1,50 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Полный базовый API строкового семейства (conformance): доступ, размер/ёмкость, мутации,
+# поиск и операции. Класс-шаблон строк генерируется из string.src, поэтому методы, не
+# использованные ни в одном тесте, не инстанцируются и их `%member`-привязки не проверяются —
+# этот тест исполняет ВСЕ методы семейства.
+\std();
+
+@main(): Int32 := {
+    s: StrChar := "abc";
+    s []= "d";                    # append через []=
+    s.append("ef");               # "abcdef"
+    ch := s.at(0);
+    s.push_back(ch);              # "abcdefa"
+    s.pop_back();                 # "abcdef"
+    s.insert(1, "X");             # "aXbcdef"
+    s.erase(1, 1);                # "abcdef"
+    s.replace(0, 1, "Z");         # "Zbcdef"
+    s.assign("hello");            # "hello"
+
+    ok1 := (s.size() == 5) && (s.length() == 5) && (!s.empty());
+    ok2 := (:Int32(s.front()) == :Int32(s.at(0))) && (:Int32(s.back()) == :Int32(s.at(4)));
+
+    cap0 := s.capacity();
+    s.reserve(64);
+    ok3 := (s.capacity() >= 64) && (s.size() == 5);
+    s.shrink_to_fit();
+    ok4 := (s.capacity() >= s.size()) && (cap0 >= s.size());
+
+    s.resize(2);                  # "he"
+    ok5 := s.size() == 2;
+
+    found := s.find("he");
+    notFound := s.find("zz");
+    rfound := s.rfind("h");
+    ok6 := (found == 0) && (notFound == -1) && (rfound == 0);   # npos == -1 (Int64)
+
+    sub := s.substr(0, 1);
+    ok7 := (sub.compare("h") == 0) && s.starts_with("he") && s.ends_with("e") && s.contains("he");
+
+    s.clear();
+    ok8 := s.empty() && (s.size() == 0);
+
+    if (!(ok1 && ok2 && ok3 && ok4 && ok5 && ok6 && ok7 && ok8)) {
+        @return 1;
+    };
+    @print("PASS\n");
+    @return 0;
+};
+# CHECK: PASS

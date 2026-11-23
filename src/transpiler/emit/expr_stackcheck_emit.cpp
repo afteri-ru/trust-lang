@@ -59,7 +59,7 @@ std::optional<std::string> ExprEmitter::stackCheckExpr(const CallExpr& n) {
 // Резолвит имена функций в адреса; неизвестное имя - диагностика (см. resolveStackCheckAddresses).
 // Пустой список -> set_limit({}) (по всем функциям .stack_sizes).
 void ExprEmitter::emitSetLimitFunctions(const CallExpr& n) {
-    m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/stack_check.hpp");
     if (!analysis::stackCheckActive(m_ectx.m_behavioral)) {
         return;
     }
@@ -91,7 +91,7 @@ bool ExprEmitter::handleStackCheckNative(const CallExpr& n) {
     const std::string name(requiredText(*n.m_callee));
     if (name == analysis::stack_check_fn::kCheck) {
         // trust_stack_check(N) -> check_overflow(N); trust_stack_check() -> check_stack_limit().
-        m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
+        m_driver.m_includes.recordRequiredInclude("@trust/stack_check.hpp");
         if (!analysis::stackCheckActive(m_ectx.m_behavioral)) {
             return true;
         }
@@ -109,14 +109,14 @@ bool ExprEmitter::handleStackCheckNative(const CallExpr& n) {
         return true;
     }
     if (name == analysis::stack_check_fn::kGetReserve) {
-        m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
+        m_driver.m_includes.recordRequiredInclude("@trust/stack_check.hpp");
         if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
             m_ectx.append("trust::stack_check::get_reserve()");
         }
         return true;
     }
     if (name == analysis::stack_check_fn::kGetLimit) {
-        m_driver.m_type.recordRequiredInclude("@trust/stack_check.hpp");
+        m_driver.m_includes.recordRequiredInclude("@trust/stack_check.hpp");
         if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
             m_ectx.append("trust::stack_check::get_limit()");
         }

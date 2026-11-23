@@ -1,12 +1,12 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Деструктуризация кортежа (без `...`, структурный источник, std::get<N>).
+# Деструктуризация кортежа (без `...`, структурный источник, trust::get<N>).
 # Сгруппированы сценарии (были destructure_tuple / destructure_tuple_rest / destructure_typed_target + новый skip):
 #  - `a, b, c := t` - связывание конкретным типом элемента кортежа (int8_t);
-#  - `x, y, rest... := u` - rest = под-кортеж std::make_tuple(std::get<2>, std::get<3>);
+#  - `x, y, rest... := u` - rest = под-кортеж trust::makeTuple(trust::get<2>, trust::get<3>);
 #  - `v, _... := u` - отброс остатка;
 #  - `t1:Int32, t2 := w` - аннотация типа цели: int32_t t1 вместо auto;
-#  - `p, _, r := s` - пропуск `_` (занимает индекс, std::get<1> не связывается).
+#  - `p, _, r := s` - пропуск `_` (занимает индекс, trust::get<1> не связывается).
 
 @main() := {
     t := (10, 20, 30,):Tuple;
@@ -19,18 +19,18 @@
     s := (1, 2, 3,):Tuple;
     p, _, r := s;
 };
-# CHECK: std::tuple<int8_t, int8_t, int8_t> t = std::make_tuple(10, 20, 30);
-# CHECK-NEXT: int8_t a = std::get<0>(t);
-# CHECK-NEXT: int8_t b = std::get<1>(t);
-# CHECK-NEXT: int8_t c = std::get<2>(t);
-# CHECK-NEXT: std::tuple<int8_t, int8_t, int8_t, int8_t> u = std::make_tuple(10, 20, 30, 40);
-# CHECK-NEXT: int8_t x = std::get<0>(u);
-# CHECK-NEXT: int8_t y = std::get<1>(u);
-# CHECK-NEXT: std::tuple<int8_t, int8_t> rest = std::make_tuple(std::get<2>(u), std::get<3>(u));
-# CHECK-NEXT: int8_t v = std::get<0>(u);
-# CHECK-NEXT: std::tuple<int8_t, int8_t> w = std::make_tuple(10, 20);
-# CHECK-NEXT: int32_t t1 = std::get<0>(w);
-# CHECK-NEXT: int8_t t2 = std::get<1>(w);
-# CHECK-NEXT: std::tuple<int8_t, int8_t, int8_t> s = std::make_tuple(1, 2, 3);
-# CHECK-NEXT: int8_t p = std::get<0>(s);
-# CHECK-NEXT: int8_t r = std::get<2>(s);
+# CHECK: trust::Tuple<int8_t, int8_t, int8_t> t = trust::makeTuple(10, 20, 30);
+# CHECK-NEXT: int8_t a = trust::get<0>(t);
+# CHECK-NEXT: int8_t b = trust::get<1>(t);
+# CHECK-NEXT: int8_t c = trust::get<2>(t);
+# CHECK-NEXT: trust::Tuple<int8_t, int8_t, int8_t, int8_t> u = trust::makeTuple(10, 20, 30, 40);
+# CHECK-NEXT: int8_t x = trust::get<0>(u);
+# CHECK-NEXT: int8_t y = trust::get<1>(u);
+# CHECK-NEXT: trust::Tuple<int8_t, int8_t> rest = trust::makeTuple(trust::get<2>(u), trust::get<3>(u));
+# CHECK-NEXT: int8_t v = trust::get<0>(u);
+# CHECK-NEXT: trust::Tuple<int8_t, int8_t> w = trust::makeTuple(10, 20);
+# CHECK-NEXT: int32_t t1 = trust::get<0>(w);
+# CHECK-NEXT: int8_t t2 = trust::get<1>(w);
+# CHECK-NEXT: trust::Tuple<int8_t, int8_t, int8_t> s = trust::makeTuple(1, 2, 3);
+# CHECK-NEXT: int8_t p = trust::get<0>(s);
+# CHECK-NEXT: int8_t r = trust::get<2>(s);

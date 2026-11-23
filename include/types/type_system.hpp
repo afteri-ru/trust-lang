@@ -151,7 +151,7 @@ class TypeSystem {
     /// Зона структурного интернирования (владеет TypeKey-таблицей); пишет через store/names.
     StructuralInterner m_interner;
 
-    /// @[borrowed]/@[thread_safe]-метки объявлений (см. одноимённую зону); очищаются reset().
+    /// @[dependent]/@[thread_safe]-метки объявлений (см. одноимённую зону); очищаются reset().
     TypeAnnotationFacts m_annotations;
 
     /// Метки асинхронного вида типа (TypeId абстрактного шаблона/класса); очищаются reset().

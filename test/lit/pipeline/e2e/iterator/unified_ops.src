@@ -14,9 +14,9 @@
     @print("{} {} {} {}\n", x, y, z, w);
     @return 0;
 }
-# CHECK: int32_t x = (*it);
-# CHECK: ++it;
-# CHECK: Iterator<int32_t> y = (it++);
-# CHECK: int32_t z = (*it);
-# CHECK: --it;
-# CHECK: Iterator<int32_t> w = (it--);
+# CHECK: int32_t x = ((it).operator*());
+# CHECK: ((it).operator++());
+# CHECK: Iterator<int32_t> y = (((it).operator++(0)));
+# CHECK: int32_t z = ((it).operator*());
+# CHECK: ((it).operator--());
+# CHECK: Iterator<int32_t> w = (((it).operator--(0)));

@@ -1,0 +1,31 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Сравнения и логические операции над тензорами: поэлементный Bool-тензор.
+# Скаляр приводится к элементу тензора; логика — только над Bool-тензорами.
+
+\std();
+
+a :Float32[2,2] := [1,2,3,4,];
+b :Float32[2,2] := [4,3,2,1,];
+
+lt := a < b;
+@print("{}\n", lt);
+# CHECK: tensor(shape=[2, 2], data=[true, true, false, false])
+
+eqs := a == b;
+@print("{}\n", eqs);
+# CHECK: tensor(shape=[2, 2], data=[false, false, false, false])
+
+gt := a > 2;
+@print("{}\n", gt);
+# CHECK: tensor(shape=[2, 2], data=[false, false, true, true])
+
+le := 2 <= a;
+@print("{}\n", le);
+# CHECK: tensor(shape=[2, 2], data=[false, true, true, true])
+
+p := a > 1;
+q := b < 3;
+r := p && q;
+@print("{}\n", r);
+# CHECK: tensor(shape=[2, 2], data=[false, false, true, true])

@@ -6,7 +6,6 @@
 
 #include <cctype>
 #include <cstring>
-#include <exception>
 #include <fstream>
 #include <optional>
 #include <span>
@@ -128,20 +127,15 @@ bool validateWorkerPlaygroundUrl(const std::string& url, std::string& error) {
 
 namespace {
 
+/// Адаптер `utils::parseInt` с доменным текстом ошибки (декодирование целых — единое, в `utils`).
 bool parseInt(const std::string& key, const std::string& value, int& out, std::string& error) {
-    try {
-        size_t pos = 0;
-        int parsed = std::stoi(value, &pos, 10);
-        if (pos != value.size()) {
-            error = "invalid integer for '" + key + "': '" + value + "'";
-            return false;
-        }
-        out = parsed;
-        return true;
-    } catch (const std::exception&) {
+    const std::optional<int> parsed = utils::parseInt(value);
+    if (!parsed) {
         error = "invalid integer for '" + key + "': '" + value + "'";
         return false;
     }
+    out = *parsed;
+    return true;
 }
 
 } // namespace

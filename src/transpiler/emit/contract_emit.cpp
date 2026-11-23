@@ -35,12 +35,21 @@ void ContractEmitter::emitRuntimeAssertCheck(const CallExpr& call) {
     }
     std::string_view message;
     if (args->size() >= 2) {
-        if (const AstNodeBase* msg = (*args)[1].get(); msg && (msg->kind() == ParserToken::Kind::StrChar || msg->kind() == ParserToken::Kind::StrWide)) {
+        if (const AstNodeBase* msg = (*args)[1].get(); msg && (msg->kind() == ParserToken::Kind::StrChar || msg->kind() == ParserToken::Kind::StrWChar ||
+                                                              msg->kind() == ParserToken::Kind::StrChar8 ||
+                                                              msg->kind() == ParserToken::Kind::StrChar16 ||
+                                                              msg->kind() == ParserToken::Kind::StrChar32)) {
+            // Текст сообщения уходит в std::string_view: допустимы только байтовая/широкая строка.
+            if (msg->kind() != ParserToken::Kind::StrChar && msg->kind() != ParserToken::Kind::StrWChar) {
+                m_ectx.m_services.report(msg->range(), trust::transpiler::DiagId::Codegen,
+                                         "assert/verify message must be a narrow (StrChar) or wide (StrWChar) string literal");
+                return;
+            }
             message = requiredText(*msg);
         }
     }
     // Форматная строка (если задана) обязана быть узким строковым литералом: результат std::format
-    // передаётся в trust__abort__ (std::string_view), поэтому широкий литерал (StrWide) недопустим.
+    // передаётся в _abort_ (std::string_view), поэтому широкий литерал (StrWChar) недопустим.
     const std::vector<AstNodePtr>* fmtArgs = nullptr;
     if (args->size() >= 3) {
         const AstNodeBase* fmt = (*args)[2].get();
@@ -59,19 +68,19 @@ void ContractEmitter::emitRuntimeAssert(const AstNodeBase* cond, MapperRange ran
     if (!cond) {
         return;
     }
-    m_driver.m_type.recordRequiredInclude("@trust/assert.hpp");
+    m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     // Имя файла и строку берём из ИСХОДНОГО .src (единый источник sourceLocation).
     const SourceLocation loc = sourceLocation(m_ectx.m_services.source(), range);
     const bool backtrace = m_ectx.m_behavioral.backtrace;
     m_ectx.append(m_ectx.m_output.indentPrefix());
     m_ectx.append("if (!(");
     m_driver.emitExpr(cond);
-    m_ectx.append(")) trust::trust__abort__(\"");
+    m_ectx.append(")) trust::_abort_(\"");
     m_ectx.append(utils::escapeCppString(loc.file));
     m_ectx.append("\", " + std::to_string(loc.line) + ", ");
     if (fmtArgs && fmtArgs->size() > fmtOffset) {
-        // Форматная строка + значения → std::format(...); trust__abort__ добавит префикс "file:line:".
-        m_driver.m_type.recordRequiredInclude("#include <format>");
+        // Форматная строка + значения → std::format(...); _abort_ добавит префикс "file:line:".
+        m_driver.m_includes.recordRequiredInclude("#include <format>");
         m_ectx.append("std::format(");
         m_driver.emitExpr((*fmtArgs)[fmtOffset].get());
         for (size_t i = fmtOffset + 1; i < fmtArgs->size(); ++i) {

@@ -1,6 +1,5 @@
 // CLI/use-case команды поверх Pipeline: лексемы, solver, emit, компиляция.
 #include "pipeline/commands.hpp"
-#include "module_loader/module_export.hpp"
 #include "module_loader/module_loader.hpp"
 #include "syntax/module_header.hpp"
 
@@ -8,6 +7,7 @@
 #include "session/context.hpp"
 #include "pipeline/dsl/dsl.hpp"
 #include "pipeline/backend/emit.hpp"
+#include "pipeline/modules/artifacts.hpp"
 #include "pipeline/paths/paths.hpp"
 #include "pipeline/run/run.hpp"
 #include "driver/cli.hpp"
@@ -202,26 +202,23 @@ int Pipeline::emitModuleDepsToStdout(MapperFile inputFile) {
     if (!result.isValid() || m_ctx.diag().errorCount() > 0) {
         return 1;
     }
-    const std::filesystem::path buildDir = computeBuildDir(m_opts);
     const ModuleIndex mainIdx = result.mainModuleIndex;
 
-    // Заголовок `.hpp` получает КАЖДЫЙ загруженный модуль (в т.ч. declaration-only: его интерфейс
-    // самостоятелен). `.cppt` — только модули с out-of-line определениями (см. generateModuleOutputs).
+    // Заголовок `.hppt` получает КАЖДЫЙ загруженный модуль (в т.ч. declaration-only: его интерфейс
+    // самостоятелен). `.cppt` — только модули с out-of-line определениями. Набор артефактов —
+    // ОДНА проекция (`moduleArtifactSet`), её же использует генерация: граф и артефакты не расходятся.
     // Зависимости транзитивны по построению: заголовок модуля подключает заголовки своих импортов,
     // поэтому артефакт зависит от ВСЕХ источников/заголовков компиляции и архивов пакетов (та же
     // грубая модель, что у главного `.cppt`) — иначе изменение интерфейса глубокого модуля даёт
     // stale build.
-    std::vector<ModuleIndex> loadedModules;
+    const std::vector<ModuleArtifact> artifacts = moduleArtifactSet(loader(), m_opts, mainIdx);
     std::vector<std::string> allSources;
     std::vector<std::string> allHeaders;
-    for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
-        const ModuleIndex idx{i};
-        if (idx == mainIdx || !loader().isLoaded(idx)) {
-            continue;
-        }
-        loadedModules.push_back(idx);
-        allSources.push_back(depPath(std::filesystem::path(loader().modulePath(idx))));
-        allHeaders.push_back(depPath(moduleHeaderPath(buildDir, loader().moduleLogicalName(idx))));
+    allSources.reserve(artifacts.size());
+    allHeaders.reserve(artifacts.size());
+    for (const ModuleArtifact& artifact : artifacts) {
+        allSources.push_back(depPath(artifact.sourcePath));
+        allHeaders.push_back(depPath(artifact.headerPath));
     }
     std::vector<std::string> packageDeps;
     for (const auto& archive : programDependencyArchives(loader(), m_opts)) {
@@ -231,8 +228,8 @@ int Pipeline::emitModuleDepsToStdout(MapperFile inputFile) {
     std::vector<std::string> baseDeps = allSources;
     baseDeps.insert(baseDeps.end(), packageDeps.begin(), packageDeps.end());
 
-    for (const ModuleIndex idx : loadedModules) {
-        const std::string ownHeader = depPath(moduleHeaderPath(buildDir, loader().moduleLogicalName(idx)));
+    for (const ModuleArtifact& artifact : artifacts) {
+        const std::string ownHeader = depPath(artifact.headerPath);
         // Заголовки транзитивных импортов: собственный заголовок целью самого себя быть не может.
         std::vector<std::string> headerDeps = baseDeps;
         for (const std::string& header : allHeaders) {
@@ -241,13 +238,13 @@ int Pipeline::emitModuleDepsToStdout(MapperFile inputFile) {
             }
         }
         printMakeRule(ownHeader, std::move(headerDeps));
-        if (!loader().interfaceFacts(idx).hasOutOfLineDefinitions) {
+        if (artifact.cppPath.empty()) {
             continue;
         }
         // `.cppt` модуля начинается с `#include` собственного заголовка.
         std::vector<std::string> cppDeps = baseDeps;
         cppDeps.insert(cppDeps.end(), allHeaders.begin(), allHeaders.end());
-        printMakeRule(depPath(moduleCppPath(buildDir, loader().modulePath(idx))), std::move(cppDeps));
+        printMakeRule(depPath(artifact.cppPath), std::move(cppDeps));
     }
 
     // Главный `.cppt` зависит от входного файла, всех загруженных модулей (исходники + заголовки)

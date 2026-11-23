@@ -2,7 +2,7 @@
 
 > scope: include/driver
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -24,18 +24,21 @@ codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--
 - **Единый CLI: arity-aware `parseDriverArgs`.** Каждый бинарник объявляет СВОЮ таблицу (enum +
   `vector<DriverOption>` + switch); парсер съедает ровно заявленную арность, поэтому повторяемые `-l/-L` не
   «доедают» входной файл. `-W` применяются позже (`applyDiagnostics`). Две справки: `--help` и `-Whelp`.
-- **Общие опции анализа — ОДИН раз** (`commonAnalysisOptions`); `-ferror-limit` — в таблице `trust`.
+- **Общие опции анализа — ОДИН раз** (`commonAnalysisOptions`); `-ferror-limit` — в таблице `trustc`.
   `trust-lsp` их не объявляет: `analysis_passthrough` отдаёт неизвестные `--name=value`/`-fname=value` в
   `applyAnalysisArgs`. Булевы `-f`-флаги (`-fruntime-type-info`, `-fmethod-tables`, `-freflection`,
   `-farg-type-derive`/`-fno-arg-type-derive` — внутренний A/B стадии `Optimize`) —
   один `DriverOptId` + ветка `switch`; имена берутся из `diag/flag_ids.hpp` (не литералом).
 - **`-f<name>=<value>` — значение небулевой поведенческой опции:** `-f<name>`/`-fno-<name>` остаются булевыми;
   для не-Flag опции `=` обязателен (иначе ошибка).
+- **`--target-device=<cpu|gpu>` — нейтральная опция целевого устройства:** значение переносится в целевой
+  контракт (`TargetInfo::device`, R37) и отражается в generated C++ (`-DTRUST_TARGET_DEVICE_<DEVICE>` в
+  build.conf, не-default); словарь `cpu|gpu`, валидация в `parseCommandLine` (тихого fallback нет).
 - **Лимит ошибок** — поведенческая опция (`PipelineOpts::error_limit`, 0 = без лимита), НЕ severity.
 - **`--diagnostics-format=<text|json|sarif>`** — поведенческая опция вывода (НЕ анализ): строка, валидация в
-  `parseCommandLine`; применение — `trust.cpp` до первой диагностики. В кеш `--run` не входит.
+  `parseCommandLine`; применение — `trustc.cpp` до первой диагностики. В кеш `--run` не входит.
 - **boolean-флаги валидируются единообразно** (`parseBoolFlagValue`): `""`/`"on"`→true, `"off"`→false, иное —
-  ошибка (тихого fallback нет). Точки: `applyOption` и валидаторы реестра (`@__OPTION__`).
+  ошибка (тихого fallback нет). Точки: `applyOption` и валидаторы реестра (`@_OPTION_`).
 - **⚠ Ловушка `argv[0]`:** `parseDriverArgs` ждёт полный argv ([0] — имя программы); `applyAnalysisArgs`
   подставляет фиктивный `argv[0]`, иначе первая опция «съедалась» бы как имя.
 - **Позиционные ПОСЛЕ входа** допустимы только при `--run` (аргументы программы); иначе — ошибка.

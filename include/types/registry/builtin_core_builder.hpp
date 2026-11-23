@@ -8,8 +8,10 @@
 #include "types/group.hpp"
 #include "types/registry/builtin_type_core.hpp"
 #include "types/type_id.hpp"
+#include "types/typekind.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,7 +27,7 @@ class BuiltinCoreBuilder {
 
   private:
     static TypeId registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data = 0, std::string_view cppName = {},
-                                      bool markAttrs = false);
+                                      bool markAttrs = false, std::optional<TypeClass> typeClass = std::nullopt);
     static void registerBuiltinTypes(BuiltinSeedZones& z);
     static void registerBuiltinContainerMethods(BuiltinSeedZones& z);
 };

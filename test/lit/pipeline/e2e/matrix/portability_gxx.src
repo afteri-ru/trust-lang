@@ -18,7 +18,7 @@
 run():Void := {
     print("gxx-matrix-ok");
 };
-{% int portability_gxx__main__() {
+{% int portability_gxx_main_() {
     run();
     return 0;
 }

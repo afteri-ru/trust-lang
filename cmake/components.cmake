@@ -1,8 +1,8 @@
 # cmake/components.cmake
-# Подключение компонентов (include/<component>/CMakeLists.txt), драйвера `trust`,
+# Подключение компонентов (include/<component>/CMakeLists.txt), драйвера `trustc`,
 # stdlib-пакетов (через владельца — include/stdlib) и агрегата пакетов `trust_packages`.
 
-# Precompiled header: torch_pch (libtorch, WITH_TORCH) only; project TUs always compile from fully
+# Precompiled header: torch_pch (libtorch) only; project TUs always compile from fully
 # explicit includes. PCH is a build helper, not a component: it lives in cmake/torch_pch.cmake.
 include(${CMAKE_SOURCE_DIR}/cmake/torch_pch.cmake)
 
@@ -10,14 +10,14 @@ include(${CMAKE_SOURCE_DIR}/cmake/torch_pch.cmake)
 # используется остальными); цикл ниже пропускает его.
 add_subdirectory(include/trust)
 
-# -- trust executable (CLI-драйвер) --
+# -- trustc executable (CLI-драйвер) --
 # Бинарь объявлен здесь, а НЕ в манифесте компонента: он не компонент, а программа-драйвер,
 # линкующая конвейер (`pipeline_lib`) и драйвер сборки (`builddriver_lib`). Объявление вне
 # компонентного манифеста — так граница «компиляционный конвейер ↔ toolchain» остаётся в модели
 # компонент (component_deps_guard), а не размывается исполняемым файлом.
 # Цель создаётся ДО цикла компонент: `runtime`/`stdlib`-пакеты добавляют к ней add_dependencies.
 # Связывание с библиотеками — ПОСЛЕ цикла (target_link_libraries ниже).
-add_executable(trust ${TRUST_SRC_DIR}/trust.cpp)
+add_executable(trustc ${TRUST_SRC_DIR}/trustc.cpp)
 
 # -- Subdirectories (компоненты) --
 # Компонент = каталог include/<component>/ с CMakeLists.txt, поэтому список
@@ -34,19 +34,19 @@ foreach(_component_cmake IN LISTS _trust_component_dirs)
     add_subdirectory("${_component_dir}")
 endforeach()
 
-# -- trust executable: линковка (цель создана выше) --
+# -- trustc executable: линковка (цель создана выше) --
 # diag не зависит от module_loader (ModuleLoader внедряется в Context из Pipeline) и не владеет
 # TypeRegistry - циклическая зависимость, требовавшая --start-group/--end-group, отсутствует.
-target_link_libraries(trust PRIVATE
+target_link_libraries(trustc PRIVATE
     builddriver_lib
     pipeline_lib
     module_loader_lib
     diag_lib
     ast_lib
-    # src/trust.cpp напрямую включает package/package.hpp: зависимость объявляется явно
+    # src/trustc.cpp напрямую включает package/package.hpp: зависимость объявляется явно
     # (pipeline_lib линкует package_lib как PRIVATE — в его публичных заголовках package нет).
     package_lib
-    # src/trust.cpp напрямую использует форматтер (`runFormatCommand`, `--format-dump-config`):
+    # src/trustc.cpp напрямую использует форматтер (`runFormatCommand`, `--format-dump-config`):
     # прямая зависимость исполняемого файла объявляется здесь, а не через транзитивную утечку.
     formatter_lib
 )

@@ -7,5 +7,5 @@
     y := g(5);
 }
 # CHECK: int8_t z = 10;
-# CHECK: std::function<int32_t(int32_t)> g = [z](int32_t x) -> int32_t {
+# CHECK: std::function<int32_t(int32_t)> g = [z](int32_t x) mutable -> int32_t {
 # CHECK: int32_t y = g(5);

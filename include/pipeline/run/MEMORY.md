@@ -2,7 +2,7 @@
 
 > scope: include/pipeline/run
 > role: persistent-memory
-> last_reviewed: 2026-11-16
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
@@ -28,8 +28,10 @@ DSL-bootstrap (`dsl.cpp`).
 - **⚠ Семантическая модель — продукт прогона, не опция:** `PipelineResult::semantics` — persistent-таблица
   символов и проекции (символы, moduleNames/aliases, importSites/reExports, using, namespaceAliases,
   references). Строится ВСЕГДА при шаге `Semantic` (в т.ч. на частичном AST).
-- **⚠ `PipelineResult` наследует `backend::StageOutputs`:** артефакты codegen — из контракта бэкенда; `smt`
-  принадлежит оркестратору (`--solver-mode`).
+- **⚠ `PipelineResult` — владелец артефактов после конвейера:** артефакты стадий (`cpp`/`smt`) переносятся
+  оркестратором из `backend::StageOutputs`; `smt` печатает/исполняет оркестратор (`--solver-mode`).
+- **⚠ `PipelineResult::mainModuleIndex` — единственное хранилище индекса главного модуля:** публикуется
+  фазой ReadParse; копии в `PhaseRun` нет (R1).
 - **⚠ Два представления результата:** `astNodes` — AST после семантики (pre-lowering; мутации — только
   ErrorExpr-recovery и pre-semantic переписывание), `hirNodes` — HIR (вход C++-бэкенда и solver'а), `mir` — MIR
   (nullopt при нарушении гейта). Режимы разрешает `codegenBehavioralModes`
@@ -37,7 +39,7 @@ DSL-bootstrap (`dsl.cpp`).
   разрешения флагов для кодогена и solver'а. HIR-фаза
   выполняется и на частичном AST (LSP recover), гейты верификаторов — только на успешной семантике.
 - **⚠ Однофайловый режим `-fsingle-file`:** `int main` встраивается в тот же `.cppt` (нет
-  `_main.cppt`/`SRC_MAIN`); по умолчанию при `--run`. «Модуль-скрипт» (top-level без `__main__`): операторы
+  `_main.cppt`/`SRC_MAIN`); по умолчанию при `--run`. «Модуль-скрипт» (top-level без `_main_`): операторы
   оборачиваются в синтезируемую entry, функции/типы/области/`{% %}` остаются на namespace. Entry может быть
   C++-embed, поэтому при `!sawEntry` проверяется по тексту `.cppt`.
 - **Архив песочницы (`--emit-build-dir`) — однофайловый** (как `--run`).

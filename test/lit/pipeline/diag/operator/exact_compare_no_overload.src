@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Для user-типа `===` требует СОБСТВЕННЫЙ объявленный оператор `_eqexact_`; ранее объявленный `_eq_`
+# его НЕ подменяет (никакого fallback); отсутствие — явная ошибка разрешения перегрузки.
+:P ::= :Class{
+    x: Int32 := _;
+    _eq_(o: P): Bool := { return true; };
+};
+@main():Int32 := {
+    a : P := :P(1);
+    b : P := :P(2);
+    r := a === b;
+    @return 0;
+};
+# CHECK: error: no matching operator '===' for types 'P' and 'P'

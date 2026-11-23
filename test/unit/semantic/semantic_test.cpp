@@ -136,20 +136,21 @@ TEST_F(SemanticTest, VarDeclReftypeSetsRefType) {
     EXPECT_EQ(typeRefOf(sym->type.getTypeId()), RefType::kShared);
 }
 
-// Проверка утверждений: runtime-символы (trust::trust__abort__ / trust::formatMessage)
+// Проверка утверждений: runtime-символы (trust::_abort_ / trust::formatMessage)
 // зарегистрированы в TypeSystem - это база для распознавания их вызовов
-// (%trust::trust__abort__ и т.п.) как известных нативных функций (не «undefined name»).
+// (%trust::_abort_ и т.п.) как известных нативных функций (не «undefined name»).
 TEST_F(SemanticTest, RuntimeSymbolsRegistered) {
     std::set<std::string> names;
     for (const auto& rs : runtimeSymbols()) {
         names.insert(rs.symbol);
     }
-    EXPECT_NE(names.find("trust::trust__abort__"), names.end());
+    EXPECT_NE(names.find("trust::_abort_"), names.end());
     EXPECT_NE(names.find("trust::formatMessage"), names.end());
 }
 
-// Диапазон `start..stop`: элементный тип - join типов операндов (Int+Int → Int64); тип
-// выражения/переменной - ПАРАМЕТРИЗОВАННЫЙ структурный `Range<Int64>` (не абстрактный `:Range`).
+// Диапазон `start..stop`: элементный тип - общий арифметический тип операндов, продвинутый
+// по C++ usual arithmetic conversions (Int8+Int8 → Int32); тип выражения/переменной -
+// ПАРАМЕТРИЗОВАННЫЙ структурный `Range<Int32>` (не абстрактный `:Range`).
 TEST_F(SemanticTest, RangeExprElementTypeJoin) {
     auto rng = std::make_shared<RangeExpr>(ParserToken::Kind::RangeExpr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"),
                                            std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "10"));
@@ -161,15 +162,15 @@ TEST_F(SemanticTest, RangeExprElementTypeJoin) {
     SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    // Элементный тип диапазона - Int64 (join двух Int-литералов).
-    EXPECT_EQ(rng->elementType.getTypeId(), m_ctx.readTypes().getType(type::Int64));
-    // Тип переменной - структурный Range<Int64> (не абстрактный :Range).
+    // Элементный тип диапазона - Int32 (продвижение малых целых литералов).
+    EXPECT_EQ(rng->elementType.getTypeId(), m_ctx.readTypes().getType(type::Int32));
+    // Тип переменной - структурный Range<Int32> (не абстрактный :Range).
     auto* sym = runner.analysis().symbols().resolve("r");
     ASSERT_NE(sym, nullptr);
-    const TypeId expected = m_types->interner().getOrCreateRangeType(m_ctx.readTypes().getType(type::Int64));
+    const TypeId expected = m_types->interner().getOrCreateRangeType(m_ctx.readTypes().getType(type::Int32));
     EXPECT_EQ(m_ctx.readTypes().store().desugaredTypeId(sym->type.getTypeId()), expected);
     EXPECT_TRUE(m_ctx.readTypes().store().isRangeType(expected));
-    EXPECT_EQ(m_ctx.readTypes().store().rangeElementType(expected), m_ctx.readTypes().getType(type::Int64));
+    EXPECT_EQ(m_ctx.readTypes().store().rangeElementType(expected), m_ctx.readTypes().getType(type::Int32));
 }
 
 TEST_F(SemanticTest, DupDeclError) {
@@ -1004,11 +1005,11 @@ TEST_F(SemanticTest, ContextMacroNamespaceStringified) {
 }
 
 TEST_F(SemanticTest, ContextMacroFuncSigAlwaysString) {
-    // @__FUNCSIG__ внутри функции → сразу StrChar с сигнатурой.
+    // @_FUNCSIG_ внутри функции → сразу StrChar с сигнатурой.
     auto fn = std::make_shared<FuncDecl>("f");
     fn->m_type = std::make_shared<IdentType>("Void");
     fn->m_definition =
-        Definition::fromBody({std::make_shared<VarDecl>("s", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@__FUNCSIG__"))});
+        Definition::fromBody({std::make_shared<VarDecl>("s", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@_FUNCSIG_"))});
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(fn));
@@ -1025,8 +1026,8 @@ TEST_F(SemanticTest, ContextMacroFuncSigAlwaysString) {
 }
 
 TEST_F(SemanticTest, ContextMacroFuncOutsideFunctionError) {
-    // @# @__FUNCTION__ вне функции → диагностика ошибки.
-    auto var = std::make_shared<VarDecl>("x", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@#@__FUNCTION__"));
+    // @# @_FUNCTION_ вне функции → диагностика ошибки.
+    auto var = std::make_shared<VarDecl>("x", nullptr, std::make_shared<ContextMacro>(ParserToken::Kind::ContextMacro, "@#@_FUNCTION_"));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -1035,13 +1036,13 @@ TEST_F(SemanticTest, ContextMacroFuncOutsideFunctionError) {
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
-// -- Встроенный маркер @__CHECK_AREA__ (проверка области применения макроса) --
+// -- Встроенный маркер @_CHECK_AREA_ (проверка области применения макроса) --
 
 TEST_F(SemanticTest, CheckAreaOkInsideFunction) {
     // Маркер area=Function ВНУТРИ функции -> проходит, маркер удаляется, ошибок нет.
     auto fn = std::make_shared<FuncDecl>("f");
     fn->m_type = std::make_shared<IdentType>("Void");
-    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@__CHECK_AREA__");
+    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
     fn->m_definition = Definition::fromBody({std::move(marker)});
 
@@ -1055,7 +1056,7 @@ TEST_F(SemanticTest, CheckAreaOkInsideFunction) {
 
 TEST_F(SemanticTest, CheckAreaViolationTopLevelDefaultWarning) {
     // Маркер area=Function вне функции: default severity (Warning из -Wcheck-area) - не блокирует.
-    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@__CHECK_AREA__");
+    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
 
     std::vector<AstNodePtr> seq;
@@ -1066,7 +1067,7 @@ TEST_F(SemanticTest, CheckAreaViolationTopLevelDefaultWarning) {
     EXPECT_EQ(m_ctx.diag().errorCount(), 0);
     bool found = false;
     for (const auto& d : m_ctx.diag().diagnostics()) {
-        if (d.severity == Severity::Warning && d.message.find("@__CHECK_AREA__") != std::string::npos) {
+        if (d.severity == Severity::Warning && d.message.find("@_CHECK_AREA_") != std::string::npos) {
             found = true;
         }
     }
@@ -1075,7 +1076,7 @@ TEST_F(SemanticTest, CheckAreaViolationTopLevelDefaultWarning) {
 
 TEST_F(SemanticTest, CheckAreaViolationTopLevelError) {
     // Переопределение behavior=Severity::Error -> блокирующая ошибка.
-    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@__CHECK_AREA__");
+    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
     marker->behavior = Severity::Error;
 
@@ -1091,7 +1092,7 @@ TEST_F(SemanticTest, CheckAreaMissingAttributeError) {
     // Требуемый атрибут (лежит в attrs() самого маркера) отсутствует у текущей области -> error.
     auto fn = std::make_shared<FuncDecl>("g");
     fn->m_type = std::make_shared<IdentType>("Void");
-    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@__CHECK_AREA__");
+    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
     marker->behavior = Severity::Error;
     const auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
@@ -1444,14 +1445,14 @@ TEST_F(SemanticTest, AnyOperandResultPromotion) {
 }
 
 TEST_F(SemanticTest, LiteralBoolAndStringWidthTyping) {
-    // t := 1 → Int8; c := "w" (двойные кавычки, узкая строка) → StrChar;
-    // s := 'hi' (одинарные кавычки, широкая строка) → StrWide.
+    // t := 1 → Int8; c := "w" (двойные кавычки, байтовая строка) → StrChar;
+    // s := L"hi" (литерал широкой строки) → StrWChar.
     auto tt = Term::Create(TermID::NAME, "t", {}, parser::token_type::NAME);
     auto tvar = std::make_shared<VarDecl>(std::move(tt), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
     auto tc = Term::Create(TermID::NAME, "c", {}, parser::token_type::NAME);
     auto cvar = std::make_shared<VarDecl>(std::move(tc), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "w"));
     auto ts = Term::Create(TermID::NAME, "s", {}, parser::token_type::NAME);
-    auto svar = std::make_shared<VarDecl>(std::move(ts), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrWide, "hi"));
+    auto svar = std::make_shared<VarDecl>(std::move(ts), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrWChar, "hi"));
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(tvar));
@@ -1463,7 +1464,7 @@ TEST_F(SemanticTest, LiteralBoolAndStringWidthTyping) {
 
     EXPECT_EQ(static_cast<VarDecl&>(*seq[0]).inferredType.getTypeId(), m_types->read().findType(type::Int8).value_or(INVALID_TYPE_ID));
     EXPECT_EQ(static_cast<VarDecl&>(*seq[1]).inferredType.getTypeId(), m_types->read().findType(type::StrChar).value_or(INVALID_TYPE_ID));
-    EXPECT_EQ(static_cast<VarDecl&>(*seq[2]).inferredType.getTypeId(), m_types->read().findType(type::StrWide).value_or(INVALID_TYPE_ID));
+    EXPECT_EQ(static_cast<VarDecl&>(*seq[2]).inferredType.getTypeId(), m_types->read().findType(type::StrWChar).value_or(INVALID_TYPE_ID));
 }
 
 TEST_F(SemanticTest, DictIntElementArithmeticIsInt32) {
@@ -1679,7 +1680,7 @@ TEST_F(SemanticTest, EmbedUsageOptionIgnore) {
 TEST_F(SemanticTest, CheckAreaOverrideBehaviorIgnore) {
     // behavior = Severity::Ignore - явный per-macro override, подавляет диагностику
     // независимо от -Wcheck-area (отличие от default). Маркер вне функции.
-    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@__CHECK_AREA__");
+    auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
     marker->behavior = Severity::Ignore;
 
@@ -1690,7 +1691,7 @@ TEST_F(SemanticTest, CheckAreaOverrideBehaviorIgnore) {
     EXPECT_TRUE(runner.run(seq));
     EXPECT_EQ(m_ctx.diag().errorCount(), 0);
     for (const auto& d : m_ctx.diag().diagnostics()) {
-        EXPECT_EQ(d.message.find("@__CHECK_AREA__"), std::string::npos);
+        EXPECT_EQ(d.message.find("@_CHECK_AREA_"), std::string::npos);
     }
 }
 

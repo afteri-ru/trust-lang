@@ -2,14 +2,15 @@
 
 # `=` — ОПРЕДЕЛЕНИЕ ранее объявленного встроенного типа (не создание нового).
 # Реализация привязывается к предобъявлению Rational; кодогенерация использует её.
-# display возвращает StrChar, поэтому его реализация тоже обязательна (строгое покрытие).
-@[include("string")@]
-StrChar = %std::string {
-    c_str(): CString := %c_str ...;
-    data(): CString := %data ...;
-    size(): UInt64 := %size ...;
-    length(): UInt64 := size ...;
-    empty(): Bool := %empty ...;
+# display возвращает StrChar, поэтому общая реализация строки обязательна (строгое покрытие).
+@[include("@trust/string_support.hpp")@]
+<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+    @[dependent@]
+    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+    @[dependent@]
+    data^(): @[reftype(ptr)@] Elem^ := %data ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
 };
 @[include("@stdlib/builtin/rational.hpp")@]
 Rational = %trust::Rational {

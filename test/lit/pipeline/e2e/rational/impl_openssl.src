@@ -6,13 +6,14 @@
 # Альтернативная реализация Rational/BigInteger (OpenSSL BIGNUM, libcrypto).
 # `--no-stdlib` отключает дефолтные модули; нужные реализации подключаются явно.
 # ОДНА реализация на builtin-TypeId: здесь она одна (openssl).
-@[include("string")@]
-StrChar = %std::string {
-    c_str(): CString := %c_str ...;
-    data(): CString := %data ...;
-    size(): UInt64 := %size ...;
-    length(): UInt64 := size ...;
-    empty(): Bool := %empty ...;
+@[include("@trust/string_support.hpp")@]
+<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+    @[dependent@]
+    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+    @[dependent@]
+    data^(): @[reftype(ptr)@] Elem^ := %data ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
 };
 
 @[include("@stdlib/builtin/rational_openssl.hpp")@]

@@ -1,9 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Широкая строка ("...", StrWide) в узкий строковый контейнер - потерянное сужение → ошибка.
+# Широкая строка (L"…", StrWChar) в узкий строковый контейнер — другое семейство → ошибка.
 
 @main() := {
     s := "abc";
-    s []= 'g';
+    s []= L"g";
 }
-# CHECK: error: append '[]=': wide string cannot be appended to a narrow string container
+# CHECK: error: append '[]=' to a string container requires a value of the same string family

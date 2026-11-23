@@ -12,7 +12,7 @@
 # Второй запуск без изменений НЕ перекомпилирует («running cached»), а сразу выполняет.
 
 //--- single.src
-{% int single__main__() {
+{% int single_main_() {
     return 0;
 }
 %}

@@ -1,4 +1,4 @@
-// Test file: cooperative cancellation of the trust async layer (Task/ThreadPool/AsyncMutex).
+// Test file: cooperative cancellation of the trust async layer (Task/AsyncPool/AsyncMutex).
 // Инварианты: отмена видна ожидающему как OperationCancelled; отменённая задача НЕ стартует;
 // отменённый ожидающий мьютекса не получает владение (блокировка не теряется).
 #include "stdlib/core/async/cancellation.hpp"
@@ -20,7 +20,7 @@ using trust::CancelStatePtr;
 using trust::OperationCancelled;
 using trust::sync_wait;
 using trust::Task;
-using trust::ThreadPool;
+using trust::AsyncPool;
 
 namespace {
 
@@ -40,7 +40,7 @@ Task<int> nestedParent(CancelStatePtr state, std::atomic<bool>& childStarted) {
     co_return co_await nestedChild(childStarted);
 }
 
-Task<int> poolBody(ThreadPool& pool, CancelStatePtr state, std::atomic<bool>& continued) {
+Task<int> poolBody(AsyncPool& pool, CancelStatePtr state, std::atomic<bool>& continued) {
     state->requestStop();
     co_await pool.schedule();
     continued.store(true); // отменённая работа не исполняется
@@ -75,7 +75,7 @@ TEST(AsyncCancellationTest, NestedTaskSeesParentCancellation) {
 }
 
 TEST(AsyncCancellationTest, PoolWorkIsNotExecutedAfterCancellation) {
-    ThreadPool pool(1);
+    AsyncPool pool(1);
     auto state = std::make_shared<CancelState>();
     std::atomic<bool> continued{false};
 

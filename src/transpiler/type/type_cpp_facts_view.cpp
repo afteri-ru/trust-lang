@@ -26,6 +26,11 @@ std::string_view TypeCppFactsView::nativeTemplateCppName(TypeId id) const {
     return facts != nullptr ? std::string_view(facts->cppTemplate) : std::string_view{};
 }
 
+std::string_view TypeCppFactsView::templateCppNameOf(TypeId id) const noexcept {
+    const CppTypeFacts* facts = effective(id);
+    return facts != nullptr ? std::string_view(facts->cppTemplate) : std::string_view{};
+}
+
 const CppTypeFacts* TypeCppFactsView::effective(TypeId id) const noexcept {
     const TypeId canonical = m_types.store().desugaredTypeId(id);
     if (const CppTypeFacts* facts = m_facts.factsOf(m_types.store().cppFactsKeyOf(canonical)); facts != nullptr) {

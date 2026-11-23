@@ -13,7 +13,7 @@ namespace trust {
 
 /// Явное приведение с проверкой диапазона. Для целочисленного СТРОГОГО сужения
 /// (source шире цели) проверяет, что значение влезает в диапазон цели, иначе -
-/// runtime-abort (trust__abort__). Для не-сужений / не-целых - plain static_cast.
+/// runtime-abort (_abort_). Для не-сужений / не-целых - plain static_cast.
 template <typename To, typename From>
 To checked_cast(From v) {
     if constexpr (std::is_integral_v<To> && std::is_integral_v<From> && (sizeof(From) > sizeof(To))) {
@@ -23,11 +23,11 @@ To checked_cast(From v) {
         // сработало бы ложно для всех нормальных значений (баг unsigned → signed).
         if constexpr (std::is_signed_v<From>) {
             if (v < static_cast<From>(std::numeric_limits<To>::min())) {
-                trust__abort__(__FILE__, __LINE__, "checked_cast: value out of range for target type");
+                _abort_(__FILE__, __LINE__, "checked_cast: value out of range for target type");
             }
         }
         if (v > static_cast<From>(std::numeric_limits<To>::max())) {
-            trust__abort__(__FILE__, __LINE__, "checked_cast: value out of range for target type");
+            _abort_(__FILE__, __LINE__, "checked_cast: value out of range for target type");
         }
     }
     return static_cast<To>(v);

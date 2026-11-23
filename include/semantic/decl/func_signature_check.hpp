@@ -25,13 +25,12 @@ class TypeSystem;
 
 namespace semantic {
 
-/// Z1: системные имена (`__...__`) зарезервированы за компилятором - объявлять можно только
-/// зарегистрированные операторы. `__main__` - точка входа, генерируемая макросом `@main`.
+/// Z1: системные имена (`_..._`) зарезервированы за компилятором - объявлять можно только
+/// зарегистрированные операторы. `_main_` - точка входа, генерируемая макросом `@main`.
 [[nodiscard]] bool validateReservedFuncName(Context& ctx, const FuncDecl& func_node);
 
-/// Z2: generic-функции и generic-методы поддержаны (свободные функции, статические `@::` и
-/// экземплярные `.name` методы); generic-операторы остаются явной ошибкой.
-[[nodiscard]] bool validateGenericMethodDecl(Context& ctx, const FuncDecl& func_node, bool in_type_body);
+/// Z2: generic-функции, generic-методы и generic-операторы поддержаны (свободные функции,
+/// статические `@::` и экземплярные `.name` методы, операторы с собственными `<T>`).
 
 /// Z3/Z4: наборы допустимых типов в сигнатуре. Набор в позиции ПАРАМЕТРА свободной функции
 /// разворачивается в скрытый типовой параметр с границей-набором (`f(x:combi)` ≡
@@ -65,7 +64,7 @@ void checkCoroutineAttr(Context& ctx, const FuncDecl& func_node);
 void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node);
 
 /// Z9: короткие (символьные) маркеры вида ссылки на типе возврата запрещены - сигнатура является
-/// контрактом API. Правило относится к УМНЫМ маркерам (`&&`/`&*`/`&?`); нативные `%&`/`%*` -
+/// контрактом API. Правило относится к УМНЫМ маркерам (`&!`/`&*`/`&?`); нативные `%&`/`%*` -
 /// отдельная переходная ось.
 void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node);
 
@@ -82,6 +81,10 @@ void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node);
 /// никогда не участвует в разрешении (built-in операторы - интринсики) и был бы мёртвым.
 /// Member-форма сюда не доходит (оркестратор выходит из объявления раньше).
 [[nodiscard]] bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId func_type);
+
+/// Логическая конверсия `_bool_` (member, без параметров, возвращает `Bool`) — разрешает
+/// `!x`/`!!x` для пользовательского типа. Member-форма обязательна.
+[[nodiscard]] bool validateBoolConversionDecl(Context& ctx, const FuncDecl& func_node, bool isMember);
 
 /// Pack-типовые параметры объявления (`<T...>`): имена и количество.
 struct PackParamInfo {

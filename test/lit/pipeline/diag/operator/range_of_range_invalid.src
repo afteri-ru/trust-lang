@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Диапазон НЕ может быть операндом другого диапазона: `(a..b)..c` — ошибка (start — диапазон),
+# а НЕ молчаливое слияние в тернар. Тернарная форма пишется без скобок: `a..b..c` (шаг = c).
+\std();
+@main():Int32 := {
+    r := (0..5)..2;
+    @return 0;
+}
+# CHECK: error: range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)

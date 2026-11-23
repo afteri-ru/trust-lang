@@ -3,11 +3,11 @@
 # RUN: ($TD/abort 2> %t.err || true) && %FileCheck %s < %t.err
 # CHECK: boom
 
-# trust__abort__ prints its message to stderr and terminates the program with
+# _abort_ prints its message to stderr and terminates the program with
 # SIGABRT. The abort is expected, so the non-zero exit is swallowed with
 # `|| true`; FileCheck then verifies the message in the captured stderr.
 
-{% int abort__main__() {
-    trust::trust__abort__(__FILE__, __LINE__, "boom", false);
+{% int abort_main_() {
+    trust::_abort_(__FILE__, __LINE__, "boom", false);
     return 0;
 } %}

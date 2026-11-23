@@ -25,11 +25,14 @@ namespace trust {
         return base;
     }
     const AttrPool& attrs = ctx.attrs();
-    if (node.has_attr(attrs, attr::ReadOnly)) {
+    auto reftype_id = attrs.lookup(attr::Reftype);
+    const bool hasReftype = reftype_id.has_value() && node.has_attr(*reftype_id);
+    const bool readonly = node.has_attr(attrs, attr::ReadOnly);
+    if (readonly && !hasReftype) {
+        // `^`/`@[readonly]` без вида ссылки — константность ОБЪЯВЛЕНИЯ/типа (bit B, qualifier-байт).
         base = base.withConst();
     }
-    auto reftype_id = attrs.lookup(attr::Reftype);
-    if (reftype_id.has_value() && node.has_attr(*reftype_id)) {
+    if (hasReftype) {
         const std::vector<std::string>* rargs = node.attr_args(*reftype_id);
         if (!rargs || rargs->empty()) {
             ctx.diag().report(Severity::Error, range, "attribute 'reftype' requires a reference-kind parameter, e.g. @[reftype(\"ptr\")]");
@@ -37,14 +40,22 @@ namespace trust {
             auto refkind = refKindFromAttrArgs(rargs);
             if (!refkind) {
                 ctx.diag().report(Severity::Error, range, "unknown reference kind '{}'", rargs->front());
+            } else if (*refkind == RefType::kLocker) {
+                // `locker` — внутренний вид-результат `lock()/lock_const()` (RAII-охранник), а не вид
+                // владения. В объявлении не задаётся: пользователь получает его через `*ref`/`with`.
+                ctx.diag().report(Severity::Error, range,
+                                  "reference kind 'locker' is an internal guard result (obtained via '*ref'/'with'); it cannot be declared");
             } else {
                 if (rargs->size() > 3) {
                     ctx.diag().report(Severity::Error, range, "attribute 'reftype' accepts at most 3 arguments: kind[, access_policy[, impl]]");
                 }
                 const TypeId accessPolicy = resolveAccessPolicy(ctx, rargs, *refkind, range);
                 const TypeId impl = resolveImpl(ctx, rargs, *refkind, accessPolicy, range);
+                // `^`/`@[readonly]` на УЗЛЕ ТИПА вместе с видом ссылки — низкоуровневый const ЦЕЛИ
+                // (bit 26 identity, как `const T*` в C++). Позиция ОБЪЯВЛЕНИЯ/маркера (`&*^ x`) — это
+                // константность ПРИВЯЗКИ (term_to_ast_decl): два канона не смешивать (REFType.md §15.3).
                 base = applyDeclaredRefKind(types.registry(), ctx, base, *refkind, range, /*subjectName=*/{}, /*actualLabel=*/"type", RefNameStyle::Mnemonic,
-                                            accessPolicy, impl);
+                                            accessPolicy, impl, /*pointeeConst=*/readonly);
             }
         }
     }

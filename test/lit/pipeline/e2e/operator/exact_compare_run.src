@@ -1,0 +1,20 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: eq=false ne=true ieq=false ine=true
+
+# `===`/`!==` — обычные перегружаемые операторы (dunder `_eqexact_`/`_neexact_`): для
+# пользовательского типа вызывается именованная реализация (dunder-идентичность); для встроенных
+# скаляров — встроенный C++ `==`/`!=` под строгим предусловием «один канонический тип».
+\std();
+:P ::= :Class{ x: Int32 := _;
+    _eqexact_(o: P): Bool := { return x === o.x; };
+    _neexact_(o: P): Bool := { return x !== o.x; };
+};
+@main() := {
+    a : P := :P(1);
+    b : P := :P(2);
+    @print("eq={} ne={} ieq={} ine={}\n", a === b, a !== b, 1 === 2, 1 !== 2);
+    @return 0;
+};

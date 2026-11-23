@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -16,11 +16,12 @@
 | internal-подкаталог | ответственность |
 |---|---|
 | `transpiler/emit/` | `CppEmitContext` и эмиттеры Decl/Stmt/Expr/Contract; все детали эмиссии — там |
-| `transpiler/type/` | `TypeEmitter`/`TypeNameResolver`/`TypeIncludeCollector`: C++-имя, include/link/POD |
+| `transpiler/type/` | `TypeNameResolver`/`TypeIncludeCollector`: C++-имя, include/link/POD |
 | `transpiler/module/` | модульные юниты: заголовок модуля, out-of-line, umbrella-фасад |
 
 ## Facts and invariants
 
+- **⚠ `:Variant`-значение:** тип эмитится `struct V : trust::Variant<V, Alts...> { using Base=...; using Variant=Base::Storage; [константы-члены]; count(); kMemberNames; }`; bare-альтернатива → `trust::None` (языковой unit `:None`, НЕ `std::monostate`). Конструктор альтернативы — `V::make<I>(args)`; извлечение — `std::get<I>((v).value)`; `~` — `(v).value.index()==I` (NominalRuntimeMode::kVariantMemberIndex); печать — helper по `kMemberNames[value.index()]` (prologue/formatter как у enum).
 - **⚠ Вход — HIR** (клон AST + lowering): исходная AST не читается/не мутируется; `SemicolonStmt`, метки/goto,
   временные материализованы; MIR не подаётся. Данные анализа — только из полей узлов; `SymbolTable` не
   передаётся.
@@ -32,8 +33,23 @@
 - **Класс эмитит ЕДИНЫЙ `DeclEmitter::emitCppClass(CppClassSpec)`:** record, обёртка нативного типа и
   генерируемый builtin-класс лишь собирают спеку. Члены — в порядке объявления; доступ — по
   `AstNodeBase::visibility`.
+- **⚠ Объявление user-оператора — реализация + делегатор:** тело оператора эмитится как ИМЕНОВАННАЯ
+  реализация под СВОИМ системным именем (dunder `_add_`); `target::cppOperatorImplName` — identity
+  (единственный владелец), через `CppEmitContext::operatorImplName`. Свободная реализация изолируется
+  `namespace trust` (dunder вне глобальной области), member — в области класса. C++ `operator…`
+  (если оператор существует в C++) — тонкий ДЕЛЕГАТОР, вызывающий реализацию (`emitOperatorDelegator`:
+  free → `trust::_add_(...)`, member → `this->_add_(...)`); операторы без C++-аналога
+  (`//`,`//=`,`===`,`!==`; `target::cppOperatorHasCppForm=false`) делегатора не имеют — только реализация.
+  Контракты/инъекции живут в РЕАЛИЗАЦИИ (единственный источник вычисления, R1). Диспетчер выражения зовёт
+  `CppEmitContext::operatorCppName` (operator… при C++-форме, иначе `trust::<dunder>`).
 - **⚠ C++-имя нативной привязки кодоген НЕ хранит:** читается у `target::DeclCppFacts` по `DeclId`;
   предикат `@[matcher]` резолвит семантика, кодоген по тексту не резолвит (R53).
+- **⚠ Динамический каст `~>` (`ExprEmitter::emitCastOp`):** читает ТОЛЬКО `Binary::m_castTarget`/`m_castStatic`
+  (семантика — владелец). `m_castStatic` → `static_cast<T>` (элизия); иначе `:Any` →
+  `trust::anyTypeMatches<T>(v, tid)` + `v.getAs<T>()`, провал → `trust::OutcomeMinus`; для `~>?` (CastSafe)
+  результат — `std::optional<T>` (провал → пусто). Целевой C++-тип —
+  `m_names.emitTypeNameForNode(n.m_right)`; `tid` — `runtimeTypeIdLiteral(...)`. Своего решения «static/dynamic»
+  кодоген НЕ принимает (R1/R2).
 - **Наборы типов как ЗНАЧЕНИЕ** кодоген не эмитит — явная ошибка; копий семантических фактов нет
   (форма/тип/имя — через аксессоры `types`, R1/R14).
 

@@ -23,8 +23,11 @@
 <T> SyncGenerator ::= %trust::SyncGenerator<T> { };
 
 @[include("@stdlib/async/thread_pool.hpp")@]
-AsyncPool ::= %trust::ThreadPool {
+AsyncPool ::= %trust::AsyncPool {
     .schedule(): Awaitable := ...;
+    # Структурный параллелизм: задачи стартуют на пуле и ожидаются как единое целое.
+    <T...> .when_all(tasks: AsyncTask<T>...): Awaitable := ...;
+    <T...> .when_any(tasks: AsyncTask<T>...): Awaitable := ...;
 };
 
 @[include("@stdlib/async/mutex.hpp")@]

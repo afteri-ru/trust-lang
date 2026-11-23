@@ -2,7 +2,7 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-11-20
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -16,8 +16,23 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
 
 ## Facts and invariants
 
-- **⚠ Один алгоритм выбора:** формы free/method/operator/`[]`/`()` отличаются только заполнением `argTypes` и
+- **⚠ Один алгоритм выбора:** формы free/method/operator/`[]`/`()` отличаются только заполнением `arguments` и
   флагом `templateAware`.
+- **⚠ Форма заполнения `arguments` зависит от наличия free-конкурента (C++ [over.match.oper]):**
+  member-only операторы (`[]`/`()`, `allowFree=false`) разрешаются ПОЗИЦИОННО — неявный
+  объект НЕ входит в `arguments` (нет free-кандидата, его ранжировать не с чем; форма как у
+  `resolveCallablePositional`). Member+free (бинарные/унарные/deref) кладут получателя в
+  `arguments[0]` (`objectOwner`), ранжируемый отдельным компонентом. **⚠ Ловушка:** у abstract-builtin
+  (`:Array`/`:Str`/`:Tensor`) `MethodRef::owner` — АБСТРАКТНЫЙ тип, а не конкретный получатель
+  (`StrChar`); ранжирование `arguments[0]` против `owner` дало бы `not viable`. Поэтому member-only
+  операторы объекта не ранжируют вообще.
+- **⚠ `OverloadCandidate::arguments` — записи `OverloadArgument{type,target,ranked}` (R14):** единственный
+  контейнер аргументов кандидата; `target` — тип параметра СЛОТА (в т.ч. при непоследовательных слотах
+  named-binding), `ranked=false` — подставленный default (в conversion ranking C++ не участвует).
+  Все кандидаты одного вызова имеют одинаковое число РАНЖИРУЕМЫХ компонент.
+- **⚠ Template-aware MEMBER-кандидат — неявный объект:** у generic-оператора member-формы `arguments[0]` —
+  получатель; унификация идёт по `arguments[1..]`, объект ранжируется отдельным компонентом, а в
+  `instantiateCallSignature` передаётся срез без объекта (иначе сдвиг pack-позиции).
 - **⚠ Селекция READ-ONLY:** `selectCallCandidate` — только `TypeReadModel&`; `effectiveSig` строит только
   `resolveCall`.
 - **⚠ `:Any` — КОНКРЕТНЫЙ тип:** `Any→Any` exact, `Any→concrete` not viable; `INVALID`-аргумент остаётся
@@ -33,26 +48,73 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
   (C++-идентичный дубль — `EXPECT`); другой ключ с тем же именем+константностью — EXPECT «одна форма
   имени». `findMethodInfo` отдаёт `MethodRef` с `owner`/`isNative`; перегрузку выбирает `resolveCall`.
   `hasOwnMemberName` запрещает дубль-поля.
+- **⚠ Совместимость значений функционального типа — `function_type_match.hpp`:** `functionValueTypesCompatible`
+  сравнивает `FunctionTypeData` (возврат/параметры/variadic/trust-бит; контракт цели требует контракт
+  источника) и нормализует оба канонических написания void (`INVALID` и TypeId `:Void`);
+  `callableSignatureOf` — единое извлечение сигнатуры значения/pointee адреса функции. Конверсия
+  адреса функции в значение (`std::function`) — в `overloadConversionRank` и `unifyTemplateType`;
+  вторая реализация запрещена.
+- **⚠ Closure-тип (generic-лямбда) — номинальный:** `ClosureTypeData{signature, DeclId}`; в
+  `functionValueTypesCompatible` closure НЕ конвертируется в `:Function` (generic-сигнатура),
+  closure↔closure — только тот же TypeId; `callableSignatureOf` closure НЕ отдаёт; closure→`:Any`
+  запрещён. Кодоген: именованный closure-класс `__trust_lambda_<DeclId>` (без `auto`), значение —
+  конструктор этого класса.
 - **⚠ `CallableParamInfo` (имена/default) НЕ входят в `TypeKey`/C++-суффикс:** сигнатура — только типы
   параметров; `CallableSignature::decl` (`DeclId`) — лишь КЛЮЧ целевого суффикса (владелец — `DeclCppFacts` в
   `target`), не сам факт. Методы инстанса record-шаблона НЕ копируются энергично — материализуются on-demand при первом
   доступе и мемоизируются в `desc->methods`. Пустые метаданные = native/builtin. AST-узлы в `types` НЕ
   хранятся.
+- **⚠ `CallableParamInfo::defaultsDecl` — только `DeclId` владельца default-выражений:** узел AST не
+  хранится (R1); адресация — `DeclNodeIndex` (`Context`). При завершении forward-объявления определением
+  `decl_registry` переносит `defaultsDecl` forward-узла (владелец выражений), а не только `hasDefault`.
 - **⚠ Единый конвертер целого литерала:** `0/1(+)`→Int8 (НЕ Bool), влезающий → минимальный знаковый Int,
   `>2^63` → BigInteger; Bool из `0/1` — ТОЛЬКО явная аннотация.
 - **Продвижение арифметики — TypeId-aware, канонизирует алиасы:** `commonArithmeticType` всегда даёт знаковый
-  Int32/Int64; беззнаковый результат — только в `promoteSingleNumeric`.
+  Int32/Int64 для машинной арифметики (`isArithmeticGroup`); не-числовые операнды (символы/строки и пр.) →
+  `INVALID_TYPE_ID`. Беззнаковый результат — только в `promoteSingleNumeric`.
 - **Доступ к членам/индексации:** операторный тип — record | native class | native template instance;
   отсутствие — явная диагностика; словарный/`Any`/`Bool` fallback ЗАПРЕЩЁН.
 - **⚠ Глиф оператора — ОДИН источник:** строки-символы заданы в `utils/operator_spelling.hpp`
   (`trust::spell`); `OperatorInfo` хранит только `symbol` (+dunder/arity/флаги). C++-написание
   (`operator<symbol>`) — целевой кодек `TargetContract::cppOperatorName` (R37); число параметров
   (`operatorParamCount`) вычисляется здесь. AST-таблица `ast/binary_op.hpp` — проекция
-  над теми же константами (тест `GlyphsMatchAstSpellings`).
+  над теми же константами (round-trip — `operator_registry_test.EveryEntryIsSelfConsistentAndExpressible`). **⚠ `Arity::kIndex` — вариадический
+  (1..N, C++23 multidim):** `operatorParamCount(kIndex)` = `nullopt`, минимальная арность — единый
+  `operatorMinParamCount(kIndex)` = 1 (проверяет `validateOperatorDecl`).
+  **⚠ Перегружаемый набор включает арифметику/битовые/унарные:** `+ - * / // %`, `.&. .|. .^. .<. .>>. .>.`,
+  унарные `-`, `+` и `.~.` (dunder `_add_/_sub_/_mul_/_div_/_floordiv_/_mod_/_and_/_or_/_xor_/_shl_/_shr_/_lshr_/_neg_/_pos_/_invert_`),
+  составное присваивание `+= -= *= /= //= %=` (dunder `_iadd_/_isub_/_imul_/_idiv_/_ifloordiv_/_imod_`; member —
+  C++ `operator+=` мутирует получателя); `++`/`--` (dunder `_inc_/_dec_`) — member и свободные (свободная форма требует получатель-ссылку `T&`).
+**⚠ `===`/`!==` (dunder `_eqexact_`/`_neexact_`) — обычные перегружаемые сравнения** (member+free,
+  `Arity::kBinary`). Для встроенных скаляров семантика требует ОДИН канонический тип (без неявных числовых
+  преобразований; `Int8 === Int32` — ошибка); для пользовательского типа вызывается объявленный dunder.
+  C++-аналога нет → реализация — именованная функция (`target::cppOperatorImplName`; `cppOperatorHasCppForm`
+  = false), инфиксный C++-глиф для скаляров — встроенный `==`/`!=` (`cppOperatorGlyph`).
+  **⚠ Операторы реализуются ЕДИНООБРАЗНО через символьный идентификатор; `operator…` — только для C++-существующих:**
+  языковая идентичность оператора — системное имя (dunder `_…_`), символ — сахар. Реализация user-оператора —
+  именованная функция под СВОИМ dunder-именем (`trust::_add_` для свободной, `<Class>::_add_` для member;
+  тело — единственный источник); для операторов, существующих в C++,
+  добавляется ДЕЛЕГАТОР `operator<sym>`, тело которого вызывает реализацию (`trust::_add_`/`this->_add_`). Для отсутствующих в C++
+  (`//`/`//=`/`===`/`!==`) `operator…` НЕ генерируется — только именованная реализация (`trust::<dunder>`, вызов напрямую).
+  Отказ в перегружаемости с мотивировкой «нет C++-оператора» недопустим.
+  Глифы совпадают по арности (`*` — унарный `_deref_` / бинарный `_mul_`; `-` — унарный `_neg_` /
+  бинарный `_sub_`), поэтому поиск по символу — АРНОСТИ-зависимый (`findOperatorOfArity`/
+  `functionNameOfSymbolOfArity`); `functionNameOfSymbol(symbol)` оставлен для не-коллизийных глифов.
+  **⚠ Литерал глифа с двумя арностями даёт ОСНОВНУЮ запись** (`*`→`_deref_`, `-`→`_sub_`; первый в
+  таблице) — вторую форму объявляют dunder-именем (`_mul_`/`_neg_`).
+  Целевое C++-написание точечных глифов (`.&.`→`&`, `.~.`→`~`, `.>>.`→`>>`; `.>.` — нет C++-формы, именованная `trust::_lshr_`) — `cppOperatorName` (R37);
+  инфиксный C++-глиф для встроенной эмиссии — `cppOperatorGlyph`. ЕДИНЫЙ источник обоих — X-macro-таблица
+  `TRUST_CPP_OPERATOR_TABLE` (`target/facts/cpp_name.cpp`, R1/R37). Для операторов без C++-аналога
+  (`//`/`//=`) `cppOperatorGlyph` пуст, `cppOperatorName` — dunder-имя (`_floordiv_`/`_ifloordiv_`, вызов `trust::…`).
 - **⚠ Объявление оператора — ЕДИНООБРАЗНО системное имя, идентичность одна:** литерал
-  `` `==` ``/`` `[]` `` (member) или dunder-аналог `__eq__`/`__getitem__` (free) — обе формы дают
+  `` `==` ``/`` `[]` `` (member) или dunder-аналог `_eq_`/`_getitem_` (free) — обе формы дают
   одну идентичность; прямых символов в грамматике нет. Неизвестное системное имя — ошибка
   конвертации, не «обычная функция».
+
+- **⚠ Нативный ссылочный параметр (`ref`/dependent, C++ `T&`) биндится в ранжировании по pointee**
+  (lvalue→`T&`; единая точка — `overloadConversionRank`). Это позволяет СВОБОДНОМУ составному
+  оператору (`+=`…, `_iadd_`…) получать изменяемую ссылку-получателя. Прочие виды
+  (`ptr`/`rref`/умные) так НЕ биндятся.
 
 - **⚠ Требования образца — ЕДИНЫЙ публичный проектор `memberRequirementsOfPattern(reg, pattern, relation)`:
   `kFields` → поля типа и его баз, `kIface*` → публичные МЕТОДЫ; литеральный образец
@@ -60,8 +122,8 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
   `bound_detail::memberRequirementsOfClass`) — внутренние. Второго вычисления требований нет (R1/R2):
   выражения, `boundViolationReason`, `boundViewOf` идут через проектор. Образец-КЛАСС в `~~` даёт требования
   к ПОЛЯМ (не к методам). Пустой образец ОПЕРАТОРА (`~~`/`~~~`/`<~`/`<~~`: `(,)`, тип без полей / без
-  публичных методов) ДОПУСТИМ: нестрогие вакуумно истинны, строгие — «членов ровно нет». Иное —
-  пустой СТРУКТУРНЫЙ образец-ГРАНИЦА (`<T ~~ …>`, `validateTypeSet`) — ошибка. `boundViewOf` возвращает вид
+  публичных методов) ДОПУСТИМ: нестрогие вакуумно истинны, строгие — «членов ровно нет». Иное — пустой
+  СТРУКТУРНЫЙ образец-ГРАНИЦА (`<T ~~ …>`, `validateTypeSet`) — ошибка. `boundViewOf` возвращает вид
   на образец только для границы, у которой есть требования (иначе доступ к членам не гарантирован,
   «trust принял — C++ не собрал»). Требование метода СТРОГО по cv/static: `MethodTable::findMethodInfo`
   склонен вернуть одноимённый метод с ДРУГОЙ cv как fallback, поэтому предикат сверяет флаги точным

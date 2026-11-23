@@ -8,12 +8,12 @@
 # резолвятся анализатором в dunder-наборы и эмитятся как top-level operator<sym>.
 \std();
 :Val ::= :Class{ v: Int32 := _; };
-__eq__(a: Val, b: Val): Bool := { return true; };
-__ne__(a: Val, b: Val): Bool := { return false; };
-__lt__(a: Val, b: Val): Bool := { return true; };
-__gt__(a: Val, b: Val): Bool := { return false; };
-__le__(a: Val, b: Val): Bool := { return true; };
-__ge__(a: Val, b: Val): Bool := { return true; };
+_eq_(a: Val, b: Val): Bool := { return true; };
+_ne_(a: Val, b: Val): Bool := { return false; };
+_lt_(a: Val, b: Val): Bool := { return true; };
+_gt_(a: Val, b: Val): Bool := { return false; };
+_le_(a: Val, b: Val): Bool := { return true; };
+_ge_(a: Val, b: Val): Bool := { return true; };
 @main() := {
     a : Val := :Val(1);
     b : Val := :Val(2);

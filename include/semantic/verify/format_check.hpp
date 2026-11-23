@@ -7,7 +7,7 @@
 // Использование (см. NameResolutionPass::typeExpr, case CallExpr):
 //   vector<format_check::Conversion> convs;
 //   if (format_check::parse_printf_format(fmt, convs)) {
-//       for (i-я конверсия) if (!format_check::arg_matches_expect(types, argType, c.expect)) → diag
+//       for (i-я конверсия) if (!format_check::arg_matches_expect(types, targetFacts, argType, c.expect)) → diag
 //   }
 
 #include "types/type_read.hpp"
@@ -15,27 +15,33 @@
 #include "types/typekind.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 #include <vector>
 
 namespace trust {
 
 class TypeSystem;
+/// Целевые C++-факты типа (владелец — `target`): нужен только для TChar, чья C++-проекция
+/// (wchar_t/char16_t/char32_t) выбирается кодом программы; в format_check приходит узкой capability.
+class TypeCppFacts;
 
 namespace format_check {
 
 // Ожидаемая категория printf-аргумента (по спецификатору + length-модификатору).
 /// Единый источник: X-макрос генерирует и enum, и читаемые имена (formatExpectName ниже).
-#define TRUST_FORMAT_EXPECT_NAMES(O)            \
-    /* %d %i (и %c) - целочисленный аргумент */ \
-    O(Integer, "integer")                       \
-    /* %u %o %x %X - беззнаковое целое */       \
-    O(Unsigned, "unsigned integer")             \
-    /* %f %e %g %a - плавающий */               \
-    O(Float, "floating point")                  \
-    /* %s - узкая строка (C-строка) */          \
-    O(StrChar, "string")                        \
-    /* %p (%n) - указатель */                   \
+#define TRUST_FORMAT_EXPECT_NAMES(O)                      \
+    /* %d %i (и %c) - целочисленный аргумент */           \
+    O(Integer, "integer")                                 \
+    /* %u %o %x %X - беззнаковое целое */                 \
+    O(Unsigned, "unsigned integer")                       \
+    /* %f %e %g %a - плавающий */                         \
+    O(Float, "floating point")                            \
+    /* %s - узкая строка (C-строка, const char*) */       \
+    O(StrChar, "string")                                  \
+    /* %ls - широкая строка (C-строка, const wchar_t*) */ \
+    O(StrWChar, "wide string")                            \
+    /* %p (%n) - указатель */                             \
     O(Pointer, "pointer")
 
 enum class Expect : uint8_t {
@@ -58,7 +64,13 @@ struct Conversion {
 
 /// Соответствует ли фактический тип аргумента ожидаемой категории printf-конверсии.
 /// INVALID-тип (выражение без выведенного типа) не проверяется → true.
-[[nodiscard]] bool arg_matches_expect(const TypeReadModel& reg, TypeId argType, Expect expect);
+/// `typeFacts` — целевые C++-факты типа: для `%ls` по TChar нужна фактическая C++-проекция элемента
+/// (`TChar` не имеет встроенного C++-имени; выбор задаёт provider-модуль программы).
+[[nodiscard]] bool arg_matches_expect(const TypeReadModel& reg, const TypeCppFacts& typeFacts, TypeId argType, Expect expect);
+
+/// C++-проекция TChar-аргумента (`StrTChar` по значению либо `ptr<const TChar>`) как имя C++-элемента
+/// (`wchar_t`/`char16_t`/`char32_t`); `nullopt` — аргумент не TChar-семейства либо проекция не задана.
+[[nodiscard]] std::optional<std::string_view> tcharCppElementOf(const TypeReadModel& reg, const TypeCppFacts& typeFacts, TypeId argType);
 
 } // namespace format_check
 

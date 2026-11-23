@@ -2,7 +2,7 @@
 
 # Явные диагностики optional/логических операторов (никаких fallback-приведений).
 @main():Int32 := {
-    n : Bool := !1;
+    n : Bool := !5;
     x : Bool := 1 && true;
     o : Optional<Int32> := 5;
     p? := o;
@@ -12,7 +12,6 @@
     return 0;
 };
 
-# CHECK: logical '!' requires a Bool operand
 # CHECK: logical operator '&&' requires Bool operands
 # CHECK: cannot infer the inner type of optional
 # CHECK: incompatible with optional

@@ -18,13 +18,13 @@
 
 //--- a/prog.src
 \\a\prog;
-{% int m_a_prog__main__() {
+{% int m_a_prog_main_() {
     return 0;
 }
 %}
 //--- b/prog.src
 \\b\prog;
-{% int m_b_prog__main__() {
+{% int m_b_prog_main_() {
     return 42;
 }
 %}

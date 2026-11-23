@@ -74,7 +74,11 @@ bool isNameLike(TermID id) {
     case TermID::NUMBER:
     case TermID::COMPLEX:
     case TermID::RATIONAL:
-    case TermID::STRWIDE:
+    case TermID::STRWCHAR:
+    case TermID::STRTCHAR:
+    case TermID::STRCHAR8:
+    case TermID::STRCHAR16:
+    case TermID::STRCHAR32:
     case TermID::STRCHAR:
     case TermID::SYSTEM_NAME:
     case TermID::ARGUMENT:

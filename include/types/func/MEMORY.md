@@ -2,7 +2,7 @@
 
 > scope: include/types/func
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-11-28
 > review_period: 30
 
 ## Architecture
@@ -33,6 +33,9 @@
 - **⚠ СИГНАТУРА ВЫЗОВА (`instantiateCallSignature`) — эффективная и интернированная:** объявленная +
   `TemplateBindings` + фактические типы аргументов; pack РАЗВОРАЧИВАЕТСЯ (`paramPackType = INVALID`), defaults
   арность НЕ меняют. Идентичность вызова = (declaredSig, argTypes); порядок args пака значим.
+  **⚠ Тип замыкания (`ClosureTypeData`) — номинальный, не функциональный тип:** в `internKey` его
+  сигнатура — child, уникальность — `ClosureTag{nominal DeclId}`; `forEachTypeChild` его НЕ обходит.
+  Для member-кандидата оператора неявный объект в `instantiateCallSignature` НЕ передаётся.
 - **`TypeSystem` ⇄ `FunctionIdentity`:** интернируют результат; `FunctionIdentity` читает реестр (`const`), не
   мутирует. `TypeKey::tag` — из `TypeData`; обратной зависимости `type_system.hpp → fn_identity.hpp` нет.
 - **⚠ `EXPECT` НЕ используется как диагностика пользовательских дублей** (только инварианты); второго пути

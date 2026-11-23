@@ -5,7 +5,7 @@
 
 #include "semantic/core/behavioral_modes.hpp"
 #include "semantic/core/pass_runner.hpp"
-#include "semantic/ref/borrow_flow.hpp"
+#include "semantic/ref/dependent_flow.hpp"
 #include "semantic/ref/definite_assignment.hpp"
 #include "semantic/ref/stack_check.hpp"
 #include "semantic/verify/provider_check.hpp"

@@ -54,7 +54,7 @@ After ANY change that removes types/fields/tokens, run:
    (`_build/.trust-build/<name>.{pid,status,log}`). Опрашивать РАЗНЫМИ инетрвалами ожидания, чтобы агентский рантайм не принимал их за зацикливание модели.
 6. If the change adds/moves a `.cpp`/`.hpp` or changes `#include` directives - make sure every
    needed include is explicit. The shared project PCH was removed, so no PCH can mask a missing
-   `#include` (only libtorch's `torch_pch` remains, and only under `WITH_TORCH=ON`).
+   `#include` (only libtorch's `torch_pch` remains).
 
 7. **Тест удаления (R1, обязательный):** это процедура агента **в рамках КОНКРЕТНОЙ задачи**, удаляющей или
    переименовывающей поле-владелец факта (не постоянная проверка кодовой базы). При удалении/переименовании

@@ -2,14 +2,14 @@
 
 > scope: include/pipeline (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
 
 Оркестратор компиляции — ЕДИНАЯ декларативная таблица фаз `PIPELINE_PHASE_LIST` (`run/phases.hpp`):
 ReadParse → Semantic (ядро → `materializeArgCasts` → provider-gate → `verifyTypedAst`) → LowerHir
-(`buildHir`→`verifyHir`) → BuildMir (`buildMir`→`verifyFlowModule`) → FlowAnalyses (DA → borrow; hotness
+(`buildHir`→`verifyHir`) → BuildMir (`buildMir`→`verifyFlowModule`) → FlowAnalyses (DA → dependent; hotness
 read-model) → Optimize → Finalize → Backends (`BACKEND_STAGE_LIST`). Оркестратор `runPhases` условий
 реализации НЕ содержит. Прогон — `RunRequest` → `PipelineResult`; файлы артефактов пишет только
 `Pipeline` и только по непустому target-пути (пустой — артефакт в памяти, LSP/playground). Сборку/линковку
@@ -47,10 +47,12 @@ C++ `pipeline` НЕ выполняет: он производит `.cppt`/`.hppt
 - **⚠ Фронтенд цельно-программный, кеша разбора/семантики нет:** повторный `--run` коротко замыкается
   `tryRunCached` (ELF-секция `.debug_trust_hash`, драйвер `builddriver`). Персистентная сериализация
   интерфейсов (P3) не реализуется.
+- **⚠ Артефакты стадий публикует оркестратор:** `backend::StageOutputs` — value-контракт (`cpp`/`smt`);
+  `PipelineResult` получает артефакты переносом из него после конвейера (R12/R39).
 - **⚠ Декомпозиция:** `pipeline.hpp` — только value-типы + forward declarations; встраиваемые ассеты —
   байтовые массивы (`.inc` из `cmake/embed_assets.cmake`), стандартный C++ (R47).
 
 ## Relations
 
 - `semantic`, `transpiler`, `ir`, `solver`, `module_loader`, `symbols`, `driver`, `package`, `formatter`;
-  диспетчеризация команд — `trust.cpp`. НЕ зависит от `toolchain` (E20/R34). Детали — `run|backend|modules`.
+  диспетчеризация команд — `trustc.cpp`. НЕ зависит от `toolchain` (E20/R34). Детали — `run|backend|modules`.

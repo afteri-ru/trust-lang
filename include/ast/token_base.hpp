@@ -10,6 +10,7 @@
 #include "utils/error.hpp"
 #include "utils/string_interner.hpp"
 #include "utils/partial_switch.hpp"
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -23,7 +24,7 @@ namespace trust {
 // терм-конструктора (kind, term, ConvertServices* ctx) генерируемой фабрики.
 struct ConvertServices;
 
-// Forward declarations
+// Предварительные объявления
 class AttrPool;
 class AstNodeAttr;
 class Sequence;
@@ -171,12 +172,12 @@ class AstNodeBase {
 
     [[nodiscard]] bool empty() const noexcept { return m_kind == ParserToken::Kind::END; }
 
-    /// If this node is an AstNodeAttr, returns itself; otherwise nullptr.
+    /// AstNodeAttr-проекция узла; nullptr — узел не AstNodeAttr.
     [[nodiscard]] virtual AstNodeAttr* as_attr() noexcept { return nullptr; }
     [[nodiscard]] virtual const AstNodeAttr* as_attr() const noexcept { return nullptr; }
 
-    /// If this node is a Sequence (or derived - ScopeBlock/ModuleNode), returns itself;
-    /// otherwise nullptr. Позволяет обходчикам получать m_body без kind/static_cast.
+    /// Sequence-проекция узла (ScopeBlock/ModuleNode тоже); иначе nullptr.
+    /// Позволяет обходчикам получать m_body без kind/static_cast.
     [[nodiscard]] virtual Sequence* as_sequence() noexcept { return nullptr; }
     [[nodiscard]] virtual const Sequence* as_sequence() const noexcept { return nullptr; }
 
@@ -221,7 +222,6 @@ class AstNodeBase {
     /// визитирует только `m_trust` — слот, принадлежащий ЛЮБОМУ узлу.
     virtual void forEachSlot(AstSlotVisitor& v);
 
-    /// Dump token contents for debugging
     [[nodiscard]] virtual std::string dump(size_t indent = 0) const;
 
     /// Документирующий комментарий (`///`, `##`, `/**`, т.ч. хвостовой `///<`/`##<`),
@@ -282,7 +282,7 @@ class AstNodeBase {
 
     AstNodeBase() = default;
 
-    /// Kind is set at construction and (normally) never changes (like Clang's StmtClass).
+    /// kind задаётся конструктором и (обычно) не меняется (аналог Clang StmtClass).
     /// Единственное исключение - `setKind`, используемое анализатором для уточнения
     /// механически созданного kind (DictLiteral -> Tuple) по типу из реестра.
     virtual ~AstNodeBase() = default;
@@ -292,7 +292,7 @@ class AstNodeBase {
     AstNodeBase(ParserToken::Kind k, TermPtr term);
 
   protected:
-    /// Construct with kind only (manual/synthetic node; range invalid by default).
+    /// Только kind (manual/synthetic узел; range по умолчанию невалиден).
     explicit AstNodeBase(ParserToken::Kind k)
     : m_kind(k) {}
 
@@ -316,40 +316,44 @@ inline bool isDeclKindForDocs(ParserToken::Kind k) {
 /// AstNodeAttr - расширение AstNodeBase с поддержкой атрибутов.
 class AstNodeAttr : public AstNodeBase {
   public:
-    /// Read-only access to attributes
     const std::vector<AttrId>& attrs() const noexcept { return m_attrs; }
 
     AstNodeAttr() = default;
 
     virtual ~AstNodeAttr() = default;
 
-    /// Construct with kind and the source Term.
     AstNodeAttr(ParserToken::Kind k, TermPtr term)
     : AstNodeBase(k, term) {}
 
   public:
-    /// Uniform term-constructor for the generated factory (kind + source Term).
-    /// AstNodeAttr хранит только attrs/docs - детей не строит (ctx игнорируется).
+    /// Uniform терм-конструктор генерируемой фабрики; AstNodeAttr хранит только attrs/docs —
+    /// детей не строит (ctx игнорируется).
     AstNodeAttr(ParserToken::Kind k, TermPtr term, ConvertServices* /*ctx*/)
     : AstNodeBase(k, term) {}
 
-    /// Construct with kind only (no source Term).
     explicit AstNodeAttr(ParserToken::Kind k)
     : AstNodeBase(k) {}
 
-    /// Add an attribute ID to this token.
-    /// @param manual - set the manual bit (source-level attribute, default true).
+    /// `manual` — бит source-level атрибута (в тексте программы), default true.
     void addAttr(AttrId id, bool manual = true) { m_attrs.push_back(manual ? detail::with_manual(id) : id); }
 
-    /// Check if this token has a specific attribute by ID.
-    /// Search is performed by the base index, ignoring the bitmask, so
-    /// manual/auto and builtin/user variants match the same attribute.
+    /// Удалить АВТОМАТИЧЕСКИ установленные варианты атрибута по базовому индексу. Ручной вариант
+    /// (код пользователя) НЕ затрагивается. Нужен для повторного прогона (LSP): устаревший
+    /// авто-вывод не должен переживать пересчёт.
+    void removeAutoAttr(AttrId id) {
+        const AttrId idx = id & detail::kAttrIndexMask;
+        m_attrs.erase(std::remove_if(m_attrs.begin(), m_attrs.end(),
+                                     [idx](AttrId stored) { return (stored & detail::kAttrIndexMask) == idx && !detail::is_manual(stored); }),
+                      m_attrs.end());
+    }
+
+    /// Поиск по БАЗОВОМУ индексу с игнором битовой маски: manual/auto и builtin/user
+    /// варианты одного атрибута совпадают.
     [[nodiscard]] bool has_attr(AttrId id) const {
         AttrId idx = id & detail::kAttrIndexMask;
         return std::find_if(m_attrs.begin(), m_attrs.end(), [idx](AttrId stored) { return (stored & detail::kAttrIndexMask) == idx; }) != m_attrs.end();
     }
 
-    /// Check if this token has an attribute by name (delegates to has_attr(AttrId)).
     [[nodiscard]] bool has_attr(const AttrPool& pool, std::string_view name) const;
 
     /// Хранит список строковых аргументов атрибута (`@[link("m")]` → ["m"]).
@@ -364,7 +368,6 @@ class AstNodeAttr : public AstNodeBase {
     [[nodiscard]] AstNodeAttr* as_attr() noexcept override { return this; }
     [[nodiscard]] const AstNodeAttr* as_attr() const noexcept override { return this; }
 
-    /// Dump token contents for debugging
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
   protected:

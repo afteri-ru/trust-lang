@@ -18,8 +18,20 @@
 
 namespace trust::backend {
 
-/// Идентичность стадии. Порядок значений совпадает с порядком строк BACKEND_STAGE_LIST.
-enum class BackendKind { Solver, Cpp, Verify, Noop, kCount };
+/// Список стадий: ЕДИНСТВЕННЫЙ источник BackendKind, имён и таблицы исполнения.
+#define BACKEND_STAGE_LIST(M)                                                                                               \
+    M(Solver, "solver", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, solverStageRequested, runSolverStage) \
+    M(Cpp, "cpp", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, cppStageRequested, runCppStage)            \
+    M(Verify, "verify", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, verifyStageRequested, runVerifyStage) \
+    M(Noop, "noop", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, noopStageRequested, runNoopStage)
+
+/// Идентичность стадии: генерируется из BACKEND_STAGE_LIST (порядок = порядок строк).
+enum class BackendKind {
+#define BACKEND_STAGE_ENUM(Name, ...) Name,
+    BACKEND_STAGE_LIST(BACKEND_STAGE_ENUM)
+#undef BACKEND_STAGE_ENUM
+    kCount
+};
 
 struct BackendStage {
     bool needsHir = true;
@@ -28,13 +40,6 @@ struct BackendStage {
     bool (*requested)(const BackendRequest&) noexcept;
     StageOutcome (*run)(BackendServices&, const BackendRequest&, StageOutputs&);
 };
-
-/// Список стадий: ЕДИНСТВЕННЫЙ источник BackendKind, имён и таблицы исполнения.
-#define BACKEND_STAGE_LIST(M)                                                                                               \
-    M(Solver, "solver", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, solverStageRequested, runSolverStage) \
-    M(Cpp, "cpp", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, cppStageRequested, runCppStage)            \
-    M(Verify, "verify", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, verifyStageRequested, runVerifyStage) \
-    M(Noop, "noop", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, noopStageRequested, runNoopStage)
 
 bool solverStageRequested(const BackendRequest& req) noexcept;
 bool cppStageRequested(const BackendRequest& req) noexcept;

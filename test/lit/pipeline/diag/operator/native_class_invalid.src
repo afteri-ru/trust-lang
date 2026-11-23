@@ -2,7 +2,7 @@
 
 # Оператор в forward-объявлении НАТИВНОГО класса валидируется так же, как у user-record.
 Str2 ::= %std::string {
-    __frob__(o: Str2): Str2 := ...;
+    _frob_(o: Str2): Str2 := ...;
 };
 @main() := { @return 0; }
-# CHECK: error: system name '__frob__' is reserved; only registered operator system functions may be declared
+# CHECK: error: system name '_frob_' is reserved; only registered operator system functions may be declared

@@ -23,7 +23,7 @@ chk():Void := {
     $ok := parse_i64("123");
     print("bad={} ok={}", $bad, $ok);
 };
-{% int catch_stdexception__main__() {
+{% int catch_stdexception_main_() {
     chk();
     return 0;
 }

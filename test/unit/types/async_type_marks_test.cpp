@@ -148,7 +148,7 @@ TEST_F(AsyncTypeMarksFixture, UnmarkedTypeIsNeither) {
     EXPECT_EQ(reg.awaitedTypeOf(int32Type()), INVALID_TYPE_ID);
 }
 
-// Метки — состояние прогона: reset() очищает ВСЕ три факта (как @[borrowed]-метки).
+// Метки — состояние прогона: reset() очищает ВСЕ три факта (как @[dependent]-метки).
 TEST_F(AsyncTypeMarksFixture, ResetClearsMarks) {
     TypeSystem& reg = *m_types;
     const TypeId awaitable = test::registerNativeClassFacts(reg, m_target, "Locker", "trust::Locker");

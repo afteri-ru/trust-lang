@@ -220,11 +220,11 @@ pkill -f 'hugo server --source docs'   # hugo (если запущен)
 ## 6. Build-архив
 
 - Генерирует **trust-lsp** (`--emit-build-dir`): build-каталог pipeline в однофайловом режиме
-  `-fsingle-file` (как `--run`) - `.cppt` (в него встроены и entry `<модуль>__main__`, и обёртка
-  `int main()`; для «модуль-скрипта» - top-level код без `__main__` - entry синтезируется
+  `-fsingle-file` (как `--run`) - `.cppt` (в него встроены и entry `<модуль>_main_`, и обёртка
+  `int main()`; для «модуль-скрипта» - top-level код без `_main_` - entry синтезируется
   транспилятором) / `Makefile` / `build.conf` / `LICENSE` / `trust/` (рантайм-заголовки
   извлекаются из trust-runtime). Отдельный `_main.cppt` не создаётся. Временные файлы удаляются.
-- `build.conf` - **единый переносимый** (идентичен локальной сборке `trust build`):
+- `build.conf` - **единый переносимый** (идентичен локальному `--emit-build-dir`):
   без абсолютных путей и без запекания компилятора - `CXXFLAGS += -I.` +
   `LIBS += -ltrust-runtime -lgmp`. Компилятор берётся из Makefile (`CXX ?= c++`) либо
   передаётся `make` на командной строке.

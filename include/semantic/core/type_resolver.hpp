@@ -32,12 +32,13 @@ class TypeResolution {
     TypeResolution(Context& ctx, TypeSystem& registry, const SymbolTable& symbols, const NamespaceScope& namespaces);
 
     // Скоуп типовых параметров шаблона: параметры должны регистрироваться во ВНЕШНЕМ скоупе,
-    // а resolveTypeRef обязан видеть `T`.
-    void pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params);
-    void popTemplateParamScope();
+    // а resolveTypeRef обязан видеть `T`. Scope — ТРАНЗИЕНТНОЕ состояние запроса (не логический
+    // тип-факт): допустим push/pop из const-аксессоров вывода (buildLambdaValueType).
+    void pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params) const;
+    void popTemplateParamScope() const;
     /// Активировать типовые параметры объявления функции (`<T> f(...)`, метод) как scope для
     /// resolveTypeRef ДО buildFuncType. Парная — popTemplateParamScope().
-    void pushFuncTemplateParamScope(const FuncDecl& func_node);
+    void pushFuncTemplateParamScope(const FuncDecl& func_node) const;
     [[nodiscard]] std::optional<TypeId> lookupTemplateParam(std::string_view name) const;
 
     [[nodiscard]] std::vector<StorageKey> typeStorageKeys(std::string_view name) const;
@@ -61,6 +62,9 @@ class TypeResolution {
     [[nodiscard]] const AstNodeBase* trustTypeDeclOf(TypeId typeId) const;
     /// Функциональный тип по сигнатуре объявления (вход `getOrCreateFunctionType`).
     [[nodiscard]] TypeId buildFuncType(const FuncDecl& func_node) const;
+    /// Тип ЗНАЧЕНИЯ лямбды: для generic-лямбды — functional-тип с собственными типовыми параметрами
+    /// (closure-тип, `auto`-носитель); для обычной — тот же `buildFuncType`. ЕДИНЫЙ путь.
+    [[nodiscard]] TypeId buildLambdaValueType(const FuncDecl& func_node) const;
     /// Типизация конструктора шаблона по типу-цели контекста (иначе no-op).
     void coerceTemplateCtor(AstNodeBase* init, TypeId target) const;
 
@@ -81,12 +85,17 @@ class TypeResolution {
     [[nodiscard]] QualType applyAnnotationQualifiers(QualType base, const AstNodeAttr& node, MapperRange range, TypeId* deleterOutsideType = nullptr) const;
     [[nodiscard]] std::optional<TypeId> resolveRefAnnotation(const AstNodeBase& type_node) const;
     [[nodiscard]] std::optional<TypeId> resolveTupleAnnotation(const IdentType& it, std::string_view name) const;
+    /// Резолв одного типового аргумента `Name<...>`/`:Function<...>` (тип/value-проверки — у вызывающего).
+    [[nodiscard]] std::optional<TypeId> resolveTemplateArgNode(const AstNodeBase& arg) const;
+    /// Встроенный функциональный тип `:Function<:Ret, :P1, ..., :T...>` (return-first).
+    [[nodiscard]] std::optional<TypeId> resolveFunctionTypeAnnotation(const IdentType& it) const;
 
     Context& m_ctx;
     TypeSystem& m_registry;
     const SymbolTable& m_symbols;
     const NamespaceScope& m_namespaces;
-    std::vector<std::unordered_map<std::string, TypeId>> m_templateParamScopes;
+    /// Транзиентный стек scope'ов типовых параметров (query-state, не логический факт типа).
+    mutable std::vector<std::unordered_map<std::string, TypeId>> m_templateParamScopes;
 };
 
 } // namespace trust

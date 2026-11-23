@@ -82,6 +82,28 @@ TEST_F(TypesAlgorithmsFixture, InstantiateCallSignatureSubstitutesParam) {
     EXPECT_EQ(fd->paramTypes[0], i32);
 }
 
+TEST_F(TypesAlgorithmsFixture, StringElementParamSubstitutesToFamilyInstance) {
+    TypeSystem& reg = *m_types;
+    const TypeId param = reg.interner().getOrCreateTemplateParamType("T");
+    const TypeId generic = reg.interner().getOrCreateStringType(param);
+    ASSERT_NE(generic, INVALID_TYPE_ID);
+    // Незамещённый элемент — типовой параметр: Data=0 (сигнатура шаблона, не семейство).
+    EXPECT_EQ(reg.read().store().stringFamilyOf(generic), 0u);
+
+    const TypeId char8 = reg.read().getType("Char8");
+    const TemplateBindings bindings{{param, false, {char8}}};
+    EXPECT_EQ(substituteTemplateParams({reg.read(), reg.interner()}, bindings, generic), reg.read().getType("StrChar8"));
+}
+
+TEST_F(TypesAlgorithmsFixture, StringFamilyIdentityIgnoresElementAlias) {
+    TypeSystem& reg = *m_types;
+    // Алиас элемента не создаёт второе семейство: владелец интернирования канонизирует элемент
+    // (R2), иначе `Str<Alias>` и `Str<Char>` имели бы один код семейства, но разные TypeId.
+    const TypeId alias = reg.registrar().registerType("MyChar", reg.read().getType("Char"));
+    ASSERT_NE(alias, INVALID_TYPE_ID);
+    EXPECT_EQ(reg.interner().getOrCreateStringType(alias), reg.read().getType("StrChar"));
+}
+
 TEST_F(TypesAlgorithmsFixture, RenderBuiltinCppName) {
     TypeSystem& reg = *m_types;
     const auto name = CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(reg.read().getType("Int32"));

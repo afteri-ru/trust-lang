@@ -3,8 +3,8 @@
 # Отсутствующий атрибут — ошибка (никакого «пустого значения по умолчанию»).
 # CHECK: error: declaration has no attribute 'nope' (reflection does not substitute a default)
 \std();
-@[borrowed@]
+@[dependent@]
 Widget ::= :Class{
   id:Int32 := _;
 };
-ba := __attribute__(:Widget, "nope");
+ba := _attribute_(:Widget, "nope");

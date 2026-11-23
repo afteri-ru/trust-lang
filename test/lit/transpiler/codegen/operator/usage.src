@@ -2,12 +2,14 @@
 
 # РЕАЛЬНОЕ использование операторов в TrustLang-выражениях (не только объявление):
 # `a(42)` → вызов C++ operator(), `a[7]` → (obj)[idx] (operator[]), `a == b` → operator==.
+# Единственная сигнатура оператора тоже связывается ЯВНО (семантика выбрала форму →
+# explicit-dispatch с приведением): C++ не выбирает заново.
 \std();
 :Point ::= :Class{
     x: Int32 := _;
-    __eq__(o: Point): Bool := { return true; };
-    __call__(i: Int32): Int32 := { return i; };
-    __getitem__(i: Int32): Int32 := { return i; };
+    _eq_(o: Point): Bool := { return true; };
+    _call_(i: Int32): Int32 := { return i; };
+    _getitem_(i: Int32): Int32 := { return i; };
 };
 @main() := {
     a : Point := :Point(1);
@@ -15,6 +17,6 @@
     @print("{} {} {}\n", a == b, a(42), a[7]);
     @return 0;
 }
-# CHECK: (a == b)
-# CHECK: a(42)
-# CHECK: (a)[7]
+# CHECK: .operator==(static_cast<Point>(b))
+# CHECK: (a)(static_cast<int32_t>(42))
+# CHECK: (a)[static_cast<int32_t>(7)]

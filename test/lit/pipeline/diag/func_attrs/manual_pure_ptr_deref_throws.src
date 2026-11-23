@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "it can throw an exception" %t.out
+#
+# Разыменование `ptr` несёт рантайм-проверку null (`analysis::runtimeCheckOf` → kDerefNull):
+# ручной func_pure противоречив (единый владелец throw, классификация не переизобретается).
+\std();
+
+@[func_pure@]
+f(p: @[reftype("ptr")@] Int32): Int32 := { @return *p; };
+
+@main():Int32 := { @return 0; };

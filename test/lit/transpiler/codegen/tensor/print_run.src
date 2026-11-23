@@ -1,0 +1,21 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# End-to-end: вывод тензора ЦЕЛИКОМ в консоль (std::formatter<trust::Tensor<Elem>>): форма + данные.
+
+\std();
+
+m :Float32[2,3] := [1,2,3, 4,5,6,];
+@print("{}\n", m);
+# CHECK: tensor(shape=[2, 3], data=[1, 2, 3, 4, 5, 6])
+
+n := m * 2;
+@print("{}\n", n);
+# CHECK: tensor(shape=[2, 3], data=[2, 4, 6, 8, 10, 12])
+
+c := m.reshape(3,2);
+@print("{}\n", c);
+# CHECK: tensor(shape=[3, 2], data=[1, 2, 3, 4, 5, 6])
+
+total := m.sum();
+@print("{}\n", total);
+# CHECK: tensor(shape=[], data=[21])

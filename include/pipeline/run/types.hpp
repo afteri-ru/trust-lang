@@ -12,7 +12,6 @@
 #include "location/module_index.hpp"
 #include "representation/table.hpp"
 #include "semantic/semantic_model.hpp"
-#include "solver/smt_ast.hpp"
 #include "utils/string_interner.hpp"
 
 #include <cstddef>
@@ -24,12 +23,6 @@
 #include <vector>
 
 namespace trust {
-
-/// SMT-артефакт, произведённый SMT-бэкендом.
-struct SmtArtifact {
-    solver::SmtScript script;
-    bool saved = false; ///< файл записан по SmtTarget::path
-};
 
 /// Описание прогона: что считать (steps), в каком режиме (mode) и какие бэкенды нужны.
 /// Присутствие `cpp`/`smt` и есть запрос соответствующего бэкенда.
@@ -55,9 +48,13 @@ struct RunRequest {
 };
 
 /// Результат прогона: AST/символы/артефакты бэкендов (presence = произведено).
-/// Артефакты codegen (cpp/header) — из контракта бэкенда; SOLVER-артефакт (SMT-скрипт)
-/// принадлежит оркестратору: именно он печатает/исполняет скрипт (`--solver-mode`).
-struct PipelineResult : backend::StageOutputs {
+/// Артефакты стадий оркестратор переносит из `backend::StageOutputs` после конвейера;
+/// SMT-скрипт печатает/исполняет оркестратор (`--solver-mode`).
+struct PipelineResult {
+    /// Артефакты стадий, публикуемые оркестратором из `backend::StageOutputs` после конвейера.
+    std::optional<backend::CppArtifact> cpp;
+    /// SMT-скрипт (заполнен, если запрошен `RunRequest::smt`); печатает/исполняет оркестратор.
+    std::optional<backend::SmtArtifact> smt;
     std::optional<std::vector<AstNodePtr>> astNodes;
     /// HIR (клон AST + lowering) — единственный структурный вход C++-бэкенда. `astNodes` при
     /// этом остаётся НЕИЗМЕНЁННОЙ (pre-lowering) и используется solver'ом/диагностиками/LSP.
@@ -74,8 +71,6 @@ struct PipelineResult : backend::StageOutputs {
     /// Пул строк компиляции (владелец текстов AST/HIR/SymbolIndex). Держится вместе с
     /// результатом, чтобы тексты были валидны и после разрушения Context.
     std::shared_ptr<StringInterner> strings;
-    /// Произведённый SMT-артефакт (заполнен, если запрошен `RunRequest::smt`).
-    std::optional<SmtArtifact> smt;
     /// Индекс главного модуля (модуль входного файла): граница «свой/чужой» для видимости,
     /// генерация модульных TU (главный не дублируется).
     ModuleIndex mainModuleIndex{};

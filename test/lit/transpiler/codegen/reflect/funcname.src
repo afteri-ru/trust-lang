@@ -4,5 +4,5 @@
 \std();
 fn := `funcname`(`==`);
 fni := `funcname`(`[]`);
-# CHECK: trust::StrChar fn = "__eq__";
-# CHECK: trust::StrChar fni = "__getitem__";
+# CHECK: trust::StrChar fn = "_eq_";
+# CHECK: trust::StrChar fni = "_getitem_";

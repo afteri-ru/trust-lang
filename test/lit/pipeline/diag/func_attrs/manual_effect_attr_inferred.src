@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "requires an explicit non-void return type" %t.out
+
+# Функция с ВЫВОДИМЫМ возвратом эмитится как `void`; ручной const/pure на ней невыразим.
+@[func_const@] inferred() := { 42 };
+
+@main():Int32 := { @return inferred(); };

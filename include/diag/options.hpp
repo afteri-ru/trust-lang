@@ -145,15 +145,15 @@ class Options {
     /// Тема справки, запрошенной через `-Whelp` / `-Whelp-dsl` / `-Whelp-predef-macros` /
     /// `-Whelp-check-areas`.
     /// Options (diag) — «лист» и не знает про DSL/макросы/области, поэтому печать самой справки
-    /// выполняется ВНЕ Options (в приложении, trust.cpp); здесь фиксируется только факт
+    /// выполняется ВНЕ Options (в приложении, trustc.cpp); здесь фиксируется только факт
     /// и тема запроса.
     enum class HelpTopic : int {
         None = 0,        ///< справка не запрашивалась
         Diagnostics,     ///< `-Whelp` — список диагностик (printHelp)
         DslMacros,       ///< `-Whelp-dsl` — список макросов из загруженного dsl.src
-        PredefMacros,    ///< `-Whelp-predef-macros` — список предопределённых макросов @__...__
-        CheckAreas,      ///< `-Whelp-check-areas` — список синтаксических областей @__CHECK_AREA__
-        ReflectBuiltins, ///< `-Whelp-reflect` — список встроенных рефлекторов компилятора `__name__`
+        PredefMacros,    ///< `-Whelp-predef-macros` — список предопределённых макросов @_..._
+        CheckAreas,      ///< `-Whelp-check-areas` — список синтаксических областей @_CHECK_AREA_
+        ReflectBuiltins, ///< `-Whelp-reflect` — список встроенных рефлекторов компилятора `_name_`
     };
 
     /// true, если встретилась любая команда справки (`-Whelp` / `-Whelp-dsl` / ... ).
@@ -167,7 +167,7 @@ class Options {
     void printHelp(std::ostream& os) const;
 
     /// Все зарегистрированные cli-имена (severity-опции и флаги) с префиксом `-W` — для
-    /// shell-completion (`trust --complete-options`).
+    /// shell-completion (`trustc --complete-options`).
     [[nodiscard]] std::vector<std::string> allWNames() const;
 
     void push();
@@ -202,7 +202,7 @@ class Options {
         std::string_view name;
         std::string_view help;                    ///< подсказка для `-Whelp`
         DiagGroup category = DiagGroup::Analysis; ///< категория `-Whelp`
-        std::span<const std::string_view> values;  ///< ПЕРЕЧИСЛЕНИЕ допустимых значений value-флага
+        std::span<const std::string_view> values; ///< ПЕРЕЧИСЛЕНИЕ допустимых значений value-флага
         bool enabled = false;
         bool w_diagnostic = true; ///< true — управляется через -W<name>; false — только -f<name>
         std::optional<std::string> value;
@@ -221,10 +221,10 @@ class Options {
     /// default_value - значение по умолчанию value-флага (пусто = нет); задаётся в момент регистрации.
     /// values - ПЕРЕЧИСЛЕНИЕ допустимых значений value-флага (пустой список = нет).
     void addFlagImpl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value,
-                       std::span<const std::string_view> values = {});
+                     std::span<const std::string_view> values = {});
     /// Как addFlagImpl, но флаг НЕ управляется через -W (w_diagnostic=false; см. addFlagNonw).
     void addFlagNonwImpl(std::string_view name, std::string_view help, DiagGroup category, std::string_view default_value,
-                            std::span<const std::string_view> values = {});
+                         std::span<const std::string_view> values = {});
 
     /// true, если флаг с данным cli-именем управляется через `-W<name>` (w_diagnostic).
     [[nodiscard]] bool flagAllowsW(std::string_view name) const;

@@ -1,0 +1,21 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: add=10 sub=4 mul=21
+
+# Арифметические операторы в MEMBER-форме (объявлены методами типа): `a + b` → `(a).operator+(b)`,
+# ЕДИНЫЙ explicit-диспетч (как у free-форм). Ранее member-путь арифметики не был покрыт.
+\std();
+:V ::= :Class{
+    x: Int32 := _;
+    _add_(o: V): Int32 := { return x + o.x; };
+    _sub_(o: V): Int32 := { return x - o.x; };
+    _mul_(o: V): Int32 := { return x * o.x; };
+};
+@main() := {
+    a : V := :V(7);
+    b : V := :V(3);
+    @print("add={} sub={} mul={}\n", a + b, a - b, a * b);
+    @return 0;
+}

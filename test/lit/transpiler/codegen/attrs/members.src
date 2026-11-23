@@ -1,0 +1,33 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Атрибуты членов enum/variant: deprecation и прочие выразимы на static const члене;
+# gnu::used допустим только на определяющей декларации (out-of-class definition).
+\std();
+E ::= (@[deprecated@] A = 1, @[maybe_unused@] B = 2, @[unused@] C = 3, @[used@] D = 4, @[visibility("hidden")@] F = 5, @[aligned(8)@] G = 6, @[section(".sec")@] H = 7,):Enum;
+# CHECK: {{\[\[}}deprecated{{\]\]}} static const E A;
+# CHECK: {{\[\[}}maybe_unused{{\]\]}} static const E B;
+# CHECK: {{\[\[}}gnu::unused{{\]\]}} static const E C;
+# CHECK: static const E D;
+# CHECK: {{\[\[}}gnu::visibility("hidden"){{\]\]}} static const E F;
+# CHECK: {{\[\[}}gnu::aligned(8){{\]\]}} static const E G;
+# CHECK: {{\[\[}}gnu::section(".sec"){{\]\]}} static const E H;
+# CHECK: {{\[\[}}gnu::used{{\]\]}} const E E::D{4, 3};
+
+V ::= (@[deprecated@] X = 1,):Variant;
+# CHECK: {{\[\[}}deprecated{{\]\]}} static const int8_t X;
+
+# Локальная переменная: allowed-набор (aligned/maybe_unused) эмитится, порядок атрибута — до типа.
+main() := {
+    @[aligned(16)@] local:Int32 := 1;
+    @[maybe_unused@] spare:Int32 := 2;
+    print("{}", local);
+};
+# CHECK: {{\[\[}}gnu::aligned(16){{\]\]}} int32_t local = 1;
+# CHECK: {{\[\[}}maybe_unused{{\]\]}} int32_t spare = 2;
+
+# Экспорт с атрибутом: атрибуты стоят ПЕРЕД decl-specifiers (extern), иначе невалидный C++.
+@[export("gv")@] @[aligned(8)@] gv:Int32 := 7;
+# CHECK: {{\[\[}}gnu::aligned(8){{\]\]}} int32_t gv = 7;
+
+@[export("gc")@] @[aligned(8)@] gc^:Int32 := 8;
+# CHECK: {{\[\[}}gnu::aligned(8){{\]\]}} extern const int32_t gc = 8;

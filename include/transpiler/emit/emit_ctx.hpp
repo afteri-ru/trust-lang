@@ -2,7 +2,7 @@
 
 // Общий контекст кодогенерации (CppEmitContext): всё mutable-состояние транспилятора и
 // низкоуровневые операции вывода/маппинга/отступа. Вынесено из монолитного CppTranspiler
-// в отдельный, независимо тестируемый контейнер. Эмиттеры (TypeEmitter/DeclEmitter/...) и
+// в отдельный, независимо тестируемый контейнер. Эмиттеры (TypeNameResolver/DeclEmitter/...) и
 // драйвер CppTranspiler разделяют этот контекст. CppEmitContext НЕ зависит от диспетчера.
 
 #include "ast/ast_nodes.hpp"
@@ -26,6 +26,7 @@
 #include <map>
 #include <optional>
 #include <set>
+#include <unordered_set>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -157,7 +158,9 @@ struct DeclFacts {
     /// Всё, что заголовок ОБЪЯВЛЯЕТ (включая прототипы без тела): инвариант для проверки
     /// «тело обязано быть в заголовке, но ссылается на непубликуемую сущность». Заполняется
     /// только на проходе заголовка; с `publishedByHeader` не смешивается (разные наборы и фазы).
-    std::set<DeclId> headerPublishedDecls;
+    /// ВСЕ объявления, эмитированные в заголовок (включая прототипы). На проходе заголовка —
+    /// инвариант проверки тела; на проходе `.cppt` — запрет повторной эмиссии default-аксессоров.
+    std::set<DeclId> declaredByHeader;
     std::map<DeclId, StackCheckGuard> stackCheck;
     std::map<DeclId, std::string> functionNames;
     /// Поиск по spelling, введённому пользователем (`--stack-check-functions`), — не identity
@@ -172,6 +175,7 @@ struct DeclFacts {
     [[nodiscard]] const StackCheckGuard* findStackCheck(DeclId decl) const noexcept;
     [[nodiscard]] TextLookup lookupFunctionCppNameByText(std::string_view text) const;
     [[nodiscard]] bool isPublishedByHeader(const AstNodeBase* node) const;
+    [[nodiscard]] bool isDeclaredByHeader(const AstNodeBase* node) const;
 };
 
 /// Накопители требований сгенерированного кода (инклуды/типы/линковка/POD-проверки).
@@ -224,6 +228,14 @@ class CppEmitContext {
     /// C++-имя свободного оператора: `<ns>::operator<sym>` (модуль в имя не входит).
     [[nodiscard]] std::string operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const;
 
+    /// C++-имя именованной реализации оператора — его dunder-идентичность (`_add_`→`_add_`;
+    /// изоляция — `namespace trust`). Единственный источник этого факта — целевой кодек (`target`, R37/R1).
+    [[nodiscard]] std::string operatorImplName(std::string_view functionName) const;
+
+    /// C++-глиф оператора для инфиксной эмиссии (целевой кодек; `//`/`//=` → пусто). Второй
+    /// таблицы trust-глиф→C++-глиф в кодогене нет (R1/R37).
+    [[nodiscard]] std::string_view operatorCppGlyph(std::string_view symbol) const;
+
     /// Порт целевых C++-фактов типа: карта фактов (`target`) + языковые предикаты адресации `types`.
     [[nodiscard]] TypeCppFactsView cppFactsView() const;
 
@@ -271,6 +283,8 @@ class CppEmitContext {
     const representation::SpecializationUnit* m_activeUnit = nullptr;
     /// Объявление, к которому относится `m_activeUnit` (единица — факт ФУНКЦИИ, не вложенного узла).
     const FuncDecl* m_activeUnitDecl = nullptr;
+    /// Уже эмитированные closure-классы generic-лямбд (ключ — `DeclId`): один класс на лямбду.
+    std::unordered_set<uint64_t> emittedGenericLambdas;
 
     /// Поведенческие режимы кодогена — ДАННЫЕ, разрешённые владельцем флагов (`transpiler`,
     /// `codegenModes`) один раз за прогон. Кодоген НЕ читает `diag::Options`/`FlagKind` (R39).

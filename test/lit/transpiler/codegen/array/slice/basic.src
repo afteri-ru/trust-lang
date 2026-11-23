@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (не владеет буфером; view-семантика Rust/Go),
+# создаётся `trust::seq_slice`.
+\std();
+
+a := [10,20,30,40,];
+v := a[1..3];
+# CHECK: trust::seq_slice(a, 1, 3);
+
+s: StrChar := "hello";
+w := s[1..3];
+# CHECK: trust::seq_slice(s, 1, 3);

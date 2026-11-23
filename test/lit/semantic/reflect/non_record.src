@@ -4,4 +4,4 @@
 # CHECK: error: 'fields' applies only to a record (struct/class) type, got 'Int32'
 \std();
 x:Int32 := 1;
-tn := __fields__(x);
+tn := _fields_(x);

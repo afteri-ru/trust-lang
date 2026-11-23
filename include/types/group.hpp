@@ -56,8 +56,8 @@ constexpr CategoryMask categoryMaskOf(Group g) noexcept {
     case Group::kArbitraryPrecision:
     case Group::kArithmetics:
         return 1u << static_cast<uint8_t>(ValueCategory::kArithmetics);
-    case Group::kStrChar:
-    case Group::kStrWide:
+    case Group::kChars:
+    case Group::kStrings:
         return 1u << static_cast<uint8_t>(ValueCategory::kStrings);
     case Group::kDicts:
     case Group::kContainers:
@@ -132,8 +132,8 @@ constexpr GroupTraits traitsOf(Group g) noexcept {
     case Group::kBFloat:
     case Group::kComplex:
     case Group::kArbitraryPrecision:
-    case Group::kStrChar:
-    case Group::kStrWide:
+    case Group::kChars:
+    case Group::kStrings:
     case Group::kDicts:
     case Group::kReftype:
     case Group::kEnums:
@@ -197,7 +197,9 @@ constexpr bool isRuntimePolymorphicGroup(Group g) noexcept {
 
 // Узкая классификация машинной арифметики (целые со знаком/без знака и float), используемая
 // продвижением (promotion.hpp). Это НЕ то же самое, что числовая категория: Bool/BFloat/Complex/
-// ArbitraryPrecision в неё не входят.
+// ArbitraryPrecision в неё не входят. Символьные типы (kChars) в неё НЕ входят: символ — не число
+// (арифметика только через явное преобразование `:Int32(ch)`), поэтому смешение символов и чисел —
+// обычная несовместимость типов.
 constexpr bool isArithmeticGroup(Group g) noexcept {
     return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kNumbers;
 }
@@ -213,7 +215,16 @@ constexpr bool isArithmeticGroup(Group g) noexcept {
     return isNumericGroup(g) || belongsToCategory(g, ValueCategory::kStrings);
 }
 
-// C++-integral: машинные целые (со знаком/без знака) и Bool.
+// Группа, в которой `Data` — ИДЕНТИЧНОСТЬ семейства (символ/строка), а НЕ ширина: `kChars`
+// (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`) и `kStrings` (`Str<Elem>`). Смешение
+// семейств одной такой группы — ошибка типа (явная конверсия обязательна) во всех позициях
+// присваивания/аргумента/литерала коллекции — единственный предикат для этих проверок.
+[[nodiscard]] constexpr bool isCharStringFamilyGroup(Group g) noexcept {
+    return g == Group::kChars || g == Group::kStrings;
+}
+
+// C++-integral: машинные целые (со знаком/без знака) и Bool. Символьные типы (kChars) — отдельная
+// категория `Strings`, не числа: в integral-классификацию не входят.
 [[nodiscard]] inline bool isIntegralGroup(Group g) noexcept {
     return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kLogical;
 }

@@ -2,4 +2,4 @@
 #
 # Аргумент-объявление обязан резолвиться в объявление (литерал — не объявление).
 # CHECK: error: compiler builtin 'attributes' expects a declaration name (variable/function/type), but '1' is not declared
-at := __attributes__(1);
+at := _attributes_(1);

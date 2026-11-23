@@ -1,6 +1,7 @@
 #include "transpiler/type/type_name_resolver.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
 #include "transpiler/type/type_cpp_facts_view.hpp"
+#include "transpiler/type/string_cpp_name.hpp"
 #include "transpiler/type/type_include_collector.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
@@ -21,6 +22,7 @@
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
 #include <format>
+#include <cstdint>
 #include <memory>
 #include <set>
 #include <type_traits>
@@ -159,15 +161,6 @@ std::optional<std::pair<std::string, std::string_view>> TypeNameResolver::resolv
     }
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
     const RefType refKind = typeRefOf(canonical);
-    // Спецправило: узкая строка как указатель на константные данные (`StrChar^` с reftype(ptr))
-    // - это C-строка `const char*`, а не `const std::string*`.
-    if (state.isConst() && refKind == RefType::kPtr) {
-        const TypeKind baseKind = withRefType(getTypeKind(canonical), RefType::kValue);
-        const TypeId baseId = QualType::fromTypeId(canonical).withKind(baseKind).getTypeId();
-        if (m_ectx.m_services.readTypes().store().desugaredTypeId(baseId) == m_ectx.m_services.readTypes().getType(type::StrChar)) {
-            return std::make_pair(std::string("const char*"), m_ectx.cppFactsView().preprocIncludeOf(canonical));
-        }
-    }
     const auto& data = m_ectx.m_services.readTypes().store().getTypeData(canonical);
     if (!data) {
         // Forward/incomplete: имя и диагностику даёт единый принтер (descriptor-путь).
@@ -181,8 +174,17 @@ std::optional<std::pair<std::string, std::string_view>> TypeNameResolver::resolv
                 return renderSimple(state, type_id, canonical, refKind);
             } else if constexpr (std::is_same_v<D, FunctionTypeData>) {
                 return resolveViaPrinter(state, type_id, canonical, refKind);
+            } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
+                // Тип замыкания не имеет C++-имени: он представим только кодогенерацией именованного closure-класса
+                // для значения generic-лямбды; в позиции типа-имени — явная ошибка.
+                m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
+                                         "a closure type has no C++ type name and cannot be used in this position");
+                return std::nullopt;
             } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
-                // Сегодня TemplateTypeData создаётся только для Range<Elem>; иные шаблоны - printer.
+                // `Str<Elem>` — единый builtin-шаблон строк; `Range<Elem>` — прочие TemplateTypeData.
+                if (m_ectx.m_services.readTypes().store().isStringType(canonical)) {
+                    return renderString(canonical, refKind);
+                }
                 if (m_ectx.m_services.readTypes().store().isRangeType(canonical)) {
                     return renderRange(canonical, refKind);
                 }
@@ -305,7 +307,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderRecord(QualType stat
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(TypeId canonical, RefType refKind) {
     const auto* tt = m_ectx.m_services.readTypes().store().getTypeDataAs<TupleTypeData>(canonical);
     EXPECT(tt != nullptr && "renderTuple: canonical type must be a tuple");
-    std::string result = "std::tuple<";
+    std::string result = "trust::Tuple<";
     bool first = true;
     for (const auto& el : tt->elements) {
         if (!first) {
@@ -327,7 +329,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTuple(TypeId canonic
         result += en->first;
     }
     result += ">";
-    m_includes.recordRequiredInclude("#include <tuple>");
+    m_includes.recordRequiredInclude("@trust/tuple.hpp");
     m_includes.recordUsedType(canonical);
     return std::make_pair(wrapRefKind(refKind, std::move(result)), m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
@@ -342,8 +344,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(TypeId canon
     bool first = true;
     for (const TypeSetBranchData& branch : set->branches) {
         if (branch.relation != BoundRelation::kNominal) {
-            m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                     "type set '{}' has a structural branch and no C++ value representation",
+            m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "type set '{}' has a structural branch and no C++ value representation",
                                      m_ectx.m_services.readTypes().printer().typeNameOf(canonical));
             return std::nullopt;
         }
@@ -355,8 +356,7 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(TypeId canon
         if (!en || en->first.empty()) {
             // Головной тип не представим (абстрактный групповой и т.п.): resolveCppTypeId уже выдал
             // причину, здесь — единая диагностика о неразрешимом члене набора-значения.
-            m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                     "cannot resolve the C++ type of a member of type set '{}'",
+            m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the C++ type of a member of type set '{}'",
                                      m_ectx.m_services.readTypes().printer().typeNameOf(canonical));
             return std::nullopt;
         }
@@ -382,6 +382,28 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderRange(TypeId canonic
     }
     m_includes.recordUsedType(canonical);
     return std::make_pair(wrapRefKind(refKind, "trust::Range<" + elemCpp + ">"), m_ectx.cppFactsView().preprocIncludeOf(canonical));
+}
+
+TypeNameResolver::CppTypeNameResult TypeNameResolver::renderString(TypeId canonical, RefType refKind) {
+    const TypeId elem = m_ectx.m_services.readTypes().store().stringElementType(canonical);
+    if (elem == INVALID_TYPE_ID) {
+        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the element type of the string template instance");
+        return std::nullopt;
+    }
+    auto elemCpp = resolveCppTypeId(elem);
+    if (!elemCpp || elemCpp->first.empty()) {
+        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the C++ element type of the string template instance");
+        return std::nullopt;
+    }
+    const std::string_view tpl = m_ectx.cppFactsView().templateCppNameOf(canonical);
+    if (tpl.empty()) {
+        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "the builtin string template 'Str' has no C++ template name (implementation is not loaded)");
+        return std::nullopt;
+    }
+    const std::uint8_t family = m_ectx.m_services.readTypes().store().stringFamilyOf(canonical);
+    m_includes.recordUsedType(canonical);
+    return std::make_pair(wrapRefKind(refKind, transpiler::stringFamilyCppName(tpl, elemCpp->first, family)),
+                          m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
 
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(TypeId canonical, RefType refKind) {
@@ -448,19 +470,17 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeClass(TypeId c
 
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(TypeId canonical, RefType refKind) {
     const TypeId canonicalTensor = m_ectx.m_services.readTypes().store().desugaredTypeId(canonical);
+    const TypeId abstractTensor = m_ectx.m_services.readTypes().store().abstractTensorOf(canonicalTensor);
+    EXPECT(abstractTensor != INVALID_TYPE_ID && "renderTensor: canonical type must be a tensor");
     const bool isConcreteTensor = m_ectx.m_services.readTypes().store().isTensorType(canonicalTensor);
-    const bool isAbstractTensor =
-        canonicalTensor == m_ectx.m_services.readTypes().getType(type::Tensor) || canonicalTensor == m_ectx.m_services.readTypes().getType(type::SparseTensor);
-    EXPECT((isConcreteTensor || isAbstractTensor) && "renderTensor: canonical type must be a tensor");
-    const bool sparse = isConcreteTensor && m_ectx.m_services.readTypes().store().isSparseTensorType(canonicalTensor);
-    const TypeId baseTensor = sparse ? m_ectx.m_services.readTypes().getType(type::SparseTensor) : m_ectx.m_services.readTypes().getType(type::Tensor);
+    const bool sparse = isConcreteTensor && abstractTensor == m_ectx.m_services.readTypes().getType(type::SparseTensor);
+    // A sparse tensor shares the C++ representation (`trust::Tensor<Elem>`) with the dense tensor:
+    // the implementation/include facts are owned by the dense abstract `:Tensor`.
+    const TypeId baseTensor = sparse ? m_ectx.m_services.readTypes().getType(type::Tensor) : abstractTensor;
     if (!m_ectx.cppFactsView().isImplemented(baseTensor)) {
         m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                 "implementation of built-in type '{}' is not defined; load provider 'tensor'", sparse ? "SparseTensor" : "Tensor");
-        return std::nullopt;
-    }
-    if (sparse) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "sparse tensors are not implemented");
+                                 "implementation of built-in type '{}' is not defined; load the standard library (`\\std();`)",
+                                 sparse ? "SparseTensor" : "Tensor");
         return std::nullopt;
     }
     if (!isConcreteTensor) {
@@ -482,8 +502,10 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(TypeId canoni
         m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the C++ element type of the tensor");
         return std::nullopt;
     }
-    m_includes.recordUsedType(canonicalTensor);
-    return std::make_pair(wrapRefKind(refKind, "trust::Tensor<" + elemCpp + ">"), m_ectx.cppFactsView().preprocIncludeOf(canonicalTensor));
+    // Спайс-тензор делит представление с dense: include/impl-факты берутся у dense-владельца.
+    const TypeId factsTensor = sparse ? baseTensor : canonicalTensor;
+    m_includes.recordUsedType(factsTensor);
+    return std::make_pair(wrapRefKind(refKind, "trust::Tensor<" + elemCpp + ">"), m_ectx.cppFactsView().preprocIncludeOf(factsTensor));
 }
 
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderArray(QualType state, TypeId canonical, RefType refKind) {

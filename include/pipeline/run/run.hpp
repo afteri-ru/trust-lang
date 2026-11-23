@@ -23,6 +23,6 @@ class ModuleLoader;
 /// Пути относительны CWD. Используется и buildProgramRecord (run.cpp), и записью C++-артефакта (emitCppArtifact).
 std::string buildProgramRecord(const std::filesystem::path& mainFile, const ModuleLoader& loader, ModuleIndex mainIdx, const PipelineOpts& opts);
 
-/// Запуск собранного файла и кеш `--run` перенесены в драйвер (`builddriver`).
+/// Запуск собранного файла и валидация кеша `--run` — в драйвере (`builddriver`).
 
 } // namespace trust

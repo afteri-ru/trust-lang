@@ -130,8 +130,8 @@ the class is defined in the C++ header, which is included on-use through the att
 String ::= %std::string {          # trust class String ↔ C++ std::string
     size(): UInt64 := ...;         # object method → s.size()
     empty(): Bool := ...;          # object method → s.empty()
-    c_str(): CString := ...;       # object method → s.c_str()
-    data: CString := ...;          # object field → s.data
+    c_str(): @[reftype(ptr)@] Char^ := ...;       # object method → s.c_str()
+    data: @[reftype(ptr)@] Char^ := ...;          # object field → s.data
 };
 ```
 
@@ -163,12 +163,12 @@ A C++ `struct` for a native class is **not generated** — the existing C++ name
 @include("string")
 MyStr ::= %std::string {
     size(): UInt64 := ...;
-    data: CString := ...;   # object field → s.data
+    data: @[reftype(ptr)@] Char^ := ...;   # object field → s.data
 };
 
 s: MyStr := MyStr("hello");              # constructor → std::string("hello")
 n: UInt64 := s.size();                   # method → (c_s).size()
-d: CString := s.data;                    # field → (c_s).data
+d: @[reftype(ptr)@] Char^ := s.data;                    # field → (c_s).data
 # → #include <string>
 ```
 

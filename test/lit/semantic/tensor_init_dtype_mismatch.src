@@ -1,0 +1,12 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Тензор-цель: источник-тензор с ДРУГИМ dtype или статической формой — явная ошибка
+# (нет неявного приведения Tensor→Tensor).
+\std();
+
+a :Float32[2,2] := [1,2,3,4,];
+b :Double[2,2] := a;
+# CHECK: error: cannot convert '{{.*}}' to '{{.*}}': tensor element types differ
+
+c :Float32[2,3] := a;
+# CHECK: error: tensor initializer shape does not match the declared shape

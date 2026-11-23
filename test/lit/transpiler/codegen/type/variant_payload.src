@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Variant с payload-членами: член БЕЗ `= value` — АЛЬТЕРНАТИВА значения-варианта.
+# payload-член `name:Type` даёт тип альтернативы; bare-член (без payload) → unit trust::None (значение-обёртка
+# trust::Variant, CRTP как trust::Enum). Члены СО значением — типизированные константы
+# (см. variant.src).
+\std();
+Shape ::= (Circle:Tuple(:Float64), Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+# CHECK: struct Shape : trust::Variant<Shape, trust::Tuple<double>, trust::Tuple<double, double>, trust::None> {
+# CHECK: using Base = trust::Variant<Shape, trust::Tuple<double>, trust::Tuple<double, double>, trust::None>;
+# CHECK: static constexpr int count() { return static_cast<int>(std::variant_size_v<Variant>); }

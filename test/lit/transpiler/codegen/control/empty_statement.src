@@ -8,7 +8,7 @@
 f(a:Int32):Int32 := {
     f |+ a +|;
 };
-# CHECK: int32_t f(int32_t a) {
+# CHECK: int32_t f(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
 # CHECK-NEXT: }
 
@@ -17,7 +17,7 @@ g(a:Int32):Int32 := {
     ;
     g |+ a +|;
 };
-# CHECK: int32_t g(int32_t a) {
+# CHECK: int32_t g(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
 # CHECK-NEXT: }
 
@@ -26,7 +26,7 @@ h(a:Int32):Int32 := {
     h |+ a +|;
     ;
 };
-# CHECK: int32_t h(int32_t a) {
+# CHECK: int32_t h(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
 # CHECK-NEXT: }
 
@@ -37,7 +37,7 @@ j(a:Int32):Int32 := {
     j |+ a +|;
     ;
 };
-# CHECK: int32_t j(int32_t a) {
+# CHECK: int32_t j(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
 # CHECK-NEXT: }
 
@@ -45,5 +45,5 @@ j(a:Int32):Int32 := {
 i():Void := {
     ;
 };
-# CHECK: void i() {
+# CHECK: void i(){{( noexcept)?}} {
 # CHECK-NEXT: }

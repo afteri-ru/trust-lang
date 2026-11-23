@@ -1,0 +1,11 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Рациональный диапазон-ЛИТЕРАЛ `0..1..1\3` → Range<Rational>: полуоткрытый [0, 1) шаг 1/3
+# даёт 3 элемента (0, 1/3, 2/3); элемент печатается как рациональ `n\d`.
+\std();
+@main():Int32 := {
+    r := 0..1..1\3;
+    @print("{} {}\n", r.count(), r.at(1));
+    @return 0;
+}
+# CHECK: 3 1\3

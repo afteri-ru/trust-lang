@@ -2,13 +2,13 @@
 
 > scope: include/transpiler/type
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
 
-`TypeEmitter` — фасад над `TypeNameResolver` (рендеринг C++-имени и проекция контракта) и `TypeIncludeCollector`
-(include/link/POD-проверки). `resolveCppTypeId` диспетчеризует по единственному дискриминатору — альтернативе
+`TypeNameResolver` — рендеринг C++-имени и проекция контракта; `TypeIncludeCollector` —
+include/link/POD-проверки (два соседних владельца без промежуточного фасада). `resolveCppTypeId` диспетчеризует по единственному дискриминатору — альтернативе
 `TypeData` (`std::visit`, необработанный вариант не компилируется). `CppTypeRenderer` — номинальный
 C++-рендерер (`transpiler/type`, R37): `render(TypeId/QualType)` строит
 C++-представление из публичных аксессоров `TypeReadModel` (форма — `types`) и порта целевых фактов
@@ -59,5 +59,5 @@ C++-представление из публичных аксессоров `Typ
 
 ## Relations
 
-- `types` (TypeId/TypeData/ref-виды/реестр), `transpiler/emit` (вызывает `TypeEmitter`),
+- `types` (TypeId/TypeData/ref-виды/реестр), `transpiler/emit` (вызывает `TypeNameResolver`/`TypeIncludeCollector`),
   `runtime` (`trust/type_state.hpp` — identity контракта представления).

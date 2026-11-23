@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Closure-тип generic-лямбды не присваивается (`=`); копирование допустимо только при объявлении.
+@main() := {
+    f := <T> [](x: T): T { @return x; };
+    g := <U> [](x: U): U { @return x; };
+    f = g;
+}
+# CHECK: error: cannot assign 'lambda#{{[0-9]+}}' to 'lambda#{{[0-9]+}}': closure types are nominal

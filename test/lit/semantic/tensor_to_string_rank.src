@@ -1,0 +1,8 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная конверсия Tensor→Str требует rank-1: многомерный тензор в строку не конвертируется.
+\std();
+
+q :Float32[2,2] := [1,2,3,4,];
+s := :StrChar(q);
+# CHECK: error: tensor to string requires a one-dimensional tensor

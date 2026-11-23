@@ -1,0 +1,18 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+#
+# Raw-литералы: backslash — литеральный символ (не escape), тело может содержать кавычку и
+# перевод строки. Нормализация выполняется в lexer; кодоген имеет единый путь обычного литерала.
+
+\std();
+\\builtin\str_tchar_wchar();
+@main():Int32 := {
+    a := u8R"(\n)";            # два символа: backslash, n
+    b := R"(a"b\c)";           # backslash + кавычка внутри тела
+    c := u8R"(line1
+line2)";                       # raw-строка с переводом строки
+    d := R'(\t)';              # StrTChar (выбираемое семейство)
+    @print("[{}][{}][{}][{}]\n", a.toNarrow(), b.toNarrow(), c.toNarrow(), d.toNarrow());
+    @return 0;
+};
+# CHECK: [\n][a"b\c][line1
+# CHECK: line2][\t]

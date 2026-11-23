@@ -13,5 +13,5 @@ f(x, y:Int32 = 0):Int32 := { @return 1; };
     @return 0;
 };
 
-# GEN: int32_t f(int8_t x, int32_t y = 0)
+# GEN: int32_t f(int8_t x, int32_t y = trust_default_{{.*}}())
 # CHECK: 1

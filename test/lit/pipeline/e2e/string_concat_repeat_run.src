@@ -1,0 +1,51 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+#
+# Встроенные строковые операторы: `+`/`+=` — конкатенация, `*`/`*=` — повторение.
+# Конкатенация — строго одного семейства; повторение — строка × целое (порядок любой).
+
+\std();
+
+@main():Int32 := {
+    a :StrChar := "ab";
+    b :StrChar := "cd";
+
+    c := a + b;
+    @print("{}\n", c);
+# CHECK: abcd
+
+    d := a * 3;
+    @print("{}\n", d);
+# CHECK: ababab
+
+    e := 2 * a;
+    @print("{}\n", e);
+# CHECK: abab
+
+    f :StrChar := "x";
+    f += b;
+    @print("{}\n", f);
+# CHECK: xcd
+
+    g :StrChar := "y";
+    g *= 3;
+    @print("{}\n", g);
+# CHECK: yyy
+
+    h :StrChar := a * 0;
+    @print("[{}]\n", h);
+# CHECK: []
+
+    lit := "ab" + "cd";
+    @print("{}\n", lit);
+# CHECK: abcd
+
+    dashes := "-" * 10;
+    @print("{}\n", dashes);
+# CHECK: ----------
+
+    none := a * -1;
+    @print("[{}]\n", none);
+# CHECK: []
+
+    @return 0;
+};

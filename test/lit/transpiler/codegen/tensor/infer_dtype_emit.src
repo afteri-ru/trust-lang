@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Вывод ОБЩЕГО dtype и формы из литерала при абстрактной цели `:Tensor` (без dtype/размерности):
+#   минимальная разрядность, вмещающая ВСЕ листья (1,300,70000 -> Int32);
+#   форма из вложенности ([2,2]); dtype по значениям (1..4 -> Int8).
+
+\std();
+
+x :Tensor := [1, 300, 70000,];
+# CHECK: trust::Tensor<int32_t> x
+
+y :Tensor := [[1,2,],[3,4,],];
+# CHECK: trust::Tensor<int8_t> y

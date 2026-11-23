@@ -201,7 +201,9 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data {\n    using Variant = std::variant<int8_t, trust::StrChar>;"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::StrChar> {\n    using Base = trust::Variant<Data, int8_t, trust::StrChar>;\n    using Variant = Base::Storage;"),
+                std::string::npos)
+        << cpp;
     EXPECT_NE(cpp.find("const int8_t Data::i{42};"), std::string::npos) << cpp;
 }
 
@@ -527,7 +529,7 @@ TEST_F(TranspilerTest, GenerateNamedBlockLabels_Codegen) {
     // break-метка - после блока; goto именованных break/continue внутри функции.
     // Сам именованный блок (внутри функции) обёрнут в compound statement { }.
     // Метки - отдельные узлы AST (LabelStmt), поэтому выводятся на своих строках.
-    EXPECT_NE(cpp.find("void f() {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while ((z < 3)) "
+    EXPECT_NE(cpp.find("void f() noexcept {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while ((z < 3)) "
                        "{\n            goto outer_break;\n            goto outer_continue;\n        }\n        outer_break:;\n    }\n}"),
               std::string::npos)
         << cpp;
@@ -571,8 +573,8 @@ TEST_F(TranspilerTest, GenerateFuncLabelBreak_ReturnsVoid) {
     ASSERT_TRUE(res.isValid());
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("int32_t f() {\n    return 42;\n}"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("void g() {\n    return;\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("int32_t f() noexcept {\n    return 42;\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("void g() noexcept {\n    return;\n}"), std::string::npos) << cpp;
 }
 
 /// Test: алиас-цепочка и переменные с пользовательскими алиасами.
@@ -685,7 +687,7 @@ TEST_F(TranspilerTest, GenerateBlockInFunction_Compound) {
     EXPECT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("void f() {\n    int32_t a = 1;\n    {\n        int32_t b = 2;\n    }\n    int32_t c = 3;\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("void f() noexcept {\n    int32_t a = 1;\n    {\n        int32_t b = 2;\n    }\n    int32_t c = 3;\n}"), std::string::npos) << cpp;
 }
 
 /// Test: объявление типа в области имён - тип маппится и не «протекает».
@@ -794,11 +796,11 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "f():Void := { };", true);
 
     // Каждая функция - синтетическая, но с УНИКАЛЬНЫМ source-range (иначе коллизия mapStop).
-    auto makeFunc = [&](std::string name, MapperRange r, std::initializer_list<AttrId> attrs) {
+    auto makeFunc = [&](std::string name, MapperRange r, std::initializer_list<AttrId> attrs, std::string returnType = "None") {
         auto term = Term::Create(TermID::NAME, name, r, parser::token_type::NAME);
         auto func = std::make_shared<FuncDecl>(std::move(term));
         func->m_params = std::vector<AstNodePtr>{};
-        func->m_type = std::make_shared<IdentType>("None");
+        func->m_type = std::make_shared<IdentType>(std::move(returnType));
         func->m_definition = Definition::fromBody({});
         for (AttrId a : attrs) {
             func->addAttr(a);
@@ -816,11 +818,11 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     auto rangeAt = [&](int begin, int end) { return MapperRange(m_ctx.source().makeLoc(input_file, begin), m_ctx.source().makeLoc(input_file, end)); };
 
     std::vector<AstNodePtr> seq;
-    seq.push_back(makeFunc("fc", rangeAt(1, 5), {lookup(attr::FuncConst)}));
-    seq.push_back(makeFunc("fp", rangeAt(6, 10), {lookup(attr::FuncPure)}));
+    seq.push_back(makeFunc("fc", rangeAt(1, 5), {lookup(attr::FuncConst)}, "Int32"));
+    seq.push_back(makeFunc("fp", rangeAt(6, 10), {lookup(attr::FuncPure)}, "Int32"));
     seq.push_back(makeFunc("fx", rangeAt(11, 15), {lookup(attr::FuncConstexpr)}));
     seq.push_back(makeFunc("fn", rangeAt(16, 20), {lookup(attr::NoExcept)}));
-    seq.push_back(makeFunc("fcpn", rangeAt(21, 25), {lookup(attr::FuncConst), lookup(attr::FuncPure), lookup(attr::NoExcept)}));
+    seq.push_back(makeFunc("fcpn", rangeAt(21, 25), {lookup(attr::FuncConst), lookup(attr::FuncPure), lookup(attr::NoExcept)}, "Int32"));
 
     // Идентичность объявлений (R23) + целевые decl-факты (R1): C++-суффикс пишется семантикой
     // в `DeclCppFacts` по `DeclId` — как в боевом конвейере (ids назначает владелец до семантики).
@@ -835,12 +837,13 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("__attribute__((const)) void fc()") != std::string::npos) << result;
-    EXPECT_TRUE(result.find("__attribute__((pure)) void fp()") != std::string::npos) << result;
+    EXPECT_TRUE(result.find("__attribute__((const)) int32_t fc()") != std::string::npos) << result;
+    EXPECT_TRUE(result.find("__attribute__((pure)) int32_t fp()") != std::string::npos) << result;
     EXPECT_TRUE(result.find("constexpr void fx()") != std::string::npos) << result;
     EXPECT_TRUE(result.find("void fn() noexcept") != std::string::npos) << result;
-    // Комбинация лидирующих + завершающего квалификатора.
-    EXPECT_TRUE(result.find("__attribute__((const)) __attribute__((pure)) void fcpn() noexcept") != std::string::npos) << result;
+    // const сильнее pure: печатается только сильнейший GNU-атрибут (пара конфликтует в g++/clang).
+    EXPECT_TRUE(result.find("__attribute__((const)) int32_t fcpn() noexcept") != std::string::npos) << result;
+    EXPECT_TRUE(result.find("__attribute__((pure)) int32_t fcpn()") == std::string::npos) << result;
 }
 
 /// Test: нативная функция с `@[link("имя")]` → флаг линковки `-l<имя>` в linkLibs().

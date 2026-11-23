@@ -1,0 +1,32 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/ctx %s
+# RUN: $TD/ctx > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: base_vs_derived=false
+# CHECK: derived_same=true
+# CHECK: base_vs_derived_ne=true
+# CHECK: derived_diff_ne=false
+
+# `:$0` — дескриптор ДИНАМИЧЕСКОГО типа текущего объекта (`typeid(*this)`): метод базового класса,
+# вызванный на объекте-наследнике, даёт дескриптор НАСЛЕДНИКА; одинаковые типы — равны.
+\std();
+
+:Base ::= :Class{
+    @[virtual]
+    kind():TypeInfo := {
+        @return :$0;
+    };
+};
+
+:Derived ::= :Base{ };
+
+@main():Int32 := {
+    b := Base();
+    d1 := Derived();
+    d2 := Derived();
+    @print("base_vs_derived={}\n", b.kind() == d1.kind());
+    @print("derived_same={}\n", d1.kind() == d2.kind());
+    @print("base_vs_derived_ne={}\n", b.kind() != d1.kind());
+    @print("derived_diff_ne={}\n", d1.kind() != d2.kind());
+    @return 0;
+};

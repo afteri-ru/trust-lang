@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L1: value-возвраты разных типов (Int32 и Float64) не сводятся — требуется явная аннотация.
+@main() := {
+    f := [](x : Int32) {
+        if (x > 0) {
+            @return x;
+        };
+        @return :Float64(x);
+    };
+}
+# CHECK: error: cannot infer the lambda return type: '@return' values have different types

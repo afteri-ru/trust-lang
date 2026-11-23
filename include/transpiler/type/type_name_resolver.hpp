@@ -51,6 +51,7 @@ class TypeNameResolver {
     CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
     CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
     CppTypeNameResult renderRange(TypeId canonical, RefType refKind);
+    CppTypeNameResult renderString(TypeId canonical, RefType refKind);
     CppTypeNameResult renderArray(QualType state, TypeId canonical, RefType refKind);
     CppTypeNameResult renderTensor(TypeId canonical, RefType refKind);
     CppTypeNameResult renderTuple(TypeId canonical, RefType refKind);

@@ -1,6 +1,6 @@
 // Test file: public runtime error/abort helpers (trust/assert.hpp).
 //   - trust::formatMessage - форматирование диагностического сообщения.
-//   - trust__abort__ - печать в errs() и завершение через SIGABRT (в дочернем
+//   - _abort_ - печать в errs() и завершение через SIGABRT (в дочернем
 //     процессе, с захватом stderr через pipe).
 
 #include "trust/assert.hpp"
@@ -32,9 +32,9 @@ TEST(FormatMessageTest, MultipleArgs) {
     EXPECT_EQ(s, "x:1: a 2 c");
 }
 
-// -- trust__abort__ (дочерний процесс) ----------------------
+// -- _abort_ (дочерний процесс) ----------------------
 
-// Запускает trust__abort__ в дочернем процессе, захватывая stderr через pipe.
+// Запускает _abort_ в дочернем процессе, захватывая stderr через pipe.
 // Возвращает raw wait-статус; текст stderr - в capturedErr.
 int runAbort(const std::string& msg, bool trace, std::string& capturedErr) {
     int fds[2];
@@ -43,12 +43,12 @@ int runAbort(const std::string& msg, bool trace, std::string& capturedErr) {
     }
     pid_t pid = ::fork();
     if (pid == 0) {
-        // Дочерний: перенаправляем stderr в pipe и вызываем trust__abort__.
+        // Дочерний: перенаправляем stderr в pipe и вызываем _abort_.
         ::dup2(fds[1], STDERR_FILENO);
         ::close(fds[0]);
         ::close(fds[1]);
-        trust::trust__abort__("error_test.cpp", 0, msg, trace);
-        ::_exit(0); // не достижимо (trust__abort__ завершает через std::_Exit)
+        trust::_abort_("error_test.cpp", 0, msg, trace);
+        ::_exit(0); // не достижимо (_abort_ завершает через std::_Exit)
     }
     ::close(fds[1]);
     char buf[4096];
@@ -65,7 +65,7 @@ int runAbort(const std::string& msg, bool trace, std::string& capturedErr) {
 TEST(AbortTest, PrintsMessageAndAborts) {
     std::string err;
     int status = runAbort("boom", false, err);
-    // trust__abort__ завершается graceful (std::_Exit(EXIT_FAILURE)) БЕЗ SIGABRT/core-dump;
+    // _abort_ завершается graceful (std::_Exit(EXIT_FAILURE)) БЕЗ SIGABRT/core-dump;
     // сообщение печатается в stderr, код возврата ненулевой.
     EXPECT_TRUE(WIFEXITED(status)) << "expected normally-exited child";
     EXPECT_EQ(WEXITSTATUS(status), EXIT_FAILURE);

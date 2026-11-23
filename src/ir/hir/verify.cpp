@@ -39,9 +39,9 @@ struct Walk {
 }
 
 /// Имя синтетической временной анализатора/lowering'а: префикс + числовой хвост
-/// (`_match1`, `_w0`, `_we0`, `__trust_*_0`, `__cap_0`).
+/// (`_match1`, `_w0`, `_we0`, `trust_*_0`, `trust_cap_0`).
 [[nodiscard]] bool isSyntheticTempName(std::string_view name) {
-    static constexpr std::string_view kPrefixes[] = {"_match", "_we", "_w", "__trust_last_", "__trust_dst_", "__trust_res_", kLockerTempPrefix};
+    static constexpr std::string_view kPrefixes[] = {"_match", "_we", "_w", "trust_last_", "trust_dst_", "trust_res_", kLockerTempPrefix};
     for (const std::string_view prefix : kPrefixes) {
         if (!name.starts_with(prefix)) {
             continue;
@@ -162,7 +162,7 @@ void checkFunction(Walk& walk, FuncDecl& fn) {
 void checkVarDecl(Walk& walk, const VarDecl& var) {
     // Пользовательская нетипизированная переменная обязана иметь выведенный тип: кодоген в этой
     // ветке не имеет другого источника. Исключения: `_` (тип выводится по истории записей в DA,
-    // который идёт ПОСЛЕ гейта) и синтетические временные (`__cap_` эмитится как auto).
+    // который идёт ПОСЛЕ гейта) и синтетические временные (`trust_cap_` эмитится как auto).
     const VarInitKind init = var.initKind();
     if (var.m_type == nullptr && init == VarInitKind::Initialized && !isSyntheticTempName(var.text()) && !var.inferredType.isValid()) {
         walk.violation = std::format("HIR verify: inferred type of variable '{}' is not materialized by semantic analysis{}", var.text(), originNote(var));

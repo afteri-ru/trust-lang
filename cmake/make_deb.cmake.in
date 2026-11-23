@@ -20,29 +20,51 @@ file(MAKE_DIRECTORY "${_shlibs_dir}/debian")
 file(WRITE "${_shlibs_dir}/debian/control" "Source: trust-lang\nBinary: trust-lang\n")
 
 # -- Executables --
-file(COPY "@CMAKE_BINARY_DIR@/trust" DESTINATION "${_root}/usr/bin")
+file(COPY "@CMAKE_BINARY_DIR@/trustc" DESTINATION "${_root}/usr/bin")
 file(COPY "@CMAKE_BINARY_DIR@/trust-lsp" DESTINATION "${_root}/usr/bin")
 file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_root}/usr/bin")
 
 # -- Runtime libraries (shared + static) --
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.so" DESTINATION "${_root}/usr/lib")
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.a" DESTINATION "${_root}/usr/lib")
-if(EXISTS "@CMAKE_BINARY_DIR@/libtensor_cpu.so")
-    file(COPY "@CMAKE_BINARY_DIR@/libtensor_cpu.so" DESTINATION "${_root}/usr/lib")
+# Tensor runtime loader (torch-agnostic; libtrust_tensor.so*) alongside the other runtime libs.
+# The loader is ALWAYS built; its absence is a build defect (never ship a package without it).
+file(GLOB _trust_tensor_loader "@CMAKE_BINARY_DIR@/libtrust_tensor.so*")
+if(NOT _trust_tensor_loader)
+    message(FATAL_ERROR "tensor runtime loader (libtrust_tensor.so*) missing in @CMAKE_BINARY_DIR@")
 endif()
+file(COPY ${_trust_tensor_loader} DESTINATION "${_root}/usr/lib")
 
 # -- Toolchain resource packages (share/trust/stdlib.trust) --
-# Located at run time relative to the executable: <prefix>/bin/trust -> <prefix>/share/trust.
+# Located at run time relative to the executable: <prefix>/bin/trustc -> <prefix>/share/trust.
 file(COPY "@CMAKE_BINARY_DIR@/share/trust" DESTINATION "${_root}/usr/share")
 
-# -- Bash completion (auto-loaded by bash-completion for the `trust` command) --
-file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trust-completion.bash"
+# -- Tensor backend plugins --
+# Standard package location <prefix>/share/trust/tensor-backends, searched by the loader relative
+# to itself (<prefix>/lib/../share/trust/tensor-backends) — no env setup required. libtorch is a
+# RUNTIME dependency of the plugin and is NOT shipped. Plugins are ALWAYS built; their absence is a
+# build defect (never ship a package that silently omits them).
+file(GLOB _trust_tensor_plugins "@CMAKE_BINARY_DIR@/libtrust_tensor_torch_*")
+if(NOT _trust_tensor_plugins)
+    message(FATAL_ERROR "tensor backend plugins (libtrust_tensor_torch_*) missing in @CMAKE_BINARY_DIR@")
+endif()
+file(MAKE_DIRECTORY "${_root}/usr/share/trust/tensor-backends")
+file(COPY ${_trust_tensor_plugins} DESTINATION "${_root}/usr/share/trust/tensor-backends")
+
+# -- Manual (post-install documentation) --
+# Same data as in the distribution tarball (its manual/ directory), placed under the FHS
+# documentation path. Single source of the document list — cmake/manual.cmake.
+include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_root}/usr/share/doc/trust-lang")
+
+# -- Bash completion (auto-loaded by bash-completion for the `trustc` command) --
+file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trustc-completion.bash"
      DESTINATION "${_root}/usr/share/bash-completion/completions")
-file(RENAME "${_root}/usr/share/bash-completion/completions/trust-completion.bash"
-            "${_root}/usr/share/bash-completion/completions/trust")
+file(RENAME "${_root}/usr/share/bash-completion/completions/trustc-completion.bash"
+            "${_root}/usr/share/bash-completion/completions/trustc")
 
 # Ensure the executables carry the executable bit inside the package.
-foreach(_bin trust trust-lsp trust-playground)
+foreach(_bin trustc trust-lsp trust-playground)
     file(CHMOD "${_root}/usr/bin/${_bin}"
          PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                      GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
@@ -52,7 +74,7 @@ endforeach()
 set(_deps "")
 execute_process(
     COMMAND "@DPKG_SHLIBDEPS_EXECUTABLE@" -O
-            "${_root}/usr/bin/trust" "${_root}/usr/bin/trust-lsp"
+            "${_root}/usr/bin/trustc" "${_root}/usr/bin/trust-lsp"
             "${_root}/usr/bin/trust-playground"
             "${_root}/usr/lib/trust-runtime.so"
     WORKING_DIRECTORY "${_shlibs_dir}"
@@ -90,9 +112,9 @@ string(APPEND _control "Depends: ${_deps}\n")
 string(APPEND _control "Homepage: @TRUST_PKG_HOMEPAGE@\n")
 string(APPEND _control "Description: Trust programming language compiler toolchain\n")
 string(APPEND _control " A compiler and language server for the Trust programming language.\n")
-string(APPEND _control " Installs the trust compiler (trust), language server (trust-lsp),\n")
+string(APPEND _control " Installs the trust compiler (trustc), language server (trust-lsp),\n")
 string(APPEND _control " playground (trust-playground), the runtime\n")
-string(APPEND _control " libraries and bash completion for the trust CLI.\n")
+string(APPEND _control " libraries and bash completion for the trustc CLI.\n")
 file(WRITE "${_root}/DEBIAN/control" "${_control}")
 
 # -- md5sums --

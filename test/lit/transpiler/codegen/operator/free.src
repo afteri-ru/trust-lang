@@ -1,10 +1,10 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Свободный оператор верхнего уровня: системное dunder-имя (`__eq__`) эмитится как top-level
+# Свободный оператор верхнего уровня: системное dunder-имя (`_eq_`) эмитится как top-level
 # C++ `operator<sym>` (не метод); все операнды - параметры.
 :Point ::= :Class{ x: Int32 := _; };
-__eq__(a: Point, b: Point): Bool := { return true; };
-__ne__(a: Point, b: Point): Bool := { return false; };
+_eq_(a: Point, b: Point): Bool := { return true; };
+_ne_(a: Point, b: Point): Bool := { return false; };
 # CHECK: struct Point {
 # CHECK: bool operator==(Point a, Point b) {
 # CHECK: bool operator!=(Point a, Point b) {

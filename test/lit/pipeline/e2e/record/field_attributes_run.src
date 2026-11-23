@@ -1,0 +1,23 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Рефлексия атрибутов поля record: имена атрибутов, наличие, отсутствие (без подстановки).
+
+# CHECK: fa0=maybe_unused
+# CHECK: hf=1
+# CHECK: absent=0
+
+\std();
+:Widget ::= :Struct{
+  id:Int32 := _;
+  @[maybe_unused@] name:Int32 := _;
+};
+
+@main():Int32 := {
+  fa := _fieldattributes_(:Widget, "name");
+  @print("fa0={}\n", fa[0]);
+  @print("hf={}\n", _hasfieldattribute_(:Widget, "name", "maybe_unused"));
+  @print("absent={}\n", _hasfieldattribute_(:Widget, "name", "deprecated"));
+  @return 0;
+}

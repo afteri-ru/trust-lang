@@ -115,7 +115,7 @@ std::optional<TypeId> TypeResolution::lookupTemplateParam(std::string_view name)
     return std::nullopt;
 }
 
-void TypeResolution::pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params) {
+void TypeResolution::pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params) const {
     m_templateParamScopes.emplace_back();
     auto& top = m_templateParamScopes.back();
     for (auto& [name, id] : params) {
@@ -123,12 +123,12 @@ void TypeResolution::pushTemplateParamScope(std::vector<std::pair<std::string, T
     }
 }
 
-void TypeResolution::popTemplateParamScope() {
+void TypeResolution::popTemplateParamScope() const {
     EXPECT(!m_templateParamScopes.empty() && "popTemplateParamScope without push");
     m_templateParamScopes.pop_back();
 }
 
-void TypeResolution::pushFuncTemplateParamScope(const FuncDecl& func_node) {
+void TypeResolution::pushFuncTemplateParamScope(const FuncDecl& func_node) const {
     EXPECT(func_node.m_templateParams.has_value() && "pushFuncTemplateParamScope requires type parameters");
     std::vector<std::pair<std::string, TypeId>> params;
     params.reserve(func_node.m_templateParams->size());
@@ -195,11 +195,41 @@ std::optional<TypeId> TypeResolution::resolveRefAnnotation(const AstNodeBase& ty
         m_ctx.diag().report(Severity::Error, type_node.range(), "unsupported reference sigil '{}' in type annotation", ParserToken::name(type_node.kind()));
         return INVALID_TYPE_ID;
     }
+    // `^`-суффикс маркера (`&!^`/`&*^`/`&?^`): READONLY — константность привязки; применяется к
+    // РЕЗУЛЬТИРУЮЩЕМУ ссылочному типу (единообразно с позицией переменной `&*^ x := ...`).
+    const auto* make = type_node.as<RefMakeExpr>();
+    bool readonly = make != nullptr && make->m_sigilReadonly;
+    // `^` может быть выражен атрибутом ReadOnly на самом узле маркера (applyReadonlyFromCaret):
+    // учитываем ОБА носителя, иначе константность привязки теряется.
+    if (const auto* attrNode = type_node.as_attr(); attrNode != nullptr && attrNode->has_attr(m_ctx.attrs(), attr::ReadOnly)) {
+        readonly = true;
+    }
     const auto pointee = resolveTypeRef(*seq.m_body[0]);
     if (!pointee.has_value() || *pointee == INVALID_TYPE_ID) {
         return INVALID_TYPE_ID;
     }
-    return m_registry.interner().applyRefType(*pointee, *kind);
+    // Квалификаторы pointee (`^`/`@[readonly]` на имени pointee, напр. `&*^Int32`) материализованы
+    // в IdentType::resolvedState, а `resolveTypeRef` возвращает identity без qualifier-байта.
+    // Переносим const в ref-тип, иначе он теряется (`getTypeId()`).
+    QualType pointeeState = QualType::fromTypeId(*pointee);
+    if (seq.m_body[0] && seq.m_body[0]->kind() == ParserToken::Kind::TypeName) {
+        const auto* child = static_cast<const IdentType*>(seq.m_body[0].get());
+        if (child != nullptr && child->resolvedState.isValid()) {
+            pointeeState = child->resolvedState;
+        }
+    }
+    QualType refType = m_registry.interner().applyRefType(pointeeState, *kind);
+    if (readonly) {
+        // `^`-суффикс маркера (`&!^`/`&*^`/`&?^`) = READONLY-ПРИВЯЗКА (top-level const ссылки,
+        // `const Shared<T>`), а не константность цели: остаётся qualifier-фактом (bit B), не identity.
+        refType = refType.withConst();
+    }
+    // Материализация QualType на узле маркера: var_decl_analyzer/codegen читают её, поэтому
+    // константность привязки не теряется при возврате identity (`getTypeId()` снимает qualifier).
+    if (const auto* makeNode = type_node.as<RefMakeExpr>(); makeNode != nullptr) {
+        const_cast<RefMakeExpr*>(makeNode)->m_resultType = refType;
+    }
+    return refType.getTypeId();
 }
 
 std::optional<TypeId> TypeResolution::resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType) const {
@@ -318,6 +348,93 @@ std::optional<TypeId> TypeResolution::lookupTypeName(std::string_view name) cons
     return lookupTypeNameInRegistry(name);
 }
 
+std::optional<TypeId> TypeResolution::resolveTemplateArgNode(const AstNodeBase& arg) const {
+    switch (arg.kind()) {
+    case ParserToken::Kind::TypeName:
+    case ParserToken::Kind::RefMakeExpr:
+    case ParserToken::Kind::RefTakeExpr:
+        return resolveTypeRef(arg);
+    case ParserToken::Kind::Ident: {
+        // Голое `T` в типовых аргументах: scope типовых параметров функции/класса, затем реестр.
+        const std::string_view name = utils::stripTypeSigil(requiredText(arg));
+        if (auto tp = lookupTemplateParam(name)) {
+            return *tp;
+        }
+        if (const Symbol* s = m_symbols.resolve(name);
+            s != nullptr && s->type.getTypeId() != INVALID_TYPE_ID &&
+            m_registry.read().store().isTemplateParamType(m_registry.read().store().desugaredTypeId(s->type.getTypeId()))) {
+            return s->type.getTypeId();
+        }
+        return lookupTypeName(name);
+    }
+    default:
+        return std::nullopt; // value-аргумент шаблона: не тип
+    }
+}
+
+std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentType& it) const {
+    const auto& args = *it.templateArgs();
+    if (args.empty()) {
+        m_ctx.diag().report(Severity::Error, it.range(), "':Function' requires a return type: write ':Function<:Ret, :P1, ...>'");
+        return std::nullopt;
+    }
+    TypeId returnType = INVALID_TYPE_ID;
+    bool hasReturn = false;
+    bool sawPack = false;
+    std::vector<TypeId> paramTypes;
+    TypeId variadicType = INVALID_TYPE_ID;
+    for (std::size_t i = 0; i < args.size(); ++i) {
+        const AstNodePtr& argNode = args[i].node;
+        if (!argNode) {
+            continue;
+        }
+        const std::optional<TypeId> resolved = resolveTemplateArgNode(*argNode);
+        if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
+            if (argNode->kind() == ParserToken::Kind::TypeName || argNode->kind() == ParserToken::Kind::Ident) {
+                m_ctx.diag().report(Severity::Error, argNode->range(), "unknown type argument '{}' in ':Function<...>'", requiredText(*argNode));
+            } else {
+                m_ctx.diag().report(Severity::Error, argNode->range(), "':Function<...>' accepts only type arguments; a value argument is not allowed");
+            }
+            return std::nullopt;
+        }
+        const TypeId type = getUnqualifiedType(*resolved);
+        if (args[i].isPack) {
+            if (i + 1 != args.size()) {
+                m_ctx.diag().report(Severity::Error, argNode->range(), "in ':Function<...>' the variadic parameter pack must be the last argument");
+                return std::nullopt;
+            }
+            if (!hasReturn) {
+                m_ctx.diag().report(Severity::Error, argNode->range(),
+                                    "in ':Function<...>' the first argument is the return type; a parameter pack cannot stand there");
+                return std::nullopt;
+            }
+            sawPack = true;
+            // `...` в объявлении функции де-эрэйзится как «любой тип» (buildFuncType использует
+            // sentinel Auto); `:Any...` в аннотации означает ровно это, поэтому нормализуем Any→Auto.
+            const TypeId anyId = m_ctx.readTypes().getType(type_generic::Any);
+            variadicType = (anyId != INVALID_TYPE_ID && m_ctx.readTypes().store().desugaredTypeId(type) == m_ctx.readTypes().store().desugaredTypeId(anyId))
+                               ? m_ctx.readTypes().getType(type_generic::Auto)
+                               : type;
+            continue;
+        }
+        if (sawPack) {
+            m_ctx.diag().report(Severity::Error, argNode->range(), "in ':Function<...>' no parameter may follow the variadic parameter pack");
+            return std::nullopt;
+        }
+        if (!hasReturn) {
+            returnType = type;
+            hasReturn = true;
+        } else {
+            paramTypes.push_back(type);
+        }
+    }
+    if (!hasReturn) {
+        m_ctx.diag().report(Severity::Error, it.range(), "':Function<...>' requires a return type as its first argument");
+        return std::nullopt;
+    }
+    return m_registry.interner().getOrCreateFunctionType(returnType, std::move(paramTypes), variadicType);
+}
+
 std::string TypeResolution::moduleLabel(ModuleIndex index) const {
     const ModuleResolver* resolver = m_ctx.moduleResolver();
     EXPECT(resolver != nullptr && "moduleLabel: Pipeline must inject ModuleLoader into Context");
@@ -340,18 +457,89 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         return std::nullopt;
     }
     const auto& it = static_cast<const IdentType&>(type_node);
+    // Указатель на член (`mptr`): аннотация `<Class>::<MemberType>` -> MemberPointerTypeData
+    // (C++ `MemberType Class::*`). Единственный вход построения — getOrCreateMemberPointerType.
+    if (const AstNodeAttr* a = type_node.as_attr(); a != nullptr) {
+        const auto rk = refKindOfAttr(m_ctx.attrs(), *a);
+        if (rk.has_value() && *rk == RefType::kMptr) {
+            const std::string_view text = utils::stripTypeSigil(it.text());
+            const std::size_t pos = text.rfind("::");
+            if (pos == std::string_view::npos || pos == 0 || pos + 2 >= text.size()) {
+                m_ctx.diag().report(Severity::Error, type_node.range(), "member pointer 'mptr' requires a '<Class>::<MemberType>' annotation, got '{}'",
+                                    it.text());
+                return INVALID_TYPE_ID;
+            }
+            const std::string_view classPart = text.substr(0, pos);
+            const std::string_view memberPart = text.substr(pos + 2);
+            const auto cls = lookupTypeName(classPart);
+            const auto mem = lookupTypeName(memberPart);
+            if (!cls.has_value()) {
+                m_ctx.diag().report(Severity::Error, type_node.range(), "unknown class '{}' in member pointer annotation", classPart);
+                return INVALID_TYPE_ID;
+            }
+            if (!mem.has_value()) {
+                m_ctx.diag().report(Severity::Error, type_node.range(), "unknown member type '{}' in member pointer annotation", memberPart);
+                return INVALID_TYPE_ID;
+            }
+            return m_registry.interner().getOrCreateMemberPointerType(getUnqualifiedType(*cls), getUnqualifiedType(*mem));
+        }
+    }
     std::string_view name = utils::stripTypeSigil(it.text());
+    // `:$` — статический тип текущего контекста (ближайшее тело типа). Вне тела типа псевдо-имя
+    // `$` не обозначает тип: это ошибка (у `$` нет иного смысла в позиции типа).
+    if (name == "$") {
+        const TypeId body = m_namespaces.currentTypeBodyId();
+        if (!body.isValid()) {
+            m_ctx.diag().report(Severity::Error, type_node.range(),
+                                "':$' (static type of the current context) is only valid inside a type body (class/record)");
+            return INVALID_TYPE_ID;
+        }
+        return body;
+    }
     // Неоднозначное голое имя типа (импортировано из нескольких модулей) — ошибка на сайте;
     // выбор только квалификацией `\модуль::T`.
     if (const std::vector<ModuleIndex>* candidates = m_symbols.ambiguousModules(name); candidates != nullptr) {
         reportAmbiguousName(type_node, name, *candidates, "type name");
         return INVALID_TYPE_ID;
     }
+    // Встроенный функциональный тип значения `:Function<:Ret, :P1, ..., :T...>` (return-first).
+    // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет (R1).
+    if (name == type_category::Function) {
+        if (!it.isTemplate()) {
+            m_ctx.diag().report(Severity::Error, type_node.range(),
+                                "':Function' is the builtin functional type constructor; write ':Function<:Ret, :P1, ...>'");
+            return INVALID_TYPE_ID;
+        }
+        const std::optional<TypeId> fn = resolveFunctionTypeAnnotation(it);
+        return fn.has_value() ? std::optional<TypeId>{*fn} : std::nullopt;
+    }
     // Нативный шаблон-тип `vector<Int32>` (IdentType::isTemplate): резолв абстрактного шаблона по
     // имени + интернирование конкретной инстанциации. Встроенные контейнеры (`std::vector` →
     // `:Array`) инстанцируются через Array-структуру (объединение с `:Array`); прочие - через
     // NativeTemplateTypeData. Если базы-шаблона нет - это ошибка (в т.ч. shift→template
     // переработал сравнение `:Int8 < 5` в `:Int8<5>`, где Int8 не шаблон).
+    if (name == type::Str) {
+        if (!it.isTemplate()) {
+            m_ctx.diag().report(Severity::Error, type_node.range(), "':Str' is the builtin string template; write ':Str<:Elem>'");
+            return INVALID_TYPE_ID;
+        }
+        const auto& targs = *it.templateArgs();
+        if (targs.size() != 1) {
+            m_ctx.diag().report(Severity::Error, it.range(), "template ':Str' expects exactly one character type argument");
+            return INVALID_TYPE_ID;
+        }
+        const TypeId elem = targs.front().node ? resolveTemplateArgNode(*targs.front().node).value_or(INVALID_TYPE_ID) : INVALID_TYPE_ID;
+        if (elem == INVALID_TYPE_ID) {
+            m_ctx.diag().report(Severity::Error, it.range(), "cannot resolve the character type argument of ':Str<...>'");
+            return INVALID_TYPE_ID;
+        }
+        const TypeId canonicalElem = getUnqualifiedType(m_registry.read().store().desugaredTypeId(elem));
+        if (typeGroupOf(canonicalElem) != Group::kChars && typeGroupOf(canonicalElem) != Group::kTemplateParam) {
+            m_ctx.diag().report(Severity::Error, it.range(), "':Str<...>' element must be a character family (Char/Char8/Char16/Char32/WChar/TChar)");
+            return INVALID_TYPE_ID;
+        }
+        return m_registry.interner().getOrCreateStringType(canonicalElem);
+    }
     if (it.isTemplate()) {
         auto& reg = m_registry;
         auto base = lookupTypeName(name);
@@ -378,27 +566,8 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                         continue;
                     }
                     TypeId at = INVALID_TYPE_ID;
-                    if (a->kind() == ParserToken::Kind::TypeName) {
-                        at = resolveTypeRef(*a).value_or(INVALID_TYPE_ID);
-                    } else if (a->kind() == ParserToken::Kind::RefMakeExpr || a->kind() == ParserToken::Kind::RefTakeExpr) {
-                        // Типовой аргумент-ссылка (`Optional<&*T>`, `Optional<*T>`): резолв тем же
-                        // единым путём, что и обычная type-позиция.
-                        at = resolveTypeRef(*a).value_or(INVALID_TYPE_ID);
-                    } else if (a->kind() == ParserToken::Kind::Ident) {
-                        // Голое `T` в типовых аргументах generic-функции/шаблона: тип живёт
-                        // в template-param scope, а не в глобальном реестре.
-                        const std::string_view an = utils::stripTypeSigil(requiredText(*a));
-                        if (auto tp = lookupTemplateParam(an)) {
-                            at = *tp;
-                        } else if (const Symbol* s = m_symbols.resolve(an);
-                                   s != nullptr && s->type.getTypeId() != INVALID_TYPE_ID &&
-                                   reg.read().store().isTemplateParamType(reg.read().store().desugaredTypeId(s->type.getTypeId()))) {
-                            // Типовой параметр шаблон-КЛАССА (`<T> Iterator ::= ... { Iterator<T> ... }`):
-                            // живёт в SymbolTable класса, а не в template-param scope функций.
-                            at = s->type.getTypeId();
-                        } else {
-                            at = lookupTypeName(an).value_or(INVALID_TYPE_ID);
-                        }
+                    if (const std::optional<TypeId> resolvedArg = resolveTemplateArgNode(*a)) {
+                        at = *resolvedArg;
                     }
                     if (at == INVALID_TYPE_ID) {
                         // Неразрешённый ТИПОВОЙ аргумент - ошибка, а не тихий пропуск
@@ -517,12 +686,9 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     }
     // Тензорный тип `:Tensor[dims]`: dtype выводится из инициализатора (аннотации элементов
     // или значений). `:Tensor(...)` с типовым аргументом не является синтаксисом языка.
-    const bool tensorBase =
-        (m_ctx.readTypes().store().desugaredTypeId(*base) == m_ctx.readTypes().store().desugaredTypeId(m_ctx.readTypes().getType(type::Tensor)) ||
-         m_ctx.readTypes().store().desugaredTypeId(*base) == m_ctx.readTypes().store().desugaredTypeId(m_ctx.readTypes().getType(type::SparseTensor)));
-    if (tensorBase) {
-        const bool sparse =
-            m_ctx.readTypes().store().desugaredTypeId(*base) == m_ctx.readTypes().store().desugaredTypeId(m_ctx.readTypes().getType(type::SparseTensor));
+    const TypeId abstractTensor = m_ctx.readTypes().store().abstractTensorOf(*base);
+    if (abstractTensor != INVALID_TYPE_ID) {
+        const bool sparse = abstractTensor == m_ctx.readTypes().getType(type::SparseTensor);
         if (it.params() && !it.params()->empty()) {
             m_ctx.diag().report(Severity::Error, it.range(), "tensor element type is specified by the initializer/annotation, not by ':Tensor(...)'");
             return INVALID_TYPE_ID;
@@ -629,6 +795,31 @@ TypeId TypeResolution::buildFuncType(const FuncDecl& func_node) const {
     return m_registry.interner().getOrCreateFunctionType(returnType, paramTypes, variadicType, !func_node.m_trust.empty(), paramPackType, paramPackPosition);
 }
 
+TypeId TypeResolution::buildLambdaValueType(const FuncDecl& func_node) const {
+    // Собственный scope типовых параметров: функция вызывается и ПОСЛЕ выхода из скоупа лямбды
+    // (например, при чтении типа значения в вызове) — резолв `:T` обязан работать детерминированно.
+    const bool scoped = func_node.m_templateParams.has_value();
+    if (scoped) {
+        pushFuncTemplateParamScope(func_node);
+    }
+    const TypeId signature = buildFuncType(func_node);
+    if (scoped) {
+        popTemplateParamScope();
+    }
+    if (signature == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    if (!func_node.m_templateParams.has_value()) {
+        // Тип значения обычной лямбды — мономорфный функциональный тип.
+        return signature;
+    }
+    // Generic-лямбда: НОМИНАЛЬНЫЙ closure-тип (именованный closure-класс с шаблонным operator() в C++).
+    // Устойчивая идентичность — `DeclId` лямбды (R23, назначается до семантики и переживает клон).
+    const DeclId declId = func_node.declId();
+    EXPECT(declId.isValid() && "generic lambda closure type requires a declaration id");
+    return m_registry.interner().getOrCreateClosureType(signature, declId.value());
+}
+
 void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const {
     if (init == nullptr || target == INVALID_TYPE_ID || init->kind() != ParserToken::Kind::CallExpr) {
         return;
@@ -678,7 +869,7 @@ void TypeResolution::coerceTemplateCtor(AstNodeBase* init, TypeId target) const 
 
 bool TypeResolution::isRegisteredRuntimeSymbol(std::string_view name) const {
     // Имя в trust-коде сопоставляется с ИСТОЧНИК-именем реестра (C++-символ отличается
-    // пространством имён, напр. `trust__print__` ↔ `trust::trust__print__`).
+    // пространством имён, напр. `_print_` ↔ `trust::_print_`).
     return findRuntimeSymbolBySourceName(name).has_value();
 }
 

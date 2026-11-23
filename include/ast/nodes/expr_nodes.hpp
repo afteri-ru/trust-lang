@@ -28,6 +28,32 @@ namespace trust {
 
 struct ConvertServices;
 class DeclCppFacts;
+class DeclNodeIndex;
+
+/// Форма выбранного пользовательского оператора: member (неявный *this у получателя) или
+/// свободная функция модуля. `None` - оператор на узле не выбирался.
+enum class OperatorForm : std::uint8_t { None, Member, Free };
+
+/// Форма логического приведения операнда унарного `!` (семантика — единственный писатель, кодоген
+/// только читает). `!x` = инверсия логического значения `x`; `!!x` — само логическое значение (Bool).
+enum class LogicalConversion : std::uint8_t {
+    None,           ///< узел не является `!` (или операнд не разрешён)
+    Identity,       ///< операнд уже `Bool` — `!x`
+    NotZero,        ///< число/символ → `x != 0` (C++ built-in `!x`)
+    NonEmpty,       ///< строка → непустота (`!x.empty()`)
+    HasValue,       ///< `Optional` → наличие значения (`!x.has_value()`)
+    RuntimeAny,     ///< `:Any` → runtime `trust::anyToBool(x)`
+    UserConversion, ///< пользовательский тип → объявленная конверсия `_bool_()`
+};
+
+/// ЕДИНЫЙ результат разрешения пользовательского оператора на узле выражения (R1/R2): семантика -
+/// единственный писатель, кодоген только читает. Одно хранимое представление факта для всех
+/// операторных форм (бинарные/унарные, `[]`, `()`, `*`, `++`/`--`).
+struct ResolvedOperator {
+    TypeId signature{INVALID_TYPE_ID};  ///< эффективная (инстанцированная) сигнатура выбранной перегрузки
+    OperatorForm form{OperatorForm::None}; ///< выбранная форма (member/free)
+    std::string_view namespacePath;      ///< trust-namespace объявления (значим для Free)
+};
 
 class Literal : public WithText<AstNodeAttr> {
   public:
@@ -35,8 +61,9 @@ class Literal : public WithText<AstNodeAttr> {
     using WithText<AstNodeAttr>::WithText;
     Literal() = default;
 
-    /// Класс литерала: IntLiteral | FloatLiteral | StrChar ("…", узкая строка) | StrWide ('…', широкая строка).
-    /// Ширина строки задаётся Kind (вариант выбирается Kind), поле-флаг не нужен.
+    /// Класс литерала: IntLiteral | FloatLiteral | StrChar ("…", байтовая) | StrChar8/16/32 (u8/u/U) |
+    /// StrWChar (L"…", широкая) | StrTChar ('…', выбираемое семейство TChar).
+    /// Семейство строки задаётся Kind (вариант выбирается Kind), поле-флаг не нужен.
 
     /// Тип литерала (QualType), вычисленный семантикой (NameResolutionPass::typeExpr → единый
     /// решатель annotatedLiteralType / literalType) и кешированный на узле, чтобы транспилятор
@@ -54,8 +81,8 @@ class Literal : public WithText<AstNodeAttr> {
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 };
 
-/// ContextMacro - контекстный макрос (@__NAMESPACE__, @::, @__FUNCTION__, @__FUNCSIG__,
-/// @__FUNCDNAME__). Лист: хранит только text() - имя макроса, с возможными ведущими
+/// ContextMacro - контекстный макрос (@_NAMESPACE_, @::, @_FUNCTION_, @_FUNCSIG_,
+/// @_FUNCDNAME_). Лист: хранит только text() - имя макроса, с возможными ведущими
 /// маркерами стрингификации (@#/@#'/@#"), которых может быть несколько (см. семантику
 /// контекст-макросов). kind = ContextMacro.
 /// Раскрывается анализатором (заменяется на Literal(StrChar) или имя), поэтому
@@ -68,7 +95,7 @@ class ContextMacro : public WithText<AstNodeAttr> {
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 };
 
-/// CheckAreaStmt - встроенный контекст-маркер `@__CHECK_AREA__(<area> [, <behavior>]
+/// CheckAreaStmt - встроенный контекст-маркер `@_CHECK_AREA_(<area> [, <behavior>]
 /// [, <attr>...])`, встречающийся в теле макроса (на сайте раскрытия). Лист-маркер:
 /// НЕ генерирует код; проверяется анализатором (NameResolutionPass) по текущей области,
 /// выводимой из единого скоуп-стека (создатели скоупов), и затем УДАЛЯЕТСЯ
@@ -95,12 +122,12 @@ class CheckAreaStmt : public WithText<AstNodeAttr> {
 
 /// Режим встроенного системного макроса отладочного вывода (DebugStmt).
 enum class DebugMode {
-    Filter, ///< @__DEBUG__(<masks>) / @__DEBUG__() - установить (пустой => сбросить) фильтр вывода
-    Scope,  ///< @__DEBUG_SCOPE__(<keywords> [, <spec>]) - дамп состояния скоупа анализатора
+    Filter, ///< @_DEBUG_(<masks>) / @_DEBUG_() - установить (пустой => сбросить) фильтр вывода
+    Scope,  ///< @_DEBUG_SCOPE_(<keywords> [, <spec>]) - дамп состояния скоупа анализатора
 };
 
-/// DebugStmt - встроенный системный маркер отладочного вывода (УРОВЕНЬ 1): `@__DEBUG__` /
-/// `@__DEBUG_SCOPE__`. Лист-маркер: НЕ генерирует код; анализатор применяет эффект
+/// DebugStmt - встроенный системный маркер отладочного вывода (УРОВЕНЬ 1): `@_DEBUG_` /
+/// `@_DEBUG_SCOPE_`. Лист-маркер: НЕ генерирует код; анализатор применяет эффект
 /// (устанавливает фильтр / печатает дамп скоупа) и УДАЛЯЕТ узел. kind = DebugStmt.
 /// args: Filter - 0/1 элемент (маски); Scope - [keywords] или [keywords, spec].
 class DebugStmt : public WithText<AstNodeAttr> {
@@ -143,6 +170,7 @@ enum class NominalRuntimeMode : std::uint8_t {
     kAnyDescriptor,      ///< `:Any` + номинальная цель: `trust::nominalMatches(value, TypeId)`
     kAnyPresent,         ///< цель `:Any`: проверка наличия значения
     kVariantAlternative, ///< набор-значение: проверка АЛЬТЕРНАТИВЫ (индекс) без RTTI `std::holds_alternative<T>`
+    kVariantMemberIndex, ///< значение-вариант `:Variant`: сравнение ИНДЕКСА активной альтернативы `value.index() == I`
 };
 
 struct TypeCheckPlan {
@@ -152,6 +180,7 @@ struct TypeCheckPlan {
     bool strict{false};                                    ///< строгая интерфейсная форма (kRuntimeInterface/kRuntimeName)
     bool interface{false};                                 ///< `kRuntimeName`: интерфейсная семья (иначе номинал)
     TypeId pattern{INVALID_TYPE_ID};                       ///< канонический образец рантайм-проверки
+    int64_t variantIndex{-1};                              ///< kVariantMemberIndex: индекс альтернативы значения-варианта
 
     [[nodiscard]] constexpr bool isClassified() const noexcept { return kind != TypeCheckKind::kUnclassified; }
 
@@ -194,6 +223,13 @@ struct TypeCheckPlan {
         p.kind = TypeCheckKind::kRuntimeNominal;
         p.nominal = NominalRuntimeMode::kVariantAlternative;
         p.pattern = target;
+        return p;
+    }
+    [[nodiscard]] static constexpr TypeCheckPlan runtimeNominalVariantMemberIndex(int64_t index) noexcept {
+        TypeCheckPlan p;
+        p.kind = TypeCheckKind::kRuntimeNominal;
+        p.nominal = NominalRuntimeMode::kVariantMemberIndex;
+        p.variantIndex = index;
         return p;
     }
     [[nodiscard]] static constexpr TypeCheckPlan runtimeInterface(TypeId target, bool strict) noexcept {
@@ -284,6 +320,10 @@ class Binary : public AstNodeAttr {
     /// Оператор сравнения типов (`~`/`~~`/`~~~`/`<~`/`<~~`): результат проверки (статический или
     /// рантайм-план). Семантика — единственный писатель; кодоген только читает.
     TypeCheckPlan m_typeCheck;
+    /// Динамический каст `~>` (и будущий `~>?`): целевой тип и признак СТАТИЧЕСКОЙ элизии (исход
+    /// доказуем — проверка не нужна). Семантика — единственный писатель; кодоген только читает.
+    TypeId m_castTarget{INVALID_TYPE_ID};
+    bool m_castStatic{false};
     /// Решённый СЕМАНТИКОЙ признак контролируемой арифметики для -foverflow-check:
     /// `nullopt` — узел вне класса (сравнение/логика/битовые/swap/append, `isOverflowCheckableOp`
     /// == false); `true` — знаковая машинная арифметика (+,-,* и +=,-=,*=) над знаковыми
@@ -292,27 +332,122 @@ class Binary : public AstNodeAttr {
     /// Кодоген признак только читает и комбинирует с поведенческим флагом -foverflow-check.
     std::optional<bool> m_overflowCheck;
 
-    /// Выбранная СЕМАНТИКОЙ перегрузка пользовательского оператора (`==`, `[]`, ...), если
-    /// набор сигнатур неоднозначен по C++-разрешению (более одной). Кодоген эмитит explicit-форму
-    /// с приведением операндов к объявленным типам параметров. INVALID — обычный вывод.
-    TypeId resolvedOperatorSignature{INVALID_TYPE_ID};
-    /// Форма выбранного оператора: member (неявный *this у LHS) или свободная функция.
-    bool resolvedOperatorIsMember{false};
-    /// Свободная форма выбранного пользовательского оператора (не member): operator-функция не
-    /// имеет идентификатора, поэтому вызывается квалифицированно в trust-namespace
-    /// (`<ns>::operator…`; имя модуля в C++-символ не входит). Member-форма — false.
-    bool resolvedOperatorIsFree = false;
-    std::string_view resolvedOperatorNamespace;
+    /// Форма логического приведения операнда унарного `!` (см. `LogicalConversion`). Ставит
+    /// семантика (`typeLogicalNot`); кодоген (`emitBinaryOpRaw`) читает и печатает РОВНО эту форму.
+    LogicalConversion m_logicalConversion{LogicalConversion::None};
+
+    /// Выбранный СЕМАНТИКОЙ пользовательский оператор (единственный владелец факта, R1/R2).
+    /// Кодоген читает `resolvedOperator` и эмитит explicit-форму; форма `None` - оператор не выбирался.
+    ResolvedOperator resolvedOperator;
     /// Материализованные СЕМАНТИКОЙ цели конверсий операндов для `emitOperatorDispatch`:
-    /// member - один элемент (правый операнд), free - два (левый, правый). Совпадает с формой,
-    /// которую читает кодоген; пусто - оператор не перегружен/не выбирался.
+    /// member - один элемент (правый операнд), free - два (левый, правый), unary member - пусто.
+    /// Совпадает с формой, которую читает кодоген; пусто - оператор не выбирался.
     std::vector<TypeId> argCasts;
 
   private:
-    friend void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts);
+    friend void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts,
+                                     DeclNodeIndex* declIndex);
 
     DeclId m_declId{};
 };
+
+/// ЕДИНЫЙ предикат «единственный индекс — диапазон» (`a[i..j]`): срез Array/Str (view) / тензора.
+/// Читают семантика и кодоген (R1: одно решение — один предикат).
+[[nodiscard]] inline bool isRangeIndexAccess(const Binary& n) {
+    if (n.m_indices.size() > 1u) {
+        return false;
+    }
+    const AstNodeBase* first = n.m_indices.empty() ? n.m_right.get() : n.m_indices.front().get();
+    return first != nullptr && first->kind() == ParserToken::Kind::RangeExpr;
+}
+
+/// Классификация одного элемента РАСШИРЕННОГО тензорного индекса (`t[...]`).
+enum class TensorIndexKind { Select, NewAxis, Keep };
+struct TensorIndexSpec {
+    TensorIndexKind kind = TensorIndexKind::Select;
+    const AstNodeBase* value = nullptr; ///< Select: выражение индекса-целого; иначе nullptr
+};
+
+/// Индекс РАСШИРЕННЫЙ (содержит `...` или `:None` `_`), т.е. обслуживается `expandTensorIndex`, а не
+/// поэлементным доступом/срезом. ЕДИНЫЙ предикат классификации (семантика + кодоген).
+[[nodiscard]] inline bool isExtendedTensorIndex(const Binary& n) {
+    for (const auto& p : n.m_indices) {
+        const AstNodeBase* idx = p.get();
+        if (idx == nullptr) {
+            continue;
+        }
+        const auto k = idx->kind();
+        if (k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::Filling || isNoneMarker(idx)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// ЕДИНЫЙ разбор расширенного тензорного индекса (`...`/`:None`/целые) в плоский список осей для
+/// известного ранга (общий для семантики и кодогена; R1/R2). Возвращает true, если индекс
+/// РАСШИРЕННЫЙ (содержит `...` или `_`). `...` раскрывается в `rank - <select>` осей Keep; `_`
+/// (`:None`) вставляет новую ось; `nullptr`-узел пропускается. Не более одного `...`; при ошибке
+/// заполняется `error` (текст причины). Не расширенный индекс → false (разбор не заполняется).
+[[nodiscard]] inline bool expandTensorIndex(const Binary& n, std::size_t rank, std::vector<TensorIndexSpec>& out, std::string& error) {
+    out.clear();
+    error.clear();
+    if (!isExtendedTensorIndex(n)) {
+        return false;
+    }
+    std::vector<const AstNodeBase*> raw;
+    for (const auto& p : n.m_indices) {
+        raw.push_back(p.get());
+    }
+    if (raw.empty() && n.m_right) {
+        raw.push_back(n.m_right.get());
+    }
+    bool hasEllipsis = false;
+    std::size_t selectCount = 0;
+    for (const AstNodeBase* idx : raw) {
+        if (idx == nullptr) {
+            continue;
+        }
+        const auto k = idx->kind();
+        if (k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::Filling) {
+            hasEllipsis = true;
+            continue;
+        }
+        if (isNoneMarker(idx)) {
+            continue;
+        }
+        ++selectCount;
+    }
+    if (selectCount > rank) {
+        error = "too many indices for the tensor rank";
+        return true;
+    }
+    const std::size_t ellipsisKeep = hasEllipsis ? rank - selectCount : 0;
+    bool ellipsisSeen = false;
+    for (const AstNodeBase* idx : raw) {
+        if (idx == nullptr) {
+            continue;
+        }
+        const auto k = idx->kind();
+        if (k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::Filling) {
+            if (ellipsisSeen) {
+                error = "only one '...' is allowed in a tensor index";
+                return true;
+            }
+            ellipsisSeen = true;
+            for (std::size_t i = 0; i < ellipsisKeep; ++i) {
+                out.push_back({TensorIndexKind::Keep, nullptr});
+            }
+            continue;
+        }
+        if (isNoneMarker(idx)) {
+            out.push_back({TensorIndexKind::NewAxis, nullptr});
+            continue;
+        }
+        out.push_back({TensorIndexKind::Select, idx});
+    }
+    return true;
+}
 
 /// Является ли kind «блочным» узлом (имеет собственный обход тела с отступами:
 /// ScopeBlock / sequence / ModuleDecl). Используется в транспиляторе для решения,
@@ -338,7 +473,8 @@ class Binary : public AstNodeAttr {
 /// Используется в ExprFacts::exprType и NameResolutionPass::typeExpr.
 [[nodiscard]] constexpr bool is_binary_expr_kind(ParserToken::Kind k) noexcept {
     return k == ParserToken::Kind::MathOp || k == ParserToken::Kind::BitwiseOp || k == ParserToken::Kind::CompareOp || k == ParserToken::Kind::LogicalOp ||
-           k == ParserToken::Kind::NameDecl || k == ParserToken::Kind::AssignOp || k == ParserToken::Kind::AppendStmt || k == ParserToken::Kind::IncDecOp;
+           k == ParserToken::Kind::CoalesceOp || k == ParserToken::Kind::CastOp || k == ParserToken::Kind::NameDecl || k == ParserToken::Kind::AssignOp ||
+           k == ParserToken::Kind::AppendStmt || k == ParserToken::Kind::IncDecOp;
 }
 
 /// Является ли kind «statement-выражением» (в позиции оператора требует завершающей `;`).
@@ -346,18 +482,21 @@ class Binary : public AstNodeAttr {
 [[nodiscard]] constexpr bool isExprStatement(ParserToken::Kind k) noexcept {
     return k == ParserToken::Kind::NameDecl || k == ParserToken::Kind::AssignOp || k == ParserToken::Kind::AppendStmt || k == ParserToken::Kind::MathOp ||
            k == ParserToken::Kind::IncDecOp || k == ParserToken::Kind::BitwiseOp || k == ParserToken::Kind::CompareOp || k == ParserToken::Kind::LogicalOp ||
-           k == ParserToken::Kind::MemberAccess || k == ParserToken::Kind::ArrayAccess || k == ParserToken::Kind::CallExpr ||
-           k == ParserToken::Kind::IntLiteral || k == ParserToken::Kind::FloatLiteral || k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrWide ||
+           k == ParserToken::Kind::CoalesceOp || k == ParserToken::Kind::CastOp || k == ParserToken::Kind::MemberAccess || k == ParserToken::Kind::SafeField ||
+           k == ParserToken::Kind::ArrayAccess || k == ParserToken::Kind::CallExpr || k == ParserToken::Kind::IntLiteral ||
+           k == ParserToken::Kind::FloatLiteral || k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrChar8 || k == ParserToken::Kind::StrChar16 ||
+           k == ParserToken::Kind::StrChar32 || k == ParserToken::Kind::StrWChar || k == ParserToken::Kind::StrTChar ||
            k == ParserToken::Kind::RationalLiteral || k == ParserToken::Kind::AwaitExpr;
 }
 
 /// Является ли kind литералом (константным значением). Единый источник набора литеральных
-/// kinds: IntLiteral | FloatLiteral | StrChar | StrWide | RationalLiteral. Используется
-/// типизацией литералов (type_inference.hpp), exprType/dictElementType (семантика) и
-/// кодогенерацией (обёртка значения точным C++-типом в trust::Any), чтобы классификация
-/// литералов жила в одном месте, а не дублировалась switch/условиями в потребителях.
+/// kinds: IntLiteral | FloatLiteral | StrChar | StrChar8 | StrChar16 | StrChar32 | StrWChar |
+/// RationalLiteral. Используется типизацией литералов (type_inference.hpp), exprType/dictElementType
+/// (семантика) и кодогенерацией (обёртка значения точным C++-типом в trust::Any), чтобы
+/// классификация литералов жила в одном месте, а не дублировалась switch/условиями в потребителях.
 [[nodiscard]] constexpr bool is_literal_kind(ParserToken::Kind k) noexcept {
-    return k == ParserToken::Kind::IntLiteral || k == ParserToken::Kind::FloatLiteral || k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrWide ||
+    return k == ParserToken::Kind::IntLiteral || k == ParserToken::Kind::FloatLiteral || k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrChar8 ||
+           k == ParserToken::Kind::StrChar16 || k == ParserToken::Kind::StrChar32 || k == ParserToken::Kind::StrWChar || k == ParserToken::Kind::StrTChar ||
            k == ParserToken::Kind::RationalLiteral;
 }
 
@@ -374,6 +513,18 @@ class Binary : public AstNodeAttr {
 
 /// CallExpr - вызов функции: callee(args...)
 /// kind = CallExpr.
+/// Один привязанный аргумент вызова в каноническом порядке параметров. `value` — невладеющий узел:
+/// для явного аргумента — `m_args`/`ArgNode::m_value`, для подставленного default — выражение
+/// объявления-владельца. `defaultDecl` (валиден) — идентичность объявления, ЧЬЁ default-выражение
+/// подставлено; позиция записи в `boundArgs` = индекс слота параметра. Признак default и его адрес —
+/// ОДНА запись, без параллельных векторов (R14).
+struct BoundArgument {
+    const AstNodeBase* value = nullptr;
+    DeclId defaultDecl{};
+
+    [[nodiscard]] bool isDefault() const noexcept { return defaultDecl.isValid(); }
+};
+
 class CallExpr : public AstNodeAttr {
   public:
     AST_SLOT_METHOD(AstNodeAttr, SLOTS_CallExpr)
@@ -383,7 +534,7 @@ class CallExpr : public AstNodeAttr {
     CallExpr(ParserToken::Kind k, TermPtr term)
     : AstNodeAttr(k, term) {}
 
-    /// Uniform term-constructor for the generated factory (kind = CallExpr).
+    /// Uniform терм-конструктор генерируемой фабрики (kind = CallExpr).
     /// При ctx != nullptr строит детей: m_callee=IdentName(term), m_args=convertChildren(term).
     /// Объявлен здесь, определён в ast_expr.cpp.
     CallExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx);
@@ -399,9 +550,10 @@ class CallExpr : public AstNodeAttr {
     std::optional<std::vector<AstNodePtr>> m_args; ///< Аргументы вызова
 
     /// Аргументы в ПОРЯДКЕ ПАРАМЕТРОВ после named/default binding (семантика). Не владеет:
-    /// указывает на узлы `m_args`/`ArgNode::m_value` либо на default-выражения объявления.
-    /// Кодоген использует этот список вместо `m_args`, если он задан.
-    std::optional<std::vector<const AstNodeBase*>> boundArgs;
+    /// указывает на узлы `m_args`/`ArgNode::m_value` либо на default-выражения объявления
+    /// (`BoundArgument::defaultDecl` — идентичность владельца). Кодоген использует этот список
+    /// вместо `m_args`, если он задан.
+    std::optional<std::vector<BoundArgument>> boundArgs;
 
     /// Разрешённый тип результата конструктора record-шаблона (`Box(...)` → инстаннциация
     /// `Box<Int32>`): устанавливает СЕМАНТИКА по типу-цели контекста (объявление/присваивание/
@@ -434,9 +586,9 @@ class CallExpr : public AstNodeAttr {
     /// native-import остаётся на C++ deduction (явные аргументы не эмитятся).
     std::vector<TypeId> resolvedTemplateArgs;
 
-    /// Выбранная перегрузка пользовательского оператора `()` (member). Заполняется ТОЛЬКО при
-    /// наборе >1; кодоген эмитит `(obj)(static_cast<...>(args...))`. INVALID — обычный вывод.
-    TypeId resolvedOperatorSignature{INVALID_TYPE_ID};
+    /// Выбранный пользовательский оператор `()` (member) - единый факт разрешения (R1/R2):
+    /// кодоген эмитит `(obj)(static_cast<...>(args...))`; форма `None` - обычный вызов.
+    ResolvedOperator resolvedOperator;
 };
 
 /// ArgNode - ЕДИНЫЙ узел позиции списка аргументов: параметр функции, элемент словаря/enum/variant,
@@ -453,7 +605,7 @@ class ArgNode : public WithText<AstNodeAttr> {
     /// тип/значение задаются отдельно. Объявлен здесь, определён в ast_base.cpp.
     ArgNode(TermPtr term, AstNodePtr type = nullptr, AstNodePtr value = nullptr, AttrPool* pool = nullptr);
 
-    /// Uniform term-constructor for the generated factory (kind = ArgNode).
+    /// Uniform терм-конструктор генерируемой фабрики (kind = ArgNode).
     /// При ctx != nullptr строит m_type из term. Объявлен здесь, определён в ast_base.cpp.
     ArgNode(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr);
 
@@ -480,7 +632,25 @@ class ArgNode : public WithText<AstNodeAttr> {
     /// `m_type` при этом указывает на паттерн T; pack-expansion в типах кодируется
     /// структурным TypeId PackExpansion(T) (types/type_system.hpp).
     bool isTypePack{false};
+
+    /// Захват лямбды ПО ССЫЛКЕ (`[&name]`): единственный владелец вида захвата. Значим только
+    /// для элемента `FuncDecl::m_captures`; у параметров/аргументов всегда false. Вид захвата —
+    /// не тип значения (resultType остаётся типом источника), поэтому отдельное поле.
+    bool m_refCapture{false};
+    [[nodiscard]] bool isReferenceCapture() const noexcept { return m_refCapture; }
 };
+
+/// Безнарный член enum/variant (`HIGH` без `=`): имя хранится в значении-Ident, значения нет.
+[[nodiscard]] inline bool isBareEnumVariantMember(const ArgNode& a) {
+    return a.text().empty() && a.m_value && a.m_value->kind() == ParserToken::Kind::Ident;
+}
+
+/// Имя члена enum/variant из элемента-ArgNode: у безнарного члена (`HIGH` без `=`) имя лежит в
+/// значении-Ident. ЕДИНЫЙ владелец проекции (анализатор членов и кодоген читают одно правило;
+/// иначе кодоген не находит член формы по имени и падает контрактом).
+[[nodiscard]] inline std::string enumVariantMemberName(const ArgNode& a) {
+    return isBareEnumVariantMember(a) ? std::string(requiredText(*a.m_value)) : std::string(a.text());
+}
 
 /// Sequence - узел с телом (последовательностью дочерних токенов) - ВЕРХНИЙ уровень файла
 /// (kind = sequence | Attr). Области имён здесь НЕТ: текст у Sequence отсутствует; именованные
@@ -529,23 +699,23 @@ class RefTakeExpr : public Sequence {
     /// Lowering доступа `*ref`, РЕШЁННЫЙ АНАЛИЗАТОРОМ (кодоген — буквальный перевод, без обращения
     /// к таблице символов): вид владельца определяет форму доступа.
     enum class TakeLowering : std::uint8_t {
-        Direct,       ///< ptr: `trust::checked_deref(op)`
-        StaticUnique, ///< unique без deleter'а (StaticUnique, inline): `(op.get())`
-        UniqueDirect, ///< unique с deleter'ом (trust::Unique<T,D>): `trust::checked_deref(op.get())`
-        SharedLocked, ///< shared/weak: `*(op.lock())` / `*(op.lock_const())`
-        UserOperator, ///< record/native/native-template: `(*op)` (объявленный operator*)
+        Direct,          ///< ptr: `trust::checked_deref(op)`
+        StaticUnique,    ///< unique без deleter'а (StaticUnique, inline): `(op.get())`
+        UniqueDirect,    ///< unique с deleter'ом (trust::Unique<T,D>): `trust::checked_deref(op.get())`
+        SharedLocked,    ///< shared/weak: `*(op.lock())` / `*(op.lock_const())`
+        UserOperator,    ///< record/native/native-template: `(*op)` (объявленный operator*)
+        ReferenceDirect, ///< dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а
     };
     TakeLowering m_lowering = TakeLowering::Direct;
 
-    /// Выбранная перегрузка пользовательского `*` (набор >1): кодоген эмитит explicit member/free
-    /// вызов с приведением операнда. INVALID — обычный вывод `(*op)`.
-    TypeId resolvedOperatorSignature{INVALID_TYPE_ID};
-    bool resolvedOperatorIsMember{false};
-    /// Свободная форма выбранного пользовательского `operator*`: квалифицированный вызов в
-    /// trust-namespace (см. Binary::resolvedOperatorIsFree; имя модуля в C++-символ не входит).
-    /// Member-форма — false.
-    bool resolvedOperatorIsFree = false;
-    std::string_view resolvedOperatorNamespace;
+    /// Выбранный пользовательский `operator*` - единый факт разрешения (R1/R2); кодоген эмитит
+    /// explicit member/free вызов с приведением операнда. Форма `None` - обычный вывод `(*op)`.
+    ResolvedOperator resolvedOperator;
+
+    /// Цели приведения операнда выбранной перегрузки `operator*` (единый владелец — семантика,
+    /// материализуется `materializeArgCasts`, как у `Binary`/`CallExpr`): member → пусто, free →
+    /// одна цель (тип параметра). Кодоген читает только эту запись (R1/R2).
+    std::vector<TypeId> argCasts;
 
     /// Type-state результата `*ref` (тип pointee); материализует семантика.
     QualType m_resultType{};
@@ -563,10 +733,14 @@ class RefMakeExpr : public Sequence {
   public:
     using Sequence::Sequence;
 
-    /// Вид ссылки из СИМВОЛЬНОГО маркера аннотации типа (`&&`/`&*`/`&?`).
+    /// Вид ссылки из СИМВОЛЬНОГО маркера аннотации типа (`&!`/`&*`/`&?`/`&`).
     /// `RefType::kValue` - маркер нативного вида (`&`) или вид не задан (тот же приём, что
     /// `RefTakeExpr::m_opRefKind`). Заполняет конвертер Term->AST.
     RefType m_sigilKind{RefType::kValue};
+
+    /// Маркер имел `^`-суффикс (`&!^`/`&*^`/`&?^`): READONLY-привязка — резолв типа применяет
+    /// `const` к результатирующему ссылочному типу (см. resolveRefAnnotation). Только позиция типа.
+    bool m_sigilReadonly{false};
 
     /// Тип результата `& expr` (weak-ссылка из shared-переменной либо указатель на функцию),
     /// вычисленный семантикой. Для позиции типа (сигл в аннотации) - INVALID.
@@ -737,7 +911,7 @@ class ScopeBlock : public WithText<Sequence> {
     /// Объявлен здесь, определён в ast_base.cpp.
     ScopeBlock(TermPtr term, ConvertServices* ctx = nullptr);
 
-    /// Uniform term-constructor for the generated factory (kind всегда ScopeBlock).
+    /// Uniform терм-конструктор генерируемой фабрики (kind всегда ScopeBlock).
     ScopeBlock(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx = nullptr)
     : ScopeBlock(term, ctx) {}
 

@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Короткий маркер `&` в сигнатуре функции (параметр/возврат) — граница API: запрещён.
+# Явная форма для параметра — @[reftype("dependent")] (владелец жив на время вызова).
+
+\std();
+
+f(r : & Int32) : Int32 := { @return 0; };
+g() : & Int32 := { @return 0; };
+
+@main():Int32 := {
+    return 0;
+};
+# CHECK: error: short reference markers are not allowed in a function parameter type
+# CHECK: error: short reference markers are not allowed in a function return type

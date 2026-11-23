@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L2: значение @return не совпадает с функциональным типом возврата — явная ошибка анализатора.
+bad() :Function<:Float64, :Int32> := {
+    fn := [](x : Int32) : Int32 { @return x; };
+    @return fn;
+};
+# CHECK: error: functional return mismatch

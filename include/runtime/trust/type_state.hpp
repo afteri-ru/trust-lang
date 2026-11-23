@@ -36,47 +36,47 @@ using TypeKind = std::uint32_t;
 // этого заголовка).
 // Числовые значения — часть контракта представления (R48): менять их можно только
 // вместе с версией компилятора. Порядок строк = порядок значений (значения явные).
-#define TRUST_GROUP_LIST(X)                                                             \
-    X(kAuto, 0)                 /* Sentinel «тип не выведен» / default решётки (Data=0) */ \
-    X(kVoid, 1)                 /* Void(Data=1), None(Data=2) */                        \
-    X(kLogical, 2)              /* Bool(Data=1) */                                      \
-    X(kIntegers, 3)             /* 8,16,32,64 */                                        \
-    X(kUnsigned, 4)             /* 8,16,32,64 */                                        \
-    X(kNumbers, 5)              /* 16,32,64 */                                          \
-    X(kBFloat, 6)               /* 16 */                                                \
-    X(kComplex, 7)              /* 32,64 */                                             \
-    X(kArbitraryPrecision, 8)   /* Rational(Data=1), BigInteger(Data=2) */              \
-    X(kStrChar, 9)              /* 1 */                                                 \
-    X(kStrWide, 10)             /* 1 */                                                 \
-    X(kDicts, 11)               /* 1 */                                                 \
-    X(kTensors, 12)                                                                     \
-    X(kContainers, 13)                                                                  \
-    X(kStructured, 14)                                                                  \
-    X(kCallable, 15)                                                                    \
-    X(kClasses, 16)                                                                     \
-    X(kRanges, 17)                                                                      \
-    X(kIterators, 18)                                                                   \
-    X(kDateTime, 19)                                                                    \
-    X(kAsync, 20)                                                                       \
-    X(kSync, 21)                                                                        \
-    X(kExceptions, 22)                                                                  \
-    X(kNative, 23)                                                                      \
-    X(kEllipsis, 24)                                                                    \
-    X(kArithmetics, 25)                                                                 \
-    X(kTemplateParam, 26)                                                               \
-    X(kReftype, 27)                                                                     \
-    X(kEnums, 28)                                                                       \
-    X(kVariants, 29)                                                                    \
-    X(kNativeTemplate, 30)                                                              \
-    X(kAccessPolicy, 31)                                                                \
-    X(kNativeClass, 32)  /* forward-объявление нативного класса */                      \
-    X(kDeleterPolicy, 33) /* встроенные deleter-типы ресурсов */                        \
-    X(kStructs, 34)      /* пользовательские Struct-типы */                              \
-    X(kClassDefs, 35)    /* пользовательские Class-типы */                              \
-    X(kPackExpansion, 36)                                                               \
+#define TRUST_GROUP_LIST(X)                                                              \
+    X(kAuto, 0)               /* Sentinel «тип не выведен» / default решётки (Data=0) */ \
+    X(kVoid, 1)               /* Void(Data=1), None(Data=2) */                           \
+    X(kLogical, 2)            /* Bool(Data=1) */                                         \
+    X(kIntegers, 3)           /* 8,16,32,64 */                                           \
+    X(kUnsigned, 4)           /* 8,16,32,64 */                                           \
+    X(kNumbers, 5)            /* 16,32,64 */                                             \
+    X(kBFloat, 6)             /* 16 */                                                   \
+    X(kComplex, 7)            /* 32,64 */                                                \
+    X(kArbitraryPrecision, 8) /* Rational(Data=1), BigInteger(Data=2) */                 \
+    X(kDicts, 11)             /* 1 */                                                    \
+    X(kTensors, 12)                                                                      \
+    X(kContainers, 13)                                                                   \
+    X(kStructured, 14)                                                                   \
+    X(kCallable, 15)                                                                     \
+    X(kClasses, 16)                                                                      \
+    X(kRanges, 17)                                                                       \
+    X(kIterators, 18)                                                                    \
+    X(kDateTime, 19)                                                                     \
+    X(kAsync, 20)                                                                        \
+    X(kSync, 21)                                                                         \
+    X(kExceptions, 22)                                                                   \
+    X(kNative, 23)                                                                       \
+    X(kEllipsis, 24)                                                                     \
+    X(kArithmetics, 25)                                                                  \
+    X(kTemplateParam, 26)                                                                \
+    X(kReftype, 27)                                                                      \
+    X(kEnums, 28)                                                                        \
+    X(kVariants, 29)                                                                     \
+    X(kNativeTemplate, 30)                                                               \
+    X(kAccessPolicy, 31)                                                                 \
+    X(kNativeClass, 32)   /* forward-объявление нативного класса */                      \
+    X(kDeleterPolicy, 33) /* встроенные deleter-типы ресурсов */                         \
+    X(kStructs, 34)       /* пользовательские Struct-типы */                             \
+    X(kClassDefs, 35)     /* пользовательские Class-типы */                              \
+    X(kPackExpansion, 36)                                                                \
     X(kAny, 37)          /* верхний тип (std::any), Data=0 */                            \
     X(kTypeSets, 38)     /* набор допустимых типов, Data=1 */                            \
-    X(kRequirements, 39) /* ТРЕБОВАНИЕ к членам, Data=1: не тип значения */
+    X(kRequirements, 39) /* ТРЕБОВАНИЕ к членам, Data=1: не тип значения */              \
+    X(kChars, 42)        /* все символьные типы; Data = код семейства, НЕ ширина */      \
+    X(kStrings, 43)      /* все строковые типы; Data = код семейства */
 
 enum class Group : std::uint8_t {
 #define TRUST_GROUP_ENUM(name, value) name = value,
@@ -86,8 +86,8 @@ enum class Group : std::uint8_t {
 
 #undef TRUST_GROUP_LIST
 
-/// Последнее значение группы: перечень только дополняется В КОНЕЦ (новые коды > 39).
-static_assert(static_cast<std::uint8_t>(Group::kRequirements) == 39, "Group codes changed: a representation change requires a compiler version bump");
+/// Последнее значение группы: перечень только дополняется В КОНЕЦ (новые коды > 41).
+static_assert(static_cast<std::uint8_t>(Group::kStrings) == 43, "Group codes changed: a representation change requires a compiler version bump");
 
 constexpr std::uint32_t kTypeKindGroupShift = 0;
 constexpr std::uint32_t kTypeKindGroupMask = 0x000000FFu;
@@ -105,12 +105,63 @@ constexpr std::uint32_t kTypeKindTrustFlagShift = 24;
 constexpr std::uint32_t kTypeKindTrustFlagMask = 0x01000000u;
 constexpr std::uint32_t kTypeKindAttrsFlagShift = 25;
 constexpr std::uint32_t kTypeKindAttrsFlagMask = 0x02000000u;
+// Низкоуровневый const pointee (как `const T*` в C++): ЧАСТЬ identity типа (в верхней половине
+// TypeKind), в отличие от top-level `kConstFlag` в qualifier-байте. Стоит на узле ссылки и означает
+// «pointee этой ссылки низкоуровнево const». Участвует в operator==/TypeKey/интернировании.
+constexpr std::uint32_t kTypeKindPointeeConstFlagShift = 26;
+constexpr std::uint32_t kTypeKindPointeeConstFlagMask = 0x04000000u;
 
-/// Собрать TypeKind из Group + Data (базовая часть layout). Единственный способ кодирования
-/// группы/данных для рантайма и тестов; компиляторный `makeTypeKind` добавляет остальные поля.
+/// Класс жизненного цикла C++-представления (биты 20-21 TypeKind). Часть общего контракта
+/// представления: компилятор и рантайм обязаны видеть одни значения.
+enum class TypeClass : std::uint8_t {
+    kTrivial = 0,     // trivially copyable/relocatable
+    kRelocatable = 1, // relocatable (move = memcpy)
+    kNonTrivial = 2,  // non-trivial copy/move
+    kPolymorphic = 3, // virtual (polymorphic)
+};
+
+/// Коды семейств символов/строк (Data групп kChars/kStrings). ЕДИНСТВЕННЫЙ источник:
+/// компиляторная seed-регистрация, рантайм-теги и тесты читают эти константы.
+inline constexpr std::uint8_t kStringFamilyChar = 1;
+inline constexpr std::uint8_t kStringFamilyChar8 = 2;
+inline constexpr std::uint8_t kStringFamilyChar16 = 3;
+inline constexpr std::uint8_t kStringFamilyChar32 = 4;
+inline constexpr std::uint8_t kStringFamilyWChar = 5;
+inline constexpr std::uint8_t kStringFamilyTChar = 6;
+static_assert(kStringFamilyTChar == 6, "string family codes changed: a representation change requires a compiler version bump");
+
+/// ЕДИНСТВЕННЫЙ перечень ФИКСИРОВАННЫХ семейств: C++-элемент, код семейства, C++-алиас.
+/// Из него строятся C++-алиасы рантайма (`string_support.hpp`) и C++-spelling кодогена
+/// (`transpiler/type/string_cpp_name.hpp`) — второго списка семейств нет (R1).
+/// TChar (код 6) сюда не входит: его C++-элемент задаёт provider-модуль программы.
+#define TRUST_STRING_FAMILY_TABLE(X)            \
+    X(char, kStringFamilyChar, StrChar)         \
+    X(char8_t, kStringFamilyChar8, StrChar8)    \
+    X(char16_t, kStringFamilyChar16, StrChar16) \
+    X(char32_t, kStringFamilyChar32, StrChar32) \
+    X(wchar_t, kStringFamilyWChar, StrWChar)
+
+/// Битовая проекция TypeClass (биты 20-21). Единственная точка сдвига класса.
+constexpr std::uint32_t typeClassBits(TypeClass typeClass) noexcept {
+    return static_cast<std::uint32_t>(typeClass) << kTypeKindClassShift;
+}
+
+/// Собрать БАЗОВЫЙ TypeKind из Group + Data (без TypeClass/BuiltinFlag). Используется тестами и
+/// служебными base-kind; для identity встроенного типа обязателен `makeBuiltinTypeKind`.
 constexpr TypeKind makeGroupTypeKind(Group group, std::uint8_t data) noexcept {
     return static_cast<TypeKind>((static_cast<std::uint32_t>(group) << kTypeKindGroupShift) | (static_cast<std::uint32_t>(data) << kTypeKindDataShift));
 }
+
+/// Собрать TypeKind встроенного типа: Group + Data + TypeClass + BuiltinFlag.
+/// ОДИН путь кодирования builtin-kind для компиляторной seed-регистрации и рантайм-тегов:
+/// иначе один и тот же встроенный тип получил бы разные identity на стороне компилятора и рантайма.
+constexpr TypeKind makeBuiltinTypeKind(Group group, std::uint8_t data, TypeClass typeClass) noexcept {
+    return static_cast<TypeKind>(makeGroupTypeKind(group, data) | typeClassBits(typeClass) | kTypeKindBuiltinFlagMask);
+}
+
+/// Канонические kind для встроенных типов, которые создаёт сам рантайм.
+inline constexpr TypeKind kAnyTypeKind = makeBuiltinTypeKind(Group::kAny, 0, TypeClass::kNonTrivial);
+inline constexpr TypeKind kStrCharTypeKind = makeBuiltinTypeKind(Group::kStrings, kStringFamilyChar, TypeClass::kNonTrivial);
 
 /// registry_index занимает lower bits 0..23 (24 бита); байт 24–31 — qualifier-байт (const/inferred) QualType.
 constexpr std::uint32_t kTypeIndexBits = 24;

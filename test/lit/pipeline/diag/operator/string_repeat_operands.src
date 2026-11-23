@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Повторение — строка × ЦЕЛОЕ: `*` над двумя строками и `*=` с НЕ-строковым получателем — ошибка.
+\std();
+@main():Int32 := {
+    a :StrChar := "a";
+    b :StrChar := "b";
+    c := a * b;
+    n := 2;
+    n *= a;
+    @return 0;
+};
+# CHECK: error: string repetition '*' requires a string and an integer count
+# CHECK: error: string repetition '*=' requires a string and an integer count

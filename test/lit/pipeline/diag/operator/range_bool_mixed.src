@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Bool — логический тип: смешение с числами в диапазоне — несовместимость (как в арифметике).
+\std();
+x := 0..true;
+# CHECK: error: range operands cannot mix Bool with numeric types

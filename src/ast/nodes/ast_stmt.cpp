@@ -3,6 +3,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/nodes/ast_helpers.hpp"
 #include "ast/term_to_ast.hpp"
+#include "ast/convert/term_to_ast_internal.hpp"
 #include "ast/token_type.hpp"
 #include "syntax/term/term.h"
 #include "utils/error.hpp"
@@ -74,6 +75,10 @@ InitCondParts convertInitCond(const TermPtr& term, ConvertServices& ctx) {
 AstNodePtr buildBranchIf(const TermPtr& branch, ConvertServices& ctx, AstNodePtr elseNode) {
     EXPECT(branch && "else-if branch term is null");
     auto nested = std::make_shared<IfStmt>(ParserToken::Kind::IfStmt, branch);
+    // Атрибуты ветви (например @[unlikely] перед -->) принадлежат ВЛОЖЕННОМУ IfStmt:
+    // ступенчатая цепочка else-if строится здесь, поэтому перенос атрибутов — тоже здесь.
+    AstNodePtr nested_node = nested;
+    detail::convertAttrsToNode(branch, nested_node, ctx);
     InitCondParts parts = convertInitCond(branch->m_left, ctx);
     nested->m_init = std::move(parts.init);
     nested->m_cond = std::move(parts.cond);
@@ -84,7 +89,7 @@ AstNodePtr buildBranchIf(const TermPtr& branch, ConvertServices& ctx, AstNodePtr
     if (auto r = rangeOfNodes({nested->m_cond, nested->m_body, nested->m_else})) {
         nested->setRange(*r);
     }
-    return nested;
+    return nested_node;
 }
 
 void dumpInitList(std::string& out, size_t indent, const std::vector<AstNodePtr>& init) {
@@ -232,6 +237,10 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     if (!term->m_sequence.empty() && term->m_sequence[0]) {
         // else-ветка `, [...] --> { ... }`: else_body возвращает тело ветки напрямую.
         m_else = convertChild(*ctx, term->m_sequence[0]);
+    }
+    if (term->m_left) {
+        // finally-ветка `--> { ... }`: finally_part возвращает тело ветки напрямую.
+        m_finally = convertChild(*ctx, term->m_left);
     }
     // Биндинги → ЕДИНЫЙ список пар (lock, binding) в m_locks:
     //   * `lock`   = RefTakeExpr (источник захвата, из `*ref`/`*^ref`) или nullptr (обычное значение);
@@ -509,6 +518,7 @@ std::string WithStmt::dump(size_t indent) const {
     }
     dumpLabeled(result, indent, "body", m_body);
     dumpLabeled(result, indent, "else", m_else);
+    dumpLabeled(result, indent, "finally", m_finally);
     return result;
 }
 

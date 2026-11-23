@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Вывод возврата внешней лямбды не смешивается с вложенной: inner Int32, outer Float64.
+@main() := {
+    outer := []() {
+        inner := []() : Int32 { @return 1; };
+        @return :Float64(inner());
+    };
+}
+# CHECK: std::function<double()> outer = []() -> double {
+# CHECK: std::function<int32_t()> inner = []() -> int32_t {

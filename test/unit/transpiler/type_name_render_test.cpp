@@ -67,6 +67,13 @@ TypeId makeTensor(TypeSystem& reg, TargetContract& target) {
     return reg.interner().getOrCreateTensorType(reg.read().getType(type::Int32), {2, 2});
 }
 
+TypeId makeClosure(TypeSystem& reg, TargetContract& target) {
+    (void)target;
+    const TypeId i32 = reg.read().getType(type::Int32);
+    const TypeId sig = reg.interner().getOrCreateFunctionType(i32, {i32});
+    return reg.interner().getOrCreateClosureType(sig, 0x1234u);
+}
+
 TypeId makeMemberPointer(TypeSystem& reg, TargetContract& target) {
     (void)target;
     const TypeId cls =
@@ -152,6 +159,9 @@ struct Expected {
     std::vector<std::string> requiredIncludes;
     /// Отмечен ли тип как использованный (m_usedTypes).
     bool resolverUsed = false;
+    /// Пакетные заголовки (`@`-инклюды): recordRequiredInclude срезает ведущий '@' и пишет bare-путь
+    /// в packageHeaders (напр. `trust/tuple.hpp`). Проверяются отдельно от requiredIncludes.
+    std::vector<std::string> packageIncludes{};
 };
 
 struct Row {
@@ -168,16 +178,19 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
      "kFunction",
      makeFunction,
      {"std::function<int32_t(double)>", "std::function<int32_t(double)>", "#include <functional>", {}, true}},
+    // Closure-тип (generic-лямбда): C++-имени нет ни в одном слое (именованный closure-класс
+    // строит кодоген по DeclId, вне общего рендера типа).
+    {TypeDataKind::kClosure, "kClosure", makeClosure, {std::nullopt, std::nullopt, "", {}, false}},
     // Range<Elem>: конкретное C++-имя есть только у кодоген-слоя (номинального имени у типа нет).
     {TypeDataKind::kTemplate, "kTemplate (Range<Elem>)", makeRange, {std::nullopt, "trust::Range<int64_t>", "@stdlib/builtin/range.hpp", {}, true}},
     {TypeDataKind::kArray, "kArray", makeArray, {std::nullopt, "std::vector<int32_t>", "", {"#include <vector>"}, true}},
     {TypeDataKind::kTensor, "kTensor", makeTensor, {std::nullopt, "trust::Tensor<int32_t>", "@stdlib/tensor.hpp", {}, true}},
-    // Указатель на член: структурный узел не имеет номинального C++-имени ни в одном слое
-    // (в текущей модели не создаётся семантикой; фиксируем явную неподдерживаемость).
-    {TypeDataKind::kMemberPointer, "kMemberPointer", makeMemberPointer, {std::nullopt, std::nullopt, "", {}, false}},
+    // Указатель на член (`T C::*`): структурный узел; создаётся единственным конструктором
+    // (getOrCreateMemberPointerType), оба слоя рендерят `MemberType Class::*`.
+    {TypeDataKind::kMemberPointer, "kMemberPointer", makeMemberPointer, {"int32_t RenderPoint::*", "int32_t RenderPoint::*", "", {}, true}},
     {TypeDataKind::kRefType, "kRefType", makeRefType, {"int32_t*", "int32_t*", "", {}, true}},
     {TypeDataKind::kPackExpansion, "kPackExpansion", makePackExpansion, {std::nullopt, std::nullopt, "", {}, false}},
-    {TypeDataKind::kTuple, "kTuple", makeTuple, {std::nullopt, "std::tuple<int32_t, double>", "", {"#include <tuple>"}, true}},
+    {TypeDataKind::kTuple, "kTuple", makeTuple, {std::nullopt, "trust::Tuple<int32_t, double>", "", {}, true, {"trust/tuple.hpp"}}},
     {TypeDataKind::kEnum, "kEnum", makeEnum, {"RenderColor", "RenderColor", "", {}, true}},
     {TypeDataKind::kVariant, "kVariant", makeVariant, {"RenderValue", "RenderValue", "", {}, true}},
     {TypeDataKind::kNativeTemplate, "kNativeTemplate", makeNativeTemplate, {std::nullopt, "std::pair<int32_t, double>", "#include <utility>", {}, true}},
@@ -197,6 +210,7 @@ struct ResolveOutcome {
     std::optional<std::string> cpp;
     std::string include;
     std::set<std::string> requiredIncludes;
+    std::set<std::string> packageHeaders;
     bool used = false;
 };
 
@@ -210,6 +224,7 @@ ResolveOutcome resolve(TypeSystem& reg, Context& ctx, TypeId id) {
         out.include = std::string(res->second);
     }
     out.requiredIncludes = ectx.m_accumulators.requiredIncludes;
+    out.packageHeaders = ectx.m_accumulators.packageHeaders;
     out.used = ectx.m_accumulators.usedTypes.contains(reg.read().store().desugaredTypeId(id));
     return out;
 }
@@ -270,6 +285,9 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
         EXPECT_EQ(out.include, row.expected.resolverInclude);
         for (const std::string& inc : row.expected.requiredIncludes) {
             EXPECT_TRUE(out.requiredIncludes.contains(inc)) << "missing on-use include: " << inc;
+        }
+        for (const std::string& inc : row.expected.packageIncludes) {
+            EXPECT_TRUE(out.packageHeaders.contains(inc)) << "missing package include: " << inc;
         }
         EXPECT_EQ(out.used, row.expected.resolverUsed);
 

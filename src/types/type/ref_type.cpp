@@ -1,11 +1,19 @@
 // Единый источник C++-имени ВИДА ССЫЛКИ (RefType) - см. include/types/ref_type.hpp.
 #include "types/type/ref_type.hpp"
 
+#include "utils/error.hpp"
+
 namespace trust {
 
-std::string refTypeDisplayName(RefType kind, std::string_view pointeeName, std::string_view deleterName) {
-    if (kind == RefType::kValue || kind == RefType::kMptr) {
+std::string refTypeDisplayName(RefType kind, std::string_view pointeeName, std::string_view deleterName, std::string_view classPart) {
+    if (kind == RefType::kValue) {
         return std::string(pointeeName);
+    }
+    if (kind == RefType::kMptr) {
+        // Указатель на член: без класса имя невыразимо (`MemberType Class::*`). Владелец класса -
+        // MemberPointerTypeData; вызывающая сторона обязана передать его часть имени.
+        EXPECT(!classPart.empty() && "refTypeDisplayName: mptr requires the class type name");
+        return std::string(pointeeName) + " " + std::string(classPart) + "::*";
     }
     std::string args(pointeeName);
     if (kind == RefType::kUnique && !deleterName.empty()) {
@@ -24,6 +32,8 @@ std::string refTypeCppName(RefType kind, std::string_view pointeeCpp, std::strin
     case RefType::kPtrPtr:
         return base + "**";
     case RefType::kRef:
+    case RefType::kDependent:
+        // dependent (зависимая ссылка) — C++-аналог `T&`; кодоген совпадает с `kRef`.
         return base + "&";
     case RefType::kRref:
         return base + "&&";

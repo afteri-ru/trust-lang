@@ -1,0 +1,9 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+
+# Одна реализация на builtin-TypeId: два provider-модуля TChar → существующая диагностика
+# `-Wbuiltin-override` (первая реализация сохраняется, повтор игнорируется).
+\std();
+\\builtin\str_tchar_wchar();
+\\builtin\str_tchar_u16();
+@main() := { s: StrTChar := 'x'; }
+# CHECK: built-in type 'TChar' already has an implementation

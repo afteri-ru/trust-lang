@@ -28,41 +28,45 @@ enum class BinaryOp : uint8_t {
     ModAssign,
     // Префикс возвращает НОВОЕ значение, постфикс - СТАРОЕ. Операнд: префикс - m_right,
     // постфикс - m_left (слот кодирует позицию; глиф оператора - только в m_op, текста у Binary нет).
-    PreIncrement,  // ++x
-    PostIncrement, // x++
-    PreDecrement,  // --x
-    PostDecrement, // x--
-    PlainAssign,   // =
-    Swap,          // :=:
-    TypeInherits,      // ~    : номинальное наследование (тип = указанный или его наследник)
-    TypeFields,        // ~~   : поля, нестрогая (у кандидата есть все поля образца)
-    TypeFieldsStrict,  // ~~~  : поля, строгая (ровно поля образца, точные типы)
-    TypeIface,         // <~   : интерфейс (методы), нестрогая (все методы с приведением типов)
-    TypeIfaceStrict,   // <~~  : интерфейс (методы), строгая (ровно методы, точные сигнатуры)
-    LogicalAnd,    // &&
-    LogicalOr,     // ||
-    LogicalNot,    // !   (унарный; операнд в m_right)
-    Declare,       // :=   (NameDecl)
-    TypeCreate,    // ::=  (TypeDecl)
-    TypeAlias,     // ::-  (TypeDecl: второе имя существующего типа, новый TypeId не создаётся)
-    Append,        // []=  (AppendStmt)
-    Member,        // .    (MemberAccess)
-    Index,         // [    (ArrayAccess)
-    Eq,            // ==
-    EqExact,       // ===
-    Ne,            // !=
-    NeExact,       // !==
-    Lt,            // <
-    Gt,            // >
-    Le,            // <=
-    Ge,            // >=
-    BitAnd,        // .&.
-    BitOr,         // .|.
-    BitXor,        // .^.
-    BitNot,        // .~.
-    Shl,           // .<.  : сдвиг влево
-    Shr,           // .>>. : сдвиг К ЗНАКУ типа (signed -> bvashr, unsigned -> bvlshr)
-    ShrAlt,        // .>.  : всегда логический сдвиг (беззнаковый -> bvlshr)
+    PreIncrement,     // ++x
+    PostIncrement,    // x++
+    PreDecrement,     // --x
+    PostDecrement,    // x--
+    PlainAssign,      // =
+    Swap,             // :=:
+    TypeInherits,     // ~    : номинальное наследование (тип = указанный или его наследник)
+    TypeFields,       // ~~   : поля, нестрогая (у кандидата есть все поля образца)
+    TypeFieldsStrict, // ~~~  : поля, строгая (ровно поля образца, точные типы)
+    TypeIface,        // <~   : интерфейс (методы), нестрогая (все методы с приведением типов)
+    TypeIfaceStrict,  // <~~  : интерфейс (методы), строгая (ровно методы, точные сигнатуры)
+    LogicalAnd,       // &&
+    LogicalOr,        // ||
+    LogicalNot,       // !   (унарный; операнд в m_right)
+    Declare,          // :=   (NameDecl)
+    TypeCreate,       // ::=  (TypeDecl)
+    TypeAlias,        // ::-  (TypeDecl: второе имя существующего типа, новый TypeId не создаётся)
+    Append,           // []=  (AppendStmt)
+    Member,           // .    (MemberAccess)
+    SafeMember,       // ?.   (SafeField: безопасный доступ к полю Optional-объекта)
+    Index,            // [    (ArrayAccess)
+    Eq,               // ==
+    EqExact,          // ===
+    Ne,               // !=
+    NeExact,          // !==
+    Lt,               // <
+    Gt,               // >
+    Le,               // <=
+    Ge,               // >=
+    BitAnd,           // .&.
+    BitOr,            // .|.
+    BitXor,           // .^.
+    BitNot,           // .~.
+    Shl,              // .<.  : сдвиг влево
+    Shr,              // .>>. : сдвиг К ЗНАКУ типа (signed -> bvashr, unsigned -> bvlshr)
+    ShrAlt,           // .>.  : всегда логический сдвиг (беззнаковый -> bvlshr)
+    CastDynamic,      // ~>   : динамический номинальный каст (провал -> исход OutcomeMinus)
+    CastSafe,         // ~>?  : безопасный номинальный каст (значение или Optional<T> пусто)
+    Coalesce,         // ??   : a ?? b — значение Optional<T> (левый), иначе правый операнд
 };
 
 // Составное присваивание (AddAssign..ModAssign - непрерывный диапазон enum).
@@ -95,6 +99,14 @@ constexpr bool isSwapOp(BinaryOp op) noexcept {
 constexpr bool isTypeCheckOp(BinaryOp op) noexcept {
     return op >= BinaryOp::TypeInherits && op <= BinaryOp::TypeIfaceStrict;
 }
+// Динамический номинальный каст (`~>`/`~>?`): результат — тип-цель (не Bool), спец-семантика/кодоген.
+constexpr bool isCastOp(BinaryOp op) noexcept {
+    return op == BinaryOp::CastDynamic || op == BinaryOp::CastSafe;
+}
+// Coalescing `??`: результат — значение левого Optional<T> либо правый операнд (значение T).
+constexpr bool isCoalesceOp(BinaryOp op) noexcept {
+    return op == BinaryOp::Coalesce;
+}
 
 // Инкремент/декремент `++`/`--` (префикс/постфикс - непрерывный диапазон PreIncrement..PostDecrement).
 constexpr bool isIncDecOp(BinaryOp op) noexcept {
@@ -111,50 +123,63 @@ constexpr bool isPostfixIncDecOp(BinaryOp op) noexcept {
 
 // ЕДИНЫЙ источник соответствия «enum-opcode <-> trust-глиф» (обе стороны: parse/spelling).
 // O(enum_name, spelling). Намеренно не #undef: переиспользуется round-trip тестами/реестром.
-#define TRUST_BINARY_OP_SPELLINGS(O)      \
-    O(Add, spell::kAdd)                   \
-    O(Sub, spell::kSub)                   \
-    O(Mul, spell::kMul)                   \
-    O(Div, spell::kDiv)                   \
-    O(IntDiv, spell::kIntDiv)             \
-    O(Mod, spell::kMod)                   \
-    O(AddAssign, spell::kAddAssign)       \
-    O(SubAssign, spell::kSubAssign)       \
-    O(MulAssign, spell::kMulAssign)       \
-    O(DivAssign, spell::kDivAssign)       \
-    O(IntDivAssign, spell::kIntDivAssign) \
-    O(ModAssign, spell::kModAssign)       \
-    O(PlainAssign, spell::kAssign)        \
-    O(Swap, spell::kSwap)                 \
+#define TRUST_BINARY_OP_SPELLINGS(O)              \
+    O(Add, spell::kAdd)                           \
+    O(Sub, spell::kSub)                           \
+    O(Mul, spell::kMul)                           \
+    O(Div, spell::kDiv)                           \
+    O(IntDiv, spell::kIntDiv)                     \
+    O(Mod, spell::kMod)                           \
+    O(AddAssign, spell::kAddAssign)               \
+    O(SubAssign, spell::kSubAssign)               \
+    O(MulAssign, spell::kMulAssign)               \
+    O(DivAssign, spell::kDivAssign)               \
+    O(IntDivAssign, spell::kIntDivAssign)         \
+    O(ModAssign, spell::kModAssign)               \
+    O(PlainAssign, spell::kAssign)                \
+    O(Swap, spell::kSwap)                         \
     O(TypeInherits, spell::kTypeInherits)         \
     O(TypeFields, spell::kTypeFields)             \
     O(TypeFieldsStrict, spell::kTypeFieldsStrict) \
     O(TypeIface, spell::kTypeIface)               \
     O(TypeIfaceStrict, spell::kTypeIfaceStrict)   \
-    O(LogicalAnd, spell::kLogicalAnd)     \
-    O(LogicalOr, spell::kLogicalOr)       \
-    O(LogicalNot, spell::kLogicalNot)     \
-    O(Declare, spell::kDeclare)           \
-    O(TypeCreate, spell::kTypeCreate)     \
-    O(TypeAlias, spell::kTypeAlias)       \
-    O(Append, spell::kAppend)             \
-    O(Member, spell::kMember)             \
-    O(Index, spell::kIndexOpen)           \
-    O(Eq, spell::kEq)                     \
-    O(EqExact, spell::kEqExact)           \
-    O(Ne, spell::kNe)                     \
-    O(NeExact, spell::kNeExact)           \
-    O(Lt, spell::kLt)                     \
-    O(Gt, spell::kGt)                     \
-    O(Le, spell::kLe)                     \
-    O(Ge, spell::kGe)                     \
-    O(BitAnd, spell::kBitAnd)             \
-    O(BitOr, spell::kBitOr)               \
-    O(BitXor, spell::kBitXor)             \
-    O(BitNot, spell::kBitNot)             \
-    O(Shl, spell::kShl)                   \
-    O(Shr, spell::kShr)                   \
-    O(ShrAlt, spell::kShrAlt)
+    O(LogicalAnd, spell::kLogicalAnd)             \
+    O(LogicalOr, spell::kLogicalOr)               \
+    O(LogicalNot, spell::kLogicalNot)             \
+    O(Declare, spell::kDeclare)                   \
+    O(TypeCreate, spell::kTypeCreate)             \
+    O(TypeAlias, spell::kTypeAlias)               \
+    O(Append, spell::kAppend)                     \
+    O(Member, spell::kMember)                     \
+    O(SafeMember, spell::kSafeMember)             \
+    O(Index, spell::kIndexOpen)                   \
+    O(Eq, spell::kEq)                             \
+    O(EqExact, spell::kEqExact)                   \
+    O(Ne, spell::kNe)                             \
+    O(NeExact, spell::kNeExact)                   \
+    O(Lt, spell::kLt)                             \
+    O(Gt, spell::kGt)                             \
+    O(Le, spell::kLe)                             \
+    O(Ge, spell::kGe)                             \
+    O(BitAnd, spell::kBitAnd)                     \
+    O(BitOr, spell::kBitOr)                       \
+    O(BitXor, spell::kBitXor)                     \
+    O(BitNot, spell::kBitNot)                     \
+    O(Shl, spell::kShl)                           \
+    O(Shr, spell::kShr)                           \
+    O(ShrAlt, spell::kShrAlt)                     \
+    O(CastDynamic, spell::kCast)                  \
+    O(CastSafe, spell::kCastSafe)                 \
+    O(Coalesce, spell::kCoalesce)
+
+// Позиционные формы `++`/`--`: глиф ОДИН на пару (префикс/постфикс различает СЛОТ операнда), поэтому
+// обратное «глиф -> opcode» неоднозначно и в БИЕКТИВНУЮ таблицу выше входить не может. Эта
+// spell-only таблица (opcode -> глиф) держит ЕДИНЫЙ источник глифа инкремента/декремента.
+#define TRUST_BINARY_OP_POSITIONAL_SPELLINGS(O) \
+    O(PreIncrement, spell::kInc)                \
+    O(PostIncrement, spell::kInc)               \
+    O(PreDecrement, spell::kDec)                \
+    O(PostDecrement, spell::kDec)
 
 // Текст оператора -> BinaryOp. Непокрытый глиф -> None (вызывающий обязан диагностировать:
 // терм-backed Binary не имеет права молча остаться без opcode).
@@ -175,13 +200,8 @@ constexpr bool isPostfixIncDecOp(BinaryOp op) noexcept {
     case BinaryOp::name:                         \
         return spelling;
     switch (op) {
-    case BinaryOp::PreIncrement:
-    case BinaryOp::PostIncrement:
-        return spell::kInc;
-    case BinaryOp::PreDecrement:
-    case BinaryOp::PostDecrement:
-        return spell::kDec;
         TRUST_BINARY_OP_SPELLINGS(TRUST_BINARY_OP_SPELLING)
+        TRUST_BINARY_OP_POSITIONAL_SPELLINGS(TRUST_BINARY_OP_SPELLING)
     case BinaryOp::None:
         return {};
     }

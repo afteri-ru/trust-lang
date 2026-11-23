@@ -39,7 +39,7 @@ void DeclEmitter::visit_ModuleDecl(const ModuleNode& n) {
     // текстовым ссылкам без resolved-узла (атрибуты/CLI-имена) для модульной изоляции.
     const ModuleIndex previousModule = m_ectx.m_output.currentModule;
     m_ectx.m_output.currentModule = n.moduleIndex();
-    // Однофайловый режим (-fsingle-file): если у модуля НЕТ entry-функции (`...__main__`),
+    // Однофайловый режим (-fsingle-file): если у модуля НЕТ entry-функции (`..._main_`),
     // top-level операторы модуля оборачиваются в синтезируемую entry («модуль-скрипт»); если
     // entry есть - эмитим как обычно (pipeline дописывает main-обёртку).
     if (m_ectx.m_unit.singleFileMode) {
@@ -47,7 +47,7 @@ void DeclEmitter::visit_ModuleDecl(const ModuleNode& n) {
         for (const auto& child : n.m_body) {
             if (child && child->kind() == ParserToken::Kind::FuncDecl) {
                 const std::string t(requiredText(*child));
-                if (!t.empty() && t.ends_with("__main__")) {
+                if (!t.empty() && t.ends_with(moduleEntrySuffix())) {
                     hasEntry = true;
                     break;
                 }
@@ -84,7 +84,7 @@ void DeclEmitter::emitModuleImportDecls(const ModuleNode& n) {
         EXPECT(resolver != nullptr && "module_emit: module resolver is not set (Pipeline must inject it)");
         const std::string headerName = moduleEncodedName(resolver->moduleLogicalName(part.index));
         EXPECT(!headerName.empty() && "importable module must have an encoded header name");
-        m_driver.m_type.recordRequiredInclude("#include \"" + moduleHeaderFileName(headerName) + "\"");
+        m_driver.m_includes.recordRequiredInclude("#include \"" + moduleHeaderFileName(headerName) + "\"");
     }
 }
 
@@ -152,7 +152,12 @@ void DeclEmitter::emitClassForwardDecl(const AstNodeBase& node, MapperFile out) 
         if (!analysis::builtinImplGeneratesCppClass(cls, m_ectx.m_services.attrs())) {
             return; // C++-тип приходит из внешнего заголовка — forward не нужен
         }
-        // native C++-имя (`trust::StrChar`) задаёт namespace forward-декларации.
+        // Сгенерированная реализация builtin-ШАБЛОНА (строки): его forward-декларацию с типовыми
+        // параметрами даёт `@trust/string_support.hpp`; `class Str;` здесь конфликтовал бы с шаблоном.
+        if (cls.m_templateParams.has_value()) {
+            return;
+        }
+        // native C++-имя (`trust::Str`) задаёт namespace forward-декларации.
         const CppQualifiedParts parts = splitCppName(native);
         if (parts.name.empty()) {
             return;

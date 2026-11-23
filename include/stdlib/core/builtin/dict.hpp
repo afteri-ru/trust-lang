@@ -40,7 +40,6 @@
 
 namespace trust {
 
-
 class Dict {
   public:
     using value_type = Any;
@@ -279,7 +278,6 @@ namespace detail {
     return false;
 }
 
-
 /// Форматирование значения Any в строку по его TypeKind (группе): bool → "true"/"false",
 /// целые/беззнаковые → число, числа с плавающей точкой → число, строки → строка, вложенный
 /// словарь → "(имя=значение, ...)". Взаимно-рекурсивно с dictToString.
@@ -318,7 +316,7 @@ namespace detail {
     if (tv.isFloat()) {
         return std::to_string(typedToDouble(tv));
     }
-    if (tv.isStrChar() || tv.isStrWide()) {
+    if (tv.isString()) {
         return typedToStr(tv);
     }
     if (tv.isRational() || tv.isBigInteger() || tv.isComplex()) {
@@ -331,7 +329,7 @@ namespace detail {
         }
         return anyToString(*a);
     }
-    return "";
+    throw std::runtime_error("trust::Dict: element has no printable representation");
 }
 } // namespace detail
 

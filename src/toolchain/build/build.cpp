@@ -83,8 +83,7 @@ bool ensureExtractedArchive(const fs::path& archive, const fs::path& dest, std::
 bool tryExtractRuntimeHeader(const std::string& headerPath, const fs::path& buildDir, RuntimeLink link, std::string& out_error) {
     const fs::path libPath = locateRuntimeLibrary(link);
     if (libPath.empty()) {
-        out_error = "cannot locate trust-runtime library (" + runtimeLibraryFileName(link).string() +
-                    "; set LD_LIBRARY_PATH or run from the build directory)";
+        out_error = "cannot locate trust-runtime library (" + runtimeLibraryFileName(link).string() + "; set LD_LIBRARY_PATH or run from the build directory)";
         return false;
     }
     auto section = utils::readSectionFromLibrary(libPath.string(), headerPath);
@@ -112,6 +111,27 @@ bool tryExtractRuntimeHeader(const std::string& headerPath, const fs::path& buil
 
 } // namespace
 
+namespace {
+
+/// Вызов entry с верхнеуровневой обработкой исключений: runtime-ошибка (например, недоступный
+/// вычислитель тензора) печатается в stderr и даёт код возврата 1, а не SIGABRT/core dump.
+std::string guardedEntryCall(const std::string& call) {
+    return "    try {\n"
+           "        return " +
+           call +
+           ";\n"
+           "    } catch (const std::exception& e) {\n"
+           "        std::fputs(e.what(), stderr);\n"
+           "        std::fputc('\\n', stderr);\n"
+           "        return 1;\n"
+           "    } catch (...) {\n"
+           "        std::fputs(\"unhandled exception\\n\", stderr);\n"
+           "        return 1;\n"
+           "    }\n";
+}
+
+} // namespace
+
 // Main-обёртка многофайлового пути (`_main.cppt`). В single-file режиме обёртка встроена
 // в главный `.cppt` транспилятором, поэтому функция вызывается только для многофайловой сборки.
 std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, bool usesSync, const std::string& entry_func_name,
@@ -125,33 +145,82 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
     }
     if (entry_params.empty()) {
         s += "extern int " + entry_func_name + "();\n\n";
-        s += "int main() {\n";
-        s += "    return " + entry_func_name + "();\n";
+        // Системные опции `--trust:tensor-device=…` / `--trust:tensor-backend=…` обрабатываются ДО
+        // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_BACKEND для рантайма); в
+        // саму программу не попадают. Entry без параметров прочие аргументы не читает.
+        s += "#include \"trust/args.hpp\"\n";
+        s += "#include <cstdlib>\n";
+        s += "#include <cstring>\n";
+        s += "#include <cstdio>\n";
+        s += "#include <exception>\n";
+        s += "int main(int argc, char* argv[]) {\n";
+        s += "    static const char kHelp[] = \"--trust:help\";\n";
+        s += "    static const char kTensorDevicePrefix[] = \"--trust:tensor-device=\";\n";
+        s += "    static const char kTensorBackendPrefix[] = \"--trust:tensor-backend=\";\n";
+        s += "    static const char kTensorPathPrefix[] = \"--trust:tensor-path=\";\n";
+        s += "    for (int i = 1; i < argc; ++i) {\n";
+        s += "        if (std::strncmp(argv[i], kHelp, sizeof(kHelp) - 1) == 0) {\n";
+        s += "            trust::runtime::printRuntimeHelp();\n";
+        s += "            return 0;\n";
+        s += "        } else if (std::strcmp(argv[i], \"-h\") == 0 || std::strcmp(argv[i], \"--help\") == 0) {\n";
+        s += "            trust::runtime::printRuntimeHelp();\n";
+        s += "        } else if (std::strncmp(argv[i], kTensorDevicePrefix, sizeof(kTensorDevicePrefix) - 1) == 0) {\n";
+        s += "            ::setenv(\"TRUST_TENSOR_DEVICE\", argv[i] + (sizeof(kTensorDevicePrefix) - 1), 1);\n";
+        s += "        } else if (std::strncmp(argv[i], kTensorBackendPrefix, sizeof(kTensorBackendPrefix) - 1) == 0) {\n";
+        s += "            ::setenv(\"TRUST_TENSOR_BACKEND\", argv[i] + (sizeof(kTensorBackendPrefix) - 1), 1);\n";
+        s += "        } else if (std::strncmp(argv[i], kTensorPathPrefix, sizeof(kTensorPathPrefix) - 1) == 0) {\n";
+        s += "            ::setenv(\"TRUST_TENSOR_PATH\", argv[i] + (sizeof(kTensorPathPrefix) - 1), 1);\n";
+        s += "        }\n";
+        s += "    }\n";
+        s += guardedEntryCall(entry_func_name + "()");
         s += "}\n";
     } else {
         // Entry с параметрами: обёртка отделяет аргументы среды по префиксу "--trust:" и передаёт
         // в entry словари (argv, args). Entry без параметров — `int main()`, без аргументов.
         s += "#include \"trust/args.hpp\"\n";
+        s += "#include <cstdio>\n";
+        s += "#include <cstring>\n";
+        s += "#include <exception>\n";
         if (usesSync) {
             s += "#include \"trust/trusted-cpp-sync.hpp\"\n";
         }
         s += "extern int " + entry_func_name + "(" + entry_params + ");\n\n";
         s += "int main(int argc, char* argv[]) {\n";
-        s += "    auto __trust_parsed = trust::runtime::parseArgs(argc, argv, \"--trust:\");\n";
+        // `-h`/`--help`: печатаем секцию системных опций `--trust:` ПЕРЕД обычной обработкой, чтобы
+        // собственная справка программы (если она реагирует на эти флаги) шла следом. Аргументы при
+        // этом не съедаются: программе `-h`/`--help` передаются как обычно.
+        s += "    for (int i = 1; i < argc; ++i) {\n";
+        s += "        if (std::strcmp(argv[i], \"-h\") == 0 || std::strcmp(argv[i], \"--help\") == 0) {\n";
+        s += "            trust::runtime::printRuntimeHelp();\n";
+        s += "            break;\n";
+        s += "        }\n";
+        s += "    }\n";
+        s += "    auto trust_parsed = trust::runtime::parseArgs(argc, argv, \"--trust:\");\n";
         if (usesSync) {
             // Compile-time дефолт детектора (-fsync-deadlock=...) — до системной опции среды,
             // чтобы --trust:fsync-deadlock=... на старте программы перекрыл его.
             if (!opts.sync_deadlock_timeout.empty()) {
                 s += "    trust::runtime::setSyncDeadlockFromString(\"" + opts.sync_deadlock_timeout + "\");\n";
             }
-            s += "    trust::runtime::applySystemEnv(__trust_parsed.env);\n";
+            s += "    trust::runtime::applySystemEnv(trust_parsed.env);\n";
         }
-        s += "    return " + entry_func_name + "(__trust_parsed.argv, __trust_parsed.args);\n";
+        s += "    trust::runtime::applySystemOptions(trust_parsed.env);\n";
+        s += guardedEntryCall(entry_func_name + "(trust_parsed.argv, trust_parsed.args)");
         s += "}\n";
     }
     return s;
 }
 namespace {
+
+// ASCII-апперкейс для макроса целевого устройства (значения латинские: cpu|gpu).
+std::string upperAscii(std::string value) {
+    for (char& c : value) {
+        if (c >= 'a' && c <= 'z') {
+            c = static_cast<char>(c - 'a' + 'A');
+        }
+    }
+    return value;
+}
 
 std::string relativeToBuildDir(const std::filesystem::path& path, const std::filesystem::path& buildDir) {
     std::error_code ec;
@@ -161,8 +230,7 @@ std::string relativeToBuildDir(const std::filesystem::path& path, const std::fil
 
 // Заголовок пакета, не принадлежащий рантайм-библиотеке: ищется в распакованном stdlib и
 // provider-пакетах. Найденный каталог (или его `include`) становится include-путём сборки.
-bool resolveHeaderInclude(const BuildInputs& inputs, const std::filesystem::path& buildDir, std::string_view header,
-                          std::vector<std::string>& includes) {
+bool resolveHeaderInclude(const BuildInputs& inputs, const std::filesystem::path& buildDir, std::string_view header, std::vector<std::string>& includes) {
     auto tryDir = [&](const std::filesystem::path& dir) {
         std::error_code ec;
         if (!std::filesystem::is_regular_file(dir / std::filesystem::path(std::string(header)), ec)) {
@@ -290,7 +358,9 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     if (!spec.moduleCpptPaths.empty()) {
         conf += "SRC_MODULES :=";
         for (const fs::path& module : spec.moduleCpptPaths) {
-            conf += " " + module.filename().string();
+            // Пути относительны каталога сборки: stdlib-модули лежат в подкаталоге (напр. `builtin/x.cppt`),
+            // user-модули — в корне. Абсолютные пути в переносимый build.conf не запекаются.
+            conf += " " + relativeToBuildDir(module, buildDir);
         }
         conf += "\n";
     }
@@ -310,10 +380,21 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     conf += "CXXFLAGS += -I.\n";
     // Стандарт целевого C++ — из TargetContract (единственный источник значения, R37).
     conf += "CXXFLAGS += -std=" + spec.cppStandard + "\n";
+    // Целевое устройство (R37): не-default отражается в generated C++ макросом, который читает
+    // реализация типа/провайдера (напр. tensor). `cpu` — default, define не эмитится, чтобы
+    // существующие артефакты оставались байт-идентичными (R42).
+    if (!spec.targetDevice.empty() && spec.targetDevice != "cpu") {
+        conf += "CXXFLAGS += -DTRUST_TARGET_DEVICE_" + upperAscii(spec.targetDevice) + "\n";
+    }
     // Раскладка stdlib фиксирована манифестом пакета: заголовки лежат в stdlib/include/*.
     std::vector<std::string> includeDirs;
     if (!inputs.stdlibDir.empty()) {
         includeDirs = {"stdlib", "stdlib/include", "stdlib/include/stdlib"};
+    }
+    // Артефакты stdlib-модулей (заголовки `.hppt`) лежат в подкаталоге сборки; их `#include`
+    // эмитится по базовому имени, поэтому каталог обязан быть в include-пути.
+    if (!spec.moduleArtifactSubdir.empty()) {
+        appendUnique(includeDirs, spec.moduleArtifactSubdir);
     }
     for (const std::string& include : inputs.linkPlan.includes) {
         appendUnique(includeDirs, include);
@@ -357,8 +438,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     if (usesStackCheck) {
         appendUnique(libs, "-lpthread");
     }
-    const bool linksAtLinkStep =
-        spec.compileMode == CompileMode::Executable || spec.compileMode == CompileMode::SharedLib;
+    const bool linksAtLinkStep = spec.compileMode == CompileMode::Executable || spec.compileMode == CompileMode::SharedLib;
     if (!libs.empty() && linksAtLinkStep) {
         conf += "\n# Native libraries (@[link(...)] and [[artifact]])\n";
         conf += "LIBS     += ";

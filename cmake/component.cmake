@@ -166,7 +166,7 @@ endfunction()
 
 # trust_claim_sources(<relative-cpp...>)
 # Помечает TU как принадлежащий цели, объявленной ВНЕ trust_component (исполняемый файл,
-# условная цель вроде trust-dap / tensor_cpu / runtime-флейворы). Пути — относительно src/.
+# условная цель вроде trust-dap / tensor / runtime-флейворы). Пути — относительно src/.
 function(trust_claim_sources)
     foreach(_rel IN LISTS ARGN)
         if(NOT EXISTS "${TRUST_SRC_DIR}/${_rel}")

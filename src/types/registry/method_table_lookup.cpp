@@ -5,6 +5,7 @@
 #include "types/registry/structural_interner.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/names/type_names.hpp"
+#include "utils/error.hpp"
 #include "utils/strings.hpp"
 
 #include <algorithm>
@@ -46,6 +47,28 @@ static std::optional<MethodRef> findMethodInDescriptor(const TypeDescriptor& des
         }
     }
     return pref;
+}
+
+// Копирует в `keys` ключи методов дескриптора; `includeAliases` — добавляет имена алиасов
+// (ключ цели с подменённым именем): автодополнение показывает доверенное имя алиаса.
+static void appendDescriptorMethodKeys(const TypeDescriptor& desc, bool includeAliases, std::vector<MethodKey>& keys) {
+    const auto push = [&](const MethodKey& key) {
+        if (std::find(keys.begin(), keys.end(), key) == keys.end()) {
+            keys.push_back(key);
+        }
+    };
+    for (const auto& [key, info] : desc.methods) {
+        (void)info;
+        push(key);
+    }
+    if (!includeAliases) {
+        return;
+    }
+    for (const auto& [alias, target] : desc.methodAliases) {
+        MethodKey key = target;
+        key.name = alias;
+        push(key);
+    }
 }
 
 std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, std::string_view trustSpelling) const {
@@ -94,6 +117,17 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     // Параметризованный Range<Elem> сам методов не несёт: они объявлены ОДИН раз на абстрактном
     // `:Range` (структурный ключ, типовой параметр T). Для структурного Range<Elem> ищем там
     // (сигнатуру с T подставит handleMethodCall/instantiateRangeMethod).
+    if (m_store.isStringType(canonical)) {
+        const TypeId strId = m_store.builtinIdByName(type::Str);
+        if (const TypeDescriptor* strDesc = m_store.descriptorOf(strId)) {
+            if (auto r = findMethodInDescriptor(*strDesc, want)) {
+                return r;
+            }
+        }
+        if (auto r = findInBuiltinExtras(strId, want)) {
+            return r;
+        }
+    }
     if (m_store.isRangeType(canonical)) {
         const TypeId rangeId = m_store.builtinIdByName(type_category::Range);
         if (const TypeDescriptor* rangeDesc = m_store.descriptorOf(rangeId)) {
@@ -120,7 +154,8 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     // Параметризованный Tensor<Elem, shape> - методы объявлены на абстрактном `:Tensor`
     // (для sparse - на `:SparseTensor`); сигнатуры подставляет instantiateTensorMethod.
     if (m_store.isTensorType(canonical)) {
-        const TypeId base = m_store.isSparseTensorType(canonical) ? m_store.builtinIdByName(type::SparseTensor) : m_store.builtinIdByName(type::Tensor);
+        const TypeId base = m_store.abstractTensorOf(canonical);
+        EXPECT(base != INVALID_TYPE_ID && "findMethodInfo: concrete tensor must map to an abstract builtin");
         if (const TypeDescriptor* desc = m_store.descriptorOf(base)) {
             if (auto r = findMethodInDescriptor(*desc, want)) {
                 return r;
@@ -158,13 +193,21 @@ std::optional<MethodRef> MethodTable::findInBuiltinExtras(TypeId builtinId, cons
 }
 
 std::vector<MethodKey> MethodTable::methodKeysOf(TypeId type) const {
+    return collectMemberKeys(type, /*includeAliases=*/false);
+}
+
+std::vector<MethodKey> MethodTable::memberKeysOf(TypeId type) const {
+    return collectMemberKeys(type, /*includeAliases=*/true);
+}
+
+std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeAliases) const {
     std::vector<MethodKey> keys;
     const TypeId canonical = m_store.desugaredTypeId(type);
     if (canonical == INVALID_TYPE_ID) {
         return keys;
     }
-    // Собственный дескриптор + базовые классы (как findMethodInfo): структурное требование
-    // должно учитывать и унаследованные методы образца. Защита от циклов наследования.
+    // Собственный дескриптор + overlay встроенных + базовые классы (как findMethodInfo).
+    // Защита от циклов наследования.
     std::vector<TypeId> pending{canonical};
     std::vector<TypeId> visited;
     while (!pending.empty()) {
@@ -178,17 +221,43 @@ std::vector<MethodKey> MethodTable::methodKeysOf(TypeId type) const {
             m_materializer->materializeRecordInstanceMembers(cur);
         }
         if (const TypeDescriptor* desc = m_store.descriptorOf(cur)) {
-            for (const auto& [key, info] : desc->methods) {
-                if (std::find(keys.begin(), keys.end(), key) == keys.end()) {
-                    keys.push_back(key);
-                }
-            }
+            appendDescriptorMethodKeys(*desc, includeAliases, keys);
             for (const BaseClass& b : desc->baseClasses) {
                 const TypeId bc = m_store.desugaredTypeId(b.type);
                 if (bc != cur) {
                     pending.push_back(bc);
                 }
             }
+        }
+        if (const auto it = m_builtinExtras.find(cur); it != m_builtinExtras.end()) {
+            appendDescriptorMethodKeys(it->second, includeAliases, keys);
+        }
+    }
+    // Параметризованные builtin-типы собственных методов не несут: они объявлены ОДИН раз на
+    // абстрактном типе (`:Str`/`:Range`/`:Array`/`:Tensor`) или шаблоне (native) — зеркалим fallback
+    // `findMethodInfo`, чтобы перечисление членов совпадало с поиском.
+    const auto appendAbstractBuiltin = [&](TypeId builtinId) {
+        EXPECT(builtinId != INVALID_TYPE_ID && "collectMemberKeys: abstract builtin must be registered");
+        if (const TypeDescriptor* desc = m_store.descriptorOf(builtinId)) {
+            appendDescriptorMethodKeys(*desc, includeAliases, keys);
+        }
+        if (const auto it = m_builtinExtras.find(builtinId); it != m_builtinExtras.end()) {
+            appendDescriptorMethodKeys(it->second, includeAliases, keys);
+        }
+    };
+    if (m_store.isStringType(canonical)) {
+        appendAbstractBuiltin(m_store.builtinIdByName(type::Str));
+    } else if (m_store.isRangeType(canonical)) {
+        appendAbstractBuiltin(m_store.builtinIdByName(type_category::Range));
+    } else if (m_store.isArrayType(canonical)) {
+        appendAbstractBuiltin(m_store.builtinIdByName(type::Array));
+    } else if (m_store.isTensorType(canonical)) {
+        appendAbstractBuiltin(m_store.abstractTensorOf(canonical));
+    } else if (m_store.isNativeTemplateType(canonical)) {
+        // Абстрактный native-шаблон собственных методов не имеет (descriptor уже в обходе).
+        const auto* tmpl = m_store.getTypeDataAs<NativeTemplateTypeData>(canonical);
+        if (tmpl != nullptr && tmpl->templateOf != INVALID_TYPE_ID) {
+            appendAbstractBuiltin(tmpl->templateOf);
         }
     }
     return keys;

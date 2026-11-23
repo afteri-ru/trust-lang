@@ -1,0 +1,5 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `Function` — зарезервированное имя: пользовательский тип с этим именем отвергается.
+Function ::= :Int32;
+# CHECK: error: type name 'Function' is reserved for the builtin functional type constructor

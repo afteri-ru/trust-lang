@@ -23,7 +23,7 @@ class AnalysisState {
 
     /// Уникальный id синтезируемой временной scrutinee match (`_matchN`).
     int nextMatchTempId() noexcept { return ++m_match_temp_counter; }
-    /// Уникальный id синтезируемой временной hoist возврата (`__trust_res_N`).
+    /// Уникальный id синтезируемой временной hoist возврата (`trust_res_N`).
     int nextResultTempId() noexcept { return ++m_result_temp_counter; }
 
   private:

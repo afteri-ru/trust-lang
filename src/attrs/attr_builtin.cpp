@@ -20,16 +20,27 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     pool.registerBuiltinAttr(attr::ThreadSafe, {}, /*analyzer=*/true);
     pool.registerBuiltinAttr(attr::ReadOnly, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Optional, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::NoExcept, {}, /*codegen=*/true);
-    // Подсказки горячести (потребитель — стадия `Optimize`, cost-model специализации).
-    pool.registerBuiltinAttr(attr::Hot, {}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::Cold, {}, /*analyzer=*/true);
+    // @[inbounds] на индексном операторе: применимость проверяет анализатор, эмиссию (прямой `[]`
+    // вместо trust::seq_at) выполняет кодогенератор.
+    pool.registerBuiltinAttr(attr::Inbounds, {}, /*analyzer=*/true, /*codegen=*/true);
+    // noexcept: анализатор выводит/проверяет «тело не может бросить» (semantic/verify/function_attrs),
+    // кодоген эмитит квалификатор noexcept.
+    pool.registerBuiltinAttr(attr::NoExcept, {}, /*analyzer=*/true, /*codegen=*/true);
+    // Подсказки горячести: cost-model `Optimize` ПЛЮС C++-эмиссия [[gnu::hot]]/[[gnu::cold]].
+    pool.registerBuiltinAttr(attr::Hot, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Cold, {}, /*analyzer=*/true, /*codegen=*/true);
     // Пустой дефолт-параметр = wildcard (любое значение), см. Attr::matches_params.
     pool.registerBuiltinAttr(attr::StackCheck, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::FuncConst, {}, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::FuncPure, {}, /*codegen=*/true);
+    // func_const/func_pure — эффекты тела: анализатор выводит/проверяет их (semantic/verify/function_attrs),
+    // кодоген эмитит C++-квалификаторы.
+    pool.registerBuiltinAttr(attr::FuncConst, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::FuncPure, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::FuncConstexpr, {}, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::ThreadLocal, {}, /*analyzer=*/true, /*codegen=*/true);
+    // noreturn: анализатор выводит/проверяет «тело не возвращает управление», кодоген эмитит [[noreturn]].
+    pool.registerBuiltinAttr(attr::NoReturn, {}, /*analyzer=*/true, /*codegen=*/true);
+    // willreturn — analysis-only (в C++ source-level аналога нет): контракт «все пути возвращают управление».
+    pool.registerBuiltinAttr(attr::WillReturn, {}, /*analyzer=*/true, /*codegen=*/false);
 
     pool.registerBuiltinAttr(attr::Coroutine, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Awaitable, {}, /*analyzer=*/true, /*codegen=*/false);
@@ -38,14 +49,33 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     pool.registerBuiltinAttr(attr::Export, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Matcher, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Reftype, {std::string_view{}, std::string_view{}, std::string_view{}},
-                               /*analyzer=*/true, /*codegen=*/true);
+                             /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Deleter, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Borrowed, {}, /*analyzer=*/true, /*codegen=*/false);
+    pool.registerBuiltinAttr(attr::Dependent, {}, /*analyzer=*/true, /*codegen=*/false);
     pool.registerBuiltinAttr(attr::Pin, {}, /*analyzer=*/true, /*codegen=*/false);
     pool.registerBuiltinAttr(attr::Lifetime, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/false);
     pool.registerBuiltinAttr(attr::Format, {attr::FormatPrintf, std::string_view{}, std::string_view{}}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::Virtual, {}, /*analyzer=*/true, /*codegen=*/false);
-    pool.registerBuiltinAttr(attr::Override, {}, /*analyzer=*/true, /*codegen=*/false);
+    pool.registerBuiltinAttr(attr::Virtual, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Override, {}, /*analyzer=*/true, /*codegen=*/true);
+
+    // ISO C++ standard attributes (empty wildcard default = optional reason string).
+    pool.registerBuiltinAttr(attr::NoDiscard, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Deprecated, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::MaybeUnused, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::NoUniqueAddress, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Likely, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Unlikely, {}, /*analyzer=*/true, /*codegen=*/true);
+
+    // GNU vendor attributes, emitted as [[gnu::...]].
+    pool.registerBuiltinAttr(attr::AlwaysInline, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::NoInline, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Flatten, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Used, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Unused, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Visibility, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Aligned, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Packed, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Section, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
 }
 
 } // namespace trust

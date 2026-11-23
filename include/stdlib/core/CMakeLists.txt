@@ -9,8 +9,8 @@ set(TRUST_STDLIB_PACKAGE_ARCHIVE "${CMAKE_BINARY_DIR}/share/trust/stdlib.trust")
 
 add_custom_target(trust_stdlib_package ALL
     COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/share/trust"
-    COMMAND $<TARGET_FILE:trust> --package "${TRUST_STDLIB_PACKAGE_DIR}" -o "${TRUST_STDLIB_PACKAGE_ARCHIVE}"
-    DEPENDS trust
+    COMMAND $<TARGET_FILE:trustc> --package "${TRUST_STDLIB_PACKAGE_DIR}" -o "${TRUST_STDLIB_PACKAGE_ARCHIVE}"
+    DEPENDS trustc
     COMMENT "Building standard library package -> ${TRUST_STDLIB_PACKAGE_ARCHIVE}"
     VERBATIM
 )

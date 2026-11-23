@@ -1,7 +1,7 @@
 #pragma once
 
 // Единый источник C++-представления ВИДА ССЫЛКИ (RefType) для кодогенерации.
-// Оба потребителя (CppTypeRenderer и TypeEmitter::wrapRefKind) обязаны
+// Оба потребителя (CppTypeRenderer и TypeNameResolver::wrapRefKind) обязаны
 // строить обёртку/суффикс только здесь, иначе при добавлении вида/backend'а они разойдутся.
 // Имена классов-обёрток берутся из X-macro refTypeCppTemplateName (types/typekind.hpp).
 
@@ -31,7 +31,8 @@ namespace trust {
 
 /// Отображаемое имя вида ссылки (мнемоника `refTypeName`) для диагностик/дампов:
 /// `shared<T>`, `unique<T, D>` и т.п. Парная к `refTypeCppName` (C++-представление).
-/// Для kValue/kMptr возвращает pointee без обёртки.
-[[nodiscard]] std::string refTypeDisplayName(RefType kind, std::string_view pointeeName, std::string_view deleterName = {});
+/// Для kValue возвращает pointee без обёртки. Для kMptr ОБЯЗАТЕЛЕН `classPart`
+/// (`Int32 Class::*`, как C++ `MemberType Class::*`); пустой класс - внутренняя ошибка (EXPECT).
+[[nodiscard]] std::string refTypeDisplayName(RefType kind, std::string_view pointeeName, std::string_view deleterName = {}, std::string_view classPart = {});
 
 } // namespace trust

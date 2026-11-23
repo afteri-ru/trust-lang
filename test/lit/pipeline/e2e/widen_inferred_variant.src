@@ -11,10 +11,10 @@
 # значение Int8 входит в числовую ветку double.
 \std();
 
-# GEN: std::variant<int8_t, trust::StrChar> x = int8_t(1);
+# GEN: std::variant<trust::StrChar, int8_t> x = int8_t(1);
 # GEN: x.emplace<int8_t>(2);
 # GEN: x.emplace<trust::StrChar>("s");
-# GEN: std::variant<double, trust::StrChar> y = double(1);
+# GEN: std::variant<trust::StrChar, double> y = double(1);
 # GEN: y.emplace<double>(2.5);
 # GEN: y.emplace<trust::StrChar>("s");
 # GEN: std::holds_alternative<trust::StrChar>(

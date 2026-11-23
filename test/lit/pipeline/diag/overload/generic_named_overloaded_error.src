@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Overloaded generic-функция: named/default binding не выбирает перегрузку — явная диагностика
+# вместо тихого выбора (для одной сигнатуры binding выполняется до унификации).
+<T> g(a:T):Int32 := { @return 1; };
+<T> g(a:T, b:Int32 = 2):Int32 := { @return 2; };
+@main() := {
+    @print("{}\n", g(.a=:Int32(1)));
+}
+
+# CHECK: named/default arguments are not supported for overloaded generic function 'g'

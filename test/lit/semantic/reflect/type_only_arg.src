@@ -8,4 +8,4 @@
   x:Int32 := _;
 };
 p:Point := _;
-bs := __bases__(p);
+bs := _bases_(p);

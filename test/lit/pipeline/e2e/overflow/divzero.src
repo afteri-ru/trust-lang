@@ -16,7 +16,7 @@ chk():Void := {
     -};
     print("divzero-caught");
 };
-{% int divzero__main__() {
+{% int divzero_main_() {
     chk();
     return 0;
 }

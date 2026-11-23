@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it reads a global variable" %t.out
+#
+# При обоих ручных атрибутах действует более сильный func_const: чтение глобальной переменной
+# противоречит именно ему.
+counter : Int32 := 0;
+
+@[func_const@]
+@[func_pure@]
+f(): Int32 := { @return counter; };
+
+@main():Int32 := { @return 0; };

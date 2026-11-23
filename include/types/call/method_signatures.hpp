@@ -21,13 +21,16 @@ namespace trust {
     const TypeId canonical = reg.read().store().desugaredTypeId(objectType);
     const bool rangeLike = reg.read().store().isRangeType(objectType) || canonical == reg.read().getType(type_category::Range);
     const bool arrayLike = reg.read().store().isArrayType(objectType) || canonical == reg.read().getType(type::Array);
-    const bool tensorLike =
-        reg.read().store().isTensorType(objectType) || canonical == reg.read().getType(type::Tensor) || canonical == reg.read().getType(type::SparseTensor);
+    const bool tensorLike = reg.read().store().isTensorLike(objectType);
+    const bool stringLike = reg.read().store().isStringType(objectType) || canonical == reg.read().getType(type::Str);
     const bool nativeTemplateLike = reg.read().store().isNativeTemplateType(objectType);
     std::vector<TypeId> out;
     out.reserve(signatures.size());
     for (const TypeId raw : signatures) {
         TypeId ft = raw;
+        if (stringLike) {
+            ft = reg.interner().instantiateStringMethod(objectType, ft);
+        }
         if (rangeLike) {
             ft = reg.interner().instantiateRangeMethod(objectType, ft);
         }

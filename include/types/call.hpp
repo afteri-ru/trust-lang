@@ -7,6 +7,7 @@
 
 #include "types/call/binders.hpp"
 #include "types/call/callable_info.hpp"
+#include "types/call/function_type_match.hpp"
 #include "types/call/int_literal.hpp"
 #include "types/call/method_signatures.hpp"
 #include "types/call/operator_registry.hpp"

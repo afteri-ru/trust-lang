@@ -17,7 +17,7 @@ chk():Void := {
     -};
     print("modzero-caught");
 };
-{% int modzero__main__() {
+{% int modzero_main_() {
     chk();
     return 0;
 }

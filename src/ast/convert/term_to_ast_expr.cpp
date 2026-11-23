@@ -170,10 +170,13 @@ AstNodePtr TermToAstConverter::visit_TENSOR(const trust::TermPtr& term, ConvertS
 }
 
 AstNodePtr TermToAstConverter::visit_OPERATOR_PTR(const trust::TermPtr& term, ConvertServices& ctx) {
-    // `&` в позиции типа: RefMakeExpr; вид smart-ссылки (`&&`/`&*`/`&?`) переносим в поле
-    // m_sigilKind. Для простого `&` - RefType::kValue.
+    // `&` в позиции типа: RefMakeExpr; вид smart-ссылки (`&!`/`&*`/`&?`/`&`) переносим в поле
+    // m_sigilKind (`&` -> kDependent). Необязательный `^` (`&!^`/`&*^`/`&?^`) = readonly
+    // (m_sigilReadonly; const применяет resolveRefAnnotation/applyRefAttrs).
     auto node = std::make_shared<RefMakeExpr>(ParserToken::Kind::RefMakeExpr, term, &ctx);
-    node->m_sigilKind = refTypeFromTypeSigil(term ? term->getText() : std::string_view{}).value_or(RefType::kValue);
+    const auto sig = refSigilOf(term ? std::string_view(term->getText()) : std::string_view{});
+    node->m_sigilKind = sig ? sig->kind : RefType::kValue;
+    node->m_sigilReadonly = sig.has_value() && sig->readonly;
     return node;
 }
 
@@ -250,6 +253,16 @@ AstNodePtr TermToAstConverter::visit_ARGUMENT(const trust::TermPtr& term, Conver
     // ЕДИНЫЙ узел аргумента (name в m_left, тип в m_type, значение в m_right) → ArgNode.
     // Раскладка слотов - в ArgNode-конструкторе (ast_base.cpp).
     return std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, term, &ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_CONTEXT_TYPE_VALUE(const trust::TermPtr& term, ConvertServices& ctx) {
+    // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`). Тот же класс хранения,
+    // что у ArgNode (лист без детей), но собственный Kind: семантика/кодоген различают его по kind,
+    // а не по тексту `$0` (`$0` без ведущего `:` — приёмник метода). Uniform-конструктор ArgNode
+    // всегда ставит Kind::ArgNode, поэтому Kind выставляется явно.
+    auto node = std::make_shared<ArgNode>(ParserToken::Kind::ContextTypeValue, term, &ctx);
+    node->setKind(ParserToken::Kind::ContextTypeValue);
+    return node;
 }
 
 AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertServices& ctx) {
@@ -386,11 +399,21 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
     return TermVisitorDefault::visit_TYPE(term, ctx);
 }
 
-AstNodePtr TermToAstConverter::visit_STRWIDE(const trust::TermPtr& term, ConvertServices& ctx) {
+AstNodePtr TermToAstConverter::visit_STRTCHAR(const trust::TermPtr& term, ConvertServices& ctx) {
     if (term->m_args) {
-        return buildStringFormatCall(ParserToken::Kind::StrWide, term, ctx);
+        // Формат-вызов на литерале выбираемого семейства: std::format принимает только char/wchar_t,
+        // а TChar в режимах u16/u32 несовместим — явная диагностика (без тихого выбора префикса).
+        ctx.diag().report(Severity::Error, term->m_mapperRange,
+                          "format call on a TChar string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
     }
-    return TermVisitorDefault::visit_STRWIDE(term, ctx);
+    return TermVisitorDefault::visit_STRTCHAR(term, ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_STRWCHAR(const trust::TermPtr& term, ConvertServices& ctx) {
+    if (term->m_args) {
+        return buildStringFormatCall(ParserToken::Kind::StrWChar, term, ctx);
+    }
+    return TermVisitorDefault::visit_STRWCHAR(term, ctx);
 }
 
 AstNodePtr TermToAstConverter::visit_STRCHAR(const trust::TermPtr& term, ConvertServices& ctx) {
@@ -398,6 +421,32 @@ AstNodePtr TermToAstConverter::visit_STRCHAR(const trust::TermPtr& term, Convert
         return buildStringFormatCall(ParserToken::Kind::StrChar, term, ctx);
     }
     return TermVisitorDefault::visit_STRCHAR(term, ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_STRCHAR8(const trust::TermPtr& term, ConvertServices& ctx) {
+    if (term->m_args) {
+        // std::format принимает только char/wchar_t форматные строки: формат-вызов на UTF-8
+        // литерале — явная диагностика (никакого тихого понижения до байтовой строки).
+        ctx.diag().report(Severity::Error, term->m_mapperRange,
+                          "format call on a UTF-8 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+    }
+    return TermVisitorDefault::visit_STRCHAR8(term, ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_STRCHAR16(const trust::TermPtr& term, ConvertServices& ctx) {
+    if (term->m_args) {
+        ctx.diag().report(Severity::Error, term->m_mapperRange,
+                          "format call on a UTF-16 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+    }
+    return TermVisitorDefault::visit_STRCHAR16(term, ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_STRCHAR32(const trust::TermPtr& term, ConvertServices& ctx) {
+    if (term->m_args) {
+        ctx.diag().report(Severity::Error, term->m_mapperRange,
+                          "format call on a UTF-32 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+    }
+    return TermVisitorDefault::visit_STRCHAR32(term, ctx);
 }
 
 } // namespace trust

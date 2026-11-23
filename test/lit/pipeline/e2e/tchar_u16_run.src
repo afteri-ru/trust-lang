@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# TChar-провайдер с проекцией char16_t: общая реализация Str<Elem> (string.src) + кодек
+# работают для выбираемого семейства (Family=6), а не только для wchar-проекции.
+\std();
+\\builtin\str_tchar_u16();
+
+@main(): Int32 := {
+    t: StrTChar := 'ёж 😀';
+    n := t.toNarrow();
+    u8s := t.toUtf8();
+    @print("{} {} {}\n", n, t.size(), u8s.toNarrow());
+    @return 0;
+};
+# чар16-единиц: ё, ж, пробел, 😀(суррогатная пара) = 5
+# CHECK: ёж 😀 5 ёж 😀

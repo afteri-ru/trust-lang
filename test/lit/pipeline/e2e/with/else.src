@@ -47,7 +47,7 @@ test_body_throw():Void := {
     print("body_throw=1");
 };
 
-{% int else__main__() {
+{% int else_main_() {
     test_success();
     test_capture_fail();
     test_body_throw();

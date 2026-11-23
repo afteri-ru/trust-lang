@@ -5,8 +5,8 @@
 
 @[export("ns::calc")@] calc(n:Int32):Int32 := { return n; };
 
-# CHECK: extern "C" int32_t fib(
+# CHECK: extern "C" __attribute__((const)) int32_t fib(
 # CHECK: namespace ns {
-# CHECK: int32_t calc(
+# CHECK: __attribute__((const)) int32_t calc(
 # CHECK-NOT: fib
 # CHECK-NOT: calc

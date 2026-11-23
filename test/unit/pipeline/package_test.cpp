@@ -971,7 +971,7 @@ TEST(PackageProvenance, ResourceArchiveProvenanceIsCheckedOnExtraction) {
     manifest.replace(pos, current_toolchain.size(), "toolchain = '0.0.1-old'");
     writeFile(work / "trust.toml", manifest);
 
-    const fs::path old_archive = resource_dir / "tensor.trust";
+    const fs::path old_archive = resource_dir / "res-old.trust";
     ASSERT_TRUE(createTarGz(work, old_archive, error)) << error;
     const fs::path invalid_dest = freshDir("pkg_prov_archive_bad");
     EXPECT_FALSE(extractAndVerifyPackage(old_archive, invalid_dest, error));

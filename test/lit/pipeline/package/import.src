@@ -17,7 +17,7 @@ name = 'mod_import_mod'
 x:Int32 := 42;
 //--- main.src
 \\\mod_import_mod\mod_import_mod(x);
-{% int main__main__() {
+{% int main_main_() {
     return @x == 42 ? 0 : 1;
 }
 %}

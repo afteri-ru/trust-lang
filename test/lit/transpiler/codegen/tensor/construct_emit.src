@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# `:Tensor(expr)`-конверсия: кодоген эмитит именованную фабрику провайдера
+# (fromString — коды символов, fromDict — структура словаря) либо reshape для источника-тензора.
+
+\std();
+
+t := :Tensor("AB");
+# CHECK: trust::Tensor<char> t = trust::Tensor<char>::fromString("AB");
+
+m := :Tensor[2,2]("abcd");
+# CHECK: trust::Tensor<char> m = trust::Tensor<char>::fromString("abcd").reshape(2, 2);
+
+d := :Tensor((1,2,3,));
+# CHECK: trust::Tensor<{{.*}}> d = trust::Tensor<{{.*}}>::fromDict(

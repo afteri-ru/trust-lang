@@ -17,6 +17,8 @@ pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
 pkg_check_modules(GMP REQUIRED gmp)
 
 find_package(nlohmann_json REQUIRED)
+# std::thread / pthread for the runtime executor engine (trust::ThreadPool on std::execution).
+find_package(Threads REQUIRED)
 
 # -- toml++ (TOML-парсер/сериализатор для метаинформации пакетов) --
 find_package(tomlplusplus REQUIRED)
@@ -55,6 +57,15 @@ find_package(LLVM REQUIRED CONFIG)
 add_library(gmp_interface INTERFACE)
 target_include_directories(gmp_interface SYSTEM INTERFACE ${GMP_INCLUDE_DIRS})
 target_link_libraries(gmp_interface INTERFACE ${GMP_LIBRARIES})
+
+# -- std::execution (P2300) reference implementation (NVIDIA/stdexec) --
+# The target C++ standard library does not provide `std::execution` yet, so the project depends on
+# the NVIDIA/stdexec reference implementation until it does. Header-only, vendored under contrib/
+# (fetched at CONFIGURE time by the CMake mechanism in cmake/vendor_deps.cmake, pinned v0.11.0).
+add_library(trust_stdexec INTERFACE)
+# Third-party headers: SYSTEM so -Werror/-Wold-style-cast do not fire on them (like toml++/msgpack).
+target_include_directories(trust_stdexec SYSTEM INTERFACE "${TRUST_STDEXEC_ROOT}/include")
+message(STATUS "stdexec:     ${TRUST_STDEXEC_ROOT}/include (std::execution reference implementation)")
 
 # -- Z3 (optional SMT solver for formal verification) --
 if(WITH_SOLVER)

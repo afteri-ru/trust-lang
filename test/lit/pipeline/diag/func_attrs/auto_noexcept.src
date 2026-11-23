@@ -1,0 +1,9 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Авто-вывод @[noexcept]: тело доказанно не бросает (нет бросающих операций/native-вызовов, нет
+# не-скалярных значений/копий) → C++-квалификатор noexcept эмитится автоматически.
+id(x: Int32): Int32 := { @return x; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: int32_t id(int32_t x) noexcept

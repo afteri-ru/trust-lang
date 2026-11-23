@@ -78,10 +78,10 @@ class Parser {
 
     virtual ~Parser() {}
 
-    /// Реестр предопределённых макросов (@__...__) и их раскрытие.
+    /// Реестр предопределённых макросов (@_..._) и их раскрытие.
     syntax::PredefMacroResolver& predef() { return m_predef; }
     const syntax::PredefMacroResolver& predef() const { return m_predef; }
-    /// Обработчик прагм (@__PRAGMA_*, @__OPTION_*, @__HYGIENIC__).
+    /// Обработчик прагм (@_PRAGMA_*, @_OPTION_*, @_HYGIENIC_).
     syntax::PragmaEvaluator& pragma() { return m_pragma; }
     const syntax::PragmaEvaluator& pragma() const { return m_pragma; }
 
@@ -173,10 +173,10 @@ class Parser {
     /// `optional` на терме объявления. Диапазон атрибута — диапазон `?` (диагностика/фикс-ит).
     void appendOptionalMarker(TermPtr term, const TermPtr& marker);
 
-    /// Dot-сигил `.name` (TermID::DOTNAME) → обычное имя: текст БЕЗ ведущей точки, диапазон без
-    /// точки (диагностики по имени указывают на имя, а не на сигил). ЕДИНСТВЕННАЯ точка снятия
-    /// сигила при построении метки/поля; для объявления члена класса сигил СОХРАНЯЕТСЯ (он — маркер
-    /// экземплярного члена), поэтому там терм не нормализуется.
+    /// Dot-сигил `.name` (TermID::DOTNAME) или safe-dot `?.name` (TermID::SAFE_DOTNAME) → обычное имя:
+    /// текст БЕЗ ведущего сигила, диапазон без сигила (диагностики по имени указывают на имя, а не на
+    /// сигил). ЕДИНСТВЕННАЯ точка снятия сигила при построении метки/поля; для объявления члена класса
+    /// сигил СОХРАНЯЕТСЯ (он — маркер экземплярного члена), поэтому там терм не нормализуется.
     TermPtr dotNameAsName(const TermPtr& dotName);
 
     /// Перенести атрибуты `src` в начало списка атрибутов `dst` (единая точка prefix-merge).
@@ -273,7 +273,7 @@ class Parser {
     parser::token_type GetNextToken(TermPtr* yylval);
     //        TermPtr MacroEval(const TermPtr &term);
 
-    /// Кадр ожидаемого закрывающего try-блока (из @__PRAGMA_TRY_CLOSE__): endToken - в какой
+    /// Кадр ожидаемого закрывающего try-блока (из @_PRAGMA_TRY_CLOSE_): endToken - в какой
     /// токен превращается финальная '}' (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END), depth - сколько
     /// вложенных '{'/'{+'/'{*'/'{-' открыто внутри тела (не считая сам try-begin этого кадра).
     struct PendingTryClose {

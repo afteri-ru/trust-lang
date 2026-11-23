@@ -4,7 +4,7 @@
 # без проверки нет).
 @include("string")
 MyStr ::= %std::string {
-    __getitem__(i:Int32):Int32 := ...;
+    _getitem_(i:Int32):Int32 := ...;
 };
 @main() := {
     s : MyStr := MyStr();

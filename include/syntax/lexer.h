@@ -5,7 +5,9 @@
 
 #include "syntax/parser_services.hpp"
 
+#include <string>
 #include <type_traits>
+#include <unordered_set>
 
 // #define YY_FATAL_ERROR(msg) trust::Scanner::FatalError(msg, lineno(), yyleng, *source_string)
 //  Flex expects the signature of yylex to be defined in the macro YY_DECL, and
@@ -79,8 +81,8 @@ class Scanner : public TrustFlexLexer {
      *  false — исключает его (строки, {% %}, `символ`, текст макроса). */
     int contentLength(bool includeClose) const { return m_current_pos - m_content_begin - (includeClose ? 0 : yyleng); }
 
-    /** Открывающая кавычка текущего строкового литерала (`\"` — STRCHAR, `'` — STRWIDE).
-     *  Одно состояние state_STRING обслуживает оба вида; вид терма/токена — в m_string_term/m_string_token. */
+    /** Открывающая кавычка текущего строкового литерала (`"` — STRCHAR, `'` — STRTCHAR).
+     *  Одно состояние state_STRING обслуживает все виды; вид терма/токена — в m_string_term/m_string_token. */
     char m_string_quote{'"'};
     TermID m_string_term{TermID::STRCHAR};
     parser::token_type m_string_token{parser::token_type::STRCHAR};
@@ -88,6 +90,11 @@ class Scanner : public TrustFlexLexer {
     /** Закрывающий разделитель raw string в формате ')' + разделитель + кавычка.
      *  Для R"foo(...)foo" хранит ")foo\"" (3 символа). */
     std::string m_raw_closing;
+
+    /** Вид терма/токена текущего raw-литерала: семейство задаёт префикс (u8/u/U/L), для
+     *  неперефиксного R"…" — StrChar, R'…' — StrWChar. */
+    TermID m_raw_term{TermID::STRCHAR};
+    parser::token_type m_raw_token{parser::token_type::STRCHAR};
 
     size_t m_macro_count;
     size_t m_macro_del;
@@ -109,6 +116,13 @@ class Scanner : public TrustFlexLexer {
     /// Диагностика неканонического закрытия атрибута `]` (без '@'): severity -Wsigil,
     /// fixit заменяет `]` на `@]`. Каноническое `@]` не диагностируется.
     void reportAttrClosingSigil();
+
+    /// Диагностика `-Wmixed-encoding`: identifier-токен содержит и ASCII-букву, и не-ASCII (UTF-8)
+    /// символ (в одном имени смешаны разные кодировки). Дедуп — по имени в пределах файла.
+    void checkMixedEncodingIdentifier();
+
+    /// Уже выданные `-Wmixed-encoding` имена (дедуп в пределах файла).
+    std::unordered_set<std::string> m_mixedReported;
 
     static SequenceType ParseLexem(trust::ParserServices ctx, const std::string str);
 
@@ -171,8 +185,10 @@ class Scanner : public TrustFlexLexer {
     //    buildNumberTerm дополнительно выдаёт Warning при переносе литерала с числом
     //    цифр меньше kMinContinuedDigits.
     TermPtr buildStringLiteralTerm(TermID id, parser::token_type tok, const char* text, int len);
+    /// Raw-литерал: тело нормализуется в escaped-spelling (как обычные строки), чтобы кодоген имел
+    /// единый путь эмиссии C++-литерала и raw-семантика (backslash — литеральный символ) сохранялась.
+    TermPtr buildRawStringLiteralTerm(TermID id, parser::token_type tok, const char* text, int len);
     TermPtr buildNumberTerm(TermID id, parser::token_type tok, const char* text, int len);
 };
 
 } // namespace trust
-

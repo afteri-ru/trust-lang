@@ -15,7 +15,7 @@ chk():Void := {
     -};
     print("caught=1");
 };
-{% int nested__main__() {
+{% int nested_main_() {
     chk();
     return 0;
 }

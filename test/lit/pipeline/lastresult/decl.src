@@ -7,7 +7,7 @@ f():Int32 := {
     r := $^;
     return r;
 };
-# CHECK: int32_t f() {
+# CHECK: int32_t f(){{( noexcept)?}} {
 # CHECK-NEXT:     int8_t x = 1;
 # CHECK-NEXT:     int8_t r = x;
 # CHECK-NEXT:     return r;

@@ -72,7 +72,16 @@ class MethodTable {
     /// Источник требований СТРУКТУРНОЙ границы (`~~V`): «какие члены обязана иметь запись».
     [[nodiscard]] std::vector<MethodKey> methodKeysOf(TypeId type) const;
 
+    /// ЕДИНЫЙ путь перечисления членов с именами алиасов: ровно то, что реально находит
+    /// `findMethodInfo` — собственный дескриптор + базы + per-instance overlay встроенных +
+    /// fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template).
+    /// Второго обхода членов нет (R2).
+    [[nodiscard]] std::vector<MethodKey> memberKeysOf(TypeId type) const;
+
   private:
+    /// Общий обход членов для `methodKeysOf`/`memberKeysOf` (алиасы — только по запросу).
+    [[nodiscard]] std::vector<MethodKey> collectMemberKeys(TypeId type, bool includeAliases) const;
+
     /// Единая реализация: key уже без '%', isNative — ВЫЧИСЛЕННЫЙ вызывающим признак записи.
     void addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
                        TemplateBinders binders, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);

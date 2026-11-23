@@ -4,7 +4,6 @@
 // «std::any / enum / variant / многомерный массив» для семантики и кодогенерации.
 
 #include "types/type_read.hpp"
-#include "types/type_system.hpp"
 #include "types/type_subtype.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/type/data_kind.hpp"
@@ -42,6 +41,12 @@ inline bool isVariantType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kVariants;
 }
 
+// Истина, если TypeId после канонизации — СТРУКТУРНЫЙ кортеж (`TupleTypeData`). Единый источник
+// проверки «это кортеж?» рядом с isEnumType/isVariantType (второго написания в потребителях нет). INVALID → false.
+inline bool isTupleType(TypeId id, const TypeReadModel& reg) noexcept {
+    return id != INVALID_TYPE_ID && reg.store().isTypeDataKind(reg.store().desugaredTypeId(id), TypeDataKind::kTuple);
+}
+
 // Истина, если TypeId - структурный Array-тип с НЕСКОЛЬКИМИ размерностями (`:Bool[3,4]`) ИЛИ
 // элементный тип сам является массивом (вложенный `[[1,2],[3,4]]`). Многомерные массивы
 // регистрируются в реестре, но генерация C++ (тензоры LibTorch) не реализована → диагностика.
@@ -58,6 +63,14 @@ inline bool isMultiDimArray(TypeId id, const TypeReadModel& reg) noexcept {
 // «набор-значение/граница» для семантики и кодогенерации. INVALID → false.
 inline bool isTypeSetType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kTypeSets;
+}
+
+// Истина, если тип не даёт by-value представления (открытый член набора представления):
+// INVALID (нет наблюдения), `Any` (стертый) и `Auto` (не тип). ЕДИНЫЙ предикат правила «открытости»
+// для канонизатора набора (`closedUnionOf`) и классификатора уровня (`optimize`); второе
+// определение этого правила запрещено (R1/R2).
+inline bool isOpenRepresentationMember(TypeId id, const TypeReadModel& reg) noexcept {
+    return id == INVALID_TYPE_ID || isAnyType(id, reg) || isAutoType(id, reg);
 }
 
 } // namespace trust

@@ -1,0 +1,32 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Новые строковые семейства: C++-классы генерируются из stdlib/builtin/string.src как базисы
+# std::u8string/u16string/u32string; элемент — Char8/Char16/Char32; c_str/data — view на элемент.
+# Литералы префиксов u8/u/U/L — отдельный этап; здесь типы и методы.
+\std();
+mk8(): StrChar8 := { {% return trust::StrChar8(); %} };
+mk16(): StrChar16 := { {% return trust::StrChar16(); %} };
+mk32(): StrChar32 := { {% return trust::StrChar32(); %} };
+mkw(): StrWChar := { {% return trust::StrWChar(); %} };
+@main() := {
+    a: StrChar8 := mk8();
+    b: StrChar16 := mk16();
+    c: StrChar32 := mk32();
+    w: StrWChar := mkw();
+    n := a.size();
+    e := b.empty();
+    pa := a.c_str();
+    q := w.data();
+    ca := a.at(0);
+}
+# CHECK: trust::StrChar8 mk8()
+# CHECK: trust::StrChar16 mk16()
+# CHECK: trust::StrChar32 mk32()
+# CHECK: trust::StrWChar mkw()
+# CHECK: trust::StrChar8 a = mk8();
+# CHECK: trust::StrChar16 b = mk16();
+# CHECK: trust::StrChar32 c = mk32();
+# CHECK: trust::StrWChar w = mkw();
+# CHECK: uint64_t n = (a).size();
+# CHECK: bool e = (b).empty();
+# CHECK: char8_t ca = (a).at(static_cast<uint64_t>(0));

@@ -44,4 +44,4 @@ IR-семейство производных представлений + дви
 ## Relations
 
 - `ast` (узлы/clone/lowering), `session`, `diag` (ICE), `attrs` (`buildCfg` классифицирует readonly-цели),
-  `semantic` (DA/borrow по MIR), `solver` (CFG/места), `transpiler` (HIR), `pipeline` (владелец фаз).
+  `semantic` (DA/dependent по MIR), `solver` (CFG/места), `transpiler` (HIR), `pipeline` (владелец фаз).

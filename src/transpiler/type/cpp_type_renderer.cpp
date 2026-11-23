@@ -1,11 +1,13 @@
 // C++-рендеринг имени типа (перенесён из types/registry, R37). См. заголовок.
 #include "transpiler/type/cpp_type_renderer.hpp"
+#include "transpiler/type/string_cpp_name.hpp"
 
 #include "types/names.hpp"
 #include "types/types.hpp"
 #include "utils/strings.hpp"
 
 #include <format>
+#include <cstdint>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -128,10 +130,17 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             }
             params += *p;
         }
-        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kRref) {
+        if (ft->variadicType != INVALID_TYPE_ID) {
+            // C++-форма вариативной сигнатуры: `...` (тип довода C++ не выражает).
+            if (!params.empty()) {
+                params += ", ";
+            }
+            params.append("...");
+        }
+        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kRref || rt == RefType::kDependent) {
             // Указатель/ссылка на функцию: `Ret(*)(Args...)` / `Ret(&)(Args...)` / `Ret(&&)(Args...)`.
             // Квалификатор `const` к функции неприменим — не переносим.
-            const std::string_view ptrOp = rt == RefType::kPtr ? "*" : (rt == RefType::kRef ? "&" : "&&");
+            const std::string_view ptrOp = rt == RefType::kPtr ? "*" : (rt == RefType::kRref ? "&&" : "&");
             return ret + "(" + std::string(ptrOp) + ")(" + params + ")";
         }
         std::string name = "std::function<" + ret + "(" + params + ")>";
@@ -141,9 +150,39 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         return name;
     }
 
+    // Указатель на член (`T C::*`): данные несёт MemberPointerTypeData (НЕ RefTypeData), поэтому
+    // обрабатывается ДО общего вычисления базового C++-имени (иначе — «type has no C++ name»).
+    if (rt == RefType::kMptr) {
+        const auto* mp = types.store().getTypeDataAs<MemberPointerTypeData>(id);
+        if (mp == nullptr) {
+            return std::unexpected(std::format("printType: mptr requires MemberPointerTypeData, type '{}'", cppTypeLabel(types, id)));
+        }
+        auto cls = printCppName(types, facts, mp->classType, false);
+        if (!cls) {
+            return cls;
+        }
+        auto mem = printCppName(types, facts, mp->memberType, false);
+        if (!mem) {
+            return mem;
+        }
+        return *mem + " " + *cls + "::*";
+    }
+
     // Базовое C++-имя pointee/значения.
     std::string base;
-    if (const auto* data = types.store().getTypeDataAs<RefTypeData>(id)) {
+    if (types.store().isStringType(id)) {
+        const TypeId elem = types.store().stringElementType(id);
+        auto elemCpp = elem != INVALID_TYPE_ID ? printCppName(types, facts, elem, false) : std::expected<std::string, std::string>{std::unexpect, "string element type is unresolved"};
+        if (!elemCpp) {
+            return elemCpp;
+        }
+        const std::string_view tpl = facts.templateCppNameOf(id);
+        if (tpl.empty()) {
+            return std::unexpected(std::format("printType: builtin string template 'Str' has no C++ template name for '{}'", cppTypeLabel(types, id)));
+        }
+        const std::uint8_t family = types.store().stringFamilyOf(id);
+        base = transpiler::stringFamilyCppName(tpl, *elemCpp, family);
+    } else if (const auto* data = types.store().getTypeDataAs<RefTypeData>(id)) {
         auto inner = printCppName(types, facts, data->pointeeType, false);
         if (!inner) {
             return std::unexpected(std::move(inner.error()));
@@ -196,25 +235,12 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         }
     }
 
-    if (isConst) {
+    // Низкоуровневый const pointee (bit 26 TypeKind) — тоже лидирующий `const ` к базе pointee
+    // (`const int32_t*`, `Shared<const int32_t>`). Часть identity, а не qualifier-байт.
+    if (isConst || hasPointeeConstFlag(getTypeKind(id))) {
         base = "const " + base;
     }
 
-    if (rt == RefType::kMptr) {
-        const auto* mp = types.store().getTypeDataAs<MemberPointerTypeData>(id);
-        if (!mp) {
-            return std::unexpected(std::format("printType: mptr requires MemberPointerTypeData, type '{}'", cppTypeLabel(types, id)));
-        }
-        auto cls = printCppName(types, facts, mp->classType, false);
-        if (!cls) {
-            return cls;
-        }
-        auto mem = printCppName(types, facts, mp->memberType, false);
-        if (!mem) {
-            return mem;
-        }
-        return *mem + " " + *cls + "::*";
-    }
     return printCppRefWrapper(types, facts, id, std::move(base));
 }
 

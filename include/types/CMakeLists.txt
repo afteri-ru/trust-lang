@@ -5,7 +5,7 @@ trust_component(types
     INTERNAL_DIRS call func names reflect registry subst type
     PUBLIC_HEADERS group.hpp intrinsics.hpp type_system.hpp type_data.hpp type_id.hpp
                    typekind.hpp types.hpp call.hpp names.hpp type_read.hpp inheritance.hpp visibility.hpp
-                   access_policy.hpp reflect.hpp type_subtype.hpp union_closure.hpp
+                   access_policy.hpp reflect.hpp type_subtype.hpp union_closure.hpp tensor_source.hpp tensor_broadcast.hpp
     SOURCES
         type/access_policy.cpp
         reflect/reflect_builtin.cpp

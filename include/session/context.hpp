@@ -16,6 +16,7 @@
 #include "diag/diag.hpp"
 #include "diag/report.hpp"
 #include "diag/source_text_provider.hpp"
+#include "location/decl_node_index.hpp"
 #include "location/location.hpp"
 #include "sourcemap/mapper.hpp"
 #include "module_api/module_resolver.hpp"
@@ -101,6 +102,11 @@ class Context : public SourceTextProvider {
     [[nodiscard]] DeclCppFacts& declCppFacts();
     [[nodiscard]] const DeclCppFacts& declCppFacts() const;
 
+    /// Производный индекс `DeclId → узел` текущего прогона (заполняется `assignDeclarationIds`;
+    /// R1: выражения остаются у узла-объявления). Живёт ровно один прогон Context.
+    [[nodiscard]] DeclNodeIndex& declNodes() noexcept { return m_declNodes; }
+    [[nodiscard]] const DeclNodeIndex& declNodes() const noexcept { return m_declNodes; }
+
     const DiagnosticEngine& diag() const;
     const Options& opts() const;
     const AttrPool& attrs() const;
@@ -126,7 +132,7 @@ class Context : public SourceTextProvider {
     /// Все зарегистрированные макроопределения (не теряются после PopScope модуля).
     const std::vector<MacroDef>& macroDefs() const noexcept { return m_macroDefs; }
 
-    /// Переопределяет док УЖЕ СУЩЕСТВУЮЩЕГО макроса (прагма `@__PRAGMA_DOC__`).
+    /// Переопределяет док УЖЕ СУЩЕСТВУЮЩЕГО макроса (прагма `@_PRAGMA_DOC_`).
     /// Ключ нормализуется (ведущий '@' срезается - ключ группы = первый терм).
     /// Возвращает false, если такого макроса (ключа) в хранилище нет - ничего не пишет
     /// (прагма выдаёт error). Ограничение: один док на макрос; для группы с разными
@@ -163,6 +169,7 @@ class Context : public SourceTextProvider {
     TypeSystem* m_type_registry = nullptr;      ///< Невладеющий: внедряется через setTypes()
     TargetContract* m_target = nullptr;         ///< Невладеющий: внедряется через setTarget()
     ModuleResolver* m_moduleResolver = nullptr; ///< Невладеющий: внедряется через setModuleResolver()
+    DeclNodeIndex m_declNodes;                  ///< Производный индекс `DeclId → узел` прогона (один прогон).
     std::shared_ptr<Macro> m_macro;
     std::vector<MacroDef> m_macroDefs;               ///< Реестр макроопределений для LSP
     std::optional<ModuleIndex> m_currentParseModule; ///< модуль текущего разбора (см. setCurrentParseModule)

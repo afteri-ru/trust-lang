@@ -2,6 +2,7 @@
 #include "ast/ast_nodes.hpp"
 #include "ast/nodes/ast_helpers.hpp"
 #include "ast/term_to_ast.hpp"
+#include "ast/convert/term_to_ast_internal.hpp"
 #include "ast/token_type.hpp"
 #include "ast/convert_services.hpp"
 #include "syntax/term/term.h"
@@ -130,6 +131,9 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
                 }
             }
             auto target = std::make_shared<IdentName>(std::string((*t)->getText()), &ctx->attrs());
+            // Атрибуты цели (`@[maybe_unused] a, b := ...`) переносятся на узел-имя.
+            AstNodePtr targetNode = target;
+            detail::convertAttrsToNode(*t, targetNode, *ctx);
             if (!target->text().empty() && target->text().front() == '%') {
                 ctx->diag().report(Severity::Error, target->range(),
                                    "native name '{}' cannot be declared: a destructuring declaration creates trust identifiers only", target->text());
@@ -187,7 +191,7 @@ FuncDecl::FuncDecl(TermPtr term, AttrPool* pool)
         term->m_left->m_mapperRange.begin.offset() <= term->m_mapperRange.end.offset()) {
         setRange(MapperRange{term->m_left->m_mapperRange.begin, term->m_mapperRange.end});
     }
-    // Оператор-объявление — обычная функция с СИСТЕМНЫМ именем (`__eq__`, `__getitem__`, ...).
+    // Оператор-объявление — обычная функция с СИСТЕМНЫМ именем (`_eq_`, `_getitem_`, ...).
     // Признак производный от имени (единый реестр types/operator_registry.hpp).
     m_isOperator = op::isOperatorFunctionName(text());
     // Деструктор `~Name()`: `~` лежит в m_left имени-терма (`declNameFromTerm` возвращает только
@@ -206,14 +210,19 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
     // m_args - параметры, m_right - тело, m_type - тип возврата. Имя не регистрируется (семантика).
     if (term->getTermID() == trust::TermID::LAMBDA) {
         // Внутренняя синтетическая метка-имя лямбды: именованный возврат
-        // (`@return v;` → `@__FUNCTION__ ++ v ++`) и валидация метки работают КАК У ОБЫЧНОЙ
+        // (`@return v;` → `@_FUNCTION_ ++ v ++`) и валидация метки работают КАК У ОБЫЧНОЙ
         // ФУНКЦИИ (имя = метка возврата). Имя НЕ регистрируется в скоупе и НЕ эмитится как
         // C++-функция (кодоген идёт через emitLambdaExpr). Детерминировано по позиции исходника.
         if (!term->m_mapperRange.isInvalid()) {
             const auto& b = term->m_mapperRange.begin;
-            setTextInterned("__lambda__" + std::to_string(b.fileIdx().as_index()) + "_" + std::to_string(b.offset()));
+            setTextInterned("_lambda_" + std::to_string(b.fileIdx().as_index()) + "_" + std::to_string(b.offset()));
         } else {
-            setTextInterned("__lambda__");
+            setTextInterned("_lambda_");
+        }
+        // Generic-лямбда `<T> [](x:T):T {...}`: типовые параметры объявления — общий разбор
+        // (терм лямбды несёт m_template из продукции `template_param_list lambda_op ...`).
+        if (term->m_template.has_value()) {
+            m_templateParams = detail::convertTemplateBinders(term, *ctx);
         }
         m_params = std::vector<AstNodePtr>{};
         // Параметры: как у функции - m_args (ARGUMENT / типизированное имя `x:Type`).
@@ -227,7 +236,8 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 attachTermAttrs(*ctx, argTerm, m_params->back());
             }
         }
-        // Захваты: ТОЛЬКО имена, ТОЛЬКО по значению (копия). Иные формы - явная диагностика.
+        // Захваты: имена; по значению (копия) или по ссылке (`[&name]`; умные handle/unique — ошибка).
+        // Иные формы (тип/значение/marker без имени) - явная диагностика.
         m_captures = std::vector<AstNodePtr>{};
         for (const auto& cterm : term->m_sequence) {
             if (!cterm) {
@@ -238,16 +248,58 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::OPERATOR_PTR) {
-                ctx->diag().report(Severity::Error, cterm->m_mapperRange, "reference capture is not supported; only capture-by-value '[name]' is allowed");
+                // `[&name]` — ссылочный захват-алиас. Умные handle (`[&*name]`/`[&?name]`) и
+                // unique (`[&!name]`) по ссылке не поддерживаются: владелец захватывается по
+                // значению `[name]` (unique — move-only, захват по значению запрещён).
+                if (cterm->getText() != "&") {
+                    ctx->diag().report(Severity::Error, cterm->m_mapperRange,
+                                       "reference capture marker '{}' is not supported; smart handles are captured by value '[name]'", cterm->getText());
+                    continue;
+                }
+                const TermPtr target = cterm->m_right;
+                if (!target || target->getTermID() != trust::TermID::NAME || target->m_type || target->m_right || target->m_args) {
+                    ctx->diag().report(Severity::Error, cterm->m_mapperRange, "reference capture requires a plain variable name: write '[&name]'");
+                    continue;
+                }
+                AstNodePtr capture = std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, target, ctx);
+                capture->as<ArgNode>()->m_refCapture = true;
+                // Атрибут ref-формы лежит на имени-цели (`cterm->m_right`), а не на `&`-терме.
+                // Без второго переноса атрибут молча терялся и матрица `LambdaCapture` его не видела.
+                attachTermAttrs(*ctx, cterm, capture);
+                attachTermAttrs(*ctx, target, capture);
+                m_captures->push_back(std::move(capture));
                 continue;
             }
-            if (cterm->getTermID() == trust::TermID::NAME && !cterm->m_type && !cterm->m_right && !cterm->m_args) {
+            const std::string_view captureText = cterm->getText();
+            if (captureText == "$0") {
+                ctx->diag().report(Severity::Error, cterm->m_mapperRange, "capturing the receiver ('$0') in a lambda is not supported");
+                continue;
+            }
+            if (!captureText.empty() && captureText.front() == '$') {
+                ctx->diag().report(Severity::Error, cterm->m_mapperRange, "lambda capture '{}' uses a local-reference sigil; write the plain variable name",
+                                   captureText);
+                continue;
+            }
+            if (cterm->getTermID() == trust::TermID::NAME && !cterm->m_type && !cterm->m_right && (!cterm->m_args || cterm->m_args->empty())) {
                 // ArgNode с термом - сохраняет диапазон исходника (позиция в диагностике).
                 m_captures->push_back(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, cterm, ctx));
+                // Атрибуты захвата переносятся в AST: иначе они молча теряются, а семантика не
+                // может отвергнуть их матрицей применимости (LambdaCapture).
+                attachTermAttrs(*ctx, cterm, m_captures->back());
+                continue;
+            }
+            if (cterm->getTermID() == trust::TermID::NAME && cterm->m_type) {
+                ctx->diag().report(Severity::Error, cterm->m_mapperRange,
+                                   "typed lambda capture '[name:Type]' is not supported; capture a declared variable by value '[name]'");
+                continue;
+            }
+            if (cterm->getTermID() == trust::TermID::ARGUMENT && cterm->m_right && !cterm->m_type) {
+                ctx->diag().report(Severity::Error, cterm->m_mapperRange,
+                                   "init-capture '[name = expr]' is not supported; declare the variable first and capture it by value '[name]'");
                 continue;
             }
             ctx->diag().report(Severity::Error, cterm->m_mapperRange,
-                               "unsupported lambda capture; only a plain variable name '[name]' (capture-by-value) is allowed");
+                               "unsupported lambda capture; only a plain variable name '[name]' or a reference capture '[&name]' is allowed");
         }
         // Тип возврата (опционально).
         if (term->m_type) {
@@ -586,7 +638,21 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
             }
             const std::string_view baseText = baseTerm->getText();
             if (!baseText.empty() && baseText.front() == '%') {
-                m_nativeBaseCppNames.push_back(NativeBase{std::string(baseText.substr(1)), baseAccess});
+                std::string cppBase(baseText.substr(1));
+                if (baseTerm->m_template.has_value() && !baseTerm->m_template->empty()) {
+                    cppBase += "<";
+                    bool firstArg = true;
+                    for (const auto& [argName, argTerm] : *baseTerm->m_template) {
+                        (void)argName;
+                        if (!firstArg) {
+                            cppBase += ",";
+                        }
+                        firstArg = false;
+                        cppBase += argTerm ? std::string(argTerm->getText()) : std::string();
+                    }
+                    cppBase += ">";
+                }
+                m_nativeBaseCppNames.push_back(NativeBase{std::move(cppBase), baseAccess});
                 continue;
             }
             auto baseNode = std::make_shared<IdentType>(baseTerm, std::nullopt, std::nullopt, ctx ? &ctx->attrs() : nullptr);

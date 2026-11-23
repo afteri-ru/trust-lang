@@ -1,20 +1,20 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Раскрытие контекст-макросов в анализаторе:
-#   @::/@__NAMESPACE__ при стрингификации  → строка полной области имён "::ns::"
-#   @__FUNCTION__                          → краткое имя функции
-#   @__FUNCSIG__                           → сигнатура (сразу строковый литерал)
-#   @__FUNCDNAME__                         → C++-имя по единой проекции (qualifiedCppName/operator)
-#   @__FUNCTION__ как метка |+|/|-|      → имя функции (break → return)
+#   @::/@_NAMESPACE_ при стрингификации  → строка полной области имён "::ns::"
+#   @_FUNCTION_                          → краткое имя функции
+#   @_FUNCSIG_                           → сигнатура (сразу строковый литерал)
+#   @_FUNCDNAME_                         → C++-имя по единой проекции (qualifiedCppName/operator)
+#   @_FUNCTION_ как метка |+|/|-|      → имя функции (break → return)
 #   @:: foo (квалификатор)                 → полное имя следующего идентификатора
 \std();
 ns:: {
     foo():Void := {
         x := @# @::;
-        fn := @# @__FUNCTION__;
-        sig := @__FUNCSIG__;
-        d := @# @__FUNCDNAME__;
-        @__FUNCTION__ :: |+|;
+        fn := @# @_FUNCTION_;
+        sig := @_FUNCSIG_;
+        d := @# @_FUNCDNAME_;
+        @_FUNCTION_ :: |+|;
     };
     @:: st := 1;
     ref := @:: st;

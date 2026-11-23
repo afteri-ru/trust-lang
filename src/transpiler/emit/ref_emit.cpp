@@ -45,13 +45,19 @@ void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
         m_ectx.append(m_ectx.cppName(entity, CppEntityKind::kFunction));
         return;
     }
+    // dependent borrow (`T&`): ссылка привязывается прямо к объекту-операнду, без обёртки.
+    // Форму РЕШИЛ анализатор (m_resultType = dependent над pointee/значением).
+    if (resultType != INVALID_TYPE_ID && typeRefOf(resultType) == RefType::kDependent) {
+        m_driver.emitExpr(operand);
+        return;
+    }
     // shared -> weak: `trust::Weak<...>(c_x)` (тип результата вычислен семантикой в m_resultType).
-    m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+    m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
     std::string cpp;
-    if (auto nm = m_driver.m_type.emitTypeName(n.m_resultType.getTypeId())) {
+    if (auto nm = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId())) {
         cpp = *nm;
     } else {
-        cpp = m_driver.m_type.anyTypeName();
+        cpp = m_driver.m_names.anyTypeName();
     }
     m_ectx.append(cpp + "(");
     m_driver.emitExpr(operand);
@@ -73,7 +79,7 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     switch (n.m_lowering) {
     case TL::StaticUnique:
         // trust::StaticUnique (inline-значение): `*u` -> `(u.get())`.
-        m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("(");
         m_driver.emitExpr(n.m_body[0].get());
         m_ectx.append(".get())");
@@ -81,62 +87,50 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     case TL::UniqueDirect:
         // trust::Unique с deleter'ом: `trust::checked_deref(u.get())` (проверка nullptr).
         EXPECT(check == RuntimeCheckKind::kDerefNull && "take lowering must require a nullptr check");
-        m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("trust::checked_deref(");
         m_driver.emitExpr(n.m_body[0].get());
         m_ectx.append(".get())");
         return;
+    case TL::ReferenceDirect:
+        // dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а.
+        m_driver.emitExpr(n.m_body[0].get());
+        return;
     case TL::Direct:
-        // ptr: `trust::checked_deref(p)`.
+        // ptr: `trust::checked_deref(p)`; ptrptr (`T**`): та же форма — перегрузка `checked_deref(T**)`
+        // снимает один уровень и возвращает `T*`.
         EXPECT(check == RuntimeCheckKind::kDerefNull && "take lowering must require a nullptr check");
-        m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("trust::checked_deref(");
         m_driver.emitExpr(n.m_body[0].get());
         m_ectx.append(")");
         return;
     case TL::UserOperator: {
-        // Пользовательский operator*: member/перегруженный — explicit вызов с приведением;
-        // СВОБОДНЫЙ оператор модуля — квалифицированный вызов в trust-namespace
-        // (`<ns>::operator*`), иначе краткий `(*operand)`.
-        if (n.resolvedOperatorIsMember) {
-            EXPECT(n.resolvedOperatorSignature != INVALID_TYPE_ID && "member operator '*' dispatch requires a resolved signature");
-            m_ectx.append("((");
-            m_driver.emitExpr(n.m_body[0].get());
-            m_ectx.append(").operator*()");
+        // Пользовательский operator*: форма выбрана СЕМАНТИКОЙ (`resolvedOperator`), кодоген эмитит
+        // explicit вызов единой функцией `emitUserOperatorCall`; приведение операнда — из
+        // материализованных `argCasts` (R1/R2, как у бинарных/`[]`/`()` форм).
+        EXPECT(n.resolvedOperator.form != OperatorForm::None && "user operator '*' requires a resolved form");
+        EXPECT(n.resolvedOperator.signature != INVALID_TYPE_ID && "user operator '*' dispatch requires a resolved signature");
+        const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.resolvedOperator.signature);
+        EXPECT(fd != nullptr && "user operator '*' dispatch: resolved signature must be a function type");
+        if (n.resolvedOperator.form == OperatorForm::Member) {
+            EXPECT(fd->paramTypes.empty() && "member operator '*' takes no parameter");
+            const OperatorCallOperand args[] = {{n.m_body[0].get(), INVALID_TYPE_ID}};
+            emitUserOperatorCall("*", OperatorForm::Member, {}, args);
             return;
         }
-        if (n.resolvedOperatorIsFree) {
-            const std::string opName = m_ectx.operatorCppName("*", n.resolvedOperatorNamespace);
-            m_ectx.append("(" + opName + "(");
-            if (n.resolvedOperatorSignature != INVALID_TYPE_ID) {
-                const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.resolvedOperatorSignature);
-                EXPECT(fd != nullptr && !fd->paramTypes.empty() && "free operator '*' dispatch: expected one parameter");
-                emitCastOperand(n.m_body[0].get(), fd->paramTypes[0]);
-            } else {
-                m_driver.emitExpr(n.m_body[0].get());
-            }
-            m_ectx.append("))");
-            return;
-        }
-        if (n.resolvedOperatorSignature != INVALID_TYPE_ID) {
-            const auto* fd = m_ectx.m_services.readTypes().store().getTypeDataAs<FunctionTypeData>(n.resolvedOperatorSignature);
-            EXPECT(fd != nullptr && !fd->paramTypes.empty() && "free operator '*' dispatch: expected one parameter");
-            m_ectx.append("(operator*(");
-            emitCastOperand(n.m_body[0].get(), fd->paramTypes[0]);
-            m_ectx.append("))");
-            return;
-        }
-        // Пользовательский operator*: одиночная сигнатура - краткий `(*operand)`; C++ связывает
-        // единственный объявленный member/free operator*.
-        m_ectx.append("(*");
-        m_driver.emitExpr(n.m_body[0].get());
-        m_ectx.append(")");
+        EXPECT(fd->paramTypes.size() == 1 && "free operator '*' must take one parameter");
+        const TypeId cast = (n.argCasts.size() == 1) ? n.argCasts[0] : INVALID_TYPE_ID;
+        const OperatorCallOperand args[] = {{n.m_body[0].get(), cast}};
+        emitUserOperatorCall("*", OperatorForm::Free, n.resolvedOperator.namespacePath, args);
         return;
     }
     case TL::SharedLocked: {
         // `*(ref.lock())` / `*(ref.lock_const())` (lock() проверяет null/истечение).
-        const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
-        m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        // Read-only: явный `*^ref` ИЛИ константная цель (`const T*`/`const Shared<T>`): m_resultType
+        // несёт const-квалификатор pointee (проекция bit 26/привязки), поэтому выбираем lock_const.
+        const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly) || n.m_resultType.isConst();
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("*(");
         m_driver.emitExpr(n.m_body[0].get());
         m_ectx.append(immutable ? ".lock_const()" : ".lock()");
@@ -154,7 +148,7 @@ void ExprEmitter::visit_RefLockExpr(const Sequence& n) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "ref lock capture '*' has no operand");
         return;
     }
-    m_driver.m_type.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+    m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
     m_driver.emitExpr(n.m_body[0].get());
     const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
     m_ectx.append(immutable ? ".lock_const()" : ".lock()");

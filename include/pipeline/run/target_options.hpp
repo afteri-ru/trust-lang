@@ -11,6 +11,7 @@ namespace trust {
 [[nodiscard]] inline TargetInfo targetInfoFromOptions(const PipelineOpts& opts) {
     TargetInfo info;
     info.provider = opts.compiler;
+    info.device = opts.target_device.empty() ? std::string("cpu") : opts.target_device;
     return info;
 }
 

@@ -188,6 +188,9 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
                             completed.params.slots[i].hasDefault = true;
                         }
                     }
+                    if (oldInfo.hasAnyDefault()) {
+                        completed.params.defaultsDecl = oldInfo.defaultsDecl;
+                    }
                 }
                 entries[found] = std::move(completed);
                 recordCanonical(canonical, *previous, *sym.decl);

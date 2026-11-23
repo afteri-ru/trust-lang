@@ -12,14 +12,14 @@
 \std();
 :Point ::= :Class{
     x: Int32 := _;
-    __eq__(o: Point): Bool := { return true; };
-    __ne__(o: Point): Bool := { return false; };
-    __lt__(o: Point): Bool := { return true; };
-    __gt__(o: Point): Bool := { return false; };
-    __le__(o: Point): Bool := { return true; };
-    __ge__(o: Point): Bool := { return true; };
-    __call__(i: Int32): Int32 := { return i; };
-    __getitem__(i: Int32): Int32 := { return i; };
+    _eq_(o: Point): Bool := { return true; };
+    _ne_(o: Point): Bool := { return false; };
+    _lt_(o: Point): Bool := { return true; };
+    _gt_(o: Point): Bool := { return false; };
+    _le_(o: Point): Bool := { return true; };
+    _ge_(o: Point): Bool := { return true; };
+    _call_(i: Int32): Int32 := { return i; };
+    _getitem_(i: Int32): Int32 := { return i; };
 };
 @main() := {
     a : Point := :Point(1);

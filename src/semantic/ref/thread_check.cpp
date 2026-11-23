@@ -1,4 +1,6 @@
-// Анализатор потоковых контрактов: см. include/semantic/ref/thread_check.hpp (контракт).
+// Потоковые контракты: см. include/semantic/ref/thread_check.hpp (границы ответственности).
+// Потоковая безопасность тела проверяется пост-проходом semantic/verify/function_attrs;
+// здесь — launch-контракт в точке запуска и применимость атрибутов.
 #include "semantic/ref/thread_check.hpp"
 
 #include "attrs/attr_builtin.hpp"
@@ -6,7 +8,6 @@
 #include "ast/token.hpp"
 #include "ast/token_base.hpp"
 #include "diag/diag.hpp"
-#include "semantic/diag.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "session/context.hpp"
 #include "symbols/symbol_table.hpp"
@@ -20,17 +21,11 @@
 #include "utils/strings.hpp"
 
 #include <cstddef>
-#include <functional>
 #include <string>
 #include <string_view>
-#include <unordered_set>
 
 namespace trust {
 
-namespace {
-
-/// Атрибут на узле ИЛИ на узле его ТИПА: парсер может привязать его к аннотации
-/// (`fn: @[thread] F`, `K : Int32^`, `K : @[readonly] Int32`) — один факт в двух позициях.
 bool hasAttrOnNodeOrType(const AstNodeBase* node, const AstNodeBase* typeNode, const AttrPool& attrs, std::string_view name) {
     const auto* self = (node != nullptr) ? node->as_attr() : nullptr;
     if (self != nullptr && self->has_attr(attrs, name)) {
@@ -44,7 +39,6 @@ bool paramHasAttr(const ArgNode& pd, const AttrPool& attrs, std::string_view nam
     return hasAttrOnNodeOrType(&pd, pd.m_type.get(), attrs, name);
 }
 
-/// Тип помечен `@[thread_safe]` в своём объявлении/определении (маркер типа, не произвольной аннотации).
 bool typeIsThreadSafe(AnalysisContext& actx, TypeId type) {
     if (type == INVALID_TYPE_ID) {
         return false;
@@ -59,14 +53,7 @@ bool typeIsThreadSafe(AnalysisContext& actx, TypeId type) {
     return !baseName.empty() && actx.registry().annotations().isThreadSafeType(baseName);
 }
 
-/// Ссылочный/указательный ли параметр (вид ссылки в TypeKind его идентичности).
-bool isReferenceParam(TypeId paramType) {
-    return paramType != INVALID_TYPE_ID && typeRefOf(paramType) != RefType::kValue;
-}
-
-/// Функция-тело потока/обработчик, на которую ссылается аргумент вызова: `& name` (адрес функции)
-/// либо лямбда-значение. nullptr — аргумент не является ссылкой на функцию.
-const FuncDecl* functionTargetOf(const AstNodeBase* arg) {
+const FuncDecl* threadTargetOf(const AstNodeBase* arg) {
     if (arg == nullptr) {
         return nullptr;
     }
@@ -89,7 +76,12 @@ const FuncDecl* functionTargetOf(const AstNodeBase* arg) {
     return nullptr;
 }
 
-/// Результат тела потока/обработчика обязан быть Void (результат через pthread_join не доставляется).
+namespace {
+
+bool isReferenceParam(TypeId paramType) {
+    return paramType != INVALID_TYPE_ID && typeRefOf(paramType) != RefType::kValue;
+}
+
 void checkThreadResultVoid(AnalysisContext& actx, const FuncDecl& fn, const FunctionTypeData& fd, std::string_view what) {
     const TypeStore& store = actx.ctx().readTypes().store();
     const TypeId voidId = store.builtinIdByName(type::Void);
@@ -98,104 +90,23 @@ void checkThreadResultVoid(AnalysisContext& actx, const FuncDecl& fn, const Func
     }
 }
 
-/// Цель вызова-идентификатора (свободная функция/статический член): её объявление. nullptr —
-/// callee не является прямой ссылкой на функцию (метод объекта, значение-функция, рантайм).
-const FuncDecl* callTargetOf(const CallExpr& call) {
-    if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
-        return nullptr;
-    }
-    const AstNodeBase* decl = call.m_callee->as<IdentName>()->resolvedDecl;
-    return (decl != nullptr && decl->is<FuncDecl>()) ? decl->as<FuncDecl>() : nullptr;
-}
-
-/// Вызов «безопасен» по контракту: тело потока, чистая/константная функция.
-bool hasThreadSafeCallContract(const AttrPool& attrs, const FuncDecl& target) {
-    return target.has_attr(attrs, attr::Thread) || target.has_attr(attrs, attr::FuncPure) || target.has_attr(attrs, attr::FuncConst);
-}
-
-/// Эффекты исполняемой в потоке функции:
-///   * доступ к ВНЕШНЕЙ переменной (program-storage либо захват лямбды) без маркера thread-safety —
-///     диагностика (по умолчанию Error);
-///   * вызов функции без контракта `@[thread]`/`@[func_pure]`/`@[func_const]` — диагностика
-///     (по умолчанию Warning): эффект вызова на разделяемое состояние не доказан.
-/// Разрешено: `@[thread_safe]` на объявлении, `@[readonly]`, `shared`/`weak` с thread-safe политикой.
-void checkThreadBodyEffects(AnalysisContext& actx, const FuncDecl& fn, std::string_view what) {
-    if (!fn.body()) {
-        return;
-    }
-    const AttrPool& attrs = actx.ctx().attrs();
-    const TypeStore& store = actx.ctx().readTypes().store();
-    // VarDecl, объявленные ВНУТРИ тела, локальны (не «внешние»); параметры — ArgNode (не VarDecl).
-    std::unordered_set<const AstNodeBase*> localDecls;
-    std::function<void(const AstNodeBase*)> collect = [&](const AstNodeBase* node) {
-        if (node == nullptr) {
-            return;
-        }
-        if (node->kind() == ParserToken::Kind::VarDecl) {
-            localDecls.insert(node);
-        }
-        for (const auto& child : node->children()) {
-            collect(child.get());
-        }
-    };
-    for (const auto& stmt : *fn.body()) {
-        collect(stmt.get());
-    }
-
-    std::unordered_set<const AstNodeBase*> reportedAccess;
-    std::unordered_set<const AstNodeBase*> reportedCall;
-    std::function<void(const AstNodeBase*)> walk = [&](const AstNodeBase* node) {
-        if (node == nullptr) {
-            return;
-        }
-        if (node->kind() == ParserToken::Kind::Ident) {
-            const auto* ident = node->as<IdentName>();
-            const AstNodeBase* decl = ident != nullptr ? ident->resolvedDecl : nullptr;
-            if (decl != nullptr && decl->kind() == ParserToken::Kind::VarDecl && localDecls.find(decl) == localDecls.end()) {
-                const VarDecl* varDecl = decl->as<VarDecl>();
-                const AstNodeBase* declType = varDecl != nullptr ? varDecl->m_type.get() : nullptr;
-                const bool marked = typeIsThreadSafe(actx, varDecl != nullptr ? varDecl->inferredType.getTypeId() : INVALID_TYPE_ID);
-                const bool readonlyDecl = hasAttrOnNodeOrType(decl, declType, attrs, attr::ReadOnly);
-                if (reportedAccess.insert(decl).second && !marked && !readonlyDecl) {
-                    const TypeId type = varDecl->inferredType.getTypeId();
-                    const RefType kind = type != INVALID_TYPE_ID ? typeRefOf(type) : RefType::kValue;
-                    const bool safeRef = (kind == RefType::kShared || kind == RefType::kWeak) && isThreadSafeAccessPolicy(store, accessPolicyOf(store, type));
-                    if (!safeRef) {
-                        actx.ctx().report(
-                            node->range(), semantic::DiagId::ThreadExternalAccess,
-                            "{} accesses external variable '{}' without a thread-safe marker; mark it '@[thread_safe]' or '@[readonly]', or pass it "
-                            "as a thread-safe reference parameter (AccessMutex/AccessRwMutex)",
-                            what, ident->text());
-                    }
-                }
-            }
-        } else if (node->kind() == ParserToken::Kind::CallExpr) {
-            const auto& call = *node->as<CallExpr>();
-            const FuncDecl* target = callTargetOf(call);
-            if (target != nullptr && reportedCall.insert(target).second && !hasThreadSafeCallContract(attrs, *target)) {
-                actx.ctx().report(call.range(), semantic::DiagId::ThreadUnsafeCall,
-                                  "{} calls '{}', which has no '@[thread]'/'@[func_pure]'/'@[func_const]' contract; its effect on shared state is not proven "
-                                  "thread-safe",
-                                  what, target->text());
-            }
-        }
-        for (const auto& child : node->children()) {
-            walk(child.get());
-        }
-    };
-    for (const auto& stmt : *fn.body()) {
-        walk(stmt.get());
-    }
-}
-
 } // namespace
 
-void checkThreadBodyParams(AnalysisContext& actx, const FuncDecl& fn, std::string_view what) {
-    const AttrPool& attrs = actx.ctx().attrs();
+void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::string_view what) {
+    // Ссылочный захват пересекает границу потока: источник живёт в порождающем потоке,
+    // время жизни не моделируется между потоками -> явный запрет (без тихой подстановки).
+    if (fn.isLambda() && fn.m_captures) {
+        for (const auto& cap : *fn.m_captures) {
+            if (cap && cap->is<ArgNode>() && cap->as<ArgNode>()->isReferenceCapture()) {
+                actx.ctx().diag().report(Severity::Error, cap->range(),
+                                         "reference-captured lambda cannot be a pthread body: capture the value ('[name]') or use a synchronized handle");
+                break;
+            }
+        }
+    }
     const TypeStore& store = actx.ctx().readTypes().store();
     const TypeId sig = actx.types().buildFuncType(fn);
     if (sig == INVALID_TYPE_ID) {
-        checkThreadBodyEffects(actx, fn, what);
         return; // сигнатура уже диагностирована
     }
     const auto* fd = store.getTypeDataAs<FunctionTypeData>(sig);
@@ -215,7 +126,8 @@ void checkThreadBodyParams(AnalysisContext& actx, const FuncDecl& fn, std::strin
             EXPECT(slot < fd->paramTypes.size() && "parameter slot order must match buildFuncType");
             const TypeId ptype = fd->paramTypes[slot++];
             const bool hasRefType = isReferenceParam(ptype);
-            const bool marked = typeIsThreadSafe(actx, ptype);
+            const bool marked =
+                typeIsThreadSafe(actx, ptype) || paramHasAttr(pd, actx.ctx().attrs(), attr::ThreadSafe) || paramHasAttr(pd, actx.ctx().attrs(), attr::ReadOnly);
             if (!hasRefType) {
                 continue;
             }
@@ -242,7 +154,6 @@ void checkThreadBodyParams(AnalysisContext& actx, const FuncDecl& fn, std::strin
             }
         }
     }
-    checkThreadBodyEffects(actx, fn, what);
 }
 
 void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
@@ -280,27 +191,20 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
         }
         const auto& pd = static_cast<const ArgNode&>(*pnode);
         if (isVariadicParamMarker(&pd) || pd.isTypePack) {
-            continue; // пакет/хвост: потоковый контракт к нему не относится
+            continue;
         }
         const AstNodeBase* arg = slot < bound->args.size() ? bound->args[slot].node : nullptr;
         ++slot;
-        if (arg == nullptr) {
+        if (arg == nullptr || !paramHasAttr(pd, attrs, attr::Thread)) {
             continue;
         }
-        const bool bodyParam = paramHasAttr(pd, attrs, attr::Thread);
-        if (!bodyParam) {
-            continue;
-        }
-        const FuncDecl* target = functionTargetOf(arg);
+        const FuncDecl* target = threadTargetOf(arg);
         if (target == nullptr) {
             actx.ctx().diag().report(Severity::Error, arg->range(),
                                      "argument bound to a '@[thread]' parameter must be a reference to a function ('& name') or a lambda");
             continue;
         }
-        // Тело с явным `@[thread]` уже проверено при объявлении (Z17): не дублируем диагностику.
-        if (target->isLambda() || !target->has_attr(attrs, attr::Thread)) {
-            checkThreadBodyParams(actx, *target, "referenced thread body function");
-        }
+        checkThreadLaunchSignature(actx, *target, "thread body function");
     }
 }
 
@@ -310,31 +214,13 @@ void checkThreadAttrApplicability(AnalysisContext& actx, const FuncDecl& fn) {
     if (fn.has_attr(attrs, attr::ThreadSafe)) {
         actx.ctx().diag().report(Severity::Error, fn.range(), "attribute '@[thread_safe]' applies to a type definition, not to a function declaration");
     }
-    // На аннотации параметра атрибут допустим только для типа, помеченного в определении.
-    if (fn.m_params) {
-        for (const auto& pnode : *fn.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
-                continue;
-            }
-            const auto& pd = static_cast<const ArgNode&>(*pnode);
-            if (!paramHasAttr(pd, attrs, attr::ThreadSafe) || !pd.m_type) {
-                continue;
-            }
-            const std::optional<TypeId> paramType = actx.types().resolveTypeRef(*pd.m_type);
-            if (!paramType.has_value() || !typeIsThreadSafe(actx, *paramType)) {
-                actx.ctx().diag().report(Severity::Error, pd.range(),
-                                         "attribute '@[thread_safe]' on '{}' requires a type marked '@[thread_safe]' at its definition", pd.text());
-            }
-        }
-    }
+    // На ссылочном параметре `@[thread_safe]` — самодостаточное обязательство программиста
+    // (docs/safety/concurrency): доступ к такому параметру считается потокобезопасным без
+    // отдельного маркера типа. Поэтому проверки «тип обязан быть помечен» здесь НЕТ.
 }
 
 void checkThreadMemberApplicability(AnalysisContext& actx, const FuncDecl& fn) {
     const AttrPool& attrs = actx.ctx().attrs();
-    if (fn.has_attr(attrs, attr::Thread)) {
-        actx.ctx().diag().report(Severity::Error, fn.range(),
-                                 "attribute '@[thread]' is not supported on a class member: a thread body must be a free function or a lambda");
-    }
     if (!fn.m_params) {
         return;
     }
@@ -350,9 +236,8 @@ void checkThreadMemberApplicability(AnalysisContext& actx, const FuncDecl& fn) {
         }
         const auto& pd = static_cast<const ArgNode&>(*pnode);
         if (paramHasAttr(pd, attrs, attr::Thread)) {
-            actx.ctx().diag().report(
-                Severity::Error, pd.range(),
-                "thread launch contract '@[thread]' is not supported on a class member's parameter; use a free function");
+            actx.ctx().diag().report(Severity::Error, pd.range(),
+                                     "thread launch contract '@[thread]' is not supported on a class member's parameter; use a free function");
         }
     }
 }

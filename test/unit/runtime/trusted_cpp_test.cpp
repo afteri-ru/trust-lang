@@ -411,3 +411,38 @@ TEST_F(TrustedCppTest, LockAllIsDeadlockFreeUnderOppositeOrder) {
     EXPECT_EQ(*a.lock_const(), 400);
     EXPECT_EQ(*b.lock_const(), 400);
 }
+
+// ============================================================================
+// checked_deref - null-safe dereference (native kinds ptr/ptrptr)
+// ============================================================================
+
+TEST_F(TrustedCppTest, CheckedDerefReturnsData) {
+    int value = 7;
+    EXPECT_EQ(checked_deref(&value), 7);
+    checked_deref(&value) = 9;
+    EXPECT_EQ(value, 9);
+}
+
+TEST_F(TrustedCppTest, CheckedDerefNullThrows) {
+    int* nullp = nullptr;
+    EXPECT_THROW(checked_deref(nullp), OutcomeMinus);
+}
+
+TEST_F(TrustedCppTest, CheckedDerefPointerToPointerStripsOneLevel) {
+    int value = 7;
+    int* inner = &value;
+    int** pp = &inner;
+    EXPECT_EQ(checked_deref(pp), inner);
+    EXPECT_EQ(*checked_deref(pp), 7);
+}
+
+TEST_F(TrustedCppTest, CheckedDerefPointerToPointerNullOuterThrows) {
+    int** nullouter = nullptr;
+    EXPECT_THROW(checked_deref(nullouter), OutcomeMinus);
+}
+
+TEST_F(TrustedCppTest, CheckedDerefPointerToPointerNullInnerThrows) {
+    int* nullinner = nullptr;
+    int** pp = &nullinner;
+    EXPECT_THROW(checked_deref(pp), OutcomeMinus);
+}

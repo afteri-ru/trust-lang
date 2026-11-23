@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -14,6 +14,25 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 зону-владельца; чтение — `TypeReadModel` (view над зонами).
 
 ## Facts and invariants
+- **⚠ Строки — структурные инстансы `Str<Elem>` абстрактного builtin `:Str`:** `getOrCreateStringType`
+  интернирует `(Str, Elem)`, `Data = familyCodeOf(Elem)` для символьного элемента; незамещённый
+  элемент-типовой параметр (`Str<T>` в сигнатуре шаблона) даёт `Data = 0` (не семейство). Владелец
+  САМ канонизирует элемент (`desugaredTypeId`), поэтому алиас элемента не создаёт второе семейство.
+  Плоские `StrChar`… — seed-имена (`processPool`). Методы объявлены ОДИН раз на `:Str` (TemplateParam
+  `Elem`), сигнатуры инстансов подставляет `instantiateStringMethod`; overlay/реализация — `string.src`.
+  Второго хранилища семейства нет (family code — проекция элемента).
+- **⚠ Seed-регистрация встроенного типа — один канонический `TypeKind`:** `makeBuiltinTypeKind` (Group+Data+
+  TypeClass+BuiltinFlag); `TypeClass` передаётся явно (`std::optional`), НЕ выводится из `Data`
+  (строки/Dict/Rational/BigInteger/access-обёртки — `NonTrivial`). Порядок seed-регистрации задаёт registry_index.
+- **⚠ Тип размера/индекса builtin-метода = тип его C++-члена:** `Range/Array.count/size/at`, `Array.resize`,
+  `Dict.size`, `Str*` — `UInt64` (C++ `size_t`); `Tensor.rank/size/shape` — `Int64` (C++ `int64_t`). Сигнатура
+  trust-интерфейса и `%member`-привязки обязаны совпадать с C++-типом, иначе `size_t` молча сужается.
+  **Исключение — `Str.find/rfind`: `Int64`, npos = -1** (эргономика как Java/Go); `%find`/`%rfind`
+  возвращают `size_t`, преобразование npos → -1 задано контрактом (R48) и проверено e2e `string_api_run`.
+- **⚠ Перечисление членов — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay встроенных и
+  fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template) — ровно то, что находит
+  `findMethodInfo`, и имена алиасов. `methodKeysOf` — тот же обход без алиасов (структурные требования);
+  LSP-автодополнение берёт `memberKeysOf`, второй обход членов запрещён (R2).
 
 - **Мутирующие примитивы зон — `private` + `friend`:** `TypeStore` ← {NamedTypeRegistrar, MethodTable,
   StructuralInterner}; `TypeNameIndex` ← {NamedTypeRegistrar, StructuralInterner}.
@@ -78,6 +97,9 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 - **⚠ Форма record: единственный писатель `defineRecord` и аксессоры формы (`fieldsOf`/`basesOf`/
   `templateParamsOf`/`instanceOf`) — единственный читатель (R1):** прямые обходы полей запрещены и
   невозможны — поля `RecordTypeData` приватны; внутри `types` — `RecordTypeAccess`.
+- **⚠ Предикат «структурный кортеж» — `isTupleType` (`types/registry/type_predicates.hpp`)**: единый путь
+  рядом с `isEnumType`/`isVariantType` (канонизирует через `desugaredTypeId`); потребители не переписывают
+  проверку `TypeDataKind::kTuple` (R1/R2).
 
 ## Relations
 

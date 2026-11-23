@@ -5,6 +5,8 @@
 
 set(_stem "trust-lang_@TRUST_VERSION_SHORT@_@TRUST_DEB_ARCH@")
 set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
+# Every declared tensor backend variant ships its plugin (single owner: tensor_backend_variants.def).
+set(_expected_plugins "@TRUST_PKG_EXPECTED_PLUGINS@")
 
 if(NOT EXISTS "${_deb}")
     message(FATAL_ERROR
@@ -42,21 +44,44 @@ if(NOT _c_res EQUAL 0)
 endif()
 
 set(_required
-    "usr/bin/trust"
+    "usr/bin/trustc"
     "usr/bin/trust-lsp"
     "usr/bin/trust-playground"
     "usr/lib/trust-runtime.a"
     "usr/lib/trust-runtime.so"
-    "usr/share/bash-completion/completions/trust"
+    "usr/lib/libtrust_tensor.so"
+    "usr/share/trust/stdlib.trust"
+    "usr/share/bash-completion/completions/trustc"
 )
 foreach(_need IN LISTS _required)
     if(NOT _list MATCHES "${_need}")
         message(FATAL_ERROR "deb missing member: ${_need}")
     endif()
 endforeach()
+
+# Manual (post-install documentation) must be present, exactly as in the distribution archive.
+include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+foreach(_doc IN LISTS TRUST_MANUAL_DOC_RELPATHS)
+    get_filename_component(_name "${_doc}" NAME)
+    if(NOT _list MATCHES "manual/${_name}")
+        message(FATAL_ERROR "deb missing manual document: manual/${_name}")
+    endif()
+endforeach()
+if(NOT _list MATCHES "manual/AGENTS.md")
+    message(FATAL_ERROR "deb missing manual/AGENTS.md")
+endif()
+if(NOT _list MATCHES "manual/README.md")
+    message(FATAL_ERROR "deb missing manual/README.md")
+endif()
 if(NOT _list MATCHES "usr/share/trust/[^/]+\\.trust")
     message(FATAL_ERROR "deb has no toolchain packages under usr/share/trust")
 endif()
+# Every declared tensor backend variant ships its plugin under usr/share/trust/tensor-backends.
+foreach(_plugin IN LISTS _expected_plugins)
+    if(NOT _list MATCHES "usr/share/trust/tensor-backends/${_plugin}")
+        message(FATAL_ERROR "deb missing tensor backend plugin: ${_plugin}")
+    endif()
+endforeach()
 
 # All toolchain packages are shipped uniformly: every share/trust/*.trust must contain
 # a trust.toml and the generated [files] integrity table. No package names are hardcoded.
@@ -77,7 +102,7 @@ foreach(_pkg IN LISTS _packages)
     if(_pos EQUAL -1)
         message(FATAL_ERROR "package missing trust.toml: ${_pkg}")
     endif()
-    set(_pkg_tmp "@CMAKE_BINARY_DIR@/pkg-check-tmp")
+    set(_pkg_tmp "@CMAKE_BINARY_DIR@/pkg-check-deb-tmp")
     file(REMOVE_RECURSE "${_pkg_tmp}")
     file(MAKE_DIRECTORY "${_pkg_tmp}")
     execute_process(

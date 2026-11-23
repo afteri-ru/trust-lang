@@ -6,7 +6,7 @@
 # что и поиск области match из тела ветки): маркер loop внутри `{}` в теле @while проходит.
 i:Int32 := 0;
 @while(i < 3) {
-    { @__CHECK_AREA__(loop, error); @__CHECK_AREA__(block, error); j := i; };
+    { @_CHECK_AREA_(loop, error); @_CHECK_AREA_(block, error); j := i; };
     i := i + 1;
 };
 # CHECK: while ((i < 3)) {

@@ -6,7 +6,7 @@
 //     NameResolutionPass::processTrustConditions (presence-warning гасится, когда активен
 //     --solver-mode).
 //   - `--solver-mode=assert|export|calculate` (FlagKind::SolverMode) - ПОВЕДЕНЧЕСКИЙ флаг:
-//     assert - рантайм-проверки (trust__abort__), export - генерация SMT-LIB 2 файла,
+//     assert - рантайм-проверки (_abort_), export - генерация SMT-LIB 2 файла,
 //     calculate - генерация + запуск Z3. Значение хранится в diag::Options как
 //     feature-flag со строковым значением. По умолчанию НЕ задан (никакое поведение).
 // Владелец ФЛАГА — semantic; VALUE-типы режимов и чистые хелперы живут в `analysis/modes.hpp`
@@ -54,7 +54,7 @@ namespace semantic {
 }
 
 /// Включён ли глобальный bounded-unrolling для циклов без инварианта (флаг SolverLoopUnroll).
-/// Поведенческий флаг (не severity): включается `--solver-loop-unroll` / `@__OPTION_TRUE__`.
+/// Поведенческий флаг (не severity): включается `--solver-loop-unroll` / `@_OPTION_TRUE_`.
 [[nodiscard]] inline bool solverLoopUnrollEnabled(const Options& opts) noexcept {
     return opts.isEnabled(semantic::FlagKind::SolverLoopUnroll);
 }

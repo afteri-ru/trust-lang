@@ -1,0 +1,24 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/try_expr %s
+# RUN: $TD/try_expr > %t.out
+# RUN: %FileCheck %s <%t.out
+
+# `x := try { ... } catch(...) { ... };` — try как ВЫРАЖЕНИЕ (RHS присваивания):
+# значение ветвей пишется в `x` (успешный путь — хвост тела try, путь исхода — хвост catch).
+\std();
+@main():Int32 := {
+    a := try {
+        5;
+    } catch(e:OutcomeMinus) {
+        7;
+    };
+    b := try {
+        |- 1 -|;
+        9;
+    } catch(e:OutcomeMinus) {
+        7;
+    };
+    @print("a={} b={}", a, b);
+    @return 0;
+}
+# CHECK: a=5 b=7

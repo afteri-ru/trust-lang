@@ -154,6 +154,15 @@ TEST(AnalysisOptions, StackCheckFunctionsRejectsNonIdentifierSpelling) {
     EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f1,f2"}).empty());
     EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f);x("}).empty());
     EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=ns::f;g"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=,,"}).empty());
+}
+
+// Валидация резерва — у владельца значения (pipeline/cli.cpp дублирующую проверку не держит).
+TEST(AnalysisOptions, StackCheckReserveRejectsNonDecimal) {
+    Context ctx;
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=8192"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=-1"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=12x"}).empty());
 }
 
 } // namespace trust

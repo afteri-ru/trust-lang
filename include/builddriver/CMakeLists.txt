@@ -1,7 +1,7 @@
 # include/builddriver/CMakeLists.txt
 # Драйвер сборки/запуска: оркестрация поверх артефактов `pipeline` + вызов `toolchain`.
 # Нижестоящий слой (зависит от `pipeline` и `toolchain`), поэтому не создаёт цикла графа.
-# Библиотека (не executable): точка входа CLI (`trust`) линкует её вместе с `pipeline`.
+# Библиотека (не executable): точка входа CLI (`trustc`) линкует её вместе с `pipeline`.
 
 trust_component(builddriver
     INTERNAL_DIRS build

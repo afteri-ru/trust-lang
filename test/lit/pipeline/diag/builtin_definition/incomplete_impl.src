@@ -2,9 +2,9 @@
 
 # Строгое покрытие: реализация builtin-типа обязана покрыть ВСЕ интерфейсные методы.
 # Здесь реализован только size; c_str/data/length/empty отсутствуют -> диагностика.
-StrChar = %std::string {
-    size(): UInt64 := %size ...;
+Str = %std::string {
+    size^(): UInt64 := %size ...;
 };
 @main(): Int32 := { @return 0; };
 # CHECK: interface method '
-# CHECK-SAME: ' of built-in type 'StrChar' has no implementation
+# CHECK-SAME: ' of built-in type 'Str' has no implementation

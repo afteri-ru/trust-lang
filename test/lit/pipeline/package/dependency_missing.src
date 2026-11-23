@@ -22,6 +22,6 @@ val:Int32 := 1;
 //--- main.src
 \\\dep_demo\dep_demo(val);
 
-{% int main__main__() {
+{% int main_main_() {
     return @val == 1 ? 0 : 1;
 } %}

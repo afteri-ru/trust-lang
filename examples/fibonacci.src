@@ -1,4 +1,4 @@
-#!../_build/trust --run --stack-check=explicit -Wsigil=ignore
+#!../_build/trustc --run --stack-check=explicit -Wsigil=ignore
 #
 # Arbitrary-precision Fibonacci numbers
 #

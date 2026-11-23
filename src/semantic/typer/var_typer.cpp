@@ -23,10 +23,147 @@
 
 namespace trust {
 
-void VarTyper::typeLambdaNode(FuncDecl& f) {
-    if (f.isLambda()) {
-        m_actx.facts().setExprType(&f, m_actx.types().buildFuncType(f));
+namespace {
+
+/// Сводка value-возвратов лямбды для вывода типа возврата (L1). Обход идёт по телу лямбды,
+/// но НЕ спускается во вложенный FuncDecl: его `@return` принадлежит другой (вложенной) лямбде.
+struct LambdaReturnScan {
+    TypeId type{INVALID_TYPE_ID}; ///< первый value-возврат (identity как у выражения)
+    bool sawValue{false};
+    bool sawVoid{false};
+    bool unknown{false};  ///< тип значения не выведен (INVALID)
+    bool conflict{false}; ///< value-возвраты разных типов
+    bool trusted{false};  ///< тип несёт trust-условия (авто-вывод запрещён)
+};
+
+void scanLambdaReturns(const AstNodeBase& node, AnalysisContext& actx, LambdaReturnScan& scan) {
+    // Вложенная лямбда/объявление функции — отдельная область возврата.
+    if (node.is<FuncDecl>()) {
+        return;
     }
+    if (node.kind() == ParserToken::Kind::ReturnStmt) {
+        const auto& jump = static_cast<const JumpStmt&>(node);
+        if (!jump.m_value) {
+            scan.sawVoid = true; // `@return;` — void-возврат
+            return;
+        }
+        const TypeId raw = actx.facts().exprType(*jump.m_value);
+        if (raw == INVALID_TYPE_ID) {
+            scan.unknown = true;
+            return;
+        }
+        if (isTrustedType(raw)) {
+            scan.trusted = true;
+        }
+        const TypeId canonical = actx.ctx().readTypes().store().desugaredTypeId(raw);
+        if (!scan.sawValue) {
+            scan.type = raw;
+            scan.sawValue = true;
+            return;
+        }
+        if (actx.ctx().readTypes().store().desugaredTypeId(scan.type) != canonical) {
+            scan.conflict = true;
+        }
+        return;
+    }
+    for (const auto& child : node.children()) {
+        if (child) {
+            scanLambdaReturns(*child, actx, scan);
+        }
+    }
+}
+
+} // namespace
+
+void VarTyper::typeLambdaNode(FuncDecl& f) {
+    if (!f.isLambda()) {
+        return;
+    }
+    // L1: тип возврата выводится из значений `@return`, если аннотация не задана. Явная
+    // аннотация — единственный источник; вывод материализуется в тот же `m_type` (R1) с
+    // inferred-битом, поэтому `buildFuncType` и кодоген не вычисляют его повторно.
+    if (!f.m_type && f.body() != nullptr) {
+        LambdaReturnScan scan;
+        for (const auto& stmt : *f.body()) {
+            if (stmt) {
+                scanLambdaReturns(*stmt, m_actx, scan);
+            }
+        }
+        if (scan.unknown) {
+            m_actx.ctx().diag().report(
+                Severity::Error, f.range(),
+                "cannot infer the lambda return type: the type of an '@return' value is unknown; annotate the lambda return type explicitly");
+        } else if (scan.trusted) {
+            m_actx.ctx().diag().report(
+                Severity::Error, f.range(),
+                "cannot infer the lambda return type: the returned type carries trust conditions; annotate the lambda return type explicitly");
+        } else if (scan.sawValue && scan.sawVoid) {
+            m_actx.ctx().diag().report(
+                Severity::Error, f.range(),
+                "cannot infer the lambda return type: the body has both value and void '@return'; annotate the lambda return type explicitly");
+        } else if (scan.conflict) {
+            const TypeReadModel& reg = m_actx.ctx().readTypes();
+            m_actx.ctx().diag().report(Severity::Error, f.range(),
+                                       "cannot infer the lambda return type: '@return' values have different types ('{}' and the first return type); annotate "
+                                       "the lambda return type explicitly",
+                                       reg.printer().typeNameOf(scan.type));
+        } else if (scan.sawValue) {
+            const TypeReadModel& reg = m_actx.ctx().readTypes();
+            auto annotation = std::make_shared<IdentType>(reg.printer().typeNameOf(scan.type));
+            annotation->resolvedTypeId = scan.type;
+            annotation->resolvedState = QualType::fromTypeId(scan.type).withInferred();
+            f.m_type = std::move(annotation);
+        }
+    }
+    const TypeId functionType = m_actx.types().buildLambdaValueType(f);
+    const TypeId signatureType = m_actx.ctx().readTypes().store().closureSignatureOf(functionType);
+    // Generic-лямбда: C++ выводит типовые параметры ТОЛЬКО из параметров closure-типа; параметр,
+    // не встречающийся в параметрах (в т.ч. только в возврате), невыводим — явная ошибка,
+    // иначе сгенерированный C++ не собрался бы молча.
+    if (f.m_templateParams.has_value()) {
+        // Closure-тип — именованный класс: поля захватов и default-аргументы operator() не поддержаны.
+        if (f.m_captures && !f.m_captures->empty()) {
+            m_actx.ctx().diag().report(Severity::Error, f.range(), "a generic lambda with captures is not supported");
+        }
+        if (f.m_params) {
+            for (const auto& p : *f.m_params) {
+                if (p && p->kind() == ParserToken::Kind::ArgNode && p->as<ArgNode>()->m_value != nullptr) {
+                    m_actx.ctx().diag().report(Severity::Error, p->range(), "default arguments are not supported in a generic lambda");
+                }
+            }
+        }
+        const auto* signature = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(signatureType);
+        std::vector<TypeId> deducible;
+        if (signature != nullptr) {
+            for (const TypeId paramType : signature->paramTypes) {
+                collectTemplateParams(m_actx.ctx().readTypes(), paramType, deducible);
+            }
+        }
+        for (const auto& node : *f.m_templateParams) {
+            if (!node || !node->is<ArgNode>()) {
+                continue;
+            }
+            const std::string_view binderName = requiredText(*node);
+            bool found = false;
+            for (const TypeId param : deducible) {
+                if (m_actx.ctx().readTypes().store().templateParamName(param) == binderName) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                m_actx.ctx().diag().report(Severity::Error, node->range(), "template parameter '{}' of a generic lambda is not deducible from its parameters",
+                                           binderName);
+            }
+        }
+    }
+    // Полнота возвращаемого типа лямбды — тот же контракт, что у определения функции:
+    // значение возвращается по значению, forward-тип из другого файла невалиден.
+    if (const auto* signature = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(signatureType); signature != nullptr && f.hasBody()) {
+        semantic::requireCompleteValueType(m_actx, f.m_type.get(), QualType::fromTypeId(signature->returnType), f.range(), "return type of lambda");
+    }
+    m_actx.facts().setExprType(&f, functionType);
+    f.inferredValueType = QualType::fromTypeId(functionType);
 }
 
 // Типизация объявлений переменных по трём формам: inferred / explicit / forward.
@@ -288,6 +425,12 @@ void VarTyper::typeExplicitVarDecl(VarDecl& v) {
         const bool adopt_handle = v.has_attr(dattrs, attr::Deleter) || (typeAttr != nullptr && typeAttr->has_attr(dattrs, attr::Deleter));
         if (!adopt_handle) {
             checkAssignmentNarrowing(v.m_initializer.get(), m_actx.facts().exprType(*v.m_initializer), targetFull, v.text());
+            // Константную цель нельзя присвоить неконстантной ссылке (`r : &Int32 := &^ v`).
+            QualType targetState = QualType::fromTypeId(targetFull);
+            if (Symbol* ts = m_actx.symbols().resolveMutable(v.text()); ts != nullptr && ts->type.isValid()) {
+                targetState = ts->type;
+            }
+            checkConstViewAssignment(v.m_initializer.get(), m_actx.facts().exprState(*v.m_initializer), targetState, v.text());
         }
     }
 }

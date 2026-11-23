@@ -1,0 +1,25 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `with(...) { body } else { ... } finally { ... }` — очистка выполняется после тела и после
+# else, ДО деструкторов захватов. Лямбда finally объявляется один раз (до try), её вызывают
+# RAII-страж (успех/исключение тела) и catch (отказ захвата).
+\std();
+with(x = 1) {
+    @print("body");
+} else {
+    @print("else");
+} finally {
+    @print("finally");
+};
+# CHECK: auto trust_finally_0 = [&]() {
+# CHECK: trust::_print_("finally");
+# CHECK: bool _w1 = 0;
+# CHECK-NEXT: try {
+# CHECK-NEXT:     int8_t x = 1;
+# CHECK-NEXT:     _w1 = true;
+# CHECK-NEXT:     struct trust_finally_guard_trust_finally_0
+# CHECK: trust::_print_("body");
+# CHECK: } catch (...) {
+# CHECK-NEXT:     if (_w1) throw;
+# CHECK: trust::_print_("else");
+# CHECK-NEXT: trust_finally_0();

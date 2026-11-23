@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Атрибуты поля record (fieldattributes/fieldattribute/hasfieldattribute): владелец атрибутов поля —
+# AST-объявление члена (реестр формы их не хранит); порядок привязки сохраняется.
+\std();
+:Widget ::= :Struct{
+  id:Int32 := _;
+  @[maybe_unused@] name:Int32 := _;
+};
+fa := _fieldattributes_(:Widget, "name");
+hf := _hasfieldattribute_(:Widget, "name", "maybe_unused");
+fn := _fieldattributes_(:Widget, "id");
+# CHECK: std::vector<trust::StrChar> fa = std::vector<trust::StrChar>{"maybe_unused"};
+# CHECK: bool hf = 1;
+# CHECK: std::vector<trust::StrChar> fn = std::vector<trust::StrChar>{};

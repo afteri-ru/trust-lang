@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+\std();
+# L3: передача ref-лямбды аргументом-значением — побег (callee может сохранить её).
+use(f) : Int32 := { @return 0; };
+@main() := {
+    z := 1;
+    use([&z](x : Int32) : Int32 { @return x + z; });
+}
+# CHECK: error: reference-captured lambda escapes its scope

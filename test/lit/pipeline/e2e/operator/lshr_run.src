@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: lshr=0
+
+# Логический сдвиг вправо `.>.` (`_lshr_`). В C++ ему соответствует тот же `operator>>`, что и
+# `.>>.`/`_shr_` (различие — знаковость операнда, а не C++-оператор), поэтому оба для одного типа
+# не объявляются — тест отдельный.
+\std();
+:W ::= :Class{ x: Int32 := _; };
+_lshr_(a: W, b: W): Int32 := { return a.x .>. b.x; };
+@main() := {
+    a : W := :W(3);
+    b : W := :W(2);
+    @print("lshr={}\n", a .>. b);
+    @return 0;
+}

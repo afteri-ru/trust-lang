@@ -1,15 +1,15 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Оператор-МЕТОД в теле класса/struct: системное dunder-имя (`__eq__`, `__call__`, `__getitem__`)
-# эмитится как C++ `operator<sym>` (__eq__ → operator==, __call__ → operator(),
-# __getitem__ → operator[]). Тело/сигнатура - как у обычного метода.
+# Оператор-МЕТОД в теле класса/struct: системное dunder-имя (`_eq_`, `_call_`, `_getitem_`)
+# эмитится как C++ `operator<sym>` (_eq_ → operator==, _call_ → operator(),
+# _getitem_ → operator[]). Тело/сигнатура - как у обычного метода.
 :Point ::= :Class{
     x: Int32 := _;
-    __eq__(o: Point): Bool := { return true; };
-    __call__(i: Int32): Int32 := { return i; };
-    __getitem__(i: Int32): Int32 := { return i; };
+    _eq_(o: Point): Bool := { return true; };
+    _call_(i: Int32): Int32 := { return i; };
+    _getitem_(i: Int32): Int32 := { return i; };
 };
 # CHECK: struct Point {
-# CHECK: bool operator==(Point o) {
-# CHECK: int32_t operator()(int32_t i) {
-# CHECK: int32_t operator[](int32_t i) {
+# CHECK: bool operator==(Point o){{( noexcept)?}} {
+# CHECK: int32_t operator()(int32_t i){{( noexcept)?}} {
+# CHECK: int32_t operator[](int32_t i){{( noexcept)?}} {

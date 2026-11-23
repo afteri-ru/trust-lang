@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "reads through a reference argument" %t.out
+
+# C++ `const` запрещает исследовать данные, на которые указывает ссылочный аргумент:
+# clang/gcc оптимизируют такое чтение как отсутствующее, поэтому эмиссия __attribute__((const))
+# после чтения через shared-параметр небезопасна и обязана быть отвергнута.
+\std();
+
+@[func_const@]
+g(p: @[reftype("shared", AccessMutex)@] Int32): Int32 := { x := *p; @return x; };
+
+@main():Int32 := { @return 0; };

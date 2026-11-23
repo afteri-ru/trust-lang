@@ -3,4 +3,4 @@
 # Методы/базы отражаются только у record-типа; встроенный тип — явная ошибка.
 # CHECK: error: 'methods' applies only to a record (struct/class) type, got 'Int32'
 \std();
-ms := __methods__(:Int32);
+ms := _methods_(:Int32);

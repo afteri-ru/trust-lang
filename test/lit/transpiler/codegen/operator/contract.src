@@ -1,11 +1,13 @@
 # RUN: %trust -q --solver-mode=assert --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Контракты у ОПЕРАТОРА (trust_pre/trust_post) работают как у функций: под --solver-mode=assert
-# в тело operator== инжектится проверка (trust::trust__abort__ при ложном условии).
+# Контракты у ОПЕРАТОРА (trust_pre/trust_post) работают как у функций: тело оператора живёт в
+# именованной реализации `_eq_` (dunder-идентичность), а `operator==` — делегатор над ней.
+# Под --solver-mode=assert в тело РЕАЛИЗАЦИИ инжектится проверка (trust::_abort_).
 :V ::= :Class{
     v: Int32 := _;
-    __eq__(o: V): Bool trust_pre(true) := { return true; };
+    _eq_(o: V): Bool trust_pre(true) := { return true; };
 };
 @main() := { @return 0; }
-# CHECK: bool operator==(V o) {
-# CHECK: trust::trust__abort__(
+# CHECK: bool _eq_(V o) {
+# CHECK: trust::_abort_(
+# CHECK: bool operator==(V o) { return this->_eq_(o); }

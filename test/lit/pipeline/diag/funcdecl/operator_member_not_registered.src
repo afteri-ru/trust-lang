@@ -2,7 +2,7 @@
 
 # Z10: оператор-МЕТОД не регистрируется в таблице символов (живёт только в таблице методов типа),
 # поэтому системное имя не адресуемо как значение даже после объявления оператора в типе.
-:P ::= :Struct{ x: Int32 := _; __eq__(o: P): Bool := { return true; }; };
-@main():Int32 := { y := __eq__; @return 0; };
+:P ::= :Struct{ x: Int32 := _; _eq_(o: P): Bool := { return true; }; };
+@main():Int32 := { y := _eq_; @return 0; };
 
-# CHECK: error: undefined name '__eq__'
+# CHECK: error: undefined name '_eq_'

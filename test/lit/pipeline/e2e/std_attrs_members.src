@@ -1,0 +1,14 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/std_attrs_members %s
+# RUN: $TD/std_attrs_members > %t.out && %FileCheck %s <%t.out
+
+# e2e: атрибуты членов :Enum/:Variant во всех выразимых позициях и экспорт const с атрибутом
+# обязаны давать компилируемый и работающий C++.
+\std();
+E ::= (@[deprecated@] A = 1, @[maybe_unused@] B = 2, @[unused@] C = 3, @[used@] D = 4, @[visibility("hidden")@] F = 5, @[aligned(8)@] G = 6, @[section(".trust_members")@] H = 7,):Enum;
+V ::= (@[deprecated@] X = 1, @[maybe_unused@] Y = 2,):Variant;
+@[export("g_const")@] @[aligned(8)@] g_const^:Int32 := 8;
+
+main() := { print("v={}", g_const + 1); };
+
+# CHECK: v=9

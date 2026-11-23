@@ -61,6 +61,7 @@ inline constexpr RuntimeMetadataNeed& operator|=(RuntimeMetadataNeed& a, Runtime
         case NominalRuntimeMode::kAnyExact:
         case NominalRuntimeMode::kAnyPresent:
         case NominalRuntimeMode::kVariantAlternative:
+        case NominalRuntimeMode::kVariantMemberIndex:
             return RuntimeMetadataNeed::kNone;
         case NominalRuntimeMode::kAnyDescriptor:
             return RuntimeMetadataNeed::kDescriptor;
@@ -73,6 +74,11 @@ inline constexpr RuntimeMetadataNeed& operator|=(RuntimeMetadataNeed& a, Runtime
     RuntimeMetadataNeed need = RuntimeMetadataNeed::kNone;
     if (node.is<Binary>()) {
         need |= runtimeMetadataNeedOf(static_cast<const Binary&>(node).m_typeCheck);
+    }
+    // `:$0` требует дескриптор ТИПА (runtimeTypeInfoOf(typeid(*this))): без сгенерированных
+    // дескрипторов динамический тип не найдётся в рантайме. Zero-cost иначе.
+    if (node.kind() == ParserToken::Kind::ContextTypeValue) {
+        need |= RuntimeMetadataNeed::kDescriptor;
     }
     if (node.is<MatchStmt>()) {
         for (const MatchStmt::MatchCase& matchCase : static_cast<const MatchStmt&>(node).m_cases) {

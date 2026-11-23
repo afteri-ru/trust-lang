@@ -1,0 +1,10 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Идентификатор смешивает ASCII-буквы и кириллицу — именованная диагностика `-Wmixed-encoding`
+# (Warning по умолчанию): в одном имени разные кодировки.
+# CHECK: warning: identifier 'fooимя' mixes ASCII and non-ASCII characters
+
+@f() : Int32 := {
+    fooимя : Int32 := 7;
+    return fooимя;
+};

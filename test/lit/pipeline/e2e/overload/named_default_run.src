@@ -16,7 +16,7 @@ f(a:StrChar, b:Int32 = 3):Int32 := { @return b; };
 };
 :P ::= :Class{
     x:Int32 := _;
-    __call__(a:Int32, b:Int32 = 10):Int32 := { @return a + b; };
+    _call_(a:Int32, b:Int32 = 10):Int32 := { @return a + b; };
 };
 
 @main() := {

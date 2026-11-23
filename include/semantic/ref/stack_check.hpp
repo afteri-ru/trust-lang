@@ -32,7 +32,7 @@ namespace semantic {
 // здесь они используются с полной квалификацией, отдельных имён в `semantic` нет.
 
 /// Режим контроля стека из diag::Options (значение флага StackCheck). По умолчанию - kExplicit.
-/// Если флаг отключён (`-Wno-stack-check` / `@__OPTION__("stack-check","off")`, значение сброшено) -
+/// Если флаг отключён (`-Wno-stack-check` / `@_OPTION_("stack-check","off")`, значение сброшено) -
 /// режим kOff (контроль выключен).
 [[nodiscard]] inline analysis::StackCheckMode stackCheckModeFromOptions(const Options& opts) noexcept {
     if (opts.isEnabled(semantic::FlagKind::StackCheck)) {
@@ -87,6 +87,9 @@ namespace semantic {
             break;
         }
         rest.remove_prefix(sep + 1);
+    }
+    if (names.empty() && !value.empty()) {
+        return std::nullopt; // явно заданный список без имён (",," / пробелы) невалиден
     }
     return names;
 }

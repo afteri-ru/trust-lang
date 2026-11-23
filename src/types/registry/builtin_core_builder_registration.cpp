@@ -23,7 +23,7 @@
 namespace trust {
 
 void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
-    // Concrete builtin types (Data ≠ 0 → TypeClass::kTrivial)
+    // Concrete builtin types (Data ≠ 0); TypeClass — явный факт жизненного цикла (см. registerBuiltinType).
     registerBuiltinType(z, type::Void, Group::kVoid, 1);
     registerBuiltinType(z, type::None, Group::kVoid, 2);
     auto boolId = registerBuiltinType(z, type::Bool, Group::kLogical, 1, "bool");
@@ -43,30 +43,51 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // приходят из stdlib/builtin/complex.src (`Complex32 = %std::complex<float> { };`).
     registerBuiltinType(z, type::Complex32, Group::kComplex, 32);
     registerBuiltinType(z, type::Complex64, Group::kComplex, 64);
-    // StrChar/StrWide: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени. C++-имя и КЛАСС —
-    // деталь РЕАЛИЗАЦИИ из stdlib/builtin/string.src (`StrChar = %trust::StrChar, %std::string { ... }` — базис в синтаксисе:
-    // класс ГЕНЕРИРУЕТСЯ из .src); довязка методов — там же (`%native` / `:= other`). Здесь — только
-    // чистый Trust-интерфейс.
-    auto strCharId = registerBuiltinType(z, type::StrChar, Group::kStrChar, 1);
-    registerBuiltinType(z, type::StrWide, Group::kStrWide, 1);
-    // CString - невладеющий указатель на C-строку (const char*): результат метода
-    // StrChar.c_str(), совместим с нативными C-функциями (printf %s). Интринсик (реализация в рантайме).
-    auto cstringId = registerBuiltinType(z, type::CString, Group::kStrChar, 2, "const char*");
-    // Интерфейсные методы StrChar (операции над C++ std::string): ЧИСТЫЙ Trust-интерфейс — БЕЗ '%' и
-    // БЕЗ нативного имени. Конкретные C++-имена (c_str/size/...) даёт реализация string.src. Сигнатура
-    // метода - функциональный тип (метод и функция - одно и то же).
-    z.methods.addMethod(strCharId, "c_str", z.interner.getOrCreateFunctionType(cstringId, {}));
-    z.methods.addMethod(strCharId, "data", z.interner.getOrCreateFunctionType(cstringId, {}));
-    z.methods.addMethod(strCharId, "size", z.interner.getOrCreateFunctionType(uint64Id, {}));
-    z.methods.addMethod(strCharId, "length", z.interner.getOrCreateFunctionType(uint64Id, {}));
-    z.methods.addMethod(strCharId, "empty", z.interner.getOrCreateFunctionType(boolId, {}));
+    // Символьные семейства: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени.
+    // Одна группа kChars; Data = код семейства (1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar,
+    // 6=TChar), а НЕ ширина; ширина — `TargetContract::charWidthOf`.
+    auto charId = registerBuiltinType(z, type::Char, Group::kChars, kStringFamilyChar, "char");
+    auto char8Id = registerBuiltinType(z, type::Char8, Group::kChars, kStringFamilyChar8, "char8_t");
+    auto char16Id = registerBuiltinType(z, type::Char16, Group::kChars, kStringFamilyChar16, "char16_t");
+    auto char32Id = registerBuiltinType(z, type::Char32, Group::kChars, kStringFamilyChar32, "char32_t");
+    auto wcharId = registerBuiltinType(z, type::WChar, Group::kChars, kStringFamilyWChar, "wchar_t");
+    // TChar: предобъявление БЕЗ C++-типа (как Rational/Dict): реализацию `TChar = %…` даёт программа.
+    auto tcharId = registerBuiltinType(z, type::TChar, Group::kChars, kStringFamilyTChar);
+
+    // Типовой параметр-якорь (`Group::kTemplateParam`) нужен seed-интерфейсу строк ДО регистрации
+    // остальных абстрактных категорий (иначе `getOrCreateTemplateParamType` не найдёт анкер).
+    registerBuiltinType(z, type_category::TemplateParam, Group::kTemplateParam);
+
+    // Строки — ЕДИНЫЙ TrustLang-шаблон `Str<Elem>`: абстрактный builtin-маркер + структурные
+    // инстансы (Group::kStrings, Data = код семейства элемента). Плоские `StrChar…` — имена
+    // seed-инстансов; реализации `=` живут на абстрактном `:Str` и подставляются по элементу.
+    auto strId = registerBuiltinType(z, type::Str, Group::kStrings, 0, {}, false, TypeClass::kNonTrivial);
+    const TypeId strElem = z.interner.getOrCreateTemplateParamType("Elem", strId, /*depth=*/0, /*index=*/0);
+    // Интерфейс ядра строк — ЧИСТЫЙ Trust-интерфейс (БЕЗ '%'); конкретные C++-имена (c_str/size/…)
+    // даёт реализация string.src. c_str/data — view в буфер строки (`@[dependent]` объявляет реализация).
+    // `length` — синоним `size` (как в std::basic_string): алиас наследует реализацию цели.
+    const TypeId strPtr = z.interner.applyRefType(strElem, RefType::kPtr, /*pointeeConst=*/true);
+    z.methods.addMethod(strId, "c_str^", z.interner.getOrCreateFunctionType(strPtr, {}));
+    z.methods.addMethod(strId, "data^", z.interner.getOrCreateFunctionType(strPtr, {}));
+    z.methods.addMethod(strId, "size^", z.interner.getOrCreateFunctionType(uint64Id, {}), {"length^"});
+    z.methods.addMethod(strId, "empty^", z.interner.getOrCreateFunctionType(boolId, {}));
+    // Инстансы семейств: имена принадлежат общему ядру (process pool), поэтому переживают Context.
+    const TypeId strCharId = z.interner.getOrCreateStringType(charId, type::StrChar, /*processPool=*/true);
+    z.interner.getOrCreateStringType(char8Id, type::StrChar8, /*processPool=*/true);
+    z.interner.getOrCreateStringType(char16Id, type::StrChar16, /*processPool=*/true);
+    z.interner.getOrCreateStringType(char32Id, type::StrChar32, /*processPool=*/true);
+    const TypeId strWCharId = z.interner.getOrCreateStringType(wcharId, type::StrWChar, /*processPool=*/true);
+    z.interner.getOrCreateStringType(tcharId, type::StrTChar, /*processPool=*/true);
+    // Системные типы — алиасы широких (wchar_t/std::wstring), всегда фиксированы.
+    z.registrar.registerBuiltinAlias(type::SysChar, wcharId);
+    z.registrar.registerBuiltinAlias(type::StrSysChar, strWCharId);
     // Rational/BigInteger: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени. C++-имя,
     // include и реализация display приходят из stdlib/builtin/rational.src (как StrChar/string.src):
     //   Rational = %trust::Rational { display^(len: Int64): StrChar := %display ...; };
-    auto rationalId = registerBuiltinType(z, type::Rational, Group::kArbitraryPrecision, 1);
+    auto rationalId = registerBuiltinType(z, type::Rational, Group::kArbitraryPrecision, 1, {}, false, TypeClass::kNonTrivial);
     // BigInteger: arbitrary-precision integer; Rational is built on it (numerator/denominator).
     // Живёт в той же группе kArbitraryPrecision (Data: Rational=1, BigInteger=2).
-    auto bigIntegerId = registerBuiltinType(z, type::BigInteger, Group::kArbitraryPrecision, 2);
+    auto bigIntegerId = registerBuiltinType(z, type::BigInteger, Group::kArbitraryPrecision, 2, {}, false, TypeClass::kNonTrivial);
     // Метод показа BigInteger: `x.display(L)` → StrChar, голова = хвост = L цифр (только для
     // вывода, не round-trip). Const-метод (как Dict.size^); параметр L - Int64.
     // Чистый Trust-интерфейс: C++-имя члена и привязка приходят из rational.src.
@@ -76,7 +97,7 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Dict: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации и БЕЗ C++-имени. C++-имя/заголовок
     // и реализация size приходят из stdlib/builtin/dict.src (как StrChar/string.src).
     // Dictionary - каноническое базовое имя (алиас).
-    auto dictId = registerBuiltinType(z, type::Dict, Group::kDicts, 1);
+    auto dictId = registerBuiltinType(z, type::Dict, Group::kDicts, 1, {}, false, TypeClass::kNonTrivial);
     z.registrar.registerBuiltinAlias(type::Dictionary, dictId);
 
     // Политики доступа/владения: ПРЕДОБЪЯВЛЕНИЕ (интерфейс) БЕЗ реализации, cppName и include
@@ -84,13 +105,13 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Признак HasAttrsFlag (markAttrs) - «тип несёт атрибуты» (политика `sync`) - задаётся здесь,
     // он ортогонален cppName/include. Имя в реестре = РЕАЛЬНОЕ имя класса (без алиасов):
     // 2-й аргумент reftype (`@[reftype("shared", AccessMutex)@]`) резолвится через findType.
-    registerBuiltinType(z, type::AccessMutex, Group::kAccessPolicy, 1, {}, /*markAttrs=*/true);
-    registerBuiltinType(z, type::AccessRwMutex, Group::kAccessPolicy, 2, {}, /*markAttrs=*/true);
-    registerBuiltinType(z, type::AccessSingleThread, Group::kAccessPolicy, 3, {}, /*markAttrs=*/true);
+    registerBuiltinType(z, type::AccessMutex, Group::kAccessPolicy, 1, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
+    registerBuiltinType(z, type::AccessRwMutex, Group::kAccessPolicy, 2, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
+    registerBuiltinType(z, type::AccessSingleThread, Group::kAccessPolicy, 3, {}, /*markAttrs=*/true, TypeClass::kNonTrivial);
     // Обёртка синхронизированной сильной ссылки (НЕ политика: Data=4 вне диапазона политик 1..3).
-    registerBuiltinType(z, type::AccessShared, Group::kAccessPolicy, 4);
+    registerBuiltinType(z, type::AccessShared, Group::kAccessPolicy, 4, {}, false, TypeClass::kNonTrivial);
     // Обёртка статического эксклюзивного владения `unique` (Data=7 - НЕ политика).
-    registerBuiltinType(z, type::StaticUnique, Group::kAccessPolicy, 7);
+    registerBuiltinType(z, type::StaticUnique, Group::kAccessPolicy, 7, {}, false, TypeClass::kNonTrivial);
 
     // Deleter-типы ресурсов: ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации, cppName/include - из mem.src.
     // Обычный тип-функтор, используемый как аргумент `@[deleter(FreeDeleter)]` (резолвится через
@@ -106,7 +127,6 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type_category::EllipsisTyped, Group::kEllipsis, 2);
 
     // Aliases - register as separate types based on existing concrete types
-    z.registrar.registerBuiltinAlias(type::Char, int8Id);
     z.registrar.registerBuiltinAlias(type::Byte, uint8Id);
     z.registrar.registerBuiltinAlias(type::Word, uint16Id);
     z.registrar.registerBuiltinAlias(type::DWord, uint32Id);
@@ -115,13 +135,13 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     z.registrar.registerBuiltinAlias(type::Double, float64Id);
 
     // String alias for StrChar
-    z.registrar.registerBuiltinAlias("String", strCharId);
+    z.registrar.registerBuiltinAlias(type::String, strCharId);
 
     // Integer alias for Int64 (generic integer → largest supported)
     auto int64Id = z.read.getType(type::Int64);
-    z.registrar.registerBuiltinAlias("Integer", int64Id);
+    z.registrar.registerBuiltinAlias(type::Integer, int64Id);
 
-    // Abstract group types (Data = 0 → TypeClass::kComplex)
+    // Abstract group types (Data = 0 → TypeClass::kNonTrivial)
     // Auto: ВНУТРЕННИЙ sentinel «тип не выведен» (НЕ пользовательский тип; до кодогена не доходит).
     registerBuiltinType(z, type_generic::Auto, Group::kAuto, 0);
     // Any (`std::any`): ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации/имени — cppName/include из builtin/any.src.
@@ -170,6 +190,12 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Обобщённый catch - ловит любое std::exception-производное (ошибки конверсии и т.п.),
     // а не только исхода trust. Инклуд <stdexcept> обязателен (std::exception).
     registerBuiltinType(z, type::StdException, Group::kExceptions, 0);
+    // TypeInfo: значение рантайм-дескриптора типа (тип значения `:$0` = `typeid(*this)`).
+    // ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации: cppName/include приходят из stdlib/core/builtin/typeinfo.src
+    // (`TypeInfo = %trust::RuntimeTypeInfo { };`, заголовок `@trust/type_info.hpp`).
+    // `kNativeClass` (Data=0) — конкретная группа нативных классов (как у `%cpp { }`-классов);
+    // абстрактная категория `kNative` (Data=0) занята маркером `type_category::Native`.
+    registerBuiltinType(z, type::TypeInfo, Group::kNativeClass, 0);
     registerBuiltinType(z, type_category::Arithmetics, Group::kArithmetics);
     registerBuiltinType(z, type_category::Native, Group::kNative);
 
@@ -178,19 +204,18 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // абстрактный `:Array` (Data=0), на котором объявлены методы (как у `:Range`).
     registerBuiltinType(z, type::Array, Group::kContainers);
 
-    // Template parameter type
-    registerBuiltinType(z, type_category::TemplateParam, Group::kTemplateParam);
+    // Template parameter type — зарегистрирован заранее (нужен seed-интерфейсу строк).
 
     // Generalized types (Data = 0)
     registerBuiltinType(z, type_generic::Integers, Group::kIntegers);
     registerBuiltinType(z, type_generic::Numbers, Group::kNumbers);
-    registerBuiltinType(z, type_generic::Strings, Group::kStrChar);
+    registerBuiltinType(z, type_generic::Strings, Group::kStrings);
     registerBuiltinType(z, type_generic::Tensors, Group::kTensors);
 
     // Tensor: Core-тип с провайдером. Абстрактные `:Tensor`/`:SparseTensor` (Data=0) несут
     // методы; конкретные `Tensor<Elem, shape>` создаются getOrCreateTensorType
     // (Group::kTensors, Data=1 dense / 2 sparse). `DenseTensor` - алиас `:Tensor`.
-    // C++-имя/include/link приходят только из провайдера tensor.trust (`Tensor = %trust::Tensor`).
+    // C++-имя/include/link приходят только из модуля tensor стандартной библиотеки (`Tensor = %trust::Tensor`).
     auto tensorId = registerBuiltinType(z, type::Tensor, Group::kTensors, 0);
     z.registrar.registerBuiltinAlias(type::DenseTensor, tensorId);
     registerBuiltinType(z, type::SparseTensor, Group::kTensors, 0);

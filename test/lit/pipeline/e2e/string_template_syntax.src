@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Явная форма единого шаблона строк `Str<Elem>` резолвится в тот же структурный тип, что и
+# seed-имя семейства: `Str<Char>` == `StrChar`, `Str<Char8>` == `StrChar8` (одна идентичность,
+# один C++-алиас семейства).
+\std();
+
+a: Str<Char> := "byte";
+b: Str<Char8> := u8"utf8";
+c: Str<Char16> := u"utf16";
+
+@main(): Int32 := {
+    a2: Str<Char> := a;
+    @return 0;
+};
+# CHECK: trust::StrChar a = "byte";
+# CHECK: trust::StrChar8 b = u8"utf8";
+# CHECK: trust::StrChar16 c = u"utf16";
+# CHECK: trust::StrChar a2 = a;

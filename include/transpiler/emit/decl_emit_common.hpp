@@ -52,7 +52,7 @@ inline bool bodyUsesNonPublishedEntity(const FuncDecl& func, const std::set<Decl
 /// «тело обязано быть в заголовке» (`bodyMustBeInModuleHeader`). `owner` — trust-имя record-типа
 /// для метода (`Owner::member`); пусто — свободная функция.
 inline bool headerBodyUnpublishable(CppEmitContext& ectx, const FuncDecl& func, std::string_view owner = {}) {
-    if (!bodyUsesNonPublishedEntity(func, ectx.m_declFacts.headerPublishedDecls, ectx.m_output.currentModule)) {
+    if (!bodyUsesNonPublishedEntity(func, ectx.m_declFacts.declaredByHeader, ectx.m_output.currentModule)) {
         return false;
     }
     const std::string qualified = owner.empty() ? std::string(func.text()) : utils::qualifyTrustName(owner, func.text());
@@ -66,7 +66,7 @@ inline bool headerBodyUnpublishable(CppEmitContext& ectx, const FuncDecl& func, 
 
 /// Разбор типовых параметров объявления в форму C++-шаблона. ЕДИНЫЙ источник для generic-функций,
 /// record-классов и обёрток нативных классов: `template <typename T, typename... U>`.
-/// Имена НЕ манглируются кодеком C++-имени: ровно этот текст TypeEmitter видит у типового
+/// Имена НЕ манглируются кодеком C++-имени: ровно этот текст TypeNameResolver видит у типового
 /// параметра (`:T` рендерится из реестра, где хранится trust-текст параметра), поэтому
 /// манглинг здесь разошёлся бы с использованием.
 struct CppTemplateParams {
@@ -112,16 +112,13 @@ inline bool methodBodyMustBeInHeader(const FuncDecl& func, bool recordIsTemplate
     return recordIsTemplate || !cppTemplateParams(func.m_templateParams).names.empty() || func.has_attr(attrs, attr::FuncConstexpr);
 }
 
-/// Разбор значения члена Enum/Variant из элемента словаря. `outValue` — узел-значение либо
-/// nullptr (безнарный член `x` / значение отсутствует). Возвращает false, если значение
-/// нелитерально (массив/словарь/диапазон): диагностика уже выдана (`containerKind` —
-/// "enum"/"variant" для текста сообщения), вызывающий НЕ эмитит. ЕДИНАЯ точка для обоих типов.
+/// Разбор значения члена Enum/Variant из элемента, нормализованного `dictElements(..., kSumMember)`
+/// (безнарный член приходит с `value == nullptr`). `outValue` — узел-значение либо nullptr.
+/// Возвращает false, если значение нелитерально (массив/словарь/диапазон): диагностика уже выдана
+/// (`containerKind` — "enum"/"variant" для текста сообщения), вызывающий НЕ эмитит. ЕДИНАЯ точка.
 [[nodiscard]] inline bool resolveEnumVariantMemberValue(CppEmitContext& ectx, const DictElement& element, std::string_view containerKind,
                                                         std::string_view containerTrust, const AstNodeBase*& outValue) {
     outValue = element.value;
-    if (element.name.empty() && outValue != nullptr && outValue->kind() == ParserToken::Kind::Ident) {
-        outValue = nullptr; // безнарный член - имя в значении, значения нет
-    }
     if (outValue != nullptr && !is_literal_kind(outValue->kind())) {
         ectx.m_services.report(element.range, trust::transpiler::DiagId::Codegen, "member value {} '{}' (array/dictionary/range) is not implemented yet",
                                containerKind, containerTrust);

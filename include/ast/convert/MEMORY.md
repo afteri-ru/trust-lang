@@ -2,7 +2,7 @@
 
 > scope: include/ast/convert
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -29,8 +29,12 @@ break/continue для HIR-lowering и CFG (реэкспорт через пуб�
   присваивание/деструктуризация.
 - **⚠ `SYSTEM_NAME` — три контекста, один источник:** в позиции имени объявления `declNameFromTerm`
   переводит литерал системного имени в dunder; в call-позиции `visit_SYSTEM_NAME` канонизирует поверхностное
-  имя в reserved `__fields__`-форму; как аргумент — отдельный узел `SystemName`. Обычный call-путь не
+  имя в reserved `_fields_`-форму; как аргумент — отдельный узел `SystemName`. Обычный call-путь не
   путает пользовательскую `fields(...)` с рефлектором; неизвестный символ — ошибка.
+- **⚠ `convertForKind<K>` определён ТОЛЬКО в `term_to_ast.cpp`.** Прямые вызовы из других TU
+  (`term_to_ast_decl.cpp` → `TypeDecl`; `term_to_ast_expr.cpp` → `MathOp`, `AssignOp`) требуют ЯВНЫХ
+  инстанциаций в `term_to_ast.cpp` — иначе linker: undefined symbol `convertForKind<Kind>`. Добавляя
+  прямой вызов `convertForKind<Kind>` в новой TU — добавь explicit instantiation.
 
 ## Relations
 

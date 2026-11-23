@@ -1,5 +1,5 @@
 # include/pipeline/CMakeLists.txt
-# Pipeline - transpiler pipeline library + CLI executable `trust`.
+# Pipeline - transpiler pipeline library + CLI executable `trustc`.
 
 set(SYNTAX_GEN_DIR "${CMAKE_BINARY_DIR}/syntax")
 
@@ -11,7 +11,7 @@ trust_component(pipeline
         run/pipeline.cpp commands/commands.cpp cli/cli.cpp
         backend/backend_stage.cpp backend/backend_solver.cpp backend/backend_cpp.cpp
         backend/backend_verify.cpp backend/backend_noop.cpp backend/checks.cpp backend/emit.cpp
-        dsl/dsl.cpp modules/modules.cpp paths/paths.cpp run/run.cpp run/phases.cpp sourcemap/source_map.cpp
+        dsl/dsl.cpp modules/modules.cpp modules/artifacts.cpp paths/paths.cpp run/run.cpp run/phases.cpp sourcemap/source_map.cpp
     LINK_PUBLIC
         solver_lib driver_lib symbols_lib ir_lib session_lib semantic_lib representation_lib trust_include_dirs
     LINK_PRIVATE

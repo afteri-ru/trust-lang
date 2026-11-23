@@ -53,6 +53,13 @@ class DecisionFixture : public ::testing::Test {
         call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(type)));
     }
 
+    /// Вызов с двумя аргументами (позиции 0 и 1).
+    static void setTwoArguments(CallExpr& call, TypeId first, TypeId second) {
+        call.m_args.emplace();
+        call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(first)));
+        call.m_args->push_back(std::make_shared<ArgNode>(std::string{}, nullptr, typedValue(second)));
+    }
+
     /// Группа: репрезентант, единственная нетипизированная позиция 0, заданные сайты.
     [[nodiscard]] FunctionGroup group(std::vector<const CallExpr*> sites) const {
         FunctionGroup result;
@@ -259,6 +266,41 @@ TEST_F(DecisionFixture, NativeReferenceArgumentIsErased) {
     ASSERT_EQ(decision.slots.size(), 1u);
     EXPECT_FALSE(decision.slots[0].representation().has_value());
     EXPECT_TRUE(decision.units.empty());
+}
+
+// Единица специализации несёт ПОЗИЦИИ только многовариантных параметров; конкретная позиция (T1) в
+// единицу не входит. Пин контракта `SpecializationUnit::params` (по нему кодоген читает представление
+// по позиции параметра); позиции всех сайтов совпадают — иначе схлопывание по типам было бы неверным.
+TEST_F(DecisionFixture, SpecializationUnitCarriesOnlySpecializedPositions) {
+    const TypeId i32 = typeOf(type::Int32);
+    const TypeId str = typeOf(type::StrChar);
+    auto fn = std::make_unique<FuncDecl>("twin");
+    fn->m_params.emplace();
+    fn->m_params->push_back(std::make_shared<ArgNode>("a"));
+    fn->m_params->push_back(std::make_shared<ArgNode>("b"));
+
+    CallExpr first(ParserToken::Kind::CallExpr, AstNodePtr{});
+    CallExpr second(ParserToken::Kind::CallExpr, AstNodePtr{});
+    setTwoArguments(first, i32, i32);
+    setTwoArguments(second, i32, str);
+
+    FunctionGroup facts;
+    FunctionGroupTestAccess::setNodes(facts, {fn.get()});
+    FunctionGroupTestAccess::setBody(facts, fn.get());
+    FunctionGroupTestAccess::setPolicy(facts, {0, 1}, /*admitted=*/true);
+    FunctionGroupTestAccess::usage(facts).sites = {&first, &second};
+
+    const FunctionDecision decision = decide(facts, /*hot=*/true, /*cold=*/false);
+    ASSERT_EQ(decision.slots.size(), 2u);
+    EXPECT_FALSE(decision.slots[0].isSpecialized()); // один тип -> T1
+    EXPECT_TRUE(decision.slots[1].isSpecialized());
+    ASSERT_EQ(decision.units.size(), 2u);
+    for (const DecisionUnit& unit : decision.units) {
+        ASSERT_EQ(unit.unit.params.size(), 1u);
+        EXPECT_EQ(unit.unit.params[0].first, 1u);
+    }
+    EXPECT_EQ(decision.units[0].unit.params[0].second, i32);
+    EXPECT_EQ(decision.units[1].unit.params[0].second, str);
 }
 
 } // namespace

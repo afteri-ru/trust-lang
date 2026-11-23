@@ -29,6 +29,10 @@ static_assert(std::is_same_v<std::remove_cvref_t<decltype(std::declval<BackendSe
 static_assert(!std::is_constructible_v<BackendServices, Context&, const Options&, ModuleLoader&>,
               "BackendServices must not be constructible from the mutable Context (R12)");
 
+// Контракт стадий — value-тип; артефакты стадий живут в агрегате прогона по композиции (R12/R39).
+static_assert(!std::is_polymorphic_v<StageOutputs>, "StageOutputs must be a value contract");
+static_assert(!std::is_base_of_v<StageOutputs, PipelineResult>, "PipelineResult holds stage artifacts by composition");
+
 std::vector<std::string> g_calls;
 
 bool requestAlways(const BackendRequest&) noexcept {
@@ -171,6 +175,20 @@ TEST(BackendStageMetadataTest, CombinedSolverAndCppAreBothRequested) {
     req.cpp.emplace();
     EXPECT_TRUE(backend::solverStageRequested(req));
     EXPECT_TRUE(backend::cppStageRequested(req));
+}
+
+// Единая конвенция «presence = request»: verify/noop запрашиваются наличием target-слота.
+TEST(BackendStageMetadataTest, VerifyAndNoopAreRequestedByTargetPresence) {
+    HirModule hir{std::vector<AstNodePtr>{}};
+    flow::MirModule mir;
+    analysis::BehavioralModes modes;
+    BackendRequest req{&hir, &mir, modes};
+    EXPECT_FALSE(backend::verifyStageRequested(req));
+    EXPECT_FALSE(backend::noopStageRequested(req));
+    req.verify.emplace();
+    req.noop.emplace();
+    EXPECT_TRUE(backend::verifyStageRequested(req));
+    EXPECT_TRUE(backend::noopStageRequested(req));
 }
 
 // Комбинированный прогон: solver нечего доказывать (контрактов нет) -> NoWork НЕ подавляет

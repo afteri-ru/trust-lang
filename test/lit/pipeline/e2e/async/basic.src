@@ -1,15 +1,16 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
 # RUN: grep -q -- '-lpthread' $TD/build.conf
-# RUN: %not grep -q -- '-ltrust-runtime' $TD/build.conf
+# RUN: grep -q -- '-ltrust-runtime' $TD/build.conf
 # RUN: $TD/app && echo "PASS"
 # CHECK: PASS
 #
 # Async types come from the stdlib prelude (async.src), not from a third-party package.
-# `AsyncPool` maps to trust::ThreadPool; its header pulls -lpthread ON-USE only.
+# `AsyncPool` maps to trust::AsyncPool; its executor engine is compiled into trust-runtime
+# (std::execution/stdexec), so the build links -ltrust-runtime and -lpthread ON-USE.
 
 \std();
 @main():Int32 := {
-    pool : AsyncPool := {% AsyncPool(2) %};
+    pool : AsyncPool := AsyncPool(2);
     @return 0;
 };

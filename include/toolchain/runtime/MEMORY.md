@@ -20,7 +20,7 @@ Internal-подкаталог `toolchain`: поиск `trust-runtime` и toolcha
 - **⚠ Разделяемые toolchain-библиотеки ищутся РЯДОМ с реальным exe** (`toolchainExeDirs()`:
   exe, exe/lib, exe/../lib) — единый источник для `locateToolchainLibrary` и
   `prependToolchainLibraryPath`. Запуск сгенерированной программы ОБЯЗАН подготовить
-  `LD_LIBRARY_PATH` (`prependToolchainLibraryPath`), иначе плагин (напр. `libtensor_cpu.so`) не
+  `LD_LIBRARY_PATH` (`prependToolchainLibraryPath`), иначе плагин (напр. `libtrust_tensor.so`) не
   грузится; на кеш-пути `--run` компиляции нет, поэтому путь загрузчика готовит сам запуск.
 
 ## Decisions

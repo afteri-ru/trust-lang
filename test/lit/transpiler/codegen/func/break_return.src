@@ -5,12 +5,12 @@
 f():Int32 := {
     f:: |+ 42 +|;
 };
-# CHECK: int32_t f() {
+# CHECK: int32_t f(){{( noexcept)?}} {
 # CHECK-NEXT:     return 42;
 # CHECK-NEXT: }
 g():Void := {
     g:: |+|;
 };
-# CHECK: void g() {
+# CHECK: void g(){{( noexcept)?}} {
 # CHECK-NEXT:     return;
 # CHECK-NEXT: }

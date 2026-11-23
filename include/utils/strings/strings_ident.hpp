@@ -253,11 +253,30 @@ inline bool isLocalAnyName(std::string_view name) noexcept {
     return !name.empty() && (name.front() == '$' || name.front() == '@' || name.front() == ':' || name.front() == '%' || name.front() == '\\');
 }
 
-/// Имя в ЗАРЕЗЕРВИРОВАННОМ компилятором пространстве `__...__` (dunder): `__eq__`, `__fields__`,
-/// `__main__`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы (`types/call`) и встроенные
-/// рефлекторы (`types/reflect`) проверяют его только здесь (R1 — один владелец факта).
+/// Имя в ЗАРЕЗЕРВИРОВАННОМ компилятором пространстве `_..._` (одиночные подчёркивания):
+/// `_eq_`, `_fields_`, `_main_`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы
+/// (`types/call`) и встроенные рефлекторы (`types/reflect`) проверяют его только здесь
+/// (R1 — один владелец факта).
 inline constexpr bool isCompilerReservedName(std::string_view name) noexcept {
-    return name.size() > 4 && name.substr(0, 2) == "__" && name.substr(name.size() - 2) == "__";
+    return name.size() > 2 && name.front() == '_' && name.back() == '_';
+}
+
+/// C++-идентификатор в зарезервированной зоне языка ([lex.name]/3, НЕЗАВИСИМО от области
+/// видимости): содержит `__` где угодно, либо начинается с `_` и содержит заглавную латинскую
+/// букву (`_` + Прописная). Единственный предикат этой проверки (R1) — используется
+/// семантической диагностикой `-Wreserved-identifier`.
+inline bool isCppReservedIdent(std::string_view s) noexcept {
+    if (s.find("__") != std::string_view::npos) {
+        return true;
+    }
+    if (!s.empty() && s.front() == '_') {
+        for (std::size_t i = 1; i < s.size(); ++i) {
+            if (s[i] >= 'A' && s[i] <= 'Z') {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 /// Зарезервированное служебное имя (none/parent/args/last-result/global-scope и т.п.).

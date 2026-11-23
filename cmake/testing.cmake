@@ -70,7 +70,7 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
 
     # -- Examples (после unit/lit/vscode) --
     # examples/ contains standalone programs (run/pause individually, e.g. for
-    # debugging) - NOT lit tests. Each is run one-by-one via `trust --run`.
+    # debugging) - NOT lit tests. Each is run one-by-one via `trustc --run`.
     # Registered here (after unit/lit/vscode) and gated by the `examples_deps` fixture.
     add_subdirectory(test/examples)
 
@@ -94,7 +94,7 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
     # Задачи редактора (VSCode tasks.json) ссылаются ТОЛЬКО на готовые target'ы
     # (test-binaries / run_tests), а НЕ перечисляют бинарники вручную.
     # trust-dap НЕ входит в сборку тестов (собирается отдельно и только при TRUST_BUILD_DAP=ON).
-    set(_run_tests_targets unit_tests trust trust-lsp trust-playground integration generate_lit_cfg_py)
+    set(_run_tests_targets unit_tests trustc trust-lsp trust-playground integration generate_lit_cfg_py)
 
     # The standard library package and all registered provider packages must exist before
     # anything that runs the pipeline (LSP, playground, unit tests, integration harness).
@@ -109,11 +109,11 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
         COMMENT "Test binaries (unit/lit/vscode/integration), no ctest"
     )
 
-    # Плагин tensor_cpu (WITH_TORCH) входит в `all`, но НЕ в линк-замыкание тестовых бинарников.
-    # Лит-тест codegen/tensor/run.src загружает его В РАНТАЙМ «рядом с trust» (runtime locator).
+    # Плагин `tensor` (always built) входит в `all`, но НЕ в линк-замыкание тестовых бинарников.
+    # Лит-тест codegen/tensor/run.src загружает его В РАНТАЙМ «рядом с trustc» (runtime locator).
     # Без явной зависимости сборка только test-binaries после clean дала бы missing plugin.
-    if(TARGET tensor_cpu)
-        add_dependencies(test-binaries tensor_cpu)
+    if(TARGET tensor)
+        add_dependencies(test-binaries tensor)
     endif()
 
     # Собирает тестовые бинарники и запускает ВСЕ проверки: CTest-суиты (unit/lit-гейты/vscode/

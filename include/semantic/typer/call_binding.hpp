@@ -2,8 +2,8 @@
 
 // Привязка аргументов вызова к параметрам: позиционные, именованные (`.name=`) и
 // опциональные (default). Метаданные (`CallableParamInfo`) НЕ входят в TypeKey/суффикс;
-// значения по умолчанию остаются в C++-объявлении (вызов опускает только ХВОСТОВЫЕ
-// опциональные параметры). Пропуск default перед явно переданным аргументом запрещён.
+// опущенный слот с default заполняется выражением объявления (полный список в порядке
+// параметров, именованные — в любом порядке; пропуск default в середине допустим).
 
 #include "types/type_read.hpp"
 #include "target/decl_cpp_facts.hpp"
@@ -26,6 +26,7 @@ namespace trust {
 struct BoundArg {
     const AstNodeBase* node = nullptr;
     TypeId type{INVALID_TYPE_ID};
+    DeclId defaultDecl{}; ///< валиден — узел подставлен из default-выражения объявления
 };
 
 struct BoundCallArguments {
@@ -33,16 +34,16 @@ struct BoundCallArguments {
 };
 
 /// Узлы связанных аргументов (проекция для AST-факта `CallExpr::boundArgs`).
-[[nodiscard]] inline std::vector<const AstNodeBase*> boundArgumentNodes(const BoundCallArguments& bound) {
-    std::vector<const AstNodeBase*> nodes;
+[[nodiscard]] inline std::vector<BoundArgument> boundArgumentNodes(const BoundCallArguments& bound) {
+    std::vector<BoundArgument> nodes;
     nodes.reserve(bound.args.size());
     for (const BoundArg& arg : bound.args) {
-        nodes.push_back(arg.node);
+        nodes.push_back(BoundArgument{arg.node, arg.defaultDecl});
     }
     return nodes;
 }
 
-[[nodiscard]] inline CallableParamInfo callableParamInfo(const FuncDecl& f) {
+[[nodiscard]] inline CallableParamInfo callableParamInfo(const FuncDecl& f, std::vector<const ArgNode*>* paramNodesOut = nullptr) {
     CallableParamInfo info;
     if (!f.m_params) {
         return info;
@@ -56,6 +57,12 @@ struct BoundCallArguments {
             continue;
         }
         info.slots.push_back(ParamSlot{std::string(a.text()), a.m_value != nullptr});
+        if (paramNodesOut != nullptr) {
+            paramNodesOut->push_back(&a);
+        }
+    }
+    if (info.hasAnyDefault()) {
+        info.defaultsDecl = f.declId();
     }
     return info;
 }
@@ -114,7 +121,18 @@ struct BoundCallArguments {
     const std::size_t n = info.slots.size();
     std::vector<const AstNodeBase*> slots(n);
     std::vector<bool> bound(n, false);
+    std::vector<bool> fromDefault(n, false);
     std::vector<const AstNodeBase*> extras;
+
+    // Default-выражения принадлежат объявлению-владельцу (`defaultsDecl`): адрес — через индекс
+    // `DeclId → узел` (R1). Список узлов параметров строится ТЕМ ЖЕ фильтром, что и `slots`.
+    std::vector<const ArgNode*> defaultParams;
+    if (info.defaultsDecl.isValid()) {
+        const AstNodeBase* owner = actx.ctx().declNodes().find(info.defaultsDecl);
+        EXPECT(owner != nullptr && owner->is<FuncDecl>() && "defaultsDecl must address a function declaration");
+        const CallableParamInfo ownerInfo = callableParamInfo(*owner->as<FuncDecl>(), &defaultParams);
+        EXPECT(ownerInfo.slots.size() == n && "default owner parameter count must match callable metadata");
+    }
 
     for (const auto& arg : raw) {
         if (!arg) {
@@ -160,42 +178,38 @@ struct BoundCallArguments {
         }
     }
 
-    std::size_t last = 0;
-    bool any = false;
-    for (std::size_t i = 0; i < n; ++i) {
-        if (bound[i]) {
-            last = i + 1;
-            any = true;
-        }
-    }
     const std::size_t required = info.requiredCount();
     for (std::size_t i = 0; i < required; ++i) {
         if (!bound[i]) {
             return fail("missing required argument '" + info.slots[i].name + "' for " + std::string(what));
         }
     }
-    if (any) {
-        for (std::size_t i = 0; i < last; ++i) {
-            if (!bound[i]) {
-                if (info.slots[i].hasDefault) {
-                    return fail("cannot omit default parameter '" + info.slots[i].name + "' before a provided argument for " + std::string(what) +
-                                " (C++ default arguments can only be omitted at the tail)");
-                }
-                return fail("missing required argument '" + info.slots[i].name + "' for " + std::string(what));
-            }
+    // Подстановка defaults в ПРАВИЛЬНУЮ позицию: опущенный слот с default получает выражение
+    // объявления; список аргументов становится полным (порядок = порядок параметров).
+    for (std::size_t i = 0; i < n; ++i) {
+        if (bound[i]) {
+            continue;
         }
+        if (!info.slots[i].hasDefault) {
+            return fail("missing required argument '" + info.slots[i].name + "' for " + std::string(what));
+        }
+        EXPECT(i < defaultParams.size() && defaultParams[i] != nullptr && defaultParams[i]->m_value != nullptr &&
+               "declared default parameter must own a default expression");
+        slots[i] = defaultParams[i]->m_value.get();
+        bound[i] = true;
+        fromDefault[i] = true;
     }
     if (!extras.empty() && !variadic) {
         return fail("too many arguments for " + std::string(what));
     }
 
     BoundCallArguments out;
-    out.args.reserve(last + extras.size());
-    for (std::size_t i = 0; i < last; ++i) {
-        out.args.push_back(BoundArg{slots[i], actx.facts().exprType(*slots[i])});
+    out.args.reserve(n + extras.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        out.args.push_back(BoundArg{slots[i], actx.facts().exprType(*slots[i]), fromDefault[i] ? info.defaultsDecl : DeclId{}});
     }
     for (const auto& extra : extras) {
-        out.args.push_back(BoundArg{extra, actx.facts().exprType(*extra)});
+        out.args.push_back(BoundArg{extra, actx.facts().exprType(*extra), DeclId{}});
     }
     return out;
 }
@@ -288,12 +302,16 @@ template <typename InfoFor>
             }
             continue;
         }
-        std::vector<TypeId> argumentTypes;
-        argumentTypes.reserve(bound->args.size());
-        for (const BoundArg& arg : bound->args) {
-            argumentTypes.push_back(arg.type);
+        out.candidates.push_back(OverloadCandidate{sig, {}, info->requiredCount(), false, true});
+        OverloadCandidate& candidate = out.candidates.back();
+        candidate.arguments.reserve(bound->args.size());
+        for (std::size_t slot = 0; slot < bound->args.size(); ++slot) {
+            const BoundArg& arg = bound->args[slot];
+            const TypeId target = slot < fd->paramTypes.size() ? fd->paramTypes[slot] : fd->variadicType;
+            // Ранжируются ТОЛЬКО явно переданные аргументы (C++: default не входит в сигнатуру);
+            // default остаётся в bound для эмиссии полного вызова в правильных позициях.
+            candidate.arguments.push_back(OverloadArgument{arg.type, target, !arg.defaultDecl.isValid()});
         }
-        out.candidates.push_back(OverloadCandidate{sig, std::move(argumentTypes), info->requiredCount(), false, true});
         out.bound.push_back(std::move(*bound));
     }
     return out;

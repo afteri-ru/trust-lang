@@ -39,6 +39,20 @@ TEST_F(BuiltinImplementationFixture, BuiltinIsPredeclared) {
     EXPECT_FALSE(reg.read().names().isBuiltinTypeName("NoSuchBuiltin"));
 }
 
+TEST_F(BuiltinImplementationFixture, BuiltinLifecycleClasses) {
+    TypeSystem& reg = *m_types;
+    const auto cls = [&](std::string_view name) { return typeClassOf(reg.read().getType(name)); };
+    EXPECT_EQ(cls("StrChar"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("StrWChar"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("Rational"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("BigInteger"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("Dict"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("AccessMutex"), TypeClass::kNonTrivial);
+    EXPECT_EQ(cls("Char"), TypeClass::kTrivial);
+    EXPECT_EQ(cls("Int32"), TypeClass::kTrivial);
+    EXPECT_EQ(cls("Bool"), TypeClass::kTrivial);
+}
+
 TEST_F(BuiltinImplementationFixture, DefinitionOverridesImplementation) {
     TypeSystem& reg = *m_types;
     const TypeId rational = builtin("Rational");
@@ -65,11 +79,11 @@ TEST_F(BuiltinImplementationFixture, UserAliasIsNotBuiltin) {
 
 TEST_F(BuiltinImplementationFixture, DefinitionLookupIgnoresTypeFlags) {
     TypeSystem& reg = *m_types;
-    ASSERT_NE(test::defineBuiltinImplChecked(reg.read(), m_target, "StrChar", "std::string", {"#include <string>"}), INVALID_TYPE_ID);
-    const TypeId str = builtin("StrChar");
-    const TypeId inferred = setFlag(str, TypeFlag::Inferred);
-    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(inferred).value_or(""), "std::string");
-    EXPECT_EQ(test::cppFactsViewOf(m_ctx).preprocIncludeOf(inferred), "#include <string>");
+    ASSERT_NE(test::defineBuiltinImplChecked(reg.read(), m_target, "Rational", "custom::Rational", {"@trust/custom_rational.hpp"}), INVALID_TYPE_ID);
+    const TypeId rational = builtin("Rational");
+    const TypeId inferred = setFlag(rational, TypeFlag::Inferred);
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(inferred).value_or(""), "custom::Rational");
+    EXPECT_EQ(test::cppFactsViewOf(m_ctx).preprocIncludeOf(inferred), "@trust/custom_rational.hpp");
 }
 
 TEST_F(BuiltinImplementationFixture, DefinitionStoresFullImplementation) {

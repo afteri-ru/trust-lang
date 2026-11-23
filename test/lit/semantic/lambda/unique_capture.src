@@ -2,7 +2,7 @@
 
 # Захват по значению эксклюзивного владения (unique/move-only) - ошибка (без молчаливого move).
 @main() := {
-    && u := 5:Int32;
+    &! u := 5:Int32;
     g := [u](x : Int32) : Int32 { @return x; };
 }
 # CHECK: error: cannot capture exclusive-ownership value 'u' by value

@@ -18,8 +18,12 @@
 - **⚠ Сайт вызова — ВХОЖДЕНИЕ узла и записывается ОДИН раз:** `...` (Fill/Repeat) повторяет один
   `AstNodePtr` в нескольких позициях, а клон HIR сохраняет sharing; повторная запись того же `CallExpr*`
   нарушает контракт `addSiteUnit` (ровно одна запись) и дублирует диагностику `arg-wide-arg`.
-- **⚠ «Открытость» типа — одна композиция:** `INVALID || Any || Auto` → T3, набор → T2, иначе T1
-  (`reprLevelOf` в `classify.hpp` повторяет правило `closedUnionOf`, включая `Group::kAuto`).
+- **⚠ Значение аргумента и узел параметра по ПОЗИЦИИ — единая проекция `ast` (`value_slots.hpp`):**
+  `ast::argumentValueAt`/`ast::parameterAt`; зона `optimize` их не дублирует.
+- **⚠ «Открытость» — один предикат владельца `types`:** `isOpenRepresentationMember` (`INVALID/Any/Auto`)
+  используют и `valueLevelOf` (`classify.hpp`), и `closedUnionOf`; собственной композиции правила нет.
+  `valueLevelOf` — уровень ЗНАЧЕНИЯ одиночного типа (T1/T2/T3); сводимость НАБОРА (член-набор →
+  `kMemberIsSet`) — иной вопрос `closedUnionOf`, а не противоречие.
 - **⚠ Единицы специализации схлопываются по `FunctionIdentity::sameSemanticType`,** а не по равенству
   `TypeId`: разные `TypeId` могут отображаться в один C++-тип, и перегрузки стали бы неразличимы.
 - **⚠ Уровень и hotness — независимые оси:** `@[cold]` запрещает только специализацию, но не понижает
@@ -27,7 +31,7 @@
 - **⚠ Порог `arg-type-limit` — вход `decision` (глобальный флаг), а не поле группы:** его копия в
   `PolicyFacts` была бы энергичной материализацией производного и дублем глобального факта. Per-function
   политика выражается полем `PolicyFacts` у владельца (`eligibility`), а не копией значения флага.
-- **⚠ `reprLevelOf` вынесен в `classify.hpp`:** `level.hpp` (словарь/политика) включается из `diag.hpp` и
+- **⚠ `valueLevelOf` вынесен в `classify.hpp`:** `level.hpp` (словарь/политика) включается из `diag.hpp` и
   `decision.hpp`; включение `type_predicates` раньше `union_closure` делает `isTypeSetType` невидимым
   (циклический порядок `type_predicates → type_system → union_closure`).
 

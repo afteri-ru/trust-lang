@@ -37,15 +37,29 @@ class StructuralInterner {
     /// не-циклической вложенности (переполнение стека компилятора).
     static constexpr std::size_t kMaxRecordInstanceDepth = 256;
 
-    TypeId getOrCreateStructuralType(std::string_view name, TypeKind kind, std::vector<TypeKeyChild> children, std::optional<TypeData> data = std::nullopt);
+    /// `processPool` — имя принадлежит общему ядру встроенных типов (переживает Context); для
+    /// пользовательских/локальных структурных типов имя живёт в пуле компиляции.
+    TypeId getOrCreateStructuralType(std::string_view name, TypeKind kind, std::vector<TypeKeyChild> children, std::optional<TypeData> data = std::nullopt,
+                                     bool processPool = false);
     TypeId getOrCreateFunctionType(TypeId returnType, std::vector<TypeId> paramTypes, TypeId variadicType = INVALID_TYPE_ID, bool hasTrust = false,
                                    TypeId paramPackType = INVALID_TYPE_ID, uint8_t paramPackPosition = 0);
+    /// Тип замыкания лямбды (НОМИНАЛЬНЫЙ): сигнатура call-оператора + уникальная идентичность
+    /// лямбды (`DeclId`). Разные лямбды с одинаковой сигнатурой дают разные типы.
+    TypeId getOrCreateClosureType(TypeId signature, uint64_t nominal);
     TypeId getOrCreateTupleType(std::vector<std::pair<std::string, QualType>> elements);
     TypeId getOrCreateRangeType(TypeId elementType);
     TypeId getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions = {});
     TypeId getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape = {}, bool sparse = false);
+    /// `Str<Elem>` — структурный инстанс абстрактного builtin `:Str`; Data TypeKind = код семейства
+    /// элемента. Для элементного `TemplateParam` (сигнатура шаблонной реализации) Data=0: код
+    /// появляется после подстановки конкретного символа. `name`/`processPool` — только seed ядра.
+    TypeId getOrCreateStringType(TypeId elementType, std::string_view name = {}, bool processPool = false);
+    /// @param pointeeConst низкоуровневый const pointee (bit 26 TypeKind): часть identity типа.
     TypeId getOrCreateRefType(RefType kind, TypeId pointee, TypeId deleter = INVALID_TYPE_ID, TypeId accessPolicy = INVALID_TYPE_ID,
-                              TypeId impl = INVALID_TYPE_ID);
+                              TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false);
+    /// Указатель на член (`T C::*`): идентичность — (класс, тип-члена) в children; данные —
+    /// MemberPointerTypeData (не создаётся ни одним другим путём). Вид — `RefType::kMptr`.
+    TypeId getOrCreateMemberPointerType(TypeId classType, TypeId memberType);
     TypeId getOrCreatePackExpansionType(TypeId pattern);
     /// Набор допустимых типов (`Name ::= :A + :B;`): идентичность — по составу (ветки/исключения),
     /// имя — только для резолва/диагностики. Ветки уже разрешены в TypeId анализатором.
@@ -60,13 +74,16 @@ class StructuralInterner {
     /// C++-имя шаблона читается из целевых фактов абстрактного шаблона (не передаётся).
     TypeId getOrCreateNativeTemplateType(TypeId templateOf, std::vector<TypeId> args);
 
-    TypeId applyRefType(TypeId base, RefType kind);
-    QualType applyRefType(QualType base, RefType kind);
-    TypeId applyRefType(TypeId base, RefType kind, TypeId deleter, TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID);
-    QualType applyRefType(QualType base, RefType kind, TypeId deleter, TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID);
+    TypeId applyRefType(TypeId base, RefType kind, bool pointeeConst = false);
+    QualType applyRefType(QualType base, RefType kind, bool pointeeConst = false);
+    TypeId applyRefType(TypeId base, RefType kind, TypeId deleter, TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID,
+                        bool pointeeConst = false);
+    QualType applyRefType(QualType base, RefType kind, TypeId deleter, TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID,
+                          bool pointeeConst = false);
 
     TypeId instantiateRangeMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateArrayMethod(TypeId objType, TypeId templateFuncType);
+    TypeId instantiateStringMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateTensorMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateNativeTemplateMethod(TypeId objType, TypeId templateFuncType);
 
@@ -112,7 +129,7 @@ class StructuralInterner {
         std::vector<InstanceFrame>& m_stack;
     };
 
-    TypeId internStructural(TypeKey key, std::optional<TypeData> data, std::string_view name);
+    TypeId internStructural(TypeKey key, std::optional<TypeData> data, std::string_view name, bool processPool = false);
     TypeId substituteElementParam(TypeId elem, TypeId templateFuncType);
 
     const TypeReadModel& m_read;

@@ -20,6 +20,7 @@ struct TargetInfo {
     std::string cpp_standard = std::string(kDefaultCppStandard); ///< стандарт целевого C++
     std::vector<std::string> features;                           ///< включённые целевые возможности
     std::string provider;                                        ///< идентичность провайдера сборки (компилятор)
+    std::string device = "cpu";                                  ///< целевое устройство исполнения (cpu|gpu, R37)
 };
 
 } // namespace trust

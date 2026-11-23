@@ -33,11 +33,32 @@ inline constexpr std::string_view BFloat16 = "BFloat16";
 inline constexpr std::string_view Complex32 = "Complex32";
 inline constexpr std::string_view Complex64 = "Complex64";
 
-inline constexpr std::string_view StrChar = "StrChar";
-inline constexpr std::string_view StrWide = "StrWide";
+// Строковые типы: правило имён `<Element>` / `Str<Element>`. C++-классы генерируются из
+// stdlib/builtin/string.src; TChar/StrTChar — предобъявление БЕЗ встроенной реализации
+// (C++-проекцию выбирает код программы через provider-модуль).
+// Абстрактный builtin-шаблон семейства строк: `Str<Elem>`, где Elem — Char/Char8/Char16/Char32/WChar/TChar.
+// Инстансы — структурные типы Group::kStrings с Data = код семейства; плоские имена ниже — их имена.
+inline constexpr std::string_view Str = "Str";
+inline constexpr std::string_view StrChar = "StrChar";     // элемент Char   (std::string)
+inline constexpr std::string_view StrChar8 = "StrChar8";   // элемент Char8  (std::u8string)
+inline constexpr std::string_view StrChar16 = "StrChar16"; // элемент Char16 (std::u16string)
+inline constexpr std::string_view StrChar32 = "StrChar32"; // элемент Char32 (std::u32string)
+inline constexpr std::string_view StrWChar = "StrWChar";   // элемент WChar  (std::wstring)
+inline constexpr std::string_view StrTChar = "StrTChar";   // элемент TChar  (выбор программы)
+// Системная строка — builtin-алиас широкой (всегда std::wstring).
+inline constexpr std::string_view StrSysChar = "StrSysChar";
 
-// Результат метода StrChar.c_str(); транслируется в `const char*` (C++).
-inline constexpr std::string_view CString = "CString";
+// Символьные типы: C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`. Отдельные базовые типы,
+// НЕ алиасы Int8..Int32: одна группа kChars, Data = код семейства (не ширина), символ — не число.
+inline constexpr std::string_view Char = "Char";
+inline constexpr std::string_view Char8 = "Char8";
+inline constexpr std::string_view Char16 = "Char16";
+inline constexpr std::string_view Char32 = "Char32";
+inline constexpr std::string_view WChar = "WChar";
+// TChar — предобъявление БЕЗ встроенной реализации: C++-проекция задаётся кодом программы.
+inline constexpr std::string_view TChar = "TChar";
+// Системный символ — builtin-алиас WChar (всегда wchar_t).
+inline constexpr std::string_view SysChar = "SysChar";
 
 inline constexpr std::string_view Rational = "Rational";
 
@@ -62,6 +83,10 @@ inline constexpr std::string_view OperationCancelled = "OperationCancelled";
 // не только OutcomeAny/OutcomePlus/OutcomeMinus.
 inline constexpr std::string_view StdException = "StdException";
 
+// Тип значения `:$0` — рантайм-дескриптор типа (`typeid(*this)`). C++-имя/заголовок
+// `trust::RuntimeTypeInfo` приходят из stdlib/builtin/typeinfo.src (при регистрации — предобъявление).
+inline constexpr std::string_view TypeInfo = "TypeInfo";
+
 inline constexpr std::string_view Dict = "Dict";
 inline constexpr std::string_view Dictionary = "Dictionary";
 
@@ -70,6 +95,11 @@ inline constexpr std::string_view DenseTensor = "DenseTensor";
 inline constexpr std::string_view SparseTensor = "SparseTensor";
 
 inline constexpr std::string_view Array = "Array";
+
+// View-срез над последовательностью (`Array`/`Str`): user-level native-шаблон, объявленный в
+// stdlib (`builtin/sequence_view.src`); C++-имя `trust::SeqView<Elem>`. Разрешается через findType
+// при построении типа-результата среза (не предобъявлен в ядре — грузится `\std()`).
+inline constexpr std::string_view SeqView = "SeqView";
 
 // Группа Group::kAccessPolicy; C++-имя (trust::Access*) приходит из stdlib/core/mem.src
 // (при регистрации — forward-интерфейс). Имя в реестре = РЕАЛЬНОЕ имя класса:
@@ -91,13 +121,15 @@ inline constexpr std::string_view StaticUnique = "StaticUnique";
 inline constexpr std::string_view FreeDeleter = "FreeDeleter";
 inline constexpr std::string_view FileDeleter = "FileDeleter";
 
-inline constexpr std::string_view Char = "Char";
 inline constexpr std::string_view Byte = "Byte";
 inline constexpr std::string_view Word = "Word";
 inline constexpr std::string_view DWord = "DWord";
 inline constexpr std::string_view DDWord = "DDWord";
 inline constexpr std::string_view Single = "Single";
 inline constexpr std::string_view Double = "Double";
+// Текстовые алиасы встроенных типов (регистрируются вместе с ядром).
+inline constexpr std::string_view String = "String";   // StrChar
+inline constexpr std::string_view Integer = "Integer"; // Int64
 
 } // namespace trust::type
 
@@ -136,7 +168,6 @@ inline constexpr std::string_view Interface = "Interface";
 inline constexpr std::string_view Range = "Range";
 inline constexpr std::string_view Slice = "Slice";
 inline constexpr std::string_view View = "View";
-
 inline constexpr std::string_view Forward = "Forward";
 inline constexpr std::string_view Bidirectional = "Bidirectional";
 inline constexpr std::string_view RandomAccess = "RandomAccess";

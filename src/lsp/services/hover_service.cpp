@@ -161,7 +161,7 @@ bool appendDeclarationDocumentation(DocumentManager& documents, const trust::Sou
         hoverContents.insert(hoverContents.begin(), "⚠ name `" + std::string(*word) + "` has " + std::to_string(documented.size()) +
                                                         " visible declarations; qualify the reference to pick one");
     }
-    // Макросы без source map (напр. @func, @__...__) - док у владельца прогона (Context файла).
+    // Макросы без source map (напр. @func, @_..._) - док у владельца прогона (Context файла).
     if (!refTarget.has_value() && !docFound) {
         const std::optional<std::string_view> doc = fileMacroDoc(documents, trustFilePath, key);
         if (doc && !doc->empty()) {
@@ -215,7 +215,7 @@ void handleHover(trust::transport::Transport& transport, DocumentManager& docume
                 return;
             }
         }
-        // Макрос (напр. `@func`) или предопределённый @__...__ не имеет source map, но его док есть
+        // Макрос (напр. `@func`) или предопределённый @_..._ не имеет source map, но его док есть
         // у владельца прогона (Context файла).
         // Для позиции ССЫЛКИ док берётся только из объявления (макрос с тем же именем не подменяет).
         bool referenceUnderCursor = false;

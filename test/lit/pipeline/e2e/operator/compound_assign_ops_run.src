@@ -1,0 +1,28 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: v=0
+
+# Объявляемые МУТИРУЮЩИЕ операторы составного присваивания `_isub_`, `_imul_`, `_idiv_`,
+# `_imod_`, `_ifloordiv_` (member): `x op= y` мутирует получателя через C++ `operator op=`
+# (единый резолвер операторов). Начало: 24 → -8 → -16 → -8 → 0 → 0.
+\std();
+:Acc ::= :Class{
+    v: Int32 := _;
+    _isub_(o: Acc): Void := { v = v - o.v; };
+    _imul_(o: Acc): Void := { v = v * o.v; };
+    _idiv_(o: Acc): Void := { v = v / o.v; };
+    _imod_(o: Acc): Void := { v = v % o.v; };
+    _ifloordiv_(o: Acc): Void := { v = v / o.v; };
+};
+@main() := {
+    x : Acc := :Acc(24);
+    x -= :Acc(32);
+    x *= :Acc(2);
+    x /= :Acc(2);
+    x %= :Acc(8);
+    x //= :Acc(1);
+    @print("v={}\n", x.v);
+    @return 0;
+}

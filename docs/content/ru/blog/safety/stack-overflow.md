@@ -231,9 +231,9 @@ Difference in execution time: 1.68788 %
   к проверкам: `stack_check` = `N + reserve`, `stack_check_limit` = `m_stack_limit + reserve`.
 - **Управление**:
   - `--stack-check=<off|explicit|recursion|auto>` (default `explicit`), `-Wstack-check=<mode>`,
-    `-Wno-stack-check`; из кода — `@__OPTION__("stack-check", "...")` + `@__OPTION_PUSH__/POP__`;
+    `-Wno-stack-check`; из кода — `@_OPTION_("stack-check", "...")` + `@_OPTION_PUSH_/POP__`;
   - минимальный резерв — `--stack-check-reserve=<bytes>` (default 8192) / `-Wstack-check-reserve=` /
-    `@__OPTION__("stack-check-reserve", "...")`;
+    `@_OPTION_("stack-check-reserve", "...")`;
   - `--stack-check-functions=<names>` — ограничить `m_stack_limit` перечисленными функциями (пусто = все);
   - `recursion` — диагностика `-Wstack-check-infer` для незащищённых рекурсивных функций;
     `auto` — авто-маркировка рекурсивных функций.

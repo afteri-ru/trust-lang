@@ -19,7 +19,7 @@
 //--- prog.src
 \prog;
 \mymod(x);
-{% int prog__main__() {
+{% int prog_main_() {
     return @x == 42 ? 0 : 1;
 }
 %}

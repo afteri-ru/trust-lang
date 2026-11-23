@@ -2,8 +2,8 @@
 
 # Один символ объявлен и member-методом, и свободной функцией → амбигуа ранжирования;
 # диагностируется на использовании.
-:P ::= :Class{ x: Int32 := _; __eq__(o: P): Bool := { return true; }; };
-__eq__(a: P, b: P): Bool := { return true; };
+:P ::= :Class{ x: Int32 := _; _eq_(o: P): Bool := { return true; }; };
+_eq_(a: P, b: P): Bool := { return true; };
 @main() := {
     a : P := :P(1);
     b : P := :P(2);

@@ -42,7 +42,7 @@ void ExprEmitter::visit_IntLiteral(const Literal& n) {
     const TypeId rat = reg.store().desugaredTypeId(reg.getType(type::Rational));
     const TypeId tid = (n.typeState.getTypeId() != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(n.typeState.getTypeId()) : INVALID_TYPE_ID;
     if (tid == bi) {
-        auto cpp = m_driver.m_type.emitTypeName(bi);
+        auto cpp = m_driver.m_names.emitTypeName(bi);
         if (!cpp) {
             return; // emitTypeName уже сообщил диагностику
         }
@@ -50,7 +50,7 @@ void ExprEmitter::visit_IntLiteral(const Literal& n) {
         return;
     }
     if (tid == rat) {
-        auto cpp = m_driver.m_type.emitTypeName(rat);
+        auto cpp = m_driver.m_names.emitTypeName(rat);
         if (!cpp) {
             return;
         }
@@ -67,9 +67,9 @@ void ExprEmitter::visit_RationalLiteral(const Literal& n) {
     // Инклуд Rational-типа записывается через emitTypeName (единая точка сбора).
     std::optional<std::string> cpp;
     if (n.typeState.getTypeId() != INVALID_TYPE_ID) {
-        cpp = m_driver.m_type.emitTypeName(n.typeState);
+        cpp = m_driver.m_names.emitTypeName(n.typeState);
     } else if (auto rid = m_ectx.m_services.readTypes().findType(type::Rational)) {
-        cpp = m_driver.m_type.emitTypeName(*rid);
+        cpp = m_driver.m_names.emitTypeName(*rid);
     }
     if (!cpp) {
         return; // emitTypeName уже сообщил диагностику
@@ -87,26 +87,56 @@ void ExprEmitter::visit_RationalLiteral(const Literal& n) {
     m_ectx.append(std::format("{}(\"{}\")", *cpp, escaped));
 }
 
-void ExprEmitter::visit_StrChar(const Literal& n) {
-    // Строка в двойных кавычках "…" → StrChar → обычная "…". Ограничитель StrChar - ",
-    // поэтому сырая " в теле невозможна (закрыла бы строку); в C++-литерале "…" экранируем
-    // её в \" (страховка для синтезированных узлов). Escape-последовательности trust сохранены
-    // как есть и валидны в C++ без изменений - копируем их (backslash + следующий символ) не трогая.
-    m_ectx.append(std::format("\"{}\"", escapeCppStringBody(n.text())));
+void ExprEmitter::emitStringLiteral(std::string_view prefix, const Literal& n) {
+    // C++-литерал семейства: тело копируется с экранированием `\` и `"` (escape-последовательности
+    // trust валидны в C++ как есть). Префикс семейства — у вызывающего (StrChar — пустой).
+    m_ectx.append(std::format("{}\"{}\"", prefix, escapeCppStringBody(n.text())));
 }
 
-void ExprEmitter::visit_StrWide(const Literal& n) {
-    // Строка в одинарных кавычках '…' → StrWide → wide-строка L"…". Ограничитель StrWide - ',
-    // поэтому сырая " в теле допустима; в C++-литерале L"…" её экранируем в \". Escape-
-    // последовательности trust сохранены как есть и валидны в C++ без изменений.
-    m_ectx.append(std::format("L\"{}\"", escapeCppStringBody(n.text())));
+void ExprEmitter::visit_StrChar(const Literal& n) {
+    emitStringLiteral("", n);
+}
+
+void ExprEmitter::visit_StrWChar(const Literal& n) {
+    emitStringLiteral("L", n);
+}
+
+void ExprEmitter::visit_StrTChar(const Literal& n) {
+    // Литерал '…' — выбираемое семейство: префикс задаёт ЦЕЛЕВОЙ C++-тип TChar (факт `target`):
+    // wchar_t → L, char16_t → u, char32_t → U. Отдельного поля-хардкода нет.
+    const TypeReadModel& types = m_ectx.m_services.readTypes();
+    const TypeId tchar = types.store().desugaredTypeId(types.getType(type::TChar));
+    const std::string_view cpp = m_ectx.m_services.target().typeCppFacts().cppNameOf(types.store().cppFactsKeyOf(tchar));
+    if (cpp == "wchar_t") {
+        emitStringLiteral("L", n);
+    } else if (cpp == "char16_t") {
+        emitStringLiteral("u", n);
+    } else if (cpp == "char32_t") {
+        emitStringLiteral("U", n);
+    } else {
+        // Контракт провайдера TChar нарушен (не символьный C++-тип): явная диагностика кодогена.
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                 "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')", std::string(cpp));
+    }
+}
+
+void ExprEmitter::visit_StrChar8(const Literal& n) {
+    emitStringLiteral("u8", n);
+}
+
+void ExprEmitter::visit_StrChar16(const Literal& n) {
+    emitStringLiteral("u", n);
+}
+
+void ExprEmitter::visit_StrChar32(const Literal& n) {
+    emitStringLiteral("U", n);
 }
 
 void ExprEmitter::visit_FloatLiteral(const Literal& n) {
     m_ectx.append(n.text());
 }
 
-// Контекст-макросы (@__NAMESPACE__, @::, @__FUNCTION__, @__FUNCSIG__, @__FUNCDNAME__)
+// Контекст-макросы (@_NAMESPACE_, @::, @_FUNCTION_, @_FUNCSIG_, @_FUNCDNAME_)
 // раскрываются анализатором (заменяются на Literal/StrChar или имя) до транспиляции.
 // До транспилятора такие узлы доходить не должны - это недостижимая ветка (сигнал бага).
 void ExprEmitter::visit_ContextMacro(const ContextMacro&) {
@@ -130,7 +160,7 @@ void ExprEmitter::visit_EmbedExpr(const RawText& n) {
     // Узкий чек ТОЛЬКО по тексту вставки: рантайм-функции/символы → запись их заголовков
     // (нужно для заголовков, которые физически отсутствуют в каталоге подключаемых файлов
     // и должны быть извлечены из trust-runtime).
-    m_driver.m_type.recordRuntimeSymbolsInText(n.text());
+    m_driver.m_includes.recordRuntimeSymbolsInText(n.text());
     if (m_ectx.m_mode.exprDepth > 0) {
         // trust-маркеры `$x`/`@ns::x` → C++-имена (`x`/`ns::x`): модуль в имя не входит.
         m_driver.emitExprText(utils::transformEmbedCpp(n.text()));

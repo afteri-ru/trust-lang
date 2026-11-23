@@ -45,6 +45,16 @@ parentheses: `@[coroutine(awaitable)@]`. A non-canonical closing `]` is diagnose
 a fix-it to `@]` (suppress with `-Wsigil=ignore`). Macros are not expanded inside `@[ ... ]`:
 the attribute content is a name and literal parameters, not code.
 
+## Reference kinds in a declaration {#references}
+
+A reference kind (ownership/observation/borrow) is part of the type: it is specified **before the type**
+by the attribute `@[reftype(...)@]` or by a symbolic **marker** (`&!` — `unique`, `&*` — `shared`,
+`&?` — `weak`, `&` — `dependent`); with type inference (`:=`) the marker is allowed **before the variable
+name**. The meaning of `&` is determined by position: in a declaration it is the kind marker, in an
+expression it is the address-of/borrow operator (see [Operators](../operators/) and
+[Context manager](../operators/with/)). The full list of kinds, operators (`&`/`*`/`*^`/`:=:`) and
+lifetime axes is in [Memory management](../safety/memory/).
+
 ## Code blocks {#block}
 
 A sequence of consecutive statements is grouped into a **code block** `{ ... }`, which

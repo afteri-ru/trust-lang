@@ -84,7 +84,7 @@ struct FormatConfig {
 [[nodiscard]] FormatConfig parseConfig(std::string_view text);
 
 /// Сериализует настройки в формат `.trust-format` с дефолтными значениями и комментариями
-/// (аналог `clang-format -dump-config`). Используется для `trust --format-dump-config`.
+/// (аналог `clang-format -dump-config`). Используется для `trustc --format-dump-config`.
 [[nodiscard]] std::string dumpConfig(const FormatOptions& opts = {});
 
 /// Разбивает список имён (запятая-разделение, допускается ведущий '@') в вектор.

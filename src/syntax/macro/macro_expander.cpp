@@ -69,7 +69,8 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
             if (seq[i]->getText().compare("@#\"") == 0) {
                 (*result.rbegin())->m_id = TermID::STRCHAR;
             } else if (seq[i]->getText().compare("@#'") == 0) {
-                (*result.rbegin())->m_id = TermID::STRWIDE;
+                // `@#'` — стрингификация в ШИРОКУЮ строку: L"…" (StrWChar), независимо от TChar.
+                (*result.rbegin())->m_id = TermID::STRWCHAR;
             } else {
                 DEBUG_ASSERT(seq[i]->getText().compare("@#") == 0);
                 // bare @# - стрингификация по умолчанию: узкая строка (StrChar),
@@ -84,9 +85,9 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
                 throw ParserError("Concat elements not exist!");
             }
 
-            // Если предыдущий элемент - предопределённый макрос (например @__MODULE_NAME__),
+            // Если предыдущий элемент - предопределённый макрос (например @_MODULE_NAME_),
             // раскрыть его до склейки с локацией сайта вызова, иначе конкатенация склеит
-            // сырое имя макроса (напр. "@__MODULE_NAME__" + "__main__") и результат не раскроется.
+            // сырое имя макроса (напр. "@_MODULE_NAME_" + "_main_") и результат не раскроется.
             if (result.back()->getTermID() == TermID::MACRO && result.back()->getText().find("@") == 0) {
                 result.back()->m_mapperRange = callRange;
                 parser.predef().expandPredefMacro(result.back());

@@ -7,13 +7,13 @@
 #     уведомляются и их фреймы синхронны со скоуп-стеком ядра;
 #   - поле класса и метод регистрируются в КЛАСС-скоупе (depth=3 = global+module+class);
 #   - параметр и локальная переменная метода - в скоупе МЕТОДА (depth=4);
-#   - @__DEBUG_SCOPE__() показывает фактическое содержимое каждого уровня.
-# Формат: сообщения TRUST_DEBUG - префикс `компиляторный файл:строка: `; вывод @__DEBUG__/
-# @__DEBUG_SCOPE__ - префикс `<.src>:строка: ` (локация самого макроса).
+#   - @_DEBUG_SCOPE_() показывает фактическое содержимое каждого уровня.
+# Формат: сообщения TRUST_DEBUG - префикс `компиляторный файл:строка: `; вывод @_DEBUG_/
+# @_DEBUG_SCOPE_ - префикс `<.src>:строка: ` (локация самого макроса).
 # Проверяемый вывод размещён НЕПОСРЕДСТВЕННО после соответствующего места в исходнике.
 #
-@__DEBUG__('scope,declare');
-# CHECK: .../class_debug.src:{{[0-9]+}}: @__DEBUG__: debug messages ENABLED, filter='scope,declare'
+@_DEBUG_("scope,declare");
+# CHECK: .../class_debug.src:{{[0-9]+}}: @_DEBUG_: debug messages ENABLED, filter='scope,declare'
 # Класс-скоуп открывается через enterScope:
 # CHECK: {{.*}}: enter StructDecl depth=3
 :Counter ::= :Class{
@@ -33,7 +33,7 @@
         # CHECK: .../class_debug.src:{{[0-9]+}}:   [2] StructDecl `Counter`: $0, add, value
         # CHECK: .../class_debug.src:{{[0-9]+}}:   [1] ModuleDecl
         # CHECK: .../class_debug.src:{{[0-9]+}}:   [0] global
-        @__DEBUG_SCOPE__(level=all);
+        @_DEBUG_SCOPE_(level=all);
         return tmp;
     };
 };

@@ -1,0 +1,37 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+#
+# Полная конверсионная матрица строковых семейств: каждый источник умеет переходить в любое
+# фиксированное семейство (toNarrow/toUtf8/toUtf16/toUtf32/toWide), а StrTChar-провайдер
+# конвертирует в те же фиксированные семейства. Проверяются non-BMP и суррогатная пара.
+
+\std();
+\\builtin\str_tchar_wchar();
+
+@main():Int32 := {
+    s0 : StrChar := "ёж 😀";
+    s8 : StrChar8 := u8"ёж 😀";
+    s16: StrChar16 := u"ёж 😀";
+    s32: StrChar32 := U"ёж 😀";
+    sw : StrWChar := L"ёж 😀";
+    t  : StrTChar := 'ёж 😀';
+
+    @print("{} {} {} {} {}\n", s0.toNarrow(), s0.toUtf8(), s0.toUtf16(), s0.toUtf32(), s0.toWide());
+    @print("{} {} {} {} {}\n", s8.toNarrow(), s8.toUtf8(), s8.toUtf16(), s8.toUtf32(), s8.toWide());
+    @print("{} {} {} {} {}\n", s16.toNarrow(), s16.toUtf8(), s16.toUtf16(), s16.toUtf32(), s16.toWide());
+    @print("{} {} {} {} {}\n", s32.toNarrow(), s32.toUtf8(), s32.toUtf16(), s32.toUtf32(), s32.toWide());
+    @print("{} {} {} {} {}\n", sw.toNarrow(), sw.toUtf8(), sw.toUtf16(), sw.toUtf32(), sw.toWide());
+    @print("{} {} {} {} {}\n", t.toNarrow(), t.toUtf8(), t.toUtf16(), t.toUtf32(), t.toWide());
+
+    # Поверхность базового API одинакова у всех семейств (conformance).
+    @print("{} {} {} {}\n", s0.size(), :Int32(s16.at(0)), s32.find(U"😀"), s8.starts_with(u8"ёж"));
+    @print("{} {} {} {}\n", sw.contains(L"😀"), s0.substr(0, 2), s16.compare(u"ёж 😀"), t.ends_with('😀'));
+    @return 0;
+};
+# CHECK: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: ёж 😀 ёж 😀 ёж 😀 ёж 😀 ёж 😀
+# CHECK-NEXT: 9 1105 3 true
+# CHECK-NEXT: true ё 0 true

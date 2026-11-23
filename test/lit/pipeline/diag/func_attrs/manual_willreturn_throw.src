@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it may not return to the caller" %t.out
+#
+# Ручной @[willreturn] опровергается телом, которое не возвращает управление (бросок).
+@[willreturn@]
+g(): Void := { |- 1 -|; };
+
+@main():Int32 := { @return 0; };

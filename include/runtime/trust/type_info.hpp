@@ -20,6 +20,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <typeinfo>
 #include <vector>
 
@@ -46,6 +47,10 @@ struct RuntimeTypeInfo {
     std::size_t methodCount{0};
     const TypeId* bases{nullptr};
     std::size_t baseCount{0};
+
+    /// Сравнение по identity типа (`.type`): `:$0 == :$0` сравнивает типы объектов.
+    [[nodiscard]] bool operator==(const RuntimeTypeInfo& other) const noexcept { return getUnqualifiedType(type) == getUnqualifiedType(other.type); }
+    [[nodiscard]] bool operator!=(const RuntimeTypeInfo& other) const noexcept { return !(*this == other); }
 };
 
 namespace runtime_type_detail {
@@ -104,6 +109,17 @@ inline void registerRuntimeType(const RuntimeTypeInfo* info) {
         }
     }
     return nullptr;
+}
+
+/// Динамический дескриптор типа значения (`:$0` → `trust::runtimeTypeInfoOf(typeid(*this))`).
+/// Отсутствие дескриптора у типа — ЯВНАЯ ошибка (не тихий nullptr/false): метаданные должны быть
+/// сгенерированы кодогеном (нужда `RuntimeMetadataNeed::kDescriptor`).
+[[nodiscard]] inline const RuntimeTypeInfo& runtimeTypeInfoOf(const std::type_info& cppType) {
+    const RuntimeTypeInfo* info = runtimeTypeInfoByTypeInfo(cppType);
+    if (info == nullptr) {
+        throw std::runtime_error("trust::runtimeTypeInfoOf: no runtime type descriptor for the dynamic type");
+    }
+    return *info;
 }
 
 namespace runtime_type_detail {
@@ -328,9 +344,30 @@ template <class V>
 }
 
 /// Точное `typeid`-совпадение для `std::any`-значения (builtin/nominal без подтипового дескриптора).
+/// Строковые классы хранят ОБОБЩЁННУЮ форму (std::string/std::u8string/std::u16string/std::u32string/
+/// std::wstring), поэтому производный сгенерируемый тип (`Str<Elem, Family>` и его aliases) сопоставляется
+/// со своей базовой строкой — иначе `~` на стёртом теге ложно не срабатывал бы.
 template <class T>
 [[nodiscard]] inline bool anyTypeMatches(const std::any& value) {
-    return value.has_value() && value.type() == typeid(T);
+    if (!value.has_value()) {
+        return false;
+    }
+    if (value.type() == typeid(T)) {
+        return true;
+    }
+    using DT = std::decay_t<T>;
+    if constexpr (std::is_base_of_v<std::string, DT>) {
+        return value.type() == typeid(std::string);
+    } else if constexpr (std::is_base_of_v<std::wstring, DT>) {
+        return value.type() == typeid(std::wstring);
+    } else if constexpr (std::is_base_of_v<std::u8string, DT>) {
+        return value.type() == typeid(std::u8string);
+    } else if constexpr (std::is_base_of_v<std::u16string, DT>) {
+        return value.type() == typeid(std::u16string);
+    } else if constexpr (std::is_base_of_v<std::u32string, DT>) {
+        return value.type() == typeid(std::u32string);
+    }
+    return false;
 }
 
 /// `~` по TypeId для `std::any`: рантайм-подтип через дескрипторы номинальных типов.

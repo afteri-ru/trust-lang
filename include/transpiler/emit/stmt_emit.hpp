@@ -56,7 +56,7 @@ class StmtEmitter {
     /// невалидный range, mapStart это запрещает; вызывающий мапит общим MapperScope). Возвращает
     /// C++-имя переменной или "" (тип не сформирован - вызывающий выдаёт диагностику).
     /// Эмитит синтетическую VarDecl-временную (создана анализатором/lowering) и возвращает её
-    /// C++-имя. Тип обязателен (`vd.inferredType`); исключение — Locker-темп (`__cap_`), эмитится auto.
+    /// C++-имя. Тип обязателен (`vd.inferredType`); исключение — Locker-темп (`trust_cap_`), эмитится auto.
     std::string emitSyntheticVar(const VarDecl& vd, MapperFile output_idx);
     void visit_ScopeBlock(const ScopeBlock& n);
     void visit_DestructureDecl(const DestructureDecl& n);
@@ -88,6 +88,15 @@ class StmtEmitter {
     void visit_MatchingElseBlock(const AstNodeAttr&);
 
   private:
+    /// RAII-страж ветки finally: эмитит локальную лямбду с телом finally и объект, чей деструктор
+    /// вызывает лямбду при любом выходе (нормальном/return/throw) до разрушения ранее объявленных
+    /// объектов. Один механизм для `try`-finally и `with`-finally.
+    void emitFinallyGuard(const AstNodePtr& finallyNode);
+    /// Эмитит только лямбду с телом finally (тело мапится ОДИН раз). Возвращает C++-имя лямбды.
+    std::string emitFinallyLambda(const AstNodePtr& finallyNode);
+    /// Эмитит объект-страж, вызывающий лямбду `fn` из деструктора.
+    void emitFinallyGuardObject(const std::string& fn);
+
     CppEmitContext& m_ectx;
     CppTranspiler& m_driver;
     std::size_t m_finallySeq{0};

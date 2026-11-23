@@ -10,6 +10,6 @@
     id2():Int32 := { return id; };
 };
 # CHECK: struct Res {
-# CHECK: Res(int32_t i) {
-# CHECK: ~Res() {
-# CHECK: int32_t id2() {
+# CHECK: Res(int32_t i){{( noexcept)?}} {
+# CHECK: ~Res(){{( noexcept)?}} {
+# CHECK: int32_t id2(){{( noexcept)?}} {

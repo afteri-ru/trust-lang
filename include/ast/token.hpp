@@ -82,102 +82,116 @@ class DebugStmt;
 /// Контекстная категория kind для кодогена (ast/kind_dispatch.hpp::kindCategory).
 enum class KindCategory { Any, StmtOnly, ExprOnly };
 
-#define PARSER_TOKEN_KINDS(T)                                                  \
-    /* -- Sequence -- */                                                       \
-    T(sequence, Sequence, Any)                                                 \
-    T(Attr, Sequence, StmtOnly)                                                \
-    /* -- ScopeBlock -- */                                                     \
-    T(ScopeBlock, ScopeBlock, StmtOnly)                                        \
-    /* -- Binary -- */                                                         \
-    T(TypeDecl, Binary, StmtOnly)                                              \
-    T(NameDecl, Binary, StmtOnly)                                              \
-    T(AssignOp, Binary, Any)                                                   \
-    T(AppendStmt, Binary, Any)                                                 \
-    T(MathOp, Binary, Any)                                                     \
-    T(IncDecOp, Binary, Any)                                                   \
-    T(BitwiseOp, Binary, Any)                                                  \
-    T(CompareOp, Binary, Any)                                                  \
-    T(LogicalOp, Binary, Any)                                                  \
-    T(MemberAccess, Binary, Any)                                               \
-    T(ArrayAccess, Binary, Any)                                                \
-    /* Набор допустимых типов: члены в m_sequence (Sequence::m_body). */       \
-    T(TypeSet, Sequence, Any)                                                  \
-    /* -- IdentName -- */                                                      \
-    T(Ident, IdentName, Any)                                                   \
-    /* -- IdentType -- */                                                      \
-    T(TypeName, IdentType, Any)                                                \
-    /* -- CallExpr -- */                                                       \
-    T(CallExpr, CallExpr, Any)                                                 \
-    /* -- JumpStmt -- */                                                       \
-    T(ReturnStmt, JumpStmt, StmtOnly)                                          \
-    T(ThrowStmt, JumpStmt, StmtOnly)                                           \
-    T(AwaitExpr, AwaitExpr, ExprOnly)                                          \
-    T(CoroutineYield, JumpStmt, StmtOnly)                                      \
-    T(WhenAll, Sequence, StmtOnly)                                             \
-    T(WhenAny, Sequence, StmtOnly)                                             \
-    /* -- AstNodeAttr -- */                                                    \
-    T(Program, AstNodeAttr, StmtOnly)                                          \
-    T(VarRef, AstNodeAttr, Any)                                                \
-    /* Сырой семантический текст (без нормализации): комментарий/embed C++. */ \
-    T(EmbedExpr, RawText, Any)                                                 \
-    T(SystemName, SystemName, ExprOnly)                                        \
-    T(Document, RawText, StmtOnly)                                             \
-    T(ContextMacro, ContextMacro, Any)                                         \
-    T(CheckAreaStmt, CheckAreaStmt, StmtOnly)                                  \
-    T(DebugStmt, DebugStmt, StmtOnly)                                          \
-    T(NotApplicable, AstNodeAttr, StmtOnly)                                    \
-    T(IntLiteral, Literal, ExprOnly)                                           \
-    T(FloatLiteral, Literal, ExprOnly)                                         \
-    T(StrChar, Literal, ExprOnly)                                              \
-    T(StrWide, Literal, ExprOnly)                                              \
-    T(RationalLiteral, Literal, ExprOnly)                                      \
-    T(ArrayInit, DictLiteralNode, ExprOnly)                                    \
-    T(DictLiteral, DictLiteralNode, ExprOnly)                                  \
-    T(Tuple, DictLiteralNode, ExprOnly)                                        \
-    T(RangeExpr, RangeExpr, ExprOnly)                                          \
-    T(RefMakeExpr, RefMakeExpr, ExprOnly)                                      \
-    T(RefTakeExpr, RefTakeExpr, ExprOnly)                                      \
-    T(RefLockExpr, Sequence, ExprOnly)                                         \
-    T(RefLockDeref, Sequence, ExprOnly)                                        \
-    T(Ellipsis, Sequence, Any)                                                 \
-    T(Filling, Sequence, Any)                                                  \
-    /* Term-only носитель init-условия (в AST не материализуется). */          \
-    T(InitCond, Sequence, Any)                                                 \
-    T(IfStmt, IfStmt, StmtOnly)                                                \
-    T(WhileStmt, WhileStmt, StmtOnly)                                          \
-    T(AssignmentStmt, AstNodeAttr, StmtOnly)                                   \
-    T(SemicolonStmt, SemicolonStmt, StmtOnly)                                  \
-    T(ErrorExpr, ErrorExpr, Any)                                               \
-    T(BlockStmt, AstNodeAttr, StmtOnly)                                        \
-    T(ThenBlock, AstNodeAttr, StmtOnly)                                        \
-    T(ElseBlock, AstNodeAttr, StmtOnly)                                        \
-    T(DoWhileStmt, DoWhileStmt, StmtOnly)                                      \
-    T(WhileElseBlock, AstNodeAttr, StmtOnly)                                   \
-    T(BreakStmt, JumpStmt, StmtOnly)                                           \
-    T(ContinueStmt, JumpStmt, StmtOnly)                                        \
-    T(GotoStmt, LabelRef, StmtOnly)                                            \
-    T(LabelStmt, LabelRef, StmtOnly)                                           \
-    T(TryCatchStmt, TryCatchStmt, StmtOnly)                                    \
-    T(CatchBlock, CatchBlock, StmtOnly)                                        \
-    T(MatchingStmt, MatchStmt, StmtOnly)                                       \
-    T(WithStmt, WithStmt, StmtOnly)                                            \
-    T(MatchingCase, AstNodeAttr, StmtOnly)                                     \
-    T(MatchingElseBlock, AstNodeAttr, StmtOnly)                                \
-    T(FuncDecl, FuncDecl, Any)                                                 \
-    T(VarDecl, VarDecl, StmtOnly)                                              \
-    T(ClassDecl, ClassDecl, StmtOnly)                                          \
-    T(DestructureDecl, DestructureDecl, StmtOnly)                              \
-    /* -- ArgNode -- */                                                        \
-    T(ArgNode, ArgNode, ExprOnly)                                              \
-    T(EnumDecl, Sequence, StmtOnly)                                            \
-    T(EnumMember, Sequence, StmtOnly)                                          \
-    T(StructDecl, RecordDecl, StmtOnly)                                        \
-    T(StructField, Sequence, StmtOnly)                                         \
-    /* -- TrustContract (единая trust-конструкция, kind в поле) -- */          \
-    T(TrustContract, TrustContract, StmtOnly)                                  \
-    /* -- TrustElem (элемент контрактного программирования) -- */              \
-    T(TrustElem, TrustElem, Any)                                               \
-    /* -- ModuleNode -- */                                                     \
+#define PARSER_TOKEN_KINDS(T)                                                           \
+    /* -- Sequence -- */                                                                \
+    T(sequence, Sequence, Any)                                                          \
+    T(Attr, Sequence, StmtOnly)                                                         \
+    /* -- ScopeBlock -- */                                                              \
+    T(ScopeBlock, ScopeBlock, StmtOnly)                                                 \
+    /* -- Binary -- */                                                                  \
+    T(TypeDecl, Binary, StmtOnly)                                                       \
+    T(NameDecl, Binary, StmtOnly)                                                       \
+    /* `(name := expr)` — walrus: объявление в позиции подвыражения (AST-носитель). */  \
+    T(WalrusExpr, Binary, ExprOnly)                                                     \
+    T(AssignOp, Binary, Any)                                                            \
+    T(AppendStmt, Binary, Any)                                                          \
+    T(MathOp, Binary, Any)                                                              \
+    T(IncDecOp, Binary, Any)                                                            \
+    T(BitwiseOp, Binary, Any)                                                           \
+    T(CompareOp, Binary, Any)                                                           \
+    T(LogicalOp, Binary, Any)                                                           \
+    /* Coalescing `??` (Optional<T>): результат — значение T. */                         \
+    T(CoalesceOp, Binary, Any)                                                          \
+    /* Динамический номинальный каст `~>`/`~>?`: результат — тип-цель. */               \
+    T(CastOp, Binary, Any)                                                              \
+    T(MemberAccess, Binary, Any)                                                        \
+    T(ArrayAccess, Binary, Any)                                                         \
+    /* `obj?.field` — безопасный доступ к полю Optional-объекта. */                     \
+    T(SafeField, Binary, Any)                                                           \
+    /* Набор допустимых типов: члены в m_sequence (Sequence::m_body). */                \
+    T(TypeSet, Sequence, Any)                                                           \
+    /* -- IdentName -- */                                                               \
+    T(Ident, IdentName, Any)                                                            \
+    /* -- IdentType -- */                                                               \
+    T(TypeName, IdentType, Any)                                                         \
+    /* -- CallExpr -- */                                                                \
+    T(CallExpr, CallExpr, Any)                                                          \
+    /* -- JumpStmt -- */                                                                \
+    T(ReturnStmt, JumpStmt, StmtOnly)                                                   \
+    T(ThrowStmt, JumpStmt, StmtOnly)                                                    \
+    T(AwaitExpr, AwaitExpr, ExprOnly)                                                   \
+    T(CoroutineYield, JumpStmt, StmtOnly)                                               \
+    T(WhenAll, Sequence, StmtOnly)                                                      \
+    T(WhenAny, Sequence, StmtOnly)                                                      \
+    /* -- AstNodeAttr -- */                                                             \
+    T(Program, AstNodeAttr, StmtOnly)                                                   \
+    T(VarRef, AstNodeAttr, Any)                                                         \
+    /* Сырой семантический текст (без нормализации): комментарий/embed C++. */          \
+    T(EmbedExpr, RawText, Any)                                                          \
+    T(SystemName, SystemName, ExprOnly)                                                 \
+    T(Document, RawText, StmtOnly)                                                      \
+    T(ContextMacro, ContextMacro, Any)                                                  \
+    T(CheckAreaStmt, CheckAreaStmt, StmtOnly)                                           \
+    T(DebugStmt, DebugStmt, StmtOnly)                                                   \
+    T(NotApplicable, AstNodeAttr, StmtOnly)                                             \
+    T(IntLiteral, Literal, ExprOnly)                                                    \
+    T(FloatLiteral, Literal, ExprOnly)                                                  \
+    T(StrChar, Literal, ExprOnly)                                                       \
+    T(StrWChar, Literal, ExprOnly)                                                      \
+    T(StrChar8, Literal, ExprOnly)                                                      \
+    T(StrChar16, Literal, ExprOnly)                                                     \
+    T(StrChar32, Literal, ExprOnly)                                                     \
+    T(StrTChar, Literal, ExprOnly)                                                      \
+    T(RationalLiteral, Literal, ExprOnly)                                               \
+    T(ArrayInit, DictLiteralNode, ExprOnly)                                             \
+    T(DictLiteral, DictLiteralNode, ExprOnly)                                           \
+    T(Tuple, DictLiteralNode, ExprOnly)                                                 \
+    T(RangeExpr, RangeExpr, ExprOnly)                                                   \
+    T(RefMakeExpr, RefMakeExpr, ExprOnly)                                               \
+    T(RefTakeExpr, RefTakeExpr, ExprOnly)                                               \
+    T(RefLockExpr, Sequence, ExprOnly)                                                  \
+    T(RefLockDeref, Sequence, ExprOnly)                                                 \
+    T(Ellipsis, Sequence, Any)                                                          \
+    T(Filling, Sequence, Any)                                                           \
+    /* Term-only носитель init-условия (в AST не материализуется). */                   \
+    T(InitCond, Sequence, Any)                                                          \
+    T(IfStmt, IfStmt, StmtOnly)                                                         \
+    T(WhileStmt, WhileStmt, StmtOnly)                                                   \
+    T(AssignmentStmt, AstNodeAttr, StmtOnly)                                            \
+    T(SemicolonStmt, SemicolonStmt, StmtOnly)                                           \
+    T(ErrorExpr, ErrorExpr, Any)                                                        \
+    T(BlockStmt, AstNodeAttr, StmtOnly)                                                 \
+    T(ThenBlock, AstNodeAttr, StmtOnly)                                                 \
+    T(ElseBlock, AstNodeAttr, StmtOnly)                                                 \
+    T(DoWhileStmt, DoWhileStmt, StmtOnly)                                               \
+    T(WhileElseBlock, AstNodeAttr, StmtOnly)                                            \
+    T(BreakStmt, JumpStmt, StmtOnly)                                                    \
+    T(ContinueStmt, JumpStmt, StmtOnly)                                                 \
+    T(GotoStmt, LabelRef, StmtOnly)                                                     \
+    T(LabelStmt, LabelRef, StmtOnly)                                                    \
+    T(TryCatchStmt, TryCatchStmt, StmtOnly)                                             \
+    T(CatchBlock, CatchBlock, StmtOnly)                                                 \
+    T(MatchingStmt, MatchStmt, StmtOnly)                                                \
+    T(WithStmt, WithStmt, StmtOnly)                                                     \
+    T(MatchingCase, AstNodeAttr, StmtOnly)                                              \
+    T(MatchingElseBlock, AstNodeAttr, StmtOnly)                                         \
+    T(FuncDecl, FuncDecl, Any)                                                          \
+    T(VarDecl, VarDecl, StmtOnly)                                                       \
+    T(ClassDecl, ClassDecl, StmtOnly)                                                   \
+    T(DestructureDecl, DestructureDecl, StmtOnly)                                       \
+    /* -- ArgNode -- */                                                                 \
+    T(ArgNode, ArgNode, ExprOnly)                                                       \
+    /* `:$0` — значение рантайм-дескриптора текущего объекта (аналог typeid(*this)). */ \
+    T(ContextTypeValue, ArgNode, ExprOnly)                                              \
+    T(EnumDecl, Sequence, StmtOnly)                                                     \
+    T(EnumMember, Sequence, StmtOnly)                                                   \
+    T(StructDecl, RecordDecl, StmtOnly)                                                 \
+    T(StructField, Sequence, StmtOnly)                                                  \
+    /* -- TrustContract (единая trust-конструкция, kind в поле) -- */                   \
+    T(TrustContract, TrustContract, StmtOnly)                                           \
+    /* -- TrustElem (элемент контрактного программирования) -- */                       \
+    T(TrustElem, TrustElem, Any)                                                        \
+    /* -- ModuleNode -- */                                                              \
     T(ModuleDecl, ModuleNode, StmtOnly)
 
 /** Unified enum for all AST node types (CamelCase).

@@ -113,13 +113,13 @@ TEST(SyncGeneratorTest, IteratorIsSynchronousInputIterator) {
 }
 
 TEST(SyncGeneratorTest, LazyRangeOverTrustRange) {
-    const trust::Range<std::int64_t> range(1, 5); // 1..5 inclusive
+    const trust::Range<std::int64_t> range(1, 5); // [1,5) half-open → 1..4
     int sum = 0;
     auto generator = lazyRange(range);
     for (std::int64_t value : generator) {
         sum += static_cast<int>(value);
     }
-    EXPECT_EQ(sum, 15); // 1 + 2 + 3 + 4 + 5
+    EXPECT_EQ(sum, 10); // 1 + 2 + 3 + 4
 }
 
 } // namespace

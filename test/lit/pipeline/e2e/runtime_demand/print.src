@@ -5,7 +5,7 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: ok
 #
-# `print` expands to trust__print__ (trust/io.hpp). The [[link.headers]] rule in
+# `print` expands to _print_ (trust/io.hpp). The [[link.headers]] rule in
 # stdlib.trust maps trust/io.hpp -> trust-runtime, so exactly this program links it.
 
 \std();

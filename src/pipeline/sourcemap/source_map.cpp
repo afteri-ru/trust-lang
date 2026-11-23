@@ -1,5 +1,5 @@
 // Сохранение сгенерированного .cppt, копия LICENSE, экспорт-таблица и встраивание
-// source-map + записи кеша --run в ELF-секции. Модуль (декомпозиция pipeline.cpp).
+// source-map + записи кеша --run в ELF-секции.
 #include "pipeline/sourcemap/source_map.hpp"
 #include "session/run_services.hpp"
 #include "utils/build_record.hpp"
@@ -46,6 +46,12 @@ static std::string cppStringEscape(const std::string& s) {
 bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, const std::filesystem::path& cppt_path, bool verbose,
                               const std::string& program_record, bool embed_source_map, const std::string& trust_options) {
     namespace fs = std::filesystem;
+    // Артефакты модулей могут лежать в подкаталоге (stdlib-модули — `builtin/`): каталог обязан
+    // существовать до записи (computeBuildDir создаёт только корень сборки).
+    {
+        std::error_code dir_ec;
+        fs::create_directories(cppt_path.parent_path(), dir_ec);
+    }
     {
         // Первая строка: сообщение о том, что файл автогенерируемый, проект и версия
         // компилятора. Кладётся в leading-префикс выходного буфера (первой строкой,

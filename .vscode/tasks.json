@@ -12,7 +12,6 @@
                 "Unix Makefiles",
                 "-DCMAKE_BUILD_TYPE=Debug",
                 "-DTRUST_BUILD_VSIX=ON",
-                "-DWITH_TORCH=ON"
             ],
             "group": {
                 "kind": "build",
@@ -31,7 +30,6 @@
                 "_build",
                 "-G",
                 "Unix Makefiles",
-                "-DWITH_TORCH=ON",
                 "-DCMAKE_BUILD_TYPE=Release"
             ],
             "group": {

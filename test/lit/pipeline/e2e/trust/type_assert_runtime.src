@@ -4,7 +4,7 @@
 
 # Тип данных с trust-условиями (`MyInt trust_assert( MyInt > 10 )`): при создании значения типа
 # (объявление `x :MyInt := 5`, значение 5 нарушает `MyInt > 10`, где `MyInt` - значение типа)
-# trust::trust__abort__ завершает программу с `file:line: MyInt > 10`.
+# trust::_abort_ завершает программу с `file:line: MyInt > 10`.
 
 # CHECK: type_assert_runtime.src:[[#]]: MyInt > 10
 
@@ -13,7 +13,7 @@ MyInt trust_assert( MyInt > 10 ) ::= :Int32;
 chk():Void := {
     x :MyInt := 5;
 };
-{% int type_assert_runtime__main__() {
+{% int type_assert_runtime_main_() {
     chk();
     return 0;
 }

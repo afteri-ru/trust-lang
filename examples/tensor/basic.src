@@ -1,12 +1,11 @@
-#!../../_build/trust --run
+#!../../_build/trustc --run
 #
 # Tensor basics: создание из литерала, форма/ранг/размер, индексация (включая
 # отрицательные индексы), поэлементная арифметика, reshape.
 #
-# Требуется toolchain, собранный с -DWITH_TORCH=ON.
+# Коннектор `tensor` (libtrust_tensor.so) собран всегда; libtorch — рантайм-зависимость.
 
 \std();
-\\\tensor();
 
 m :Float32[2,3] := [1,2,3, 4,5,6,];
 

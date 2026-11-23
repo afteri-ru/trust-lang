@@ -98,6 +98,9 @@ struct PipelineOpts {
     std::vector<std::string> package_paths;
     std::string compiler;
     std::string compiler_options;
+    /// `--target-device=<cpu|gpu>`: целевое устройство исполнения сгенерированного кода. Значение —
+    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` (R37). Пусто = default `cpu`.
+    std::string target_device;
     CompileMode compile_mode = CompileMode::Executable;
     RuntimeLink runtime_link = RuntimeLink::Static;
     /// `--solver-mode=<mode>` (assert|export|calculate); пусто = не передана. Severity-диагностика

@@ -140,8 +140,8 @@ TEST(AstSlots, RangeExprTraversesOperandsOnly) {
 
 TEST(AstSlots, JumpStmtTraversesTempThenValue) {
     auto node = std::make_shared<JumpStmt>(K::ReturnStmt);
-    node->m_tempDecl = std::make_shared<VarDecl>("__trust_res_0", typeName("Int32"), lit());
-    node->m_value = ident("__trust_res_0");
+    node->m_tempDecl = std::make_shared<VarDecl>("trust_res_0", typeName("Int32"), lit());
+    node->m_value = ident("trust_res_0");
     node->m_label = ident("done");
     EXPECT_EQ(childKinds(*node), "VarDecl,Ident");
 }
@@ -446,8 +446,8 @@ std::vector<AstNodePtr> nodeSamples() {
     out.push_back(range);
 
     auto jump = std::make_shared<JumpStmt>(K::ReturnStmt);
-    jump->m_tempDecl = std::make_shared<VarDecl>("__trust_res_0", typeName("Int32"), lit());
-    jump->m_value = ident("__trust_res_0");
+    jump->m_tempDecl = std::make_shared<VarDecl>("trust_res_0", typeName("Int32"), lit());
+    jump->m_value = ident("trust_res_0");
     jump->m_label = ident("done");
     out.push_back(jump);
 

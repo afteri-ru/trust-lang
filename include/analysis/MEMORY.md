@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-11-20
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -25,6 +25,12 @@
 - **⚠ `runtime_checks.hpp` — единый предикат «какая проверка нужна узлу»** по ФАКТАМ семантики
   (`Binary::m_overflowCheck`, `RefTakeExpr::m_lowering`), а не по повторному выводу из типов/скоупов.
   Политика (флаги) остаётся у потребителя; проверки, которых у кодогена нет, классификатор НЕ выдумывает.
+  Потребители: кодоген/верификатор (`runtimeCheckOf`) и `semantic/verify/function_attrs`
+  (`throwsAtRuntime` — «может ли узел бросить», включая `.at()`/any_cast/аллокацию);
+  второй классификации «по opcode/Group» быть не должно. **Форма рантайм-защиты арифметики**
+  (`ArithmeticGuardForm` kNone/kOverflow) — единый `arithmeticGuardFormOf` (классификация
+  `runtimeCheckOf` + политика `-foverflow-check`, включая `++`/`--`); кодоген ветвится по форме,
+  а целевой примитив (`TargetContract::cppOverflowBuiltin`) — реализация проверяемой формы.
 - **⚠ `type_check_metadata.hpp` — единый вывод потребностей runtime-метаданных из `TypeCheckPlan`**:
   `RuntimeMetadataNeed` — битовые флаги `descriptor|methods|names` (не взаимоисключающие), `methods`/
   `names` требуют `descriptor`. Читают кодоген и сборка; второй вывод по `m_op`/`Group` запрещён.

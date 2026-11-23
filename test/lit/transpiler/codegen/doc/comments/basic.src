@@ -14,7 +14,7 @@ foo():Void := {
 };
 # CHECK: /// Строка один
 # CHECK-NEXT: /// Строка два
-# CHECK-NEXT: void foo() {
+# CHECK-NEXT: void foo(){{( noexcept)?}} {
 # CHECK-NEXT:     return 7;
 # CHECK-NEXT: }
 
@@ -27,7 +27,7 @@ g():Void := {
     v := 1;
     ## внутренний комментарий
 };
-# CHECK: void g() {
+# CHECK: void g(){{( noexcept)?}} {
 # CHECK-NEXT:     int8_t v = 1;
 # CHECK-NEXT:     /// внутренний комментарий
 # CHECK-NEXT: }
@@ -37,7 +37,7 @@ blockdoc():Void := {
     blockdoc |+ 1 +|;
 };
 # CHECK: /** блочный док в любом месте */
-# CHECK-NEXT: void blockdoc() {
+# CHECK-NEXT: void blockdoc(){{( noexcept)?}} {
 # CHECK-NEXT:     return 1;
 # CHECK-NEXT: }
 

@@ -59,6 +59,15 @@ TEST_F(BuiltinCatalogTest, StrCharHasMethods) {
     }
 }
 
+TEST_F(BuiltinCatalogTest, AllStringFamiliesHaveLengthAlias) {
+    // `length` — алиас `size` у всех строковых семейств (каталог = проекция ядра).
+    for (const char* type : {"StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
+        const std::map<std::string, bool> methods = membersByName(type);
+        EXPECT_TRUE(methods.count("length") != 0) << type;
+        EXPECT_TRUE(methods.count("size") != 0) << type;
+    }
+}
+
 // Алиасы нативных методов попадают в список имён для экспорта в LSP: каталог `Range`
 // содержит trust-имена методов, включая алиас `length` (нативное имя - `count`), нативные
 // `%size`/`%length` (в каталоге - как `size`/`length`) и обычные методы.
@@ -82,23 +91,23 @@ TEST_F(BuiltinCatalogTest, UnknownTypeIsNotBuiltin) {
 TEST_F(BuiltinCatalogTest, HasPredefMacros) {
     const std::vector<std::string> predef = BuiltinCatalog::predefMacros();
     ASSERT_FALSE(predef.empty());
-    EXPECT_NE(std::find(predef.begin(), predef.end(), "@__FILE__"), predef.end());
+    EXPECT_NE(std::find(predef.begin(), predef.end(), "@_FILE_"), predef.end());
 }
 
 // Документирующие комментарии предопределённых @__...__ макросов — в хранилище прогона
-// (ключ = первый терм без '@': __FILE__, __LINE__, ...).
+// (ключ = первый терм без '@': _FILE_, _LINE_, ...).
 TEST_F(BuiltinCatalogTest, HasPredefMacroDocs) {
     Context ctx(".");
     const trust::syntax::PredefMacroResolver resolver(ctx);
     const auto& docs = ctx.macroDocs();
     ASSERT_FALSE(docs.empty());
-    for (const char* name : {"__FILE__", "__LINE__", "__COUNTER__", "__TRUST_VERSION_MAJOR__"}) {
+    for (const char* name : {"_FILE_", "_LINE_", "_COUNTER_", "_TRUST_VERSION_MAJOR_"}) {
         auto it = docs.find(name);
         EXPECT_TRUE(it != docs.end() && !it->second.empty()) << "missing predef macro doc: " << name;
     }
 }
 
-// Прагма-макросы (@__OPTION_*, @__HYGIENIC__, @__PRAGMA_*) НЕ входят в реестр предопределённых
+// Прагма-макросы (@_OPTION_*, @_HYGIENIC_, @_PRAGMA_*) НЕ входят в реестр предопределённых
 // макросов (PredefMacroResolver::pragmaMacroNames), но должны давать hover-справку (доки в
 // macroDocs()) и появляться в автодополнении (predefMacros()).
 // Доки прагма-макросов сидируются в ветках PragmaEvaluator::pragmaEval (Context::addMacroDoc) -
@@ -107,18 +116,18 @@ TEST_F(BuiltinCatalogTest, HasPredefMacroDocs) {
 // диагностики/исключения по аргументам).
 TEST_F(BuiltinCatalogTest, HasPragmaMacroDocs) {
     const char* kPragmas[] = {
-        "@__OPTION_PUSH__;",
-        "@__OPTION_POP__;",
-        "@__OPTION__(\"Wno-foo\",\"ignore\");",
-        "@__OPTION_TRUE__(\"Wno-foo\" 1);", // старая форма без запятой
-        "@__OPTION_FALSE__(\"Wno-foo\");",
-        "@__OPTION_IIF__(\"Wno-foo\" 1 2);",
-        "@__HYGIENIC__(x);",
-        "@__PRAGMA_MESSAGE__(\"a\");",
-        "@__PRAGMA_WARNING__(\"a\");",
-        "@__PRAGMA_ERROR__(\"a\");",
-        "@__PRAGMA_EXPECTED__(\"foo\");",
-        "@__PRAGMA_DOC__(\"@__LINE__\",\"d\");",
+        "@_OPTION_PUSH_;",
+        "@_OPTION_POP_;",
+        "@_OPTION_(\"Wno-foo\",\"ignore\");",
+        "@_OPTION_TRUE_(\"Wno-foo\" 1);", // старая форма без запятой
+        "@_OPTION_FALSE_(\"Wno-foo\");",
+        "@_OPTION_IIF_(\"Wno-foo\" 1 2);",
+        "@_HYGIENIC_(x);",
+        "@_PRAGMA_MESSAGE_(\"a\");",
+        "@_PRAGMA_WARNING_(\"a\");",
+        "@_PRAGMA_ERROR_(\"a\");",
+        "@_PRAGMA_EXPECTED_(\"foo\");",
+        "@_PRAGMA_DOC_(\"@_LINE_\",\"d\");",
     };
     std::set<std::string> documented;
     for (const char* src : kPragmas) {
@@ -139,11 +148,11 @@ TEST_F(BuiltinCatalogTest, HasPragmaMacroDocs) {
         }
     }
     const std::vector<std::string> predef = BuiltinCatalog::predefMacros();
-    for (const char* name : {"__OPTION__", "__OPTION_PUSH__", "__OPTION_POP__", "__OPTION_TRUE__", "__OPTION_FALSE__", "__OPTION_IIF__", "__HYGIENIC__",
-                             "__PRAGMA_MESSAGE__", "__PRAGMA_WARNING__", "__PRAGMA_ERROR__", "__PRAGMA_EXPECTED__", "__PRAGMA_DOC__"}) {
+    for (const char* name : {"_OPTION_", "_OPTION_PUSH_", "_OPTION_POP_", "_OPTION_TRUE_", "_OPTION_FALSE_", "_OPTION_IIF_", "_HYGIENIC_",
+                             "_PRAGMA_MESSAGE_", "_PRAGMA_WARNING_", "_PRAGMA_ERROR_", "_PRAGMA_EXPECTED_", "_PRAGMA_DOC_"}) {
         EXPECT_TRUE(documented.count(name) != 0) << "missing pragma macro doc: " << name;
         EXPECT_NE(std::find(predef.begin(), predef.end(), std::string("@").append(name)), predef.end())
-            << "pragma macro missing from completion names: @__" << name << "__";
+            << "pragma macro missing from completion names: @" << name;
     }
 }
 
@@ -167,7 +176,7 @@ TEST_F(BuiltinCatalogTest, HasDslMacroDocs) {
     }
 }
 
-// Прагма @__PRAGMA_DOC__ переопределяет док СУЩЕСТВУЮЩЕГО макроса в хранилище доков прогона
+// Прагма @_PRAGMA_DOC_ переопределяет док СУЩЕСТВУЮЩЕГО макроса в хранилище доков прогона
 // (ключ нормализуется - с '@' и без). Неизвестный макрос -> error, не записывается.
 TEST_F(BuiltinCatalogTest, PragmaDocOverridesExistingAndErrorsUnknown) {
     trust::Context ctx(".");
@@ -177,9 +186,9 @@ TEST_F(BuiltinCatalogTest, PragmaDocOverridesExistingAndErrorsUnknown) {
     Parser p(ctx);
     // Существующий предdef-дефолт переопределяется (с '@' и без - ключ один).
     // Неизвестный макрос -> error. Оба в одном ParseText (см. заметку про повторный ParseText).
-    ASSERT_NO_THROW(p.ParseText("@__PRAGMA_DOC__(\"@__LINE__\", \"Номер строки в текущем файле\"); @__PRAGMA_DOC__(\"no_such_macro\", \"текст\");", "@t"));
-    const std::string_view* line = ctx.macroDoc("__LINE__");   // без '@'
-    const std::string_view* line2 = ctx.macroDoc("@__LINE__"); // с '@' - тот же ключ
+    ASSERT_NO_THROW(p.ParseText("@_PRAGMA_DOC_(\"@_LINE_\", \"Номер строки в текущем файле\"); @_PRAGMA_DOC_(\"no_such_macro\", \"текст\");", "@t"));
+    const std::string_view* line = ctx.macroDoc("_LINE_");   // без '@'
+    const std::string_view* line2 = ctx.macroDoc("@_LINE_"); // с '@' - тот же ключ
     ASSERT_TRUE(line != nullptr);
     ASSERT_TRUE(line2 != nullptr);
     EXPECT_EQ(line, line2);

@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Типовой ПАК в объявлении оператора невыразим (арности operator-форм фиксированы).
+:P ::= :Class{ x: Int32 := _; <T...> `==`(o: P): Bool := { return true; }; };
+# CHECK: error: a type parameter pack is not supported in an operator declaration
+@main() := { }

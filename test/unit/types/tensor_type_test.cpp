@@ -74,7 +74,7 @@ TEST_F(TensorTypeFixture, DynamicShapeAndProviderIncludes) {
     const TypeId dyn = reg.interner().getOrCreateTensorType(elem, {});
     ASSERT_NE(dyn, INVALID_TYPE_ID);
     EXPECT_TRUE(reg.read().store().tensorDimensions(dyn).empty());
-    // Заголовок принадлежит провайдеру tensor.trust, а не структурному узлу.
+    // Заголовок принадлежит модулю tensor стандартной библиотеки, а не структурному узлу.
     EXPECT_TRUE(test::cppFactsViewOf(m_ctx).preprocIncludeOf(dyn).empty());
     ASSERT_NE(test::defineBuiltinImplChecked(reg.read(), m_target, type::Tensor, "trust::Tensor", {"@stdlib/tensor.hpp"}, {"tensor"}), INVALID_TYPE_ID);
     EXPECT_FALSE(test::cppFactsViewOf(m_ctx).preprocIncludeOf(dyn).empty());

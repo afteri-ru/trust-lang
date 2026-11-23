@@ -39,7 +39,7 @@ check():Void := {
     print("modzero-caught");
 };
 
-{% int safety_checks__main__() {
+{% int safety_checks_main_() {
     check();
     return 0;
 }

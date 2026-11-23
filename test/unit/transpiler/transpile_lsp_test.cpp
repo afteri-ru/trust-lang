@@ -15,7 +15,7 @@ TEST(TranspileLspTest, StringVarDecl) {
 
     // Check C++ output contains the variable declaration
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("std::string msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::StrChar msg = \"hello world\";"), std::string::npos);
 
     // Check source map exists
     auto* reader = ctx.source().toReader();
@@ -52,7 +52,7 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
 
     // Check C++ output contains variable declaration and printf
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("std::string msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::StrChar msg = \"hello world\";"), std::string::npos);
     EXPECT_NE(cpp.find("printf(\"msg: %s\\n\", msg);"), std::string::npos);
 
     // Генерация .cppt + .src_map в _build/test_data/EmbedWithPrintf/
@@ -67,7 +67,7 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
 }
 
 // ============================================================================
-// 2b. Embed block expands predefined macros (@__LINE__ → номер строки)
+// 2b. Embed block expands predefined macros (@_LINE_ → номер строки)
 // ============================================================================
 TEST(TranspileLspTest, EmbedExpandsPredefMacro) {
     Context ctx(".");
@@ -76,8 +76,8 @@ TEST(TranspileLspTest, EmbedExpandsPredefMacro) {
     TargetContract target;
     ctx.setTarget(&target);
     MapperFile cppIdx;
-    // Вставка на строке 2: @__LINE__ внутри {% %} раскрывается в 2.
-    transpileForTest(types, ctx, "x := 5;\n{% printf(\"%d\", @__LINE__); %}\n", &cppIdx);
+    // Вставка на строке 2: @_LINE_ внутри {% %} раскрывается в 2.
+    transpileForTest(types, ctx, "x := 5;\n{% printf(\"%d\", @_LINE_); %}\n", &cppIdx);
     std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("printf(\"%d\", 2);"), std::string::npos) << cpp;
     // Значение-макрос ушёл: в выводе не должно быть мангл-имени __LINE__.
@@ -122,8 +122,8 @@ TEST(TranspileLspTest, MultipleStatements) {
     transpileForTest(types, ctx, "a := \"hello\";\nb := \"world\";\n", &cppIdx);
 
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("std::string a = \"hello\";"), std::string::npos);
-    EXPECT_NE(cpp.find("std::string b = \"world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::StrChar a = \"hello\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::StrChar b = \"world\";"), std::string::npos);
 
     // Генерация .cppt + .src_map в _build/test_data/MultipleStatements/
     saveAndCheckDisk(ctx, cppIdx, "MultipleStatements");

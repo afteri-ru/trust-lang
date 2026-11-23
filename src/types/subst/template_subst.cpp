@@ -238,11 +238,12 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
         const RefType fastKind = typeRefOf(canonical);
         if (fastKind != RefType::kValue && ctx.read.store().getTypeDataAs<RefTypeData>(canonical) == nullptr) {
             const TypeId pointee = ctx.read.store().getPointeeType(canonical);
+            const bool pointeeConst = hasPointeeConstFlag(getTypeKind(canonical));
             const TypeId substitutedPointee = substituteTypeParamsImpl(ctx, byId, pointee);
             if (substitutedPointee == INVALID_TYPE_ID) {
                 return INVALID_TYPE_ID; // диагностику выдал вложенный запрос инстанциации (R9)
             }
-            return ctx.interner.applyRefType(substitutedPointee, fastKind);
+            return ctx.interner.applyRefType(substitutedPointee, fastKind, pointeeConst);
         }
     }
     // ВАЖНО: рекурсивные подстановки добавляют дескрипторы в TypeStore; дескрипторы хранятся в
@@ -268,6 +269,10 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
         const TypeId pack = substituteTypeParamsImpl(ctx, byId, pack0);
         return ctx.interner.getOrCreateFunctionType(ret, std::move(params), var, hasTrust, pack, packPos);
     }
+    // Тип замыкания: номинальная единица (внутренности не подставляются — биндеры связаны внутри).
+    if (ctx.read.store().getTypeDataAs<ClosureTypeData>(canonical) != nullptr) {
+        return canonical;
+    }
     // Ссылочный узел (shared<T>/unique<T,...> и пр.).
     if (const auto* rd = ctx.read.store().getTypeDataAs<RefTypeData>(canonical)) {
         const RefType rk = typeRefOf(canonical);
@@ -275,6 +280,7 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
         const TypeId deleter0 = rd->deleterType;
         const TypeId policy0 = rd->accessPolicyType;
         const TypeId impl0 = rd->implType;
+        const bool pointeeConst = hasPointeeConstFlag(getTypeKind(canonical));
         // pointee обязателен у ссылки; INVALID означает, что вложенная инстанциация уже выдала
         // диагностику (цикл/лимит глубины R26) — не вызываем applyRefType с INVALID (R9).
         const TypeId pointee = substituteTypeParamsImpl(ctx, byId, pointee0);
@@ -283,7 +289,7 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
         }
         // deleter/policy/impl — ОПЦИОНАЛЬНЫ (INVALID у них легитимен), поэтому передаются как есть.
         return ctx.interner.getOrCreateRefType(rk, pointee, substituteTypeParamsImpl(ctx, byId, deleter0), substituteTypeParamsImpl(ctx, byId, policy0),
-                                               substituteTypeParamsImpl(ctx, byId, impl0));
+                                               substituteTypeParamsImpl(ctx, byId, impl0), pointeeConst);
     }
     // Array<Elem> (размерности не зависят от параметра).
     if (const auto* ad = ctx.read.store().getTypeDataAs<ArrayTypeData>(canonical)) {
@@ -293,6 +299,9 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
     }
     // Range<Elem> (TemplateTypeData).
     if (const auto* td = ctx.read.store().getTypeDataAs<TemplateTypeData>(canonical)) {
+        if (ctx.read.store().isStringType(canonical)) {
+            return ctx.interner.getOrCreateStringType(substituteTypeParamsImpl(ctx, byId, td->args.front()));
+        }
         if (!td->args.empty()) {
             const TypeId elem0 = td->args[0];
             return ctx.interner.getOrCreateRangeType(substituteTypeParamsImpl(ctx, byId, elem0));

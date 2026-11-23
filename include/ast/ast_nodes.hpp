@@ -5,7 +5,7 @@
 //   AstNodeBase (token_base.hpp) - kind + MapperRange (provenance); Term НЕ хранится.
 //     └-- AstNodeAttr - +attrs; текст у базовых узлов ОТСУТСТВУЕТ.
 //           ├-- WithText<AstNodeAttr> - mixin-носитель текста (HasText::text):
-//           │     ├-- Literal      (Int|Float|StrChar|StrWide)
+//           │     ├-- Literal      (Int|Float|StrChar|StrWChar)
 //           │     ├-- ContextMacro (лист-маркер, раскрывается в семантике)
 //           │     ├-- ArgNode      (+m_type, m_value; ЕДИНЫЙ узел аргумента)
 //           │     ├-- LabelRef     (GotoStmt|LabelStmt: имя метки) - СИНТЕТИЧЕСКИЙ (lowering)

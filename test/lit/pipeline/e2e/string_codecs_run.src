@@ -1,0 +1,23 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+#
+# Unicode-кодеки (рантайм-примитив @trust/unicode.hpp): toNarrow/toWide/toUtf8/toUtf16/toUtf32 работают на всех
+# семействах (u8/u16/u32; у StrChar/StrWChar — как раньше). Контракт строгий; здесь — round-trip,
+# суррогатная пара UTF-16 и не-BMP кодовая точка.
+
+\std();
+@main():Int32 := {
+    a: StrChar8 := u8"ёж 😀";
+    b: StrChar16 := u"ёж 😀";
+    c: StrChar32 := U"ёж 😀";
+    an := a.toNarrow();
+    bn := b.toNarrow();
+    cn := c.toNarrow();
+    aw := a.toWide();
+    bw := b.toWide();
+    cw := c.toWide();
+    @print("{}|{}|{}|{}|{}|{}|{}\n", an, bn, cn, aw.toNarrow(), bw.toNarrow(), cw.toNarrow(), a.size());
+    @print("sizes {} {} {}\n", b.size(), c.size(), an.size());
+    @return 0;
+};
+# CHECK: ёж 😀|ёж 😀|ёж 😀|ёж 😀|ёж 😀|ёж 😀|9
+# CHECK: sizes 5 4 9

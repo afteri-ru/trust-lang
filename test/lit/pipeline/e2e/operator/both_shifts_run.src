@@ -1,0 +1,26 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: shr=3 lshr=12 fshr=3 flshr=12
+
+# `.>>.` (`_shr_`, C++ operator>>) и `.>.` (`_lshr_`, именованная `trust::_lshr_`) объявлены на
+# ОДНОМ типе. В C++ у обоих общий `operator>>` (redefinition недопустим), поэтому `.>.` реализуется
+# именованной реализацией — обе формы сосуществуют. Проверяются member- и свободные формы.
+\std();
+:V ::= :Class{
+    x: Int32 := _;
+    _shr_(o: V): Int32 := { return x / o.x; };
+    _lshr_(o: V): Int32 := { return x * o.x; };
+};
+:W ::= :Class{ y: Int32 := _; };
+_shr_(a: W, b: W): Int32 := { return a.y / b.y; };
+_lshr_(a: W, b: W): Int32 := { return a.y * b.y; };
+@main() := {
+    a : V := :V(6);
+    b : V := :V(2);
+    p : W := :W(6);
+    q : W := :W(2);
+    @print("shr={} lshr={} fshr={} flshr={}\n", a .>>. b, a .>. b, p .>>. q, p .>. q);
+    @return 0;
+}

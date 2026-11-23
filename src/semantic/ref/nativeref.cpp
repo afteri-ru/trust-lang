@@ -1,4 +1,4 @@
-// Реализация NativeRefHook — диагностики нативных (сырых) C++-ссылок D3–D7
+// Реализация NativeRefHook — диагностики нативных (сырых) C++-ссылок NR1–NR4
 // (см. include/semantic/nativeref.hpp).
 
 #include "semantic/ref/nativeref.hpp"
@@ -55,7 +55,7 @@ void NativeRefHook::registerNativeVar(const Symbol& sym, RefType kind) {
     if (bare.empty() || bare == "_") {
         return;
     }
-    // D4: нативная ссылка в статической/глобальной/TLS-переменной - утечка времени жизни.
+    // NR2: нативная ссылка в статической/глобальной/TLS-переменной - утечка времени жизни.
     if (sym.storage == Storage::Static || sym.storage == Storage::Global || sym.storage == Storage::ThreadLocal) {
         m_actx.ctx().diag().report(Severity::Error, sym.decl->range(), "native reference cannot be stored in a static/global variable '{}' (lifetime escape)",
                                    bare);
@@ -80,18 +80,21 @@ void NativeRefHook::onDeclare(const Symbol& sym) {
 }
 
 void NativeRefHook::checkFuncSignature(const FuncDecl& fn) {
-    // D3+D7 применяются ТОЛЬКО к ОПРЕДЕЛЕНИЯМ функций (с телом). Forward-объявления ВНЕШНИХ
+    // NR1 применяется ТОЛЬКО к ОПРЕДЕЛЕНИЯМ функций (с телом). Forward-объявления ВНЕШНИХ
     // нативных C++-функций (`%foo() : %& Int32;`) могут иметь нативные возвраты/параметры - их
-    // анализируемый код вправе вызывать (D5 контролирует сохранение результата).
+    // анализируемый код вправе вызывать (NR3 контролирует сохранение результата).
     if (!fn.hasBody()) {
         return;
     }
-    // D7a: нативные маркеры в параметрах запрещены (разрешены только атрибут-указатели).
+    // NR1a: нативные маркеры в параметрах запрещены (разрешены только атрибут-указатели).
+    // ИСКЛЮЧЕНИЕ: `dependent` (`&`) — КОНТРАКТ явно разрешает зависимую ссылку в параметре
+    // (владелец жив на время вызова); её неэскейпящий возврат запрещён NR1.
     if (fn.m_params) {
         for (const auto& p : *fn.m_params) {
             if (p && p->kind() == ParserToken::Kind::ArgNode) {
                 const auto& pd = static_cast<const ArgNode&>(*p);
-                if (pd.m_type && nativeKindOfTypeNode(pd.m_type.get()) != RefType::kValue) {
+                const RefType pk = pd.m_type ? nativeKindOfTypeNode(pd.m_type.get()) : RefType::kValue;
+                if (pk != RefType::kValue && pk != RefType::kDependent) {
                     m_actx.ctx().diag().report(
                         Severity::Error, pd.m_type->range(),
                         "native reference is not allowed in a function parameter; use a reference type attribute (@[reftype(...)]) instead");
@@ -99,7 +102,7 @@ void NativeRefHook::checkFuncSignature(const FuncDecl& fn) {
             }
         }
     }
-    // D3 (+D7b): возврат нативной ссылки из функции - запрещено.
+    // NR1: возврат нативной ссылки из функции - запрещено.
     if (fn.m_type && nativeKindOfTypeNode(fn.m_type.get()) != RefType::kValue) {
         m_actx.ctx().diag().report(Severity::Error, fn.m_type->range(),
                                    "native reference cannot be returned from a function; use a value/smart type or a reference type attribute");
@@ -127,7 +130,7 @@ bool NativeRefHook::exprProducesNativeRef(const AstNodeBase* e) const {
     if (e->kind() == ParserToken::Kind::CallExpr) {
         // Вызов функции, возвращающей нативную ссылку (нативная C++-функция или forward-объявление
         // `%foo() : %& Type;`): результат - нативная ссылка. Возврат нативных из ОПРЕДЕЛЕНИЙ
-        // запрещён (D3), но вызов уже существующих нативных функций с нативным возвратом допустим.
+        // запрещён (NR1), но вызов уже существующих нативных функций с нативным возвратом допустим.
         const auto& call = static_cast<const CallExpr&>(*e);
         if (!call.m_callee) {
             return false;
@@ -145,7 +148,7 @@ bool NativeRefHook::exprProducesNativeRef(const AstNodeBase* e) const {
 }
 
 void NativeRefHook::checkAssignIntoOuterNative(const Binary& b) {
-    // D5: сохранение нативной ссылки в переменную, объявленную во ВНЕШНЕМ (более высоком) скоупе.
+    // NR3: сохранение нативной ссылки в переменную, объявленную во ВНЕШНЕМ (более высоком) скоупе.
     if (!b.m_left || b.m_left->kind() != ParserToken::Kind::Ident) {
         return;
     }
@@ -169,7 +172,7 @@ void NativeRefHook::checkAssignIntoOuterNative(const Binary& b) {
 }
 
 void NativeRefHook::checkSwapNativeAcrossScopes(const Binary& b) {
-    // D6: swap нативных ссылок, определённых на разных уровнях скоупов - запрещено.
+    // NR4: swap нативных ссылок, определённых на разных уровнях скоупов - запрещено.
     if (!b.m_left || b.m_left->kind() != ParserToken::Kind::Ident || !b.m_right || b.m_right->kind() != ParserToken::Kind::Ident) {
         return;
     }
@@ -194,13 +197,13 @@ bool NativeRefHook::onNode(AstNodePtr& node) {
     }
     const auto kind = node->kind();
 
-    // D3+D7: нативные маркеры в сигнатуре функции - ошибка.
+    // NR1: нативные маркеры в сигнатуре функции - ошибка.
     if (kind == ParserToken::Kind::FuncDecl) {
         checkFuncSignature(static_cast<const FuncDecl&>(*node));
         return false;
     }
 
-    // D5/D6: сохранение нативной ссылки во внешний скоуп и swap на разных уровнях.
+    // NR3/NR4: сохранение нативной ссылки во внешний скоуп и swap на разных уровнях.
     if (kind == ParserToken::Kind::AssignOp) {
         const auto& b = static_cast<const Binary&>(*node);
         if (isSwapOp(b.m_op)) {

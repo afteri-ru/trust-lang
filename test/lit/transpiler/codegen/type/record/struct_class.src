@@ -42,5 +42,5 @@ d:Dog := Dog();
 # CHECK: Dog d = Dog();
 
 @print("{} {} {}", p.x, d.name, d.speak());
-# CHECK: trust__print__("{} {} {}", (p).x, (d).name, (d).speak());
+# CHECK: _print_("{} {} {}", (p).x, (d).name, (d).speak());
 

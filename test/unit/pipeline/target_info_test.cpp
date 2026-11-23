@@ -30,6 +30,19 @@ TEST(TargetContract, OwnerStoresValuesFromOptions) {
     EXPECT_EQ(contract.targetInfo().cpp_standard, std::string(kDefaultCppStandard));
 }
 
+TEST(TargetDevice, DefaultsToCpu) {
+    // Целевое устройство — целевой факт (R37): default `cpu` при отсутствии опции.
+    const TargetInfo info = targetInfoFromOptions(PipelineOpts{});
+    EXPECT_EQ(info.device, "cpu");
+}
+
+TEST(TargetDevice, FollowsNeutralOption) {
+    // Значение нейтральной опции драйвера переносится в целевой контракт (единственная точка, R37).
+    PipelineOpts opts;
+    opts.target_device = "gpu";
+    EXPECT_EQ(targetInfoFromOptions(opts).device, "gpu");
+}
+
 TEST(TargetContract, StageRequestReferencesOwner) {
     // Контракт — невладеющая ссылка на владельца значений, а не копия его фактов (R1/R37).
     static_assert(std::is_same_v<decltype(std::declval<backend::BackendRequest>().target), const TargetContract*>,

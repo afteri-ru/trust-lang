@@ -11,7 +11,7 @@
 chk():Void := {
     assert( 1 == 0 );
 };
-{% int backtrace__main__() {
+{% int backtrace_main_() {
     chk();
     return 0;
 }

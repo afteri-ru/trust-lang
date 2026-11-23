@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `:$` — статический тип текущего контекста: внутри тела типа резолвится в этот тип.
+:Point ::= :Class{
+    x:Int32 := _;
+    clone():$ := {
+        p:$ := $0;
+        @return p;
+    };
+};
+# CHECK: Point clone() {
+# CHECK: Point p = (*this);

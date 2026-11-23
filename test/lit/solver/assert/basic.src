@@ -2,7 +2,7 @@
 
 # --solver-mode=assert: пред-условие в начале тела, пост-условие перед каждым `return <value>` (имя
 # функции связывается с возвращаемым значением), утверждение в месте, утверждение переменной
-# после объявления. Проверки - единый интринсик intrinsic_assert → trust::trust__abort__
+# после объявления. Проверки - единый интринсик intrinsic_assert → trust::_abort_
 # (из trust/assert.hpp); сообщение - исходный текст условия.
 
 # CHECK: #include "trust/assert.hpp"
@@ -15,10 +15,10 @@ add(x:Int32):Int32 trust_pre( x > 0 ) trust_post( add >= 0 ) := {
 y trust_assert( y > 0 ) := add(5);
 
 # CHECK: int32_t add(int32_t x) {
-# CHECK: if (!((x > 0))) trust::trust__abort__("{{.*}}basic.src", {{[0-9]+}}, "x > 0", 1);
-# CHECK: if (!((r > 0))) trust::trust__abort__("{{.*}}basic.src", {{[0-9]+}}, "r > 0", 1);
-# CHECK: const int32_t __trust_res_{{[0-9]+}} = r;
-# CHECK: if (!((__trust_res_{{[0-9]+}} >= 0))) trust::trust__abort__("{{.*}}basic.src", {{[0-9]+}}, "add >= 0", 1);
-# CHECK: return __trust_res_{{[0-9]+}};
+# CHECK: if (!((x > 0))) trust::_abort_("{{.*}}basic.src", {{[0-9]+}}, "x > 0", 1);
+# CHECK: if (!((r > 0))) trust::_abort_("{{.*}}basic.src", {{[0-9]+}}, "r > 0", 1);
+# CHECK: const int32_t trust_res_{{[0-9]+}} = r;
+# CHECK: if (!((trust_res_{{[0-9]+}} >= 0))) trust::_abort_("{{.*}}basic.src", {{[0-9]+}}, "add >= 0", 1);
+# CHECK: return trust_res_{{[0-9]+}};
 # CHECK: int32_t y = add(static_cast<int32_t>(5));
-# CHECK: if (!((y > 0))) trust::trust__abort__("{{.*}}basic.src", {{[0-9]+}}, "y > 0", 1);
+# CHECK: if (!((y > 0))) trust::_abort_("{{.*}}basic.src", {{[0-9]+}}, "y > 0", 1);

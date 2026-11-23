@@ -20,6 +20,7 @@ namespace trust {
 
 class AnalysisContext;
 class NameResolutionPass;
+class TypeSystem;
 
 namespace semantic {
 
@@ -46,6 +47,25 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
 /// Снять `:`-сигил и разрешить тип базового узла; `baseName` — имя без сигила.
 /// `INVALID_TYPE_ID` — база не разрешилась (диагностика выдана).
 TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName);
+
+/// Единая проверка атрибутов члена сумы (`:Enum`/`:Variant`): сам ArgNode — объявление (EnumMember),
+/// его тип-аннотация — TypeUsage. Одна матрица применимости для обоих конструкторов (без дубля).
+void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member);
+
+/// Единая регистрация классического метода `count() -> Int64` у сумы-типа (Enum/Variant).
+void addSumTypeCountMethod(TypeSystem& reg, TypeId typeId);
+
+/// Резолв явной аннотации типа члена сумы (`:Enum`/`:Variant`): канонический (desugared) TypeId либо
+/// INVALID_TYPE_ID при неразрешённой аннотации (диагностика выдана). Единый путь: неизвестный тип
+/// члена одинаково диагностируется для enum и variant (`containerKind` — «enum»/«variant»).
+TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind,
+                                      std::string_view containerName);
+
+/// Единый хвост регистрации именованного sum-типа: alias-ключи, биндинг имени в скоупе, метод `count()`.
+/// `false` — имя не привязано (диагностику выдаёт `bindTypeName`). Экспорт-проверка вызывается
+/// вызывающим отдельно (её subject у enum/variant различается).
+bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys,
+                         AstNodeBase& declNode, MapperRange declRange, std::string_view name);
 
 } // namespace semantic
 } // namespace trust

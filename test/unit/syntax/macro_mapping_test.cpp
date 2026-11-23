@@ -4,7 +4,7 @@ using namespace trust;
 TEST_F(MacroTest, PredefRootDir) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__ROOT_DIR__", macro));
+    ASSERT_NO_THROW(Parse("@_ROOT_DIR_", macro));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_FALSE(LexOut().empty()) << LexOut();
 }
@@ -130,45 +130,45 @@ TEST_F(MacroTest, MacroMapping_DoesNotSwallowNextToken) {
     EXPECT_FALSE(atPlus.has_value());
 }
 
-// -- @__MODULE_NAME__ --
+// -- @_MODULE_NAME_ --
 
-// Прямое раскрытие предопределённого макроса @__MODULE_NAME__: имя файла модуля
+// Прямое раскрытие предопределённого макроса @_MODULE_NAME_: имя файла модуля
 // без расширения, относительно главного файла, разделители каталога → '_'.
 TEST_F(MacroTest, PredefinedModuleName) {
     m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     // Подмодуль sub/mod.src → "sub/mod" → "sub_mod"
-    ASSERT_NO_THROW(Parse("@__MODULE_NAME__", macro, "sub/mod.src"));
+    ASSERT_NO_THROW(Parse("@_MODULE_NAME_", macro, "sub/mod.src"));
     ASSERT_STREQ("sub_mod", LexOut().c_str());
 
     // Главный файл main.src → "main"
-    ASSERT_NO_THROW(Parse("@__MODULE_NAME__", macro, "main.src"));
+    ASSERT_NO_THROW(Parse("@_MODULE_NAME_", macro, "main.src"));
     ASSERT_STREQ("main", LexOut().c_str());
 }
 
-// Макрос `module` (тело = @__MODULE_NAME__) раскрывается корректно.
+// Макрос `module` (тело = @_MODULE_NAME_) раскрывается корректно.
 TEST_F(MacroTest, ModuleMacroExpansion) {
     m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@@ module @@ @__MODULE_NAME__ @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ module @@ @_MODULE_NAME_ @@@@;", macro));
     ASSERT_NO_THROW(Parse("@module", macro, "sub/mod.src"));
     ASSERT_STREQ("sub_mod", LexOut().c_str());
 }
 
-// Макрос `main` (тело = @__MODULE_NAME__ @## __main__): конкатенация предопределённого
-// макроса должна раскрыть имя модуля до склейки → "<mod>__main__".
+// Макрос `main` (тело = @_MODULE_NAME_ @## _main_): конкатенация предопределённого
+// макроса должна раскрыть имя модуля до склейки → "<mod>_main_".
 TEST_F(MacroTest, MainMacroConcat) {
     m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@@ main @@ @__MODULE_NAME__ @## __main__ @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ main @@ @_MODULE_NAME_ @## _main_ @@@@;", macro));
     ASSERT_NO_THROW(Parse("@main", macro, "sub/mod.src"));
-    ASSERT_STREQ("sub_mod__main__", LexOut().c_str());
+    ASSERT_STREQ("sub_mod_main_", LexOut().c_str());
 
     ASSERT_NO_THROW(Parse("@main", macro, "main.src"));
-    ASSERT_STREQ("main__main__", LexOut().c_str());
+    ASSERT_STREQ("main_main_", LexOut().c_str());
 }
 
 // Мнемонические макросы DSL: `func` для определения функций.

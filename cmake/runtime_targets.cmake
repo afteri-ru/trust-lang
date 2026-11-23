@@ -1,5 +1,5 @@
 # cmake/runtime_targets.cmake
-# Сборочные цели runtime-библиотеки `trust-runtime` и плагина `tensor_cpu` (WITH_TORCH).
+# Сборочные цели runtime-библиотеки `trust-runtime` и always-built плагина `tensor` (libtrust_tensor.so).
 # Манифест компонента `include/runtime` остаётся декларативным (trust_component + claim sources).
 
 # -- Library: trust-runtime (shared trust-runtime.so + static trust-runtime.a) --
@@ -13,6 +13,7 @@ function(trust_add_runtime_flavour _variant)
     set(_srcs
         ${TRUST_SRC_DIR}/utils/io/io.cpp
         ${TRUST_SRC_DIR}/utils/proc/backtrace.cpp
+        ${TRUST_SRC_DIR}/runtime/thread_pool_engine.cpp
     )
     if(_variant STREQUAL "SHARED")
         set(_target trust_runtime)
@@ -27,52 +28,85 @@ function(trust_add_runtime_flavour _variant)
     # умолчанию). В общие include-пути компилятора он не входит: переопределяемые заголовки
     # не должны быть доступны компилятору как обычные файлы.
     target_include_directories(${_target} PRIVATE ${PROJECT_INCLUDE_DIR} ${PROJECT_INCLUDE_DIR}/runtime)
+    # The coroutine executor (trust::ThreadPool) is implemented on std::execution (stdexec); the
+    # engine TU lives in the runtime library so generated programs never compile stdexec headers.
     target_link_libraries(${_target} PUBLIC gmp_interface)
+    target_link_libraries(${_target} PRIVATE trust_stdexec Threads::Threads)
     set_target_properties(${_target} PROPERTIES
         OUTPUT_NAME "trust-runtime"
         PREFIX ""
         ${_outdir_prop} ${CMAKE_BINARY_DIR}
     )
     # The trust CLI needs the built .so/.a at link time, so building
-    # `trust` must also build this flavour.
-    add_dependencies(trust ${_target})
+    # `trustc` must also build this flavour.
+    add_dependencies(trustc ${_target})
 endfunction()
 
 trust_add_runtime_flavour(SHARED)
 trust_add_runtime_flavour(STATIC)
 
-# -- Library: tensor_cpu (torch-dependent, shared plugin) --
-if(WITH_TORCH)
-    add_library(tensor_cpu SHARED
-        ${TRUST_SRC_DIR}/runtime/tensor.cpp
-    )
+# -- Library: tensor runtime (front loader; NO torch) --
+# Implements the public front C ABI (stdlib/core/tensor_runtime.hpp) by forwarding to a
+# swappable backend plugin loaded with dlopen/dlsym. Torch lives ONLY in the plugins; the loader
+# stays torch-agnostic. Shipped as libtrust_tensor.so.<major> (SONAME carries the ABI major).
+add_library(tensor SHARED
+    ${TRUST_SRC_DIR}/runtime/tensor.cpp
+)
+target_include_directories(tensor PRIVATE
+    ${PROJECT_INCLUDE_DIR}
+    ${CMAKE_BINARY_DIR}/include
+)
+target_link_libraries(tensor PRIVATE ${CMAKE_DL_LIBS})
+set_target_properties(tensor PROPERTIES
+    OUTPUT_NAME "trust_tensor"
+    VERSION "${TRUST_VERSION_SHORT}"
+    SOVERSION "${TRUST_VERSION_MAJOR}"
+    BUILD_RPATH_USE_ORIGIN ON
+    INSTALL_RPATH "$ORIGIN"
+)
+add_dependencies(trustc tensor)
 
-    target_include_directories(tensor_cpu PUBLIC
+# -- Tensor backend plugins (one .so per declared torch variant) --
+# The variant set (suffix + link libraries + source URL) is owned by cmake/vendor_deps.cmake. This
+# module only BUILDS one plugin per variant and links its own libtorch tree (already fetched at
+# CONFIGURE time). It carries NO selection logic: the plugin's runtime facts
+# (vendor/family/driver_min/runtime libtorch preload list) come from the SINGLE-OWNER in-code table
+# (tensor_backend_variants.def) via `describe_backend` — the table is the single source of truth.
+function(trust_add_tensor_backend _suffix _link_libs)
+    set(_variant "torch_${_suffix}")
+    set(_torch_root "${TRUST_VENDOR_DIR}/libtorch-${_suffix}")
+    set(_target tensor_torch_${_suffix})
+    add_library(${_target} SHARED ${TRUST_SRC_DIR}/runtime/backends/torch.cpp)
+    target_include_directories(${_target} PRIVATE
         ${PROJECT_INCLUDE_DIR}
+        ${CMAKE_BINARY_DIR}/include
     )
-    # `trust/tensor.hpp` is delivered as `include/trust/tensor.hpp` (package layout) and
-    # includes `trust/tensor_backend.hpp`; inside the source tree those headers live under
-    # include/runtime. This directory is needed only to compile the plugin itself.
-    target_include_directories(tensor_cpu PRIVATE
-        ${PROJECT_INCLUDE_DIR}/runtime
+    target_include_directories(${_target} SYSTEM PRIVATE
+        ${_torch_root}/include
+        ${_torch_root}/include/torch/csrc/api/include
     )
-    target_include_directories(tensor_cpu SYSTEM PUBLIC
-        ${LIBTORCH_INCLUDE_DIRS}
+    target_link_directories(${_target} PRIVATE ${_torch_root}/lib)
+    target_link_libraries(${_target} PRIVATE ${_link_libs})
+    # Relocatable RPATH: the BUILD tree gets a $ORIGIN-relative path to the fetched tree (no absolute
+    # path is embedded); the INSTALLED plugin uses "$ORIGIN" only — a dev path is never written into
+    # a release artifact. At run time libtorch is resolved by the loader policy (standard paths +
+    # TRUST_TENSOR_PATH / --trust:tensor-path=).
+    file(RELATIVE_PATH _torch_rel "${CMAKE_BINARY_DIR}" "${_torch_root}/lib")
+    set_target_properties(${_target} PROPERTIES
+        OUTPUT_NAME "trust_tensor_${_variant}"
+        VERSION "${TRUST_VERSION_SHORT}"
+        SOVERSION "${TRUST_TENSOR_BACKEND_ABI_MAJOR}"
+        SKIP_BUILD_RPATH TRUE
+        INSTALL_RPATH "$ORIGIN"
     )
+    target_link_options(${_target} PRIVATE "-Wl,-rpath,\$ORIGIN/${_torch_rel}")
+    add_dependencies(trustc ${_target})
+endfunction()
 
-    target_link_directories(tensor_cpu PUBLIC
-        ${LIBTORCH_LIB_DIRS}
-    )
-
-    target_link_libraries(tensor_cpu PUBLIC
-        runtime_lib
-        torch_pch
-        torch
-        c10
-        torch_cpu
-    )
-
-    # SHARED library is PIC by default; an explicit -fPIC is NOT added here: the libtorch PCH
-    # is built WITH -fPIC (cmake/torch_pch.cmake), и clang отвергает смешивание PCH и TU с
-    # разным PIC ("is pie differs"), поэтому флаги PCH и этого TU должны совпадать.
-endif()
+foreach(_entry IN LISTS TRUST_TORCH_VARIANTS)
+    string(REPLACE "|" ";" _parts "${_entry}")
+    list(GET _parts 0 _suffix)
+    list(GET _parts 1 _link_libs_inline)
+    string(REPLACE "," ";" _link_libs "${_link_libs_inline}")
+    trust_add_tensor_backend("${_suffix}" "${_link_libs}")
+endforeach()

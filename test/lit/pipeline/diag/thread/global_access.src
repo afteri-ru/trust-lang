@@ -24,9 +24,9 @@ goodBody(): Void := {
 
 @[thread]
 markedBody(): Void := {
-    marked.value = 1;
+    v : Int32 := marked.value;
 };
 
-# CHECK: error: thread body function accesses external variable 'counter'
-# CHECK-NOT: error: thread body function accesses external variable 'safe'
-# CHECK-NOT: error: thread body function accesses external variable 'marked'
+# CHECK: error: thread-safe function 'badBody' accesses external variable 'counter'
+# CHECK-NOT: error: thread-safe function 'goodBody' accesses external variable 'safe'
+# CHECK-NOT: error: thread-safe function 'markedBody' accesses external variable 'marked'

@@ -73,7 +73,8 @@ void expectAstTextInterned(const AstNodeBase& node, const StringInterner& pool, 
 
     const auto kind = node.kind();
     if (kind == ParserToken::Kind::IntLiteral || kind == ParserToken::Kind::FloatLiteral || kind == ParserToken::Kind::StrChar ||
-        kind == ParserToken::Kind::StrWide || kind == ParserToken::Kind::RationalLiteral) {
+        kind == ParserToken::Kind::StrChar8 || kind == ParserToken::Kind::StrChar16 || kind == ParserToken::Kind::StrChar32 ||
+        kind == ParserToken::Kind::StrWChar || kind == ParserToken::Kind::StrTChar || kind == ParserToken::Kind::RationalLiteral) {
         if (const auto* literal = node.as<Literal>(); literal && literal->typeAnnotation) {
             expectAstTextInterned(*literal->typeAnnotation, pool, source);
         }
@@ -637,7 +638,7 @@ TEST(TextStorageTest, TextAndRangeAreIndependentFacts) {
 // (S6) Аргументы DebugStmt - интернированные view в пул компиляции (без копий текста в узле).
 TEST(TextStorageTest, DebugStmtArgsAreInterned) {
     Context ctx;
-    const TermPtr marker = Term::Create(TermID::MACRO_CONTEXT, std::string("@__DEBUG__"), {}, parser::token_type::MACRO_CONTEXT);
+    const TermPtr marker = Term::Create(TermID::MACRO_CONTEXT, std::string("@_DEBUG_"), {}, parser::token_type::MACRO_CONTEXT);
     marker->m_sequence.push_back(Term::Create(TermID::NAME, std::string("filter_mask")));
 
     const std::vector<AstNodePtr> roots = TermToAstConverter::termToAst(marker, ctx);

@@ -146,6 +146,25 @@ The reserved name "**$0**" denotes the current object, and the name "**$$**" den
 > outside a method `$0` is invalid. The name `$$` is reserved for the parent object but is **not
 > implemented** — in the current version this expression does not resolve.
 
+With a leading colon, `:$` denotes the **static type of the current context**: inside a type body
+(class/record — in a method or field) it is that very type. Outside a type body `:$` is a compile
+error.
+```python
+:Point ::= :Class{
+    clone():$ := { p:$ := $0; @return p; };   # :$ == :Point
+};
+```
+
+The form `:$0` denotes the **value of the runtime descriptor of the dynamic type of the current
+object** (analogous to C++ `typeid(*this)`); the value type is the native `:TypeInfo`
+(`trust::RuntimeTypeInfo`), and `==`/`!=` compare by type identity. It is available only inside a
+method body; outside a method it is an error.
+```python
+:Base ::= :Class{
+    kind():TypeInfo := { @return :$0; };   # :$0 == typeid(*this)
+};
+```
+
 All function arguments are collected in a single dictionary with the special name **$\***
 
 The immutable virtual compiler variable "**$^**" contains the result of the last statement or code block.

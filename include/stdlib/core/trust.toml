@@ -2,7 +2,7 @@
 # Манифест core-пакета стандартной библиотеки (признак пакета).
 #
 # Поле `version` — semver САМОГО ПАКЕТА (например 1.2.3) и не связано с версией компилятора.
-# Упаковщик (`trust --package`) сохраняет авторскую версию; если поле не задано — подставляет
+# Упаковщик (`trustc --package`) сохраняет авторскую версию; если поле не задано — подставляет
 # версию компилятора как provenance. Версия компилятора фиксируется в [build].toolchain.
 #
 # [[layout.layers]] описывает, какие файлы дерева входят в пакет и куда они попадают:
@@ -50,7 +50,7 @@ provides = ["gmp"]
 kind = "system"
 libs = ["gmp"]
 
-# Потоки async-слоя (ThreadPool): системный артефакт, подключается ON-USE по заголовку.
+# Потоки async-слоя (AsyncPool): системный артефакт, подключается ON-USE по заголовку.
 [[artifact]]
 provides = ["pthread"]
 kind = "system"
@@ -98,7 +98,8 @@ libs = ["trust-runtime"]
 
 [[link.headers]]
 header = "stdlib/async/thread_pool.hpp"
-libs = ["pthread"]
+# The executor engine is compiled into trust-runtime (stdexec-based); pthread for std::thread.
+libs = ["trust-runtime", "pthread"]
 
 # Потоки POSIX (stdlib/thread): заголовок тянет системный артефакт pthread (-pthread).
 # Модуль реэкспортируется `\std();`, поэтому флаг присутствует у любой stdlib-программы
@@ -106,5 +107,17 @@ libs = ["pthread"]
 [[link.headers]]
 header = "stdlib/thread.hpp"
 libs = ["pthread"]
+
+# -- Tensor: реализация built-in типа `Tensor` — модуль `tensor` ЭТОГО пакета (stdlib.trust).
+# Link-контракт: логическое имя `trust_tensor` -> always-built loader `libtrust_tensor.so`; backend-плагины
+# (`libtrust_tensor_torch_*`) — рантайм-зависимость loader'а (dlopen), на линковочный контракт не влияют.
+[[artifact]]
+provides = ["trust_tensor"]
+kind = "toolchain"
+libs = ["trust_tensor"]
+
+[[link.headers]]
+header = "stdlib/tensor.hpp"
+libs = ["trust_tensor"]
 
 

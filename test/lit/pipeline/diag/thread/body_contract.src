@@ -1,21 +1,20 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Контракт тела: результат Void; только value/shared/weak (raw/native/unique запрещены).
+# Launch-контракт проверяется В ТОЧКЕ ЗАПУСКА (атрибут @[thread] сам по себе не связан
+# с типом возврата): тело обязано возвращать Void; только value/shared/weak (raw/native/unique
+# через границу pthread запрещены).
 \std();
 
-@[thread]
-returnsInt(): Int32 := { @return 1; };
-
-@[thread]
 rawRef(p: @[reftype("ref")@] Int32): Void := { };
 
-@[thread]
-rawPtr(p: @[reftype("ptr")@] @[thread_safe] Int32): Void := { };
+returnsInt(): Int32 := { @return 1; };
 
-@[thread]
-own(p: @[reftype("unique")@] Int32): Void := { };
+@main():Int32 := {
+    d : @[reftype("shared", AccessMutex)@] Int32 := 0;
+    t1 : PThread := PThread::spawn(ThreadJob::create(&rawRef, d));
+    t2 : PThread := PThread::spawn(ThreadJob::create(&returnsInt));
+    @return 0;
+};
 
-# CHECK: error: thread body function must return Void
-# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary
-# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary
-# CHECK: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary
+# CHECK-DAG: error: thread body function must return Void
+# CHECK-DAG: error: reference/pointer parameter 'p' of thread body function cannot cross the pthread boundary

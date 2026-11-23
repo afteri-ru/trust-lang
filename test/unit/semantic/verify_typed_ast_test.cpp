@@ -82,6 +82,36 @@ TEST_F(VerifyTypedAstTest, ValidMinimalTreePasses) {
     EXPECT_EQ(verify({lit, var, add, cmp, call, ref, awaited, destr}), std::nullopt);
 }
 
+TEST_F(VerifyTypedAstTest, LambdaCaptureWithoutResolutionFails) {
+    auto lambda = std::make_shared<FuncDecl>("_lambda_");
+    lambda->m_captures = std::vector<AstNodePtr>{std::make_shared<ArgNode>("x")};
+    const auto failure = verify({lambda});
+    ASSERT_TRUE(failure.has_value());
+    EXPECT_NE(failure->find("m_captures"), std::string::npos);
+}
+
+TEST_F(VerifyTypedAstTest, LambdaCaptureWithoutResultTypeFails) {
+    auto source = std::make_shared<VarDecl>("x", nullptr, intLit());
+    auto capture = std::make_shared<ArgNode>("x");
+    capture->resolvedDecl = source.get();
+    auto lambda = std::make_shared<FuncDecl>("_lambda_");
+    lambda->m_captures = std::vector<AstNodePtr>{capture};
+    const auto failure = verify({lambda});
+    ASSERT_TRUE(failure.has_value());
+    EXPECT_NE(failure->find("result type"), std::string::npos);
+}
+
+TEST_F(VerifyTypedAstTest, LambdaCaptureFactsPass) {
+    const TypeId i32 = m_types->read().getType(type::Int32);
+    auto source = std::make_shared<VarDecl>("x", nullptr, intLit());
+    auto capture = std::make_shared<ArgNode>("x");
+    capture->resolvedDecl = source.get();
+    capture->resultType = q(i32);
+    auto lambda = std::make_shared<FuncDecl>("_lambda_");
+    lambda->m_captures = std::vector<AstNodePtr>{capture};
+    EXPECT_EQ(verify({lambda}), std::nullopt);
+}
+
 TEST_F(VerifyTypedAstTest, AwaitWithoutResultTypeFails) {
     auto awaited = std::make_shared<AwaitExpr>();
     awaited->m_value = std::make_shared<IdentName>("task"); // результат ожидания не материализован

@@ -53,7 +53,6 @@ class AstSlotVisitor {
     virtual void nonOwningFunc(const FuncDecl*& slot) = 0;
 };
 
-
 #define AST_SLOT_FILTER_None \
     SlotFilter {             \
     }
@@ -65,9 +64,8 @@ class AstSlotVisitor {
 /// `kind()` вызывается через базовый `AstNodeBase`, т.к. у части узлов есть СВОЁ поле `kind`
 /// (TrustContract/TrustElem), которое затеняет метод. Фильтр `constexpr`: у строк `None`
 /// проверка сворачивается компилятором.
-#define AST_SLOT_IF_KIND(filter)                                                                                      \
-    if (constexpr SlotFilter slot_kind_filter_ = AST_SLOT_FILTER_##filter;                                            \
-        !slot_kind_filter_.skipsKind(static_cast<const AstNodeBase*>(this)->kind()))
+#define AST_SLOT_IF_KIND(filter) \
+    if (constexpr SlotFilter slot_kind_filter_ = AST_SLOT_FILTER_##filter; !slot_kind_filter_.skipsKind(static_cast<const AstNodeBase*>(this)->kind()))
 
 #define AST_ROW_Ptr(field, walk, filter) \
     AST_SLOT_IF_KIND(filter) {           \
@@ -117,31 +115,31 @@ class AstSlotVisitor {
         }                                     \
     }
 
-#define AST_ROW_CaseList(field, walk, filter)          \
-    AST_SLOT_IF_KIND(filter) {                         \
-        for (auto& case_ : field) {                    \
-            for (auto& pattern_ : case_.patterns) {    \
-                if (pattern_.node) {                   \
-                    v.owned(pattern_.node, walk);      \
-                }                                      \
-            }                                          \
-            if (case_.body) {                          \
-                v.owned(case_.body, walk);             \
-            }                                          \
-        }                                              \
+#define AST_ROW_CaseList(field, walk, filter)       \
+    AST_SLOT_IF_KIND(filter) {                      \
+        for (auto& case_ : field) {                 \
+            for (auto& pattern_ : case_.patterns) { \
+                if (pattern_.node) {                \
+                    v.owned(pattern_.node, walk);   \
+                }                                   \
+            }                                       \
+            if (case_.body) {                       \
+                v.owned(case_.body, walk);          \
+            }                                       \
+        }                                           \
     }
 
 /// `std::vector<DestructureDecl::Target>`: владеемые узлы внутри struct-элемента (name/typeNode).
-#define AST_ROW_TargetList(field, walk, filter)    \
-    AST_SLOT_IF_KIND(filter) {                     \
-        for (auto& target_ : field) {              \
-            if (target_.name) {                    \
-                v.owned(target_.name, walk);       \
-            }                                      \
-            if (target_.typeNode) {                \
-                v.owned(target_.typeNode, walk);   \
-            }                                      \
-        }                                          \
+#define AST_ROW_TargetList(field, walk, filter)  \
+    AST_SLOT_IF_KIND(filter) {                   \
+        for (auto& target_ : field) {            \
+            if (target_.name) {                  \
+                v.owned(target_.name, walk);     \
+            }                                    \
+            if (target_.typeNode) {              \
+                v.owned(target_.typeNode, walk); \
+            }                                    \
+        }                                        \
     }
 
 /// `std::vector<TypeBase>`: владеемый узел `type` внутри struct-элемента (вариант наследования — данные).
@@ -191,15 +189,26 @@ class AstSlotVisitor {
         }                                              \
     }
 
+/// `std::optional<std::vector<BoundArgument>>`: невладеющий `value` внутри записи (признак/default-
+/// владелец — данные записи, не ребёнок). Ремап невладеющих ссылок идёт по `value`.
+#define AST_ROW_BoundArgOptList(field, walk, filter) \
+    AST_SLOT_IF_KIND(filter) {                       \
+        if (field) {                                 \
+            for (auto& slot_ : *field) {             \
+                v.nonOwning(slot_.value);            \
+            }                                        \
+        }                                            \
+    }
+
 /// Тело из `Definition m_definition` (`field.body()`, optional-вектор): обходим только когда
 /// определение — тело; переадресация (строка) детьми не является. Совместимо с клоном.
-#define AST_ROW_DefBody(field, walk, filter)                \
-    AST_SLOT_IF_KIND(filter) {                              \
-        if (auto* slot_body_ = field.body()) {              \
-            for (AstNodePtr& slot_ : *slot_body_) {         \
-                v.owned(slot_, walk);                       \
-            }                                               \
-        }                                                   \
+#define AST_ROW_DefBody(field, walk, filter)        \
+    AST_SLOT_IF_KIND(filter) {                      \
+        if (auto* slot_body_ = field.body()) {      \
+            for (AstNodePtr& slot_ : *slot_body_) { \
+                v.owned(slot_, walk);               \
+            }                                       \
+        }                                           \
     }
 
 #define AST_SLOT_ROW(shape, field, walk, filter) AST_ROW_##shape(field, AST_WALK_##walk, filter)

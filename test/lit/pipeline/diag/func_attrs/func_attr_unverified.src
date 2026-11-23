@@ -1,0 +1,18 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "cannot be verified: the body calls opaque code" %t.out
+# RUN: %trust -Wfunc-attr-unverified=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "cannot be verified" %t.ign
+#
+# Ручной func_pure на теле, вызывающем native-функцию (непрозрачное тело), не доказуем и не
+# опровергнут — информационная диагностика (Warning), отключаемая.
+\std();
+
+writeIt(p: @[reftype("ref")@] Int32): Void := %trust_test_write...;
+
+@[func_pure@]
+g(p: @[reftype("ref")@] Int32): Int32 := {
+    writeIt(p);
+    @return 0;
+};
+
+@main():Int32 := { @return 0; };

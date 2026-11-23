@@ -12,7 +12,7 @@ Language support and debugger for [Trust language](https://github.com/afteri-ru/
 
 ## Requirements
 
-- **Trust compiler** (`trust`) - transpiles `.src` to C++
+- **Trust compiler** (`trustc`) - transpiles `.src` to C++
 - **C++ compiler** (e.g. `clang++-22`) - compiles transpiled code
 - **GDB** (`gdb`) - debugger backend
 - **Trust LSP** (`trust-lsp`) - language server

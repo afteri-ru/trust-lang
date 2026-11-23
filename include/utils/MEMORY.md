@@ -9,7 +9,8 @@
 
 Общие утилиты. Публичный API — корневые заголовки (`utils.hpp` — umbrella + `resolveTempDir`/
 `executablePath`, `error.hpp` — `FAULT`/`EXPECT`/`INVARIANT`, `ice.hpp`, `hash.hpp`, `build_record.hpp`,
-`string_interner.hpp`, `import_masks.hpp`, `partial_switch.hpp`, `string_view_hash.hpp`, `strings.hpp`).
+`string_interner.hpp`, `import_masks.hpp`, `partial_switch.hpp`, `string_view_hash.hpp`, `strings.hpp`,
+`graph.hpp` — SCC/обход графа).
 Другие компоненты включают ТОЛЬКО эти заголовки; детали реализации — в internal-подкаталогах.
 
 Детали реализации — в internal-подкаталогах:
@@ -51,5 +52,5 @@
 
 ## Relations
 
-- Связь с языком: `syntax` (захват `@__DEBUG__`/`@__DEBUG_SCOPE__`) и `semantic` (дамп состояния).
+- Связь с языком: `syntax` (захват `@_DEBUG_`/`@_DEBUG_SCOPE_`) и `semantic` (дамп состояния).
 - Отладочная диагностика целиком описана в корневом `MEMORY.md` и `utils/README.md`.

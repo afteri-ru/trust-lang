@@ -148,10 +148,11 @@ implemented yet.
 ## Operator overloading {#operators}
 
 An operator is declared with a **system name** — the literal `` `==` ``, `` `[]` ``, `` `()` `` or its
-dunder equivalent `__eq__`, `__getitem__`, `__call__`. There are no direct symbols in the grammar:
+dunder equivalent `_eq_`, `_getitem_`, `_call_`. There are no direct symbols in the grammar:
 use the literal for conflicting forms (`` `[]` ``, `` `()` ``, `` `++` ``, `` `--` ``, `` `*` ``) and
 the dunder equivalent for free operators. In a class body — as a method; at file top level — as a
-free function.
+free function. A glyph literal shared by two arities (`*`, `-`) denotes the PRIMARY form
+(`` `*` `` → `_deref_`, `` `-` `` → `_sub_`); declare the other form (`_mul_`/`_neg_`) by dunder.
 
 ```python
 Point ::= :Class{
@@ -161,32 +162,63 @@ Point ::= :Class{
     `[]`(i: Int32): Int32 := { ... };         # operator[]  (member only)
 };
 
-__ne__(a: Point, b: Point): Bool := { ... };  # free operator (dunder equivalent)
+_ne_(a: Point, b: Point): Bool := { ... };  # free operator (dunder equivalent)
 ```
 
-A system-name literal is not a program identifier: `` `==` `` and `__eq__` denote one identity. The
-symbol (`==`, `[]`, `()`, …) remains syntax sugar: `a == b` is equivalent to `__eq__(a, b)`, `a[i]` —
-`__getitem__(a, i)`, `a(5)` — `__call__(a, 5)`. Direct calls `__eq__(a,b)` / `a.__eq__(b)` are also
+A system-name literal is not a program identifier: `` `==` `` and `_eq_` denote one identity. The
+symbol (`==`, `[]`, `()`, …) remains syntax sugar: `a == b` is equivalent to `_eq_(a, b)`, `a[i]` —
+`_getitem_(a, i)`, `a(5)` — `_call_(a, 5)`. Direct calls `_eq_(a,b)` / `a._eq_(b)` are also
 allowed.
 
-Code generation: the system name **never** appears in C++ (identifiers with `__` are reserved) — it is
-translated into `operator<sym>` (`__eq__` → `operator==`, `__getitem__` → `operator[]`,
-`__call__` → `operator()`). Overload selection is always performed by the analyzer; when several
-signatures exist, arguments are explicitly cast to the declared parameter types (`static_cast`), so C++
-never selects the overload again.
+Code generation: **all operators are implemented uniformly through the symbolic identifier** — an
+operator's identity is its system name (`_eq_`, `_floordiv_`, …), while the symbol (`==`, `[]`,
+`()`, …) remains syntax sugar. The C++-specific spelling `operator<sym>` is generated **only for
+operators that exist in C++** (`_eq_` → `operator==`, `_getitem_` → `operator[]`,
+`_call_` → `operator()`), and is the target C++ realization of the operator identified by its system
+name (without an intermediate wrapper — there is no second computation path). For operators that do not
+exist in C++ (`//`, `//=`), `operator…` is **not** generated — their target realization by identifier is a
+named function that the call site invokes directly. Overload
+selection is always performed by the analyzer; the chosen signature is bound explicitly
+(`static_cast`), so C++ never selects the overload again. The system name never appears in C++ as an
+identifier (names with `__` are reserved).
 
 Overloading is a normal **signature set** of one system name: different parameter types are allowed
-(including several `__eq__`, `__getitem__`, `__call__` in one type). An exact signature duplicate is an
-error; overloading on the return type alone is impossible (C++ compatibility). Implemented: comparisons
-`== != < > <= >=` (member and free), call/index `()`/`[]` (**member only**; `[]` accepts exactly one
-parameter), `*`, prefix/postfix `++`/`--`; the postfix dummy must be `Int32` (emitted as C++ `int`).
-A free operator must have at least one user-defined parameter type.
+(including several `_eq_`, `_add_`, `_getitem_`, `_call_` in one type). An exact signature
+duplicate is an error; overloading on the return type alone is impossible (C++ compatibility).
+Implemented:
+
+| Operators | Dunder | Forms |
+|---|---|---|
+| comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
+| strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free; no `operator…` (no C++ counterpart) |
+| call/index `()` / `[]` | `_call_` / `_getitem_` | member only; `[]` is variadic (1..N indices, `t[i,j]`) |
+| arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
+| integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free; no `operator…` (no C++ counterpart) |
+| bitwise `.&. .|. .^. .<. .>>. .>.` | `_and_` `_or_` `_xor_` `_shl_` `_shr_` `_lshr_` | member and free |
+| unary `-` / `+` / `.~.` | `_neg_` / `_pos_` / `_invert_` | member and free |
+| compound assignment `+= -= *= /= //= %=` | `_iadd_` `_isub_` `_imul_` `_idiv_` `_ifloordiv_` `_imod_` | member and free |
+| dereference `*` | `_deref_` | member and free |
+| prefix/postfix `++` / `--` | `_inc_` / `_dec_` | member and free; a free receiver must be a mutable reference; the postfix dummy must be `Int32` |
+| logical conversion (for `!`/`!!`) | `_bool_` | member only; no parameters; returns `Bool` |
+
+The glyphs `*`, `-` and `+` are overloaded by **arity** (unary `_deref_`/`_neg_`/`_pos_` ↔ binary `_mul_`/`_sub_`/`_add_`).
+Integer division `//`/`//=` is overloadable via `_floordiv_`/`_ifloordiv_`; since `operator//` does not
+exist in C++, no `operator…` is generated for them — the call invokes the operator directly by its
+identifier (a named function). Logical `&&`/`||` are `Bool`-only (not overloadable); `!x` is a logical
+conversion to `Bool` (not overloadable; for a user type — a declared `_bool_` conversion). A free operator must have at least one user-defined parameter type. Dotted
+glyphs are translated into dot-free C++ spelling: `.&.` → `operator&`, `.~.` → `operator~`, `.>>.` → `operator>>`;
+`.>.` (logical shift) has no C++ counterpart (C++ does not distinguish logical/arithmetic `>>`) and is
+realized as the named function `trust::_lshr_`, so `.>>.` and `.>.` can coexist on one type. Template operators (`<T> _eq_(...)`) are supported — overload selection is
+template-aware.
 
 Usage is checked at the analysis stage: comparison/call/indexing require a declared operator on the type
 (otherwise — a compilation error, not a C++ error). The member and free forms of one symbol form
 **one overload set**: the choice follows the usual conversion rules (C++), so both forms compete on
 equal terms and ambiguity arises only for incomparable best candidates. Operators support **contracts**
-(`trust_pre`/`trust_post`, like functions and methods). Template operators (`<T> __eq__(...)`) are not
-implemented — an explicit error.
+(`trust_pre`/`trust_post`, like functions and methods).
+
+The free form of **compound assignment** (`+= -= *= /= //= %=`): the first parameter (receiver) must be
+a **mutable reference** (`@[reftype("ref")@]`, C++ `T&`) — like the free `operator+=(T&, const T&)` in
+C++. A by-value receiver would mutate a copy and is diagnosed as an error (no silent no-op).
 
 

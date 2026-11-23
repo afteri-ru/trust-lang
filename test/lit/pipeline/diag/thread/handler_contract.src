@@ -1,13 +1,12 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Обработчик ошибки тела (guarded-задача) — параметр `@[thread]`, проверяется КАК ТЕЛО ПОТОКА
-# (результат Void, параметры — value/shared/weak, эффекты); «0 аргументов» — C++ `static_assert`.
+# Обработчик ошибки тела (guarded-задача) — параметр `@[thread]`, проверяется как тело потока
+# в точке запуска (результат Void, параметры — value/shared/weak).
 \std();
 
-@[thread]
 body(): Void := { };
 
-# Обработчик с НЕ-Void результатом: выводится как `H`, проверяется как тело потока -> ошибка.
+# Обработчик с НЕ-Void результатом: выводится как `H`, launch-проверка -> ошибка.
 onError(): Int32 := { @return 1; };
 
 @main():Int32 := {
@@ -15,5 +14,4 @@ onError(): Int32 := { @return 1; };
     @return 0;
 };
 
-# CHECK: error: referenced thread body function must return Void
-
+# CHECK: error: thread body function must return Void

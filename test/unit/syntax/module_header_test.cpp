@@ -52,7 +52,7 @@ TEST(ModuleHeaderScan, SkipsBomHashAndBlockComments) {
     ASSERT_TRUE(hash.found);
     EXPECT_EQ(hash.header, "\\lib");
 
-    const ModuleHeaderScan shebang = scanModuleHeader("#!/usr/bin/env trust\n\\lib;");
+    const ModuleHeaderScan shebang = scanModuleHeader("#!/usr/bin/env trustc\n\\lib;");
     ASSERT_TRUE(shebang.found);
     EXPECT_EQ(shebang.header, "\\lib");
 

@@ -182,26 +182,26 @@ TEST_F(ParserTest, TrustElemBasic) {
 // ═══════════════════════════════════════════════════════════════
 
 TEST_F(ParserTest, EmbedExpandsPredefLineMacro) {
-    // @__LINE__ внутри {% %} раскрывается в номер строки (вставка на строке 1).
-    ASSERT_TRUE(Parse("{% int x = @__LINE__; %}"));
+    // @_LINE_ внутри {% %} раскрывается в номер строки (вставка на строке 1).
+    ASSERT_TRUE(Parse("{% int x = @_LINE_; %}"));
     ASSERT_EQ(0, m_ctx.diag().errorCount());
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
-    EXPECT_EQ(std::string::npos, ast->getText().find("@__LINE__")) << ast->getText();
+    EXPECT_EQ(std::string::npos, ast->getText().find("@_LINE_")) << ast->getText();
     EXPECT_NE(std::string::npos, ast->getText().find("= 1;")) << ast->getText();
 }
 
 TEST_F(ParserTest, EmbedKeepsContextMacros) {
-    // Контекст-макрос @__FUNCTION__ (требует анализатора) в {% %} НЕ раскрывается здесь,
+    // Контекст-макрос @_FUNCTION_ (требует анализатора) в {% %} НЕ раскрывается здесь,
     // но фиксируется ДИАГНОСТИКА (вместо тихого fallback/глотания ошибки), а текст остаётся.
-    ASSERT_TRUE(Parse("{% int x = @__FUNCTION__; %}"));
+    ASSERT_TRUE(Parse("{% int x = @_FUNCTION_; %}"));
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
-    EXPECT_NE(std::string::npos, ast->getText().find("@__FUNCTION__")) << ast->getText();
+    EXPECT_NE(std::string::npos, ast->getText().find("@_FUNCTION_")) << ast->getText();
     EXPECT_GT(m_ctx.diag().errorCount(), 0) << "expected diagnostic for context macro in {% %}";
 }
 
 TEST_F(ParserTest, EmbedDiagnosesPragmaMacro) {
     // Прагма-макрос в {% %} не раскрывается - диагностика вместо тихого «ухода в сырой C++».
-    ASSERT_TRUE(Parse("{% int x = @__OPTION_PUSH__; %}"));
+    ASSERT_TRUE(Parse("{% int x = @_OPTION_PUSH_; %}"));
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
     EXPECT_GT(m_ctx.diag().errorCount(), 0) << "expected diagnostic for pragma macro in {% %}";
 }

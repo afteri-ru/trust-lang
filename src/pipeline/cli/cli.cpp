@@ -8,7 +8,6 @@
 #include "trust/version.h"
 #include "utils/utils.hpp"
 
-#include <filesystem>
 #include <iostream>
 
 namespace trust {
@@ -39,7 +38,7 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
-    // `-Whelp`: справка по диагностикам (печатается в trust.cpp, нужен Context). Здесь
+    // `-Whelp`: справка по диагностикам (печатается в trustc.cpp, нужен Context). Здесь
     // только определяем, что входной файл не требуется. Единый флаг справки -
     // Options::helpRequested() (set в parseArgv через applyDiagnostics); раннее значение
     // для пропуска проверки входного файла - ParseResult::diag_help_requested (из парсера).
@@ -52,14 +51,13 @@ ParseResult parseCommandLine(std::span<char*> argv) {
     }
     if (result.opts.version_requested) {
         // Брендовое имя проекта (TrustLang), как у Python/rustc - версия печатается
-        // с заглавным именем. Это же имя - единственный уникальный идентификатор
-        // (бинарь `trust` конфликтует с p11-kit trust), по которому shell-completion
-        // отличает наш компилятор от чужого бинаря.
+        // с заглавным именем. Это же имя - единственный уникальный идентификатор,
+        // по которому shell-completion отличает наш компилятор от другого бинаря.
         trust::outs() << "TrustLang " << TRUST_VERSION << "\n";
         return result;
     }
 
-    // `-Whelp`: справка по диагностикам применяется в trust.cpp (нужен Context/Options);
+    // `-Whelp`: справка по диагностикам применяется в trustc.cpp (нужен Context/Options);
     // здесь только пропускаем проверку входного файла.
     if (diag_help) {
         return result;
@@ -115,26 +113,10 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         result.exit_code = 1;
         return result;
     }
-    // Валидация значения --stack-check-reserve (минимальный резерв, неотрицательное число байт).
-    if (!result.opts.stack_check_reserve.empty()) {
-        bool ok = !result.opts.stack_check_reserve.empty();
-        for (const char c : result.opts.stack_check_reserve) {
-            if (c < '0' || c > '9') {
-                ok = false;
-                break;
-            }
-        }
-        if (!ok) {
-            trust::errs() << "error: invalid value for --stack-check-reserve: '" << result.opts.stack_check_reserve
-                          << "' (expected: non-negative integer bytes)\n";
-            result.exit_code = 1;
-            return result;
-        }
-    }
-    // Валидация значения --stack-check-functions (непустой список имён через запятую).
-    if (!result.opts.stack_check_functions.empty() && result.opts.stack_check_functions.find_first_of(", \t") != std::string::npos &&
-        result.opts.stack_check_functions.find_first_not_of(", \t") == std::string::npos) {
-        trust::errs() << "error: invalid value for --stack-check-functions: '" << result.opts.stack_check_functions << "'\n";
+
+    // Валидация значения --target-device (целевое устройство сгенерированного кода).
+    if (!result.opts.target_device.empty() && result.opts.target_device != "cpu" && result.opts.target_device != "gpu") {
+        trust::errs() << "error: invalid value for --target-device: '" << result.opts.target_device << "' (expected: cpu|gpu)\n";
         result.exit_code = 1;
         return result;
     }

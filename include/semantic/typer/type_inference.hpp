@@ -47,6 +47,17 @@ namespace trust {
     return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(nt->templateOf) == optionalBaseType(reg);
 }
 
+/// Внутренний тип `T` инстанциации `Optional<T>`. INVALID, если id — не Optional<T>
+/// (единственный путь извлечения элемента Optional; повторное разворачивание запрещено, R1).
+[[nodiscard]] inline TypeId optionalInnerTypeOf(const TypeReadModel& reg, TypeId id) {
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canon);
+    if (nt == nullptr || nt->templateOf == INVALID_TYPE_ID || nt->args.size() != 1 || reg.store().desugaredTypeId(nt->templateOf) != optionalBaseType(reg)) {
+        return INVALID_TYPE_ID;
+    }
+    return nt->args[0];
+}
+
 // Границы целых типов и соответствие ширина↔тип заданы единым источником
 // `types/int_literal.hpp` (fitsSignedIntMagnitude / intTypeForSignedMagnitude / intTypeForWidth /
 // intTypeForLiteral / intLiteralType); здесь остаётся только операторная семантика
@@ -56,7 +67,7 @@ namespace trust {
 // вмещающий значение (Int8/16/32/64); 0 и 1 → Int8 (цифры НЕ выводятся как Bool; Bool —
 // только явная аннотация `0 :Bool`); сверхразрядный (модуль > INT64_MAX) → BigInteger.
 // FloatLiteral → Float64 (наибольший поддерживаемый).
-// StrChar ("…", узкая строка) → StrChar; StrWide ('…', широкая строка) → StrWide.
+// StrChar ("…", узкая строка) → StrChar; StrWChar ('…', широкая строка) → StrWChar.
 // Прочие/неизвестные → INVALID_TYPE_ID.
 inline TypeId literalType(const Literal& lit, const TypeReadModel& reg) {
     // Частичный предикат: только литеральные kinds; прочие - INVALID_TYPE_ID (осознанно).
@@ -70,9 +81,21 @@ inline TypeId literalType(const Literal& lit, const TypeReadModel& reg) {
     case ParserToken::Kind::StrChar:
         // Строка в двойных кавычках "…" (STRCHAR) - узкая → StrChar.
         return reg.getType(type::StrChar);
-    case ParserToken::Kind::StrWide:
-        // Строка в одинарных кавычках '…' (STRWIDE) - широкая → StrWide.
-        return reg.getType(type::StrWide);
+    case ParserToken::Kind::StrChar8:
+        // u8"…" (STRCHAR8) → StrChar8.
+        return reg.getType(type::StrChar8);
+    case ParserToken::Kind::StrChar16:
+        // u"…" (STRCHAR16) → StrChar16.
+        return reg.getType(type::StrChar16);
+    case ParserToken::Kind::StrChar32:
+        // U"…" (STRCHAR32) → StrChar32.
+        return reg.getType(type::StrChar32);
+    case ParserToken::Kind::StrWChar:
+        // Широкая строка L"…" (STRWCHAR) → StrWChar.
+        return reg.getType(type::StrWChar);
+    case ParserToken::Kind::StrTChar:
+        // Строка в одинарных кавычках '…' (STRTCHAR) → выбираемое семейство StrTChar.
+        return reg.getType(type::StrTChar);
     case ParserToken::Kind::RationalLiteral:
         // Рациональный литерал `num\den` (отдельная лексема RATIONAL) → Rational.
         return reg.getType(type::Rational);

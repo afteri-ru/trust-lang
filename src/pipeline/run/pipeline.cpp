@@ -12,6 +12,7 @@
 #include "utils/error.hpp"
 #include "utils/ice.hpp"
 #include "utils/string_interner.hpp"
+#include "verify/verify.hpp"
 
 #include <format>
 #include <memory>
@@ -91,6 +92,8 @@ void Pipeline::seedIntrinsicCppFacts() {
     for (const BuiltinCppSeedEntry& entry : builtinCppSeed()) {
         const std::optional<TypeId> id = types.findType(entry.name);
         if (!id.has_value()) {
+            reportInternalError(m_ctx.diag(), m_opts.allow_semantic_on_errors,
+                                std::format("builtin C++ seed entry '{}' is not registered in the core type system", entry.name));
             continue;
         }
         CppTypeFacts facts;
@@ -126,6 +129,9 @@ PipelineResult Pipeline::run(const RunRequest& req, MapperFile inputFile) {
     // Бэкенды кодируют уже разрешённые имена/типы: без семантики они бессмысленны.
     EXPECT((!req.smt || hasStep(req.steps, FrontendSteps::Semantic)) && "SMT backend requires the Semantic step");
     EXPECT((!req.cpp || hasStep(req.steps, FrontendSteps::Semantic)) && "C++ backend requires the Semantic step");
+    EXPECT((!verify::verifyModeFromOptions(m_ctx.opts()).has_value() || hasStep(req.steps, FrontendSteps::Semantic)) &&
+           "verify gate requires the Semantic step");
+    EXPECT((!m_opts.noop_backend || hasStep(req.steps, FrontendSteps::Semantic)) && "noop backend requires the Semantic step");
     // Все тексты AST/HIR/символов этой компиляции интернируются в пул строк Context
     // (per-compilation), а не в процессный interner: память освобождается вместе с Context/результатом.
     // Активный пул установлен на всё время жизни Pipeline (см. m_stringsScope).
@@ -138,7 +144,6 @@ PipelineResult Pipeline::run(const RunRequest& req, MapperFile inputFile) {
     // (см. pipeline/run/phases.hpp); гейты остановки — внутри фаз (PhaseRun::stopped).
     runPhases(runner, inputFile, run);
     PipelineResult result = std::move(run.result);
-    result.mainModuleIndex = run.mainModuleIndex;
     // Результат разделяет владение пулом строк: AST/HIR/SymbolIndex остаются валидны
     // после разрушения Context.
     result.strings = m_ctx.stringsPool();

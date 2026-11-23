@@ -1,0 +1,12 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `:Tensor(expr)`-конструкция: несовпадение длины строки-литерала с произведением размерностей —
+# ошибка размерности; словарь-ПЕРЕМЕННАЯ без явного тип элемента — невыводим (нужна аннотация).
+\std();
+
+m := :Tensor[2,2]("abc");
+# CHECK: error: tensor string initializer has 3 element(s), but the declared shape requires 4
+
+dd := (1,2,3,);
+n := :Tensor(dd);
+# CHECK: error: cannot infer the element type of the tensor construction; add an explicit element type annotation

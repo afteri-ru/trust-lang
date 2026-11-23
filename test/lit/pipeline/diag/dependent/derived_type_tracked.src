@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# @[dependent] наследуется ПРОИЗВОДНЫМИ типами: специализация Box<Int32> dependent-шаблона
+# тоже считается зависимой от источника.
+@include("optional")
+@[dependent@]
+<T> Box ::= %std::optional<T> { };
+
+@main():Int32 := {
+    a : Int32 := 1;
+    b : Box<Int32> := Box(a);
+    a = 2;
+    @print("{}\n", b);
+    return 0;
+}
+# CHECK: error: cannot change the owner 'a' while dependent variable(s) 'b' are alive

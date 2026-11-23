@@ -27,13 +27,13 @@ enum class UnionReduction : std::uint8_t {
 
 /// Причина, по которой набор не замкнут либо невыразим как representation.
 enum class UnionRejection : std::uint8_t {
-    kNone,          ///< набор замкнут
-    kEmpty,         ///< нет членов
-    kOpenMember,    ///< INVALID/Auto/Any — набор открыт (→ Any)
-    kMemberIsSet,   ///< член сам является набором: вложенный набор не альтернатива значения
-    kNonStorable,   ///< у члена нет by-value C++-представления (native ref/rref, требование, пакет)
-    kNominalSubtype,///< члены связаны подтипом (иерархия записей): одно by-value хранилище срезало бы значение
-    kNotInterned,   ///< интернер отверг набор (нарушен инвариант состава)
+    kNone,           ///< набор замкнут
+    kEmpty,          ///< нет членов
+    kOpenMember,     ///< INVALID/Auto/Any — набор открыт (→ Any)
+    kMemberIsSet,    ///< член сам является набором: вложенный набор не альтернатива значения
+    kNonStorable,    ///< у члена нет by-value C++-представления (native ref/rref, требование, пакет)
+    kNominalSubtype, ///< члены связаны подтипом (иерархия записей): одно by-value хранилище срезало бы значение
+    kNotInterned,    ///< интернер отверг набор (нарушен инвариант состава)
 };
 
 struct UnionClosure {
@@ -67,7 +67,7 @@ class UnionClosurePort {
     }
     const TypeId c = reg.store().desugaredTypeId(id);
     const RefType refKind = typeRefOf(c);
-    if (refKind == RefType::kRef || refKind == RefType::kRref) {
+    if (refKind == RefType::kRef || refKind == RefType::kRref || refKind == RefType::kDependent) {
         return false;
     }
     return !reg.store().isTypeDataKind(c, TypeDataKind::kRequirement) && !reg.store().isTypeDataKind(c, TypeDataKind::kPackExpansion);
@@ -106,14 +106,10 @@ class UnionClosurePort {
     const TypeReadModel& read = port.readTypes();
     std::vector<TypeId> distinct;
     for (const TypeId t : types) {
-        if (t == INVALID_TYPE_ID) {
+        if (isOpenRepresentationMember(t, read)) {
             return {std::nullopt, UnionRejection::kOpenMember};
         }
         const TypeId c = read.store().desugaredTypeId(t);
-        const Group g = typeGroupOf(c);
-        if (g == Group::kAuto || g == Group::kAny) {
-            return {std::nullopt, UnionRejection::kOpenMember};
-        }
         if (representable) {
             if (isTypeSetType(c, read)) {
                 return {std::nullopt, UnionRejection::kMemberIsSet};

@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/safe_field %s
+# RUN: $TD/safe_field > %t.out
+# RUN: %FileCheck %s <%t.out
+
+# `obj?.field` — безопасный доступ к полю `Optional<Record>`: значение либо пусто (`_`).
+# Совместно с `??`: `p?.x ?? 0` — значение поля или значение по умолчанию.
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+@main():Int32 := {
+    p? : Point := :Point(3);
+    q? : Point := _;
+    a := p?.x ?? 0;
+    b := q?.x ?? 7;
+    @print("a={} b={}", a, b);
+    @return 0;
+}
+# CHECK: a=3 b=7

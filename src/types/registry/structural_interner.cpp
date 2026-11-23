@@ -51,6 +51,8 @@ struct StructuralTagVisitor {
             // Параметризованный тип (Range<Elem>): сам шаблон-маркер входит в идентичность,
             // а не только type-аргументы. children содержат только args.
             return TemplateMarkerTag{d.templateTypeId};
+        } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
+            return ClosureTag{d.nominal};
         } else if constexpr (std::is_same_v<D, TemplateParamTypeData>) {
             // Идентичность типового параметра: владелец+позиция (depth,index) + ОГРАНИЧЕНИЕ (bound) —
             // не-типовые поля, но задают уникальность (TemplateParamTag). Имя в identity НЕ входит
@@ -112,11 +114,12 @@ std::unordered_map<TypeKey, TypeId, TypeKeyHash> StructuralInterner::takeStructu
     return out;
 }
 
-TypeId StructuralInterner::getOrCreateStructuralType(std::string_view name, TypeKind kind, std::vector<TypeKeyChild> children, std::optional<TypeData> data) {
+TypeId StructuralInterner::getOrCreateStructuralType(std::string_view name, TypeKind kind, std::vector<TypeKeyChild> children, std::optional<TypeData> data,
+                                                     bool processPool) {
     TypeKey key{kind, std::move(children), structuralKeyTag(data)};
-    return internStructural(std::move(key), std::move(data), name);
+    return internStructural(std::move(key), std::move(data), name, processPool);
 }
-TypeId StructuralInterner::internStructural(TypeKey key, std::optional<TypeData> data, std::string_view name) {
+TypeId StructuralInterner::internStructural(TypeKey key, std::optional<TypeData> data, std::string_view name, bool processPool) {
     // Структурная идентичность интернируется на 63 битах; поведенческие флаги (inferred/const/
     // uninit) не должны попадать в TypeKey/дескриптор (иначе дубликаты и утечка признака в
     // идентичность типа). Для ФУНКЦИЙ children снимаются в `FunctionIdentity::internKey`, а
@@ -169,7 +172,7 @@ TypeId StructuralInterner::internStructural(TypeKey key, std::optional<TypeData>
     };
     const TypeId id = nameKey.has_value() ? m_store.push(key.kind, std::move(desc), *nameKey) : m_store.push(key.kind, std::move(desc));
     if (nameKey.has_value()) {
-        m_names.bind(*nameKey, id);
+        m_names.bind(*nameKey, id, processPool ? TypeNameIndex::KeyPool::kProcess : TypeNameIndex::KeyPool::kCompilation);
     }
     m_structural.emplace(std::move(key), id);
     return id;
@@ -193,6 +196,14 @@ TypeId StructuralInterner::getOrCreateFunctionType(TypeId returnType, std::vecto
     FunctionTypeData funcData{returnType, paramTypes, variadicType, paramPackType, paramPackPosition};
     // Use empty name - structural function types don't need a name.
     return internStructural(std::move(key), std::move(funcData), "");
+}
+TypeId StructuralInterner::getOrCreateClosureType(TypeId signature, uint64_t nominal) {
+    EXPECT(signature != INVALID_TYPE_ID && "getOrCreateClosureType: signature is required");
+    const TypeId canonical = getUnqualifiedType(signature);
+    EXPECT(m_read.store().getTypeDataAs<FunctionTypeData>(m_read.store().desugaredTypeId(canonical)) != nullptr &&
+           "getOrCreateClosureType: signature must be a function type");
+    const TypeKind kind = makeTypeKind(Group::kCallable, 2); // FunctionTypeData — data=1
+    return getOrCreateStructuralType("", kind, {TypeKeyChild{canonical}}, ClosureTypeData{canonical, nominal});
 }
 TypeId StructuralInterner::getOrCreateTupleType(std::vector<std::pair<std::string, QualType>> elements) {
     std::vector<TypeKeyChild> children;

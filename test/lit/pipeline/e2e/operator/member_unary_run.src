@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: neg=-5 inv=-6
+
+# MEMBER-формы унарных операторов `_neg_`/`_invert_`: `-n` → `(n).operator-()`,
+# `.~.n` → `(n).operator~()` (единый explicit-диспетч унарных member-операторов).
+\std();
+:Num ::= :Class{
+    x: Int32 := _;
+    _neg_(): Int32 := { return 0 - x; };
+    _invert_(): Int32 := { return 0 - x - 1; };
+};
+@main() := {
+    n : Num := :Num(5);
+    @print("neg={} inv={}\n", -n, .~.n);
+    @return 0;
+}

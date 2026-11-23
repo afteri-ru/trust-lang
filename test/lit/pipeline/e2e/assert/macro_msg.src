@@ -11,7 +11,7 @@
 chk():Void := {
     assert( 1 == 0, "Error {}", 40 );
 };
-{% int macro_msg__main__() {
+{% int macro_msg_main_() {
     chk();
     return 0;
 }

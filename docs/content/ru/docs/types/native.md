@@ -129,8 +129,8 @@ C++-именем, а члены-интерфейс (методы, поля, ко
 String ::= %std::string {          # trust-класс String ↔ C++ std::string
     size(): UInt64 := ...;         # метод объекта → s.size()
     empty(): Bool := ...;          # метод объекта → s.empty()
-    c_str(): CString := ...;       # метод объекта → s.c_str()
-    data: CString := ...;          # поле объекта → s.data
+    c_str(): @[reftype(ptr)@] Char^ := ...;       # метод объекта → s.c_str()
+    data: @[reftype(ptr)@] Char^ := ...;          # поле объекта → s.data
 };
 ```
 
@@ -161,12 +161,12 @@ C++-`struct` для нативного класса **не генерирует�
 @include("string")
 MyStr ::= %std::string {
     size(): UInt64 := ...;
-    data: CString := ...;   # поле объекта → s.data
+    data: @[reftype(ptr)@] Char^ := ...;   # поле объекта → s.data
 };
 
 s: MyStr := MyStr("hello");              # конструктор → std::string("hello")
 n: UInt64 := s.size();                   # метод → (c_s).size()
-d: CString := s.data;                    # поле → (c_s).data
+d: @[reftype(ptr)@] Char^ := s.data;                    # поле → (c_s).data
 # → #include <string>
 ```
 

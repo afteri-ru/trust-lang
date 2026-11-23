@@ -5,8 +5,8 @@
 # CHECK: caught=1
 
 # Классический синтаксис try/catch через МАКРОСЫ (НЕ нативные {- ... -}): try_error { ... }
-# открывает {- @__PRAGMA_TRY_CLOSE__ ... , catch(_) → [ _ ] --> (OutcomeAny), else → если исходов
-# не было. При исполнении это покрывает путь прагмы @__PRAGMA_TRY_CLOSE__ end-to-end.
+# открывает {- @_PRAGMA_TRY_CLOSE_ ... , catch(_) → [ _ ] --> (OutcomeAny), else → если исходов
+# не было. При исполнении это покрывает путь прагмы @_PRAGMA_TRY_CLOSE_ end-to-end.
 
 \std();
 @[export("chk")@]
@@ -19,7 +19,7 @@ chk():Void := {
         print("else=BAD");
     };
 };
-{% int classic__main__() {
+{% int classic_main_() {
     chk();
     return 0;
 }

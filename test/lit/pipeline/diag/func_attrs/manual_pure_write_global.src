@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it writes global state" %t.out
+#
+# Ручной func_pure запрещает запись в глобальное состояние (чтение разрешено).
+counter : Int32 := 0;
+
+@[func_pure@]
+f(): Int32 := { counter = 1; @return counter; };
+
+@main():Int32 := { @return 0; };

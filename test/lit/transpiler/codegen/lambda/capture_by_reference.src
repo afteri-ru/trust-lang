@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# L3: ссылочный захват `[&z]` — C++-алиас; тело использует имя как значение.
+@main() := {
+    z := 10;
+    g := [&z](x : Int32) : Int32 { @return x + z; };
+    y := g(5);
+}
+# CHECK: std::function<int32_t(int32_t)> g = [&z](int32_t x) -> int32_t {
+# CHECK: int32_t y = g(5);

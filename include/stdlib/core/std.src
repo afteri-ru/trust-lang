@@ -12,9 +12,14 @@
 \\builtin\dict();
 \\builtin\array();
 \\builtin\range();
+\\builtin\sequence_view();
 \\builtin\float16();
 \\builtin\complex();
+
+# Реализация built-in типа `Tensor` — обычный модуль этого пакета (грузится вместе со stdlib).
+\tensor();
 
 \exceptions();
 \mem();
 \\builtin\any();
+\\builtin\typeinfo();

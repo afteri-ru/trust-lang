@@ -1,0 +1,12 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Срез тензора `t[a..b]` — полуоткрытый `[a, b)` (совпадает с Range и срезом Array/Str):
+# t[1..3] по [10,20,30,40] -> индексы 1,2 -> [20,30].
+\std();
+@main():Int32 := {
+    t := :Tensor[4](10, 20, 30, 40);
+    s := t[1..3];
+    @print("{}\n", s);
+    @return 0;
+}
+# CHECK: tensor(shape=[2], data=[20, 30])

@@ -1,23 +1,27 @@
 # RUN: %not %trust --emit-cpp %s > %t.def 2>&1
 # RUN: grep -q "accesses external variable 'counter'" %t.def
 # RUN: grep -q "calls 'helper'" %t.def
-# RUN: %trust -Wthread-external-access=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %trust -Wthread-external-access=ignore -Wthread-unsafe-call=ignore --emit-cpp %s > %t.ign 2>&1
 # RUN: %not grep -q "accesses external variable" %t.ign
-# RUN: grep -q "calls 'helper'" %t.ign
-# RUN: %not %trust -Wthread-external-access=ignore -Wthread-unsafe-call=error --emit-cpp %s > %t.call 2>&1
-# RUN: grep -q "calls 'helper'" %t.call
+# RUN: %not grep -q "calls 'helper'" %t.ign
+# RUN: %trust -Wthread-external-access=warning -Wthread-unsafe-call=warning --emit-cpp %s > %t.warn 2>&1
+# RUN: grep -q "warning: thread-safe function 'bodyAccess' accesses external variable" %t.warn
+# RUN: grep -q "warning: thread-safe function 'bodyCall' calls 'helper'" %t.warn
 #
-# Переопределение severity потоковых диагностик: -Wthread-external-access (default error),
-# -Wthread-unsafe-call (default warning) — значения ignore/warning/error.
+# Переопределение severity потоковых диагностик: оба default error; ignore/warning/error.
 \std();
 
 counter : Int32 := 0;
 
-helper(): Void := { };
+helper(): Void := { counter = 1; };
 
 @[thread]
-body(): Void := {
+bodyAccess(): Void := {
     counter = 1;
+};
+
+@[thread]
+bodyCall(): Void := {
     helper();
 };
 

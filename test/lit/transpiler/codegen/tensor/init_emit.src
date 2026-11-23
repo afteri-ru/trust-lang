@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Инициализация тензора из строки/словаря — объявленная языковая конверсия: кодоген эмитит
+# именованные фабрики провайдера Tensor::fromString (коды символов) / Tensor::fromDict.
+
+\std();
+
+m :Float32[2,2] := "abcd";
+# CHECK: trust::Tensor<float> m = trust::Tensor<float>::fromString("abcd").reshape(2, 2);
+
+d := ((1,2,),(3,4,),);
+n :Float32[2,2] := d;
+# CHECK: trust::Tensor<float> n = trust::Tensor<float>::fromDict(d).reshape(2, 2);

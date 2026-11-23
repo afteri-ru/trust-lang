@@ -2,7 +2,7 @@
 
 > scope: include/package
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -17,14 +17,14 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
 
 - **Пакет всегда ОДИН:** `.trust` внутри — обычный файл, импортируемых вложенных пакетов нет. `name` —
   идентичность, имя архива совпадает, граф плоский.
-- **Версия — semver ПАКЕТА, не компилятора:** `trust --package` сохраняет авторскую `version`, при отсутствии —
+- **Версия — semver ПАКЕТА, не компилятора:** `trustc --package` сохраняет авторскую `version`, при отсутствии —
   версию компилятора как provenance. Версия toolchain — `[build].toolchain`.
 - **⚠ `dependencies` — только проверка НАЛИЧИЯ для загрузки:** `PackageStore::resolveRoot` сверяет, что
   объявленные пакеты есть на тех же путях поиска (диагностика «package 'X' requires package 'Y'»);
   разрешение версий и подпись — вне компилятора (отдельный `trust-pm`).
 - **⚠ `[build].toolchain` — provenance компилятора, собравшего пакет:** для пользовательских пакетов
   версия/зависимости не гейт (разрешение — `trust-pm`); для ресурсных пакетов тулчейна
-  (`stdlib.trust`/`tensor.trust`) `package::verifyToolchainPackageProvenance` требует совпадения с
+  (`stdlib.trust`) `package::verifyToolchainPackageProvenance` требует совпадения с
   `TRUST_VERSION` (целостность установки: рантайм-заголовки — из той же сборки, что и компилятор).
 - **`module-root` (default `.`)** — scope root пакетных файлов; путь относительный, без `..`; `name` обязан
   совпадать с запрошенным.
@@ -34,7 +34,10 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
   потребность артефакта (транзитивно), ссылка на свой `provides` — ошибка; `[[link.headers]]` — заголовок →
   логические библиотеки.
 - **⚠ Линковка demand-driven:** извлечение пакета link-опций не добавляет — только `@[link]` или
-  `[[link.headers]]`. Коллизия `provides`, неизвестный kind/capability, отсутствующий файл — ошибка.
+  `[[link.headers]]`. Коллизия `provides`, неизвестный kind, отсутствующий файл — ошибка.
+  Требование `capabilities` artifact'а (напр. `with-<feature>`) проверяется ДО линковки в `resolveLinkPlan`:
+  kind="toolchain" доступен ⟺ его toolchain-библиотека присутствует (`locateToolchainLibrary`) —
+  deployment-факт, а не флаг сборки компилятора.
 - **Раскладку описывает манифест** (`[[layout.layers]]`); система сборки её не знает и лишь вызывает
   `--package <каталог>`. В архив кладётся копия `trust.toml` с `[build]`/`[files]`.
 - **Пакет ресурсов toolchain** — `<share/trust>/<name>.trust` относительно exe (`TRUST_RESOURCE_DIR`); кэш

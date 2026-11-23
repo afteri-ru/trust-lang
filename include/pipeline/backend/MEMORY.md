@@ -2,21 +2,24 @@
 
 > scope: include/pipeline/backend (+ src/pipeline/backend)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-11-23
 > review_period: 30
 
 ## Architecture
 
-Internal-подкаталог `pipeline`: контракт бэкенда (`backend.hpp` — value-типы запроса/результата стадии) и
-его реализации: декларативная таблица стадий `stages.hpp` (`BackendKind`, `BACKEND_STAGE_LIST`), оркестратор
-`runBackends` и стадии `Solver`, `Verify`, `Cpp`, стаб `Noop`; `checks`/`emit` — общие проверки и
-эмиссия. SMT-стадия опирается на `solver`, C++-стадия — на `transpiler`.
+Internal-подкаталог `pipeline`: контракт бэкенда (`backend.hpp` — value-типы запроса/результата стадии,
+`StageOutputs {cpp, smt}`) и его реализации: декларативная таблица стадий `stages.hpp`
+(`BackendKind` генерируется из `BACKEND_STAGE_LIST`, оркестратор `runBackendStages`) и стадии `Solver`,
+`Verify`, `Cpp`, стаб `Noop`; `checks`/`emit` — общие проверки и эмиссия. SMT-стадия опирается на `solver`,
+C++-стадия — на `transpiler`.
 
 ## Facts and invariants
 
 - **⚠ Контракт не знает `PipelineResult`:** стадия получает `BackendRequest` и пишет в `StageOutputs`;
-  оркестратор НАСЛЕДУЕТ `StageOutputs` и хранит свои артефакты. Стадия, которой нужен собственный
-  агрегат, приводит к типу владельца (`dynamic_cast` + `EXPECT`).
+  оркестратор переносит артефакты в свой агрегат. `StageOutputs` — value-контракт; стадия возвращает
+  данные через него, а не через тип владельца (R12/R39).
+- **⚠ Запрос стадии — target-слот:** `BackendRequest::{cpp, smt, verify, noop}` (`optional`); гейт фазы
+  `Backends` = «запрошен хотя бы один слот». Единая конвенция «presence = request» для всех стадий.
 - **⚠ Порядок стадий = строки `BACKEND_STAGE_LIST`:** `NoWork` не останавливает конвейер, `Error` — только
   при `stopOnFailure`; имена и полнота `BackendKind` производятся из того же x-macro.
 - **⚠ Предпосылки проверяет конвейер:** `needsHir`/`needsMir` при `nullptr` в запросе дают внутреннюю

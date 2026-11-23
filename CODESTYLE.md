@@ -48,6 +48,10 @@ Enumerations in ParserToken, TokenFlag, and TokenCategory use their own naming r
 
 ## 2. Formatting (enforced by `.clang-format`)
 
+Formatting is applied with `clang-format`; on distributions that ship only a versioned binary use
+`clang-format-<CLANG_VERSION>` (e.g. `clang-format-19`). The pre-commit hook uses `CLANG_FORMAT` (default
+`clang-format`), so set `CLANG_FORMAT=clang-format-<CLANG_VERSION>` there if needed.
+
 - Opening brace on the same line as the statement (Attach).
 - Braces mandatory for all blocks - even single statements. **Это касается тел `if`/`else`/`else-if`/`for`/`while`/`do-while` из одного оператора:** всегда `{ ... }`, без «голых» однострочных веток. Например `if (x) { return; }`, а не `if (x) return;`. Включается `InsertBraces: true` в `.clang-format` (механическое проставление скобок). Правило не распространяется на сгенерированные файлы (`parser.yy.*`, `lex.yy.cpp`).
 - Indent: 4 spaces, no tabs.

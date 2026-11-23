@@ -1,6 +1,7 @@
 #include "optimize/analysis/eligibility.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
 #include "optimize/analysis/inventory.hpp"
@@ -52,7 +53,7 @@ BodyIneligibility bodyIneligibility(const FunctionGroup& group, const std::vecto
     }
     EXPECT(signature->paramTypes.size() == arity && "canonical signature arity must match the declaration's parameters (pack shapes are ineligible)");
     for (const std::size_t position : positions) {
-        const ArgNode* arg = parameterAt(body, position);
+        const ArgNode* arg = ast::parameterAt(body, position);
         EXPECT(arg != nullptr && "untyped position must name an ArgNode (AST contract)");
         EXPECT(!isVariadicParamMarker(arg) && !arg->isTypePack && "pack shapes are ineligible before positions are collected");
         EXPECT(arg->m_type == nullptr && "a valid semantic run materializes annotated parameter types");
@@ -100,7 +101,7 @@ void reportHardConstraint(const FunctionGroup& group, const std::vector<std::siz
                           std::string_view why) {
     const FuncDecl& repr = group.representativeOf();
     for (const std::size_t position : positions) {
-        if (const ArgNode* arg = parameterAt(repr, position)) {
+        if (const ArgNode* arg = ast::parameterAt(repr, position)) {
             reportWidenAudit(diag, options, arg->range(), ReprLevel::Any, why);
         }
     }
@@ -125,7 +126,7 @@ void admitDeclaration(FunctionGroup& group, const AttrPool& attrs, const std::se
         if (shape.position.has_value()) {
             // Позиционная причина сообщается в своей точке; позиция проверена `bodyIneligibility`.
             EXPECT(group.m_decl.body != nullptr && "a positional body ineligibility requires the group body");
-            const ArgNode* arg = parameterAt(*group.m_decl.body, *shape.position);
+            const ArgNode* arg = ast::parameterAt(*group.m_decl.body, *shape.position);
             EXPECT(arg != nullptr && "a positional body ineligibility must name an argument of the body");
             reportWidenAudit(diag, options, arg->range(), ReprLevel::Any, ineligibilityReason(shape.reason));
         } else {
@@ -149,7 +150,7 @@ void admitUsage(FunctionGroup& group, const std::unordered_set<const AstNodeBase
         bool observed = false;
         bool hasDefault = false;
         for (const FuncDecl* node : group.m_decl.nodes) {
-            const ArgNode* param = parameterAt(*node, position);
+            const ArgNode* param = ast::parameterAt(*node, position);
             EXPECT(param != nullptr && "nodes of one function must share parameter positions");
             observed = observed || referencedDecls.count(param) != 0;
             // Значение по умолчанию — тоже наблюдение: default эмитится своим типом, а не
@@ -160,7 +161,7 @@ void admitUsage(FunctionGroup& group, const std::unordered_set<const AstNodeBase
             kept.push_back(position);
             continue;
         }
-        const ArgNode* arg = parameterAt(*group.m_decl.body, position);
+        const ArgNode* arg = ast::parameterAt(*group.m_decl.body, position);
         EXPECT(arg != nullptr && "candidate position must exist in the body");
         if (observed) {
             reportWidenAudit(diag, options, arg->range(), ReprLevel::Any, "the parameter is observed in the body/contract/default value");

@@ -16,9 +16,9 @@
     # CHECK: trust::StrChar s = "abc";
     s []= "d";
     # CHECK: s.append("d");
-    w := 'def';
-    # CHECK: trust::StrWide w = L"def";
-    w []= 'g';
+    w := L"def";
+    # CHECK: trust::StrWChar w = L"def";
+    w []= L"g";
     # CHECK: w.append(L"g");
     return 0;
 }

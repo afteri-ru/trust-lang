@@ -1,6 +1,6 @@
 #pragma once
 
-// Раскрытие контекст-макросов (@::/@__NAMESPACE__, @__FUNCTION__, @__FUNCSIG__, @__FUNCDNAME__).
+// Раскрытие контекст-макросов (@::/@_NAMESPACE_, @_FUNCTION_, @_FUNCSIG_, @_FUNCDNAME_).
 // Вынесено из ядра NameResolutionPass в отдельный ВСЕГДА подключаемый хук
 // InlineAnalysisHook, чтобы ядро оставалось чистым разрешителем имён (скоупы,
 // регистрация объявлений, резолв Ident). Централизует всю строковую логику имён
@@ -40,9 +40,9 @@ class ContextMacroExpander : public InlineAnalysisHook {
     void expandQualifierName(AstNodePtr& self);
     /// Раскрытие квалификатора @:: в имени объявления (VarDecl/FuncDecl - имя в text()).
     void expandDeclName(AstNodePtr& self);
-    /// Раскрытие метки @__FUNCTION__/@::/@__FUNCDNAME__ (JumpStmt::m_label).
+    /// Раскрытие метки @_FUNCTION_/@::/@_FUNCDNAME_ (JumpStmt::m_label).
     void expandLabel(AstNodePtr& self);
-    /// C++-имя текущей функции по ЕДИНОЙ проекции (namespace-путь/оператор) для @__FUNCDNAME__.
+    /// C++-имя текущей функции по ЕДИНОЙ проекции (namespace-путь/оператор) для @_FUNCDNAME_.
     [[nodiscard]] std::string cppCurrentFuncName() const;
 
     AnalysisContext& m_actx;

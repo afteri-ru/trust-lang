@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core/async
 > role: persistent-memory
-> last_reviewed: 2026-11-17
+> last_reviewed: 2026-12-02
 > review_period: 30
 
 ## Architecture
@@ -18,6 +18,12 @@ Async-слой стандартной библиотеки (header-only, C++): `
   (дефолтный `c++` для сгенерированных программ), поэтому используется собственная реализация.
 - **⚠ `-pthread` приходит с загруженным stdlib:** async-заголовки входят в umbrella `std.hppt`
   (`\std();`), поэтому `-pthread` есть у любой stdlib-программы (см. `[[link.headers]]`).
+- **⚠ `AsyncPool` — исполнитель на `std::execution` (stdexec), движок в `trust-runtime`:** заголовок
+  `thread_pool.hpp` — только объявление `AsyncPool` + `ScheduleAwaiter` (без stdexec), а движок
+  (`exec::static_thread_pool`, fire-and-forget `schedule|then(resume)`) скомпилирован в
+  `src/runtime/thread_pool_engine.cpp` (`trust-runtime`). Так stdexec не попадает в генерируемые
+  build-каталоги; `[[link.headers]]` тянет `trust-runtime` + `pthread`. Публичный контракт:
+  `schedule()`, `current()`, `threadCount()`, отмена через `CancelState`.
 - **⚠ Frame/awaitable/yieldable-метки объявлены здесь, в `async.src`:** `@[coroutine(awaitable)@]` у
   `AsyncTask` (`operator co_await`) и `@[coroutine(yieldable)@]` у `AsyncGenerator`/`SyncGenerator`
   (`yield_value` у promise). Три факта независимы: frame-тип с протоколом (`FrameProtocol`: `SingleValue` —
@@ -31,13 +37,21 @@ Async-слой стандартной библиотеки (header-only, C++): `
 - **⚠ Отмена — одно состояние на дерево задач:** `Task::promise_type` несёт `CancelStatePtr`;
   `Awaiter::await_suspend` наследует состояние потребителя (detection через
   `requires { p.cancelState(); }`), при уже запрошенной отмене ребёнок НЕ стартует. Ожидающие
-  `AsyncMutex`/`ThreadPool` читают то же состояние: отменённый ожидающий не получает владение
+  `AsyncMutex`/`AsyncPool` читают то же состояние: отменённый ожидающий не получает владение
   мьютекса (иначе блокировка потерялась бы) и не исполняет работу пула. Отмена всегда видна как
   `OperationCancelled` — silent-завершения нет.
-- **⚠ `when_all`/`when_any` — без собственного шедулера:** задачи ожидаются последовательно
-  (`when_all` — все, `when_any` — первый УСПЕШНО завершившийся В ПОРЯДКЕ ожидания; остальным `requestStop()`);
-  `when.hpp` — единственная точка замены реализации на сторонний планировщик (P2300). Результаты
-  комбинатора в язык не выносятся (форма — оператор).
+- **⚠ Два набора комбинаторов — разная семантика запуска:**
+  * операторы `|**|`/`|***|` (`async/when.hpp`) шедулера не имеют: задачи ЛЕНИВЫЕ (стартуют при
+    `co_await`) и ожидаются ПОСЛЕДОВАТЕЛЬНО (`when_all` — все, `when_any` — первый успешный по порядку;
+    остальным `requestStop()`); `when.hpp` — точка РАСШИРЕНИЯ на шедулер (сейчас не подключён);
+    результаты операторов в язык не выносятся.
+  * методы `AsyncPool::when_all`/`when_any` (`thread_pool.hpp`) — СТРУКТУРНЫЙ параллелизм: каждая задача
+    стартует отдельным драйвером на воркере пула; потребитель возобновляется только после завершения ВСЕХ
+    (в `when_any` проигравшим `requestStop()`, но они ДОжидаются — работающий кадр не разрушается).
+  * Внутренний инвариант join-а: потребитель возобновляет последний завершившийся драйвер строго ПОСЛЕ
+    того, как awaiter реально приостановился (`JoinState::active`), иначе был бы возобновлён живой кадр.
+  * `when_any` без победителя НЕ глотает провал: бросает первую ошибку задачи, а если все отменены —
+    `OperationCancelled`; при наличии победителя исход проигравших игнорируется.
 
 ## Decisions
 

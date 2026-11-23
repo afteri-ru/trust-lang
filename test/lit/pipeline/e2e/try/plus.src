@@ -16,7 +16,7 @@ chk():Void := {
     print("after_plus");
 
 };
-{% int plus__main__() {
+{% int plus_main_() {
     chk();
     return 0;
 }

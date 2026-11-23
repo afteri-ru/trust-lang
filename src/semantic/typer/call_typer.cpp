@@ -10,10 +10,15 @@
 #include "semantic/verify/format_check.hpp"
 #include "semantic/solver.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "semantic/typer/operator_resolve.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/arg_casts.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "semantic/typer/template_param.hpp"
+#include "target/runtime_symbols.hpp"
+#include "target/target.hpp"
+#include "target/type_cpp_facts.hpp"
 #include "types/call.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
@@ -21,6 +26,7 @@
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
+#include <array>
 #include "utils/strings.hpp"
 #include "diag/registry.hpp"
 #include "semantic/diag.hpp"
@@ -29,6 +35,7 @@
 #include "types/names.hpp"
 #include <algorithm>
 #include <format>
+#include <optional>
 #include <string>
 
 namespace trust {
@@ -73,6 +80,110 @@ void CallTyper::failCall(CallExpr& call) const {
 }
 
 // Типизация вызова: проверка формата, результат функции/лямбды, чтение аргументов, многоточие.
+// Вызов значения функционального типа: std::function не хранит имена/default-значения,
+// поэтому допустимы только позиционные аргументы; арность/типы проверяет анализатор
+// (C++-ошибка не является диагностикой компилятора TrustLang). Default-значения лямбды
+// доступны только при НЕМЕДЛЕННОМ вызове inline-лямбды (directLambda != nullptr): в
+// функциональный тип они не входят.
+void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda) {
+    if (hasNamedArguments(call)) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(),
+                                   "named arguments are not supported when calling a functional value; use positional arguments");
+        failCall(call);
+        return;
+    }
+    const std::size_t provided = call.m_args ? call.m_args->size() : 0;
+    const bool variadic = fd.variadicType != INVALID_TYPE_ID;
+    // Значение-лямбда может объявлять default-аргументы, но `std::function` их стирает:
+    // через переменную/параметр требуется полная арность. Только немедленный inline-вызов
+    // (directLambda) использует default-значения самого объявления лямбды.
+    std::size_t minArgs = fd.paramTypes.size();
+    if (directLambda != nullptr && directLambda->m_params) {
+        std::size_t required = 0;
+        for (const auto& p : *directLambda->m_params) {
+            if (!p || p->kind() != ParserToken::Kind::ArgNode || isVariadicParamMarker(p.get())) {
+                continue;
+            }
+            if (p->as<ArgNode>()->m_value == nullptr) {
+                ++required;
+            }
+        }
+        minArgs = std::min(minArgs, required);
+    }
+    if (!variadic && provided < minArgs) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at least {} argument(s), got {}", minArgs, provided);
+        failCall(call);
+        return;
+    }
+    if (!variadic && provided > fd.paramTypes.size()) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at most {} argument(s), got {}", fd.paramTypes.size(), provided);
+        failCall(call);
+        return;
+    }
+    if (variadic && provided < fd.paramTypes.size()) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at least {} argument(s), got {}", fd.paramTypes.size(), provided);
+        failCall(call);
+        return;
+    }
+    const TypeReadModel& reg = m_actx.ctx().readTypes();
+    if (call.m_args) {
+        for (std::size_t i = 0; i < call.m_args->size(); ++i) {
+            const AstNodePtr& arg = (*call.m_args)[i];
+            if (!arg) {
+                continue;
+            }
+            const TypeId argType = m_actx.facts().exprType(*arg);
+            const TypeId paramType = i < fd.paramTypes.size() ? fd.paramTypes[i] : fd.variadicType;
+            if (paramType == INVALID_TYPE_ID) {
+                continue; // нетипизированный параметр лямбды: C++-параметр `Any`
+            }
+            if (overloadConversionRank(reg, argType, paramType) == conversion_rank::kNotViable) {
+                m_actx.ctx().diag().report(Severity::Error, arg->range(), "argument {} of the functional value cannot be converted from '{}' to '{}'", i + 1,
+                                           argType == INVALID_TYPE_ID ? std::string("unknown") : reg.printer().typeNameOf(argType),
+                                           reg.printer().typeNameOf(paramType));
+                failCall(call);
+                return;
+            }
+        }
+    }
+    m_actx.facts().setExprType(&call, fd.returnType);
+}
+bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda) {
+    const std::string what = directLambda != nullptr ? std::string("generic lambda") : std::string("generic function value");
+    if (hasNamedArguments(call)) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "named arguments are not supported for a {}; use positional arguments", what);
+        failCall(call);
+        return true;
+    }
+    if (const EllipsisInfo einfo = scanCallEllipsis(call); einfo.form != EllipsisForm::None) {
+        m_actx.ctx().diag().report(Severity::Error, call.range(), "ellipsis in arguments is not supported for a {}", what);
+        discardEllipsisElements(*call.m_args, false);
+        failCall(call);
+        return true;
+    }
+    if (directLambda != nullptr && directLambda->m_params) {
+        for (const auto& p : *directLambda->m_params) {
+            if (p && p->kind() == ParserToken::Kind::ArgNode && p->as<ArgNode>()->m_value != nullptr) {
+                m_actx.ctx().diag().report(Severity::Error, call.range(), "default arguments are not supported for a {}", what);
+                failCall(call);
+                return true;
+            }
+        }
+    }
+    const std::vector<TypeId> argTypes = callArgTypes(m_actx, call);
+    const std::array<TypeId, 1> sigs{signature};
+    const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what);
+    if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+        failCall(call);
+        return true;
+    }
+    call.resolvedSignature = r.effectiveSig;
+    const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
+    EXPECT(fd != nullptr && "generic callable: instantiated signature must be a function type");
+    m_actx.facts().setExprType(&call, fd->returnType);
+    return true;
+}
+
 void CallTyper::typeCallNode(CallExpr& call) {
     // Потоковые атрибуты: аргумент параметра `@[thread]` обязан быть ссылкой на функцию/лямбдой,
     // а её ссылочные параметры — с `@[thread_safe]` (semantic/ref/thread_check). Проверка
@@ -89,10 +200,10 @@ void CallTyper::typeCallNode(CallExpr& call) {
         }
     }
     // Строка-формат `"{}"(args)` / `'{}'(args)`: callee - строковый литерал. Результат -
-    // строка той же ширины (StrWide/StrChar), как у литерала. + компиляйт-тайм проверка.
-    if (call.m_callee && (call.m_callee->kind() == ParserToken::Kind::StrWide || call.m_callee->kind() == ParserToken::Kind::StrChar)) {
-        const bool wide = call.m_callee->kind() == ParserToken::Kind::StrWide;
-        const TypeId t = m_actx.ctx().readTypes().getType(wide ? type::StrWide : type::StrChar);
+    // строка той же ширины (StrWChar/StrChar), как у литерала. + компиляйт-тайм проверка.
+    if (call.m_callee && (call.m_callee->kind() == ParserToken::Kind::StrWChar || call.m_callee->kind() == ParserToken::Kind::StrChar)) {
+        const bool wide = call.m_callee->kind() == ParserToken::Kind::StrWChar;
+        const TypeId t = m_actx.ctx().readTypes().getType(wide ? type::StrWChar : type::StrChar);
         if (t != INVALID_TYPE_ID) {
             m_actx.facts().setExprState(&call, QualType::fromTypeId(t).withInferred());
         }
@@ -100,6 +211,7 @@ void CallTyper::typeCallNode(CallExpr& call) {
         return;
     }
     // printf-формат (атрибут @[format]) - проверка типов аргументов (пост-порядково).
+    checkPrintFormatFamily(call);
     checkFormatArgs(call);
     // Обычный вызов пользовательской функции: типизируем результат возвращаемым типом
     // сигнатуры (как handleMethodCall для методов). Это чинит `p := f(10)` → int32_t.
@@ -129,9 +241,25 @@ void CallTyper::typeCallNode(CallExpr& call) {
                 if (typeTrustFunctionCall(call, *s, fdecl)) {
                     return;
                 }
+            } else if (fdecl == nullptr) {
+                // Вызов ЗНАЧЕНИЯ (переменная/параметр-лямбда): closure-тип несёт сигнатуру
+                // call-оператора; generic-лямбда распознаётся по TemplateParam-вхождениям в ней.
+                const auto& store = m_actx.ctx().readTypes().store();
+                const TypeId valueType = s->type.getTypeId();
+                if (store.isClosureType(valueType)) {
+                    const TypeId signature = store.closureSignatureOf(valueType);
+                    std::vector<TypeId> templateParams;
+                    collectTemplateParams(m_actx.ctx().readTypes(), signature, templateParams);
+                    if (!templateParams.empty()) {
+                        typeGenericCallable(call, signature, nullptr);
+                    } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(signature)) {
+                        checkFunctionValueCall(call, *fd);
+                    }
+                } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(valueType)) {
+                    checkFunctionValueCall(call, *fd);
+                }
             } else if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(s->type.getTypeId())) {
-                // Нативная функция ИЛИ вызов ЗНАЧЕНИЯ функционального типа (переменная-лямбда):
-                // результат - returnType (перегрузку/конверсии нативного - C++).
+                // Нативная функция (C++-конверсии аргументов делегированы C++): только тип результата.
                 m_actx.facts().setExprType(&call, fd->returnType);
             }
             // Конструктор по ИМЕНИ ТИПА (`Point(...)`, `MyStr(...)`): результат конструкции - сам тип.
@@ -153,11 +281,24 @@ void CallTyper::typeCallNode(CallExpr& call) {
         }
     }
     // Немедленный вызов лямбды `( lambda )(args)`: callee - не идентификатор, а лямбда-выражение.
-    // Тип результата - returnType функционального типа лямбды (типизирована пост-порядково).
+    // Арность/типы проверяются тем же путём, что у вызова значения; default-значения
+    // inline-лямбды здесь ДОСТУПНЫ (C++ использует их при прямом вызове).
     if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::FuncDecl) {
+        const auto& lambda = *call.m_callee->as<FuncDecl>();
+        const auto& store = m_actx.ctx().readTypes().store();
         const TypeId ct = m_actx.facts().exprType(*call.m_callee);
-        if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(ct)) {
-            m_actx.facts().setExprType(&call, fd->returnType);
+        if (store.isClosureType(ct)) {
+            const TypeId signature = store.closureSignatureOf(ct);
+            std::vector<TypeId> templateParams;
+            collectTemplateParams(m_actx.ctx().readTypes(), signature, templateParams);
+            if (!templateParams.empty()) {
+                typeGenericCallable(call, signature, &lambda);
+            } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(signature)) {
+                checkFunctionValueCall(call, *fd, &lambda);
+            }
+        } else if (const auto* fd = store.getTypeDataAs<FunctionTypeData>(ct)) {
+            // Обычная лямбда — мономорфный функциональный тип (IIFE `( lambda )(args)`).
+            checkFunctionValueCall(call, *fd, &lambda);
         }
     }
     if (typeCallOperator(call)) {
@@ -199,20 +340,53 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         }
     }
     const bool named = hasNamedArguments(call);
-    if (named && fdecl->m_templateParams.has_value()) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "named arguments are not supported for generic function '{}'", requiredText(*call.m_callee));
-        failCall(call);
-        return true;
-    }
-    if (anyDefaults && fdecl->m_templateParams.has_value()) {
-        const std::size_t nargs = call.m_args ? call.m_args->size() : 0;
-        const auto* firstFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sigs.front());
-        if (firstFd != nullptr && nargs < firstFd->paramTypes.size()) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "default arguments are not supported for generic function '{}'",
+    if ((named || anyDefaults) && fdecl->m_templateParams.has_value()) {
+        // Generic-функция: binding по именам/defaults выполняется ДО унификации шаблонов. Для набора
+        // перегрузок типы default-выражений у кандидатов могут различаться; поддержана одна сигнатура
+        // (явная диагностика вместо тихого выбора).
+        if (sigs.size() != 1) {
+            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported for overloaded generic function '{}'",
                                        requiredText(*call.m_callee));
             failCall(call);
             return true;
         }
+        if (einfo.form != EllipsisForm::None) {
+            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported with ellipsis for '{}'",
+                                       requiredText(*call.m_callee));
+            discardEllipsisElements(*call.m_args, false);
+            failCall(call);
+            return true;
+        }
+        const std::string what = std::format("function '{}'", requiredText(*call.m_callee));
+        const std::vector<AstNodePtr> emptyArgs;
+        const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
+        const CallableParamInfo* info = overloadParamInfoAt(s, 0);
+        EXPECT(info != nullptr && "generic trust function must carry parameter metadata");
+        std::string bindError;
+        auto bound = bindCallArguments(m_actx, rawArgs, *info, false, what, &bindError);
+        if (!bound) {
+            m_actx.ctx().diag().report(Severity::Error, call.range(), "no matching overload for {}: {}", what, bindError);
+            failCall(call);
+            return true;
+        }
+        std::vector<TypeId> argumentTypes;
+        argumentTypes.reserve(bound->args.size());
+        for (const BoundArg& arg : bound->args) {
+            argumentTypes.push_back(arg.type);
+        }
+        const std::array<TypeId, 1> genericSigs{sigs.front()};
+        const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, genericSigs, argumentTypes, call.range(), what);
+        if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
+            failCall(call);
+            return true;
+        }
+        call.boundArgs = boundArgumentNodes(*bound);
+        call.resolvedSignature = r.effectiveSig;
+        materializeQualifiedCallee(call, s, 0);
+        materializeResolvedTemplateArgs(m_actx, call, *fdecl, r.bindings);
+        const auto* chosenFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(r.effectiveSig);
+        m_actx.facts().setExprType(&call, chosenFd != nullptr ? chosenFd->returnType : INVALID_TYPE_ID);
+        return true;
     }
     if ((named || anyDefaults) && !fdecl->m_templateParams.has_value()) {
         // Binding именованных/default аргументов. Generic-функции отложены: для них нужна
@@ -339,7 +513,26 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
             // `()`: ВСЕГДА через единый конвейер; native single-signature не обходится.
             // Эффективные сигнатуры (включая типовые аргументы native-template) - общий примитив.
             const std::vector<TypeId> opSigs = effectiveMethodSignatures(reg, ctc, *opInfo);
+            // Собственные типовые параметры оператора `()` (`<T> _call_(...)`): выбор требует
+            // унификации (template-aware), как у свободных generic-функций.
+            bool opIsGeneric = false;
+            for (const TypeId sig : opSigs) {
+                std::vector<TypeId> params;
+                collectTemplateParams(reg.read(), sig, params);
+                if (!params.empty()) {
+                    opIsGeneric = true;
+                    break;
+                }
+            }
             const bool hasEllipsisOp = scanCallEllipsis(call).form != EllipsisForm::None;
+            const std::string opWhat = std::format("operator '()' of type '{}'", reg.read().printer().typeNameOf(ctc));
+            if (opIsGeneric && hasEllipsisOp) {
+                m_actx.ctx().diag().report(Severity::Error, call.range(), "ellipsis in arguments is not supported for generic operator '()' of type '{}'",
+                                           reg.read().printer().typeNameOf(ctc));
+                discardEllipsisElements(*call.m_args, false);
+                failCall(call);
+                return true;
+            }
             TypeId opFuncType = INVALID_TYPE_ID;
             bool opBindingDone = false;
             bool opAnyDefaults = false;
@@ -351,7 +544,14 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
             }
             const bool opNamed = hasNamedArguments(call);
             if ((opNamed || opAnyDefaults) && !hasEllipsisOp) {
-                const std::string what = std::format("operator '()' of type '{}'", reg.read().printer().typeNameOf(ctc));
+                if (opIsGeneric) {
+                    m_actx.ctx().diag().report(Severity::Error, call.range(),
+                                               "named/default arguments are not supported for generic operator '()' of type '{}'",
+                                               reg.read().printer().typeNameOf(ctc));
+                    failCall(call);
+                    return true;
+                }
+                const std::string what = opWhat;
                 const std::vector<AstNodePtr> emptyArgs;
                 const auto& rawArgs = call.m_args ? *call.m_args : emptyArgs;
                 BoundCandidateSet gathered =
@@ -401,12 +601,18 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                         std::format("operator '()' of native template '{}' cannot be instantiated: multiple type parameters are not supported",
                                     reg.read().printer().typeNameOf(ctc)),
                     };
-                    const auto resolvedOp = resolveCallablePositional(m_actx, opSigs, argTypes, call.range(), failure);
+                    // Единый резолвер операторов: получатель первым, далее типы аргументов.
+                    std::vector<TypeId> operands;
+                    operands.reserve(argTypes.size() + 1);
+                    operands.push_back(ctc);
+                    operands.insert(operands.end(), argTypes.begin(), argTypes.end());
+                    const auto resolvedOp = semantic::resolveUserOperator(m_actx, op::symbolOfFunction(op::callFunctionName()), op::Arity::kCall, operands,
+                                                                         /*postfix=*/false, call.range(), &failure, opWhat);
                     if (!resolvedOp.has_value()) {
                         failCall(call);
                         return true;
                     }
-                    opFuncType = *resolvedOp;
+                    opFuncType = resolvedOp->signature;
                 }
             }
             const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(opFuncType);
@@ -429,9 +635,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                 failCall(call);
                 return true;
             }
-            if (opInfo->entries.size() > 1) {
-                call.resolvedOperatorSignature = getUnqualifiedType(opFuncType);
-            }
+            semantic::applyResolvedOperator(call, getUnqualifiedType(opFuncType));
             m_actx.facts().setExprType(&call, fd->returnType);
         }
     }
@@ -575,7 +779,46 @@ bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* 
         m_actx.facts().setExprType(&call, effectiveFd->returnType);
         return true;
     }
+    // Единственная сигнатура нативной функции: неявную конверсию аргументов делает C++, но семейство
+    // Char/Str<Element> — часть идентичности trust-типа. Кросс-семейный аргумент диагностируется здесь
+    // (у этой ветки нет `resolvedSignature`, поэтому общая проверка `argCasts` его не увидит).
+    if (const auto* singleFd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(s.type.getTypeId())) {
+        checkArgumentFamilyMismatch(m_actx.ctx(), call, *singleFd);
+    }
     return false;
+}
+
+void CallTyper::checkPrintFormatFamily(CallExpr& call) {
+    if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return;
+    }
+    const std::optional<RuntimeSymbolId> symbol = findRuntimeSymbolBySourceName(requiredText(*call.m_callee));
+    if (!symbol.has_value() || *symbol != RuntimeSymbolId::kTrustPrint) {
+        return;
+    }
+    if (!call.m_args || call.m_args->empty()) {
+        m_actx.ctx().report(call.range(), semantic::DiagId::Format, "@print requires a format string literal");
+        return;
+    }
+    const AstNodePtr& fmt = (*call.m_args)[0];
+    if (!fmt) {
+        return;
+    }
+    const ParserToken::Kind kind = fmt->kind();
+    if (kind == ParserToken::Kind::StrChar || kind == ParserToken::Kind::StrWChar) {
+        return;
+    }
+    // Форматная строка std::format обязана быть КОНСТАНТНОЙ: литералы другого строкового семейства и
+    // любое не-литеральное выражение диагностируются здесь (иначе ошибку даёт только C++).
+    if (kind != ParserToken::Kind::StrChar8 && kind != ParserToken::Kind::StrChar16 && kind != ParserToken::Kind::StrChar32 &&
+        kind != ParserToken::Kind::StrTChar) {
+        m_actx.ctx().report(fmt->range(), semantic::DiagId::Format,
+                            "@print format string must be a StrChar or StrWChar literal: a runtime string cannot be a std::format format string");
+        return;
+    }
+    m_actx.ctx().report(fmt->range(), semantic::DiagId::Format,
+                        "@print format string literal of another string family is not supported: std::format accepts only StrChar/StrWChar "
+                        "format strings (convert the value explicitly with toNarrow/toWide/toUtf8/toUtf16/toUtf32)");
 }
 
 void CallTyper::checkFormatArgs(CallExpr& call) {
@@ -624,6 +867,8 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
         return;
     }
     const TypeReadModel& reg = m_actx.registry();
+    // Целевые C++-факты типа — владелец проекции TChar (`%ls` совместим только при wchar_t).
+    const TypeCppFacts& typeFacts = m_actx.ctx().target().typeCppFacts();
     for (std::size_t j = 0; j < convs.size(); ++j) {
         const int argPos = firstToCheck - 1 + static_cast<int>(j);
         if (argPos >= static_cast<int>(call.m_args->size())) {
@@ -639,14 +884,33 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
         if (argType == INVALID_TYPE_ID) {
             continue;
         }
-        bool ok = format_check::arg_matches_expect(reg, argType, convs[j].expect);
-        // %s: StrChar-ЛИТЕРАЛ уже const char* в C++ (emitExpr → "..."), поэтому допустим,
-        // хотя тип StrChar (std::string). Переменная StrChar требует .c_str() → CString.
-        if (!ok && convs[j].expect == format_check::Expect::StrChar && reg.store().desugaredTypeId(argType) == reg.getType(type::StrChar) &&
-            arg->kind() == ParserToken::Kind::StrChar) {
+        bool ok = format_check::arg_matches_expect(reg, typeFacts, argType, convs[j].expect);
+        // C++-проекция TChar-аргумента (nullopt — не TChar): нужна для литерала и точной диагностики.
+        const std::optional<std::string_view> tcharProjection = format_check::tcharCppElementOf(reg, typeFacts, argType);
+        // %s/%ls: строковый ЛИТЕРАЛ уже C-строка в C++ (emitExpr → "..." / L"..."), поэтому допустим,
+        // хотя его trust-тип StrChar/StrWChar (std::string/std::wstring). Переменная требует .c_str().
+        if (!ok && arg->kind() == ParserToken::Kind::StrChar && reg.store().desugaredTypeId(argType) == reg.getType(type::StrChar) &&
+            convs[j].expect == format_check::Expect::StrChar) {
+            ok = true;
+        }
+        if (!ok && arg->kind() == ParserToken::Kind::StrWChar && reg.store().desugaredTypeId(argType) == reg.getType(type::StrWChar) &&
+            convs[j].expect == format_check::Expect::StrWChar) {
+            ok = true;
+        }
+        // Литерал `'…'` (StrTChar) в C++ — строка широкого префикса проекции: совместим с `%ls`
+        // только когда проекция TChar = wchar_t (иначе нет даже общей кодировки элемента).
+        if (!ok && arg->kind() == ParserToken::Kind::StrTChar && convs[j].expect == format_check::Expect::StrWChar && tcharProjection.has_value() &&
+            *tcharProjection == "wchar_t") {
             ok = true;
         }
         if (!ok) {
+            if (tcharProjection.has_value() && convs[j].expect == format_check::Expect::StrWChar) {
+                m_actx.ctx().report(arg->range(), semantic::DiagId::Format,
+                                    "format argument {} is a TChar string projected as '{}': %ls requires wchar_t; convert explicitly with "
+                                    "toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32()",
+                                    argPos + 1, std::string(*tcharProjection));
+                continue;
+            }
             const TypeId c = reg.store().desugaredTypeId(argType);
             std::string typeName = (c != INVALID_TYPE_ID) ? std::string(reg.printer().typeNameOf(c)) : "?";
             m_actx.ctx().report(arg->range(), semantic::DiagId::Format, "format argument {} expects {} (conversion '{}') but argument has type '{}'",
@@ -655,11 +919,11 @@ void CallTyper::checkFormatArgs(CallExpr& call) {
     }
 }
 
-// callee - строковый литерал (StrWide/StrChar). Сверяем число плейсхолдеров `{}` с числом
+// callee - строковый литерал (StrWChar/StrChar). Сверяем число плейсхолдеров `{}` с числом
 // аргументов ({{ / }} - литеральные скобки, аргумент не потребляют) и баланс фигурных скобок.
 void CallTyper::checkFormatStringArgs(CallExpr& call) {
     const auto* fmtNode = call.m_callee.get();
-    if (!fmtNode || (fmtNode->kind() != ParserToken::Kind::StrChar && fmtNode->kind() != ParserToken::Kind::StrWide)) {
+    if (!fmtNode || (fmtNode->kind() != ParserToken::Kind::StrChar && fmtNode->kind() != ParserToken::Kind::StrWChar)) {
         return;
     }
     const std::string fmt(requiredText(*fmtNode));

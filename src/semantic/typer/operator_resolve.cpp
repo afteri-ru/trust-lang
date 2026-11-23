@@ -1,6 +1,7 @@
 // Разрешение объявленных (пользовательских) операторов (см. operator_resolve.hpp).
 #include "types/type_read.hpp"
 #include "semantic/typer/operator_resolve.hpp"
+#include "semantic/typer/overload_call.hpp"
 #include "symbols/symbol_table.hpp"
 #include "diag/diag.hpp"
 #include "semantic/diag.hpp"
@@ -70,23 +71,14 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
            (reg.store().isRecordType(canonical) || reg.store().isNativeClassType(canonical) || reg.store().isNativeTemplateType(canonical));
 }
 
-std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, std::span<const TypeId> operands, bool postfix,
-                                                        MapperRange range) {
+std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity,
+                                                        std::span<const TypeId> operands, bool postfix, MapperRange range,
+                                                        const CallFailureText* failure, std::string_view what) {
     EXPECT(!operands.empty() && "resolveUserOperator: at least one operand is required");
     TypeSystem& reg = actx.registry();
-    // Пользовательским может быть ЛЮБОЙ операнд: свободный оператор ищется по всем типам
-    // аргументов (`5 == p` законен, если объявлен `__eq__(i:Int32, p:P)`).
-    bool anyUserType = false;
-    for (const TypeId t : operands) {
-        if (isUserOperatorType(reg, t)) {
-            anyUserType = true;
-            break;
-        }
-    }
-    if (!anyUserType) {
-        return std::nullopt; // built-in/numeric path решает вызывающий
-    }
-    const std::string_view fname = op::functionNameOfSymbol(symbol);
+    // Системное имя по СИМВОЛУ И АРНОСТИ: различает совпадающие по глифу операторы (`*` mul/deref,
+    // `-` sub/neg). Вариадические `[]`/`()` несут арность явно (передаёт вызывающий).
+    const std::string_view fname = op::functionNameOfSymbolOfArity(symbol, arity);
     if (fname.empty()) {
         actx.ctx().diag().report(Severity::Error, range, "operator '{}' is not implemented", symbol);
         return std::nullopt;
@@ -96,12 +88,33 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     if (receiver != INVALID_TYPE_ID) {
         member = reg.read().methods().findMethodInfo(receiver, fname);
     }
-    // Свободный оператор - из таблицы символов: member-операторы в скоуп не попадают.
-    const Symbol* freeSym = actx.symbols().resolve(fname);
+    // Пользовательским может быть ЛЮБОЙ операнд: свободный оператор ищется по всем типам
+    // аргументов (`5 == p` законен). Member-only формы (`[]`/`()`) достаточно наличия метода у
+    // получателя: builtin-контейнеры (Array/Str/Tensor) не являются user-operator-типами, но
+    // объявляют оператор через интерфейс ядра и идут ТЕМ ЖЕ путём.
+    bool anyUserType = false;
+    for (const TypeId t : operands) {
+        if (isUserOperatorType(reg, t)) {
+            anyUserType = true;
+            break;
+        }
+    }
+    if (!anyUserType && !member.has_value()) {
+        return std::nullopt; // built-in/numeric path решает вызывающий
+    }
+    // Свободный оператор - из таблицы символов: member-операторы в скоуп не попадают. Формы,
+    // запрещающие free-объявление (`[]`/`()`/`++`/`--`), свободную форму не ищут.
+    const op::OperatorInfo* info = op::findByFunctionName(fname);
+    const Symbol* freeSym = (info != nullptr && info->allowFree) ? actx.symbols().resolve(fname) : nullptr;
+    // Member-only формы (`[]`/`()`/`++`/`--`): free-конкурента нет, поэтому неявный объект НЕ
+    // ранжируется как позиция - объявленные параметры выровнены с аргументами[0..] (позиционная
+    // модель `resolveCallablePositional`), а не с `arguments[1..]`. У свободных/бинарных форм
+    // объект ранжируется отдельным компонентом `arguments[0]` (C++ [over.match.oper]).
+    const bool memberOnly = (info != nullptr && info->allowMember && !info->allowFree);
 
-    // ОДИН набор кандидатов: member-форма получает неявный object-параметр (получатель),
-    // free-форма - все операнды. Аргументы в позициях объявления: операнды (получатель первый)
-    // + dummy-параметр postfix `Int32`. Амбигуа и отсутствие кандидатов - результат ранжирования.
+    // ОДИН набор кандидатов: member+free формы кладут получателя первым (`arguments[0]`), free-форма
+    // — все операнды; member-only — позиционно (объект вне аргументов, см. выше). Плюс dummy-параметр
+    // postfix `Int32`. Амбигуа/отсутствие кандидатов — результат ранжирования.
     std::vector<TypeId> args(operands.begin(), operands.end());
     if (postfix) {
         args.push_back(reg.read().getType(type::Int32));
@@ -114,55 +127,90 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         rankArgs.push_back(boundViewOf(reg.read(), a));
     }
     std::vector<OverloadCandidate> candidates;
-    std::size_t memberCount = 0;
-    std::size_t freeCount = 0;
+    bool anyGeneric = false;
     if (member.has_value()) {
-        // Fallback-объявления (Range/Array/Tensor/native-template) не имеют собственного
-        // владельца: `this` - сам тип получателя (exact).
-        const TypeId owner = (member->owner != INVALID_TYPE_ID) ? member->owner : receiver;
         const std::vector<TypeId> memberSigs = effectiveMethodSignatures(reg, receiver, *member);
         if (std::find(memberSigs.begin(), memberSigs.end(), INVALID_TYPE_ID) != memberSigs.end()) {
-            actx.ctx().diag().report(Severity::Error, range,
-                                     "operator '{}' of native template '{}' cannot be instantiated: multiple type parameters are not supported", symbol,
-                                     reg.read().printer().typeNameOf(receiver));
+            if (failure != nullptr) {
+                actx.ctx().diag().report(Severity::Error, range, "{}", failure->uninstantiable);
+            } else {
+                actx.ctx().diag().report(Severity::Error, range,
+                                         "operator '{}' of native template '{}' cannot be instantiated: multiple type parameters are not supported",
+                                         symbol, reg.read().printer().typeNameOf(receiver));
+            }
             return std::nullopt;
         }
+        // Владелец объявления — неявный объект member-формы; у структурного builtin владельца нет,
+        // объект ранжируется против самого типа получателя.
+        const TypeId owner = (member->owner != INVALID_TYPE_ID) ? member->owner : receiver;
+        std::vector<TypeId> memberArgs(rankArgs);
+        if (memberOnly && !memberArgs.empty()) {
+            memberArgs.erase(memberArgs.begin());
+        }
         for (const TypeId sig : memberSigs) {
-            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, false, false, owner});
-            ++memberCount;
+            // Собственные типовые параметры оператора (generic-оператор): выбор требует унификации.
+            std::vector<TypeId> tparams;
+            collectTemplateParams(reg.read(), sig, tparams);
+            anyGeneric = anyGeneric || !tparams.empty();
+            if (memberOnly) {
+                candidates.push_back(OverloadCandidate{sig, memberArgs, 0, !tparams.empty(), false});
+            } else {
+                candidates.push_back(OverloadCandidate{sig, rankArgs, 0, !tparams.empty(), false, owner});
+            }
         }
     }
     if (freeSym != nullptr) {
         const std::vector<TypeId> sigs = overloadSignatures(*freeSym);
         for (const TypeId sig : sigs) {
-            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, false, false});
-            ++freeCount;
+            std::vector<TypeId> tparams;
+            collectTemplateParams(reg.read(), sig, tparams);
+            anyGeneric = anyGeneric || !tparams.empty();
+            candidates.push_back(OverloadCandidate{sig, rankArgs, 0, !tparams.empty(), false});
         }
     }
 
     const OverloadResolution resolution = resolveCall({reg.read(), reg.interner()}, candidates);
     if (resolution.chosen == INVALID_TYPE_ID) {
-        if (!resolution.ambiguous.empty()) {
+        if (failure != nullptr) {
+            // Форменные тексты `[]`/`()` — общий репортёр позиционного разрешения.
+            reportPositionalFailure(actx, range, resolution, *failure, anyGeneric, what);
+        } else if (!resolution.ambiguous.empty()) {
             reportAmbiguous(actx, reg, symbol, receiver, candidates, resolution, operands, range);
+        } else if (resolution.failure == OverloadResolution::Failure::BoundViolation) {
+            if (!resolution.failureDetail.empty()) {
+                actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of operator '{}': {}", symbol, resolution.failureDetail);
+            } else {
+                actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy a template parameter bound of operator '{}'", symbol);
+            }
+        } else if (resolution.failure == OverloadResolution::Failure::Unbound) {
+            const std::string param =
+                resolution.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(resolution.failedParam)) : std::string{};
+            if (!param.empty()) {
+                actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for operator '{}' from the operands", param, symbol);
+            } else {
+                actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for operator '{}' from the operands", symbol);
+            }
+        } else if (resolution.failure == OverloadResolution::Failure::Conflict) {
+            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for operator '{}': conflicting deductions", symbol);
         } else {
             reportNoMatch(actx, reg, symbol, operands, range);
         }
         return std::nullopt;
     }
-    const bool isMember = (candidates[resolution.chosenIndex].objectOwner != INVALID_TYPE_ID);
-    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(resolution.chosen);
+    const bool chosenMember = (candidates[resolution.chosenIndex].objectOwner != INVALID_TYPE_ID);
+    const bool chosenFromMember = chosenMember || memberOnly;
+    // Эффективная (инстанцированная) сигнатура: у generic-оператора параметры/возврат подставлены.
+    const TypeId effective = (resolution.effectiveSig != INVALID_TYPE_ID) ? resolution.effectiveSig : resolution.chosen;
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(effective));
     EXPECT(fd != nullptr && "resolveUserOperator: declared operator signature must be a function type");
     ResolvedUserOperator out;
     out.returnType = fd->returnType;
-    out.signature = getUnqualifiedType(resolution.chosen);
-    out.member = isMember;
-    // Кодогену нужен explicit-dispatch, только если набор ВЫБРАННОЙ формы перегружен.
-    out.overloaded = (isMember ? memberCount : freeCount) > 1;
-    if (!isMember && freeSym != nullptr) {
+    out.signature = getUnqualifiedType(effective);
+    out.member = chosenFromMember;
+    if (!chosenFromMember && freeSym != nullptr) {
         // Свободный оператор изолируется namespace'ом модуля объявления: у operator-функции
-        // нет идентификатора для префикса. Модуль — из узла объявления (единственный факт).
+        // нет идентификатора для префикса.
         out.namespacePath = stableSymbolName(utils::namespacePathOf(freeSym->name));
-        out.module = freeSym->decl != nullptr ? freeSym->decl->module : ModuleIndex::invalid();
     }
     return out;
 }

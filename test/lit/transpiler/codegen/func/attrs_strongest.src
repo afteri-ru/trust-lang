@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# const сильнее pure: на одном объявлении печатается ТОЛЬКО сильнейший GNU-атрибут.
+# Пара `__attribute__((const)) __attribute__((pure))` отвергается g++ и clang (-Werror).
+@[func_const@] @[func_pure@] strongest(x:Int32):Int32 := { @return x; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((const)) int32_t strongest(
+# CHECK-NOT: __attribute__((pure))

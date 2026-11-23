@@ -49,7 +49,7 @@ TEST_F(Lexer, StringEmpty) {
 
 TEST_F(Lexer, StringEmpty2) {
     ASSERT_EQ(1, TokenParse("''"));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
     EXPECT_EQ("", tokens[0]->getText()) << tokens[0]->getText();
 }
 
@@ -61,13 +61,13 @@ TEST_F(Lexer, StringSimple) {
 
 TEST_F(Lexer, StringSimple2) {
     ASSERT_EQ(1, TokenParse("' '"));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
     EXPECT_EQ(" ", tokens[0]->getText()) << tokens[0]->getText();
 }
 
 TEST_F(Lexer, FullString) {
     ASSERT_EQ(1, TokenParse("'  \t \xFF\r\\''"));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
     /* Esc-последовательности больше не декодируются лексером */
     /* Вход: '  \t \xFF\r\' '  → содержимое:   \t \xFF\r\' */
     EXPECT_EQ("  \t \xFF\r\\'", tokens[0]->getText()) << tokens[0]->getText();
@@ -87,9 +87,9 @@ TEST_F(Lexer, StringApostropheInStrChar) {
     EXPECT_EQ("it's", tokens[0]->getText()) << tokens[0]->getText();
 }
 
-TEST_F(Lexer, StringDoubleQuoteInStrWide) {
+TEST_F(Lexer, StringDoubleQuoteInStrWChar) {
     ASSERT_EQ(1, TokenParse("'say \"hi\"'"));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
     EXPECT_EQ("say \"hi\"", tokens[0]->getText()) << tokens[0]->getText();
 }
 
@@ -99,10 +99,46 @@ TEST_F(Lexer, RawStringStrChar) {
     EXPECT_EQ("abc", tokens[0]->getText()) << tokens[0]->getText();
 }
 
-TEST_F(Lexer, RawStringStrWide) {
+TEST_F(Lexer, RawStringStrWChar) {
     ASSERT_EQ(1, TokenParse("R'(abc)'"));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
     EXPECT_EQ("abc", tokens[0]->getText()) << tokens[0]->getText();
+}
+
+TEST_F(Lexer, PrefixedStringFamilies) {
+    ASSERT_EQ(1, TokenParse("u8\"ab\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR8));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("u\"ab\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR16));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("U\"ab\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR32));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("L\"ab\""));
+    EXPECT_EQ(1, Count(TermID::STRWCHAR));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+}
+
+TEST_F(Lexer, PrefixedRawStrings) {
+    ASSERT_EQ(1, TokenParse("u8R\"(ab)\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR8));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("uR\"(ab)\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR16));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("UR\"(ab)\""));
+    EXPECT_EQ(1, Count(TermID::STRCHAR32));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
+
+    ASSERT_EQ(1, TokenParse("LR\"(ab)\""));
+    EXPECT_EQ(1, Count(TermID::STRWCHAR));
+    EXPECT_EQ("ab", tokens[0]->getText()) << tokens[0]->getText();
 }
 
 TEST_F(Lexer, AdjacentStringLiterals) {
@@ -263,7 +299,7 @@ TEST_F(Lexer, AssignEq) {
     ASSERT_EQ(3, TokenParse("    token   \t  ::=   'ssssssss'       "));
     EXPECT_EQ(1, Count(TermID::NAME));
     EXPECT_EQ(1, Count(TermID::CREATE_TYPE));
-    EXPECT_EQ(1, Count(TermID::STRWIDE));
+    EXPECT_EQ(1, Count(TermID::STRTCHAR));
 
     EXPECT_EQ("token", tokens[0]->getText()) << tokens[0]->getText();
     EXPECT_EQ("ssssssss", tokens[2]->getText()) << tokens[2]->getText();
@@ -557,10 +593,10 @@ TEST_F(Lexer, ContinuationStrChar) {
     EXPECT_EQ(0, ctx.diag().warningCount());
 }
 
-TEST_F(Lexer, ContinuationStrWide) {
+TEST_F(Lexer, ContinuationStrWChar) {
     ctx.diag().clear();
     ASSERT_EQ(1, TokenParse("'ab\\\ncd'")) << Dump();
-    EXPECT_EQ(1, Count(TermID::STRWIDE)) << Dump();
+    EXPECT_EQ(1, Count(TermID::STRTCHAR)) << Dump();
     EXPECT_EQ("abcd", tokens[0]->getText()) << tokens[0]->getText();
     EXPECT_EQ(0, ctx.diag().errorCount());
     EXPECT_EQ(0, ctx.diag().warningCount());

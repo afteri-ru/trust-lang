@@ -5,12 +5,12 @@
 
 using namespace trust;
 
-// -- Встроенный контекст-маркер @__CHECK_AREA__(...) из исходника → AST-узел CheckAreaStmt -- //
+// -- Встроенный контекст-маркер @_CHECK_AREA_(...) из исходника → AST-узел CheckAreaStmt -- //
 // Маркер захватывается в GetNextToken (PragmaEvaluator::evalCheckArea), превращается в единый
 // терм-маркер MACRO_CONTEXT, а term_to_ast строит из него лист CheckAreaStmt с полями
 // area/behavior (атрибуты-требования - в attrs() узла). Семантика удаляет маркер (кода не даёт).
 TEST_F(ParserTest, CheckAreaSourceParsesToMarker) {
-    ASSERT_TRUE(Parse("@f() := { @__CHECK_AREA__(function, error); };"));
+    ASSERT_TRUE(Parse("@f() := { @_CHECK_AREA_(function, error); };"));
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
 
     CheckAreaStmt* found = nullptr;
@@ -28,7 +28,7 @@ TEST_F(ParserTest, CheckAreaSourceParsesToMarker) {
             }
         }
     }
-    ASSERT_NE(found, nullptr) << "@__CHECK_AREA__ must reach the AST as a CheckAreaStmt";
+    ASSERT_NE(found, nullptr) << "@_CHECK_AREA_ must reach the AST as a CheckAreaStmt";
     ASSERT_TRUE(found->area.has_value());
     EXPECT_EQ(*found->area, AreaKind::Function);
     ASSERT_TRUE(found->behavior.has_value());
@@ -37,7 +37,7 @@ TEST_F(ParserTest, CheckAreaSourceParsesToMarker) {
 
 TEST_F(ParserTest, CheckAreaParsesDefaultBehaviorAsNullopt) {
     // Без поведения (или с 'default') поле behavior = nullopt (→ -Wcheck-area), а не Error/Warning.
-    ASSERT_TRUE(Parse("@f() := { @__CHECK_AREA__(\"function\", default); };"));
+    ASSERT_TRUE(Parse("@f() := { @_CHECK_AREA_(\"function\", default); };"));
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
     CheckAreaStmt* found = nullptr;
     for (auto& n : nodes) {
@@ -59,12 +59,12 @@ TEST_F(ParserTest, CheckAreaParsesDefaultBehaviorAsNullopt) {
 
 TEST_F(ParserTest, CheckAreaBadBehaviorIsStrictParseError) {
     // Не-поведение во 2-й позиции (строгий разбор) - ошибка; маркер не строится.
-    Parse("@f() := { @__CHECK_AREA__(function, bogus); };");
+    Parse("@f() := { @_CHECK_AREA_(function, bogus); };");
     ASSERT_GT(m_ctx.diag().errorCount(), 0);
 }
 
 TEST_F(ParserTest, CheckAreaUnknownAreaIsError) {
-    Parse("@f() := { @__CHECK_AREA__(no_such_area, error); };");
+    Parse("@f() := { @_CHECK_AREA_(no_such_area, error); };");
     ASSERT_GT(m_ctx.diag().errorCount(), 0);
 }
 

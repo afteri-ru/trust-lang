@@ -136,7 +136,7 @@ TEST(TranspileLspTest, FunctionBodyProperFormatting) {
         ASSERT_EQ(ctx.diag().errorCount(), 0);
         std::string cpp(ctx.source().outputBody(cppIdx));
         // Операторы тела функции - с отступом, каждый на своей строке.
-        EXPECT_NE(cpp.find("void foo() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
+        EXPECT_NE(cpp.find("void foo() noexcept {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
     }
     // Много-строчный блок: то же нормальное форматирование с отступами.
     {
@@ -152,7 +152,7 @@ TEST(TranspileLspTest, FunctionBodyProperFormatting) {
         pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
         ASSERT_EQ(ctx.diag().errorCount(), 0);
         std::string cpp(ctx.source().outputBody(cppIdx));
-        EXPECT_NE(cpp.find("void foo() {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
+        EXPECT_NE(cpp.find("void foo() noexcept {\n    int8_t a = 1;\n    int8_t b = 2;\n}"), std::string::npos) << cpp;
     }
 }
 
@@ -281,7 +281,7 @@ TEST(TranspileLspTest, FuncDeclSignatureAndBodyMappedSeparately) {
             foundSig = true;
             // Определение (с телом) - пользовательская C++-функция без extern "C";
             // C-линковка добавляется только forward-декларациям (нет тела).
-            EXPECT_EQ(reader->textOf(m.to), "void foo()");
+            EXPECT_EQ(reader->textOf(m.to), "void foo() noexcept");
         }
     }
     EXPECT_TRUE(foundSig) << "signature mapping '[имя, оператор]' not found";
@@ -322,13 +322,13 @@ TEST(TranspileLspTest, DictionarySpreadMapping) {
     ctx.setTarget(&target);
     MapperFile cppIdx;
     transpileForTest(types, ctx,
-                "@main() := {\n"
-                "    d := (1, 2, 3,);\n"
-                "    a, b, c := ... d;\n"
-                "    e := (4, 5,);\n"
-                "    d []= ... e;\n"
-                "};\n",
-                &cppIdx);
+                     "@main() := {\n"
+                     "    d := (1, 2, 3,);\n"
+                     "    a, b, c := ... d;\n"
+                     "    e := (4, 5,);\n"
+                     "    d []= ... e;\n"
+                     "};\n",
+                     &cppIdx);
 
     std::string cpp(ctx.source().outputBody(cppIdx));
     // Операторы раскрытия словаря эмитятся: destructure → pop_front, spread-merge → .extend.

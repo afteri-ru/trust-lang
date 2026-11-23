@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Диапазон принимает только упорядоченные арифметические операнды (Int/Float/Rational/BigInteger).
+# Строка и символ — не числа, Any/комплексные — тоже недопустимы (явная диагностика, а не тихий `Range<Any>`).
+\std();
+s: StrChar := "a";
+r1 := s..s;
+ch := s.at(0);
+r2 := ch..ch;
+# CHECK: error: range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)
+# CHECK: error: range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)

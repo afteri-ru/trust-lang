@@ -1,45 +1,20 @@
 #pragma once
 
-// Опциональный анализатор (InlineAnalysisHook) контроля переполнения стека для рекурсивных
-// функций (режимы --stack-check=recursion|auto). Строит граф вызовов по разрешённым CallExpr
-// (текущая функция -> callee) и на этапе finalize (после полного обхода) находит рекурсивные
-// функции (прямо/взаимно, по достижимости функции из самой себя):
-//   - режим recursion: диагностика -Wstack-check-infer на незащищённые рекурсивные функции
-//     (пользователь сам решает, пометить @[stack_check@] или нет);
-//   - режим auto: авто-добавление атрибута stack_check (manual=false) на рекурсивные функции,
-//     чтобы транспилятор вставил проверку перед каждым вызовом (через ту же точку резолва callee).
-// В режимах off/explicit анализатор не подключается (см. SemanticPassRunner).
+// Контроль переполнения стека для рекурсивных функций (режимы --stack-check=recursion|auto).
+// Пост-проход после `inferAndValidateFunctionAttrs`: использует ЕДИНЫЙ AST-граф вызовов
+// (`semantic/verify/call_graph.hpp`), рекурсия = SCC>1 или self-loop:
+//   - recursion: диагностика -Wstack-check-infer на незащищённые рекурсивные функции;
+//   - auto: авто-добавление атрибута stack_check (manual=false) на рекурсивные функции, чтобы
+//     транспилятор вставил проверку перед каждым вызовом.
+// В режимах off/explicit политика не применяется.
 
-#include "semantic/core/inline_hook.hpp"
-#include "semantic/core/pass.hpp"
-#include "symbols/symbol_table.hpp"
-#include "ast/ast_nodes.hpp"
-
-#include <map>
-#include <set>
-#include <string_view>
+#include "semantic/verify/call_graph.hpp"
 
 namespace trust {
 
-class StackCheckInferHook : public InlineAnalysisHook {
-  public:
-    explicit StackCheckInferHook(AnalysisContext& actx);
+class AnalysisContext;
 
-    [[nodiscard]] std::string_view name() const override { return "stack-check-infer"; }
-    [[nodiscard]] bool isEnabled() const override;
-
-    bool onNode(AstNodePtr& node) override;
-    void finalize() override;
-
-  private:
-    AnalysisContext& m_actx;
-    /// Граф вызовов: вызывающая функция -> вызываемые (разрешённые) функции.
-    std::map<const FuncDecl*, std::set<const FuncDecl*>> m_calls;
-    /// Диапазон объявления функции (для диагностики/авто-маркировки).
-    std::map<const FuncDecl*, MapperRange> m_ranges;
-
-    /// Достижима ли функция из самой себя по графу m_calls (прямая/взаимная рекурсия).
-    bool isRecursive(const FuncDecl* f) const;
-};
+/// Применить политику контроля стека к рекурсивным функциям общего графа вызовов.
+void inferStackCheck(AnalysisContext& actx, const AstCallGraph& graph);
 
 } // namespace trust

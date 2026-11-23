@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Формат-вызов на UTF-8 литерале: std::format принимает только char/wchar_t форматные строки —
+# явная диагностика (без тихого понижения до байтовой строки).
+\std();
+@main() := {
+    s := u8"{}"(1);
+}
+# CHECK: error: format call on a UTF-8 string literal is not supported

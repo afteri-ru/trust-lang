@@ -1,0 +1,12 @@
+#!../_build/trustc --run -Wsigil=ignore
+#
+# Dependent borrow: `& value` -> `dependent` (C++ `T&`). The view is local and non-escaping;
+# dependency invalidation is tracked by -Wdependent.
+
+\std();
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &Int32 := & v;
+    print("r={}\n", *r);
+    return 0;
+};

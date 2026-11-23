@@ -7,6 +7,8 @@
 
 namespace trust {
 
+struct FunctionTypeData;
+
 class CallTyper : public TyperBase {
   public:
     CallTyper(AnalysisContext& actx, NameResolutionPass& core)
@@ -38,6 +40,19 @@ class CallTyper : public TyperBase {
     /// продолжает общий путь типизации.
     bool typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl);
     void checkFormatArgs(CallExpr& call);
+    /// `@print` (runtime-символ _print_): форматная строка std::format — только StrChar/StrWChar;
+    /// литерал ДРУГОГО строкового семейства — явная trust-диагностика (константность форматной строки
+    /// для не-литерала обеспечивает std::format_string).
+    void checkPrintFormatFamily(CallExpr& call);
+    /// Вызов ЗНАЧЕНИЯ функционального типа (`f(...)` где `f` — переменная/параметр
+    /// `std::function`): арность/типы/`...` проверяются анализатором по FunctionTypeData.
+    /// `directLambda` — немедленный inline-вызов `( lambda )(args)`: его default-значения
+    /// доступны (в отличие от `std::function`, где они стёрты).
+    void checkFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda = nullptr);
+    /// Вызов GENERIC-значения (generic-лямбда / значение generic-функционального типа): вывод
+    /// типовых параметров унификацией, инстанцирование эффективной сигнатуры. Именованные/default/
+    /// многоточие не поддержаны. true — вызов обработан (успех либо диагностика).
+    bool typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda);
     void checkFormatStringArgs(CallExpr& call);
     void analyzeCallFilling(CallExpr& call);
 };

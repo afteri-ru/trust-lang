@@ -1,12 +1,12 @@
 #pragma once
 
-// Реестр синтаксических областей для встроенного макроса `@__CHECK_AREA__(...)`.
+// Реестр синтаксических областей для встроенного макроса `@_CHECK_AREA_(...)`.
 // ЕДИНСТВЕННЫЙ источник списка областей и их описаний - x-macro TRUST_CHECK_AREAS.
 // Из него генерируются: enum AreaKind, таблицы имён/описаний, автопарсинг имени
 // области и список для справки `-Whelp-check-areas`. Область - синтаксическая
 // конструкция, содержащая выражения/инструкции (AST-узлы); "внутри области" выводится
 // из ЕДИНОГО скоуп-стека (создатели скоупов в NameResolutionPass), без отдельного
-// параллельного стека. Также здесь - enum поведения диагностики @__CHECK_AREA__.
+// параллельного стека. Также здесь - enum поведения диагностики @_CHECK_AREA_.
 
 #include <optional>
 #include <string_view>
@@ -35,7 +35,7 @@ namespace trust {
     M(If, "if", ("if statement (whole if, any branch: then/elseif/else)")) \
     M(Match, "match", ("match statement (whole match, any case/default)"))
 
-/// Синтаксическая область (значение первого аргумента @__CHECK_AREA__).
+/// Синтаксическая область (значение первого аргумента @_CHECK_AREA_).
 enum class AreaKind : int {
 #define CHECK_AREA_ENUM(name, str, desc) name,
     TRUST_CHECK_AREAS(CHECK_AREA_ENUM)

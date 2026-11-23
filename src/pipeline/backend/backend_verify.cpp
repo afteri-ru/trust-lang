@@ -84,16 +84,13 @@ class SourceMapSiteNames final : public verify::SiteNameResolver {
 } // namespace
 
 bool verifyStageRequested(const BackendRequest& req) noexcept {
-    return req.verifyAll;
+    return req.verify.has_value();
 }
 
 StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req, StageOutputs& out) {
     EXPECT(req.hir != nullptr && "verify stage requires HIR");
     EXPECT(req.mir != nullptr && "verify stage requires MIR");
-    EXPECT(req.verifyAll && "verify stage requested without --verify");
-    if (req.hir == nullptr || req.mir == nullptr) {
-        return StageOutcome::Error;
-    }
+    EXPECT(req.verify.has_value() && "verify stage requested without --verify");
 
     // План целей строит SMT-бэкенд; модель обязательств и отчёт — `verify`.
     solver::TrustToSmt bridge(services.services, req.modes);
@@ -146,19 +143,19 @@ StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req
 
     const verify::ProofReport report = verify::makeProofReport("smt", solverVersion(), obligations, std::move(results));
 
-    if (req.certificatePath) {
+    if (!req.verify->certificatePath.empty()) {
         std::vector<verify::CertificateEntry> entries;
         entries.reserve(obligations.size());
         for (std::size_t i = 0; i < obligations.size(); ++i) {
             entries.push_back(verify::CertificateEntry{obligations[i], report.results[i].status});
         }
         const SourceMapSiteNames sites(services.services.source());
-        const std::string certificate = verify::composeCertificate(req.inputHash, report.tool, report.version, entries, sites);
-        if (!writeCertificate(*req.certificatePath, certificate)) {
+        const std::string certificate = verify::composeCertificate(req.verify->inputHash, report.tool, report.version, entries, sites);
+        if (!writeCertificate(req.verify->certificatePath, certificate)) {
             return StageOutcome::Error;
         }
         if (services.opts.verbose) {
-            trust::errs() << "info: wrote proof certificate: " << *req.certificatePath << "\n";
+            trust::errs() << "info: wrote proof certificate: " << req.verify->certificatePath << "\n";
         }
     }
 

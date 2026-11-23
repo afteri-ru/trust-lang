@@ -37,8 +37,9 @@ enum class RuntimeCheckKind : std::uint8_t {
         case RefTakeExpr::TakeLowering::StaticUnique:
         case RefTakeExpr::TakeLowering::UserOperator:
         case RefTakeExpr::TakeLowering::SharedLocked:
+        case RefTakeExpr::TakeLowering::ReferenceDirect:
             // shared/weak: `*(ref.lock())` — сам `lock()/lock_const()` проверяет null/истечение,
-            // отдельная проверка кодогеном не добавляется.
+            // отдельная проверка кодогеном не добавляется. dependent ref (`T&`) — не null.
             return RuntimeCheckKind::kNone;
         }
         return RuntimeCheckKind::kNone;
@@ -63,6 +64,59 @@ enum class RuntimeCheckKind : std::uint8_t {
     default:
         return RuntimeCheckKind::kNone;
     }
+}
+
+/// Форма рантайм-ЗАЩИТЫ арифметического узла — ЕДИНЫЙ владелец решения «нужна ли защита и какая».
+/// Кодоген ветвится по значению, не пересчитывая «signed machine int + флаг» по месту.
+enum class ArithmeticGuardForm : std::uint8_t {
+    kNone = 0, ///< без защиты: обычная эмиссия операции
+    kOverflow, ///< знаковая машинная арифметика: `TargetContract::cppOverflowBuiltin`
+};
+
+/// Форма защиты с учётом поведенческой политики (`-foverflow-check`; владелец флага — transpiler).
+/// Классификация — по ФАКТУ семантики (`Binary::m_overflowCheck`), не по повторному выводу типов.
+/// `++`/`--` включены явно: их opcode вне `isOverflowCheckableOp` (`runtimeCheckOf` = kNone), но
+/// семантика классифицирует ±1 (`m_overflowCheck`) — защита тем же целевым примитивом.
+[[nodiscard]] inline ArithmeticGuardForm arithmeticGuardFormOf(const Binary& b, bool overflowCheckEnabled) noexcept {
+    if (!overflowCheckEnabled) {
+        return ArithmeticGuardForm::kNone;
+    }
+    if (runtimeCheckOf(b) == RuntimeCheckKind::kIntOverflow) {
+        return ArithmeticGuardForm::kOverflow;
+    }
+    if (isIncDecOp(b.m_op) && b.m_overflowCheck.value_or(false)) {
+        return ArithmeticGuardForm::kOverflow;
+    }
+    return ArithmeticGuardForm::kNone;
+}
+
+/// Может ли выполнение узла бросить исключение, наблюдаемое во время исполнения. ЕДИНЫЙ владелец
+/// (R1): потребители (эффекты тела/чистота, верификатор) не классифицируют по виду узла/opcode сами.
+/// Источники: рантайм-проверки (`runtimeCheckOf`), индексация владеющего контейнера (`.at()` →
+/// out_of_range), распаковка варианта (any_cast → bad_any_cast), добавление во владеющий
+/// контейнер/строку (`Append` → аллокация), `++`/`--`/унарный минус с `m_overflowCheck`.
+[[nodiscard]] inline bool throwsAtRuntime(const AstNodeBase& node) noexcept {
+    if (runtimeCheckOf(node) != RuntimeCheckKind::kNone) {
+        return true;
+    }
+    switch (node.kind()) {
+    case ParserToken::Kind::ArrayAccess:
+        return true;
+    case ParserToken::Kind::DestructureDecl:
+        return true;
+    default:
+        break;
+    }
+    if (node.is<Binary>()) {
+        const auto& binary = static_cast<const Binary&>(node);
+        if (binary.m_overflowCheck.value_or(false)) {
+            return true;
+        }
+        if (binary.m_op == BinaryOp::Append) {
+            return true;
+        }
+    }
+    return false;
 }
 
 } // namespace trust

@@ -4,12 +4,15 @@ weight: 90
 tags: [overview, development, verification]
 ---
 
-## Implemented in the current version (0.6.0)
+## Implemented in the current version (0.7.0)
 
 - [x] The [syntax concept](/en/docs/syntax/concept/) has been developed
 - [x] The [macro syntax](/en/docs/syntax/macros/) has been defined
 - [x] Documentation comments of declarations and record fields (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Comments](/en/docs/syntax/comments/)
 - [x] Logical operators `!`, `&&`, `||` with `Bool` operands
+- [x] Dynamic cast `~>` (nominal): a statically known subtype — `static_cast` (check elided);
+  `:Any` — runtime subtype check + typed extraction, failure — `OutcomeMinus`; `~>?`
+  (safe) — `Optional<T>` (value or `_`)
 - [x] Optional values: `x? : T`, `x? := expr`, `x? := _`, optional fields/parameters; the equivalent
   explicit `@[optional@]` form; explicit `:Optional<T>` type (mapped to `std::optional<T>`; nesting only
   explicitly); other positions of the attribute are an error
@@ -19,14 +22,36 @@ tags: [overview, development, verification]
 - [x] The [playground](/en/docs/sandbox/) for testing examples has been developed
 - [x] Generic functions and templated native imports (`<T>`, type inference); type packs (`<T...>`, `xs: T...`) for functions and user-defined native class templates
 - [x] Generic METHODS: static (`@::name`) and instance (`.name`) — type-argument deduction is the same as for free generic functions; a static member's C++ name is not mangled (`Cls::name<T...>(...)`)
+- [x] Generic OPERATORS with their own type parameters (member and free; a free form requires a user-defined bound): template-aware resolution, C++ `requires` from the bound, type-argument deduction from the operands
+- [x] Generic LAMBDAS `<T> [](x:T):T {...}`: closure type (C++ `auto`, not `std::function`), `T` deduced at a call, immediate invocation `( <T> lambda )(args)`
 - [x] Pseudo-variable `$^` (the result of the last statement/block, including the tail of
   `if`/`match`/`try`/loop branches; `try` without explicit `catch` and lambda bodies) — [Object naming](/en/docs/syntax/naming/)
 - [x] System name `$0` (the current object inside a method body)
 - [ ] System name `$$` (the parent object) — reserved, not implemented
 - [x] A second name of an existing type (`:A ::- T;`): a semantic synonym (one `TypeId`), unlike `::=` (a new nominal type)
+- [x] Static reflection (compiler builtins `_name_`): a type name, record fields/bases/methods, enum members,
+  template parameters, declaration and field attributes — [Compiler builtins](/en/docs/syntax/reflection/)
 - [x] Coroutines (`@[coroutine@]`, explicit frame type `AsyncTask<T>`/`AsyncGenerator<T>`/`SyncGenerator<T>`,
   `co_await` as an expression, `when_all`/`when_any`) and awaitable types (`@[awaitable@]`, the builtin
   `Awaitable`); task cancellation — `OperationCancelled` — [Multithreading and asynchrony](/en/docs/safety/concurrency/)
+
+## References and memory management
+
+- [x] Reference kinds: `value`, `shared`, `weak`, `unique` (including `@[deleter]`), `dependent`; native
+  `ptr`/`ref`/`rref`/`ptrptr`/`mptr` — only via an explicit `@[reftype(...)@]`.
+- [x] Symbolic markers `&`/`&!`/`&*`/`&?` (and their `^` binding-constness variants), automatic kind
+  inference when the type is omitted; the rule "the kind is given in exactly one position".
+- [x] Operators `*`/`*^`/`&`/`&^`/`:=:`; access policies `AccessMutex`/`AccessRwMutex`/`AccessSingleThread`;
+  `with(...)`; `@[pin]`; the `@[lifetime]` contract; `@[dependent]` and `-Wdependent-*`; recursive
+  reference diagnostics `-Wrecursive-*`.
+- [x] C++ runtime (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
+  `alias()`, `EnableSharedFromThis` (`shared_from_this`), `use_count`/`owner_before`, demotion when
+  `use_count()==1`. These operations are available from C++ code and covered by runtime unit tests, but
+  are not expressible in TrustLang syntax.
+- [ ] Not implemented at the language level: promote (`unique`→`shared`), the atomic/intrusive backend
+  (`@[reftype(shared, AtomicPolicy)@]`), containers of references, interprocedural borrows and returning
+  a view from a function, `obj.*ref`, COW/clone, the `not_null` wrapper, `try_lock` syntax. `@[lifetime]`
+  is validated as a contract; static region analysis and return escape rules are under development.
 
 ## Files, groups and packages
 
@@ -51,6 +76,12 @@ tags: [overview, development, verification]
 - [x] Bodies of exported **generic** functions and `@[constexpr@]` free functions are published in
   the header: a client instantiates/uses them from another module; `.cppt` does not repeat them;
   a reference to `__::` from such a body is a Trust diagnostic
+- [x] Standard C++ attributes and the GNU set: `@[nodiscard]`/`@[deprecated]`/`@[maybe_unused]`/
+  `@[no_unique_address]`/`@[likely]`/`@[unlikely]` are emitted as `[[...]]`; `@[always_inline]`/`@[noinline]`/
+  `@[flatten]`/`@[used]`/`@[unused]`/`@[visibility]`/`@[aligned]`/`@[packed]`/`@[section]`/`@[hot]`/`@[cold]` —
+  as `[[gnu::...]]`; applicability and arguments are checked by semantics, see [Attributes](syntax/attributes/).
+  `:Enum`/`:Variant` members accept `deprecated`/`maybe_unused`/`unused`/`used`/`visibility`/`aligned`/`section`
+  (emitted on the static member; `used` on the out-of-class definition).
 
 - [x] The export set determines the visible type: a forward in the interface → the client sees an
   incomplete type; a full definition in the interface → the client uses the type by value

@@ -38,6 +38,7 @@ set(TEST_SOURCES
     ast/text_storage_test.cpp
     ast/text_model_test.cpp
     ast/binary_op_test.cpp
+    ast/enum_variant_decl_test.cpp
     ast/alias_kind_test.cpp
     ast/definitions_content_test.cpp
     ast/slots_test.cpp
@@ -112,6 +113,7 @@ set(TEST_SOURCES
     transpiler/codegen_modes_test.cpp
     transpiler/codegen_failclosed_test.cpp
     transpiler/type_name_render_test.cpp
+    transpiler/string_cpp_name_test.cpp
     transpiler/cpp_name_test.cpp
     transpiler/cpp_template_params_test.cpp
     transpiler/runtime_type_tag_test.cpp
@@ -124,6 +126,7 @@ set(TEST_SOURCES
     types/storage_key_test.cpp
     types/builtin_definition_test.cpp
     types/type_helpers_test.cpp
+    types/function_type_match_test.cpp
     types/group_test.cpp
     types/type_invariant_test.cpp
     types/type_identity_test.cpp
@@ -143,7 +146,9 @@ set(TEST_SOURCES
     types/type_set_type_test.cpp
     types/type_relation_test.cpp
     types/array_type_test.cpp
+    types/type_predicates_test.cpp
     types/tensor_type_test.cpp
+    types/tensor_broadcast_test.cpp
     types/native_type_test.cpp
     types/template_pack_test.cpp
     types/template_subst_test.cpp
@@ -168,6 +173,7 @@ set(TEST_SOURCES
     runtime/range_test.cpp
     runtime/checked_cast_test.cpp
     runtime/any_convert_test.cpp
+    runtime/unicode_codec_test.cpp
     runtime/enum_test.cpp
     runtime/stack_check_runtime_test.cpp
     runtime/trusted_cpp_test.cpp
@@ -238,23 +244,28 @@ set(TEST_SOURCES
     formatter/format_tail_test.cpp
 )
 
-# Tensor tests (require WITH_TORCH)
-if(WITH_TORCH)
-    list(APPEND TEST_SOURCES runtime/tensor_test.cpp)
-endif()
+# Tensor tests: the `tensor` connector plugin is always built, so these always compile/run.
+list(APPEND TEST_SOURCES runtime/tensor_test.cpp)
+# Backend selection core (ranking/discovery): pure header, no compute library or driver needed.
+list(APPEND TEST_SOURCES runtime/tensor_backend_select_test.cpp)
 
 add_executable(unit_tests ${TEST_SOURCES})
 
+# std::execution (NVIDIA/stdexec reference implementation) probe: proves the vendored headers are
+# reachable through the trust_stdexec interface target.
+target_sources(unit_tests PRIVATE stdexec/stdexec_probe_test.cpp)
+
 
 # -- Torch configuration for unit_tests --
-if(WITH_TORCH)
-    target_include_directories(unit_tests SYSTEM PRIVATE ${LIBTORCH_INCLUDE_DIRS})
-    target_include_directories(unit_tests PRIVATE ${TRUST_SRC_DIR}/include/runtime)
-    target_link_directories(unit_tests PRIVATE ${LIBTORCH_LIB_DIRS})
-    target_link_libraries(unit_tests PRIVATE torch c10 torch_cpu)
-    target_compile_options(unit_tests PRIVATE -frtti)
-    target_sources(unit_tests PRIVATE ${TRUST_SRC_DIR}/runtime/tensor.cpp)
-endif()
+# The `tensor` connector is always built, so the torch-facing tests always link libtorch.
+target_include_directories(unit_tests SYSTEM PRIVATE ${LIBTORCH_INCLUDE_DIRS})
+target_include_directories(unit_tests PRIVATE ${TRUST_SRC_DIR}/include/runtime)
+target_link_directories(unit_tests PRIVATE ${LIBTORCH_LIB_DIRS})
+target_link_libraries(unit_tests PRIVATE torch c10 torch_cpu)
+target_compile_options(unit_tests PRIVATE -frtti)
+target_sources(unit_tests PRIVATE ${TRUST_SRC_DIR}/runtime/tensor.cpp)
+# The primary libtorch tree and stdexec are fetched at CONFIGURE time (cmake/vendor_deps.cmake),
+# so their headers/libs already exist when the test binary is built.
 
 # -- Link all libraries --
 target_link_libraries(unit_tests PRIVATE
@@ -281,6 +292,11 @@ target_link_libraries(unit_tests PRIVATE
     # -idirafter handling (see the trust_llvm_dirs comment in the root CMakeLists).
     trust_llvm_dirs
     gmp_interface
+    trust_stdexec
+    # The coroutine executor `trust::AsyncPool` is compiled into trust-runtime (stdexec engine);
+    # unit tests using it link the runtime library.
+    trust_runtime_static
+    ${CMAKE_DL_LIBS}
     GTest::gtest
 )
 
@@ -293,13 +309,14 @@ target_include_directories(unit_tests PRIVATE
     ${CMAKE_BINARY_DIR}/include
     ${CMAKE_BINARY_DIR}/syntax
     ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_SOURCE_DIR}/include
     ${CMAKE_SOURCE_DIR}/include/runtime
     ${CMAKE_SOURCE_DIR}/include/stdlib/core
 )
 
 target_compile_definitions(unit_tests PRIVATE
     TEST_DATA_DIR="${TEST_DATA_DIR}"
-    TRUST_BINARY_PATH="${CMAKE_BINARY_DIR}/trust"
+    TRUST_BINARY_PATH="${CMAKE_BINARY_DIR}/trustc"
     TRUST_RUNTIME_STATIC_PATH="${CMAKE_BINARY_DIR}/trust-runtime.a"
     TRUST_RUNTIME_SHARED_PATH="${CMAKE_BINARY_DIR}/trust-runtime.so"
     TRUST_RATIONAL_HPP_PATH="${PROJECT_INCLUDE_DIR}/stdlib/core/builtin/rational.hpp"
@@ -321,13 +338,19 @@ set_source_files_properties(
     PROPERTIES COMPILE_OPTIONS "-fstack-size-section"
 )
 
-# -- Symlink tensor plugin for runtime loading (only when Torch is enabled) --
-if(WITH_TORCH)
+# -- Backend plugin for the unit tests --
+# The tensor loader is compiled into unit_tests (src/runtime/tensor.cpp, torch-agnostic); it
+# dlopens a backend plugin next to the test binary. The plugin matches the PRIMARY libtorch variant
+# that the test binary links — two torch trees cannot coexist in one process (cmake/vendor_deps.cmake).
+if(TRUST_PRIMARY_TORCH_VARIANT AND TARGET tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT})
+    add_dependencies(unit_tests tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT})
+    # The loader (compiled into unit_tests) discovers plugins next to the test executable by
+    # enumerating `libtrust_tensor_*.so.<abi_major>`; its runtime facts come from the variant name.
     add_custom_command(TARGET unit_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E create_symlink
-            ${CMAKE_BINARY_DIR}/libtensor_cpu.so
-            ${CMAKE_CURRENT_BINARY_DIR}/libtensor_cpu.so
-        COMMENT "Creating symlink for libtensor_cpu.so"
+            ${CMAKE_BINARY_DIR}/libtrust_tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}
+            ${CMAKE_CURRENT_BINARY_DIR}/libtrust_tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}
+        COMMENT "Symlinking primary tensor backend plugin for unit tests"
     )
 endif()
 

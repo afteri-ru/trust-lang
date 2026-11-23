@@ -76,6 +76,11 @@ class ModuleLoader : public ModuleResolver {
 
     /// Дополнительные корни поиска модулей (`-I`), в порядке приоритета.
     void setModuleSearchPaths(std::vector<std::filesystem::path> dirs) { m_modulePaths = std::move(dirs); }
+    /// Корень распакованного stdlib в путях ПОИСКА модулей: модуль, чей scope-root совпадает с ним,
+    /// считается builtin — его артефакты размещаются в подкаталоге сборки, а не в корне программы.
+    void setStdlibRoot(std::filesystem::path root);
+    /// Модуль загружен из корня stdlib (`setStdlibRoot`); false, если корень не задан.
+    [[nodiscard]] bool isStdlibModule(ModuleIndex index) const;
     /// Дополнительные корни поиска пакетов (`--package-path`), в порядке приоритета.
     void setPackageSearchPaths(std::vector<std::filesystem::path> dirs) { m_packagePaths = std::move(dirs); }
 
@@ -164,6 +169,7 @@ class ModuleLoader : public ModuleResolver {
     std::unordered_map<ModuleIndex, std::unordered_map<std::string, std::vector<ModuleIndex>, StringViewHash, std::equal_to<>>> m_importSpellings;
     PackageStore m_packages;                           ///< поиск/извлечение пакетов (чистая зона без Context)
     std::vector<std::filesystem::path> m_modulePaths;  ///< дополнительные корни модулей (`-I`)
+    std::filesystem::path m_stdlibRoot;                ///< корень модулей stdlib (пусто без `--stdlib`)
     std::vector<std::filesystem::path> m_packagePaths; ///< дополнительные корни пакетов (`--package-path`)
     /// Кэш проекций: ключ — (модуль, набор масок в ЕДИНОЙ нормализации
     /// `utils::ImportMasks::normalizedKey`, порядок/дубликаты не значимы).

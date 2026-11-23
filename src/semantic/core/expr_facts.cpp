@@ -39,8 +39,13 @@ QualType ExprFacts::exprState(const AstNodeBase& node) const {
     if (node.is<FuncDecl>()) {
         const auto* fn = node.as<FuncDecl>();
         if (fn->isLambda()) {
-            // Тип лямбды — детерминированная функция объявления (реестр доступен).
-            return QualType::fromTypeId(m_types.buildFuncType(*fn));
+            // Тип лямбды — материализованный факт `FuncDecl::inferredValueType` (писатель —
+            // `VarTyper::typeLambdaNode`). Отсутствует (до типизации) — детерминированный вывод
+            // объявления (buildLambdaValueType создаёт собственный scope типовых параметров).
+            if (fn->inferredValueType.isValid()) {
+                return fn->inferredValueType;
+            }
+            return QualType::fromTypeId(m_types.buildLambdaValueType(*fn)).withInferred();
         }
     }
     // Не-значения (тип-имена/наборы типов, маркеры, ErrorExpr-recovery, embed, HIR-сахар
@@ -74,7 +79,7 @@ void ExprFacts::setExprState(AstNodeBase* node, QualType state) {
         node->as<CallExpr>()->resultState = state;
         return;
     }
-    if (kind == ParserToken::Kind::ArgNode) {
+    if (node->is<ArgNode>()) {
         node->as<ArgNode>()->resultType = state;
         return;
     }

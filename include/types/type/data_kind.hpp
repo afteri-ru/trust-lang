@@ -23,13 +23,14 @@
 
 namespace trust {
 
-using TypeData = std::variant<SimpleTypeData, FunctionTypeData, TemplateTypeData, ArrayTypeData, TensorTypeData, MemberPointerTypeData, RefTypeData,
-                              PackExpansionTypeData, TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData, RecordTypeData,
-                              TemplateParamTypeData, TypeSetTypeData, RequirementTypeData>;
+using TypeData = std::variant<SimpleTypeData, FunctionTypeData, ClosureTypeData, TemplateTypeData, ArrayTypeData, TensorTypeData, MemberPointerTypeData,
+                              RefTypeData, PackExpansionTypeData, TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData,
+                              RecordTypeData, TemplateParamTypeData, TypeSetTypeData, RequirementTypeData>;
 
 enum class TypeDataKind : uint8_t {
     kSimple,
     kFunction,
+    kClosure,
     kTemplate,
     kArray,
     kTensor,
@@ -119,9 +120,17 @@ struct TemplateParamTag {
     friend bool operator==(const TemplateParamTag&, const TemplateParamTag&) = default;
 };
 
+/// Языковой ключ типа замыкания: уникальная идентичность лямбды (`DeclId`). Различает closure-типы
+/// с одинаковой сигнатурой (номинальность, как closure class в C++).
+struct ClosureTag {
+    uint64_t nominal{0};
+
+    friend bool operator==(const ClosureTag&, const ClosureTag&) = default;
+};
+
 /// Typed identity discriminator DERIVED from TypeData (never a caller responsibility).
 /// `std::monostate` - identity is fully expressed by kind/children.
 using StructuralTag = std::variant<std::monostate, SlotLayoutTag, NativeTemplateTag, ArrayShapeTag, TensorShapeTag, TemplateMarkerTag, TemplateParamTag,
-                                   TypeSetShapeTag, RequirementShapeTag>;
+                                   TypeSetShapeTag, RequirementShapeTag, ClosureTag>;
 
 } // namespace trust

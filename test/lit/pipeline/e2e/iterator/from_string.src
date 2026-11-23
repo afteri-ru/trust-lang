@@ -7,7 +7,7 @@
 \std();
 @main():Int32 := {
     s: StrChar := "abc";
-    it : Iterator<Int8> := s.chars();
+    it : Iterator<Char> := s.chars();
     n := 0;
     @while( it.hasNext() ) {
         ch := *it;

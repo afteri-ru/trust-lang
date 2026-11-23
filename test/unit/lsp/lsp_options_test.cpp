@@ -18,13 +18,13 @@ namespace lsp {
 namespace {
 
 TEST(ExtractShebangOptions, Basic) {
-    const std::vector<std::string> got = extractShebangOptions("#!trust --run -Wsigil=ignore --solver-mode=assert\n%add(x:Int32):Int32\n");
+    const std::vector<std::string> got = extractShebangOptions("#!trustc --run -Wsigil=ignore --solver-mode=assert\n%add(x:Int32):Int32\n");
     const std::vector<std::string> want = {"--run", "-Wsigil=ignore", "--solver-mode=assert"};
     EXPECT_EQ(got, want);
 }
 
 TEST(ExtractShebangOptions, SpaceSeparatedValue) {
-    const std::vector<std::string> got = extractShebangOptions("#!trust --solver-mode assert\nrest");
+    const std::vector<std::string> got = extractShebangOptions("#!trustc --solver-mode assert\nrest");
     const std::vector<std::string> want = {"--solver-mode", "assert"};
     EXPECT_EQ(got, want);
 }
@@ -36,13 +36,13 @@ TEST(ExtractShebangOptions, NoShebang) {
 }
 
 TEST(ExtractShebangOptions, ShebangWithoutOptions) {
-    const std::vector<std::string> got = extractShebangOptions("#!trust\nbody");
+    const std::vector<std::string> got = extractShebangOptions("#!trustc\nbody");
     const std::vector<std::string> want = {};
     EXPECT_EQ(got, want);
 }
 
 TEST(ExtractShebangOptions, CarriageReturnTrimmed) {
-    const std::vector<std::string> got = extractShebangOptions("#!trust --solver-mode=assert\r\nbody");
+    const std::vector<std::string> got = extractShebangOptions("#!trustc --solver-mode=assert\r\nbody");
     const std::vector<std::string> want = {"--solver-mode=assert"};
     EXPECT_EQ(got, want);
 }

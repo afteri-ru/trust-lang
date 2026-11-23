@@ -44,12 +44,12 @@ if _second_cxx and _second_cxx != 'none':
     config.available_features.add('with-gxx')
 
 config.substitutions.append(('%cxx', '@CMAKE_CXX_COMPILER@ -std=c++@CMAKE_CXX_STANDARD@'))
-# Чистый путь к бинарю trust (без флагов) - для случаев, где %trust используется как путь (dirname).
+# Чистый путь к бинарю trustc (без флагов) - для случаев, где %trust используется как путь (dirname).
 # Определяется ПЕРЕД %trust, чтобы lit выбрал более длинный литерал при подстановке.
-config.substitutions.append(('%trust_bin', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trust'))))
+config.substitutions.append(('%trust_bin', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trustc'))))
 # Все lit-тесты отключают новую опцию -Wembed (предупреждение за сам факт {% ... %}),
 # чтобы вывод был детерминированным; существующая диагностика «имя в embed» не затрагивается.
-config.substitutions.append(('%trust', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trust')) + ' -Wembed=ignore'))
+config.substitutions.append(('%trust', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trustc')) + ' -Wembed=ignore'))
 config.substitutions.append(('%srcroot', os.path.normpath('@CMAKE_SOURCE_DIR@')))
 
 # -- FileCheck --------------------------------------------------------
@@ -82,11 +82,7 @@ if "@TRUST_ENABLE_TRACE@" == "ON":
 else:
     config.available_features.add("release")
 
-# Toolchain capability features: a test that links the tensor provider needs a compiler built
-# with libtorch; the capability-negative test runs on a toolchain without it.
-if "@WITH_TORCH@" == "ON":
-    config.available_features.add("with-torch")
-else:
-    config.available_features.add("no-torch")
+# Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
+# (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.
 
 

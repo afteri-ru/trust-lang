@@ -35,13 +35,9 @@ struct EnumVariantMember {
 
 inline EnumVariantMember enumVariantMember(const ArgNode& a) {
     EnumVariantMember m;
-    m.name = std::string(a.text());
-    m.value = a.m_value;
+    m.name = enumVariantMemberName(a);
+    m.value = isBareEnumVariantMember(a) ? nullptr : a.m_value; // безнарный: имя взято из значения — значения нет
     m.type = a.m_type;
-    if (m.name.empty() && m.value && m.value->kind() == ParserToken::Kind::Ident) {
-        m.name = std::string(requiredText(*m.value));
-        m.value = nullptr;
-    }
     return m;
 }
 

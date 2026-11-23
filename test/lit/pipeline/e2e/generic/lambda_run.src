@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: int=7 str=s
+
+# Generic-лямбда как значение: один и тот же closure вызывается с разными типами.
+\std();
+@main() := {
+    id := <T> [](x: T): T { @return x; };
+    a : Int32 := id(7:Int32);
+    b := id("s");
+    @print("int={} str={}\n", a, b);
+    @return 0;
+}

@@ -2,7 +2,7 @@
 
 > scope: include/ast (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -23,6 +23,9 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 - **⚠ Проекция type-state значения — `ast/value_state.hpp` (ЕДИНСТВЕННОЕ определение «kind узла → поле»):**
   владелец факта (и единственный писатель слотов) — `semantic`; и семантика (`ExprFacts::exprState`), и
   кодоген читают тип значения только через `ast::materializedValueType`; вторую таблицу не заводить.
+- **⚠ Проекция «значение аргумента / параметр по ПОЗИЦИИ» — `ast/value_slots.hpp` (`argumentValueAt`,
+  `argumentCount`, `parameterAt`):** единое разворачивание `boundArgs`→`m_args`/`ArgNode` и `FuncDecl::m_params`.
+  Потребители (`optimize`, кодоген) не разворачивают слоты сами (R1/R12).
 - **⚠ Предикат «объявление задаёт сущность» — `ast/definitions.hpp` (`definesEntity`):** единственное
   определение факта; `module_loader`/`pipeline` его не пересобирают. Тела record/class — `isRecordTypeDecl`.
 - **⚠ Два обхода дерева:** `children()` — только `Traversed`; `m_trust`/контракты/инварианты — `Internal`.
@@ -59,6 +62,9 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 - **⚠ ОБРАЗЕЦ (`~~`/`~~~` с dict-списком справа) — РОЛЬ УЗЛА, а не значения:** `DictLiteralNode::isRequirement`
   ставит name resolution; пока факт стоит, узел НЕ отдаёт value-детей; `requirementType` — решённый `TypeId`
   требования (кодоген строит constraint без повторного интернирования).
+- **⚠ Классификация DictLiteral как ОБЪЯВЛЕНИЯ `:Enum`/`:Variant` — `enum_variant_decl.hpp` (`enumVariantDeclKindOf`):**
+  постфикс `(...):Enum/:Variant` — объявление, префикс `:Enum(...)` — type-call (значение). ЕДИНЫЙ предикат
+  `semantic`/`transpiler`; повторное сравнение текста аннотации запрещено (R2).
 
 ## Relations
 

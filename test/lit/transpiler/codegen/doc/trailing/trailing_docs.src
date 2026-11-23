@@ -5,7 +5,7 @@
 # Ведущий (`##`) остаётся перед объявлением; смешанный случай не склеивается в один ведущий блок.
 
 f():Void := { f |+ 1 +|; };
-# CHECK: void f() {
+# CHECK: void f(){{( noexcept)?}} {
 
 x := 1; ##< doc of x
 y := 2;
@@ -23,7 +23,7 @@ g():Void := {
     w := 2;
     f(); ##< doc after call
 };
-# CHECK: void g() {
+# CHECK: void g(){{( noexcept)?}} {
 # CHECK-NEXT:     int8_t v = 1; ///< mid doc in block
 # CHECK-NEXT:     /// leading doc of w
 # CHECK-NEXT:     int8_t w = 2;
@@ -38,6 +38,6 @@ k := 4; ##< hash trailing doc
 h():Void := {
     hv := 5; ##< tail doc in block
 };
-# CHECK: void h() {
+# CHECK: void h(){{( noexcept)?}} {
 # CHECK-NEXT:     int8_t hv = 5; ///< tail doc in block
 # CHECK-NEXT: }

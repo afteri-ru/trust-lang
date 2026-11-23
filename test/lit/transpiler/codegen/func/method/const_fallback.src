@@ -15,5 +15,5 @@
 };
 
 # CHECK: struct Box {
-# CHECK: int32_t get() {
+# CHECK: int32_t get(){{( noexcept)?}} {
 # CHECK: return const_cast<const Box&>(b).get();

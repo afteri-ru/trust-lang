@@ -38,7 +38,7 @@ namespace trust {
 // Note: Parser::ParseText registers the text under the given source name
 // (see Parser::ParseText: m_ctx.source().addSource(sourceName, text)).
 inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_view trustCode, MapperFile* outCppIdx = nullptr) {
-    // Реализация StrChar/StrWide (в реальной сборке — из stdlib/builtin/string.src); юнит-тесты
+    // Реализация StrChar/StrWChar (в реальной сборке — из stdlib/builtin/string.src); юнит-тесты
     // транслируют без prelude, поэтому сеют ту же реализацию напрямую.
     test::seedIntrinsicCppFacts(ctx.target(), ctx.readTypes());
     seedStringRuntimeImpl(ctx);

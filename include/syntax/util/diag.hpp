@@ -9,7 +9,8 @@
     M(MacroRedefined, "macro-redefined", Warning, "Macro redefined with a different body", WG_None)                                                          \
     M(DslMacroRedefined, "dsl-macro-redefined", Error, "A file cannot redefine or remove a macro defined in the DSL base scope", WG_None)                    \
     M(TrailingDocLine, "trailing-doc-line", Warning, "A trailing documentation comment (///<, ##<) must start on the same line as the documented statement", \
-      WG_None)
+      WG_None)                                                                                                                                               \
+    M(MixedEncoding, "mixed-encoding", Warning, "Identifier mixes ASCII and non-ASCII characters", WG_None)
 
 TRUST_DIAG_SET(trust::syntax, DiagId, SYNTAX_DIAG_LIST)
 

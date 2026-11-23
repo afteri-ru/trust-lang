@@ -2,6 +2,7 @@
 
 #include "types/type_read.hpp"
 #include "semantic/verify/format_check.hpp"
+#include "target/type_cpp_facts.hpp"
 #include "types/group.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
@@ -53,7 +54,9 @@ bool parse_printf_format(std::string_view fmt, std::vector<Conversion>& out) {
             }
         }
         // Length-модификаторы: hh h l ll L z j t.
+        bool longModifier = false;
         if (i < fmt.size() && (fmt[i] == 'l' || fmt[i] == 'h')) {
+            longModifier = fmt[i] == 'l';
             ++i;
             if (i < fmt.size() && fmt[i] == (fmt[i - 1] == 'l' ? 'l' : 'h')) {
                 ++i;
@@ -90,7 +93,7 @@ bool parse_printf_format(std::string_view fmt, std::vector<Conversion>& out) {
             expect = Expect::Float;
             break;
         case 's':
-            expect = Expect::StrChar;
+            expect = longModifier ? Expect::StrWChar : Expect::StrChar;
             break;
         case 'p':
         case 'n':
@@ -104,7 +107,38 @@ bool parse_printf_format(std::string_view fmt, std::vector<Conversion>& out) {
     return true;
 }
 
-bool arg_matches_expect(const TypeReadModel& reg, TypeId argType, Expect expect) {
+std::optional<std::string_view> tcharCppElementOf(const TypeReadModel& reg, const TypeCppFacts& typeFacts, TypeId argType) {
+    if (argType == INVALID_TYPE_ID) {
+        return std::nullopt;
+    }
+    const TypeId c = reg.store().desugaredTypeId(argType);
+    if (c == INVALID_TYPE_ID) {
+        return std::nullopt;
+    }
+    const TypeKind k = getTypeKind(c);
+    const TypeId tchar = reg.store().desugaredTypeId(reg.getType(type::TChar));
+    if (typeRefOf(k) == RefType::kValue) {
+        // StrTChar по значению (литерал '…' либо переменная выбираемого семейства).
+        if (c != reg.store().desugaredTypeId(reg.getType(type::StrTChar))) {
+            return std::nullopt;
+        }
+    } else if (typeRefOf(k) == RefType::kPtr) {
+        // ptr<const TChar> (результат c_str()/data()).
+        if (reg.store().desugaredTypeId(reg.store().getPointeeType(c)) != tchar) {
+            return std::nullopt;
+        }
+    } else {
+        return std::nullopt;
+    }
+    // C++-проекция TChar — целевой факт (владелец `target`); пусто — реализация не загружена.
+    const std::string_view cpp = typeFacts.cppNameOf(reg.store().cppFactsKeyOf(tchar));
+    if (cpp.empty()) {
+        return std::nullopt;
+    }
+    return cpp;
+}
+
+bool arg_matches_expect(const TypeReadModel& reg, const TypeCppFacts& typeFacts, TypeId argType, Expect expect) {
     if (argType == INVALID_TYPE_ID) {
         return true; // выражение без выведенного типа - не проверяем
     }
@@ -123,11 +157,31 @@ bool arg_matches_expect(const TypeReadModel& reg, TypeId argType, Expect expect)
         return isValue && g == Group::kUnsigned;
     case Expect::Float:
         return isValue && isFloatingGroup(g);
-    case Expect::StrChar:
-        // %s - C-строка `const char*` (= встроенный тип CString). StrChar (std::string)
-        // напрямую в printf %s передать нельзя - нужен .c_str() (→ CString) или строковый
-        // литерал (уже const char*); литерал обрабатывается отдельно в checkFormatArgs.
-        return c == reg.getType(type::CString);
+    case Expect::StrChar: {
+        // %s - C-строка `const char*`: указатель (kPtr) на элемент байтовой строки Char.
+        // StrChar (std::string) напрямую в printf %s передать нельзя - нужен .c_str() или
+        // строковый литерал (уже const char*); литерал обрабатывается отдельно в checkFormatArgs.
+        // Pointee сверяется с КОНКРЕТНЫМ типом `Char` (группа kChars включает все символьные семейства).
+        if (isValue || typeRefOf(k) != RefType::kPtr) {
+            return false;
+        }
+        const TypeId pointee = reg.store().getPointeeType(c);
+        return reg.store().desugaredTypeId(pointee) == reg.store().desugaredTypeId(reg.getType(type::Char));
+    }
+    case Expect::StrWChar: {
+        // %ls - широкая C-строка `const wchar_t*`: указатель (kPtr) на элемент WChar.
+        if (isValue || typeRefOf(k) != RefType::kPtr) {
+            return false;
+        }
+        const TypeId pointee = reg.store().desugaredTypeId(reg.store().getPointeeType(c));
+        if (pointee == reg.store().desugaredTypeId(reg.getType(type::WChar))) {
+            return true;
+        }
+        // TChar: `%ls` требует wchar_t; проекция выбирается программой (provider-модуль) и читается
+        // у владельца целевых фактов — u16/u32-проекция несовместима с wchar_t*.
+        const std::optional<std::string_view> tcharProjection = tcharCppElementOf(reg, typeFacts, c);
+        return tcharProjection.has_value() && *tcharProjection == "wchar_t";
+    }
     case Expect::Pointer:
         // %p: ссылочный/указательный тип либо динамический (Any).
         return g == Group::kReftype || !isValue || c == reg.getType(type_generic::Any);

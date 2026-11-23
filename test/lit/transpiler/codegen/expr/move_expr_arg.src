@@ -1,0 +1,15 @@
+\mem();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# `f(x :=: _)` — move-выражение в позиции АРГУМЕНТА: эмитится чистый rvalue `std::move(x)`
+# (БЕЗ материализации: параметр/объект сам вызывает move-ctor). Форма `@move(x)` эквивалентна.
+# Statement-форма `x :=: _;` по-прежнему материализует временное (см. move_discard.src).
+
+twice(v: Int32): Int32 := { @return v * 2; };
+
+@main():Int32 := {
+    m : Int32 := 5;
+    n : Int32 := twice(m :=: _);
+    return n;
+};
+# CHECK: std::move(m)

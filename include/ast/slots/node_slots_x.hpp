@@ -21,6 +21,7 @@
 //           NonOwnFuncPtr  const FuncDecl*
 //           NonOwnList     std::vector<const AstNodeBase*>
 //           NonOwnOptList  std::optional<std::vector<const AstNodeBase*>>
+//           BoundArgOptList std::optional<std::vector<BoundArgument>> (невладеющий `value` записи)
 //   walk  : Traversed  виден generic-обходу (children()/collectChildren);
 //           Internal   владеемый/невладеющий слот, СКРЫТЫЙ от обхода (нужен клону/ремапу).
 //   filter: None | SkipKinds(<qualified kinds>) — слот не обходится у перечисленных kinds
@@ -29,44 +30,44 @@
 // Слот `AstNodeBase::m_trust` принадлежит ЛЮБОМУ узлу и эмитится базовой реализацией
 // `AstNodeBase::forEachSlot` (в таблицу классов не входит).
 
-#define AST_SLOT_CLASSES(C)                       \
-    C(Sequence, SLOTS_Sequence)                   \
-    C(ScopeBlock, AST_NO_SLOTS)                   \
-    C(ModuleNode, AST_NO_SLOTS)                   \
-    C(AstNodeAttr, AST_NO_SLOTS)                  \
-    C(RawText, AST_NO_SLOTS)                      \
-    C(SystemName, AST_NO_SLOTS)                   \
-    C(Binary, SLOTS_Binary)                       \
-    C(IdentName, SLOTS_IdentName)                 \
-    C(IdentType, SLOTS_IdentType)                 \
-    C(Literal, SLOTS_Literal)                     \
-    C(ArgNode, SLOTS_ArgNode)                     \
-    C(ContextMacro, AST_NO_SLOTS)                 \
-    C(CheckAreaStmt, AST_NO_SLOTS)                \
-    C(DebugStmt, AST_NO_SLOTS)                    \
-    C(CallExpr, SLOTS_CallExpr)                   \
-    C(AwaitExpr, SLOTS_AwaitExpr)                 \
-    C(JumpStmt, SLOTS_JumpStmt)                   \
-    C(DictLiteralNode, SLOTS_DictLiteralNode)     \
-    C(RangeExpr, SLOTS_RangeExpr)                 \
-    C(RefMakeExpr, AST_NO_SLOTS)                  \
-    C(RefTakeExpr, AST_NO_SLOTS)                  \
-    C(IfStmt, SLOTS_IfStmt)                       \
-    C(WhileStmt, SLOTS_WhileStmt)                 \
-    C(DoWhileStmt, SLOTS_DoWhileStmt)             \
-    C(MatchStmt, SLOTS_MatchStmt)                 \
-    C(WithStmt, SLOTS_WithStmt)                   \
-    C(TryCatchStmt, SLOTS_TryCatchStmt)           \
-    C(CatchBlock, SLOTS_CatchBlock)               \
-    C(LabelRef, AST_NO_SLOTS)                     \
-    C(SemicolonStmt, SLOTS_SemicolonStmt)         \
-    C(ErrorExpr, SLOTS_ErrorExpr)                 \
-    C(TrustContract, SLOTS_TrustContract)         \
-    C(TrustElem, SLOTS_TrustElem)                 \
-    C(FuncDecl, SLOTS_FuncDecl)                   \
-    C(VarDecl, SLOTS_VarDecl)                     \
-    C(ClassDecl, SLOTS_ClassDecl)                 \
-    C(RecordDecl, SLOTS_RecordDecl)               \
+#define AST_SLOT_CLASSES(C)                   \
+    C(Sequence, SLOTS_Sequence)               \
+    C(ScopeBlock, AST_NO_SLOTS)               \
+    C(ModuleNode, AST_NO_SLOTS)               \
+    C(AstNodeAttr, AST_NO_SLOTS)              \
+    C(RawText, AST_NO_SLOTS)                  \
+    C(SystemName, AST_NO_SLOTS)               \
+    C(Binary, SLOTS_Binary)                   \
+    C(IdentName, SLOTS_IdentName)             \
+    C(IdentType, SLOTS_IdentType)             \
+    C(Literal, SLOTS_Literal)                 \
+    C(ArgNode, SLOTS_ArgNode)                 \
+    C(ContextMacro, AST_NO_SLOTS)             \
+    C(CheckAreaStmt, AST_NO_SLOTS)            \
+    C(DebugStmt, AST_NO_SLOTS)                \
+    C(CallExpr, SLOTS_CallExpr)               \
+    C(AwaitExpr, SLOTS_AwaitExpr)             \
+    C(JumpStmt, SLOTS_JumpStmt)               \
+    C(DictLiteralNode, SLOTS_DictLiteralNode) \
+    C(RangeExpr, SLOTS_RangeExpr)             \
+    C(RefMakeExpr, AST_NO_SLOTS)              \
+    C(RefTakeExpr, AST_NO_SLOTS)              \
+    C(IfStmt, SLOTS_IfStmt)                   \
+    C(WhileStmt, SLOTS_WhileStmt)             \
+    C(DoWhileStmt, SLOTS_DoWhileStmt)         \
+    C(MatchStmt, SLOTS_MatchStmt)             \
+    C(WithStmt, SLOTS_WithStmt)               \
+    C(TryCatchStmt, SLOTS_TryCatchStmt)       \
+    C(CatchBlock, SLOTS_CatchBlock)           \
+    C(LabelRef, AST_NO_SLOTS)                 \
+    C(SemicolonStmt, SLOTS_SemicolonStmt)     \
+    C(ErrorExpr, SLOTS_ErrorExpr)             \
+    C(TrustContract, SLOTS_TrustContract)     \
+    C(TrustElem, SLOTS_TrustElem)             \
+    C(FuncDecl, SLOTS_FuncDecl)               \
+    C(VarDecl, SLOTS_VarDecl)                 \
+    C(ClassDecl, SLOTS_ClassDecl)             \
+    C(RecordDecl, SLOTS_RecordDecl)           \
     C(DestructureDecl, SLOTS_DestructureDecl)
 
 #define AST_SLOT_BASE_CLASSES(C) \
@@ -101,7 +102,7 @@
 #define SLOTS_CallExpr(X)               \
     X(Ptr, m_callee, Traversed, None)   \
     X(OptList, m_args, Traversed, None) \
-    X(NonOwnOptList, boundArgs, Internal, None)
+    X(BoundArgOptList, boundArgs, Internal, None)
 
 #define SLOTS_AwaitExpr(X) X(Ptr, m_value, Traversed, None)
 
@@ -119,9 +120,9 @@
 
 #define SLOTS_IfStmt(X) X(List, m_init, Traversed, None)
 
-#define SLOTS_WhileStmt(X)                  \
-    X(List, m_init, Traversed, None)        \
-    X(Ptr, m_elseFlag, Traversed, None)     \
+#define SLOTS_WhileStmt(X)              \
+    X(List, m_init, Traversed, None)    \
+    X(Ptr, m_elseFlag, Traversed, None) \
     X(NonOwnList, m_invariants, Internal, None)
 
 #define SLOTS_DoWhileStmt(X) X(NonOwnList, m_invariants, Internal, None)
@@ -138,6 +139,7 @@
     X(PairList, m_locks, Traversed, None) \
     X(Ptr, m_body, Traversed, None)       \
     X(Ptr, m_else, Traversed, None)       \
+    X(Ptr, m_finally, Traversed, None)    \
     X(Ptr, m_failFlag, Internal, None)
 
 #define SLOTS_TryCatchStmt(X)           \

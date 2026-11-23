@@ -78,6 +78,9 @@ std::string ArgNode::dump(size_t indent) const {
     if (isTypePack) {
         result += "...";
     }
+    if (m_refCapture) {
+        result += " &";
+    }
     dumpLabeled(result, indent, "type", m_type);
     dumpLabeled(result, indent, "value", m_value);
     return result;

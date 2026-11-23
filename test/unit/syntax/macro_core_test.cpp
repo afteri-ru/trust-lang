@@ -97,10 +97,10 @@ TEST_F(MacroTest, Pragma) {
     ASSERT_NO_THROW(Parse("; ; ; ; 100; ")) << LexOut().c_str();
 }
 
-// @__PRAGMA_MESSAGE__ выводится через diag (Severity::Note) с местом прагмы, а не в stderr.
+// @_PRAGMA_MESSAGE_ выводится через diag (Severity::Note) с местом прагмы, а не в stderr.
 TEST_F(MacroTest, PragmaMessage_UsesDiag) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_MESSAGE__( \"Hello \", \"world\" )"));
+    ASSERT_NO_THROW(Parse("@_PRAGMA_MESSAGE_( \"Hello \", \"world\" )"));
     const auto& diags = m_ctx.diag().diagnostics();
     ASSERT_FALSE(diags.empty());
     const auto& d = diags.front();
@@ -109,10 +109,10 @@ TEST_F(MacroTest, PragmaMessage_UsesDiag) {
     EXPECT_FALSE(d.range.isInvalid()) << "pragma message must carry a diagnostic location";
 }
 
-// @__PRAGMA_WARNING__ выводится через diag (Severity::Warning) с местом прагмы.
+// @_PRAGMA_WARNING_ выводится через diag (Severity::Warning) с местом прагмы.
 TEST_F(MacroTest, PragmaWarning_UsesDiag) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_WARNING__( \"careful\" )"));
+    ASSERT_NO_THROW(Parse("@_PRAGMA_WARNING_( \"careful\" )"));
     const auto& diags = m_ctx.diag().diagnostics();
     ASSERT_FALSE(diags.empty());
     EXPECT_EQ(diags.front().severity, Severity::Warning);
@@ -120,10 +120,10 @@ TEST_F(MacroTest, PragmaWarning_UsesDiag) {
     EXPECT_FALSE(diags.front().range.isInvalid());
 }
 
-// @__PRAGMA_ERROR__ выводится мягкой ошибкой через diag (Severity::Error), без исключения.
+// @_PRAGMA_ERROR_ выводится мягкой ошибкой через diag (Severity::Error), без исключения.
 TEST_F(MacroTest, PragmaError_UsesDiag) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_ERROR__( \"boom\" )"));
+    ASSERT_NO_THROW(Parse("@_PRAGMA_ERROR_( \"boom\" )"));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
     const auto& diags = m_ctx.diag().diagnostics();
     ASSERT_FALSE(diags.empty());
@@ -132,19 +132,19 @@ TEST_F(MacroTest, PragmaError_UsesDiag) {
     EXPECT_FALSE(diags.front().range.isInvalid());
 }
 
-// @__PRAGMA_EXPECTED__: следующий токен входит в список - ожидаемая-диагностика отсутствует.
+// @_PRAGMA_EXPECTED_: следующий токен входит в список - ожидаемая-диагностика отсутствует.
 TEST_F(MacroTest, PragmaExpected_NextTokenAccepts) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"==\", \"===\" ) == x;"));
+    ASSERT_NO_THROW(Parse("@_PRAGMA_EXPECTED_( \"==\", \"===\" ) == x;"));
     for (const auto& d : m_ctx.diag().diagnostics()) {
         EXPECT_EQ(std::string(d.message).find("expected one of"), std::string::npos) << d.message;
     }
 }
 
-// @__PRAGMA_EXPECTED__: следующий токен НЕ входит в список - ошибка с перечислением ожидаемых.
+// @_PRAGMA_EXPECTED_: следующий токен НЕ входит в список - ошибка с перечислением ожидаемых.
 TEST_F(MacroTest, PragmaExpected_NextTokenRejects) {
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@__PRAGMA_EXPECTED__( \"==\", \"===\" ) : x;"));
+    ASSERT_NO_THROW(Parse("@_PRAGMA_EXPECTED_( \"==\", \"===\" ) : x;"));
     bool found = false;
     for (const auto& d : m_ctx.diag().diagnostics()) {
         if (std::string(d.message).find("expected one of") != std::string::npos) {
@@ -157,11 +157,11 @@ TEST_F(MacroTest, PragmaExpected_NextTokenRejects) {
     EXPECT_TRUE(found) << "expected-list diagnostic must be present";
 }
 
-// @__PRAGMA_EXPECTED__ в теле макроса match( ... ): следующий токен обязан быть одним из
+// @_PRAGMA_EXPECTED_ в теле макроса match( ... ): следующий токен обязан быть одним из
 // ожидаемых (==, ===, ~, ~~, ~~~). Совпадение (==) - без ошибки; несовпадение (:) - ошибка.
 TEST_F(MacroTest, PragmaExpected_MatchMacro) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    ASSERT_NO_THROW(Parse("@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( \"==\", \"===\", \"~\", \"~~\", \"~~~\" ) @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ match( ... ) @@ [ @$... ] @_PRAGMA_EXPECTED_( \"==\", \"===\", \"~\", \"~~\", \"~~~\" ) @@@@;", macro));
 
     // Правильный токен (== из списка) - ожидаемая-диагностика отсутствует.
     m_ctx.diag().clear();
@@ -192,7 +192,7 @@ TEST_F(MacroTest, Buffer) {
     MacroPtr macro_buf = std::make_shared<Macro>(m_ctx);
     // Тест фокусируется на лексике/раскрытии; операторная семантика `:=`/`::=`/`=` убрана,
     // повторные определения имён — молча (как было с `:=`/`=`).
-    ASSERT_NO_THROW(Parse("@__OPTION_PUSH__; @__OPTION__(\"macro-redefined\", \"ignore\");", macro_buf));
+    ASSERT_NO_THROW(Parse("@_OPTION_PUSH_; @_OPTION_(\"macro-redefined\", \"ignore\");", macro_buf));
 
     ASSERT_STREQ("name", trust::syntax::toMacroHashName("name").c_str());
     ASSERT_STREQ("$", trust::syntax::toMacroHashName("$name").c_str());
@@ -303,11 +303,11 @@ TEST_F(MacroTest, Buffer) {
     ASSERT_TRUE(macro->GetMacro({"if"})->m_right);
     ASSERT_EQ(4, macro->GetMacro({"if"})->m_right->m_sequence.size()) << macro->GetMacro({"if"})->m_right->toString().c_str();
 
-    ASSERT_TRUE(term = Parse("@@if2(...)@@@ [ @__LINE__ ] --> @@@@", macro));
-    ASSERT_STREQ("@@ if2 ( ... ) @@  [ @__LINE__ ] -->  @@@@", LexOut().c_str());
+    ASSERT_TRUE(term = Parse("@@if2(...)@@@ [ @_LINE_ ] --> @@@@", macro));
+    ASSERT_STREQ("@@ if2 ( ... ) @@  [ @_LINE_ ] -->  @@@@", LexOut().c_str());
 
-    ASSERT_TRUE(term = Parse("@@if2(...)@@ [ @__LINE__ ] --> @@@@", macro));
-    ASSERT_STREQ("@@ if2 ( ... ) @@ [ @__LINE__ ] --> @@@@", LexOut().c_str());
+    ASSERT_TRUE(term = Parse("@@if2(...)@@ [ @_LINE_ ] --> @@@@", macro));
+    ASSERT_STREQ("@@ if2 ( ... ) @@ [ @_LINE_ ] --> @@@@", LexOut().c_str());
 
     ASSERT_TRUE(term->m_left);
     ASSERT_EQ(4, term->m_left->m_sequence.size());
@@ -319,26 +319,26 @@ TEST_F(MacroTest, Buffer) {
     ASSERT_EQ(2, macro->CountInScope(0));
     ASSERT_TRUE(macro->GetMacro({"if2"}));
     ASSERT_TRUE(macro->GetMacro({"if2"})->m_right);
-    ASSERT_EQ("@@ [ @__LINE__ ] --> @@", macro->GetMacro({"if2"})->m_right->toString());
+    ASSERT_EQ("@@ [ @_LINE_ ] --> @@", macro->GetMacro({"if2"})->m_right->toString());
 
-    ASSERT_TRUE(term = Parse("@@ func $name(arg= @__LINE__ , ...) @@@ [ @__LINE__ ] --> @@@@", macro));
-    ASSERT_STREQ("@@ func $name ( arg = @__LINE__ , ... ) @@  [ @__LINE__ ] -->  @@@@", LexOut().c_str());
+    ASSERT_TRUE(term = Parse("@@ func $name(arg= @_LINE_ , ...) @@@ [ @_LINE_ ] --> @@@@", macro));
+    ASSERT_STREQ("@@ func $name ( arg = @_LINE_ , ... ) @@  [ @_LINE_ ] -->  @@@@", LexOut().c_str());
 
     SequenceType id2 = macro->GetMacroId(term);
     ASSERT_EQ(2, id2.size());
     ASSERT_TRUE(id2[0]);
     ASSERT_EQ("func", id2[0]->toString());
     ASSERT_TRUE(id2[1]);
-    // Сигнатура хранится «как написана»: преdef-макрос @__LINE__ в дефолте аргумента НЕ раскрывается
+    // Сигнатура хранится «как написана»: преdef-макрос @_LINE_ в дефолте аргумента НЕ раскрывается
     // на этапе определения (это делает ParseText через ParseTerm; прямое построение MakeMacroId из
     // лексем сохраняет исходный токен). Раскрытие происходит при раскрытии макроса. Согласовано
-    // со строкой LexOut() определения выше (`arg = @__LINE__` без подстановки).
-    ASSERT_EQ("$name(arg=@__LINE__, ...)", id2[1]->toString());
+    // со строкой LexOut() определения выше (`arg = @_LINE_` без подстановки).
+    ASSERT_EQ("$name(arg=@_LINE_, ...)", id2[1]->toString());
 
     ASSERT_EQ(3, macro->CountInScope(0));
     ASSERT_TRUE(macro->GetMacro(std::vector<std::string>({"func", "$"})));
     ASSERT_TRUE(macro->GetMacro(std::vector<std::string>({"func", "$"}))->m_right);
-    ASSERT_EQ("@@@ [ @__LINE__ ] --> @@@@", macro->GetMacro(std::vector<std::string>({"func", "$"}))->m_right->toString());
+    ASSERT_EQ("@@@ [ @_LINE_ ] --> @@@@", macro->GetMacro(std::vector<std::string>({"func", "$"}))->m_right->toString());
 
 #undef CREATE_TERM
 }
@@ -866,7 +866,7 @@ TEST_F(MacroTest, MacroArgs) {
     SequenceType buffer;
     // Тест фокусируется на аргументах/раскрытии; операторная семантика `:=`/`::=`/`=` убрана,
     // повторные определения имён — молча (последнее определение побеждает).
-    ASSERT_NO_THROW(Parse("@__OPTION_PUSH__; @__OPTION__(\"macro-redefined\", \"ignore\");", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_PUSH_; @_OPTION_(\"macro-redefined\", \"ignore\");", macro));
 
     SequenceType vect;
     TermPtr macro_alias1;
@@ -1521,7 +1521,7 @@ TEST_F(MacroTest, ToStr) {
     ASSERT_NO_THROW(Parse("@show 42", macro));
     ASSERT_STREQ("42", LexOut().c_str());
     ASSERT_TRUE(ast);
-    EXPECT_EQ(TermID::STRWIDE, ast->getTermID()) << trust::toString(ast->getTermID());
+    EXPECT_EQ(TermID::STRWCHAR, ast->getTermID()) << trust::toString(ast->getTermID());
 }
 
 TEST_F(MacroTest, ToStrCharMarker) {
@@ -1579,25 +1579,25 @@ TEST_F(MacroTest, MnemonicDefinition) {
 TEST_F(MacroTest, PredefVersionMacros) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__TRUST_VERSION_MAJOR__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_VERSION_MAJOR_", macro));
     ASSERT_STREQ(std::to_string(TRUST_VERSION_MAJOR).c_str(), LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_VERSION_MINOR__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_VERSION_MINOR_", macro));
     ASSERT_STREQ(std::to_string(TRUST_VERSION_MINOR).c_str(), LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_VERSION_PATCH__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_VERSION_PATCH_", macro));
     ASSERT_STREQ(std::to_string(TRUST_VERSION_PATCH).c_str(), LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_VERSION__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_VERSION_", macro));
     ASSERT_STREQ(TRUST_VERSION_SHORT, LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_GIT_HASH__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_GIT_HASH_", macro));
     ASSERT_STREQ(TRUST_GIT_HASH, LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_VERSION_FULL__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_VERSION_FULL_", macro));
     ASSERT_STREQ(TRUST_VERSION_FULL, LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__TRUST_DATE_BUILD__", macro));
+    ASSERT_NO_THROW(Parse("@_TRUST_DATE_BUILD_", macro));
     ASSERT_STREQ(TRUST_DATE_BUILD, LexOut().c_str());
 }
 
@@ -1606,7 +1606,7 @@ TEST_F(MacroTest, PredefCounter) {
 
     // Счётчик принадлежит единице разбора (Parser), а не процессу (R42/E9): в одном разборе
     // вхождения инкрементируются, новый разбор начинает с 0 (как __COUNTER__ в C/C++ на TU).
-    ASSERT_TRUE(Parse("a := @__COUNTER__; b := @__COUNTER__; c := @__COUNTER__;", macro));
+    ASSERT_TRUE(Parse("a := @_COUNTER_; b := @_COUNTER_; c := @_COUNTER_;", macro));
     const std::string counters = LexOut();
     const std::size_t zero = counters.find('0');
     const std::size_t one = counters.find('1');
@@ -1617,40 +1617,40 @@ TEST_F(MacroTest, PredefCounter) {
     EXPECT_LT(zero, one);
     EXPECT_LT(one, two);
 
-    ASSERT_TRUE(Parse("a := @__COUNTER__;", macro));
+    ASSERT_TRUE(Parse("a := @_COUNTER_;", macro));
     ASSERT_STREQ("a := 0 ;", LexOut().c_str());
 }
 
 TEST_F(MacroTest, PredefFileLine) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("x @__LINE__;", macro));
+    ASSERT_NO_THROW(Parse("x @_LINE_;", macro));
     ASSERT_FALSE(LexOut().empty());
 
-    ASSERT_NO_THROW(Parse("x @__FILE_LINE__;", macro));
+    ASSERT_NO_THROW(Parse("x @_FILE_LINE_;", macro));
     ASSERT_FALSE(LexOut().empty());
 
-    ASSERT_NO_THROW(Parse("@__FILE__", macro));
+    ASSERT_NO_THROW(Parse("@_FILE_", macro));
     ASSERT_EQ(TermID::STRCHAR, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_STREQ("@input", LexOut().c_str());
 
-    ASSERT_NO_THROW(Parse("@__FILE_NAME__", macro));
+    ASSERT_NO_THROW(Parse("@_FILE_NAME_", macro));
     ASSERT_STREQ("@input", LexOut().c_str());
 }
 
 TEST_F(MacroTest, PredefDate) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__DATE__", macro));
+    ASSERT_NO_THROW(Parse("@_DATE_", macro));
     ASSERT_FALSE(LexOut().empty());
 
-    ASSERT_NO_THROW(Parse("@__TIME__", macro));
+    ASSERT_NO_THROW(Parse("@_TIME_", macro));
     ASSERT_FALSE(LexOut().empty());
 
-    ASSERT_NO_THROW(Parse("@__TIMESTAMP__", macro));
+    ASSERT_NO_THROW(Parse("@_TIMESTAMP_", macro));
     ASSERT_FALSE(LexOut().empty());
 
-    ASSERT_NO_THROW(Parse("@__TIMESTAMP_ISO__", macro));
+    ASSERT_NO_THROW(Parse("@_TIMESTAMP_ISO_", macro));
     ASSERT_FALSE(LexOut().empty());
 }
 
@@ -1664,13 +1664,13 @@ TEST_F(MacroTest, PredefDateValuesAtFixedTimestamp) {
     tzset();
 
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
-    ASSERT_NO_THROW(Parse("@__DATE__", macro));
+    ASSERT_NO_THROW(Parse("@_DATE_", macro));
     EXPECT_EQ(LexOut(), "Jan  1 1970");
-    ASSERT_NO_THROW(Parse("@__TIME__", macro));
+    ASSERT_NO_THROW(Parse("@_TIME_", macro));
     EXPECT_EQ(LexOut(), "00:00:00");
-    ASSERT_NO_THROW(Parse("@__TIMESTAMP__", macro));
+    ASSERT_NO_THROW(Parse("@_TIMESTAMP_", macro));
     EXPECT_EQ(LexOut(), "Thu Jan  1 00:00:00 1970");
-    ASSERT_NO_THROW(Parse("@__TIMESTAMP_ISO__", macro));
+    ASSERT_NO_THROW(Parse("@_TIMESTAMP_ISO_", macro));
     EXPECT_EQ(LexOut(), "1970-01-01T00:00:00Z");
 
     if (saved_tz.has_value()) {
@@ -1689,7 +1689,7 @@ TEST_F(MacroTest, PredefDateValuesAtFixedTimestamp) {
 TEST_F(MacroTest, Hygienic) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@@ __H $x @@ @$x @__HYGIENIC__(tmp) @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ __H $x @@ @$x @_HYGIENIC_(tmp) @@@@;", macro));
     ASSERT_NO_THROW(Parse("@__H 42", macro));
     ASSERT_TRUE(LexOut().find("42") != std::string::npos);
 }
@@ -1697,7 +1697,7 @@ TEST_F(MacroTest, Hygienic) {
 TEST_F(MacroTest, HygienicQualified) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@@ __HQ $x @@ @$x @__HYGIENIC__(MyType::tmp) @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ __HQ $x @@ @$x @_HYGIENIC_(MyType::tmp) @@@@;", macro));
     ASSERT_NO_THROW(Parse("@__HQ 42", macro));
     ASSERT_TRUE(LexOut().find("42") != std::string::npos);
 }

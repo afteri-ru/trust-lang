@@ -1,0 +1,29 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Языковые атрибуты с C++-эффектом проверяются той же матрицей применимости: на носителе без
+# C++-проявления — ошибка (не тихий игнор).
+\std();
+
+@[constexpr@] cx:Int32 := 1;
+# CHECK: error: attribute '@[constexpr]' does not apply to a variable declaration
+
+@[readonly@] rf():Int32 := { @return 1; };
+# CHECK: error: attribute '@[readonly]' does not apply to a function declaration
+
+: @[readonly@] RT ::= :Struct{ v:Int32 := _; };
+# CHECK: error: attribute '@[readonly]' does not apply to a type declaration
+
+:TL ::= :Struct{ @[thread_local@] tf:Int32 := _; };
+# CHECK: error: attribute '@[thread_local]' does not apply to a non-static data member
+
+:Ct ::= :Class{ @[readonly@] Ct() := { }; };
+# CHECK: error: attribute '@[readonly]' does not apply to a constructor or destructor
+
+BadCx ::= (@[constexpr@] CA = 1,):Enum;
+# CHECK: error: attribute '@[constexpr]' does not apply to an enum/variant member
+
+d := (@[readonly@] k = 1,);
+# CHECK: error: attribute '@[readonly]' does not apply to a dictionary/array literal element
+
+@main():Int32 := { @return 0; };

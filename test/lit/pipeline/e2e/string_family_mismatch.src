@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Семейства строк — разные типы: байтовый литерал нельзя присвоить UTF-8/16/32 строке без явной
+# конверсии (смешение семейств — ошибка типа, не неявное преобразование).
+\std();
+a: StrChar8 := "abc";
+b: StrChar16 := "abc";
+# CHECK: error: character/string family mismatch: cannot assign 'StrChar' to 'StrChar8'
+# CHECK: error: character/string family mismatch: cannot assign 'StrChar' to 'StrChar16'

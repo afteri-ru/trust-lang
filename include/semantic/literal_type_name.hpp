@@ -11,17 +11,43 @@
 namespace trust {
 
 /// Базовый тип литерала по написанию (без AST/реестра). nullopt — написание не литерал.
-/// Одинарные кавычки — широкая строка (StrWide), двойные — узкая (StrChar).
+/// Строки: префикс определяет семейство — `"…"` → StrChar, `u8"…"` → StrChar8, `u"…"` → StrChar16,
+/// `U"…"` → StrChar32, `L"…"` → StrWChar, `'…'` → StrTChar (выбираемое семейство TChar).
 [[nodiscard]] inline std::optional<std::string_view> literalTypeNameOfText(std::string_view text) {
     if (text.empty()) {
         return std::nullopt;
     }
     const char first = text.front();
+    // Raw-формы lexer'а: R"…/R'…, u8R…/U8R… (StrChar8), uR…/UR… (UTF-16/32), LR… (wide).
+    if (text.size() >= 2 && text[0] == 'R' && (text[1] == '"' || text[1] == '\'')) {
+        return text[1] == '"' ? std::optional<std::string_view>(type::StrChar) : std::optional<std::string_view>(type::StrTChar);
+    }
+    if (text.size() >= 4 && (text[0] == 'u' || text[0] == 'U') && text[1] == '8' && text[2] == 'R' && (text[3] == '"' || text[3] == '\'')) {
+        return type::StrChar8;
+    }
+    if (text.size() >= 3 && (text[0] == 'u' || text[0] == 'U') && text[1] == 'R' && (text[2] == '"' || text[2] == '\'')) {
+        return text[0] == 'u' ? std::optional<std::string_view>(type::StrChar16) : std::optional<std::string_view>(type::StrChar32);
+    }
+    if (text.size() >= 3 && text[0] == 'L' && text[1] == 'R' && (text[2] == '"' || text[2] == '\'')) {
+        return type::StrWChar;
+    }
     if (first == '"') {
         return type::StrChar;
     }
     if (first == '\'') {
-        return type::StrWide;
+        return type::StrTChar;
+    }
+    if (text.size() >= 3 && text.substr(0, 2) == "u8" && text[2] == '"') {
+        return type::StrChar8;
+    }
+    if (text.size() >= 2 && text[0] == 'u' && text[1] == '"') {
+        return type::StrChar16;
+    }
+    if (text.size() >= 2 && text[0] == 'U' && text[1] == '"') {
+        return type::StrChar32;
+    }
+    if (text.size() >= 2 && text[0] == 'L' && text[1] == '"') {
+        return type::StrWChar;
     }
     std::string_view digits = text;
     if (first == '-') {

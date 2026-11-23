@@ -10,9 +10,9 @@
 };
 :D ::= :P{
     w: Int32 := 0;
-    __eq__(o: D): Bool := { return true; };
+    _eq_(o: D): Bool := { return true; };
 };
-__eq__(a: P, b: P): Bool := { return false; };
+_eq_(a: P, b: P): Bool := { return false; };
 @main() := {
     a : D := :D();
     b : D := :D();

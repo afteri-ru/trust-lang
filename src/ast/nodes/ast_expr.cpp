@@ -60,7 +60,9 @@ CallExpr::CallExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 std::string Literal::dump(size_t indent) const {
     std::string result = std::string(indent, ' ');
     result += ParserToken::name(kind());
-    if (kind() == ParserToken::Kind::StrChar || kind() == ParserToken::Kind::StrWide) {
+    if (kind() == ParserToken::Kind::StrChar || kind() == ParserToken::Kind::StrWChar ||
+        kind() == ParserToken::Kind::StrChar8 || kind() == ParserToken::Kind::StrChar16 || kind() == ParserToken::Kind::StrChar32 ||
+        kind() == ParserToken::Kind::StrTChar) {
         result += " \"";
         result += text();
         result += "\"";

@@ -6,19 +6,22 @@
 //     стадия получает `BackendRequest` и пишет результат в `StageOutputs`;
 //   * реализации стадий живут у владельцев (C++ — `pipeline`, SMT — `solver`, LLVM — новый
 //     компонент), поэтому LLVM-бэкенд добавляется реализацией контракта без правок `Pipeline`;
-//   * `StageOutputs::NoWork` («контрактов нет») не останавливает конвейер, `Error` останавливает
+//   * `StageOutcome::NoWork` («контрактов нет») не останавливает конвейер, `Error` останавливает
 //     только при `stopOnFailure`.
 
 #include "analysis/modes.hpp"
 #include "driver/options.hpp"
 #include "ir/cfg.hpp"
 #include "ir/hir_module.hpp"
+#include "location/decl_id.hpp"
 #include "location/location.hpp"
 #include "representation/table.hpp"
 #include "session/run_services.hpp"
+#include "solver/smt_ast.hpp"
 
 #include <filesystem>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -51,6 +54,9 @@ struct HeaderArtifact {
     /// generic/constexpr free-функции. Единица трансляции модуля их не повторяет (иначе
     /// redefinition); прочие функции/переменные в заголовке только объявлены.
     std::vector<const AstNodeBase*> publishedDeclarations;
+    /// Идентичности ВСЕХ объявлений, эмитированных в заголовок (в т.ч. прототипов): `.cppt`
+    /// не повторяет их default-аксессоры (redefinition).
+    std::set<DeclId> headerDeclIds;
     bool saved = false; ///< файл записан по path
 };
 
@@ -64,6 +70,21 @@ struct CppTarget {
 struct SmtTarget {
     std::filesystem::path path; ///< путь назначения (`.smt2`); пусто - только в памяти
 };
+
+/// SMT-артефакт, произведённый SMT-стадией.
+struct SmtArtifact {
+    solver::SmtScript script;
+    bool saved = false; ///< файл записан по SmtTarget::path
+};
+
+/// Запрос гейта доказательств: присутствие цели = `--verify` включён.
+struct VerifyTarget {
+    std::filesystem::path certificatePath; ///< пусто - сертификат не пишется
+    std::string inputHash;                 ///< md5 главного файла для сертификата
+};
+
+/// Запрос стаб-стадии (R37): присутствие = стадия запускается.
+struct NoopTarget {};
 
 enum class StageOutcome {
     Done,   ///< стадия выполнила работу (артефакт произведён/записан)
@@ -88,40 +109,25 @@ struct BackendRequest {
     const flow::MirModule* mir = nullptr;
     const analysis::BehavioralModes& modes;
     ModuleIndex mainModuleIndex{};
-    std::optional<CppTarget> cpp; ///< запрос C++/codegen-стадии
-    std::optional<SmtTarget> smt; ///< запрос SMT-стадии
+    std::optional<CppTarget> cpp;       ///< запрос C++/codegen-стадии
+    std::optional<SmtTarget> smt;       ///< запрос SMT-стадии
+    std::optional<VerifyTarget> verify; ///< запрос гейта доказательств
+    std::optional<NoopTarget> noop;     ///< запрос стаб-стадии (--noop-backend)
     /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — не передан
     /// (бэкенд использует языковой тип слота). Читатель — ТОЛЬКО C++-кодоген; solver работает
     /// на языковых типах и факт не читает (R39).
     const representation::RepresentationTable* representations = nullptr;
-
-    /// Гейт доказательств (`--verify=all`): все обязательства обязаны быть доказаны.
-    bool verifyAll = false;
-    /// Куда записать сертификат `*.trustcert` (nullopt — сертификат не пишется).
-    std::optional<std::filesystem::path> certificatePath;
-    /// Хеш входа для сертификата (md5 главного файла; пусто — хеш неизвестен).
-    std::string inputHash;
     /// Целевой контракт стадии (R37/E20): невладеющая ссылка на per-run владельца значений
     /// (`TargetContract`). Стадия читает контракт, а не `PipelineOpts`; `nullptr` — контракт не
     /// передан (стадия, которой он нужен, сообщает внутреннюю ошибку, а не подставляет значение).
     const TargetContract* target = nullptr;
-    /// Триггер стаб-стадии бэкенда (`--noop-backend`, R37): доказательство подключаемости.
-    bool noop = false;
 };
 
-/// Результаты стадий, которые описывает сам контракт. Оркестратор НАСЛЕДУЕТ этот тип и добавляет
-/// свои артефакты (например SMT-скрипт): стадия приводит к типу владельца и падает с FAULT при
-/// несовпадении — «тихая» потеря результата запрещена.
+/// Результаты стадий, которые описывает сам контракт. Оркестратор переносит их в свой агрегат
+/// после конвейера: стадия не знает про `PipelineResult` (R12/R39).
 struct StageOutputs {
-    std::optional<CppArtifact> cpp;       ///< основная кодогенерация (C++/LLVM)
-    std::optional<HeaderArtifact> header; ///< интерфейсный заголовок модуля
-
-    StageOutputs() = default;
-    virtual ~StageOutputs() = default;
-    StageOutputs(const StageOutputs&) = delete;
-    StageOutputs& operator=(const StageOutputs&) = delete;
-    StageOutputs(StageOutputs&&) noexcept = default;
-    StageOutputs& operator=(StageOutputs&&) noexcept = default;
+    std::optional<CppArtifact> cpp; ///< основная кодогенерация (C++/LLVM)
+    std::optional<SmtArtifact> smt; ///< артефакт SMT-стадии
 };
 
 /// Запрос C++-кодогенерации юнита (используется C++-стадией и генерацией артефактов модулей).

@@ -6,13 +6,13 @@
 
 @[include("@stdlib/builtin/range.hpp")@]
 Range = %trust::Range {
-    count^(): Int64 := %count ...;
-    size^(): Int64 := %size ...;
+    count^(): UInt64 := %count ...;
+    size^(): UInt64 := %size ...;
     empty^(): Bool := %empty ...;
     start^(): TemplateParam := %start ...;
     stop^(): TemplateParam := %stop ...;
     step^(): TemplateParam := %step ...;
-    at^(i: Int64): TemplateParam := %at ...;
+    at^(i: UInt64): TemplateParam := %at ...;
     contains^(v: TemplateParam): Bool := %contains ...;
     toVector^(): TemplateParam := %toVector ...;
     toArray^(): TemplateParam := %toArray ...;

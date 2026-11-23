@@ -1,23 +1,29 @@
-# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Вызов из тела @[thread]-функции без контракта @[thread]/@[func_pure]/@[func_const] —
-# диагностика (по умолчанию Warning): эффект вызова на разделяемое состояние не доказан.
+# Вызов из потокобезопасной функции @[thread]Helper, который сам не потокобезопасен,
+# — диагностика (Error по умолчанию). Потокобезопасный helper и явный @[thread] допустимы.
 \std();
 
-helper(): Void := { };
+counter : Int32 := 0;
 
-@[func_pure]
-pureFn(): Void := { };
+unsafeHelper(): Void := { counter = 1; };
+
+safeHelper(): Void := { };
+
+@[thread]
+safeMarked(): Void := { };
 
 @[thread]
 body1(): Void := {
-    helper();
+    unsafeHelper();
 };
 
 @[thread]
 body2(): Void := {
-    pureFn();
+    safeHelper();
+    safeMarked();
 };
 
-# CHECK: warning: thread body function calls 'helper'
-# CHECK-NOT: calls 'pureFn'
+# CHECK: error: thread-safe function 'body1' calls 'unsafeHelper'
+# CHECK-NOT: calls 'safeHelper'
+# CHECK-NOT: calls 'safeMarked'

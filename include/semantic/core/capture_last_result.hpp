@@ -18,7 +18,7 @@ class Context;
 /// Контекст capture-прохода: владелец диагностик/атрибутов и счётчик временных.
 struct CaptureLastResultContext {
     Context* ctx = nullptr;       ///< nullptr - без диагностики (unit/ручные узлы)
-    int lastResultCounter = 0;    ///< уникальные имена `__trust_last_N` в пределах прохода
+    int lastResultCounter = 0;    ///< уникальные имена `trust_last_N` в пределах прохода
 };
 
 /// Переписывает список операторов (рекурсивно по вложенным телам).

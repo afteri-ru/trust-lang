@@ -1,0 +1,9 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Вещественное `/` не имеет рантайм-проверки деления на ноль (div-zero относится к целочисленным
+# `//`/`%`), поэтому не является наблюдаемым эффектом и не блокирует func_const.
+div_f(x: Float64, y: Float64): Float64 := { @return x / y; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((const)) double div_f(double x, double y)

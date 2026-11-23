@@ -390,7 +390,8 @@ void Builder::appendNode(const AstNodeBase& node) {
         return;
     }
     if (node.is<FuncDecl>()) {
-        // Лямбда: capture-by-value читает внешнюю переменную в точке создания лямбды.
+        // Лямбда: захват (копия ИЛИ ссылочный алиас) требует инициализированного источника в точке
+        // создания лямбды — межпроцедурное выполнение/мутации через лямбду не моделируются.
         const auto& func = *node.as<FuncDecl>();
         if (func.isLambda() && func.m_captures) {
             for (const auto& capture : *func.m_captures) {

@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Generic-оператор-МЕТОД: C++-шаблонный член класса; C++ выводит `T` из приведённого операнда.
+\std();
+:Box ::= :Class{
+    x: Int32 := _;
+    <T> `==`(o: T): Bool := { return true; };
+};
+@main() := {
+    a : Box := :Box(1);
+    b : Box := :Box(2);
+    @print("{}\n", a == b);
+}
+# CHECK: template <typename T> bool operator==(T o) {
+# CHECK: ((a).operator==(static_cast<Box>(b)))

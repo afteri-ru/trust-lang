@@ -21,6 +21,7 @@
 #include "utils/strings.hpp"
 #include <memory>
 #include <string_view>
+#include <optional>
 
 namespace trust {
 
@@ -49,6 +50,7 @@ void StmtEmitter::generateIfToFile(const IfStmt& node, MapperFile output_idx, bo
     m_ectx.appendTo(output_idx, "if (");
     m_driver.emitExpr(node.m_cond.get());
     m_ectx.appendTo(output_idx, ")");
+    m_ectx.appendTo(output_idx, cppIfBranchAttr(m_ectx.m_services.attrs(), node));
     m_driver.emitBodyNode(node.m_body, output_idx);
 
     if (node.m_else) {
@@ -220,8 +222,7 @@ void StmtEmitter::generateMatchToFile(const MatchStmt& node, MapperFile output_i
     }
 }
 
-void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp,
-                                  MapperFile output_idx) {
+void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp, MapperFile output_idx) {
     // Последовательное сравнение с шаблонами: if / else-if / else. Type-match читает ЕДИНЫЙ план
     // паттерна (семантика уже выбрала статику/рантайм); value-match идёт по значению/matcher.
     bool first = true;
@@ -236,8 +237,7 @@ void StmtEmitter::emitMatchIfElse(const MatchStmt& node, const std::string& tmp,
             if (typeMatch) {
                 EXPECT(pattern.node && pattern.check.isClassified() && "type-match pattern must carry a classified plan");
                 const auto append = [&](std::string_view text) { m_ectx.appendTo(output_idx, text); };
-                m_driver.emitTypeCheckPlan(pattern.node->range(), pattern.check, append,
-                                          [&] { m_ectx.appendTo(output_idx, tmp); }, {});
+                m_driver.emitTypeCheckPlan(pattern.node->range(), pattern.check, append, [&] { m_ectx.appendTo(output_idx, tmp); }, {});
             } else if (!matcherCpp.empty()) {
                 // Переопределённая функция сравнения: matcher(tmp, pattern).
                 m_ectx.appendTo(output_idx, matcherCpp + "(" + tmp + ", ");
@@ -334,15 +334,11 @@ std::optional<std::string> StmtEmitter::enumMemberConstant(const AstNodeBase* pa
         return std::nullopt;
     }
     const std::string memberName = std::string(requiredText(*ma.m_right));
-    for (const auto& m : ed->members) {
-        if (m.name == memberName) {
-            if (m.value.empty()) {
-                return std::nullopt; // значение члена не нормализовано - не статическая константа
-            }
-            return memberValueCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), ed->valueType, m.value);
-        }
+    const EnumMemberData* member = ed->findMember(memberName);
+    if (member == nullptr || member->value.empty()) {
+        return std::nullopt; // нет такого члена либо значение не нормализовано - не статическая константа
     }
-    return std::nullopt;
+    return memberValueCpp(m_ectx.m_services.readTypes(), m_ectx.cppFactsView(), ed->valueType, member->value);
 }
 
 void StmtEmitter::emitMatchSwitch(const MatchStmt& node, const std::string& tmp, TypeId valueType, MapperFile output_idx) {

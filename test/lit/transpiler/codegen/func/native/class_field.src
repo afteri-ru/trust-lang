@@ -4,12 +4,15 @@
 # эмитит `(obj).field` с типом поля, а не словарный `.at(...)`.
 @include("string")
 MyStr ::= %std::string {
-    data: CString := ...;
+    data: @[reftype(ptr)@] Char^ := ...;
     size(): UInt64  := ...;
 };
-s: MyStr := 0;
-d: CString := s.data;
-n: UInt64 := s.size();
+@main():Int32 := {
+    s: MyStr := 0;
+    d: @[reftype(ptr)@] Char^ := s.data;
+    n: UInt64 := s.size();
+    @return 0;
+}
 
 # CHECK: #include <string>
 # CHECK: MyStr s = 0;

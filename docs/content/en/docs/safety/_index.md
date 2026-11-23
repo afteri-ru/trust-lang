@@ -11,7 +11,7 @@ compile time and formal verification.
 
 Each capability is described in detail **in exactly one place** (the source page) and is only
 mentioned here with a summary and a link. Detailed lists of options/diagnostics are not duplicated —
-their source is the tool's help (`trust --help`, `trust -Whelp`, LSP hovers).
+their source is the tool's help (`trustc --help`, `trustc -Whelp`, LSP hovers).
 
 ## Capabilities of the section
 
@@ -25,7 +25,7 @@ their source is the tool's help (`trust --help`, `trust -Whelp`, LSP hovers).
 | Range checks of numbers | An error when leaving the type range, instead of silent overflow | [Numbers](../types/numbers/) |
 | Integer overflow control | Built in and **enabled by default**: overflow of signed arithmetic (UB in C++) → catchable `OutcomeMinus` | [Numbers](../types/numbers/#overflow) |
 | Stack overflow protection (stack check) | Stack overflow → catchable `stack_overflow` exception, not a segfault | [stack_check](stack_check/) |
-| Control of derived-view invalidation (`@[borrowed@]`, `-Wborrow-*`) | Prohibition of source mutation/move while views are alive (dangling references); this is not the Rust borrowing model | [borrowing](borrowing/) |
+| Control of derived-view invalidation (`@[dependent@]`, `-Wdependent-*`) | Prohibition of source mutation/move while views are alive (dangling references); this is not the Rust borrowing model | [dependent](dependent/) |
 
 > The safe memory model has been ported to C++ in a separate project
 > [memsafe](https://github.com/rsashka/memsafe).

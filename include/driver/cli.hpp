@@ -101,6 +101,16 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
             positional_only = true;
             continue;
         }
+        // Префикс `--trust:` — зарезервированный канал СИСТЕМНЫХ опций рантайма (напр.
+        // `--trust:tensor-device=cpu|cuda[:N]`). Это аргументы ПРОГРАММЫ, а не компилятора:
+        // передаются в run_args, где обёртка main выделяет их ДО аргументов программы.
+        if (tok.rfind("--trust:", 0) == 0) {
+            if (run_args) {
+                run_args->push_back(tok);
+                continue;
+            }
+            return "system option '" + tok + "' requires --run";
+        }
         if (tok.size() >= 2 && tok[0] == '-' && tok[1] == '-') {
             const std::string body = tok.substr(2);
             const std::string::size_type eq = body.find('=');
@@ -180,8 +190,7 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
                         return "option '" + diag::boolFlagSpelling(fname, false) + "' is not a boolean flag";
                     }
                     if (!fhas_val) {
-                        return "option '" + diag::boolFlagSpelling(fname, true) + "' requires a value ('" +
-                               diag::boolFlagSpelling(fname, true) + "=<value>')";
+                        return "option '" + diag::boolFlagSpelling(fname, true) + "' requires a value ('" + diag::boolFlagSpelling(fname, true) + "=<value>')";
                     }
                     if (!apply(fo->id, fvalue)) {
                         return "invalid value for option '" + diag::boolFlagSpelling(fname, true) + "'";
@@ -192,7 +201,7 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
             if (tok[1] == 'W') {
                 // Команды справки `-Whelp` / `-Whelp-dsl` / `-Whelp-predef-macros` /
                 // `-Whelp-check-areas`: ранний сигнал для пропуска проверки входного файла
-                // (печать - в приложении; `-Whelp` печатается через Options, макро-справки - в trust.cpp).
+                // (печать - в приложении; `-Whelp` печатается через Options, макро-справки - в trustc.cpp).
                 diag_args.push_back(tok);
                 if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas" || tok == "-Whelp-reflect") {
                     diag_help_requested = true;
@@ -264,8 +273,8 @@ inline std::string driverHelp(std::span<const DriverOption> table) {
         }
     }
     out += "\nDiagnostics: use `-Whelp` to list all diagnostics and -Wall/-Wextra/-Werror.\n";
-    out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-predef-macros` (predefined @__...__ macros).\n";
-    out += "Areas: use `-Whelp-check-areas` (syntactic areas for @__CHECK_AREA__).\n";
+    out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-predef-macros` (predefined @_..._ macros).\n";
+    out += "Areas: use `-Whelp-check-areas` (syntactic areas for @_CHECK_AREA_).\n";
     out += "Compiler builtins: use `-Whelp-reflect` (static reflection builtins, name form `__<имя>__`).\n";
 
     return out;
@@ -288,13 +297,13 @@ inline bool extractServerCommand(std::vector<std::string>& args, int& out_port, 
 /// Общие опции АНАЛИЗА: ЕДИНЫЙ источник имён/арности/help/категорий; id каждой опции передаёт
 /// бинарник (значение своего enum). Обрабатываются центрально (analysis_options.hpp).
 inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int keywordsId, int solverLoopUnrollId, int stackCheckId = -1,
-                                                       int stackCheckReserveId = -1, int stackCheckFunctionsId = -1, int verifyId = -1, int runtimeTypeInfoId = -1,
-                                                       int methodTablesId = -1, int reflectionId = -1) {
+                                                       int stackCheckReserveId = -1, int stackCheckFunctionsId = -1, int verifyId = -1,
+                                                       int runtimeTypeInfoId = -1, int methodTablesId = -1, int reflectionId = -1) {
     std::vector<DriverOption> opts = {
         {solverModeId, "solver-mode", "", CliOpt::Value, "mode",
          "Behavior for trust conditions (pre/post-conditions and assertions): "
          "assert | export | calculate. Not a diagnostic (severity of the presence warning is -Wsolver).\n"
-         "  assert    - insert runtime checks (trust__abort__) on the given conditions\n"
+         "  assert    - insert runtime checks (_abort_) on the given conditions\n"
          "  export    - generate a file for the z3 solver (.smt2 + .smt2.map)\n"
          "  calculate - generate the file and run it via Z3, reporting sat/unsat + counterexample",
          CliCategory::ProjectSpecific},
@@ -310,7 +319,7 @@ inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int key
     if (stackCheckId >= 0) {
         opts.push_back({stackCheckId, "stack-check", "", CliOpt::Value, "mode",
                         "Stack overflow protection mode: off | explicit | recursion | auto (default: explicit). "
-                        "Not a diagnostic; toggled also via -Wstack-check=<mode> and @__OPTION__(\"stack-check\", ...).\n"
+                        "Not a diagnostic; toggled also via -Wstack-check=<mode> and @_OPTION_(\"stack-check\", ...).\n"
                         "  off       - disabled (attributes/macros are no-ops)\n"
                         "  explicit  - checks only for functions marked @[stack_check@]/@[stack_check(N)@] and trust_stack_check functions\n"
                         "  recursion - like explicit + -Wstack-check-infer diagnostic for unguarded recursive functions\n"
@@ -320,7 +329,7 @@ inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int key
     if (stackCheckReserveId >= 0) {
         opts.push_back({stackCheckReserveId, "stack-check-reserve", "", CliOpt::Value, "bytes",
                         "Minimum stack reserve (bytes) for exception handling, added to all stack checks; "
-                        "empty = runtime default (8192). Also settable via @__OPTION__(\"stack-check-reserve\", ...).",
+                        "empty = runtime default (8192). Also settable via @_OPTION_(\"stack-check-reserve\", ...).",
                         CliCategory::ProjectSpecific});
     }
     if (verifyId >= 0) {
@@ -334,7 +343,7 @@ inline std::vector<DriverOption> commonAnalysisOptions(int solverModeId, int key
                         "Comma-separated function names limiting the automatic stack limit (m_stack_limit from "
                         ".stack_sizes); empty = all functions; a name not declared in this unit is emitted verbatim "
                         "as an external linker symbol (-Wstack-check-fn-symbol). "
-                        "Also settable via @__OPTION__(\"stack-check-functions\", ...).",
+                        "Also settable via @_OPTION_(\"stack-check-functions\", ...).",
                         CliCategory::ProjectSpecific});
     }
     if (runtimeTypeInfoId >= 0) {
@@ -366,7 +375,7 @@ std::string parseDriverArgs(trust::ParseResult& result, std::span<std::string> a
 
 std::string driverHelp();
 
-/// Имена driver-опций (--<long>, -<short>) для shell-completion (`trust --complete-options`).
+/// Имена driver-опций (--<long>, -<short>) для shell-completion (`trustc --complete-options`).
 std::vector<std::string> driverOptionTokens();
 
 /// Имена driver-опций со значением-файлом/путём (type ∈ {file,dir,path}) для `--complete-files`.

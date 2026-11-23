@@ -1,6 +1,7 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# Тело/launch-контракт не применимы к члену класса: явная диагностика вместо тихого игнора.
+# `@[thread]` разрешён на методе (потокобезопасность), но launch-контракт параметра
+# экземплярного члена по-прежнему бессмысленен -> явная ошибка.
 \std();
 
 C ::= :Class{
@@ -8,4 +9,6 @@ C ::= :Class{
     run(): Void := { };
 };
 
-# CHECK: error: attribute '@[thread]' is not supported on a class member
+# CHECK: struct C {
+# CHECK: void run()
+# CHECK-NOT: not supported on a class member

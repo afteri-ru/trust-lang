@@ -1,29 +1,29 @@
-// stdlib/builtin/range.hpp - universal arithmetic range for the Trust runtime.
+// stdlib/builtin/range.hpp - arithmetic range for the Trust runtime.
 // Delivery: package file `include/stdlib/builtin/range.hpp` inside share/trust/stdlib.trust
 // (available via -Istdlib/include).
 // Design:
-//   - `Range<T>` is a *template* over the concrete element type T (like trust::Dict is
-//     a universal heterogeneous container). T can be any arithmetic type: integral
-//     (int8..int64, uint8..uint64), floating (float/double), trust::Rational, or the
-//     universal `std::any` (Any). The compiler's codegen emits `trust::Range<Elem>`
-//     where Elem is the joined type of the range operands (Int/Rational/Float/Any).
-//   - Inclusive semantics (model: Kotlin `a..b`): `1..10` yields 1,2,...,10; the stop
-//     value is included when reachable by the step. The default step is +1 when
-//     start<=stop, otherwise -1 (for types that support it).
+//   - `Range<T>` is a *template* over the concrete element type T. T MUST be an ORDERED
+//     arithmetic type: integral (int8..int64, uint8..uint64), real floating (Float16/32/64),
+//     trust::Rational or trust::BigInteger. Non-arithmetic types and complex numbers are
+//     NOT valid range elements (a range needs a total order); codegen emits `trust::Range<Elem>`
+//     where Elem is the arithmetic type of the range operands.
+//   - Half-open semantics `[start, stop)` (model: Python `range`/C++ `std::ranges`): `1..10`
+//     yields 1,2,...,9; the stop value is EXCLUDED. The DEFAULT step is ALWAYS +1: a range
+//     with start>stop and no explicit step is EMPTY (the analyzer rejects a statically reversed
+//     default-step range). A descending range requires an EXPLICIT negative step
+//     (`10..0..-1` / `trust::Range(10, 0, -1)`); for negative steps the stop value is also excluded.
 //   - Lazy by design: start()/stop()/step()/count()/at()/iterators compute on demand
 //     and never materialize the whole sequence; toVector()/toArray()/toDict() materialize
 //     on explicit request.
-//   - Errors are reported with standard exceptions (std::out_of_range / std::bad_any_cast
-//     / std::invalid_argument) so the header stays self-contained and usable without
-//     linking the trust-runtime library.
-// Cross-language API coverage: Python range(), Kotlin IntRange (step/downTo/reversed),
-// Rust Range/RangeInclusive, C# Enumerable.Range, Swift/Ruby Range, Haskell [a..b].
+//   - Errors are reported with standard exceptions (std::out_of_range / std::invalid_argument)
+//     so the header stays self-contained and usable without linking the trust-runtime library.
+// Cross-language model: half-open like Python range/C++ std::ranges/Rust Range; descending
+// requires an explicit step (like Kotlin downTo / Rust rev), never auto-inferred.
 
 #pragma once
 
 #include "../outcomes.hpp"
 
-#include <any>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -40,104 +40,18 @@
 
 namespace trust {
 
-// Range<T>: границы для интегральных/float/Rational и std::any (Any). Для std::any арифметика
-// идёт через double-представление (универсальный диапазон); для остальных T - напрямую.
+// Range<T>: T — упорядоченный арифметический тип (целые/вещественные float/Rational/BigInteger).
 namespace detail {
-
-/// Преобразование значения в double (для std::any-диапазона и подсчёта).
-inline double rangeAsDouble(const std::any& v) {
-    if (!v.has_value()) {
-        return 0.0;
-    }
-    const auto& t = v.type();
-    if (t == typeid(double)) {
-        return std::any_cast<double>(v);
-    }
-    if (t == typeid(float)) {
-        return std::any_cast<float>(v);
-    }
-    if (t == typeid(long double)) {
-        return static_cast<double>(std::any_cast<long double>(v));
-    }
-    if (t == typeid(int64_t)) {
-        return static_cast<double>(std::any_cast<int64_t>(v));
-    }
-    if (t == typeid(int32_t)) {
-        return static_cast<double>(std::any_cast<int32_t>(v));
-    }
-    if (t == typeid(int16_t)) {
-        return static_cast<double>(std::any_cast<int16_t>(v));
-    }
-    if (t == typeid(int8_t)) {
-        return static_cast<double>(std::any_cast<int8_t>(v));
-    }
-    if (t == typeid(int)) {
-        return static_cast<double>(std::any_cast<int>(v));
-    }
-    if (t == typeid(uint64_t)) {
-        return static_cast<double>(std::any_cast<uint64_t>(v));
-    }
-    if (t == typeid(uint32_t)) {
-        return static_cast<double>(std::any_cast<uint32_t>(v));
-    }
-    if (t == typeid(uint16_t)) {
-        return static_cast<double>(std::any_cast<uint16_t>(v));
-    }
-    if (t == typeid(uint8_t)) {
-        return static_cast<double>(std::any_cast<uint8_t>(v));
-    }
-    if (t == typeid(unsigned)) {
-        return static_cast<double>(std::any_cast<unsigned>(v));
-    }
-    if (t == typeid(bool)) {
-        return std::any_cast<bool>(v) ? 1.0 : 0.0;
-    }
-    if (t == typeid(trust::Rational)) {
-        return std::any_cast<const trust::Rational&>(v).GetAsNumber();
-    }
-    throw std::bad_any_cast();
-}
-
-// Сравнение: приоритетная перегрузка для std::any, шаблонная - для остальных.
-template <typename T>
-constexpr bool rangeLess(const T& a, const T& b) {
-    return a < b;
-}
-inline bool rangeLess(const std::any& a, const std::any& b) {
-    return rangeAsDouble(a) < rangeAsDouble(b);
-}
 
 template <typename T>
 constexpr bool rangeEqual(const T& a, const T& b) {
     return a == b;
 }
-inline bool rangeEqual(const std::any& a, const std::any& b) {
-    return rangeAsDouble(a) == rangeAsDouble(b);
-}
 
-template <typename T>
-constexpr bool rangeLessEqual(const T& a, const T& b) {
-    return a <= b;
-}
-inline bool rangeLessEqual(const std::any& a, const std::any& b) {
-    return rangeAsDouble(a) <= rangeAsDouble(b);
-}
-
-template <typename T>
-constexpr bool rangeGreaterEqual(const T& a, const T& b) {
-    return a >= b;
-}
-inline bool rangeGreaterEqual(const std::any& a, const std::any& b) {
-    return rangeAsDouble(a) >= rangeAsDouble(b);
-}
-
-// Сложение start + i*step: для std::any - через double, иначе - напрямую.
+// Сложение start + i*step.
 template <typename T>
 constexpr T rangeAdd(const T& a, const T& b) {
     return a + b;
-}
-inline std::any rangeAdd(const std::any& a, const std::any& b) {
-    return std::any(rangeAsDouble(a) + rangeAsDouble(b));
 }
 
 // value * factor (для at(i): start + i*step).
@@ -145,51 +59,34 @@ template <typename T, typename F>
 constexpr T rangeScale(const T& value, const F& factor) {
     return value * factor;
 }
-inline std::any rangeScale(const std::any& value, const std::any& factor) {
-    return std::any(rangeAsDouble(value) * rangeAsDouble(factor));
-}
 
-// «Единица» в типе T (для default step).
+// «Единица» в типе T (дефолтный шаг +1).
 template <typename T>
 constexpr T rangeOne() {
     return T(1);
 }
 
-// «Умеет ли T отрицательный шаг»: знаковые целые, float, Rational - да; беззнаковые - нет.
-template <typename T>
-constexpr bool rangeCanNegStep = std::is_signed_v<T> || std::is_floating_point_v<T>;
-template <>
-inline constexpr bool rangeCanNegStep<std::any> = true;
-template <>
-inline constexpr bool rangeCanNegStep<trust::Rational> = true;
-
-template <typename T>
-constexpr T rangeNegOne() {
-    return T(-1);
-}
-
 } // namespace detail
 
-/// Диапазон `start..stop[..step]` над арифметическим типом T (Int/Float/Rational/Any).
-/// Инклюзивная семантика (Kotlin-модель): stop включается, если достижим шагом.
+/// Диапазон `start..stop[..step]` над упорядоченным арифметическим типом T
+/// (целые/вещественные float/Rational/BigInteger). Комплексные и нечисловые типы запрещены.
+/// Полуоткрытая семантика `[start, stop)`: stop НЕ включается.
 /// Ленивый: значения вычисляются на лету (start/stop/step/count/at/iterator);
 /// материализация - toVector()/toArray()/toDict().
 template <typename T>
 class Range {
+    static_assert(std::is_arithmetic_v<T> || std::is_same_v<T, trust::Rational> || std::is_same_v<T, trust::BigInteger>,
+                  "trust::Range<T>: element type must be an ordered arithmetic type (integral/float/Rational/BigInteger)");
+
   public:
     using value_type = T;
 
-    /// start..stop с дефолтным шагом: +1 если start<=stop, иначе -1 (для T с отрицательным
-    /// шагом); для беззнаковых T дефолтный шаг всегда +1 (обратный диапазон пуст).
+    /// start..stop (`[start, stop)`); дефолтный шаг ВСЕГДА +1. Обратный диапазон требует явного
+    /// отрицательного шага (`trust::Range(10, 0, -1)`); без него start>stop даёт ПУСТОЙ диапазон.
     Range(T start, T stop)
     : m_start(std::move(start))
-    , m_stop(std::move(stop)) {
-        if constexpr (detail::rangeCanNegStep<T>) {
-            m_step = detail::rangeGreaterEqual(m_stop, m_start) ? detail::rangeOne<T>() : detail::rangeNegOne<T>();
-        } else {
-            m_step = detail::rangeOne<T>();
-        }
-    }
+    , m_stop(std::move(stop))
+    , m_step(detail::rangeOne<T>()) {}
 
     /// start..stop..step.
     Range(T start, T stop, T step)
@@ -202,7 +99,7 @@ class Range {
     }
 
     [[nodiscard]] const T& start() const noexcept { return m_start; }
-    /// Конец диапазона (инклюзивный).
+    /// Конец диапазона (исключающий: полуоткрытый `[start, stop)`).
     [[nodiscard]] const T& stop() const noexcept { return m_stop; }
     [[nodiscard]] const T& step() const noexcept { return m_step; }
 
@@ -212,8 +109,10 @@ class Range {
             return integralCount_();
         } else if constexpr (std::is_same_v<T, trust::Rational>) {
             return rationalCount_();
+        } else if constexpr (std::is_same_v<T, trust::BigInteger>) {
+            return bigCount_();
         } else {
-            // float/double и std::any - через double-представление.
+            // float/double - вещественная арифметика.
             return floatCount_();
         }
     }
@@ -229,6 +128,8 @@ class Range {
             return integralContains_(v);
         } else if constexpr (std::is_same_v<T, trust::Rational>) {
             return rationalContains_(v);
+        } else if constexpr (std::is_same_v<T, trust::BigInteger>) {
+            return bigContains_(v);
         } else {
             return floatContains_(v);
         }
@@ -245,8 +146,17 @@ class Range {
     /// Элемент по индексу (без проверки границ; вне [0, count) - UB).
     [[nodiscard]] T operator[](std::size_t index) const { return element_(index); }
 
-    /// Обратный диапазон: те же start/stop, шаг с обратным знаком (лениво).
-    [[nodiscard]] Range reversed() const { return Range(m_stop, m_start, negate_(m_step)); }
+    /// Обратный диапазон: те же элементы в обратном порядке (лениво). Полуоткрытое
+    /// представление: новый stop = start - step (исключающий), шаг с обратным знаком.
+    [[nodiscard]] Range reversed() const {
+        const std::size_t n = count();
+        if (n == 0) {
+            return *this;
+        }
+        const T last = element_(n - 1);
+        const T newStop = detail::rangeAdd(m_start, negate_(m_step));
+        return Range(last, newStop, negate_(m_step));
+    }
 
     class iterator {
       public:
@@ -314,71 +224,78 @@ class Range {
     friend bool operator!=(const Range& a, const Range& b) { return !(a == b); }
 
   private:
-    static T negate_(const T& v) {
-        if constexpr (std::is_same_v<T, std::any>) {
-            return std::any(-detail::rangeAsDouble(v));
-        } else {
-            return -v;
+    static T negate_(const T& v) { return -v; }
+    [[nodiscard]] T element_(std::size_t i) const { return detail::rangeAdd(m_start, detail::rangeScale(m_step, T(i))); }
+    /// Число i>=0 с start + i*step в полуоткрытом [start, stop) (forward) / (stop, start] (backward).
+    [[nodiscard]] static std::size_t halfOpenCount_(long long span, long long step) {
+        if (step == 0 || span == 0) {
+            return 0;
         }
-    }
-    [[nodiscard]] T element_(std::size_t i) const {
-        if constexpr (std::is_same_v<T, std::any>) {
-            return detail::rangeAdd(m_start, detail::rangeScale(m_step, std::any(static_cast<double>(i))));
-        } else {
-            return detail::rangeAdd(m_start, detail::rangeScale(m_step, T(i)));
+        const bool forward = step > 0;
+        if (forward ? span < 0 : span > 0) {
+            return 0; // направление шага не совпадает с направлением диапазона
         }
+        const long long num = forward ? span : -span;
+        const long long den = forward ? step : -step;
+        return static_cast<std::size_t>((num + den - 1) / den);
     }
     [[nodiscard]] std::size_t integralCount_() const {
-        const bool forward = (m_step > T(0));
-        if (forward && m_start > m_stop) {
-            return 0;
-        }
-        if (!forward && m_start < m_stop) {
-            return 0;
-        }
         if constexpr (std::is_signed_v<T>) {
-            const long long diff = static_cast<long long>(m_stop) - static_cast<long long>(m_start);
-            const long long s = static_cast<long long>(m_step);
-            const long long n = diff / s;
-            return n >= 0 ? static_cast<std::size_t>(n) + 1 : 0;
+            const long long span = static_cast<long long>(m_stop) - static_cast<long long>(m_start);
+            const long long step = static_cast<long long>(m_step);
+            return halfOpenCount_(span, step);
         } else {
-            const unsigned long long diff = static_cast<unsigned long long>(m_stop) - static_cast<unsigned long long>(m_start);
-            const unsigned long long s = static_cast<unsigned long long>(m_step);
-            return static_cast<std::size_t>(diff / s) + 1;
+            // Беззнаковые: шаг всегда положителен; start >= stop -> пусто.
+            if (m_start >= m_stop) {
+                return 0;
+            }
+            const unsigned long long span = static_cast<unsigned long long>(m_stop) - static_cast<unsigned long long>(m_start);
+            const unsigned long long step = static_cast<unsigned long long>(m_step);
+            if (step == 0) {
+                return 0;
+            }
+            return static_cast<std::size_t>((span + step - 1) / step);
         }
     }
     [[nodiscard]] bool integralContains_(const T& v) const {
         const bool forward = (m_step > T(0));
-        if (forward && (v < m_start || v > m_stop)) {
-            return false;
-        }
-        if (!forward && (v > m_start || v < m_stop)) {
-            return false;
+        if (forward) {
+            if (v < m_start || v >= m_stop) {
+                return false;
+            }
+        } else {
+            if (v > m_start || v <= m_stop) {
+                return false;
+            }
         }
         const long long d = static_cast<long long>(v) - static_cast<long long>(m_start);
         const long long s = static_cast<long long>(m_step);
         return s != 0 && (d % s == 0);
     }
     [[nodiscard]] std::size_t floatCount_() const {
-        const double dstart = detail::rangeAsDouble(std::any(m_start));
-        const double dstop = detail::rangeAsDouble(std::any(m_stop));
-        const double dstep = detail::rangeAsDouble(std::any(m_step));
+        const double dstart = static_cast<double>(m_start);
+        const double dstop = static_cast<double>(m_stop);
+        const double dstep = static_cast<double>(m_step);
         if (dstep == 0.0) {
             return 0;
         }
-        const double span = dstop - dstart;
-        const double n = std::floor(span / dstep);
-        return n >= 0.0 ? static_cast<std::size_t>(n) + 1 : 0;
+        const double q = (dstop - dstart) / dstep;
+        if (q <= 0.0) {
+            return 0;
+        }
+        // Полуоткрытый [start, stop): i < span/step; ceil с допуском на точность деления.
+        const double n = std::ceil(q - 1e-9);
+        return n >= 0.0 ? static_cast<std::size_t>(n) : 0;
     }
     [[nodiscard]] bool floatContains_(const T& v) const {
-        const double dstart = detail::rangeAsDouble(std::any(m_start));
-        const double dstop = detail::rangeAsDouble(std::any(m_stop));
-        const double dstep = detail::rangeAsDouble(std::any(m_step));
-        const double dv = detail::rangeAsDouble(std::any(v));
-        if (dstep > 0.0 && (dv < dstart || dv > dstop)) {
+        const double dstart = static_cast<double>(m_start);
+        const double dstop = static_cast<double>(m_stop);
+        const double dstep = static_cast<double>(m_step);
+        const double dv = static_cast<double>(v);
+        if (dstep > 0.0 && (dv < dstart || dv >= dstop)) {
             return false;
         }
-        if (dstep < 0.0 && (dv > dstart || dv < dstop)) {
+        if (dstep < 0.0 && (dv > dstart || dv <= dstop)) {
             return false;
         }
         if (dstep == 0.0) {
@@ -391,44 +308,75 @@ class Range {
     [[nodiscard]] std::size_t rationalCount_() const {
         const trust::Rational zero(0);
         const bool forward = (m_step > zero);
-        if (forward && m_start > m_stop) {
-            return 0;
-        }
-        if (!forward && m_start < m_stop) {
+        if (forward ? !(m_start < m_stop) : !(m_start > m_stop)) {
             return 0;
         }
         const trust::Rational span = m_stop - m_start;
-        const trust::Rational n = span / m_step; // точное деление рациональных
-        const long long k = n.GetAsInteger();    // truncate к нулю; для forward = floor
-        return k >= 0 ? static_cast<std::size_t>(k) + 1 : 0;
+        const trust::Rational n = span / m_step; // > 0 для полуоткрытого диапазона
+        const long long k = n.GetAsInteger();    // truncate к нулю == floor для n > 0
+        const long long count = n.isInteger() ? k : k + 1; // ceil(span/step)
+        return count > 0 ? static_cast<std::size_t>(count) : 0;
     }
     [[nodiscard]] bool rationalContains_(const T& v) const {
         const trust::Rational zero(0);
         const bool forward = (m_step > zero);
-        if (forward && (v < m_start || v > m_stop)) {
+        if (forward && (v < m_start || v >= m_stop)) {
             return false;
         }
-        if (!forward && (v > m_start || v < m_stop)) {
+        if (!forward && (v > m_start || v <= m_stop)) {
             return false;
         }
         const trust::Rational d = (v - m_start) / m_step;
         return d.isInteger();
     }
 
+    [[nodiscard]] std::size_t bigCount_() const {
+        const trust::BigInteger zero(0);
+        const bool forward = (m_step > zero);
+        if (forward ? !(m_start < m_stop) : !(m_start > m_stop)) {
+            return 0;
+        }
+        const trust::BigInteger span = forward ? (m_stop - m_start) : (m_start - m_stop);
+        const trust::BigInteger magnitude = forward ? m_step : (zero - m_step);
+        const auto qr = span.divmod(magnitude);
+        const trust::BigInteger count = qr.second == zero ? qr.first : qr.first + trust::BigInteger(1);
+        return static_cast<std::size_t>(count.GetAsInteger());
+    }
+    [[nodiscard]] bool bigContains_(const T& v) const {
+        const trust::BigInteger zero(0);
+        const bool forward = (m_step > zero);
+        if (forward) {
+            if (v < m_start || v >= m_stop) {
+                return false;
+            }
+        } else if (v > m_start || v <= m_stop) {
+            return false;
+        }
+        return (v - m_start).divmod(m_step).second == zero;
+    }
     /// Элемент T → trust::Any с естественным TypeKind (для toDict).
     static Any rangeAny_(const T& v) {
         if constexpr (std::is_same_v<T, trust::Rational>) {
-            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kArbitraryPrecision, 1u))), v);
+            return Any(trust::QualType::fromTypeId(
+                           trust::TypeId::fromKind(trust::makeBuiltinTypeKind(trust::Group::kArbitraryPrecision, 1u, trust::TypeClass::kNonTrivial))),
+                       v);
         } else if constexpr (std::is_same_v<T, bool>) {
-            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kLogical, 1u))), v);
+            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeBuiltinTypeKind(trust::Group::kLogical, 1u, trust::TypeClass::kTrivial))),
+                       v);
         } else if constexpr (std::is_floating_point_v<T>) {
-            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kNumbers, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(
+                           trust::TypeId::fromKind(trust::makeBuiltinTypeKind(trust::Group::kNumbers, sizeof(T) * 8u, trust::TypeClass::kTrivial))),
+                       v);
         } else if constexpr (std::is_unsigned_v<T>) {
-            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kUnsigned, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(
+                           trust::TypeId::fromKind(trust::makeBuiltinTypeKind(trust::Group::kUnsigned, sizeof(T) * 8u, trust::TypeClass::kTrivial))),
+                       v);
         } else if constexpr (std::is_integral_v<T>) {
-            return Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kIntegers, sizeof(T) * 8u))), v);
+            return Any(trust::QualType::fromTypeId(
+                           trust::TypeId::fromKind(trust::makeBuiltinTypeKind(trust::Group::kIntegers, sizeof(T) * 8u, trust::TypeClass::kTrivial))),
+                       v);
         } else {
-            // std::any и прочие - Any (невалидный QualType; значение в std::any-ветке).
+            // BigInteger и прочие нестандартные числовые - Any с невалидным QualType (значение в std::any).
             return Any(trust::QualType{}, v);
         }
     }
@@ -445,9 +393,7 @@ template <typename T>
 struct std::formatter<trust::Range<T>> : std::formatter<std::string> {
     auto format(const trust::Range<T>& r, std::format_context& ctx) const {
         std::string s;
-        if constexpr (std::is_same_v<T, std::any>) {
-            s = "any..any";
-        } else if constexpr (std::is_same_v<T, trust::Rational>) {
+        if constexpr (std::is_same_v<T, trust::Rational>) {
             s = r.start().GetAsString() + ".." + r.stop().GetAsString();
         } else {
             s = std::to_string(r.start()) + ".." + std::to_string(r.stop());

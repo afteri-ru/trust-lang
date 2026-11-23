@@ -18,22 +18,22 @@ namespace {
 
 // Компайлтайм-инварианты таблицы: каждый реальный символ имеет непустые имя и заголовки,
 // а имя не равно "trust::Dict" (тип, а не символ).
-static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustAbort) == "trust::trust__abort__");
+static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustAbort) == "trust::_abort_");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kFormatMessage) == "trust::formatMessage");
-static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustPrint) == "trust::trust__print__");
+static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustPrint) == "trust::_print_");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kCheckedCast) == "trust::checked_cast");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kAnyTo) == "trust::any_to");
-static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustPrint) == "trust__print__");
-static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustAbort) == "trust__abort__");
+static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustPrint) == "_print_");
+static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustAbort) == "_abort_");
 
 TEST(RuntimeSymbolsTest, SourceAndCppNamesResolveIndependently) {
-    // Источник-имя (`trust__print__` после `@print`) и C++-символ (`trust::trust__print__`) различны.
-    EXPECT_EQ(findRuntimeSymbolBySourceName("trust__print__"), RuntimeSymbolId::kTrustPrint);
-    EXPECT_EQ(findRuntimeSymbolByCppName("trust::trust__print__"), RuntimeSymbolId::kTrustPrint);
-    EXPECT_EQ(findRuntimeSymbolByName("trust__print__"), RuntimeSymbolId::kTrustPrint);
-    EXPECT_EQ(findRuntimeSymbolByName("trust::trust__print__"), RuntimeSymbolId::kTrustPrint);
-    EXPECT_FALSE(findRuntimeSymbolBySourceName("trust::trust__print__").has_value());
-    EXPECT_FALSE(findRuntimeSymbolByCppName("trust__print__").has_value());
+    // Источник-имя (`_print_` после `@print`) и C++-символ (`trust::_print_`) различны.
+    EXPECT_EQ(findRuntimeSymbolBySourceName("_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByCppName("trust::_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByName("_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByName("trust::_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_FALSE(findRuntimeSymbolBySourceName("trust::_print_").has_value());
+    EXPECT_FALSE(findRuntimeSymbolByCppName("_print_").has_value());
     EXPECT_FALSE(findRuntimeSymbolByName("nope").has_value());
 }
 

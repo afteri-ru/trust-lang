@@ -18,6 +18,6 @@ body(): Void := {
 
 @main():Int32 := { @return 0; };
 
-# CHECK: error: thread body function accesses external variable 'mutable'
+# CHECK: error: thread-safe function 'body' accesses external variable 'mutable'
 # CHECK-NOT: accesses external variable 'immutableOnType'
 # CHECK-NOT: accesses external variable 'immutableByAttr'

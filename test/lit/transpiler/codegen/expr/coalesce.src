@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Coalescing `??` (Optional<T>): значение левого либо правый операнд. Левый вычисляется один раз
+# (лямбда `auto&& __co`), результат — значение T.
+@main():Int32 := {
+    x? : Int32 := 5;
+    y? : Int32 := _;
+    a := x ?? 0;
+    b := y ?? 7;
+    return 0;
+};
+
+# CHECK: auto&& __co = (
+# CHECK: __co.has_value() ? *__co :

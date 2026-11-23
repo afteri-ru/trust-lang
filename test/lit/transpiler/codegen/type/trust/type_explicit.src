@@ -13,4 +13,4 @@ x :MyInt := 5;
 
 # ASSERT: using MyInt = trust::Nominal<struct MyInt_tag, int32_t>;
 # ASSERT: MyInt x = 5;
-# ASSERT: if (!((x > 0))) trust::trust__abort__("{{.*}}type_explicit.src", {{[0-9]+}}, "MyInt > 0", 1);
+# ASSERT: if (!((x > 0))) trust::_abort_("{{.*}}type_explicit.src", {{[0-9]+}}, "MyInt > 0", 1);

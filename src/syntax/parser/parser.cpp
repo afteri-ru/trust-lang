@@ -44,8 +44,12 @@ bool endsOperand(TermID id) {
     case TermID::NUMBER:
     case TermID::COMPLEX:
     case TermID::RATIONAL:
-    case TermID::STRWIDE:
+    case TermID::STRWCHAR:
+    case TermID::STRTCHAR:
     case TermID::STRCHAR:
+    case TermID::STRCHAR8:
+    case TermID::STRCHAR16:
+    case TermID::STRCHAR32:
     case TermID::SYSTEM_NAME:
     case TermID::ARGUMENT:
     case TermID::ARGS:
@@ -83,13 +87,14 @@ struct SyntaxDiagnosticsRegistrar {
             opts.add(syntax::DiagId::MacroRedefined);
             opts.add(syntax::DiagId::DslMacroRedefined);
             opts.add(syntax::DiagId::TrailingDocLine);
+            opts.add(syntax::DiagId::MixedEncoding);
         });
     }
 };
 const SyntaxDiagnosticsRegistrar kSyntaxDiagnostics;
 } // namespace
 
-// @__PRAGMA_TRY_CLOSE__ уже резолвит закрывающий в parser::token_type (TRY_*_END) в pragmaEval;
+// @_PRAGMA_TRY_CLOSE_ уже резолвит закрывающий в parser::token_type (TRY_*_END) в pragmaEval;
 // здесь отдельного маппинга не нужно.
 
 // Forward-объявлены в прологе parser.y; вызываются из действий грамматики
@@ -180,21 +185,23 @@ void Parser::appendOptionalMarker(TermPtr term, const TermPtr& marker) {
 }
 
 TermPtr Parser::dotNameAsName(const TermPtr& dotName) {
-    if (!dotName || dotName->getTermID() != TermID::DOTNAME) {
-        FAULT("dotNameAsName: expected DOTNAME term, got '{}' text '{}'", dotName ? trust::toString(dotName->getTermID()) : "<null>",
+    if (!dotName || (dotName->getTermID() != TermID::DOTNAME && dotName->getTermID() != TermID::SAFE_DOTNAME)) {
+        FAULT("dotNameAsName: expected DOTNAME/SAFE_DOTNAME term, got '{}' text '{}'", dotName ? trust::toString(dotName->getTermID()) : "<null>",
               dotName ? dotName->getText() : "");
     }
     const std::string_view text = dotName->getText();
-    EXPECT(text.size() > 1 && text.front() == '.' && "dotNameAsName: DOTNAME text must be '.'+name");
+    // Сигил: safe-dot `?.` (2) либо обычный dot `.` (1).
+    const std::size_t sigil = (dotName->getTermID() == TermID::SAFE_DOTNAME) ? 2 : 1;
+    EXPECT(text.size() > sigil && text.compare(0, sigil, sigil == 2 ? "?." : ".") == 0 && "dotNameAsName: text must be '<sigil>'+name");
     trust::MapperRange range = dotName->m_mapperRange;
     if (!range.begin.isInvalid()) {
-        range.begin = range.begin.inc(1);
+        range.begin = range.begin.inc(sigil);
     }
     // Копия (std::string), а не сдвиг string_view: DOTNAME-терм МУТИРУЕТСЯ после нормализации
     // (`field` делает setTextOwned(".") на том же терме, макро-конкатенация — mutableText()),
     // поэтому view на его текст стал бы висячим. Имя живёт в Term-дереве до конвертации в AST,
     // где текст интернируется; владение исходным буфером DOTNAME не гарантируется.
-    return Term::Create(TermID::NAME, std::string(text.substr(1)), range, parser::token_type::NAME);
+    return Term::Create(TermID::NAME, std::string(text.substr(sigil)), range, parser::token_type::NAME);
 }
 
 void Parser::mergeAttrs(TermPtr dst, const TermPtr& src) {
@@ -244,8 +251,8 @@ TermPtr Parser::appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type) {
 TermPtr Parser::makeMatchOperator(TermPtr op, TermPtr value, TermPtr body, TermPtr attr) {
     EXPECT(op && value && body && "makeMatchOperator: incomplete match");
     std::string glyph{op->getText()};
-    if (glyph != spell::kEq && glyph != spell::kEqExact && glyph != spell::kTypeInherits && glyph != spell::kTypeFields &&
-        glyph != spell::kTypeFieldsStrict && glyph != spell::kTypeIface && glyph != spell::kTypeIfaceStrict) {
+    if (glyph != spell::kEq && glyph != spell::kEqExact && glyph != spell::kTypeInherits && glyph != spell::kTypeFields && glyph != spell::kTypeFieldsStrict &&
+        glyph != spell::kTypeIface && glyph != spell::kTypeIfaceStrict) {
         m_ctx.diag().report(Severity::Error, op->m_mapperRange,
                             "operator '{}' is not allowed in a match; use one of '==', '===', '~', '~~', '~~~', '<~', '<~~'", glyph);
         // Компиляция уже невозможна; AST не должен получить неизвестный глиф (без ICE).
@@ -855,7 +862,7 @@ go_parse_string:
             }
 
             // Раскрытие предопределённых макросов внутри C++-вставки {% ... %} (наравне с
-            // переменными): содержимое вставки - единый EMBED-токен, поэтому `@__...__` внутри
+            // переменными): содержимое вставки - единый EMBED-токен, поэтому `@_..._` внутри
             // него не проходит обычный поток токенов. Раскрываем прямо в тексте вставки.
             if (term->getTermID() == TermID::EMBED) {
                 std::string embedText(term->getText());
@@ -950,14 +957,14 @@ go_parse_string:
 
         if (m_enable_pragma) {
 
-            // @__CHECK_AREA__(...) - встроенный контекст-макрос-маркер ограничения области:
+            // @_CHECK_AREA_(...) - встроенный контекст-макрос-маркер ограничения области:
             // захватываем аргументы ДО раскрытия/прагм (иначе expandPredefMacro заштамповал бы
             // его как контекст-макрос, а прагма-ветка съела бы как «unknown pragma»).
             if (m_pragma.evalCheckArea(m_macro_analisys_buff)) {
                 continue;
             }
 
-            // @__DEBUG__/@__DEBUG_SCOPE__(...) - встроенные системные макросы отладочного вывода:
+            // @_DEBUG_/@_DEBUG_SCOPE_(...) - встроенные системные макросы отладочного вывода:
             // захватываем аргументы ДО раскрытия (иначе expandPredefMacro заштамповал бы их как
             // контекст-макросы). В release-сборке компилятора вызов стирается + предупреждение.
             if (m_pragma.evalDebug(m_macro_analisys_buff)) {
@@ -966,10 +973,10 @@ go_parse_string:
 
             m_predef.expandPredefMacro(m_macro_analisys_buff[0]);
 
-            // Обработка команд парсера @__PRAGMA ... __
+            // Обработка команд парсера @_PRAGMA ... _
             if (m_pragma.pragmaCheck(m_macro_analisys_buff[0])) {
 
-                // @__OPTION_TRUE__/@__OPTION_FALSE__: «сырое» содержимое без пре-парсинга.
+                // @_OPTION_TRUE_/@_OPTION_FALSE_: «сырое» содержимое без пре-парсинга.
                 if (m_pragma.evalOptionTrueFalseRaw(m_macro_analisys_buff)) {
                     continue;
                 }
@@ -983,7 +990,7 @@ go_parse_string:
                 m_macro_analisys_buff.erase(m_macro_analisys_buff.begin(), m_macro_analisys_buff.begin() + size);
 
                 m_pragma.pragmaEval(pragma, m_macro_analisys_buff);
-                // @__PRAGMA_TRY_CLOSE__: финальная '}' try-блока станет закрывающим (TRY_*_END).
+                // @_PRAGMA_TRY_CLOSE_: финальная '}' try-блока станет закрывающим (TRY_*_END).
                 // Открытие вложенного try: просто пушим новый кадр (стек LIFO). Глубину внешних
                 // кадров увеличивает сам '{'/'{+'/'{*'/'{-' try-begin (см. обработку ниже).
                 if (m_pragma.tryClose() != parser::token_type::END) {
@@ -994,7 +1001,7 @@ go_parse_string:
             }
         }
 
-        // Обработка команды проверки следующего токена @__PRAGMA_EXPECTED__: следующий токен
+        // Обработка команды проверки следующего токена @_PRAGMA_EXPECTED_: следующий токен
         // должен быть одним из перечисленных строковых представлений. Одноразовая проверка -
         // после первой (совпадение или нет) список очищается, чтобы не дублировать диагностику.
         if (!m_pragma.expected().empty()) {
@@ -1041,7 +1048,7 @@ go_parse_string:
 
         TermPtr current = m_macro_analisys_buff.at(0);
 
-        // @__PRAGMA_TRY_CLOSE__: финальная '}' try-блока (глубина вложенности 0) → TRY_*_END.
+        // @_PRAGMA_TRY_CLOSE_: финальная '}' try-блока (глубина вложенности 0) → TRY_*_END.
         // Вложенные '{'/'{+'/'{*'/'{-' открывают вложенный блок (увеличивают глубину ВСЕХ
         // активных кадров), соответствующие '}' её уменьшают; финальная '}' верхнего кадра
         // (depth==0) конвертируется в его endToken и снимает кадр, попутно закрывая try-begin

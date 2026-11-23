@@ -4,6 +4,7 @@
 
 #include "ast/token_base.hpp"
 #include "location/decl_id.hpp"
+#include "location/decl_node_index.hpp"
 
 #include <string_view>
 #include <vector>
@@ -19,7 +20,10 @@ class DeclCppFacts;
 /// `declFacts` (необязательный sink) — целевые C++-факты объявлений: временный носитель
 /// `Decl::m_pendingNativeCppName` (заполнен конвертером Term→AST до появления id) переносится под ключ
 /// `DeclId` и очищается; узлового ключа (адреса) нет — переиспользование адреса дало бы ложную привязку (R1).
-void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts = nullptr);
+/// `declIndex` (необязательный sink) — производный индекс `DeclId → узел` для адресации объявлений
+/// потребителями, у которых есть только id.
+void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts = nullptr,
+                          DeclNodeIndex* declIndex = nullptr);
 
 /// Идентичность объявления узла (R23): `DeclId` носителя-объявления (`VarDecl`/`FuncDecl`/
 /// `ClassDecl`/`RecordDecl`) либо `TypeDecl`-обёртки, когда она сама является объявлением (alias —

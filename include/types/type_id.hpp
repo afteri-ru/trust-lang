@@ -57,6 +57,20 @@ constexpr RefAxis refAxisOf(QualType state) noexcept {
     return refAxisOf(typeRefOf(state));
 }
 
+/// true, если константность относится к ЦЕЛИ: низкоуровневый const pointee
+/// (`const T*`/`const T&`/`shared<const T>`, bit 26 identity) ЛИБО top-level const у невладеющего
+/// view (`&^`/`*^`). У умных видов (shared/weak/unique/locker) top-level const — константность
+/// ПРИВЯЗКИ (перепривязка запрещена), целью не является: запись `*ref` разрешена (REFType.md §15.3).
+/// Единственный предикат канона «константность цели» — используется и проверкой присваивания,
+/// и проекцией pointee при разыменовании.
+[[nodiscard]] constexpr bool isConstView(QualType state) noexcept {
+    if (!state.isValid()) {
+        return false;
+    }
+    const TypeId id = state.getTypeId();
+    return hasPointeeConstFlag(getTypeKind(id)) || (isViewRefKind(typeRefOf(id)) && state.isConst());
+}
+
 /// registry_index обязан влезать в 24 бита (kMaxTypeIndex); новые индексы проверяет
 /// TypeStore::allocateTypeIndex (EXPECT). Явная диагностика вместо молчаливой маски: значение
 /// вне диапазона заняло бы qualifier-байт и схлопнулось бы с другим identity-ключом.

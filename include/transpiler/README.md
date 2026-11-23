@@ -19,7 +19,7 @@
   «недопустимый здесь» kind — `faultUnexpectedKind`, «пропустить» — `skipNode`; пустых тел нет.
 - **Декомпозиция эмиттеров:** общий контекст `CppEmitContext` разделён на зоны состояния
   (`OutputState`/`EmitModeState`/`DeclFacts`/`EmissionAccumulators`/`UnitState`/`ResultBinding`);
-  эмиттеры `TypeEmitter`/`DeclEmitter`/`StmtEmitter`/`ExprEmitter`/`ContractEmitter` разделяют
+  эмиттеры `TypeNameResolver`/`TypeIncludeCollector`/`DeclEmitter`/`StmtEmitter`/`ExprEmitter`/`ContractEmitter` разделяют
   ответственность. Детали — в `emit/MEMORY.md`, `type/MEMORY.md`, `module/MEMORY.md`.
 - **Единая точка C++-имени — `cppName(trustName, CppEntityKind)`;** include/link собираются в аккумулятор
   и препендятся в начало файла единым `emitCollectedIncludes`.

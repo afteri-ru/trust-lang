@@ -28,7 +28,7 @@ class BuiltinCatalog {
     /// Дедупликация/сортировка — у потребителя (автодополнение).
     [[nodiscard]] static std::vector<std::pair<std::string, bool>> membersOf(std::string_view typeName);
 
-    /// Имена предопределённых макросов (`@__...__`) — проекция реестра парсера.
+    /// Имена предопределённых макросов (`@_..._`) — проекция реестра парсера.
     [[nodiscard]] static std::vector<std::string> predefMacros();
 
     /// Имена встроенных рефлекторов компилятора (форма `__<имя>__`) — проекция реестра `types`.

@@ -22,6 +22,7 @@
 //   Z17 потоковые атрибуты @[thread]/@[thread_safe]     report-only (пост-тело, validateThreadAttrs)
 // Порядок закреплён lit-кейсами test/lit/pipeline/diag/funcdecl/order_*.src.
 #include "semantic/decl/func_decl_analyzer.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/decl/type_declaration.hpp"
 #include "semantic/core/name_resolution.hpp"
@@ -45,6 +46,7 @@
 #include "utils/utils.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
+#include "semantic/diag.hpp"
 #include <algorithm>
 #include <string>
 #include <unordered_set>
@@ -68,24 +70,13 @@ bool referencesParameter(const AstNodeBase* node, const std::vector<std::string>
     return false;
 }
 
-/// Атрибут на узле параметра ИЛИ на узле его типа (парсер может привязать к любому).
-bool attrOnParamOrType(const AstNodeBase& param, const AttrPool& attrs, std::string_view name) {
-    const auto* self = param.as_attr();
-    if (self != nullptr && self->has_attr(attrs, name)) {
-        return true;
-    }
-    const auto* argNode = param.is<ArgNode>() ? param.as<ArgNode>() : nullptr;
-    const AstNodeBase* typeNode = argNode != nullptr ? argNode->m_type.get() : nullptr;
-    const auto* typeAttr = typeNode != nullptr ? typeNode->as_attr() : nullptr;
-    return typeAttr != nullptr && typeAttr->has_attr(attrs, name);
-}
-
 } // namespace
 
 // АЛИАС имени: `f :- g;` / `f :- ns::g;`. Имя `f` адресует НАБОР перегрузок цели; объявление-цель
 // остаётся единственной идентичностью (вызовы нормализуются на него, C++-функция не эмитится).
 void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
     EXPECT(func_node.aliasKind() == AliasKind::Namespace && "analyzeNamespaceAlias requires a namespace alias");
+    semantic::checkAttrApplicability(m_actx.ctx(), {&func_node}, semantic::AttrCarrier::FunctionAlias);
     // LHS — обычное имя (`a :- ns::;`): префикс алиаса без `::`, цель-область — с `::`.
     const std::string_view alias = utils::namespaceAliasName(func_node.text());
     const AstNodeBase* target_node = func_node.aliasTarget().get();
@@ -161,6 +152,7 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
 
 void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     EXPECT(func_node.aliasKind() == AliasKind::Name && "analyzeNameAlias requires a name alias");
+    semantic::checkAttrApplicability(m_actx.ctx(), {&func_node}, semantic::AttrCarrier::FunctionAlias);
     const AstNodeBase* target_node = func_node.aliasTarget().get();
     EXPECT(target_node != nullptr && "function alias must carry its target");
     if (!target_node->is<IdentName>()) {
@@ -223,59 +215,49 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         analyzeNamespaceAlias(func_node);
         return;
     }
-    // `@[borrowed]` на функции-методе помечает метод (см. borrow_flow). Метка регистрируется в
+    // `@[dependent]` на функции-методе помечает метод (см. dependent_flow). Метка регистрируется в
     // TypeSystem, чтобы borrow-анализ видел методы, пришедшие ИМПОРТОМ.
-    if (func_node.has_attr(m_actx.ctx().attrs(), attr::Borrowed)) {
-        m_actx.registry().annotations().markBorrowedMethod(std::string(func_node.text()));
+    if (func_node.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentMethod(std::string(func_node.text()));
     }
     // Драйверное состояние вычисляется ОДИН раз и передаётся проверкам значением.
     const bool in_type_body = m_actx.namespaces().insideTypeBody();
+    // Стандартные C++-атрибуты функции/метода и параметров: единая матрица применимости.
+    // Нативный импорт не порождает C++-декларации — C++-атрибуты на нём невыразимы (явная ошибка).
+    const semantic::AttrCarrier func_carrier =
+        func_node.isNativeImport() ? semantic::AttrCarrier::NativeImport : (in_type_body ? semantic::AttrCarrier::Method : semantic::AttrCarrier::Function);
+    semantic::checkAttrApplicability(m_actx.ctx(), {&func_node}, func_carrier);
+    // nodiscard на деструкторе/void-функции C++ принимает, но игнорирует (и предупреждает):
+    // контракт «результат нельзя отбросить» без результата невыразим — явная ошибка.
+    if (func_node.has_attr(m_actx.ctx().attrs(), attr::NoDiscard)) {
+        const std::string_view name = func_node.text();
+        if (!name.empty() && name.front() == '~') {
+            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[nodiscard]' cannot be applied to a destructor");
+        } else if (func_node.m_type && (requiredText(*func_node.m_type) == "Void" || requiredText(*func_node.m_type) == "None")) {
+            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[nodiscard]' requires a non-void return type");
+        }
+    }
 
-    // Применимость атрибутов хранения/полиморфизма: `@[thread_local]` — переменная/поле;
-    // `@[virtual]`/`@[override]` — только метод класса (валидируется анализатором типа).
-    {
-        const AttrPool& attrs = m_actx.ctx().attrs();
-        if (func_node.has_attr(attrs, attr::ThreadLocal)) {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[thread_local]' applies to a variable/field, not to a function");
-        }
-        // Подсказки горячести — только на функции и взаимоисключающи (cost-model `Optimize`).
-        if (func_node.has_attr(attrs, attr::Hot) && func_node.has_attr(attrs, attr::Cold)) {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attributes '@[hot]' and '@[cold]' are mutually exclusive on the same function");
-        }
-        if (!in_type_body) {
-            for (std::string_view name : {std::string_view(attr::Virtual), std::string_view(attr::Override)}) {
-                if (func_node.has_attr(attrs, name)) {
-                    m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[{}]' applies only to a method of a Class type", name);
-                }
+    // Применимость атрибутов хранения/полиморфизма и параметров — единая матрица.
+    if (func_node.m_params) {
+        for (const auto& pnode : *func_node.m_params) {
+            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                continue;
             }
-        }
-        if (func_node.m_params) {
-            for (const auto& pnode : *func_node.m_params) {
-                if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
-                    continue;
-                }
-                const auto& param = *pnode;
-                for (std::string_view name : {std::string_view(attr::ThreadLocal), std::string_view(attr::Virtual), std::string_view(attr::Override),
-                                              std::string_view(attr::Hot), std::string_view(attr::Cold)}) {
-                    if (attrOnParamOrType(param, attrs, name)) {
-                        m_actx.ctx().diag().report(Severity::Error, param.range(), "attribute '@[{}]' does not apply to a function parameter", name);
-                    }
-                }
-            }
+            const auto& param = *pnode;
+            semantic::checkAttrApplicability(m_actx.ctx(), {&param}, semantic::AttrCarrier::Parameter);
+            semantic::checkAttrApplicability(m_actx.ctx(), {pnode->as<ArgNode>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
         }
     }
 
     if (!semantic::validateReservedFuncName(m_actx.ctx(), func_node)) {
         return;
     }
-    if (!semantic::validateGenericMethodDecl(m_actx.ctx(), func_node, in_type_body)) {
-        return;
-    }
     if (!semantic::desugarTypeSetSignature(m_actx, func_node)) {
         return;
     }
 
-    // Перегружаемый оператор (системное dunder-имя: `__eq__`, `__getitem__`, ...).
+    // Перегружаемый оператор (системное dunder-имя: `_eq_`, `_getitem_`, ...).
     const bool isMemberOperator = func_node.m_isOperator && in_type_body;
     if (!semantic::validateOperatorForm(m_actx.ctx(), func_node, in_type_body, m_actx.namespaces().currentFunc() != nullptr)) {
         return;
@@ -372,14 +354,10 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     }
 }
 
-// `@[thread]` на функции объявляет её телом потока: все её ссылочные параметры обязаны нести
-// `@[thread_safe]` (или синхронизирующую политику доступа). Владелец правил — semantic/ref/thread_check.
+// `@[thread]` на функции/методе — признак потокобезопасности (анализ тела — semantic/verify/
+// function_attrs); здесь проверяется только применимость атрибутов объявления.
 void FuncDeclAnalyzer::validateThreadAttrs(const FuncDecl& func_node) {
     checkThreadAttrApplicability(m_actx, func_node);
-    if (func_node.isLambda() || !func_node.has_attr(m_actx.ctx().attrs(), attr::Thread)) {
-        return;
-    }
-    checkThreadBodyParams(m_actx, func_node, "thread body function");
 }
 
 // Проверка параметров со значениями по умолчанию после анализа тела: defaults только в хвосте,
@@ -445,14 +423,18 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
             m_actx.ctx().diag().report(Severity::Error, p->range(), "parameter '{}' cannot declare a native name: use a trust identifier", pd.text());
             continue;
         }
+        if (utils::isCppReservedIdent(utils::encodeIdent(pd.text()))) {
+            m_actx.ctx().report(p->range(), semantic::DiagId::ReservedIdentifier,
+                                "parameter identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", pd.text());
+        }
         if (op::isSystemName(pd.text())) {
             m_actx.ctx().diag().report(Severity::Error, p->range(), "system name '{}' is reserved for compiler-generated entities", pd.text());
             // Продолжаем объявление, чтобы не давать каскад «undefined name» в теле функции.
         }
         // Граница API: короткие (символьные) маркеры в типе параметра запрещены - сигнатура
-        // функции является контрактом API; используйте явный @[reftype(...)]. Правило относится к
-        // УМНЫМ маркерам (`&&`/`&*`/`&?`); нативные `%&`/`%*` - отдельная переходная ось.
-        if (const auto pk = refKindOfTypeNode(pd.m_type.get()); pk.has_value() && isSmartRefKind(*pk)) {
+        // функции является контрактом API; используйте явный @[reftype(...)]. Правило относится ко
+        // ВСЕМ видам, имеющим короткий маркер (`&`/`&!`/`&*`/`&?`).
+        if (const auto pk = refKindOfTypeNode(pd.m_type.get()); pk.has_value() && hasShortRefMarker(*pk)) {
             m_actx.ctx().diag().report(Severity::Error, pd.m_type->range(),
                                        "short reference markers are not allowed in a function parameter type; use the explicit attribute @[reftype(\"...\")]");
         }
@@ -483,7 +465,11 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
         ps.type = pstate;
         ps.decl = &pd;
         ps.storage = Storage::Local; // параметры функции - стек
-        m_actx.symbols().declare(ps);
+        const DeclResult declareResult = m_actx.symbols().declare(ps);
+        if (declareResult == DeclResult::Duplicate) {
+            m_actx.ctx().diag().report(Severity::Error, p->range(), "duplicate parameter '{}' in the declaration", pd.text());
+            continue;
+        }
         // Неполный (forward) тип параметра допустим только за невладеющей ссылкой
         // (вид ссылки уже применён в `pstate`). Проверяется только ОПРЕДЕЛЕНИЕ: объявление
         // (C++ prototype) с неполным параметром легально, ошибка возникает при определении.
@@ -498,13 +484,35 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
 }
 
 // Лямбда-выражение: резолв захватов в ОБЪЁМЛЮЩЕМ скоупе (вызывается ДО enterScope лямбды).
-// Захват - ТОЛЬКО имя переменной, ТОЛЬКО по значению (копия). Некопируемый (unique/move-only)
-// захват по значению - ошибка (без молчаливого move).
+// Захват — имя переменной: по значению (копия) или по ссылке (`[&name]`, алиас value-источника).
+// Некопируемый (unique/move-only) захват (в любой форме) — ошибка (без молчаливого move).
 void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
     if (!func_node.m_captures) {
         return;
     }
     std::unordered_set<std::string> seen;
+    // Параметры лямбды известны до `declareFuncParams`: конфликт имени захвата и параметра —
+    // невалидный C++ (`declaration of 'x' shadows a lambda capture`), поэтому ошибка анализатора.
+    std::unordered_set<std::string> paramNames;
+    if (func_node.m_params) {
+        for (const auto& p : *func_node.m_params) {
+            if (p && p->kind() == ParserToken::Kind::ArgNode) {
+                std::string pn(requiredText(*p));
+                if (!pn.empty() && pn.front() == '$') {
+                    pn.erase(0, 1);
+                }
+                if (!pn.empty()) {
+                    paramNames.insert(std::move(pn));
+                }
+            }
+        }
+    }
+    const auto bareName = [](std::string name) {
+        if (!name.empty() && name.front() == '$') {
+            name.erase(0, 1);
+        }
+        return name;
+    };
     for (const auto& cap : *func_node.m_captures) {
         if (!cap || cap->kind() != ParserToken::Kind::ArgNode) {
             continue;
@@ -512,6 +520,10 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
         auto& c = static_cast<ArgNode&>(*cap);
         const std::string name(c.text());
         if (name.empty()) {
+            continue;
+        }
+        if (name == "$0") {
+            m_actx.ctx().diag().report(Severity::Error, c.range(), "capturing the receiver ('$0') in a lambda is not supported");
             continue;
         }
         // Локальные имена нормализованы в '$name' - резолвим оба варианта.
@@ -523,19 +535,54 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
             m_actx.ctx().diag().report(Severity::Error, c.range(), "captured name '{}' is not declared in the enclosing scope", name);
             continue;
         }
-        if (!seen.insert(name).second) {
+        if (s->decl != nullptr && s->decl->is<FuncDecl>()) {
+            m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture function '{}' in a lambda; use '&{}' to take its address", name, name);
+            continue;
+        }
+        if (m_actx.types().typeNameOfSymbol(*s) != INVALID_TYPE_ID) {
+            m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture type '{}' in a lambda", name);
+            continue;
+        }
+        // C++-лямбда захватывает только automatic-переменные; глобальные/статические имена
+        // видны в теле напрямую, но в capture-списке невыразимы (иначе невалидный C++).
+        if (s->storage != Storage::Local) {
+            m_actx.ctx().diag().report(Severity::Error, c.range(),
+                                       "cannot capture '{}' in a lambda: only automatic variables and parameters of the enclosing function can be captured; "
+                                       "use the name directly for globals/statics",
+                                       name);
+            continue;
+        }
+        const std::string key = s->name.empty() ? bareName(name) : std::string(s->name);
+        if (paramNames.contains(bareName(key))) {
+            m_actx.ctx().diag().report(Severity::Error, c.range(), "lambda capture '{}' conflicts with a parameter of the same lambda", name);
+            continue;
+        }
+        if (!seen.insert(key).second) {
             m_actx.ctx().diag().report(Severity::Error, c.range(), "duplicate lambda capture '{}'", name);
             continue;
         }
-        // Эксклюзивное владение (unique/move-only) нельзя захватить по значению.
-        if (s->type.getTypeId() != INVALID_TYPE_ID && refAxisOf(s->type.getTypeId()) == RefAxis::Unique) {
+        // Эксклюзивное владение (unique/move-only) нельзя захватить по значению; по ссылке —
+        // тем более (у unique нет займа/наблюдателя, REFType §15.2).
+        const TypeId sourceType = s->type.getTypeId();
+        if (c.isReferenceCapture()) {
+            if (sourceType != INVALID_TYPE_ID && refAxisOf(sourceType) == RefAxis::Unique) {
+                m_actx.ctx().diag().report(Severity::Error, c.range(),
+                                           "cannot capture exclusive-ownership value '{}' by reference; unique ownership is move-only", name);
+                continue;
+            }
+            if (sourceType != INVALID_TYPE_ID && typeRefOf(sourceType) != RefType::kValue) {
+                m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture smart reference '{}' by reference; capture the handle by value '[{}]'",
+                                           name, name);
+                continue;
+            }
+        } else if (sourceType != INVALID_TYPE_ID && refAxisOf(sourceType) == RefAxis::Unique) {
             m_actx.ctx().diag().report(Severity::Error, c.range(),
                                        "cannot capture exclusive-ownership value '{}' by value; "
                                        "lambda capture-by-value requires a copyable value",
                                        name);
             continue;
         }
-        c.resultType = s->type;   // тип захваченной переменной (копия)
+        c.resultType = s->type;   // тип захваченной переменной (для ref-захвата — тип источника)
         c.resolvedDecl = s->decl; // стабильная ссылка для пост-проходного DA
     }
 }

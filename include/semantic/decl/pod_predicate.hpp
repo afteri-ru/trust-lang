@@ -27,7 +27,8 @@ namespace semantic {
     }
     const Group group = typeGroupOf(kind);
     // Пользовательский класс-инстанс, строки (std::string/wstring), Any (std::any) — нетривиальны.
-    if (group == Group::kClassDefs || group == Group::kStrChar || group == Group::kStrWide || group == Group::kAny) {
+    // Символы (kChars) — тривиальны: отдельного случая не требуют.
+    if (group == Group::kClassDefs || group == Group::kStrings || group == Group::kAny) {
         return true;
     }
     // Изменяемый массив (`:Array` / `:Elem[n]`) — std::vector, нетривиальный.

@@ -9,10 +9,10 @@ k():Int32 := {
 };
 # CHECK: int32_t k() {
 # CHECK-NEXT:     int32_t i = 0;
-# CHECK-NEXT:     int32_t __trust_last_1;
+# CHECK-NEXT:     int32_t trust_last_1;
 # CHECK-NEXT:     do {
-# CHECK-NEXT:         __trust_last_1 = (i = (i + 1));
+# CHECK-NEXT:         trust_last_1 = (i = (i + 1));
 # CHECK-NEXT:     } while ((i < 3));
-# CHECK-NEXT:     int32_t d = __trust_last_1;
+# CHECK-NEXT:     int32_t d = trust_last_1;
 # CHECK-NEXT:     return d;
 # CHECK-NEXT: }

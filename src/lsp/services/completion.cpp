@@ -551,31 +551,11 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
     }
 
     if (typeId != trust::INVALID_TYPE_ID && reg) {
-        // Эмит методов дескриптора (методы + алиасы) с bare-именами (для автодополнения показываем
-        // доверенные имена: "size", "length", "count" - без '%'/'^').
-        auto emitDescMethods = [&](const trust::TypeStore& store, trust::TypeId id) {
-            const auto* methods = store.methodsOf(id);
-            if (methods == nullptr) {
-                return;
-            }
-            for (const auto& [mname, funcType] : *methods) {
-                (void)funcType;
-                emitMember(mname.name, true);
-            }
-            const auto* aliases = store.methodAliasesOf(id);
-            if (aliases != nullptr) {
-                for (const auto& [alias, target] : *aliases) {
-                    (void)target;
-                    emitMember(alias, true);
-                }
-            }
-        };
-        emitDescMethods(reg->read().store(), typeId);
-        // Параметризованный Range<Elem> собственных методов не несёт: они объявлены на абстрактном
-        // `:Range` (методы с типовым параметром T; см. findMethodInfo/registry). Для автодополнения
-        // `$a.` (переменная диапазона) подмешиваем методы `:Range` (dedup через seen в emitMember).
-        if (reg->read().store().isRangeType(typeId)) {
-            emitDescMethods(reg->read().store(), reg->read().getType(trust::type_category::Range));
+        // ЕДИНЫЙ путь перечисления членов (`MethodTable::memberKeysOf`): свой дескриптор, базы,
+        // overlay `string.src` и fallback на абстрактные builtin. Aliases дают доверенные имена
+        // для автодополнения ("size", "length", "count" — без '%'/'^').
+        for (const trust::MethodKey& key : reg->read().methods().memberKeysOf(typeId)) {
+            emitMember(key.name, true);
         }
         // Члены классов/типов — форма record-типа (поля в порядке объявления), а не сырой
         // `TupleTypeData`: единственный аксессор формы — `fieldsOf` (§4/R49).

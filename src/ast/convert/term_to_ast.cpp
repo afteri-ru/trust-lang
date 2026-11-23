@@ -314,6 +314,16 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
     }
 }
 
+// Явные инстанциации convertForKind<K>: шаблон определён только в этой единице
+// трансляции, но вызывается напрямую из term_to_ast_decl.cpp / term_to_ast_expr.cpp.
+// Без out-of-line инстанциации эти вызовы оставляют неразрешённые символы при компоновке.
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::TypeDecl>(
+    const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::MathOp>(
+    const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::AssignOp>(
+    const trust::TermPtr& term, ConvertServices& ctx);
+
 #define TRUST_TVD_DEF_NOCASE(name)
 #define TRUST_TVD_DEF_GENCASE(name, kind)                                                           \
     AstNodePtr TermVisitorDefault::visit_##name(const trust::TermPtr& term, ConvertServices& ctx) { \
@@ -347,12 +357,12 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
 
     std::string_view text = term->getText();
 
-    // Встроенный контекст-макрос-маркер `@__CHECK_AREA__(...)`: терм приходит единым
-    // TermID::MACRO_CONTEXT-термом с текстом "@__CHECK_AREA__" и аргументами в дочерних
+    // Встроенный контекст-макрос-маркер `@_CHECK_AREA_(...)`: терм приходит единым
+    // TermID::MACRO_CONTEXT-термом с текстом "@_CHECK_AREA_" и аргументами в дочерних
     // NAME-термах [area, behavior?, attr...]. Строим лист-узел CheckAreaStmt (поля-ограничения
     // заполняем здесь, т.к. терм-конструктор - лист и ctx игнорирует). Семантика валидирует
     // по текущей области (единый скоуп-стек) и УДАЛЯЕТ маркер - до транспилятора он не доходит.
-    if (term->getTermID() == trust::TermID::MACRO_CONTEXT && text == "@__CHECK_AREA__") {
+    if (term->getTermID() == trust::TermID::MACRO_CONTEXT && text == "@_CHECK_AREA_") {
         auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, term, &m_ctx);
         std::vector<std::string> argTexts;
         for (const auto& c : term->m_sequence) {
@@ -380,19 +390,19 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
                 // области - они обрабатываются, а не «unhandled» (иначе reportUnhandledAttributes).
                 marker->addAttr(*id, /*manual=*/false);
             } else {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@__CHECK_AREA__: unknown attribute '{}'", argTexts[i]);
+                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_CHECK_AREA_: unknown attribute '{}'", argTexts[i]);
             }
         }
         return marker;
     }
 
-    // Встроенные системные маркеры отладочного вывода (УРОВЕНЬ 1): `@__DEBUG__` / `@__DEBUG_SCOPE__`
+    // Встроенные системные маркеры отладочного вывода (УРОВЕНЬ 1): `@_DEBUG_` / `@_DEBUG_SCOPE_`
     // приходят единым TermID::MACRO_CONTEXT-термом (текст = имя макроса, аргументы - дочерние
     // NAME-термы). Строим лист-узел DebugStmt; семантика применяет эффект (установка фильтра /
     // дамп состояния скоупа) и УДАЛЯЕТ маркер - до транспилятора он не доходит.
-    if (term->getTermID() == trust::TermID::MACRO_CONTEXT && (text == "@__DEBUG__" || text == "@__DEBUG_SCOPE__")) {
+    if (term->getTermID() == trust::TermID::MACRO_CONTEXT && (text == "@_DEBUG_" || text == "@_DEBUG_SCOPE_")) {
         auto marker = std::make_shared<DebugStmt>(ParserToken::Kind::DebugStmt, term, &m_ctx);
-        marker->mode = (text == "@__DEBUG_SCOPE__") ? DebugMode::Scope : DebugMode::Filter;
+        marker->mode = (text == "@_DEBUG_SCOPE_") ? DebugMode::Scope : DebugMode::Filter;
         for (const auto& c : term->m_sequence) {
             if (c) {
                 marker->args.emplace_back(internedTextSlot(c->getText()));
@@ -438,8 +448,8 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
     // объявления без поддержки квалификатора. Литералы ('"abc^"'), операторы и прочие
     // носители текста НЕ диагностируются: их '^' - часть spelling.
     const auto termId = term->getTermID();
-    const bool jumpLabel =
-        termId == trust::TermID::TRANSFER_PLUS || termId == trust::TermID::TRANSFER_MINUS || termId == trust::TermID::TRANSFER_BREAK || termId == trust::TermID::TRANSFER_CONTINUE;
+    const bool jumpLabel = termId == trust::TermID::TRANSFER_PLUS || termId == trust::TermID::TRANSFER_MINUS || termId == trust::TermID::TRANSFER_BREAK ||
+                           termId == trust::TermID::TRANSFER_CONTINUE;
     const bool immutableContext = node && ((node->kind() == ParserToken::Kind::ScopeBlock || node->kind() == ParserToken::Kind::ModuleDecl) || jumpLabel ||
                                            (isNameCarrierKind(node->kind()) && !canHaveImmutableQualifier(node->kind())));
     if (utils::isConstName(text) && immutableContext) {
@@ -607,6 +617,9 @@ void appendDictElementsFromArgs(ConvertServices& ctx, const trust::TermPtr& term
         } else {
             arg = std::make_shared<ArgNode>(std::move(elname), std::move(typeAnn), std::move(value), &ctx.attrs());
         }
+        // Атрибуты элемента (`@[deprecated] RED = 1` / `name=@[...]`): переносятся на ArgNode
+        // (позиция объявления члена enum/variant и метки словаря) — из терма-элемента и его имени.
+        detail::convertAttrsToNode(argTerm, arg, ctx);
         node.m_body.push_back(std::move(arg));
     }
 }

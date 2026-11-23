@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Захват требует инициализированного источника в точке создания лямбды (DA).
+@main() := {
+    x : Int32 := _;
+    f := [x]() : Int32 { @return x; };
+}
+# CHECK: error: variable 'x' is read before it is initialized

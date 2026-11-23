@@ -1,0 +1,24 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Zip-пак: тип pack-слота — применение типового конструктора к пакету (`AsyncTask<T>...`).
+# Пакетный параметр T выводится из КАЖДОГО аргумента (гетерогенно), и в инстанцированной
+# сигнатуре вызова каждый аргумент приводится к своему `AsyncTask<...>`.
+\std();
+
+Pool ::= %trust::AsyncPool {
+    <T...> .gather(tasks: AsyncTask<T>...): Awaitable := ...;
+    .schedule(): Awaitable := ...;
+};
+
+@[coroutine@] fi():AsyncTask<Int32> := { @return 1; };
+@[coroutine@] fs():AsyncTask<StrChar> := { @return "x"; };
+
+@[coroutine@] run():AsyncTask<Int32> := {
+    p : Pool := Pool(1);
+    @co_await p.gather(fi(), fs());
+    @return 2;
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK: co_await (p).gather(static_cast<AsyncTask<int32_t>>(fi()), static_cast<AsyncTask<trust::StrChar>>(fs()))

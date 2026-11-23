@@ -1,7 +1,7 @@
 // -----------------------------------------------------------------------
 // End-to-end regression test for the "trust + trust-lsp" source map flow.
 //
-//   trust CLI  --emit-cpp --temp-dir <dir> <file.src>
+//   trustc CLI --emit-cpp --temp-dir <dir> <file.src>
 //     -> generates <dir>/<file>.cppt  and  <dir>/<file>.src_map (side by side)
 //   SourceMapReader::fromMsgpack reads the .src_map back
 //     -> filenames resolve to the real .src / .cppt, hashes verify,
@@ -41,10 +41,10 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
                "z := x / y;\n";
     }
 
-    // 1. Run the real trust CLI exactly as a user would.
+    // 1. Run the real trustc CLI exactly as a user would.
     std::string cmd = std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + dir.string() + "\" --emit-cpp \"" + srcPath.string() + "\" >/dev/null";
     int rc = std::system(cmd.c_str());
-    ASSERT_EQ(rc, 0) << "trust exited with code " << rc;
+    ASSERT_EQ(rc, 0) << "trustc exited with code " << rc;
 
     fs::path cpptPath = dir / "prog.cppt";
     fs::path mapPath = dir / "prog.src_map";
@@ -126,13 +126,13 @@ TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
         std::ofstream lib(dir / "lib.src");
         lib << "\\lib;\nanswer:Int32 := 42;\n";
         std::ofstream mainSrc(dir / "main.src");
-        mainSrc << "\\lib(answer);\n{% int main__main__() { return answer == 42 ? 0 : 1; } %}\n";
+        mainSrc << "\\lib(answer);\n{% int main_main_() { return answer == 42 ? 0 : 1; } %}\n";
     }
 
     std::string cmd = std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + dir.string() + "\" -o \"" + (dir / "app").string() + "\" \"" +
                       (dir / "main.src").string() + "\" >/dev/null";
     int rc = std::system(cmd.c_str());
-    ASSERT_EQ(rc, 0) << "trust exited with code " << rc;
+    ASSERT_EQ(rc, 0) << "trustc exited with code " << rc;
 
     // Генерируемые артефакты отличаются от настоящих C++-файлов суффиксом `t`.
     fs::path header;
@@ -194,7 +194,7 @@ TEST(SrcMapCliReadback, CreatesMissingTempDir) {
 
     std::string cmd = std::string(TRUST_BINARY_PATH) + " --quiet --temp-dir \"" + dir.string() + "\" --emit-cpp \"" + srcPath.string() + "\" >/dev/null";
     int rc = std::system(cmd.c_str());
-    ASSERT_EQ(rc, 0) << "trust exited with code " << rc;
+    ASSERT_EQ(rc, 0) << "trustc exited with code " << rc;
 
     EXPECT_TRUE(fs::is_directory(dir)) << "missing --temp-dir must be created";
     EXPECT_TRUE(fs::exists(dir / "prog.cppt"));

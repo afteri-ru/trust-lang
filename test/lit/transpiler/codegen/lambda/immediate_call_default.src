@@ -1,0 +1,8 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Немедленный inline-вызов использует default-значение объявления лямбды (C++ допускает).
+@main() := {
+    y := ( [](x : Int32 = 7) : Int32 { @return x; } )();
+}
+# CHECK: int32_t y = [](int32_t x = 7) -> int32_t {
+# CHECK: }();

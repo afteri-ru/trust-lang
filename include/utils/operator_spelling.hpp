@@ -40,6 +40,8 @@ inline constexpr std::string_view kTypeCreate = "::=";
 inline constexpr std::string_view kTypeAlias = "::-";
 inline constexpr std::string_view kAppend = "[]=";
 inline constexpr std::string_view kMember = ".";
+// Safe-dot `?.` — безопасный доступ к полю `Optional<record>` (результат — Optional<поле>).
+inline constexpr std::string_view kSafeMember = "?.";
 inline constexpr std::string_view kIndexOpen = "[";
 
 // Сравнения.
@@ -62,6 +64,15 @@ inline constexpr std::string_view kShl = ".<.";
 inline constexpr std::string_view kShr = ".>>.";
 // `.>.` — всегда логический (беззнаковый) сдвиг; не дубль `.>>.`.
 inline constexpr std::string_view kShrAlt = ".>.";
+
+// Динамический каст по номинальному отношению (`~>` — value или исход; `~>?` — Optional<T>).
+// В семействе `~`: `~` проверяет, `~>` приводит. Только НОМИНАЛЬНОЕ отношение (не `~~`/`<~`).
+inline constexpr std::string_view kCast = "~>";
+inline constexpr std::string_view kCastSafe = "~>?";
+
+// Coalescing `a ?? b`: значение левого `Optional<T>` либо правый операнд (значение-по-умолчанию).
+// Не путать с постфиксным `?` (маркер optional-ОБЪЯВЛЕНИЯ `x? := ...`): `??` — двухсимвольный токен.
+inline constexpr std::string_view kCoalesce = "??";
 
 // Операторные символы перегружаемых операторов.
 inline constexpr std::string_view kCall = "()";

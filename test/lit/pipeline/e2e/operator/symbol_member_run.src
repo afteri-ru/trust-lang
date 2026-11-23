@@ -4,7 +4,7 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: idx=7 call=5
 
-# Операторы-МЕТОДЫ, заданные литералом SYSTEM_NAME: `[]` → __getitem__, `()` → __call__.
+# Операторы-МЕТОДЫ, заданные литералом SYSTEM_NAME: `[]` → _getitem_, `()` → _call_.
 \std();
 :Box ::= :Class{
     v: Int32 := _;

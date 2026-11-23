@@ -98,7 +98,7 @@ DeclId declarationIdOf(const AstNodeBase& node) noexcept {
     return DeclId{};
 }
 
-void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts) {
+void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts, DeclNodeIndex* declIndex) {
     const std::uint32_t ownerHash = declarationOwnerHash(moduleLogicalName);
     std::uint32_t ordinal = 0;
     // Pre-order (LIFO, дети кладутся в обратном порядке): порядок обхода фиксирован, поэтому повторный
@@ -114,6 +114,9 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
         stack.pop_back();
         if (Decl* decl = declarationOf(*node)) {
             decl->m_declId = DeclId::fromParts(ownerHash, ++ordinal);
+            if (declIndex != nullptr) {
+                declIndex->map(decl->m_declId, decl);
+            }
             // Пересменка временного носителя C++-имени конвертера в хранилище (R1): узел имени НЕ хранит.
             if (declFacts != nullptr && decl->m_pendingNativeCppName.has_value()) {
                 declFacts->setCppName(decl->m_declId, std::move(*decl->m_pendingNativeCppName));
@@ -124,6 +127,9 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             // (R23): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,
             // чтобы у одного объявления была ровно одна идентичность.
             node->as<Binary>()->m_declId = DeclId::fromParts(ownerHash, ++ordinal);
+            if (declIndex != nullptr) {
+                declIndex->map(node->as<Binary>()->m_declId, node);
+            }
         }
         // Обход ВСЕХ owned-слотов (как клон): объявления блока интерфейса/типовых параметров
         // находятся в Internal-слотах и обязаны получить DeclId (R23).

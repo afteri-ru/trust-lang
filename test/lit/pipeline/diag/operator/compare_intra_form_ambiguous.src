@@ -10,8 +10,8 @@
 :D ::= :B{
     z: Int32 := 0;
 };
-__eq__(a: D, b: B): Bool := { return false; };
-__eq__(a: B, b: D): Bool := { return false; };
+_eq_(a: D, b: B): Bool := { return false; };
+_eq_(a: B, b: D): Bool := { return false; };
 @main() := {
     a : D := :D();
     b : D := :D();

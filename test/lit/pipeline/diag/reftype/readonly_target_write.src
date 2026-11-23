@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Константность ЦЕЛИ (`^` у pointee → бит 26 identity): запись через ссылку запрещена.
+# Это ДРУГОЙ канон, чем `&*^` (константность привязки); не смешивать (REFType.md §15.3).
+\std();
+@main():Int32 := {
+    s : @[reftype("shared")@] Int32^ := 5;
+    *s = 7;
+    return 0;
+};
+# CHECK: error: cannot write through a read-only reference: its target is immutable

@@ -135,6 +135,19 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
     EXPECT_TRUE(h.hasLabel(resp, "empty()")) << resp.dump();
 }
 
+TEST_F(TrustLspTest, HandleCompletion_StrCharMethodsIncludeImplementationOverlay) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    // \std() загружает string.src: методы ШИРЕ ядрового интерфейса (`at`, `substr`, `toWide`, …)
+    // обязаны быть видны через ЕДИНЫЙ путь перечисления членов (memberKeysOf).
+    h.open("\\std();\n\nx := \"abc\";\n# x.\n");
+
+    json resp = h.at(3, 4, 150);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "at()")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "substr()")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "toWide()")) << resp.dump();
+}
+
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_PrefixFilter) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Набираем x.si - member-режим, фильтрация методов по префиксу 'si'.
@@ -239,13 +252,13 @@ TEST_F(TrustLspTest, HandleCompletion_NoMethodsOnPercent) {
 TEST_F(TrustLspTest, HandleCompletion_PredefMacros) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Предопределённые @__...__ из реестра парсера (из кода, не ручной список).
-    h.open("# @__\n");
+    h.open("# @_\n");
 
     json resp = h.at(0, 5, 115);
     ASSERT_FALSE(resp.is_discarded());
-    EXPECT_TRUE(h.hasLabel(resp, "@__LINE__")) << resp.dump();
-    EXPECT_TRUE(h.hasLabel(resp, "@__FILE__")) << resp.dump();
-    EXPECT_TRUE(h.hasLabel(resp, "@__FUNCTION__")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_LINE_")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_FILE_")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_FUNCTION_")) << resp.dump();
 }
 
 TEST_F(TrustLspTest, HandleCompletion_Cyrillic) {

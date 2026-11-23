@@ -4,7 +4,7 @@
 # (`x : &*Int32`). Если заданы оба - они обязаны совпадать; иначе - ошибка (диагностика).
 
 @main():Int32 := {
-    &* x : && Int32 := 5;
+    &* x : &! Int32 := 5;
     return 0;
 };
 # CHECK: error: reference kind mismatch: variable is 'shared' but its type is 'unique'

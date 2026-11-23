@@ -22,7 +22,7 @@ Test():Void := {
     +};
     print("after");
 };
-{% int through_functions__main__() {
+{% int through_functions_main_() {
     Test();
     return 0;
 }

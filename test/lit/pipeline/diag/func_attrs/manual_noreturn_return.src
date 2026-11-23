@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.def 2>&1
+# RUN: grep -q "contradicts the body analysis: it has a path that returns to the caller" %t.def
+# RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "contradicts the body analysis" %t.ign
+#
+# Ручной @[noreturn] опровергается достижимым @return; диагностика отключаема.
+@[noreturn@]
+f(): Int32 := { @return 1; };
+
+@main():Int32 := { @return 0; };

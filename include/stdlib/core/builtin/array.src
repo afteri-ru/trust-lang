@@ -9,14 +9,17 @@
 
 @[include("@stdlib/builtin/array.hpp")@]
 Array = %std::vector {
-    count^(): Int64 := %size ...;
-    size^(): Int64 := %size ...;
+    count^(): UInt64 := %size ...;
+    size^(): UInt64 := %size ...;
     empty^(): Bool := %empty ...;
-    at^(i: Int64): TemplateParam := %at ...;
+    at^(i: UInt64): TemplateParam := %at ...;
+    # Единый оператор индексации `a[i]` → проверяемый доступ с отрицательным отсчётом от конца
+    # (`trust::seq_at`; форма задаётся native-привязкой, R37).
+    _getitem_(i: Int64): TemplateParam := %seq_at ...;
     first^(): TemplateParam := %front ...;
     last^(): TemplateParam := %back ...;
     push_back(v: TemplateParam) := %push_back ...;
     pop_back() := %pop_back ...;
     clear() := %clear ...;
-    resize(n: Int64) := %resize ...;
+    resize(n: UInt64) := %resize ...;
 };

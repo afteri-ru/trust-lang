@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Граница типового параметра оператора проверяется на аргументах вызова (X ∈ Bound).
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+:Other ::= :Class{ x: Int32 := _; };
+<T:Point> _eq_(a: T, b: T): Bool := { return true; };
+@main() := {
+    a : Other := :Other(1);
+    b : Other := :Other(2);
+    @print("{}\n", a == b);
+}
+# CHECK: error: argument does not satisfy the bound of operator '=='

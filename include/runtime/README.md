@@ -22,16 +22,21 @@ Runtime собирается из одних и тех же исходников
 
 Рантайм-заголовки доставляются пакетом стандартной библиотеки `share/trust/stdlib.trust`: примитивы —
 как `include/trust/*.hpp`, заголовки встроенных типов (`rational.hpp`, `big_integer.hpp`, `dict.hpp`,
-`range.hpp`) — как `include/stdlib/builtin/*.hpp`. Тензорные заголовки доставляет провайдер-пакет
-`tensor.trust`. При сборке сгенерированной программы pipeline распаковывает `stdlib.trust` в `<build>/stdlib`
+`range.hpp`) — как `include/stdlib/builtin/*.hpp`. Тензорные заголовки (`tensor.hpp`,
+`tensor_runtime.hpp`) доставляет тот же пакет `stdlib.trust` (модуль `tensor`). При сборке
+сгенерированной программы pipeline распаковывает `stdlib.trust` в `<build>/stdlib`
 и добавляет `-Istdlib -Istdlib/include` в `build.conf`.
 
 ## Поиск и режимы линковки
 
-Путь к библиотеке не зашит в компилятор: она ищется динамически (рядом с бинарём `trust` и в `lib/`/`../lib/`,
+Путь к библиотеке не зашит в компилятор: она ищется динамически (рядом с бинарём `trustc` и в `lib/`/`../lib/`,
 затем `LD_LIBRARY_PATH`, затем CWD). Режим линковки — `--link-runtime static|shared` (по умолчанию
 `static`). Runtime-backed типы (`Dict`, `Range`, тензоры, ссылочные обёртки) описаны в своих заголовках;
 модель типов — `runtime/trust/type_state.hpp` (общий заголовок контракта представления).
+
+Backend-плагины тензора (`libtrust_tensor_torch_*`) — рантайм-артефакты, загружаемые `libtrust_tensor.so`
+через `dlopen`; их libtorch-зависимости loader разрешает через стандартные пути и `TRUST_TENSOR_PATH`
+(или системную опцию `--trust:tensor-path=`), не через зашитый dev-путь.
 
 ## Зависимости
 

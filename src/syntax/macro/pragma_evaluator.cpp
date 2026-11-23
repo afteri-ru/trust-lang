@@ -97,7 +97,7 @@ bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
     m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionTrue), pragmaMacroDesc(PragmaMacroId::OptionTrue));
     m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionFalse), pragmaMacroDesc(PragmaMacroId::OptionFalse));
     m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionIIf), pragmaMacroDesc(PragmaMacroId::OptionIIf));
-    // Форма обязана содержать имя флага: `@__OPTION_*( <flag> [, <lex>...] )`.
+    // Форма обязана содержать имя флага: `@_OPTION_*( <flag> [, <lex>...] )`.
     if (!call.ok || call.close < 3) {
         return false; // не распознан «сырой» синтаксис - обработка через ParseTerm/pragmaEval
     }
@@ -124,7 +124,7 @@ bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
         }
     }
 
-    // Стереть саму прагму @__OPTION_*(...) из буфера.
+    // Стереть саму прагму @_OPTION_*(...) из буфера.
     buf.erase(buf.begin(), buf.begin() + skip + 1);
 
     if (flag.empty()) {
@@ -135,7 +135,7 @@ bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
     }
 
     const bool enabled = m_ctx.opts().isEnabledByName(flag);
-    const bool fire = (ptext == "@__OPTION_TRUE__") ? enabled : !enabled;
+    const bool fire = (ptext == "@_OPTION_TRUE_") ? enabled : !enabled;
 
     if (fire) {
         buf.insert(buf.begin(), content.begin(), content.end());
@@ -152,12 +152,12 @@ bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
     m_ctx.addMacroDoc(contextMacroName(ContextMacroId::CheckArea), contextMacroDesc(ContextMacroId::CheckArea));
 
     const MapperRange prange = call.nameRange;
-    // Аргумент обязан быть обрамлён скобками: @__CHECK_AREA__( <area> [, <behavior>] [, <attr>...] ).
+    // Аргумент обязан быть обрамлён скобками: @_CHECK_AREA_( <area> [, <behavior>] [, <attr>...] ).
     if (!call.ok) {
         if (call.unbalanced) {
-            m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: unbalanced '(' - closing ')' not found");
+            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: unbalanced '(' - closing ')' not found");
         } else {
-            m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__ expects arguments: ( <area> [, <behavior>] [, <attr>...] )");
+            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_ expects arguments: ( <area> [, <behavior>] [, <attr>...] )");
         }
         buf.erase(buf.begin()); // съедаем имя, чтобы не сыпать вторичных ошибок грамматики
         return true;
@@ -170,30 +170,30 @@ bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
     // Разбор аргументов из сырых токенов между '(' и ')' (разделитель - ',').
     std::vector<std::string> args = splitRawArgs(buf, 2, close);
 
-    // Стереть сам вызов @__CHECK_AREA__(...) (токены 0..close включительно).
+    // Стереть сам вызов @_CHECK_AREA_(...) (токены 0..close включительно).
     buf.erase(buf.begin(), buf.begin() + close + 1);
 
     // Валидация области (1-й аргумент) и поведения (2-й, если задан). Ошибки строгие.
     if (args.empty() || args[0].empty()) {
-        m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: missing required area argument");
+        m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: missing required area argument");
         return true;
     }
     if (!areaKindFromString(args[0]).has_value()) {
-        m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: unknown area '{}'", args[0]);
+        m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: unknown area '{}'", args[0]);
         return true;
     }
     if (args.size() >= 2) {
         const std::string& b = args[1];
         if (b != "default" && b != "ignore" && b != "warning" && b != "error") {
-            m_ctx.diag().report(Severity::Error, prange, "@__CHECK_AREA__: second argument must be one of 'default|ignore|warning|error', got '{}'", b);
+            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: second argument must be one of 'default|ignore|warning|error', got '{}'", b);
             return true;
         }
     }
 
     // Единый терм-маркер (TermID::MACRO_CONTEXT - statement-позиция уже допустима в грамматике
     // через rval_name): аргументы - дочерние NAME-термы [area, behavior?, attr...]. term_to_ast
-    // по тексту "@__CHECK_AREA__" построит узел CheckAreaStmt.
-    TermPtr marker = Term::Create(TermID::MACRO_CONTEXT, "@__CHECK_AREA__", callRange, parser::token_type::MACRO_CONTEXT);
+    // по тексту "@_CHECK_AREA_" построит узел CheckAreaStmt.
+    TermPtr marker = Term::Create(TermID::MACRO_CONTEXT, "@_CHECK_AREA_", callRange, parser::token_type::MACRO_CONTEXT);
     for (const auto& a : args) {
         marker->m_sequence.push_back(Term::Create(TermID::NAME, a, callRange, parser::token_type::NAME));
     }
@@ -245,12 +245,12 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
         for (const std::string& a : args) {
             if (a.find('=') == std::string::npos) { // позиционный: маска имени
                 if (namedCount != 0) {
-                    m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: name masks must precede named options (supported options: {})",
+                    m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: name masks must precede named options (supported options: {})",
                                         trust::trace::scopeDumpOptionsUsage());
                     return true;
                 }
                 if (a.empty()) {
-                    m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: empty name mask");
+                    m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: empty name mask");
                     return true;
                 }
                 continue;
@@ -260,12 +260,12 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
             std::string_view value;
             std::string optErr;
             if (!trust::trace::parseScopeDumpOption(a, optId, value, optErr)) {
-                m_ctx.diag().report(Severity::Error, prange, "@__DEBUG_SCOPE__: {} (supported options: {})", optErr, trust::trace::scopeDumpOptionsUsage());
+                m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: {} (supported options: {})", optErr, trust::trace::scopeDumpOptionsUsage());
                 return true;
             }
         }
     } else if (args.size() > 1) {
-        m_ctx.diag().report(Severity::Error, prange, "@__DEBUG__ expects arguments: {}", expected);
+        m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_ expects arguments: {}", expected);
         return true;
     }
 

@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Имя именованного блока — trust-идентификатор; C++-метка печатается ЕДИНЫМ кодеком
-# (`utils::cppIdent`): не-ASCII имя блока даёт валидную C++-метку с `_u_`-маркером,
-# а не сырые UTF-8 байты (R5: одно C++-имя — один кодек).
-# «блок» = D0 B1 D0 BB D0 BE D0 BA.
+# (`utils::cppIdent`): смешанное (кириллица + ASCII-суффикс) имя блока даёт валидную C++-метку
+# с `u_`-префиксом и hex-парами, а не сырые UTF-8 байты (R5: одно C++-имя — один кодек).
+# «блок» = D0 B1 D0 BB D0 BE D0 BA; суффиксы _continue/_break добавляет lowering.
 f():Void := {
     блок {
         z:Int32 := 0;
@@ -13,8 +13,8 @@ f():Void := {
         };
     };
 };
-# CHECK: void {{.*}}() {
-# CHECK: {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_continue:;
-# CHECK: goto {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_break;
-# CHECK: goto {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_continue;
-# CHECK: {{.*}}_u__D0__B1__D0__BB__D0__BE__D0__BA__5F_break:;
+# CHECK: void {{.*}}(){{( noexcept)?}} {
+# CHECK: {{.*}}u_d0b1d0bbd0bed0ba5f636f6e74696e7565:;
+# CHECK: goto {{.*}}u_d0b1d0bbd0bed0ba5f627265616b;
+# CHECK: goto {{.*}}u_d0b1d0bbd0bed0ba5f636f6e74696e7565;
+# CHECK: {{.*}}u_d0b1d0bbd0bed0ba5f627265616b:;

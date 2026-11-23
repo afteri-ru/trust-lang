@@ -3,6 +3,7 @@
 #include "semantic/core/ast_view.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "semantic/typer/container_typer.hpp"
+#include "semantic/typer/tensor_source_check.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/verify/format_check.hpp"
@@ -13,10 +14,13 @@
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
 #include "ast/token_type.hpp"
+#include "ast/enum_variant_decl.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/diag.hpp"
 #include "types/call.hpp"
+#include "types/group.hpp"
+#include "types/tensor_source.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
@@ -29,17 +33,10 @@ namespace trust {
 
 namespace {
 
-bool isTensorTypeId(const TypeReadModel& reg, TypeId id) {
-    if (id == INVALID_TYPE_ID) {
-        return false;
-    }
-    const TypeId c = reg.store().desugaredTypeId(id);
-    return reg.store().isTensorType(c) || c == reg.getType(type::Tensor) || c == reg.getType(type::SparseTensor);
-}
-
-bool isNestedArrayLiteral(const AstNodeBase* node) {
-    return node != nullptr && (node->kind() == ParserToken::Kind::ArrayInit || node->kind() == ParserToken::Kind::DictLiteral);
-}
+// Форма вложенности и признак вложенного литерала — ЕДИНЫЙ владелец в
+// semantic/typer/tensor_source_check.hpp (общий с проверкой размерности источника).
+using tensor_source::inferTensorShapeFromNesting;
+using tensor_source::isNestedArrayLiteral;
 
 // Собирает типы ЛИСТЬЕВ (скалярных значений) тензорного литерала, включая вложенные
 // `[[...],[...]]`. Чисел/типов больше, чем нужно для dtype: порядок обхода row-major.
@@ -81,14 +78,10 @@ int64_t shapeProduct(const std::vector<uint64_t>& shape) {
 void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`): это правая часть `::=`,
     // обрабатывается analyzeTypeDecl (analyzeEnumDecl/analyzeVariantDecl); как обычный словарь НЕ
-    // анализируется (иначе голые члены `B` резолвились бы как переменные). Префикс `:Enum(...)`
-    // - НЕ объявление (type-call): голые аргументы = значения, резолвятся как обычно.
-    const auto& dl0 = static_cast<const DictLiteralNode&>(dict_node);
-    if (!dl0.prefix && dl0.m_type) {
-        const std::string ann = std::string(requiredText(*dl0.m_type));
-        if (ann == type_category::Enum || ann == type_category::Variant) {
-            return;
-        }
+    // анализируется (иначе голые члены `B` резолвились бы как переменные). Форму различает единый
+    // предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call, не объявление.
+    if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(dict_node)) != EnumVariantDeclKind::None) {
+        return;
     }
     for (auto& el : dict_node.m_body) {
         if (!el || el->kind() != ParserToken::Kind::ArgNode) {
@@ -126,6 +119,32 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     if (dl.m_type) {
         target = m_actx.types().resolveTypeRef(*dl.m_type).value_or(INVALID_TYPE_ID);
     }
+    // Номинальный каст из стёртого `:Any` через `:T(...)` ЗАПРЕЩЁН: для class/record-цели это
+    // именно динамический каст, его выражает `~>`/`~>?`. Numeric/string/dict-конверсии (не класс)
+    // и конструирование из словаря (:Dict источник) правилом НЕ затрагиваются — это разные операции.
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
+        const TypeReadModel& treg = reg.read();
+        const TypeId srcD = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
+        const TypeId anyD = treg.store().desugaredTypeId(treg.getType(type_generic::Any));
+        const bool targetIsClass = treg.store().isRecordType(target) || treg.store().isNativeClassType(target) ||
+                                   treg.store().isNativeTemplateType(target);
+        if (srcD == anyD && targetIsClass) {
+            m_actx.ctx().diag().report(Severity::Error, dl.range(),
+                                       "casting a ':Any' value to a class type is not allowed via ':T(...)'; use '~> :T' (dynamic) or '~>? :T' (safe)");
+            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+            return;
+        }
+    }
+    // Обратная объявленная конверсия Tensor→Str: требует rank-1 (коды одной размерности). Tensor→Dict
+    // ранг не ограничивает (форма задаёт вложенность) — тип цели Dict устанавливается ниже общим путём.
+    if (dl.prefix && target != INVALID_TYPE_ID && tensorReverseKindOf(reg.read(), dl.castSourceType.getTypeId(), target) == TensorReverseKind::ToString) {
+        const auto& dims = reg.read().store().tensorDimensions(dl.castSourceType.getTypeId());
+        if (!dims.empty() && dims.size() != 1) {
+            m_actx.ctx().diag().report(Severity::Error, dl.range(), "tensor to string requires a one-dimensional tensor");
+            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+            return;
+        }
+    }
     const TypeId tupleId = reg.read().getType(type_category::Tuple);
     // Именованные аргументы конструктора record/native-типа пока не привязываются к полям:
     // молчаливый порядок исходника изменил бы инициализацию. Явная диагностика вместо
@@ -147,7 +166,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     if (dl.prefix && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName) {
         const auto* it = dynamic_cast<const IdentType*>(dl.m_type.get());
         const auto baseTid = m_actx.types().lookupTypeName(requiredText(*dl.m_type));
-        if (it != nullptr && baseTid.has_value() && isTensorTypeId(reg, *baseTid)) {
+        if (it != nullptr && baseTid.has_value() && reg.store().isTensorLike(*baseTid)) {
             const bool sparse = reg.read().store().desugaredTypeId(*baseTid) == reg.read().getType(type::SparseTensor);
             std::vector<uint64_t> dims;
             if (it->dims()) {
@@ -168,6 +187,52 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     dims.push_back(v);
                 }
             }
+            // Одиночный операнд Str/Dict/Tensor — ОБЪЯВЛЕННАЯ конверсия (`:Tensor("str")`,
+            // `:Tensor((dict,))`, `:Tensor(t)`): кодоген эмитит именованную фабрику провайдера
+            // (fromString — коды символов, fromDict — структура словаря) либо reshape. Решение —
+            // tensorSourceKindOf (единый владелец, общий с семантикой присваивания и кодогеном).
+            if (dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
+                const auto& only = static_cast<const ArgNode&>(*dl.m_body.front());
+                const TensorSourceKind srcKind = only.m_value ? tensorSourceKindOf(reg, only.resultType.getTypeId()) : TensorSourceKind::Other;
+                if (srcKind != TensorSourceKind::Other) {
+                    TypeId convElem = INVALID_TYPE_ID;
+                    if (dl.arrayElementAnnotation) {
+                        convElem = m_actx.types().resolveTypeRef(*dl.arrayElementAnnotation).value_or(INVALID_TYPE_ID);
+                    }
+                    if (convElem == INVALID_TYPE_ID && srcKind == TensorSourceKind::Str) {
+                        convElem = reg.read().store().stringElementType(only.resultType.getTypeId());
+                    } else if (convElem == INVALID_TYPE_ID && srcKind == TensorSourceKind::Tensor) {
+                        convElem = reg.read().store().tensorElementType(only.resultType.getTypeId());
+                    } else if (convElem == INVALID_TYPE_ID && srcKind == TensorSourceKind::Dict && isNestedArrayLiteral(only.m_value.get())) {
+                        std::vector<TypeId> raw;
+                        int64_t count = 0;
+                        collectTensorLeaves(static_cast<const DictLiteralNode&>(*only.m_value), raw, count);
+                        convElem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &dl);
+                    } else if (convElem == INVALID_TYPE_ID && srcKind == TensorSourceKind::Range) {
+                        convElem = reg.read().store().rangeElementType(only.resultType.getTypeId());
+                    }
+                    if (convElem == INVALID_TYPE_ID) {
+                        m_actx.ctx().diag().report(Severity::Error, dl.range(),
+                                                   "cannot infer the element type of the tensor construction; add an explicit element type annotation");
+                        m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                        return;
+                    }
+                    convElem = getUnqualifiedType(convElem);
+                    // Источник-литерал (строка/словарь) + статическая форма: размер проверяется
+                    // СТАТИЧЕСКИ единым правилом (tensor_source_check, общий с присваиванием `t := src`).
+                    if (only.m_value) {
+                        if (const auto shapeError = tensor_source::tensorSourceShapeError(only.m_value.get(), dims)) {
+                            m_actx.ctx().diag().report(Severity::Error, dl.range(), "{}", *shapeError);
+                            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                            return;
+                        }
+                    }
+                    const TypeId convType = reg.interner().getOrCreateTensorType(convElem, dims, sparse);
+                    dl.tensorType = QualType::fromTypeId(convType);
+                    m_actx.facts().setExprType(&dl, convType);
+                    return;
+                }
+            }
             TypeId elem = INVALID_TYPE_ID;
             if (dl.arrayElementAnnotation) {
                 elem = m_actx.types().resolveTypeRef(*dl.arrayElementAnnotation).value_or(INVALID_TYPE_ID);
@@ -176,14 +241,14 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 std::vector<TypeId> raw;
                 int64_t count = 0;
                 collectTensorLeaves(dl, raw, count);
-                elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
+                elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &dl);
             }
             const TypeId targetTensor = (elem != INVALID_TYPE_ID) ? reg.interner().getOrCreateTensorType(elem, dims, sparse) : *baseTid;
             analyzeTensorInit(dl, targetTensor);
             return;
         }
     }
-    if (isTensorTypeId(reg, target)) {
+    if (reg.store().isTensorLike(target)) {
         analyzeTensorInit(dl, target);
         return;
     }
@@ -248,7 +313,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 }
             }
             // Узкая разрядность (как у литерала `[...]`): `:Array(1,2,3)` → std::vector<int8_t>.
-            elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
+            elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &dl);
         }
         if (elemType == INVALID_TYPE_ID) {
             elemType = reg.read().getType(type_generic::Any);
@@ -267,6 +332,23 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             m_actx.facts().setExprState(&dict_node, arr);
         }
         return;
+    }
+    // Явный каст между семействами Char/Str<Element> НЕ определён: семейства — разные типы, а
+    // checked_cast проверяет только числовой диапазон. Конверсия — методы toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32().
+    // источник `:Any` (извлечение по тегу, any_to) правилом не затрагивается.
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
+        const TypeReadModel& treg = reg.read();
+        const TypeId src = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
+        const TypeId dst = treg.store().desugaredTypeId(target);
+        const Group sg = typeGroupOf(src);
+        if (isCharStringFamilyGroup(sg) && sg == typeGroupOf(dst) && src != dst) {
+            m_actx.ctx().diag().report(Severity::Error, dl.range(),
+                                       "character/string family mismatch: a direct cast from '{}' to '{}' is not defined (convert with the family codecs "
+                                       "toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32())",
+                                       treg.printer().typeNameOf(src), treg.printer().typeNameOf(dst));
+            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+            return;
+        }
     }
     const TypeId litType = (target != INVALID_TYPE_ID) ? target : reg.read().getType(type::Dict);
     if (litType != INVALID_TYPE_ID) {
@@ -287,7 +369,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         TypeSystem& reg0 = m_actx.registry();
         if (node.m_type) {
             const auto ann = m_actx.types().resolveTypeRef(*node.m_type);
-            if (ann.has_value() && isTensorTypeId(reg0, *ann)) {
+            if (ann.has_value() && reg0.store().isTensorLike(*ann)) {
                 analyzeTensorInit(node, *ann);
                 return;
             }
@@ -359,7 +441,7 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         elemType = getUnqualifiedType(explicitTypes.front());
     }
     if (elemType == INVALID_TYPE_ID) {
-        elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
+        elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &node);
     }
     // Многомерный литерал: если есть элементы-массивы, а выведенный элементный тип не массив
     // (гетерогенные внутренние массивы, напр. `[[1,2],[3,4]]`), берём тип первого массива-элемента -
@@ -388,6 +470,42 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
 void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     TypeSystem& reg = m_actx.registry();
     const bool sparse = reg.read().store().isSparseTensorType(target) || reg.read().store().desugaredTypeId(target) == reg.read().getType(type::SparseTensor);
+
+    // Диапазон как ЕДИНСТВЕННЫЙ инициализатор (`:Elem[dims](a..b)`): элементы берутся из диапазона
+    // (фабрика `fromRange`), форма — из типа-цели; это НЕ литерал значений.
+    if (node.m_body.size() == 1 && node.m_body.front() && node.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
+        auto& onlyNode = static_cast<ArgNode&>(*node.m_body.front());
+        if (onlyNode.m_value && m_actx.facts().exprType(*onlyNode.m_value) == INVALID_TYPE_ID) {
+            m_core.analyzeNode(onlyNode.m_value);
+        }
+        const TypeId srcType = onlyNode.m_value ? m_actx.facts().exprType(*onlyNode.m_value) : INVALID_TYPE_ID;
+        if (srcType != INVALID_TYPE_ID && tensorSourceKindOf(reg.read(), srcType) == TensorSourceKind::Range) {
+            TypeId elem = reg.read().store().tensorElementType(target);
+            if (elem == INVALID_TYPE_ID || elem == reg.read().getType(type_generic::Auto)) {
+                elem = reg.read().store().rangeElementType(srcType);
+            }
+            if (elem != INVALID_TYPE_ID) {
+                elem = getUnqualifiedType(elem);
+            }
+            if (elem == INVALID_TYPE_ID) {
+                m_actx.ctx().diag().report(Severity::Error, node.range(), "cannot infer the element type of the tensor range initializer");
+                m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+                return;
+            }
+            const std::vector<uint64_t> targetShape = reg.read().store().tensorDimensions(target);
+            if (onlyNode.m_value) {
+                if (const auto shapeError = tensor_source::tensorSourceShapeError(onlyNode.m_value.get(), targetShape)) {
+                    m_actx.ctx().diag().report(Severity::Error, node.range(), "{}", *shapeError);
+                    m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+                    return;
+                }
+            }
+            const TypeId tt = reg.interner().getOrCreateTensorType(elem, targetShape, sparse);
+            node.tensorType = QualType::fromTypeId(tt);
+            m_actx.facts().setExprType(&node, tt);
+            return;
+        }
+    }
 
     // Анализ значений (вложенные литералы анализируются рекурсивно своими путями).
     for (auto& el : node.m_body) {
@@ -418,7 +536,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     // если это не тензорная аннотация.
     if (elem == INVALID_TYPE_ID && node.m_type) {
         const auto ann = m_actx.types().resolveTypeRef(*node.m_type);
-        if (ann.has_value() && !isTensorTypeId(reg, *ann)) {
+        if (ann.has_value() && !reg.store().isTensorLike(*ann)) {
             elem = *ann;
         }
     }
@@ -426,7 +544,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     int64_t count = 0;
     collectTensorLeaves(node, raw, count);
     if (elem == INVALID_TYPE_ID) {
-        elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared);
+        elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &node);
     }
     if (elem == INVALID_TYPE_ID) {
         m_actx.ctx().diag().report(Severity::Error, node.range(),
@@ -436,12 +554,14 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     }
     elem = getUnqualifiedType(elem);
 
-    // Форма: цель → вывод из вложенности. `...` требует известного размера и rank==1.
+    // Форма: цель → вывод из вложенности. `...`/`... expr ...` требуют ИЗВЕСТНОЙ формы цели
+    // (число позиций = произведение размерностей); раскрытие — ЕДИНЫЙ примитив ellipsis.cpp
+    // (общий с массивами/аргументами вызова), без отдельного механизма.
     std::vector<uint64_t> shape = reg.read().store().tensorDimensions(target);
     const EllipsisInfo ell = scanArrayEllipsis(node);
     if (ell.form != EllipsisForm::None) {
-        if (shape.size() != 1) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor filler '...' requires a known one-dimensional shape");
+        if (shape.empty()) {
+            m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor filler '...' requires a known shape");
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -450,7 +570,8 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
-        if (!expandArrayEllipsis(node, m_actx, ell, shape.front(), elem)) {
+        const size_t capacity = static_cast<size_t>(shapeProduct(shape));
+        if (!expandArrayEllipsis(node, m_actx, ell, capacity, elem)) {
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -460,47 +581,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     }
     if (shape.empty()) {
         // Вывод формы из вложенных литералов; нерегулярная вложенность - ошибка.
-        std::optional<std::vector<uint64_t>> inferred;
-        const auto infer = [&](const auto& self, const DictLiteralNode& n) -> std::optional<std::vector<uint64_t>> {
-            uint64_t width = 0;
-            std::optional<std::vector<uint64_t>> childShape;
-            bool anyArray = false;
-            bool anyScalar = false;
-            for (const auto& el : n.m_body) {
-                if (!el || el->kind() != ParserToken::Kind::ArgNode) {
-                    continue;
-                }
-                const auto& a = static_cast<const ArgNode&>(*el);
-                if (!a.m_value) {
-                    continue;
-                }
-                ++width;
-                if (isNestedArrayLiteral(a.m_value.get())) {
-                    anyArray = true;
-                    auto sub = self(self, static_cast<const DictLiteralNode&>(*a.m_value));
-                    if (!sub) {
-                        return std::nullopt;
-                    }
-                    if (!childShape) {
-                        childShape = std::move(sub);
-                    } else if (*childShape != *sub) {
-                        return std::nullopt;
-                    }
-                } else {
-                    anyScalar = true;
-                }
-            }
-            if (anyArray && anyScalar) {
-                return std::nullopt;
-            }
-            std::vector<uint64_t> out;
-            out.push_back(width);
-            if (childShape) {
-                out.insert(out.end(), childShape->begin(), childShape->end());
-            }
-            return out;
-        };
-        inferred = infer(infer, node);
+        std::optional<std::vector<uint64_t>> inferred = inferTensorShapeFromNesting(node);
         if (!inferred) {
             m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor initializer is not rectangular");
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
@@ -529,7 +610,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
 // с типом элемента цели (только расширение/равенство - сужение оставляет checkAssignmentNarrowing).
 void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType) {
     TypeSystem& reg = m_actx.registry();
-    if (isTensorTypeId(reg, targetType)) {
+    if (reg.store().isTensorLike(targetType)) {
         analyzeTensorInit(node, targetType);
         return;
     }
@@ -600,7 +681,7 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
 // несводимое множество → INVALID (нет общего типа). Классификация — по Group (TypeKind), без
 // строковых имён типов. Именно эта точка решает «общий тип или нет»; разрешение замкнутого
 // множества (variant) добавляется здесь же.
-TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const {
+TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy, const AstNodeBase* literal) const {
     const TypeReadModel& reg = m_actx.registry();
     if (types.empty()) {
         return INVALID_TYPE_ID;
@@ -622,9 +703,25 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
         }
     }
     bool hasInt = false, hasUInt = false, hasFloat = false, hasBool = false;
-    bool hasStrChar = false, hasStrWide = false, hasOther = false;
+    bool hasChar = false, mixedChar = false;
+    bool hasStr = false, mixedStr = false, hasOther = false;
+    TypeId strType = INVALID_TYPE_ID;
+    TypeId charType = INVALID_TYPE_ID;
     uint8_t widestWidth = 0;
     TypeId widestNumeric = INVALID_TYPE_ID;
+    // Смешение семейств Char/Str<Element> в ЛИТЕРАЛЕ коллекции — ошибка типа (это не T2-вариант
+    // разнородных ГРУПП): элементы — разные несовместимые кодировки одного вида значения.
+    bool familyMixReported = false;
+    const auto reportLiteralFamilyMix = [&](TypeId a, TypeId b) {
+        if (literal == nullptr || familyMixReported) {
+            return;
+        }
+        familyMixReported = true;
+        m_actx.ctx().diag().report(Severity::Error, literal->range(),
+                                   "collection literal mixes character/string families: '{}' and '{}' (families are distinct types; use an explicit "
+                                   "conversion or a dynamic :Any element)",
+                                   reg.printer().typeNameOf(a), reg.printer().typeNameOf(b));
+    };
     for (const TypeId t : types) {
         const TypeId c = reg.store().desugaredTypeId(t);
         switch (typeGroupOf(c)) {
@@ -652,31 +749,49 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
                 widestNumeric = c;
             }
             break;
-        case Group::kStrChar:
-            hasStrChar = true;
+        case Group::kStrings:
+            // Семейство строки — часть идентичности: смешение семейств не даёт общего типа.
+            if (!hasStr) {
+                hasStr = true;
+                strType = c;
+            } else if (strType != c) {
+                mixedStr = true;
+                reportLiteralFamilyMix(strType, c);
+            }
             break;
-        case Group::kStrWide:
-            hasStrWide = true;
+        case Group::kChars:
+            // Символ — не число: смешение семейств символов не даёт общего типа.
+            if (!hasChar) {
+                hasChar = true;
+                charType = c;
+            } else if (charType != c) {
+                mixedChar = true;
+                reportLiteralFamilyMix(charType, c);
+            }
             break;
         default:
             hasOther = true;
             break;
         }
     }
-    const bool hasStr = hasStrChar || hasStrWide;
     const bool hasNumeric = hasInt || hasUInt || hasFloat || hasBool;
-    const auto strResult = [&]() {
-        return hasStrWide ? reg.store().desugaredTypeId(reg.getType(type::StrWide)) : reg.store().desugaredTypeId(reg.getType(type::StrChar));
-    };
     // Нет общего типа у ЗАМКНУТОГО конкретного множества → интернируется набор-значение (variant);
     // открытое множество (есть Auto/Any) → INVALID (вызывающий даёт `Any`).
-    const auto closedOrInvalid = [&]() -> TypeId { return closedUnionOf(m_actx.registry(), types, UnionReduction::kMaximalTypes).type.value_or(INVALID_TYPE_ID); };
+    const auto closedOrInvalid = [&]() -> TypeId {
+        return closedUnionOf(m_actx.registry(), types, UnionReduction::kMaximalTypes).type.value_or(INVALID_TYPE_ID);
+    };
     if (policy == ScalarWidthPolicy::kRuntime) {
         if (hasOther) {
             return INVALID_TYPE_ID; // неизвестный элемент → открытый набор
         }
         if (hasStr) {
-            return hasNumeric ? closedOrInvalid() : strResult(); // строки не смешиваются с числами
+            // Строки не смешиваются ни с числами, ни с символами, ни с другим семейством строк.
+            return (mixedStr || hasNumeric || hasChar) ? closedOrInvalid() : strType;
+        }
+        if (hasChar) {
+            // Символы не числа: в динамическом хранилище они остаются `Any` (INVALID → Any),
+            // но замкнутое множество разных семейств/с числами — variant.
+            return (mixedChar || hasNumeric) ? closedOrInvalid() : INVALID_TYPE_ID;
         }
         if (hasFloat) {
             return reg.store().desugaredTypeId(reg.getType(type::Double));
@@ -694,10 +809,16 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
     }
     // kDeclared: сохранение узкой разрядности.
     if (hasStr) {
-        if (hasNumeric) {
-            return closedOrInvalid(); // строки не смешиваются с числами → замкнутый набор
+        if (mixedStr || hasNumeric || hasChar) {
+            return closedOrInvalid(); // строки не смешиваются с числами/символами/другими семействами
         }
-        return hasOther ? INVALID_TYPE_ID : strResult();
+        return hasOther ? INVALID_TYPE_ID : strType;
+    }
+    if (hasChar) {
+        if (mixedChar || hasNumeric) {
+            return closedOrInvalid(); // символ — не число; смешение семейств — variant
+        }
+        return hasOther ? INVALID_TYPE_ID : charType;
     }
     if (hasOther) {
         return INVALID_TYPE_ID;
@@ -715,11 +836,10 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
 }
 
 // Анализ литерала диапазона `start..stop` / `start..stop..step`. Универсальный тип `:Range`
-// (как `:Dict`): тип ВЫРАЖЕНИЯ - `:Range`, а элементный тип (Int/Rational/Float/Any) выводится
-// join'ом типов start/stop/step и параметризует `trust::Range<Elem>` при кодогенерации.
-// Элементы должны быть арифметическими (Int/UInt/Float/Rational/Bool) или Any; строки и прочие
-// - диагностика. Элементный тип: Rational при любом рациональном операнде, иначе Double при
-// любом float, иначе Int64/UInt64/Bool; несовместимое/неизвестное → INVALID (Any).
+// (как `:Dict`): тип ВЫРАЖЕНИЯ - `:Range`, элементный тип выводится правилом арифметического
+// продвижения и параметризует `trust::Range<Elem>` при кодогенерации. Операнды — числа
+// (Int/UInt/Float/Rational/BigInteger) либо порядковые (Any/Auto); Bool изолированно → Bool,
+// Bool с числами — несовместимость; строки и прочее — диагностика.
 void ContainerTyper::analyzeRangeExpr(RangeExpr& range_node) {
     TypeSystem& reg = m_actx.registry();
     std::vector<TypeId> types;
@@ -741,60 +861,79 @@ void ContainerTyper::analyzeRangeExpr(RangeExpr& range_node) {
         }
         types.push_back(t);
     }
-    // Валидация + join элементных типов (рациональный операнд всегда даёт Rational).
-    bool hasRational = false, hasDouble = false, hasInt = false, hasUInt = false, hasBool = false;
-    bool bad = false;
+    // D2: статически вырожденный диапазон с ДЕФОЛТНЫМ шагом (+1): литеральные start>stop — ошибка
+    // по умолчанию (рантайм-случай даёт пустой диапазон без диагностики). Обратный диапазон требует
+    // явного отрицательного шага.
+    if (!range_node.hasStep() && range_node.start() && range_node.stop() && range_node.start()->kind() == ParserToken::Kind::IntLiteral &&
+        range_node.stop()->kind() == ParserToken::Kind::IntLiteral) {
+        unsigned long long s = 0, t = 0;
+        if (parseDecimalUInt(requiredText(*range_node.start()), s) && parseDecimalUInt(requiredText(*range_node.stop()), t) && s > t) {
+            m_actx.ctx().report(range_node.range(), semantic::DiagId::EmptyRange,
+                                "range is empty: with the default ascending step start ({}) must be < stop ({}); for a descending range write an explicit step "
+                                "(e.g. '{}..{}..-1')",
+                                s, t, s, t);
+        }
+    }
+    // Валидация + элементный тип. Числовое расширение — ЕДИНАЯ функция promotion.hpp
+    // (`commonArithmeticType(reg, types)`); здесь — только диапазонная категоризация операндов:
+    // числовые → набор, Bool изолированно → Bool, Bool с числами → несовместимость, прочее → ошибка.
+    bool hasBool = false, bad = false;
+    std::vector<TypeId> numeric;
     for (const TypeId t : types) {
         const TypeId ct = reg.read().store().desugaredTypeId(t);
-        const Group g = typeGroupOf(ct);
-        switch (g) {
-        case Group::kArbitraryPrecision:
-            hasRational = true;
-            break;
-        case Group::kNumbers:
-            hasDouble = true;
-            break;
+        switch (typeGroupOf(ct)) {
         case Group::kIntegers:
-            hasInt = true;
-            break;
         case Group::kUnsigned:
-            hasUInt = true;
+        case Group::kNumbers:
+        case Group::kArbitraryPrecision:
+            numeric.push_back(ct);
             break;
         case Group::kLogical:
             hasBool = true;
             break;
         case Group::kAuto:
-        case Group::kAny:
         case Group::kTemplateParam:
-            break; // универсальный диапазон (Any/Auto)
+            break; // тип ещё не выведен; элементный тип определяют числовые операнды
         default:
-            bad = true;
+            bad = true; // Any/Complex/символы/строки/прочее — не упорядоченная арифметика
             break;
         }
     }
     if (bad) {
-        m_actx.ctx().diag().report(Severity::Error, range_node.range(), "range operands must be arithmetic (Int/Float/Rational) or Any");
+        m_actx.ctx().diag().report(Severity::Error, range_node.range(), "range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)");
+        m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
+        return;
     }
-    if (hasRational) {
-        range_node.elementType = QualType::fromTypeId(reg.read().store().desugaredTypeId(reg.read().getType(type::Rational)));
-    } else if (hasDouble) {
-        range_node.elementType = QualType::fromTypeId(reg.read().store().desugaredTypeId(reg.read().getType(type::Double)));
-    } else if (hasInt) {
-        range_node.elementType = QualType::fromTypeId(reg.read().store().desugaredTypeId(reg.read().getType(type::Int64)));
-    } else if (hasUInt) {
-        range_node.elementType = QualType::fromTypeId(reg.read().store().desugaredTypeId(reg.read().getType(type::UInt64)));
+    const bool boolMixed = hasBool && !numeric.empty();
+    if (boolMixed) {
+        m_actx.ctx().diag().report(Severity::Error, range_node.range(),
+                                   "range operands cannot mix Bool with numeric types (Bool is logical, not arithmetic)");
+        m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
+        return;
+    }
+    TypeId elem = INVALID_TYPE_ID;
+    if (!numeric.empty()) {
+        elem = commonArithmeticType(reg.read(), numeric);
+        if (elem == INVALID_TYPE_ID) {
+            m_actx.ctx().diag().report(Severity::Error, range_node.range(), "range operands have no common arithmetic type");
+            m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
+            return;
+        }
+        if (typeGroupOf(reg.read().store().desugaredTypeId(elem)) == Group::kNumbers && typeDataOf(elem) == 16) {
+            elem = reg.read().getType(type::Float32); // Range-арифметика не поддерживает float16
+        }
     } else if (hasBool) {
-        range_node.elementType = QualType::fromTypeId(reg.read().store().desugaredTypeId(reg.read().getType(type::Bool)));
+        elem = reg.read().store().desugaredTypeId(reg.read().getType(type::Bool));
     } else {
-        range_node.elementType = QualType{}; // Any
+        // Элементный тип не арифметический — ошибка (fail-closed, без тихой универсализации).
+        m_actx.ctx().diag().report(Severity::Error, range_node.range(), "cannot infer the arithmetic element type of the range");
+        m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
+        return;
     }
+    range_node.elementType = QualType::fromTypeId(elem);
     // Тип выражения - параметризованный структурный Range<Elem> (элементный тип Elem):
-    // литерал `1..10` → Range<Int64>, `0..100:Rational` → Range<Rational>, иначе Range<Any>.
-    TypeId elemT = range_node.elementType.getTypeId();
-    if (elemT == INVALID_TYPE_ID) {
-        elemT = reg.read().getType(type_generic::Any);
-    }
-    const TypeId rangeT = reg.interner().getOrCreateRangeType(elemT);
+    // литерал `1..10` → Range<Int32>, `0..100:Rational` → Range<Rational>.
+    const TypeId rangeT = reg.interner().getOrCreateRangeType(elem);
     if (rangeT != INVALID_TYPE_ID) {
         m_actx.facts().setExprType(&range_node, rangeT);
     }
@@ -873,9 +1012,9 @@ std::vector<QualType> ContainerTyper::dictElementTypes(const AstNodeBase* src) c
 }
 
 // «Естественный» runtime-тип элемента словаря (как хранит Dict): integers → Int64,
-// unsigned → UInt64, numbers(float) → Double, logical → Bool, StrChar/StrWide → соответствующий.
-// Нечисловой/неизвестный → INVALID_TYPE_ID (→ Any). Классификация - по битовой структуре TypeKind
-// (getTypeKind/typeGroupOf), а НЕ по строковым именам типов.
+// unsigned → UInt64, numbers(float) → Double, logical → Bool, строки — своё семейство.
+// Нечисловой/неизвестный (в т.ч. символ — не число) → INVALID_TYPE_ID (→ Any). Классификация - по
+// битовой структуре TypeKind (getTypeKind/typeGroupOf), а НЕ по строковым именам типов.
 TypeId ContainerTyper::naturalRuntimeType(TypeId nominal) const {
     const TypeReadModel& reg = m_actx.registry();
     if (nominal == INVALID_TYPE_ID) {
@@ -891,11 +1030,11 @@ TypeId ContainerTyper::naturalRuntimeType(TypeId nominal) const {
         return reg.store().desugaredTypeId(reg.getType(type::Double));
     case Group::kLogical:
         return reg.store().desugaredTypeId(reg.getType(type::Bool));
-    case Group::kStrChar:
-        return reg.store().desugaredTypeId(reg.getType(type::StrChar));
-    case Group::kStrWide:
-        return reg.store().desugaredTypeId(reg.getType(type::StrWide));
+    case Group::kStrings:
+        // Строковое семейство сохраняет свою идентичность (Data — код семейства).
+        return reg.store().desugaredTypeId(nominal);
     default:
+        // Символы (kChars) не числа: в динамическом хранилище остаются `Any`.
         return INVALID_TYPE_ID;
     }
 }

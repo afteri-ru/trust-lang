@@ -1,0 +1,29 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Структурный параллелизм из языка: `Pool.when_all` стартует несколько корутин на воркерах пула
+# ОДНОВРЕМЕННО и возвращает управление после завершения ВСЕХ. Задачи накапливают вклад в общий
+# счётчик под AsyncMutex; итог не зависит от порядка завершения (детерминирован).
+\std();
+
+Pool : AsyncPool := AsyncPool(3);
+Mu : AsyncMutex := AsyncMutex();
+Acc : Int32 := 0;
+
+@coroutine add(v:Int32):AsyncTask<Int32> := {
+    @co_await Mu.lock();
+    Acc = Acc + v;
+    Mu.unlock();
+    @return 0;
+};
+
+@coroutine run():AsyncTask<Int32> := {
+    @co_await Pool.when_all(add(10), add(20), add(30));
+    @return Acc;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(run()));
+    @return 0;
+}
+
+# CHECK: 60

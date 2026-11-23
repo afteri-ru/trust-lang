@@ -20,7 +20,7 @@ namespace trust {
 /// Возвращает view на время жизни Term: вызывающий обязан скопировать/интернировать.
 inline std::string_view declNameFromTerm(const TermPtr& term) {
     const TermPtr& name = term->m_left ? term->m_left : term;
-    // SYSTEM_NAME-объявление оператора: символ (`==`) — каноническое dunder-имя (`__eq__`).
+    // SYSTEM_NAME-объявление оператора: символ (`==`) — каноническое dunder-имя (`_eq_`).
     // Неизвестный символ оставляется как есть; диагностику выдаёт visit_CREATE_NAME.
     if (name->getTermID() == TermID::SYSTEM_NAME) {
         if (const std::string_view fn = op::functionNameOfSymbol(name->getText()); !fn.empty()) {

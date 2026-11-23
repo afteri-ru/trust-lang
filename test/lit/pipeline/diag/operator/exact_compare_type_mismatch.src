@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Строгое равенство `===` требует ОДИН канонический тип: `Int32` (a) vs `Int8` (литерал 1) —
+# ошибка компиляции (в отличие от `==`, где числа сравнимы с обычными преобразованиями).
+a : Int32 := 1;
+x := a === 1;
+# CHECK: error: operator '===' requires operands of the same type, got 'Int32' and 'Int8'

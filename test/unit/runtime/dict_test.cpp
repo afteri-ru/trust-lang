@@ -21,7 +21,7 @@ constexpr trust::QualType kInt8 = trust::QualType::fromTypeId(trust::TypeId::fro
 constexpr trust::QualType kInt32 = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kIntegers, 32u)));
 constexpr trust::QualType kFloat64 = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kNumbers, 64u)));
 constexpr trust::QualType kBool = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kLogical, 1u)));
-constexpr trust::QualType kStrChar = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kStrChar, 1u)));
+constexpr trust::QualType kStrCharTag = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kStrings, 1u)));
 constexpr trust::QualType kDict = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kDicts, 1u)));
 constexpr trust::QualType kRational = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kArbitraryPrecision, 1u)));
 constexpr trust::QualType kBigInteger = trust::QualType::fromTypeId(trust::TypeId::fromKind(trust::makeGroupTypeKind(trust::Group::kArbitraryPrecision, 2u)));
@@ -40,7 +40,7 @@ TEST(DictTest, AnyKindDecode) {
     EXPECT_TRUE(tvBool.isBool());
     EXPECT_FALSE(tvBool.isNumeric()); // Bool - логическая группа, не арифметическая
 
-    const Any tvStr{kStrChar, std::string("x")};
+    const Any tvStr{kStrCharTag, std::string("x")};
     EXPECT_TRUE(tvStr.isStrChar());
     EXPECT_TRUE(tvStr.isString());
 
@@ -108,7 +108,7 @@ TEST(DictTest, PushBackAndClear) {
 TEST(DictTest, GetAsTyped) {
     Dict d{{"int", Any{kInt32, 42}},
            {"dbl", Any{kFloat64, 2.5}},
-           {"str", Any{kStrChar, std::string("hi")}},
+           {"str", Any{kStrCharTag, std::string("hi")}},
            {"flag", Any{kBool, true}}};
     EXPECT_EQ(d.getAs<int>("int"), 42);
     EXPECT_DOUBLE_EQ(d.getAs<double>("dbl"), 2.5);
@@ -126,7 +126,7 @@ TEST(DictTest, UniversalConverters) {
     EXPECT_EQ(d.GetAsInteger(), 42);
     EXPECT_EQ(d.GetAsBoolean(), 1);
     EXPECT_DOUBLE_EQ(d.GetAsNumber(), 42.0);
-    Dict s{{"", Any{kStrChar, std::string("7")}}};
+    Dict s{{"", Any{kStrCharTag, std::string("7")}}};
     EXPECT_EQ(s.GetAsInteger(), 7);
     EXPECT_EQ(s.GetAsString(), "7");
 }
@@ -256,7 +256,7 @@ TEST(DictTest, ToAnyNaturalType) {
     EXPECT_TRUE(std::any_cast<bool>(tvBool.toAny()));
     const Any tvInt{kInt32, int32_t(42)};
     EXPECT_EQ(std::any_cast<int64_t>(tvInt.toAny()), 42);
-    const Any tvStr{kStrChar, std::string("abc")};
+    const Any tvStr{kStrCharTag, std::string("abc")};
     EXPECT_EQ(std::any_cast<std::string>(tvStr.toAny()), "abc");
 }
 

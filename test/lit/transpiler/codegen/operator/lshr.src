@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `.>.` (`_lshr_`) не имеет C++-аналога (C++ не различает логический/арифметический `>>`):
+# тело оператора — именованная реализация `_lshr_`, делегатор `operator>>` НЕ генерируется;
+# точка вызова (member-форма) — `(obj)._lshr_(...)`.
+\std();
+:W ::= :Class{
+    x: Int32 := _;
+    _lshr_(o: W): Int32 := { return x .>. o.x; };
+};
+@main() := {
+    a : W := :W(6);
+    b : W := :W(2);
+    @print("lshr={}\n", a .>. b);
+    @return 0;
+}
+# CHECK: int32_t _lshr_(W o)
+# CHECK: (a)._lshr_(
+# CHECK-NOT: operator>>

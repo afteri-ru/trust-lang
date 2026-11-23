@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Арифметика над пользовательским типом БЕЗ объявленного оператора → явная ошибка
+# (нет тихого числового fallback; единый резолвер оператором).
+:P ::= :Class{ x: Int32 := _; };
+@main() := {
+    a : P := :P(1);
+    b : P := :P(2);
+    c := a + b;
+    @return 0;
+}
+# CHECK: error: no matching operator '+' for types 'P' and 'P'

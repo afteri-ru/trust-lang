@@ -29,8 +29,8 @@
 
 namespace trust {
 
-TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data, std::string_view cpp_name,
-                                               bool markAttrs) {
+TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data, std::string_view cpp_name, bool markAttrs,
+                                               std::optional<TypeClass> typeClass) {
     if (isAbstractGroup(group)) {
         EXPECT(data == 0 && "abstract group must have data=0");
     } else if (data == 0) {
@@ -41,9 +41,10 @@ TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_
 
     EXPECT(!z.names.find(exportedKeyOf(name)).has_value() && "duplicate builtin type name");
 
-    auto tc = (data != 0) ? TypeClass::kTrivial : TypeClass::kComplex;
-    TypeKind kind = makeTypeKind(group, data, tc);
-    kind = setBuiltinFlag(kind); // mark as builtin
+    // TypeClass — отдельный факт жизненного цикла C++-представления. Для конкретных типов он НЕ
+    // выводится из Data: у строк Data — код семейства, у Dict/Rational — вид, а не тривиальность.
+    const TypeClass tc = typeClass.value_or(isAbstractGroup(group) ? TypeClass::kNonTrivial : TypeClass::kTrivial);
+    TypeKind kind = makeBuiltinTypeKind(group, data, tc);
     if (markAttrs) {
         kind = setAttrsFlag(kind); // признак «тип несёт атрибуты» (напр. политики sync)
     }

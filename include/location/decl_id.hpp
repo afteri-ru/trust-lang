@@ -19,6 +19,8 @@ class DeclId {
     }
 
     [[nodiscard]] bool isValid() const noexcept { return ordinal() != 0; }
+    /// Упакованное значение id (ownerHash<<32 | ordinal) — детерминированный ключ таблиц фактов.
+    [[nodiscard]] std::uint64_t value() const noexcept { return m_value; }
     [[nodiscard]] std::uint32_t ownerHash() const noexcept { return static_cast<std::uint32_t>(m_value >> 32); }
     [[nodiscard]] std::uint32_t ordinal() const noexcept { return static_cast<std::uint32_t>(m_value & 0xFFFFFFFFu); }
 

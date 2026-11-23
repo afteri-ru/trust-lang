@@ -1,6 +1,7 @@
 #include "optimize/analysis/materialize.hpp"
 
 #include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
 #include "optimize/analysis/inventory.hpp"
 #include "utils/error.hpp"
 
@@ -18,7 +19,7 @@ void materializeGroup(const FunctionGroup& group, FunctionDecision& decision, re
             if (!representation.has_value()) {
                 continue;
             }
-            const ArgNode* arg = parameterAt(*node, slot.position);
+            const ArgNode* arg = ast::parameterAt(*node, slot.position);
             EXPECT(arg != nullptr && "nodes of one function must share parameter positions");
             representations.add(arg, *representation);
         }

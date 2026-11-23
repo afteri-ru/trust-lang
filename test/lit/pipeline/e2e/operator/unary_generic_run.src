@@ -1,0 +1,16 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: neg=3
+
+# Унарный GENERIC-оператор `_neg_`: путь явной диспетчеризации (resolvedOperator)
+# с материализацией приведения операнда (argCasts) для унарной формы.
+\std();
+:P ::= :Class{ x: Int32 := _; };
+<T:P> _neg_(a: T): Int32 := { return a.x; };
+@main() := {
+    p : P := :P(3);
+    @print("neg={}\n", -p);
+    @return 0;
+}

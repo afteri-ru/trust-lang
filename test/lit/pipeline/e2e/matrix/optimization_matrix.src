@@ -20,7 +20,7 @@
 run():Void := {
     print("matrix-ok");
 };
-{% int optimization_matrix__main__() {
+{% int optimization_matrix_main_() {
     run();
     return 0;
 }

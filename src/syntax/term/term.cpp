@@ -298,14 +298,44 @@ std::string Term::toString(bool nested, bool suppressType) {
         return result;
 
     case TermID::STRCHAR:
-    case TermID::STRWIDE:
-        result = m_id == TermID::STRCHAR ? "\"" : "'";
+    case TermID::STRTCHAR:
+    case TermID::STRWCHAR:
+    case TermID::STRCHAR8:
+    case TermID::STRCHAR16:
+    case TermID::STRCHAR32: {
+        // Каноническое написание литерала СВОЕГО семейства (round-trip исходной формы): префикс
+        // u8/u/U/L задаёт семейство; '…' — широкая (StrWChar), "…" — байтовая (StrChar).
+        std::string_view open;
+        char close = '"';
+        switch (m_id) {
+        case TermID::STRCHAR8:
+            open = "u8\"";
+            break;
+        case TermID::STRCHAR16:
+            open = "u\"";
+            break;
+        case TermID::STRCHAR32:
+            open = "U\"";
+            break;
+        case TermID::STRWCHAR:
+            open = "L\"";
+            break;
+        case TermID::STRTCHAR:
+            open = "'";
+            close = '\'';
+            break;
+        default:
+            open = "\"";
+            break;
+        }
+        result = open;
         result += std::string(getText());
-        result += m_id == TermID::STRCHAR ? "\"" : "'";
+        result += close;
         if (size()) {
             appendParenItems_(result);
         }
         return result;
+    }
 
     case TermID::SYSTEM_NAME:
         result = "`";

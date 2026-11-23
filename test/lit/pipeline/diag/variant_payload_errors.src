@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Errоr paths of the variant value model (no silent fallback): a payload alternative used as a
+# constructor without arguments; payload extraction from a bare alternative; a constant member used
+# as a constructor.
+\std();
+Shape ::= (Circle:Float64, Empty,):Variant;
+Data ::= (i=42,):Variant;
+main() := {
+    a := Shape.Circle;
+    v:Shape := Shape.Empty;
+    b := v.Empty;
+    c := Data.i(1);
+};
+# CHECK: error: variant 'Shape': alternative 'Circle' carries a payload; construct it as 'Shape.Circle(...)'
+# CHECK: error: variant alternative 'Shape.Empty' has no payload to extract
+# CHECK: error: variant 'Data': member 'i' is a type-level constant, not an alternative value

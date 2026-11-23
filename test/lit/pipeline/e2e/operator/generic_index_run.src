@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# CHECK: first=7
+
+# Generic-код по `a[...]`: оператор `[]` доступен через ГРАНИЦУ типового параметра
+# (единый операторный путь, как у конкретного типа). Проверяет пригодность `[]` для generics.
+\std();
+:P ::= :Class{
+    x: Int32 := _;
+    _getitem_(i: Int32): Int32 := { return 7; };
+};
+<T:P> first(a: T): Int32 := { return a[0]; };
+@main(): Int32 := {
+    p : P := :P(1);
+    @print("first={}\n", first(p));
+    @return 0;
+}

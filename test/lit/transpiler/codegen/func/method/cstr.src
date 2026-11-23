@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Нативный метод StrChar.c_str(): CString - явная конверсия строки в const char*.
-# Кодогенерация: s.c_str() → (s).c_str(); результат типизируется как CString.
+# Нативный метод StrChar.c_str(): результат — указатель на Char (C++ const char*).
+# Кодогенерация: s.c_str() → (s).c_str(); результат типизируется как ptr<const Char>.
 # Оба синтаксиса вызова допустимы: обычный и нативный (с '%').
 
 \std();

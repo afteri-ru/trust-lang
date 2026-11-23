@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Свободный СОСТАВНОЙ оператор: получатель (первый параметр) обязан быть изменяемой нативной
+# ссылкой (`@[reftype("ref")@]` -> C++ `T&`). Получатель-значение мутировал бы копию (тихий no-op) —
+# модель C++/Swift (free `operator+=` с `T&`/inout) требует ссылку, иное — явная ошибка.
+\std();
+:A ::= :Class{ v: Int32 := _; };
+_iadd_(a: A, b: A): Void := { };
+@main():Int32 := { @return 0; }
+# CHECK: error: free compound-assignment operator '+=' requires its receiver (first parameter) to be a mutable reference

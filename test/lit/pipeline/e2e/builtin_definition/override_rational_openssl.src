@@ -2,14 +2,15 @@
 
 # OpenSSL provider: Rational/BigInteger implemented by OpenSSL BIGNUM.
 # The provider header lives next to the provider .src and is published as @stdlib/...
-# display returns StrChar, so its implementation is required too (strict coverage).
-@[include("string")@]
-StrChar = %std::string {
-    c_str(): CString := %c_str ...;
-    data(): CString := %data ...;
-    size(): UInt64 := %size ...;
-    length(): UInt64 := size ...;
-    empty(): Bool := %empty ...;
+# display returns StrChar, so the shared string implementation is required too (strict coverage).
+@[include("@trust/string_support.hpp")@]
+<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+    @[dependent@]
+    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+    @[dependent@]
+    data^(): @[reftype(ptr)@] Elem^ := %data ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
 };
 @[include("@stdlib/builtin/rational_openssl.hpp")@]
 @[link("crypto")@]

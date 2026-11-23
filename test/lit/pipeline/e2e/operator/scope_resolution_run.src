@@ -10,11 +10,11 @@
 \std();
 :P ::= :Class{
     x: Int32 := _;
-    __eq__(o: P): Bool := { return true; };
+    _eq_(o: P): Bool := { return true; };
     same(o: P): Bool := { return o == o; };
 };
 :V ::= :Class{ v: Int32 := _; };
-__eq__(a: V, b: V): Bool := { return true; };
+_eq_(a: V, b: V): Bool := { return true; };
 :W ::= :Class{
     w: Int32 := _;
     eq(o: V): Bool := { return o == o; };

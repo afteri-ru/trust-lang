@@ -152,7 +152,7 @@ helper `extractServerCommand` в `cli.hpp`.
 относятся к диагностикам и НЕ управляются `Options` как наборы: diag — «лист» и не знает про
 DSL/макросы. `Options` лишь фиксирует тему запроса через `Options::helpTopic()`
 (`HelpTopic::{DslMacros, PredefMacros}`; `-Whelp` → `HelpTopic::Diagnostics`), а печать списков
-выполняется в приложении (`trust.cpp`):
+выполняется в приложении (`trustc.cpp`):
 - `-Whelp-dsl` — имена макросов загруженного DSL (`stdlib/dsl.src` или `--dsl`) из реестра
   `Context::macroDefs()` + первая строка документирующего комментария (`##`/`##<`), если он есть;
 - `-Whelp-predef-macros` — предопределённые макросы вида `@__...__` (value + context + прагмы)
@@ -216,9 +216,9 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 |---|---|---|---|---|
 | `--help` | драйвер | справка по опциям бинарника | `PipelineOpts::help_requested` (в `applyOption`/`apply`-колбэке) | `driverHelp()` |
 | `-Whelp` | команда справки | справка по диагностикам анализа кода | `Options::help_topic_` (в `Options::parseArgv`; `-Whelp` → `HelpTopic::Diagnostics`) | `Options::printHelp()` |
-| `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::DslMacros`) | печать в `trust.cpp` (`printDslMacroHelp`) |
-| `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::PredefMacros`) | печать в `trust.cpp` (`printPredefMacroHelp`) |
-| `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trust.cpp` (`printReflectBuiltinHelp`) |
+| `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::DslMacros`) | печать в `trustc.cpp` (`printDslMacroHelp`) |
+| `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::PredefMacros`) | печать в `trustc.cpp` (`printPredefMacroHelp`) |
+| `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trustc.cpp` (`printReflectBuiltinHelp`) |
 | `-Werror`/`-Wno-error` | диагностики | глобальный переключатель warning→error | `Options::m_werror` | — |
 
 **`--help` и `-Whelp`-команды — разные флаги в разных слоях, никогда не смешиваются.** У них даже
@@ -230,11 +230,11 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 
 - `ParseResult::diag_help_requested` — **ранний драйверный сигнал**: выставляется в
   `parseDriverArgs` (детект литералов `-Whelp`/`-Whelp-dsl`/`-Whelp-predef-macros`). Нужен
-  `parseCommandLine`/`trust.cpp`, чтобы пропустить проверку обязательности входного файла
+  `parseCommandLine`/`trustc.cpp`, чтобы пропустить проверку обязательности входного файла
   **до** создания `Context`/`Options`.
 - `Options::helpRequested()`/`helpTopic()` — **собственно флаг/тема справки**: выставляется в
   `Options::parseArgv`. Печать идёт по теме: `HelpTopic::Diagnostics` → `Options::printHelp()`;
-  `HelpTopic::DslMacros`/`PredefMacros` → макро-справка в `trust.cpp`
+  `HelpTopic::DslMacros`/`PredefMacros` → макро-справка в `trustc.cpp`
   (`if (ctx.opts().helpRequested()) switch (ctx.opts().helpTopic()) ...`).
 
 Это разделение ответственности драйвер/диагностики, а не дублирование: драйвер не знает про

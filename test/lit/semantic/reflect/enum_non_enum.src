@@ -3,4 +3,4 @@
 # Перечислитель запрашивается только у enum-типа; иначе — явная ошибка.
 # CHECK: error: 'enumeratornames' applies only to an enum type, got 'Int32'
 \std();
-en := __enumeratornames__(:Int32);
+en := _enumeratornames_(:Int32);

@@ -2,7 +2,7 @@
 
 > Контракт разработчика. Пользовательское описание — `docs/content/ru/docs/**` (первоисточник),
 > `docs/content/en/**` — перевод. Единственный источник конфликтов — шапка `parser.y.in`
-> (`%expect 6`); здесь она не дублируется. Терминалы — `syntax/term/term_types.h`; лексические
+> (`%expect 9`); здесь она не дублируется. Терминалы — `syntax/term/term_types.h`; лексические
 > правила — `syntax/lexer/lexer.l`.
 
 ## Слои
@@ -40,12 +40,16 @@
 | `-->` | `FOLLOW` | `if_then`, `repeat`-else, `finally`, `trust_contract` |
 | `<->` | `REPEAT` | `repeat` |
 | `==` / `===` / `~` / `~~` / `~~~` / `<~` / `<~~` | `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK` | `match` (AST-узел `MATCHING`) |
+| `~>` / `~>?` | `OP_CAST` / `OP_CAST_SAFE` | `operator` → `logical` (номинал-каст; Kind `CastOp`, опкод `CastDynamic`/`CastSafe`) |
+| `??` | `OP_COALESCE` | `operator` → `logical` (coalescing `Optional<T>`; Kind `CoalesceOp`, опкод `Coalesce`) |
+| `?.name` | `SAFE_DOTNAME` → `SAFE_FIELD` | `field` (`SafeField`; безопасный доступ к полю `Optional`-объекта) |
 | `\|+\|` / `\|-\|` / `\|>\|` / `\|<\|` | `TRANSFER_PLUS` / `TRANSFER_MINUS` / `TRANSFER_BREAK` / `TRANSFER_CONTINUE` | `exit_part` |
 | `\|^\|` | `YIELD` | корутинные передачи |
 | `\|*\|` / `\|**\|` / `\|***\|` | `AWAIT` / `WHEN_ALL` / `WHEN_ANY` | await-формы |
 | `..` / `...` | `RANGE` / `ELLIPSIS` | диапазоны; `ELLIPSIS` — rest/forward/native |
 | `++` / `--` | `OP_INC` / `OP_DEC` | позиция (префикс/постфикс) — по слоту операнда |
 | `` `text` `` | `SYSTEM_NAME` | `declNameFromTerm` (dunder) / reserved-форма рефлектора |
+| `a @[attr] <op> b` / `@[attr] <op> a` / `obj @[attr] [i]` | оператор (`OP_*`/`INDEX`) + `m_attr` | атрибут ОПЕРАТОРА выражения (напр. `@[inbounds]` — opt-out проверки границ для `[]`); на «голом имени» слева бинарный/префиксный требует скобок |
 | `{% ... %}` | `EMBED` | C++-вставка (`EmbedExpr`) |
 | `@{...}` / `$ident` / `%ident` / `\path` | `MACRO` / `LOCAL` / `NATIVE` / `MODULE` | слитные сигил-имена |
 | `@@` / `@@@` / `@@@@` | `MACRO_SEQ` / `MACRO_STR` / `MACRO_DEL` | определение макроса |
@@ -94,6 +98,7 @@
 | `::-` | `ALIAS_TYPE` | `alias_type_rhs` | второе имя типа (семантический синоним) |
 | `:[]=` | `APPEND` | `assign_lval` | добавление элемента (`push_back`/`emplace_back`) |
 | `:=:` | `SWAP` | `assign_seq` | обмен значениями (copy-and-swap) |
+| `(name := expr)` | `WALRUS` | `factor` (`LPAREN assign_name CREATE_NAME assign_expr RPAREN`; нетерминалы переиспользованы) | объявление в позиции ПОДВЫРАЖЕНИЯ (walrus; AST-носитель `WalrusExpr`); разворот пре-семантически (`captureLastResult`: поднятие объявления, узел → имя) |
 
 - Контракты (`trust_pre`/`trust_post`/`@{ ... @}`) привязываются к терму-имени единым методом
   `Parser::appendTrustConds` (см. `class_member`, `assign_seq`, `type_def_seq`).
@@ -115,6 +120,7 @@
 | `transfer`, `exit_part`, `exit_prefix` | return/throw/break/continue/yield/await и именованные передачи |
 | `ns_part`, `ns_start`, `name`, `name_attr`, `rval_name`, `lval_obj`, `field`, `dot_field_name`, `take_field_name`, `take_call_opt`, `take_type_opt` | имена, квалификаторы и lvalue/rvalue; `field` — доступ (DOTNAME/стат. индекс/take), `dot_field_name` — DOTNAME с необязательными вызовом/типом, `take_field_name` — имя после take-оператора (`take_call_opt`/`take_type_opt` — его необязательные части) |
 | `using_import`, `using_target`, `using_list` | `... = ns::` — импорт области имён своего модуля |
+| `plus_minus_op`, `mul_div_op`, `prefix_unary`, `doc_sep`, `block_ns` | вспомогательные факторизации ОДИНАКОВЫХ действий: приоритетные группы арифметики (`+ -` / `* // %`); префиксные унарные операторы (`-x`/`!x`/`.~.x`); хвостовой inline-док (`DOCUMENT_INLINE`); квалифицированный префикс блока (`ns:: { }`) |
 
 Подробные роли полей (`m_left`/`m_right`/`m_sequence`) — `syntax/parser/MEMORY.md`.
 
@@ -125,8 +131,9 @@
   оставаться сравнением.
 - `tmpl_ctor` — отдельное правило ради ровно одного S/R (`type_class • LT`).
 - `class_props` — собственный SEQUENCE-контейнер: `m_right` члена хранит его тело, не списокчленов.
-- `name`/`ns_part`/`exit_prefix`/`block_all` содержат повторяющиеся квалифицированные формы:
-  это разложение для LALR, а не разные языковые сущности.
+- `name`/`ns_part`/`exit_prefix`/`block_ns` содержат повторяющиеся квалифицированные формы:
+  это разложение для LALR, а не разные языковые сущности. `block_all` построен через `block_ns`;
+  `exit_prefix` оставлен отдельно: его вариант `ns_start` — без `FinalizeAndTest` (в отличие от `block_ns`).
 - `take_field_name` (`obj.*^name`) — имя после take-оператора; доступ по имени идёт через слитный
   `DOTNAME` (`field`), статический индекс — `DOT INTEGER`. Нативного поля через точку нет.
 - Объявление оператора — ЕДИНООБРАЗНО системное имя: литерал `SYSTEM_NAME` (member) или
@@ -143,8 +150,11 @@
   только `:=` без явного типа (`x := e`, `x? := e`, `&* x := e`); несколько объявлений — через
   `;` (`[a := 1; b := 2; cond]`). Общий `assign_seq`/тип
   `name types` даёт R/R и S/R с элементами массива (`[a:T, b:T]`, `COMMA`, `EQ`); проверено bison —
-  выбранная форма оставляет `%expect 6`. `INIT_COND` — `Kind=InitCond` (Term-уровень:
+  выбранная форма не увеличивает `%expect`. `INIT_COND` — `Kind=InitCond` (Term-уровень:
   объявления в `m_sequence`, условие в `m_left`); конвертер распаковывает его в поля AST.
+- `attr_body` ограничен телом-БЛОКОМ (`block_type`): атрибут после тела-ВЫРАЖЕНИЯ (`expr @[attr] <->`)
+  неоднозначен с атрибутом оператора индексации (`obj @[attr] [i]`) при одном токене предпросмотра
+  (`ATTRIBUTE`) — shift/reduce. Бесскриптный `expr <-> [cond]` остаётся (продукция `body`).
 
 ## Syntax-directed диагностики
 
@@ -152,8 +162,10 @@
 а не от типов/областей видимости:
 
 - голый типовой аргумент в `<>` (`name` без сигила `:`) — `Warning` (`template_arg`);
-- деление на 1 (`123/1` неотличимо от рационального литерала `123\1`) — `Error` (`addition`);
-- прямой вызов лямбды `lambda(args)` — `Error` с указанием канонической формы `( lambda )(args)`.
+- деление на 1 (`123/1` неотличимо от рационального литерала `123\1`) — `Error` (`logical SLASH logical`);
+- прямой вызов лямбды `lambda(args)` — `Error` с указанием канонической формы `( lambda )(args)`;
+- неявный захват `[=]` и маркер ссылки без имени `[&]`/`[&*]`/`[&!]`/`[&?]` — `Error` (точная
+  подсказка: явный список имён / `[&name]`).
 
 Семантические диагностики (типы, области видимости, переопределение) живут в `semantic`; грамматика их
 не выносит. Перенос/добавление диагностики в действие грамматики допустим только при зависимости от

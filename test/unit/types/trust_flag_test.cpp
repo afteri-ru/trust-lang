@@ -23,7 +23,7 @@ TEST(Intrinsics, Registry) {
     EXPECT_EQ(intrinsicName(IntrinsicId::kTrustAssert), "trust::intrinsic_assert");
     EXPECT_EQ(findIntrinsicByName("trust::intrinsic_assert"), IntrinsicId::kTrustAssert);
     EXPECT_EQ(findIntrinsicByName("trust::intrinsic_nope"), std::nullopt);
-    EXPECT_EQ(findIntrinsicByName("trust::trust__abort__"), std::nullopt); // интринсик ≠ рантайм-функция
+    EXPECT_EQ(findIntrinsicByName("trust::_abort_"), std::nullopt); // интринсик ≠ рантайм-функция
     EXPECT_FALSE(intrinsicHeaders(IntrinsicId::kTrustAssert).empty());
 }
 

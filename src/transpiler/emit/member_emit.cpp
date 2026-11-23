@@ -16,11 +16,13 @@
 #include "types/group.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
+#include "types/type_data.hpp"
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
 #include <format>
 #include <memory>
+#include <optional>
 
 namespace trust {
 
@@ -35,7 +37,7 @@ bool ExprEmitter::emitDictElementAccess(const Binary& n) {
     const bool concrete = (rt != INVALID_TYPE_ID && !isAnyType(rt, m_ectx.m_services.readTypes()));
     std::string concreteCpp;
     if (concrete) {
-        if (auto cpp = m_driver.m_type.emitTypeName(rt)) {
+        if (auto cpp = m_driver.m_names.emitTypeName(rt)) {
             concreteCpp = std::move(*cpp);
         }
     }
@@ -80,7 +82,7 @@ void ExprEmitter::emitTypeQualifiedMember(const std::string& typeCpp, std::strin
 // Статический член нативного класса: C++-имя печатается по типу-владельцу (`m_nativeOwner`), а не
 // манглингом trust-имени; `emitTypeName` добавляет типовые аргументы и инклуд владельца (on-use).
 void ExprEmitter::emitNativeStaticMember(TypeId owner, std::string_view trustName) {
-    const auto typeCpp = m_driver.m_type.emitTypeName(owner);
+    const auto typeCpp = m_driver.m_names.emitTypeName(owner);
     if (!typeCpp) {
         return; // диагностика уже выдана единым принтером типа
     }
@@ -99,7 +101,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
     if (n.m_left && n.m_left->kind() == ParserToken::Kind::Ident) {
         if (typeNameId != INVALID_TYPE_ID) {
             if (isEnumType(typeNameId, m_ectx.m_services.readTypes())) {
-                auto enumCpp = m_driver.m_type.emitTypeName(typeNameId);
+                auto enumCpp = m_driver.m_names.emitTypeName(typeNameId);
                 if (!enumCpp) {
                     return; // диагностика уже выдана единым принтером типа
                 }
@@ -114,17 +116,36 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 return;
             }
             if (isVariantType(typeNameId, m_ectx.m_services.readTypes())) {
-                auto varCpp = m_driver.m_type.emitTypeName(typeNameId);
+                auto varCpp = m_driver.m_names.emitTypeName(typeNameId);
                 if (!varCpp) {
                     return;
                 }
+                const auto* vd = m_ectx.m_services.readTypes().store().getTypeDataAs<VariantTypeData>(typeNameId);
                 if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
                     const auto& call = static_cast<const CallExpr&>(*n.m_right);
                     std::string mname = call.m_callee ? std::string(requiredText(*call.m_callee)) : std::string();
+                    // Конструирование значения-варианта: `Shape.Member(args)` → `<V>::make<I>(args...)`.
+                    const std::optional<int64_t> idx = vd ? vd->alternativeIndexOf(mname) : std::nullopt;
+                    if (idx) {
+                        m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
+                        m_ectx.append(*varCpp + "::make<" + std::to_string(*idx) + ">(");
+                        emitCallArgsWithCasts(call, *varCpp);
+                        return;
+                    }
+                    // Тип-уровневый метод (`Shape.count()`) → `<V>::count()`.
                     emitTypeQualifiedMember(*varCpp, std::move(mname), &call);
                     return;
                 }
-                // Член variant: Value.RED → c_Value::c_RED (тип члена).
+                // Bare-альтернатива как значение: `Shape.Empty` → `<V>::make<I>()` (без payload).
+                {
+                    const std::optional<int64_t> idx = (n.m_right && vd) ? vd->alternativeIndexOf(requiredText(*n.m_right)) : std::nullopt;
+                    if (idx) {
+                        m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
+                        m_ectx.append(*varCpp + "::make<" + std::to_string(*idx) + ">()");
+                        return;
+                    }
+                }
+                // Константа-член: Value.RED → c_Value::c_RED (тип значения).
                 emitTypeQualifiedMember(*varCpp, utils::cppIdent(requiredText(*n.m_right)), nullptr);
                 return;
             }
@@ -140,7 +161,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 call = static_cast<const CallExpr*>(n.m_right.get());
                 mname = call->m_callee ? std::string(requiredText(*call->m_callee)) : mname;
             }
-            const auto typeCpp = m_driver.m_type.emitTypeName(typeNameId);
+            const auto typeCpp = m_driver.m_names.emitTypeName(typeNameId);
             if (!typeCpp) {
                 return;
             }
@@ -148,6 +169,24 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             return;
         }
     }
+    // Извлечение payload из ЗНАЧЕНИЯ-варианта `v.Member` (член-АЛЬТЕРНАТИВА): `std::get<I>((v).value)`.
+    // Тип-уровневый доступ (`Shape.Member` по имени типа) обработан выше; здесь только значение.
+    if (n.m_right && n.m_right->kind() == ParserToken::Kind::Ident) {
+        const TypeId objType =
+            (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
+        if (objType != INVALID_TYPE_ID && isVariantType(objType, m_ectx.m_services.readTypes())) {
+            const auto* vd = m_ectx.m_services.readTypes().store().getTypeDataAs<VariantTypeData>(objType);
+            const std::optional<int64_t> idx = vd ? vd->alternativeIndexOf(requiredText(*n.m_right)) : std::nullopt;
+            if (idx) {
+                m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
+                m_ectx.append("std::get<" + std::to_string(*idx) + ">((");
+                m_driver.emitExpr(n.m_left.get());
+                m_ectx.append(").value)");
+                return;
+            }
+        }
+    }
+
     if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
         const auto& call = static_cast<const CallExpr&>(*n.m_right);
         if (call.m_callee) {
@@ -191,7 +230,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             }
             // Пользовательский Record-тип (Struct/Class): метод эмитится как обычный член struct
             // с единым C++-кодеком имени (как при эмиссии метода в emitRecordDecl). Системные
-            // имена операторов (`__eq__`, `__getitem__`, ...) эмитятся как `operator<sym>` и
+            // имена операторов (`_eq_`, `_getitem_`, ...) эмитятся как `operator<sym>` и
             // НИКОГДА не манглируются (C++-идентификаторы с `__` зарезервированы).
             if (op::isOperatorFunctionName(native)) {
                 native = m_ectx.cppName(native, CppEntityKind::kOperator);
@@ -202,10 +241,10 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             const bool constCall = call.as_attr() && call.as_attr()->has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
             if (constCall) {
                 m_ectx.append("const_cast<const ");
-                if (auto ct = m_driver.m_type.resolveCppTypeId(objType)) {
+                if (auto ct = m_driver.m_names.resolveCppTypeId(objType)) {
                     m_ectx.append(ct->first);
                 } else {
-                    m_ectx.append(m_driver.m_type.anyTypeName());
+                    m_ectx.append(m_driver.m_names.anyTypeName());
                 }
                 m_ectx.append("&>(");
                 m_driver.emitExpr(n.m_left.get());
@@ -218,7 +257,13 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             m_ectx.append(".");
             m_ectx.append(native);
             m_ectx.append("(");
-            emitCallArgsWithCasts(call);
+            std::string defaultScope;
+            if (objType != INVALID_TYPE_ID) {
+                if (auto cpp = m_driver.m_names.emitTypeName(objType)) {
+                    defaultScope = std::move(*cpp);
+                }
+            }
+            emitCallArgsWithCasts(call, defaultScope);
             return;
         }
     }
@@ -254,6 +299,22 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
         }
     }
     emitDictElementAccess(n);
+}
+
+// `obj?.field` (SafeField): объект — `Optional<Record>`; результат — `Optional<поле>` (значение поля
+// либо пусто). C++-тип результата — `std::optional<F>` (берётся как единый C++-тип результата,
+// без отдельного разворачивания F). Объект вычисляется РОВНО один раз (лямбда).
+void ExprEmitter::visit_SafeField(const Binary& n) {
+    const auto optCpp = m_driver.m_names.emitTypeName(n.resultType.getTypeId());
+    if (!optCpp) {
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for '?.' field access");
+        return;
+    }
+    m_driver.m_includes.recordRequiredInclude("#include <optional>");
+    const std::string fname = cppName(requiredText(*n.m_right), CppEntityKind::kField);
+    emitSingleEval(n.m_left.get(), "__sf", *optCpp, [&] {
+        m_ectx.append("if (!__sf.has_value()) return " + *optCpp + "(); return " + *optCpp + "((*__sf)." + fname + ");");
+    });
 }
 
 } // namespace trust

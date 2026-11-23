@@ -5,12 +5,12 @@
 Система типов построена по иерархическому принципу с трёхуровневой структурой: **Категория → Группа → Конкретный тип**.
 
 - **Категория** - самое общее семейство типов (Arithmetics, Strings, Containers, Callable и т.д.). Категория определяет допустимые операции с типами.
-- **Группа** - детализация внутри категории (Integers, Unsigned, Numbers, Function, Closure и т.д.). Принадлежность типов к одной группе допускает возможность автоматического приведения типов (promotion).
+- **Группа** - детализация внутри категории (Integers, Unsigned, Numbers, Function, Closure и т.д.). Автоматическое приведение (promotion) существует только внутри числовых групп; для `kChars`/`kStrings` допустимо ТОЛЬКО равенство семейства.
 - **Конкретный тип** - конкретный тип данных (Int8, Int64, Float64, StrChar, DenseTensor и т.д.).
 
 Типы разделяются на два класса:
 
-- **Встроенные (23 типа)** - закодированы в TypeKind (Data≠0). Integers, Unsigned, Numbers, BFloat, Complex, ArbitraryPrecision, Logical, Void, StrChar, StrWide.
+- **Встроенные** - закодированы в TypeKind (Data≠0). Integers, Unsigned, Numbers, BFloat, Complex, ArbitraryPrecision, Logical, Void, Chars (`Char`/`Char8`/`Char16`/`Char32`/`WChar`/`TChar`), Strings (`Str<Elem>`: `Str<Char>`…`Str<TChar>`; плоские `StrChar`… — seed-имена).
 - **Реестровые** - хранятся в TypeSystem (Data=0). Tensors, Containers, Structured, Callable, Classes, Ranges, Iterators, DateTime, Async, Sync, Exceptions, Native. Конкретные экземпляры создаются при инициализации.
 
 Корень всех типов - `:Any` (Group::kAny, Data=0). Кроме этого есть два служебных типа:
@@ -28,7 +28,6 @@
  ├- :Arithmetics                                     - арифметические типы
  │   ├- :Logical            →  :Bool
  │   ├- :Integers           →  :Int8 → :Int16 → :Int32 → :Int64
- │   │                        (:Char)
  │   ├- :Unsigned           →  :UInt8 → :UInt16 → :UInt32 → :UInt64
  │   │                        (:Byte) (:Word) (:DWord) (:DDWord)
  │   ├- :Numbers            →  :Float16 → :Float32 → :Float64
@@ -37,9 +36,21 @@
  │   ├- :Complex            →  :Complex32 → :Complex64
  │   └- :ArbitraryPrecision →  :BigInteger, :Rational  (Rational построен на BigInteger)
  │
- ├- :Strings                                         - строковые типы
- │   ├- :StrChar             (:FmtChar - printf-формат)
- │   └- :StrWide             (:FmtWide - printf-формат)
+ ├- :Chars                                            - символьные типы (элементы строк, НЕ числа)
+ │   ├- :Char                - C++ char        (Data=1)
+ │   ├- :Char8               - C++ char8_t     (Data=2)
+ │   ├- :Char16              - C++ char16_t    (Data=3)
+ │   ├- :Char32              - C++ char32_t    (Data=4)
+ │   ├- :WChar               - C++ wchar_t     (Data=5)   (:SysChar - алиас)
+ │   └- :TChar               - C++-тип выбирает программа (Data=6)
+ │
+ ├- :Strings                                         - строковые типы (`Str<Elem>` — единый шаблон)
+ │   ├- :Str<:Char>          - std::string   (Data=1)  (:StrChar)
+ │   ├- :Str<:Char8>         - std::u8string (Data=2)  (:StrChar8)
+ │   ├- :Str<:Char16>        - std::u16string(Data=3)  (:StrChar16)
+ │   ├- :Str<:Char32>        - std::u32string(Data=4)  (:StrChar32)
+ │   ├- :Str<:WChar>         - std::wstring  (Data=5)  (:StrWChar, :StrSysChar — алиас)
+ │   └- :Str<:TChar>         - базис выбирает программа (Data=6) (:StrTChar)
  │
  ├- :Tensors                                         - многомерные массивы
  │   ├- :DenseTensor
@@ -115,7 +126,7 @@
 | Any | Корень всех типов |
 | Void | Отсутствие типа |
 | Arithmetics | Числовые типы (с фиксированной точностью) |
-| Strings | Строковые типы (UTF-8 и wide) |
+| Strings | Символьные (`Chars`) и строковые (`Strings`) типы — семейства |
 | Tensors | Многомерные массивы |
 | Containers | Контейнеры |
 | Structured | Структурированные типы |
@@ -131,7 +142,7 @@
 
 ### Группы
 
-Каждая группа принадлежит одной или нескольким категориям. Принадлежность к одной группе допускает автоматическое приведение типов (promotion) внутри группы.
+Каждая группа принадлежит одной или нескольким категориям. Автоматическое приведение (promotion) существует только внутри числовых групп; внутри `Chars`/`Strings` допустимо ТОЛЬКО равенство семейства (Data).
 
 | Группа | Категория(и) | Data встроенных | Описание |
 |--------|-------------|-----------------|----------|
@@ -139,13 +150,13 @@
 | Void | Void | 1=Void, 2=None | Отсутствие / неинициализировано |
 | Logical | Arithmetics | 1=Bool | Логический тип |
 | Integers | Arithmetics | 8,16,32,64 | Целые знаковые |
+| Chars | Strings | 1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar, 6=TChar | Символьные типы (элементы строк, НЕ числа; Data — код семейства) |
+| Strings | Strings | 1=Str<Char>, 2=Str<Char8>, 3=Str<Char16>, 4=Str<Char32>, 5=Str<WChar>, 6=Str<TChar> | Строковые типы (Data — код семейства; плоские StrChar… — имена инстансов) |
 | Unsigned | Arithmetics | 8,16,32,64 | Целые беззнаковые (FFI) |
 | Numbers | Arithmetics | 16,32,64 | Числа с плавающей точкой |
 | BFloat | Arithmetics | 16=BFloat16 | BFloat16 |
 | Complex | Arithmetics | 32,64 | Комплексные числа |
 | ArbitraryPrecision | Arithmetics | 1=Rational, 2=BigInteger | Произвольная точность (Rational построен на BigInteger) |
-| StrChar | Strings | 1=StrChar | UTF-8 строки |
-| StrWide | Strings | 1=StrWide | Широкие строки |
 | Dicts | Containers | 1=Dict | Универсальный словарь (гетерогенный контейнер) |
 | Tensors | Tensors | - | Тензоры (в реестре) |
 | Containers | Containers | - | Контейнеры (в реестре) |
@@ -177,15 +188,16 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 | Алиас | Базовый тип | Назначение |
 |-------|-------------|------------|
 | Any | kAnyType (Group=Any, Data=0) | Обобщённый тип |
-| Char | Int8 | Символ UTF-8 |
 | Byte | UInt8 | Беззнаковый байт |
 | Word | UInt16 | Беззнаковое слово |
 | DWord | UInt32 | Беззнаковое двойное слово |
 | DDWord | UInt64 | Беззнаковое четверное слово |
 | Single | Float32 | Число с плавающей точкой (4 байта) |
 | Double | Float64 | Число с плавающей точкой (8 байт) |
-| FmtChar | StrChar | Строка с printf-форматом |
-| FmtWide | StrWide | Широкая строка с printf-форматом |
+| SysChar | WChar | Системный символ (C++ `wchar_t`) |
+| StrSysChar | StrWChar | Системная строка (C++ `std::wstring`) |
+| String | StrChar | Байтовая строка (C++ `std::string`-класс) |
+| Integer | Int64 | Целочисленный тип максимальной поддерживаемой ширины |
 | List | (Vector) | Упорядоченный список |
 
 ## Класс жизненного цикла (TypeClass)
@@ -194,8 +206,12 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 
 - **Trivial** - нет конструктора/деструктора/виртуальных функций. Допускает memcpy.
 - **Relocatable** - есть конструктор и деструктор, нет виртуальных. Допускает relocation.
-- **Complex** - полноценный конструктор/деструктор/move.
+- **NonTrivial** - полноценный конструктор/деструктор/move.
 - **Polymorphic** - есть виртуальная таблица.
+
+Для встроенных типов класс — **явный факт** seed-регистрации (`makeBuiltinTypeKind`), а НЕ производное от
+`Data`: у строк `Data` — код семейства, у `Dict`/`Rational` — вид. Строки (`Str*`), `Rational`, `BigInteger`,
+`Dict` и access-обёртки — `NonTrivial`; `Char*`, числовые типы, `Bool`, `Complex32/64` — `Trivial`.
 
 ## Модификатор ссылки (RefType)
 
@@ -206,25 +222,27 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 | 0 | value | владение значением (без ссылки) |
 | 1 | shared | совместное владение (shared_ptr) |
 | 2 | weak | слабая (не владеющая) ссылка |
-| 3 | unique | исключительное владение (trust::Unique, обёртка unique_ptr) |
+| 3 | unique | исключительное владение (trust::StaticUnique без deleter, trust::Unique<T,D> с deleter'ом) |
 | 4 | ptr | сырой указатель (`*`) — совместимость с C++ |
 | 5 | mptr | указатель на член (`::*`) |
 | 6 | ref | ссылка (`&`) — совместимость с C++ |
 | 7 | rref | rvalue-ссылка (`&&`) — совместимость с C++ |
 | 8 | ptrptr | указатель на указатель (`**`) |
-| 9 | take | владеющая в рамках текущего скоупа (RAII-охранник, результат take) |
+| 9 | locker | охраняемый доступ к shared/weak (trust::Locker, результат lock()) |
+| 10 | dependent | зависимая ссылка (`&`, analysis-only) — локальная, неэскейпящая |
 
-Вид задаётся атрибутом `@[reftype(имя)]` у ТИПА (после ':') или у переменной. Имя можно указывать
-**без кавычек** (рекомендуется - как в Rust `#[repr(C)]`, D `@safe`) или **в строке** `@[reftype("имя")]`:
+Вид задаётся атрибутом `@[reftype(имя)@]` у ТИПА (после ':') или у переменной. Имя можно указывать
+**без кавычек** (рекомендуется - как в Rust `#[repr(C)]`, D `@safe`) или **в строке** `@[reftype("имя")@]`:
 параметры атрибутов хранятся как текст, обе формы эквивалентны. Подробная модель ссылок, причины
 выбора и ограничения - в [REFType.md](REFType.md).
 Альтернативно вид ссылки задаётся символическим маркером (позиция определяет смысл, см.
-`syntax/grammar/SYNTAX.md` «Ссылочные типы»): у ТИПА - `x : &*Int32` (shared), `u : && Int32` (unique),
-`w : &? Int32 := & x` (weak); у ПЕРЕМЕННОЙ (только при опущенном типе, авто-вывод) - `&* x := 5`,
-`&& u := 10`, `&? w := & x`. Вид задаётся ровно в одной позиции; один и тот же вид в обеих позициях
+`syntax/grammar/SYNTAX.md` «Ссылочные типы»): у ТИПА - `x : &*Int32` (shared), `u : &!Int32` (unique),
+`w : &?Int32 := & x` (weak); у ПЕРЕМЕННОЙ (только при опущенном типе, авто-вывод) - `&* x := 5`,
+`&! u := 10`, `&? w := & x`. Вид задаётся ровно в одной позиции; один и тот же вид в обеих позициях
 (например `&* x : &*Int32`) - предупреждение `-Wref-kind-dup` (default Warning), разные виды
-(`&* x : && Int32`) - ошибка `reference kind mismatch`. В выражении `& expr` - взятие слабой ссылки
-(weak), `* expr` - доступ к данным, `a :=: b` - swap (std::swap), `var :=: _` - std::move(var).
+(`&* x : &!Int32`) - ошибка `reference kind mismatch`. В выражении `& expr` - взятие ссылки:
+`& shared` → `weak`-наблюдатель, `& value`/`& dependent` → зависимый заём `dependent`;
+`* expr` - доступ к данным, `a :=: b` - swap (std::swap), `var :=: _` - std::move(var).
 
 
 ## Битовая структура TypeKind
@@ -234,14 +252,15 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 | Биты | Поле | Бит | Диапазон | Назначение |
 |------|------|-----|----------|------------|
 | 0–7 | Group | 8 | 0..255 | Идентификатор группы (плоский enum) |
-| 8–15 | Data | 8 | 0..255 | Код данных: 0 = абстрактный (группа), ≠0 = конкретный тип; смысл кода задаёт Group (размер в bits для встроенных, вид/вариант для реестровых) |
+| 8–15 | Data | 8 | 0..255 | Код данных: 0 = абстрактный (группа), ≠0 = конкретный тип; смысл кода задаёт Group (размер в bits для числовых/символьных, **код семейства** для `kChars`/`kStrings`, вид/вариант для реестровых) |
 | 16–19 | RefType | 4 | 0..15 | Вид ссылки (плоский enum): value/shared/weak/unique/ptr/mptr/ref/rref/ptrptr |
-| 20–21 | TypeClass | 2 | 0..3 | Класс жизненного цикла: Trivial/Relocatable/Complex/Polymorphic |
+| 20–21 | TypeClass | 2 | 0..3 | Класс жизненного цикла: Trivial/Relocatable/NonTrivial/Polymorphic |
 | 22 | SizeUnit | 1 | 0..1 | Единица Data: 0 = bits, 1 = bytes |
 | 23 | BuiltinFlag | 1 | 0..1 | Флаг ПРЕДОБЪЯВЛЕННОГО типа (seed: `registerBuiltinType()`/встроенные алиасы; пользовательский алиас сбрасывает) |
 | 24 | TrustFlag | 1 | 0..1 | Флаг «тип несёт trust-условия» (семантический дифференциатор: тип с условиями ≠ идентичный без) |
 | 25 | HasAttrsFlag | 1 | 0..1 | Флаг «тип несёт атрибуты» (признак для сравнения типов: требует обращения к реестру) |
-| 26–31 | Reserved | 6 | 0..63 | Будущие флаги |
+| 26 | PointeeConstFlag | 1 | 0..1 | Низкоуровневый const pointee (`const T*`): **ЧАСТЬ identity** (TypeId/TypeKey), в отличие от top-level `kConstFlag` в qualifier-байте; ставится на узел ссылки |
+| 27–31 | Reserved | 5 | 0..31 | Будущие флаги |
 
 - **Data=0 → абстрактный тип (группа); Data≠0 → конкретный тип.** `Data` — группо-зависимый код:
   для встроенных это размер, для реестровых — вид/вариант (Tuple/Range/Array/Tensor/record).

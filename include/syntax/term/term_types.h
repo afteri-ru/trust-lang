@@ -46,6 +46,8 @@ typedef std::vector<TermPtr> SequenceType;
     _(ASSIGN, AssignOp)                                                                                           \
     _(INDEX, ArrayAccess)                                                                                         \
     _(FIELD, MemberAccess)                                                                                        \
+    /* `obj?.field` — безопасный доступ к полю Optional-объекта (AST-only носитель; грамматика). */               \
+    _(SAFE_FIELD, SafeField)                                                                                      \
     _(TENSOR, ArrayInit)                                                                                          \
     _(DICT, DictLiteral)                                                                                          \
     _(CLASS, StructDecl)                                                                                          \
@@ -87,6 +89,8 @@ typedef std::vector<TermPtr> SequenceType;
     /* Слитный dot-сигил: `.name` (`.` + имя) - защищённое имя поля/метода/метки. */                              \
     /* Макропроцессор не видит NAME после DOT: защита от подстановки - на лексическом слое. */                    \
     _(DOTNAME, Ident, T)                                                                                          \
+    /* Слитный safe-dot-сигил: `?.name` - безопасный доступ к полю Optional-объекта. */                          \
+    _(SAFE_DOTNAME, Ident, T)                                                                                     \
     _(LOCAL, Ident, T)                                                                                            \
     _(MACRO, Ident, T)                                                                                            \
     _(MODULE, Ident, T)                                                                                           \
@@ -96,11 +100,17 @@ typedef std::vector<TermPtr> SequenceType;
     _(NUMBER, FloatLiteral, T)                                                                                    \
     _(COMPLEX, FloatLiteral, T)                                                                                   \
     _(RATIONAL, RationalLiteral, T)                                                                               \
-    _(STRWIDE, StrWide, T)                                                                                        \
+    _(STRWCHAR, StrWChar, T)                                                                                      \
+    _(STRTCHAR, StrTChar, T)                                                                                      \
     _(STRCHAR, StrChar, T)                                                                                        \
+    _(STRCHAR8, StrChar8, T)                                                                                      \
+    _(STRCHAR16, StrChar16, T)                                                                                    \
+    _(STRCHAR32, StrChar32, T)                                                                                    \
     _(SYSTEM_NAME, EmbedExpr, T)                                                                                  \
     _(ARGS, ArgNode, T)                                                                                           \
     _(ARGUMENT, ArgNode, T)                                                                                       \
+    /* `:$0` — значение рантайм-дескриптора текущего объекта (typeid(*this)); AST-only (грамматика). */           \
+    _(CONTEXT_TYPE_VALUE, ContextTypeValue)                                                                       \
     _(MACRO_SEQ, EmbedExpr, T)                                                                                    \
     _(MACRO_STR, EmbedExpr, T)                                                                                    \
     _(MACRO_DEL, EmbedExpr, T)                                                                                    \
@@ -118,6 +128,8 @@ typedef std::vector<TermPtr> SequenceType;
     /* `:A ::- T;` - АЛИАС ТИПА: второе имя существующего TypeId (новый тип НЕ создаётся). */                     \
     _(ALIAS_TYPE, TypeDecl, T)                                                                                    \
     _(CREATE_NAME, NameDecl, T)                                                                                   \
+    /* `(name := expr)` — walrus: объявление-ВЫРАЖЕНИЕ (grammar переиспользует CREATE_NAME; AST-носитель). */    \
+    _(WALRUS, WalrusExpr)                                                                                         \
     _(APPEND, AppendStmt, T)                                                                                      \
     _(SWAP, AssignmentStmt, T)                                                                                    \
     _(OPERATOR_PTR, RefMakeExpr, T)                                                                               \
@@ -141,6 +153,11 @@ typedef std::vector<TermPtr> SequenceType;
     _(OP_DEC, IncDecOp, T)                                                                                        \
     _(OP_COMPARE, CompareOp, T)                                                                                   \
     _(OP_BITWISE, BitwiseOp, T)                                                                                   \
+    /* Coalescing `??` (Optional<T>): бинарный оператор, результат — значение T. */                                \
+    _(OP_COALESCE, CoalesceOp, T)                                                                                 \
+    /* Динамический номинальный каст `~>`/`~>?`: бинарный оператор, результат — тип-цель (`~>`) / Optional<T> (`~>?`). */ \
+    _(OP_CAST, CastOp, T)                                                                                         \
+    _(OP_CAST_SAFE, CastOp, T)                                                                                    \
     _(EMBED, EmbedExpr, T)                                                                                        \
     /* -- Терминалы: корутины и комбинаторы ожидания (реализованы) -- */                                             \
     _(AWAIT, AwaitExpr, T)                                                                                        \

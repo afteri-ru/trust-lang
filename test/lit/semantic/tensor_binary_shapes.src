@@ -1,0 +1,20 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Тензорные бинарные операции: несовместимые broadcast-формы и логика над не-Bool — ошибки
+# компиляции (правило broadcast — единый владелец types/tensor_broadcast.hpp).
+\std();
+
+a :Float32[2,3] := [1,2,3,4,5,6,];
+b :Float32[4,3] := [1,2,3,4,5,6,7,8,9,10,11,12,];
+c := a + b;
+# CHECK: error: tensor operands have shapes that cannot be broadcast to a common shape
+
+x :Float32[2,2] := [1,2,3,4,];
+y :Int32[2,2] := [1,2,3,4,];
+z := x == y;
+# CHECK: error: tensor operands must have the same element type
+
+p :Float32[2,2] := [1,2,3,4,];
+q := p > 0;
+r := p && q;
+# CHECK: error: tensor logical operator '&&' requires Bool tensor operands

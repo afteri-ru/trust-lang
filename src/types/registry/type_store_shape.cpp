@@ -6,6 +6,7 @@
 #include "types/names/type_names.hpp"
 #include "types/type/data_record_access.hpp"
 #include "types/typekind.hpp"
+#include "utils/error.hpp"
 
 #include <string_view>
 #include <unordered_map>
@@ -20,6 +21,37 @@ TypeId TypeStore::builtinIdByName(std::string_view name) const noexcept {
     }
     const auto it = m_builtin->name_to_id.find(exportedKeyOf(name));
     return it != m_builtin->name_to_id.end() ? it->second : INVALID_TYPE_ID;
+}
+
+bool TypeStore::isStringType(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr) {
+        return false;
+    }
+    const TypeId str = builtinIdByName(type::Str);
+    return str != INVALID_TYPE_ID && desugaredTypeId(td->templateTypeId) == desugaredTypeId(str);
+}
+
+TypeId TypeStore::stringElementType(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->args.empty()) {
+        return INVALID_TYPE_ID;
+    }
+    const TypeId str = builtinIdByName(type::Str);
+    if (str == INVALID_TYPE_ID || desugaredTypeId(td->templateTypeId) != desugaredTypeId(str)) {
+        return INVALID_TYPE_ID;
+    }
+    return td->args.front();
+}
+
+std::uint8_t TypeStore::stringFamilyOf(TypeId id) const noexcept {
+    return isStringType(id) ? typeDataOf(desugaredTypeId(id)) : 0;
+}
+
+std::uint8_t TypeStore::stringFamilyCodeOf(TypeId charType) const noexcept {
+    const TypeId canonical = desugaredTypeId(charType);
+    EXPECT(typeGroupOf(canonical) == Group::kChars && "stringFamilyCodeOf: element must be a character family");
+    return typeDataOf(canonical);
 }
 
 bool TypeStore::isRangeType(TypeId id) const noexcept {
@@ -60,6 +92,24 @@ bool TypeStore::isSparseTensorType(TypeId id) const noexcept {
     return getTypeDataAs<TensorTypeData>(canonical) != nullptr && typeGroupOf(canonical) == Group::kTensors && typeDataOf(canonical) == 2;
 }
 
+TypeId TypeStore::abstractTensorOf(TypeId id) const noexcept {
+    const TypeId canonical = desugaredTypeId(id);
+    if (canonical == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    if (getTypeDataAs<TensorTypeData>(canonical) != nullptr) {
+        return builtinIdByName(isSparseTensorType(canonical) ? type::SparseTensor : type::Tensor);
+    }
+    if (canonical == builtinIdByName(type::Tensor) || canonical == builtinIdByName(type::SparseTensor)) {
+        return canonical;
+    }
+    return INVALID_TYPE_ID;
+}
+
+bool TypeStore::isTensorLike(TypeId id) const noexcept {
+    return abstractTensorOf(id) != INVALID_TYPE_ID;
+}
+
 TypeId TypeStore::tensorElementType(TypeId id) const noexcept {
     const auto* td = getTypeDataAs<TensorTypeData>(desugaredTypeId(id));
     return td != nullptr ? td->elementType : INVALID_TYPE_ID;
@@ -97,7 +147,8 @@ TypeId TypeStore::cppFactsKeyOf(TypeId id) const noexcept {
     // несёт — его имя строит рендерер.
     TypeId base = getUnqualifiedType(id);
     if (getTypeDataAs<RefTypeData>(base) == nullptr && typeRefOf(base) != RefType::kValue) {
-        base = QualType::fromTypeId(base).withKind(withRefType(getTypeKind(base), RefType::kValue)).getTypeId();
+        // Bit 26 (pointee-const) — свойство УЗЛА ссылки, не C++-имени базового типа: снимается.
+        base = QualType::fromTypeId(base).withKind(clearPointeeConstFlag(withRefType(getTypeKind(base), RefType::kValue))).getTypeId();
     }
     // Встроенный алиас прозрачен (String→StrChar): факты живут на каноническом типе.
     // Пользовательский алиас номинален: факты берутся по самому алиасу.
@@ -145,6 +196,20 @@ bool TypeStore::isTemplateParamType(TypeId id) const noexcept {
 std::string_view TypeStore::templateParamName(TypeId id) const noexcept {
     const auto* td = getTypeDataAs<TemplateParamTypeData>(desugaredTypeId(id));
     return td != nullptr ? std::string_view(td->name) : std::string_view{};
+}
+
+bool TypeStore::isClosureType(TypeId id) const noexcept {
+    return getTypeDataAs<ClosureTypeData>(desugaredTypeId(id)) != nullptr;
+}
+
+TypeId TypeStore::closureSignatureOf(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<ClosureTypeData>(desugaredTypeId(id));
+    return td != nullptr ? td->signature : INVALID_TYPE_ID;
+}
+
+uint64_t TypeStore::closureNominalOf(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<ClosureTypeData>(desugaredTypeId(id));
+    return td != nullptr ? td->nominal : 0;
 }
 
 bool TypeStore::isPackExpansionType(TypeId id) const noexcept {

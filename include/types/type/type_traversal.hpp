@@ -45,6 +45,9 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
                 if (d.paramPackType != INVALID_TYPE_ID) {
                     fn(d.paramPackType);
                 }
+            } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
+                // Тип замыкания ОПАКЕН для внешнего type-графа: его call-оператор и его биндеры —
+                // внутренние детали closure-класса (как в C++), не свободные переменные вывода.
             } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
                 if (d.templateTypeId != INVALID_TYPE_ID) {
                     fn(d.templateTypeId);

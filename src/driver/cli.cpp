@@ -45,6 +45,7 @@ enum class DriverOptId {
     LinkRuntime,
     Compiler,
     CompilerOptions,
+    TargetDevice,
     NoStdlib,
     Dsl,
     NoDsl,
@@ -214,6 +215,11 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
     case DriverOptId::CompilerOptions:
         opts.compiler_options = value;
         note("--options=" + value);
+        break;
+    case DriverOptId::TargetDevice:
+        // Сырое значение; валидация - в parseCommandLine (словарь cpu|gpu).
+        opts.target_device = value;
+        note("--target-device=" + value);
         break;
     case DriverOptId::NoStdlib:
         opts.use_stdlib = false;
@@ -410,6 +416,11 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::LinkRuntime), "link-runtime", "", CliOpt::Value, "mode", "How to link the trust runtime: static (default) or shared",
          CliCategory::Linking},
         {int(DriverOptId::Compiler), "compiler", "", CliOpt::Value, "path", "Compiler path", CliCategory::Toolchain},
+        {int(DriverOptId::TargetDevice), "target-device", "", CliOpt::Value, "device",
+         "Target execution device for the generated code: cpu (default) | gpu. Reflects into the "
+         "generated C++ build options (e.g. -DTRUST_TARGET_DEVICE_<DEVICE> in build.conf); the "
+         "matching backend/plugin capability must be present in the toolchain.",
+         CliCategory::CompileModel},
         {int(DriverOptId::ArgTypeDerive), std::string(diag::flag_id::kArgTypeDerive), "", CliOpt::Flag, "",
          "Internal: derive the C++ type of untyped parameters from actual argument types at call "
          "sites (T1/T2/hot specialization). Disabled (-fno-arg-type-derive) keeps the generic "
@@ -464,7 +475,7 @@ std::vector<DriverOption> buildTrustTable() {
 } // namespace
 
 // Обёртка trust: возвращает ошибку (пусто = успех); ParseResult заполняется частично даже при
-// ошибке. Печать - обязанность вызывающего (trust.cpp/applyAnalysisArgs; LSP сообщает диагностикой).
+// ошибке. Печать - обязанность вызывающего (trustc.cpp/applyAnalysisArgs; LSP сообщает диагностикой).
 std::string parseDriverArgs(ParseResult& result, std::span<std::string> args) {
     static const std::vector<DriverOption> table = buildTrustTable();
     auto apply = [&](int id, const std::string& value) -> bool { return applyOption(static_cast<DriverOptId>(id), value, result.opts); };

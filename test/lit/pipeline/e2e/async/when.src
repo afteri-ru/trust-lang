@@ -4,16 +4,16 @@
 # Исполнение комбинаторов — библиотечный awaitable (async/when.hpp), точка замены планировщика.
 \std();
 
-@[coroutine@]  one():AsyncTask<Int32> := { @return 1; };
+@coroutine one():AsyncTask<Int32> := { @return 1; };
 
-@[coroutine@]  runAll():AsyncTask<Int32> := {
+@coroutine runAll():AsyncTask<Int32> := {
     x : AsyncTask<Int32> := one();
     y : AsyncTask<Int32> := one();
     |**| (x, y);
     @return 3;
 };
 
-@[coroutine@]  runAny():AsyncTask<Int32> := {
+@coroutine runAny():AsyncTask<Int32> := {
     x : AsyncTask<Int32> := one();
     y : AsyncTask<Int32> := one();
     |***| (x, y);

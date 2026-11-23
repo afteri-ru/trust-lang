@@ -50,22 +50,24 @@ std::filesystem::path computeCpptPath(const PipelineOpts& opts) {
     return computeBuildDir(opts) / (stem.string() + ".cppt");
 }
 
-std::filesystem::path moduleCppPath(const std::filesystem::path& buildDir, std::string_view modulePath) {
+std::filesystem::path moduleCppPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin) {
     namespace fs = std::filesystem;
     // Имя артефакта — хеш пути модуля: детерминировано (не зависит от порядка загрузки) и
     // различает одноимённые файлы из разных каталогов.
     const fs::path stem = fs::path(std::string(modulePath)).stem();
     const std::string hash = utils::md5Hex(modulePath).substr(0, 12);
-    return buildDir / (stem.string() + "-" + hash + ".cppt");
+    const fs::path dir = builtin ? buildDir / std::string(kBuiltinModuleArtifactSubdir) : buildDir;
+    return dir / (stem.string() + "-" + hash + ".cppt");
 }
 
-std::filesystem::path moduleHeaderPath(const std::filesystem::path& buildDir, std::string_view modulePath) {
+std::filesystem::path moduleHeaderPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin) {
     namespace fs = std::filesystem;
     // Имя заголовка — кодированное имя модуля (не namespace; модуль вне ABI): структурная
     // согласованность артефактов сборки (одна формула на всё).
     const std::string encoded = moduleEncodedName(modulePath);
     EXPECT(!encoded.empty() && "moduleHeaderPath requires an importable module path (with '\\' prefix)");
-    return buildDir / moduleHeaderFileName(encoded);
+    const fs::path dir = builtin ? buildDir / std::string(kBuiltinModuleArtifactSubdir) : buildDir;
+    return dir / moduleHeaderFileName(encoded);
 }
 
 } // namespace trust

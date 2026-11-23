@@ -75,6 +75,30 @@ class TypeStore {
     [[nodiscard]] std::optional<RecordInstanceView> instanceOf(TypeId id) const noexcept;
     [[nodiscard]] QualType findField(TypeId type, std::string_view name) const noexcept;
 
+    /// Имена членов сумы-типа (`:Enum`/`:Variant`) в порядке объявления. `alternativesOnly` — только
+    /// члены-АЛЬТЕРНАТИВЫ Variant (у enum — все члены). Пусто для не-сумы. ЕДИНАЯ проекция состава
+    /// для статической рефлексии и LSP (R1/R49): второго перечня членов нет.
+    [[nodiscard]] std::vector<std::string> sumMemberNamesOf(TypeId id, bool alternativesOnly = false) const {
+        const TypeId canonical = desugaredTypeId(id);
+        std::vector<std::string> names;
+        if (const auto* ed = getTypeDataAs<EnumTypeData>(canonical)) {
+            names.reserve(ed->members.size());
+            for (const auto& member : ed->members) {
+                names.push_back(member.name);
+            }
+            return names;
+        }
+        if (const auto* vd = getTypeDataAs<VariantTypeData>(canonical)) {
+            names.reserve(vd->members.size());
+            for (const auto& member : vd->members) {
+                if (!alternativesOnly || member.alternative) {
+                    names.push_back(member.name);
+                }
+            }
+        }
+        return names;
+    }
+
     /// Поле record-типа: объявленный тип, C++-доступ и тип-ВЛАДЕЛЕЦ (объявление поля с обходом
     /// базовых классов). ЕДИНЫЙ обход для `findField` и проверки доступа к члену.
     struct FieldAccessInfo {
@@ -112,9 +136,24 @@ class TypeStore {
     [[nodiscard]] bool isArrayType(TypeId id) const noexcept;
     [[nodiscard]] bool isTensorType(TypeId id) const noexcept;
     [[nodiscard]] bool isSparseTensorType(TypeId id) const noexcept;
+    /// Абстрактный builtin тензора для тензороподобного типа: конкретный `Tensor<Elem,shape>` →
+    /// `:SparseTensor`/`:Tensor`, сам абстрактный `:Tensor`/`:SparseTensor` → себя, иначе INVALID.
+    /// ЕДИНЫЙ владелец отображения «тензороподобный → абстрактный builtin» (R1); предикат — `isTensorLike`.
+    [[nodiscard]] TypeId abstractTensorOf(TypeId id) const noexcept;
+    /// Тип — тензор: конкретный `Tensor<Elem,shape>` ЛИБО абстрактный `:Tensor`/`:SparseTensor`.
+    [[nodiscard]] bool isTensorLike(TypeId id) const noexcept;
     [[nodiscard]] bool isNativeTemplateType(TypeId id) const noexcept;
     [[nodiscard]] bool isNativeClassType(TypeId id) const noexcept;
     [[nodiscard]] bool isRecordType(TypeId id) const noexcept;
+
+    /// `Group::kStrings` + template-маркер `:Str`: `Str<Elem>` (инстанс шаблона строк).
+    [[nodiscard]] bool isStringType(TypeId id) const noexcept;
+    /// Элемент строкового инстанса (`Str<Elem>` → Elem); INVALID — не строковый тип.
+    [[nodiscard]] TypeId stringElementType(TypeId id) const noexcept;
+    /// Код семейства `Str<Elem>` (Data TypeKind); 0 — элемент ещё типовой параметр (сигнатура шаблона).
+    [[nodiscard]] std::uint8_t stringFamilyOf(TypeId id) const noexcept;
+    /// Код семейства символьного типа (`Char`/`Char8`/…); FAULT/0 при неверном входе.
+    [[nodiscard]] std::uint8_t stringFamilyCodeOf(TypeId charType) const noexcept;
 
     [[nodiscard]] TypeId rangeElementType(TypeId id) const noexcept;
     [[nodiscard]] TypeId arrayElementType(TypeId id) const noexcept;
@@ -137,6 +176,11 @@ class TypeStore {
     [[nodiscard]] bool isClassType(TypeId id) const noexcept;
     [[nodiscard]] bool isTemplateParamType(TypeId id) const noexcept;
     [[nodiscard]] std::string_view templateParamName(TypeId id) const noexcept;
+    /// Тип замыкания лямбды (номинальный closure-тип). `closureSignatureOf` — сигнатура
+    /// call-оператора (для generic-лямбды содержит TemplateParam-вхождения); INVALID — не closure.
+    [[nodiscard]] bool isClosureType(TypeId id) const noexcept;
+    [[nodiscard]] TypeId closureSignatureOf(TypeId id) const noexcept;
+    [[nodiscard]] uint64_t closureNominalOf(TypeId id) const noexcept;
     [[nodiscard]] bool isPackExpansionType(TypeId id) const noexcept;
     [[nodiscard]] TypeId packExpansionPattern(TypeId id) const noexcept;
 

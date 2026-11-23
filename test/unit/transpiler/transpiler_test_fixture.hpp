@@ -49,7 +49,7 @@ class TranspilerTest : public ::testing::Test {
         m_ctx.setTarget(m_target.get());
         // Seed целевых C++-фактов встроенных интринсиков (как `Pipeline`).
         test::seedIntrinsicCppFacts(*m_target, m_ctx.readTypes());
-        // Реализации StrChar/StrWide и Rational/BigInteger (в реальной сборке — stdlib/builtin/*.src).
+        // Реализации StrChar/StrWChar и Rational/BigInteger (в реальной сборке — stdlib/builtin/*.src).
         seedStringRuntimeImpl(m_ctx);
         seedRationalRuntimeImpl(m_ctx);
         seedDictRuntimeImpl(m_ctx);
@@ -66,7 +66,7 @@ class TranspilerTest : public ::testing::Test {
     /// HIR-билдер (клон + понижение). Возвращённый модуль держит построенное дерево живым.
     [[nodiscard]] HirModule hirOf(const std::vector<AstNodePtr>& analyzedAst) {
         // Семантическая фаза могла сбросить TypeSystem (reset() чистит per-instance определения
-        // BuiltinRegistry), поэтому реализацию StrChar/StrWide пере-рееваем ПЕРЕД построением HIR.
+        // BuiltinRegistry), поэтому реализацию StrChar/StrWChar пере-рееваем ПЕРЕД построением HIR.
         seedStringRuntimeImpl(m_ctx);
         seedRationalRuntimeImpl(m_ctx);
         seedDictRuntimeImpl(m_ctx);

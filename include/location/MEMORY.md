@@ -2,7 +2,7 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-11-14
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
@@ -21,9 +21,14 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
 - **⚠ Один encoder имени модуля:** `encodeModuleNameForIdent` (+`moduleEntryIdent`,
   `moduleEncodedName`) — тип scope входит в имя (`m_` группа, `p_` пакет), `_`→`__`; повторять
   формулу в других компонентах запрещено. `moduleEncodedName` ПУСТ для неимпортируемого юнита
-  (headerless root). Имя модуля — только база имени заголовка `<enc>.hpp` и entry `<enc>__main__`;
+  (headerless root). Имя модуля — только база имени заголовка `<enc>.hpp` и entry `<enc>_main_`;
   в C++-СИМВОЛ оно НЕ входит (ABI прозрачен относительно C++; изоляция — области имён программиста).
+  `kBuiltinModuleArtifactSubdir` (`"builtin"`) — подкаталог сборки для артефактов stdlib-модулей;
+  include-путь на него даёт build.conf, `#include` остаётся по базовому имени.
 - **`ModuleNameLookup` — невладеющий провайдер** логического имени; реализация — `ModuleResolver`.
+- **⚠ `DeclNodeIndex` (`decl_node_index.hpp`) — производный индекс `DeclId → узел`:** заполняется
+  владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует (R1).
+  Адресация default-выражений объявления по id — только через него.
 - **⚠ `DeclId`-домен — 32-битный хеш логического имени:** два РАЗНЫХ имени могут дать один
   `ownerHash`, а это молчаливое слияние ключей `DeclCppFacts` двух модулей. Коллизию проверяет
   загрузчик (`declarationOwnerHashCollision` → ICE); одинаковое имя коллизией не является.

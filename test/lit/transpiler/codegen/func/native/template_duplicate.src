@@ -9,5 +9,5 @@
 
 v: vector<:Int32> := [1, 2, 3,];
 
-# CHECK: {{.*}}iterator.src:19:25: warning: type argument 'T' without type sigil ':' - use ':T'
+# CHECK: {{.*}}iterator.src:19:23: warning: type argument 'T' without type sigil ':' - use ':T'
 # CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};

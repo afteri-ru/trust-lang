@@ -1,5 +1,4 @@
-// Сохранение сгенерированного .cppt, копия LICENSE и встраивание source-map + записи
-// кеша --run в ELF-секции. Выделено из pipeline.cpp.
+// Сохранение сгенерированного .cppt, копия LICENSE и встраивание source-map + записи кеша --run в ELF-секции.
 #pragma once
 
 #include "location/location.hpp"

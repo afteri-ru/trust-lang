@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L1: смешение value- и void-возвратов не выводится — требуется явная аннотация.
+@main() := {
+    f := [](x : Int32) {
+        if (x > 0) {
+            @return x;
+        };
+        @return;
+    };
+}
+# CHECK: error: cannot infer the lambda return type: the body has both value and void '@return'

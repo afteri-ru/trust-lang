@@ -1,8 +1,11 @@
 // Валидация объявления перегружаемого оператора (см. semantic/typer/operator_check.hpp).
-// Идентичность оператора — системное dunder-имя (`__eq__`, ...); допустимый набор и правила
+// Идентичность оператора — системное dunder-имя (`_eq_`, ...); допустимый набор и правила
 // member/free/арности — ЕДИНЫЙ источник types/operator_registry.hpp.
 #include "types/type_read.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "semantic/typer/operator_resolve.hpp"
+#include "ast/binary_op.hpp"
+#include "ast/ref_syntax.hpp"
 #include "diag/diag.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
@@ -16,6 +19,21 @@
 namespace trust::semantic {
 
 namespace {
+
+// Получатель свободной МУТИРУЮЩЕЙ формы (первый параметр) - изменяемая нативная ссылка
+// (`@[reftype("ref")@]`/маркер -> C++ `T&`). Иначе получатель копируется и мутация теряется.
+bool isMutableRefReceiver(Context& ctx, const FuncDecl& f, size_t index) {
+    if (!f.m_params || index >= f.m_params->size()) {
+        return false;
+    }
+    const AstNodeBase* first = (*f.m_params)[index].get();
+    const auto* arg = (first != nullptr && first->is<ArgNode>()) ? first->as<ArgNode>() : nullptr;
+    if (arg == nullptr) {
+        return false;
+    }
+    const std::optional<RefType> kind = refKindOfTypeSpec(arg->m_type.get(), ctx.attrs());
+    return kind.has_value() && *kind == RefType::kRef;
+}
 
 // Postfix `++`/`--` в C++ имеет ровно один dummy-параметр типа int. В Trust он объявляется
 // ровно как `Int32` (эмитится как C++ `int`): любой другой целый тип сделал бы два postfix-
@@ -51,17 +69,30 @@ bool isInt32DummyParam(Context& ctx, const FuncDecl& f, size_t index) {
 
 bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     const std::string_view name = f.text();
-    // Оператор-ШАБЛОН (<T> __eq__(...)) не реализован: явная ошибка (не молчаливый пропуск).
+    // Оператор-ШАБЛОН с собственными типовыми параметрами поддержан, но ТИПОВОЙ ПАК в объявлении
+    // оператора невыразим: арности операторов фиксированы, а вывод/эмиссия пака для operator-форм
+    // не реализованы. Явная ошибка (без молчаливого пропуска).
     if (f.m_templateParams.has_value()) {
-        ctx.diag().report(Severity::Error, f.range(), "template operators are not implemented");
-        return false;
+        for (const auto& p : *f.m_templateParams) {
+            if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+                ctx.diag().report(Severity::Error, p->range(), "a type parameter pack is not supported in an operator declaration");
+                return false;
+            }
+        }
     }
+    if (f.m_params) {
+        for (const auto& p : *f.m_params) {
+            if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+                ctx.diag().report(Severity::Error, p->range(), "a type parameter pack is not supported in an operator declaration");
+                return false;
+            }
+        }
+    }
+    // Инвариант (R1): `m_isOperator` истинно ⟺ имя зарегистрировано как оператор; незарегистрированное
+    // reserved-имя отсекает `validateReservedFuncName` до этого вызова, поэтому повторная проверка
+    // «имя неизвестно» здесь недостижима.
     const op::OperatorInfo* info = op::findByFunctionName(name);
-    if (info == nullptr) {
-        ctx.diag().report(Severity::Error, f.range(), "system function '{}' is not a known operator (system names must be declared in the operator registry)",
-                          name);
-        return false;
-    }
+    EXPECT(info != nullptr && "validateOperatorDecl: operator name must be registered");
     const std::string_view sym = info->symbol;
     if (isMember && !info->allowMember) {
         ctx.diag().report(Severity::Error, f.range(), "operator '{}' cannot be declared as a class method", sym);
@@ -80,6 +111,15 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
         // Prefix: 0 (member) / 1 (free). Postfix: 1 (member) / 2 (free), последний - dummy int.
         const size_t prefixParams = isMember ? 0u : 1u;
         const size_t postfixParams = isMember ? 1u : 2u;
+        // Свободная форма мутирует получателя: первый параметр обязан быть изменяемой ссылкой
+        // (C++ free `operator++(T&)`/`operator++(T&, int)`), иначе инкремент теряется (тихий no-op).
+        if (!isMember && !isMutableRefReceiver(ctx, f, 0)) {
+            ctx.diag().report(Severity::Error, f.range(),
+                              "free increment/decrement operator '{}' requires its receiver (first parameter) to be a mutable reference "
+                              "('@[reftype(\"ref\")@]')",
+                              sym);
+            return false;
+        }
         if (params == postfixParams) {
             if (!isInt32DummyParam(ctx, f, params - 1)) {
                 ctx.diag().report(Severity::Error, f.range(), "operator '{}' postfix form requires an 'Int32' dummy parameter (emitted as C++ int)", sym);
@@ -94,9 +134,26 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
         }
         return true;
     }
+    if (const std::optional<size_t> minParams = op::operatorMinParamCount(info->arity, isMember); minParams.has_value() && params < *minParams) {
+        ctx.diag().report(Severity::Error, f.range(), "operator '{}' requires at least {} parameter(s), got {}", sym, *minParams, params);
+        return false;
+    }
     if (const std::optional<size_t> expected = op::operatorParamCount(info->arity, isMember); expected.has_value() && params != *expected) {
         ctx.diag().report(Severity::Error, f.range(), "operator '{}' in this form expects {} parameter(s), got {}", sym, *expected, params);
         return false;
+    }
+    // Свободный СОСТАВНОЙ оператор (`+= -= *= /= //= %=`): получатель — первый параметр — обязан
+    // быть изменяемой нативной ссылкой (`@[reftype("ref")@]`/маркер -> C++ `T&`). Иначе получатель
+    // копируется и мутация теряется (тихий no-op) — модель C++/Swift (free `operator+=` с `T&`/inout),
+    // невалидный вход даёт явную ошибку, а не молчаливую потерю записи.
+    if (!isMember && isCompoundAssignOp(parseBinaryOp(info->symbol)) && info->allowFree && f.m_params && !f.m_params->empty()) {
+        if (!isMutableRefReceiver(ctx, f, 0)) {
+            ctx.diag().report(Severity::Error, f.range(),
+                              "free compound-assignment operator '{}' requires its receiver (first parameter) to be a mutable reference "
+                              "('@[reftype(\"ref\")@]')",
+                              sym);
+            return false;
+        }
     }
     return true;
 }
@@ -104,9 +161,12 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
 bool operatorHasUserOperand(const TypeReadModel& reg, TypeId signature) {
     const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(signature));
     EXPECT(fd != nullptr && "operatorHasUserOperand: signature must be a function type");
+    // Типовой параметр ранжируется ВИДОМ границы (как поиск членов в теле generic-функции):
+    // `<T:Base> _eq_(a:T, b:T)` «принадлежит» типу Base; голый `<T>` пользовательского типа
+    // не вводит (свободный оператор не к чему привязать модульно). Предикат — ЕДИНЫЙ
+    // `isUserOperatorType` (R1): вторая реализация тройки record/native/native-template запрещена.
     for (const TypeId p : fd->paramTypes) {
-        const TypeId c = reg.store().desugaredTypeId(p);
-        if (c != INVALID_TYPE_ID && (reg.store().isRecordType(c) || reg.store().isNativeClassType(c) || reg.store().isNativeTemplateType(c))) {
+        if (isUserOperatorType(reg, p)) {
             return true;
         }
     }

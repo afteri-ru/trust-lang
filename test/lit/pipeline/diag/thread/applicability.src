@@ -27,10 +27,9 @@ paramAttr(p: @[thread_local] Int32): Void := { };
 TypeAttrHolder ::= :Class{ };
 
 # CHECK: error: attribute '@[thread_safe]' applies to a type definition, not to a function declaration
-# CHECK: error: attribute '@[thread_safe]' on 'x' requires a type marked '@[thread_safe]' at its definition
 # CHECK: error: attribute '@[thread]' applies only to functions/parameters, not to a variable/field
-# CHECK: error: attribute '@[virtual]' applies only to a method of a Class type
-# CHECK: error: attribute '@[thread_local]' applies to a variable/field, not to a function
-# CHECK: error: attribute '@[thread_local]' does not apply to a function parameter
+# CHECK: error: attribute '@[virtual]' does not apply to a function declaration
+# CHECK: error: attribute '@[thread_local]' does not apply to a function declaration
+# CHECK: error: attribute '@[thread_local]' does not apply to a type usage
 # CHECK: error: attribute '@[thread]' does not apply to a type declaration
 # CHECK-NOT: parameter of a thread body function

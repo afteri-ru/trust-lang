@@ -1,13 +1,9 @@
 #pragma once
 
-// Зона «привязка объявлений»: какие FuncDecl HIR обозначают ОДНУ функцию (forward + определение),
-// а какие — РАЗНЫЕ. Идентичность привязки — каноническое объявление владельца (таблица символов),
-// а не текст имени (R1/R21/R23).
-//
-// `FunctionGroup` — ОДИН контейнер записей функции (R14) из трёх подзаписей, каждая с единственным
-// писателем-зоной: декларация (`binding`), политика допуска (`eligibility`), факты использования
-// (`usage`). Подзаписи приватны; читатели получают const-аксессоры. Ручные фикстуры используют
-// seam `FunctionGroupTestAccess` (test/unit/support).
+// Зона «привязка объявлений»: одна функция — семейство FuncDecl одной ПРИВЯЗКИ (каноническое
+// объявление владельца, R1/R21/R23), а не текст имени. `FunctionGroup` — ОДИН контейнер записей (R14)
+// с подзаписями по единственному писателю: декларация (`binding`), политика (`eligibility`),
+// использование (`usage`); подзаписи приватны, читатели — const-аксессоры (фикстуры — тестовый seam).
 
 #include "location/decl_id.hpp"
 #include "optimize/analysis/signature.hpp"
@@ -38,16 +34,16 @@ class FunctionBinding;
 
 /// Неизменяемые факты привязки ОДНОЙ функции (writer: `collectBinding`).
 struct DeclarationFacts {
-    std::vector<const FuncDecl*> nodes;            ///< узлы одной привязки в порядке обхода HIR
-    const FuncDecl* body = nullptr;                ///< узел с телом (решение принимается по нему)
-    const FunctionTypeData* signature = nullptr;   ///< сигнатура функции (владелец факта — `semantic`)
+    std::vector<const FuncDecl*> nodes;          ///< узлы одной привязки в порядке обхода HIR
+    const FuncDecl* body = nullptr;              ///< узел с телом (решение принимается по нему)
+    const FunctionTypeData* signature = nullptr; ///< сигнатура функции (владелец факта — `semantic`)
 };
 
 /// Факты использования ОДНОЙ функции (writer: `collectUsage`). Сайт — ВХОЖДЕНИЕ вызова:
 /// `...` повторяет узел в разных позициях, поэтому запись уникальна по узлу (R14).
 struct UsageFacts {
     std::vector<const CallExpr*> sites;
-    const AstNodeBase* firstValueUse = nullptr;    ///< адрес/косвенный вызов/захват: сайты ненаблюдаемы
+    const AstNodeBase* firstValueUse = nullptr; ///< адрес/косвенный вызов/захват: сайты ненаблюдаемы
 };
 
 /// Политика допуска ОДНОЙ функции (writer: `eligibility`). Порог представления сюда НЕ копируется:
@@ -77,8 +73,7 @@ class FunctionGroup {
     friend FunctionBinding collectBinding(const HirModule& hir, const SemanticModel& semantics);
     friend void admitDeclaration(FunctionGroup& group, const AttrPool& attrs, const std::set<DeclId>* publishedDecls, DiagnosticEngine& diag,
                                  const Options& options);
-    friend void admitUsage(FunctionGroup& group, const std::unordered_set<const AstNodeBase*>& referencedDecls, DiagnosticEngine& diag,
-                           const Options& options);
+    friend void admitUsage(FunctionGroup& group, const std::unordered_set<const AstNodeBase*>& referencedDecls, DiagnosticEngine& diag, const Options& options);
     friend std::unordered_set<const AstNodeBase*> collectUsage(const HirModule& hir, FunctionBinding& binding);
     friend struct FunctionGroupTestAccess;
 

@@ -45,6 +45,18 @@ struct FunctionTypeData {
     uint8_t paramPackPosition{0};
 };
 
+// 2b. Тип ЗАМЫКАНИЯ (лямбда): НОМИНАЛЬНЫЙ тип, как closure class в C++. `signature` — сигнатура
+// call-оператора (для generic-лямбды содержит TemplateParam-ВХОЖДЕНИЯ — шаблонный operator());
+// `nominal` — устойчивая идентичность лямбды (`DeclId`), различающая даже одинаковые по форме
+// замыкания. Захваты — факт AST (в тип не входят, как поля closure-класса не входят в его
+// идентичность сверх уникальности класса).
+struct ClosureTypeData {
+    TypeId signature{INVALID_TYPE_ID};
+    uint64_t nominal{0};
+
+    friend bool operator==(const ClosureTypeData&, const ClosureTypeData&) = default;
+};
+
 // 3. Параметризованный тип / Template: сам шаблон + аргументы
 struct TemplateTypeData {
     TypeId templateTypeId;
@@ -149,20 +161,57 @@ struct EnumMemberData {
 struct EnumTypeData {
     TypeId valueType;                    // тип значений членов (Color.Value)
     std::vector<EnumMemberData> members; // члены в порядке объявления (ordinal)
+
+    /// Член enum по имени (nullptr — нет). ЕДИНЫЙ поиск члена (семантика и кодоген).
+    [[nodiscard]] const EnumMemberData* findMember(std::string_view name) const noexcept {
+        for (const EnumMemberData& member : members) {
+            if (std::string_view(member.name) == name) {
+                return &member;
+            }
+        }
+        return nullptr;
+    }
 };
 
-// 10. Гетерогенный вариант (Variant, → std::variant): каждый член имеет СВОЙ тип.
-//    В отличие от Enum (единый тип значений), члены варианта разнотипны; тип члена выводится
-//    из его значения (или аннотации `:Type`). Узел `:Variant(name:Type=value, ...)` (как Tuple).
-//    Здесь хранится только РАЗРЕШЁННЫЙ ТИП члена; ЗНАЧЕНИЕ члена - AST-выражение своего типа
-//    (источник истины - ArgNode.m_value, читается в emitVariantStruct напрямую из ArgNode),
-//    т.к. в отличие от Enum оно не вычисляется, а задаётся в исходнике.
+// 10. Гетерогенный вариант (Variant → std::variant): значение держит ровно одну АЛЬТЕРНАТИВУ, а член
+//    МОЖЕТ нести payload. Член СО значением (`name[=value]`) — константа-член уровня типа (тип из
+//    аннотации/значения/ординала). Член БЕЗ значения — АЛЬТЕРНАТИВА значения (payload-тип — в `type`,
+//    INVALID = bare). Разрешённые типы членов и ВЫЧИСЛЕННЫЕ значения констант-членов хранятся в
+//    реестре — единственном владельце (R1); AST-узел значения (`ArgNode::m_value`) — исходная
+//    проекция, читается кодеком `memberValueCpp`.
 struct VariantMemberData {
-    std::string name; // имя члена (e.g. "RED")
-    TypeId type;      // тип значения члена (свой для каждого)
+    std::string name;             // имя члена (e.g. "RED")
+    TypeId type{INVALID_TYPE_ID}; // тип payload альтернативы ИЛИ тип значения константы-члена (INVALID = bare)
+    /// true — член-АЛЬТЕРНАТИВА значения (`name` без `=value`): задаёт ветвь `std::variant`, payload-тип
+    /// в `type` (INVALID = альтернатива без payload). false — член-константа (`name[=value]`).
+    bool alternative{false};
+    /// ВЫЧИСЛЕННОЕ/литеральное значение константы-члена (собственный владелец — реестр). Пусто у
+    /// члена-альтернативы и у нелитерального значения (последнее диагностирует кодоген).
+    std::string value;
 };
 struct VariantTypeData {
     std::vector<VariantMemberData> members; // члены в порядке объявления
+
+    /// Член варианта по имени (nullptr — нет). ЕДИНЫЙ поиск члена (семантика и кодоген).
+    [[nodiscard]] const VariantMemberData* findMember(std::string_view name) const noexcept {
+        for (const VariantMemberData& member : members) {
+            if (std::string_view(member.name) == name) {
+                return &member;
+            }
+        }
+        return nullptr;
+    }
+
+    /// Индекс АЛЬТЕРНАТИВЫ-члена по имени (= позиция в `members`/`std::variant`); nullopt — члена
+    /// нет ЛИБО это константа-член (`alternative == false`). ЕДИНЫЙ источник индекса альтернативы.
+    [[nodiscard]] std::optional<int64_t> alternativeIndexOf(std::string_view name) const noexcept {
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            if (std::string_view(members[i].name) == name) {
+                return members[i].alternative ? std::optional<int64_t>(static_cast<int64_t>(i)) : std::nullopt;
+            }
+        }
+        return std::nullopt;
+    }
 };
 
 // 11. Пользовательский нативный шаблон-тип (объявление `<T> %std::vector() := ...;` и его

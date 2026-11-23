@@ -36,16 +36,19 @@ The types are declared by the `async.src` module and are available through the u
 | `AsyncTask<T>` | `trust::Task<T>` | lazy task; starts on `co_await` or `sync_wait` |
 | `AsyncGenerator<T>` | `trust::AsyncGenerator<T>` | pull generator; `next()` → `Task<std::optional<T>>`, single consumer |
 | `SyncGenerator<T>` | `trust::SyncGenerator<T>` | synchronous pull generator; iterator (`begin/++`), producer resumes inline |
-| `AsyncPool` | `trust::ThreadPool` | thread pool; `co_await pool.schedule()` resumes the coroutine on a worker |
+| `AsyncPool` | `trust::AsyncPool` | thread pool; `co_await pool.schedule()` resumes the coroutine on a worker |
 | `AsyncMutex` | `trust::AsyncMutex` | async mutex with FIFO waiting |
 
 `trust::sync_wait(task)` blocks the current thread until the task completes and rethrows its
-exception; it must not be called on a `ThreadPool` worker (the worker would be blocked).
+exception; it must not be called on a `AsyncPool` worker (the worker would be blocked).
 
 The headers live in `@stdlib/async/*.hpp` and use standard C++ only (`<coroutine>`, `<thread>`,
-`<mutex>`, `<condition_variable>`, `<stop_token>`). The async headers are part of `\std();`
-(the umbrella `std.hppt`), so `-pthread`/`-lpthread` appear in `build.conf` of any program that
-loads `\std();`; `--no-stdlib` removes the stdlib root and those flags.
+`<mutex>`, `<condition_variable>`, `<stop_token>`). The `AsyncPool` executor (`trust::AsyncPool`) is
+implemented on C++26 `std::execution` (the NVIDIA/stdexec reference implementation); its engine is
+compiled into `trust-runtime`, so the stdlib headers stay free of third-party includes and generated
+programs link `trust-runtime`. The async headers are part of `\std();` (the umbrella `std.hppt`), so
+`-pthread`/`-lpthread` appear in `build.conf` of any program that loads `\std();`; `--no-stdlib`
+removes the stdlib root and those flags.
 
 ## Cancellation and combinators
 
@@ -62,6 +65,20 @@ Cancellation is cooperative: the root task state (`CancelState`) is inherited by
 
 Combinators are operators of an `@[coroutine@]` function; the implementation is the library awaiter
 (`@stdlib/async/when.hpp`) with a replacement point for an external scheduler.
+
+### Structured concurrency: pool combinators {#pool-combinators}
+
+Tasks can be started on the pool and awaited as one unit through `AsyncPool` methods:
+
+| Form | Meaning |
+|---|---|
+| `co_await pool.when_all(a, b)` | every task starts on a pool worker in parallel; awaiting completes after ALL finish; the first error is rethrown at the await point |
+| `co_await pool.when_any(a, b)` | the first SUCCESSFULLY completed task wins, the rest get `requestStop()`, but awaiting completes after ALL finish (a running frame is never destroyed) |
+
+Arguments are task values (moved in): it is convenient to create them as temporaries at the call site
+(`pool.when_all(one(), two())`); a named task is passed with the move-expression `(a :=: _)` or `@move(a)`
+(emits `std::move(a)`). The pool must outlive every started task. If no `when_any` task completes
+successfully, that is not a "silent success": the first error is thrown (or `OperationCancelled` if all were cancelled).
 
 ## POSIX threads (pthread) {#threads}
 
@@ -102,17 +119,27 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
 };
 ```
 
-The body is passed as an explicit function reference (`& name`) or a lambda. It must return `Void`
-(a pthread body result is not delivered) and accepts only `value`, or `shared`/`weak` with a
-thread-safe access policy or a type marked `@[thread_safe]` at its definition; raw/native references
-(`ref`/`ptr`/`rref`) and `unique` are rejected (silent aliasing loss/lifetime).
+The body is passed as an explicit function reference (`& name`) or a lambda. `@[thread]` marks a
+thread-safe function/method (regardless of the return type); pthread-boundary requirements are
+enforced **at the launch site**: the body must return `Void` (a pthread body result is not
+delivered) and accepts only `value`, or `shared`/`weak` with a thread-safe access policy or a type
+marked `@[thread_safe]` at its definition; raw/native references (`ref`/`ptr`/`rref`/`ptrptr`) and
+`unique` are rejected (silent aliasing loss/lifetime). A launch target must be proven thread-safe:
+without a proven `@[thread]` the launch reports `-Wthread-unsafe-launch` (error by default).
 
-The body must not access **external** variables (program-storage or captures) without a thread-safety
-marker: `@[readonly]`, `shared`/`weak` with a
-synchronizing policy, or a type marked `@[thread_safe]` at its definition. A violation is the `-Wthread-external-access` diagnostic (**error**
-by default). Calling a function without the `@[thread]`/`@[func_pure]`/`@[func_const]` contract is the
-`-Wthread-unsafe-call` diagnostic (**warning** by default): the call's effect on shared state is not
-proven.
+The body of a thread-safe function must not access **external** variables (program-storage, receiver
+fields, reference arguments) without a thread-safety marker: `@[readonly]`, `shared`/`weak` with a
+synchronizing policy, `thread_local`, or a type/declaration/field/reference parameter marked
+`@[thread_safe]` (on a reference parameter the marker is self-sufficient; no separate type marker is
+required). A violation is the `-Wthread-external-access` diagnostic (**error** by default). Calling a
+function/method without a proven `@[thread]` contract (manual or automatic) is the
+`-Wthread-unsafe-call` diagnostic (**error** by default). Thread safety is **inferred automatically**
+from the body and transitive calls; an automatically set `@[thread]` carries `manual=false` and is
+attached to functions/methods/lambdas, but not to templates (a generic body is not an instantiation
+contract), `@[virtual]`/`@[override]`, constructors/destructors, coroutines or `main`. Therefore calling such a callee without a
+manual `@[thread]` is not proven; a virtual method call (dynamic implementation) is never provable.
+A contradicted manual `@[thread]` is **not removed** (user code is inviolable): the compiler reports a
+diagnostic (error by default), and callers trust the contract.
 
 ### Error delivery (orthogonal to access synchronization)
 
@@ -127,12 +154,12 @@ state terminates the program with an explicit error.
 
 ### Thread attributes
 
-- `@[thread]` — a **thread body** (function) or the **launch parameter** carrying the body.
-- `@[thread_safe]` — a **type marker at its definition** (`@[thread_safe] :Safe ::= ...`): a reference
-  body parameter of that type is considered safe; on a parameter/variable annotation it is valid only
-  for a type carrying this marker at its definition.
+- `@[thread]` — **thread safety** of a function/method/lambda (allowed on methods; unrelated to the
+  return type) or the **launch parameter** carrying the body.
+- `@[thread_safe]` — a **type marker at its definition** (`@[thread_safe] Safe ::= :Class{...}`) or a
+  marker on a declaration/field/reference parameter: access to such an object is safe from a thread.
 - The body error handler (`ThreadJob::createGuarded`) is passed through a `@[thread]` parameter and
-  checked as a thread body; the "no arguments" contract is enforced by a C++ `static_assert`
+  checked as a thread body at the launch site; the "no arguments" contract is enforced by a C++ `static_assert`
   (there is no separate attribute).
 
 An access policy (`AccessMutex`/`AccessRwMutex`) is a **checked fact of the type**;
@@ -140,9 +167,10 @@ An access policy (`AccessMutex`/`AccessRwMutex`) is a **checked fact of the type
 allowed and orthogonal to error delivery. `-pthread` is present when the stdlib is loaded
 (`\std();`), see the async-layer section.
 
-Thread-safety primitives are implemented on POSIX pthread; the coroutine executor (`ThreadPool`)
-keeps its own implementation. The target model is a single execution base for async and thread
-workers on C++26 `std::execution` (as the toolchain becomes ready); the `@[thread]`/`@[thread_safe]`
+Thread-safety primitives are implemented on POSIX pthread; the coroutine executor (`AsyncPool`) is
+implemented on C++26 `std::execution` (scheduler/sender; the NVIDIA/stdexec reference implementation).
+The executor engine is compiled into `trust-runtime`, so the single execution model is used for async
+workers while the pthread primitives remain the thread foundation; the `@[thread]`/`@[thread_safe]`
 language contract does not change.
 
 ## Status

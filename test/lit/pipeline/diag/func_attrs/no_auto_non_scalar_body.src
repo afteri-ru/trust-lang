@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Soundness авто-вывода: конструкция/копирование не-скалярных значений (String/контейнеры)
+# может бросить (allocation), поэтому тело с такими значениями не даёт func_const/func_pure.
+\std();
+
+g : String := "x";
+
+local_new(x: Int32): Int32 := { s : String := "a"; @return x; };
+
+local_copy(x: Int32): Int32 := { s : String := g; @return x; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK-NOT: __attribute__((const)) int32_t local_new
+# CHECK-NOT: __attribute__((pure)) int32_t local_new
+# CHECK-NOT: __attribute__((const)) int32_t local_copy
+# CHECK-NOT: __attribute__((pure)) int32_t local_copy
+# CHECK: int32_t local_new(int32_t x)
+# CHECK: int32_t local_copy(int32_t x)

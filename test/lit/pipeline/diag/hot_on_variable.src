@@ -4,4 +4,4 @@
 @[hot@]
 x : Int32 := 1;
 @main():Int32 := { @return x; };
-# CHECK: error: attribute '@[hot]' applies only to a function declaration, not to a variable/field
+# CHECK: error: attribute '@[hot]' does not apply to a variable declaration

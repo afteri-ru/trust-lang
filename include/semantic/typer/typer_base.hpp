@@ -32,6 +32,9 @@ class TyperBase {
 
     void widenInferredTarget(const AstNodeBase* lhs, TypeId result);
     void checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName);
+    /// Константную цель/ссылку нельзя превратить в неконстантную: `r : &Int32 := &^ v` (и присваивание
+    /// `r = &^ v` при неконстантном `r`) — ошибка. Проверяются только ссылочные типы; предикат — `isConstView`.
+    void checkConstViewAssignment(const AstNodeBase* valueNode, QualType sourceState, QualType targetState, std::string_view targetName);
 
     /// Запомнить сайт ПРОСТОГО присваивания выводимой цели (узел `Binary` «=»). Нужен для
     /// отложенной материализации (R47): тип выводимой переменной расширяется МОНОТОННО по ходу

@@ -1,6 +1,6 @@
 \dsl;
-@__OPTION_PUSH__;
-@__OPTION__("macro-redefined", "ignore");
+@_OPTION_PUSH_;
+@_OPTION_("macro-redefined", "ignore");
 
 ## Мнемонический маркер определения макроса (вместо @@)
 ## Сокращения и шаблоны для исорпльзования в макросе:
@@ -31,16 +31,16 @@
 ## сообщение. Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
 ## При -Wno-assert: assert → no-op
 @@ assert( $cond, ... ) @@
-@__OPTION_TRUE__("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
-@__OPTION_FALSE__("assert")
+@_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
+@_OPTION_FALSE_("assert")
 @@@@;
 
 ## Проверка утверждений: `verify(cond)` / `verify(cond, fmt, args...)` (см. комментарий к assert).
 ## Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
 ## При -Wno-assert: verify → `(cond)` (условие вычисляется, без проверки).
 @@ verify( $cond, ... ) @@
-@__OPTION_TRUE__("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
-@__OPTION_FALSE__("assert" ( @$cond ))
+@_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
+@_OPTION_FALSE_("assert" ( @$cond ))
 @@@@;
 
 ## Контроль переполнения стека - ОТДЕЛЬНЫЕ ФУНКЦИИ (реальные C++-функции рантайма):
@@ -145,39 +145,39 @@
 ## Расширяется в оператор `**(...)`: `with(x=1){...}` → `**(x=1){...}` (это тот же оператор `**`).
 @@ with( ... ) @@ ** ( @$... ) @@@@;
 
-@@ module @@ @__MODULE_NAME__ @@@@; ##< Имя текущего модуля (без расширения, относительно главного файла)
-@@ main @@ @__MODULE_NAME__ @## __main__ @@@@; ##< Точка входа в модуль
+@@ module @@ @_MODULE_NAME_ @@@@; ##< Имя текущего модуля (без расширения, относительно главного файла)
+@@ main @@ @_MODULE_NAME_ @## _main_ @@@@; ##< Точка входа в модуль
 
-@@ return @@ @__CHECK_AREA__(function); @__FUNCTION__ |+| @@@@;            ##<  return; → void (|+|)
-@@ return $... @@ @__CHECK_AREA__(function); @__FUNCTION__ |+ @$... +| @@@@; ##<  return <значение|кортеж (a,b,)>;
-@@ break @@ @__CHECK_AREA__(loop); |>| @@@@;                           ##<  break; (|>|)
-@@ break $label @@ @__CHECK_AREA__(loop); @$label |>| @@@@;            ##<  break <метка>;
-@@ continue @@ @__CHECK_AREA__(loop); |<| @@@@;                        ##<  continue; (|<|)
-@@ continue $label @@ @__CHECK_AREA__(loop); @$label |<| @@@@;         ##<  continue <метка>;
+@@ return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;            ##<  return; → void (|+|)
+@@ return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@; ##<  return <значение|кортеж (a,b,)>;
+@@ break @@ @_CHECK_AREA_(loop); |>| @@@@;                           ##<  break; (|>|)
+@@ break $label @@ @_CHECK_AREA_(loop); @$label |>| @@@@;            ##<  break <метка>;
+@@ continue @@ @_CHECK_AREA_(loop); |<| @@@@;                        ##<  continue; (|<|)
+@@ continue $label @@ @_CHECK_AREA_(loop); @$label |<| @@@@;         ##<  continue <метка>;
 
 
-@@ match( ... ) @@ [ @$... ] @__PRAGMA_EXPECTED__( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
+@@ match( ... ) @@ [ @$... ] @_PRAGMA_EXPECTED_( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
 # @case(...) { ... } / @default { ... } - ветки match ОБЯЗАНЫ иметь тело в фигурных скобках.
-# Макрос потребляет открывающую '{' тела и пере-излучает её + маркер @__CHECK_AREA__(match, error)
+# Макрос потребляет открывающую '{' тела и пере-излучает её + маркер @_CHECK_AREA_(match, error)
 # первым оператором блока ветки. Т.о. ветки допустимы ТОЛЬКО внутри match: вне match маркер даёт
 # диагностику области (а '[...] -->' вне match - parse-ошибка).
-@@ case( ... ) { @@ [ @$... ] --> { @__CHECK_AREA__(match, error); @@@@;
-@@ default { @@ [...] --> { @__CHECK_AREA__(match, error); @@@@;
+@@ case( ... ) { @@ [ @$... ] --> { @_CHECK_AREA_(match, error); @@@@;
+@@ default { @@ [...] --> { @_CHECK_AREA_(match, error); @@@@;
 
 
 ## Перехват исходов (классический синтаксис). try/try_error/try_return открывают {* / {- / {+,
-## а прагма @__PRAGMA_TRY_CLOSE__ превращает финальную '}' тела в закрывающий (*} / -} / +}).
+## а прагма @_PRAGMA_TRY_CLOSE_ превращает финальную '}' тела в закрывающий (*} / -} / +}).
 ##   try { A } catch(:OutcomeMinus){ B } catch(_){ C } else { D };
 ## catch(ARG) → [ ARG ] --> (match-item); ARG = :Тип | имя:Тип | _ | none (catch-any → OutcomeAny).
-@@ try { @@ {* @__PRAGMA_TRY_CLOSE__("*}") @@@@;
-@@ try_error { @@ {- @__PRAGMA_TRY_CLOSE__("-}") @@@@;
-@@ try_return { @@ {+ @__PRAGMA_TRY_CLOSE__("+}") @@@@;
-@@ catch( ... ) @@ [ @$... ] --> @__PRAGMA_EXPECTED__("{") @@@@;
-@@ finally @@ --> @__PRAGMA_EXPECTED__("{") @@@@;
+@@ try { @@ {* @_PRAGMA_TRY_CLOSE_("*}") @@@@;
+@@ try_error { @@ {- @_PRAGMA_TRY_CLOSE_("-}") @@@@;
+@@ try_return { @@ {+ @_PRAGMA_TRY_CLOSE_("+}") @@@@;
+@@ catch( ... ) @@ [ @$... ] --> @_PRAGMA_EXPECTED_("{") @@@@;
+@@ finally @@ --> @_PRAGMA_EXPECTED_("{") @@@@;
 
 
 ## Мнемонические макросы для зарезервированных ключевых слов.
-## Имена using/alias/static/this/self/super/latter зарегистрированы в @__OPTION__("keywords", ...)
+## Имена using/alias/static/this/self/super/latter зарегистрированы в @_OPTION_("keywords", ...)
 ## (см. внизу файла) - допустимы без сигила '@'.
 @@ alias $... as : $name @@ : @$name ::- @$... @@@@; ##< Второе имя типа: `alias <цель> as :<Имя>`
 @@ alias $... as $name @@ @$name :- @$... @@@@;    ##< Имя идентификатора/функции: `alias <цель> as <имя>`
@@ -187,7 +187,7 @@
 @@ self @@ $0 @@@@;               ##< This object (self);
 @@ super @@ $$ @@@@;              ##< Super (parent) class or function;
 @@ latter @@ $^ @@@@;             ##< Result of the last operation;
-@@ class_name @@ @__CLASS__ @@@@; ##< Имя текущего класса
+@@ class_name @@ @_CLASS_ @@@@; ##< Имя текущего класса
 
 ## Вариант наследования в списке баз (аналог указания области видимости в C++).
 ## Маркер действует на ВСЕ последующие родительские классы до нового переключения;
@@ -206,20 +206,20 @@
 ## (в корутинной функции кодоген эмитит `co_return`). `@co_yield`/`@co_await` разворачиваются
 ## в операторы `|^| v |^|` / `|*| v |*|`; вне `@[coroutine]` функция-анализатор выдаёт ошибку.
 @@ coroutine @@ @[coroutine@] @@@@;
-@@ co_return @@ @__CHECK_AREA__(function); @__FUNCTION__ |+| @@@@;
-@@ co_return $... @@ @__CHECK_AREA__(function); @__FUNCTION__ |+ @$... +| @@@@;
+@@ co_return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;
+@@ co_return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@;
 @@ co_yield $... @@ |^| @$... |^| @@@@;
 @@ co_await $... @@ |*| @$... |*| @@@@;
 
 
 ## Вывод в stdout (trust::outs) в стиле std::format: `print(fmt, args...)`.
 ## Форматная строка должна быть строковым литералом (компиляционная проверка std::format).
-@@ print( ... ) @@ ( trust__print__( @$... ) ) @@@@;
+@@ print( ... ) @@ ( _print_( @$... ) ) @@@@;
 
 
-@__OPTION_POP__;
+@_OPTION_POP_;
 
-## Дефолтный список макросов, допустимых без сигила '@' (keywords). Ставим ПОСЛЕ @__OPTION_POP__,
+## Дефолтный список макросов, допустимых без сигила '@' (keywords). Ставим ПОСЛЕ @_OPTION_POP_,
 ## чтобы значение пережило PUSH/POP (иначе сбросилось бы). Переопределяется .trust-format
 ## `Keywords:` и CLI `--keywords=` (приоритет: CLI > .trust-format > этот дефолт).
-@__OPTION__("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_constexpr,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private");
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_constexpr,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private");

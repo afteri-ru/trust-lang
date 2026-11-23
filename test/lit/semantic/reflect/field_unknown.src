@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Неизвестное поле record — явная ошибка (не пустой список).
+# CHECK: error: compiler builtin 'fieldattributes' no field 'nope' in record 'Widget'
+\std();
+:Widget ::= :Struct{ id:Int32 := _; };
+fa := _fieldattributes_(:Widget, "nope");

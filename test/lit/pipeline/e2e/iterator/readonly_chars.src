@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# `chars()` — read-only метод (const `chars^`): доступен на @[readonly] строке.
+# Если бы метод был non-const, вызов на константном объекте был бы ошибкой компиляции.
+\std();
+@main():Int32 := {
+    @[readonly@] s : StrChar := "abc";
+    it : Iterator<Char> := s.chars();
+    n := 0;
+    @while (it.hasNext()) {
+        ++it;
+        n += 1;
+    };
+    @print("n={}\n", n);
+    @return 0;
+};
+# CHECK: n=3

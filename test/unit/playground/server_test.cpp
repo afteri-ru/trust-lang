@@ -21,7 +21,7 @@ class PlaygroundServerTest : public ::testing::Test {
 
 constexpr const char* kHelloSrc = "\\std(); @main():={\n"
                                   "    msg := \"hello playground\";\n"
-                                  "    print(msg);\n"
+                                  "    @print(\"{}\", msg);\n"
                                   "}\n";
 
 std::string postRunRequest(const std::string& body) {

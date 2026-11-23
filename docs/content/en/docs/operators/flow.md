@@ -153,9 +153,10 @@ are folded statically via `MethodTable`; the dynamic form (polymorphic/erased ty
 method/witness table (nominal trust types and `:Any`); native/unsupported types are an error;
 `-fno-method-tables` disables the dynamic form. `~` on a non-polymorphic static type is folded
 statically; on a polymorphic/native C++ type it is checked at runtime (`dynamic_cast`, subtypes), and when
-the static type is already a descendant of the sample the branch is statically true. **On a value-set
-(`std::variant`, see [Sets of allowed types](../types/funcs/#type-set-value)) `~` compares the ALTERNATIVE by
-index** (`std::holds_alternative`) — no RTTI and no overhead. **On an `:Any` value** the carrier remembers the
+the static type is already a descendant of the sample the branch is statically true. **On a value
+(`std::variant`): for a set-value (see [Sets of allowed types](../types/funcs/#type-set-value)) it uses
+`std::holds_alternative<T>`, for a `:Variant` value it compares the active alternative index
+(`std::variant::index`)** — no RTTI and no overhead. **On an `:Any` value** the carrier remembers the
 **trust type of the assigned value** and `~` checks exactly that type: numbers by width (`Int8` matches `:Int32`,
 but not the other way round), nominal types by subtyping; C++ `typeid` is not used. When the trust type of the
 value was not recorded (the value came from the runtime/foreign code), the check falls back to the dynamic C++

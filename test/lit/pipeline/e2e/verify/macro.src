@@ -10,7 +10,7 @@
 chk():Void := {
     verify( 1 == 0 );
 };
-{% int macro__main__() {
+{% int macro_main_() {
     chk();
     return 0;
 }

@@ -42,7 +42,7 @@ struct TestDir {
 
     void writeExeSrc() const {
         std::ofstream ofs(srcPath());
-        ofs << "{% int input__main__() { return 42; } %}\n";
+        ofs << "{% int input_main_() { return 42; } %}\n";
     }
 };
 

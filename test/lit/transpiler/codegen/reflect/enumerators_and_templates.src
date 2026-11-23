@@ -4,12 +4,12 @@
 # резолв идёт через символ объявления, без инстанцирования). Не-шаблон/встроенный — пустой массив.
 \std();
 Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;
-en := __enumeratornames__(:Status);
+en := _enumeratornames_(:Status);
 <T> :Box ::= :Class{
   value:T := _;
 };
-tp := __templateparams__(:Box);
-np := __templateparams__(:Int32);
+tp := _templateparams_(:Box);
+np := _templateparams_(:Int32);
 # CHECK: std::vector<trust::StrChar> en = std::vector<trust::StrChar>{"OK", "ERROR", "BUSY"};
 # CHECK: std::vector<trust::StrChar> tp = std::vector<trust::StrChar>{"T"};
 # CHECK: std::vector<trust::StrChar> np = std::vector<trust::StrChar>{};

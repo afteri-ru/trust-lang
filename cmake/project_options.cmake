@@ -4,13 +4,13 @@
 # Подключается ПОСЛЕ cmake/version.cmake (TRUST_IS_RELEASE — единственный источник режима).
 
 # -- Options --
-option(WITH_TORCH "Enable libtorch support (builds libtensor_cpu.so)" OFF)
-# Capability flag for C++ code: CMake's WITH_TORCH is not visible to sources. The
-# existing TRUST_HAS_TORCH macro is the single source of truth for "this toolchain was
-# built with libtorch" (also used by runtime/tensor.hpp and src/runtime/tensor.cpp).
-if(WITH_TORCH)
-    add_compile_definitions(TRUST_HAS_TORCH=1)
-endif()
+# The tensor runtime loader (libtrust_tensor.so) is built and shipped ALWAYS, without a build switch;
+# the compiler is torch-agnostic and compiles tensor programs unconditionally. The backend plugins
+# (libtrust_tensor_torch_<suffix>.so) link their own libtorch tree; libtorch is a BUILD prerequisite
+# (headers) of the plugins AND a RUNTIME dependency of a loaded plugin (resolved by the loader via
+# standard paths + TRUST_TENSOR_PATH / --trust:tensor-path=). libtorch is vendored under contrib/
+# (git-ignored) and fetched at CONFIGURE time by the CMake mechanism in cmake/vendor_deps.cmake — not a
+# shell script and not the build directory.
 option(WITH_SOLVER "Enable SMT solver (Z3) for formal verification" OFF)
 # Distribution artifacts (VSIX / archive + .deb) are part of the default build only in release
 # builds, so their option defaults follow the release-mode flag; they can still be forced on a
@@ -83,14 +83,20 @@ configure_file(
     @ONLY
 )
 
-if(WITH_TORCH)
-    set(LIBTORCH_ROOT "${CMAKE_SOURCE_DIR}/contrib/libtorch")
-    set(LIBTORCH_INCLUDE_DIRS
-        ${LIBTORCH_ROOT}/include
-        ${LIBTORCH_ROOT}/include/torch/csrc/api/include
-    )
-    set(LIBTORCH_LIB_DIRS ${LIBTORCH_ROOT}/lib)
-endif()
+# -- libtorch (tensor backend plugin build prerequisite) --
+# libtorch is vendored under contrib/ (git-ignored) and fetched at CONFIGURE time by the CMake
+# mechanism in cmake/vendor_deps.cmake (no shell script). The backend plugins each link their own
+# tree (cmake/runtime_targets.cmake); the compiler-side consumers (torch PCH, unit tests) use the
+# PRIMARY variant (cpu, deterministic). libtorch is a BUILD prerequisite of the plugins AND a
+# RUNTIME dependency of a loaded plugin: the loader resolves it via standard paths +
+# TRUST_TENSOR_PATH / `--trust:tensor-path=` (never a compiled-in path). It is NOT a compile-time
+# capability of programs: the generated program only links the plugin loader.
+set(LIBTORCH_ROOT "${TRUST_VENDOR_DIR}/libtorch-${TRUST_PRIMARY_TORCH_VARIANT}")
+set(LIBTORCH_INCLUDE_DIRS
+    ${LIBTORCH_ROOT}/include
+    ${LIBTORCH_ROOT}/include/torch/csrc/api/include
+)
+set(LIBTORCH_LIB_DIRS ${LIBTORCH_ROOT}/lib)
 
 # -- Project metadata and extension sources --
 set(TRUST_LICENSE "LGPL+commercial")

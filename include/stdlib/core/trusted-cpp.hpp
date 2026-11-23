@@ -103,6 +103,20 @@ inline T& checked_deref(T* ptr) {
     return *ptr;
 }
 
+/**
+ * Перегрузка для двойного указателя (`T**`, вид `ptrptr`): снимает ОДИН уровень и возвращает
+ * УКАЗАТЕЛЬ (`T*`), а не ссылку на данные. Нулевой внешний либо внутренний указатель - contract
+ * violation → trust::OutcomeMinus. Отдельная перегрузка (не специализация `T&`) выбрана частичной
+ * упорядоченностью шаблонов: `T**` специфичнее `T*`.
+ */
+template <typename T>
+inline T* checked_deref(T** ptr) {
+    if (!ptr || !*ptr) {
+        detail::trusted_cpp_error("dereference of a null pointer-to-pointer (nullptr)");
+    }
+    return *ptr;
+}
+
 template <typename V, typename D = std::default_delete<V>>
 class Unique;
 
@@ -889,4 +903,3 @@ struct hash<trust::Unique<V, D>> {
     [[nodiscard]] size_t operator()(const trust::Unique<V, D>& value) const noexcept { return std::hash<const void*>()(static_cast<const void*>(value.get())); }
 };
 } // namespace std
-

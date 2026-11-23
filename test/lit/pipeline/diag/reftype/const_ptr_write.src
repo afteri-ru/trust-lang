@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Низкоуровневый const pointee (`const T*`, bit 26 identity): запись через такой указатель
+# запрещена на уровне Trust (а не только в C++).
+
+@main():Int32 := {
+    p : @[reftype(ptr)@] Int32^ := {% nullptr %};
+    *p = 7;
+    return 0;
+};
+# CHECK: error: cannot write through a read-only reference: its target is immutable

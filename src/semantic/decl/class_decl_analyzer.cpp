@@ -1,8 +1,10 @@
 #include "semantic/decl/type_declaration.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/verify/format_check.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "semantic/decl/func_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
 #include "semantic/solver.hpp"
 #include "symbols/symbol_table.hpp"
@@ -46,31 +48,6 @@ std::optional<TypeId> resolveClassFieldType(AnalysisContext& actx, VarDecl& vd, 
     return ftype;
 }
 
-/// RAII-активация типовых параметров МЕТОДА на время buildFuncType: типовые параметры
-/// КЛАССА-шаблона уже объявлены в class-scope, а собственные параметры метода (`<T> .m(...)`)
-/// известны только здесь. Без scope resolveTypeRef не материализует `T` (ICE на HIR).
-class MethodTemplateScope {
-  public:
-    MethodTemplateScope(AnalysisContext& actx, const FuncDecl& f)
-    : m_actx(actx)
-    , m_active(f.m_templateParams.has_value()) {
-        if (m_active) {
-            m_actx.types().pushFuncTemplateParamScope(f);
-        }
-    }
-    ~MethodTemplateScope() {
-        if (m_active) {
-            m_actx.types().popTemplateParamScope();
-        }
-    }
-    MethodTemplateScope(const MethodTemplateScope&) = delete;
-    MethodTemplateScope& operator=(const MethodTemplateScope&) = delete;
-
-  private:
-    AnalysisContext& m_actx;
-    bool m_active;
-};
-
 /// Binder-контекст метода: типовые параметры КЛАССА (позиции 0..N-1), затем собственные
 /// типовые параметры метода (позиции N..). Порядок задаёт позиционную C++-идентичность.
 TemplateBinders combinedBinders(const TemplateBinders& classBinders, const FuncDecl& f) {
@@ -86,11 +63,11 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     const std::string trustName{ncd.text()};
     const std::string cppName{m_actx.ctx().declCppFacts().cppNameOf(ncd.declId())};
 
-    // `@[borrowed]` на классе помечает ВСЕ его производные типы (см. borrow_flow). Метка
+    // `@[dependent]` на классе помечает ВСЕ его производные типы (см. dependent_flow). Метка
     // регистрируется в TypeSystem, чтобы borrow-анализ видел классы, пришедшие ИМПОРТОМ
     // (их AST не входит в корневой AST программы).
-    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Borrowed)) {
-        m_actx.registry().annotations().markBorrowedClass(trustName);
+    if (ncd.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
+        m_actx.registry().annotations().markDependentClass(trustName);
     }
 
     // Обобщённая форма `<T1,T2> Pair ::= <T1,T2> %std::pair { ... }` и явная регистрируются
@@ -98,6 +75,10 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // инстанциации по типовым параметрам (m_templateArgs для обобщённой остаётся nullopt).
     if (trustName.empty()) {
         m_actx.ctx().diag().report(Severity::Error, range, "native class must have a non-empty name");
+        return;
+    }
+    if (utils::stripTypeSigil(trustName) == type_category::Function) {
+        m_actx.ctx().diag().report(Severity::Error, range, "type name 'Function' is reserved for the builtin functional type constructor ':Function<...>'");
         return;
     }
     if (cppName.empty()) {
@@ -239,7 +220,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         return;
     }
 
-    // Класс-скоуп: нужен для currentClass()/@__CLASS__/@:: (namespacePath включает имя класса)
+    // Класс-скоуп: нужен для currentClass()/@_CLASS_/@:: (namespacePath включает имя класса)
     // и для регистрации статических членов. Типовые параметры шаблона объявляются в этом же скоупе.
     m_core.enterScope(ncd);
     if (ncd.m_templateParams) {
@@ -285,6 +266,9 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         if (!member) {
             continue;
         }
+        // Нативный класс-интерфейс: C++-сущность члена объявлена во внешнем заголовке,
+        // поэтому новые стандартные/GNU-атрибуты на таком члене невыразимы.
+        semantic::checkAttrApplicability(m_actx.ctx(), {member.get()}, semantic::AttrCarrier::NativeMember);
         if (member->is<FuncDecl>()) {
             checkThreadMemberApplicability(m_actx, *member->as<FuncDecl>());
         }
@@ -356,7 +340,6 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
                 // `@[include]` кодоген берёт из типа-владельца (`m_nativeOwner`). Отдельной
                 // нативной привязки у члена НЕТ: проекция владельца — единственный источник.
                 f.m_nativeOwner = cls;
-                MethodTemplateScope methodScope(m_actx, f);
                 const TemplateBinders memberBinders = combinedBinders(classBinders, f);
                 const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
                 const auto ft = semantic::registerMethodSignature(m_actx, cls, staticKey, f, memberBinders, "static member", bare, isVirtual);
@@ -416,13 +399,16 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             if (f.m_isOperator && !semantic::validateOperatorDecl(m_actx.ctx(), f, /*isMember=*/true)) {
                 continue;
             }
+            // Логическая конверсия `_bool_(): Bool` — member, без параметров.
+            if (f.text() == op::boolConversionFunctionName() && !semantic::validateBoolConversionDecl(m_actx.ctx(), f, /*isMember=*/true)) {
+                continue;
+            }
             if (!f.hasBody() && !f.m_type) {
                 m_actx.ctx().diag().report(Severity::Error, f.range(), "native method '{}' must have a return type in a forward declaration", bare);
                 continue;
             }
             const std::string_view what = f.m_isOperator ? "operator" : "method";
             const std::string displayName = f.m_isOperator ? std::string(op::symbolOfFunction(f.text())) : bare;
-            MethodTemplateScope methodScope(m_actx, f);
             const TemplateBinders memberBinders = combinedBinders(classBinders, f);
             const bool isVirtual = f.has_attr(m_actx.ctx().attrs(), attr::Virtual) || f.has_attr(m_actx.ctx().attrs(), attr::Override);
             if (!semantic::registerMethodSignature(m_actx, cls, ikey, f, memberBinders, what, displayName, isVirtual)) {

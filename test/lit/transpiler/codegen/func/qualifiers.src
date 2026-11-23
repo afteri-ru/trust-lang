@@ -10,13 +10,13 @@
 # CHECK: void f() noexcept {
 
 @[func_const@] g(x:Int32):Int32 := { 42 };
-# CHECK: __attribute__((const)) int32_t g(int32_t x) {
+# CHECK: __attribute__((const)) int32_t g(int32_t x){{( noexcept)?}} {
 
 @[func_pure@] h(x:Int32):Int32 := { 42 };
-# CHECK: __attribute__((pure)) int32_t h(int32_t x) {
+# CHECK: __attribute__((pure)) int32_t h(int32_t x){{( noexcept)?}} {
 
 @[constexpr@] k():Int32 := { 7 };
-# CHECK: constexpr int32_t k() {
+# CHECK: constexpr int32_t k(){{( noexcept)?}} {
 
 # Лидирующий + завершающий квалификатор вместе.
 @[func_const@] @[noexcept@] m(x:Int32):Int32 := { 42 };

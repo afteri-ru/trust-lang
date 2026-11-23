@@ -101,6 +101,14 @@ Trust разделяет **тип-квалификатор**, **констант
 `kInferredFlag`. Мутация/чтение — только через `QualType` (`withConst()`, `isConst()`,
 `runtime/trust/type_state.hpp`); `TypeId` — identity-view и этот бит игнорирует.
 
+**⚠ Два разных бита константности (не смешивать):**
+- `kConstFlag` (бит 30 qualifier-байта raw) — top-level/декларационная константность (`x^`, `@[readonly]`);
+  в identity НЕ входит;
+- `kTypeKindPointeeConstFlag` (bit 26 `TypeKind`) — **низкоуровневый const pointee** (`const T*`,
+  `const T&`); **ЧАСТЬ identity** (`TypeId`/`TypeKey`/интернирование), как в C++ (`const int*` ≠ `int*`).
+  Ставится на узел ссылки; `getPointeeType(QualType)` проецирует его в const-квалификатор pointee.
+  Top-level `kConstFlag` у УМНОГО вида — константность ПРИВЯЗКИ и в pointee не проецируется (§15.3 REFType.md).
+
 - **Интернирование/каноника/индекс**: бит снимается (`getRegistryIndex`, `getDesugaredTypeId`,
   `EXPECT(isUnqualifiedType(child))` в `getOrCreateStructuralType`). `const T` и `T` разделяют слот реестра.
   Это конвенция top-level const: не плодит структурных типов и безопасна для манглинга.
@@ -153,7 +161,7 @@ Trust разделяет **тип-квалификатор**, **констант
   диагностики вместо некорректного C++).
 - `generateVarDeclToFile` берёт `const` объявления из `attr::ReadOnly` на узле.
 
-Проверка: `trust --emit-cpp` для `x^ := 42; y^: Int32 := 7; z: Int32 := 5;` даёт
+Проверка: `trustc --emit-cpp` для `x^ := 42; y^: Int32 := 7; z: Int32 := 5;` даёт
 `const int8_t c_x = 42; const int32_t c_y = 7; int32_t c_z = 5;`.
 `x := 42; x^ += 1; x += 1;` → ошибка на последней строке; декларация `x` остаётся не-const.
 
@@ -166,8 +174,9 @@ Trust разделяет **тип-квалификатор**, **констант
    (lvalue). Требует constant propagation и отдельного решения о представлении became-const в C++.
 2. **Проверка записи в const через вложенные формы** (member/array/append `[]=` на const-контейнере,
    `++`/`--` на const-переменной) - расширение диагностики из §4.
-3. При появлении указателей/ссылок на pointee - разделить низкоуровневую константность
-   (должна входить в структурную идентичность) от top-level.
+3. **Pointee-константность реализована как отдельный identity-бит:** низкоуровневый const
+   (`const T*`/`const T&`) входит в структурную идентичность (`kTypeKindPointeeConstFlag`, bit 26
+   `TypeKind`), top-level/декларационная константность (`kConstFlag`) — нет. См. §3.1.
 
 
 ---

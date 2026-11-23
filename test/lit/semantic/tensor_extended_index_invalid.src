@@ -1,0 +1,15 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Расширенный тензорный индекс: ошибки (единый разбор `expandTensorIndex`).
+\std();
+
+a :Int32[2,2] := [1,2,3,4,];
+
+x := a[0, 1, 2, ...];
+# CHECK: error: too many indices for the tensor rank
+
+y := a[..., "s"];
+# CHECK: error: tensor index must be an integer
+
+z := a[..., ...];
+# CHECK: error: only one '...' is allowed in a tensor index

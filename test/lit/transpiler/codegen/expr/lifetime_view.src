@@ -5,8 +5,8 @@
 # не влияет (регион стирается) - сигнатура и вызов остаются как без lifetime.
 #   program - программная длительность;  _ - «выведи здесь» (элизия позиции).
 \std();
-puts(s: @[reftype(ptr)@] @[lifetime("program")@] StrChar^):Int32 := %puts...;
-puts2(s: @[reftype(ptr)@] @[lifetime("_")@] StrChar^):Int32 := %puts2...;
+puts(s: @[reftype(ptr)@] @[lifetime("program")@] Char^):Int32 := %puts...;
+puts2(s: @[reftype(ptr)@] @[lifetime("_")@] Char^):Int32 := %puts2...;
 
 @main() := {
     s: StrChar := "abc";

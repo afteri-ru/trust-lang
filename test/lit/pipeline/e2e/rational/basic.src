@@ -13,7 +13,7 @@
 \std();
 x : Rational := 0;
 
-{% int basic__main__() {
+{% int basic_main_() {
     trust::Rational a("3", "4");
     trust::Rational b("1", "4");
     trust::Rational s = a + b;

@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Индексация строки `s[i]` — единый оператор `_getitem_` (объявлен в string.src как `%at`):
+# кодоген печатает форму из привязки `(obj).at(i)` (bounds-check), как у массива.
+\std();
+
+@main():Int32 := {
+    s: StrChar := "abc";
+    c := s[0];
+    w: StrWChar := L"abc";
+    cw := w[1];
+    @return 0;
+};
+# CHECK: char c = trust::seq_at(s, static_cast<int64_t>(0));
+# CHECK: wchar_t cw = trust::seq_at(w, static_cast<int64_t>(1));

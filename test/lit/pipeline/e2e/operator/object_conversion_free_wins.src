@@ -7,12 +7,12 @@
 \std();
 :Base ::= :Class{
     v: Int32 := 0;
-    __eq__(o: Base): Bool := { return false; };
+    _eq_(o: Base): Bool := { return false; };
 };
 :D ::= :Base{
     w: Int32 := 0;
 };
-__eq__(a: D, b: D): Bool := { return true; };
+_eq_(a: D, b: D): Bool := { return true; };
 @main() := {
     a : D := :D();
     b : D := :D();

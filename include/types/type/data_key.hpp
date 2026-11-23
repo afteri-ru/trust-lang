@@ -98,6 +98,8 @@ struct TypeKeyHash {
                         h ^= std::hash<bool>{}(member.isStatic) + 0x9e3779b9 + (h << 6) + (h >> 2);
                     }
                     return h;
+                } else if constexpr (std::is_same_v<T, ClosureTag>) {
+                    return std::hash<uint64_t>{}(t.nominal);
                 } else if constexpr (std::is_same_v<T, TemplateParamTag>) {
                     size_t h = std::hash<TypeId>{}(t.owner);
                     h ^= std::hash<uint32_t>{}(t.depth) + 0x9e3779b9 + (h << 6) + (h >> 2);

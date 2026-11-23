@@ -3,7 +3,7 @@
 
 # `x :=: _` - перемещение значения в discard: МАТЕРИАЛИЗУЕТСЯ временное (move-ctor вызывается
 # реально), временное разрушается в конце блока. Для владеющих ссылок это освобождает ресурс,
-# x остаётся moved-from. Прежняя форма `std::move(x);` была no-op.
+# x остаётся moved-from.
 
 @main():Int32 := {
     m : Int32 := 0;
@@ -12,5 +12,5 @@
     b :=: _;
     return m;
 };
-# CHECK: { auto __trust_discard_0 = std::move(m); (void)__trust_discard_0; }
-# CHECK: { auto __trust_discard_1 = std::move(b); (void)__trust_discard_1; }
+# CHECK: { auto trust_discard_0 = std::move(m); (void)trust_discard_0; }
+# CHECK: { auto trust_discard_1 = std::move(b); (void)trust_discard_1; }

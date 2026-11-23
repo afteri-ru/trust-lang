@@ -77,14 +77,22 @@ class TermToAstConverter : public TermVisitorDefault {
     /// `-<literal>` (иначе унарный минус даёт IIFE/проверку переполнения для константы).
     AstNodePtr visit_OP_MATH(const trust::TermPtr& term, ConvertServices& ctx) override;
     AstNodePtr visit_ARGUMENT(const trust::TermPtr& term, ConvertServices&) override;
+    /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`): класс хранения —
+    /// ArgNode, но собственный Kind (ContextTypeValue), чтобы семантика/кодоген отличали его от
+    /// приёмника `$0`.
+    AstNodePtr visit_CONTEXT_TYPE_VALUE(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `:Type(...)`/`(...):Type` - единый узел DictLiteralNode с аннотацией типа (m_type);
     /// класс (кортеж/каст/конструктор) определяет анализатор по типу из реестра. `:Type` без
     /// аргументов - обычный тип (TypeName), делегирует в default.
     AstNodePtr visit_TYPE(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `"fmt"(args)` / `'fmt'(args)` - строка как формат-строка (правило `string: strtype call`):
-    /// с аргументами → CallExpr(callee=Literal StrWide|StrChar), без - обычный литерал.
-    AstNodePtr visit_STRWIDE(const trust::TermPtr& term, ConvertServices& ctx) override;
+    /// с аргументами → CallExpr(callee=Literal StrWChar|StrChar), без - обычный литерал.
+    AstNodePtr visit_STRWCHAR(const trust::TermPtr& term, ConvertServices& ctx) override;
+    AstNodePtr visit_STRTCHAR(const trust::TermPtr& term, ConvertServices& ctx) override;
     AstNodePtr visit_STRCHAR(const trust::TermPtr& term, ConvertServices& ctx) override;
+    AstNodePtr visit_STRCHAR8(const trust::TermPtr& term, ConvertServices& ctx) override;
+    AstNodePtr visit_STRCHAR16(const trust::TermPtr& term, ConvertServices& ctx) override;
+    AstNodePtr visit_STRCHAR32(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `(...)` - литерал словаря → Sequence(DictLiteral). Элементы строятся из канонических пар
     /// (name, term) грамматики `args` (argName из parser.y) и нормализуются к ЕДИНОЙ форме
     /// Binary(AssignOp): left=Ident-метка (или пустой), right=значение.
@@ -98,7 +106,7 @@ class TermToAstConverter : public TermVisitorDefault {
     /// терма-операнда в RangeExpr::operandTypes (для учёта в analyzeRangeExpr, напр. `0..100:Rational`).
     AstNodePtr visit_RANGE(const trust::TermPtr& term, ConvertServices& ctx) override;
 
-    /// `&` в позиции типа (`x : &&Int32`/`&*Int32`/`&?Int32`): RefMakeExpr + `m_sigilKind`
+    /// `&` в позиции типа (`x : &!Int32`/`&*Int32`/`&?Int32`): RefMakeExpr + `m_sigilKind`
     /// из маркера.
     AstNodePtr visit_OPERATOR_PTR(const trust::TermPtr& term, ConvertServices& ctx) override;
 
@@ -107,12 +115,12 @@ class TermToAstConverter : public TermVisitorDefault {
     AstNodePtr visit_LAMBDA_CALL(const trust::TermPtr& term, ConvertServices& ctx) override;
 
     /// `SYSTEM_NAME call` (`fields`(x)`): системное имя в call-позиции — вызов встроенного
-    /// рефлектора. Callee канонизируется в reserved-форму (`__fields__`), чтобы обычный
+    /// рефлектора. Callee канонизируется в reserved-форму (`_fields_`), чтобы обычный
     /// call-путь не путал пользовательскую `fields(...)` с рефлектором. Без вызова — узел
     /// `SystemName` (аргумент-символ `funcname(`==`)`).
     AstNodePtr visit_SYSTEM_NAME(const trust::TermPtr& term, ConvertServices& ctx) override;
 
-    /// `&`/`&&`/`&*`/`&?` (умные маркеры) → RefMakeExpr (см. TermVisitorDefault).
+    /// `&`/`&!`/`&*`/`&?` (умные маркеры) → RefMakeExpr (см. TermVisitorDefault).
     /// `*`/`*^` → RefTakeExpr (см. TermVisitorDefault).
 
     /// Блоки перехвата исходов `{+ ... +}`/`{- ... -}`/`{* ... *}` (BLOCK_PLUS/BLOCK_MINUS/

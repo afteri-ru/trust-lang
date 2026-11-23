@@ -20,6 +20,17 @@ inline constexpr std::string_view Thread = "thread";
 inline constexpr std::string_view ThreadSafe = "thread_safe";
 inline constexpr std::string_view Optional = "optional";
 inline constexpr std::string_view NoExcept = "noexcept";
+// Opt-out проверки границ индексного доступа: `obj @[inbounds] [i]` эмитит прямой `obj[i]`
+// вместо проверяемого `trust::seq_at(obj, i)` (отрицательный отсчёт/проверка диапазона снимаются).
+// Применим ТОЛЬКО к оператору индексации `[]`; ответственность за корректность индекса — на
+// пользователе (opt-in непроверяемого доступа). Обрабатывается кодогенератором.
+inline constexpr std::string_view Inbounds = "inbounds";
+// `@[noreturn]` — стандартный C++11-атрибут ([[noreturn]]): анализ тела доказывает, что функция не
+// возвращает управление (все пути бросают/зацикливаются). `@[willreturn]` — analysis-only контракт
+// «все пути возвращают управление»: в C++ source-level аналога нет (IR-атрибут willreturn — LLVM),
+// эмиссии не имеет; источник для будущего LLVM-бэкенда.
+inline constexpr std::string_view NoReturn = "noreturn";
+inline constexpr std::string_view WillReturn = "willreturn";
 
 // Подсказки горячести пути (стадия `Optimize`): `@[hot]` — специализировать (де-эрэйз многовариантного
 // параметра разрешён), `@[cold]` — НЕ специализировать (уровень представления выбирается по набору
@@ -71,8 +82,8 @@ inline constexpr std::string_view Deleter = "deleter";
 // Отслеживание ЗАВИСИМЫХ данных: объект держит данные, производные от source; при мутации/
 // перемещении source зависимый становится dangling. Ось независима от вида ссылки. Ставится на
 // класс/тип, метод или переменную; КОПИРУЕТСЯ при создании/присваивании (переприсваивание
-// независимым значением снимает зависимость). Severity - -Wborrowed=. См. semantic/nativeref.hpp.
-inline constexpr std::string_view Borrowed = "borrowed";
+// независимым значением снимает зависимость). Severity - -Wdependent=. См. semantic/nativeref.hpp.
+inline constexpr std::string_view Dependent = "dependent";
 
 // Стабильность адреса: адрес - часть идентичности объекта, поэтому move/copy недопустимы.
 // Без параметров; авто-вывод помечается addAttr(..., manual=false). Обрабатывается анализатором.
@@ -110,6 +121,34 @@ inline constexpr std::string_view Awaitable = "awaitable";
 // (`record_decl_analyzer`) и кодогеном (`virtual`/`override`/`= 0`).
 inline constexpr std::string_view Virtual = "virtual";
 inline constexpr std::string_view Override = "override";
+
+// ISO C++ standard attributes: emitted in the standard `[[...]]` form. These are the
+// attributes used by C++ code and the standard library; the semantics also carry an
+// optional reason string for nodiscard/deprecated.
+inline constexpr std::string_view NoDiscard = "nodiscard";
+inline constexpr std::string_view Deprecated = "deprecated";
+inline constexpr std::string_view MaybeUnused = "maybe_unused";
+// Applies to a non-static data member only: it may share an address with another member.
+inline constexpr std::string_view NoUniqueAddress = "no_unique_address";
+// Branch hints: only on an `if` statement. `likely` annotates the then-branch,
+// `unlikely` marks it unlikely; both on one statement are contradictory.
+inline constexpr std::string_view Likely = "likely";
+inline constexpr std::string_view Unlikely = "unlikely";
+
+// GNU vendor attributes: emitted as `[[gnu::...]]` (GNU namespace in the standard
+// attribute syntax, supported by both clang and g++ of the target matrix).
+inline constexpr std::string_view AlwaysInline = "always_inline";
+inline constexpr std::string_view NoInline = "noinline";
+inline constexpr std::string_view Flatten = "flatten";
+inline constexpr std::string_view Used = "used";
+inline constexpr std::string_view Unused = "unused";
+// One string argument: default|hidden|protected|internal.
+inline constexpr std::string_view Visibility = "visibility";
+// One integer argument: positive power of two.
+inline constexpr std::string_view Aligned = "aligned";
+inline constexpr std::string_view Packed = "packed";
+// One string argument: non-empty native section name.
+inline constexpr std::string_view Section = "section";
 
 } // namespace attr
 

@@ -7,22 +7,25 @@ trust_component(semantic
     SOURCES
         core/semantic_model.cpp
         core/pass.cpp core/namespace_scope.cpp core/type_resolver.cpp core/expr_facts.cpp
-        core/pass_runner.cpp core/capture_last_result.cpp core/name_resolution.cpp
+        core/pass_runner.cpp core/capture_last_result.cpp core/chained_comparison.cpp core/name_resolution.cpp
         core/name_resolution_nodes.cpp core/name_res_check.cpp core/type_check_planner.cpp core/local_name.cpp
         core/macro_expander.cpp core/symbol_collector.cpp core/reflect_expander.cpp
         decl/decl_analyzer.cpp decl/var_decl_analyzer.cpp decl/func_decl_analyzer.cpp
         decl/exported_signature_check.cpp decl/type_completeness.cpp decl/func_signature_check.cpp
+        decl/attr_applicability.cpp
         decl/destructure_analyzer.cpp decl/type_decl_analyzer.cpp decl/class_decl_analyzer.cpp
         decl/record_decl_analyzer.cpp decl/type_declaration.cpp decl/enum_decl_analyzer.cpp decl/variant_decl_analyzer.cpp
         ref/definite_assignment.cpp ref/stack_check_infer.cpp ref/nativeref.cpp
-        ref/borrow_flow.cpp ref/ref_cycle.cpp ref/thread_check.cpp
+        ref/dependent_flow.cpp ref/ref_cycle.cpp ref/thread_check.cpp
         typer/arg_casts.cpp typer/type_set.cpp typer/template_param.cpp typer/expr_typer.cpp typer/typer_base.cpp
         typer/binary_typer.cpp typer/container_typer.cpp typer/var_typer.cpp typer/call_typer.cpp
         typer/method_call_typer.cpp typer/ellipsis.cpp typer/ref_typer.cpp typer/access_resolver.cpp
+        typer/variant_access.cpp
         typer/operator_check.cpp typer/operator_resolve.cpp
         verify/verify_typed_ast.cpp verify/provider_check.cpp verify/trust_analyzer.cpp verify/lint.cpp verify/format_check.cpp
+        verify/function_attrs.cpp
     LINK_PUBLIC ast_lib types_lib symbols_lib ir_lib analysis_lib session_lib target_lib trust_include_dirs
-    LINK_PRIVATE module_api_lib
+    LINK_PRIVATE module_api_lib gmp_interface
 )
 
 # Полнота switch по kind в драйвере обхода (см. ast/kind_dispatch.hpp).

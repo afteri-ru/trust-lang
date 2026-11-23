@@ -51,6 +51,34 @@ TypeId StructuralInterner::instantiateRangeMethod(TypeId objType, TypeId templat
     return substituteElementParam(elem, templateFuncType);
 }
 
+TypeId StructuralInterner::getOrCreateStringType(TypeId elementType, std::string_view name, bool processPool) {
+    EXPECT(isUnqualifiedType(elementType) && "getOrCreateStringType: element type must not carry type-state flags");
+    const TypeId strId = m_read.getType(type::Str);
+    EXPECT(strId != INVALID_TYPE_ID && "getOrCreateStringType: abstract builtin :Str must be registered");
+    // Владелец факта «семейство» канонизирует элемент САМ: identity (Str, Elem) не должна зависеть от
+    // того, пришёл ли элемент алиасом (синтаксический резолв десургает, но подстановка типов — нет).
+    const TypeId canonicalElement = getUnqualifiedType(m_read.store().desugaredTypeId(elementType));
+    const Group elementGroup = typeGroupOf(canonicalElement);
+    TypeKind kind = makeTypeKind(Group::kStrings, 0);
+    if (elementGroup == Group::kChars) {
+        kind = makeBuiltinTypeKind(Group::kStrings, m_read.store().stringFamilyCodeOf(canonicalElement), TypeClass::kNonTrivial);
+    } else if (elementGroup != Group::kTemplateParam) {
+        FAULT("getOrCreateStringType: element must be a character family or a template parameter, got '{}'", m_read.printer().typeNameOf(canonicalElement));
+    }
+    TemplateTypeData data{strId, {canonicalElement}};
+    return getOrCreateStructuralType(name, kind, {TypeKeyChild{canonicalElement}}, std::move(data), processPool);
+}
+
+TypeId StructuralInterner::instantiateStringMethod(TypeId objType, TypeId templateFuncType) {
+    TypeId elem = m_read.store().stringElementType(objType);
+    if (elem == INVALID_TYPE_ID) {
+        elem = m_read.getType(type_generic::Auto);
+    }
+    const TypeId elemParam = getOrCreateTemplateParamType("Elem", m_read.getType(type::Str), /*depth=*/0, /*index=*/0);
+    const std::vector<std::pair<TypeId, TypeId>> mapping{{elemParam, elem}};
+    return trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, templateFuncType);
+}
+
 TypeId StructuralInterner::getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions) {
     EXPECT(isUnqualifiedType(elementType) && "getOrCreateArrayType: element type must not carry type-state flags");
     // Размерности - часть identity, но НЕ TypeId: они попадают в типизированный

@@ -8,8 +8,8 @@
 # анализатором для выражений `a == b` / `a != b` с пользовательским типом.
 \std();
 :Point ::= :Class{ x: Int32 := _; };
-__eq__(a: Point, b: Point): Bool := { return true; };
-__ne__(a: Point, b: Point): Bool := { return false; };
+_eq_(a: Point, b: Point): Bool := { return true; };
+_ne_(a: Point, b: Point): Bool := { return false; };
 @main() := {
     a : Point := :Point(1);
     b : Point := :Point(2);

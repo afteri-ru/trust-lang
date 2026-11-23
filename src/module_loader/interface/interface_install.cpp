@@ -1,4 +1,5 @@
 #include "module_loader/interface/interface_install.hpp"
+#include "location/module_name.hpp"
 
 #include "diag/diag.hpp"
 #include "ast/definitions.hpp"
@@ -165,7 +166,7 @@ void markExportedPublic(const std::vector<ExportEntry>& exports, const std::unor
 /// связывает обёртка `_main.cppt`), protected-объявление приватизации не подлежит.
 void markNonExportedPrivate(const ModuleBodyScan& scan, const std::unordered_set<std::string>& exportedNames) {
     for (const ExportEntry& entry : scan.entries) {
-        if (!entry.node || entry.qualifiedName.ends_with("__main__")) {
+        if (!entry.node || entry.qualifiedName.ends_with(moduleEntrySuffix())) {
             continue;
         }
         if (entry.visibility == AstNodeBase::Visibility::Protected) {
@@ -205,7 +206,7 @@ std::unordered_set<std::string> collectDefinedNames(const ModuleBodyScan& scan) 
 void validateDeclaredOnly(Context& ctx, const std::vector<ExportEntry>& exports, const std::unordered_set<const AstNodeBase*>& reExportedNodes,
                           const std::unordered_set<std::string>& definedNames) {
     for (const ExportEntry& entry : exports) {
-        if (!entry.node || reExportedNodes.count(entry.node.get()) != 0 || entry.qualifiedName.ends_with("__main__")) {
+        if (!entry.node || reExportedNodes.count(entry.node.get()) != 0 || entry.qualifiedName.ends_with(moduleEntrySuffix())) {
             continue;
         }
         if (entry.node->is<FuncDecl>() && entry.node->as<FuncDecl>()->aliasKind() != AliasKind::None) {

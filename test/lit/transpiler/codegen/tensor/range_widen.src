@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Элементный тип диапазона выводится правилом арифметического продвижения:
+# малые целые -> Int32, аннотация float -> float; trust::Range<T> - шаблон на этот тип.
+\std();
+
+a := 0..1:Float32;
+# CHECK: trust::Range<float> a = trust::Range<float>(
+
+b := 1..10;
+# CHECK: trust::Range<int32_t> b = trust::Range<int32_t>(1, 10);

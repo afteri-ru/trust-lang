@@ -2,8 +2,8 @@
 
 # Член `=`-тела builtin обязан нести реализацию (делегат `:= %name ...;`/`:= name ...;` или тело).
 # Голое предварительное объявление (forward) — ошибка.
-StrChar = %std::string {
-    size(): UInt64 := ...;
+Str = %std::string {
+    size^(): UInt64 := ...;
 };
 @main(): Int32 := { return 0; };
-# CHECK: error: member 'size' in '='-definition of built-in type 'StrChar' is a forward declaration without implementation
+# CHECK: error: member 'size' in '='-definition of built-in type 'Str' is a forward declaration without implementation

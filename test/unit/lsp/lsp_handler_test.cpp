@@ -95,7 +95,7 @@ TEST_F(TrustLspTest, HandleDidChange_UsesBufferContent) {
     transport.capturedOutput.clear();
 
     // didChange: добавляем новую строку в буфер (на диск НЕ пишем).
-    std::string changedContent = "\\std(); msg := \"hello\";\nmsg += \" world\";\n{% printf(\"%s\", $msg); %}\n";
+    std::string changedContent = "\\std(); msg := \"hello\";\nmsg []= \" world\";\n{% printf(\"%s\", $msg); %}\n";
     json changeReq = {{"jsonrpc", "2.0"},
                       {"method", "textDocument/didChange"},
                       {"params", {{"textDocument", {{"uri", fileUri}, {"version", 2}}}, {"contentChanges", {{{"text", changedContent}}}}}}};
@@ -137,14 +137,15 @@ TEST_F(TrustLspTest, HandleDidChange_IncrementalEdit) {
     lsp->handleNotification(openReq);
     transport.capturedOutput.clear();
 
-    // Инкрементальная вставка: новая строка "msg += \" world\";" перед строкой 1 ({% ... %}).
+    // Инкрементальная вставка: новая строка "msg []= \" world\";" перед строкой 1 ({% ... %}).
+    // Наращивание строки — `[]=`/append: `+=` над строкой не арифметика (явная ошибка семантики).
     json changeReq = {
         {"jsonrpc", "2.0"},
         {"method", "textDocument/didChange"},
         {"params",
          {{"textDocument", {{"uri", fileUri}, {"version", 2}}},
           {"contentChanges",
-           {{{"range", {{"start", {{"line", 1}, {"character", 0}}}, {"end", {{"line", 1}, {"character", 0}}}}}, {"text", "msg += \" world\";\n"}}}}}}};
+           {{{"range", {{"start", {{"line", 1}, {"character", 0}}}, {"end", {{"line", 1}, {"character", 0}}}}}, {"text", "msg []= \" world\";\n"}}}}}}};
     lsp->handleNotification(changeReq);
     transport.capturedOutput.clear();
 
@@ -277,7 +278,7 @@ TEST_F(TrustLspTest, HandleDocumentLink_ForwardReverseTargets) {
 
     // -- Reverse: cpp→trust - print-строка ведёт в print-фрагмент, а не в начало функции --
     {
-        int cppPrintLine = findLine(cppText, "trust__print__");
+        int cppPrintLine = findLine(cppText, "_print_");
         int srcPrintLine = findLine(srcText, "print(\"{}\"");
         ASSERT_GE(cppPrintLine, 0) << "cpp print line not found";
         ASSERT_GE(srcPrintLine, 0) << "src print line not found";

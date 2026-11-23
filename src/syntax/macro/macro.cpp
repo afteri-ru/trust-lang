@@ -413,28 +413,28 @@ std::string Macro::Dump() {
  *
  *
  *
- * @@ property(name, value) @@ := @@ @__ANNOTATION_SET__(@$name, @$value) @@
+ * @@ property(name, value) @@ := @@ @_ANNOTATION_SET_(@$name, @$value) @@
  *
  * @property(name, "ABC")
  * @property(city, "XYZ")
  *
- * @override -> @__ANNOTATION_SET__(override, 1)
- * @virtual  -> @__ANNOTATION_SET__(virtual, 1)  @__PRAGMA_PROP_SET__(virtual)
- * @final    -> @__ANNOTATION_SET__(final, 1)    @__PRAGMA_PROP_SET__(final)
- * @const    -> @__ANNOTATION_SET__(const, 1)    @__PRAGMA_PROP_SET__(const)
- * @data(1,2,3)    -> @__ANNOTATION_SET__(data, 1,2,3)
- * @data([1,2,3,])    -> @__ANNOTATION_SET__(data, [1,2,3,])
- * @data((1,2,3,))    -> @__ANNOTATION_SET__(data, (1,2,3,))
+ * @override -> @_ANNOTATION_SET_(override, 1)
+ * @virtual  -> @_ANNOTATION_SET_(virtual, 1)  @_PRAGMA_PROP_SET_(virtual)
+ * @final    -> @_ANNOTATION_SET_(final, 1)    @_PRAGMA_PROP_SET_(final)
+ * @const    -> @_ANNOTATION_SET_(const, 1)    @_PRAGMA_PROP_SET_(const)
+ * @data(1,2,3)    -> @_ANNOTATION_SET_(data, 1,2,3)
+ * @data([1,2,3,])    -> @_ANNOTATION_SET_(data, [1,2,3,])
+ * @data((1,2,3,))    -> @_ANNOTATION_SET_(data, (1,2,3,))
  *
  * @Company( name="ABC", city="XYZ" ) -> name="ABC"; city="XYZ";
  *
  * func name()
  *
- * @__ANNOTATION_IIF__()
- * @__PRAGMA_PROP_CHECK__(override, = , ::=)
- * @__PRAGMA_PROP_CHECK__(const, ^)
- * @__PRAGMA_PROP_TEST__(const, ^)
- * @__PRAGMA_PROP_TEST__(const, ^)
+ * @_ANNOTATION_IIF_()
+ * @_PRAGMA_PROP_CHECK_(override, = , ::=)
+ * @_PRAGMA_PROP_CHECK_(const, ^)
+ * @_PRAGMA_PROP_TEST_(const, ^)
+ * @_PRAGMA_PROP_TEST_(const, ^)
  *
  *
  * Запускать тесты
@@ -447,12 +447,12 @@ std::string Macro::Dump() {
  * @@ TEST_FATAL @@ ::= 1;
  * @@ TEST_NOT_FATAL @@ ::= 0;
  *
- * @@ TEST (...) @@ ::= @@ @__PRAGMA_TEST__(@$*)__;  @__PRAGMA_EXPECTED__( { ) @@
+ * @@ TEST (...) @@ ::= @@ @_PRAGMA_TEST_(@$*)__;  @_PRAGMA_EXPECTED_( { ) @@
  *
- * @@ ASSERT_TRUE ( exp ) @@ ::= @@ @__PRAGMA_TEST_BOOL__(@$exp, @# @$exp, @TEST_FATAL, @__FILE_NAME__, @__FILE_LINE__) @@
- * @@ EXPECT_TRUE ( exp ) @@ ::= @@ @__PRAGMA_TEST_BOOL__(@$exp, @# @$exp, @TEST_NOT_FATAL, @__FILE_NAME__, @__FILE_LINE__) @@
- * @@ ASSERT_FALSE ( exp ) @@ ::= @@ @__PRAGMA_TEST_BOOL__(! @$exp, @# @$exp, @TEST_FATAL, @__FILE_NAME__, @__FILE_LINE__) @@
- * @@ EXPECT_FALSE ( exp ) @@ ::= @@ @__PRAGMA_TEST_BOOL__(! @$exp, @# @$exp, @TEST_NOT_FATAL, @__FILE_NAME__, @__FILE_LINE__) @@
+ * @@ ASSERT_TRUE ( exp ) @@ ::= @@ @_PRAGMA_TEST_BOOL_(@$exp, @# @$exp, @TEST_FATAL, @_FILE_NAME_, @_FILE_LINE_) @@
+ * @@ EXPECT_TRUE ( exp ) @@ ::= @@ @_PRAGMA_TEST_BOOL_(@$exp, @# @$exp, @TEST_NOT_FATAL, @_FILE_NAME_, @_FILE_LINE_) @@
+ * @@ ASSERT_FALSE ( exp ) @@ ::= @@ @_PRAGMA_TEST_BOOL_(! @$exp, @# @$exp, @TEST_FATAL, @_FILE_NAME_, @_FILE_LINE_) @@
+ * @@ EXPECT_FALSE ( exp ) @@ ::= @@ @_PRAGMA_TEST_BOOL_(! @$exp, @# @$exp, @TEST_NOT_FATAL, @_FILE_NAME_, @_FILE_LINE_) @@
  *
  * @@@@ TEST_FATAL @@@@;
  * @@@@ TEST_NOT_FATAL @@@@;
@@ -717,7 +717,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             // включая реальные аргументы: они НЕ сохраняют точную позицию сайта вызова, т.к. тело
             // макроса может переставлять аргументы (`@$cm = @$cd` при обратном порядке аргументов
             // на сайте вызова даёт begin > end в ASSIGN). Токены предопределённых макросов
-            // (напр. @__MODULE_NAME__) получают range сайта вызова (граница или промежуточный).
+            // (напр. @_MODULE_NAME_) получают range сайта вызова (граница или промежуточный).
             auto assign_call_site_ranges = [&](SequenceType& block) {
                 const size_t n = block.size();
                 for (size_t i = 0; i < n; ++i) {

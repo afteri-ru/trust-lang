@@ -33,6 +33,6 @@ other_val:Int32 := 1;
 //--- main.src
 \\\dep\dep(val);
 
-{% int main__main__() {
+{% int main_main_() {
     return @val == 1 ? 0 : 1;
 } %}

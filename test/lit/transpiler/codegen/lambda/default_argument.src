@@ -5,7 +5,7 @@
 # (default не является телом функции).
 @main() := {
     f := [](x : Int32 = 1 + 2) : Int32 { @return x; };
-    y := f();
+    y := f(0);
 }
 # CHECK: std::function<int32_t(int32_t)> f = [](int32_t x = (1 + 2)) -> int32_t {
 # CHECK-NOT: __builtin_add_overflow

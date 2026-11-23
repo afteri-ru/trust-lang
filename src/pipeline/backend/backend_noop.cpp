@@ -10,7 +10,7 @@ namespace trust {
 namespace backend {
 
 bool noopStageRequested(const BackendRequest& req) noexcept {
-    return req.noop;
+    return req.noop.has_value();
 }
 
 StageOutcome runNoopStage(BackendServices&, const BackendRequest& req, StageOutputs&) {

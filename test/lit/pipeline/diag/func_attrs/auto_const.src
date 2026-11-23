@@ -1,0 +1,9 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Авто-вывод func_const: тело не обращается к глобальному состоянию, не пишет через ссылки и
+# не может бросить исключение (checked-арифметика/native-вызовы блокируют атрибут).
+id(x: Int32): Int32 := { @return x; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((const)) int32_t id(int32_t x)

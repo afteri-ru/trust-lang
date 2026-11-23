@@ -10,9 +10,9 @@
 };
 p:Point := _;
 tnType := `typename`(:Point);
-tnValue := __typename__(p);
+tnValue := _typename_(p);
 fn := `fieldnames`(:Point);
-fs := __fields__(:Point);
+fs := _fields_(:Point);
 # CHECK: trust::StrChar tnType = "Point";
 # CHECK: trust::StrChar tnValue = "Point";
 # CHECK: std::vector<trust::StrChar> fn = std::vector<trust::StrChar>{"x", "y"};

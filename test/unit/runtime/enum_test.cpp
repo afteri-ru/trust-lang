@@ -1,6 +1,6 @@
 // Test file: runtime-шаблон trust::Enum (include/runtime/trust/enum.hpp).
 // Контракт: сравнение ПО ЗНАЧЕНИЮ (не по позиции), count(), fromName()/fromValue() по таблице
-// kMembers (порядок = ordinal), неизвестное имя/значение → default-член.
+// kMembers (порядок = ordinal); неизвестное имя/значение → trust::OutcomeMinus (перехватываемый).
 #include "trust/enum.hpp"
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -44,10 +44,14 @@ TEST(EnumTest, FromValueFindsMember) {
     EXPECT_TRUE(Color::fromValue(3) == Color::BLUE);
 }
 
-TEST(EnumTest, UnknownNameOrValueYieldsDefault) {
-    // Таблица не содержит значения 99/имени "NOPE" -> default-конструированный член.
-    EXPECT_EQ(Color::fromName("NOPE").ordinal, 0u);
-    EXPECT_EQ(Color::fromValue(99).value, 0);
+TEST(EnumTest, UnknownNameThrowsOutcomeMinus) {
+    // Таблица не содержит имени "NOPE" -> отрицательный исход (перехватываемый {- ... -}).
+    EXPECT_THROW(Color::fromName("NOPE"), trust::OutcomeMinus);
+}
+
+TEST(EnumTest, UnknownValueThrowsOutcomeMinus) {
+    // Таблица не содержит значения 99 -> отрицательный исход (перехватываемый {- ... -}).
+    EXPECT_THROW(Color::fromValue(99), trust::OutcomeMinus);
 }
 
 } // namespace

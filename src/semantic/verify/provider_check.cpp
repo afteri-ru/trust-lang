@@ -160,7 +160,7 @@ class ProviderChecker {
             return;
         }
         // Тип с загруженной реализацией (`=` из `.src`) или собственной C++-репрезентацией
-        // (интринсик: Bool/Int*/UInt*/Float32/64, CString) покрыт.
+        // (интринсик: Bool/Int*/UInt*/Float32/64, Char/WChar) покрыт.
         const TypeId factsKey = m_types.store().cppFactsKeyOf(canonical);
         if (m_ctx.target().typeCppFacts().hasUser(factsKey)) {
             return;

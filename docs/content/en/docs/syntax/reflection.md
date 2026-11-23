@@ -1,27 +1,27 @@
 ---
 title: Compiler builtins (static reflection)
 tags: [syntax, reflection, types]
-description: Reserved names __name__(...) — compile-time static reflection of types and declarations
+description: Reserved names _name_(...) — compile-time static reflection of types and declarations
 weight: 35
 ---
 
 **Static reflection** in TrustLang is a set of **compiler** built-in functions that return information
-about types and declarations at compile time. Their names use the `__name__` form (two underscores
+about types and declarations at compile time. Their names use the `_name_` form (one underscore
 before and after the name), like Python "dunder" names; in capabilities they are closer to C++ type
-traits and static reflection. The `__name__` (or `__<name>__`) spelling is a **family notation**: `name`
-is a placeholder for a concrete reflector (`__typename__`, `__fields__`, …), not a reflector itself.
+traits and static reflection. The `_name_` spelling is a **family notation**: `name`
+is a placeholder for a concrete reflector (`_typename_`, `_fields_`, …), not a reflector itself.
 
-They are **not** program identifiers: `__name__` cannot be declared, used as a value, or overridden.
-The compiler recognises them by a closed registry: an unknown `__name__` in call position is an
-error (`-Wreflect-unknown`) with a hint for the closest name. System operator dunder names (`__eq__`,
-`__getitem__`, `__call__`, …) are a separate, also closed namespace: they may be **declared** as
+They are **not** program identifiers: `_name_` cannot be declared, used as a value, or overridden.
+The compiler recognises them by a closed registry: an unknown `_name_` in call position is an
+error (`-Wreflect-unknown`) with a hint for the closest name. System operator dunder names (`_eq_`,
+`_getitem_`, `_call_`, …) are a separate, also closed namespace: they may be **declared** as
 operator functions, but cannot be called as reflectors; an equivalent spelling is the symbol (`==`,
 `` `[]` ``, `` `()` ``) or a system-name literal.
 
 ## Rules
 
-- A reflector is called like a function: `__typename__(:Point)`, `__fields__(x)`. Both name forms —
-  the surface `` `typename` `` and the reserved `__typename__` — are **full equivalents**; the tables
+- A reflector is called like a function: `_typename_(:Point)`, `_fields_(x)`. Both name forms —
+  the surface `` `typename` `` and the reserved `_typename_` — are **full equivalents**; the tables
   below use the reserved form for brevity, while new code should prefer the surface form.
 - A **type argument** is written **only** with the `:` sigil — `:Point`. A bare name is a value; if a
   reflector needs a type, the compiler reports `-Wreflect-arg`.
@@ -42,15 +42,15 @@ operator functions, but cannot be called as reflectors; an equivalent spelling i
 
 | Call | Result | Meaning |
 |---|---|---|
-| `__typename__(x)` | `:StrChar` | name of the static type of `x` |
-| `__typename__(:T)` | `:StrChar` | name of type `T` |
+| `_typename_(x)` | `:StrChar` | name of the static type of `x` |
+| `_typename_(:T)` | `:StrChar` | name of type `T` |
 
 ```python
 \std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
 p:Point := _;
-tn := __typename__(p);        # "Point"
-tt := __typename__(:Point);   # "Point"
+tn := _typename_(p);        # "Point"
+tt := _typename_(:Point);   # "Point"
 ```
 
 A type alias (`:A ::- T`) binds a **name**, not a new type (the same `TypeId`); reflection returns
@@ -60,12 +60,12 @@ the canonical name of the target.
 
 | Call | Result | Meaning |
 |---|---|---|
-| `__fields__(T \| x)` | `:Dict<StrChar, StrChar>` | own fields: name → type name (declaration order) |
-| `__fieldnames__(T \| x)` | `:Array<StrChar>` | own field names (declaration order) |
-| `__allfields__(T \| x)` | `:Dict<StrChar, StrChar>` | fields including bases: own, then direct bases, then their bases |
+| `_fields_(T \| x)` | `:Dict<StrChar, StrChar>` | own fields: name → type name (declaration order) |
+| `_fieldnames_(T \| x)` | `:Array<StrChar>` | own field names (declaration order) |
+| `_allfields_(T \| x)` | `:Dict<StrChar, StrChar>` | fields including bases: own, then direct bases, then their bases |
 
 `:Dict` keys cannot be enumerated by language means, so field names are obtained through
-`__fieldnames__` (or `__allfields__` with inheritance). A non-record type, or a forward declaration
+`_fieldnames_` (or `_allfields_` with inheritance). A non-record type, or a forward declaration
 (shape not materialized), is an error.
 
 ```python
@@ -73,51 +73,63 @@ the canonical name of the target.
 :Animal ::= :Class{ age:Int32 := _; };
 :Dog ::= :Animal{ breed:Int32 := _; };
 d:Dog := _;
-names := __fieldnames__(d);   # ["breed"]
-all   := __allfields__(:Dog); # breed -> "Int32", age -> "Int32"
+names := _fieldnames_(d);   # ["breed"]
+all   := _allfields_(:Dog); # breed -> "Int32", age -> "Int32"
 ```
 
 ## Bases and methods
 
 | Call | Result | Meaning |
 |---|---|---|
-| `__bases__(:T)` | `:Array<StrChar>` | direct base types (declaration order) |
-| `__methods__(:T)` | `:Array<StrChar>` | names of type members, lexicographically |
+| `_bases_(:T)` | `:Array<StrChar>` | direct base types (declaration order) |
+| `_methods_(:T)` | `:Array<StrChar>` | names of type members, lexicographically |
 
-`__methods__` reflects member **keys**: overloads of one name collapse into a single entry. The order
+`_methods_` reflects member **keys**: overloads of one name collapse into a single entry. The order
 is lexicographic (not declaration order).
 
 ## Enumerations and templates
 
 | Call | Result | Meaning |
 |---|---|---|
-| `__enumeratornames__(:E)` | `:Array<StrChar>` | enumerator names (declaration order) |
-| `__templateparams__(:T)` | `:Array<StrChar>` | template parameter names; empty for a non-template |
+| `_enumeratornames_(:E)` | `:Array<StrChar>` | enumerator names (declaration order) |
+| `_templateparams_(:T)` | `:Array<StrChar>` | template parameter names; empty for a non-template |
 
 An abstract template type cannot be spelled as a regular type (instantiation is required), so
-`__templateparams__(:Box)` resolves the template name through its declaration without instantiating it.
+`_templateparams_(:Box)` resolves the template name through its declaration without instantiating it.
 
 ## Declaration attributes
 
 | Call | Result | Meaning |
 |---|---|---|
-| `__attributes__(decl)` | `:Array<StrChar>` | attribute names of the declaration (attachment order) |
-| `__hasattribute__(decl, "name")` | `:Bool` | whether the declaration has attribute `name` |
-| `__attribute__(decl, "name")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
-| `funcname(`operator`)` | `:StrChar` | system (dunder) name of an operator by its literal: `funcname(`==`)` → `"__eq__"`; an unknown operator is an error |
+| `_attributes_(decl)` | `:Array<StrChar>` | attribute names of the declaration (attachment order) |
+| `_hasattribute_(decl, "name")` | `:Bool` | whether the declaration has attribute `name` |
+| `_attribute_(decl, "name")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
+| `funcname(`operator`)` | `:StrChar` | system (dunder) name of an operator by its literal: `funcname(`==`)` → `"_eq_"`; an unknown operator is an error |
 
 `decl` is a variable, function or type name resolvable to a declaration. `:T` denotes the type
 declaration as spelled. If the name is an overload set, attributes are reflected only when all
-overloads carry the same attribute set (otherwise an ambiguity error). Attributes of **fields** are
-not reflected yet (a field has no addressable name outside an object).
+overloads carry the same attribute set (otherwise an ambiguity error).
+
+**Attributes of record fields** are addressed by the pair "type declaration + field name" (the owner
+of a field's attributes is the member declaration):
+
+| Call | Result | Meaning |
+|---|---|---|
+| `_fieldattributes_(:T, "field")` | `:Array<StrChar>` | field attribute names (attachment order); an unknown field is an error |
+| `_hasfieldattribute_(:T, "field", "name")` | `:Bool` | whether the field has attribute `name` |
+| `_fieldattribute_(:T, "field", "name")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
 
 ```python
 \std();
-@[borrowed@]
+@[dependent@]
 Widget ::= :Class{ id:Int32 := _; };
-names := __attributes__(:Widget);              # ["borrowed"]
-has   := __hasattribute__(:Widget, "borrowed"); # true
-args  := __attribute__(:Widget, "borrowed");    # [] (attribute without arguments)
+names := _attributes_(:Widget);              # ["dependent"]
+has   := _hasattribute_(:Widget, "dependent"); # true
+args  := _attribute_(:Widget, "dependent");    # [] (attribute without arguments)
+
+:Point ::= :Struct{ x:Int32 := _; @[maybe_unused@] y:Int32 := _; };
+fnames := _fieldattributes_(:Point, "y");              # ["maybe_unused"]
+fhas   := _hasfieldattribute_(:Point, "y", "maybe_unused"); # true
 ```
 
 ## Help and tooling

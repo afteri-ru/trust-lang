@@ -17,6 +17,10 @@ void convertAttrsToNode(const TermPtr& term, AstNodePtr& node, ConvertServices& 
 /// Есть ли у терма конвертируемые дети (TRUST_* пропускаются).
 bool hasConvertibleChildren(const TermPtr& term);
 
+/// Типовые параметры объявления (`term->m_template`) → AST-биндеры (`ArgNode` с границей).
+/// ЕДИНЫЙ разбор для функций (`:=`) и generic-лямбд: `<T>`/`<T:Bound>`/пак.
+std::vector<AstNodePtr> convertTemplateBinders(const TermPtr& term, ConvertServices& ctx);
+
 } // namespace detail
 
 void appendDictElementsFromArgs(ConvertServices& ctx, const TermPtr& term, DictLiteralNode& node);

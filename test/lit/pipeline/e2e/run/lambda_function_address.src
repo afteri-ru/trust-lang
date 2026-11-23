@@ -1,0 +1,10 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+
+# L2 e2e: адрес функции хранится в функциональном типе и вызывается.
+\std();
+id(x : Int32) : Int32 := { @return x * 2; };
+@main() := {
+    f :Function<:Int32, :Int32> := &id;
+    @print("{}\n", f(21));
+}
+# CHECK: 42

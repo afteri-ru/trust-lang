@@ -5,10 +5,10 @@
 #
 # Кодирование логического пути инъективно: тип scope входит в имя (m_ — группа, p_ — пакет),
 # разделитель \ -> _, символ _ -> __. Для пути группы \\a\b_c entry-символ равен
-# m_a_b__c__main__; без тега scope он совпал бы с пакетным \\\a\b_c (коллизия C++-имён).
-# CHECK: m_a_b__c__main__
-# CHECK-NOT: a_b_c__main__
-# CHECK-NOT: p_a_b__c__main__
+# m_a_b__c_main_; без тега scope он совпал бы с пакетным \\\a\b_c (коллизия C++-имён).
+# CHECK: m_a_b__c_main_
+# CHECK-NOT: a_b_c_main_
+# CHECK-NOT: p_a_b__c_main_
 
 //--- a/b_c.src
 \\a\b_c;

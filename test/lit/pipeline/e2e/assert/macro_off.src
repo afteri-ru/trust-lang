@@ -9,7 +9,7 @@
 chk():Void := {
     assert( 1 == 0 );
 };
-{% int macro_off__main__() {
+{% int macro_off_main_() {
     chk();
     return 0;
 }

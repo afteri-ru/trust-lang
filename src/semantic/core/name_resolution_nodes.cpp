@@ -1,6 +1,8 @@
 // Группы узлов обхода `NameResolutionPass`: скоуп-контейнеры, with, объявления функций/лямбд,
 // catch-ветки, термины trust-контрактов и пост-обработка (типизация + синтетические временные).
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/decl/attr_applicability.hpp"
+#include "semantic/decl/func_signature_check.hpp"
 #include "diag/flag_values.hpp"
 #include "semantic/typer/ellipsis.hpp"
 #include "semantic/solver.hpp"
@@ -238,6 +240,10 @@ void NameResolutionPass::analyzeWithStmt(AstNodePtr& self) {
     if (w.m_else) {
         analyzeNode(w.m_else);
     }
+    if (w.m_finally) {
+        // finally — собственный скоуп: биндинги оператора НЕ видит (ветка выполняется и в пути отказа).
+        analyzeNode(w.m_finally);
+    }
 }
 
 // Объявление функции/лямбды.
@@ -247,13 +253,71 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
     // ОБЪЁМЛЮЩЕМ скоупе (до входа в скоуп лямбды), затем открывается скоуп с параметрами.
     if (f.isLambda()) {
         m_decl.analyzeLambdaCaptures(f);
+        // Лямбда не проходит analyzeFuncDecl, поэтому матрица применимости применяется здесь:
+        // иначе стандартные/языковые атрибуты на параметрах, их типах, возврате и захватах молча
+        // терялись бы (кодоген эмитит только поддерживаемые позиции).
+        {
+            Context& ctx = m_actx.ctx();
+            if (f.m_params) {
+                for (const auto& pnode : *f.m_params) {
+                    if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                        continue;
+                    }
+                    semantic::checkAttrApplicability(ctx, {pnode.get()}, semantic::AttrCarrier::Parameter);
+                    semantic::checkAttrApplicability(ctx, {pnode->as<ArgNode>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
+                }
+            }
+            if (f.m_type) {
+                semantic::checkAttrApplicability(ctx, {f.m_type.get()}, semantic::AttrCarrier::ReturnType);
+            }
+            if (f.m_captures) {
+                for (const auto& cap : *f.m_captures) {
+                    if (cap && cap->kind() == ParserToken::Kind::ArgNode) {
+                        semantic::checkAttrApplicability(ctx, {cap.get()}, semantic::AttrCarrier::LambdaCapture);
+                        semantic::checkFunctionalAttributeCarrier(ctx, *cap);
+                    }
+                }
+            }
+            // Лямбда не проходит analyzeFuncDecl: проверки возврата и формы сигнатуры
+            // применяются здесь, иначе невыразимые формы доходили бы до C++.
+            semantic::checkReturnTypeQualifiers(ctx, f);
+            semantic::checkReturnRefMarkers(ctx, f);
+            if (f.m_type && f.m_type->kind() == ParserToken::Kind::TypeSet) {
+                ctx.diag().report(Severity::Error, f.m_type->range(), "a type set in a lambda return type is not supported");
+            }
+            if (f.m_params) {
+                for (const auto& pnode : *f.m_params) {
+                    if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+                        continue;
+                    }
+                    const auto& pd = static_cast<const ArgNode&>(*pnode);
+                    if (pd.isTypePack) {
+                        ctx.diag().report(Severity::Error, pnode->range(), "a type parameter pack in a lambda parameter is not supported");
+                    }
+                    if (pd.m_type && pd.m_type->kind() == ParserToken::Kind::TypeSet) {
+                        ctx.diag().report(Severity::Error, pd.m_type->range(), "a type set in a lambda parameter is not supported");
+                    }
+                }
+            }
+        }
+        // Generic-лямбда `<T> [](x:T):T {...}`: типовые параметры активируются как scope резолва
+        // ДО анализа сигнатуры/тела и до типизации значения (`buildFuncType` видит `T`).
+        const bool genericLambda = f.m_templateParams.has_value();
+        if (genericLambda) {
+            m_actx.types().pushFuncTemplateParamScope(f);
+        }
         enterScope(f);
         m_decl.declareFuncParams(f);
         analyzeChildren(self);
+        m_decl.validateFuncDefaults(f);
         exitScope();
         // Пост-порядковая типизация значения-лямбды (функциональный тип) - ранний return
-        // в этом ветке пропускает общий typeExpr ниже, поэтому вызываем явно.
+        // в этой ветке пропускает общий typeExpr ниже, поэтому вызываем явно.
+        // Scope типовых параметров жив до конца типизации (buildFuncType резолвит `:T`).
         m_typer.typeExpr(self.get());
+        if (genericLambda) {
+            m_actx.types().popTemplateParamScope();
+        }
         return;
     }
     // Имя функции регистрируется в ТЕКУЩЕМ (внешнем) скоупе, затем открывается
@@ -403,7 +467,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
         }
     }
 
-    // `$^` (простой случай): синтетическая временная `__trust_last_N` из источника, который НЕ даёт
+    // `$^` (простой случай): синтетическая временная `trust_last_N` из источника, который НЕ даёт
     // значения (void-функция/unit) ⇒ у `$^` нечего захватывать. Пре-семантический проход не знает тип
     // вызова, поэтому здесь (тип известен) выдаём ТОЧЕЧНУЮ диагностику вместо общей "unable to generate
     // C++ type 'Any'". Тип источника - Void/None либо не выводится (INVALID).
@@ -449,11 +513,11 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
         analyzeMatchTypeBranches(match);
     }
 
-    // ReturnStmt: hoist возвращаемого значения в const-временную `__trust_res_N` (для пост-условий:
+    // ReturnStmt: hoist возвращаемого значения в const-временную `trust_res_N` (для пост-условий:
     // выражение вычисляется один раз, имя функции связывается со значением). Временную создаёт
     // СЕМАНТИКА (инвариант «временные — уровень анализатора»): синтезируется const VarDecl
-    // `__trust_res_N := <m_value>;` (тип из exprType → inferredType), m_value заменяется ссылкой
-    // на неё (Ident __trust_res_N). Транспилятор эмитит её как обычный VarDecl и читает имя.
+    // `trust_res_N := <m_value>;` (тип из exprType → inferredType), m_value заменяется ссылкой
+    // на неё (Ident trust_res_N). Транспилятор эмитит её как обычный VarDecl и читает имя.
     // Создаётся только для ИМЕНОВАННОГО return (m_label) из функции с пост-условиями — точно по
     // логике visit_ReturnStmt (void/неименованный `++ _ ++` не трогаем).
     if (self->kind() == ParserToken::Kind::ReturnStmt) {
@@ -462,7 +526,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
             const bool hasPost = js.m_funcDecl->hasTrustProperty(PropertyKind::Post);
             if (hasPost) {
                 const TypeId vt = m_actx.facts().exprType(*js.m_value);
-                const std::string tmpName = "__trust_res_" + std::to_string(m_actx.state().nextResultTempId());
+                const std::string tmpName = "trust_res_" + std::to_string(m_actx.state().nextResultTempId());
                 auto tmp = std::make_shared<VarDecl>(tmpName, nullptr, std::move(js.m_value));
                 if (vt != INVALID_TYPE_ID) {
                     tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();

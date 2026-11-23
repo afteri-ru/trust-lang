@@ -9,7 +9,7 @@
 # инвалидирует кеш (пересборка). Первый запуск (default on) падает на переполнении;
 # второй (-fno-overflow-check) пересобирается и печатает знаковый wrap.
 
-#!/usr/bin/env trust
+#!/usr/bin/env trustc
 \std();
 @main() := {
     a:Int32 := 2000000000;

@@ -2,7 +2,7 @@
 
 > scope: include/runtime
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-03
 > review_period: 30
 
 ## Architecture
@@ -20,12 +20,30 @@
   единственный источник `enum`; категории/трейты групп — компиляторная классификация в `types/group.hpp`.
 - **⚠ Многоуровневая ссылочность — валидный ТИП, но пересечение уровней в ОДНОМ операторе запрещено**
   (цепочечного `ref.lock().lock()` нет).
-- **⚠ `trust/tensor.hpp` — self-contained value type:** C ABI — `tensor_backend.hpp`, реализация — плагин
-  `tensor_cpu`; torch-заголовков в публичном интерфейсе НЕТ (провайдер — `stdlib/tensor`).
+- **⚠ `trust/tensor.hpp` — self-contained value type:** front C ABI — `stdlib/tensor_runtime.hpp` (codegen↔loader),
+  плагинный ABI — `runtime/backends/tensor_backend.hpp` (loader↔плагин), ядро выбора (факты — типизированные
+  поля единой таблицы `runtime/backends/tensor_backend_variants.def`) — `runtime/backends/tensor_backend_select.hpp`;
+  реализация — always-built loader `tensor` (libtrust_tensor.so) + сменные плагины (торч; набор вариантов —
+  та же in-code таблица, её же читает `cmake/vendor_deps.cmake`). Рантайм-поиск libtorch — loader'ом
+  (стандартные пути + `TRUST_TENSOR_PATH`/`--trust:tensor-path=`). Torch-заголовков в публичном интерфейсе НЕТ
+  (модуль `tensor` стандартной библиотеки).
+- **⚠ Тензорный C ABI (front + plugin):** сравнения/логика (`eq..ge[_scalar]`, `logical_and/or`) дают Bool-тензор;
+  поэлементные `neg/abs/exp/log/sqrt`, полные редукции `max/min/mean`, трансформации `transpose/flatten/squeeze/unsqueeze`,
+  `select` (basic-indexing шаг), `to_sparse/to_dense` (dense↔COO) сохраняют dtype. Broadcast выполняет backend (torch);
+  СТАТИЧЕСКУЮ форму результата выводит компилятор (`types/tensor_broadcast.hpp`).
 - **GMP — внешняя зависимость:** её отсутствие обязано давать диагностику, а не ошибку линковки.
 - **⚠ `@[include("@trust/<h>")]` на нативном классе** → on-use; для библиотечных — `@stdlib/<h>`.
 - **Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`, `outcomes`) — в `stdlib/core`;**
   заголовки встроенных типов — рядом со своими `.src`. Раскладка/исключения — Decisions ниже.
+
+- **⚠ `trust/sequence_access.hpp` — единый ПРОВЕРЯЕМЫЙ доступ по индексу:** `trust::seq_at(seq, i)`
+  (отрицательный индекс — от конца, диапазон проверяется; согласовано с `trust::Dict`). Кодоген `[]`
+  для built-in Array/Str эмитит его из формы привязки `kFreeFunction` (рантайм-символ `kSeqAt`).
+- **⚠ `trust::SeqView<Elem>` + `trust::seq_slice(seq, start, stop)` — view-срез Array/Str:**
+  представление (указатель+длина), НЕ владеет буфером (Rust `&v[a..b]`/Go `s[a:b]`). Срез `a[i..j]`
+  даёт тип `SeqView<Elem>` (TrustLang-обёртка над `trust::SeqView`, генерируется кодогеном как
+  native-шаблон `builtin/sequence_view.src`), элемент — через `[]`/`seq_at`. Время жизни view НЕ
+  отслеживается `@[dependent]` (документированное ограничение: как C++ `string_view`).
 
 ## Decisions
 
@@ -33,7 +51,7 @@
   потребитель — runtime-тесты.
 - **Заголовки рантайм-МЕХАНИЗМОВ живут в `include/runtime/trust/`, публикуются как `trust/<h>.hpp`;**
   заголовки встроенных типов и тензора — рядом с `.src` (`stdlib/core/builtin/*.hpp`,
-  `stdlib/tensor/*.hpp`). `${PROJECT_INCLUDE_DIR}/runtime` добавляется ТОЛЬКО `trust-runtime` и
+  `stdlib/core/*.hpp`). `${PROJECT_INCLUDE_DIR}/runtime` добавляется ТОЛЬКО `trust-runtime` и
   runtime-тестам. FAULT/EXPECT компилятора используют `trust::utils::formatMessage`, не `trust/assert.hpp`.
 
 ## Relations

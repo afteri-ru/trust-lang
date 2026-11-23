@@ -11,6 +11,6 @@ f():Void := {
 };
 
 # CHECK: MyInt x = 5;
-# CHECK: if (!((x > 0))) trust::trust__abort__("{{.*}}type_assign.src", {{[0-9]+}}, "MyInt > 0", 1);
+# CHECK: if (!((x > 0))) trust::_abort_("{{.*}}type_assign.src", {{[0-9]+}}, "MyInt > 0", 1);
 # CHECK: x = 10;
-# CHECK: if (!((x > 0))) trust::trust__abort__("{{.*}}type_assign.src", {{[0-9]+}}, "MyInt > 0", 1);
+# CHECK: if (!((x > 0))) trust::_abort_("{{.*}}type_assign.src", {{[0-9]+}}, "MyInt > 0", 1);

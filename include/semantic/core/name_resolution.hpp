@@ -90,6 +90,9 @@ class NameResolutionPass {
     void doTrustContract(AstNodePtr& self, bool consumed);
     void doTrustElem(AstNodePtr& self, bool consumed);
     void doAccess(AstNodePtr& self, bool consumed);
+    /// Walrus `(name := expr)` к семантике доходить не должен (разворачивается пре-семантически);
+    /// выживший узел (напр. в условии управляющей конструкции) - явная ошибка, без тихой типизации.
+    void doWalrus(AstNodePtr& self, bool consumed);
     void doAssign(AstNodePtr& self, bool consumed);
     void doBranch(AstNodePtr& self, bool consumed);
     void doTraverse(AstNodePtr& self, bool consumed);
@@ -103,11 +106,13 @@ class NameResolutionPass {
     /// Комбинатор ожидания (`when_all`/`when_any`): guard `@[coroutine]` + непустой набор операндов.
     void doWhen(AstNodePtr& self, bool consumed);
     void doIdentOrArg(AstNodePtr& self, bool consumed);
+    /// `:$0` — значение рантайм-дескриптора текущего объекта (тип `:TypeInfo`); вне метода — ошибка.
+    void doContextTypeValue(AstNodePtr& self, bool consumed);
     void doEmbedExpr(AstNodePtr& self, bool consumed);
     /// Литерал системного имени (`SYSTEM_NAME`): как значение запрещён (потребитель — рефлекторы).
     void doSystemName(AstNodePtr& self, bool consumed);
     void doAppendStmt(AstNodePtr& self, bool consumed);
-    /// Встроенный рефлектор компилятора `__name__(...)`: разрешение (reflect_expander).
+    /// Встроенный рефлектор компилятора `_name_(...)`: разрешение (reflect_expander).
     void doCall(AstNodePtr& self, bool consumed);
 
     /// Единая диагностика неразрешённой псевдопеременной `$^` (Ident/ArgNode).
@@ -117,6 +122,8 @@ class NameResolutionPass {
     void handleVarDecl(AstNodePtr& self);
     void handleTypeDecl(AstNodePtr& self);
     void handleReturnStmt(AstNodePtr& self);
+    /// Пост-проверка: значение `@return` совместимо с функциональным типом возврата функции.
+    void checkFunctionReturnValue(const JumpStmt& jump);
     /// Проверка: `await`/`yield` вне функции с `@[coroutine]` — ошибка.
     void handleCoroutineTransfer(AstNodePtr& self);
     /// Guard комбинатора ожидания: только в `@[coroutine]`, набор операндов непуст.
@@ -182,15 +189,15 @@ class NameResolutionPass {
     /// `using`-резолв уже выдал диагностику неоднозначности для текущего узла: повторное
     /// «undefined name» не печатается (иначе одна ошибка даёт две строки).
     bool m_usingAmbiguityReported = false;
-    /// Проверка встроенного маркера `@__CHECK_AREA__`: валидирует текущую область (из
+    /// Проверка встроенного маркера `@_CHECK_AREA_`: валидирует текущую область (из
     /// единого скоуп-стека - создатели скоупов) и атрибуты области, затем удаляет маркер.
     void analyzeCheckAreaStmt(AstNodePtr& self);
     /// Учёт `[]=` в статическом размере словаря: `d []= v` увеличивает известный размер (dims);
     /// spread-merge `d []= ... dict` переносит размер/типы полей операнда. LHS — простой Ident.
     void handleAppendStmt(const Binary& append);
 
-    /// Обработка встроенных системных маркеров отладочного вывода (УРОВЕНЬ 1): `@__DEBUG__(...)`
-    /// устанавливает (пустой => сбрасывает) фильтр вывода; `@__DEBUG_SCOPE__(...)` печатает дамп
+    /// Обработка встроенных системных маркеров отладочного вывода (УРОВЕНЬ 1): `@_DEBUG_(...)`
+    /// устанавливает (пустой => сбрасывает) фильтр вывода; `@_DEBUG_SCOPE_(...)` печатает дамп
     /// состояния скоупа анализатора в этой точке (если ключевые слова проходят под фильтр).
     /// Маркер кода не генерирует и УДАЛЯЕТСЯ после обработки.
     void analyzeDebugStmt(AstNodePtr& self);

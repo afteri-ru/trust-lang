@@ -34,7 +34,7 @@ chk():Void := {
     -};
     print("inferred-caught");
 };
-{% int narrow__main__() {
+{% int narrow_main_() {
     chk();
     return 0;
 }

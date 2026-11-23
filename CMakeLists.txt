@@ -11,7 +11,7 @@
 #                 файлы сеанса — <build>/.trust-build/<name>.{pid,status,log}
 #  параллелизм:   политика в cmake/parallelism.cmake; -j вручную НЕ передаётся
 #  компоненты:    include/<component>/CMakeLists.txt = trust_component(...) (манифест)
-#  опции:         project_options — WITH_TORCH, WITH_SOLVER, TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
+#  опции:         project_options — WITH_SOLVER, TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
 #                 TRUST_BUILD_PACKAGE, TRUST_SECOND_CXX (g++|none), TRUST_ENABLE_TRACE,
 #                 TRUST_BUILD_DEBUG_INFO (fine|gmlt|none);
 #                 ccache — TRUST_USE_CCACHE, TRUST_CCACHE_MAXSIZE;
@@ -59,9 +59,12 @@ if(TRUST_IS_RELEASE)
 endif()
 
 # -- Build environment: tools/libraries, flags, options --
+# vendor_deps — vendored heavy deps (libtorch variants + stdexec) fetch targets and the variant
+#   table (single owner of the variant set); declared BEFORE dependencies/options which reference it;
 # dependencies — required tools/libraries (its findings are used by compiler_flags/options);
 # compiler_flags — global settings + strict flags + interface include targets;
-# project_options — build options (WITH_TORCH/WITH_SOLVER/artifacts), target matrix, tracing.
+# project_options — build options (WITH_SOLVER/artifacts), target matrix, tracing.
+include(vendor_deps)
 include(dependencies)
 include(compiler_flags)
 include(project_options)

@@ -19,7 +19,7 @@ chk():Void := {
     {% $r = trust::Rational("3", "4"); %};
     print("r={}", r);
 };
-{% int print__main__() {
+{% int print_main_() {
     chk();
     return 0;
 }

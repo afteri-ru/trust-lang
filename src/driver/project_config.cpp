@@ -5,6 +5,7 @@
 
 #include <cctype>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -22,33 +23,22 @@ struct ParsedLine {
 
 ParsedLine splitKeyValue(std::string_view line) {
     ParsedLine out;
-    size_t i = 0;
-    while (i < line.size() && (line[i] == ' ' || line[i] == '\t')) {
-        ++i;
-    }
-    if (i >= line.size()) {
+    const std::string_view trimmed = utils::trim(line);
+    if (trimmed.empty()) {
         return out; // пустая строка
     }
-    if (line[i] == '#' || (line[i] == '-' && i + 1 < line.size() && line[i + 1] == '-')) {
+    if (trimmed.front() == '#' || (trimmed.front() == '-' && trimmed.size() > 1 && trimmed[1] == '-')) {
         return out; // комментарий / `---`
     }
-    const size_t colon = line.find(':', i);
+    const std::size_t colon = trimmed.find(':');
     if (colon == std::string_view::npos) {
         out.key = "?";
-        out.value = std::string(line.substr(i));
+        out.value = std::string(trimmed);
         out.ok = true; // ошибку ключа обработаем по отсутствию ':'
         return out;
     }
-    out.key = std::string(line.substr(i, colon - i));
-    size_t vs = colon + 1;
-    while (vs < line.size() && (line[vs] == ' ' || line[vs] == '\t')) {
-        ++vs;
-    }
-    size_t ve = line.size();
-    while (ve > vs && (line[ve - 1] == ' ' || line[ve - 1] == '\t' || line[ve - 1] == '\r')) {
-        --ve;
-    }
-    out.value = std::string(line.substr(vs, ve - vs));
+    out.key = std::string(trimmed.substr(0, colon));
+    out.value = std::string(utils::trim(trimmed.substr(colon + 1)));
     out.ok = true;
     return out;
 }
@@ -65,36 +55,14 @@ bool parseBool(const std::string& v, bool& out) {
     return false;
 }
 
-bool parseInt(const std::string& v, int& out) {
-    if (!utils::isNumber(v)) {
-        return false;
-    }
-    try {
-        out = std::stoi(v);
-        return true;
-    } catch (...) {
-        return false;
-    }
-}
-
-// Список имён через запятую (без пробелов; допускается ведущий '@').
 void parseKeywordList(const std::string& value, std::vector<std::string>& out) {
-    size_t i = 0;
+    std::size_t i = 0;
     while (i < value.size()) {
-        const size_t j = value.find(',', i);
-        const size_t end = (j == std::string::npos) ? value.size() : j;
-        std::string entry = value.substr(i, end - i);
-        size_t s = 0;
-        while (s < entry.size() && (entry[s] == ' ' || entry[s] == '\t')) {
-            ++s;
-        }
-        size_t e = entry.size();
-        while (e > s && (entry[e - 1] == ' ' || entry[e - 1] == '\t')) {
-            --e;
-        }
-        entry = entry.substr(s, e - s);
+        const std::size_t j = value.find(',', i);
+        const std::size_t end = (j == std::string::npos) ? value.size() : j;
+        const std::string_view entry = utils::trim(std::string_view(value).substr(i, end - i));
         if (!entry.empty()) {
-            out.push_back(std::move(entry));
+            out.emplace_back(entry);
         }
         i = (j == std::string::npos) ? value.size() : j + 1;
     }
@@ -129,11 +97,13 @@ FormatConfig parseConfig(std::string_view text) {
         }
 
         if (pl.key == "IndentWidth") {
-            if (!parseInt(pl.value, cfg.opts.tab_size) || cfg.opts.tab_size < 1) {
+            const std::optional<int> indent = utils::parseInt(pl.value);
+            if (!indent || *indent < 1) {
                 cfg.ok = false;
                 cfg.error = "IndentWidth: expected positive integer, got '" + pl.value + "'";
                 return cfg;
             }
+            cfg.opts.tab_size = *indent;
         } else if (pl.key == "UseTabs") {
             bool useTabs = false;
             if (!parseBool(pl.value, useTabs)) {
@@ -143,11 +113,13 @@ FormatConfig parseConfig(std::string_view text) {
             }
             cfg.opts.use_spaces = !useTabs; // UseTabs=true → отступ табами (не пробелами)
         } else if (pl.key == "ColumnLimit") {
-            if (!parseInt(pl.value, cfg.opts.max_line_width) || cfg.opts.max_line_width < 0) {
+            const std::optional<int> columnLimit = utils::parseInt(pl.value);
+            if (!columnLimit || *columnLimit < 0) {
                 cfg.ok = false;
                 cfg.error = "ColumnLimit: expected non-negative integer, got '" + pl.value + "'";
                 return cfg;
             }
+            cfg.opts.max_line_width = *columnLimit;
         } else if (pl.key == "InsertFinalNewline") {
             if (!parseBool(pl.value, cfg.opts.insert_final_newline)) {
                 cfg.ok = false;

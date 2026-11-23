@@ -31,7 +31,7 @@ class ExprTyper : public TyperBase {
     void analyzeDictLiteral(Sequence& dict_node);
     void analyzeArrayInit(DictLiteralNode& node);
     void analyzeTensorInit(DictLiteralNode& node, TypeId target);
-    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy) const;
+    TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy, const AstNodeBase* literal) const;
     void analyzeRangeExpr(RangeExpr& range_node);
     int64_t dictSizeOf(const AstNodeBase* obj) const;
     QualType dictElementType(const AstNodeBase* valueNode) const;

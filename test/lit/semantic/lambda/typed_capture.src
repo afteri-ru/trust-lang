@@ -5,4 +5,4 @@
     z := 1;
     g := [z : Int32](x : Int32) : Int32 { @return x; };
 }
-# CHECK: error: unsupported lambda capture
+# CHECK: error: typed lambda capture '[name:Type]' is not supported

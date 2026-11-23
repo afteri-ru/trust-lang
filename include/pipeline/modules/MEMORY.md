@@ -2,16 +2,24 @@
 
 > scope: include/pipeline/modules
 > role: persistent-memory
-> last_reviewed: 2026-11-14
+> last_reviewed: 2026-12-01
 > review_period: 30
 
 ## Architecture
 
 Модульные юниты (`modules/modules.cpp`): `buildModuleRoot`, `runModuleUnit`, `generateModuleOutputs`,
 `runCppToFile`; из HIR одного модуля строятся оба артефакта — `<enc>.hppt` и `.cppt`.
+Набор модульных артефактов — `moduleArtifactSet` (`modules/artifacts.hpp`).
 
 ## Facts and invariants
 
+- **⚠ Единая проекция модульных артефактов:** `moduleArtifactSet` (`modules/artifacts.hpp`) — ЕДИНСТВЕННЫЙ
+  источник набора `.hppt`/`.cppt` (фильтр главного/незагруженных, формулы путей, `hasOutOfLineDefinitions`).
+  Генерация (`generateModuleOutputs`) и `--emit-module-deps` читают её; второй обход модулей запрещён (R1).
+- **⚠ Артефакты stdlib-модулей — в подкаталоге сборки:** признак `loader.isStdlibModule` (scopeRoot ==
+  корень stdlib) кладёт `.hppt`/`.cppt` модуля в `kBuiltinModuleArtifactSubdir` (`builtin/`), убирая
+  builtin-файлы из корня программы. `#include` остаётся по БАЗОВОМУ имени; доступность даёт include-путь
+  `-Ibuiltin` (build.conf). Владелец признака «модуль из stdlib» — `ModuleLoader`.
 - **⚠ Модульные юниты — codegen-проекции:** `lowerModuleUnit` — ЕДИНСТВЕННАЯ точка понижения тела
   модуля; из её HIR строятся ОБА артефакта — `<enc>.hppt` и `.cppt`. Заголовок получает КАЖДЫЙ модуль
   (в т.ч. declaration-only), `.cppt` — только при out-of-line определениях. Header публикует РОВНО

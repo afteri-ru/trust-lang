@@ -1,5 +1,5 @@
 // Замыкание зависимостей программы и запись кеша `--run` (шапка `.cppt`/ELF-секция).
-// Запуск собранного файла и валидация кеша перенесены в драйвер (`builddriver`).
+// Запуск собранного файла и валидация кеша — в драйвере (`builddriver`).
 #include "pipeline/run/run.hpp"
 
 #include "driver/codegen_args.hpp"
@@ -59,15 +59,19 @@ std::string buildProgramRecord(const std::filesystem::path& mainFile, const Modu
     std::vector<utils::CacheDependency> deps;
     for (const auto& dep : programDependencyArchives(loader, opts)) {
         const auto hash = utils::md5HexFile(dep);
-        // Зависимость УЖЕ разрешена фронтендом (архив распакован / dsl прочитан): нехешируемая
-        // зависимость - внутренняя ошибка, а не повод молча выбросить её из ключа кеша.
-        EXPECT(hash.has_value() && "cache dependency must be hashable");
+        // Зависимость уже разрешена фронтендом (архив распакован / dsl прочитан): нечитаемая
+        // зависимость — невалидный вход пользователя, а не внутренняя ошибка.
+        if (!hash.has_value()) {
+            FAULT("cache dependency is not readable: {}", utils::cachePathOf(dep));
+        }
         deps.push_back({utils::cachePathOf(dep), *hash});
     }
     // Файлы программы: первый - главный, далее импортированные модули.
     std::vector<utils::CacheDependency> files;
     const auto mainHash = utils::md5HexFile(mainFile);
-    EXPECT(mainHash.has_value() && "program main file must be hashable for the run cache");
+    if (!mainHash.has_value()) {
+        FAULT("program main file is not readable for the run cache: {}", utils::cachePathOf(mainFile));
+    }
     files.push_back({utils::cachePathOf(mainFile), *mainHash});
     for (std::size_t i = 0; i < loader.moduleCount(); ++i) {
         const ModuleIndex idx{i};
@@ -76,7 +80,9 @@ std::string buildProgramRecord(const std::filesystem::path& mainFile, const Modu
         }
         const std::filesystem::path modPath(loader.modulePath(idx));
         const auto modHash = utils::md5HexFile(modPath);
-        EXPECT(modHash.has_value() && "loaded module file must be hashable for the run cache");
+        if (!modHash.has_value()) {
+            FAULT("loaded module file is not readable for the run cache: {}", utils::cachePathOf(modPath));
+        }
         files.push_back({utils::cachePathOf(modPath), *modHash});
     }
     return utils::composeRunCacheRecord(TRUST_VERSION, codegenArgsRecord(opts), deps, files);

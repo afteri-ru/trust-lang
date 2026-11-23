@@ -4,16 +4,19 @@
 @include("string")
 MyStr ::= %std::string {
     .size(): UInt64 := ...;
-    .data: CString := ...;
+    .data: @[reftype(ptr)@] Char^ := ...;
     .length(): UInt64 := ...;
-    .c_str(): CString := ...;
+    .c_str(): @[reftype(ptr)@] Char^ := ...;
 };
 
-s: MyStr := 0;
-n: UInt64 := s.size();
-d: CString := s.data;
-n2: UInt64 := s.length();
-d2: CString := s.c_str();
+@main():Int32 := {
+    s: MyStr := 0;
+    n: UInt64 := s.size();
+    d: @[reftype(ptr)@] Char^ := s.data;
+    n2: UInt64 := s.length();
+    d2: @[reftype(ptr)@] Char^ := s.c_str();
+    @return 0;
+}
 
 # CHECK: #include <string>
 # CHECK: uint64_t n = (s).size();

@@ -194,7 +194,7 @@ TEST_F(TrustLspTest, HandleHover_CppReverseLinkForRationalExample) {
             while (p <= cppText.size()) {
                 auto nl = cppText.find('\n', p);
                 std::string line = (nl == std::string::npos) ? cppText.substr(p) : cppText.substr(p, nl - p);
-                if (line.find("trust__abort__") != std::string::npos) {
+                if (line.find("_abort_") != std::string::npos) {
                     assertLine = n;
                 }
                 if (nl == std::string::npos) {
@@ -403,10 +403,10 @@ TEST_F(TrustLspTest, HandleHover_ShowsDslMacroDoc) {
     EXPECT_NE(first.find("@func"), std::string::npos) << "hover[0]='" << first << "'";
 }
 
-// Hover по прагма-макросу (@__OPTION_PUSH__ и др.): прагма не транслируется в source map,
+// Hover по прагма-макросу (@_OPTION_PUSH_ и др.): прагма не транслируется в source map,
 // но её док должен показываться из хранилища прогона (Context файла).
 TEST_F(TrustLspTest, HandleHover_ShowsPragmaMacroDoc) {
-    std::ofstream(testSrcFile) << "@__OPTION_PUSH__;\n";
+    std::ofstream(testSrcFile) << "@_OPTION_PUSH_;\n";
     openTrustFile();
 
     std::string fileUri = "file://" + testSrcFile;
@@ -423,7 +423,7 @@ TEST_F(TrustLspTest, HandleHover_ShowsPragmaMacroDoc) {
     ASSERT_TRUE(contents.is_array() && !contents.empty()) << resp.dump();
     EXPECT_TRUE(contents[0].is_string());
     const std::string first = contents[0].get<std::string>();
-    EXPECT_NE(first.find("@__OPTION_PUSH__"), std::string::npos) << "hover[0]='" << first << "'";
+    EXPECT_NE(first.find("@_OPTION_PUSH_"), std::string::npos) << "hover[0]='" << first << "'";
 }
 
 // S6: hover по ССЫЛКЕ показывает документ РАЗРЕШЁННОГО объявления (проекция семантики),

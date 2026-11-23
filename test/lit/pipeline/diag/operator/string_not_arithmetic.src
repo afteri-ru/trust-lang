@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Строка — не арифметика: `+`/`*` — встроенные строковые операторы (конкатенация/повторение),
+# прочие операторы (`-`, `/`, битовые, `//`) над строками запрещены. Явная диагностика.
+\std();
+s : StrChar := "a";
+t : StrChar := "b";
+u := s - t;
+# CHECK: error: string value cannot be used with arithmetic operator '-'

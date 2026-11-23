@@ -1,20 +1,20 @@
 #include "syntax/macro_test_fixture.hpp"
 
 using namespace trust;
-// -- @__OPTION_PUSH__ / @__OPTION__ / @__OPTION_POP__ --
+// -- @_OPTION_PUSH_ / @_OPTION_ / @_OPTION_POP_ --
 
 TEST_F(MacroTest, OptionMacroRedefinedIgnore) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__OPTION_PUSH__;", macro));
-    ASSERT_NO_THROW(Parse("@__OPTION__(\"macro-redefined\", \"ignore\");", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_PUSH_;", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_(\"macro-redefined\", \"ignore\");", macro));
 
     // Переопределение той же сигнатуры - с ignore молча игнорируется (без диагностики).
     ASSERT_NO_THROW(Parse("@@ A @@ 1 @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ A @@ 2 @@@@;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
 
-    ASSERT_NO_THROW(Parse("@__OPTION_POP__;", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_POP_;", macro));
 }
 
 TEST_F(MacroTest, OptionMacroRedefinedWarningByDefault) {
@@ -31,25 +31,25 @@ TEST_F(MacroTest, OptionMacroRedefinedWarningByDefault) {
 TEST_F(MacroTest, OptionMacroRedefinedError) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
-    ASSERT_NO_THROW(Parse("@__OPTION_PUSH__; @__OPTION__(\"macro-redefined\", \"error\");", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_PUSH_; @_OPTION_(\"macro-redefined\", \"error\");", macro));
     ASSERT_NO_THROW(Parse("@@ D @@ 1 @@@@;", macro));
     m_ctx.diag().clear();
     // error - переопределение помечается ошибкой (не бросает, но errorCount > 0).
     ASSERT_NO_THROW(Parse("@@ D @@ 2 @@@@;", macro)) << macro->Dump();
     ASSERT_GT(m_ctx.diag().errorCount(), 0);
-    ASSERT_NO_THROW(Parse("@__OPTION_POP__;", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_POP_;", macro));
 }
 
 TEST_F(MacroTest, OptionPushPopRestores) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     // ignore внутри push/pop
-    ASSERT_NO_THROW(Parse("@__OPTION_PUSH__;", macro));
-    ASSERT_NO_THROW(Parse("@__OPTION__(\"macro-redefined\", \"ignore\");", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_PUSH_;", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_(\"macro-redefined\", \"ignore\");", macro));
     ASSERT_NO_THROW(Parse("@@ C @@ 1 @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ C @@ 2 @@@@;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
-    ASSERT_NO_THROW(Parse("@__OPTION_POP__;", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_POP_;", macro));
 
     // после pop настройка восстановлена (по умолчанию - предупреждение)
     m_ctx.diag().clear();
@@ -61,7 +61,7 @@ TEST_F(MacroTest, OptionUnknownOptionError) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("@__OPTION__(\"unknown-option\", \"ignore\");", macro));
+    EXPECT_NO_THROW(Parse("@_OPTION_(\"unknown-option\", \"ignore\");", macro));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
@@ -69,17 +69,17 @@ TEST_F(MacroTest, OptionUnknownSeverityError) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("@__OPTION__(\"macro-redefined\", \"bogus\");", macro));
+    EXPECT_NO_THROW(Parse("@_OPTION_(\"macro-redefined\", \"bogus\");", macro));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
-// -- @__OPTION_TRUE__ / @__OPTION_FALSE__ (условная подстановка по feature-флагу) --
+// -- @_OPTION_TRUE_ / @_OPTION_FALSE_ (условная подстановка по feature-флагу) --
 
 TEST_F(MacroTest, OptionTRUE_FlagEnabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
-    ASSERT_NO_THROW(Parse("@__OPTION_TRUE__(\"assert\", 42)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_TRUE_(\"assert\", 42)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_STREQ("42", LexOut().c_str());
 }
@@ -90,7 +90,7 @@ TEST_F(MacroTest, OptionTRUE_FlagDisabled) {
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
     ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
-    ASSERT_NO_THROW(Parse("@__OPTION_TRUE__(\"assert\", 111)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_TRUE_(\"assert\", 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_TRUE(LexOut().empty()) << LexOut();
 }
@@ -99,7 +99,7 @@ TEST_F(MacroTest, OptionFALSE_FlagDisabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     // assert выключен → срабатывает FALSE
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
-    ASSERT_NO_THROW(Parse("@__OPTION_FALSE__(\"assert\", 777)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_FALSE_(\"assert\", 777)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_STREQ("777", LexOut().c_str());
 }
@@ -108,7 +108,7 @@ TEST_F(MacroTest, OptionFALSE_FlagEnabled) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
-    ASSERT_NO_THROW(Parse("@__OPTION_FALSE__(\"assert\", 777)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_FALSE_(\"assert\", 777)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_TRUE(LexOut().empty()) << LexOut();
 }
@@ -123,7 +123,7 @@ TEST_F(MacroTest, OptionTRUE_CommaLexeme) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
-    ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_TRUE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
+    ASSERT_NO_THROW(Parse("@@ m @@ @_OPTION_TRUE_(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     // TRUE сработал → вернул вызов g(1,2); запятая из @\, стала разделителем двух аргументов.
     ASSERT_NE(std::string::npos, ast->toString().find("g(1, 2)")) << ast->toString();
@@ -135,7 +135,7 @@ TEST_F(MacroTest, OptionTRUE_CommaLexemeFlagDisabled) {
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
     ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
-    ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_TRUE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
+    ASSERT_NO_THROW(Parse("@@ m @@ @_OPTION_TRUE_(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_EQ(std::string::npos, ast->toString().find("g(1, 2)")) << ast->toString();
 }
@@ -145,7 +145,7 @@ TEST_F(MacroTest, OptionFALSE_CommaLexeme) {
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
     ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
-    ASSERT_NO_THROW(Parse("@@ m @@ @__OPTION_FALSE__(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
+    ASSERT_NO_THROW(Parse("@@ m @@ @_OPTION_FALSE_(\"assert\", g( 1 @\\, 2 )) @@@@; m;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     // FALSE сработал (assert выключен) → вернул вызов g(1,2) с настоящей запятой.
     ASSERT_NE(std::string::npos, ast->toString().find("g(1, 2)")) << ast->toString();
@@ -166,7 +166,7 @@ TEST_F(MacroTest, BareMarkerInNamePhaseOpensBody) {
 
     // Определение макроса через bare-мнемоники (macro_body/macro_end без '@').
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
-    ASSERT_NO_THROW(Parse("@macro assert( $cond ) macro_body\n@__OPTION_TRUE__(\"assert\" @$cond)\n@__OPTION_FALSE__(\"assert\")\nmacro_end;", macro));
+    ASSERT_NO_THROW(Parse("@macro assert( $cond ) macro_body\n@_OPTION_TRUE_(\"assert\" @$cond)\n@_OPTION_FALSE_(\"assert\")\nmacro_end;", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
 
     // Раскрытие: assert(1>0) с -Wassert -> само условие; тело корректно открыто/закрыто.
@@ -174,13 +174,13 @@ TEST_F(MacroTest, BareMarkerInNamePhaseOpensBody) {
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
 }
 
-// -- @__OPTION_IIF__(flag, true, false) - две ветки по булевому флагу --
+// -- @_OPTION_IIF_(flag, true, false) - две ветки по булевому флагу --
 
 TEST_F(MacroTest, OptionIIF_TrueBranch) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, true);
 
-    ASSERT_NO_THROW(Parse("@__OPTION_IIF__(\"assert\", 42, 111)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_IIF_(\"assert\", 42, 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_STREQ("42", LexOut().c_str());
 }
@@ -190,7 +190,7 @@ TEST_F(MacroTest, OptionIIF_FalseBranch) {
     m_ctx.opts().setEnabled(transpiler::FlagKind::Assert, false);
     ASSERT_FALSE(m_ctx.opts().isEnabled(transpiler::FlagKind::Assert));
 
-    ASSERT_NO_THROW(Parse("@__OPTION_IIF__(\"assert\", 42, 111)", macro));
+    ASSERT_NO_THROW(Parse("@_OPTION_IIF_(\"assert\", 42, 111)", macro));
     ASSERT_EQ(0, m_ctx.diag().errorCount()) << macro->Dump();
     ASSERT_STREQ("111", LexOut().c_str());
 }
@@ -200,7 +200,7 @@ TEST_F(MacroTest, OptionIIF_RequiresThreeArgs) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("@__OPTION_IIF__(\"assert\", 1);", macro));
+    EXPECT_NO_THROW(Parse("@_OPTION_IIF_(\"assert\", 1);", macro));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
@@ -208,7 +208,7 @@ TEST_F(MacroTest, OptionIIF_UnknownFlag) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
 
     m_ctx.diag().clear();
-    EXPECT_NO_THROW(Parse("@__OPTION_IIF__(\"no-such-flag\", 1, 0);", macro));
+    EXPECT_NO_THROW(Parse("@_OPTION_IIF_(\"no-such-flag\", 1, 0);", macro));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 

@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[reftype("mptr")]` требует аннотацию `<Class>::<MemberType>` (не одиночный тип) - иначе
+# чистая диагностика (а не ICE).
+@main():Int32 := {
+    m : @[reftype("mptr")@] Int32 := _;
+    return 0;
+};
+# CHECK: error: member pointer 'mptr' requires a '<Class>::<MemberType>' annotation, got 'Int32'

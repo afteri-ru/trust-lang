@@ -2,7 +2,7 @@
 # Examples as a late CTest stage.
 #
 # examples/ contains standalone programs (run/pause individually, e.g. for
-# debugging) - NOT lit tests. Each is run one-by-one via `trust --run`.
+# debugging) - NOT lit tests. Each is run one-by-one via `trustc --run`.
 #
 # This subdirectory is added after test/unit, test/lit and test/vscode (and before
 # test/integration / test/package - see the root CMakeLists.txt). It is gated by the
@@ -11,11 +11,9 @@
 # marks examples_tests "Not Run".
 
 file(GLOB EXAMPLE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/examples/*.src")
-# Тензорные примеры требуют toolchain-возможность with-torch (иначе capability-диагностика).
-if(WITH_TORCH)
-    file(GLOB TENSOR_EXAMPLE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/examples/tensor/*.src")
-    list(APPEND EXAMPLE_SOURCES ${TENSOR_EXAMPLE_SOURCES})
-endif()
+# Тензорные примеры: коннектор `tensor` всегда собран, capability-гейта нет.
+file(GLOB TENSOR_EXAMPLE_SOURCES CONFIGURE_DEPENDS "${CMAKE_SOURCE_DIR}/examples/tensor/*.src")
+list(APPEND EXAMPLE_SOURCES ${TENSOR_EXAMPLE_SOURCES})
 list(SORT EXAMPLE_SOURCES)
 # prime.src и fibonacci.src требуют аргументов командной строки (без дефолтов);
 # указываем их для автозапуска в examples-гарнессе (см. cmake/run_examples.sh.in).
@@ -24,7 +22,7 @@ set(EXAMPLE_RUN_ARGS "prime:2 10;fibonacci:3000")
 set(EXAMPLES_PARALLEL 4 CACHE STRING "parallel examples run concurrently")
 
 # Substituted into run_examples.sh by configure_file(@ONLY).
-set(TRUST_BIN "${CMAKE_BINARY_DIR}/trust")
+set(TRUST_BIN "${CMAKE_BINARY_DIR}/trustc")
 set(RUN_DIR "${CMAKE_BINARY_DIR}/examples_run")
 set(EXAMPLES_TIMEOUT 240)
 

@@ -1,5 +1,6 @@
 #include "types/type_read.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
+#include "semantic/typer/operator_resolve.hpp"
 #include "ast/ident_name.hpp"
 #include "ast/binary_op.hpp"
 #include "ast/ast_nodes.hpp"
@@ -64,6 +65,37 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 fail(kindFieldMessage(node, "m_overflowCheck") + " is not classified");
                 return;
             }
+            // Инвариант «единственный владелец факта» (R1/R2, R13): узел перегружаемого оператора
+            // с пользовательским операндом ОБЯЗАН нести разрешённую перегрузку; если факт есть —
+            // его сигнатура обязана быть интернированным функциональным типом.
+            const bool overloadable = (b.kind() == ParserToken::Kind::CompareOp && !isTypeCheckOp(b.m_op)) || b.kind() == ParserToken::Kind::MathOp ||
+                                      b.kind() == ParserToken::Kind::BitwiseOp || (b.kind() == ParserToken::Kind::AssignOp && isCompoundAssignOp(b.m_op)) ||
+                                      isIncDecOp(b.m_op) || b.kind() == ParserToken::Kind::ArrayAccess;
+            if (overloadable) {
+                const TypeId lt = b.lhsType.getTypeId();
+                const TypeId rt = b.rhsType.getTypeId();
+                const bool userOperand = semantic::isUserOperatorType(types, lt) || semantic::isUserOperatorType(types, rt);
+                if (userOperand && b.resolvedOperator.form == OperatorForm::None) {
+                    fail(kindFieldMessage(node, "resolvedOperator") + " is not resolved for a user-defined operator");
+                    return;
+                }
+            }
+            if (b.resolvedOperator.form != OperatorForm::None) {
+                if (b.resolvedOperator.signature == INVALID_TYPE_ID || types.store().getTypeDataAs<FunctionTypeData>(b.resolvedOperator.signature) == nullptr) {
+                    fail(kindFieldMessage(node, "resolvedOperator.signature") + " is not an interned function type");
+                    return;
+                }
+                // Форма приведения операндов (`argCasts`) материализуется семантикой ровно под
+                // explicit-dispatch; inc/dec и `[]` имеют собственную форму — их пропускаем.
+                if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess) {
+                    const bool unary = (b.m_left == nullptr);
+                    const std::size_t expected = b.resolvedOperator.form == OperatorForm::Member ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
+                    if (b.argCasts.size() != expected) {
+                        fail(kindFieldMessage(node, "argCasts") + " size does not match the resolved operator form");
+                        return;
+                    }
+                }
+            }
         }
 
         // 2b) MatchStmt: каждая ветка type-match обязана иметь план проверки (читает кодоген).
@@ -108,6 +140,37 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 if (id == INVALID_TYPE_ID) {
                     fail("CallExpr::resolvedTemplateArgs contains an invalid type");
                     return;
+                }
+            }
+        }
+
+        // 5) Лямбда: захваты — Internal-слот (не в children()), но их факты читают
+        //    dependent-flow/кодоген; на успешной семантике каждый захват обязан быть разрешён.
+        if (node.is<FuncDecl>()) {
+            const auto& fn = *node.as<FuncDecl>();
+            if (fn.isLambda() && fn.m_captures) {
+                for (const AstNodePtr& capture : *fn.m_captures) {
+                    if (!capture || capture->kind() != ParserToken::Kind::ArgNode) {
+                        fail("FuncDecl::m_captures contains a non-argument capture");
+                        return;
+                    }
+                    const auto& arg = *capture->as<ArgNode>();
+                    if (arg.resolvedDecl == nullptr) {
+                        fail("FuncDecl::m_captures capture is not resolved");
+                        return;
+                    }
+                    // Нетипизированный отложенный источник (`x := _`) получает inferred-тип в DA
+                    // ПОСЛЕ semantic-гейта; resultType такого захвата законно ещё не материализован.
+                    bool deferredSource = false;
+                    if (arg.resolvedDecl->is<VarDecl>()) {
+                        const auto& source = *arg.resolvedDecl->as<VarDecl>();
+                        deferredSource = !source.inferredType.isValid() && source.m_type == nullptr &&
+                                         (source.initKind() == VarInitKind::DeferredInit || source.initKind() == VarInitKind::Uninitialized);
+                    }
+                    if (!arg.resultType.isValid() && !deferredSource) {
+                        fail("FuncDecl::m_captures capture has no result type");
+                        return;
+                    }
                 }
             }
         }

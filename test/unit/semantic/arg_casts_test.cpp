@@ -60,8 +60,8 @@ TEST_F(ArgCastsTest, FreeOperatorMaterializesBothOperands) {
     const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {i32, i64});
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b"));
-    bin->resolvedOperatorSignature = sig;
-    bin->resolvedOperatorIsMember = false;
+    bin->resolvedOperator.signature = sig;
+    bin->resolvedOperator.form = OperatorForm::Free;
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);
@@ -78,8 +78,8 @@ TEST_F(ArgCastsTest, MemberOperatorMaterializesRightOperandOnly) {
     const TypeId sig = reg.interner().getOrCreateFunctionType(ret, {i64});
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::CompareOp, std::make_shared<IdentName>("a"), std::make_shared<IdentName>("b"));
-    bin->resolvedOperatorSignature = sig;
-    bin->resolvedOperatorIsMember = true;
+    bin->resolvedOperator.signature = sig;
+    bin->resolvedOperator.form = OperatorForm::Member;
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);
@@ -97,8 +97,8 @@ TEST_F(ArgCastsTest, MemberIncDecIsNotMaterialized) {
 
     auto bin = std::make_shared<Binary>(ParserToken::Kind::IncDecOp, std::make_shared<IdentName>("x"), nullptr);
     bin->m_op = BinaryOp::PreIncrement;
-    bin->resolvedOperatorSignature = sig;
-    bin->resolvedOperatorIsMember = true;
+    bin->resolvedOperator.signature = sig;
+    bin->resolvedOperator.form = OperatorForm::Member;
 
     std::vector<AstNodePtr> roots{bin};
     materializeArgCasts(roots, m_ctx);

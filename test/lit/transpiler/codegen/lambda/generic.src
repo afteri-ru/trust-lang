@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Generic-лямбда-значение: closure-тип (не std::function) => C++ `auto` + template-лямбда.
+# Вызовы с разными типами выводят T независимо.
+@main() := {
+    f := <T> [](x: T): T { @return x; };
+    y := f(5);
+    z := f(2:Int64);
+}
+# CHECK-NOT: std::function
+# CHECK: struct trust_lambda_
+# CHECK: template <typename T>
+# CHECK: T operator()(T x)
+# CHECK: f = trust_lambda_
+# CHECK: int8_t y = f(static_cast<int8_t>(5));
+# CHECK: int64_t z = f(static_cast<int64_t>(2));

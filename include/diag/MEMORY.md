@@ -36,7 +36,7 @@
   `TRUST_FLAG_SET`; `Options::flagValuesByName` отдаёт `std::span<const std::string_view>`; текст для
   сообщения собирает единственная `joinFlagValues`. Второй таблицы «допустимых значений» быть не должно (R1).
 - **⚠ `-Whelp*` — тема справки, а не флаг диагностики:** выставляют `Options::help_topic_`, печать — в
-  `trust.cpp` (diag не знает DSL/макросы). Сентинела `All` нет.
+  `trustc.cpp` (diag не знает DSL/макросы). Сентинела `All` нет.
 - **Пер-компонентные DiagId:** каждая компонента объявляет СВОЙ enum через `TRUST_DIAG_SET`/`TRUST_FLAG_SET`;
   метаданные — через ADL, поэтому `diag` остаётся листом.
 - **Группы-агрегаты (clang-стиль):** центральный X-macro `WARN_GROUPS`; группа — только без `=value`

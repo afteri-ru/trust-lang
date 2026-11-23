@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `[[noreturn]]` — стандартный атрибут объявления: обязан стоять ПЕРЕД decl-specifiers
+# (`virtual`), иначе C++ невалиден (clang: cannot be applied to types; g++: middle of decl-specifiers).
+:Base ::= :Class{ @[virtual@] @[noreturn@] hook():Int32 := { |- 1 -|; }; };
+
+@[noreturn@] freeThrow():Int32 := { |- 2 -|; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: {{\[\[}}noreturn{{\]\]}} virtual int32_t hook()
+# CHECK: {{\[\[}}noreturn{{\]\]}} int32_t freeThrow()

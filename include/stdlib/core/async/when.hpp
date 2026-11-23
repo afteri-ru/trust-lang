@@ -1,7 +1,6 @@
 // stdlib/async/when.hpp - combinators over several awaitable tasks for the Trust standard library.
-// Реализация `|**|`/`|***|` — единственная точка замены на планировщик (P2300): язык эмитит
-// `co_await trust::when_all/when_any(...)` и модель не меняется.
-// Своего шедулера слой не имеет: задачи ожидаются последовательно (when_all — все, when_any —
+// Точка РАСШИРЕНИЯ на шедулер (P2300): язык эмитит `co_await trust::when_all/when_any(...)` и модель
+// не меняется; сейчас шедулера НЕТ — задачи ожидаются последовательно (when_all — все, when_any —
 // первый УСПЕШНО завершившийся по порядку ожидания, остальным requestStop()). Результаты в язык не выносятся.
 
 #pragma once
