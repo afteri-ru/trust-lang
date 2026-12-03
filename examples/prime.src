@@ -1,4 +1,4 @@
-#!../_build/trust --run -Wsigil=ignore -Wembed=ignore --stack-check=explicit
+#!../_build/trustc --run -Wsigil=ignore -Wembed=ignore --stack-check=explicit
 #
 # Recursive primality test with stack overflow protection and
 # a performance comparison between standard and protected implementations.

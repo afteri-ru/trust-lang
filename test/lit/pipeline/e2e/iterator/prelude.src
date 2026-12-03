@@ -1,8 +1,9 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Stdlib prelude (встроенный trust/iterator.src): тип Iterator<T> доступен без явного импорта
-# и отображается на trust::AnyIterator<T>; рантайм-заголовок подключается on-use.
-%consume(it : Iterator<Int32>) : Void := ...;
-@main() := { @return 0; }
-# CHECK: #include "stdlib/any_iterator.hpp"
-# CHECK: extern "C" void consume(trust::AnyIterator<int32_t> c_it);
+# и отображается на trust::Iterator<T>; рантайм-заголовок подключается on-use.
+\std();
+consume(it : Iterator<Int32>) : Void := %consume...;
+@main() := { x: Iterator<Int32> := _; @return 0; }
+# CHECK: warning: --temp-dir is ignored when using emit flags
+# CHECK: Iterator<int32_t> x;

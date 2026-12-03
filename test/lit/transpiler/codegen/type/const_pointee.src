@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Низкоуровневый const pointee (`const T*`, bit 26 identity) — единый путь параметра и
+# локальной переменной: C++-имя `const int32_t*`.
+
+\mem();
+foo(p: @[reftype(ptr)@] Int32^):Int32 := {
+    return 0;
+};
+
+@main():Int32 := {
+    q : @[reftype(ptr)@] Int32^ := {% nullptr %};
+    return 0;
+};
+# CHECK: const int32_t* p
+# CHECK: const int32_t* q

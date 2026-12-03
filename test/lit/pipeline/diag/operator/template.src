@@ -1,5 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Оператор-ШАБЛОН не реализован: явная ошибка (раньше объявление МОЛЧА пропускалось).
-<T> `==`(a: T, b: T): Bool := { return true; };
-# CHECK: error: template operators are not implemented
+# Собственный типовой параметр оператора обязан встречаться в сигнатуре: иначе ни Trust, ни C++
+# не смогут его вывести (молчаливая C++-ошибка запрещена).
+:P ::= :Class{ x: Int32 := _; <U> `==`(o: P): Bool := { return true; }; };
+# CHECK: error: template parameter 'U' is not used in the signature
+@main() := { }

@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "calls 'identity', which is not proven thread-safe" %t.out
+#
+# Callee обязан иметь @[thread]: обобщённое тело шаблона не является контрактом инстанцирования,
+# авто-@[thread] на шаблон не ставится, поэтому вызов из @[thread] не доказан.
+\std();
+
+<T> identity(x: T): T := { @return x; };
+
+@[thread]
+body(): Void := { a : Int32 := identity(1); };
+
+@main():Int32 := { @return 0; };

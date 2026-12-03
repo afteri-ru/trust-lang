@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `:$` вне тела типа не обозначает тип — ошибка компиляции.
+:Point ::= :Class{ x:Int32 := _; };
+@main():Int32 := {
+    p:$ := _;
+    @return 0;
+}
+# CHECK: error: ':$' (static type of the current context) is only valid inside a type body (class/record)

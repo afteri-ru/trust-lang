@@ -230,9 +230,9 @@ primitives `trust::stack_check` — the public runtime header `trust/stack_check
   to the checks: `stack_check` = `N + reserve`, `stack_check_limit` = `m_stack_limit + reserve`.
 - **Control**:
   - `--stack-check=<off|explicit|recursion|auto>` (default `explicit`), `-Wstack-check=<mode>`,
-    `-Wno-stack-check`; from code — `@__OPTION__("stack-check", "...")` + `@__OPTION_PUSH__/POP__`;
+    `-Wno-stack-check`; from code — `@_OPTION_("stack-check", "...")` + `@_OPTION_PUSH_/POP__`;
   - the minimum reserve — `--stack-check-reserve=<bytes>` (default 8192) / `-Wstack-check-reserve=` /
-    `@__OPTION__("stack-check-reserve", "...")`;
+    `@_OPTION_("stack-check-reserve", "...")`;
   - `--stack-check-functions=<names>` — restrict `m_stack_limit` to the listed functions (empty = all);
   - `recursion` — the diagnostic `-Wstack-check-infer` for unprotected recursive functions;
     `auto` — auto-marking of recursive functions.

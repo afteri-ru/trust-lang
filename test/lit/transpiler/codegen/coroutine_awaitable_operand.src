@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# builtin `Awaitable` (результат awaiter-метода пула/мьютекса) — операнд `co_await` без перемещения.
+\std();
+
+@[coroutine@]  f(m: AsyncMutex):AsyncTask<Int32> := {
+    |*| m.lock() |*|;
+    m.unlock();
+    @return 0;
+};
+
+@main(): Int32 := { return 0; }
+
+# CHECK: co_await {{.*}}lock();

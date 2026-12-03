@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Комбинатор ожидания — оператор корутинной функции: вне @[coroutine] он не имеет смысла
+# (ждёт узлы ожидания, доступные только корутине).
+\std();
+
+plain(x:AsyncTask<Int32>, y:AsyncTask<Int32>):Int32 := {
+    |**| (x, y);
+    @return 1;
+};
+
+either(x:AsyncTask<Int32>, y:AsyncTask<Int32>):Int32 := {
+    |***| (x, y);
+    @return 2;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: coroutine combinator 'when_all' is only valid inside a function marked @[coroutine]
+# CHECK: error: coroutine combinator 'when_any' is only valid inside a function marked @[coroutine]

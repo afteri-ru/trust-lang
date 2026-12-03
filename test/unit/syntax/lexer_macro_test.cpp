@@ -1,21 +1,33 @@
 #include "syntax/lexer_test_fixture.hpp"
+
+using namespace trust;
 TEST_F(Lexer, DocCommentFullText) {
     // Доки сохраняются целиком, включая маркеры (string_view в m_text).
     ASSERT_EQ(1, TokenParse("/** Block doc */"));
     ASSERT_EQ(1, Count(TermID::DOCUMENT));
     EXPECT_EQ("/** Block doc */", std::string(tokens[0]->getText())) << Dump();
 
-    ASSERT_EQ(1, TokenParse("/// line doc"));
+    ASSERT_EQ(1, TokenParse("## line doc"));
     ASSERT_EQ(1, Count(TermID::DOCUMENT));
-    EXPECT_EQ("/// line doc", std::string(tokens[0]->getText())) << Dump();
+    EXPECT_EQ("## line doc", std::string(tokens[0]->getText())) << Dump();
 
-    ASSERT_EQ(2, TokenParse("x ///< trailing"));
+    ASSERT_EQ(2, TokenParse("x ##< trailing"));
     ASSERT_EQ(1, Count(TermID::DOCUMENT));
-    EXPECT_EQ("///< trailing", std::string(tokens[1]->getText())) << Dump();
+    EXPECT_EQ("##< trailing", std::string(tokens[1]->getText())) << Dump();
 
     ASSERT_EQ(1, TokenParse("## hash doc"));
     ASSERT_EQ(1, Count(TermID::DOCUMENT));
     EXPECT_EQ("## hash doc", std::string(tokens[0]->getText())) << Dump();
+
+    // `///` — ведущий документирующий комментарий (C++-совместимая запись); `///<` — хвостовой.
+    // `//` (целочисленное деление) при этом не меняется: проверяется отдельно ниже.
+    ASSERT_EQ(1, TokenParse("/// doc"));
+    EXPECT_EQ(1, Count(TermID::DOCUMENT));
+    EXPECT_EQ("/// doc", std::string(tokens[0]->getText())) << Dump();
+
+    ASSERT_EQ(2, TokenParse("x ///< trailing"));
+    EXPECT_EQ(1, Count(TermID::DOCUMENT));
+    EXPECT_EQ("///< trailing", std::string(tokens[1]->getText())) << Dump();
 }
 
 TEST_F(Lexer, Macro) {
@@ -89,20 +101,6 @@ TEST_F(Lexer, Macro) {
     // EXPECT_EQ(1, Count(TermID::LOCAL));
     // EXPECT_EQ(1, Count(TermID::CREATE_NAME));
     // EXPECT_EQ(1, Count(TermID::MACRO_SEQ));
-}
-
-TEST_F(Lexer, Mangled) {
-    ASSERT_EQ(1, TokenParse("_$$_123$")) << Dump();
-    ASSERT_EQ(1, Count(TermID::MANGLED)) << Dump();
-
-    ASSERT_EQ(1, TokenParse("_$name_$_123$")) << Dump();
-    ASSERT_EQ(1, Count(TermID::MANGLED)) << Dump();
-
-    ASSERT_EQ(1, TokenParse("_$na12me_$_name$$$")) << Dump();
-    ASSERT_EQ(1, Count(TermID::MANGLED)) << Dump();
-
-    ASSERT_EQ(1, TokenParse("_$na$_12me_$_name$$$")) << Dump();
-    ASSERT_EQ(1, Count(TermID::MANGLED)) << Dump();
 }
 
 TEST_F(Lexer, MacroDefNewSyntax) {
@@ -213,20 +211,32 @@ TEST_F(Lexer, MacroBodyArithmeticAndLiterals) {
     ASSERT_EQ(15, TokenParse("@@ r @@ 1 + 2.5 'str' ( a , b , ) @@@@;")) << Dump();
     ASSERT_EQ(TermID::INTEGER, tokens[3]->getTermID());
     ASSERT_EQ(TermID::NUMBER, tokens[5]->getTermID());
-    ASSERT_EQ(TermID::STRCHAR, tokens[6]->getTermID());
+    ASSERT_EQ(TermID::STRTCHAR, tokens[6]->getTermID());
     ASSERT_EQ(TermID::LPAREN, tokens[7]->getTermID());
 }
 
 TEST_F(Lexer, ParseLexem) {
     Macro macro(ctx);
 
+    // Диагностическое представление последовательности: текст термов через пробел.
+    const auto dumpText = [](const SequenceType& seq) {
+        std::string result;
+        for (const auto& t : seq) {
+            if (!result.empty()) {
+                result += ' ';
+            }
+            result += t->getText();
+        }
+        return result;
+    };
+
     SequenceType arr = Scanner::ParseLexem(ctx, "1 2 3 4 5");
 
-    ASSERT_EQ(5, arr.size()) << macro.DumpText(arr).c_str();
-    ASSERT_EQ("1 2 3 4 5", macro.DumpText(arr));
+    ASSERT_EQ(5, arr.size()) << dumpText(arr).c_str();
+    ASSERT_EQ("1 2 3 4 5", dumpText(arr));
 
     arr = Scanner::ParseLexem(ctx, "macro    @test(1,2,3,...):type; next \n; # sssssss\n @only lexem((((;;     ;");
-    ASSERT_EQ("macro @test ( 1 , 2 , 3 , ... ) : type ; next ; @only lexem ( ( ( ( ; ; ;", macro.DumpText(arr));
+    ASSERT_EQ("macro @test ( 1 , 2 , 3 , ... ) : type ; next ; @only lexem ( ( ( ( ; ; ;", dumpText(arr));
 }
 
 // -- Trust-маркеры (единая форма): @{ kind --> expr @} (kind — NAME после @{, разделитель -->) --

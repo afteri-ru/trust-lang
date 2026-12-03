@@ -1,16 +1,16 @@
 # RUN: %trust -Whelp-predef-macros > %t.out && %FileCheck %s <%t.out
 # RUN: %trust -Whelp-dsl > %t.dsl.out && %FileCheck --check-prefix=DSL %s <%t.dsl.out
 #
-# Справка по предопределённым макросам (@__...__) и по макросам загруженного DSL.
+# Справка по предопределённым макросам (@_..._) и по макросам загруженного DSL.
 # Эти команды не требуют входного файла (аналог `-Whelp`).
-# CHECK: Predefined macros (@__...__) with their descriptions:
-# CHECK: @__CLASS__  Current class name
-# CHECK: @__DEBUG_SCOPE__
-# CHECK: @__DEBUG__
-# CHECK: @__FUNCTION__  Current function name
-# CHECK: @__MODULE_NAME__
-# CHECK: @__OPTION__
-# CHECK: @__PRAGMA_DOC__
+# CHECK: Predefined macros (@_..._) with their descriptions:
+# CHECK: @_CLASS_  Current class name
+# CHECK: @_DEBUG_SCOPE_
+# CHECK: @_DEBUG_
+# CHECK: @_FUNCTION_  Current function name
+# CHECK: @_MODULE_NAME_
+# CHECK: @_OPTION_
+# CHECK: @_PRAGMA_DOC_
 # DSL: DSL macros (names from the loaded DSL
 # DSL:   assert
 # DSL:   func

@@ -4,12 +4,14 @@
 # CHECK: macro.src:[[#]]: 1==0
 
 # assert(cond) при -Wassert: провал печатает `file:line: <выражение>` и завершает процесс
-# через trust::trust__abort__.
+# через trust::_abort_.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     assert( 1 == 0 );
 };
-{% int macro__main__() {
+{% int macro_main_() {
     chk();
     return 0;
 }

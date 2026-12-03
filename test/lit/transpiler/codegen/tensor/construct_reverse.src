@@ -1,0 +1,18 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Обратные объявленные конверсии из тензора (тензор — ИСТОЧНИК):
+#   Tensor→Str — rank-1 тензор кодов в строку семейства;
+#   Tensor→Dict — форма задаёт вложенность словарей (round-trip Dict→Tensor проверяет структуру).
+
+\std();
+
+t := :Tensor("Hello");
+s := :StrChar(t);
+@print("s={}\n", s);
+# CHECK: s=Hello
+
+m :Float32[2,2] := [1,2,3,4,];
+d := :Dict(m);
+back :Float32[2,2] := d;
+@print("back={}\n", back);
+# CHECK: back=tensor(shape=[2, 2], data=[1, 2, 3, 4])

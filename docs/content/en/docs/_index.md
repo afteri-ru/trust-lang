@@ -20,6 +20,6 @@ compiler. The key properties of the model:
   ([Types](types/)).
 - **Contracts and verification** — pre/postconditions and assertions are checked by an SMT solver (Z3)
   ([Verification](safety/verification/)).
-- **Script-like launch** — a file with the shebang `#!.../trust --run` runs directly, like a
+- **Script-like launch** — a file with the shebang `#!.../trustc --run` runs directly, like a
   Python script, but with full compilation: transpilation to C++, build and launch of the binary happen
   automatically, no interpreter is needed.

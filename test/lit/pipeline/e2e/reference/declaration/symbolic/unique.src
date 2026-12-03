@@ -4,14 +4,15 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: a=2 b=1
 
-# Маркер `&& u` → trust::Unique<T> (эксклюзивное владение, авто-вывод). `*` здесь -
+# Маркер `&! u` → trust::StaticUnique<T> (эксклюзивное владение, авто-вывод). _deref_ здесь -
 # доступ к ДАННЫМ в unique (безопасный trust::checked_deref, без UB на nullptr). Владелец
-# создаётся из значения (trust::make_unique), swap unique - через `:=:` (std::swap).
+# создаётся из значения (inline-конструктор StaticUnique), swap unique - через `:=:` (std::swap).
 
+\std();
 @main():Int32 := {
-    && a := 1:Int32;
-    && b := 2:Int32;
+    &! a := 1:Int32;
+    &! b := 2:Int32;
     a :=: b;
-    print('a={} b={}\n', *a, *b);
+    print("a={} b={}\n", *a, *b);
     return 0;
 };

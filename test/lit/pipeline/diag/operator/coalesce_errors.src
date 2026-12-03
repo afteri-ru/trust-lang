@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Левый операнд `??` обязан быть Optional<T>: иначе — явная ошибка (без тихого fallback).
+@main():Int32 := {
+    a:Int32 := 1;
+    b := a ?? 2;
+    return 0;
+};
+# CHECK: error: left operand of operator ?? must be an Optional<T>

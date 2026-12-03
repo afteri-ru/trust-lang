@@ -1,0 +1,9 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Авто-вывод @[noreturn]: тело всегда бросает (нет путей возврата/проваливания) → C++-атрибут
+# [[noreturn]] эмитится автоматически.
+boom():Void := { |- 1 -|; };
+
+@main():Int32 := { @return 0; };
+
+# CHECK: {{\[\[noreturn\]\]}} void boom()

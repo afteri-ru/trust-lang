@@ -2,7 +2,7 @@
 #
 # FILLING без известного размера: литерал массива без размерного типа-цели и конструкция
 # `:Array(...)` (в цели размерность не задана) - диагностика кодогенерации.
-# CHECK: error: FILLING '... expr ...' требует известного числа позиций (укажите размер массива или сигнатуру вызываемого)
+# CHECK: error: FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)
 @main() := {
     v := [2, ... 42 ...,];
     w := :Array(1, ... 2 ...);

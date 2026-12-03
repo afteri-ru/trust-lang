@@ -1,0 +1,32 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Именованные задачи передаются в комбинаторы-методы пула через move-выражение:
+# литеральная форма `a :=: _` и макрос `@move(a)` (эквивалентны; rvalue std::move(a)).
+\std();
+
+Pool : AsyncPool := AsyncPool(2);
+
+@coroutine one():AsyncTask<Int32> := { @return 1; };
+
+@coroutine runAllMove():AsyncTask<Int32> := {
+    a : AsyncTask<Int32> := one();
+    b : AsyncTask<Int32> := one();
+    @co_await Pool.when_all(a :=: _, b :=: _);
+    @return 3;
+};
+
+@coroutine runAnyMove():AsyncTask<Int32> := {
+    c : AsyncTask<Int32> := one();
+    d : AsyncTask<Int32> := one();
+    @co_await Pool.when_any(@move(c), @move(d));
+    @return 4;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(runAllMove()));
+    print("{}", sync_wait(runAnyMove()));
+    @return 0;
+}
+
+# CHECK: 3
+# CHECK: 4

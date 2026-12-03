@@ -180,6 +180,14 @@
       "patterns": [
         {
           "name": "keyword.operator.assignment.trust",
+          "match": "::-"
+        },
+        {
+          "name": "keyword.operator.assignment.trust",
+          "match": ":-"
+        },
+        {
+          "name": "keyword.operator.assignment.trust",
           "match": "::="
         },
         {
@@ -200,7 +208,7 @@
         },
         {
           "name": "keyword.operator.comparison.trust",
-          "match": "===>|==>|===|!==|==|!=|<=|>=|~=|=/="
+          "match": "<~~|<~|===|!==|==|!=|<=|>=|~="
         },
         {
           "name": "keyword.operator.comparison.trust",
@@ -213,10 +221,6 @@
         {
           "name": "keyword.operator.comparison.trust",
           "match": "~~~|~~"
-        },
-        {
-          "name": "keyword.operator.matching.trust",
-          "match": "~~~>|~~>|~>"
         },
         {
           "name": "keyword.operator.range.trust",
@@ -292,7 +296,7 @@
         },
         {
           "name": "keyword.operator.trust",
-          "match": "!!|\\?\\?|\\?!|!\\?"
+          "match": "!!"
         },
         {
           "name": "keyword.operator.trust",

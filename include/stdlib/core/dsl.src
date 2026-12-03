@@ -1,0 +1,225 @@
+\dsl;
+@_OPTION_PUSH_;
+@_OPTION_("macro-redefined", "ignore");
+
+## Мнемонический маркер определения макроса (вместо @@)
+## Сокращения и шаблоны для исорпльзования в макросе:
+##  $name -> @$name имя/шаблон (один токен)
+##  (...) -> @$... скобочные аргументы через запятую
+##  @$* - все аргументы в скобках с завершающей запятой
+##  $...  -> @$1... групповые элементы (@$G - G-ая шгруппа)
+##  @$G...   все элементы группы G (G - целое число)
+##  @$G.N    элемент N в группе G (N - целое число)
+##  @$G.#    количество элементов группы G
+@@ macro @@ @\@@ @@@@;
+## Тело макроса - последовательсность лексем (вместо @@)
+@@ macro_body @@ @\@@ @@@@;
+## Тело макроса - текстовая строка (вместо @@@)
+@@ macro_text @@ @\@@@ @@@@;
+## Завершение макроса (вместо @@@@).
+@@ macro_end @@ @\@4 @@@@;
+## Удаление макроса (исопльуется @\@4 - чтобы не ломать подсветку)
+@@ macro_del (...) @@ @\@4 @$... @\@4 @@@@;
+
+
+## Мнемоническая команда установки атрубита
+@@ attr(...) @@ @[ @$... @] @@@@;
+
+## Проверка утверждений: `assert(cond)` / `assert(cond, fmt, args...)` / `verify(...)`.
+## Второй аргумент (если задан) - форматная строка std::format, третий и далее - её значения;
+## при наличии форматной строки вместо текста условия по умолчанию выводится отформатированное
+## сообщение. Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
+## При -Wno-assert: assert → no-op
+@@ assert( $cond, ... ) @@
+@_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
+@_OPTION_FALSE_("assert")
+@@@@;
+
+## Проверка утверждений: `verify(cond)` / `verify(cond, fmt, args...)` (см. комментарий к assert).
+## Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
+## При -Wno-assert: verify → `(cond)` (условие вычисляется, без проверки).
+@@ verify( $cond, ... ) @@
+@_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
+@_OPTION_FALSE_("assert" ( @$cond ))
+@@@@;
+
+## Контроль переполнения стека - ОТДЕЛЬНЫЕ ФУНКЦИИ (реальные C++-функции рантайма):
+##   trust_stack_check(N)              - свободно >= N + reserve         (check_overflow(N))
+##   trust_stack_check()               - свободно >= m_stack_limit + reserve (check_stack_limit())
+##   trust_stack_check_set_reserve(N)  - установить минимальный резерв reserve (set_reserve(N))
+##   trust_stack_check_get_reserve()   - текущий резерв (get_reserve())
+##   trust_stack_check_get_limit()     - текущий m_stack_limit (get_limit())
+##   trust_stack_check_set_limit(f1,..)- ограничить m_stack_limit перечисленными функциями (set_limit)
+## Атрибуты функции `@[stack_check@]`/`@[stack_check(N)@]` вставляют проверку автоматически перед
+## каждым вызовом помеченной функции. Управление: --stack-check=<off|explicit|recursion|auto>.
+## 
+## Trust-контракты - мнемонические имена для единого маркера 
+## `@{ kind --> expr @}`, где kind — одиночное имя после `@{`, отделённое стрелкой `-->` (FOLLOW).
+## Голой формы `@{ expr @}` НЕТ (kind всегда явный). `-->` — «стрелка-отношение» (как в catch/if).
+##   trust_contract( <kind>, <expr> ) -> @{ <kind> --> <expr> @}   - универсальный (kind параметром)
+##   trust_pre( <expr> )    -> @{ pre --> <expr> @}                - предусловие
+##   trust_post( <expr> )   -> @{ post --> <expr> @}               - постусловие
+##   trust_assert( <expr> ) -> @{ check --> <expr> @}              - утверждение
+##   trust_invariant( <expr> ) -> @{ invariant --> <expr> @}       - инвариант (цикла/типа/...)
+## Обработка условий определяется severity-опцией `-Wsolver=[ignore|warning|error]` (presence-
+## диагностика) и поведенческим флагом `--solver-mode=[assert|export|calculate]`.
+@@ trust_contract( $kind, $expr ) @@ @{ @$kind --> @$expr @} @@@@;
+## Предусловие
+@@ trust_pre( $expr ) @@ trust_contract(pre, @$expr) @@@@;
+## Постусловие (возвращаемый результат функции - имя самой функции)
+@@ trust_post( $expr ) @@ trust_contract(post, @$expr) @@@@;
+## Упроверка утверждения
+@@ trust_assert( $expr ) @@ trust_contract(check, @$expr) @@@@;
+## Инвариант (например для циклов)
+@@ trust_invariant( $expr ) @@ trust_contract(invariant, @$expr) @@@@;
+
+# Термины КОНКРЕТНОГО решателя (SMT/Z3) внутри контрактов
+# мнемоники над маркером @( term, args... ). 
+# У другого решателя набор может отличаться.
+## Предыдущее значение переменной
+@macro z3_old( $x )      @@ @( old, @$x @) @@@@;
+## Для всех значений (для всего типа)
+@macro z3_forall( $i, $P ) @@ @( forall, @$i, @$P @) @@@@;
+## Создание нового значения (новые данные в куче)
+@macro z3_fresh( $x )    @@ @( fresh, @$x @) @@@@;
+## Размер (словаря/массива)
+@macro z3_length( $x )   @@ @( length, @$x @) @@@@;
+## Возврат функции
+@macro z3_result         @@ @( result @) @@@@;
+@macro z3_unroll( $n )   @@ @( unroll, @$n @) @@@@;
+@macro z3_exists( $i, $P ) @@ @( exists, @$i, @$P @) @@@@;
+
+
+## Мнемоническая команда определения функции без оператора `:=`
+@@ func $... { @@ @$... := { @@@@;
+
+## Функции с предустановленным встроенным атрибутом: обёртки над @attr(...) + паттерном @func.
+## Атрибут задаётся хелпером @attr(...) (→ @[ ... @]), функция - по образцу тела @func
+## (`@$... := {`); `func` ПОСЛЕ атрибута не раскрывается (атрибут предваряет объявление с `:=`),
+## поэтому тело собирается как @attr(<attr>) + голова `$...` + `:= {`.
+##   @func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
+##   @func_pure    foo(...) { body }          ->  @[func_pure@] foo(...) := { body }
+##   @func_constexpr foo(...) { body }        ->  @[constexpr@] foo(...) := { body }
+##   @func_sync    foo(...) { body }          ->  @[sync@] foo(...) := { body }
+##   @func_thread  foo(...) { body }          ->  @[thread@] foo(...) := { body }
+@@ func_const $... { @@ @attr(func_const) @$... := { @@@@;
+@@ func_pure $... { @@ @attr(func_pure) @$... := { @@@@;
+@@ func_constexpr $... { @@ @attr(constexpr) @$... := { @@@@;
+@@ func_sync $... { @@ @attr(sync) @$... := { @@@@;
+@@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
+
+## Предварительное объявление (forward-declaration):
+##   @forward open(path:StrChar, flags:Int32):Int32  →  open(path:StrChar, flags:Int32):Int32 := ...
+##   @forward x :Int32                               →  x :Int32 := ...
+## Имя указывается ПЕРВЫМ, тип/сигнатура - после него; тело - многоточие.
+@macro forward $name $... @macro_body @$name @$... := ... @macro_end;
+## Зависимый C++-заголовок (атрибут @[include(...)@]) для следующего объявления:
+##   @include("cstdlib")  abort(x:Int32):Void := %abort...;   →  @[include("cstdlib")@] abort(...) := %abort...;
+##   @include("vector")   <T> vector ::= %std::vector { };    →  @[include("vector")@] <T> vector ::= %std::vector { };
+## БЕЗ завершающей ';' - атрибут привязывается к следующему объявлению нативного типа/функции.
+## Заголовок эмитится в C++-код только вместе с этим объявлением.
+@macro include( $name ) @macro_body @[ include( @$name ) @] @macro_end;
+
+
+
+
+
+
+
+@@ true @@ 1:Bool @@@@;
+@@ yes @@ 1:Bool @@@@;
+@@ false @@ 0:Bool @@@@;
+@@ no @@ 0:Bool @@@@;
+
+@@ none @@ _ @@@@;
+
+@@ if( ... ) @@ [ @$... ] --> @@@@;
+@@ elif( ... ) @@ ,[ @$... ] --> @@@@;
+@@ else @@ ,[...] --> @@@@;
+
+@@ while( ... ) @@ [ @$... ] <-> @@@@;
+@@ dowhile( ... ) @@ <-> [ @$... ] @@@@;
+@@ loop @@ [ 1 ] <-> @@@@;
+
+## RAII-менеджер контекста `with(a=expr, b=expr){...} [else {...}]` (ключевое слово без '@').
+## Расширяется в оператор `**(...)`: `with(x=1){...}` → `**(x=1){...}` (это тот же оператор `**`).
+@@ with( ... ) @@ ** ( @$... ) @@@@;
+
+@@ module @@ @_MODULE_NAME_ @@@@; ##< Имя текущего модуля (без расширения, относительно главного файла)
+@@ main @@ @_MODULE_NAME_ @## _main_ @@@@; ##< Точка входа в модуль
+
+@@ return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;            ##<  return; → void (|+|)
+@@ return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@; ##<  return <значение|кортеж (a,b,)>;
+@@ break @@ @_CHECK_AREA_(loop); |>| @@@@;                           ##<  break; (|>|)
+@@ break $label @@ @_CHECK_AREA_(loop); @$label |>| @@@@;            ##<  break <метка>;
+@@ continue @@ @_CHECK_AREA_(loop); |<| @@@@;                        ##<  continue; (|<|)
+@@ continue $label @@ @_CHECK_AREA_(loop); @$label |<| @@@@;         ##<  continue <метка>;
+
+
+@@ match( ... ) @@ [ @$... ] @_PRAGMA_EXPECTED_( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
+# @case(...) { ... } / @default { ... } - ветки match ОБЯЗАНЫ иметь тело в фигурных скобках.
+# Макрос потребляет открывающую '{' тела и пере-излучает её + маркер @_CHECK_AREA_(match, error)
+# первым оператором блока ветки. Т.о. ветки допустимы ТОЛЬКО внутри match: вне match маркер даёт
+# диагностику области (а '[...] -->' вне match - parse-ошибка).
+@@ case( ... ) { @@ [ @$... ] --> { @_CHECK_AREA_(match, error); @@@@;
+@@ default { @@ [...] --> { @_CHECK_AREA_(match, error); @@@@;
+
+
+## Перехват исходов (классический синтаксис). try/try_error/try_return открывают {* / {- / {+,
+## а прагма @_PRAGMA_TRY_CLOSE_ превращает финальную '}' тела в закрывающий (*} / -} / +}).
+##   try { A } catch(:OutcomeMinus){ B } catch(_){ C } else { D };
+## catch(ARG) → [ ARG ] --> (match-item); ARG = :Тип | имя:Тип | _ | none (catch-any → OutcomeAny).
+@@ try { @@ {* @_PRAGMA_TRY_CLOSE_("*}") @@@@;
+@@ try_error { @@ {- @_PRAGMA_TRY_CLOSE_("-}") @@@@;
+@@ try_return { @@ {+ @_PRAGMA_TRY_CLOSE_("+}") @@@@;
+@@ catch( ... ) @@ [ @$... ] --> @_PRAGMA_EXPECTED_("{") @@@@;
+@@ finally @@ --> @_PRAGMA_EXPECTED_("{") @@@@;
+
+
+## Мнемонические макросы для зарезервированных ключевых слов.
+## Имена using/alias/static/this/self/super/latter зарегистрированы в @_OPTION_("keywords", ...)
+## (см. внизу файла) - допустимы без сигила '@'.
+@@ alias $... as : $name @@ : @$name ::- @$... @@@@; ##< Второе имя типа: `alias <цель> as :<Имя>`
+@@ alias $... as $name @@ @$name :- @$... @@@@;    ##< Имя идентификатора/функции: `alias <цель> as <имя>`
+@@ using namespace $... @@ ... = @$... @@@@;       ##< Расширенный поиск: `using namespace <область>[, ...]`
+@@ static @@ @:: @@@@;            ##< Статический член класса/функции
+@@ this @@ $0 @@@@;               ##< This object (self);
+@@ self @@ $0 @@@@;               ##< This object (self);
+@@ super @@ $$ @@@@;              ##< Super (parent) class or function;
+@@ latter @@ $^ @@@@;             ##< Result of the last operation;
+@@ class_name @@ @_CLASS_ @@@@; ##< Имя текущего класса
+
+## Вариант наследования в списке баз (аналог указания области видимости в C++).
+## Маркер действует на ВСЕ последующие родительские классы до нового переключения;
+## первый базис — дефолт владельца (record → public, генерируемый/нативный класс → private).
+@@ public    @@ ::   @@@@;   ##< публичное наследование
+@@ protected @@ _::  @@@@;   ##< защищённое наследование
+@@ private   @@ __:: @@@@;   ##< приватное наследование
+
+## Обмен/перемещение значений (оператор :=: - обмен двух ссылок/переменных).
+@@ swap( $arg1, $arg2 ) @@ @$arg1 :=: @$arg2 @@@@;
+@@ move( $arg ) @@ @$arg :=: _ @@@@;
+
+
+## Корутины. Маркер — атрибут `@[coroutine]` (в TrustLang корутину делает атрибут функции,
+## а НЕ наличие `co_*`-операции, как в C++). `@co_return` — та же конструкция, что `@return`
+## (в корутинной функции кодоген эмитит `co_return`). `@co_yield`/`@co_await` разворачиваются
+## в операторы `|^| v |^|` / `|*| v |*|`; вне `@[coroutine]` функция-анализатор выдаёт ошибку.
+@@ coroutine @@ @[coroutine@] @@@@;
+@@ co_return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;
+@@ co_return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@;
+@@ co_yield $... @@ |^| @$... |^| @@@@;
+@@ co_await $... @@ |*| @$... |*| @@@@;
+
+
+## Вывод в stdout (trust::outs) в стиле std::format: `print(fmt, args...)`.
+## Форматная строка должна быть строковым литералом (компиляционная проверка std::format).
+@@ print( ... ) @@ ( _print_( @$... ) ) @@@@;
+
+
+@_OPTION_POP_;
+
+## Дефолтный список макросов, допустимых без сигила '@' (keywords). Ставим ПОСЛЕ @_OPTION_POP_,
+## чтобы значение пережило PUSH/POP (иначе сбросилось бы). Переопределяется .trust-format
+## `Keywords:` и CLI `--keywords=` (приоритет: CLI > .trust-format > этот дефолт).
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_constexpr,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private");

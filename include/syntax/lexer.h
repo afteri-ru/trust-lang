@@ -1,10 +1,13 @@
-#ifndef TRUST_SYNTAX_LEXER_H_INCLUDED_
-#define TRUST_SYNTAX_LEXER_H_INCLUDED_
+#pragma once
 
-#include "syntax/term.h"
+#include "syntax/term/term.h"
 #include "syntax/parser.h"
 
-#include "session/context.hpp"
+#include "syntax/parser_services.hpp"
+
+#include <string>
+#include <type_traits>
+#include <unordered_set>
 
 // #define YY_FATAL_ERROR(msg) trust::Scanner::FatalError(msg, lineno(), yyleng, *source_string)
 //  Flex expects the signature of yylex to be defined in the macro YY_DECL, and
@@ -13,10 +16,10 @@
 #define YY_DECL trust::parser::token_type trust::Scanner::lex(TermPtr* yylval)
 
 #ifndef __FLEX_LEXER_H
-#define yyFlexLexer NewLangFlexLexer
+#define yyFlexLexer TrustFlexLexer
 #include "FlexLexer.h"
 #undef yyFlexLexer
-#endif
+#endif // __FLEX_LEXER_H
 
 namespace trust {
 
@@ -25,10 +28,15 @@ namespace trust {
  * macros to ExampleFlexLexer. However we change the context of the generated
  * yylex() function to be contained within the Scanner class. This is required
  * because the yylex() defined in ExampleFlexLexer has no parameters. */
-class Scanner : public NewLangFlexLexer {
+class Scanner : public TrustFlexLexer {
   public:
     /** Create a new scanner object. Uses Context and SourceMapper to read input. */
-    Scanner(trust::Context& ctx, trust::MapperFile src);
+    Scanner(trust::ParserServices ctx, trust::MapperFile src, std::size_t skipPrefix = 0);
+
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    Scanner(Ctx& ctx, trust::MapperFile src, std::size_t skipPrefix = 0)
+    : Scanner(trust::makeParserServices(ctx), src, skipPrefix) {}
 
     /** Required for virtual functions */
     virtual ~Scanner();
@@ -38,7 +46,7 @@ class Scanner : public NewLangFlexLexer {
      *  предупреждения). При переносе литерала с меньшим числом цифр выдаётся Warning. */
     static constexpr int kMinContinuedDigits = 9;
 
-    trust::Context& m_ctx;
+    trust::ParserServices m_ctx;
     trust::MapperFile m_srcIdx;
     int m_offset;
 
@@ -68,9 +76,25 @@ class Scanner : public NewLangFlexLexer {
     /** Позиция начала содержимого для состояний, где накапливается буфер */
     int m_content_begin{0};
 
+    /** Длина накопленного содержимого (от m_content_begin до текущей позиции).
+     *  includeClose=true — включает только что распознанный закрывающий маркер (док-комментарий),
+     *  false — исключает его (строки, {% %}, `символ`, текст макроса). */
+    int contentLength(bool includeClose) const { return m_current_pos - m_content_begin - (includeClose ? 0 : yyleng); }
+
+    /** Открывающая кавычка текущего строкового литерала (`"` — STRCHAR, `'` — STRTCHAR).
+     *  Одно состояние state_STRING обслуживает все виды; вид терма/токена — в m_string_term/m_string_token. */
+    char m_string_quote{'"'};
+    TermID m_string_term{TermID::STRCHAR};
+    parser::token_type m_string_token{parser::token_type::STRCHAR};
+
     /** Закрывающий разделитель raw string в формате ')' + разделитель + кавычка.
      *  Для R"foo(...)foo" хранит ")foo\"" (3 символа). */
     std::string m_raw_closing;
+
+    /** Вид терма/токена текущего raw-литерала: семейство задаёт префикс (u8/u/U/L), для
+     *  неперефиксного R"…" — StrChar, R'…' — StrWChar. */
+    TermID m_raw_term{TermID::STRCHAR};
+    parser::token_type m_raw_token{parser::token_type::STRCHAR};
 
     size_t m_macro_count;
     size_t m_macro_del;
@@ -81,7 +105,32 @@ class Scanner : public NewLangFlexLexer {
     /// поэтому его паритет ненадёжен для определения «внутри макроса». Тумблится в правиле `@@`.
     bool m_inMacroSeq{false};
 
-    static SequenceType ParseLexem(trust::Context& ctx, const std::string str);
+    /// Глубина вложенности атрибутов `@[...]`. `]` на нулевой глубине скобок внутри атрибута
+    /// закрывает атрибут (ATTR_COMPLETE), поэтому `m_in_attr` парсера сбрасывается и макросы
+    /// после закрытия раскрываются. Каноническое `@]` сохранено (меняются только эти счётчики).
+    int m_attr_depth{0};
+    /// Глубина `[`/`]` ВНУТРИ текущего атрибута: закрывающий `]` относится к атрибуту только
+    /// при нулевой глубине (иначе это закрытие вложенного массива/индекса в параметрах).
+    int m_attr_bracket_depth{0};
+
+    /// Диагностика неканонического закрытия атрибута `]` (без '@'): severity -Wsigil,
+    /// fixit заменяет `]` на `@]`. Каноническое `@]` не диагностируется.
+    void reportAttrClosingSigil();
+
+    /// Диагностика `-Wmixed-encoding`: identifier-токен содержит и ASCII-букву, и не-ASCII (UTF-8)
+    /// символ (в одном имени смешаны разные кодировки). Дедуп — по имени в пределах файла.
+    void checkMixedEncodingIdentifier();
+
+    /// Уже выданные `-Wmixed-encoding` имена (дедуп в пределах файла).
+    std::unordered_set<std::string> m_mixedReported;
+
+    static SequenceType ParseLexem(trust::ParserServices ctx, const std::string str);
+
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    static SequenceType ParseLexem(Ctx& ctx, const std::string str) {
+        return ParseLexem(trust::makeParserServices(ctx), str);
+    }
 
     std::vector<TermID> m_braceStack;
 
@@ -131,14 +180,15 @@ class Scanner : public NewLangFlexLexer {
     int LexerInput(char* buf, int max_size) override;
 
     // -- Литералы с переносом строк '\'+перевод строки (склейка). Реализованы в
-    //    src/syntax/lexer.cpp, вызываются из правил flex (lexer.l). Убирают из текста
+    //    src/syntax/lexer/lexer.cpp, вызываются из правил flex (lexer.l). Убирают из текста
     //    склейки '\'+перевод строки; если склеек нет - терм остаётся view в исходник.
     //    buildNumberTerm дополнительно выдаёт Warning при переносе литерала с числом
     //    цифр меньше kMinContinuedDigits.
     TermPtr buildStringLiteralTerm(TermID id, parser::token_type tok, const char* text, int len);
+    /// Raw-литерал: тело нормализуется в escaped-spelling (как обычные строки), чтобы кодоген имел
+    /// единый путь эмиссии C++-литерала и raw-семантика (backslash — литеральный символ) сохранялась.
+    TermPtr buildRawStringLiteralTerm(TermID id, parser::token_type tok, const char* text, int len);
     TermPtr buildNumberTerm(TermID id, parser::token_type tok, const char* text, int len);
 };
 
 } // namespace trust
-
-#endif // TRUST_SYNTAX_LEXER_H_INCLUDED_

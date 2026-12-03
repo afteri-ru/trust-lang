@@ -31,20 +31,27 @@ In C++ it is emitted as `template <typename T>`, and the call is instantiated wi
 a  : Int32 := 5;
 r  : Int32 := id(a);      # T := Int32 -> c_id<int32_t>(c_a)
 v0 : Any := 5;
-v  : Any := id(v0);       # T := Any   -> c_id<std::any>(c_v0)  (:Any is a concrete type)
+v  : Any := id(v0);       # T := Any   -> c_id<trust::Any>(c_v0)  (:Any is a concrete type)
 ```
 
 If nothing can be deduced (e.g. `T` appears only in the return type) it is an explicit error
 (`cannot deduce template parameter ...`); a structural mismatch is `no matching overload`.
-Type packs (`<T...>`, `xs:T...`) are supported only as a trailing function parameter.
-Not supported: named/default arguments for generic functions, generic methods/operators/lambdas,
-explicit template arguments at a call site (deduction is always automatic). See
-[Functions](funcs/#overload) for overload resolution details.
+Type packs (`<T...>`, `xs:T...`) are supported only as a trailing function parameter. The type of
+the pack slot may be a type-constructor application over the pack (zip pattern, e.g.
+`AsyncTask<T>...`): the pack parameter `T` is deduced from the corresponding argument of each element.
+
+Inside the **body**, a type parameter bounded by a class (`<T:Base>`) *sees* the members of its bound:
+fields, methods, `[]` and declared operators are looked up from the head type of the single-branch bound,
+while the static type of the value stays the parameter (in C++ — `x.v()`, no cast to the class).
+Not supported: named/default arguments for generic functions, explicit template arguments at a call
+site (deduction is always automatic). Generic METHODS, generic OPERATORS (member and free with its own
+bound) and generic LAMBDAS (`<T> [](x:T):T`; the value is a nominal closure type, a named closure
+class in C++) **are supported**. See [Functions](funcs/#overload) for overload resolution details.
 
 ## Native template types {#native-template}
 
 A native C++ template type is declared with a prefix of type parameters and a native C++ name
-(the `@include` mnemonic adds the attribute `@[include]` to the declaration):
+(the `@include` mnemonic adds the attribute `@[include@]` to the declaration):
 
 ```trust
 @include("vector")
@@ -148,15 +155,79 @@ is not implemented in the current version (planned).
 
 ## Sets of allowed types {#type-sets}
 
-> ⚠ **Not implemented in the current version** (the diagnostic is “type set definitions are not
-> implemented yet”). The target model is sugar over explicit overloading: `Name ::= :A + :B;`
-> (named) or `:(:A + :B)` (inline); a function with a set parameter expands into N definitions with
-> a common body. Details and restrictions — see [Functions](funcs/#type-sets).
+> **Implemented:** declaring a set (`Name ::= :A + :B`) creates a type of its own — sets are interned by
+> composition (a named set and the equivalent inline set yield the same type; **branch order does not affect
+> identity**: `:Int8 + :Int16` == `:Int16 + :Int8`), and the declaration name is available as a type name. A set
+> in a parameter (free function or **method**) is expanded into a hidden type parameter with that bound
+> (`f(x:combi)` ≡ `<T:combi> f(x:T)`), and the call is resolved by membership (in C++ — one constrained
+> template). A set in a **return** position is a value type (a closed `std::variant`); if it MATCHES a parameter
+> set, it is the hidden parameter `T` itself (**positional matching**). Composite (template) set members are
+> allowed. Details and restrictions — see [Functions](funcs/#type-sets).
 
 ## What is not implemented
 
-Typical value parameters (`array<Int32, 4>`) and constraints of type parameters (`T:Integer`), as well as
-the model of a generalized "dispatcher function" are under development. The concept is described in the
-[blog article](/en/blog/comparison/generics/), the current implementation boundaries — in
-[Implementation status](../status/).
+Typical value parameters (`array<Int32, 4>`) and the model of a generalized "dispatcher function" are under
+development. The concept is described in the [blog article](/en/blog/comparison/generics/), the current
+implementation boundaries — in [Implementation status](../status/).
+
+**Bounds on the type parameters** of generic functions (`<T:Integer> idk(x: T): T`) are supported. A bound
+defines the **admissible set** of types for the parameter, so bounding is **not only narrowing**: inside the
+bound expression `+` **widens** the set (union) and `-` **narrows** it (exclusion), while a concrete argument
+is checked for **membership** in the set (`X ∈ Bound`; for a single-branch bound this reduces to the upper
+bound `X <: Root`). The bound is part of the parameter's identity (`<T:Integer>` and `<T>` are different types),
+and its violation produces a dedicated diagnostic. Bounds on the type parameters of a **type declaration**
+(`<T:Integer> Box ::= ...`) still produce the explicit diagnostic “bounds on template parameters of a type
+declaration are not implemented yet”.
+
+The bound **link** defines the kind of predicate:
+
+- `<T:Base>` — nominal: `T <: Base` (subtype in the type lattice; numeric chains such as `:Integer` work the
+  same way).
+- `<T ~ :Base>` — a **synonym** of `<T:Base>`: the same inheritance/subtype predicate and the same parameter
+  identity (there is no second mechanism); an explicit "inherits" spelling that matches the expression operator.
+- `<T <~ :View>` — **interface** (duck typing): `T` has all PUBLIC **METHODS** of the pattern `View`
+  (name + a compatible signature). Fields are NOT transferred by a class pattern: an interface is behavior;
+  field requirements are expressed by a LITERAL pattern `~~ ( n: Int32, )` (see [Operators](../operators/operators/)),
+  where the member kind is explicit (`name` — a field, `name: Type` — a field with a type). A pattern without
+  public methods cannot be a bound — an explicit error (a vacuous bound would grant member access without a
+  requirement). In the body `T` *sees* the pattern's methods (`x.v()`), and C++ re-checks their presence at
+  instantiation.
+- `<T ~~ ( n: Int32, )>` — **structural over FIELDS**: the requirements are given by a LITERAL pattern
+  (methods — by a class pattern). The required field is available in the body (`x.n`); C++ gets
+  `requires(T p) { { p.n } -> std::convertible_to<...>; }`. A field without a type (`n`) is a presence-only
+  requirement, but `x.n` cannot be typed through it (use `n: Type`). An empty pattern bound (`(,)`) is not
+  allowed — a vacuous bound would grant member access without a requirement.
+
+Branches can be combined — `<T:(<~:View + :Int32 - :Int8)>`: membership is checked per branch (one is enough),
+exclusions apply inside their own branch. Head types must be incomparable only among **nominal** branches
+(a structural branch forms no chain). If the bound has more than one branch, there is no single member source,
+so accessing members through such a bound produces an explicit error
+(“cannot access members through a union bound”). `~~~` (strict identity) is not allowed in bounds: as a
+parameter constraint it degenerates the parameter itself (it stays in expressions).
+
+**Named (duck) interface.** A set with a SINGLE structural branch is an interface:
+
+```trust
+:IView ::= :Class{ f(): Int32 := { @return 7; }; };   # requirement pattern
+ICount ::= <~:IView;                                  # interface: “has the public member f”
+use(x: ICount): Int32 := { @return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
+```
+
+In a parameter position the interface is desugared into a hidden type parameter with that bound (the same
+mechanism as for a numeric set), so a call is checked by membership with a diagnostic naming the missing
+member, members are available through the pattern, and C++ receives `requires(...)`. In a **value** position
+(a variable, a field, a return type) an interface is not allowed — an explicit diagnostic: storing an
+interface-typed value requires type erasure and a method table (a separate capability).
+
+**Second check in C++.** Wherever the constraint is **expressible**, codegen emits a C++20 constraint derived
+from the SAME bound (a projection of the fact, not a second rule): a nominal class/record bound →
+`requires std::derived_from<T, Base>`; a structural bound → `requires(T p) { { p.x } -> std::convertible_to<...>;
+{ p.v() } -> std::convertible_to<...>; }`; a union of branches → a disjunction, exclusions → `&& !(...)`.
+Numeric chains are projected into a **wide** C++ concept chosen by the type group (`typeGroupOf` owns the
+grouping): `<T:Integer>` → `std::integral<T>`, `<T:Float…>` → `std::floating_point<T>`, `Bool`/`Char` →
+`std::same_as`. The exact subtype closure is NOT enumerated: some builtin types may lack an available C++
+implementation, and a disjunction would then be **narrower** than the contract (false rejections). The
+rule of the generator is to **never narrow** the contract: the C++ constraint may be weaker than trust (set
+exclusions are not subtracted in a wide concept), but a trust-accepted type is never rejected by C++.
+Therefore a divergence “trust accepted / C++ failed to compile” means a bug on one of the two sides.
 

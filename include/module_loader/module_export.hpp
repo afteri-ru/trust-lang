@@ -1,41 +1,114 @@
-// module_export.hpp - сбор экспорт-интерфейса модуля из его AST-тела.
-//
-// Экспортируются ВСЕ top-level объявления/определения в не-анонимных областях имён
-// (глобальная `::`, именованные `ns::`) - см. SYNTAX.md §6.6. Из анонимной области `_`
+// Сбор экспорт-интерфейса модуля из его AST-тела.
+// Экспорт-набор файла: ЕСЛИ в заголовке задан блок интерфейса (`\path { ... };`), экспортируются
+// только объявления этого блока; иначе - ВСЕ top-level объявления/определения в не-анонимных
+// областях имён (глобальная `::`, именованные `ns::`). Из анонимной области `_`
 // и из локальных (внутри функций/блоков) - НЕ экспортируются.
-//
 // Фильтр интерфейса при импорте: аргументы оператора `\module(mod, masks)` - список
 // glob-масок (`*` - любая последовательность, `?` - один символ, через запятую = OR).
-// Пустая строка масок означает «экспортировать всё».
+// Маска с `::` матчится с полным trust-именем (`ns::f`), без `::` - с коротким (`f`, `*`).
+// Пустая строка масок означает «экспортировать всё»; несовпавшая маска - диагностика
+// `-Wunmatched-mask` (severity настраивается), пустой результат импорта - `-Wempty-import`.
 
 #pragma once
 
 #include "ast/ast_nodes.hpp"
-#include "syntax/term_types.h"
+#include "syntax/term/term_types.h"
+#include "utils/import_masks.hpp"
+#include <cstddef>
+#include <functional>
+#include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace trust {
 
-/// Сопоставление glob-маски: '*' - любая (возможно пустая) последовательность символов,
-/// '?' - ровно один любой символ, остальные - литеральные. Случай-чувствительно.
-[[nodiscard]] bool matchGlob(std::string_view pattern, std::string_view name);
+/// Экспортируемое объявление: узел AST и его полное trust-имя (`ns::name`).
+struct ExportEntry {
+    AstNodePtr node;
+    std::string qualifiedName;
+    AstNodeBase::Visibility visibility = AstNodeBase::Visibility::Public;
+    /// Top-level узел, из которого получена запись (для объявлений блока интерфейса — сам блок):
+    /// по нему экспорт-набор делится на «свой» и «реэкспорт» без второго обхода тела.
+    const AstNodeBase* container = nullptr;
+};
 
-/// Список масок (через запятую, пробелы вокруг имени игнорируются) = OR.
-/// Пустая/пробельная строка возвращает true (фильтра нет - подходит всё).
-[[nodiscard]] bool matchesAnyMask(std::string_view commaMasks, std::string_view name);
+/// `TypeDecl` (`::=`/`=`) с RHS-RecordDecl: forward (`m_body == nullopt`, `struct c_T;`) либо
+/// определение. Форма нужна и сканеру тела, и сборке фактов, и разметке реализаций экспорта.
+[[nodiscard]] bool isRecordTypeDecl(const AstNodePtr& node, bool wantBody);
 
-/// Собрать экспортируемые декларации модуля из его AST-тела (топ-левел, не-анонимные
-/// области). При пустой masks возвращает ВСЕ экспорты; иначе - только подходящие под маски.
-/// Возвращает ИСХОДНЫЕ термы объявлений (term()) для кодового имени/range-диагностики.
-[[nodiscard]] std::vector<TermPtr> collectExportedDecls(const std::vector<AstNodePtr>& body, std::string_view masks);
+/// Все объявления уровня модуля с qualified-именами (без фильтра по маскам) — см.
+/// `ModuleBodyScan::entries` (единственный обход тела). Экспорт-набор файла —
+/// `ModuleInterfaceFacts::entries`. `roots` - тело модуля либо корни AST главного юнита: корневой
+/// `ModuleNode` разворачивается (модуль - не namespace-сегмент).
 
-/// Имя сущности из текста Trust-декларации: до '(' / ':' / ' ' / '=' (для оператора - целиком
-/// `` `sym` ``). Используется для фильтрации деклараций интерфейса масками.
-[[nodiscard]] std::string_view declName(std::string_view declText);
+/// Результат ОДНОГО обхода тела модуля: записи экспорт-набора с происхождением
+/// (`ExportEntry::container`), namespace-алиасы блока интерфейса, блок интерфейса и признак
+/// out-of-line определений.
+struct ModuleBodyScan {
+    std::vector<ExportEntry> entries;
+    /// Namespace-алиасы из блока интерфейса (цель — область имён, без модуля): НЕ экспортируемы —
+    /// диагностика в `interface_install`. Узлы нужны только для диапазона/текста.
+    std::vector<const AstNodeBase*> nonExportableNamespaceAliases;
+    /// Блок интерфейса файла (`\path { ... };`), если он есть в корне тела.
+    const AstNodeBase* interfaceBlock = nullptr;
+    /// Нужен ли модулю собственный `.cppt`: тела top-level функций (в т.ч. в областях имён),
+    /// глобальные переменные с инициализатором и определение record, объявленного forward'ом в
+    /// интерфейсе файла (сайт импорта видит только forward — определение живёт в TU владельца).
+    /// Прочие определения типов и inline-методы эмитятся на сайте импорта, поэтому
+    /// declaration-only модуль (объявления и native-импорты без тел) собственного `.cppt` не
+    /// требует. Правило вычисляется ТЕМ ЖЕ обходом тела (`scanModuleBody`).
+    bool hasOutOfLineDefinitions = false;
+};
 
-/// Отфильтровать декларации интерфейса по comma-маскам имён (matchesAnyMask).
-/// Пустая/пробельная строка масок = без фильтра (все). Пустой результат - не ошибка.
-[[nodiscard]] std::vector<std::string> filterModuleDecls(const std::vector<std::string>& decls, std::string_view commaMasks);
+/// ЕДИНСТВЕННЫЙ обход тела модуля: экспорт-записи, namespace-алиасы, происхождение записей и
+/// признаки, производные от того же дерева.
+[[nodiscard]] ModuleBodyScan scanModuleBody(const std::vector<AstNodePtr>& roots);
+
+/// Предикат «та же языковая перегрузка»: сравнивает два объявления функций. Реализация —
+/// вызывающий (конвейер/кодоген), т.к. языковая identity (`FunctionIdentity`) недоступна
+/// `module_loader` без ребра к `types`.
+using FunctionOverloadEq = std::function<bool(const FuncDecl&, const FuncDecl&)>;
+
+/// Полные факты интерфейса модуля, вычисляемые ОДИН раз и переиспользуемые сайтами импорта,
+/// заголовком и графом зависимостей.
+struct ModuleInterfaceFacts {
+    std::vector<ExportEntry> entries;          ///< Публичный экспорт-набор (для интерфейса — блок + реэкспорт).
+    std::vector<ExportEntry> protectedEntries; ///< `_::`: видимо файлам той же группы/пакета.
+    /// qualified-имя → определения функций. Перегрузки различаются языковой identity при запросе.
+    std::unordered_map<std::string, std::vector<AstNodePtr>> functionDefinitions;
+    bool hasOutOfLineDefinitions = false; ///< Нужен ли модулю собственный `.cppt`.
+
+    /// Определение функции для экспортной записи: qualified-имя + языковая перегрузка.
+    /// `sameOverload` — предикат вызывающего. `nullptr` — определения нет.
+    [[nodiscard]] AstNodePtr findFunctionDefinition(std::string_view qualifiedName, const FuncDecl& reference, const FunctionOverloadEq& sameOverload) const;
+
+    /// Записи, публикуемые заголовком модуля (public-экспорт + protected): forward и определение
+    /// одной языковой перегрузки дают ОДНУ запись (первую по порядку следования). Не-функции
+    /// сохраняются как есть; порядок входа не меняется.
+    [[nodiscard]] std::vector<const ExportEntry*> headerDeclarations(const FunctionOverloadEq& sameOverload) const;
+};
+
+/// Собрать факты интерфейса из тела модуля. `scan` — результат ОДНОГО обхода тела
+/// (`scanModuleBody`); `interfaceExports` — объявления блока интерфейса (пусто, если блока нет);
+/// `reExported` — отфильтрованный реэкспорт этого файла.
+[[nodiscard]] ModuleInterfaceFacts collectModuleInterface(const ModuleBodyScan& scan, const std::vector<ExportEntry>& interfaceExports = {},
+                                                          const std::vector<ExportEntry>& reExported = {});
+
+/// Удобная форма для вызывающего, которому нужен только экспорт-набор: тело обходится ОДИН раз
+/// внутри (не используйте в паре с отдельным `scanModuleBody` — это второй обход).
+[[nodiscard]] ModuleInterfaceFacts collectModuleInterface(const std::vector<AstNodePtr>& roots, const std::vector<ExportEntry>& interfaceExports = {},
+                                                          const std::vector<ExportEntry>& reExported = {});
+
+/// Записи экспорт-набора, выбранные масками сайта (единственное правило матчинга —
+/// `utils::ImportMasks`). Общий шаг проекции сайта (узлы) и реэкспорта (записи интерфейса).
+/// Указатели валидны, пока жив `entries`.
+[[nodiscard]] std::vector<const ExportEntry*> selectExportEntries(const std::vector<ExportEntry>& entries, const utils::ImportMasks& masks);
+
+/// Проекция полного списка экспортов по маскам сайта импорта (единственное правило матчинга —
+/// `utils::ImportMasks`). Вызывается на каждый сайт, но обход тела и qualified-имена уже
+/// посчитаны один раз (`ModuleInterfaceFacts::entries`).
+[[nodiscard]] std::vector<AstNodePtr> filterExportEntries(const std::vector<ExportEntry>& entries, const utils::ImportMasks& masks,
+                                                          std::vector<std::string>* unmatchedMasks = nullptr);
 
 } // namespace trust

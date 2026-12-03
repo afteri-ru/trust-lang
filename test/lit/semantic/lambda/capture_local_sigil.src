@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Сигил локальной переменной `$z` в списке захватов: писать обычное имя `z`.
+@main() := {
+    z := 1;
+    g := [$z]() : Int32 { @return z; };
+}
+# CHECK: error: lambda capture '$z' uses a local-reference sigil

@@ -1,0 +1,15 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Статическая проверка размера источника-ЛИТЕРАЛА (строка/словарь) против статической формы
+# тензора-цели — ЕДИНОЕ правило (semantic/typer/tensor_source_check.hpp), общее с конструкцией
+# `:Tensor[dims](src)`. Несовпадение — ошибка компиляции, а не рантайм-reshape.
+\std();
+
+m :Float32[3,2] := "abcd";
+# CHECK: error: tensor string initializer has 4 element(s), but the declared shape requires 6
+
+n :Float32[2,3] := ((1,2,),(3,4,),);
+# CHECK: error: tensor initializer has 4 element(s), but the declared shape requires 6
+
+p :Float32[2,2] := ((1,2,),(3,),);
+# CHECK: error: tensor initializer is not rectangular

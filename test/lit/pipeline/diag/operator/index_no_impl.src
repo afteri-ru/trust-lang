@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Контейнер без загруженной реализации `_getitem_` (нет `\std()`): тихого доступа в словарный
+# путь `.at()` нет — явная ошибка (провайдер-гейт, AGENTS п.5).
+a := [1,2,3,];
+b := a[0];
+# CHECK: error: operator '[]' of 'Array<Int8>' is not available: the built-in implementation is not loaded

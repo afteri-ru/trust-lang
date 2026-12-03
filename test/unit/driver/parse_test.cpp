@@ -1,6 +1,7 @@
-// test/unit/driver/parse_test.cpp - unit-тесты arity-aware парсера драйвера (Pipeline::parseArgs).
-#include "pipeline/pipeline.hpp"
+// test/unit/driver/parse_test.cpp - unit-тесты arity-aware парсера драйвера (parseCommandLine).
+#include "pipeline/cli.hpp"
 #include "driver/cli.hpp"
+#include "trust/default_compiler.h"
 #include <gtest/gtest.h>
 
 #include <cstdio>
@@ -56,7 +57,7 @@ static ParseResult do_parse(std::vector<const char*> args) {
     for (auto& a : processed) {
         argv.push_back(const_cast<char*>(a));
     }
-    return Pipeline::parseArgs(static_cast<int>(argv.size()), argv.data());
+    return parseCommandLine(std::span<char*>(argv.data(), argv.size()));
 }
 } // anonymous namespace
 
@@ -159,7 +160,7 @@ TEST(Parser, CombinedFlags) {
 }
 
 TEST(Parser, DiagOptionAsRemaining) {
-    // -W<diagnostics> собираются в diag_args (применяются позже через Options::parse_argv).
+    // -W<diagnostics> собираются в diag_args (применяются позже через Options::parseArgv).
     auto r = do_parse({"trust", "-Wunused-variable", "input.src"});
     bool found = false;
     for (auto& a : r.diag_args) {
@@ -212,17 +213,17 @@ TEST(Parser, ObjectFileFlag) {
 
 TEST(Parser, ShouldCompileNoEmit) {
     auto r = do_parse({"trust", "input.src"});
-    EXPECT_TRUE(r.opts.should_compile());
+    EXPECT_TRUE(r.opts.shouldCompile());
 }
 
 TEST(Parser, ShouldCompileWithEmitCpp) {
     auto r = do_parse({"trust", "--emit-cpp", "input.src"});
-    EXPECT_FALSE(r.opts.should_compile());
+    EXPECT_FALSE(r.opts.shouldCompile());
 }
 
 TEST(Parser, ShouldCompileWithEmitFlags) {
     auto r = do_parse({"trust", "--emit-ast", "--emit-cpp", "input.src"});
-    EXPECT_FALSE(r.opts.should_compile());
+    EXPECT_FALSE(r.opts.shouldCompile());
 }
 
 TEST(Parser, CombinedCompileOptions) {
@@ -231,12 +232,13 @@ TEST(Parser, CombinedCompileOptions) {
     EXPECT_EQ(r.opts.compiler, "/usr/bin/g++");
     EXPECT_EQ(r.opts.temp_dir, "/tmp");
     EXPECT_EQ(r.opts.compiler_options, "-O2");
-    EXPECT_TRUE(r.opts.should_compile());
+    EXPECT_TRUE(r.opts.shouldCompile());
 }
 
 TEST(Parser, StaticLibShort) {
     auto r = do_parse({"trust", "-a", "input.src"});
     EXPECT_EQ(r.opts.compile_mode, CompileMode::StaticLib);
+    EXPECT_NE(r.opts.compile_mode, CompileMode::SharedLib);
 }
 
 TEST(Parser, StaticLibLong) {
@@ -244,6 +246,13 @@ TEST(Parser, StaticLibLong) {
     EXPECT_EQ(r.opts.compile_mode, CompileMode::StaticLib);
 }
 
+TEST(Parser, SharedLibLong) {
+    auto r = do_parse({"trust", "--shared-lib", "input.src"});
+    EXPECT_EQ(r.opts.compile_mode, CompileMode::SharedLib);
+}
+
+// -l<name> теперь (по конвенции gcc/clang) - библиотека линковки, а не shared-lib.
+// Повторяемые -l накапливаются в link_libs_cli (пересечение с @[link] из исходника).
 TEST(Parser, LinkLibParsing) {
     auto r = do_parse({"trust", "-l", "mylib", "-l", "gmp", "-L", "/opt/libs", "input.src"});
     EXPECT_EQ(r.opts.compile_mode, CompileMode::Executable);
@@ -261,7 +270,7 @@ TEST(Parser, DriverHelpGroupedByCategory) {
     EXPECT_NE(help.find("Input & Output:"), std::string::npos);
     EXPECT_NE(help.find("Compilation model:"), std::string::npos);
     EXPECT_NE(help.find("Linking:"), std::string::npos);
-    EXPECT_NE(help.find("--static-lib"), std::string::npos);
+    EXPECT_NE(help.find("--shared-lib"), std::string::npos);
     EXPECT_NE(help.find("-l"), std::string::npos);
 }
 
@@ -313,3 +322,38 @@ TEST(Parser, DslAndNoDslConflict) {
     EXPECT_EQ(r.exit_code, 1);
 }
 
+// -- Лимит ошибок: поведенческая опция (не severity) в форме clang/gcc `-f<name>=<value>`. --
+TEST(Parser, ErrorLimitLongEquals) {
+    auto r = do_parse({"trust", "--error-limit=5", "input.src"});
+    ASSERT_TRUE(r.opts.error_limit.has_value());
+    EXPECT_EQ(*r.opts.error_limit, 5u);
+    EXPECT_EQ(r.exit_code, 0);
+}
+
+TEST(Parser, ErrorLimitShortFEquals) {
+    auto r = do_parse({"trust", "-ferror-limit=7", "input.src"});
+    ASSERT_TRUE(r.opts.error_limit.has_value());
+    EXPECT_EQ(*r.opts.error_limit, 7u);
+    EXPECT_EQ(r.exit_code, 0);
+}
+
+TEST(Parser, ErrorLimitZeroDisables) {
+    auto r = do_parse({"trust", "-ferror-limit=0", "input.src"});
+    ASSERT_TRUE(r.opts.error_limit.has_value());
+    EXPECT_EQ(*r.opts.error_limit, 0u);
+}
+
+TEST(Parser, ErrorLimitRejectsInvalidValues) {
+    EXPECT_EQ(do_parse({"trust", "-ferror-limit=abc", "input.src"}).exit_code, 1);
+    EXPECT_EQ(do_parse({"trust", "-ferror-limit=-1", "input.src"}).exit_code, 1);
+    EXPECT_EQ(do_parse({"trust", "-ferror-limit=", "input.src"}).exit_code, 1);
+    EXPECT_EQ(do_parse({"trust", "-ferror-limit", "input.src"}).exit_code, 1);
+    EXPECT_EQ(do_parse({"trust", "-fno-error-limit", "input.src"}).exit_code, 1);
+}
+
+// -f<name>=<value> поддерживается и для -fsync-deadlock=<time>.
+TEST(Parser, SyncDeadlockShortFEquals) {
+    auto r = do_parse({"trust", "-fsync-deadlock=5s", "input.src"});
+    EXPECT_EQ(r.opts.sync_deadlock_timeout, "5s");
+    EXPECT_EQ(r.exit_code, 0);
+}

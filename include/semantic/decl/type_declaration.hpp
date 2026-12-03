@@ -1,0 +1,71 @@
+#pragma once
+
+// Единая зона финализации объявления ИМЕНИ типа: привязка имени в скоупе (символ +
+// Duplicate/AlreadyRegistered + onDeclare-hooks), завершение forward-объявления record,
+// регистрация сигнатуры метода и резолв базового типа. Одна реализация правила на все
+// конструкторы типов (alias/enum/variant/record/native class) — R1/R2/R53.
+
+#include "ast/ast_nodes.hpp"
+#include "location/location.hpp"
+#include "symbols/symbol_table.hpp"
+#include "types/call.hpp"
+#include "types/names.hpp"
+#include "types/type_id.hpp"
+
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace trust {
+
+class AnalysisContext;
+class NameResolutionPass;
+class TypeSystem;
+
+namespace semantic {
+
+/// Единственная точка экспорт-проверки объявления: решение «объявление экспортируемое
+/// (top-level модуля)» + обход графа типа (`checkExportedTypeVisibility`).
+void checkDeclarationExportVisibility(AnalysisContext& actx, TypeId checked, MapperRange range, std::string_view entity);
+
+/// Привязка имени НОВОГО типа в текущем скоупе. `false` — имя не привязано (диагностика
+/// выдана либо повторная регистрация того же объявления); хуки — только на `Inserted`.
+bool bindTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_view name, TypeId id, AstNodeBase* decl, MapperRange range);
+
+/// Завершение forward-объявления record определением с тем же TypeId: существующее имя того же
+/// типа завершается (`completeTypeDeclaration`), чужое объявление с тем же spelling не является
+/// дублем (голое имя станет неоднозначным на сайте использования), другой TypeId — ошибка.
+bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_view name, TypeId id, AstNodeBase* decl, MapperRange range,
+                             StorageKey storageKey);
+
+/// Регистрация сигнатуры метода/оператора владельца: дубль по параметрам — диагностика, иначе
+/// `addMethod`. `what` — вид члена в тексте диагностики, `displayName` — имя в тексте.
+/// `nullopt` — объявление пропущено (сигнатура не построилась либо дубль).
+std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders,
+                                              std::string_view what, std::string_view displayName, bool isVirtual);
+
+/// Снять `:`-сигил и разрешить тип базового узла; `baseName` — имя без сигила.
+/// `INVALID_TYPE_ID` — база не разрешилась (диагностика выдана).
+TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName);
+
+/// Единая проверка атрибутов члена сумы (`:Enum`/`:Variant`): сам ArgNode — объявление (EnumMember),
+/// его тип-аннотация — TypeUsage. Одна матрица применимости для обоих конструкторов (без дубля).
+void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member);
+
+/// Единая регистрация классического метода `count() -> Int64` у сумы-типа (Enum/Variant).
+void addSumTypeCountMethod(TypeSystem& reg, TypeId typeId);
+
+/// Резолв явной аннотации типа члена сумы (`:Enum`/`:Variant`): канонический (desugared) TypeId либо
+/// INVALID_TYPE_ID при неразрешённой аннотации (диагностика выдана). Единый путь: неизвестный тип
+/// члена одинаково диагностируется для enum и variant (`containerKind` — «enum»/«variant»).
+TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind,
+                                      std::string_view containerName);
+
+/// Единый хвост регистрации именованного sum-типа: alias-ключи, биндинг имени в скоупе, метод `count()`.
+/// `false` — имя не привязано (диагностику выдаёт `bindTypeName`). Экспорт-проверка вызывается
+/// вызывающим отдельно (её subject у enum/variant различается).
+bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys,
+                         AstNodeBase& declNode, MapperRange declRange, std::string_view name);
+
+} // namespace semantic
+} // namespace trust

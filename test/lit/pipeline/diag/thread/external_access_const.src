@@ -1,0 +1,23 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Неизменяемая внешняя переменная безопасна для доступа из тела потока. Константность ('^' или
+# '@[readonly]') на УЗЛЕ ТИПА (`K : Int32^` / `K : @[readonly] Int32`) распознаётся так же, как на
+# узле переменной. Ошибку даёт только НЕконстантная внешняя переменная без маркера.
+\std();
+
+immutableOnType : Int32^ := 1;
+immutableByAttr : @[readonly] Int32 := 2;
+mutable : Int32 := 0;
+
+@[thread]
+body(): Void := {
+    a : Int32 := immutableOnType;
+    b : Int32 := immutableByAttr;
+    mutable = 3;
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK: error: thread-safe function 'body' accesses external variable 'mutable'
+# CHECK-NOT: accesses external variable 'immutableOnType'
+# CHECK-NOT: accesses external variable 'immutableByAttr'

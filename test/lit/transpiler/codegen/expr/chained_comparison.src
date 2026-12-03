@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# Chained comparison: `a < b < c` -> `a < T && T < c`, средний операнд вычисляется ОДИН раз
+# (синтетическая временная `trust_cmp_N` поднята перед оператором).
+\std();
+@main():Int32 := {
+    a : Int32 := 1;
+    b : Int32 := 2;
+    c : Int32 := 3;
+    if (a < b < c) {
+        @return 0;
+    };
+    @return 1;
+}
+# CHECK: int32_t trust_cmp_1 = b;
+# CHECK-NEXT: if (((a < trust_cmp_1) && (trust_cmp_1 < c))) {

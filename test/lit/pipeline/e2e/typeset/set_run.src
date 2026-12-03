@@ -1,8 +1,18 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type set definitions are not implemented yet
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Набор типов (грамматика `Name ::= :A + :B;`) распознаётся; семантический разворот отложен →
-# явная диагностика (без тихой обработки).
-combi ::= :Int8 + :Int16 + :Int32 + :Int64;
-sq(x:combi):Int64 := { @return :Int64(x) * :Int64(x); };
-@main() := { @return 0; }
+# Набор в позиции параметра СВОБОДНОЙ функции: разворот в скрытый типовой параметр с
+# границей-набором. Вызов разрешается членством аргумента (головной тип цепочки за вычетом
+# исключений); в C++ это один шаблон, т.к. исключения набора в C++ не выражаются.
+\std();
+
+combi ::= :Int16 + :Float64;
+sq(x:combi):Float64 := { @return :Float64(x) * :Float64(x); };
+
+@main() := {
+    a : Float64 := sq(:Int16(3));      # цепочка Int16
+    b : Float64 := sq(:Float64(1.5));  # цепочка Float64
+    @print("int={} float={}\n", a, b);
+    @return 0;
+}
+
+# CHECK: int=9 float=2.25

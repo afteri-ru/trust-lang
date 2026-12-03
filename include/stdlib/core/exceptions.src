@@ -1,0 +1,18 @@
+\exceptions;
+# exceptions.src - implementations of the built-in exception/outcome types
+# (one functional area, Group::kExceptions):
+#   StdException            - std::exception (classic C++ exception base);
+#   OutcomeAny/OutcomePlus/OutcomeMinus - control-flow outcomes (OutcomeMinus also std::runtime_error).
+# Loaded explicitly via `\exceptions();` (or the umbrella `\std();`).
+
+@[include("stdexcept")@]
+StdException = %std::exception { };
+
+@[include("@stdlib/outcomes.hpp")@]
+OutcomeAny = %trust::OutcomeAny { };
+
+@[include("@stdlib/outcomes.hpp")@]
+OutcomePlus = %trust::OutcomePlus { };
+
+@[include("@stdlib/outcomes.hpp")@]
+OutcomeMinus = %trust::OutcomeMinus { };

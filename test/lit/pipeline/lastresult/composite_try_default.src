@@ -1,0 +1,54 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после `try` БЕЗ явных catch: значение даёт и хвост тела, и перехваченный исход (объект
+# класса блока), поэтому общая временная - `Any`. Авто-catch синтезируется по классу блока
+# ({+}→OutcomePlus, {-}→OutcomeMinus, {*}→OutcomeAny) - пустой `catch {}` молча глотал бы исход.
+\std();
+f(a:Int32):Int32 := {
+    {+ a + 1; +};
+    r := $^;
+    return r;
+};
+g(a:Int32):Int32 := {
+    {- a - 1; -};
+    r := $^;
+    return r;
+};
+h(a:Int32):Int32 := {
+    {* a + 2; *};
+    r := $^;
+    return r;
+};
+# CHECK: int32_t f(int32_t a) {
+# CHECK-NEXT:     trust::Any trust_last_1;
+# CHECK-NEXT:     try {
+# CHECK-NEXT:         trust_last_1 = trust::Any{trust::QualType::fromRaw(0x80200300000000), (a + 1)};
+# CHECK-NEXT:     }
+# CHECK-NEXT:     catch (trust::OutcomePlus& trust_last_1_exc) {
+# CHECK-NEXT:         trust_last_1 = trust_last_1_exc;
+# CHECK-NEXT:     }
+# CHECK-NEXT:     trust::Any r = trust_last_1;
+# CHECK-NEXT:     return r;
+# CHECK-NEXT: }
+# CHECK: int32_t g(int32_t a) {
+# CHECK-NEXT:     trust::Any trust_last_2;
+# CHECK-NEXT:     try {
+# CHECK-NEXT:         trust_last_2 = trust::Any{trust::QualType::fromRaw(0x80200300000000), (a - 1)};
+# CHECK-NEXT:     }
+# CHECK-NEXT:     catch (trust::OutcomeMinus& trust_last_2_exc) {
+# CHECK-NEXT:         trust_last_2 = trust_last_2_exc;
+# CHECK-NEXT:     }
+# CHECK-NEXT:     trust::Any r = trust_last_2;
+# CHECK-NEXT:     return r;
+# CHECK-NEXT: }
+# CHECK: int32_t h(int32_t a) {
+# CHECK-NEXT:     trust::Any trust_last_3;
+# CHECK-NEXT:     try {
+# CHECK-NEXT:         trust_last_3 = trust::Any{trust::QualType::fromRaw(0x80200300000000), (a + 2)};
+# CHECK-NEXT:     }
+# CHECK-NEXT:     catch (trust::OutcomeAny& trust_last_3_exc) {
+# CHECK-NEXT:         trust_last_3 = trust_last_3_exc;
+# CHECK-NEXT:     }
+# CHECK-NEXT:     trust::Any r = trust_last_3;
+# CHECK-NEXT:     return r;
+# CHECK-NEXT: }

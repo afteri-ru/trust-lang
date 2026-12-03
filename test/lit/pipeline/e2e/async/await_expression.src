@@ -1,0 +1,23 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# await — ВЫРАЖЕНИЕ: результат ожидания используется в выражении (`x := |*| t |*|`).
+# Запуск задачи из не-корутинной функции — `sync_wait` (stdlib-объявление async.src).
+\std();
+
+@coroutine answer():AsyncTask<Int32> := {
+    @return 21;
+};
+
+@coroutine twice():AsyncTask<Int32> := {
+    t : AsyncTask<Int32> := answer();
+    x : Int32 := @co_await t;
+    @return x * 2;
+};
+
+@main():Int32 := {
+    n := sync_wait(twice());
+    print("{}", n);
+    @return 0;
+}
+
+# CHECK: 42

@@ -1,0 +1,38 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust --package pkgs/dep -o dep.trust > %t.out
+# RUN: cd $TD && %trust --package pkgs/other -o other.trust > %t.out
+# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app $TD/main.src
+# RUN: $TD/app && echo "PASS"
+# CHECK: PASS
+#
+# `dependencies` объявлен и присутствует на путях поиска: загрузка проходит (проверка не даёт
+# ложного отказа).
+
+//--- pkgs/dep/trust.toml
+name = 'dep'
+dependencies = ['other']
+
+[[layout.layers]]
+patterns = ['*.src']
+
+//--- pkgs/dep/dep.src
+\dep;
+val:Int32 := 1;
+
+//--- pkgs/other/trust.toml
+name = 'other'
+
+[[layout.layers]]
+patterns = ['*.src']
+
+//--- pkgs/other/other.src
+\other;
+other_val:Int32 := 1;
+
+//--- main.src
+\\\dep\dep(val);
+
+{% int main_main_() {
+    return @val == 1 ? 0 : 1;
+} %}

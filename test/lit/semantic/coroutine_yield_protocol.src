@@ -1,0 +1,14 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Протокол frame-типы: `|^| v |^|` (co_yield) требует capability `yieldable` (promise имеет
+# yield_value). У AsyncTask его нет — диагностика ДО кодогена (иначе ошибка сборки артефакта).
+\std();
+
+@[coroutine@]  bad():AsyncTask<Int32> := {
+    |^| 1 |^|;
+    @return 0;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: coroutine frame type {{.*}} has no yield protocol

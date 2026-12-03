@@ -1,0 +1,41 @@
+# RUN: %trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Runtime-интерфейсные проверки `<~`/`<~~>` на стёртом `Any`: method-таблицы, сгенерированные
+# для номинальных типов, и runtime-подтип для сигнатур.
+\std();
+
+:IView ::= :Class{ v():Int32 := { @return 1; }; };
+:Widget ::= :Class{ v():Int32 := { @return 2; }; };
+:Extra ::= :Class{ v():Int32 := { @return 3; }; w():Int32 := { @return 4; }; };
+:ReqS ::= :Class{ f(x:Int16):Int32 := { @return 1; }; };
+:Wide ::= :Class{ f(x:Int32):Int32 := { @return 2; }; };
+
+@main():Int32 := {
+  a:Any := Widget();
+  b:Any := Extra();
+  s:Any := Wide();
+  @print("iface={}\n", a <~ :IView);
+  @print("strict={}\n", a <~~ :IView);
+  @print("extra_loose={}\n", b <~ :IView);
+  @print("extra_strict={}\n", b <~~ :IView);
+  @print("sig_loose={}\n", s <~ :ReqS);
+  @print("sig_strict={}\n", s <~~ :ReqS);
+  [ a ] <~ {
+      [ :IView ] --> { @print("match_iface=1\n"); };
+      [ ... ] --> { @print("match_iface=0\n"); };
+  };
+  [ b ] <~~ {
+      [ :IView ] --> { @print("match_strict=1\n"); };
+      [ ... ] --> { @print("match_strict=0\n"); };
+  };
+  @return 0;
+}
+
+# CHECK: iface=true
+# CHECK: strict=true
+# CHECK: extra_loose=true
+# CHECK: extra_strict=false
+# CHECK: sig_loose=true
+# CHECK: sig_strict=false
+# CHECK: match_iface=1
+# CHECK: match_strict=0

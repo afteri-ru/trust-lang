@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Отсутствующий атрибут существующего поля — ошибка (никакого «пустого значения по умолчанию»).
+# CHECK: error: field 'id' has no attribute 'nope' (reflection does not substitute a default)
+\std();
+:Widget ::= :Struct{ id:Int32 := _; };
+fa := _fieldattribute_(:Widget, "id", "nope");

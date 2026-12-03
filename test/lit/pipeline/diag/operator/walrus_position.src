@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Walrus в неподдерживаемой позиции (условие `if`) пре-семантически не разворачивается и
+# диагностируется явно (без тихой типизации).
+\std();
+@main():Int32 := {
+    [ (n := 1) ] --> { @print("x"); };
+    @return 0;
+};
+# CHECK: error: walrus declaration is not supported in this position

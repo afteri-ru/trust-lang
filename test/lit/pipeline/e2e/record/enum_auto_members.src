@@ -1,0 +1,23 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Автоинкрементные члены (без '='), значения не подряд / не с нуля / отрицательные:
+# имя при печати берётся по ПОЗИЦИИ члена, а не по значению.
+
+# CHECK: first=RED
+# CHECK: all=RED GREEN BLUE
+# CHECK: shrunk=A B C
+# CHECK: fromval=B
+
+\std();
+Color ::= (RED, GREEN, BLUE,):Enum;
+Shift ::= (A=-5, B=100, C,):Enum;
+
+@main():Int32 := {
+  @print("first={}\n", Color.RED);
+  @print("all={} {} {}\n", Color.RED, Color.GREEN, Color.BLUE);
+  @print("shrunk={} {} {}\n", Shift.A, Shift.B, Shift.C);
+  @print("fromval={}\n", Shift.fromValue(100));
+  @return 0;
+}

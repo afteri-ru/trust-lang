@@ -1,17 +1,38 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Проверка генерации C++ для оператора match по ТИПУ (~>) через DSL-макросы @match/@case/@default.
-# Оператор ~> эмитит trust::typeMatches<T>(tmp): для полиморфных значений - dynamic_cast (подтипы),
-# для не-полиморфных (скаляр) - точное typeid-сравнение. Требует #include "trust/interrupt.hpp".
+# Генерация C++ для оператора match по ТИПУ (`~`) через DSL-макросы @match/@case/@default.
+# Не-полиморфный статический тип СВОРАЧИВАЕТСЯ тем же предикатом, что выражения (`if (true/false)`);
+# полиморфный тип проверяется В РАНТАЙМЕ: trust::typeMatches<T>(tmp) (dynamic_cast, подтипы) и
+# требует #include "stdlib/outcomes.hpp".
+\std();
+:Base ::= :Class{ @[virtual] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+
 x:Int32 := 5;
-@match(x) ~> {
+@match(x) ~ {
     @case(:Int32) { y := 1; };
     @default { y := 0; };
 };
-# CHECK: #include "trust/interrupt.hpp"
-# CHECK: const int32_t c__match1 = c_x;
-# CHECK-NEXT: if (trust::typeMatches<int32_t>(c__match1)) {
-# CHECK-NEXT:     int8_t c_y = 1;
+
+@main():Int32 := {
+    b:Base := Derived();
+    @match(b) ~ {
+        @case(:Derived) { z := 1; };
+        @default { z := 0; };
+    };
+    @return 0;
+}
+
+# CHECK: #include "stdlib/outcomes.hpp"
+# CHECK: const int32_t _match1 = x;
+# CHECK-NEXT: if (true) {
+# CHECK-NEXT:     int8_t y = 1;
 # CHECK-NEXT: } else {
-# CHECK-NEXT:     int8_t c_y = 0;
+# CHECK-NEXT:     int8_t y = 0;
+# CHECK-NEXT: }
+# CHECK: const Base _match2 = b;
+# CHECK-NEXT: if (trust::typeMatches<Derived>(_match2)) {
+# CHECK-NEXT:     int8_t z = 1;
+# CHECK-NEXT: } else {
+# CHECK-NEXT:     int8_t z = 0;
 # CHECK-NEXT: }

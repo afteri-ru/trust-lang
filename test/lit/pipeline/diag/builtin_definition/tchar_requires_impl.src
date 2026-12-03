@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# TChar/StrTChar — предобъявление БЕЗ встроенной реализации: использование без провайдер-модуля
+# (`TChar = %wchar_t {}`) — штатная ошибка provider-gate для TChar. Реализация строк ОБЩАЯ
+# (`Str<Elem>` в string.src, загружена std()), поэтому StrTChar собственной ошибки не даёт.
+\std();
+useT(x: TChar): Int32 := { return 0; };
+useS(s: StrTChar): UInt64 := { return s.size(); };
+useL(): StrTChar := { return 'literal'; };
+# CHECK: error: implementation of built-in type 'TChar' is not defined
+# CHECK-NOT: error: implementation of built-in type 'StrTChar' is not defined

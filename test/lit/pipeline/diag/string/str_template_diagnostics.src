@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Явные диагностики единого шаблона строк: арность и допустимый элемент семейства
+# (никакого silent fallback на другую группу/семейство).
+\std();
+
+a : Str := "x";
+b : Str<Char, Char8> := u8"x";
+c : Str<Int32> := 1;
+
+@main(): Int32 := { @return 0; };
+# CHECK: error: ':Str' is the builtin string template; write ':Str<:Elem>'
+# CHECK: error: template ':Str' expects exactly one character type argument
+# CHECK: error: ':Str<...>' element must be a character family (Char/Char8/Char16/Char32/WChar/TChar)

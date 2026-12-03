@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# Диагностика противоречия указывает на САМОЕ РАННЕЕ нарушение в тексте, а не на первый
+# кандидат фиксированного порядка проверок.
+counter : Int32 := 0;
+
+:C ::= :Class{
+    v: Int32 := 0;
+
+    @[func_pure@]
+    f(): Int32 := {
+        v = 1;
+        counter = 1;
+        @return 0;
+    };
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK: diagnostic_earliest_src.src:13:9: error: attribute '@[func_pure]' on 'f' contradicts the body analysis: it writes through a reference argument or the receiver

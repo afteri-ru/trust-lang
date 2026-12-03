@@ -1,6 +1,7 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+\mem();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# with(_ = *ref){...} - игнорируемый биндинг: только Locker-темп `auto __cap_N = ref.lock();`
+# with(_ = *ref){...} - игнорируемый биндинг: только Locker-темп `auto trust_cap_N = ref.lock();`
 # (без объявления значения `_`). Захват на всё тело блока.
 
 @main():Int32 := {
@@ -10,5 +11,5 @@
     };
     return *x;
 }
-# CHECK: auto c___cap_1 = c_x.lock();
-# CHECK-NOT: int32_t& c__ =
+# CHECK: auto trust_cap_1 = x.lock();
+# CHECK-NOT: int32_t& _ =

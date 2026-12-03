@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: n0=true n5=false nn=true s0=true s1=false d1=false dd1=true f0=true f1=false
+# `!x` — логическое приведение к Bool: число — «не ноль», строка — непустота, Optional — наличие,
+# `:Any` — runtime; `!!x` — само логическое значение.
+\std();
+@main():Int32 := {
+    n0 := !0;
+    n5 := !5;
+    nn := !!5;
+    s0 := !"";
+    s1 := !"x";
+    o1 : Optional<Int32> := 9;
+    d1 := !o1;
+    dd1 := !!o1;
+    a0 :Any := 0;
+    a1 :Any := 3;
+    f0 := !a0;
+    f1 := !a1;
+    @print("n0={} n5={} nn={} s0={} s1={} d1={} dd1={} f0={} f1={}\n", n0, n5, nn, s0, s1, d1, dd1, f0, f1);
+    @return 0;
+}
+

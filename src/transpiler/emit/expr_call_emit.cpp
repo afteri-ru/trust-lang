@@ -1,0 +1,479 @@
+// ExprEmitter: Вызов функции/метода: аргументы, шаблонные аргументы, format-строки, интринсики.
+
+#include "transpiler/emit/expr_emit.hpp"
+#include "transpiler/transpiler.hpp"
+#include "transpiler/emit/emit_common.hpp"
+#include "ast/ast_nodes.hpp"
+#include "ast/value_slots.hpp"
+#include "ast/value_state.hpp"
+#include "attrs/attr_builtin.hpp"
+#include "ast/ident_name.hpp"
+#include "ast/kind_dispatch.hpp"
+#include "ast/token_type.hpp"
+#include "diag/registry.hpp"
+#include "diag/base_diags.hpp"
+#include "types/type_system.hpp"
+#include "types/call.hpp"
+#include "target/runtime_symbols.hpp"
+#include "types/intrinsics.hpp"
+#include "types/type_id.hpp"
+#include "transpiler/emit/diag.hpp"
+#include "utils/strings.hpp"
+
+#include <format>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace trust {
+
+namespace {
+
+/// RAII-обёртка защиты стека: печатает `(guard(), ` в конструкторе и `)` в деструкторе.
+/// Форма comma-выражения живёт здесь; в ветках эмиссии ручных пар скобок нет.
+class StackGuardScope {
+  public:
+    StackGuardScope(CppEmitContext& ectx, const std::optional<std::string>& guard)
+    : m_ectx(ectx)
+    , m_open(guard.has_value()) {
+        if (m_open) {
+            m_ectx.append("(");
+            m_ectx.append(*guard);
+            m_ectx.append(", ");
+        }
+    }
+    ~StackGuardScope() {
+        if (m_open) {
+            m_ectx.append(")");
+        }
+    }
+    StackGuardScope(const StackGuardScope&) = delete;
+    StackGuardScope& operator=(const StackGuardScope&) = delete;
+
+  private:
+    CppEmitContext& m_ectx;
+    bool m_open;
+};
+
+} // namespace
+
+/// Вызов `callee(args)` с опциональной защитой стека: `(guard(), callee(args))`.
+/// Аргументы — значения без приведений (`emitCallArgValues`).
+void ExprEmitter::emitGuardedCall(const std::optional<std::string>& guard, std::string_view callee, const CallExpr& n) {
+    StackGuardScope guardScope(m_ectx, guard);
+    m_ectx.append(callee);
+    m_ectx.append("(");
+    emitCallArgValues(n);
+    m_ectx.append(")");
+}
+
+void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaultScope) {
+    const std::size_t n = ast::argumentCount(call);
+    // Решение о приведении принято СЕМАНТИКОЙ и записано на узле: эмиттер не пересчитывает
+    // его из FunctionTypeData (иначе C++ мог бы выбрать другую перегрузку, чем анализатор).
+    EXPECT(call.argCasts.size() == n && "operator dispatch: semantic must materialize argument casts");
+    for (size_t i = 0; i < n; ++i) {
+        if (i > 0) {
+            m_ectx.append(", ");
+        }
+        const BoundArgument* record = ast::boundArgumentAt(call, i);
+        if (record != nullptr && record->isDefault()) {
+            // Подставленный default уже имеет тип параметра (аксессор возвращает его) — приведение не нужно.
+            emitDefaultAccessorArg(*record, call, static_cast<std::uint32_t>(i), defaultScope);
+            continue;
+        }
+        const AstNodeBase* arg = ast::argumentValueAt(call, i);
+        EXPECT(arg != nullptr && "operator () dispatch: missing argument");
+        // Цель приведения: представление позиции в ВЫБРАННОЙ сайтом единице специализации → базовое
+        // представление параметра каллера (владелец факта — стадия `Optimize`, R39) → материализованная
+        // семантикой цель неявной конверсии. Решение не пересчитывается (R1/R2). INVALID - параметр
+        // Auto/неизвестен: приводить некуда (нативная функция без аннотации).
+        std::optional<TypeId> target;
+        if (const representation::SpecializationUnit* unit = m_ectx.specializationUnitOf(call)) {
+            if (const TypeId* representation = unit->representationOf(i)) {
+                target = *representation;
+            }
+        }
+        if (!target.has_value()) {
+            // Узел параметра каллера — по `resolvedDecl` вызова (семантика нормализует перегрузку/алиас);
+            // проекция позиции — единая `ast::parameterAt`.
+            const FuncDecl* callee = nullptr;
+            if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident) {
+                const AstNodeBase* decl = call.m_callee->as<IdentName>()->resolvedDecl;
+                if (decl != nullptr && decl->is<FuncDecl>()) {
+                    callee = decl->as<FuncDecl>();
+                }
+            }
+            if (callee != nullptr) {
+                if (const ArgNode* parameter = ast::parameterAt(*callee, i)) {
+                    target = m_ectx.representationOf(parameter);
+                }
+            }
+        }
+        const TypeId castTarget = target.has_value() ? *target : call.argCasts[i];
+        if (castTarget == INVALID_TYPE_ID) {
+            m_driver.emitExpr(arg);
+        } else if (isAnyType(castTarget, m_ectx.m_services.readTypes())) {
+            // Параметр `:Any`: C++-приведение к носителю НЕ выражает trust-тег значения — аргумент
+            // конструируется носителем с ТОЧНЫМ тегом (единый эмиттер, см. emitValueForTarget).
+            m_driver.emitValueForTarget(arg, castTarget);
+        } else if (isTypeSetType(castTarget, m_ectx.m_services.readTypes())) {
+            // Представление-набор (T2, `std::variant`): значение эмитится своей альтернативой
+            // (единый эмиттер выбора альтернативы), а не `static_cast` к варианту.
+            m_driver.emitValueForTarget(arg, castTarget);
+        } else {
+            emitCastOperand(arg, castTarget);
+        }
+    }
+}
+
+// CallExpr - только выражение: callee(args). Statement-позицию оборачивает SemicolonStmt.
+void ExprEmitter::visit_CallExpr(const CallExpr& n) {
+    // Интринсик языка (например `trust::intrinsic_assert`): разворачивается на этапе генерации
+    // (emitIntrinsic), а не эмитится как обычный вызов (см. types/intrinsics.hpp).
+    if (n.m_callee) {
+        // Интринсики и явные функции контроля стека (`trust_stack_check*`) разворачиваются
+        // на этапе генерации (emitIntrinsic), а не эмитятся как обычный вызов.
+        if (const auto id = findIntrinsicByName(requiredText(*n.m_callee))) {
+            emitIntrinsic(*id, n);
+            return;
+        }
+    }
+    // Строка-формат: `"{}"(args)` / `'{}'(args)` - callee строковый литерал → std::format.
+    if (n.m_callee && (n.m_callee->kind() == ParserToken::Kind::StrWChar || n.m_callee->kind() == ParserToken::Kind::StrChar)) {
+        emitFormatCall(n);
+        return;
+    }
+    // Рантайм-функции (print/assert): заголовки и C++-имя по callee (источник-имя или C++-имя).
+    // C++-имя печатается из реестра (`runtimeSymbolName`), trust-имя не манглируется.
+    std::optional<RuntimeSymbolId> runtimeSymbol;
+    if (n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident) {
+        runtimeSymbol = findRuntimeSymbolByName(requiredText(*n.m_callee));
+        if (runtimeSymbol) {
+            m_driver.m_includes.recordRuntimeSymbolHeaders(*runtimeSymbol);
+        }
+    }
+    // Контроль переполнения стека: если callee - защищаемая функция (@[stack_check]*), оборачиваем
+    // вызов в comma-выражение `(check(), call)`, чтобы вставка работала и в выражении, и в statement.
+    const std::optional<std::string> guard = stackCheckExpr(n);
+    if (guard) {
+        m_driver.m_includes.recordRequiredInclude("@trust/stack_check.hpp");
+    }
+    // Перегруженный оператор `()` (member): `(obj)(static_cast<...>(args...))`. Выбор сделан
+    // семантикой; C++ не должен разрешать набор повторно.
+    if (n.resolvedOperator.form != OperatorForm::None) {
+        StackGuardScope guardScope(m_ectx, guard);
+        m_ectx.append("(");
+        m_driver.emitExpr(n.m_callee.get());
+        m_ectx.append(")(");
+        // Default-аксессор оператора `()` — static-член типа получателя; тип берётся БЕЗ вычисления
+        // выражения (`decltype` — unevaluated context).
+        std::string operatorScope;
+        if (n.m_callee) {
+            m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
+            operatorScope = "std::remove_reference_t<decltype((" + m_driver.renderExprToString(n.m_callee.get()) + "))>";
+        }
+        emitCastCallArgs(n, operatorScope);
+        m_ectx.append(")");
+        return;
+    }
+    // Конструктор НАТИВНОГО шаблона-типа (`Iterator<T>(...)`): callee - абстрактный native-шаблон,
+    // а n.resultType - конкретная инстанциация (Iterator<Int32>). Эмитим C++-имя инстанциации
+    // (trust::Iterator<int32_t>) + on-use инклуд; без манглинга `c_Iterator`.
+    TypeId calleeType = INVALID_TYPE_ID;
+    if (n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident) {
+        calleeType = n.m_callee->as<IdentName>()->resolvedTypeId;
+    }
+    if (calleeType != INVALID_TYPE_ID && n.resultType == INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType)) {
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                 "constructor of native template '{}' requires an explicit target type (e.g. 'it : Iterator<Int32> := {}(...);')",
+                                 requiredText(*n.m_callee), requiredText(*n.m_callee));
+        return;
+    }
+    if (calleeType != INVALID_TYPE_ID && n.resultType != INVALID_TYPE_ID) {
+        if (m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
+            !m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
+            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                     "constructor of native template '{}' must produce a native template instance, got '{}'", requiredText(*n.m_callee),
+                                     m_ectx.m_services.readTypes().printer().typeNameOf(n.resultType));
+            return;
+        }
+        if (m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
+            m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
+            auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(n.resultType));
+            if (cpp && !cpp->empty()) {
+                m_driver.m_includes.recordUsedType(n.resultType);
+                emitGuardedCall(guard, *cpp, n);
+                return;
+            }
+        }
+    }
+    // Конструктор НАТИВНОГО класса: `MyStr(...)` - callee - имя класса, зарегистрированного как
+    // нативный класс (ClassDecl, Group::kNativeClass). Эмитим нативное C++-имя `std::string(...)`
+    // (без мэнглинга `c_MyStr`, т.к. C++-struct НЕ генерируется) + инклуд класса on-use.
+    if (calleeType != INVALID_TYPE_ID) {
+        if (m_ectx.m_services.readTypes().store().isNativeClassType(calleeType)) {
+            const std::string_view cpp = m_ectx.cppFactsView().declaredCppName(calleeType);
+            if (!cpp.empty()) {
+                m_driver.m_includes.recordUsedType(calleeType); // инклуд @[include] on-use
+                emitGuardedCall(guard, cpp, n);
+                return;
+            }
+        }
+    }
+    // Конструктор пользовательского record-шаблона (`Box(...)`): семантика записала инстанциацию
+    // в `CallExpr::resultType` (по типу-цели объявления/присваивания) → эмитим `c_Box<int32_t>(args)`
+    // (в т.ч. ПУСТОЙ список). Без типа-цели - обычный путь (CTAD `c_Box(5)` для непустых).
+    if (n.resultType != INVALID_TYPE_ID) {
+        auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(n.resultType));
+        if (cpp && !cpp->empty()) {
+            emitGuardedCall(guard, *cpp, n);
+            return;
+        }
+    }
+    // Конструктор по ВТОРОМУ имени типа (`:A ::- T;` → `A(...)`): собственного C++-типа у алиаса
+    // нет, поэтому имя берётся из РАЗРЕШЁННОГО типа, а не из spelling callee (`c_A` не существует).
+    if (n.resultType == INVALID_TYPE_ID && calleeType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().fieldsOf(calleeType) != nullptr) {
+        auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(calleeType));
+        if (cpp && !cpp->empty()) {
+            emitGuardedCall(guard, *cpp, n);
+            return;
+        }
+    }
+    // Вызов свободной функции: имя НЕ манглируется — конкретную C++-перегрузку различает C++-ABI,
+    // а ВЫБОР перегрузки фиксируют приведения аргументов к её сигнатуре (иначе литералы/конверсии
+    // дали бы другую перегрузку). Прямой вызов свободной системной функции (`_eq_(a,b)`): эмитится
+    // как C++-оператор (`operator==(a,b)`), а не как несуществующая C++-функция `_eq_`
+    // (идентификаторы с `__` зарезервированы).
+    const bool calleeIsIdent = n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident;
+    if (calleeIsIdent) {
+        const std::string_view calleeName = requiredText(*n.m_callee);
+        if (const op::OperatorInfo* opinfo = op::findByFunctionName(calleeName); opinfo != nullptr && opinfo->allowFree) {
+            EXPECT(n.resolvedSignature != INVALID_TYPE_ID && "free operator call: semantic must resolve a signature");
+            StackGuardScope guardScope(m_ectx, guard);
+            m_ectx.append(m_ectx.cppName(calleeName, CppEntityKind::kOperator) + "(");
+            emitCastCallArgs(n);
+            m_ectx.append(")");
+            return;
+        }
+    }
+    // Нативный импорт-алиас: ключ — ОБЪЯВЛЕНИЕ callee (`resolvedDecl`), а не текст (одноимённые
+    // импорты разных модулей дают разные записи).
+    // Обёртка защиты стека охватывает ВЕСЬ вызов этого пути (callee → template-args → args).
+    StackGuardScope guardScope(m_ectx, guard);
+    const IdentName* calleeIdentName = calleeIsIdent ? n.m_callee->as<IdentName>() : nullptr;
+    // Статический член нативного класса: C++-имя печатает проекция владельца (visit_Ident),
+    // а не манглинг trust-имени; overload-приведения аргументов остаются «нативными».
+    const bool nativeStaticCallee = calleeIdentName != nullptr && nativeStaticOwner(*calleeIdentName) != INVALID_TYPE_ID;
+    const bool nativeAlias = calleeIdentName != nullptr && !m_ectx.nativeCppNameOf(calleeIdentName->resolvedDecl).empty();
+    const bool nativeCall = calleeIsIdent && (nativeStaticCallee || nativeAlias);
+    // Подстановленный default вызывается как `<scope>::<accessor>()`: область берётся из
+    // КВАЛИФИЦИРОВАННОГО spelling вызываемой функции (аксессор определён в области объявления).
+    std::string defaultScope;
+    if (calleeIsIdent) {
+        const std::string_view calleeSpelling = requiredText(*n.m_callee);
+        if (utils::isQualifiedName(calleeSpelling)) {
+            defaultScope = std::string(calleeSpelling.substr(0, calleeSpelling.rfind("::")));
+        }
+        if (defaultScope.empty()) {
+            // Вызов значения с `operator()` (record/native-класс): аксессор — static-член ТИПА значения.
+            const QualType valueState = ast::materializedValueType(*n.m_callee);
+            const TypeId valueType =
+                valueState.getTypeId() != INVALID_TYPE_ID ? m_ectx.m_services.readTypes().store().desugaredTypeId(valueState.getTypeId()) : INVALID_TYPE_ID;
+            if (valueType != INVALID_TYPE_ID &&
+                (m_ectx.m_services.readTypes().store().isRecordType(valueType) || m_ectx.m_services.readTypes().store().isNativeClassType(valueType))) {
+                if (auto cpp = m_driver.m_names.emitTypeName(valueType)) {
+                    defaultScope = std::move(*cpp);
+                }
+            }
+        }
+    }
+    // Имя callee: базовое C++-имя (emitExpr); нативные имена (символ фиксирован внешней
+    // библиотекой) не манглируются. Trust-имя, квалифицированное namespace-контейнером (`ns::f`),
+    // эмитится через `cppName` (`ns::f`), а не nameToCpp по всему тексту (иначе `::` попал бы в один сегмент).
+    if (calleeIsIdent && !nativeCall && !nativeAlias && calleeType == INVALID_TYPE_ID && utils::isQualifiedName(requiredText(*n.m_callee))) {
+        m_ectx.append(m_ectx.cppName(requiredText(*n.m_callee), CppEntityKind::kFunction));
+    } else if (runtimeSymbol) {
+        // C++-имя рантайм-символа — из единого реестра; суффикс/манглинг не применяются.
+        m_ectx.append(runtimeSymbolName(*runtimeSymbol));
+    } else {
+        m_driver.emitExpr(n.m_callee.get());
+    }
+    // Generic Trust-функция: явные типовые аргументы (native-import оставляем на C++ deduction).
+    // Closure-тип не имеет C++-имени: если он попал в выведенные аргументы,
+    // весь список оставляем на C++ deduction (аргументы уже приведены к инстанцированным типам).
+    bool hasClosureTemplateArg = false;
+    for (const TypeId tid : n.resolvedTemplateArgs) {
+        if (m_ectx.m_services.readTypes().store().isClosureType(tid)) {
+            hasClosureTemplateArg = true;
+            break;
+        }
+    }
+    if (calleeIsIdent && !nativeAlias && !n.resolvedTemplateArgs.empty() && !hasClosureTemplateArg) {
+        m_ectx.append("<");
+        for (size_t i = 0; i < n.resolvedTemplateArgs.size(); ++i) {
+            if (i > 0) {
+                m_ectx.append(", ");
+            }
+            const TypeId tid = n.resolvedTemplateArgs[i];
+            auto cpp = m_driver.m_names.emitTypeName(tid);
+            if (!cpp) {
+                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for template argument");
+                return;
+            }
+            m_ectx.append(*cpp);
+        }
+        m_ectx.append(">");
+    }
+    m_ectx.append("(");
+    // Нативный generic-import оставлен на C++ deduction (приведения не эмитятся); у прочих вызовов
+    // выбор перегрузки фиксируют приведения аргументов к объявленным типам (C++-имена не манглируются).
+    if (nativeCall && !(n.resolvedNativeOverload && n.resolvedSignature != INVALID_TYPE_ID)) {
+        emitCallArgs(n, defaultScope);
+    } else {
+        emitCallArgsWithCasts(n, defaultScope);
+    }
+}
+
+// Строка-формат `"{}"(args)` / `'{}'(args)` → `std::format(fmt, args...)`. Ширина строки
+// задаётся Kind callee: StrWChar → L"…" (std::format<wchar_t>), StrChar → "…". Требуется
+// #include <format> в генерируемом C++ (записываем через recordRequiredInclude).
+void ExprEmitter::emitFormatCall(const CallExpr& n) {
+    m_driver.m_includes.recordRequiredInclude("#include <format>");
+    m_ectx.append("std::format(");
+    m_driver.emitExpr(n.m_callee.get());
+    if (n.m_args) {
+        for (const auto& arg : *n.m_args) {
+            m_ectx.append(", ");
+            m_driver.emitExpr(arg.get());
+        }
+    }
+    m_ectx.append(")");
+}
+
+// ЕДИНАЯ эмиссия аргументов вызова (функции и метода): `a, b, c` + закрывающая ')'. Семейство
+// многоточия (`... expr ...`/`...`) раскрыто (материализовано) СЕМАНТИКОЙ (semantic/ellipsis),
+// поэтому кодоген видит обычный список аргументов - без логики заполнения.
+void ExprEmitter::emitDefaultAccessorArg(const BoundArgument& arg, const CallExpr& call, std::uint32_t parameterIndex, std::string_view defaultScope) {
+    if (!defaultScope.empty()) {
+        m_ectx.append(defaultScope);
+        m_ectx.append("::");
+    }
+    m_ectx.append(defaultAccessorName(arg.defaultDecl, parameterIndex));
+    if (!call.resolvedTemplateArgs.empty()) {
+        m_ectx.append("<");
+        for (std::size_t i = 0; i < call.resolvedTemplateArgs.size(); ++i) {
+            if (i > 0) {
+                m_ectx.append(", ");
+            }
+            auto cpp = m_driver.m_names.emitTypeName(call.resolvedTemplateArgs[i]);
+            EXPECT(cpp.has_value() && "default accessor: template argument type must render");
+            m_ectx.append(*cpp);
+        }
+        m_ectx.append(">");
+    }
+    m_ectx.append("()");
+}
+
+void ExprEmitter::emitCallArgValues(const CallExpr& call, std::string_view defaultScope) {
+    const std::size_t n = ast::argumentCount(call);
+    bool first = true;
+    for (std::size_t i = 0; i < n; ++i) {
+        const BoundArgument* record = ast::boundArgumentAt(call, i);
+        if (record != nullptr && record->isDefault()) {
+            if (!first) {
+                m_ectx.append(", ");
+            }
+            first = false;
+            emitDefaultAccessorArg(*record, call, static_cast<std::uint32_t>(i), defaultScope);
+            continue;
+        }
+        const AstNodeBase* value = ast::argumentValueAt(call, i);
+        EXPECT(value != nullptr && "call argument wrapper has no value");
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        m_driver.emitExpr(value);
+    }
+}
+
+void ExprEmitter::emitCallArgs(const CallExpr& call, std::string_view defaultScope) {
+    emitCallArgValues(call, defaultScope);
+    m_ectx.append(")");
+}
+
+void ExprEmitter::emitCallArgsWithCasts(const CallExpr& call, std::string_view defaultScope) {
+    const std::size_t argc = call.boundArgs.has_value() ? call.boundArgs->size() : (call.m_args.has_value() ? call.m_args->size() : 0);
+    if (call.argCasts.size() == argc) {
+        emitCastCallArgs(call, defaultScope);
+        m_ectx.append(")");
+    } else {
+        emitCallArgs(call, defaultScope);
+    }
+}
+
+void ExprEmitter::emitCommaSeparatedExprs(const std::vector<const AstNodeBase*>& values) {
+    bool first = true;
+    for (const AstNodeBase* value : values) {
+        if (value == nullptr) {
+            continue;
+        }
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        m_driver.emitExpr(value);
+    }
+}
+
+void ExprEmitter::emitIntrinsic(IntrinsicId id, const CallExpr& call) {
+    // Требуемые заголовки - единый источник (реестр интринсиков, types/intrinsics.hpp).
+    for (const auto h : intrinsicHeaders(id)) {
+        m_driver.m_includes.recordRequiredInclude(h);
+    }
+    switch (id) {
+    case IntrinsicId::kTrustAssert:
+        m_driver.m_contract.emitRuntimeAssertCheck(call);
+        return;
+    case IntrinsicId::kTrustStackCheck:
+        // trust_stack_check(N) -> trust::stack_check::check_overflow(N) (free >= N + reserve).
+        if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
+            m_ectx.append("trust::stack_check::check_overflow(");
+            if (call.m_args && !call.m_args->empty()) {
+                m_driver.emitExpr((*call.m_args)[0].get());
+            }
+            m_ectx.append(")");
+        }
+        return;
+    case IntrinsicId::kTrustStackCheckLimit:
+        // trust_stack_check() -> trust::stack_check::check_stack_limit() (free >= m_stack_limit + reserve).
+        if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
+            m_ectx.append("trust::stack_check::check_stack_limit()");
+        }
+        return;
+    case IntrinsicId::kTrustStackCheckReserve:
+        // trust_stack_check_set_reserve(N) -> trust::stack_check::set_reserve(N) (мин. резерв для всех функций).
+        if (analysis::stackCheckActive(m_ectx.m_behavioral)) {
+            m_ectx.append("trust::stack_check::set_reserve(");
+            if (call.m_args && !call.m_args->empty()) {
+                m_driver.emitExpr((*call.m_args)[0].get());
+            }
+            m_ectx.append(")");
+        }
+        return;
+    case IntrinsicId::kStackCheckCall:
+    case IntrinsicId::kStackCheckSetReserve:
+    case IntrinsicId::kStackCheckGetReserve:
+    case IntrinsicId::kStackCheckGetLimit:
+    case IntrinsicId::kStackCheckSetLimit:
+        // Явные функции контроля стека: раскрытие — в handleStackCheckNative (единый список имён).
+        handleStackCheckNative(call);
+        return;
+    case IntrinsicId::kCount:
+        break;
+    }
+}
+
+} // namespace trust

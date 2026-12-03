@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Имя типа — не значение: захват типа в лямбду запрещён.
+MyT ::= :Int32;
+@main() := {
+    g := [MyT](x : Int32) : Int32 { @return x; };
+}
+# CHECK: error: cannot capture type 'MyT' in a lambda

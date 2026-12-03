@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` как операнд `@return`: макрос вставляет маркер `CheckAreaStmt` между источником и sink,
+# проход обязан считать маркер прозрачным (иначе пара источник→потребитель разрывается).
+f():Int32 := {
+    a := 1;
+    a + 4;
+    @return $^;
+};
+# CHECK: int32_t f() {
+# CHECK-NEXT:     int8_t a = 1;
+# CHECK-NEXT:     int32_t trust_last_1 = (a + 4);
+# CHECK-NEXT:     return trust_last_1;
+# CHECK-NEXT: }

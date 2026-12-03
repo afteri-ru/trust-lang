@@ -4,18 +4,20 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: overflow-caught
 
-# Знаковое переполнение бросает trust::IntMinus (std::runtime_error) и ловится
+# Знаковое переполнение бросает trust::OutcomeMinus (std::runtime_error) и ловится
 # trust-блоком {- ... -}; программа продолжается.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     a:Int32 := 2000000000;
     b:Int32 := 2000000000;
     {-
         s := a + b;
     -};
-    print('overflow-caught');
+    print("overflow-caught");
 };
-{% int caught__main__() {
+{% int caught_main_() {
     chk();
     return 0;
 }

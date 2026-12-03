@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Optional-маркер объявления: `x?` — сахар для Optional<T>; nested — только явно.
+@main():Int32 := {
+    x? : Int32 := 5;
+    y? := 5;
+    z? : Int32 := _;
+    d? := _;
+    d = 7;
+    e : Optional<Int32> := 5;
+    f : Optional<Int32> := _;
+    n : Optional<Optional<Int32>> := _;
+    x = _;
+    return 0;
+};
+
+# CHECK: std::optional<int32_t> x = 5;
+# CHECK: std::optional<int8_t> y = 5;
+# CHECK: std::optional<int32_t> z;
+# CHECK: std::optional<int8_t> d;
+# CHECK: d = 7;
+# CHECK: std::optional<int32_t> e = 5;
+# CHECK: std::optional<int32_t> f;
+# CHECK: std::optional<std::optional<int32_t>> n;
+# CHECK: x = std::nullopt;

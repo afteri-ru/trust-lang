@@ -1,0 +1,81 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/chained %s
+# RUN: $TD/chained > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: once=1 1
+# CHECK: short=0 0
+# CHECK: fmid=0 1
+# CHECK: init=1
+# CHECK: four=1
+# CHECK: fourbad=0
+
+# Chained comparison: средний операнд вычисляется ОДИН раз, порядок left-to-right,
+# short-circuit сохраняется (правый операнд не вычисляется, если первое сравнение ложно).
+\std();
+counter : Int32 := 0;
+inc():Int32 := {
+    counter = counter + 1;
+    @return 5;
+};
+
+@[export("test_once")@]
+test_once():Void := {
+    counter = 0;
+    if (1 < inc() < 10) {
+        @print("once=1 {}", counter);
+    } else {
+        @print("once=0 {}", counter);
+    };
+};
+
+@[export("test_short")@]
+test_short():Void := {
+    counter = 0;
+    if (10 < 5 < inc()) {
+        @print("short=1 {}", counter);
+    } else {
+        @print("short=0 {}", counter);
+    };
+};
+
+@[export("test_false_mid")@]
+test_false_mid():Void := {
+    counter = 0;
+    if (10 < inc() < 20) {
+        @print("fmid=1 {}", counter);
+    } else {
+        @print("fmid=0 {}", counter);
+    };
+};
+
+@[export("test_init_scope")@]
+test_init_scope():Void := {
+    # Средний операнд — init-переменная: временная обязана жить в скоупе init-условия.
+    [x := 5; 1 < x < 10] --> {
+        @print("init=1");
+    };
+};
+
+@[export("test_four")@]
+test_four():Void := {
+    if (1 < 2 < 3 < 4) {
+        @print("four=1");
+    } else {
+        @print("four=0");
+    };
+    if (1 < 2 < 0 < 4) {
+        @print("fourbad=1");
+    } else {
+        @print("fourbad=0");
+    };
+};
+
+{% int chained_comparison_main_() {
+    test_once();
+    test_short();
+    test_false_mid();
+    test_init_scope();
+    test_four();
+    return 0;
+}
+%}

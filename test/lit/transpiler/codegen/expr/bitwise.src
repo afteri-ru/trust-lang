@@ -1,0 +1,23 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Битовые/сдвиговые операторы генерируют ИСПОЛНЯЕМЫЙ C++-код (не trust-глиф).
+# `.&.`->`&`, `.|.`->`|`, `.^.`->`^`, `.<.`->`<<`, `.>>.`->`>>` (сдвиг по знаку типа = C++ `>>`).
+# `.>.` (всегда логический) приводится к беззнаковому типу → нужен <type_traits>.
+a : Int32 := 12;
+b := a .&. 10;
+c := a .|. 1;
+d := a .^. 3;
+e := a .<. 2;
+f := a .>>. 1;
+g := a .>. 1;
+h := .~.a;
+# CHECK: #include <type_traits>
+# CHECK: int32_t a = 12;
+# CHECK-NEXT: int32_t b = (a & 10);
+# CHECK-NEXT: int32_t c = (a | 1);
+# CHECK-NEXT: int32_t d = (a ^ 3);
+# CHECK-NEXT: int32_t e = (a << 2);
+# CHECK-NEXT: int32_t f = (a >> 1);
+# CHECK-NEXT: int32_t g = (static_cast<std::make_unsigned_t<int32_t>>(a) >> 1);
+# CHECK-NEXT: int32_t h = (~a);
+

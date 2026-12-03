@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Унарный плюс `+x`: для встроенного числа — C++ `+x` (промоушен); для пользовательского типа —
+# объявленный `_pos_` (member → `operator+()`, free → `operator+`), единый explicit-dispatch.
+\std();
+:P ::= :Class{
+    x: Int32 := _;
+    _pos_(): Int32 := { return x; };
+};
+@main() := {
+    n : Int32 := 5;
+    p : P := :P(1);
+    a := +n;
+    b := +p;
+    @print("{} {}\n", a, b);
+    @return 0;
+}
+# CHECK: int32_t operator+()
+# CHECK: (+n)
+# CHECK: (p).operator+()

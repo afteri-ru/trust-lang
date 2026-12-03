@@ -1,0 +1,61 @@
+# RUN: %trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `:Any`-значение несёт ТОЧНЫЙ trust-тег (тег ставится при конструировании: переменная/аргумент/
+# возврат/элемент словаря), поэтому `~` идёт по trust-типу (подтип: номинал — через runtime-дескриптор,
+# числа — по ширине), а не по C++-`typeid`; то же в match. Стёртый тег (trust-тип значения не
+# зафиксирован) — проверка идёт по динамическому C++-типу значения.
+\std();
+
+:Base ::= :Class{ b():Int32 := { @return 1; }; };
+:Derived ::= :Base{ b():Int32 := { @return 2; }; d():Int32 := { @return 3; }; };
+
+@main():Int32 := {
+  v:Any := Derived();
+  n:Any := 7;
+  w:Any := 300;
+  @print("exact={}\n", v ~ :Derived);
+  @print("base={}\n", v ~ :Base);
+  @print("builtin={}\n", v ~ :Int32);
+  @print("int_exact={}\n", n ~ :Int32);
+  @print("any_any={}\n", v ~ :Any);
+  # Тег точен: 7 → Int8 (шире — подтип), 300 → Int16 (сужение запрещено).
+  @print("tag_i8={}\n", n ~ :Int8);
+  @print("tag_i16={}\n", w ~ :Int16);
+  @print("narrow_i8={}\n", w ~ :Int8);
+  # Стёртый тег (trust-тип значения не зафиксирован — значение пришло из C++): проверка идёт по
+  # динамическому C++-типу значения.
+  e := {% trust::Any(7) %};
+  @print("erased_i32={}\n", e ~ :Int32);
+  @print("erased_i8={}\n", e ~ :Int8);
+  # Элемент контейнера с открытым `Elem = Any` несёт точный тег: `~` идёт по trust-типу элемента,
+  # а не по C++-типу стирающего литерала (10 → Int8, xs=300 → Int16).
+  xs:Any := 300;
+  xs_arr := :Array(10, xs);
+  @print("arr0_i8={}\n", xs_arr[0] ~ :Int8);
+  @print("arr0_i32={}\n", xs_arr[0] ~ :Int32);
+  @print("arr1_i16={}\n", xs_arr[1] ~ :Int16);
+  @print("arr1_i8={}\n", xs_arr[1] ~ :Int8);
+  [ v ] ~ {
+      [ :Derived ] --> { @print("match_derived=1\n"); };
+      [ :Base ] --> { @print("match_base=1\n"); };
+      [ :Int32 ] --> { @print("match_int=1\n"); };
+      [ ... ] --> { @print("match_other=1\n"); };
+  };
+  @return 0;
+}
+
+# CHECK: exact=true
+# CHECK: base=true
+# CHECK: builtin=false
+# CHECK: int_exact=true
+# CHECK: any_any=true
+# CHECK: tag_i8=true
+# CHECK: tag_i16=true
+# CHECK: narrow_i8=false
+# CHECK: erased_i32=true
+# CHECK: erased_i8=false
+# CHECK: arr0_i8=true
+# CHECK: arr0_i32=true
+# CHECK: arr1_i16=true
+# CHECK: arr1_i8=false
+# CHECK: match_derived=1

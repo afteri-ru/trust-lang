@@ -1,15 +1,13 @@
-#ifndef TRUST_LSP_PROTOCOL_H
-#define TRUST_LSP_PROTOCOL_H
+#pragma once
 
 #include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
-#include "utils/transport.hpp"
+#include "utils/utils.hpp"
 #include <nlohmann/json.hpp>
 
-// -- Опции командной строки --
 // Режимы работы trust-lsp:
 enum class LspMode {
     Interactive, ///< LSP поверх stdin/stdout (по умолчанию)
@@ -91,16 +89,33 @@ struct LspOptions {
 
 static constexpr int LSP_DEFAULT_PORT = 4712;
 
-// -- LSP Protocol helpers --
+/// Код LSP-ошибки «внутренняя ошибка сервера» — единый для всех handler'ов.
+inline constexpr int kLspInternalErrorCode = -32803;
+/// Parse error (JSON-RPC): тело пакета не является корректным JSON.
+inline constexpr int kLspParseErrorCode = -32700;
+/// Invalid Request (JSON-RPC): JSON корректен, но это не объект (не сообщение LSP).
+inline constexpr int kLspInvalidRequestCode = -32600;
+
+/// Результат чтения одного пакета. Различает «транспорт закрыт/пусто» и «тело не является JSON»:
+/// второе — ошибка клиента (ответ Parse error, работа продолжается). Объединение состояний в одном
+/// null-значении делает один битый пакет концом сеанса.
+enum class LspPacketStatus {
+    kOk,       ///< пакет прочитан и разобран
+    kNoData,   ///< ввода нет (транспорт закрыт) — цикл завершается
+    kMalformed ///< тело не JSON — ответ Parse error, цикл продолжается
+};
+
+struct LspPacket {
+    LspPacketStatus status = LspPacketStatus::kNoData;
+    nlohmann::json message; ///< валиден только при status == kOk
+};
+
 // Принимают trust::transport::Transport& (см. utils/transport.hpp)
-nlohmann::json readLspPacket(trust::transport::Transport& transport);
+LspPacket readLspPacket(trust::transport::Transport& transport);
 void sendLspResponse(trust::transport::Transport& transport, const nlohmann::json& id, const nlohmann::json& result);
 void sendLspError(trust::transport::Transport& transport, const nlohmann::json& id, int code, const std::string& message);
 void sendLspNotification(trust::transport::Transport& transport, const std::string& method, const nlohmann::json& params);
-void sendLspRequest(trust::transport::Transport& transport, const std::string& method, const nlohmann::json& params);
 
-// -- CLI parsing --
 LspOptions parseLspOptions(int argc, const char* argv[]);
 void printLspUsage(const char* prog);
 
-#endif // TRUST_LSP_PROTOCOL_H

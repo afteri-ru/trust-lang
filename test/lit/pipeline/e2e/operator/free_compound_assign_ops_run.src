@@ -1,0 +1,32 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: v=1
+
+# СВОБОДНЫЕ формы ВСЕХ составных присваиваний `_isub_ _imul_ _idiv_ _ifloordiv_ _imod_`:
+# получатель — изменяемая ссылка `@[reftype("ref")@]` (C++ `Acc&`), мутация доходит до исходной
+# переменной через единый explicit-дисплейч свободных операторов. 100 → 80 → 160 → 40 → 4 → 1.
+\std();
+:Acc ::= :Class{
+    v: Int32 := _;
+    subSelf(d: Int32): Void := { v = v - d; };
+    mulSelf(d: Int32): Void := { v = v * d; };
+    divSelf(d: Int32): Void := { v = v / d; };
+    modSelf(d: Int32): Void := { v = v % d; };
+};
+_isub_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.subSelf(b.v); };
+_imul_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.mulSelf(b.v); };
+_idiv_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.divSelf(b.v); };
+_imod_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.modSelf(b.v); };
+_ifloordiv_(a: @[reftype("ref")@] Acc, b: Acc): Void := { a.divSelf(b.v); };
+@main() := {
+    x : Acc := :Acc(100);
+    x -= :Acc(20);
+    x *= :Acc(2);
+    x /= :Acc(4);
+    x %= :Acc(6);
+    x //= :Acc(3);
+    @print("v={}\n", x.v);
+    @return 0;
+}

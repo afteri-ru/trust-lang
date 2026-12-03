@@ -1,0 +1,28 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# when_all/when_any — методы AsyncPool: задачи стартуют на воркерах пула и ожидаются
+# как единое целое (структурный параллелизм). Пул — глобальный (переживает задачи).
+\std();
+
+Pool : AsyncPool := AsyncPool(2);
+
+@coroutine one():AsyncTask<Int32> := { @return 1; };
+
+@coroutine runAll():AsyncTask<Int32> := {
+    @co_await Pool.when_all(one(), one());
+    @return 3;
+};
+
+@coroutine runAny():AsyncTask<Int32> := {
+    @co_await Pool.when_any(one(), one());
+    @return 4;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(runAll()));
+    print("{}", sync_wait(runAny()));
+    @return 0;
+}
+
+# CHECK: 3
+# CHECK: 4

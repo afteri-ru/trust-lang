@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Левый операнд `?.` обязан быть `Optional<Record>` (не просто record): явная ошибка.
+:Point ::= :Class{ x: Int32 := _; };
+@main():Int32 := {
+    p : Point := :Point(3);
+    a := p?.x;
+    return 0;
+};
+# CHECK: error: left operand of '?.' must be an Optional<Record>

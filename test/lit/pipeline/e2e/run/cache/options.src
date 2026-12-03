@@ -9,11 +9,12 @@
 # инвалидирует кеш (пересборка). Первый запуск (default on) падает на переполнении;
 # второй (-fno-overflow-check) пересобирается и печатает знаковый wrap.
 
-#!/usr/bin/env trust
+#!/usr/bin/env trustc
+\std();
 @main() := {
     a:Int32 := 2000000000;
     b:Int32 := 2000000000;
     s:Int32 := a + b;
-    @print('s={}\n', s);
+    @print("s={}\n", s);
     @return 0;
 }

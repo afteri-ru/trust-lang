@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после `if`: значение ветви привязывается к синтетической временной с отложенным типом
+# (`trust_last_1 := _` -> `int32_t trust_last_1;`), каждая ветвь присваивает ей хвостовое значение.
+f():Int32 := {
+    a := 1;
+    if (a > 0) {
+        a + 10;
+    } else {
+        a - 10;
+    };
+    r := $^;
+    return r;
+};
+# CHECK: int32_t f() {
+# CHECK-NEXT:     int8_t a = 1;
+# CHECK-NEXT:     int32_t trust_last_1;
+# CHECK-NEXT:     if ((a > 0)) {
+# CHECK-NEXT:         trust_last_1 = (a + 10);
+# CHECK-NEXT:     } else {
+# CHECK-NEXT:         trust_last_1 = (a - 10);
+# CHECK-NEXT:     }
+# CHECK-NEXT:     int32_t r = trust_last_1;
+# CHECK-NEXT:     return r;
+# CHECK-NEXT: }

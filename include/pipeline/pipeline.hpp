@@ -1,178 +1,172 @@
 #pragma once
 
-#include "pipeline/makefile_build.hpp"
-#include "module_loader/module_loader.hpp"
-#include "types/registry.hpp"
-#include "session/context.hpp"
-#include "ast/ast_nodes.hpp"
-#include "transpiler/transpiler.hpp"
-#include "analysis/symbol_index.hpp"
-#include "solver/smt_ast.hpp"
-#include "driver/options.hpp"
+#include "pipeline/run/types.hpp"
+#include "pipeline/run/phases.hpp"
+// Umbrella: детали сгруппированы в internal-подкаталогах, потребитель включает ОДИН заголовок.
+#include "pipeline/dsl/dsl.hpp"
+#include "pipeline/modules/symbols.hpp"
+#include "pipeline/paths/paths.hpp"
+#include "pipeline/sourcemap/source_map.hpp"
 
-namespace trust {
-class Macro;
-} // namespace trust
-
-#include <algorithm>
-#include <array>
-#include <cstdlib>
+#include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
-#include <string_view>
 #include <vector>
+
+#include "utils/ice.hpp"
+#include "utils/string_interner.hpp"
+
+#include "analysis/modes.hpp"
 
 namespace trust {
 
-// -- Pipeline result (stateless output of runPipeline) --
+class Context;
+class ModuleLoader;
+class SemanticPassRunner;
+class TypeSystem;
+class TargetContract;
+class PipelineIceContext;
+class Options;
 
-struct PipelineResult {
-    std::optional<std::vector<AstNodePtr>> astNodes;
-    /// Собранные семантикой символы (имя→тип/диапазоны) для LSP; заполняется при
-    /// semantic::FlagKind::Symbols (даже при ошибках лексера/парсера, на частичном AST).
-    std::optional<SymbolIndex> symbols;
-
-    bool isValid() const { return astNodes.has_value(); }
-};
-
-// Дособирает макросы из Context::macroDefs() в SymbolIndex (isMacro=true). Единая точка для
-// обоих runPipeline и для LSP-сервера (transpileSource): имена макросов, записанные во время
-// парсинга, не должны теряться даже если семантический шаг не выполнился/упал (Fatal/исключение).
-inline void appendMacroSymbols(const Context& ctx, SymbolIndex& out) {
-    for (const auto& md : ctx.macroDefs()) {
-        SymbolInfo si;
-        si.name = md.name;
-        si.type = INVALID_TYPE_ID;
-        si.nameRange = md.range;
-        si.scopeRange = md.range;
-        si.isMacro = true;
-        si.documentation = md.documentation;
-        out.push_back(std::move(si));
-    }
-}
-
-// -- Pipeline --
+/// ЕДИНАЯ точка разрешения поведенческих режимов кодогена: владелец флагов (`semantic`) разрешает
+/// solver/stack-check, транспилятор дополняет своими (`transpiler::codegenModes`).
+[[nodiscard]] analysis::BehavioralModes codegenBehavioralModes(const Options& opts);
 
 class Pipeline {
   public:
     Pipeline(Context& ctx, const PipelineOpts& opts);
+    ~Pipeline();
 
-    // -- CLI entry point --
-    int execute();
+    /// Компиляция/сборка главного файла вынесена в драйвер (`builddriver`): `Pipeline` производит
+    /// артефакты, сборку/линковку вызывает нижестоящий слой (E20/R34).
+    int emitCppToStdout(MapperFile inputFile);
 
-    /// Забирает владение реестром типов из Pipeline (для LSP): TypeId в SymbolInfo остаётся
-    /// валидным после уничтожения Pipeline. Встроенные типы при этом разделяются через общее
-    /// ядро TypeRegistry (без дублирования), пер-инстансовые - только пользовательские.
-    std::unique_ptr<TypeRegistry> releaseTypes();
+    /// Граф файловых зависимостей в stdout (--emit-module-deps): правила make
+    /// `<target>: <deps>` для главного `.cppt`, `.cppt` модулей и пакетов.
+    int emitModuleDepsToStdout(MapperFile inputFile);
 
     /// Загружает DSL (если включён; уважает --dsl/--no-dsl) и возвращает эффективный список
     /// keywords (приоритет CLI --keywords > .trust-format "Keywords:" > дефолт dsl.src).
     /// Используется и для диагностики -Wsigil, и для форматирования (набор «ключевых слов»).
     std::vector<std::string> effectiveKeywords();
 
-    // -- Базовый runPipeline (без Transpile) --
-    // Выполняет ParseAST, Semantic.
-    // Transpile без cppOut - FAULT.
-    // Возвращает PipelineResult с опциональным AST.
-    PipelineResult runPipeline(PipelineSteps steps, MapperFile inputFile);
+    /// Единственная публичная точка прогона: фронтенд (`steps` × `mode`) и запрошенные
+    /// бэкенды. Артефакты бэкендов возвращаются в `PipelineResult` (presence = произведено).
+    PipelineResult run(const RunRequest& req, MapperFile inputFile);
 
-    // -- runPipeline с Transpile --
-    // Дополнительно выполняет CppTranspiler, записывая результат в cppOut.
-    PipelineResult runPipeline(PipelineSteps steps, MapperFile inputFile, MapperFile cppOut, std::vector<ExportEntry>* out_exports = nullptr,
-                               std::vector<std::string>* out_runtime_headers = nullptr, std::vector<std::string>* out_link_libs = nullptr,
-                               solver::SmtScript* out_script = nullptr, std::string* out_entry_params = nullptr, bool* out_saw_entry = nullptr);
+    /// Артефакты модулей: заголовок `<enc>.hppt` для каждого загруженного модуля (кроме главного)
+    /// и отдельный `.cppt`, если модуль даёт out-of-line определения. Вызывается после
+    /// `run`/`runCppToFile`: главный TU включает заголовки модулей (`#include "<enc>.hppt"`),
+    /// поэтому заголовки должны существовать до компиляции (CLI, `--emit-cpp`, LSP).
+    struct ModuleOutputs {
+        std::vector<std::filesystem::path> cpptPaths;
+        /// Интерфейсы модулей (`<enc>.hppt`): артефакты той же карты исходников (R40), поэтому путь
+        /// нужен потребителям (LSP регистрирует их для навигации из заголовка в `.src`).
+        std::vector<std::filesystem::path> headerPaths;
+        std::vector<std::string> packageHeaders; ///< рантайм-заголовки модульных артефактов
+        std::vector<std::string> linkLibs;       ///< `-l<имя>` из атрибутов модульных артефактов
+        bool ok = true;                          ///< все артефакты сгенерированы (иначе диагностика уже выдана)
+    };
+    ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics);
 
-    // -- Статические методы для CLI --
-    static ParseResult parseArgs(int argc, char* argv[]);
-    static ParseResult parseArgs(std::span<char*> argv);
-    static bool isSpecialExit(const ParseResult& r);
+    /// Прогон с C++-бэкендом в build-каталог: `.cppt` + `.src_map` пишет сам Pipeline
+    /// (backend::CppTarget::path). nullopt - ошибка фронтенда/записи. Атрибуты — в PipelineResult::cpp.
+    /// Вход драйвера сборки (`builddriver`): артефакты производит конвейер, сборку вызывает нижестоящий слой.
+    std::optional<PipelineResult> runCppToFile(MapperFile inputFile);
+
+    /// Логическое имя модуля (read-model): нужно драйверу для entry-идентификатора
+    /// (`moduleEntryIdent`) и заголовков модулей — без раскрытия загрузчика.
+    [[nodiscard]] std::string moduleLogicalName(ModuleIndex idx) const;
+
+    /// Целевой контракт прогона (read-model): целевая платформа, стандарт C++, целевые C++-факты.
+    /// Единственный путь чтения значений, которые нужны сборке (`--std=`) и будущим бэкендам (R37/E20).
+    [[nodiscard]] const TargetContract& targetContract() const noexcept;
 
   private:
     Context& m_ctx;
+    /// Пул строк прогона активен на ВСЁ время жизни Pipeline (включая конструктор и загрузку DSL
+    /// вне run): тексты/доки прогона принадлежат владельцу прогона, процессный пул не задействован (E9).
+    StringInternerScope m_stringsScope;
     const PipelineOpts m_opts;
+    /// Один Pipeline — одна компиляция: повторный run() смешал бы per-run владельцев
+    /// (TargetContract, SourceMapWriter, ModuleLoader) с уже сброшенным реестром типов.
+    bool m_hasRun = false;
     std::unique_ptr<ModuleLoader> m_loader; ///< Владение загрузчиком модулей (внедряется в m_ctx)
-    std::unique_ptr<TypeRegistry> m_types;  ///< Владение реестром типов (внедряется в m_ctx)
+    std::shared_ptr<TypeSystem> m_types;    ///< Разделяемое владение типовой системой (внедряется в m_ctx)
+    /// Владение целевым контрактом прогона (внедряется в m_ctx как порт `Context::target()`).
+    std::unique_ptr<TargetContract> m_target;
+    /// Контекст ICE-диагностики (R1/R7): провайдер читает фазу/модуль/target в момент ошибки;
+    /// канал хранит только невладеющий указатель. Регистрация живёт весь прогон Pipeline.
+    std::unique_ptr<ice::ContextProvider> m_ice_provider;
+    std::unique_ptr<ice::ScopedContextProvider> m_ice_scope;
+    /// Текущая фаза/модуль — состояние прогона, читаемое ICE-провайдером (не факт языка).
+    PhaseKind m_current_phase = PhaseKind::ReadParse;
+    ModuleIndex m_current_module{};
 
-    static PipelineSteps determineSteps(EmitFlags flags);
+    friend class PipelineIceContext;
 
-    int emitOutput(const PipelineResult& result);
+    /// Единственный владелец загрузчика модулей (верхний слой); `Context` получает только
+    /// невладеющий `ModuleResolver*` для парсера.
+    [[nodiscard]] ModuleLoader& loader() { return *m_loader; }
+    [[nodiscard]] const ModuleLoader& loader() const { return *m_loader; }
 
-    // -- Обработчики специальных режимов execute() (вынесены в pipeline_modes.cpp) --
-    int runFormatMode();
-    int runLexemesOnlyMode(MapperFile inputFile);
-    int runSolverMode(MapperFile inputFile);
-    int runCompileMode(MapperFile inputFile);
-    int runEmitCppMode(MapperFile inputFile);
-    int runOtherEmitModes(MapperFile inputFile);
+    /// Корневой узел модуля (ModuleNode с телом, конвертированным загрузчиком).
+    std::vector<AstNodePtr> buildModuleRoot(ModuleIndex idx);
 
-    // Loads DSL macros into m_ctx (embedded trust/dsl.src by default, --dsl <file>
+    /// Экспортированные generic-функции без определения в компиляции (declaration-only форма
+    /// не выражает шаблоны: C++ требует тело). Проверяются ТОЛЬКО модули (не главный юнит).
+    void checkExportedGenericDeclarations(ModuleIndex mainModuleIndex, const SemanticModel& semantics);
+
+    /// Коллизии одноимённых ОПРЕДЕЛЕНИЙ разных модулей: C++-имя модуль-независимо (ABI прозрачен
+    /// относительно C++), поэтому два модуля, определяющие одно и то же имя в одной области,
+    /// дают multiple definition. Диагностируем раньше линкера; изоляция — область имён `ns::`.
+    void checkCrossModuleCollisions(const SemanticModel& semantics);
+
+    /// Единственный оркестратор прогона: исполняет запрошенные фазы в порядке таблицы
+    /// PIPELINE_PHASE_LIST. Условий реализации не содержит: фазы сами решают NoWork/остановку.
+    void runPhases(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+
+    /// HIR из корней семантики (buildHir + verifyHir-гейт). ЕДИНСТВЕННАЯ точка построения HIR:
+    /// LowerHir-фаза и модульные юниты (`lowerModuleUnit`) используют одну реализацию.
+    /// nullopt — гейт verifyHir нарушен (ошибка уже диагностирована, ICE-политика).
+    std::optional<HirModule> buildLoweredHir(const std::vector<AstNodePtr>& roots, bool verify);
+
+    // Реализации фаз: единая сигнатура (runner/inputFile фаза игнорирует, если не нужны);
+    // порядок исполнения — таблица PIPELINE_PHASE_LIST, не эти объявления.
+    backend::StageOutcome runReadParsePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runLowerHirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runOptimizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runBuildMirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runFlowAnalysesPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runFinalizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    backend::StageOutcome runBackendsPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+
+    /// Понижение тела загруженного модуля: корневой `ModuleNode` + экспорт-интерфейс импортов →
+    /// HIR (verify, без flow). ЕДИНСТВЕННАЯ точка, из которой строятся артефакты модуля:
+    /// `.cppt` и `.hpp` используют один lowering.
+    struct ModuleUnitLowering {
+        std::vector<AstNodePtr> astNodes;
+        std::optional<HirModule> hir; ///< nullopt - ошибка (диагностика уже выдана)
+    };
+    ModuleUnitLowering lowerModuleUnit(ModuleIndex moduleIdx);
+
+    /// Запись заголовка модуля (`<enc>.hppt`) по `path`: интерфейсная проекция экспорт-набора
+    /// модуля (`CppTranspiler::generateHeaderToFile`). nullopt - ошибка кодогенерации/записи
+    /// (диагностика уже выдана).
+    std::optional<backend::HeaderArtifact> emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path,
+                                                            const SemanticModel& semantics);
+
+    // Loads DSL macros into m_ctx (stdlib/dsl.src from the stdlib package by default, --dsl <file>
     // replaces it, --no-dsl disables). Loaded once and inherited by every
     // nested Parser through Context.
     void loadDslMacros();
 
-    // Helper: run Transpile pipeline + save .cppt + .src_map
-    struct TranspileOutput {
-        MapperFile outputIdx;
-        std::filesystem::path cpptPath;
-        std::vector<ExportEntry> exports;
-        /// Рантайм-заголовки (напр. "trust/rational.hpp"), реально использованные
-        /// сгенерированным кодом - pipeline извлечёт их из trust-runtime.so.
-        std::vector<std::string> runtimeHeaders;
-        /// Флаги линковки нативных библиотек (`-l<имя>`) из `@[link("имя")]`.
-        std::vector<std::string> linkLibs;
-        /// C++-типы параметров entry-функции (`<модуль>__main__`, без имён, через \", \").
-        /// Пусто, если entry без параметров. Используется для генерации совпадающего extern
-        /// в `_main.cppt` (обёртка main обязана объявить ту же сигнатуру, что и тело entry).
-        std::string entryParams;
-        /// True, если модуль содержит entry-функцию (`<module>__main__`) - отличает программу
-        /// от библиотеки/скрипта (entryParams пуст и для `@main()` без параметров).
-        bool hasEntry = false;
-        /// Запись кеша (версия + codegen-опции + хеши исходников программы) - для маркеров
-        /// локального кеша генерации build-файлов.
-        std::string programRecord;
-        /// True, если главный `.cppt` не был перезаписан (исходники не изменились) - значит
-        /// main-обёртку (`-fsingle-file`) повторно встраивать не нужно.
-        bool cpptUpToDate = false;
-        bool valid = false;
-    };
-    TranspileOutput runTranspileAndSave(MapperFile inputFile);
-
-    // Генерация отдельного .cppt для каждого загруженного исходного модуля (кроме главного).
-    // Определения модулей живут в отдельных единицах трансляции и линкуются с главным файлом.
-    // Возвращает пути к сгенерированным .cppt модулей. Если задан, накапливает
-    // рантайм-заголовки, использованные модульными единицами.
-    std::vector<std::filesystem::path> generateModuleOutputs(std::vector<std::string>* module_runtime_headers = nullptr,
-                                                             std::vector<std::string>* module_link_libs = nullptr);
-
-    // Транспиляция тела одного модуля (индекс) в отдельный .cppt (полное тело - определения).
-    void transpileModuleBody(std::size_t idx, const std::filesystem::path& cpptPath, std::vector<std::string>* runtime_headers = nullptr,
-                             std::vector<std::string>* link_libs = nullptr);
-
-    std::size_t m_mainModuleIndex{0}; ///< Индекс корневого (главного) модуля
+    /// Seed целевых C++-фактов встроенных интринсиков из статической таблицы `target::builtinCppSeed()`
+    /// (привязка «trust-имя → TypeId»). Единственный источник C++-имени/include этих типов (R1/R37).
+    void seedIntrinsicCppFacts();
 };
 
-// -- Free functions (old parse_args wrappers) --
-
-inline ParseResult Pipeline::parseArgs(int argc, char* argv[]) {
-    return parseArgs(std::span<char*>(argv, static_cast<size_t>(argc)));
-}
-
-inline bool Pipeline::isSpecialExit(const ParseResult& r) {
-    return r.opts.help_requested || r.opts.version_requested || r.exit_code != 0;
-}
-
 } // namespace trust
-
-// -- Модули конвейера (декомпозиция pipeline.cpp) --
-// Свободные функции, ранее жившие в pipeline.cpp, разнесены по модулям по зонам
-// ответственности. pipeline.hpp остаётся «зонтиком» и включает их, поэтому все
-// потребители `pipeline/pipeline.hpp` видят прежний набор функций без правок.
-#include "pipeline/io.hpp"
-#include "pipeline/runtime_locator.hpp"
-#include "pipeline/build.hpp"
-#include "pipeline/run.hpp"
-#include "pipeline/source_map.hpp"
-#include "pipeline/archive.hpp"

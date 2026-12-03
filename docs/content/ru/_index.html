@@ -75,7 +75,7 @@ title: TrustLang
             Статический анализ висящих ссылок: контроль инвалидации производных представлений
             (view/итераторов/наблюдателей) при мутации источника — без <i>UB</i> и <i>segfault</i>
             в&nbsp;рантайме. Это не&nbsp;модель заимствования Rust.
-            <a href="/ru/docs/safety/borrowing/">Контроль инвалидации представлений<b>*</b>&nbsp;&rarr;</a>
+            <a href="/ru/docs/safety/dependent/">Контроль инвалидации представлений<b>*</b>&nbsp;&rarr;</a>
         </p>
     </div>
 </div>
@@ -133,7 +133,7 @@ title: TrustLang
 </p>
 
 <pre><code class="language-trust">
-    #!../_build/trust --run -Wsigil=ignore -Wembed=ignore
+    #!../_build/trustc --run -Wsigil=ignore -Wembed=ignore
 
     $fact := 1\1;   # Autotyping
     $mult:Int32 := 1; # Fixed type

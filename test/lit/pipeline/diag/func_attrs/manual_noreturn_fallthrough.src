@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it has a path that returns to the caller" %t.out
+#
+# Ручной @[noreturn] на пустом теле: проваливание возвращает управление (вызовов нет) — противоречие.
+@[noreturn@]
+f(): Void := { };
+
+@main():Int32 := { @return 0; };

@@ -1,5 +1,5 @@
 // Test file: Rational runtime type.
-#include "trust/rational.hpp"
+#include "stdlib/core/builtin/rational.hpp"
 #include <gtest/gtest.h>
 #include <cmath>
 #include <limits>
@@ -119,7 +119,7 @@ TEST(RationalTest, DisplayShortensEachPart) {
     // Короткое число - оба компонента полностью.
     EXPECT_EQ(Rational("3", "4").display(2), "3\\4");
     // L < 1 - ошибка (наследуется от BigInteger::display).
-    EXPECT_THROW(Rational("3", "4").display(0), std::invalid_argument);
+    EXPECT_THROW(Rational("3", "4").display(0), trust::OutcomeMinus);
 }
 
 TEST(RationalTest, ThrowsOnZeroDenominator) {

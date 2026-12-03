@@ -1,0 +1,20 @@
+\exceptions();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# finally после try/catch: DSL `finally { ... }` раскрывается в `--> { ... }`.
+# Кодогенерация — RAII scope guard, выполняющий тело при любом выходе из scope.
+try {
+    a := 1;
+} catch(:OutcomeMinus) {
+    b := 2;
+} finally {
+    c := 3;
+};
+# CHECK: auto trust_finally_
+# CHECK:     int8_t c = 3;
+# CHECK: try {
+# CHECK:     int8_t a = 1;
+# CHECK: }
+# CHECK-NEXT: catch (trust::OutcomeMinus&) {
+# CHECK-NEXT:     int8_t b = 2;
+# CHECK-NEXT: }

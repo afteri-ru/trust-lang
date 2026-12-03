@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it writes global state" %t.out
+#
+# Тело только ПИШЕТ глобал: причина противоречия — «writes», а не «reads» (цель присваивания —
+# lvalue, а не чтение; авто-вывод это не меняет, но текст диагностики обязан быть точным).
+counter : Int32 := 0;
+
+@[func_const@]
+f(x: Int32): Int32 := { counter = x; @return x; };
+
+@main():Int32 := { @return 0; };

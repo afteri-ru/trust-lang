@@ -1,0 +1,35 @@
+# RUN: %trust --emit-cpp %s 2>&1 | %FileCheck --check-prefix=SIGIL %s
+# RUN: %trust -q -Wsigil=ignore --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Равнозначное закрытие атрибута `]` (без '@') для @[coroutine]/@[awaitable]:
+# семантика и кодоген те же, что у канонического `@]`. Неканоническая форма
+# диагностируется -Wsigil с fix-it на `@]` и подавляется -Wsigil=ignore.
+\std();
+
+@[include("@stdlib/async/task.hpp")@]
+@[coroutine(awaitable)]
+<T> LocalTask ::= %trust::Task<T> { };
+
+@[awaitable]
+<T> LocalAwaitable ::= %trust::LocalAwaiter<T> { };
+
+@[coroutine]  double_it(x:Int32):AsyncTask<Int32> := {
+    @return x * 2;
+};
+
+@[coroutine]  produce():AsyncGenerator<Int32> := {
+    |^| 1 |^|;
+};
+
+@[coroutine]  use():AsyncTask<Int32> := {
+    a := |*| double_it(21) |*|;
+    @return a;
+};
+
+@main() := { print("ok"); }
+
+# SIGIL: warning: attribute closing ']' is missing '@' sigil
+# SIGIL: note: fix-it: replace with '@]'
+# CHECK: co_return
+# CHECK: co_yield 1;
+# CHECK: co_await

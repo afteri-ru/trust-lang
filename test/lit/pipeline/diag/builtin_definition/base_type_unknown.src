@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --no-stdlib --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Базис генерируемого класса задаётся СИНТАКСИСОМ объявления: нативное имя (`%std::string`) или
+# тип-класс (`:Base`). Неизвестное обычное имя — явная Trust-диагностика семантики.
+# `--no-stdlib`: иначе `\std();` уже реализует Str (это было бы переопределением).
+
+Str = %trust::Str, :NoSuchBase {
+    @[dependent@]
+    c_str^(): @[reftype(ptr)@] Char^ := %c_str ...;
+    @[dependent@]
+    data^(): @[reftype(ptr)@] Char^ := %data ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
+};
+@main():Int32 := { @return 0; };
+# CHECK: unknown base type 'NoSuchBase'

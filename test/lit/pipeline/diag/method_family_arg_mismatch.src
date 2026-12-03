@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Кросс-семейный аргумент МЕТОДА — явная диагностика резолвера (семейства несовместимы по рангу);
+# C++-компилятор не является местом обнаружения ошибки.
+\std();
+:C ::= :Class{
+    f(s: StrChar):Int32 := { return 0; };
+};
+
+@main() := {
+    c : C := C();
+    c.f(L"x");
+}
+# CHECK: error: no matching overload for method 'f' of type 'C' with 1 argument(s)

@@ -1,0 +1,12 @@
+\\builtin\typeinfo;
+# builtin/typeinfo.src - implementation of the built-in TypeInfo type: a value of the runtime
+# type descriptor (the type of `:$0` = `typeid(*this)`; see trust/type_info.hpp).
+# Loaded explicitly by the umbrella `\std();` (or `\\builtin\typeinfo();`). Required whenever
+# `:$0` (or a value of type TypeInfo) is MATERIALIZED.
+@[include("@trust/type_info.hpp")@]
+# Операторы сравнения: C++-символ (member `operator==`/`operator!=`) выводится из символа
+# оператора (контракт бэкенда), привязка `%...` не требуется — как у внешнего native-класса.
+TypeInfo = %trust::RuntimeTypeInfo {
+    _eq_(other: TypeInfo): Bool := ...;
+    _ne_(other: TypeInfo): Bool := ...;
+};

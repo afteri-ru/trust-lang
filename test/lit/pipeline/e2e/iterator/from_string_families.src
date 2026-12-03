@@ -1,0 +1,94 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Единый итератор `chars()` на ВСЕХ строковых семействах. Элемент итератора — кодовая единица
+# семейства (`Char`/`Char8`/…), поэтому для байтового семейства печатаются символы, а для
+# char8/16/32/wide — кодовые единицы числом. Текст после конверсии в StrChar печатается как символы.
+\std();
+\\builtin\str_tchar_wchar();
+
+@main():Int32 := {
+    s0: StrChar := "abc";
+    it0 : Iterator<Char> := s0.chars();
+    n0 := 0;
+    @print("StrChar chars: ");
+    @while (it0.hasNext()) {
+        ch := *it0;
+        @print("{}", ch);
+        n0 += 1;
+        ++it0;
+    };
+    @print(" n={}\n", n0);
+
+    s8: StrChar8 := u8"abc";
+    it8 : Iterator<Char8> := s8.chars();
+    n8 := 0;
+    @print("StrChar8 units:");
+    @while (it8.hasNext()) {
+        u := *it8;
+        @print(" {}", :Int32(u));
+        n8 += 1;
+        ++it8;
+    };
+    @print(" n={} text={}\n", n8, s8.toNarrow());
+
+    s16: StrChar16 := u"abc";
+    it16 : Iterator<Char16> := s16.chars();
+    n16 := 0;
+    @print("StrChar16 units:");
+    @while (it16.hasNext()) {
+        u := *it16;
+        @print(" {}", :Int32(u));
+        n16 += 1;
+        ++it16;
+    };
+    @print(" n={} text={}\n", n16, s16.toNarrow());
+
+    s32: StrChar32 := U"abc";
+    it32 : Iterator<Char32> := s32.chars();
+    n32 := 0;
+    @print("StrChar32 units:");
+    @while (it32.hasNext()) {
+        u := *it32;
+        @print(" {}", :Int32(u));
+        n32 += 1;
+        ++it32;
+    };
+    @print(" n={} text={}\n", n32, s32.toNarrow());
+
+    sw: StrWChar := L"abc";
+    itw : Iterator<WChar> := sw.chars();
+    nw := 0;
+    @print("StrWChar units:");
+    @while (itw.hasNext()) {
+        u := *itw;
+        @print(" {}", :Int32(u));
+        nw += 1;
+        ++itw;
+    };
+    @print(" n={} text={}\n", nw, sw.toNarrow());
+
+    st: StrTChar := 'abc';
+    itt : Iterator<TChar> := st.chars();
+    nt := 0;
+    @print("StrTChar units:");
+    @while (itt.hasNext()) {
+        u := *itt;
+        @print(" {}", :Int32(u));
+        nt += 1;
+        ++itt;
+    };
+    @print(" n={} text={}\n", nt, st.toNarrow());
+
+    ok := (:Int32(n0) == :Int32(3)) && (:Int32(n8) == :Int32(3)) && (:Int32(n16) == :Int32(3)) &&
+          (:Int32(n32) == :Int32(3)) && (:Int32(nw) == :Int32(3)) && (:Int32(nt) == :Int32(3));
+    if (!ok) {
+        @return 1;
+    };
+    @return 0;
+};
+# CHECK: StrChar chars: abc n=3
+# CHECK-NEXT: StrChar8 units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: StrChar16 units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: StrChar32 units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: StrWChar units: 97 98 99 n=3 text=abc
+# CHECK-NEXT: StrTChar units: 97 98 99 n=3 text=abc

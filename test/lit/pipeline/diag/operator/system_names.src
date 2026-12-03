@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Пространство имён `__...__` зарезервировано за компилятором: переменные, типы и параметры
+# не могут использовать системные имена.
+_x_ := 1;
+# CHECK: error: system name '_x_' is reserved for compiler-generated entities
+
+_T_ ::= :Int32;
+# CHECK: error: system name '_T_' is reserved for compiler-generated entities
+
+f(_y_: Int32): Int32 := { @return _y_; };
+# CHECK: error: system name '_y_' is reserved for compiler-generated entities
+
+@main() := { @return 0; }

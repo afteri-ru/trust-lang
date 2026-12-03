@@ -1,0 +1,22 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Встроенные рефлекторы R0: имя типа, имена полей record и словарь «поле → имя типа».
+# Результат материализован на компиляции обычными языковыми значениями (StrChar/Array/Dict);
+# сами имена `__...__` в кодогенерацию не попадают.
+\std();
+:Point ::= :Struct{
+  x:Int32 := _;
+  y:Int32 := _;
+};
+p:Point := _;
+tnType := `typename`(:Point);
+tnValue := _typename_(p);
+fn := `fieldnames`(:Point);
+fs := _fields_(:Point);
+# CHECK: trust::StrChar tnType = "Point";
+# CHECK: trust::StrChar tnValue = "Point";
+# CHECK: std::vector<trust::StrChar> fn = std::vector<trust::StrChar>{"x", "y"};
+# CHECK: trust::Dict fs = trust::Dict
+# CHECK: "x",
+# CHECK: "y",
+# CHECK: trust::StrChar("Int32")

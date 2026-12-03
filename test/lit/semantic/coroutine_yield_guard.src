@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Маркер корутины — атрибут @[coroutine] функции; `yield` вне такой функции не имеет смысла
+# (как и `await`), поэтому диагностируется, а не молча эмитится в C++.
+\std();
+
+plain():Int32 := {
+    |^| 5 |^|;
+    @return 1;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: coroutine yield is only valid inside a function marked @[coroutine]

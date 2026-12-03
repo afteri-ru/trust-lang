@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "constructs or copies a non-scalar value" %t.out
+#
+# Обратная сторона U1: не-скалярный РЕЗУЛЬТАТ разыменования (`*p` даёт String) по-прежнему блокирует
+# ручной func_const (копия владеющего значения может бросить).
+\std();
+
+@[func_const@]
+f(p: @[reftype("shared", AccessMutex)@] String): String := { @return *p; };
+
+@main():Int32 := { @return 0; };

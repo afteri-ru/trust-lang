@@ -50,7 +50,7 @@ fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
 
 ## Режимы контроля (`--stack-check=<mode>`)
 
-Монотонная шкала режимов (`trust --help`):
+Монотонная шкала режимов (`trustc --help`):
 
 - `off` — контроль выключен (атрибуты — no-op, рекурсия не анализируется);
 - `explicit` (по умолчанию) — проверки только явно размеченных функций и явных вызовов;
@@ -67,5 +67,5 @@ fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
 Для явного управления доступны нативные функции `trust_stack_check(N)`,
 `trust_stack_check_set_reserve(...)`, `trust_stack_check_get_reserve()`,
 `trust_stack_check_get_limit()` и `trust_stack_check_set_limit(...)`. Полные сигнатуры — в
-справке `trust --help` / `-Whelp`.
+справке `trustc --help` / `-Whelp`.
 -->

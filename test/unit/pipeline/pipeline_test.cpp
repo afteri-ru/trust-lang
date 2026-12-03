@@ -1,6 +1,11 @@
 // test/unit/pipeline/pipeline_test.cpp - unit-тесты конвейера (emitBuildDirArchive и пр.).
 #include "pipeline/pipeline.hpp"
+#include "builddriver/build.hpp"
 #include "driver/cli.hpp"
+#include "module_loader/module_loader.hpp"
+#include "pipeline/run/run.hpp"
+#include "session/context.hpp"
+#include "utils/ice.hpp"
 #include <gtest/gtest.h>
 
 #include <cstdio>
@@ -36,7 +41,7 @@ TEST(PipelineTest, EmitBuildDirArchiveCleansTempFiles) {
     const fs::path emit_dir = trust::test::makeTestDataDir("pipeline_emit_archive");
 
     std::string err;
-    const fs::path archive = trust::emitBuildDirArchive("print(\"hello\");\n", emit_dir, err);
+    const fs::path archive = trust::emitBuildDirArchive("\\std(); print(\"hello\");\n", emit_dir, err);
     EXPECT_TRUE(!archive.empty()) << "err: " << err;
     if (!archive.empty()) {
         EXPECT_TRUE(fs::is_regular_file(archive));
@@ -49,7 +54,7 @@ TEST(PipelineTest, EmitBuildDirArchiveCleansTempFiles) {
 // Регрессия: скачиваемый архив песочницы (--emit-build-dir) генерируется в ОДНОФАЙЛОВОМ
 // режиме (-fsingle-file, как --run). «Модуль-скрипт» (top-level операторы без @main) обязан
 // давать компилируемый build-каталог: top-level оборачивается в синтезируемую entry
-// `program__main__` + обёртку `int main()` В ТОМ ЖЕ .cppt; отдельный `_main.cppt` / `SRC_MAIN`
+// `program_main_` + обёртку `int main()` В ТОМ ЖЕ .cppt; отдельный `_main.cppt` / `SRC_MAIN`
 // не создаются. Раньше (многофайловый путь) такой код давал архив с НЕкомпилируемым C++.
 TEST(PipelineTest, EmitBuildDirArchiveModuleScriptIsSingleFile) {
     namespace fs = std::filesystem;
@@ -57,8 +62,7 @@ TEST(PipelineTest, EmitBuildDirArchiveModuleScriptIsSingleFile) {
 
     // top-level «модуль-скрипт» без явной entry (@main отсутствует).
     const std::string script = "@func triple(x:Int32):Int32 { return x * 3; };\n"
-                               "v := triple(4);\n"
-                               "@print('v={}\\n', v);\n";
+                               "v := triple(4);\n";
 
     std::string err;
     const fs::path archive = trust::emitBuildDirArchive(script, emit_dir, err);
@@ -87,6 +91,18 @@ TEST(PipelineTest, EmitBuildDirArchiveModuleScriptIsSingleFile) {
 
     // Синтезированная entry + обёртка main встроены в основной .cppt.
     const std::string cppt = read_text_file(extract / "program.cppt");
-    EXPECT_NE(cppt.find("program__main__"), std::string::npos) << "synthesized module-script entry missing";
-    EXPECT_NE(cppt.find("int main()"), std::string::npos) << "main wrapper must be inlined into program.cppt";
+    EXPECT_NE(cppt.find("program_main_"), std::string::npos) << "synthesized module-script entry missing";
+    EXPECT_NE(cppt.find("int main("), std::string::npos) << "main wrapper must be inlined into program.cppt";
+    // Системная опция вычислителя обрабатывается обёрткой ДО вызова entry (сканирует --trust:tensor-device=).
+    EXPECT_NE(cppt.find("--trust:tensor-device="), std::string::npos) << "main wrapper must apply the tensor-device system option";
+}
+
+// Нечитаемый вход кеша --run — невалидные данные пользователя: FAULT (ICE-канал), а не тихий пропуск.
+TEST(PipelineRunCacheTest, UnreadableMainFileIsFault) {
+    trust::Context ctx;
+    trust::ModuleLoader loader(ctx);
+    trust::PipelineOpts opts;
+    opts.use_stdlib = false;
+    opts.no_dsl = true;
+    EXPECT_THROW(trust::buildProgramRecord("nonexistent-trust-input.src", loader, trust::ModuleIndex{}, opts), trust::ice::InternalCompilerError);
 }

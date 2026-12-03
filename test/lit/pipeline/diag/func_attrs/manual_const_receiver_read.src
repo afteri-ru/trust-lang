@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Чтение поля ПРИЁМНИКА допустимо для func_const: это состояние самого объекта (`this`), и
+# gcc/clang обрабатывают его корректно (в отличие от чтения через ссылочный аргумент).
+:C ::= :Class{
+    v:Int32 := 0;
+
+    @[func_const@]
+    get():Int32 := { @return v; };
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((const)) int32_t get()

@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Пространство `_..._` закрыто: незарегистрированное системное имя — ошибка с подсказкой
+# ближайшего имени реестра (не «undefined name»).
+# CHECK: error: unknown compiler builtin '_fieldzz_'; the _..._ name space is reserved (did you mean 'fields'?)
+bad := _fieldzz_();

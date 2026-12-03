@@ -1,0 +1,41 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Асинхронное переключение между задачами на корутинах (DSL-макросы, без native-вставок).
+# Пока дочерняя корутина приостановлена на `@co_await Pool.schedule()`, родительская тоже
+# приостановлена (frame'ы живы), а исполнение переключает планировщик stdexec
+# (exec::static_thread_pool). Один воркер => порядок детерминирован.
+\std();
+
+Pool : AsyncPool := AsyncPool(1);
+
+@coroutine child():AsyncTask<Int32> := {
+    @print("[child] step 1\n");
+    @co_await Pool.schedule();
+    @print("[child] step 2\n");
+    @co_await Pool.schedule();
+    @print("[child] step 3\n");
+    @return 3;
+};
+
+@coroutine parent():AsyncTask<Int32> := {
+    @print("[parent] start\n");
+    t : AsyncTask<Int32> := child();
+    n : Int32 := @co_await t;
+    @print("[parent] child={}\n", n);
+    @return n + 1;
+};
+
+@main():Int32 := {
+    @print("[main] start\n");
+    r := sync_wait(parent());
+    @print("[main] result={}\n", r);
+    @return 0;
+};
+
+# CHECK: [main] start
+# CHECK-NEXT: [parent] start
+# CHECK-NEXT: [child] step 1
+# CHECK-NEXT: [child] step 2
+# CHECK-NEXT: [child] step 3
+# CHECK-NEXT: [parent] child=3
+# CHECK-NEXT: [main] result=4

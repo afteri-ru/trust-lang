@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Образец объявляет поле БЕЗ типа (`n`): доступ `x.n` невозможен — явная ошибка (не тихий Any).
+\std();
+
+<T ~~ ( n, )> getN(x:T):Int32 := { @return x.n; };
+
+@main():Int32 := { @return 0; }
+
+# CHECK: error: field 'n' is required to exist, but its type is not declared in the bound; declare it as 'n: Type'

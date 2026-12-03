@@ -1,0 +1,20 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Вывод размерности и общего типа элемента тензора из инициализатора:
+#   абстрактная цель `:Tensor` (без dims/dtype) -> форме и dtype выводятся из литерала;
+#   `:Tensor[dims]` без dtype -> форма из цели, dtype из литерала;
+#   `:Tensor[dims](values)` -> dtype из значений (минимальная разрядность).
+
+\std();
+
+x :Tensor := [1,2,3,];
+@print("{}\n", x);
+# CHECK: tensor(shape=[3], data=[1, 2, 3])
+
+y :Tensor[2,2] := [1,2,3,4,];
+@print("{}\n", y);
+# CHECK: tensor(shape=[2, 2], data=[1, 2, 3, 4])
+
+z := :Tensor[2,3]( 1,2,3,4,5,6);
+@print("{}\n", z);
+# CHECK: tensor(shape=[2, 3], data=[1, 2, 3, 4, 5, 6])

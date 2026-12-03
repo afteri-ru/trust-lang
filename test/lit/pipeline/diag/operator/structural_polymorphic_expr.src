@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Структурные проверки (`~~`/`~~~`) — ТОЛЬКО compile-time. Полиморфный статический тип может
+# иметь иной динамический тип, а полевых рантайм-метаданных нет -> явная ошибка компиляции.
+\std();
+
+:Base ::= :Class{ @[virtual] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+
+@main():Int32 := {
+  x:Base := :Derived();
+  r1 := x ~~ :Base;
+  r2 := x ~~ (f=_,);
+  @return 0;
+}
+
+# CHECK: error: structural type check '~~' is compile-time only

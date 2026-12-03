@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: lshr=1
+
+# MEMBER-форма логического сдвига вправо `.>.` (`_lshr_`) — ранее покрыта только free-формой.
+# C++-написание — тот же `operator>>`, что у `.>>.`; отличие в знаковости операнда.
+\std();
+:W ::= :Class{
+    x: Int32 := _;
+    _lshr_(o: W): Int32 := { return x .>. o.x; };
+};
+@main() := {
+    a : W := :W(6);
+    b : W := :W(2);
+    @print("lshr={}\n", a .>. b);
+    @return 0;
+}

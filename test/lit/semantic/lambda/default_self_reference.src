@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Default-значение не может ссылаться на другой параметр (C++-ограничение).
+f := [](a : Int32 = b, b : Int32 = 1) : Int32 { @return a; };
+@main() := { }
+# CHECK: error: default value for parameter 'a' must not reference another parameter

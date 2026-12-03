@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# TChar в u16-проекции: %ls требует wchar_t* — явная диагностика семейства (литерал и .c_str()).
+\std();
+\\builtin\str_tchar_u32();
+@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+
+@main() := {
+    s: StrTChar := 'key';
+    printf("t=%ls\n", 'key');
+    printf("p=%ls\n", s.c_str());
+}
+# CHECK: error: format argument 2 is a TChar string projected as 'char32_t': %ls requires wchar_t
+# CHECK: error: format argument 2 is a TChar string projected as 'char32_t': %ls requires wchar_t

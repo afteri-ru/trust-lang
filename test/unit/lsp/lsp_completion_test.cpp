@@ -61,18 +61,18 @@ struct CompletionHelpers {
 TEST_F(TrustLspTest, HandleCompletion_Names_FunctionPrefix) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Комментарий с префиксом (валидный документ) - курсор после 'my'.
-    h.open("x := 'str';\n%myfunc(a:Int32):Int32 := a + 1;\n$value := 42;\n# my\n");
+    h.open("x := \"str\";\nmyfunc(a:Int32):Int32 := a + 1;\n$value := 42;\n# my\n");
 
     json resp = h.at(3, 4, 101);
     ASSERT_FALSE(resp.is_discarded());
-    // Префикс 'my' (без '%') → функция %myfunc.
-    EXPECT_TRUE(h.hasLabel(resp, "%myfunc")) << resp.dump();
+    // Префикс 'my' → функция myfunc.
+    EXPECT_TRUE(h.hasLabel(resp, "myfunc")) << resp.dump();
 }
 
 TEST_F(TrustLspTest, HandleCompletion_Names_NotVisibleAfterCursor) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // x объявлена на строке 0, $value - на строке 2. Курсор на строке 1: $value ещё не виден.
-    h.open("x := 'str';\n#\n$value := 42;\n");
+    h.open("x := \"str\";\n#\n$value := 42;\n");
 
     json resp = h.at(1, 0, 102);
     ASSERT_FALSE(resp.is_discarded());
@@ -126,7 +126,7 @@ TEST_F(TrustLspTest, HandleCompletion_Macros_ShowDocForFunc) {
 
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("x := 'str';\n# x.\n");
+    h.open("x := \"str\";\n# x.\n");
 
     json resp = h.at(1, 4, 105);
     ASSERT_FALSE(resp.is_discarded());
@@ -135,10 +135,23 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
     EXPECT_TRUE(h.hasLabel(resp, "empty()")) << resp.dump();
 }
 
+TEST_F(TrustLspTest, HandleCompletion_StrCharMethodsIncludeImplementationOverlay) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    // \std() загружает string.src: методы ШИРЕ ядрового интерфейса (`at`, `substr`, `toWide`, …)
+    // обязаны быть видны через ЕДИНЫЙ путь перечисления членов (memberKeysOf).
+    h.open("\\std();\n\nx := \"abc\";\n# x.\n");
+
+    json resp = h.at(3, 4, 150);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "at()")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "substr()")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "toWide()")) << resp.dump();
+}
+
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_PrefixFilter) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Набираем x.si - member-режим, фильтрация методов по префиксу 'si'.
-    h.open("x := 'str';\n# x.si\n");
+    h.open("x := \"str\";\n# x.si\n");
 
     json resp = h.at(1, 6, 107);
     ASSERT_FALSE(resp.is_discarded());
@@ -159,8 +172,8 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_TypeName) {
 
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StringLiteral) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // Члены у строкового литерала: `'abc'.` → методы StrChar.
-    h.open("# 'abc'.\n");
+    // Члены у строкового литерала: `"abc".` → методы StrChar.
+    h.open("# \"abc\".\n");
 
     json resp = h.at(0, 8, 109);
     ASSERT_FALSE(resp.is_discarded());
@@ -205,7 +218,7 @@ TEST_F(TrustLspTest, HandleCompletion_Macro_HasTextEdit) {
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_TypedVariable) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Переменная с явным типом: `x : StrChar := ...` → методы StrChar.
-    h.open("x : StrChar := 'a';\n# x.\n");
+    h.open("x : StrChar := \"a\";\n# x.\n");
 
     json resp = h.at(1, 4, 112);
     ASSERT_FALSE(resp.is_discarded());
@@ -226,12 +239,12 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_DictFields) {
 
 TEST_F(TrustLspTest, HandleCompletion_NoMethodsOnPercent) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // '%' показывает свободные функции, но НЕ методы (c_str после точки).
-    h.open("x := 'str';\nz := x.c_str();\n%myfunc(a:Int32):Int32 := a + 1;\n# %\n");
+    // '%' больше не маркер имени: показываются обычные свободные функции, но НЕ методы.
+    h.open("x := \"str\";\nz := x.c_str();\nmyfunc(a:Int32):Int32 := a + 1;\n# %\n");
 
-    json resp = h.at(3, 2, 114);
+    json resp = h.at(3, 3, 114);
     ASSERT_FALSE(resp.is_discarded());
-    EXPECT_TRUE(h.hasLabel(resp, "%myfunc")) << resp.dump();
+    EXPECT_FALSE(h.hasLabel(resp, "myfunc")) << resp.dump();
     EXPECT_FALSE(h.hasLabel(resp, "c_str")) << "method must not appear as free name\n" << resp.dump();
     EXPECT_FALSE(h.hasLabel(resp, "%c_str")) << "native method must not appear as free name\n" << resp.dump();
 }
@@ -239,19 +252,19 @@ TEST_F(TrustLspTest, HandleCompletion_NoMethodsOnPercent) {
 TEST_F(TrustLspTest, HandleCompletion_PredefMacros) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Предопределённые @__...__ из реестра парсера (из кода, не ручной список).
-    h.open("# @__\n");
+    h.open("# @_\n");
 
     json resp = h.at(0, 5, 115);
     ASSERT_FALSE(resp.is_discarded());
-    EXPECT_TRUE(h.hasLabel(resp, "@__LINE__")) << resp.dump();
-    EXPECT_TRUE(h.hasLabel(resp, "@__FILE__")) << resp.dump();
-    EXPECT_TRUE(h.hasLabel(resp, "@__FUNCTION__")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_LINE_")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_FILE_")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "@_FUNCTION_")) << resp.dump();
 }
 
 TEST_F(TrustLspTest, HandleCompletion_Cyrillic) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Кириллические имена (UTF-8) должны дополняться.
-    h.open("привет := 'мир';\n# при\n");
+    h.open("привет := \"мир\";\n# при\n");
 
     json resp = h.at(1, 5, 116);
     ASSERT_FALSE(resp.is_discarded());
@@ -261,8 +274,8 @@ TEST_F(TrustLspTest, HandleCompletion_Cyrillic) {
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_AnalyzerType) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     // Тип объекта из анализатора (VarDecl::inferredType): b := a, где a - строка.
-    // Regex-вывод не справляется (литерал 'a'), анализатор даёт StrChar.
-    h.open("a := 'str';\nb := a;\n# b.\n");
+    // Regex-вывод не справляется (литерал "a"), анализатор даёт StrChar.
+    h.open("a := \"str\";\nb := a;\n# b.\n");
 
     json resp = h.at(2, 4, 118);
     ASSERT_FALSE(resp.is_discarded());
@@ -325,7 +338,7 @@ TEST_F(TrustLspTest, HandleCompletion_UnknownDoc_EmptyItems) {
 // Ни один label не должен дублироваться в ответе (dedup по seen в коллекторах).
 TEST_F(TrustLspTest, HandleCompletion_NoDuplicateLabels) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    h.open("x := 'str';\n%myfunc(a:Int32):Int32 := a + 1;\n# x.\n");
+    h.open("x := \"str\";\n%myfunc(a:Int32):Int32 := a + 1;\n# x.\n");
 
     json resp = h.at(2, 4, 143);
     ASSERT_FALSE(resp.is_discarded());
@@ -339,6 +352,138 @@ TEST_F(TrustLspTest, HandleCompletion_NoDuplicateLabels) {
     }
 }
 
-// ═══════════════════════════════════════════════════
-// codeAction (quickfix по fixits)
-// ═══════════════════════════════════════════════════
+// Квалифицированное завершение (`ns::<TAB>`): предлагаются имена ТОЛЬКО этой области имён,
+// вставка содержит полное имя (диапазон префикса включает `ns::`).
+TEST_F(TrustLspTest, HandleCompletion_QualifiedNamespace) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("x := 1;\nns:: {\n    f():Int32 := { @return 1; };\n};\n# ns::\n");
+
+    json resp = h.at(4, 6, 144);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "ns::f")) << resp.dump();
+    // Глобальное имя `x` в этой области не предлагается.
+    EXPECT_FALSE(h.hasLabel(resp, "ns::x")) << resp.dump();
+}
+
+// Импортированные имена живут в ДРУГОМ файле: позиционный фильтр (строки объявления vs
+// курсор) к ним неприменим, иначе имена скрываются/показываются случайно.
+TEST_F(TrustLspTest, HandleCompletion_ImportedModuleSymbols_NotFilteredByLine) {
+    std::ofstream(tmpDir + "/lib.src") << "libval := 7;\n\nlibfunc(a:Int32):Int32 := a + 1;\n";
+
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("\\lib(libfunc, libval);\n# li\n");
+
+    json resp = h.at(1, 4, 146);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "libfunc")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, "libval")) << resp.dump();
+}
+
+// S9b: private-объявления чужого модуля не видны в импортёре (функция и тип),
+// а экспорт, попавший в маску сайта, — виден.
+TEST_F(TrustLspTest, HandleCompletion_FilePrivateAndMaskedVisibility) {
+    std::ofstream(tmpDir + "/lib.src") << "_:: {\n"
+                                          "    hidden():Int32 := { @return 1; };\n"
+                                          "    :Priv ::= :Struct{ x:Int32 := _; };\n"
+                                          "};\n"
+                                          "pub():Int32 := { @return 2; };\n"
+                                          "other():Int32 := { @return 3; };\n"
+                                          ":PubType ::= :Int32;\n";
+
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("\\lib(pub, PubType);\n#\n");
+
+    json resp = h.at(1, 1, 147);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "pub")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, ":PubType")) << "exported type inside the mask must be visible\n" << resp.dump();
+    EXPECT_FALSE(h.hasLabel(resp, "hidden")) << "file-private symbol must not leak\n" << resp.dump();
+    EXPECT_FALSE(h.hasLabel(resp, ":Priv")) << "file-private type must not leak\n" << resp.dump();
+    EXPECT_FALSE(h.hasLabel(resp, "other")) << "export excluded by the site mask must not leak\n" << resp.dump();
+}
+
+// S9b: private-объявления ВИДНЫ в файле, который их объявляет.
+TEST_F(TrustLspTest, HandleCompletion_OwnPrivateVisible) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("_:: {\n"
+           "    ownpriv():Int32 := { @return 1; };\n"
+           "    :OwnPriv ::= :Struct{ x:Int32 := _; };\n"
+           "};\n"
+           "#\n");
+
+    json resp = h.at(4, 1, 148);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "ownpriv")) << resp.dump();
+    EXPECT_TRUE(h.hasLabel(resp, ":OwnPriv")) << resp.dump();
+}
+
+// N5: макрос, определённый в импортированном модуле, не предлагается (макросы не экспортируются),
+// а собственный макрос предлагается даже БЕЗ документирующего комментария.
+TEST_F(TrustLspTest, HandleCompletion_MacrosPerModuleVisibility) {
+    std::ofstream(tmpDir + "/lib.src") << "@@libmacro@@ 1 @@@@;\n";
+
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("@@ownmacro@@ 2 @@@@;\n\\lib(libmacro);\n# @\n");
+
+    json resp = h.at(2, 3, 149);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "@ownmacro")) << "own macro without doc must be offered\n" << resp.dump();
+    EXPECT_FALSE(h.hasLabel(resp, "@libmacro")) << "macro of an imported module must not be offered\n" << resp.dump();
+}
+
+// S2: РЕЭКСПОРТ фасада. `\facade(f);` публикует имя ВЛАДЕЛЬЦА: идентичность и модуль
+// объявления остаются за `\lib`, но видимость в LSP считается по сайту фасада (маски сайта
+// применяются к имени владельца). Без проекции реэкспорта имя скрывалось бы как «модуль не
+// импортирован».
+TEST_F(TrustLspTest, HandleCompletion_FacadeReExportVisible) {
+    std::ofstream(tmpDir + "/lib.src") << "\\lib;\nreexported():Int32 := { @return 1; };\n";
+    std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(reexported);\n};\n";
+
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("\\facade(reexported);\n# re\n");
+
+    json resp = h.at(1, 4, 150);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "reexported")) << resp.dump();
+}
+
+// S3: имя-алиас (`f :- g;`) — объявление: оно входит в export-набор фасада и должно
+// присутствовать в SymbolIndex, хотя C++-функция для него не эмитится (decl остаётся у цели).
+TEST_F(TrustLspTest, HandleCompletion_FunctionAliasVisible) {
+    std::ofstream(tmpDir + "/lib.src") << "\\lib;\ng(x:Int32):Int32 := { @return x; };\n";
+    std::ofstream(tmpDir + "/facade.src") << "\\facade {\n    \\lib(g);\n    f :- g;\n};\n";
+
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("\\facade(f);\n# f\n");
+
+    json resp = h.at(1, 3, 151);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "f")) << resp.dump();
+}
+
+// Имена из активной области поиска `... = X` (using) предлагаются КОРОТКО, хотя объявление
+// лежит в другой области имён (поэтому позиционный фильтр по nameRange к ним не применяется).
+TEST_F(TrustLspTest, HandleCompletion_UsingScopeShortNames) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("ns:: {\n    helper():Int32 := { @return 1; };\n};\n... = ns;\n# he\n");
+
+    json resp = h.at(4, 4, 152);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "helper")) << resp.dump();
+
+    // Без `using` то же имя коротко не предлагается (курсор вне блока области имён).
+    h.open("ns:: {\n    helper():Int32 := { @return 1; };\n};\n# he\n");
+    resp = h.at(3, 4, 153);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_FALSE(h.hasLabel(resp, "helper")) << resp.dump();
+}
+
+// Ведущий `::` (глобальная область) — префикс не должен терять кандидатов.
+TEST_F(TrustLspTest, HandleCompletion_GlobalNamespacePrefix) {
+    CompletionHelpers h{transport, *lsp, testSrcFile};
+    h.open("ns:: {\n    globalfn():Int32 := { @return 1; };\n};\n# ::ns::glob\n");
+
+    json resp = h.at(3, 12, 156);
+    ASSERT_FALSE(resp.is_discarded());
+    EXPECT_TRUE(h.hasLabel(resp, "::ns::globalfn")) << resp.dump();
+}

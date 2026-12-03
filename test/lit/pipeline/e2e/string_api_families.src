@@ -1,0 +1,148 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Конформность строкового API (полный набор методов string.src) на КАЖДОМ семействе.
+# StrChar покрыт string_api_run.src; здесь — фиксированные не-байтовые семейства.
+# generic-функция по `Str<Elem>` невозможна (deduction Elem у методов), поэтому тела
+# продублированы по семействам осознанно: это тест конформности, а не библиотечный код.
+\std();
+
+exercise8(s: StrChar8, part: StrChar8, missing: StrChar8): Bool := {
+    s []= part;
+    s.append(part);
+    ch := s.at(0);
+    s.push_back(ch);
+    s.pop_back();
+    s.insert(1, part);
+    s.erase(1, part.size());
+    s.replace(0, 1, part);
+    s.assign(part);
+    okCore := (s.size() == part.size()) && (s.length() == part.size()) && (!s.empty()) &&
+              (:Int32(s.front()) == :Int32(s.at(0))) && (:Int32(s.back()) == :Int32(s.at(part.size() - 1)));
+    s.reserve(64);
+    okCap := (s.capacity() >= 64) && (s.size() == part.size());
+    s.shrink_to_fit();
+    okShrink := s.capacity() >= s.size();
+    sub := s.substr(0, part.size());
+    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+             (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
+    s.resize(2);
+    okResize := s.size() == 2;
+    s.clear();
+    okClear := s.empty() && (s.size() == 0);
+    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+};
+
+exercise16(s: StrChar16, part: StrChar16, missing: StrChar16): Bool := {
+    s []= part;
+    s.append(part);
+    ch := s.at(0);
+    s.push_back(ch);
+    s.pop_back();
+    s.insert(1, part);
+    s.erase(1, part.size());
+    s.replace(0, 1, part);
+    s.assign(part);
+    okCore := (s.size() == part.size()) && (s.length() == part.size()) && (!s.empty()) &&
+              (:Int32(s.front()) == :Int32(s.at(0))) && (:Int32(s.back()) == :Int32(s.at(part.size() - 1)));
+    s.reserve(64);
+    okCap := (s.capacity() >= 64) && (s.size() == part.size());
+    s.shrink_to_fit();
+    okShrink := s.capacity() >= s.size();
+    sub := s.substr(0, part.size());
+    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+             (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
+    s.resize(2);
+    okResize := s.size() == 2;
+    s.clear();
+    okClear := s.empty() && (s.size() == 0);
+    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+};
+
+exercise32(s: StrChar32, part: StrChar32, missing: StrChar32): Bool := {
+    s []= part;
+    s.append(part);
+    ch := s.at(0);
+    s.push_back(ch);
+    s.pop_back();
+    s.insert(1, part);
+    s.erase(1, part.size());
+    s.replace(0, 1, part);
+    s.assign(part);
+    okCore := (s.size() == part.size()) && (s.length() == part.size()) && (!s.empty()) &&
+              (:Int32(s.front()) == :Int32(s.at(0))) && (:Int32(s.back()) == :Int32(s.at(part.size() - 1)));
+    s.reserve(64);
+    okCap := (s.capacity() >= 64) && (s.size() == part.size());
+    s.shrink_to_fit();
+    okShrink := s.capacity() >= s.size();
+    sub := s.substr(0, part.size());
+    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+             (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
+    s.resize(2);
+    okResize := s.size() == 2;
+    s.clear();
+    okClear := s.empty() && (s.size() == 0);
+    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+};
+
+exerciseW(s: StrWChar, part: StrWChar, missing: StrWChar): Bool := {
+    s []= part;
+    s.append(part);
+    ch := s.at(0);
+    s.push_back(ch);
+    s.pop_back();
+    s.insert(1, part);
+    s.erase(1, part.size());
+    s.replace(0, 1, part);
+    s.assign(part);
+    okCore := (s.size() == part.size()) && (s.length() == part.size()) && (!s.empty()) &&
+              (:Int32(s.front()) == :Int32(s.at(0))) && (:Int32(s.back()) == :Int32(s.at(part.size() - 1)));
+    s.reserve(64);
+    okCap := (s.capacity() >= 64) && (s.size() == part.size());
+    s.shrink_to_fit();
+    okShrink := s.capacity() >= s.size();
+    sub := s.substr(0, part.size());
+    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+             (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
+    s.resize(2);
+    okResize := s.size() == 2;
+    s.clear();
+    okClear := s.empty() && (s.size() == 0);
+    @return okCore && okCap && okShrink && okOps && okResize && okClear;
+};
+
+@main(): Int32 := {
+    ok8 := exercise8(u8"ab", u8"X", u8"zz");
+    ok16 := exercise16(u"ab", u"X", u"zz");
+    ok32 := exercise32(U"ab", U"X", U"zz");
+    okw := exerciseW(L"ab", L"X", L"zz");
+
+    a0: StrChar := "abc";
+    a8: StrChar8 := u8"abc";
+    a16: StrChar16 := u"abc";
+    a32: StrChar32 := U"abc";
+    aw: StrWChar := L"abc";
+
+    conv := (a0.toNarrow().compare("abc") == 0) && (a0.toUtf8().compare(u8"abc") == 0) &&
+            (a0.toUtf16().compare(u"abc") == 0) && (a0.toUtf32().compare(U"abc") == 0) &&
+            (a0.toWide().compare(L"abc") == 0);
+    conv8 := (a8.toNarrow().compare("abc") == 0) && (a8.toUtf8().compare(u8"abc") == 0) &&
+             (a8.toUtf16().compare(u"abc") == 0) && (a8.toUtf32().compare(U"abc") == 0) &&
+             (a8.toWide().compare(L"abc") == 0);
+    conv16 := (a16.toNarrow().compare("abc") == 0) && (a16.toUtf8().compare(u8"abc") == 0) &&
+              (a16.toUtf16().compare(u"abc") == 0) && (a16.toUtf32().compare(U"abc") == 0) &&
+              (a16.toWide().compare(L"abc") == 0);
+    conv32 := (a32.toNarrow().compare("abc") == 0) && (a32.toUtf8().compare(u8"abc") == 0) &&
+              (a32.toUtf16().compare(u"abc") == 0) && (a32.toUtf32().compare(U"abc") == 0) &&
+              (a32.toWide().compare(L"abc") == 0);
+    convw := (aw.toNarrow().compare("abc") == 0) && (aw.toUtf8().compare(u8"abc") == 0) &&
+             (aw.toUtf16().compare(u"abc") == 0) && (aw.toUtf32().compare(U"abc") == 0) &&
+             (aw.toWide().compare(L"abc") == 0);
+
+    ok := ok8 && ok16 && ok32 && okw && conv && conv8 && conv16 && conv32 && convw;
+    if (!ok) {
+        @return 1;
+    };
+    @print("PASS\n");
+    @return 0;
+};
+# CHECK: PASS

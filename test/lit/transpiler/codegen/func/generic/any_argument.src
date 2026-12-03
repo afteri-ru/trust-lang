@@ -1,0 +1,13 @@
+\std();
+
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `:Any` — известный конкретный тип: голый типовой параметр выводится как `T := Any`
+# (C++-модель вывода), вызов инстанцируется явным `id<trust::Any>`.
+<T> id(x: T): T := { @return x; };
+
+a: Any := 5;
+r : Any := id(a);
+
+# CHECK: template <typename T> T id(T x)
+# CHECK: trust::Any r = id<trust::Any>(a)

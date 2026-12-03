@@ -1,0 +1,5 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `Function` — зарезервированный конструктор типа: без аргументов это ошибка.
+bad :Function := 1;
+# CHECK: error: ':Function' is the builtin functional type constructor

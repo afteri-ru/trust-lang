@@ -1,15 +1,19 @@
 // test/unit/types/type_method_test.cpp
-// Юнит-тесты нативных методов на встроенных типах (TypeRegistry::addMethod/findMethod):
-// тип CString (const char*), метод StrChar.%c_str() и односторонний поиск.
+// Юнит-тесты нативных методов на встроенных типах (MethodTable::addMethod/findMethodInfo):
+// C-строка = указатель на Char/WChar, метод StrChar.c_str() и односторонний поиск.
 
-#include "types/registry.hpp"
-#include "types/type_names.hpp"
+#include "support/cpp_facts_test_util.hpp"
+#include "types/type_system.hpp"
+#include "types/call/method_signatures.hpp"
+#include "types/names.hpp"
 #include "utils/strings.hpp"
 #include "session/context.hpp"
+#include "transpiler/type/cpp_type_renderer.hpp"
 #include "gtest/gtest.h"
 
 #include <memory>
 #include <stdexcept>
+#include <algorithm>
 
 namespace trust {
 namespace {
@@ -17,245 +21,406 @@ namespace {
 class TypeMethodFixture : public ::testing::Test {
   protected:
     void SetUp() override {
-        m_types = std::make_unique<TypeRegistry>(m_ctx.diag(), m_ctx.opts());
+        m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
+        test::installTargetFacts(m_ctx, m_target);
     }
     Context m_ctx;
-    std::unique_ptr<TypeRegistry> m_types;
+    std::unique_ptr<TypeSystem> m_types;
+    TargetContract m_target;
 };
 
 // Единственная сигнатура метода по имени (встроенные методы не перегружены).
-static TypeId findMethodSig(TypeRegistry& reg, TypeId type, std::string_view name) {
-    const auto m = reg.findMethodInfo(type, name);
-    return m ? m->signatures.front() : INVALID_TYPE_ID;
+static TypeId effectiveFirstSig(TypeSystem& reg, TypeId type, const MethodRef& method) {
+    const std::vector<TypeId> sigs = effectiveMethodSignatures(reg, type, method);
+    return sigs.empty() ? INVALID_TYPE_ID : sigs.front();
 }
 
-TEST_F(TypeMethodFixture, CStringTypeRegistered) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId cstr = reg.getType("CString");
-    ASSERT_NE(cstr, INVALID_TYPE_ID);
-    // CString транслируется в `const char*`.
-    EXPECT_EQ(reg.getCppTypeName(cstr).value(), "const char*");
+static TypeId findMethodSig(TypeSystem& reg, TypeId type, std::string_view name) {
+    const auto m = reg.read().methods().findMethodInfo(type, name);
+    if (!m) {
+        return INVALID_TYPE_ID;
+    }
+    // Строковые семейства: методы объявлены на абстрактном `:Str` с типовым параметром Elem —
+    // сигнатура для конкретного семейства получается подстановкой (effectiveMethodSignatures).
+    return reg.read().store().isStringType(type) ? effectiveFirstSig(reg, type, *m) : m->entries.front().signature;
+}
+
+// C-строка: единое представление `ptr<const Char>` / `ptr<const WChar>` (без отдельного типа).
+static TypeId cStringOf(TypeSystem& reg, std::string_view elementName) {
+    return reg.interner().applyRefType(reg.read().getType(elementName), RefType::kPtr, /*pointeeConst=*/true);
+}
+
+TEST_F(TypeMethodFixture, CharAndWCharAreRealBuiltins) {
+    TypeSystem& reg = *m_types;
+    const TypeId chr = reg.read().getType("Char");
+    const TypeId wch = reg.read().getType("WChar");
+    ASSERT_NE(chr, INVALID_TYPE_ID);
+    ASSERT_NE(wch, INVALID_TYPE_ID);
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(chr).value(), "char");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(wch).value(), "wchar_t");
+    // Char/WChar — самостоятельные типы, не алиасы Int8/Int32.
+    EXPECT_NE(chr, reg.read().getType("Int8"));
+    EXPECT_NE(wch, reg.read().getType("Int32"));
+    // C-строка — производный указатель, не зарегистрированный тип.
+    const TypeId cstr = cStringOf(reg, "Char");
+    const TypeId wcstr = cStringOf(reg, "WChar");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(cstr).value(), "const char*");
+    EXPECT_EQ(CppTypeRenderer(reg.read(), test::cppFactsViewOf(m_ctx)).render(wcstr).value(), "const wchar_t*");
 }
 
 TEST_F(TypeMethodFixture, StrCharHasCStrMethod) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId strChar = reg.getType("StrChar");
-    const TypeId cstr = reg.getType("CString");
+    TypeSystem& reg = *m_types;
+    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId cstr = cStringOf(reg, "Char");
     ASSERT_NE(strChar, INVALID_TYPE_ID);
 
     // Обычное имя находит нативный метод (ОДНА СТОРОНА). Метод - функциональный тип.
-    const TypeId m = findMethodSig(reg, strChar, "c_str");
+    const auto info = reg.read().methods().findMethodInfo(strChar, "c_str");
+    ASSERT_TRUE(info.has_value());
+    EXPECT_TRUE(info->key.isConst); // c_str^ — const-метод (C++)
+    const TypeId m = effectiveFirstSig(reg, strChar, *info);
     ASSERT_NE(m, INVALID_TYPE_ID);
-    const auto* fd = reg.getTypeDataAs<FunctionTypeData>(m);
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(m);
     ASSERT_NE(fd, nullptr);
     EXPECT_EQ(fd->returnType, cstr);
     EXPECT_TRUE(fd->paramTypes.empty());
 
-    // Нативное имя - точное совпадение.
-    const TypeId mn = findMethodSig(reg, strChar, "%c_str");
-    ASSERT_NE(mn, INVALID_TYPE_ID);
-    EXPECT_EQ(mn, m); // одна и та же сигнатура → один функциональный тип (интернирование)
+    // Метод ищется ТОЛЬКО по trust-имени (нативное имя — биндинг, не spelling).
 
     // Несуществующий метод - INVALID_TYPE_ID.
     EXPECT_EQ(findMethodSig(reg, strChar, "nope"), INVALID_TYPE_ID);
 }
 
+TEST_F(TypeMethodFixture, StrWCharHasCStrAndDataMethods) {
+    TypeSystem& reg = *m_types;
+    const TypeId strWide = reg.read().getType("StrWChar");
+    const TypeId wcstr = cStringOf(reg, "WChar");
+    ASSERT_NE(strWide, INVALID_TYPE_ID);
+
+    for (std::string_view name : {"c_str", "data"}) {
+        const auto info = reg.read().methods().findMethodInfo(strWide, name);
+        ASSERT_TRUE(info.has_value()) << name;
+        EXPECT_TRUE(info->key.isConst) << name;
+        const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(effectiveFirstSig(reg, strWide, *info));
+        ASSERT_NE(fd, nullptr) << name;
+        EXPECT_EQ(fd->returnType, wcstr) << name;
+        EXPECT_TRUE(fd->paramTypes.empty()) << name;
+    }
+    EXPECT_EQ(findMethodSig(reg, strWide, "data"), findMethodSig(reg, strWide, "c_str"));
+}
+
 TEST_F(TypeMethodFixture, StrCharStringMethods) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId strChar = reg.getType("StrChar");
-    const TypeId u64 = reg.getType("UInt64");
-    const TypeId bo = reg.getType("Bool");
-    const TypeId cstr = reg.getType("CString");
+    TypeSystem& reg = *m_types;
+    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId u64 = reg.read().getType("UInt64");
+    const TypeId bo = reg.read().getType("Bool");
+    const TypeId cstr = cStringOf(reg, "Char");
     ASSERT_NE(strChar, INVALID_TYPE_ID);
 
-    // size()/length() → UInt64 (размер std::string). Общие сигнатуры интернируются в один тип.
-    const auto* sz = reg.getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "size"));
-    const auto* len = reg.getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "length"));
+    // size()/length() → UInt64 (размер std::string). `length` — АЛИАС `size`
+    // (резолвится в ключ цели, а не в отдельный метод).
+    const auto* sz = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "size"));
+    const auto* len = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "length"));
     ASSERT_NE(sz, nullptr);
     ASSERT_NE(len, nullptr);
     EXPECT_EQ(findMethodSig(reg, strChar, "size"), findMethodSig(reg, strChar, "length"));
+    EXPECT_EQ(reg.read().methods().findMethodInfo(strChar, "length")->key.name, "size");
     EXPECT_EQ(sz->returnType, u64);
     EXPECT_EQ(len->returnType, u64);
 
     // empty() → Bool.
-    const auto* em = reg.getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "empty"));
+    const auto* em = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "empty"));
     ASSERT_NE(em, nullptr);
     EXPECT_EQ(em->returnType, bo);
 
-    // data() → CString (const char*).
-    const auto* dt = reg.getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "data"));
+    // data() → pointer to Char (const char*).
+    const auto* dt = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "data"));
     ASSERT_NE(dt, nullptr);
     EXPECT_EQ(dt->returnType, cstr);
     EXPECT_EQ(findMethodSig(reg, strChar, "data"), findMethodSig(reg, strChar, "c_str"));
 }
 
+TEST_F(TypeMethodFixture, AllStringFamiliesAliasLengthToSize) {
+    TypeSystem& reg = *m_types;
+    // `length` — единый синоним `size` у ВСЕХ строковых семейств (интерфейс строк однороден).
+    for (const std::string_view name : {"StrChar", "StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
+        const TypeId str = reg.read().getType(name);
+        ASSERT_NE(str, INVALID_TYPE_ID) << name;
+        const auto size = reg.read().methods().findMethodInfo(str, "size");
+        const auto length = reg.read().methods().findMethodInfo(str, "length");
+        ASSERT_TRUE(size.has_value()) << name;
+        ASSERT_TRUE(length.has_value()) << name;
+        EXPECT_EQ(length->key, size->key) << name;
+        EXPECT_EQ(length->key.name, "size") << name;
+        EXPECT_EQ(effectiveFirstSig(reg, str, *length), effectiveFirstSig(reg, str, *size)) << name;
+    }
+}
+
+// Каждое строковое семейство — структурный инстанс `Str<Elem>` с элементом своей группы kChars:
+// `isStringType` + `stringElementType` (владельцы факта). Это опора встроенной индексации `s[i]`.
+TEST_F(TypeMethodFixture, StringFamiliesHaveElementType) {
+    TypeSystem& reg = *m_types;
+    const std::pair<std::string_view, std::string_view> families[] = {
+        {"StrChar", "Char"}, {"StrChar8", "Char8"}, {"StrChar16", "Char16"}, {"StrChar32", "Char32"}, {"StrWChar", "WChar"}, {"StrTChar", "TChar"},
+    };
+    for (const auto& [strName, elemName] : families) {
+        const TypeId str = reg.read().getType(strName);
+        ASSERT_NE(str, INVALID_TYPE_ID) << strName;
+        EXPECT_TRUE(reg.read().store().isStringType(str)) << strName;
+        EXPECT_EQ(reg.read().store().stringElementType(str), reg.read().getType(elemName)) << strName;
+    }
+    // Не-строка: не является string-типом, элемента нет.
+    const TypeId notString = reg.read().getType("Int32");
+    ASSERT_NE(notString, INVALID_TYPE_ID);
+    EXPECT_FALSE(reg.read().store().isStringType(notString));
+    EXPECT_EQ(reg.read().store().stringElementType(notString), INVALID_TYPE_ID);
+}
+
 // Инвариант «одна форма имени»: повторная регистрация метода в любой из двух форм - ошибка.
 // EXPECT бросает std::runtime_error, тесты падают сразу.
 TEST_F(TypeMethodFixture, AddMethodRejectsBothNameForms) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId strChar = reg.getType("StrChar");
-    const TypeId cstr = reg.getType("CString");
-    // "%c_str" уже зарегистрирован в registerBuiltinTypes → попытка "c_str" обязана упасть.
-    EXPECT_THROW(reg.addMethod(strChar, "c_str", reg.getOrCreateFunctionType(cstr, {})), std::runtime_error);
+    TypeSystem& reg = *m_types;
+    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId cstr = cStringOf(reg, "Char");
+    // "c_str^" уже зарегистрирован в BuiltinCoreBuilder::registerBuiltinTypes (интерфейс StrChar) →
+    // повторная регистрация той же сигнатуры обязана упасть.
+    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
 }
 
 TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId strChar = reg.getType("StrChar");
-    const TypeId cstr = reg.getType("CString");
-    // Повторная регистрация того же "%c_str" - ошибка.
-    EXPECT_THROW(reg.addMethod(strChar, "%c_str", reg.getOrCreateFunctionType(cstr, {})), std::runtime_error);
+    TypeSystem& reg = *m_types;
+    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId cstr = cStringOf(reg, "Char");
+    // Повторная регистрация того же "c_str^" - ошибка.
+    EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
 }
 
 // Универсальный диапазон `:Range` имеет встроенные методы (trust::Range<Elem>): count()/size() →
-// Int64, empty() → Bool; алиас trust `length` → нативное C++-имя `count`. Ключи - полная форма
-// ('%' нативный, '^' константный); нативность/константность выводятся из ключа (bare_name/
-// is_const_name/is_native_name), отдельно не хранятся.
+// UInt64 (C++ std::size_t), empty() → Bool; алиас trust `length` → `count`. Методы объявляются
+// ЧИСТЫМ Trust-интерфейсом (isNative == false): C++-член и include/link привязывает stdlib/builtin/range.src.
+// Единый путь перечисления членов (`MethodTable::methodKeysOf`/`memberKeysOf`) зеркалит
+// `findMethodInfo`: для строкового ИНСТАНСА видны методы абстрактного `:Str` (fallback), алиасы —
+// только в `memberKeysOf`, а overlay (`string.src`, методы ШИРЕ ядра) участвует наравне с ядром.
+TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeFallbackAliasesAndOverlay) {
+    TypeSystem& reg = *m_types;
+    const TypeId strChar = reg.read().getType("StrChar");
+    const TypeId strId = reg.read().getType(type::Str);
+    const TypeId u64 = reg.read().getType("UInt64");
+    ASSERT_NE(strChar, INVALID_TYPE_ID);
+    ASSERT_NE(strId, INVALID_TYPE_ID);
+
+    const auto hasKey = [](const std::vector<MethodKey>& keys, std::string_view name) {
+        return std::any_of(keys.begin(), keys.end(), [&](const MethodKey& key) { return key.name == name; });
+    };
+
+    const std::vector<MethodKey> core = reg.methods().methodKeysOf(strChar);
+    EXPECT_TRUE(hasKey(core, "size"));
+    EXPECT_TRUE(hasKey(core, "c_str"));
+    EXPECT_FALSE(hasKey(core, "length")) << "aliases are only reported by memberKeysOf";
+
+    const std::vector<MethodKey> withAliases = reg.methods().memberKeysOf(strChar);
+    EXPECT_TRUE(hasKey(withAliases, "length"));
+    EXPECT_TRUE(hasKey(withAliases, "size"));
+
+    // Overlay: метод, объявленный ШИРЕ ядрового интерфейса (`string.src`: capacity^()).
+    reg.methods().addBuiltinExtraMethod(strId, methodKeyFromSpelling("capacity^"), reg.interner().getOrCreateFunctionType(u64, {}));
+    const std::vector<MethodKey> withOverlay = reg.methods().memberKeysOf(strChar);
+    EXPECT_TRUE(hasKey(withOverlay, "capacity"));
+}
+
 TEST_F(TypeMethodFixture, RangeHasBuiltinMethods) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId range = reg.getType("Range");
-    const TypeId int64 = reg.getType("Int64");
+    TypeSystem& reg = *m_types;
+    const TypeId range = reg.read().getType("Range");
+    const TypeId uint64 = reg.read().getType("UInt64");
     ASSERT_NE(range, INVALID_TYPE_ID);
 
-    const auto count = reg.findMethodInfo(range, "count");
+    const auto count = reg.read().methods().findMethodInfo(range, "count");
     ASSERT_TRUE(count.has_value());
-    EXPECT_EQ(count->signatures.front(), findMethodSig(reg, range, "count"));
-    EXPECT_EQ(utils::bare_name(count->key), "count");
-    EXPECT_TRUE(utils::is_native_name(count->key));
-    EXPECT_TRUE(utils::is_const_name(count->key)); // %count^
-    const auto* fd = reg.getTypeDataAs<FunctionTypeData>(count->signatures.front());
+    EXPECT_EQ(count->entries.front().signature, findMethodSig(reg, range, "count"));
+    EXPECT_EQ(count->key.name, "count");
+    EXPECT_FALSE(count->isNative);   // интерфейс без C++-имени
+    EXPECT_TRUE(count->key.isConst); // count^
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(count->entries.front().signature);
     ASSERT_NE(fd, nullptr);
-    EXPECT_EQ(fd->returnType, int64);
+    EXPECT_EQ(fd->returnType, uint64);
     EXPECT_TRUE(fd->paramTypes.empty());
 
-    // Алиас: trust `length` → нативное `count` (алиас повторяет семантику цели: нативный+константный);
-    // findMethodInfo возвращает ключ ЦЕЛИ ("%count^") → нативное имя "count".
-    const auto length = reg.findMethodInfo(range, "length");
+    // Алиас: trust `length` → `count` (алиас наследует реализацию цели); findMethodInfo
+    // возвращает ключ ЦЕЛИ ("count^").
+    const auto length = reg.read().methods().findMethodInfo(range, "length");
     ASSERT_TRUE(length.has_value());
     EXPECT_EQ(length->key, count->key);
-    EXPECT_EQ(utils::bare_name(length->key), "count");
-    EXPECT_EQ(length->signatures.front(), count->signatures.front());
+    EXPECT_EQ(length->key.name, "count");
+    EXPECT_EQ(length->entries.front().signature, count->entries.front().signature);
 
     // size() - собственное нативное имя.
-    const auto size = reg.findMethodInfo(range, "size");
+    const auto size = reg.read().methods().findMethodInfo(range, "size");
     ASSERT_TRUE(size.has_value());
-    EXPECT_EQ(utils::bare_name(size->key), "size");
+    EXPECT_EQ(size->key.name, "size");
 
     // Несуществующий метод.
-    EXPECT_FALSE(reg.findMethodInfo(range, "nope").has_value());
+    EXPECT_FALSE(reg.read().methods().findMethodInfo(range, "nope").has_value());
 }
 
 // Регистрация const ('^') и не-const методов с ОДИНАКОВЫМИ аргументами (перегрузки по
 // константности) допустима; точный дубль (та же константность + имя) - ошибка EXPECT.
 TEST_F(TypeMethodFixture, AddMethodConstNonConstOverloads) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId base = reg.getType("Int64");
+    TypeSystem& reg = *m_types;
+    const TypeId base = reg.read().getType("Int64");
     // Пользовательский (не-алиас) тип: enum имеет собственный дескриптор (не канонизируется в базовый).
-    const TypeId t = reg.registerEnumType("MyType", base, std::vector<EnumMemberData>{{"A", "0"}});
+    const TypeId t = reg.registrar().registerEnumType("MyType", base, std::vector<EnumMemberData>{{"A", "0"}});
     ASSERT_NE(t, INVALID_TYPE_ID);
-    const TypeId sig = reg.getOrCreateFunctionType(base, {});
-    reg.addMethod(t, "%get^", sig); // const-перегрузка
-    reg.addMethod(t, "%get", sig);  // не-const перегрузка - допустима (другая константность)
-    const auto info = reg.findMethodInfo(t, "get");
+    const TypeId sig = reg.interner().getOrCreateFunctionType(base, {});
+    reg.methods().addMethod(t, "get^", sig); // const-перегрузка
+    reg.methods().addMethod(t, "get", sig);  // не-const перегрузка - допустима (другая константность)
+    const auto info = reg.read().methods().findMethodInfo(t, "get");
     ASSERT_TRUE(info.has_value());
-    EXPECT_EQ(utils::bare_name(info->key), "get");
-    EXPECT_EQ(info->signatures.front(), sig);
+    EXPECT_EQ(info->key.name, "get");
+    EXPECT_EQ(info->entries.front().signature, sig);
     // Точный дубль (та же константность) - ошибка.
-    EXPECT_THROW(reg.addMethod(t, "%get^", sig), std::runtime_error);
+    EXPECT_THROW(reg.methods().addMethod(t, "get^", sig), std::runtime_error);
 }
 
 // Параметризованный Range<Elem> (C++-модель шаблонов): структурный тип, интернируемый по
 // элементному типу; методы объявлены на абстрактном :Range с типовым параметром T и
 // подставляются (T→Elem) в instantiateRangeMethod → точные сигнатуры.
 TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId int64 = reg.getType("Int64");
-    const TypeId rational = reg.getType("Rational");
-    const TypeId ri = reg.getOrCreateRangeType(int64);
-    const TypeId rr = reg.getOrCreateRangeType(rational);
-    EXPECT_TRUE(reg.isRangeType(ri));
-    EXPECT_TRUE(reg.isRangeType(rr));
+    TypeSystem& reg = *m_types;
+    const TypeId int64 = reg.read().getType("Int64");
+    const TypeId uint64 = reg.read().getType("UInt64");
+    const TypeId rational = reg.read().getType("Rational");
+    const TypeId ri = reg.interner().getOrCreateRangeType(int64);
+    const TypeId rr = reg.interner().getOrCreateRangeType(rational);
+    EXPECT_TRUE(reg.read().store().isRangeType(ri));
+    EXPECT_TRUE(reg.read().store().isRangeType(rr));
     EXPECT_NE(ri, rr); // Range<Int64> и Range<Rational> - разные типы
-    EXPECT_EQ(reg.rangeElementType(ri), int64);
-    EXPECT_EQ(reg.rangeElementType(rr), rational);
-    EXPECT_EQ(reg.getOrCreateRangeType(int64), ri); // интернирование по elementType
+    EXPECT_EQ(reg.read().store().rangeElementType(ri), int64);
+    EXPECT_EQ(reg.read().store().rangeElementType(rr), rational);
+    EXPECT_EQ(reg.interner().getOrCreateRangeType(int64), ri); // интернирование по elementType
 
-    // `at(Int64) → T`: findMethodInfo(Range<Int64>) находит метод на абстрактном :Range,
+    // `at(UInt64) → T`: индекс — C++ size_t; findMethodInfo(Range<Int64>) находит метод на :Range,
     // instantiateRangeMethod подставляет T→Int64.
-    const auto at = reg.findMethodInfo(ri, "at");
+    const auto at = reg.read().methods().findMethodInfo(ri, "at");
     ASSERT_TRUE(at.has_value());
-    const auto* fd = reg.getTypeDataAs<FunctionTypeData>(reg.instantiateRangeMethod(ri, at->signatures.front()));
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, at->entries.front().signature));
     ASSERT_NE(fd, nullptr);
-    EXPECT_EQ(fd->returnType, int64); // at(i) → Int64 (не типовой параметр)
+    EXPECT_EQ(fd->returnType, int64); // at(i) → T (элемент), не индекс
     ASSERT_EQ(fd->paramTypes.size(), 1u);
-    EXPECT_EQ(fd->paramTypes[0], int64);
+    EXPECT_EQ(fd->paramTypes[0], uint64);
 
     // start() → T → Int64.
-    const auto start = reg.findMethodInfo(ri, "start");
+    const auto start = reg.read().methods().findMethodInfo(ri, "start");
     ASSERT_TRUE(start.has_value());
-    const auto* sfd = reg.getTypeDataAs<FunctionTypeData>(reg.instantiateRangeMethod(ri, start->signatures.front()));
+    const auto* sfd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, start->entries.front().signature));
     ASSERT_NE(sfd, nullptr);
     EXPECT_EQ(sfd->returnType, int64);
 
     // contains(T) → Bool: параметр T→Int64.
-    const auto contains = reg.findMethodInfo(ri, "contains");
+    const auto contains = reg.read().methods().findMethodInfo(ri, "contains");
     ASSERT_TRUE(contains.has_value());
-    const auto* cfd = reg.getTypeDataAs<FunctionTypeData>(reg.instantiateRangeMethod(ri, contains->signatures.front()));
+    const auto* cfd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, contains->entries.front().signature));
     ASSERT_NE(cfd, nullptr);
-    EXPECT_EQ(cfd->returnType, reg.getType("Bool"));
+    EXPECT_EQ(cfd->returnType, reg.read().getType("Bool"));
     ASSERT_EQ(cfd->paramTypes.size(), 1u);
     EXPECT_EQ(cfd->paramTypes[0], int64);
 
-    // count() не зависит от элемента → подстановка не меняет сигнатуру (Int64).
-    const auto count = reg.findMethodInfo(ri, "count");
+    // count() не зависит от элемента → подстановка не меняет сигнатуру (UInt64).
+    const auto count = reg.read().methods().findMethodInfo(ri, "count");
     ASSERT_TRUE(count.has_value());
-    EXPECT_EQ(reg.instantiateRangeMethod(ri, count->signatures.front()), count->signatures.front());
+    EXPECT_EQ(reg.interner().instantiateRangeMethod(ri, count->entries.front().signature), count->entries.front().signature);
 }
 
 TEST_F(TypeMethodFixture, BigIntegerHasDisplayMethod) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId bigInt = reg.getType(type::BigInteger);
-    const TypeId strChar = reg.getType(type::StrChar);
-    const TypeId i64 = reg.getType(type::Int64);
+    TypeSystem& reg = *m_types;
+    const TypeId bigInt = reg.read().getType(type::BigInteger);
+    const TypeId strChar = reg.read().getType(type::StrChar);
+    const TypeId i64 = reg.read().getType(type::Int64);
     ASSERT_NE(bigInt, INVALID_TYPE_ID);
 
-    // display(L) → StrChar, const-нативный метод (ключ "%display^").
-    const auto info = reg.findMethodInfo(bigInt, "display");
+    // display(L) → StrChar, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
+    // из stdlib/builtin/rational.src.
+    const auto info = reg.read().methods().findMethodInfo(bigInt, "display");
     ASSERT_TRUE(info.has_value());
-    EXPECT_EQ(utils::bare_name(info->key), "display");
-    EXPECT_TRUE(utils::is_native_name(info->key));
-    EXPECT_TRUE(utils::is_const_name(info->key));
+    EXPECT_EQ(info->key.name, "display");
+    EXPECT_FALSE(info->isNative);
+    EXPECT_TRUE(info->key.isConst);
 
-    const auto* fd = reg.getTypeDataAs<FunctionTypeData>(info->signatures.front());
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(info->entries.front().signature);
     ASSERT_NE(fd, nullptr);
     EXPECT_EQ(fd->returnType, strChar);
     ASSERT_EQ(fd->paramTypes.size(), 1u);
     EXPECT_EQ(fd->paramTypes[0], i64);
 
     // Обычное имя находит нативный метод (односторонний поиск).
-    EXPECT_EQ(findMethodSig(reg, bigInt, "display"), info->signatures.front());
+    EXPECT_EQ(findMethodSig(reg, bigInt, "display"), info->entries.front().signature);
 }
 
 TEST_F(TypeMethodFixture, RationalHasDisplayMethod) {
-    TypeRegistry& reg = m_ctx.types();
-    const TypeId rational = reg.getType(type::Rational);
-    const TypeId strChar = reg.getType(type::StrChar);
-    const TypeId i64 = reg.getType(type::Int64);
+    TypeSystem& reg = *m_types;
+    const TypeId rational = reg.read().getType(type::Rational);
+    const TypeId strChar = reg.read().getType(type::StrChar);
+    const TypeId i64 = reg.read().getType(type::Int64);
     ASSERT_NE(rational, INVALID_TYPE_ID);
 
-    // display(L) → StrChar, const-нативный метод (ключ "%display^").
-    const auto info = reg.findMethodInfo(rational, "display");
+    // display(L) → StrChar, const-МЕТОД ИНТЕРФЕЙСА (ключ "display^"); реализация (%) приходит
+    // из stdlib/builtin/rational.src.
+    const auto info = reg.read().methods().findMethodInfo(rational, "display");
     ASSERT_TRUE(info.has_value());
-    EXPECT_EQ(utils::bare_name(info->key), "display");
-    EXPECT_TRUE(utils::is_native_name(info->key));
-    EXPECT_TRUE(utils::is_const_name(info->key));
+    EXPECT_EQ(info->key.name, "display");
+    EXPECT_FALSE(info->isNative);
+    EXPECT_TRUE(info->key.isConst);
 
-    const auto* fd = reg.getTypeDataAs<FunctionTypeData>(info->signatures.front());
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(info->entries.front().signature);
     ASSERT_NE(fd, nullptr);
     EXPECT_EQ(fd->returnType, strChar);
     ASSERT_EQ(fd->paramTypes.size(), 1u);
     EXPECT_EQ(fd->paramTypes[0], i64);
+}
+
+TEST_F(TypeMethodFixture, NativeMemberAliasDuplicateIsRejected) {
+    // External C++ does not distinguish `using`: a native member declared with an alias and with
+    // its base is ONE C++ symbol. Both the pre-check and addMethod must agree (no EXPECT-FAULT).
+    TypeSystem& reg = *m_types;
+    const TypeId i32 = reg.read().getType(type::Int32);
+    const TypeId cls = test::registerNativeClassFacts(reg, m_target, "NativeBox", "native_box", MapperRange{});
+    ASSERT_NE(cls, INVALID_TYPE_ID);
+    const TypeId alias = reg.registrar().registerType("MyInt", i32);
+    ASSERT_NE(alias, INVALID_TYPE_ID);
+    reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {i32}));
+    EXPECT_TRUE(reg.read().methods().hasOwnMethodSignature(cls, "f", reg.interner().getOrCreateFunctionType(i32, {alias})));
+    EXPECT_THROW(reg.methods().addMethod(cls, "f", reg.interner().getOrCreateFunctionType(i32, {alias})), std::runtime_error);
+}
+
+// Реализация builtin-типа живёт на АБСТРАКТНОМ типе (`:Array`/`:Range`/`:Tensor`), а метод
+// вызывается на СТРУКТУРНОМ инстансе (`Array<Int32>`): делегат обязан находиться и для инстанса
+// (тот же fallback, что у include/libs). Иначе `:= %member` из .src молча терялся бы.
+TEST_F(TypeMethodFixture, ContainerMethodDelegateResolvesOnInstance) {
+    TypeSystem& reg = *m_types;
+    const TypeId int32 = reg.read().getType(type::Int32);
+    const TypeId arrayAbstract = reg.read().getType(type::Array);
+    const TypeId rangeAbstract = reg.read().getType(type_category::Range);
+    ASSERT_NE(arrayAbstract, INVALID_TYPE_ID);
+    ASSERT_NE(rangeAbstract, INVALID_TYPE_ID);
+
+    // Инстансы структурных контейнеров.
+    const TypeId array = reg.interner().getOrCreateArrayType(int32, {});
+    const TypeId range = reg.interner().getOrCreateRangeType(int32);
+    ASSERT_NE(array, INVALID_TYPE_ID);
+    ASSERT_NE(range, INVALID_TYPE_ID);
+
+    m_target.methodDelegates().set(reg.read().store().desugaredTypeId(arrayAbstract), "count", "size");
+    m_target.methodDelegates().set(reg.read().store().desugaredTypeId(rangeAbstract), "count", "count");
+
+    const std::string* arrayDelegate = test::methodDelegateOf(reg.read(), m_target, array, "count");
+    ASSERT_NE(arrayDelegate, nullptr);
+    EXPECT_EQ(*arrayDelegate, "size");
+    const std::string* rangeDelegate = test::methodDelegateOf(reg.read(), m_target, range, "count");
+    ASSERT_NE(rangeDelegate, nullptr);
+    EXPECT_EQ(*rangeDelegate, "count");
+
+    // Не-контейнер: fallback'а нет.
+    EXPECT_EQ(test::methodDelegateOf(reg.read(), m_target, int32, "count"), nullptr);
 }
 
 } // namespace

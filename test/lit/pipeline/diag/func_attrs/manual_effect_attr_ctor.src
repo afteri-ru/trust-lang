@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "does not apply to a constructor or destructor" %t.out
+
+# C++ отвергает __attribute__((const/pure)) на конструкторе/деструкторе (нет результата).
+:C ::= :Class{ @[func_const@] C() := { }; };
+
+@main():Int32 := { @return 0; };

@@ -1,21 +1,17 @@
+// Хеширование содержимого (MD5 hex) — единая точка для пакетов (integrity), кеша --run и build.conf.
 #pragma once
 
-// include/utils/hash.hpp
-// Integrity primitive: lowercase-hex SHA-256 over bytes and files (llvm::SHA256).
-// Lives in the lowest layer so both the packages component and the package manager
-// (trust-pm) reuse a single implementation.
-
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace trust::utils {
 
-/// Lowercase hex sha256 of a byte range.
-[[nodiscard]] std::string sha256Hex(std::string_view data);
+/// MD5 содержимого файла в hex (16 символов). nullopt при ошибке чтения.
+std::optional<std::string> md5HexFile(const std::filesystem::path& path);
 
-/// Lowercase hex sha256 of a file (streamed). Throws std::runtime_error (FAULT)
-/// if the file cannot be read.
-[[nodiscard]] std::string sha256File(const std::filesystem::path& file);
+/// MD5 данных в hex (16 символов).
+std::string md5Hex(std::string_view data);
 
 } // namespace trust::utils

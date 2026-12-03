@@ -1,0 +1,12 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s --trust:tensor-device=auto > %t.out && cat %t.out | %FileCheck %s
+
+# Политика вычислителя `auto`: предпочесть GPU (CUDA:0), если доступен, иначе CPU.
+# Программа корректна на обоих вычислителях (результат одинаков) — тест переносим между машинами.
+# Системная опция `--trust:tensor-device=auto` обрабатывается ДО аргументов программы.
+\std();
+
+m :Float32[2,2] := [1,2,3,4,];
+n := m * 2;
+x :Float32 := n[1,1];
+@print("x={}\n", x);
+# CHECK: x=8

@@ -1,0 +1,34 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Документация членов record/класса: поля — VarDecl, поэтому ведущий `##` печатается как `///` перед полем,
+# хвостовой `##<` — как `///<` после поля на его строке; хвостовой док последнего члена тела не ломает разбор.
+
+:Point ::= :Struct{
+    ## doc of x
+    x:Int32 := _;
+    y:Int32 := _; ##< doc of y
+};
+# CHECK: struct Point {
+# CHECK-NEXT:     /// doc of x
+# CHECK-NEXT:     int32_t x;
+# CHECK-NEXT:     int32_t y; ///< doc of y
+# CHECK-NEXT: };
+
+# Хвостовой док последнего поля (перед закрывающей `}`) — отдельное правило грамматики тела.
+:Point2 ::= :Struct{
+    a:Int32 := _;
+    b:Int32 := _; ##< last field doc
+};
+# CHECK: struct Point2 {
+# CHECK-NEXT:     int32_t a;
+# CHECK-NEXT:     int32_t b; ///< last field doc
+# CHECK-NEXT: };
+
+:Holder ::= :Class{
+    v:Int32 := _;
+    ## doc of get
+    get():Int32 := { return v; };
+};
+# CHECK: struct Holder {
+# CHECK-NEXT:     int32_t v;
+# CHECK-NEXT: /// doc of get

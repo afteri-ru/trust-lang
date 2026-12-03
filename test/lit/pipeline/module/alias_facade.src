@@ -1,0 +1,31 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
+# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/facade.hppt
+# RUN: %FileCheck %s --check-prefix=CALL <$TD/build/main.cppt
+# RUN: $TD/app
+#
+# C: Алиас функции В БЛОКЕ ИНТЕРФЕЙСА (`f :- g;`) - новое имя существующей функции:
+# имя-алиас входит в экспорт-набор фасада (курирование), C++-функция для него не эмитится,
+# а вызов клиента через алиас нормализуется на объявление-цель: печатается C++-имя ЦЕЛИ, а не
+# имя-алиас.
+# Алиас связывается с НАБОРОМ перегрузок цели: `f(1)` выбирает одноместную.
+# HDR: #pragma once
+# HDR: #include "lib.hppt"
+# HDR-NOT: namespace facade
+# CALL: g(static_cast<int32_t>(1))
+
+//--- main.src
+\facade(f);
+@main():Int32 := { @return f(1) + f(2) - 5; };
+
+//--- lib.src
+\lib;
+g(x:Int32):Int32 := { @return x + 1; };
+g(x:Int32, y:Int32):Int32 := { @return x + y; };
+
+//--- facade.src
+\facade {
+    \lib(g);
+    f :- g;
+};

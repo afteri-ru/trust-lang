@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Номинальный каст из стёртого `:Any` в class-тип через `:T(...)` запрещён — нужен `~>`/`~>?`.
+:Animal ::= :Class{ age:Int32 := _; };
+@main():Int32 := {
+    a:Any := 5;
+    d := :Animal(a);
+    @return 0;
+}
+# CHECK: error: casting a ':Any' value to a class type is not allowed via ':T(...)'; use '~> :T' (dynamic) or '~>? :T' (safe)

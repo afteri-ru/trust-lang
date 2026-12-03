@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Сравнение несовместимых скалярных типов (число vs строка) — Trust-диагностика, не C++.
+\std();
+x:Int32 := 1;
+b := x == "str";
+# CHECK: error: operator '==' cannot compare 'Int32' and 'StrChar'

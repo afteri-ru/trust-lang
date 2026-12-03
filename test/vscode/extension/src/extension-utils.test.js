@@ -25,7 +25,7 @@ describe('extension-utils: resolvePath', () => {
     });
 
     test('returns absolute path unchanged', () => {
-        expect(utils.resolvePath('/usr/local/bin/trust', '/workspace')).toBe('/usr/local/bin/trust');
+        expect(utils.resolvePath('/usr/local/bin/trustc', '/workspace')).toBe('/usr/local/bin/trustc');
     });
 
     test('returns relative path unchanged (no workspaceFolder substitution needed)', () => {

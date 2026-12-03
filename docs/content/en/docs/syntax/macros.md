@@ -15,21 +15,22 @@ A macro is one or several consecutive terms that are replaced by another term
 or by a whole syntactic construct (a sequence of lexemes) and
 act as specialized regular expressions for searching and replacing sequences of terms.
 
-Macros are processed by the **lexer** before sending tokens to the parser for syntax analysis,
-which makes it possible to change even the syntax of the language, for example, to turn the *TrustLang* syntax based on grammar rules
+Macros are expanded **in the parser read loop** (`Parser::GetNextToken`): the lexer feeds terms into a buffer,
+and the macro processor (`Macro`) replaces the term sequence before it is passed to the grammar. There is no
+separate stage between the lexer and the parser. This makes it possible to change even the syntax of the language, for example, to turn the *TrustLang* syntax based on grammar rules
 into the more familiar keyword-based syntax,
 since such text is easier to perceive when subsequently reading the program source code.
 
 ### Defining macros
 
-Defining macros is similar to the [definition](/en/docs/operators/create/) of other objects and consists of three parts
-**<macro name> <creation/assignment operator> <macro body>** and ends with the semicolon "**;**",
-i.e. the usual operators **:=** or **=** are used to create a new or redefine an existing object,
-and the macro name is specified between two characters "**@@**" and may contain one or several lexemes (terms).
+Defining a macro is written without creation/assignment operators and consists of three parts:
+**`@@` <macro name> <body marker> <macro body> `@@@@` ;**, where the body marker is `@@`
+(a term sequence) or `@@@` (a text string), and `@@@@` is the universal terminator.
+The macro name is specified between two characters "**@@**" and may contain one or several lexemes (terms).
 
 Macros have **file scope**. Macros defined in an imported file are local to it and are **not visible** to the
 importer after the import completes. Macros of the calling file that are defined **before** the import statement are
-visible in the imported file (it inherits the already opened macro scopes). DSL and predefined (`@__...__`) macros are
+visible in the imported file (it inherits the already opened macro scopes). DSL and predefined (`@_..._`) macros are
 visible everywhere. Therefore shadowing of local and global variables during [name lookup](/en/docs/syntax/naming/) is
 possible only within the visible macro scope.
 
@@ -82,14 +83,14 @@ with the same first name can coexist (the bracketless form is also matched to a 
 only the first term; the call-form — the whole call).
 
 ```bash
-    @@ macro @@ := term; # Macro without arguments
-    @@ macro $value @@ := term(@$value); # Macro with an additional pattern term (different arity)
+    @@ macro @@ term @@@@; # Macro without arguments
+    @@ macro $value @@ term(@$value) @@@@; # Macro with an additional pattern term (different arity)
 
     macro;        # OK -> term;          (the arity-1 form)
     macro 42;     # OK -> term(42);      (the arity-2 form, longest-match)
 
     # But 
-    @@ call() @@ := term(); 
+    @@ call() @@ term() @@@@; 
 
     call(); # OK -> term();
     call;   # OK -> term;  (the bracketless form `call`, if it is defined)
@@ -106,18 +107,18 @@ then the place for inserting them into the macro body is marked by the lexeme "*
 
 By analogy with the C/C++ preprocessor, to join two lexemes into one in the macro body, the operator "**@##**" is used,
 and to convert a lexeme into a text string, the operators **@#**, **@#"** or **@#'** are used, for example
-`@@macro($arg)@@ := @@ func_ @## @$arg( @#" arg ) @;`, then the call `macro(name);` will be transformed into `func_name ("name");`
+`@@ macro($arg) @@ func_ @## @$arg( @#" arg ) @@@@;`, then the call `macro(name);` will be transformed into `func_name ("name");`
 
 Examples of using macros:
 ```python
-    # Ordinary macros (the macro body is a valid expression)
-    @@ macro @@        := replace();
-    @@ macro2(arg) @@  := { call(@$arg); call()};
+    # Macros with a term-sequence body
+    @@ macro @@        replace() @@@@;
+    @@ macro2(arg) @@  { call(@$arg); call()} @@@@;
 
-    # Macro bodies from a sequence of lexemes
-    @@ if(...) @@    := @@ [ @$... ]--> @@; # The expression may be incomplete
-    @@ elif(...) @@  := @@ ,[ @$... ]--> @@;
-    @@ else @@       := @@ ,[...]--> @@;
+    # The macro body may be an incomplete expression
+    @@ if(...) @@    [ @$... ]--> @@@@;
+    @@ elif(...) @@  ,[ @$... ]--> @@@@;
+    @@ else @@       ,[...]--> @@@@;
  
     # Writing a conditional statement using
     # the macros defined above
@@ -150,45 +151,44 @@ For example, the same logic "loop up to 5" — in two forms:
 </code></pre></td></tr>
 </table>
 
-### Compiler debug output (`@__DEBUG__`, `@__DEBUG_SCOPE__`)
+### Compiler debug output (`@_DEBUG_`, `@_DEBUG_SCOPE_`)
 
 Built-in system macros for debugging **the compiler itself** (they work only in a debug build
 of the compiler; in a release build the call produces no output and is accompanied by a warning). Both macros
 do not generate code — the analyzer applies the effect and removes the marker.
 
-- `@__DEBUG__(<masks>)` — controls the **filter** of messages that the compiler creates through
-  `TRUST_DEBUG`; `@__DEBUG__()` — disable. The application of the filter is **duplicated in the output itself** as an echo
-  (`@__DEBUG__: debug messages ENABLED, filter='…'` / `DISABLED (empty filter)`) — so it is visible that the filtering
+- `@_DEBUG_(<masks>)` — controls the **filter** of messages that the compiler creates through
+  `TRUST_DEBUG`; `@_DEBUG_()` — disable. The application of the filter is **duplicated in the output itself** as an echo
+  (`@_DEBUG_: debug messages ENABLED, filter='…'` / `DISABLED (empty filter)`) — so it is visible that the filtering
   parameters were applied/changed/disabled. The echo and the filter do not affect the state dump.
-- `@__DEBUG_SCOPE__([<name masks>...] [, key=value...])` — prints the **current state of the
-  analyzer** at this point (regardless of the `@__DEBUG__` filter). Positional arguments — only
-  a **name filter** (masks comma-separated); an **empty call `@__DEBUG_SCOPE__()` prints the full dump**.
+- `@_DEBUG_SCOPE_([<name masks>...] [, key=value...])` — prints the **current state of the
+  analyzer** at this point (regardless of the `@_DEBUG_` filter). Positional arguments — only
+  a **name filter** (masks comma-separated); an **empty call `@_DEBUG_SCOPE_()` prints the full dump**.
   Named options (values without quotes): `level=current|all`, `types=on|off`, `max=<N>`, `count=only`.
 
 **Prefixes of output lines** (each line): for `TRUST_DEBUG` messages — `.../file:line` of the **call
-site in the compiler**; for the output of `@__DEBUG__`/`@__DEBUG_SCOPE__` — `.../file:line` of **the
+site in the compiler**; for the output of `@_DEBUG_`/`@_DEBUG_SCOPE_` — `.../file:line` of **the
 macro itself** in the `.src`. Directories in the path are replaced with an ellipsis (`.../file.src:12: `).
 
 Named options are checked **when the macro is parsed**: for an unknown name/value, a
 diagnostic is issued with the full list of supported options and allowed values.
 
-Filtering of messages is mandatory: without a specified `@__DEBUG__` filter, `TRUST_DEBUG` messages are not
+Filtering of messages is mandatory: without a specified `@_DEBUG_` filter, `TRUST_DEBUG` messages are not
 printed. You can filter by a keyword, by a component, by a file and by a compiler path.
 
 ```trust
-@__DEBUG__('scope,resolve');        # enable TRUST_DEBUG messages by these keywords
+@_DEBUG_('scope,resolve');        # enable TRUST_DEBUG messages by these keywords
 x := 1;
-@__DEBUG_SCOPE__();                                        # full dump of the analyzer state
-@__DEBUG_SCOPE__('x*', level=all, types=on, max=10);       # with a name filter and options
-@__DEBUG__();                       # disable messages (does not affect the dump)
+@_DEBUG_SCOPE_();                                        # full dump of the analyzer state
+@_DEBUG_SCOPE_('x*', level=all, types=on, max=10);       # with a name filter and options
+@_DEBUG_();                       # disable messages (does not affect the dump)
 ```
-Output (a fragment): `prog.src:1: @__DEBUG__: debug messages ENABLED, filter='scope,resolve'`,
+Output (a fragment): `prog.src:1: @_DEBUG_: debug messages ENABLED, filter='scope,resolve'`,
 `src/semantic/core/name_resolution.cpp:129: enter FuncDecl depth=3`,
 `prog.src:3: scope: depth=2 names=1`, `prog.src:3:   [1] ModuleDecl \`prog.src\`: x`.
 
 ### Keyword syntax (DSL): the familiar keyword-based syntax
 
-### Peculiarities of associative memory
 The *TrustLang* syntax is based on strict rules without using keywords,
 and however logical it may look, association by keywords is recalled much more easily, for example **if**,
 than the combination *minus minus right angle bracket* **-->**.
@@ -238,7 +238,7 @@ The `@func` command — defining a function without needing to remember the oper
 
 - *@break [label]* — Exit from the nearest loop or from the named block `label` (one identifier, without `::`). Without a label: `@break;`
 - *@continue [label]* — Jump to the beginning of the nearest loop or the named block `label` (one identifier, without `::`). Without a label: `@continue;`
-- *@return [value]* — Exit from the current function (an analog of break by the function name `@__FUNCTION__`). Void form: `@return;`. With a value: `@return <value>;` (one rvalue: a name, literal, string, call or dictionary `(a, b,)` in parentheses)
+- *@return [value]* — Exit from the current function (an analog of break by the function name `@_FUNCTION_`). Void form: `@return;`. With a value: `@return <value>;` (one rvalue: a name, literal, string, call or dictionary `(a, b,)` in parentheses)
 
 - *@match( ... )* — The expression evaluation operator
 - *@case( ... )* — The pattern comparison operator

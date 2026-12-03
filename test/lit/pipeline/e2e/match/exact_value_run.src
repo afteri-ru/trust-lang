@@ -1,0 +1,16 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Value-шаблон match с оператором `===` (ValueExact) проверяется СТРОГОЙ типизацией (`EqExact`):
+# scrutinee и образец обязаны иметь один канонический тип. Здесь оба — Int8 (`x := 1`).
+\std();
+
+@main():Int32 := {
+  x := 1;
+  @match(x) === {
+      @case(1) { @print("hit=1\n"); };
+      @default { @print("hit=0\n"); };
+  };
+  @return 0;
+}
+
+# CHECK: hit=1

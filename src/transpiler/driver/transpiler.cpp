@@ -1,0 +1,1034 @@
+#include "transpiler/transpiler.hpp"
+#include "diag/flag_values.hpp"
+#include "transpiler/emit/emit_common.hpp"
+#include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
+#include "attrs/attr_builtin.hpp"
+#include "ast/ident_name.hpp"
+#include "ast/kind_dispatch.hpp"
+#include "ast/value_state.hpp"
+#include "ast/token_type.hpp"
+#include "diag/registry.hpp"
+#include "diag/base_diags.hpp"
+#include "types/type_system.hpp"
+#include "target/runtime_symbols.hpp"
+#include "types/intrinsics.hpp"
+#include "types/type_id.hpp"
+#include "types/names.hpp"
+#include "types/tensor_source.hpp"
+#include "transpiler/emit/diag.hpp"
+#include "utils/partial_switch.hpp"
+#include "utils/strings.hpp"
+#include <format>
+#include <functional>
+#include <memory>
+#include <string_view>
+
+namespace trust {
+
+// Полнота контракта exhaustive consumer (ast/kind_dispatch.hpp): новый kind в PARSER_TOKEN_KINDS
+// без обработчика в CppTranspiler не компилируется.
+static_assert(hasAllKindHandlers<CppTranspiler>(), "CppTranspiler must implement visit_<Kind> for every AST kind");
+
+// Регистрирует на static-init feature-флаги, которыми владеет компонент transpiler
+// (Comments/Assert/Backtrace), включая их дефолты (включены). ParseError - базовая
+// диагностика, регистрируется в diag/applyRegisteredDiagnostics.
+namespace {
+/// C++-имя носителя контракта представления универсального значения (`include/runtime/trust/any.hpp`). Оно не
+/// зависит от загруженного языкового провайдера `:Any`: этим именем называется носитель в
+/// рантайм-типах (элемент `trust::Dict`), поэтому берётся не из реестра языковых типов.
+constexpr std::string_view kAnyRuntimeCppName = "trust::Any";
+
+struct TranspilerDiagnosticsRegistrar {
+    TranspilerDiagnosticsRegistrar() {
+        registerDiagnostics([](Options& opts) {
+            // Авто-регистрация severity-диагностик кодогенерации (TRANSPILER_DIAG_LIST).
+            TRANSPILER_DIAG_LIST(TRANSPILER_DG_ADD_OPT)
+            // Авто-регистрация флагов-диагностик (`opts.addFlag(...)` + значение по умолчанию,
+            // если задано): Assert и Backtrace управляются через -W/-Wno-.
+            TRANSPILER_W_FLAG_LIST(TRANSPILER_FL_ADD_OPT)
+            // Comments — ПОВЕДЕНЧЕСКИЙ флаг компилятора (НЕ диагностика): управляется через
+            // -fcomments/-fno-comments, а не -Wcomments/-Wno-comments (addFlagNonw → w_diagnostic=false).
+            opts.addFlagNonw(trust::transpiler::FlagKind::Comments);
+            opts.setFlagValidator(trust::transpiler::FlagKind::Comments, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            // Overflow-check - ПОВЕДЕНЧЕСКИЙ флаг (НЕ диагностика): детекция знакового
+            // целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-OutcomeMinus.
+            // Управляется через -foverflow-check/-fno-overflow-check (addFlagNonw → w_diagnostic=false).
+            opts.addFlagNonw(trust::transpiler::FlagKind::OverflowCheck);
+            opts.setFlagValidator(trust::transpiler::FlagKind::OverflowCheck, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
+            // Проверки `assert`/`verify` включены по умолчанию (безопасность по умолчанию);
+            // отключаются через `-Wno-assert`.
+            opts.setEnabled(transpiler::FlagKind::Assert, true);
+            // Стек вызовов при провале assert/verify печатается ПО УМОЛЧАНИЮ; отключение - -Wno-backtrace.
+            opts.setEnabled(transpiler::FlagKind::Backtrace, true);
+            // Комментарии в C++-выводе выводятся по умолчанию; подавление - через -fno-comments
+            // (флаг «comments» выключен = подавлять). См. TRANSPILER_FLAG_LIST(Comments).
+            opts.setEnabled(transpiler::FlagKind::Comments, true);
+            // Контроль целочисленного переполнения включён по умолчанию (безопасность по умолчанию);
+            // отключается через -fno-overflow-check.
+            opts.setEnabled(transpiler::FlagKind::OverflowCheck, true);
+        });
+    }
+};
+const TranspilerDiagnosticsRegistrar kTranspilerDiagnostics;
+} // namespace
+
+analysis::BehavioralModes codegenModes(analysis::BehavioralModes modes, const Options& opts) {
+    modes.overflowCheck = opts.isEnabled(transpiler::FlagKind::OverflowCheck);
+    modes.comments = opts.isEnabled(transpiler::FlagKind::Comments);
+    modes.backtrace = opts.isEnabled(transpiler::FlagKind::Backtrace);
+    return modes;
+}
+
+CppTranspiler::CppTranspiler(CodegenServices services, analysis::BehavioralModes behavioral, const representation::RepresentationTable* representations)
+: m_ectx(std::move(services), std::move(behavioral), representations)
+, m_includes(m_ectx)
+, m_names(m_ectx, m_includes)
+, m_decl(m_ectx, *this)
+, m_stmt(m_ectx, *this)
+, m_expr(m_ectx, *this)
+, m_contract(m_ectx, *this) {
+}
+
+bool CppTranspiler::isSuppressedDoc(ParserToken::Kind k) const {
+    // Флаг «comments» включён = комментарии ВЫВОДЯТСЯ; подавление - флаг выключен (-fno-comments).
+    return k == ParserToken::Kind::Document && !m_ectx.m_behavioral.comments;
+}
+
+// Документация печатается двумя группами по маркеру текста: ведущие строки перед узлом, хвостовые
+// (`///<`) — после узла, на его строке, если эмиттер её не закрыл (R1: владелец текста — `documentation`).
+void CppTranspiler::emitLeadingDocumentation(const AstNodeBase& node, MapperFile output_idx) {
+    if (node.documentation.empty() || !m_ectx.m_behavioral.comments) {
+        return;
+    }
+    const std::vector<std::string> lines = documentationLines(node.documentation, /*trailing=*/false);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        if (i == 0 && !outputAtLineStart(m_ectx.m_services.source().outputBody(output_idx))) {
+            m_ectx.appendTo(output_idx, "\n");
+        }
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+        m_ectx.appendTo(output_idx, lines[i]);
+        m_ectx.appendTo(output_idx, "\n");
+    }
+}
+
+void CppTranspiler::emitTrailingDocumentation(const AstNodeBase& node, MapperFile output_idx) {
+    if (node.documentation.empty() || !m_ectx.m_behavioral.comments) {
+        return;
+    }
+    const std::vector<std::string> lines = documentationLines(node.documentation, /*trailing=*/true);
+    for (std::size_t i = 0; i < lines.size(); ++i) {
+        const std::string_view body = m_ectx.m_services.source().outputBody(output_idx);
+        const bool onStatementLine = !body.empty() && body.back() != '\n';
+        if (i == 0 && onStatementLine) {
+            m_ectx.appendTo(output_idx, " " + lines[i]);
+            continue;
+        }
+        if (onStatementLine) {
+            m_ectx.appendTo(output_idx, "\n");
+        }
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix() + lines[i]);
+    }
+}
+
+void CppTranspiler::configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader) {
+    m_ectx.m_output.ownHeaderInclude = "#include \"" + include + "\"";
+    m_ectx.m_output.selfHeaderInclude = std::move(include);
+    m_ectx.m_declFacts.declaredByHeader = declaredByHeader;
+    m_ectx.m_declFacts.publishedByHeader.clear();
+    for (const AstNodeBase* node : published) {
+        if (node == nullptr) {
+            continue;
+        }
+        const DeclId id = declarationIdOf(*node);
+        EXPECT(id.isValid() && "published declaration must carry DeclId (R23)");
+        m_ectx.m_declFacts.publishedByHeader.insert(id);
+    }
+}
+
+void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) {
+    EXPECT(!m_hasEmitted && "CppTranspiler emits exactly one unit; construct a new instance for another artifact");
+    m_hasEmitted = true;
+    m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
+    const AstNodeBase* prev = nullptr;
+    for (const auto& node : hir.nodes()) {
+        if (!node) {
+            continue;
+        }
+        if (isSuppressedDoc(node->kind())) {
+            continue;
+        }
+        emitBlockSeparator(prev, *node, output_idx);
+        generateNodeToFile(*node, output_idx);
+        prev = node.get();
+    }
+    if (!hir.nodes().empty()) {
+        m_ectx.appendTo(output_idx, "\n");
+    }
+    // МЕХАНИЗМ №1 - ПО ТИПУ: только ПОСЛЕ полного обхода AST формируем инклуды из собранных
+    // типов (m_ectx.m_accumulators.usedTypes), затем препендим все директивы (emitCollectedIncludes).
+    // POD-проверки инстанциаций Struct-шаблонов уже собраны при первом использовании типа
+    // (порядок объявлений) и эмитятся ПОСЛЕ инклудов (в конце файла).
+    m_includes.collectTypeIncludes();
+    m_includes.emitCollectedIncludes(output_idx);
+    m_includes.emitStructPodAsserts(output_idx);
+    // Единица трансляции модуля включает СВОЙ заголовок: типы интерфейса определены там, а в этом
+    // TU они намеренно не повторяются (`configureModuleUnit`).
+    if (!m_ectx.m_output.selfHeaderInclude.empty()) {
+        m_ectx.m_services.source().outputPrependLeading(output_idx, "#include \"" + m_ectx.m_output.selfHeaderInclude + "\"\n\n");
+    }
+}
+
+void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
+                                         const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName) {
+    EXPECT(!m_hasEmitted && "CppTranspiler emits exactly one unit; construct a new instance for another artifact");
+    m_hasEmitted = true;
+    m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
+    // Собственный заголовок: include типа из ЭТОГО модуля в его же интерфейс не эмитится.
+    m_ectx.m_output.ownHeaderInclude = ownHeaderName.empty() ? std::string() : "#include \"" + ownHeaderName + "\"";
+    m_ectx.m_output.currentModule = module;
+    std::set<DeclId> exportTerms;
+    for (const auto& exported : exports) {
+        if (exported) {
+            const DeclId id = declarationIdOf(*exported);
+            EXPECT(id.isValid() && "exported declaration must carry DeclId (R23)");
+            exportTerms.insert(id);
+        }
+    }
+    if (!exportTerms.empty()) {
+        // Публикуемый набор нужен эмиттеру members/free-функций: ссылка на модульный символ
+        // ВНЕ набора (напр. `__::`) невыразима в заголовке шаблона/constexpr - это диагностика.
+        m_ectx.m_declFacts.declaredByHeader = publishedDecls;
+        // Namespace модуля открывает САМ эмиттер (группировка «вне/внутри конверта»): нативные
+        // декларации и entry остаются вне него.
+        m_ectx.m_mode.forwardDeclOnly = true;
+        m_decl.emitModuleHeaderBody(hir.nodes(), exportTerms, output_idx);
+        m_ectx.m_mode.forwardDeclOnly = false;
+        m_ectx.m_declFacts.declaredByHeader.clear();
+    }
+    // Инклуды по использованным типам — тот же механизм, что у `.cppt` (собираются на эмиссии).
+    m_includes.collectTypeIncludes();
+    m_includes.emitCollectedIncludes(output_idx);
+    // `#pragma once` и umbrella-заголовки РЕЭКСПОРТИРУЕМЫХ модулей — первыми в файле
+    // (leading-буфер). Свои объявления фасада идут ниже.
+    std::string leading = "#pragma once\n";
+    if (!moduleIncludes.empty()) {
+        leading += "\n";
+        for (const auto& include : moduleIncludes) {
+            leading += "#include \"" + include + "\"\n";
+        }
+    }
+    leading += "\n";
+    m_ectx.m_services.source().outputPrependLeading(output_idx, leading);
+}
+
+namespace {
+
+/// Текст, с которого начнётся вывод блока (для пробела на одной строке). Прозрачные
+/// синтетические обёртки (SemicolonStmt/ErrorExpr) собственного текста НЕ имеют -
+/// разворачиваем ребёнка явно; узел без текста (нет WithText в классе) - пусто.
+std::string_view blockLeadingText(const AstNodeBase& node) {
+    if (node.kind() == ParserToken::Kind::SemicolonStmt) {
+        const auto& semi = static_cast<const SemicolonStmt&>(node);
+        return semi.m_expr ? blockLeadingText(*semi.m_expr) : std::string_view{};
+    }
+    if (node.kind() == ParserToken::Kind::ErrorExpr) {
+        const auto& error = static_cast<const ErrorExpr&>(node);
+        return error.m_original ? blockLeadingText(*error.m_original) : std::string_view{};
+    }
+    const HasText* text = node.as_text();
+    return text != nullptr ? text->text() : std::string_view{};
+}
+
+} // namespace
+
+void CppTranspiler::emitBlockSeparator(const AstNodeBase* prev, const AstNodeBase& node, MapperFile output_idx) {
+    // Перевод строки между блоками вставляется только если они в исходнике на разных
+    // строках: строка конца prev != строка начала node. Если строки совпадают (блоки
+    // намеренно на одной строке) - перевод строки не выводится, вместо него пробел.
+    if (!prev) {
+        return; // первый блок - перевод строки не нужен
+    }
+    const bool sameSourceLine = m_ectx.m_services.source().line(prev->range().end) == m_ectx.m_services.source().line(node.range().begin);
+    if (!sameSourceLine) {
+        m_ectx.appendTo(output_idx, "\n");
+    } else {
+        emitSameLineSpace(blockLeadingText(node), output_idx);
+    }
+}
+
+void CppTranspiler::emitSameLineSpace(std::string_view nextText, MapperFile output_idx) {
+    // Для читаемости между блоками на одной строке ставим пробел, но не дублируем его,
+    // если на границе уже есть пробельный символ (например, EMBED-содержимое с ведущими/
+    // хвостовыми пробелами).
+    const std::string_view body = m_ectx.m_services.source().outputBody(output_idx);
+    const bool prevEndsWithSpace = !body.empty() && (body.back() == ' ' || body.back() == '\t');
+    const bool nextStartsWithSpace = !nextText.empty() && (nextText.front() == ' ' || nextText.front() == '\t');
+    if (!prevEndsWithSpace && !nextStartsWithSpace) {
+        m_ectx.appendTo(output_idx, " ");
+    }
+}
+
+void CppTranspiler::emitBlockChild(const AstNodeBase& child, MapperFile output_idx) {
+    const size_t before = m_ectx.m_services.source().outputBody(output_idx).size();
+    if (!is_block_kind(child.kind())) {
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
+    }
+    if (child.isFilePrivate()) {
+        // Файл-приватное объявление внутри области имён (`ns:: { ... }`) - та же изоляция
+        // C++-имени, что и на верхнем уровне модуля (см. emitSequenceBody).
+        ++m_ectx.m_output.hiddenNamespaceDepth;
+        m_ectx.appendTo(output_idx, "namespace {\n");
+        emitLeadingDocumentation(child, output_idx);
+        generateNodeToFile(child, output_idx);
+        emitTrailingDocumentation(child, output_idx);
+        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix() + "}\n");
+        --m_ectx.m_output.hiddenNamespaceDepth;
+    } else {
+        emitLeadingDocumentation(child, output_idx);
+        generateNodeToFile(child, output_idx);
+        emitTrailingDocumentation(child, output_idx);
+    }
+    if (m_ectx.m_services.source().outputBody(output_idx).size() != before) {
+        const std::string_view body = m_ectx.m_services.source().outputBody(output_idx);
+        if (body.empty() || body.back() != '\n') {
+            m_ectx.appendTo(output_idx, "\n");
+        }
+    }
+}
+
+void CppTranspiler::emitSequenceBody(const Sequence& node, MapperFile output_idx) {
+    // Sequence, ScopeBlock or ModuleNode → walk body. Метки именованных блоков и goto
+    // вставляются анализатором (lowering) как отдельные узлы LabelStmt/GotoStmt - здесь
+    // только кодогенерация: каждый узел m_body эмитится по своему kind.
+
+    const bool inBlock = m_ectx.m_output.indentLevel() > 0;
+    const AstNodeBase* prev = nullptr;
+    for (const auto& child : node.m_body) {
+        if (!child) {
+            continue;
+        }
+        if (isSuppressedDoc(child->kind())) {
+            continue;
+        }
+        if (inBlock) {
+            // Внутри блока - каждый оператор с новой строки с отступом (нормальное форматирование).
+            // Для блочных детей (ScopeBlock/sequence/ModuleDecl) отступ выставляет их собственный обход.
+            // Перевод строки добавляется ПОСЛЕ каждого реально выведенного узла (а не до),
+            // чтобы подавленные доки/пустые bundle'ы не оставляли «сиротских» пустых строк.
+            emitBlockChild(*child, output_idx);
+        } else {
+            // На верхнем уровне (indent==0) - зеркалирование строк исходника.
+            emitBlockSeparator(prev, *child, output_idx);
+            if (child->isFilePrivate()) {
+                // Файл-приватное объявление (вне интерфейса файла): C++-имя не должно совпадать
+                // с одноимённым приватным объявлением другого файла (иначе duplicate symbol при
+                // линковке) ⇒ anonymous namespace, как у `__::`. Порядок объявлений сохраняется;
+                // документирующий комментарий остаётся при объявлении.
+                ++m_ectx.m_output.hiddenNamespaceDepth;
+                m_ectx.appendTo(output_idx, "namespace {\n");
+                emitLeadingDocumentation(*child, output_idx);
+                generateNodeToFile(*child, output_idx);
+                emitTrailingDocumentation(*child, output_idx);
+                m_ectx.appendTo(output_idx, "}\n");
+                --m_ectx.m_output.hiddenNamespaceDepth;
+            } else {
+                emitLeadingDocumentation(*child, output_idx);
+                generateNodeToFile(*child, output_idx);
+                emitTrailingDocumentation(*child, output_idx);
+            }
+            prev = child.get();
+        }
+    }
+}
+
+// module-level определения (функции/типы/области) эмитятся на namespace как обычно; top-level
+// операторы (вкл. `x := ...`) собираются и эмитятся телом синтезированной entry-функции
+// `<модуль>_main_` (python-подобно: переменные скрипта - локальные в main). pipeline затем
+// дописывает `int main(){ return <entry>(); }` (см. pipeline.cpp single-file-ветку).
+void CppTranspiler::emitSingleFileModuleBody(const ModuleNode& node, MapperFile output_idx) {
+    using Kind = ParserToken::Kind;
+    // Виды узлов, остающиеся НА ВЕРХНЕМ УРОВНЕ (namespace): определения (функции/типы/области).
+    // Всё прочее (VarDecl/вызовы/управление/...) - top-level операторы скрипта.
+    const auto isModuleDefKind = [](Kind k) {
+        // Частичный предикат множества: прочие kinds - top-level операторы скрипта (осознанно).
+        TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+        switch (k) {
+        case Kind::FuncDecl:
+        case Kind::ModuleDecl:
+        case Kind::EnumDecl:
+        case Kind::StructDecl:
+        case Kind::ClassDecl:
+        case Kind::TypeDecl:
+        case Kind::NameDecl:
+        case Kind::ScopeBlock:
+        case Kind::EmbedExpr: // {% %} - сырой C++ на namespace (напр. embed-`_main_`), не скрипт-оператор
+            return true;
+        default:
+            return false;
+        }
+        TRUST_PARTIAL_ENUM_SWITCH_END
+    };
+
+    std::vector<const AstNodeBase*> scripts;
+    const AstNodeBase* prev = nullptr;
+    for (const auto& child : node.m_body) {
+        if (!child) {
+            continue;
+        }
+        if (isSuppressedDoc(child->kind())) {
+            continue;
+        }
+        if (isModuleDefKind(child->kind())) {
+            emitBlockSeparator(prev, *child, output_idx);
+            emitLeadingDocumentation(*child, output_idx);
+            generateNodeToFile(*child, output_idx);
+            emitTrailingDocumentation(*child, output_idx);
+            prev = child.get();
+        } else {
+            scripts.push_back(child.get());
+        }
+    }
+
+    if (scripts.empty()) {
+        // Чистая библиотека (ни entry, ни top-level операторов): ничего не генерируем.
+        // pipeline в single-file-режиме выдаст диагностику (нет `<модуль>_main_` в .cppt).
+        return;
+    }
+
+    // Синтезируем entry-функцию `<модуль>_main_` (её имя задал Pipeline через
+    // configureSingleFile и совпадает с ожидаемым pipeline entry_func_name).
+    const std::string entryName = m_ectx.m_unit.singleFileEntryName.empty() ? "trust_script_main_" : m_ectx.m_unit.singleFileEntryName;
+    m_ectx.appendTo(output_idx, "\nint " + entryName + "() {\n");
+    m_ectx.m_output.scopeStack.push_back({/*indent=*/1});
+    m_ectx.m_mode.inCppBlock = true;
+    for (const AstNodeBase* child : scripts) {
+        if (!child) {
+            continue;
+        }
+        if (isSuppressedDoc(child->kind())) {
+            continue;
+        }
+        emitBlockChild(*child, output_idx);
+    }
+    m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix() + "return 0;\n");
+    m_ectx.m_mode.inCppBlock = false;
+    m_ectx.m_output.scopeStack.pop_back();
+    m_ectx.appendTo(output_idx, "}\n");
+}
+
+// Placeholder для нереализованных expression-only kinds: "{}" только в expression-контексте.
+void CppTranspiler::emitPlaceholderExpr(MapperFile output_idx) {
+    if (m_ectx.m_mode.exprDepth > 0) {
+        m_ectx.appendTo(output_idx, "{}");
+    }
+}
+
+// Унифицированный вывод текста как вложенного выражения (только при m_mode.exprDepth>0).
+void CppTranspiler::emitExprText(std::string_view text) {
+    if (m_ectx.m_mode.exprDepth > 0) {
+        m_ectx.append(text);
+    }
+}
+
+void CppTranspiler::generateNodeToFile(const AstNodeBase& node, MapperFile output_idx) {
+    // KIND_DISPATCH_GUARD_BEGIN - внутри блока запрещены if/switch по kind() (см. cmake guard).
+    // Единая диспетчеризация ПО KIND (ast/kind_dispatch.hpp, exhaustive consumer): каждый kind
+    // реализован - эмиссия либо явный reject/skip; полнота набора проверена static_assert выше.
+    // END - не узел: dispatchEmit падает (FAULT), тихого пропуска нет (AGENTS §5).
+    m_ectx.m_output.out = output_idx;
+    // В statement-контексте expression-kind допустим как standalone-выражение (так его видят
+    // блоки и unit-тесты); контекстная проверка выполняется для обратного направления -
+    // statement-kind в emitExpr.
+    dispatchEmit(node, *this);
+    // KIND_DISPATCH_GUARD_END
+}
+
+void CppTranspiler::emitExpr(const AstNodeBase* node) {
+    // KIND_DISPATCH_GUARD_BEGIN - внутри блока запрещены if/switch по kind() (см. cmake guard).
+    if (!node) {
+        m_ectx.append("{}");
+        return;
+    }
+    // Единая диспетчеризация ПО KIND (ast/kind_dispatch.hpp, exhaustive consumer) - как и для statement.
+    // Различие statement/expression - глубина m_ectx.m_mode.exprDepth: visit_<Kind> добавляет
+    // mapStart/mapStop и ';' только на верхнем уровне (m_ectx.m_mode.exprDepth==0); вложенный
+    // вызов emitExpr (m_ectx.m_mode.exprDepth>0) - только текст выражения (без ';' и map).
+    ++m_ectx.m_mode.exprDepth;
+    dispatchEmit(*node, *this, KindCategory::ExprOnly);
+    --m_ectx.m_mode.exprDepth;
+    // KIND_DISPATCH_GUARD_END
+}
+
+std::string CppTranspiler::renderExprToString(const AstNodeBase* node) {
+    EXPECT(node != nullptr && "renderExprToString: null expression");
+    const MapperFile savedOut = m_ectx.m_output.out;
+    const int savedDepth = m_ectx.m_mode.exprDepth;
+    const bool savedDefaultArg = m_ectx.m_mode.inDefaultArg;
+    const std::string name = std::format("trust_default_{}.cppt", m_exprRenderCounter++);
+    MapperFile tmp = m_ectx.m_services.source().addOutput(name);
+    m_ectx.m_output.out = tmp;
+    m_ectx.m_mode.exprDepth = 0;
+    m_ectx.m_mode.inDefaultArg = true;
+    m_ectx.m_services.source().suppressMapping();
+    // RAII: при исключении внутри emitExpr состояние эмиссии и suppression обязаны быть сняты,
+    // а scratch-буфер удалён — иначе следующий saveOutput увидит «артефакт без карты».
+    struct RenderStateGuard {
+        CppTranspiler& self;
+        MapperFile savedOut;
+        MapperFile tmp;
+        int savedDepth;
+        bool savedDefaultArg;
+        ~RenderStateGuard() {
+            self.m_ectx.m_output.out = savedOut;
+            self.m_ectx.m_mode.exprDepth = savedDepth;
+            self.m_ectx.m_mode.inDefaultArg = savedDefaultArg;
+            self.m_ectx.m_services.source().resumeMapping();
+            (void)self.m_ectx.m_services.source().outputDrop(tmp);
+        }
+    } guard{*this, savedOut, tmp, savedDepth, savedDefaultArg};
+    emitExpr(node);
+    std::string text = m_ectx.m_services.source().outputResult(tmp);
+    return text;
+}
+
+void CppTranspiler::emitBodyNode(const AstNodePtr& body, MapperFile output_idx, bool mapBlock, const std::string& beforeCloseLabel,
+                                 const std::string& afterOpen) {
+    std::vector<AstNodePtr> stmts;
+    MapperRange blockRange;
+    collectBodyStatements(body, stmts, blockRange);
+    m_stmt.emitBlockBodyToFile(stmts, blockRange, output_idx, mapBlock, beforeCloseLabel, afterOpen);
+}
+
+// Блоки-обёртки: обход тела; Attr - не обход.
+void CppTranspiler::visit_sequence(const Sequence& n) {
+    emitSequenceBody(n, m_ectx.m_output.out);
+}
+
+// Единая эмиссия приведения формы тензора: `(expr).reshape(d0, d1, …)`.
+void CppTranspiler::emitTensorReshape(const std::vector<uint64_t>& dims) {
+    if (dims.empty()) {
+        return;
+    }
+    m_ectx.append(".reshape(");
+    for (std::size_t i = 0; i < dims.size(); ++i) {
+        if (i != 0) {
+            m_ectx.append(", ");
+        }
+        m_ectx.append(std::to_string(dims[i]));
+    }
+    m_ectx.append(")");
+}
+
+// Return/Throw inline; Break/Continue → goto.
+void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) {
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    // Тензор-цель из строки/словаря: объявленная языковая конверсия -> именованный вызов фабрики
+    // провайдера (`trust::Tensor<Elem>::fromString` / `fromDict`). Единственный владелец решения —
+    // tensorSourceKindOf/tensorSourceFactory (общий с семантикой). Источник-тензор эмитится как есть.
+    if (value != nullptr && target != INVALID_TYPE_ID && reg.store().isTensorType(target)) {
+        const TypeId source = ast::materializedValueType(*value).getTypeId();
+        if (source != INVALID_TYPE_ID && !reg.store().isTensorType(source)) {
+            const TensorSourceKind kind = tensorSourceKindOf(reg, source);
+            const char* factory = tensorSourceFactory(kind);
+            if (factory != nullptr) {
+                if (const std::optional<std::string> elemCpp = m_names.emitTypeName(reg.store().tensorElementType(target))) {
+                    m_ectx.append("trust::Tensor<" + *elemCpp + ">::" + factory + "(");
+                    emitExpr(value);
+                    m_ectx.append(")");
+                    // Строка даёт ранг-1 тензор кодов символов, словарь — свою форму; при статической
+                    // форме цели результат приводится к ней (единый reshape-эмиттер).
+                    if (kind == TensorSourceKind::Str || kind == TensorSourceKind::Dict || kind == TensorSourceKind::Range) {
+                        emitTensorReshape(reg.store().tensorDimensions(target));
+                    }
+                    return;
+                }
+            }
+        }
+    }
+    if (value != nullptr && target != INVALID_TYPE_ID && isAnyType(target, reg)) {
+        // Тип значения читает единый проектор материализованных слотов (владелец факта — семантика):
+        // кодоген тип НЕ выводит повторно (R39).
+        emitAnyValue(value, ast::materializedValueType(*value), AnyCarrier::kLangType);
+        return;
+    }
+    // Цель — набор-значение (variant): значение эмитится в СВОЁМ материализованном типе, чтобы
+    // C++ выбрал альтернативу варианта (тип элемента не выводится заново, R39).
+    if (value != nullptr && target != INVALID_TYPE_ID && isTypeSetType(target, reg)) {
+        emitVariantAlternativeValue(value, target, ast::materializedValueType(*value));
+        return;
+    }
+    emitExpr(value);
+}
+
+void CppTranspiler::emitVariantAlternativeValue(const AstNodeBase* value, TypeId target, QualType valueState) {
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const TypeId source = valueState.getTypeId();
+    if (value == nullptr || source == INVALID_TYPE_ID || isTypeSetType(source, reg)) {
+        emitExpr(value);
+        return;
+    }
+    const TypeId sourceC = reg.store().desugaredTypeId(source);
+    // Альтернатива набора, которой принадлежит значение: точное совпадение identity, иначе —
+    // арифметическая альтернатива (числовое значение может войти в более широкую числовую ветку).
+    TypeId alternative = source;
+    bool matched = false;
+    if (const auto* set = reg.store().getTypeDataAs<TypeSetTypeData>(reg.store().desugaredTypeId(target)); set != nullptr) {
+        for (const TypeSetBranchData& branch : set->branches) {
+            if (reg.store().desugaredTypeId(branch.root) == sourceC) {
+                alternative = branch.root;
+                matched = true;
+                break;
+            }
+        }
+        if (!matched && isArithmeticGroup(typeGroupOf(sourceC))) {
+            for (const TypeSetBranchData& branch : set->branches) {
+                if (isArithmeticGroup(reg.groupOf(branch.root))) {
+                    alternative = branch.root;
+                    matched = true;
+                    break;
+                }
+            }
+        }
+    }
+    const bool needsWrap = is_literal_kind(value->kind()) || (matched && reg.store().desugaredTypeId(alternative) != sourceC);
+    const std::optional<std::string> cpp = m_names.emitTypeName(needsWrap ? alternative : source);
+    if (needsWrap && cpp && !cpp->empty() && value->kind() != ParserToken::Kind::RationalLiteral) {
+        m_ectx.append(*cpp + "(");
+        emitExpr(value);
+        m_ectx.append(")");
+    } else {
+        emitExpr(value);
+    }
+}
+
+void CppTranspiler::emitAnyValue(const AstNodeBase* value, QualType valueState, AnyCarrier carrier) {
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const TypeId source = valueState.getTypeId();
+    if (source == INVALID_TYPE_ID || isAnyType(source, reg)) {
+        emitExpr(value);
+        return;
+    }
+    std::string carrierCppName(kAnyRuntimeCppName);
+    if (carrier == AnyCarrier::kLangType) {
+        carrierCppName = m_names.anyTypeName();
+    }
+    // Тег — runtime-форма trust-типа значения (registry_index встроенных типов в ABI не входит).
+    const QualType tag = m_names.toRuntimeType(valueState);
+    m_ectx.append(carrierCppName + std::format("{{trust::QualType::fromRaw(0x{:x}), ", tag.raw()));
+    // Литерал печатается в C++-типе своего trust-типа (по нему выбирается ветка variant); RationalLiteral
+    // уже эмитится как `trust::Rational(...)`. Категорию значения определяет группа тега, а не C++-тип.
+    const std::optional<std::string> cpp = m_names.emitTypeName(source);
+    if (cpp && !cpp->empty() && is_literal_kind(value->kind()) && value->kind() != ParserToken::Kind::RationalLiteral) {
+        m_ectx.append(*cpp + "(");
+        emitExpr(value);
+        m_ectx.append(")");
+    } else {
+        emitExpr(value);
+    }
+    m_ectx.append("}");
+}
+
+void CppTranspiler::emitJumpValue(std::string_view keyword, const JumpStmt& n) {
+    // Синтетические jump-узлы lowering (void-return по имени функции) не имеют Term →
+    // range невалиден → маппинг пропускается (нет исходного trust-текста).
+    const MapperRange r = n.range();
+    std::unique_ptr<MapperScope> scope;
+    if (!r.isInvalid()) {
+        scope = std::make_unique<MapperScope>(m_ectx.m_services.source(), r, m_ectx.m_output.out);
+    }
+    if (n.m_value) {
+        m_ectx.append(keyword);
+        m_ectx.append(" ");
+        // Целевой тип возврата — материализованный тип аннотации функции (`:Any` → носитель с тегом).
+        TypeId returnType = INVALID_TYPE_ID;
+        if (n.m_funcDecl != nullptr && n.m_funcDecl->m_type != nullptr && n.m_funcDecl->m_type->kind() == ParserToken::Kind::TypeName) {
+            const auto* annotation = n.m_funcDecl->m_type->as<IdentType>();
+            if (annotation != nullptr) {
+                returnType = annotation->resolvedTypeId;
+            }
+        }
+        emitValueForTarget(n.m_value.get(), returnType);
+        m_ectx.append(";");
+    } else {
+        m_ectx.append(keyword);
+        m_ectx.append(";");
+    }
+}
+
+// AstNodeAttr-kind'ы, не генерируемые как statement → осознанный Skip (узел не производится).
+void CppTranspiler::visit_Program(const AstNodeAttr& node) {
+    // Program - корневой маркер, не узел AST (нет производителя).
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+// Kind=InitCond — Term-only носитель; конвертер не строит из него AST-узел.
+void CppTranspiler::visit_InitCond(const Sequence& node) {
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+// Kind=NotApplicable: узел никогда не строится (convertForKind<NotApplicable> → Fatal), в AST не
+// появляется. Достижение кодогена - инвариант-нарушение.
+void CppTranspiler::visit_NotApplicable(const AstNodeAttr& node) {
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+// Kind=TypeSet: набор типов (`:A + :B`) допустим ТОЛЬКО как тип (определение/параметр/возврат).
+// Узел доходит до кодогена лишь при использовании набора КАК ЗНАЧЕНИЯ → явная ошибка
+// (без молчаливой пустой инициализации).
+void CppTranspiler::visit_TypeSet(const Sequence& node) {
+    m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "type set is allowed only as a type, not as a value");
+}
+
+void CppTranspiler::visit_ModuleDecl(const ModuleNode& n) {
+    m_decl.visit_ModuleDecl(n);
+}
+
+void CppTranspiler::visit_VarDecl(const VarDecl& n) {
+    m_decl.visit_VarDecl(n);
+}
+
+void CppTranspiler::visit_FuncDecl(const FuncDecl& n) {
+    m_decl.visit_FuncDecl(n);
+}
+
+void CppTranspiler::visit_TypeDecl(const Binary& n) {
+    m_decl.visit_TypeDecl(n);
+}
+
+void CppTranspiler::visit_NameDecl(const Binary& n) {
+    m_decl.visit_NameDecl(n);
+}
+
+void CppTranspiler::visit_WalrusExpr(const Binary& n) {
+    // Walrus `(name := expr)` разворачивается ПРЕ-семантически (captureLastResult): объявление
+    // поднимается в начало блока, узел заменяется ссылкой на имя. До кодогена узел не доходит.
+    faultUnexpectedKind("CppTranspiler", n);
+}
+
+void CppTranspiler::visit_EnumDecl(const Sequence& n) {
+    m_decl.visit_EnumDecl(n);
+}
+
+void CppTranspiler::visit_EnumMember(const Sequence& n) {
+    m_decl.visit_EnumMember(n);
+}
+
+void CppTranspiler::visit_StructDecl(const RecordDecl& n) {
+    m_decl.visit_StructDecl(n);
+}
+
+void CppTranspiler::visit_ClassDecl(const ClassDecl& n) {
+    m_decl.visit_ClassDecl(n);
+}
+
+void CppTranspiler::visit_StructField(const Sequence& n) {
+    m_decl.visit_StructField(n);
+}
+
+void CppTranspiler::visit_ScopeBlock(const ScopeBlock& n) {
+    m_stmt.visit_ScopeBlock(n);
+}
+
+void CppTranspiler::visit_DestructureDecl(const DestructureDecl& n) {
+    m_stmt.visit_DestructureDecl(n);
+}
+
+void CppTranspiler::visit_ReturnStmt(const JumpStmt& n) {
+    m_stmt.visit_ReturnStmt(n);
+}
+
+void CppTranspiler::visit_ThrowStmt(const JumpStmt& n) {
+    m_stmt.visit_ThrowStmt(n);
+}
+
+void CppTranspiler::visit_AwaitExpr(const AwaitExpr& n) {
+    m_expr.visit_AwaitExpr(n);
+}
+
+void CppTranspiler::visit_WhenAll(const Sequence& n) {
+    m_stmt.visit_When(n);
+}
+
+void CppTranspiler::visit_WhenAny(const Sequence& n) {
+    m_stmt.visit_When(n);
+}
+
+void CppTranspiler::visit_CoroutineYield(const JumpStmt& n) {
+    m_stmt.visit_CoroutineYield(n);
+}
+
+void CppTranspiler::visit_BreakStmt(const JumpStmt& n) {
+    m_stmt.visit_BreakStmt(n);
+}
+
+void CppTranspiler::visit_ContinueStmt(const JumpStmt& n) {
+    m_stmt.visit_ContinueStmt(n);
+}
+
+void CppTranspiler::visit_GotoStmt(const LabelRef& n) {
+    m_stmt.visit_GotoStmt(n);
+}
+
+void CppTranspiler::visit_LabelStmt(const LabelRef& n) {
+    m_stmt.visit_LabelStmt(n);
+}
+
+void CppTranspiler::visit_SemicolonStmt(const SemicolonStmt& n) {
+    m_stmt.visit_SemicolonStmt(n);
+}
+
+void CppTranspiler::visit_ErrorExpr(const ErrorExpr& node) {
+    // ErrorExpr создаётся diagnose-then-replace и означает уже сообщённую ошибку: кодоген после
+    // ошибки не выполняется. Достижение здесь - нарушение инварианта, а не «тихий» пропуск.
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+void CppTranspiler::visit_IfStmt(const IfStmt& n) {
+    m_stmt.visit_IfStmt(n);
+}
+
+void CppTranspiler::visit_WhileStmt(const WhileStmt& n) {
+    m_stmt.visit_WhileStmt(n);
+}
+
+void CppTranspiler::visit_DoWhileStmt(const DoWhileStmt& n) {
+    m_stmt.visit_DoWhileStmt(n);
+}
+
+void CppTranspiler::visit_MatchingStmt(const MatchStmt& n) {
+    m_stmt.visit_MatchingStmt(n);
+}
+
+void CppTranspiler::visit_WithStmt(const WithStmt& n) {
+    m_stmt.visit_WithStmt(n);
+}
+
+void CppTranspiler::visit_AssignmentStmt(const AstNodeAttr& n) {
+    m_stmt.visit_AssignmentStmt(n);
+}
+
+void CppTranspiler::visit_BlockStmt(const AstNodeAttr& n) {
+    m_stmt.visit_BlockStmt(n);
+}
+
+void CppTranspiler::visit_ThenBlock(const AstNodeAttr& n) {
+    m_stmt.visit_ThenBlock(n);
+}
+
+void CppTranspiler::visit_ElseBlock(const AstNodeAttr& n) {
+    m_stmt.visit_ElseBlock(n);
+}
+
+void CppTranspiler::visit_WhileElseBlock(const AstNodeAttr& n) {
+    m_stmt.visit_WhileElseBlock(n);
+}
+
+void CppTranspiler::visit_TryCatchStmt(const TryCatchStmt& n) {
+    m_stmt.visit_TryCatchStmt(n);
+}
+
+void CppTranspiler::visit_CatchBlock(const CatchBlock& n) {
+    m_stmt.visit_CatchBlock(n);
+}
+
+void CppTranspiler::visit_MatchingCase(const AstNodeAttr& n) {
+    m_stmt.visit_MatchingCase(n);
+}
+
+void CppTranspiler::visit_MatchingElseBlock(const AstNodeAttr& n) {
+    m_stmt.visit_MatchingElseBlock(n);
+}
+
+void CppTranspiler::visit_Attr(const Sequence& n) {
+    m_expr.visit_Attr(n);
+}
+
+void CppTranspiler::visit_ArgNode(const ArgNode& n) {
+    m_expr.visit_ArgNode(n);
+}
+
+void CppTranspiler::visit_ContextTypeValue(const ArgNode& n) {
+    m_expr.visit_ContextTypeValue(n);
+}
+
+void CppTranspiler::visit_AssignOp(const Binary& n) {
+    m_expr.visit_AssignOp(n);
+}
+
+void CppTranspiler::visit_AppendStmt(const Binary& n) {
+    m_expr.visit_AppendStmt(n);
+}
+
+void CppTranspiler::visit_MathOp(const Binary& n) {
+    m_expr.visit_MathOp(n);
+}
+
+void CppTranspiler::visit_IncDecOp(const Binary& n) {
+    m_expr.visit_IncDecOp(n);
+}
+
+void CppTranspiler::visit_BitwiseOp(const Binary& n) {
+    m_expr.visit_BitwiseOp(n);
+}
+
+void CppTranspiler::visit_CompareOp(const Binary& n) {
+    m_expr.visit_CompareOp(n);
+}
+
+void CppTranspiler::visit_LogicalOp(const Binary& n) {
+    m_expr.visit_LogicalOp(n);
+}
+
+void CppTranspiler::visit_CoalesceOp(const Binary& n) {
+    m_expr.visit_CoalesceOp(n);
+}
+
+void CppTranspiler::visit_CastOp(const Binary& n) {
+    m_expr.visit_CastOp(n);
+}
+
+void CppTranspiler::visit_MemberAccess(const Binary& n) {
+    m_expr.visit_MemberAccess(n);
+}
+
+void CppTranspiler::visit_SafeField(const Binary& n) {
+    m_expr.visit_SafeField(n);
+}
+
+void CppTranspiler::visit_ArrayAccess(const Binary& n) {
+    m_expr.visit_ArrayAccess(n);
+}
+
+void CppTranspiler::visit_IntLiteral(const Literal& n) {
+    m_expr.visit_IntLiteral(n);
+}
+
+void CppTranspiler::visit_RationalLiteral(const Literal& n) {
+    m_expr.visit_RationalLiteral(n);
+}
+
+void CppTranspiler::visit_StrChar(const Literal& n) {
+    m_expr.visit_StrChar(n);
+}
+
+void CppTranspiler::visit_StrWChar(const Literal& n) {
+    m_expr.visit_StrWChar(n);
+}
+
+void CppTranspiler::visit_StrTChar(const Literal& n) {
+    m_expr.visit_StrTChar(n);
+}
+
+void CppTranspiler::visit_StrChar8(const Literal& n) {
+    m_expr.visit_StrChar8(n);
+}
+
+void CppTranspiler::visit_StrChar16(const Literal& n) {
+    m_expr.visit_StrChar16(n);
+}
+
+void CppTranspiler::visit_StrChar32(const Literal& n) {
+    m_expr.visit_StrChar32(n);
+}
+
+void CppTranspiler::visit_FloatLiteral(const Literal& n) {
+    m_expr.visit_FloatLiteral(n);
+}
+
+void CppTranspiler::visit_ContextMacro(const ContextMacro& n) {
+    m_expr.visit_ContextMacro(n);
+}
+
+void CppTranspiler::visit_CheckAreaStmt(const CheckAreaStmt& n) {
+    // Маркер @_CHECK_AREA_ должен быть удалён анализатором (NameResolutionPass).
+    // Если он дожил до кодогенерации - ошибка логики, а не тихий пропуск.
+    (void)n;
+    FAULT("CheckAreaStmt reached the transpiler (must be removed by the analyzer)");
+}
+
+void CppTranspiler::visit_DebugStmt(const DebugStmt& n) {
+    // Маркеры @_DEBUG_/@_DEBUG_SCOPE_ должны быть удалены анализатором (NameResolutionPass).
+    // Если они дожили до кодогенерации - ошибка логики, а не тихий пропуск.
+    (void)n;
+    FAULT("DebugStmt reached the transpiler (must be removed by the analyzer)");
+}
+
+void CppTranspiler::visit_EmbedExpr(const RawText& n) {
+    m_expr.visit_EmbedExpr(n);
+}
+
+void CppTranspiler::visit_SystemName(const SystemName& n) {
+    // Системный литерал потребляется рефлекторами/семантикой; до кодогена доходить не должен.
+    faultUnexpectedKind("CppTranspiler", n);
+}
+
+void CppTranspiler::visit_Document(const RawText& n) {
+    m_expr.visit_Document(n);
+}
+
+void CppTranspiler::visit_Ident(const IdentName& n) {
+    m_expr.visit_Ident(n);
+}
+
+void CppTranspiler::visit_TypeName(const IdentType& n) {
+    m_expr.visit_TypeName(n);
+}
+
+void CppTranspiler::visit_CallExpr(const CallExpr& n) {
+    m_expr.visit_CallExpr(n);
+}
+
+void CppTranspiler::visit_VarRef(const AstNodeAttr& n) {
+    m_expr.visit_VarRef(n);
+}
+
+void CppTranspiler::visit_ArrayInit(const DictLiteralNode& n) {
+    m_expr.visit_ArrayInit(n);
+}
+
+void CppTranspiler::visit_DictLiteral(const DictLiteralNode& n) {
+    m_expr.visit_DictLiteral(n);
+}
+
+void CppTranspiler::visit_Tuple(const DictLiteralNode& n) {
+    m_expr.visit_Tuple(n);
+}
+
+void CppTranspiler::visit_RangeExpr(const RangeExpr& n) {
+    m_expr.visit_RangeExpr(n);
+}
+
+void CppTranspiler::visit_RefMakeExpr(const RefMakeExpr& n) {
+    m_expr.visit_RefMakeExpr(n);
+}
+
+void CppTranspiler::visit_RefTakeExpr(const RefTakeExpr& n) {
+    m_expr.visit_RefTakeExpr(n);
+}
+
+void CppTranspiler::visit_RefLockExpr(const Sequence& n) {
+    m_expr.visit_RefLockExpr(n);
+}
+
+void CppTranspiler::visit_RefLockDeref(const Sequence& n) {
+    m_expr.visit_RefLockDeref(n);
+}
+
+void CppTranspiler::visit_Ellipsis(const Sequence& n) {
+    m_expr.visit_Ellipsis(n);
+}
+
+void CppTranspiler::visit_Filling(const Sequence& n) {
+    m_expr.visit_Filling(n);
+}
+
+void CppTranspiler::visit_TrustContract(const TrustContract& n) {
+    m_contract.visit_TrustContract(n);
+}
+
+void CppTranspiler::visit_TrustElem(const TrustElem& n) {
+    m_contract.visit_TrustElem(n);
+}
+
+} // namespace trust

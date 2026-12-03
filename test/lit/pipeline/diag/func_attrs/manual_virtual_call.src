@@ -1,0 +1,19 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "calls a virtual method whose dynamic target cannot be verified" %t.out
+#
+# Ручной func_const с вызовом виртуального метода противоречив: фактическая реализация
+# определяется динамическим типом, C++-атрибут const/pure не может быть гарантирован.
+:B ::= :Class{
+    @[virtual]
+    m(): Int32 := { @return 0; };
+
+    @[func_const@]
+    bad(): Int32 := { @return $0.m(); };
+};
+
+:D ::= :B{
+    @[override]
+    m(): Int32 := { @return 1; };
+};
+
+@main():Int32 := { @return 0; };

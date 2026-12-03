@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Представление операторов: consumers берут глиф из BinaryOp (m_op), вывод не меняется.
+# Битовые/сдвиговые trust-глифы эмитятся как соответствующие C++-операторы (кодоген реализован):
+# `.&.`->`&`, `.>>.`->`>>`.
+f(a:Int32, b:Int32):Int32 := {
+    x := a + b;
+    y := a < b;
+    z := (a == b) && (a != b);
+    q := (a < b) || (a > b);
+    w := a .&. b;
+    v := a .>>. b;
+    a += 1;
+    return x;
+};
+
+# CHECK: integer overflow in '+'
+# CHECK: a < b
+# CHECK: a == b
+# CHECK: &&
+# CHECK: a != b
+# CHECK: ||
+# CHECK: a & b
+# CHECK: a >> b
+# CHECK: integer overflow in '+='

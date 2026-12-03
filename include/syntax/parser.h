@@ -1,28 +1,29 @@
-#ifndef TRUST_SYNTAX_PARSER_H_
-#define TRUST_SYNTAX_PARSER_H_
+#pragma once
 
 #include <cstddef>
 #include <functional>
 #include <memory>
+#include <optional>
+#include <type_traits>
 #include <vector>
 
 namespace trust {
 class AstNodeBase;
 using AstNodePtr = std::shared_ptr<AstNodeBase>;
-class Context;
 } // namespace trust
 
-#include "syntax/types.h"
+#include "syntax/parser/parser_error.hpp"
+#include "syntax/term/term_types.h"
+#include "syntax/parser_services.hpp"
 
 #include "syntax/predef_macro.hpp"
-#include "syntax/pragma_evaluator.hpp"
+#include "syntax/macro/pragma_evaluator.hpp"
 
-#include "syntax/warning_push.h"
+#include "syntax/util/warning_push.h"
 #include "parser.yy.h"
-#include "syntax/warning_pop.h"
+#include "syntax/util/warning_pop.h"
 
 namespace trust {
-TermPtr ProcessMacro(Parser& parser, TermPtr& term);
 
 // Лимиты раскрытия макросов (защита от бесконечной рекурсии):
 // - kMacroNestingLimit   - максимальная ГЛУБИНА вложенности в одной цепочке раскрытий;
@@ -56,8 +57,8 @@ struct RecentTokens {
         prev = {};
     }
 
-    /** Диапазон синтаксической ошибки (реализация - в src/syntax/parser.cpp). */
-    trust::MapperRange syntaxErrorRange(const trust::Context& ctx) const;
+    /** Диапазон синтаксической ошибки (реализация - в src/syntax/parser/parser.cpp). */
+    trust::MapperRange syntaxErrorRange(const trust::ParserServices& ctx) const;
 };
 
 /** The Driver class brings together all components. It creates an instance of
@@ -68,24 +69,25 @@ struct RecentTokens {
  * structure into which the parsed data is saved. */
 class Parser {
   public:
-    Parser(trust::Context& ctx, PostLexerType* postlex = nullptr, bool pragma_enable = true, bool macro_expand = true);
+    Parser(trust::ParserServices ctx, PostLexerType* postlex = nullptr, bool pragma_enable = true, bool macro_expand = true);
+
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    Parser(Ctx& ctx, PostLexerType* postlex = nullptr, bool pragma_enable = true, bool macro_expand = true)
+    : Parser(trust::makeParserServices(ctx), postlex, pragma_enable, macro_expand) {}
 
     virtual ~Parser() {}
 
-    /// Реестр предопределённых макросов (@__...__) и их раскрытие.
+    /// Реестр предопределённых макросов (@_..._) и их раскрытие.
     syntax::PredefMacroResolver& predef() { return m_predef; }
     const syntax::PredefMacroResolver& predef() const { return m_predef; }
-    /// Обработчик прагм (@__PRAGMA_*, @__OPTION_*, @__HYGIENIC__).
+    /// Обработчик прагм (@_PRAGMA_*, @_OPTION_*, @_HYGIENIC_).
     syntax::PragmaEvaluator& pragma() { return m_pragma; }
     const syntax::PragmaEvaluator& pragma() const { return m_pragma; }
 
     // To demonstrate pure handling of parse errors, instead of
     // simply dumping them on the standard error output, we will pass
     // them to the driver using the following two member functions.
-
-    /** Error handling with associated line number. This can be modified to
-     * output the error e.g. to a dialog box. */
-    void error(const class location& l, const std::string& m);
 
     /** General error handling. This can be modified to output the error
      * e.g. to a dialog box. */
@@ -101,7 +103,7 @@ class Parser {
     void AstAddTerm(TermPtr val);
 
     /// Контекст, с которым работает парсер (макросы, source, опции).
-    trust::Context& context() const { return m_ctx; }
+    const trust::ParserServices& context() const { return m_ctx; }
 
     /// Коллбек: сырой терм, прочитанный из лексера (до раскрытия макроса), в порядке обработки.
     /// Вызывается в GetNextToken для КАЖДОГО raw-токена (включая токены макроопределений,
@@ -110,6 +112,88 @@ class Parser {
     std::function<void(const Term&)> on_token;
 
     TermPtr GetAst();
+
+    /// Привязка хвостового дока (`///<`/`##<`) к предыдущему оператору: объявление получает док в
+    /// `m_docs`, иначе док становится sibling-узлом после оператора. Док обязан начинаться на строке
+    /// документируемого оператора, иначе — диагностика `syntax::DiagId::TrailingDocLine`.
+    TermPtr attachTrailingDoc(TermPtr seq, TermPtr docs);
+
+    /// Раскрытие/регистрация макроса на границе оператора (действия грамматики).
+    TermPtr processMacro(TermPtr term);
+
+    /// Установить вид терма (единая точка смены TermID в действиях грамматики).
+    TermPtr setTermKind(TermPtr term, TermID kind);
+    /// Блок с телом: begin получает вид kind, sequence вкладывается в него (AppendBlock; пустая
+    /// последовательность -> block без тела). Нужен для { }, try_* и match-блоков.
+    TermPtr makeBlock(TermPtr begin, TermPtr sequence, TermID kind);
+
+    /// Тело класса/record/native-класса: голова получает вид CLASS и список членов.
+    /// classProps == nullptr — пустое тело `{ }`. Единая точка для class_def/class_type_def/native_class_fwd.
+    TermPtr makeClassBody(TermPtr head, TermPtr classProps);
+
+    /// Нормализованный маркер области имён (`name::`): текст = `<prefix> + "::"`, диапазон — до `::`.
+    TermPtr makeNamespaceMarker(TermPtr prefix, TermPtr namespaceToken);
+
+    /// Пустая SEQUENCE в диапазоне последней синтаксической ошибки (восстановление после ошибки).
+    TermPtr makeEmptySequenceAtLastError();
+
+    /// Хвостовой док + следующий оператор: док привязывается к предыдущему, оператор добавляется в sequence.
+    TermPtr appendTrailingDocStmt(TermPtr seq, TermPtr docs, TermPtr stmt);
+
+    /// Привязка ведущего дока (`doc_list expression`): объявление получает док в `m_docs`,
+    /// иначе возвращается bundle-sibling. Метод (не свободная функция): действия грамматики
+    /// вызывают его через driver.
+    TermPtr attachLeadingDoc(TermPtr docs, TermPtr stmt);
+    /// SEQUENCE из доков + опционального оператора (диапазон [первый док, stmt/последний док]).
+    TermPtr makeDocBundle(TermPtr docs, TermPtr stmt);
+    /// Создать `ASSIGN`-терм (`=`) с диапазоном [lhs.begin, rhs.end] и операндами.
+    TermPtr makeAssign(TermPtr lhs, TermPtr rhs);
+    /// Накопить объявление init-условия: prefix == nullptr — создать SEQUENCE-контейнер,
+    /// иначе добавить объявление в существующий. Диапазон — до разделителя `;`.
+    TermPtr makeCondPrefix(TermPtr prefix, TermPtr decl, TermPtr separator);
+    /// Собрать init-условие: объявления prefix (m_sequence) + финальное условие cond (m_left)
+    /// в один AST-only терм `INIT_COND`; конвертер распаковывает его в поля AST.
+    TermPtr makeCondSeq(TermPtr prefix, TermPtr cond);
+    /// Привязка trust-контрактов (trust_pre/trust_post/@{}), собранных trust_cond_seq, к терму-имени
+    /// объявления (m_sequence). conds == nullptr — контрактов нет.
+    void appendTrustConds(TermPtr name, TermPtr conds);
+    /// Набор типов из ОДНОГО головного члена, введённого связкой: `~~V` / `<~V` / `:V` (sign — токен
+    /// связки; nullptr — обычный `+`). Член = ARGUMENT{ m_left=связка, m_type=тип }.
+    TermPtr createTypeSet(TermPtr sign, TermPtr type);
+    /// Добавить члена набора типов (`+`/`-`/`~~`/`<~` тип): член = ARGUMENT{ m_left=знак, m_type=тип }.
+    TermPtr appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type);
+
+    /// Оператор match: `[value] OP { ... }`. `OP` — обычный оператор сравнения/проверки
+    /// (`==`, `===`, `~`, `~~`, `~~~`, см. utils/operator_spelling.hpp); иные глифы получают
+    /// явную диагностику (интерфейсный match ждёт метаданных рантайм-типа).
+    /// Возвращает MATCHING-терм: m_left=значение, m_right=тело; текст = глиф оператора.
+    TermPtr makeMatchOperator(TermPtr op, TermPtr value, TermPtr body, TermPtr attr);
+
+    /// Нормализовать синтаксический маркер `?` (`marker` — терм токена OPTIONAL) в builtin-атрибут
+    /// `optional` на терме объявления. Диапазон атрибута — диапазон `?` (диагностика/фикс-ит).
+    void appendOptionalMarker(TermPtr term, const TermPtr& marker);
+
+    /// Dot-сигил `.name` (TermID::DOTNAME) или safe-dot `?.name` (TermID::SAFE_DOTNAME) → обычное имя:
+    /// текст БЕЗ ведущего сигила, диапазон без сигила (диагностики по имени указывают на имя, а не на
+    /// сигил). ЕДИНСТВЕННАЯ точка снятия сигила при построении метки/поля; для объявления члена класса
+    /// сигил СОХРАНЯЕТСЯ (он — маркер экземплярного члена), поэтому там терм не нормализуется.
+    TermPtr dotNameAsName(const TermPtr& dotName);
+
+    /// Перенести атрибуты `src` в начало списка атрибутов `dst` (единая точка prefix-merge).
+    void mergeAttrs(TermPtr dst, const TermPtr& src);
+
+    /// Пометить терм корнем типа (`TYPE`), не перезаписывая вид операторного корня
+    /// (`&`, `*`, набор типов).
+    void markTypeRoot(TermPtr term);
+
+    /// Диапазон последней синтаксической ошибки. Используется правилами восстановления
+    /// грамматики, чтобы представить пропущенный фрагмент пустым SEQUENCE-термом с корректным
+    /// диапазоном (диагностика уже выдана в error()).
+    [[nodiscard]] MapperRange lastSyntaxErrorRange() const noexcept { return m_lastSyntaxErrorRange.value_or(MapperRange{}); }
+
+    /// Достигнут ли настроенный лимит ошибок DiagnosticEngine (правила восстановления
+    /// делают YYABORT). Лимит и итоговое сообщение принадлежат DiagnosticEngine.
+    [[nodiscard]] bool syntaxErrorLimitReached() const;
 
     SequenceType m_macro_analisys_buff; ///< Последовательность лексем для анализа на наличие макросов
 
@@ -132,6 +216,39 @@ class Parser {
     /// Глубина раскрытия макросов (защита от бесконечной рекурсии)
     size_t m_macro_depth = 0;
 
+    /// Блок интерфейса файла (`\path { … };`): раскрытие макросов модуля запрещено — скопы макросов
+    /// наследуются от импортёра, и публичный API файла зависел бы от того, кто его импортирует.
+    /// Допустимы макросы базового скоупа (он неизменяем из файлов, `Macro::isDslScopeGroup`) и
+    /// предопределённые. Флаг ставит загрузчик (начало блока), снимает грамматика по завершении
+    /// первого `block`; диагностика запрещённого макроса отложена до успешного разбора блока.
+    bool m_inFileInterface = false;
+    /// Смещение `{` интерфейса в шкале диапазонов термов (1-based, как `Location::offset()`).
+    size_t m_fileInterfaceBegin = 0;
+
+    /// true - макровызов в интерфейсе запрещён: раскрывать нельзя. Диагностика ОТЛОЖЕНА до
+    /// успешного разбора блока (см. `m_pendingInterfaceMacro`).
+    bool forbidFileInterfaceMacro(const TermPtr& callTerm);
+
+    /// Первый запрещённый макрос интерфейса: диагностика выдаётся только после успешного разбора
+    /// блока (незакрытый блок — интерфейса нет, ложного запрета для макросов тела не будет).
+    struct PendingInterfaceMacro {
+        MapperRange range;
+        std::string name;
+    };
+    std::optional<PendingInterfaceMacro> m_pendingInterfaceMacro;
+    /// Выдать отложенную диагностику запрещённого макроса (один раз на файл).
+    void reportPendingInterfaceMacro();
+
+    /// Снимает режим интерфейса, если разобранный блок начался с его `{` (вызов из грамматики).
+    /// `blockBegin` - 1-based смещение `{` из диапазона терма. Блок РАЗОБРАН — выдаём отложенную
+    /// диагностику запрещённого макроса (для незакрытого блока её не будет: интерфейса нет).
+    void leaveFileInterfaceIfAt(size_t blockBegin) {
+        if (m_inFileInterface && blockBegin == m_fileInterfaceBegin) {
+            m_inFileInterface = false;
+            reportPendingInterfaceMacro();
+        }
+    }
+
     /// Суммарное число раскрытий макросов в текущем операторе (защита от самовоспроизведения
     /// через границы чтений). Сбрасывается на границе оператора (буфер анализа пуст) в GetNextToken.
     size_t m_macro_expansion_total = 0;
@@ -140,10 +257,23 @@ class Parser {
     /// чтобы не спамить ошибкой на каждом раскрытии. Сбрасывается на границе оператора.
     bool m_macro_recursion_reported = false;
 
+    /// Защита `%`-имени от макроподстановки: `%name` — префиксный сигил нативной привязки, а не
+    /// NAME-операнд. `%` также является бинарным оператором остатка от целочисленного деления
+    /// (`a % b`), поэтому слитный токен
+    /// невозможен (сломал бы `a%b`); защита — по истории выданных токенов: NAME после `%`
+    /// не раскрывается, если `%` стоит в ПРЕФИКСНОЙ позиции, и далее вся цепочка `%a::b` защищена.
+    TermID m_prev_emitted = TermID::END;
+    TermID m_prev_prev_emitted = TermID::END;
+    bool m_native_name_protected = false;
+
+    /// true — текущий NAME защищён от макроподстановки (префикс `%` или продолжение `%a::b`);
+    /// метод включает/продолжает режим защиты. Вызывается макропроцессором ДО поиска макроса.
+    bool consumeMacroProtection(const TermPtr& term);
+
     parser::token_type GetNextToken(TermPtr* yylval);
     //        TermPtr MacroEval(const TermPtr &term);
 
-    /// Кадр ожидаемого закрывающего try-блока (из @__PRAGMA_TRY_CLOSE__): endToken - в какой
+    /// Кадр ожидаемого закрывающего try-блока (из @_PRAGMA_TRY_CLOSE_): endToken - в какой
     /// токен превращается финальная '}' (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END), depth - сколько
     /// вложенных '{'/'{+'/'{*'/'{-' открыто внутри тела (не считая сам try-begin этого кадра).
     struct PendingTryClose {
@@ -156,39 +286,72 @@ class Parser {
 
     /// Парсит текстовый фрагмент (не файл/модуль) под указанным «фиктивным» именем
     /// источника. Имена фиктивных источников помечаются префиксом '@' (in-memory,
-    /// файла на диске нет). По умолчанию "@input"; для встроенного DSL - "@trust/dsl".
+    /// файла на диске нет). По умолчанию "@input"; для DSL-макросов стандартной библиотеки -
+    /// "@stdlib/dsl".
     TermPtr ParseText(std::string_view text, std::string_view sourceName = "@input", bool expand_module = false);
 
     /// Парсит из уже зарегистрированного source-файла (не создавая in-memory
     /// псевдо-источник с префиксом '@'). Используется модульным загрузчиком для
     /// главного файла/модуля, чтобы маппинги (mapStart/mapStop) привязывались к
     /// реальному файлу.
-    TermPtr ParseWithSource(trust::MapperFile src, bool expand_module = false);
+    /// `fileInterface` - разбор начинается с блока интерфейса файла: внутри блока раскрытие
+    /// макросов запрещено (`m_inFileInterface`), режим снимает грамматика по завершении блока.
+    TermPtr ParseWithSource(trust::MapperFile src, bool expand_module = false, std::size_t skipPrefix = 0, bool fileInterface = false);
 
     // Собирает термин из последовательности лексем и удаляет их из входного буфера.
     // ctx задаёт контекст, из которого наследуется Macro; macro_expand=false
     // отключает раскрытие макросов (специальные случаи: тесты, идентификаторы определений).
-    static size_t ParseTerm(TermPtr& term, const SequenceType& buffer, trust::Context& ctx, const size_t skip = 0, bool pragma_enable = true,
+    static size_t ParseTerm(TermPtr& term, const SequenceType& buffer, trust::ParserServices ctx, const size_t skip = 0, bool pragma_enable = true,
                             bool macro_expand = true);
-    static TermPtr ParseTerm(const char* proto, trust::Context& ctx, bool pragma_enable = true, bool macro_expand = true);
+    static TermPtr ParseTerm(const char* proto, trust::ParserServices ctx, bool pragma_enable = true, bool macro_expand = true);
+
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    static size_t ParseTerm(TermPtr& term, const SequenceType& buffer, Ctx& ctx, const size_t skip = 0, bool pragma_enable = true, bool macro_expand = true) {
+        return ParseTerm(term, buffer, trust::makeParserServices(ctx), skip, pragma_enable, macro_expand);
+    }
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    static TermPtr ParseTerm(const char* proto, Ctx& ctx, bool pragma_enable = true, bool macro_expand = true) {
+        return ParseTerm(proto, trust::makeParserServices(ctx), pragma_enable, macro_expand);
+    }
 
     TermPtr CheckModuleTerm(const TermPtr& term);
 
     static size_t SkipBrackets(const SequenceType& buffer, size_t offset);
 
-    trust::Context& m_ctx;
+    /// Активный пул строк прогона на время существования парсера: доки макросов/тексты разбора
+    /// интернируются у владельца прогона (E9), даже если Parser создан вне `Pipeline::run`.
+    trust::StringInternerScope m_stringsScope;
+    trust::ParserServices m_ctx;
 
     syntax::PredefMacroResolver m_predef;
     syntax::PragmaEvaluator m_pragma;
 
-    MacroPtr m_macro;
+    Macro* m_macro = nullptr;
     bool m_is_lexer_complete;
 
   private:
     TermPtr m_ast;
     PostLexerType* m_postlex;
+
+    /// Состояние восстановления после синтаксических ошибок (сбрасывается на каждый разбор).
+    /// Диапазон одновременно служит ключом дедупликации подряд идущих одинаковых ошибок.
+    std::optional<MapperRange> m_lastSyntaxErrorRange;
+
+    /// Терм — объявление (для привязки ведущего/хвостового дока к самому терму).
+    static bool isDeclTerm(const Term& t);
+    /// Распаковка doc_list (док + его m_sequence) с сохранением порядка.
+    static std::vector<TermPtr> flattenDocs(TermPtr docs);
+
+    /// Диагностика незакрытого макроопределения на границе оператора (состояние лексера
+    /// сбрасывает вызывающий: m_macro_del/m_macro_count/m_inMacroSeq/m_macro_body).
+    void reportIncompleteMacro(const TermPtr& term);
+    /// Конвертация финальной '}' try-блока в TRY_*_END по стеку m_pendingTryClose (см. GetNextToken).
+    void applyTryCloseConversion(TermPtr& current);
+    /// Вывод раскрытых токенов макроопределения в postlex-поток (формат emit-лексем).
+    void emitPostLex(const TermPtr& current);
 };
 
 } // namespace trust
 
-#endif // TRUST_SYNTAX_PARSER_H_

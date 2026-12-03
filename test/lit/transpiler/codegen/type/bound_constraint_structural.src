@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Генерируемый C++-constraint из СТРУКТУРНОЙ границы: требование наличия членов образца у
+# КАНДИДАТА (`requires(T p) { ... }`): поле — convertibility, метод — вызов + тип возврата.
+:IView ::= :Class{
+    x : Int32 := 5;
+    v():Int32 := { @return 3; };
+};
+
+<T <~ :IView> f(q:T):Int32 := { @return q.x + q.v(); };
+
+@main() := { return 0; }
+
+# CHECK: #include <concepts>
+# CHECK: template <typename T> requires ((requires(T p) {
+# CHECK-SAME: { p.x } -> std::convertible_to<int32_t>;
+# CHECK-SAME: { p.v() } -> std::convertible_to<int32_t>;
+# CHECK-SAME: })) int32_t f(T q)

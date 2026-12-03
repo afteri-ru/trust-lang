@@ -1,0 +1,14 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/castrun %s
+# RUN: $TD/castrun > %t.out
+# RUN: %FileCheck %s <%t.out
+
+# Рантайм `~>` из `:Any` к числовому типу: проверка подтипа по trust-тегу + getAs.
+\std();
+@main():Int32 := {
+    a:Any := 5;
+    n := a ~> :Int32;
+    @print("n={}\n", n);
+    @return 0;
+}
+# CHECK: n=5

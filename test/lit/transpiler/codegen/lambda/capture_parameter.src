@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Захват параметра объемлющей функции — обычная automatic-переменная.
+f(x : Int32) : Int32 := {
+    g := [x]() : Int32 { @return x; };
+    @return g();
+};
+@main() := { }
+# CHECK: int32_t f(int32_t x) {
+# CHECK: std::function<int32_t()> g = [x]() mutable -> int32_t {

@@ -1,0 +1,22 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# C++-tuple — ПОЛЬЗОВАТЕЛЬСКИЙ native class template (не встроенный FFI-синоним).
+# Declaration-режим: `StdTuple<T...>` → `std::tuple<T...>`;
+# instantiation-режим: splice → `std::tuple<int32_t, std::string>`.
+\std();
+@include("tuple")
+<T...> StdTuple ::= %std::tuple<T...> { };
+
+<T...> makeStdTuple(xs: T...): StdTuple<T...> := %std::make_tuple...;
+<T...> pack_tuple(xs: T...): StdTuple<T...> := ...;
+
+t0 := makeStdTuple();
+t1 := makeStdTuple(1:Int32);
+t2 := makeStdTuple(1:Int32, "x");
+
+# CHECK: #include <tuple>
+# CHECK-NOT: makeStdTuple_
+# CHECK: template <typename... T> StdTuple<T...> pack_tuple(T... xs);
+# CHECK: StdTuple<> t0 = std::make_tuple();
+# CHECK: StdTuple<int32_t> t1 = std::make_tuple(1);
+# CHECK: StdTuple<int32_t, trust::StrChar> t2 = std::make_tuple(1, "x");

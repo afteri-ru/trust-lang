@@ -1,0 +1,79 @@
+// Проверяемый доступ по индексу с отрицательным отсчётом от конца (Python/Julia-стиль;
+// согласовано с поведением `trust::Dict`). Границы проверяются по умолчанию (мейнстрим
+// memory-safe языков: Rust/Go/Java/C#/Kotlin/Swift; C++ — исключение). Выход за диапазон —
+// исключение; opt-out непроверяемого доступа — атрибут `@[inbounds]` на операторе `[]` (semantic/typer).
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+
+namespace trust {
+
+/// Единый проверяемый доступ по индексу для `Seq[i]`: отрицательный индекс считается от конца,
+/// диапазон проверяется, результат — ссылка/значение элемента (`Seq::operator[]` уже безопасен
+/// после проверки). Работает для std::vector/std::array/std::basic_string (built-in Array/Str)
+/// и для `trust::SeqView` (view-срез).
+template <class Seq>
+[[nodiscard]] decltype(auto) seq_at(Seq&& seq, std::int64_t index) {
+    const auto size = static_cast<std::int64_t>(seq.size());
+    if (index < 0) {
+        index += size;
+    }
+    if (index < 0 || index >= size) {
+        throw std::out_of_range("trust: index out of range");
+    }
+    return seq[static_cast<std::size_t>(index)];
+}
+
+/// View-срез над непрерывной последовательностью (Rust `&v[a..b]`/Go `s[a:b]`): представление
+/// (указатель на начало + длина), НЕ владеющее буфером. C++-представление `Array`/`Str`-среза.
+template <class Elem>
+class SeqView {
+  public:
+    using value_type = Elem;
+
+    SeqView() = default;
+    SeqView(const Elem* data, std::size_t size) noexcept
+    : m_data(data)
+    , m_size(size) {}
+
+    [[nodiscard]] std::size_t size() const noexcept { return m_size; }
+    [[nodiscard]] bool empty() const noexcept { return m_size == 0; }
+    [[nodiscard]] const Elem* data() const noexcept { return m_data; }
+
+    /// Элемент по индексу (`[]`/`at`): безопасен после проверки в `seq_at`.
+    [[nodiscard]] const Elem& operator[](std::size_t index) const noexcept { return m_data[index]; }
+
+    [[nodiscard]] const Elem* begin() const noexcept { return m_data; }
+    [[nodiscard]] const Elem* end() const noexcept { return m_data + m_size; }
+
+  private:
+    const Elem* m_data = nullptr;
+    std::size_t m_size = 0;
+};
+
+/// Срез-представление `seq[start..stop)` (stop — исключающий): отрицательные границы считаются
+/// от конца, диапазон зажимается в `[0, size]`. Результат НЕ владеет буфером `seq`.
+template <class Seq>
+[[nodiscard]] SeqView<typename Seq::value_type> seq_slice(const Seq& seq, std::int64_t start, std::int64_t stop) {
+    const auto n = static_cast<std::int64_t>(seq.size());
+    if (start < 0) {
+        start += n;
+    }
+    if (stop < 0) {
+        stop += n;
+    }
+    if (start < 0) {
+        start = 0;
+    }
+    if (stop > n) {
+        stop = n;
+    }
+    if (stop < start) {
+        stop = start;
+    }
+    return SeqView<typename Seq::value_type>(seq.data() + start, static_cast<std::size_t>(stop - start));
+}
+
+} // namespace trust

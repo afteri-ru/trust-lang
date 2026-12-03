@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после цикла с постусловием: тело выполняется хотя бы раз, поэтому значение всегда есть.
+k():Int32 := {
+    i := 0;
+    { i = i + 1; } <-> [i < 3];
+    d := $^;
+    return d;
+};
+# CHECK: int32_t k() {
+# CHECK-NEXT:     int32_t i = 0;
+# CHECK-NEXT:     int32_t trust_last_1;
+# CHECK-NEXT:     do {
+# CHECK-NEXT:         trust_last_1 = (i = (i + 1));
+# CHECK-NEXT:     } while ((i < 3));
+# CHECK-NEXT:     int32_t d = trust_last_1;
+# CHECK-NEXT:     return d;
+# CHECK-NEXT: }

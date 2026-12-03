@@ -1,0 +1,25 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "calls 'm', which is not proven thread-safe" %t.out
+#
+# @[thread] функция вызывает виртуальный метод: динамическая реализация может обращаться к
+# глобальному состоянию, поэтому контракт не доказан (только ручной @[thread] на динамической
+# цели не проверяется статически — здесь цель не доказана).
+\std();
+
+counter : Int32 := 0;
+
+@[thread_safe]
+B ::= :Class{
+    @[virtual]
+    m(): Void := { };
+
+    @[thread]
+    run(): Void := { $0.m(); };
+};
+
+D ::= :B{
+    @[override]
+    m(): Void := { counter = 1; };
+};
+
+@main():Int32 := { @return 0; };

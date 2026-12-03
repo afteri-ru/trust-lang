@@ -1,0 +1,12 @@
+# RUN: %trust -q --emit-ast %s > %t.out && %FileCheck %s <%t.out
+
+# Generic-оператор: типовые параметры объявления отображаются в AST-dump.
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+<T:Point> _eq_(a: T, b: T): Bool := { return true; };
+@main() := { }
+# CHECK: FuncDecl '_eq_'
+# CHECK: <T>
+# CHECK: ArgNode 'a'
+# CHECK: TypeName ':T'
+# CHECK: ArgNode 'b'

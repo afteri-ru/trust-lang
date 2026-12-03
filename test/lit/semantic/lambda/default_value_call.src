@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Default-значения в `std::function` стёрты: вызов через переменную требует полной арности.
+@main() := {
+    f := [](x : Int32 = 1) : Int32 { @return x; };
+    y := f();
+}
+# CHECK: error: functional value expects at least 1 argument(s), got 0

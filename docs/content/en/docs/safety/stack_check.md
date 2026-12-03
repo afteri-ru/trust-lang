@@ -50,7 +50,7 @@ fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
 
 ## Control modes (`--stack-check=<mode>`)
 
-A monotonic scale of modes (`trust --help`):
+A monotonic scale of modes (`trustc --help`):
 
 - `off` — control is disabled (attributes are no-ops, recursion is not analyzed);
 - `explicit` (default) — checks only for explicitly marked functions and explicit calls;
@@ -67,5 +67,5 @@ Working examples — [playground fibonacci](/en/playground/?file=fibonacci); rea
 For explicit control, the native functions `trust_stack_check(N)`,
 `trust_stack_check_set_reserve(...)`, `trust_stack_check_get_reserve()`,
 `trust_stack_check_get_limit()` and `trust_stack_check_set_limit(...)` are available. Full signatures — in the
-help `trust --help` / `-Whelp`.
+help `trustc --help` / `-Whelp`.
 -->

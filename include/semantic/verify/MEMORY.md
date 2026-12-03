@@ -1,0 +1,83 @@
+# MEMORY.md
+
+> scope: include/semantic/verify
+> role: persistent-memory
+> last_reviewed: 2026-11-29
+> review_period: 30
+
+## Architecture
+
+Пост-проверки после ядра: `verifyTypedAst` (полнота фактов, ICE-политика), `lint` (неиспользуемые
+переменные), `format_check` (`@[format("printf", …)]`), `trust_analyzer` (обработка trust-контрактов),
+`function_attrs` (вывод/проверка `func_const`/`func_pure`/`@[thread]`).
+`LintHook` включается `FlagKind::Lint`; `format_check` и `trust_analyzer` вызываются из обхода;
+`function_attrs` — отдельный пост-проход `SemanticPassRunner` после `core.finalize()`.
+
+## Facts and invariants
+
+- **⚠ `verifyTypedAst` — гейт полноты типизированной AST:** вызывается только на УСПЕШНОЙ семантике;
+  нарушение — ICE-политика `reportInternalError` (Fatal в CLI, Error в LSP), не Warning. Проверяет и
+  `FuncDecl::m_captures` (Internal-слот не входит в `children()`): каждый захват обязан быть
+  `ArgNode` с `resolvedDecl` и валидным `resultType` — их читает dependent-flow/кодоген.
+- **⚠ `verifyTypedAst` не видит тел импортированных модулей:** `ModuleNode` объявлен `AST_NO_SLOTS`,
+  обход идёт по `children()`; инварианты формы импортируемых record проверяются в точке записи (R13).
+- **⚠ `format_check` не хранит проекцию `TChar`:** `TChar` — builtin БЕЗ встроенного C++-имени. `%ls`
+  совместим только при фактической проекции `wchar_t`, которую даёт владелец целевых фактов
+  (`TargetContract::typeCppFacts()`, ключ `TypeStore::cppFactsKeyOf`); аксессор —
+  `format_check::tcharCppElementOf`. Второй записи «какой сейчас TChar» нет: u16/u32-проекция —
+  явная диагностика семейства, не тихое понижение.
+- **⚠ `function_attrs` — ЕДИНЫЙ владелец эффектов тела (чистота и потокобезопасность):** summary-based
+  IPA (локальные факты + неподвижная точка по единому AST-графу вызовов `AstCallGraph`
+  (`semantic/verify/call_graph.hpp`); сходимость — SCC в обратном топопорядке, утилита
+  `utils::graph.hpp`) ПОСЛЕ `core.finalize()`, ДО `verifyTypedAst`,
+  только на AST БЕЗ семантических ошибок. Таблица эффектов временная (проход), постоянный результат —
+  атрибут на узле (`manual`/auto бит). Авто-атрибуты: `func_const`/`func_pure` (только C++-безопасные
+  скалярные не-шаблонные функции без `throw`/checked-арифметики/native-вызовов И без не-скалярных
+  значений/копий в теле) и `@[thread]` (доказанная потокобезопасность; методы и лямбды разрешены, но не
+  шаблоны, `virtual`/`override`, корутины, `main`, конструкторы/деструкторы). Ручные атрибуты проверяются
+  на непротиворечие (`-Wfunc-attr-mismatch`, Error); непрозрачное тело (native/import) — `-Wfunc-attr-unverified`
+  (Warning). `mayThrow` — эффект (clang иначе теряет исключения). **Классификация «операция может бросить» НЕ дублируется:**
+  единый предикат `analysis::throwsAtRuntime` (владелец — `analysis`; включает рантайм-проверки,
+  `.at()`-bounds, any_cast, аллокацию).
+  **Виртуальный вызов / generic-приёмник непрозрачны** (`CallableSignature::isVirtual`): тело статической
+  реализации не контракт. Ручной атрибут — код пользователя и НЕ удаляется: противоречие только
+  диагностируется (Error по умолчанию, отключаемая). Авто-атрибуты снимаются в начале прохода
+  (`removeAutoAttr`), чтобы повторный прогон не сохранял устаревший вывод. `@[thread]` к типу
+  возврата не относится; launch-контракт (Void/параметры) проверяется в точке запуска
+  (`semantic/ref/thread_check`; ошибка точки запуска — `-Wthread-unsafe-launch`). Тела импортированных модулей/методы вне основного AST — opaque
+  (авто-атрибуты не выводятся); ручные атрибуты импорта — доверенный контракт.
+- **⚠ Единственный SCC, мемоизированный в графе:** `AstCallGraph::components()` считает Tarjan ОДИН раз
+  (`m_components`) и отдаёт const-ref; обе решётки (`solve`/`analyzeThreadSafety`) и признак рекурсии
+  (`recursiveFlags`, потребитель `stack_check_infer`) используют один результат — повторного Tarjan нет.
+- **⚠ Эффекты тела дают контракты по памяти, throw и путям выхода:** `func_const`/`func_pure` (память),
+  `noexcept` (не бросает), `noreturn` (`[[noreturn]]`), `willreturn` (analyzer-only, без эмиссии).
+  Пути выхода — структурный анализ (`exitsOfNode`): `try` имеет обработчик (пойманный бросок продолжает
+  выполнение ПОСЛЕ блока — иначе ложный noreturn), а НЕИМЕНОВАННЫЙ `|+ value +|` (`ReturnStmt` без label)
+  кодоген эмитит как `throw trust::OutcomePlus` — анализ считает его броском, не возвратом. Владелец
+  метода (`MethodOwner`) — поле `FunctionRecord` (R14: нет второго контейнера по тому же `FuncDecl*`).
+- **⚠ Эффекты «внешних» данных разделены по ПРОИСХОЖДЕНИЮ (C++-контракт `func_const`):**
+  `Target::Receiver` — приёмник (`$0`/поля this), `Target::RefArg` — pointer-like значение
+  (ссылочный параметр, reference-like локальный handle, ссылочный захват). `Summary` хранит
+  `readsReceiver/writesReceiver` и `readsRefArg/writesRefArg`. При вызове
+  callee его эффекты приёмника переносятся на цель приёмника вызывающего (`edge.receiver`), эффекты
+  ref-параметров — на ref-like аргументы (`edge.argTargets`/`argRefLike`); Local игнорируется.
+  **⚠ Ручной `func_const` запрещает `readsRefArg`** (gcc/clang вправе оптимизировать чтение через
+  указатель как отсутствующее — иначе небезопасная эмиссия `const`), но `readsReceiver` разрешает;
+  авто-вывод `const` требует отсутствия ОБОИХ external-чтений, иначе ставится `pure`. Записи
+  receiver/refArg запрещены и для `const`, и для `pure`. `func_const`/`func_pure` несовместимы с
+  `noreturn` (безусловная ошибка, не отключается `-Wfunc-attr-mismatch`).
+- **⚠ Provider-gate — НЕ ICE и НЕ в `SemanticPassRunner`:** `verifySemanticProviders` (semantic/verify/
+  provider_check) вызывается Pipeline ПОСЛЕ успешной семантики и ДО HIR; ошибки — пользовательские `Error`
+  (missing implementation / зависимая реализация), после них кодоген не запускается.
+- **`@[format("printf", strIdx, firstToCheck)]`** — индексы 1-based (GCC); `%s` ожидает `const char*`,
+  StrChar требует `.c_str()`.
+- **⚠ trust-контракты:** `collectChildren()` их не отдают — ядро обрабатывает явно; severity `-Wsolver`
+  действует только когда `--solver-mode` НЕ задан. В Pre имя самой функции — ошибка; в Post имя функции
+  = возврат. **Защита от авто-вывода:** тип с trust-условиями не выводится автоматически — ошибка с
+  требованием явной аннотации.
+- **Lint:** `-Wlint` / `-Wlint=aggressive` (значение — строковая политика флага, не severity-набор).
+
+## Relations
+
+- `semantic/core` (обход), `semantic/typer` (факты типов), `diag` (опции/severity), `analysis`
+  (`RuntimeCheckKind` — не здесь).

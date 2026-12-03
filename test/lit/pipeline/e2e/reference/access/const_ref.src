@@ -1,0 +1,16 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/const_ref %s
+# RUN: $TD/const_ref > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: r=5
+
+# Оператор константной ссылки `&^`: берётся от НЕконстантной переменной, но цель read-only
+# (C++ `const T&`). Запись через `*r` запрещена анализатором; чтение — разрешено.
+
+\std();
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &^Int32 := &^ v;
+    print("r={}\n", *r);
+    return 0;
+};

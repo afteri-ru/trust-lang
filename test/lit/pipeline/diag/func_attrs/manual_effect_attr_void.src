@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "requires an explicit non-void return type" %t.out
+
+# C++ отвергает __attribute__((const/pure)) на функции, возвращающей void: ручной атрибут
+# обязан быть отвергнут ДО кодогена (иначе генерируется невалидный C++).
+@[func_const@] f():Void := { };
+
+@[func_pure@] g():Void := { };
+
+@main():Int32 := { f(); g(); @return 0; };

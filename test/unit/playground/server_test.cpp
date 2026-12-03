@@ -1,8 +1,8 @@
 // -----------------------------------------------------------------------
-// Unit tests for trust-playground HTTP server core (playground/http.h).
+// Unit tests for trust-playground HTTP server core (playground/http/http.h).
 // -----------------------------------------------------------------------
 
-#include "playground/http.h"
+#include "playground/http/http.h"
 
 #include <gtest/gtest.h>
 
@@ -19,9 +19,9 @@ class PlaygroundServerTest : public ::testing::Test {
     LspOptions opts;
 };
 
-constexpr const char* kHelloSrc = "@main():={\n"
+constexpr const char* kHelloSrc = "\\std(); @main():={\n"
                                   "    msg := \"hello playground\";\n"
-                                  "    print(msg);\n"
+                                  "    @print(\"{}\", msg);\n"
                                   "}\n";
 
 std::string postRunRequest(const std::string& body) {

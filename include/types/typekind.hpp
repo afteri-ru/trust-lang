@@ -1,75 +1,48 @@
 #pragma once
 
+#include "utils/error.hpp"
+#include "runtime/trust/type_state.hpp"
+
 #include <cstdint>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace trust {
 
-// -- Forward declarations --------------------------------
-enum class Group : uint8_t;
-enum class TypeClass : uint8_t;
 // ИНВАРИАНТ (двухосевая модель): RefType смешивает две независимые оси - ВЛАДЕНИЕ временем
 // жизни (value/shared/weak/unique) и ДОСТУП к объекту (сырой `&`/`*` против охраняемого
 // `locker`). `kLocker` - охраняемый доступ ТОЛЬКО к reference-wrapper (trust::Shared/Weak,
 // результат lock()/lock_const()); сырые ссылки (ptr/ref/rref) и эксклюзивное владение локера
 // не имеют (другая идеология - прямой доступ без guard'а). Null-безопасность - отдельная ось
 // (контракт типа), а не guard-объект.
-//
 // ИНВАРИАНТ (одноуровневое пересечение в операторе): многоуровневая ссылочность как ТИП
 // разрешена (каждый уровень - отдельно объявленный тип, напр. `Locker<Locker<T>>`), НО
 // пересечение нескольких уровней в ОДНОМ операторе/инструкции запрещено: каждый уровень
 // обрабатывается отдельной операцией над отдельным типом (сначала один, потом следующий).
 // Цепочечного `**`/`ref.lock().lock()` в одном выражении нет.
-//
 
-// -- TypeKind: uint32_t, упакованные характеристики типа (битовая структура - types/TYPE.md) --
-using TypeKind = uint32_t;
-
-// Сдвиги/маски битовых полей TypeKind (TYPE.md «Битовая структура TypeKind»):
+// `TypeKind` и сдвиги/маски битовых полей объявлены в общем заголовке контракта
+// представления
+// (`runtime/trust/type_state.hpp`); здесь повторных определений нет.
 //   [0-7] Group | [8-15] Data | [16-19] RefType | [20-21] TypeClass | [22] SizeUnit |
 //   [23] BuiltinFlag | [24] TrustFlag | [25] HasAttrsFlag | [26-31] reserved
-constexpr uint32_t kTypeKindGroupShift = 0;
-constexpr uint32_t kTypeKindGroupMask = 0x000000FFu;
-constexpr uint32_t kTypeKindDataShift = 8;
-constexpr uint32_t kTypeKindDataMask = 0x0000FF00u;
-constexpr uint32_t kTypeKindRefTypeShift = 16;
-constexpr uint32_t kTypeKindRefTypeMask = 0x000F0000u;
-constexpr uint32_t kTypeKindClassShift = 20;
-constexpr uint32_t kTypeKindClassMask = 0x00300000u;
-constexpr uint32_t kTypeKindSizeUnitShift = 22;
-constexpr uint32_t kTypeKindSizeUnitMask = 0x00400000u;
-constexpr uint32_t kTypeKindBuiltinFlagShift = 23;
-constexpr uint32_t kTypeKindBuiltinFlagMask = 0x00800000u;
-constexpr uint32_t kTypeKindTrustFlagShift = 24;
-constexpr uint32_t kTypeKindTrustFlagMask = 0x01000000u;
 // HasAttrsFlag: признак «тип несёт атрибуты» (привязка к типу в реестре). Используется как
 // fast-path-сигнал при сравнении типов: если у ОБОИХ типов флага нет, сравнение по TypeId
-// (без реестра); если флаг есть хоть у одного - требуется доступ к TypeRegistry
-// (TypeRegistry::typesEqual). Аналогичен kTrustFlag (семантический дифференциатор).
-constexpr uint32_t kTypeKindAttrsFlagShift = 25;
-constexpr uint32_t kTypeKindAttrsFlagMask = 0x02000000u;
+// (без реестра); если флаг есть хоть у одного - требуется доступ к TypeSystem
+// (TypeSystem::typesEqual). Аналогичен kTrustFlag (семантический дифференциатор).
 
-// -- TypeClass (0..3) --------------------------------------
-enum class TypeClass : uint8_t {
-    kTrivial = 0,     // trivially copyable/relocatable
-    kRelocatable = 1, // relocatable (move = memcpy)
-    kComplex = 2,     // non-trivial copy/move
-    kPolymorphic = 3, // virtual (polymorphic)
-};
-
-// -- SizeUnit (0..1) ---------------------------------------
-enum class SizeUnit : uint8_t {
+enum class SizeUnit : std::uint8_t {
     kBits = 0, // Data - в битах
     kBytes = 1 // Data - в байтах
 };
 
-// -- Builtin / Trust flag helpers --------------------------
-constexpr bool hasBuiltinFlag(TypeKind k) noexcept {
-    return (k & kTypeKindBuiltinFlagMask) != 0;
-}
 constexpr TypeKind setBuiltinFlag(TypeKind k) noexcept {
     return static_cast<TypeKind>(k | kTypeKindBuiltinFlagMask);
+}
+
+constexpr TypeKind clearBuiltinFlag(TypeKind k) noexcept {
+    return static_cast<TypeKind>(k & ~kTypeKindBuiltinFlagMask);
 }
 constexpr bool hasTrustFlag(TypeKind k) noexcept {
     return (k & kTypeKindTrustFlagMask) != 0;
@@ -84,12 +57,23 @@ constexpr bool hasAttrsFlag(TypeKind k) noexcept {
 constexpr TypeKind setAttrsFlag(TypeKind k) noexcept {
     return static_cast<TypeKind>(k | kTypeKindAttrsFlagMask);
 }
+// PointeeConstFlag (bit 26) — низкоуровневый const pointee (`const T*`): ЧАСТЬ identity (верхняя
+// половина TypeKind), в отличие от top-level kConstFlag. Ставится на узел ссылки.
+constexpr bool hasPointeeConstFlag(TypeKind k) noexcept {
+    return (k & kTypeKindPointeeConstFlagMask) != 0;
+}
+constexpr TypeKind setPointeeConstFlag(TypeKind k) noexcept {
+    return static_cast<TypeKind>(k | kTypeKindPointeeConstFlagMask);
+}
+constexpr TypeKind clearPointeeConstFlag(TypeKind k) noexcept {
+    return static_cast<TypeKind>(k & ~kTypeKindPointeeConstFlagMask);
+}
 
 // X-macro: единый источник для вида ссылки (RefType). Каждая запись несёт:
 //   (kind, мнемоническое имя, значение бита, C++-имя шаблона-обёртки).
 // Мнемоническое имя используется в `@[reftype("...")]` и диагностике; C++-имя обёртки
 // (trust::Shared / trust::Weak / trust::Locker / trust::Unique) - в кодогенерации
-// getCppTypeName (registry.cpp), чтобы НЕ хардкодить имя класса вручную.
+// (CppTypeRenderer / TypeNameResolver::wrapRefKind), чтобы НЕ хардкодить имя класса вручную.
 // Для не-обёрточных видов (value/ptr/mptr/ref/rref/ptrptr) C++-имя шаблона пустое.
 #define TRUST_REF_TYPE_TYPES(X)              \
     X(kValue, "value", 0, /*cpp*/ "")        \
@@ -101,7 +85,8 @@ constexpr TypeKind setAttrsFlag(TypeKind k) noexcept {
     X(kRef, "ref", 6, /*cpp*/ "")            \
     X(kRref, "rref", 7, /*cpp*/ "")          \
     X(kPtrPtr, "ptrptr", 8, /*cpp*/ "")      \
-    X(kLocker, "locker", 9, "trust::Locker")
+    X(kLocker, "locker", 9, "trust::Locker") \
+    X(kDependent, "dependent", 10, /*cpp*/ "")
 
 enum class RefType : uint8_t {
 #define TRUST_REF_TYPE_GEN_ENUM(kind, name, value, cpp) kind = value,
@@ -109,8 +94,8 @@ enum class RefType : uint8_t {
 #undef TRUST_REF_TYPE_GEN_ENUM
 };
 
-// -- Строковое имя вида ссылки (для @[reftype("...")] и диагностики) --
-[[nodiscard]] constexpr std::string_view refTypeName(RefType r) noexcept {
+// Недопустимое значение enum — внутренняя ошибка (FAULT), не строка-заглушка.
+[[nodiscard]] inline std::string_view refTypeName(RefType r) {
     switch (r) {
 #define TRUST_REF_TYPE_GEN_NAME(kind, name, value, cpp) \
     case RefType::kind:                                 \
@@ -118,11 +103,11 @@ enum class RefType : uint8_t {
         TRUST_REF_TYPE_TYPES(TRUST_REF_TYPE_GEN_NAME)
 #undef TRUST_REF_TYPE_GEN_NAME
     }
-    return "unknown";
+    FAULT("unknown RefType value {}", static_cast<int>(r));
 }
 
-// -- C++-имя шаблона-обёртки (для кодогена getCppTypeName); пусто для не-обёрточных видов --
-[[nodiscard]] constexpr std::string_view refTypeCppTemplateName(RefType r) noexcept {
+// Пустая строка — валидный результат для value/ptr/ref/...; недопустимое значение — FAULT.
+[[nodiscard]] inline std::string_view refTypeCppTemplateName(RefType r) {
     switch (r) {
 #define TRUST_REF_TYPE_GEN_CPP(kind, name, value, cpp) \
     case RefType::kind:                                \
@@ -130,7 +115,7 @@ enum class RefType : uint8_t {
         TRUST_REF_TYPE_TYPES(TRUST_REF_TYPE_GEN_CPP)
 #undef TRUST_REF_TYPE_GEN_CPP
     }
-    return "";
+    FAULT("unknown RefType value {}", static_cast<int>(r));
 }
 
 // Обратный маппинг строки → RefType. Неизвестное имя → std::nullopt (вызывающая
@@ -149,21 +134,23 @@ enum class RefType : uint8_t {
 
 // ЕДИНЫЙ источник отображения СИМВОЛИЧЕСКОГО маркера ссылочного типа (позиция декларации/типа)
 // на вид ссылки (RefType). Маркер - текст ref-оператора, который всегда начинается с `&`
-// (`&&` → unique, `&*` → shared, `&?` → weak); вид ссылки задаётся У ТИПА (`x : &&Int32`) или
-// у ПЕРЕМЕННОЙ при опущенном типе (`&& x := 5`). Одиночные `&`/`*` в позиции объявления НЕ
-// используются (это операторы: `&` - захват ссылки, `*` - разыменование, см. SYNTAX.md).
-// Мнемоника: `&&` (удвоение) = эксклюзивное владение («держу сам»), `&*` (`*` - «много») =
+// (`&!` → unique, `&*` → shared, `&?` → weak); вид ссылки задаётся У ТИПА (`x : &!Int32`) или
+// у ПЕРЕМЕННОЙ при опущенном типе (`&! x := 5`). Одиночный `&` здесь - МАРКЕР вида `dependent`
+// (`x : &Int32` / `& x := ...`); в ВЫРАЖЕНИИ `&` - оператор address-of/borrow, `*` - разыменование
+// (см. syntax/grammar/SYNTAX.md).
+// Мнемоника: `&!` (`!` - «эксклюзивно») = эксклюзивное владение, `&*` (`*` - «много») =
 // совместное владение, `&?` (`?` - «может истечь») = слабый наблюдатель.
 //   ВАЖНО: короткие маркеры допустимы ТОЛЬКО внутри модуля; на границе API (экспортируемые
 //   имена) используется исключительно явный атрибут @[reftype("...")].
 // Нативные (сырые) C++ виды `ptr`/`ref` (переходная ось совместимости) задаются ТОЛЬКО явным
 // атрибутом `@[reftype("ptr"|"ref")]`; краткая символьная нотация `%&`/`%*` УДАЛЕНА. В выражении
-// `&`/`*` - операторы (см. SYNTAX.md).
+// `&`/`*` - операторы (см. syntax/grammar/SYNTAX.md).
 // Добавление вида ссылки, имеющего маркер, - одна строка в таблице TRUST_REF_TYPE_SIGILS.
 #define TRUST_REF_TYPE_SIGILS(X) \
-    X(kUnique, "&&")             \
+    X(kUnique, "&!")             \
     X(kShared, "&*")             \
-    X(kWeak, "&?")
+    X(kWeak, "&?")               \
+    X(kDependent, "&")
 // Неизвестный маркер → std::nullopt (вызывающая сторона обязана выдать диагностику).
 [[nodiscard]] inline std::optional<RefType> refTypeFromTypeSigil(std::string_view sigil) noexcept {
 #define TRUST_REF_TYPE_SIGIL_GEN_MAP(kind, sigil_text) {sigil_text, RefType::kind},
@@ -177,15 +164,59 @@ enum class RefType : uint8_t {
     return std::nullopt;
 }
 
-// -- Классификаторы вида ссылки (единый источник; заменяют инлайновые сравнения по месту) --
-/// true для НАТИВНЫХ (сырых C++) видов ссылки: `ptr`/`ref`/`rref`/`ptrptr`.
+/// Маркер вида ссылки с необязательным суффиксом `^` (иммутабельность = КОНСТАНТНОСТЬ ЦЕЛИ).
+/// `&!`→unique, `&*`→shared, `&?`→weak, `&`→dependent (REFType.md §15.3); `^`-форма
+/// (`&*^`, `&!^`, `&?^`) даёт `readonly=true` (pointee получает const). Единственный разборщик
+/// `^`-суффиксных маркеров (второй перечень запрещён).
+struct RefSigil {
+    RefType kind;
+    bool readonly;
+};
+[[nodiscard]] inline std::optional<RefSigil> refSigilOf(std::string_view sigil) noexcept {
+    bool readonly = false;
+    if (!sigil.empty() && sigil.back() == '^') {
+        readonly = true;
+        sigil.remove_suffix(1);
+    }
+    const auto kind = refTypeFromTypeSigil(sigil);
+    if (!kind.has_value()) {
+        return std::nullopt;
+    }
+    return RefSigil{*kind, readonly};
+}
+/// true для НАТИВНЫХ (сырых C++) видов: `ptr`/`ref`/`rref`/`ptrptr`.
+/// `dependent` — безопасный символический заём (`&`), НЕ сырой вид: он не входит в Native-контракт
+/// (NR1–NR4) и не даёт `-Wnative-ref`; см. `isViewRefKind`.
 [[nodiscard]] constexpr bool isNativeRefKind(RefType r) noexcept {
     return r == RefType::kPtr || r == RefType::kRef || r == RefType::kRref || r == RefType::kPtrPtr;
+}
+
+/// true для НЕВЛАДЕЮЩИХ view: нативные сырые (`ptr`/`ref`/`rref`/`ptrptr`) + безопасный `dependent`.
+/// Единый предикат для «этот вид адресует чужие данные, а не владеет ими».
+[[nodiscard]] constexpr bool isViewRefKind(RefType r) noexcept {
+    return isNativeRefKind(r) || r == RefType::kDependent;
 }
 
 /// true для УМНЫХ (владеющих/охраняемых) видов ссылки: `shared`/`weak`/`unique`/`locker`.
 [[nodiscard]] constexpr bool isSmartRefKind(RefType r) noexcept {
     return r == RefType::kShared || r == RefType::kWeak || r == RefType::kUnique || r == RefType::kLocker;
+}
+
+/// true для видов, имеющих КОРОТКИЙ символический маркер (`&`/`&!`/`&*`/`&?`). Единственный
+/// источник — таблица `TRUST_REF_TYPE_SIGILS` (второй перечень маркеров запрещён). На границе API
+/// (экспортируемые имена) короткие маркеры запрещены: только явный `@[reftype("...")]`.
+[[nodiscard]] constexpr bool hasShortRefMarker(RefType r) noexcept {
+    constexpr RefType kSigilKinds[] = {
+#define TRUST_REF_TYPE_SIGIL_KIND(kind, sigil) RefType::kind,
+        TRUST_REF_TYPE_SIGILS(TRUST_REF_TYPE_SIGIL_KIND)
+#undef TRUST_REF_TYPE_SIGIL_KIND
+    };
+    for (const RefType k : kSigilKinds) {
+        if (k == r) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /// Совместимость ЗАЯВЛЕННОГО вида (атрибут/маркер) с ФАКТИЧЕСКИМ видом носителя:
@@ -194,14 +225,9 @@ enum class RefType : uint8_t {
     return actual == RefType::kValue || actual == declared;
 }
 
-/// Виды ссылок, ПОЛНОСТЬЮ поддержанные семантикой и кодогенерацией. Зарезервированные, но
-/// нереализованные виды (`rref`, `ptrptr`) отвергаются диагностикой (без тихого fallback):
-/// достижимы только через `@[reftype(...)]`, но не имеют ни операций, ни lowering.
-[[nodiscard]] constexpr bool isSupportedRefKind(RefType r) noexcept {
-    return r != RefType::kRref && r != RefType::kPtrPtr;
-}
+// Все виды `RefType` поддержаны семантикой и кодогенерацией; неизвестное имя вида отвергает
+// `refTypeFromString` (без тихого fallback).
 
-// -- Ось ссылки (двухосевая модель; явная классификация вместо инлайновых сравнений) --
 // RefType смешивает две независимые оси: ВЛАДЕНИЕ временем жизни (Value/Shared/Unique) и
 // ДОСТУП к объекту (Native — сырой `&`/`*`; Locker — охраняемый). Ось — единая точка для
 // проверок совместимости (value-vs-reference, копирование/move, swap).
@@ -209,7 +235,7 @@ enum class RefAxis : uint8_t {
     Value = 0,  ///< владение значением (без ссылки)
     Shared = 1, ///< совместное владение (shared-ось; weak строится из shared)
     Unique = 2, ///< эксклюзивное владение (unique-ось)
-    Native = 3, ///< нативные (сырые) C++ ссылки/указатели (ptr/ref/rref/ptrptr)
+    Native = 3, ///< невладеющие view: сырые ptr/ref/rref/ptrptr, mptr и безопасный dependent
     Locker = 4, ///< охраняемый доступ к reference-wrapper (результат lock())
 };
 
@@ -227,53 +253,49 @@ enum class RefAxis : uint8_t {
     case RefType::kRef:
     case RefType::kRref:
     case RefType::kPtrPtr:
+    case RefType::kDependent:
         return RefAxis::Native;
     case RefType::kLocker:
         return RefAxis::Locker;
     }
-    return RefAxis::Value; // недостижимо: switch покрывает все значения RefType
+    std::unreachable(); // switch покрывает все значения RefType
 }
 
-// -- Construction -----------------------------------------
 constexpr TypeKind makeTypeKind(Group group, uint8_t data, TypeClass tc = TypeClass::kTrivial, RefType ref = RefType::kValue,
                                 SizeUnit su = SizeUnit::kBits) noexcept {
-    auto raw = static_cast<uint32_t>(static_cast<uint8_t>(group)) | (static_cast<uint32_t>(data) << kTypeKindDataShift) |
-               (static_cast<uint32_t>(ref) << kTypeKindRefTypeShift) | (static_cast<uint32_t>(tc) << kTypeKindClassShift) |
-               (static_cast<uint32_t>(su) << kTypeKindSizeUnitShift);
+    const auto base = static_cast<uint32_t>(makeGroupTypeKind(group, data));
+    const auto raw = base | (static_cast<uint32_t>(ref) << kTypeKindRefTypeShift) | typeClassBits(tc) | (static_cast<uint32_t>(su) << kTypeKindSizeUnitShift);
     return static_cast<TypeKind>(raw);
 }
 
-// -- Field extraction -------------------------------------
-constexpr Group getGroup(TypeKind k) noexcept {
+constexpr Group typeGroupOf(TypeKind k) noexcept {
     return static_cast<Group>(static_cast<uint32_t>(k) & kTypeKindGroupMask);
 }
 
-constexpr uint8_t getData(TypeKind k) noexcept {
+constexpr uint8_t typeDataOf(TypeKind k) noexcept {
     return static_cast<uint8_t>((static_cast<uint32_t>(k) & kTypeKindDataMask) >> kTypeKindDataShift);
 }
 
-constexpr RefType getRefType(TypeKind k) noexcept {
+constexpr RefType typeRefOf(TypeKind k) noexcept {
     return static_cast<RefType>((static_cast<uint32_t>(k) & kTypeKindRefTypeMask) >> kTypeKindRefTypeShift);
 }
 
-constexpr TypeClass getTypeClass(TypeKind k) noexcept {
+constexpr TypeClass typeClassOf(TypeKind k) noexcept {
     return static_cast<TypeClass>((static_cast<uint32_t>(k) & kTypeKindClassMask) >> kTypeKindClassShift);
 }
 
-constexpr SizeUnit getSizeUnit(TypeKind k) noexcept {
+constexpr SizeUnit typeSizeUnitOf(TypeKind k) noexcept {
     return static_cast<SizeUnit>((static_cast<uint32_t>(k) & kTypeKindSizeUnitMask) >> kTypeKindSizeUnitShift);
 }
 
-// -- Field setting (returns new TypeKind) ------------------
 constexpr TypeKind withRefType(TypeKind k, RefType ref) noexcept {
     auto raw = (static_cast<uint32_t>(k) & ~kTypeKindRefTypeMask) | (static_cast<uint32_t>(ref) << kTypeKindRefTypeShift);
     return static_cast<TypeKind>(raw);
 }
 
-// -- Classification helpers -------------------------------
 // Data != 0 → builtin concrete type (can be stored as value)
 constexpr bool isBuiltinConcrete(TypeKind k) noexcept {
-    return getData(k) != 0;
+    return typeDataOf(k) != 0;
 }
 
 } // namespace trust

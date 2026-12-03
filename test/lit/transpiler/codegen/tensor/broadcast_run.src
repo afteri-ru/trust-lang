@@ -1,0 +1,17 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Broadcasting статических форм: [1,2] и [2,2] сводятся к [2,2] (правило NumPy/torch,
+# выравнивание осей справа). Форма результата выводится статически, backend выполняет broadcast.
+
+\std();
+
+a :Float32[2,2] := [1,2,3,4,];
+row :Float32[1,2] := [10,20,];
+
+c := a + row;
+@print("{}\n", c);
+# CHECK: tensor(shape=[2, 2], data=[11, 22, 13, 24])
+
+scaled := row * a;
+@print("{}\n", scaled);
+# CHECK: tensor(shape=[2, 2], data=[10, 40, 30, 80])

@@ -1,0 +1,8 @@
+\\builtin\str_tchar_u32;
+# builtin/str_tchar_u32.src - provider выбираемого строкового семейства: TChar = char32_t.
+# НЕ автозагружается зонтичным \std();: программу подключает явный импорт. Реализация строк
+# ОБЩАЯ (string.src, `Str<Elem>`): провайдер задаёт только C++-проекцию символа TChar.
+\\builtin\string();
+
+@[include("@trust/string_support.hpp")@]
+TChar = %char32_t {};

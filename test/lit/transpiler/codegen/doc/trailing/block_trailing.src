@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Блочная хвостовая форма /**< ... */: печатается после объявления; несколько блоков
+# в одной строке и многострочный блок сохраняются как хвостовые строки.
+
+x := 1; /**< block doc of x */
+y := 2; /**< first */ /**< second */
+# CHECK: int8_t x = 1; /**< block doc of x */
+# CHECK-NEXT: int8_t y = 2; /**< first */
+# CHECK-NEXT: /**< second */
+
+z := 3; /**< line1
+line2 */
+# CHECK: int8_t z = 3; /**< line1
+# CHECK-NEXT: line2 */

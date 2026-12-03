@@ -2,58 +2,43 @@
 # trust-playground: HTTP-сервер для playground (POST /run -> JSON).
 # Единый бинарник с двумя режимами: --playground (балансировщик) и worker.
 
-# -- Library (HTTP-ядро без сокетов; линкуется и в unit_tests) --
-add_library(playground_lib STATIC
-    ${PROJECT_SOURCE_DIR}/playground/http.cpp
-    ${PROJECT_SOURCE_DIR}/playground/config.cpp
-    ${PROJECT_SOURCE_DIR}/playground/util.cpp
-    ${PROJECT_SOURCE_DIR}/playground/rate_limiter.cpp
-    ${PROJECT_SOURCE_DIR}/playground/result_cache.cpp
-    ${PROJECT_SOURCE_DIR}/playground/stats_session_store.cpp
-    ${PROJECT_SOURCE_DIR}/playground/pow_guard.cpp
-    ${PROJECT_SOURCE_DIR}/playground/alert_notifier.cpp
-    ${PROJECT_SOURCE_DIR}/playground/server.cpp
-    ${PROJECT_SOURCE_DIR}/playground/worker.cpp
+# Встроенные HTML-страницы (login / 403 / шаблон stats) встраиваются байтовыми массивами
+# (стандартный C++, без расширений компилятора): .inc генерируются на configure-шаге
+# (cmake/embed_assets.cmake), правка страницы перегенерирует их (CMAKE_CONFIGURE_DEPENDS).
+set(_playground_generated "${CMAKE_BINARY_DIR}/generated/playground")
+foreach(_page IN ITEMS login.html error403.html stats_page.html)
+    string(REPLACE "." "_" _page_id "${_page}")
+    trust_embed_asset("${_playground_generated}/${_page_id}.inc" FILE "${TRUST_SRC_DIR}/playground/server/${_page}")
+endforeach()
+
+trust_component(playground
+    INTERNAL_DIRS app deploy http limits server
+    SOURCES
+        http/http.cpp http/config.cpp
+        limits/rate_limiter.cpp limits/result_cache.cpp limits/stats_session_store.cpp
+        limits/pow_guard.cpp limits/alert_notifier.cpp
+        server/server.cpp server/server_endpoints.cpp server/server_stats.cpp
+        server/server_http.cpp server/util.cpp server/worker.cpp
+    LINK_PUBLIC lsp_lib nlohmann_json::nlohmann_json
+    LINK_PRIVATE driver_lib
+    # generated/ — байтовые .inc встроенных HTML-страниц.
+    INCLUDE_PRIVATE ${CMAKE_BINARY_DIR}/generated
 )
 
-target_link_libraries(playground_lib PUBLIC
-    lsp_lib
-    driver_lib
-    nlohmann_json::nlohmann_json
-)
-
-# #embed (встроенные HTML-страницы в server.cpp) - расширение Clang в режиме C++23; выключаем
-# предупреждение как в lsp_lib/pipeline_lib (см. include/lsp/CMakeLists.txt).
-set_target_properties(playground_lib PROPERTIES COMPILE_OPTIONS "-Wno-c23-extensions")
-
-# ИНВАРИАНТ: зависимости от #embed-шаблонов (login.html, error403.html, stats_page.html)
-# НЕ прописываются вручную (нет OBJECT_DEPENDS): clang >= 19 пишет #embed в depfile,
-# CMake пересобирает server.cpp автоматически. НЕ добавлять OBJECT_DEPENDS.
-
-target_include_directories(playground_lib PUBLIC
-    ${CMAKE_CURRENT_SOURCE_DIR}
-    ${PROJECT_INCLUDE_DIR}
-    ${PROJECT_INCLUDE_DIR}/runtime
-    ${CMAKE_BINARY_DIR}/include
-)
+# ИНВАРИАНТ: встроенные страницы (login.html, error403.html, stats_page.html) подключены
+# через сгенерированные .inc (trust_embed_asset выше); вручную зависимости не прописывать.
 
 # -- trust-playground: HTTP server executable --
+# nlohmann_json приходит PUBLIC-пропагацией от playground_lib.
+trust_claim_sources(playground/app/main.cpp)
 add_executable(trust-playground
-    ${PROJECT_SOURCE_DIR}/playground/main.cpp
+    ${TRUST_SRC_DIR}/playground/app/main.cpp
 )
 
-# nlohmann_json приходит PUBLIC-пропагацией от playground_lib (линкует его PUBLIC),
-# а main.cpp сам nlohmann не использует - отдельный PRIVATE линк избыточен.
 target_link_libraries(trust-playground PRIVATE
     playground_lib
 )
 
 target_include_directories(trust-playground PRIVATE
     ${PROJECT_INCLUDE_DIR}
-    ${PROJECT_INCLUDE_DIR}/runtime
 )
-
-
-
-# Shared precompiled header (opt-in: TRUST_USE_PCH; no-op when OFF).
-target_link_libraries(playground_lib PRIVATE trust_pch)

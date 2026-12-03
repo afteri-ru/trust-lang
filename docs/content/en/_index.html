@@ -75,7 +75,7 @@ title: TrustLang
             Static analysis of dangling references: control of derived-view invalidation
             (views/iterators/observers) on source mutation — without <i>UB</i> and <i>segfault</i>
             at&nbsp;runtime. This is not the Rust borrowing model.
-            <a href="/en/docs/safety/borrowing/">Derived-view invalidation control<b>*</b>&nbsp;&rarr;</a>
+            <a href="/en/docs/safety/dependent/">Derived-view invalidation control<b>*</b>&nbsp;&rarr;</a>
         </p>
     </div>
 </div>
@@ -131,7 +131,7 @@ title: TrustLang
 </p>
 
 <pre><code class="language-trust">
-    #!../_build/trust --run -Wsigil=ignore -Wembed=ignore
+    #!../_build/trustc --run -Wsigil=ignore -Wembed=ignore
 
     $fact := 1\1;   # Autotyping
     $mult:Int32 := 1; # Fixed type

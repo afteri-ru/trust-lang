@@ -1,0 +1,13 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --target-device=gpu --temp-dir $TD -o $TD/app %s
+# RUN: grep -q -- '-DTRUST_TARGET_DEVICE_GPU' $TD/build.conf
+# RUN: $TD/app && echo "PASS"
+# CHECK: PASS
+#
+# --target-device=gpu reflects into the generated C++ build options: a non-default device emits
+# -DTRUST_TARGET_DEVICE_<DEVICE> into build.conf (consumed by the type/provider implementation).
+# The cpu default emits no such define, so existing artifacts stay byte-identical (R42).
+
+{% int target_device_main_() {
+    return 0;
+} %}

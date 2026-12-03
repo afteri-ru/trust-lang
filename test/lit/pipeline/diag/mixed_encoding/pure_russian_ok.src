@@ -1,0 +1,8 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1
+# RUN: %not grep -F "mixes ASCII and non-ASCII" %t.out
+#
+# Чисто русское имя (только кириллица) — не смешение кодировок: предупреждения НЕТ.
+@f() : Int32 := {
+    имя : Int32 := 7;
+    return имя;
+};

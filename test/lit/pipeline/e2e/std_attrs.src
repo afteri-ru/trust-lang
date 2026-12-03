@@ -1,0 +1,63 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust -q --temp-dir $TD -o $TD/std_attrs %s
+# RUN: $TD/std_attrs > %t.out && %FileCheck %s <%t.out
+
+# e2e: сгенерированный C++ со стандартными и GNU-атрибутами обязан компилироваться и работать.
+\std();
+@[nodiscard@] calc(x:Int32):Int32 := { @return x + 1; };
+@[maybe_unused@] helper(x:Int32):Int32 := { @return x; };
+:Empty ::= :Struct{ v:Int32 := _; };
+: @[packed@] Packed ::= :Struct{ a:Int32 := _; b:Int32 := _; };
+: @[deprecated@] Legacy ::= :Struct{ v:Int32 := _; };
+
+# Полный набор носителей: функции/переменные/поля/типы/члены enum-variant и экспорт с атрибутом.
+@[export("g_aligned")@] @[aligned(8)@] g_aligned:Int32 := 7;
+@[export("g_const")@] @[aligned(8)@] g_const^:Int32 := 8;
+@[section(".trust_data")@] g_section:Int32 := 9;
+@[used@] g_used:Int32 := 10;
+@[unused@] g_unused:Int32 := 11;
+
+@[always_inline@] @[hot@] @[visibility("hidden")@] fast(x:Int32):Int32 := { @return x + 1; };
+@[noinline@] @[cold@] slow(x:Int32):Int32 := { @return x + 2; };
+@[flatten@] flat(x:Int32):Int32 := { @return x + 3; };
+@[used@] keep():Int32 := { @return 4; };
+@[unused@] dropit():Int32 := { @return 5; };
+pm(@[maybe_unused@] a:Int32, @[unused@] b:Int32):Int32 := { @return a; };
+
+: @[aligned(16)@] AlignedType ::= :Struct{ a:Int32 := _; };
+: @[maybe_unused@] Holder ::= :Struct{
+    @[aligned(8)@] a:Int32 := _;
+    @[packed@] b:Int32 := _;
+    @[no_unique_address@] e:Empty := _;
+    @[maybe_unused@] c:Int32 := _;
+    @[unused@] d:Int32 := _;
+};
+@[maybe_unused@] MyInt ::= :Int32;
+@[nodiscard@] Color ::= (@[deprecated@] RED = 1, @[maybe_unused@] GREEN = 2, @[unused@] BLUE = 3, @[used@] WHITE = 4,):Enum;
+V ::= (@[deprecated@] A = 1, @[maybe_unused@] B = 2,):Variant;
+
+# Атрибуты методов: лидирующая позиция перед virtual/override/типом возврата.
+:Base ::= :Class{ @[virtual@] hook():Int32 := { @return 1; }; };
+:Derived ::= :Base{ @[override@] @[nodiscard@] @[always_inline@] hook():Int32 := { @return 2; }; };
+
+main() := {
+    y := calc(41);
+    [y == 42] @[likely@] --> { print("ok={}", y); };
+    [y != 42] @[unlikely@] --> { print("bad"); };
+    @[aligned(16)@] local:Int32 := 1;
+    t := (10, 20,):Tuple;
+    @[maybe_unused@] da, db := t;
+    total := fast(1) + slow(1) + flat(1) + keep() + dropit() + pm(1, 2) + g_aligned + g_const + g_section + g_used + g_unused + local + da + db;
+    print("extra={}", total);
+};
+
+# GEN: {{\[\[}}nodiscard{{\]\]}} {{.*}}int32_t calc(int32_t x)
+# GEN: {{\[\[}}gnu::packed{{\]\]}} Packed
+# GEN: {{\[\[}}gnu::aligned(8){{\]\]}} extern const int32_t g_const = 8;
+# GEN: {{\[\[}}deprecated{{\]\]}} static const Color RED
+# GEN: {{\[\[}}gnu::used{{\]\]}} const Color Color::WHITE
+# GEN: if ((y == 42)) {{\[\[}}likely{{\]\]}} {
+
+# CHECK: ok=42
+# CHECK: extra=95

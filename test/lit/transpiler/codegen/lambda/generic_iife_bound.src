@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Generic-лямбда в немедленном вызове: C++ `[]<typename T>` и requires из границы.
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+@main() := {
+    p : Point := :Point(1);
+    r := ( <T:Point> [](v: T): Bool { @return v.x == 1; } )(p);
+}
+# CHECK: struct trust_lambda_
+# CHECK: template <typename T>
+# CHECK: bool operator()(T v)
+# CHECK: )(static_cast<Point>(p))

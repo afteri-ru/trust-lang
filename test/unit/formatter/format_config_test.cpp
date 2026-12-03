@@ -2,7 +2,7 @@
 
 namespace trust::formatter {
 TEST(FormatterTest, ConfigParseClassicKeys) {
-    FormatConfig c = parseConfig("IndentWidth: 2\nUseTabs: true\nColumnLimit: 80\nInsertFinalNewline: false\n");
+    config::FormatConfig c = config::parseConfig("IndentWidth: 2\nUseTabs: true\nColumnLimit: 80\nInsertFinalNewline: false\n");
     ASSERT_TRUE(c.ok) << c.error;
     EXPECT_EQ(c.opts.tab_size, 2);
     EXPECT_FALSE(c.opts.use_spaces);
@@ -11,7 +11,7 @@ TEST(FormatterTest, ConfigParseClassicKeys) {
 }
 
 TEST(FormatterTest, ConfigParseKeywords) {
-    FormatConfig c = parseConfig("Keywords: print,each,@foo\n");
+    config::FormatConfig c = config::parseConfig("Keywords: print,each,@foo\n");
     ASSERT_TRUE(c.ok) << c.error;
     ASSERT_EQ(c.opts.keywords.size(), 3u);
     EXPECT_EQ(c.opts.keywords[0], "print");
@@ -21,57 +21,57 @@ TEST(FormatterTest, ConfigParseKeywords) {
 
 TEST(FormatterTest, ConfigParseKeywordSigil) {
     // По умолчанию — Remove (убирать '@').
-    FormatConfig def = parseConfig("");
+    config::FormatConfig def = config::parseConfig("");
     ASSERT_TRUE(def.ok) << def.error;
-    EXPECT_EQ(def.opts.keyword_sigil, KeywordSigil::Remove);
+    EXPECT_EQ(def.opts.keyword_sigil, config::KeywordSigil::Remove);
     // Явные режимы remove | add | none.
-    FormatConfig c = parseConfig("KeywordSigil: add\n");
+    config::FormatConfig c = config::parseConfig("KeywordSigil: add\n");
     ASSERT_TRUE(c.ok) << c.error;
-    EXPECT_EQ(c.opts.keyword_sigil, KeywordSigil::Add);
-    c = parseConfig("KeywordSigil: none\n");
+    EXPECT_EQ(c.opts.keyword_sigil, config::KeywordSigil::Add);
+    c = config::parseConfig("KeywordSigil: none\n");
     ASSERT_TRUE(c.ok) << c.error;
-    EXPECT_EQ(c.opts.keyword_sigil, KeywordSigil::None);
-    c = parseConfig("KeywordSigil: remove\n");
+    EXPECT_EQ(c.opts.keyword_sigil, config::KeywordSigil::None);
+    c = config::parseConfig("KeywordSigil: remove\n");
     ASSERT_TRUE(c.ok) << c.error;
-    EXPECT_EQ(c.opts.keyword_sigil, KeywordSigil::Remove);
+    EXPECT_EQ(c.opts.keyword_sigil, config::KeywordSigil::Remove);
     // Невалидный режим — ошибка (no silent fallback).
-    c = parseConfig("KeywordSigil: bogus\n");
+    c = config::parseConfig("KeywordSigil: bogus\n");
     EXPECT_FALSE(c.ok);
     EXPECT_FALSE(c.error.empty());
 }
 
 TEST(FormatterTest, KeywordSigilStringifyRoundTrip) {
     // X-macro: строки генерируются из KEYWORD_SIGIL_LIST — toString/fromString согласованы.
-    for (KeywordSigil ks : {KeywordSigil::Remove, KeywordSigil::Add, KeywordSigil::None}) {
+    for (config::KeywordSigil ks : {config::KeywordSigil::Remove, config::KeywordSigil::Add, config::KeywordSigil::None}) {
         const std::string s = std::string(keywordSigilToString(ks));
         EXPECT_FALSE(s.empty());
-        KeywordSigil back;
+        config::KeywordSigil back;
         EXPECT_TRUE(keywordSigilFromString(s, back));
         EXPECT_EQ(back, ks);
     }
     // Известные строковые имена.
-    EXPECT_EQ(keywordSigilToString(KeywordSigil::Remove), "remove");
-    EXPECT_EQ(keywordSigilToString(KeywordSigil::Add), "add");
-    EXPECT_EQ(keywordSigilToString(KeywordSigil::None), "none");
+    EXPECT_EQ(keywordSigilToString(config::KeywordSigil::Remove), "remove");
+    EXPECT_EQ(keywordSigilToString(config::KeywordSigil::Add), "add");
+    EXPECT_EQ(keywordSigilToString(config::KeywordSigil::None), "none");
     // Неизвестное значение — false (no silent fallback).
-    KeywordSigil out = KeywordSigil::Remove;
+    config::KeywordSigil out = config::KeywordSigil::Remove;
     EXPECT_FALSE(keywordSigilFromString("bogus", out));
 }
 
 TEST(FormatterTest, ConfigParseUnknownKeyError) {
-    FormatConfig c = parseConfig("BogusOption: 1\n");
+    config::FormatConfig c = config::parseConfig("BogusOption: 1\n");
     EXPECT_FALSE(c.ok);
     EXPECT_FALSE(c.error.empty());
 }
 
 TEST(FormatterTest, ConfigCommentsAndHeader) {
-    FormatConfig c = parseConfig("---\n# comment\nIndentWidth: 3\n\n");
+    config::FormatConfig c = config::parseConfig("---\n# comment\nIndentWidth: 3\n\n");
     ASSERT_TRUE(c.ok) << c.error;
     EXPECT_EQ(c.opts.tab_size, 3);
 }
 
 TEST(FormatterTest, DumpConfigRoundTrip) {
-    const std::string dump = dumpConfig();
+    const std::string dump = config::dumpConfig();
     // Dump содержит все ключи с дефолтами и комментариями.
     EXPECT_NE(dump.find("IndentWidth: 4"), std::string::npos);
     EXPECT_NE(dump.find("UseTabs: false"), std::string::npos);
@@ -80,7 +80,7 @@ TEST(FormatterTest, DumpConfigRoundTrip) {
     EXPECT_NE(dump.find("Keywords:"), std::string::npos);
     EXPECT_NE(dump.find("KeywordSigil: remove"), std::string::npos);
     // Сгенерированный конфиг можно обратно распарсить без ошибок.
-    FormatConfig c = parseConfig(dump);
+    config::FormatConfig c = config::parseConfig(dump);
     EXPECT_TRUE(c.ok) << c.error;
 }
 
@@ -90,7 +90,7 @@ TEST(FormatterTest, KeywordActsAsControlKeyword) {
     const std::string expNoKw = "z := each(1, 2);\n";
     const std::string expKw = "z := each (1, 2);\n";
     EXPECT_EQ(fmt(in), expNoKw);
-    FormatOptions opts;
+    config::FormatOptions opts;
     opts.keywords = {"each"};
     EXPECT_EQ(fmt(in, opts), expKw);
 }
@@ -102,7 +102,7 @@ TEST(FormatterTest, DslKeywordNamesFormatAsKeywords) {
     const std::string in = "if(x){ y:=1; }";
     const std::string exp = "if (x) {\n    y := 1;\n}\n";
     EXPECT_EQ(fmt(in), exp);
-    FormatOptions opts;
+    config::FormatOptions opts;
     opts.keywords = {"if"};
     EXPECT_EQ(fmt(in, opts), exp);
 }

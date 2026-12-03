@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Операнд when_all/when_any обязан быть узлом ожидания — frame-типом (AsyncTask<T>).
+\std();
+
+@[coroutine@]  bad():AsyncTask<Int32> := {
+    |**| (1, 2);
+    @return 0;
+};
+
+@main() := { print("x"); }
+
+# CHECK: error: operand of 'when_all' must be an awaitable coroutine frame type

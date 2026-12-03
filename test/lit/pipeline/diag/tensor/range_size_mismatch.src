@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Несовпадение числа элементов полуоткрытого диапазона (0..9 = 9) со статической формой [5,2]=10 — ошибка.
+\std();
+@main():Int32 := {
+    a := :Int32[5,2](0..9);
+    @return 0;
+}
+# CHECK: error: tensor range initializer has 9 element(s), but the declared shape requires 10

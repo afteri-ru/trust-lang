@@ -1,0 +1,12 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %not %trust -q --run %s --trust:tensor-device=bogus 2> %t.err && cat %t.err | %FileCheck %s
+
+# Некорректная спецификация устройства -> fail-closed (без тихого выбора CPU): loader сообщает
+# ожидаемые значения. Проверяем наблюдаемую диагностику.
+
+\std();
+
+m :Float32[2,2] := [1,2,3,4,];
+x :Float32 := m[1,1];
+@print("x={}\n", x);
+
+# CHECK: unknown TRUST_TENSOR_DEVICE

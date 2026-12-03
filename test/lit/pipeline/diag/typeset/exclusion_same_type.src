@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: type 'Int16' must be narrower than the type set branch start
+
+# Исключение обязано быть СТРОГО уже головного типа ветки: равный тип исключил бы всю ветку.
+x ::= :Int16 - :Int16;
+@main() := { @return 0; }

@@ -1,0 +1,37 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# GNU-набор: единый стандартный синтаксис с GNU-namespace — [[gnu::...]].
+@[always_inline@] @[hot@] fast(x:Int32):Int32 := { @return x; };
+# CHECK: {{\[\[}}gnu::always_inline{{\]\]}} {{\[\[}}gnu::hot{{\]\]}} {{.*}} int32_t fast(int32_t x)
+
+@[noinline@] @[cold@] slow(x:Int32):Int32 := { @return x; };
+# CHECK: {{\[\[}}gnu::noinline{{\]\]}} {{\[\[}}gnu::cold{{\]\]}} {{.*}} int32_t slow(int32_t x)
+
+@[visibility("hidden")@] hv(x:Int32):Int32 := { @return x; };
+# CHECK: {{\[\[}}gnu::visibility("hidden"){{\]\]}} {{.*}} int32_t hv(int32_t x)
+
+@[section(".mydata")@] sv:Int32 := 2;
+# CHECK: {{\[\[}}gnu::section(".mydata"){{\]\]}} int32_t sv = 2;
+
+@[aligned(16)@] av:Int32 := 1;
+# CHECK: {{\[\[}}gnu::aligned(16){{\]\]}} int32_t av = 1;
+
+@[used@] usedv:Int32 := 3;
+# CHECK: {{\[\[}}gnu::used{{\]\]}} int32_t usedv = 3;
+
+@[unused@] uv:Int32 := 0;
+# CHECK: {{\[\[}}gnu::unused{{\]\]}} int32_t uv = 0;
+
+: @[packed@] P ::= :Struct{ a:Int32 := _; b:Int32 := _; };
+# CHECK: struct {{\[\[}}gnu::packed{{\]\]}} P {
+
+: @[aligned(32)@] A ::= :Struct{ a:Int32 := _; };
+# CHECK: struct {{\[\[}}gnu::aligned(32){{\]\]}} A {
+
+: @[visibility("hidden")@] V ::= :Struct{ @[aligned(8)@] a:Int32 := _; @[packed@] b:Int32 := _; };
+# CHECK: struct {{\[\[}}gnu::visibility("hidden"){{\]\]}} V {
+# CHECK: {{\[\[}}gnu::aligned(8){{\]\]}} int32_t a;
+# CHECK: {{\[\[}}gnu::packed{{\]\]}} int32_t b;
+
+@[maybe_unused@] h(@[maybe_unused@] x:Int32, @[unused@] y:Int32):Int32 := { @return x; };
+# CHECK: {{\[\[}}maybe_unused{{\]\]}} {{.*}} int32_t h({{\[\[}}maybe_unused{{\]\]}} int32_t x, int32_t y {{\[\[}}gnu::unused{{\]\]}})

@@ -2,7 +2,14 @@ import os
 import lit.formats
 
 config.name = "trust-lit"
-config.test_format = lit.formats.ShTest(True)
+# Внешний shell обязателен: RUN-строки используют shell-присваивания и `$VAR`.
+# lit >= 23 deprecated execute_external; версии <= 22 принимают только позиционный True,
+# а >= 23 требуют явного force_execute_external. Выбор — по возможностям установленного lit,
+# чтобы смена номера версии LLVM не требовала правки конфигурации.
+try:
+    config.test_format = lit.formats.ShTest(execute_external=True, force_execute_external=True)
+except TypeError:
+    config.test_format = lit.formats.ShTest(True)
 config.test_source_root = os.path.normpath('@CMAKE_SOURCE_DIR@/test/lit')
 config.test_exec_root = os.path.normpath('@CMAKE_BINARY_DIR@/test/lit/Output')
 
@@ -26,13 +33,23 @@ if os.path.exists(_pch_file):
     _torch_cxx_flags += f' -include-pch {_pch_file}'
 config.substitutions.append(('%cxx_torch_pch', '@CMAKE_CXX_COMPILER@ ' + _torch_cxx_flags))
 
+# -- Второй компилятор целевой матрицы (R47) --
+# Основной компилятор — @CMAKE_CXX_COMPILER@; второй выбирается на configure
+# (TRUST_SECOND_CXX). Отсутствие компилятора — ошибка конфигурации, а не пропуск теста;
+# `-DTRUST_SECOND_CXX=none` — единственный явный способ отключить ось.
+# ВАЖНО: определяется ПЕРЕД %cxx — иначе lit подставит короткий префикс `%cxx`.
+_second_cxx = '@TRUST_SECOND_CXX@'
+if _second_cxx and _second_cxx != 'none':
+    config.substitutions.append(('%cxx_gcc', os.path.normpath(_second_cxx)))
+    config.available_features.add('with-gxx')
+
 config.substitutions.append(('%cxx', '@CMAKE_CXX_COMPILER@ -std=c++@CMAKE_CXX_STANDARD@'))
-# Чистый путь к бинарю trust (без флагов) - для случаев, где %trust используется как путь (dirname).
+# Чистый путь к бинарю trustc (без флагов) - для случаев, где %trust используется как путь (dirname).
 # Определяется ПЕРЕД %trust, чтобы lit выбрал более длинный литерал при подстановке.
-config.substitutions.append(('%trust_bin', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trust'))))
+config.substitutions.append(('%trust_bin', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trustc'))))
 # Все lit-тесты отключают новую опцию -Wembed (предупреждение за сам факт {% ... %}),
 # чтобы вывод был детерминированным; существующая диагностика «имя в embed» не затрагивается.
-config.substitutions.append(('%trust', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trust')) + ' -Wembed=ignore'))
+config.substitutions.append(('%trust', os.path.normpath(os.path.join('@CMAKE_BINARY_DIR@', 'trustc')) + ' -Wembed=ignore'))
 config.substitutions.append(('%srcroot', os.path.normpath('@CMAKE_SOURCE_DIR@')))
 
 # -- FileCheck --------------------------------------------------------
@@ -40,17 +57,17 @@ config.substitutions.append(('%FileCheck', '/usr/bin/FileCheck-' + '@CLANG_VERSI
 
 # -- Test file suffixes ------------------------------------------------
 config.suffixes = ['.ast', '.src']
+# ВНИМАНИЕ: lit сравнивает excludes по BASENAME, поэтому имена, встречающиеся в нескольких
+# каталогах, здесь исключать нельзя (иначе молча выключаются одноимённые рабочие тесты).
+# Файлы-фрагменты без RUN исключаются локально через `lit.local.cfg` своего каталога.
 config.excludes = [
     'enum_decl.ast',
     'struct_decl.ast',
     'macro_inside_braces.src',
     'variadic_error.src',
     'lexeme_next_error.src',
-    'call.src',
-    'named.src',
-    'type_simple.src',
-    'nested_parens.src',
-    'if_pattern.src',
+    r'/\.trust/',
+    '.trust',
 ]
 
 # -- Build-mode feature for debug-output tests --
@@ -64,5 +81,8 @@ if "@TRUST_ENABLE_TRACE@" == "ON":
     config.available_features.add("not-release")
 else:
     config.available_features.add("release")
+
+# Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
+# (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.
 
 

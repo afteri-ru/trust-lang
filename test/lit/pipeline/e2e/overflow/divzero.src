@@ -4,17 +4,19 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: divzero-caught
 
-# Целочисленное деление на ноль (UB) -> trust::IntMinus, ловится {- ... -}.
+# Целочисленное деление на ноль (UB) -> trust::OutcomeMinus, ловится {- ... -}.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     a:Int32 := 10;
     b:Int32 := 0;
     {-
         z := a // b;
     -};
-    print('divzero-caught');
+    print("divzero-caught");
 };
-{% int divzero__main__() {
+{% int divzero_main_() {
     chk();
     return 0;
 }

@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
+# RUN: test -f $TD/build/lib.hppt
+# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/lib.hppt
+# RUN: %cxx -std=c++23 -fsyntax-only -I$TD/build/stdlib/include -I$TD/build/stdlib/include/stdlib -x c++ $TD/build/lib.hppt
+# RUN: $TD/app
+#
+# Заголовок модуля — самостоятельный артефакт. Содержимое = экспорт-набор файла
+# (в примере — полное определение типа из блока интерфейса и прототип функции) в
+# `namespace <enc>`; имя файла — тот же encoder, что namespace. Заголовок компилируется как
+# отдельный TU. Клиентский TU получает `#include "<enc>.hppt"`; тела не-шаблонных методов
+# публикуемого типа живут в `.cppt` модуля (out-of-line).
+# HDR: #pragma once
+# HDR: struct Point {
+# HDR: make
+
+//--- main.src
+\lib(Point, make);
+@main():Int32 := { $p: Point := make(); @return p.x - 5; };
+
+//--- lib.src
+\lib {
+    :Point ::= :Struct{ x:Int32 := _; };
+    make():Point := ...;
+};
+make():Point := { @return Point(5); };

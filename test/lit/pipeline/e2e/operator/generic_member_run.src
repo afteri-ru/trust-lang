@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: eqm=true
+
+# Generic-оператор-МЕТОД (собственный `<T>`, объект-получатель вне сигнатуры).
+\std();
+:Box ::= :Class{
+    x: Int32 := _;
+    <T> `==`(o: T): Bool := { return true; };
+};
+@main() := {
+    a : Box := :Box(1);
+    b : Box := :Box(2);
+    @print("eqm={}\n", a == b);
+    @return 0;
+}

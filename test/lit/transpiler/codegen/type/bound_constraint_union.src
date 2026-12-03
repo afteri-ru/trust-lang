@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Объединение веток границы: constraint — дизъюнкция по веткам (структурная ИЛИ номинальная).
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:Base ::= :Class{ w():Int32 := { @return 4; }; };
+
+<T:(<~:IView + ~ :Base)> f(q:T):Int32 := { @return 1; };
+
+@main() := { return 0; }
+
+# CHECK: template <typename T> requires ((requires(T p) { { p.v() } -> std::convertible_to<int32_t>; }) || (std::derived_from<T, Base>)) int32_t f(T q)

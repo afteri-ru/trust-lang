@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %not grep -q "contradicts the body analysis" %t.out
+#
+# Разыменование ссылочного параметра — не копия не-скалярного значения: значим тип РЕЗУЛЬТАТА, а не
+# тип ссылочного хэндла. shared/weak/dependent-разыменование не бросает (единый владелец throw),
+# поэтому ручной func_pure на теле, читающем скаляр через ссылку, не даёт ложного противоречия.
+# (Для func_const чтение через ссылку — противоречие: C++ запрещает исследовать pointed-to data.)
+\std();
+
+@[func_pure@]
+f(p: @[reftype("shared", AccessMutex)@] Int32): Int32 := { @return *p; };
+
+@main():Int32 := { @return 0; };

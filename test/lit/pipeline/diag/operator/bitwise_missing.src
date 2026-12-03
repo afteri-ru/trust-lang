@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Битовый оператор `.&.` над пользовательским типом БЕЗ объявленного `_and_` → явная ошибка
+# (единый операторный резолвер; тихого числового/словарного фоллбэка нет).
+:P ::= :Class{ x: Int32 := _; };
+@main() := {
+    a : P := :P(1);
+    b : P := :P(2);
+    c := a .&. b;
+    @return 0;
+}
+# CHECK: error: no matching operator '.&.' for types 'P' and 'P'

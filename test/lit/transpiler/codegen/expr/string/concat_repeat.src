@@ -1,0 +1,19 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Встроенные строковые операторы: `+`/`+=` — конкатенация (C++ operator+ класса Str);
+# `*`/`*=` — повторение через рантайм-примитив trust::str_repeat (порядок операндов любой).
+
+\std();
+@main() := {
+    a :StrChar := "ab";
+    b :StrChar := "cd";
+    c := a + b;
+# CHECK: trust::StrChar c = ((a + b));
+    d := a * 3;
+# CHECK: trust::StrChar d = (trust::str_repeat(a, 3));
+    e := 3 * a;
+# CHECK: trust::StrChar e = (trust::str_repeat(a, 3));
+    f :StrChar := a;
+    f *= 2;
+# CHECK: (f = trust::str_repeat(f, 2));
+}

@@ -46,7 +46,7 @@ static std::vector<unsigned char> readMsgpackFromFile(const std::string& path) {
 }
 
 // ══════════════════════════════════════════════════════════════
-//   findRangesByLine - вложенные с разными begin
+//   rangesAtLine - вложенные с разными begin
 // ══════════════════════════════════════════════════════════════
 
 // Два вложенных диапазона:
@@ -55,10 +55,10 @@ static std::vector<unsigned char> readMsgpackFromFile(const std::string& path) {
 // Позиция column=15 попадает в оба → от меньшего к большему
 TEST(MappingExtTest, FindRangesByLine_Nested) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(50, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(50, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(300, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(300, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     ASSERT_TRUE(ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(src, 10), ctx.source().makeLoc(src, 20)),
@@ -71,7 +71,7 @@ TEST(MappingExtTest, FindRangesByLine_Nested) {
     // Позиция column=15 ∈ [10,20] и [5,30]
     // small: 100+(15-10)=105, 110+(15-10)=115 → size=10
     // large: 200+(15-5)=210, 225+(15-5)=235  → size=25
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 1, 15);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 1, 15);
     ASSERT_EQ(result.size(), 2u);
     EXPECT_EQ(result[0].end, 115); // small (size=10, меньше)
     EXPECT_EQ(result[1].end, 235); // large (size=25, больше)
@@ -83,10 +83,10 @@ TEST(MappingExtTest, FindRangesByLine_Nested) {
 //   large: [5,40]   → cpp [300,335]
 TEST(MappingExtTest, FindRangesByLine_TripleNested) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(50, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(50, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(400, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(400, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     ASSERT_TRUE(ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(src, 10), ctx.source().makeLoc(src, 15)),
@@ -98,7 +98,7 @@ TEST(MappingExtTest, FindRangesByLine_TripleNested) {
 
     auto reader = ctx.source().toReader();
 
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 1, 12);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 1, 12);
     ASSERT_EQ(result.size(), 3u);
     // small: 100+(12-10)=102, 105+(12-10)=107 → size=5
     EXPECT_EQ(result[0].end, 107);
@@ -117,10 +117,10 @@ TEST(MappingExtTest, StressTest_500Mappings) {
     constexpr int NUM_RANGES = 300;
     constexpr int NUM_NAMES = 100;
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(5000, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(5000, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(10000, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(10000, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     std::mt19937 rng(42);
@@ -194,11 +194,11 @@ TEST(MappingExtTest, StressTest_500Mappings) {
     auto readerAfter = SourceMapReader::fromMsgpack(loadedData.data(), loadedData.size());
     ASSERT_NE(readerAfter, nullptr);
 
-    // Сравнение findRangesByLine
+    // Сравнение rangesAtLine
     std::vector<uint32_t> testColumns = {1, 5, 10, 50, 100, 500, 1000, 2000, 3000, 4000};
     for (uint32_t col : testColumns) {
-        auto before = readerBefore->findRangesByLine(ReaderFile::from(src), 1, col);
-        auto after = readerAfter->findRangesByLine(ReaderFile::from(src), 1, col);
+        auto before = readerBefore->rangesAtLine(ReaderFile::from(src), 1, col);
+        auto after = readerAfter->rangesAtLine(ReaderFile::from(src), 1, col);
 
         ASSERT_EQ(before.size(), after.size()) << "Mismatch at column=" << col;
         for (size_t j = 0; j < before.size(); ++j) {
@@ -207,14 +207,14 @@ TEST(MappingExtTest, StressTest_500Mappings) {
         }
     }
 
-    // Сравнение getCppName на случайных позициях
+    // Сравнение outNameOf на случайных позициях
     for (int i = 0; i < 20; ++i) {
         uint32_t trustNameIdx = rng() % NUM_NAMES;
         uint32_t col = rng() % 4000 + 100;
         std::string trustName = "func_" + std::to_string(trustNameIdx);
 
-        auto before = readerBefore->getCppName(readerBefore->makeLoc(ReaderFile::from(src), col), trustName);
-        auto after = readerAfter->getCppName(readerAfter->makeLoc(ReaderFile::from(src), col), trustName);
+        auto before = readerBefore->outNameOf(readerBefore->makeLoc(ReaderFile::from(src), col), trustName);
+        auto after = readerAfter->outNameOf(readerAfter->makeLoc(ReaderFile::from(src), col), trustName);
 
         EXPECT_EQ(before.has_value(), after.has_value());
         if (before.has_value()) {
@@ -224,9 +224,19 @@ TEST(MappingExtTest, StressTest_500Mappings) {
         }
     }
 
-    // Сравнение getTrustFileMappings
-    auto fileBefore = readerBefore->getTrustFileMappings(ReaderFile::from(src));
-    auto fileAfter = readerAfter->getTrustFileMappings(ReaderFile::from(src));
+    // Сравнение forward-маппингов файла (обходом read-model, без доступа к хранилищу)
+    std::vector<trust::SourceMapReader::RangeMap> fileBefore;
+    readerBefore->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& entry) {
+        if (entry.from.begin.fileIdx() == ReaderFile::from(src)) {
+            fileBefore.push_back(entry);
+        }
+    });
+    std::vector<trust::SourceMapReader::RangeMap> fileAfter;
+    readerAfter->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& entry) {
+        if (entry.from.begin.fileIdx() == ReaderFile::from(src)) {
+            fileAfter.push_back(entry);
+        }
+    });
     EXPECT_EQ(fileBefore.size(), fileAfter.size());
     for (size_t i = 0; i < std::min(fileBefore.size(), fileAfter.size()); ++i) {
         EXPECT_EQ(fileBefore[i].from.begin, fileAfter[i].from.begin);
@@ -238,8 +248,8 @@ TEST(MappingExtTest, StressTest_500Mappings) {
     // Проверка обратного поиска (output → input)
     for (int i = 0; i < 50; ++i) {
         uint32_t col = rng() % 8000 + 100;
-        auto before = readerBefore->findRangesByLine(ReaderFile::from(cpp), 1, col);
-        auto after = readerAfter->findRangesByLine(ReaderFile::from(cpp), 1, col);
+        auto before = readerBefore->rangesAtLine(ReaderFile::from(cpp), 1, col);
+        auto after = readerAfter->rangesAtLine(ReaderFile::from(cpp), 1, col);
 
         ASSERT_EQ(before.size(), after.size()) << "Output mismatch at column=" << col;
         for (size_t j = 0; j < before.size(); ++j) {
@@ -256,10 +266,10 @@ TEST(MappingExtTest, StressTest_500Mappings) {
 
 TEST(MappingExtTest, StressTest_1000RangeMappings) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(10000, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(10000, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(20000, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(20000, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     std::mt19937 rng(123);
@@ -304,11 +314,11 @@ TEST(MappingExtTest, StressTest_1000RangeMappings) {
     auto readerAfter = SourceMapReader::fromMsgpack(loadedData.data(), loadedData.size());
     ASSERT_NE(readerAfter, nullptr);
 
-    // Сравнение findRangesByLine
+    // Сравнение rangesAtLine
     for (int i = 1; i <= 50; ++i) {
         uint32_t col = static_cast<uint32_t>(i * 200);
-        auto before = readerBefore->findRangesByLine(ReaderFile::from(src), 1, col);
-        auto after = readerAfter->findRangesByLine(ReaderFile::from(src), 1, col);
+        auto before = readerBefore->rangesAtLine(ReaderFile::from(src), 1, col);
+        auto after = readerAfter->rangesAtLine(ReaderFile::from(src), 1, col);
 
         ASSERT_EQ(before.size(), after.size()) << "Mismatch at column=" << col;
         for (size_t j = 0; j < before.size(); ++j) {
@@ -317,9 +327,19 @@ TEST(MappingExtTest, StressTest_1000RangeMappings) {
         }
     }
 
-    // Сравнение getTrustFileMappings
-    auto fileBefore = readerBefore->getTrustFileMappings(ReaderFile::from(src));
-    auto fileAfter = readerAfter->getTrustFileMappings(ReaderFile::from(src));
+    // Сравнение forward-маппингов файла (обходом read-model)
+    std::vector<trust::SourceMapReader::RangeMap> fileBefore;
+    readerBefore->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& entry) {
+        if (entry.from.begin.fileIdx() == ReaderFile::from(src)) {
+            fileBefore.push_back(entry);
+        }
+    });
+    std::vector<trust::SourceMapReader::RangeMap> fileAfter;
+    readerAfter->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& entry) {
+        if (entry.from.begin.fileIdx() == ReaderFile::from(src)) {
+            fileAfter.push_back(entry);
+        }
+    });
     EXPECT_EQ(fileBefore.size(), fileAfter.size());
     for (size_t i = 0; i < std::min(fileBefore.size(), fileAfter.size()); ++i) {
         EXPECT_EQ(fileBefore[i].from.begin, fileAfter[i].from.begin);
@@ -333,15 +353,15 @@ TEST(MappingExtTest, StressTest_1000RangeMappings) {
 
 TEST(MappingExtTest, FindRangesByLine_EmptyFile) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", "", false);
+    MapperFile src = ctx.source().addSource("src", "", false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(100, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(100, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     // Пустой файл - не должно быть маппингов, результат пустой
     auto reader = ctx.source().toReader();
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 1, 1);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 1, 1);
     EXPECT_TRUE(result.empty());
 }
 
@@ -351,10 +371,10 @@ TEST(MappingExtTest, FindRangesByLine_EmptyFile) {
 
 TEST(MappingExtTest, FindRangesByLine_ColumnZero) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(50, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(50, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(200, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(200, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     ASSERT_TRUE(ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(src, 10), ctx.source().makeLoc(src, 20)),
@@ -363,8 +383,8 @@ TEST(MappingExtTest, FindRangesByLine_ColumnZero) {
     auto reader = ctx.source().toReader();
 
     // column=0 и column=1 должны дать одинаковый результат
-    auto result0 = reader->findRangesByLine(ReaderFile::from(src), 1, 0);
-    auto result1 = reader->findRangesByLine(ReaderFile::from(src), 1, 1);
+    auto result0 = reader->rangesAtLine(ReaderFile::from(src), 1, 0);
+    auto result1 = reader->rangesAtLine(ReaderFile::from(src), 1, 1);
     ASSERT_EQ(result0.size(), result1.size());
     if (!result0.empty()) {
         EXPECT_EQ(result0[0].begin, result1[0].begin);
@@ -378,10 +398,10 @@ TEST(MappingExtTest, FindRangesByLine_ColumnZero) {
 
 TEST(MappingExtTest, FindRangesByLine_LineOnly) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(50, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(50, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(300, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(300, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     ASSERT_TRUE(ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(src, 10), ctx.source().makeLoc(src, 20)),
@@ -393,7 +413,7 @@ TEST(MappingExtTest, FindRangesByLine_LineOnly) {
 
     // Без column (по умолчанию 1) - только для line=1, column=1
     // small [10,20] не содержит column=1, large [1,30] содержит
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 1);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 1);
     ASSERT_EQ(result.size(), 1u);
     // large: [1,30], column=1 → 200+(1-1)=200, 229+(1-1)=229
     EXPECT_EQ(result[0].begin, 200);
@@ -407,10 +427,10 @@ TEST(MappingExtTest, FindRangesByLine_LineOnly) {
 TEST(MappingExtTest, FindRangesByLine_MultiLine) {
     Context ctx;
     // Строка 1: 10 байт, строка 2: 20 байт
-    MapperFile src = ctx.source().add_source("src", std::string(10, 'a') + "\n" + std::string(20, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(10, 'a') + "\n" + std::string(20, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(200, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(200, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     // Диапазон на второй строке: src line=2, offset от 12 до 20 (1-based)
@@ -426,13 +446,13 @@ TEST(MappingExtTest, FindRangesByLine_MultiLine) {
     // Поиск на второй строке, column 4
     // loc = начало_строки_2 + (4-1) = offset 12 + 3 = 15
     // range: [12,20] → 100+(15-12)=103, 108+(15-12)=111
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 2, 4);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 2, 4);
     ASSERT_EQ(result.size(), 1u);
     EXPECT_EQ(result[0].begin, 103);
     EXPECT_EQ(result[0].end, 111);
 
     // Поиск на первой строке, column 5 → loc = 5
-    result = reader->findRangesByLine(ReaderFile::from(src), 1, 5);
+    result = reader->rangesAtLine(ReaderFile::from(src), 1, 5);
     ASSERT_EQ(result.size(), 1u);
     EXPECT_EQ(result[0].begin, 52); // 50+(5-3)
     EXPECT_EQ(result[0].end, 57);   // 55+(5-3)
@@ -444,16 +464,16 @@ TEST(MappingExtTest, FindRangesByLine_MultiLine) {
 
 TEST(MappingExtTest, FindRangesByLine_LineOutOfRange) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("src", std::string(50, 'a'), false);
+    MapperFile src = ctx.source().addSource("src", std::string(50, 'a'), false);
     ASSERT_FALSE(src.isInvalid());
-    MapperFile cpp = ctx.source().add_output("cpp", false);
-    ctx.source().output_append(cpp, std::string(200, 'a'));
+    MapperFile cpp = ctx.source().addOutput("cpp", false);
+    ctx.source().outputAppend(cpp, std::string(200, 'a'));
     ASSERT_FALSE(cpp.isInvalid());
 
     ASSERT_TRUE(ctx.source().addRangeMapping(ctx.source().makeRange(ctx.source().makeLoc(src, 10), ctx.source().makeLoc(src, 20)),
                                              ctx.source().makeRange(ctx.source().makeLoc(cpp, 100), ctx.source().makeLoc(cpp, 110))));
 
     auto reader = ctx.source().toReader();
-    auto result = reader->findRangesByLine(ReaderFile::from(src), 100, 1);
+    auto result = reader->rangesAtLine(ReaderFile::from(src), 100, 1);
     EXPECT_TRUE(result.empty());
 }

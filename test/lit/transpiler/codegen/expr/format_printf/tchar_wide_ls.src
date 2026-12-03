@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# TChar в wchar_t-проекции: %ls совместим и для литерала '…', и для .c_str().
+\std();
+\\builtin\str_tchar_wchar();
+@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+
+@main() := {
+    s: StrTChar := 'key';
+    printf("t=%ls\n", 'key');
+    printf("p=%ls\n", s.c_str());
+}
+# CHECK: printf("t=%ls\n", L"key");
+# CHECK: printf("p=%ls\n", (s).c_str());

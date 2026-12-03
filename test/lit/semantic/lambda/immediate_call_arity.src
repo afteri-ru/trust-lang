@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Немедленный вызов лямбды проверяется анализатором по арности.
+@main() := {
+    y := ( [](x : Int32) : Int32 { @return x; } )();
+}
+# CHECK: error: functional value expects at least 1 argument(s), got 0

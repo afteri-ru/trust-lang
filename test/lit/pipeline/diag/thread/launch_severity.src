@@ -1,0 +1,21 @@
+# RUN: %not %trust --emit-cpp %s > %t.def 2>&1
+# RUN: grep -q "thread body 'unsafeBody' is not proven thread-safe" %t.def
+# RUN: %not %trust -Wthread-unsafe-call=ignore --emit-cpp %s > %t.call 2>&1
+# RUN: grep -q "not proven thread-safe" %t.call
+# RUN: %trust -Wthread-unsafe-launch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "not proven thread-safe" %t.ign
+# RUN: %trust -Wthread-unsafe-launch=warning --emit-cpp %s > %t.warn 2>&1
+# RUN: grep -q "warning: thread body 'unsafeBody' is not proven thread-safe" %t.warn
+#
+# Точка запуска управляется ОТДЕЛЬНОЙ диагностикой thread-unsafe-launch (не thread-unsafe-call).
+\std();
+
+counter : Int32 := 0;
+
+unsafeBody(): Void := { counter = 1; };
+
+@main():Int32 := {
+    t : PThread := PThread::spawn(ThreadJob::create(&unsafeBody));
+    t.join();
+    @return 0;
+};

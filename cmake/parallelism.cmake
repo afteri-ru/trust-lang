@@ -243,7 +243,7 @@ endfunction()
 
 # -- Тестовая политика параллелизма (ctest -j): НЕ по памяти компилятора --
 # Сборка калибрована по RSS clang (parallelism.cmake выше) и к тестам неприменима:
-# lit уже использует 16 воркеров + unit-шарды/примеры требуют просто число ядер.
+# lit использует встроенный параллелизм (число ядер) + unit-шарды/примеры требуют просто число ядер.
 # Дефолт — ядра; TRUST_TEST_JOBS (cache, число) переопределяет.
 function(trust_compute_test_jobs _out_jobs)
     cmake_host_system_information(RESULT _cores QUERY NUMBER_OF_LOGICAL_CORES)

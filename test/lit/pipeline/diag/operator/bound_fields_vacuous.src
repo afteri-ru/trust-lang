@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Полевая граница-ОБРАЗЕЦ без полей ничего не требует — граница была бы вакуумной
+# (подходит любой тип), поэтому это явная ошибка валидатора набора.
+:NoFields ::= :Class{ v():Int32 := { @return 1; }; };
+
+<T ~~ :NoFields> get(x:T):Int32 := { @return 0; };
+
+@main():Int32 := {
+    @return get(1);
+}
+
+# CHECK: error: structural bound pattern 'NoFields' has no fields

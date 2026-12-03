@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# bounding — НЕ только сужение: `+` РАСШИРЯЕТ допустимое множество (объединение веток), поэтому
+# граница из ДВУХ разных групп (целые + числа с плавающей точкой) принимает оба вида.
+<T:(:Int8 + :Float64)> keep(x: T): T := { @return x; };
+
+i : Int8 := keep(:Int8(3));
+f : Float64 := keep(:Float64(1.5));
+
+# CHECK: int8_t i
+# CHECK: double f

@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: and=2 or=7 xor=5 shl=48 shr=0
+
+# MEMBER-формы битовых/сдвиговых операторов (`_and_ _or_ _xor_ _shl_ __shr`), ранее
+# покрытые только free-формой. `.>>.`/`_shr_` → C++ `operator>>` (сдвиг к знаку).
+# (`.>.`/`_lshr_` — тот же C++ `operator>>`, отдельный тест: для одного типа два
+# `operator>>` не объявляются.)
+\std();
+:V ::= :Class{
+    x: Int32 := _;
+    _and_(o: V): Int32 := { return x .&. o.x; };
+    _or_(o: V): Int32 := { return x .|. o.x; };
+    _xor_(o: V): Int32 := { return x .^. o.x; };
+    _shl_(o: V): Int32 := { return x .<. o.x; };
+    _shr_(o: V): Int32 := { return x .>>. o.x; };
+};
+@main() := {
+    a : V := :V(6);
+    b : V := :V(3);
+    @print("and={} or={} xor={} shl={} shr={}\n", a .&. b, a .|. b, a .^. b, a .<. b, a .>>. b);
+    @return 0;
+}

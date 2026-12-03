@@ -8,15 +8,22 @@
 # CHECK: d=false
 # CHECK: e=true
 # CHECK: f=false
+# CHECK: g=true
+# CHECK: h=true
+# CHECK: i=false
 
-# Операторы сравнения типов `<~`/`~~`/`~~~` в рантайме (статические проверки):
+# Операторы проверки: `~`/`~~`/`~~~`/`<~`/`<~~` в рантайме (статические проверки):
 #   a - значение Int8 принадлежит группе :Integers (абстрактная группа-цель);
-#   b - точное тождество типа значения (:Int8);
-#   c - :Dog является подтипом :Animal (наследование);
-#   d - :Animal НЕ является подтипом :Dog (обратное отношение);
-#   e - значение Dog имеет поле age (утиная проверка);
-#   f - значение Dog не имеет поля nope.
+#   b - тип значения :Int8 (номинальное тождество — частный случай `~`);
+#   c - :Dog является потомком :Animal (наследование);
+#   d - :Animal НЕ является потомком :Dog (обратное отношение);
+#   e - значение Dog имеет поле age (проверка полей);
+#   f - значение Dog не имеет поля nope;
+#   g - образец-ТИП в `~~`: требования берутся из ПОЛЕЙ Animal (age есть у Dog);
+#   h - `~~~ :Dog`: ровно поля Dog (age + breed);
+#   i - `~~~ :Animal`: у Dog лишнее поле breed -> false.
 
+\std();
 :Animal ::= :Class{
   age:Int32 := _;
 };
@@ -26,12 +33,15 @@
 
 @main():Int32 := {
     x := 5;
-    @print('a={}\n', x <~ :Integers);
-    @print('b={}\n', x ~~~ :Int8);
-    @print('c={}\n', :Dog <~ :Animal);
-    @print('d={}\n', :Animal <~ :Dog);
+    @print("a={}\n", x ~ :Integers);
+    @print("b={}\n", x ~ :Int8);
+    @print("c={}\n", :Dog ~ :Animal);
+    @print("d={}\n", :Animal ~ :Dog);
     y:Dog := Dog();
-    @print('e={}\n', y ~~ (age=_,));
-    @print('f={}\n', y ~~ (nope=_,));
+    @print("e={}\n", y ~~ (age=_,));
+    @print("f={}\n", y ~~ (nope=_,));
+    @print("g={}\n", y ~~ :Animal);        # образец-ТИП: требования берутся из ПОЛЕЙ Animal
+    @print("h={}\n", y ~~~ :Dog);          # строго: ровно поля Dog (age+breed)
+    @print("i={}\n", y ~~~ :Animal);       # строго: у Dog есть лишнее поле breed -> false
     @return 0;
 }

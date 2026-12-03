@@ -1,0 +1,28 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: p=1 q=2 r=1 s=0 x=0
+
+# СВОБОДНЫЕ `++`/`--` (prefix/postfix) — C++ free `operator++(Counter&)` / `operator++(Counter&, int)`
+# (и `--`). Получатель — изменяемая ссылка `@[reftype("ref")@]` (C++ `Counter&`), мутация доходит до
+# исходной переменной. Единый кодек имени оператора: точка вызова `c++` разрешается C++ в свободный
+# `operator++` (member-формы у типа нет).
+\std();
+:Counter ::= :Class{
+    x: Int32 := 0;
+    add(d: Int32): Void := { x = x + d; };
+};
+_inc_(c: @[reftype("ref")@] Counter): Int32 := { c.add(1); return c.x; };
+_inc_(c: @[reftype("ref")@] Counter, dummy: Int32): Int32 := { c.add(1); return c.x; };
+_dec_(c: @[reftype("ref")@] Counter): Int32 := { c.add(0 - 1); return c.x; };
+_dec_(c: @[reftype("ref")@] Counter, dummy: Int32): Int32 := { c.add(0 - 1); return c.x; };
+@main() := {
+    c : Counter := :Counter(0);
+    p := c++;
+    q := ++c;
+    r := c--;
+    s := --c;
+    @print("p={} q={} r={} s={} x={}\n", p, q, r, s, c.x);
+    @return 0;
+}

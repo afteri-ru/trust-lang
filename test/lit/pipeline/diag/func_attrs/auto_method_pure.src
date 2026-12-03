@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Авто-вывод на методе: чтение поля приёмника допустимо для func_pure; запись — нет.
+:B ::= :Class{
+    v: Int32 := 0;
+
+    get(): Int32 := { @return v; };
+
+    set(): Int32 := { v = 1; @return v; };
+};
+
+@main():Int32 := { @return 0; };
+
+# CHECK: __attribute__((pure)) int32_t get()
+# CHECK-NOT: __attribute__((pure)) int32_t set()
+# CHECK: int32_t set()

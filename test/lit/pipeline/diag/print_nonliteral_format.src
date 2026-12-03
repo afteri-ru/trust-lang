@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Форматная строка @print обязана быть ЛИТЕРАЛОМ StrChar/StrWChar: std::format принимает только
+# константную форматную строку, поэтому переменная/выражение — явная trust-диагностика.
+\std();
+@main() := {
+    fmt := "{}";
+    @print(fmt, 1);
+}
+# CHECK: error: @print format string must be a StrChar or StrWChar literal

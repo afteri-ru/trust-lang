@@ -1,0 +1,34 @@
+\tensor;
+# tensor.src - реализация (implementation provider) Core-типа `Tensor` — модуль стандартной библиотеки.
+#
+# Загружается зонтичным `\std();` (или явно `\tensor();`).
+#
+# `Tensor = ...` attaches the implementation (C++ type, header, link requirement) to the
+# pre-declared built-in type; `::=` is not used. The public header is self-contained (no libtorch
+# types); the backend is the always-built tensor runtime loader, declared by [[artifact]] in
+# core/trust.toml. The logical link requirement `trust_tensor` resolves to the loader library.
+
+@[include("@stdlib/tensor.hpp")@]
+@[link("trust_tensor")@]
+Tensor = %trust::Tensor {
+    rank^(): Int64 := %rank ...;
+    size^(): Int64 := %size ...;
+    shape^() := %shape ...;
+    at^(i: Int64): TemplateParam := %at ...;
+    # Единый оператор индексации тензора: `t[i]` и мульти-индекс `t[i,j,…]` — вариадическая форма
+    # (`i:Int64, ...`); форма C++-доступа — member-method `(t).at(i, …)`, bounds-check (как Array/Str).
+    # Ранг и постоянные границы проверяет тензорная зона семантики. Срез `t[a..b..step]` —
+    # полуоткрытый `[a, b)` (единый `[]`-вход, `AccessResolver::resolveSubscriptOperatorAccess`).
+    _getitem_(i: Int64, ...): TemplateParam := %at ...;
+};
+
+# Sparse tensor: same C++ representation (`trust::Tensor<Elem>`), same interface; the storage layout
+# (COO) is a runtime property selected by `toSparse()`/literal conversion. The compiler tracks the
+# dense/sparse variant as a type identity.
+SparseTensor = %trust::Tensor {
+    rank^(): Int64 := %rank ...;
+    size^(): Int64 := %size ...;
+    shape^() := %shape ...;
+    at^(i: Int64): TemplateParam := %at ...;
+    _getitem_(i: Int64, ...): TemplateParam := %at ...;
+};

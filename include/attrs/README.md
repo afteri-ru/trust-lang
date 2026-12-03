@@ -10,7 +10,7 @@
 
 - **`AttrId`** (`uint32_t`) - битовая маска: bits 0-23 - индекс в `AttrPool`; bits 24-31 - флаги
   обработки (builtin/analyzer/codegen/manual). Атрибут без analyzer/codegen - «необработанный»
-  (`-Wunhandled-attr`).
+  (`-Wunhandled-attr`). Origin (ручной/автоматический) читается только через `attrIsManual(AttrId)`.
 - **Нет `AttrType`-enum** - встроенные и пользовательские атрибуты хранятся единообразно и
   идентифицируются по имени. Имя уникально: повторная регистрация возвращает существующий `AttrId`.
 - **`AttrPool`** - единственная точка регистрации/поиска (без `AttrPoolView`); built-in
@@ -19,4 +19,4 @@
   невалидный = встроенный.
 - **Разбор `@[...]`** - `attr_parser` (в `ast`): `parse_attr` только ищет атрибут в пуле, выдаёт
   диагностику для неизвестного имени/несовпадения параметров; регистрация выполняется отдельно
-  (`register_attr`/`register_builtin_attr`).
+  (`registerAttr`/`registerBuiltinAttr`).

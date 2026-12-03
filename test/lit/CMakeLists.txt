@@ -39,17 +39,18 @@ if(NOT CMAKE_BINARY_DIR STREQUAL CMAKE_SOURCE_DIR)
     endif()
 endif()
 
-# -- CTest registration --
-# LIT integration tests run as a single CTest test (via the trust CLI + FileCheck).
-# LIT always runs in succinct (brief) mode: `-v` (verbose) is deliberately
-# NOT used so the output stays concise.
-add_test(NAME lit_tests
-    COMMAND ${LIT_EXECUTABLE} --succinct ${CMAKE_SOURCE_DIR}/test/lit
-)
-set_tests_properties(lit_tests PROPERTIES
+# -- lit tests: ЕДИНСТВЕННЫЙ способ запуска — нативный lit (цель `lit_tests`) --
+# Скриптовая цель, а НЕ ctest-тест: ctest перехватывает stdout теста и печатает его только по
+# завершении, поэтому нативный параллельный вывод lit (`PASS: ... (N of M)`) не виден во время
+# прогона. Цель `lit_tests` запускает lit НАПРЯМУЮ по тому же набору файлов и сохраняет его вывод
+# в терминале. Число воркеров — встроенный параллелизм lit (переопределяется LIT_MAX_WORKERS).
+# `--timeout` (dest maxIndividualTestTime) — per-test лимит времени: один зависший кейс убивается
+# индивидуально, а не весь прогон.
+set(TRUST_LIT_TEST_TIMEOUT 120 CACHE STRING "lit: max seconds per individual lit test (0 = no limit)")
+add_custom_target(lit_tests
+    COMMAND ${LIT_EXECUTABLE} --timeout ${TRUST_LIT_TEST_TIMEOUT} ${CMAKE_SOURCE_DIR}/test/lit
     WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/test/lit
-    TIMEOUT 300
-    # Final stage examples_tests runs only after all suites pass (fixture examples_deps);
-    # package_target_test/deb_package_test run after these suites (fixture package_deps).
-    FIXTURES_SETUP "examples_deps;package_deps"
+    USES_TERMINAL
+    COMMENT "Running lit tests (native lit parallelism, live output)"
 )
+add_dependencies(lit_tests trustc trust_packages generate_lit_cfg_py)

@@ -1,0 +1,10 @@
+\mem();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# @[pin] — analysis-only контракт: он НЕ входит в C++-тип и не влияет на кодогенерацию
+# (имя/тип эмитятся как у обычного значения).
+@main():Int32 := {
+    @[pin@] x : Int32 := 5;
+    return x;
+}
+# CHECK: int32_t x = 5;

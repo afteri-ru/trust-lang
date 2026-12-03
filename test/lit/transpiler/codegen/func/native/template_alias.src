@@ -1,13 +1,14 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Тип-алиас на типизированный шаблон `copy ::= :vector<Int32>;`: RHS `::=` - ЧИСТЫЙ ТИП (нет
 # арифметики), алиас становится `std::vector<int32_t>` (резолвится через `:Array`).
+\std();
 @include("vector")
-<T> %std::vector() := ...;
+<T> vector ::= %std::vector { };
 
 copy ::= :vector<Int32>;
 x:copy := [1, 2, 3,];
 
 # CHECK: #include <vector>
-# CHECK: using c_copy = std::vector<int32_t>;
-# CHECK: std::vector<int32_t> c_x = std::vector<int32_t>{1, 2, 3};
+# CHECK: using copy = trust::Nominal<struct copy_tag, std::vector<int32_t>>;
+# CHECK: std::vector<int32_t> x = std::vector<int32_t>{1, 2, 3};

@@ -9,13 +9,14 @@
 # форма `var :=: _` → std::move(var) (перемещение значения в discard - оставляет объект в
 # moved-from состоянии; для Int32 практический эффект не виден).
 
+\std();
 @main():Int32 := {
     a : Int32 := 1;
     b : Int32 := 2;
     a :=: b;
-    print('a={} b={}\n', a, b);
+    print("a={} b={}\n", a, b);
     m := 0;
     m :=: _;
-    print('moved={}\n', m);
+    print("moved={}\n", m);
     return 0;
 };

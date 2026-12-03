@@ -4,16 +4,18 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: unary-caught
 
-# Унарный минус на INT_MIN переполняет -> trust::IntMinus, ловится {- ... -}.
+# Унарный минус на INT_MIN переполняет -> trust::OutcomeMinus, ловится {- ... -}.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     x:Int32 := -2147483648;
     {-
         y := -x;
     -};
-    print('unary-caught');
+    print("unary-caught");
 };
-{% int unary__main__() {
+{% int unary_main_() {
     chk();
     return 0;
 }

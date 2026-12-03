@@ -1,8 +1,8 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Арность: member `[]` - ровно один параметр (C++17/20); сравнения - один (member) / два (free).
+# Арность: member _getitem_ — вариадическая (1..N индексов, C++23 multidim); ноль недопустим.
 :P ::= :Class{
     x: Int32 := _;
-    `[]`(a: Int32, b: Int32): Int32 := { return a; };
+    _getitem_(): Int32 := { return 0; };
 };
-# CHECK: error: operator '[]' in this form expects 1 parameter(s), got 2
+# CHECK: error: operator '[]' requires at least 1 parameter(s), got 0

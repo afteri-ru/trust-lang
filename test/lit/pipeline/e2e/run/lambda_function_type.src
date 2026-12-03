@@ -1,0 +1,12 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+
+# L2 e2e: функциональный тип параметра + передача лямбды + вызов значения.
+\std();
+apply(f :Function<:Int32, :Int32>, x : Int32) : Int32 := {
+    @return f(x);
+};
+@main() := {
+    v := apply([](n : Int32) : Int32 { @return n * n; }, 6);
+    @print("{}\n", v);
+}
+# CHECK: 36

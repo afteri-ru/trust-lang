@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Нативное C++-имя (`%lib::f`) перегружается естественно: имя НЕ манглируется (символ фиксирован
+# внешней библиотекой, C++ linkage), анализатор выбирает сигнатуру только для типа результата.
+\std();
+parse(x:Int32):Int32 := %mylib::parse...;
+parse(x:StrChar):Int32 := %mylib::parse...;
+@main() := {
+    r : Int32 := parse("a");
+    @return 0;
+}
+# CHECK: mylib::parse(static_cast<trust::StrChar>("a"))
+# CHECK-NOT: extern "C"

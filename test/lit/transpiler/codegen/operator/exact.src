@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `===`/`!==` не имеют C++-аналога: `operator===`/`operator!==` НЕ генерируются; целевое написание —
+# именованная реализация (`_eqexact_`/`_neexact_`), точка вызова вызывает её напрямую.
+\std();
+:P ::= :Class{ x: Int32 := _;
+    _eqexact_(o: P): Bool := { return x === o.x; };
+    _neexact_(o: P): Bool := { return x !== o.x; };
+};
+@main():Int32 := { @return 0; }
+# CHECK: bool _eqexact_(P o)
+# CHECK: bool _neexact_(P o)
+# CHECK-NOT: operator===
+# CHECK-NOT: operator!==

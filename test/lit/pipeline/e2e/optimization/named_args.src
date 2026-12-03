@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/app %s && $TD/app | %FileCheck %s
+
+# Именованный аргумент: семантика материализует `CallExpr::boundArgs` в ПОРЯДКЕ ПАРАМЕТРОВ,
+# поэтому стадия читает канонический аргумент и де-эрэйз возможен (не «binding → отказ»).
+\std();
+
+f(x):Int32 := { @return 1; };
+
+@main():Int32 := {
+    @print("{}\n", f(.x = :Int8(1)));
+    @return 0;
+};
+
+# GEN: int32_t f(int8_t x)
+# CHECK: 1

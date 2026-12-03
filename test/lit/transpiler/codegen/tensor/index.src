@@ -1,0 +1,14 @@
+# Коннектор tensor всегда собран — capability-гейта нет.
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Единый оператор индексации тензора: `t[i]` и мульти-индекс `t[i,j]` — через объявленный
+# `_getitem_(i: Int64, ...)` (форма из привязки `%at` → member-method `(t).at(i, …)`, bounds-check).
+# Срез `t[a..b]` — полуоткрытый `[a, b)` (см. tensor_slice.src).
+\std();
+
+m :Float32[2,2] := [1,2,3,4,];
+x := m[1];
+# CHECK: float x = (m).at(static_cast<int64_t>(1));
+
+y := m[1, 0];
+# CHECK: float y = (m).at(static_cast<int64_t>(1), 0);

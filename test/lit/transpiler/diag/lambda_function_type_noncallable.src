@@ -1,0 +1,5 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L2: не-вызываемое значение нельзя присвоить функциональному типу.
+bad :Function<:Int32> := 5;
+# CHECK: error: cannot assign a non-callable value of type

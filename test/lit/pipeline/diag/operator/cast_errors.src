@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# 1) `~>`/`~>?` над несвязанным типом (не :Any и не подтип) -> ошибка компиляции.
+# 2) Правая часть каста должна быть ИМЕНЕМ ТИПА (значение недопустимо).
+:Animal ::= :Class{ age:Int32 := _; };
+@main():Int32 := {
+    v:Int32 := 1;
+    d := v ~> :Animal;
+    d2 := v ~>? :Animal;
+    a:Any := 5;
+    w:Int32 := 2;
+    d3 := a ~> w;
+    @return 0;
+}
+# CHECK: error: cannot dynamically cast to the target: source is neither ':Any' nor a statically known subtype
+# CHECK: error: dynamic cast requires a type name on the right

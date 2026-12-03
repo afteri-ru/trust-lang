@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: argument does not satisfy the bound of function 'call': type 'Other' does not contain method 'v' required by structural bound 'IView'
+
+# Структурная граница: у аргумента НЕТ метода образца → отказ (не тихая подстановка).
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:Other ::= :Class{ w():Int32 := { @return 4; }; };
+<T <~ :IView> call(x:T):Int32 := { @return x.v(); };
+@main() := { o := :Other(); a : Int32 := call(o); @return 0; }

@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: sub=1 div=1 mod=1 or=3 xor=1 shl=12 shr=0 inv=-4
+
+# Пользовательские АРИФМЕТИЧЕСКИЕ/БИТОВЫЕ/УНАРНЫЕ операторы — единый механизм (реестр +
+# resolveUserOperator): `_sub_`, `_div_`, `_mod_`, `_or_`, `_xor_`, `_shl_`,
+# `_shr_`, унарный `_invert_` (`.~.`). Свободные формы.
+# (`.>.`/`_lshr_` — отдельный тест: он тоже C++ `operator>>` и не может сосуществовать с `_shr_`.)
+\std();
+:V ::= :Class{ x: Int32 := _; };
+_sub_(a: V, b: V): Int32 := { return a.x - b.x; };
+_div_(a: V, b: V): Int32 := { return a.x / b.x; };
+_mod_(a: V, b: V): Int32 := { return a.x % b.x; };
+_or_(a: V, b: V): Int32 := { return a.x .|. b.x; };
+_xor_(a: V, b: V): Int32 := { return a.x .^. b.x; };
+_shl_(a: V, b: V): Int32 := { return a.x .<. b.x; };
+_shr_(a: V, b: V): Int32 := { return a.x .>>. b.x; };
+_invert_(a: V): Int32 := { return .~.a.x; };
+@main() := {
+    a : V := :V(3);
+    b : V := :V(2);
+    @print("sub={} div={} mod={} or={} xor={} shl={} shr={} inv={}\n",
+        a - b, a / b, a % b, a .|. b, a .^. b, a .<. b, a .>>. b, .~.a);
+    @return 0;
+}

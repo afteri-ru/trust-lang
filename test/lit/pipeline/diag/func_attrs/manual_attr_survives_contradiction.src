@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it writes global state" %t.out
+# RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: grep -q "__attribute__((const))" %t.ign
+#
+# Ручной атрибут — код пользователя и НЕ удаляется анализом: противоречие только диагностируется
+# (Error по умолчанию, отключается), а сам атрибут остаётся на узле и материализуется в кодогене.
+counter : Int32 := 0;
+
+@[func_const@]
+f(): Int32 := { counter = 1; @return counter; };
+
+@main():Int32 := { @return 0; };

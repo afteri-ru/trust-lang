@@ -2,41 +2,35 @@
 
 > scope: include/lsp
 > role: persistent-memory
-> last_reviewed: 2026-08-26
+> last_reviewed: 2026-11-22
 > review_period: 30
-> max_size: 9000
 
 ## Architecture
 
-`trust-lsp` — LSP-сервер: `TrustLsp` — чистый диспетчер методов, маршрутизирует на stateless-сервисы
-(DocumentManager, AnalysisService, navigation, hover, completion, codeaction, formatting). In-process
-транспиляция Trust→C++ через `Context` + `runPipeline`. Транспорт — stdin/stdout и TCP. Помимо LSP есть
-playground-режимы `--json` (live-контракт `{source, cpp, trustToCpp, cppToTrust}`) и `--html`/
-`--html-full`; статичные HTML-фрагменты встраиваются через `#embed`.
+`trust-lsp` — LSP-сервер: `TrustLsp` — диспетчер методов на stateless-сервисы; in-process транспиляция
+через `Context` + `Pipeline::run`; транспорт stdin/stdout и TCP. Помимо LSP — playground-режимы `--json`
+и `--html`/`--html-full`. Детали — `lsp/README.md`, `NAVIGATION.md`, `HTML.md`; сервисы и кэш документов —
+`services/MEMORY.md`, встроенный каталог — `catalog/MEMORY.md`.
 
 ## Facts and invariants
 
-- **⚠ TypeId резолвится ТОЛЬКО в реестре своего файла:** встроенные — общие (иммутабельное ядро);
-  пользовательские — пер-файловые (`registry_index = m_builtinCount + size + 1`), индексы могут численно
-  совпадать у разных независимо транспилированных документов. TypeId символа — в реестре того
-  `CachedSource`, которому принадлежит символ; в другой `CachedSource` не передаётся.
-- **Единые источники имён:** имена кода — `SymbolIndex`; встроенные типы/методы/функции/макросы —
-  глобальный `BuiltinCatalog` (строится ОДИН раз на сервер), НЕ копируется в `CachedSource`. Доки
-  макросов — единый `Context::macroDocs()` (ключ = первый терм без `@`). Прагма-макросы НЕ входят в
-  `m_predef_macro` (иначе сломался бы PragmaCheck).
-- **Опции по источнику (окружение vs шебанг):** применяются ПО ИСТОЧНИКУ (`applyAnalysisArgsBySource`),
-  приоритет `opts_.shebangMode`. Общие опции (`--solver-mode`, `--keywords`, `-fsolver-loop-unroll`, `-W`)
-  — ЦЕНТРАЛЬНО; LSP их не объявляет. Ошибка опции ИЗ ШЕБАНГА — обычная диагностика на строке шебанга; из
-  ОКРУЖЕНИЯ — в лог; formatting/html_emit — в stderr. Нет «тихого» пропуска.
-- **⚠ Ловушка (argv[0]):** `parseDriverArgs` ожидает полный argv (элемент [0] — имя программы);
-  `applyAnalysisArgs` подставляет фиктивный argv[0], иначе первая опция списка «съедалась» бы как имя
-  программы.
-- **Диагностики:** публикуются только ТЕКУЩЕГО trust-файла (фильтр по `trustReaderIdx`).
-  `transpileSource` обёртывает `runPipeline` в try/catch — исключение анализатора на частичном AST
-  публикуется как `internal analysis error`, символы дособираются через `appendMacroSymbols`.
-- **Шебанг для `trust`** — комментарий лексера (опции через argv ОС); LSP открывает файл как текст,
-  поэтому сам извлекает опции из шебанга.
-
-## Decisions
+- **⚠ Кэши документа — сервисное состояние LSP, не факты §4:** `CachedSource` и `cppToTrustCache_`
+  принадлежат `DocumentManager`; запись — только через `putSource`/`putReverseMapping`/
+  `clearReverseMappingsFor`/`clearAll` (R1: одна зона записи). `didClose` кэш сохраняет (иначе ломается
+  навигация при смене вкладок); shutdown — `clearAll`.
+- **⚠ Нет текста — нет прогона:** если `didOpen` пришёл без буфера и файл не читается, транспиляция НЕ
+  запускается; то же в auto-transpile на cache miss.
+- **⚠ Ошибка handler'а — LSP-ошибка, не пустой успех:** `completion`/`codeAction` при исключении отвечают
+  `sendLspError(kLspInternalErrorCode)`, а не пустым списком.
+- **⚠ TypeId резолвится ТОЛЬКО в реестре своего файла:** пользовательские типы пер-файловые, индексы
+  могут численно совпадать у разных документов; TypeId в другую `CachedSource` не передаётся.
+- **Диагностики публикуются по URI ФАЙЛА ЗАПИСИ** (кросс-файловый Note не теряется; запрошенный файл —
+  последним); записи без локации и не-навигируемые источники пропускаются. URI с кросс-файловыми
+  диагностиками принадлежит последнему опубликовавшему (`uriOwners_`) — чужой документ их не гасит.
+- **⚠ Опции применяются ПО ИСТОЧНИКУ** (`applyAnalysisArgsBySource`, приоритет `opts_.shebangMode`):
+  ошибка из шебанга — на строке шебанга, из окружения — в лог; ловушка `argv[0]` — как в `driver`.
 
 ## Relations
+
+- `lsp/catalog` (`BuiltinCatalog`, диспетчер/транспорт), `lsp/services` (сервисы и кэш документов),
+  `session` (`Context`), `symbols` (`SymbolIndex`), `pipeline` (проекции прогона), `driver` (опции).

@@ -4,17 +4,19 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: after_plus
 
-# Неименованный `++ _ ++` ВСЕГДА - «положительное прерывание» (throw trust::IntPlus),
+# Неименованный `|+ _ +|` ВСЕГДА - «положительный исход» (throw trust::OutcomePlus),
 # независимо от контекста. Здесь его перехватывает блок {+ ... +}, выполнение продолжается.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     {+ 
-        ++ _ ++;
+        |+ _ +|;
     +};
-    print('after_plus');
+    print("after_plus");
 
 };
-{% int plus__main__() {
+{% int plus_main_() {
     chk();
     return 0;
 }

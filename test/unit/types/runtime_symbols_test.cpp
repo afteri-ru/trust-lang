@@ -1,11 +1,12 @@
 // test/unit/types/runtime_symbols_test.cpp
-// Тесты единой таблицы рантайм-символов (types/runtime_symbols.hpp) и инварианта
-// TypeRegistry: рантайм-символы - только не-типовые функции; типы (Dict/Rational)
+// Тесты единой таблицы рантайм-символов (target/runtime_symbols.hpp) и инварианта
+// TypeSystem: рантайм-символы - только не-типовые функции; типы (Dict/Rational)
 // не дублируются как символы (их заголовки подключаются по-типу).
 
-#include "types/registry.hpp"
-#include "types/runtime_symbols.hpp"
-#include "types/type_names.hpp"
+#include "support/cpp_facts_test_util.hpp"
+#include "types/type_system.hpp"
+#include "target/runtime_symbols.hpp"
+#include "types/names.hpp"
 #include "session/context.hpp"
 #include "gtest/gtest.h"
 
@@ -17,11 +18,24 @@ namespace {
 
 // Компайлтайм-инварианты таблицы: каждый реальный символ имеет непустые имя и заголовки,
 // а имя не равно "trust::Dict" (тип, а не символ).
-static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustAbort) == "trust::trust__abort__");
+static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustAbort) == "trust::_abort_");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kFormatMessage) == "trust::formatMessage");
-static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustPrint) == "trust::trust__print__");
+static_assert(runtimeSymbolName(RuntimeSymbolId::kTrustPrint) == "trust::_print_");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kCheckedCast) == "trust::checked_cast");
 static_assert(runtimeSymbolName(RuntimeSymbolId::kAnyTo) == "trust::any_to");
+static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustPrint) == "_print_");
+static_assert(runtimeSymbolSourceName(RuntimeSymbolId::kTrustAbort) == "_abort_");
+
+TEST(RuntimeSymbolsTest, SourceAndCppNamesResolveIndependently) {
+    // Источник-имя (`_print_` после `@print`) и C++-символ (`trust::_print_`) различны.
+    EXPECT_EQ(findRuntimeSymbolBySourceName("_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByCppName("trust::_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByName("_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_EQ(findRuntimeSymbolByName("trust::_print_"), RuntimeSymbolId::kTrustPrint);
+    EXPECT_FALSE(findRuntimeSymbolBySourceName("trust::_print_").has_value());
+    EXPECT_FALSE(findRuntimeSymbolByCppName("_print_").has_value());
+    EXPECT_FALSE(findRuntimeSymbolByName("nope").has_value());
+}
 
 TEST(RuntimeSymbolsTest, TableNamesAreTypedAndUnique) {
     std::set<std::string> names;
@@ -42,7 +56,7 @@ TEST(RuntimeSymbolsTest, TableHeadersAreNonEmptyRuntimeDirectives) {
         const auto headers = runtimeSymbolHeaders(id);
         EXPECT_FALSE(headers.empty());
         for (const auto h : headers) {
-            // Заголовок - директива с маркером '@' (путь = ELF-секция trust-runtime).
+            // Заголовок - директива с маркером '@' (путь внутри пакета stdlib.trust).
             EXPECT_FALSE(h.empty());
             EXPECT_EQ(h.front(), '@');
         }
@@ -52,16 +66,18 @@ TEST(RuntimeSymbolsTest, TableHeadersAreNonEmptyRuntimeDirectives) {
 class RuntimeSymbolsFixture : public ::testing::Test {
   protected:
     Context m_ctx;
-    std::unique_ptr<TypeRegistry> m_types;
+    std::unique_ptr<TypeSystem> m_types;
+    TargetContract m_target;
 
     void SetUp() override {
-        m_types = std::make_unique<TypeRegistry>(m_ctx.diag(), m_ctx.opts());
+        m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
+        test::installTargetFacts(m_ctx, m_target);
     }
 };
 
 TEST_F(RuntimeSymbolsFixture, RegistryMatchesCompileTimeTable) {
-    const auto& syms = m_ctx.types().runtimeSymbols();
+    const auto& syms = runtimeSymbols();
     // Ровно kCount символов - все из компайлтайм-таблицы (регистрация циклом по kCount).
     ASSERT_EQ(syms.size(), static_cast<size_t>(RuntimeSymbolId::kCount));
 
@@ -77,20 +93,23 @@ TEST_F(RuntimeSymbolsFixture, RegistryMatchesCompileTimeTable) {
 
 TEST_F(RuntimeSymbolsFixture, DictIsNotARuntimeSymbol) {
     // Инвариант: trust::Dict - ТИП, а не рантайм-символ (заголовки по-типу).
-    const auto& syms = m_ctx.types().runtimeSymbols();
+    const auto& syms = runtimeSymbols();
     for (const auto& rs : syms) {
         EXPECT_NE(rs.symbol, "trust::Dict");
     }
-    // Но тип Dict зарегистрирован (и его заголовки доступны по-типу).
-    auto dictId = m_ctx.types().findType(type::Dict);
+    // Но тип Dict зарегистрирован (предобъявлен); заголовок появляется только после загрузки
+    // реализации из stdlib/builtin/dict.src (в ядре cppName/include больше нет).
+    auto dictId = m_ctx.readTypes().findType(type::Dict);
     ASSERT_TRUE(dictId.has_value());
-    EXPECT_FALSE(m_ctx.types().getPreprocIncludes(*dictId).empty());
+    EXPECT_TRUE(test::cppFactsViewOf(m_ctx).preprocIncludesOf(*dictId).empty());
+    ASSERT_NE(test::defineBuiltinImplChecked(m_ctx.readTypes(), m_target, "Dict", "trust::Dict", {"@stdlib/builtin/dict.hpp"}, {}), INVALID_TYPE_ID);
+    EXPECT_FALSE(test::cppFactsViewOf(m_ctx).preprocIncludesOf(*dictId).empty());
 }
 
 TEST_F(RuntimeSymbolsFixture, ResetRepopulatesSymbolsWithoutDuplicates) {
     // Фикс латентного бага: reset() не накапливает дубли m_runtimeSymbols.
-    m_ctx.types().reset();
-    const auto& syms = m_ctx.types().runtimeSymbols();
+    m_types->reset();
+    const auto& syms = runtimeSymbols();
     ASSERT_EQ(syms.size(), static_cast<size_t>(RuntimeSymbolId::kCount));
 }
 

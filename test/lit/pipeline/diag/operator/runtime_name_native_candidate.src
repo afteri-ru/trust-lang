@@ -1,0 +1,14 @@
+# RUN: %not %trust -freflection -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Строковое имя типа допустимо только для номинального trust-типа или `:Any`; builtin-кандидат
+# не имеет runtime-дескриптора, поэтому это ошибка компиляции, а не падение в рантайме.
+\std();
+
+@main():Int32 := {
+  x:Int32 := 5;
+  n := "Int32";
+  r := x ~ n;
+  @return 0;
+}
+
+# CHECK: error: type name from a runtime variable requires a nominal trust type or :Any on the left

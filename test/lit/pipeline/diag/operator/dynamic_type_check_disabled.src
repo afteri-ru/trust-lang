@@ -1,0 +1,16 @@
+# RUN: %not %trust -fno-runtime-type-info -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Отключение рантайм-идентичности типа делает динамическую `~` ошибкой компиляции
+# (статическая форма продолжает работать).
+\std();
+\exceptions();
+
+@classify(o:OutcomeAny):Bool := {
+  @return o ~ :OutcomeMinus;
+};
+
+@main():Int32 := {
+  @return 0;
+}
+
+# CHECK: error: runtime type information is disabled (-fno-runtime-type-info)

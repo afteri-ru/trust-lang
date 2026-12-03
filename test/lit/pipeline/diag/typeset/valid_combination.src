@@ -1,7 +1,9 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type set definitions are not implemented yet
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: int32_t v = 7;
 
-# Корректная комбинация проходит ПРОВЕРКУ; разворот отложен.
-# :Int64 шире :Int32 (новая ветка не уже); :Int32 - подтип ветки :Int64.
-x ::= :Int32 + :Int64 - :Int32;
+# Корректная комбинация регистрируется как ТИП (набор): разворот в параметрах отложен, но само
+# объявление набора допустимо. Цепочки из разных групп (`:Int64`, `:Float64`) несравнимы, а
+# `- :Int32` сужает цепочку Int64 (Int32 строго уже её головного типа).
+v : Int32 := 7;
+x ::= :Int64 - :Int32 + :Float64;
 @main() := { @return 0; }

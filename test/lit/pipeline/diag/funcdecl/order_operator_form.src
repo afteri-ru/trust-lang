@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Порядок зон: Z5 (форма оператора) - ранний выход ДО report-only Z7 (@[stack_check]).
+@[stack_check(abc)@]
+<T> _eq_(a: T): Bool := ...;
+
+# CHECK: error: operator '==' in this form expects 2 parameter(s), got 1
+# CHECK-NOT: @[stack_check(

@@ -1,0 +1,22 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: r=3 p=3
+
+# MEMBER-формы `//`/`//=` — поведение. У `//` нет C++-аналога: реализация — именованный метод
+# `trust::_floordiv_`/`trust::_ifloordiv_`, вызываемый напрямую; выбранная форма — member.
+\std();
+:V ::= :Class{
+    x: Int32 := _;
+    _floordiv_(o: V): Int32 := { return x / o.x; };
+    _ifloordiv_(o: V): Void := { x = x / o.x; };
+};
+@main() := {
+    p : V := :V(7);
+    q : V := :V(2);
+    r := p // q;
+    p //= q;
+    @print("r={} p={}\n", r, p.x);
+    @return 0;
+}

@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# То же для ссылочного захвата: глобальная переменная не имеет automatic storage.
+g : Int32 := 5;
+@main() := {
+    f := [&g]() : Int32 { @return g; };
+}
+# CHECK: error: cannot capture 'g' in a lambda: only automatic variables and parameters of the enclosing function can be captured

@@ -1,0 +1,23 @@
+# RUN: %trust -q --no-stdlib --temp-dir %t.dir --emit-cpp -Wbuiltin-override=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `=` — ОПРЕДЕЛЕНИЕ ранее объявленного встроенного типа (не создание нового).
+# Реализация привязывается к предобъявлению Rational; кодогенерация использует её.
+# display возвращает StrChar, поэтому общая реализация строки обязательна (строгое покрытие).
+@[include("@trust/string_support.hpp")@]
+<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+    @[dependent@]
+    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+    @[dependent@]
+    data^(): @[reftype(ptr)@] Elem^ := %data ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
+};
+@[include("@stdlib/builtin/rational.hpp")@]
+Rational = %trust::Rational {
+    display^(len: Int64): StrChar := %display ...;
+};
+
+r :Rational := 1\2;
+@main() := { @return 0; }
+# CHECK: #include "stdlib/builtin/rational.hpp"
+# CHECK: trust::Rational r

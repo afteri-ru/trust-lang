@@ -1,23 +1,25 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# Экземплярные члены с ведущей точкой регистрируются как методы/поля нативного класса:
-#   .method() / .field / .%method() / .%field
-# Доступ: s.method(), s.field, s.%method(), s.%field → (c_s).name (нативное имя без '%').
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# Экземплярные члены (без `%`): `.method()` / `.field`.
+# Доступ: s.method(), s.field → (s).name (C++-имя члена = проекция владельца).
 @include("string")
 MyStr ::= %std::string {
     .size(): UInt64 := ...;
-    .data: CString := ...;
-    .%length(): UInt64 := ...;
-    .%c_str(): CString := ...;
+    .data: @[reftype(ptr)@] Char^ := ...;
+    .length(): UInt64 := ...;
+    .c_str(): @[reftype(ptr)@] Char^ := ...;
 };
 
-s: MyStr := 0;
-n: UInt64 := s.size();
-d: CString := s.data;
-n2: UInt64 := s.length();
-d2: CString := s.c_str();
+@main():Int32 := {
+    s: MyStr := 0;
+    n: UInt64 := s.size();
+    d: @[reftype(ptr)@] Char^ := s.data;
+    n2: UInt64 := s.length();
+    d2: @[reftype(ptr)@] Char^ := s.c_str();
+    @return 0;
+}
 
 # CHECK: #include <string>
-# CHECK: uint64_t c_n = (c_s).size();
-# CHECK: const char* c_d = (c_s).data;
-# CHECK: uint64_t c_n2 = (c_s).length();
-# CHECK: const char* c_d2 = (c_s).c_str();
+# CHECK: uint64_t n = (s).size();
+# CHECK: const char* d = (s).data;
+# CHECK: uint64_t n2 = (s).length();
+# CHECK: const char* d2 = (s).c_str();

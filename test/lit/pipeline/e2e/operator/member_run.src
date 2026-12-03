@@ -4,15 +4,16 @@
 # RUN: %FileCheck %s <%t.out
 # CHECK: eq=true
 
-# Перегрузка оператора-МЕТОДА `==`: выражение `a == b` для пользовательского класса
-# резолвится C++-ом в сгенерированный member `operator==` (по типу операндов).
+# Перегрузка оператора-МЕТОДА _eq_: выражение `a == b` для пользовательского класса
+# резолвится анализатором в member-набор `_eq_` и эмитится как `operator==`.
+\std();
 :Point ::= :Class{
     x: Int32 := _;
-    `==`(o: Point): Bool := { return true; };
+    _eq_(o: Point): Bool := { return true; };
 };
 @main() := {
     a : Point := :Point(1);
     b : Point := :Point(2);
-    @print('eq={}\n', a == b);
+    @print("eq={}\n", a == b);
     @return 0;
 }

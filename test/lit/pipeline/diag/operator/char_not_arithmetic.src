@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Символ — не число: арифметика над Char без явного преобразования запрещена (Trust-диагностика).
+\std();
+s: StrChar := "ab";
+a := s.at(0);
+b := s.at(1);
+sum := a + b;
+# CHECK: error: character value cannot be used in arithmetic '+'

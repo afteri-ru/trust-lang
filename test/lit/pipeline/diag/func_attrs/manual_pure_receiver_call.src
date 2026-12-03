@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "contradicts the body analysis: it writes through a reference argument" %t.out
+#
+# Ручной func_pure противоречит телу, которое пишет состояние приёмника через вызов мутирующего
+# метода ($0.inc()): эффект приёмника callee транзитивно распространяется на вызывающего.
+:C ::= :Class{
+    v: Int32 := 0;
+
+    inc(): Int32 := { v = 1; @return v; };
+
+    @[func_pure@]
+    f(): Int32 := { @return $0.inc(); };
+};
+
+@main():Int32 := { @return 0; };

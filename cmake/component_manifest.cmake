@@ -15,17 +15,16 @@
 # Значения вида ${...} и $<...> — подстановки CMake, а не имена: пропускаются.
 
 set(TRUST_MANIFEST_KEYWORDS
-    TARGET INTERFACE NO_LIB
+    TARGET KIND INTERFACE NO_LIB
     PUBLIC_HEADERS PUBLIC_DIRS INTERNAL_DIRS SOURCES
     LINK_PUBLIC LINK_PRIVATE
     INCLUDE_PUBLIC INCLUDE_PRIVATE SYSTEM_INCLUDE_PRIVATE
     COMPILE_OPTIONS PUBLIC_COMPILE_OPTIONS DEPENDS
 )
 
-# Ключевые слова, значения которых нужны гейтам. Остальные (SOURCES, INCLUDE_*, OPTIONS,
-# DEPENDS) остаются в TRUST_MANIFEST_KEYWORDS как границы секций, но не собираются.
+# Ключевые слова, значения которых нужны гейтам. NULL-значения (INTERFACE/NO_LIB) — флаги.
 set(TRUST_MANIFEST_VALUE_KEYS
-    PUBLIC_HEADERS PUBLIC_DIRS INTERNAL_DIRS LINK_PUBLIC LINK_PRIVATE
+    PUBLIC_HEADERS PUBLIC_DIRS INTERNAL_DIRS SOURCES LINK_PUBLIC LINK_PRIVATE
 )
 
 function(trust_manifest_parse _cmakelists _prefix)
@@ -61,6 +60,7 @@ function(trust_manifest_parse _cmakelists _prefix)
         set(_values_${_key} "")
     endforeach()
     set(_target "")
+    set(_kind "")
     set(_interface "")
     set(_no_lib "")
 
@@ -83,6 +83,8 @@ function(trust_manifest_parse _cmakelists _prefix)
         endif()
         if(_current STREQUAL "TARGET")
             set(_target "${_tok}")
+        elseif(_current STREQUAL "KIND")
+            set(_kind "${_tok}")
         elseif(_current IN_LIST TRUST_MANIFEST_VALUE_KEYS)
             list(APPEND _values_${_current} "${_tok}")
         endif()
@@ -90,6 +92,7 @@ function(trust_manifest_parse _cmakelists _prefix)
 
     set(${_prefix}_NAME "${_name}" PARENT_SCOPE)
     set(${_prefix}_TARGET "${_target}" PARENT_SCOPE)
+    set(${_prefix}_KIND "${_kind}" PARENT_SCOPE)
     set(${_prefix}_INTERFACE "${_interface}" PARENT_SCOPE)
     set(${_prefix}_NO_LIB "${_no_lib}" PARENT_SCOPE)
     foreach(_key IN LISTS TRUST_MANIFEST_VALUE_KEYS)

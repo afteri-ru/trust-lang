@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Пользовательский тип без логической конверсии: `!x` — явная ошибка (не тихий false).
+\std();
+:T ::= :Class{ v: Int32 := _; };
+@main():Int32 := {
+    t : T := :T(0);
+    x := !t;
+    @return 0;
+}
+# CHECK: error: logical '!' on 'T' requires a boolean conversion '_bool_(): Bool'

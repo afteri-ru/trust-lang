@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после цикла: путь «ноль итераций» обеспечивает ветвь `else`, тело присваивает значение
+# на каждой итерации; временная объявляется без инициализатора, тип выводится из присваиваний.
+h():Int32 := {
+    i := 0;
+    [i < 3] <-> { i = i + 1; }, [...] --> { i + 100; };
+    c := $^;
+    return c;
+};
+# CHECK: int32_t h() {
+# CHECK-NEXT:     int32_t i = 0;
+# CHECK-NEXT:     int32_t trust_last_1;
+# CHECK-NEXT:     bool _we1 = 0;
+# CHECK-NEXT:     while ((i < 3)) {
+# CHECK-NEXT:         _we1 = true;
+# CHECK-NEXT:         trust_last_1 = (i = (i + 1));
+# CHECK-NEXT:     }
+# CHECK-NEXT:     if (!_we1) {
+# CHECK-NEXT:         trust_last_1 = (i + 100);
+# CHECK-NEXT:     }
+# CHECK-NEXT:     int32_t c = trust_last_1;
+# CHECK-NEXT:     return c;
+# CHECK-NEXT: }

@@ -1,0 +1,39 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Variant value: construction of a variant value, payload extraction, tuple destructuring,
+# ~-match by active alternative (index, no RTTI), print of the active alternative name.
+
+# CHECK: count=3
+# CHECK: circle r=1.5
+# CHECK: rect w=1.5 h=2.5
+# CHECK: matched Circle
+# CHECK: matched Empty
+# CHECK: name=Circle
+
+\std();
+Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+
+@print("count={}\n", Shape.count());
+
+c:Shape := Shape.Circle(1.5);
+r:Float64 := c.Circle;
+@print("circle r={}\n", r);
+
+rect:Shape := Shape.Rect(1.5, 2.5);
+w, h := rect.Rect;
+@print("rect w={} h={}\n", w, h);
+
+@match(c) ~ {
+    @case(Shape.Circle) { @print("matched Circle\n"); };
+    @default            { @print("matched other\n"); };
+};
+e:Shape := Shape.Empty;
+@match(e) ~ {
+    @case(Shape.Circle) { @print("matched Circle\n"); };
+    @case(Shape.Empty)  { @print("matched Empty\n"); };
+    @default            { @print("matched other\n"); };
+};
+
+@print("name={}\n", c);

@@ -1,0 +1,43 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Корутины: маркер — атрибут @[coroutine]. Одна языковая конструкция возврата (@return /
+# именованный `func + value +`) эмитится как co_return в корутинной функции; `|+| ... |+|`
+# остаётся сквозным исходом. await `|*| v |*|` — ВЫРАЖЕНИЕ (`co_await`), операнд
+# frame-типа потребляется (`std::move`); yield `|^| v |^|` -> co_yield.
+\std();
+
+@[coroutine@]  double_it(x:Int32):AsyncTask<Int32> := {
+    @return x * 2;
+};
+
+@[coroutine@]  produce():AsyncGenerator<Int32> := {
+    |^| 1 |^|;
+    |^| 2 |^|;
+};
+
+@[coroutine@]  produce_sync():SyncGenerator<Int32> := {
+    |^| 10 |^|;
+};
+
+@[coroutine@]  use():AsyncTask<Int32> := {
+    |*| double_it(21) |*|;
+    @return 7;
+};
+
+@[coroutine@]  sum_awaited():AsyncTask<Int32> := {
+    a := |*| double_it(1) |*|;
+    b := |*| double_it(2) |*|;
+    @return a + b;
+};
+
+@main() := {
+    print("ok");
+}
+
+# CHECK: co_return
+# CHECK: co_yield 1;
+# CHECK: co_yield 2;
+# CHECK: co_yield 10;
+# CHECK: co_await std::move(double_it
+# CHECK: co_return 7;
+# CHECK: = co_await std::move(double_it

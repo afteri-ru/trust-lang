@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# `length` — АЛИАС `size` (регистрируется в ядре как алиас, а не отдельный метод):
+# вызов s.length() эмитит реализацию цели `size` — `(s).size()`, а НЕ `(s).length()`.
+
+\std();
+@main() := {
+    s: StrChar := "abc";
+    n := s.length();
+    w: StrWChar := L"abc";
+    m := w.length();
+}
+# CHECK: trust::StrChar s = "abc";
+# CHECK: (s).size();
+# CHECK: trust::StrWChar w = L"abc";
+# CHECK: (w).size();
+# CHECK-NOT: (s).length();

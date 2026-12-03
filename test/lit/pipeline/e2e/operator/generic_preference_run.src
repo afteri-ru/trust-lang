@@ -1,0 +1,17 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: eq=false
+
+# C++-правило «не-шаблон предпочтительнее шаблона»: member `_eq_(Bar)` побеждает free
+# generic-оператор `<T:Bar> _eq_(a:T,b:T)` при равных конверсиях.
+\std();
+:Bar ::= :Class{ x: Int32 := _; _eq_(o: Bar): Bool := { return false; }; };
+<T:Bar> _eq_(a: T, b: T): Bool := { return true; };
+@main() := {
+    a : Bar := :Bar(1);
+    b : Bar := :Bar(2);
+    @print("eq={}\n", a == b);
+    @return 0;
+}

@@ -3,7 +3,7 @@
 # RUN: $TD/basic && echo "PASS"
 # CHECK: PASS
 
-{% int basic__main__() {
+{% int basic_main_() {
     return 0;
 }
 %}

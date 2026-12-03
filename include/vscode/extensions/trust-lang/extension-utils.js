@@ -197,7 +197,7 @@ function compileCpp(cppFile, targetFile, cppCompilerPath, cppCompilerOptions, wo
  * @returns {{ success: boolean, cppFile?: string, targetFile?: string, error?: string }}
  */
 function buildForDebug(sourceFile, workspaceFolder, config) {
-    const compilerPath = resolveConfigPath(config.get('compilerPath', 'trust'), workspaceFolder);
+    const compilerPath = resolveConfigPath(config.get('compilerPath', 'trustc'), workspaceFolder);
     const cppCompilerPath = resolveConfigPath(config.get('cppCompilerPath', 'clang++-22'), workspaceFolder);
     const cppCompilerOptions = config.get('cppCompilerOptions', '-std=c++23 -g3 -O0');
     const { cppFile, targetFile, tempDir } = computeBuildPaths(sourceFile, workspaceFolder, config);

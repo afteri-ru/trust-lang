@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# @[format("printf")] и литералы иных семейств: %s принимает только StrChar/Char*, %ls — StrWChar/WChar*.
+# u8-литерал в %s — явная диагностика типов (никакого тихого понижения до байтовой строки).
+
+@[format("printf", 1, 2)@] printf(fmt: @[reftype(ptr)@] Char^, ...):Int32 := ...;
+
+@main() := {
+    printf("hi %s\n", u8"utf8");
+    printf("wide %ls\n", u"utf16");
+}
+# CHECK: error: format argument 2 expects string (conversion 's') but argument has type 'StrChar8'
+# CHECK: error: format argument 2 expects wide string (conversion 's') but argument has type 'StrChar16'

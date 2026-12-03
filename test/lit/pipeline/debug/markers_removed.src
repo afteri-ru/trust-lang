@@ -1,17 +1,17 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# R7: встроенные маркеры @__DEBUG__ / @__DEBUG_SCOPE__ / @__CHECK_AREA__ обрабатываются
+# R7: встроенные маркеры @_DEBUG_ / @_DEBUG_SCOPE_ / @_CHECK_AREA_ обрабатываются
 # АНАЛИЗАТОРОМ (эффект + удаление) и НЕ доходят до кодогенерации. Транспилятор делает
 # FAULT, если маркер дожил (visit_DebugStmt/visit_CheckAreaStmt) - здесь проверяем, что
 # в сгенерированный C++ маркеры не просачиваются.
-# CHECK: c_f
-# CHECK-NOT: __CHECK_AREA__
-# CHECK-NOT: @__DEBUG_SCOPE__
+# CHECK: f
+# CHECK-NOT: _CHECK_AREA_
+# CHECK-NOT: @_DEBUG_SCOPE_
 # CHECK-NOT: DebugStmt
 # CHECK-NOT: CheckAreaStmt
 f() : Int32 := {
-    @__DEBUG_SCOPE__();
-    @__DEBUG__();
-    @__CHECK_AREA__(function);
+    @_DEBUG_SCOPE_();
+    @_DEBUG_();
+    @_CHECK_AREA_(function);
     return 0;
 };

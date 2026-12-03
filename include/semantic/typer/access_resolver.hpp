@@ -1,0 +1,58 @@
+#pragma once
+
+// Компонент семантики: AccessResolver. Разделяет AnalysisContext с драйвером NameResolutionPass;
+// рекурсия/вызовы других компонентов и драйвера идут через NameResolutionPass (friend).
+
+#include "semantic/core/pass.hpp"
+#include "symbols/symbol_table.hpp"
+#include "ast/ast_nodes.hpp"
+#include "types/type_id.hpp"
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace trust {
+
+class NameResolutionPass;
+
+class AccessResolver {
+  public:
+    explicit AccessResolver(AnalysisContext& actx, NameResolutionPass& core)
+    : m_actx(actx)
+    , m_core(core) {}
+    void analyzeAccess(Binary& n);
+    void resolveTupleAccess(Binary& n, TypeId tupleType);
+    void resolveArrayAccess(Binary& n, TypeId arrayType);
+    /// Срез тензора `t[a..b]` (rank-1): результат — Tensor<Elem, [size]>; полуоткрытый `[a, b)`,
+    /// тип зависит от данных/shape. Элементный доступ `t[i]`/`t[i,j]` идёт оператором `[]`.
+    void resolveTensorSlice(Binary& n, TypeId tensorType);
+    /// Тензорные методы `sum()/matmul(t)/reshape(dims...)` (не объявлены в реестре: сигнатура
+    /// зависит от самого тензора). true - вызов обработан (успех или диагностика).
+    bool resolveTensorMethodCall(Binary& n, TypeId tensorType);
+    /// Индексация пользовательского типа через объявленный оператор `[]`: `a[i]` → C++ `(obj)[idx]`.
+    void resolveSubscriptOperatorAccess(Binary& n, TypeId objType);
+    void handleMethodCall(Binary& n);
+
+  private:
+    bool resolveObjectAccess(Binary& n, TypeId leftT);
+    /// `obj?.field` (SafeField): объект — `Optional<Record>`, результат — `Optional<тип поля>`.
+    void resolveSafeFieldAccess(Binary& n, TypeId leftT);
+    void resolveDictAccess(Binary& n);
+    /// Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (native-шаблон `trust::SeqView`,
+    /// НЕ владеет буфером; результат — проверяемое представление диапазона).
+    void resolveContainerSlice(Binary& n, TypeId containerType);
+    /// Валидация элементного доступа к тензору (`t[i]`/`t[i,j]`): ранг и постоянные границы.
+    /// Единая тензорная зона; тип результата даёт объявленный `_getitem_`. true — ошибка выдана.
+    bool checkTensorElementIndices(const Binary& n, TypeId tensorType);
+    /// Статическая проверка ПОСТОЯННОГО индекса по известной размерности контейнера (массив/тензор):
+    /// границы проверяются по умолчанию (языковое правило, единое для всех форм доступа `[]`).
+    /// true — индекс вне диапазона (диагностика выдана). Динамический индекс — рантайм-проверка.
+    bool reportStaticIndexOutOfRange(const Binary& n, TypeId containerType, const AstNodeBase* idxNode);
+
+  private:
+    AnalysisContext& m_actx;
+    NameResolutionPass& m_core;
+};
+
+} // namespace trust

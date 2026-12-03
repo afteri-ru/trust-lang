@@ -2,49 +2,54 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-09-17
+> last_reviewed: 2026-12-01
 > review_period: 30
-> max_size: 7000
 
 ## Architecture
 
-Продукты анализа, общие для анализатора (`semantic`) и кодогенерации (`transpiler`):
-- `symbol_table.hpp` — `Symbol`/`DeclResult`/`Storage`/`Scope`/`SymbolTable` (стек лексических скоупов);
-- `symbol_index.hpp` — `SymbolInfo`/`SymbolIndex` (плоский индекс для LSP);
-- `modes.hpp` — value-типы поведенческих режимов (`SolverMode`/`StackCheckMode`), имена нативных функций
-  контроля стека и структура `BehavioralModes` (разрешённые значения, передаваемые в кодоген как данные).
-
-Компонент НИЖЕ semantic/transpiler: опирается только на `ast`/`types`/`location`.
+Контракт анализа для БЭКЕНДОВ и верификатора (header-only): поведенческие режимы компилятора
+(`modes.hpp` — `BehavioralModes`, значения `--solver-mode`/`--stack-check`/`-Wsolver-loop`, имена
+нативных функций контроля стека), классификация рантайм-проверок (`runtime_checks.hpp` —
+`RuntimeCheckKind`, `runtimeCheckOf`) и потребности в runtime-метаданных типа
+(`type_check_metadata.hpp` — `RuntimeMetadataNeed`, `runtimeMetadataNeedOf`). Правила анализа живут в
+`semantic`, структура тела — в `ir`, символы — в `symbols`.
 
 ## Facts and invariants
 
-- **`SymbolTable` владеет `Symbol`;** `lookup`/`resolve` возвращают НЕвладеющие указатели (валидны до
-  `pop` скоупа/пересоздания таблицы).
-- **`declareOrComplete` НЕ перемещает `sym`** (кладёт копию): хук `onDeclare(sym)` видит полноценный
-  Symbol (имя/тип/decl), а не moved-from.
-- **⚠ Перегрузка функций — на ПРИВЯЗКЕ ИМЕНИ, не отдельный тип:** `Symbol::overloads` (непусто) —
-  набор сигнатур (интернированные FunctionTypeData TypeId); тогда `Symbol.type` — лишь
-  ПРЕДСТАВИТЕЛЬ (первая сигнатура) и НЕ является «сигнатурой имени» — единственный корректный путь
-  к выбору — резолвер (`semantic/overload_resolve.hpp`). `declareOrComplete` для двух функций с
-  одним именем и РАЗНЫМИ сигнатурами → `DeclResult::Overloaded` (набор расширяется), точный дубль
-  сигнатуры → `Duplicate`. Набор помечает ВСЕ объявления `FuncDecl::m_isOverloaded` (кодоген:
-  уникальные C++-имена/экспорт-записи).
-- **Скоуп-стек — часть драйвера обхода:** класс-скоуп открывается ТОЛЬКО через
-  `NameResolutionPass::enterScope/exitScope` (прямой `symbols().push/pop` рассинхронизирует хуки).
-- **`modes.hpp`: владелец ФЛАГОВ (`FlagKind`) — `semantic`;** этот компонент держит только value-типы,
-  чистые parse/format-хелперы и `BehavioralModes`. Имена нативных функций контроля стека — единый
-  источник (опечатка в распознавании/эмиссии невозможна).
-- `BehavioralModes{ solver (nullopt=не задан), stackCheck=explicit, reserve, functions }`; чистые
-  предикаты `solverAssertEnabled`/`stackCheckActive` принимают `BehavioralModes`, а не `Options`.
+- **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
+  `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check) и `transpiler`
+  (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`); композиция обеих частей —
+  единая точка `pipeline::codegenBehavioralModes`. Потребители
+  (кодоген, верификатор) НЕ обращаются к `diag::Options`/`FlagKind` — иначе появились бы
+  зависимости `transpiler`/`solver` → `semantic`.
+- **⚠ `runtime_checks.hpp` — единый предикат «какая проверка нужна узлу»** по ФАКТАМ семантики
+  (`Binary::m_overflowCheck`, `RefTakeExpr::m_lowering`), а не по повторному выводу из типов/скоупов.
+  Политика (флаги) остаётся у потребителя; проверки, которых у кодогена нет, классификатор НЕ выдумывает.
+  Потребители: кодоген/верификатор (`runtimeCheckOf`) и `semantic/verify/function_attrs`
+  (`throwsAtRuntime` — «может ли узел бросить», включая `.at()`/any_cast/аллокацию);
+  второй классификации «по opcode/Group» быть не должно. **Форма рантайм-защиты арифметики**
+  (`ArithmeticGuardForm` kNone/kOverflow) — единый `arithmeticGuardFormOf` (классификация
+  `runtimeCheckOf` + политика `-foverflow-check`, включая `++`/`--`); кодоген ветвится по форме,
+  а целевой примитив (`TargetContract::cppOverflowBuiltin`) — реализация проверяемой формы.
+- **⚠ `type_check_metadata.hpp` — единый вывод потребностей runtime-метаданных из `TypeCheckPlan`**:
+  `RuntimeMetadataNeed` — битовые флаги `descriptor|methods|names` (не взаимоисключающие), `methods`/
+  `names` требуют `descriptor`. Читают кодоген и сборка; второй вывод по `m_op`/`Group` запрещён.
+- **⚠ Поведенческие режимы `BehavioralModes` включают runtime-метаданные:** `runtimeTypeInfo`, `methodTables`,
+  `reflection` — разрешаются семантикой из её флагов и передаются кодогену как данные (не читать Options).
+- **Имена функций контроля стека — из единого реестра интринсиков** (`types/intrinsics.hpp`):
+  `analysis::stack_check_fn` — константы-ссылки `intrinsicName(id)`; по ним распознаёт семантика и
+  эмитит кодоген (`emitIntrinsic` → `handleStackCheckNative`); отдельных строковых списков нет.
+
+- **⚠ `builtin_class.hpp` — единый предикат «реализация builtin генерирует C++-класс»**
+  (`builtinImplGeneratesCppClass`: базисы в синтаксисе или член с телом). Читают семантика (include типа =
+  заголовок модуля-владельца) и кодоген (эмиссия класса) — второй копии правила быть не должно.
 
 ## Decisions
 
-- Продукты анализа вынесены из `semantic`, чтобы `transpiler` не зависел от анализатора (P5): кодогену
-  нужен `SymbolTable` только как источник типов/сигнатур, а не сам анализатор.
-- Поведенческие режимы передаются в кодоген ДАННЫМИ (`BehavioralModes`), а не читаются из
-  `diag::Options` в эмиттерах — снята последняя связь `transpiler → semantic`.
+- Value-типы режимов принадлежат нейтральному компоненту: `transpiler`/`solver` получают данные, не
+  завися от анализатора.
 
 ## Relations
 
-- Зависит от `ast`, `types`, `location`.
-- `semantic_lib` и `transpiler_lib` линкуют `analysis_lib`; `pipeline_lib`/`lsp_lib` — тоже (SymbolIndex).
+- `ast` (узлы для `runtimeCheckOf`), `semantic`/`transpiler` (владельцы флагов), `transpiler`/`solver` —
+  потребители; `ir` — структура тела, `symbols` — таблица символов.

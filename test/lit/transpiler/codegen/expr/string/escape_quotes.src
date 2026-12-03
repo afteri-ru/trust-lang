@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Кавычки в теле литерала: StrChar (двойные) допускает апостроф, StrWChar (L"…") -
+# двойную кавычку (экранируется в C++). Апостроф в L"…" экранировать не нужно.
+\std();
+a := "it's";
+# CHECK: trust::StrChar a = "it's";
+
+b := L"say \"hi\" raw";
+# CHECK-NEXT: trust::StrWChar b = L"say \"hi\" raw";
+
+c := L"it's";
+# CHECK-NEXT: trust::StrWChar c = L"it's";

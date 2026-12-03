@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Маркеры с `^` (`&*^`/`&!^`/`&?^`) реализованы: вид резолвится (без тихого fallback), `^` даёт
+# READONLY-привязку (const): в позиции переменной и в позиции типа (каноническая/атиповая форма).
+\std();
+
+@main():Int32 := {
+    &*^ x := 5:Int32;
+    &!^ u := 10:Int32;
+    y : &*^ Int32 := 6;
+    return 0;
+};
+# CHECK: const trust::Shared<int32_t> x
+# CHECK: const trust::StaticUnique<int32_t> u
+# CHECK: const trust::Shared<int32_t> y
+
+

@@ -8,6 +8,14 @@ TEST(FormatterTest, AttributeBeforeIdentifierWraps) {
     EXPECT_EQ(fmt(fmt(in)), exp);
 }
 
+TEST(FormatterTest, BareAttributeClosingKeepsLineBreak) {
+    // Равнозначное закрытие `]` (без '@'): написание сохраняется, перенос после атрибута — как у `@]`.
+    const std::string in = "@[link(\"stdc++\")] fabs(x:Int32):Int32 := %fabs...;\n";
+    const std::string exp = "@[ link(\"stdc++\") ]\nfabs(x:Int32):Int32 := %fabs ...;\n";
+    EXPECT_EQ(fmt(in), exp);
+    EXPECT_EQ(fmt(fmt(in)), exp);
+}
+
 TEST(FormatterTest, AttributeBeforeKeywordWraps) {
     const std::string in = "@[pure@] func add(a,b):Int { @return a + b; }\n";
     const std::string exp = "@[ pure @]\nfunc add(a, b):Int {\n    return a + b;\n}\n";
@@ -17,9 +25,9 @@ TEST(FormatterTest, AttributeBeforeKeywordWraps) {
 
 TEST(FormatterTest, InlineTypeAttributeStaysInline) {
     // Атрибут типа внутри сигнатуры (в скобках) не переносится на новую строку.
-    const std::string in = "@[format(\"printf\",1,2)@] %printf(fmt:@[reftype(ptr)@] StrChar^,...):Int32 := ...;\n";
+    const std::string in = "@[format(\"printf\",1,2)@] printf(fmt:@[reftype(ptr)@] Char^,...):Int32 := %printf...;\n";
     const std::string exp = "@[ format(\"printf\", 1, 2) @]\n"
-                            "%printf(fmt:@[ reftype(ptr) @] StrChar^, ...):Int32 := ...;\n";
+                            "printf(fmt:@[ reftype(ptr) @] Char^, ...):Int32 := %printf ...;\n";
     EXPECT_EQ(fmt(in), exp);
     EXPECT_EQ(fmt(fmt(in)), exp);
 }

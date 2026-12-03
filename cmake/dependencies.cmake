@@ -16,14 +16,9 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(ZSTD REQUIRED IMPORTED_TARGET libzstd)
 pkg_check_modules(GMP REQUIRED gmp)
 
-# -- Package manager (component pm) libraries --
-# Reused libraries (not a third-party package manager): libsolv (solver),
-# libarchive (tar), libcurl (network/TLS, linked into trust-pm only).
-pkg_check_modules(SOLV REQUIRED IMPORTED_TARGET libsolv)
-pkg_check_modules(ARCHIVE REQUIRED IMPORTED_TARGET libarchive)
-pkg_check_modules(CURL REQUIRED IMPORTED_TARGET libcurl)
-
 find_package(nlohmann_json REQUIRED)
+# std::thread / pthread for the runtime executor engine (trust::ThreadPool on std::execution).
+find_package(Threads REQUIRED)
 
 # -- toml++ (TOML-парсер/сериализатор для метаинформации пакетов) --
 find_package(tomlplusplus REQUIRED)
@@ -63,6 +58,15 @@ add_library(gmp_interface INTERFACE)
 target_include_directories(gmp_interface SYSTEM INTERFACE ${GMP_INCLUDE_DIRS})
 target_link_libraries(gmp_interface INTERFACE ${GMP_LIBRARIES})
 
+# -- std::execution (P2300) reference implementation (NVIDIA/stdexec) --
+# The target C++ standard library does not provide `std::execution` yet, so the project depends on
+# the NVIDIA/stdexec reference implementation until it does. Header-only, vendored under contrib/
+# (fetched at CONFIGURE time by the CMake mechanism in cmake/vendor_deps.cmake, pinned v0.11.0).
+add_library(trust_stdexec INTERFACE)
+# Third-party headers: SYSTEM so -Werror/-Wold-style-cast do not fire on them (like toml++/msgpack).
+target_include_directories(trust_stdexec SYSTEM INTERFACE "${TRUST_STDEXEC_ROOT}/include")
+message(STATUS "stdexec:     ${TRUST_STDEXEC_ROOT}/include (std::execution reference implementation)")
+
 # -- Z3 (optional SMT solver for formal verification) --
 if(WITH_SOLVER)
     find_package(Z3 REQUIRED)
@@ -70,29 +74,8 @@ if(WITH_SOLVER)
 endif()
 
 # -- ccache (optional compilation cache for repeated/incremental builds) --
-# Cache lives in <root>/.cache/ccache (the `.cache` line is already in .gitignore). The compiler
-# launcher goes through a GENERATED wrapper (_build/ccache-wrapper.sh) so that CCACHE_DIR /
-# CCACHE_BASEDIR / CCACHE_MAXSIZE take effect at build time, not at configure time.
-option(TRUST_USE_CCACHE "Cache compilation through ccache (if available)" ON)
-set(TRUST_CCACHE_MAXSIZE "20G" CACHE STRING "ccache: maximum cache size (see ccache -x)")
-set(TRUST_CCACHE_LAUNCHER "off")
-if(TRUST_USE_CCACHE)
-    find_program(TRUST_CCACHE_EXECUTABLE NAMES ccache)
-    if(TRUST_CCACHE_EXECUTABLE)
-        set(TRUST_CCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/ccache")
-        file(MAKE_DIRECTORY "${TRUST_CCACHE_DIR}")
-        configure_file(
-            "${CMAKE_CURRENT_LIST_DIR}/ccache-wrapper.sh.in"
-            "${CMAKE_BINARY_DIR}/ccache-wrapper.sh"
-            @ONLY
-        )
-        file(CHMOD "${CMAKE_BINARY_DIR}/ccache-wrapper.sh"
-             PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
-        set(CMAKE_CXX_COMPILER_LAUNCHER "${CMAKE_BINARY_DIR}/ccache-wrapper.sh")
-        set(CMAKE_C_COMPILER_LAUNCHER "${CMAKE_BINARY_DIR}/ccache-wrapper.sh")
-        set(TRUST_CCACHE_LAUNCHER "${TRUST_CCACHE_DIR} (max ${TRUST_CCACHE_MAXSIZE})")
-        message(STATUS "ccache: ${TRUST_CCACHE_EXECUTABLE} -> ${TRUST_CCACHE_DIR} (max ${TRUST_CCACHE_MAXSIZE})")
-    else()
-        message(STATUS "ccache: TRUST_USE_CCACHE=ON, но ccache не найден — сборка идёт без кэша")
-    endif()
-endif()
+# Детекция и настройка launcher'а — в cmake/ccache.cmake (единственный источник логики).
+# Кэш живёт в <root>/.cache/ccache (`.cache` уже в .gitignore); отсутствие ccache при
+# TRUST_USE_CCACHE=ON — предупреждение, сборка продолжается без кэша.
+include(ccache)
+trust_ccache_setup()

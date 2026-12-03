@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Рефлектор формы record применяется только к record-типу: иначе — ошибка (silent fallback запрещён).
+# CHECK: error: 'fields' applies only to a record (struct/class) type, got 'Int32'
+\std();
+x:Int32 := 1;
+tn := _fields_(x);

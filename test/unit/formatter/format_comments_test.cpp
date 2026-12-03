@@ -8,6 +8,12 @@ TEST(FormatterTest, DocCommentOwnLine) {
     EXPECT_EQ(fmt(in), exp);
 }
 
+TEST(FormatterTest, SlashDocCommentOwnLine) {
+    const std::string in = "/// Док\n@main() := {}\n";
+    const std::string exp = "/// Док\n@main() := {\n}\n";
+    EXPECT_EQ(fmt(in), exp);
+}
+
 TEST(FormatterTest, LineCommentPreserved) {
     const std::string in = "a := 1; # comment\nb := 2;";
     const std::string exp = "a := 1;\n# comment\nb := 2;\n";

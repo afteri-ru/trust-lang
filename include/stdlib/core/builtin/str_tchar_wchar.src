@@ -1,0 +1,8 @@
+\\builtin\str_tchar_wchar;
+# builtin/str_tchar_wchar.src - provider выбираемого строкового семейства: TChar = wchar_t.
+# НЕ автозагружается зонтичным \std();: программу подключает явный импорт. Реализация строк
+# ОБЩАЯ (string.src, `Str<Elem>`): провайдер задаёт только C++-проекцию символа TChar.
+\\builtin\string();
+
+@[include("@trust/string_support.hpp")@]
+TChar = %wchar_t {};

@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Прямой каст между семействами Char/Str<Element> не определён: семейства — разные типы,
+# checked_cast — только числовая проверка. Конверсия — методы toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32().
+\std();
+@main() := {
+    w : StrWChar := L"x";
+    s : StrChar := :StrChar(w);
+}
+# CHECK: error: character/string family mismatch: a direct cast from 'StrWChar' to 'StrChar' is not defined

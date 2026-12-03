@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Explicit const call `b.get^()` on a type without a const form selects the non-const
+# overload: semantic does not reject it, and codegen casts the object to a const reference
+# before calling the mutating method. Const-correctness of method calls is not checked.
+
+:Box ::= :Class{
+    value: Int32 := 0;
+    get(): Int32 := { @return value; };
+};
+
+@main():Int32 := {
+    b: Box := Box();
+    @return b.get^();
+};
+
+# CHECK: struct Box {
+# CHECK: int32_t get(){{( noexcept)?}} {
+# CHECK: return const_cast<const Box&>(b).get();

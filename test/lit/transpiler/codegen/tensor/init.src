@@ -1,0 +1,15 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Инициализация тензора: из строки (коды символов; форма — reshape под цель) и из словаря
+# (вложенные dict задают форму — рекурсивный разбор вложенности).
+
+\std();
+
+m :Float32[2,2] := "abcd";
+@print("{}\n", m);
+# CHECK: tensor(shape=[2, 2], data=[97, 98, 99, 100])
+
+d := ((1,2,),(3,4,),);
+n :Float32[2,2] := d;
+@print("{}\n", n);
+# CHECK: tensor(shape=[2, 2], data=[1, 2, 3, 4])

@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `$^` после `if` без `else`: путь «условие ложно» не производит значения - явная диагностика.
+# CHECK: error: pseudo-variable '$^' (result of the last operation): every path of the preceding composite statement must end with a value expression
+f():Int32 := {
+    a := 1;
+    if (a > 0) {
+        a + 1;
+    };
+    r := $^;
+    return r;
+};

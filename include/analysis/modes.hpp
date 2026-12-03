@@ -1,15 +1,19 @@
 #pragma once
 
-// include/analysis/modes.hpp
-// Поведенческие режимы компилятора, разделяемые АНАЛИЗОМ и КОДОГЕНЕРАЦИЕЙ как ДАННЫЕ:
+// Поведенческие режимы компилятора, разделяемые АНАЛИЗОМ, КОДОГЕНЕРАЦИЕЙ и ВЕРИФИКАТОРОМ как
+// ДАННЫЕ:
 //   * режим trust-контрактов `--solver-mode` (assert/export/calculate);
+//   * режим диагностики циклов без инварианта `-Wsolver-loop` и глобальный unroll;
 //   * режим контроля переполнения стека `--stack-check` (off/explicit/recursion/auto);
 //   * резерв и перечень функций контроля стека;
 //   * имена нативных функций контроля стека (общие для распознавания семантикой и эмиссии кодогеном).
-//
-// Владелец ФЛАГОВ (`FlagKind`) — `semantic`: он разрешает значения из `diag::Options`
-// (`semantic::behavioralModesFromOptions`) и передаёт их в кодоген структурой `BehavioralModes`.
-// Кодоген НЕ обращается к `diag::Options`/`FlagKind` — это снимает зависимость transpiler → semantic.
+// Владельцы флагов — компоненты, объявившие их (`semantic` — solver/stack-check, `transpiler` —
+// кодоген-флаги); каждый разрешает свои значения из `diag::Options` единственной именованной
+// функцией и передаёт их потребителям структурой `BehavioralModes`. Ни кодоген, ни верификатор
+// НЕ обращаются к `diag::Options`/`FlagKind` — это снимает зависимости transpiler → semantic
+// и solver → semantic.
+
+#include "types/intrinsics.hpp"
 
 #include <cstddef>
 #include <optional>
@@ -20,7 +24,6 @@
 namespace trust {
 namespace analysis {
 
-// -- Единый источник значений поведенческого флага `--solver-mode` (X-macro) --
 #define ANALYSIS_SOLVER_MODE_LIST(M) \
     M(kAssert, "assert")             \
     M(kExport, "export")             \
@@ -53,7 +56,34 @@ inline constexpr std::size_t kSolverModeCount = sizeof(kSolverModeNames) / sizeo
     return std::nullopt;
 }
 
-// -- Единый источник значений поведенческого флага `--stack-check` (X-macro) --
+// Значения нужны валидатору флага (`semantic`) и верификатору (severity сообщения о цикле);
+// верификатор получает их ДАННЫМИ через `BehavioralModes`.
+#define ANALYSIS_SOLVER_LOOP_MODE_LIST(M) \
+    M(kIgnore, "ignore")                  \
+    M(kWarning, "warning")                \
+    M(kError, "error")
+
+#define ANALYSIS_SOLVER_LOOP_MODE_ENUM(name, cli) name,
+enum class SolverLoopMode { ANALYSIS_SOLVER_LOOP_MODE_LIST(ANALYSIS_SOLVER_LOOP_MODE_ENUM) };
+#undef ANALYSIS_SOLVER_LOOP_MODE_ENUM
+
+#define ANALYSIS_SOLVER_LOOP_MODE_NAME(name, cli) cli,
+inline constexpr std::string_view kSolverLoopModeNames[] = {ANALYSIS_SOLVER_LOOP_MODE_LIST(ANALYSIS_SOLVER_LOOP_MODE_NAME)};
+#undef ANALYSIS_SOLVER_LOOP_MODE_NAME
+#undef ANALYSIS_SOLVER_LOOP_MODE_LIST
+
+inline constexpr std::size_t kSolverLoopModeCount = sizeof(kSolverLoopModeNames) / sizeof(kSolverLoopModeNames[0]);
+
+/// Разбор строкового значения `-Wsolver-loop`. Неизвестное значение - nullopt (без тихого fallback).
+[[nodiscard]] inline std::optional<SolverLoopMode> parseSolverLoopMode(std::string_view v) noexcept {
+    for (std::size_t i = 0; i < kSolverLoopModeCount; ++i) {
+        if (kSolverLoopModeNames[i] == v) {
+            return static_cast<SolverLoopMode>(i);
+        }
+    }
+    return std::nullopt;
+}
+
 #define ANALYSIS_STACK_CHECK_MODE_LIST(M) \
     M(kOff, "off")                        \
     M(kExplicit, "explicit")              \
@@ -87,43 +117,45 @@ inline constexpr std::size_t kStackCheckModeCount = sizeof(kStackCheckModeNames)
     return std::nullopt;
 }
 
-// -- Единый источник имён нативных функций контроля стека ---------------------
 // Имена сопоставляются ДОСЛОВНО и семантикой (распознавание известного имени), и транспилятором
-// (эмиссия вызова), поэтому хранятся в одном месте - опечатка в одном из двух мест невозможна.
+// (эмиссия вызова), поэтому берутся из `types/intrinsics.hpp`; отдельного списка строк нет.
 namespace stack_check_fn {
 
-inline constexpr std::string_view kCheck = "%trust_stack_check";
-inline constexpr std::string_view kSetReserve = "%trust_stack_check_set_reserve";
-inline constexpr std::string_view kGetReserve = "%trust_stack_check_get_reserve";
-inline constexpr std::string_view kGetLimit = "%trust_stack_check_get_limit";
-inline constexpr std::string_view kSetLimit = "%trust_stack_check_set_limit";
+inline constexpr std::string_view kCheck = intrinsicName(IntrinsicId::kStackCheckCall);
+inline constexpr std::string_view kSetReserve = intrinsicName(IntrinsicId::kStackCheckSetReserve);
+inline constexpr std::string_view kGetReserve = intrinsicName(IntrinsicId::kStackCheckGetReserve);
+inline constexpr std::string_view kGetLimit = intrinsicName(IntrinsicId::kStackCheckGetLimit);
+inline constexpr std::string_view kSetLimit = intrinsicName(IntrinsicId::kStackCheckSetLimit);
 
 inline constexpr std::string_view kAll[] = {kCheck, kSetReserve, kGetReserve, kGetLimit, kSetLimit};
 
-/// true, если имя - нативная функция контроля стека из рантайма.
-[[nodiscard]] inline bool isStackCheckNativeFunc(std::string_view name) noexcept {
-    for (std::string_view n : kAll) {
-        if (name == n) {
-            return true;
-        }
-    }
-    return false;
-}
-
 } // namespace stack_check_fn
 
-// -- Разрешённые поведенческие режимы (данные для кодогена) -------------------
-/// Значения, разрешённые владельцем флагов (`semantic`) из `diag::Options` и переданные в кодоген.
+/// Значения, разрешённые владельцем флагов (`semantic`) из `diag::Options` и переданные
+/// потребителям (кодоген, верификатор) как ДАННЫЕ.
 struct BehavioralModes {
     std::optional<SolverMode> solver;                      ///< `--solver-mode`; nullopt = опция не задана.
     StackCheckMode stackCheck = StackCheckMode::kExplicit; ///< `--stack-check`; default explicit.
     std::optional<std::size_t> stackCheckReserve;          ///< `--stack-check-reserve` (байты).
     std::vector<std::string> stackCheckFunctions;          ///< `--stack-check-functions` (trust-имена).
+    SolverLoopMode solverLoop = SolverLoopMode::kWarning;  ///< `-Wsolver-loop`: цикл без инварианта.
+    bool solverLoopUnroll = false;                         ///< `-fsolver-loop-unroll`: глобальный unroll.
+    bool overflowCheck = true;                             ///< `-foverflow-check` (владелец флага — transpiler).
+    bool comments = true;                                  ///< `-fcomments` (владелец флага — transpiler).
+    bool backtrace = true;                                 ///< `-Wbacktrace` (владелец флага — transpiler).
+    bool runtimeTypeInfo = true;                           ///< `-fruntime-type-info` (RTTI/номинальные дескрипторы).
+    bool methodTables = true;                              ///< `-fmethod-tables` (method/witness-таблицы `<~`/`<~~`).
+    bool reflection = false;                               ///< `-freflection` (name-index строкового имени типа).
 };
 
 /// Включены ли рантайм-проверки trust-условий (`--solver-mode=assert`).
 [[nodiscard]] inline bool solverAssertEnabled(const BehavioralModes& m) noexcept {
     return m.solver.has_value() && *m.solver == SolverMode::kAssert;
+}
+
+/// Включён ли глобальный bounded-unrolling циклов без инварианта (режим верификатора).
+[[nodiscard]] inline bool solverLoopUnrollEnabled(const BehavioralModes& m) noexcept {
+    return m.solverLoopUnroll;
 }
 
 /// Активен ли контроль переполнения стека (режим != off).

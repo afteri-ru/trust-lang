@@ -7,16 +7,17 @@
 
 # Однофайловый режим + «модуль-скрипт»: файл БЕЗ entry-функции (@main отсутствует) - верхний уровень
 # является телом программы (python-подобно). top-level определения (функции) остаются на namespace,
-# top-level операторы (вкл. `x := ...`, `if`) оборачиваются в синтезируемую entry `<модуль>__main__`;
-# pipeline дописывает `int main(){ return <модуль>__main__(); }`. Отдельный `_main.cppt` не создаётся.
+# top-level операторы (вкл. `x := ...`, `if`) оборачиваются в синтезируемую entry `<модуль>_main_`;
+# pipeline дописывает `int main(){ return <модуль>_main_(); }`. Отдельный `_main.cppt` не создаётся.
 
 # CHECK: triple_ok=12
 
+\std();
 @func triple(x:Int32):Int32 {
     return x * 3;
 };
 
 v := triple(4);
 if (v >= 10) {
-    @print('triple_ok={}\n', v);
+    @print("triple_ok={}\n", v);
 }

@@ -1,0 +1,12 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `p?.x` (SafeField): объект `Optional<Point>`, результат `Optional<Int32>` — значение поля либо пусто.
+:Point ::= :Class{ x: Int32 := _; };
+@main():Int32 := {
+    p? : Point := :Point(3);
+    a := p?.x ?? 0;
+    return 0;
+};
+
+# CHECK: __sf.has_value()
+# CHECK: has_value() ? *__co :

@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+\std();
+# Ref-лямбда, сохранённая в модульную переменную, переживает источник — побег.
+G :Function<:Int32> := []( ) : Int32 { @return 0; };
+@main() := {
+    z := 1;
+    G = [&z]() : Int32 { @return z; };
+}
+# CHECK: error: reference-captured lambda escapes its scope

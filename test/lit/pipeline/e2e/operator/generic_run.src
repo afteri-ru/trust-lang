@@ -1,0 +1,21 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: eq=true sum=12
+
+# Вызовы generic-операторов: сравнение (free, граница), `()` и `[]` (member, собственный `<T>`).
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+<T:Point> _eq_(a: T, b: T): Bool := { return a.x == b.x; };
+:Calc ::= :Class{
+    <T> _call_(v: T): Int32 := { return 7; };
+    <T> _getitem_(i: T): Int32 := { return 5; };
+};
+@main() := {
+    p : Point := :Point(1);
+    q : Point := :Point(1);
+    c : Calc := :Calc();
+    @print("eq={} sum={}\n", p == q, c(2) + c[3]);
+    @return 0;
+}

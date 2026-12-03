@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# В match допустимы только операторы сравнения/проверки (==, ===, ~, ~~, ~~~, <~, <~~). `!=`,
+# `!==`, `<=` отвергаются явно, а не интерпретируются как обычное сравнение.
+x:Int32 := 5;
+
+@main():Int32 := {
+    @match(x) != {
+        @case(1) { y := 1; };
+        @default { y := 0; };
+    };
+    @return 0;
+}
+
+# CHECK: error: operator '!=' is not allowed in a match; use one of '==', '===', '~', '~~', '~~~', '<~', '<~~'

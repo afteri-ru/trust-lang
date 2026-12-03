@@ -4,53 +4,112 @@ weight: 3
 tags: [types]
 ---
 
-*TrustLang* supports two string types:
+*TrustLang* supports several string families distinguished by their element type. Names follow one rule:
+`<Element>` / `Str<Element>`. `Str<Elem>` is the single builtin template; flat `StrChar`, `StrChar8`, …
+are its specializations/family names (seed instances); the C++ class template is generated from one
+`string.src` implementation.
 
-- `:StrChar` — universal byte UTF-8 strings; literal in double quotes `"…"`;
-- `:StrWide` — system (wide-character) strings; literal in single quotes `'…'`.
+| Element | String | C++ | Literal |
+|---|---|---|---|
+| `:Char` | `:StrChar` | `char` / `std::string` | `"…"` |
+| `:Char8` | `:StrChar8` | `char8_t` / `std::u8string` | `u8"…"` |
+| `:Char16` | `:StrChar16` | `char16_t` / `std::u16string` | `u"…"` |
+| `:Char32` | `:StrChar32` | `char32_t` / `std::u32string` | `U"…"` |
+| `:WChar` | `:StrWChar` | `wchar_t` / `std::wstring` | `L"…"` |
+| `:TChar` | `:StrTChar` | chosen by the program | `'…'` |
+| `:SysChar` (alias of `:WChar`) | `:StrSysChar` (alias of `:StrWChar`) | system `wchar_t` / `std::wstring` | `L"…"` |
+
+A character is **not a number**: arithmetic on `:Char`/`:Char16`/… is forbidden; conversion to a number is
+explicit only (`:Int32(ch)`, `:UInt32(ch)`); conversion to a C string goes through `c_str()`/`data()`.
+A string is not arithmetic, but it has **built-in operators**: `+` / `+=` — concatenation (operands of the
+same family), `*` / `*=` — repetition (string × integer, either order: `"-" * 3`, `3 * "-"`). Other
+arithmetic operators (`-`, `/`, bitwise) on strings are forbidden; growing a string — `[]=`/`append`/`push_back`,
+building text — a format string `"…"(args)`).
 
 ## Byte strings `:StrChar` {#StrChar}
 
-A single element of a byte string is one byte (more precisely `:Int8`, an eight-bit signed integer). The size
-of the string is returned in bytes, and index access refers to the byte of the sequence. Since the data
+A single element of a byte string is `:Char` (C++ `char`, an eight-bit character). The size
+of the string is returned in bytes, and index access refers to the element of the sequence. Since the data
 is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be
 taken.
 
-## System strings `:StrWide` {#StrWide}
+## UTF-8/16/32 strings `:StrChar8`, `:StrChar16`, `:StrChar32` {#StrChar8}
 
-A single element of a system string is the wide character `wchar_t`, and the size is returned in wide characters.
-The size of `wchar_t` depends on the operating system: in Windows one `:StrWide` character occupies 2 bytes,
+`:StrChar8` is a string of `:Char8` elements (`char8_t`, `std::u8string`), `:StrChar16` — `:Char16`
+(`char16_t`, `std::u16string`), `:StrChar32` — `:Char32` (`char32_t`, `std::u32string`). Literals are
+`u8"…"`, `u"…"`, `U"…"` (raw variants use the same prefix: `u8R"…"`, `uR"…"`, `UR"…"`). These are distinct
+families: mixing `:StrChar` and `:StrChar16` without an explicit conversion is a type error. The rule applies
+in every value position, including call arguments (native functions and methods too) and collection literal
+elements: a cross-family argument/element is an explicit compiler diagnostic, not a C++ error or an implicit
+variant. Heterogeneity of different GROUPS (number + string) remains a closed variant (T2).
+
+## System strings `:StrWChar` {#StrWChar}
+
+A single element of a system string is `:WChar` (C++ `wchar_t`), and the size is returned in wide characters.
+The size of `wchar_t` depends on the operating system: in Windows one `:StrWChar` character occupies 2 bytes,
 in Linux — 4. The main purpose of system strings is to simplify work in a text terminal: one character
-always corresponds to one character cell without converting UTF-8 code points.
+always corresponds to one character cell without converting UTF-8 code points. The literal is `L"…"` (raw —
+`LR"…"`); `:SysChar`/`:StrSysChar` are the system aliases of `:WChar`/`:StrWChar`.
 
-Despite the different single element, the internal representation of both types is the same: the data of the strings
-is stored as a byte UTF-8 sequence.
+## The chosen family `:TChar` / `:StrTChar` {#TChar}
 
-The width of a string literal is set by the quotes: `"…"` — `:StrChar`, `'…'` — `:StrWide`.
-Raw strings follow the same rule by delimiter: `R"(…)"` — `:StrChar`, `R'(…)'` — `:StrWide`.
+`:TChar`/`:StrTChar` are predeclared built-in types **without a built-in implementation**: the C++ projection
+(`wchar_t`/`char16_t`/`char32_t` and `std::wstring`/`std::u16string`/`std::u32string`) is chosen by the
+**program code** through one provider module (`\builtin\str_tchar_wchar()`, `\builtin\str_tchar_u16()`,
+`\builtin\str_tchar_u32()`), which is NOT auto-loaded by `\std()`. The literal `'…'` has type `:StrTChar`,
+and the prefix of its C++ literal is determined by the chosen `:TChar`: `wchar_t→L`, `char16_t→u`,
+`char32_t→U`. Without an implementation `:TChar`/`:StrTChar`/`'…'` is a regular error "implementation of
+built-in type … is not defined"; a second implementation is `-Wbuiltin-override`. There are no external
+build options: the choice is made by the code only.
 
 ## String methods {#methods}
 
-Strings provide the methods of the underlying C++ class (`std::string`/`std::wstring`): element access
-(`at`, `front`, `back`), size and capacity (`size`, `length`, `empty`, `capacity`, `reserve`,
+Strings provide the methods of the underlying C++ class: element access
+(`at`, `front`, `back`), size and capacity (`size`, `length` (synonym of `size`), `empty`, `capacity`, `reserve`,
 `shrink_to_fit`, `resize`), modification (`clear`, `append`, `push_back`, `pop_back`, `insert`, `erase`,
 `replace`, `assign`) and operations (`find`, `rfind`, `substr`, `compare`, `starts_with`, `ends_with`,
-`contains`). `StrChar` additionally provides `c_str()` and `data()` (result — `const char*`).
+`contains`). `find`/`rfind` return `Int64`: the position, or `-1` when the substring is not found (npos;
+a deliberate deviation from the C++ `size_type`). All strings provide `c_str()` and `data()` (result — a pointer to the family element,
+`ptr<const Element>`). The result of `c_str()/data()` is a dependent view (`@[dependent]`):
+while the pointer is alive the string must not be mutated/moved. Access methods (`size`, `at`, `find`, …)
+are read-only and do not invalidate this view; mutating methods (`clear`, `append`, `insert`, …) do.
+
+Access to a single element by index is the built-in operation `s[i]` (as for `:Array`): the result is typed
+as the family element (`Elem`) and is **bounds-checked** (lowered to `at`). The `[]` operator is a read;
+for strings `[]=` is **growing** (append), not element assignment.
 
 ## String iteration and conversion {#iterate}
 
 A cursor over a string is the single iterator type `Iterator<T>` of the standard library, marked
-`@[borrowed]` (see [Iterating collections](containers/)). The `chars()` method returns a cursor over the
-elements (`:Int8` for `StrChar`, `:Int32` for `StrWide`), built from the string's `begin/end`; while the
-cursor is alive the string must not be changed. Conversion between string types uses
-`toWide()`/`toNarrow()` (UTF-8 ↔ wide characters).
+`@[dependent@]` (see [Iterating collections](containers/)). The `chars()` method is read-only (const): it
+returns a cursor over the **family elements** (code units), built from the string's `begin/end`; while the
+cursor is alive the string must not be changed. For `:StrChar` an element is a byte, for `:StrChar16` it is a
+UTF-16 code unit (not a Unicode scalar); iterating Unicode characters is done after conversion
+(`toNarrow()`/`toUtf32()`, etc.).
+
+Conversion is implemented on **all** string families. Every fixed family provides
+`toNarrow()` → `:StrChar` (UTF-8), `toWide()` → `:StrWChar`, `toUtf8()` → `:StrChar8`,
+`toUtf16()` → `:StrChar16`, `toUtf32()` → `:StrChar32` (conversion to the same family is a copy).
+The selectable `:StrTChar` provides the same methods to fixed families; the reverse conversion
+**to** `:StrTChar` is not part of the generic API — it is defined by the provider module of the chosen
+`:TChar`. Every implemented encoding pair goes through a single codec (UTF-8/16/32 and wide characters):
+UTF-16 surrogate pairs and non-BMP code points are supported. The contract is **strict**: an invalid
+sequence is a runtime error, without substituting U+FFFD; there are no implicit conversions between
+families. A direct `:Str<Element>(s)` cast between families is not defined (families are distinct types):
+conversion goes through `toNarrow()`/`toWide()`/`toUtf8()`/`toUtf16()`/`toUtf32()`; for an `:Any` value,
+`:Str<Element>(x)` is tag-based extraction through the codec.
+
+A dynamic value `:Any` stores a string of any family; extraction (`:Str<Element>(x)`, the `~` check,
+printing) re-encodes the text with the same codec, so the strict contract applies on that path too.
 
 ```python
 s : StrChar := "hello";
-it : Iterator<Int8> := s.chars();
+it : Iterator<Char> := s.chars();
 @while( it.hasNext() ) { ch := *it; ++it; };
-w : StrWide := s.toWide();
+w : StrWChar := s.toWide();
 back : StrChar := w.toNarrow();
+u : StrChar16 := u"hello";
+narrow : StrChar := u.toNarrow();
 ```
 
 ## String formatting {#format}
@@ -62,12 +121,20 @@ Formatting is possible in two ways:
 
 - **A `printf`-style format string** (the type `:FmtChar`/`:FmtWide`) is **not implemented** in the current version
   — the type `:FmtChar`/`:FmtWide` does not exist (see [Status](../status/)). For native functions with a `printf` string,
-  the attribute `@[format("printf", pos, ...)]` is used (parameter checking at compile time,
-  example — [hello](/en/playground/?file=hello)).
+  the attribute `@[format("printf", pos, ...)@]` is used (parameter checking at compile time,
+  example — [hello](/en/playground/?file=hello)); `%s` accepts `:StrChar`/`Char*`, `%ls` —
+  `:StrWChar`/`WChar*`. `%ls` also accepts `:TChar`/`TChar*`, **only** if the program-chosen projection
+  of `TChar` is `wchar_t`; for `char16_t`/`char32_t` this is an explicit family diagnostic (the projection is
+  read from the target C++ facts owner, not guessed).
 - **In all other cases** (any string by default), the format corresponds to the
   [{fmt}](https://fmt.dev/latest/syntax.html)/`std::format` library: the ordinal number of the argument
-  (`{0}`, `{1}`) or empty `{}`. Argument checking is performed when the string is cloned
-  (at compile time and at runtime). Named arguments (`name = …`) are **not implemented**.
+  (`{0}`, `{1}`) or empty `{}`. Only a `:StrChar`/`:StrWChar` **literal** may be a format string
+  (a `u8"…"`/`u"…"`/`U"…"`/`'…'` literal used as a format, as well as any non-literal expression, is an explicit
+  diagnostic). `@print` accepts `:StrChar` and `:StrWChar` formats (a wide string is re-encoded to UTF-8 on
+  output). A **value** of any string family can be formatted: the text is re-encoded into the format context's
+  encoding (UTF-8 for `:StrChar`, wide for `:StrWChar`) by the single codec, so an invalid sequence is the same
+  contract error. Argument checking is performed when the string is cloned (at compile time and at runtime).
+  Named arguments (`name = …`) are **not implemented**.
 
 ```python
 $template := "{0}: {1}";    # format as in {fmt}

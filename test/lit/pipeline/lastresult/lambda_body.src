@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` внутри тела лямбды: тело лямбды - самостоятельный блок, где `$^` привязывается к его же
+# операторам (проход обязан спускаться в FuncDecl, вложенный в инициализатор).
+f():Int32 := {
+    g := [](x : Int32) : Int32 {
+        a := 1;
+        a + 4;
+        r := $^;
+        @return r;
+    };
+    @return g(0);
+};
+# CHECK: int32_t f() {
+# CHECK:     std::function<int32_t(int32_t)> g = [](int32_t x) -> int32_t {
+# CHECK-NEXT:         int8_t a = 1;
+# CHECK-NEXT:         int32_t trust_last_1 = (a + 4);
+# CHECK-NEXT:         int32_t r = trust_last_1;
+# CHECK-NEXT:         return r;
+# CHECK-NEXT:     };
+# CHECK-NEXT:     return g(0);
+# CHECK-NEXT: }

@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Печать значения :Enum формат-строкой (`@print("{}", c)`) — печатается ИМЯ активного члена
+# (таблица kMembers). Работает и для значения, полученного fromName.
+
+# CHECK: c=GREEN
+# CHECK: byname=BLUE
+
+\std();
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+
+@main():Int32 := {
+  c:Color := Color.GREEN;
+  @print("c={}\n", c);
+  @print("byname={}\n", Color.fromName("BLUE"));
+  @return 0;
+}

@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Read-only (const) методы строки не инвалидируют @[dependent]-view c_str()/data().
+\std();
+@main() := {
+    s: StrChar := "abc";
+    p := s.c_str();
+    n: UInt64 := s.size();          # const-вызов — не мутация s
+    b: Bool := s.empty();           # const-вызов — не мутация s
+    ch := s.at(0);                  # const-вызов — не мутация s
+    p = _;
+    s = "xyz";                      # после освобождения view — разрешено
+    @print("{}\n", n);
+}
+# CHECK-NOT: while dependent variable(s)
+# CHECK: This file was generated automatically

@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# L2: функциональный тип в аннотации переменной; порядок аргументов return-first:
+# :Function<:Ret, :P1, ...>. Лямбда с совпадающей сигнатурой — валидное значение.
+@main() := {
+    f :Function<:Int32, :Int32> := [](x : Int32) : Int32 { @return x * x; };
+    y := f(5);
+}
+# CHECK: #include <functional>
+# CHECK: std::function<int32_t(int32_t)> f = [](int32_t x) -> int32_t {
+# CHECK: int32_t y = f(5);

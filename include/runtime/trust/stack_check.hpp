@@ -1,17 +1,10 @@
 // trust/stack_check.hpp - защита стека от переполнения (runtime primitives).
-//
-// Публичный рантайм-заголовок: самодостаточный (стандартные заголовки + pthread/ELF на Linux),
-// чтобы сгенерированные C++-программы могли подключить его без дерева include компилятора.
-// На этапе сборки встраивается в trust-runtime (via #embed, ELF-секция "trust/stack_check.hpp");
-// конвейер извлекает его во временный каталог trust/ и линкует рантайм, когда программа реально
-// использует контроль стека.
-//
+// Delivery: package file `include/trust/stack_check.hpp` inside share/trust/stdlib.trust (available via -Istdlib/include).
 // Основная идея: перед вызовом защищаемой функции проверяется свободное место на стеке, и если
 // его недостаточно - выбрасывается программное исключение `stack_overflow`, которое можно
 // перехватить и обработать внутри приложения, не дожидаясь segmentation fault.
-//
 // Семантика проверок (резерв `reserve` нужен как минимальный запас на обработку возможного
-// прерывания/исключения во время вызова):
+// исхода/исключения во время вызова):
 //   check_overflow(N)      - throw, если свободно < N + reserve   (free >= N + reserve)
 //   check_stack_limit()    - throw, если свободно < m_stack_limit + reserve
 //                            (m_stack_limit - максимальный размер стека функции из секции .stack_sizes,
@@ -20,16 +13,13 @@
 //   set_reserve(N)         - установить минимальный резерв `reserve` для ВСЕХ функций (thread_local)
 //   set_limit(A)           - ограничить m_stack_limit перечисленными функциями (по адресам); пусто = все
 //   get_limit()            - текущий m_stack_limit (вычисляется один раз и кешируется)
-//
 // Для работы `check_stack_limit()` программа должна быть скомпилирована с -fstack-size-section
 // (секция .stack_sizes). Границы стека потока определяются через pthread_getattr_np (Linux).
-//
 // TLS-переменная `info` определяется в сгенерированном entry `_main.cppt`:
 //   const thread_local trust::stack_check trust::stack_check::info;
 // (единственная TU программы; `reserve`/`m_stack_limit` - header-only inline thread_local).
 
-#ifndef TRUST_STACK_CHECK_HPP
-#define TRUST_STACK_CHECK_HPP
+#pragma once
 
 #include <cstdio>
 #include <cstdlib>
@@ -40,32 +30,34 @@
 #include <utility>
 #include <vector>
 
-#include "trust/interrupt.hpp" // IntMinus: переполнение стека - встроенная ошибка языка, ловится {- ... -}
+#include "outcomes.hpp" // OutcomeMinus: переполнение стека - встроенная ошибка языка, ловится {- ... -}
 
 #ifndef STACK_RESERVE
-#define STACK_RESERVE 8192
-#endif // STACK_RESERVE
+inline constexpr std::size_t kDefaultStackReserve = 8192;
+#else
+inline constexpr std::size_t kDefaultStackReserve = STACK_RESERVE;
+#endif
 
 namespace trust {
 
 struct stack_check;
 
 // Исключение переполнения стека - программное (перехватываемое) вместо segmentation fault.
-// Встроенная в язык ошибка: подкласс IntMinus (отрицательное прерывание), поэтому перехватывается
-// trust-блоком {- ... -} (catch IntMinus&) и одновременно является std::runtime_error (IntMinus наследует
+// Встроенная в язык ошибка: подкласс OutcomeMinus (отрицательный исход), поэтому перехватывается
+// trust-блоком {- ... -} (catch OutcomeMinus&) и одновременно является std::runtime_error (OutcomeMinus наследует
 // его), т.е. ловится и C++-кодом через catch(std::runtime_error&). Несёт диагностику (size/info/frame).
-struct stack_overflow : public IntMinus {
+struct stack_overflow : public OutcomeMinus {
     size_t size;             ///< требуемый размер свободного места, по которому сработала проверка
     const stack_check* info; ///< информация о стеке потока (границы/кадр)
     stack_overflow(size_t size, const stack_check* stack)
-    : IntMinus(std::string("Stack overflow"))
+    : OutcomeMinus(std::string("Stack overflow"))
     , size(size)
     , info(stack) {}
 };
 
 struct stack_check {
-    // Минимальный резерв стека (reserve) по умолчанию - на обработку прерывания/исключения.
-    static constexpr size_t default_reserve = STACK_RESERVE;
+    // Минимальный резерв стека (reserve) по умолчанию - на обработку исхода/исключения.
+    static constexpr size_t default_reserve = kDefaultStackReserve;
 
     // Минимальный резерв `reserve` (thread_local, header-only inline) - устанавливается set_reserve()
     // для ВСЕХ функций и учитывается всеми проверками. См. set_reserve()/get_reserve().
@@ -91,8 +83,6 @@ struct stack_check {
 
     stack_check() { get_stack_info(top, bottom); }
 
-    // --- Проверки свободного места на стеке ---
-
     /// throw, если свободно < N + reserve. Используется атрибутом `@[stack_check(N)@]`
     /// и макросом `@stack_check(N)` (явный размер свободного места).
     /// ВАЖНО: free_space() меряет от текущего кадра до дна стека и НЕ включает кадр вызываемой
@@ -107,7 +97,7 @@ struct stack_check {
 
     /// throw, если свободно < m_stack_limit + reserve. m_stack_limit (максимальный размер стека
     /// функции из секции .stack_sizes) вычисляется ОДИН раз при первом limit-проверке и кешируется.
-    /// Используется атрибутом `@[stack_check@]` (без аргумента) и функцией `%trust_stack_check`.
+    /// Используется атрибутом `@[stack_check@]` (без аргумента) и функцией `trust_stack_check`.
     static inline void check_stack_limit() {
         // Считаем лимит один раз (stackLimit() кешируется; не вызывать дважды на проверку).
         const size_t need = stackLimit() + reserve;
@@ -139,7 +129,7 @@ struct stack_check {
 
     /// Ограничить m_stack_limit для limit-проверок перечисленными функциями (адреса). Пустой список -
     /// используются все функции секции .stack_sizes. Сброс кеша m_stack_limit (пересчёт при следующей
-    /// limit-проверке). Реальная функция `%trust_stack_check_set_limit` / set_limit({&f1, &f2}).
+    /// limit-проверке). Реальная функция `trust_stack_check_set_limit` / set_limit({&f1, &f2}).
     static inline void set_limit(std::vector<void*> addrs) {
         include_functions = std::move(addrs);
         m_stack_limit_ready = false;
@@ -147,7 +137,7 @@ struct stack_check {
 
     /// Текущий общий лимит (m_stack_limit): максимальный размер стека функции по заданному перечню
     /// (или по всем функциям .stack_sizes), вычисляется один раз и кешируется. Реальная функция
-    /// `%trust_stack_check_get_limit` / get_limit().
+    /// `trust_stack_check_get_limit` / get_limit().
     static inline size_t get_limit() { return stackLimit(); }
 
     /// Свободное место на стеке текущего потока (текущий кадр - начало стека).
@@ -183,7 +173,7 @@ struct stack_check {
     }
 
     /// Бросок исключения (optnone, чтобы не оптимизировать путь броса).
-    [[clang::optnone]] static void throw_stack_overflow [[noreturn]] (size_t size, const stack_check& st) {
+    [[clang::optnone]] static void throw_stack_overflow [[noreturn]](size_t size, const stack_check& st) {
         *const_cast<void**>(&st.frame) = __builtin_frame_address(0);
         throw stack_overflow(size, &st);
     }
@@ -218,9 +208,9 @@ inline bool trust::stack_check::get_stack_info(void*& top, void*& bottom) {
     top = static_cast<char*>(bottom) + stack_size;
 
     // Взятие адресов контрольных функций предотвращает их удаление при оптимизации из-за
-    // отсутствия прямых вызовов в другом коде. НЕ вызываем их здесь (раньше в конструкторе
-    // реально исполнялись check_reserve()/check_overflow(), что на малом стеке потока могло
-    // abort/throw в момент инициализации TLS `info`): достаточно odr-use (взятия адреса).
+    // отсутствия прямых вызовов в другом коде. НЕ вызываем их здесь: на малом стеке потока
+    // это могло бы abort/throw в момент инициализации TLS `info`; достаточно odr-use (взятия
+    // адреса).
     (void)&check_reserve;
     (void)&check_overflow;
 
@@ -375,4 +365,3 @@ inline size_t trust::stack_check::get_stack_limit() {
 #error "trust/stack_check.hpp: unsupported platform (Linux required)"
 #endif // __linux__
 
-#endif // TRUST_STACK_CHECK_HPP

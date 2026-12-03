@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# WSL-сценарий: Linux-хост, выбран char16_t/std::u16string. Префикс литерала '…' — u.
+\std();
+\\builtin\str_tchar_u16();
+@main() := {
+    s: StrTChar := 'abc';
+    c: TChar := s.at(0);
+    p := s.c_str();
+}
+# CHECK: trust::Str<char16_t, 6> s = u"abc";
+# CHECK: char16_t c = (s).at(static_cast<uint64_t>(0));
+# CHECK: const char16_t* p = (s).c_str();

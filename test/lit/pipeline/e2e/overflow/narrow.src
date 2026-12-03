@@ -9,18 +9,20 @@
 # Контроль переполнения по ТИПУ ПРИЁМНИКА: узкие знаковые цели (Int8/Int16) и
 # inferred-цели (расширяются до типа операции) ловятся trust-блоком {- ... -}.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     a:Int8 := 127;
     {-
         a += 1;
     -};
-    print('int8-caught');
+    print("int8-caught");
 
     b:Int16 := 32767;
     {-
         b += 1;
     -};
-    print('int16-caught');
+    print("int16-caught");
 
     c := 1;
     d := 0;
@@ -30,9 +32,9 @@
             d += 1;
         };
     -};
-    print('inferred-caught');
+    print("inferred-caught");
 };
-{% int narrow__main__() {
+{% int narrow_main_() {
     chk();
     return 0;
 }

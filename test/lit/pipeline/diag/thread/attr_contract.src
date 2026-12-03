@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Потоковые контракты — статический контроль (semantic/ref/thread_check + function_attrs).
+\std();
+
+# Ссылочный параметр без @[thread_safe] и без синхронизирующей политики: launch-проверка.
+raw(p: @[reftype("shared")@] Int32): Void := { };
+
+# @[thread_safe] — атрибут типа; на value-параметре допустим как обязательство программиста.
+valueParam(x: @[thread_safe] Int32): Void := { };
+
+@main():Int32 := {
+    d : @[reftype("shared")@] Int32 := 0;
+    t1 : PThread := PThread::spawn(ThreadJob::create(&raw, d));
+    # Аргумент параметра @[thread] — не ссылка на функцию.
+    t2 : PThread := PThread::spawn(ThreadJob::create(42, d));
+    @return 0;
+};
+
+# CHECK-DAG: error: reference parameter 'p' of thread body function must be marked '@[thread_safe]' or carry a thread-safe access policy
+# CHECK-DAG: error: argument bound to a '@[thread]' parameter must be a reference to a function

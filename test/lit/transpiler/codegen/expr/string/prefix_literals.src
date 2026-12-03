@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Литералы с префиксами: u8/u/U/L определяют семейство строки; raw-варианты — тем же префиксом.
+\std();
+@main() := {
+    a: StrChar8 := u8"ab";
+    b: StrChar16 := u"ab";
+    c: StrChar32 := U"ab";
+    w: StrWChar := L"ab";
+    r := u8R"(raw)";
+}
+# CHECK: trust::StrChar8 a = u8"ab";
+# CHECK: trust::StrChar16 b = u"ab";
+# CHECK: trust::StrChar32 c = U"ab";
+# CHECK: trust::StrWChar w = L"ab";
+# CHECK: trust::StrChar8 r = u8"raw";

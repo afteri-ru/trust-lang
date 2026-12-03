@@ -1,16 +1,17 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # FILLING `... expr ...` в кодогенерации: число позиций - из типа-цели (dims) для массива и из
 # сигнатуры callee для вызова; операнд ПЕРЕВЫЧИСЛЯЕТСЯ на каждую оставшуюся позицию (эмитится
 # повторно - `next()` вызывается столько раз, сколько позиций заполняется).
 
+\std();
 n := 0;
 @func next():Int32 {
     n += 1;
     @return n;
 };
 
-@func f(a:Int32, b:Int32, c:Int32, d:Int32):Void { @print('{}\n', a); };
+@func f(a:Int32, b:Int32, c:Int32, d:Int32):Void { @print("{}\n", a); };
 
 @main() := {
     v:Int32[5] := [1, 2, ... 7 ...,];
@@ -19,6 +20,6 @@ n := 0;
     @return 0;
 }
 
-# CHECK: std::vector<int32_t> c_v = std::vector<int32_t>{1, 2, 7, 7, 7};
-# CHECK: std::vector<int32_t> c_b = std::vector<int32_t>{9, c_next(), c_next()};
-# CHECK: c_f(1, 7, 7, 7);
+# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 7, 7, 7};
+# CHECK: std::vector<int32_t> b = std::vector<int32_t>{9, next(), next()};
+# CHECK: f(static_cast<int32_t>(1), static_cast<int32_t>(7), static_cast<int32_t>(7), static_cast<int32_t>(7));

@@ -1,14 +1,7 @@
 # Version history
 
-<<<<<<< HEAD
-## [Unreleased]
+## [Release v0.7.0](https://github.com/afteri/trust-lang/releases/tag/v0.7.0)
 
-- Removed the precompiled `*.pcp` package: no `-m`/`--module` mode, no `--module-info`, and no
-  `.pcp` recognition in the package component. Packages are distributed as source `*.trust` only.
-- Added a local build cache: each generated `.cppt` (main, imported modules, `_main.cppt`) carries a
-  `// trust-src-hash:` marker (compiler version + codegen options + md5 of all program sources).
-  When sources are unchanged the file is not rewritten, so `make` skips recompilation by timestamp.
-=======
 ## Unreleased — унификация ABI модулей с C++
 
 - **Модуль больше не входит в бинарный ABI.** C++-имя выводится только из области имён
@@ -25,7 +18,60 @@
   вместо префиксов `c_`/`cpp_`/`ru_`/`u8_`: безопасное ASCII — тождественно, прочее — маркер `_u_`;
   ключевые слова C++ экранируются. Кодек инъективен.
 - `@[export("…")]` по-прежнему задаёт явное C/C++-ABI-имя (в т.ч. `extern "C"`).
->>>>>>> release/0.7.x
+- **Элементы строк — базовые типы `Char`/`WChar`** (C++ `char`/`wchar_t`): `StrChar`/`StrWide` используют
+  их как элемент; C-строка — производный указатель `@[reftype(ptr)] Char^`/`WChar^`
+  (`const char*`/`const wchar_t*`). `c_str()/data()` обеих строк — const-методы с контрактом
+  `@[dependent]` (view в буфер строки).
+- **Символьные и строковые типы — по ОДНОЙ группе; символ — не число.** Все символьные типы — группа
+  `kChars` (42), все строковые — `kStrings` (43); категория обеих — `Strings`. Прежние группы
+  `kChar`/`kWChar`/`kStrChar`/`kStrWide` удалены (коды 9/10/40/41 не переиспользуются). Арифметика над
+  символами/строками отсутствует: приведение к числу — только явное (`:Int32(ch)`). `Data` группы — код
+  семейства (не ширина): `WChar` больше не зависит от платформенного `sizeof(wchar_t)`; ширина символа —
+  целевой факт `TargetContract::charWidthOf` (для `wchar_t` — по целевому triple). SMT-сорт символа —
+  BitVec найденной ширины, при отсутствии C++-реализации — неинтерпретированный.
+- **Семейства строк/символов: `<Element>` / `Str<Element>`.** `Char`/`Char8`/`Char16`/`Char32`/`WChar` +
+  `StrChar`/`StrChar8`/`StrChar16`/`StrChar32`/`StrWChar` (Data: 1..5); `TChar`/`StrTChar` (Data=6) —
+  предобъявление БЕЗ реализации, C++-проекцию выбирает код программы provider-модулем
+  (`\builtin\str_tchar_wchar/u16/u32`); `SysChar`/`StrSysChar` — алиасы `WChar`/`StrWChar`. `StrWide`
+  переименован в `StrWChar` (ABI). Литералы: `"…"`→StrChar, `u8"…"`→StrChar8, `u"…"`→StrChar16,
+  `U"…"`→StrChar32, `L"…"`→StrWChar, `'…'`→StrTChar (префикс кодогена — по C++-типу `TChar`).
+  Формат-вызов (`"…"(args)`) допустим только на `StrChar`/`StrWChar`: прочие семейства — явная диагностика
+  (std::format не принимает их форматные строки).
+- **Unicode-кодеки строк — единый рантайм-примитив (`@trust/unicode.hpp`).** `toNarrow()`/`toWide()` есть у
+  всех семейств (у `StrChar8/16/32` — новые методы): конверсия идёт через кодовые точки, поддержаны
+  суррогатные пары UTF-16 и не-BMP кодовые точки; контракт строгий — невалидная последовательность даёт
+  ошибку выполнения, без подмены U+FFFD. Прежний `@trust/utf8.hpp` удалён (единственный владелец кодеков —
+  `unicode.hpp`).
+- **`:Any` хранит любое строковое семейство.** Быстрая ветка носителя обобщает значение по семейству:
+  `std::string`/`std::u8string`/`std::u16string`/`std::u32string`/`std::wstring` (точный семейный код — в
+  теге `QualType`; `sizeof(Any)` не меняется; код `StrTChar`=6 принимает любую из трёх широких форм —
+  проекция выбирается программой). Извлечение (`:Str<Element>(x)`, `~`, печать) перекодирует текст
+  единым кодеком; `~` на стёртом теге сопоставляет производный строковый класс с его базой.
+
+- **Формат-вывод для всех строковых семейств.** `std::formatter`-специализации генерируемых строк
+  (`StrChar/StrChar8/StrChar16/StrChar32/StrWChar/StrTChar`) форматируют ЗНАЧЕНИЕ в кодировке контекста
+  (char → UTF-8, wchar_t → wide) через единый кодек; `@print` принимает и широкую формат-строку
+  (`std::wformat_string`, вывод перекодируется в UTF-8). Форматной строкой могут быть только
+  `StrChar`/`StrWChar`: `u8/u/U/'…'` и любое не-литеральное выражение — явная trust-диагностика
+  (в т.ч. на пути `@print`).
+
+- **`%ls` и `TChar`.** При проекции `TChar`=`wchar_t` `printf("%ls", '…')` и `s.c_str()` совместимы; при
+  `char16_t`/`char32_t` — явная trust-диагностика семейства («projected as 'char16_t': %ls requires
+  wchar_t»). Проекция читается у владельца целевых C++-фактов (`TypeCppFacts`), второго хранилища нет.
+
+- **Кросс-семейный аргумент вызова — явная диагностика.** Единая проверка `checkArgumentFamilyMismatch`
+  (`semantic/typer/arg_casts`, при разрешённой сигнатуре: методы/нативные перегрузки) и её вызов в
+  `typeNativeCall` для ЕДИНСТВЕННОЙ нативной сигнатуры (у этой ветки нет `resolvedSignature`). Раньше
+  `f(L"x")` при параметре `StrChar` проходил семантику и падал только в C++ (`checked_cast`). Предикат
+  семейства — `types/group.hpp::isCharStringFamilyGroup` (единственный). Прямой каст `:Str<Element>(s)`
+  между семействами также отвергается (конверсия — методы; источник `:Any` разрешён).
+
+- **Смешение семейств в литерале коллекции — ошибка.** Единый `resolveUnionType` (`container_typer`) при
+  ненулевом узле-литерале диагностирует разные семейства одной группы (`isCharStringFamilyGroup`) —
+  `["a", u"b"]`/`:Array(...)`/тензорный инициализатор; гетерогенность ГРУПП (число+строка) остаётся
+  замкнутым variant (T2). Контекст не-литерала (enum/destructuring) передаёт `nullptr` — там правило
+  смешения семейств не применяется.
+
 
 ## [Release v0.6.0](https://github.com/afteri/trust-lang/releases/tag/v0.6.0)
 

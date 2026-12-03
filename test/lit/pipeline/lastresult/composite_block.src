@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp -fno-overflow-check %s > %t.out && %FileCheck %s <%t.out
+#
+# `$^` после отдельного блока: значение блока - его последний оператор.
+g():Int32 := {
+    {
+        7;
+    };
+    b := $^;
+    return b;
+};
+# CHECK: int32_t g() {
+# CHECK-NEXT:     int8_t trust_last_1;
+# CHECK-NEXT:     {
+# CHECK-NEXT:         trust_last_1 = 7;
+# CHECK-NEXT:     }
+# CHECK-NEXT:     int8_t b = trust_last_1;
+# CHECK-NEXT:     return b;
+# CHECK-NEXT: }

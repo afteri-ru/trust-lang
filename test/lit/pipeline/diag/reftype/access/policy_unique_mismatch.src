@@ -1,4 +1,4 @@
-# RUN: %not %trust -q --temp-dir %T --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Политика доступа несовместима с видом ссылки: `unique` - монопольное владение, политик не имеет
 # (политики доступа задаются только для shared/weak).
@@ -6,4 +6,4 @@
     x : @[reftype("unique", "AccessMutex")@] Int32 := 5;
     return *x;
 };
-# CHECK: error: unknown access policy type 'AccessMutex' for reference kind 'unique'
+# CHECK: error: access policy is only valid for reference kinds 'shared'/'weak', got 'unique'

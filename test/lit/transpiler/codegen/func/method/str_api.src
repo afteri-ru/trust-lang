@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# API std::string, объявленный в string.src ШИРЕ ядрового интерфейса, и итератор/конверсии строк.
+\std();
+@main():Int32 := {
+    s: StrChar := "hello";
+    sub := s.substr(0, 2);
+    f := s.find("ll");
+    s.chars();
+    w: StrWChar := s.toWide();
+    w.toNarrow();
+    @return 0;
+}
+# CHECK: #include "m_builtin_string.hppt"
+# CHECK: trust::StrChar sub = (s).substr(static_cast<uint64_t>(0), static_cast<uint64_t>(2));
+# CHECK: int64_t f = (s).find(static_cast<trust::StrChar>("ll"));
+# CHECK: (s).chars();
+# CHECK: trust::StrWChar w = (s).toWide();
+# CHECK: (w).toNarrow();

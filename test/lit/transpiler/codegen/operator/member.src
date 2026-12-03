@@ -1,15 +1,15 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Оператор-МЕТОД в теле класса/struct: имя-СИМВОЛ в обратных кавычках (лексема REFLECTION)
-# эмитится как C++ `operator<sym>` (`` `==` `` → operator==, `` `()` `` → operator(),
-# `` `[]` `` → operator[]). Тело/сигнатура - как у обычного метода.
+# Оператор-МЕТОД в теле класса/struct: системное dunder-имя (`_eq_`, `_call_`, `_getitem_`)
+# эмитится как C++ `operator<sym>` (_eq_ → operator==, _call_ → operator(),
+# _getitem_ → operator[]). Тело/сигнатура - как у обычного метода.
 :Point ::= :Class{
     x: Int32 := _;
-    `==`(o: Point): Bool := { return true; };
-    `()`(i: Int32): Int32 := { return i; };
-    `[]`(i: Int32): Int32 := { return i; };
+    _eq_(o: Point): Bool := { return true; };
+    _call_(i: Int32): Int32 := { return i; };
+    _getitem_(i: Int32): Int32 := { return i; };
 };
-# CHECK: struct c_Point {
-# CHECK: bool operator==(c_Point c_o) {
-# CHECK: int32_t operator()(int32_t c_i) {
-# CHECK: int32_t operator[](int32_t c_i) {
+# CHECK: struct Point {
+# CHECK: bool operator==(Point o){{( noexcept)?}} {
+# CHECK: int32_t operator()(int32_t i){{( noexcept)?}} {
+# CHECK: int32_t operator[](int32_t i){{( noexcept)?}} {

@@ -1,0 +1,55 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Паритет: интерфейсные `<~`/`<~~>` и полевые словари-образцы в `match` используют ТОТ ЖЕ
+# предикат/проектор, что выражения (статический тип известен -> compile-time).
+\std();
+
+:ReqS ::= :Class{ f(x:Int16):Int32 := { @return 1; }; };
+:Wide ::= :Class{ f(x:Int32):Int32 := { @return 2; }; };
+:IV ::= :Class{ v():Int32 := { @return 3; }; };
+:Extra ::= :Class{ v():Int32 := { @return 4; }; w():Int32 := { @return 5; }; };
+:Dog ::= :Class{ age:Int32 := 1; };
+
+@main():Int32 := {
+  w := :Wide();
+  e := :Extra();
+  d := :Dog();
+
+  [ w ] <~ {
+      [ :ReqS ] --> { @print("iface_loose={}\n", 1); };
+      [ ... ] --> { @print("iface_loose={}\n", 0); };
+  };
+  [ w ] <~~ {
+      [ :ReqS ] --> { @print("iface_strict={}\n", 1); };
+      [ ... ] --> { @print("iface_strict={}\n", 0); };
+  };
+  [ e ] <~ {
+      [ :IV ] --> { @print("iface_extra_loose={}\n", 1); };
+      [ ... ] --> { @print("iface_extra_loose={}\n", 0); };
+  };
+  [ e ] <~~ {
+      [ :IV ] --> { @print("iface_extra_strict={}\n", 1); };
+      [ ... ] --> { @print("iface_extra_strict={}\n", 0); };
+  };
+  [ d ] ~~ {
+      [ (age=_,) ] --> { @print("fields={}\n", 1); };
+      [ ... ] --> { @print("fields={}\n", 0); };
+  };
+  [ d ] ~~~ {
+      [ (age=_,) ] --> { @print("strict_fields={}\n", 1); };
+      [ ... ] --> { @print("strict_fields={}\n", 0); };
+  };
+  [ d ] ~~~ {
+      [ (,) ] --> { @print("empty_strict={}\n", 1); };
+      [ ... ] --> { @print("empty_strict={}\n", 0); };
+  };
+  @return 0;
+}
+
+# CHECK: iface_loose=1
+# CHECK: iface_strict=0
+# CHECK: iface_extra_loose=1
+# CHECK: iface_extra_strict=0
+# CHECK: fields=1
+# CHECK: strict_fields=1
+# CHECK: empty_strict=0

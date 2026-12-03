@@ -19,7 +19,7 @@
 # обязан пересобрать («make executable succeeded»), а не взять кеш.
 
 //--- prog.src
-{% int prog__main__() {
+{% int prog_main_() {
     return 0;
 }
 %}

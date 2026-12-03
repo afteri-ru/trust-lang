@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# L1: вывод из @return в разных ветвях; типы обязаны совпадать (оба Int32).
+@main() := {
+    h := [](x : Int32) {
+        if (x > 0) {
+            @return x;
+        };
+        @return x;
+    };
+    z := h(5);
+}
+# CHECK: std::function<int32_t(int32_t)> h = [](int32_t x) -> int32_t {
+# CHECK: int32_t z = h(5);

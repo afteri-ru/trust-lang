@@ -1,0 +1,23 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "does not apply to a function parameter" %t.out
+# RUN: grep -q "does not apply to a type usage" %t.out
+# RUN: grep -q "does not apply to a lambda capture" %t.out
+# RUN: grep -q "does not apply to a function return type" %t.out
+# RUN: grep -q "not to a lambda, variable, parameter or type" %t.out
+
+# Лямбда не проходит analyzeFuncDecl: матрица применимости обязана применяться к её параметрам,
+# типам параметров, возврату и захватам — иначе атрибуты молча теряются.
+x:Int32 := 1;
+
+badParam := [](@[always_inline@] a:Int32) { @return a; };
+
+badType := [](b: @[deprecated@] Int32) { @return b; };
+
+badRet := [](c:Int32): @[deprecated@] Int32 { @return c; };
+
+badCapture := [@[maybe_unused@] x]() { @return x; };
+
+# Матрица атрибутов не знает функциональных атрибутов (noexcept): reject даёт function_attrs.
+badCaptureFn := [@[noexcept@] x]() { @return x; };
+
+@main():Int32 := { @return 0; };

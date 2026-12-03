@@ -49,14 +49,14 @@ TEST(FormatterTest, NegativeLiteralAfterOperandIsSubtraction) {
 }
 
 TEST(FormatterTest, NegativeLiteralInUnaryPositionPreserved) {
-    // `-5` после `:=` — отрицательный литерал, не расщепляется.
+    // `-5` после `:=` — унарный минус (отдельный токен MINUS) без пробела до литерала.
     const std::string in = "x := -5;";
     const std::string exp = "x := -5;\n";
     EXPECT_EQ(fmt(in), exp);
 }
 
 TEST(FormatterTest, NegativeLiteralAfterOperatorPreserved) {
-    // `a * -1` — умножение на отрицательный литерал.
+    // `a * -1` — умножение на унарный минус (без пробела до литерала).
     const std::string in = "y := a * -1;";
     const std::string exp = "y := a * -1;\n";
     EXPECT_EQ(fmt(in), exp);
@@ -106,9 +106,9 @@ TEST(FormatterTest, KeywordSigilRemoveDefault) {
 }
 
 TEST(FormatterTest, KeywordSigilAdd) {
-    FormatOptions opts;
+    config::FormatOptions opts;
     opts.keywords = {"if"};
-    opts.keyword_sigil = KeywordSigil::Add;
+    opts.keyword_sigil = config::KeywordSigil::Add;
     // Без '@' в исходнике → добавить '@'.
     const std::string in = "if(x){ y:=1; }";
     const std::string exp = "@if (x) {\n    y := 1;\n}\n";
@@ -117,9 +117,9 @@ TEST(FormatterTest, KeywordSigilAdd) {
 
 TEST(FormatterTest, KeywordSigilNone) {
     // None — оставить '@' как в исходнике (@if остаётся @if).
-    FormatOptions opts;
+    config::FormatOptions opts;
     opts.keywords = {"if"};
-    opts.keyword_sigil = KeywordSigil::None;
+    opts.keyword_sigil = config::KeywordSigil::None;
     const std::string in = "@if(x){ y:=1; }";
     const std::string exp = "@if (x) {\n    y := 1;\n}\n";
     EXPECT_EQ(fmt(in, opts), exp);
@@ -127,12 +127,19 @@ TEST(FormatterTest, KeywordSigilNone) {
 
 TEST(FormatterTest, KeywordSigilRemoveBareUntouched) {
     // Remove для bare (без '@') — не добавляет и не убирает ничего.
-    FormatOptions opts;
+    config::FormatOptions opts;
     opts.keywords = {"if"};
-    opts.keyword_sigil = KeywordSigil::Remove;
+    opts.keyword_sigil = config::KeywordSigil::Remove;
     const std::string in = "if(x){ y:=1; }";
     const std::string exp = "if (x) {\n    y := 1;\n}\n";
     EXPECT_EQ(fmt(in, opts), exp);
+}
+
+TEST(FormatterTest, IncDecPrefixPostfixSpacing) {
+    // Префикс `++x`/`--x` приклеен к операнду справа; постфикс `x++`/`x--` - слева.
+    const std::string in = "x:=0;y:=x++;z:=++x;x--;--x;";
+    const std::string exp = "x := 0;\ny := x++;\nz := ++x;\nx--;\n--x;\n";
+    EXPECT_EQ(fmt(in), exp);
 }
 
 } // namespace trust::formatter

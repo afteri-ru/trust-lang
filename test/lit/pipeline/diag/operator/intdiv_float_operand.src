@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Целочисленное деление `//` требует ЦЕЛЫЕ операнды: на float C++ дал бы усечение/`static_cast`,
+# что вводило бы в заблуждение — явная диагностика вместо молчаливого поведения (AGENTS §5).
+a := 1.5;
+b := 2.0;
+c := a // b;
+# CHECK: error: integer division '//' requires integer operands, got
+# CHECK: Float64

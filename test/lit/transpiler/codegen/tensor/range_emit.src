@@ -1,0 +1,8 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Тензор из диапазона эмитится именованной фабрикой провайдера fromRange (общий путь
+# emitValueForTarget, как fromString/fromDict); форма цели — reshape.
+\std();
+
+m := :Int32[5,2](0..10);
+# CHECK: fromRange({{.*}}).reshape(5, 2)

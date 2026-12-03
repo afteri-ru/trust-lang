@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.app %s
+# RUN: %t.app && echo "PASS"
+# CHECK: PASS
+#
+# Цепочки алиасов: цель `b::` — сам namespace-алиас (`b :- ns::;`) — «алиас и есть алиас».
+# Запись реестра хранит КОНЕЧНУЮ цель, поэтому `a :- b::;` схлопывается на `ns` (см.
+# hierarchy#alias-limits). `a::g()` разворачивается в `ns::g()`.
+
+ns:: {
+    g():Int32 := { @return 1; };
+};
+b :- ns::;
+a :- b::;
+@main():Int32 := { @return a::g() - 1; };

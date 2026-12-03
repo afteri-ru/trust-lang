@@ -14,6 +14,7 @@
 # CHECK: area=50
 # CHECK: square_desc=107 area=50 side=4
 
+\std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
 
 :Shape ::= :Class{
@@ -33,7 +34,7 @@
 p:Point := Point(2, 3);
 r:Rect := Rect();
 s:Square := Square();
-@print('p=({},{})\n', p.x, p.y);
-@print('desc={}\n', r.describe());
-@print('area={}\n', r.area());
-@print('square_desc={} area={} side={}\n', s.describe(), s.area(), s.side);
+@print("p=({},{})\n", p.x, p.y);
+@print("desc={}\n", r.describe());
+@print("area={}\n", r.area());
+@print("square_desc={} area={} side={}\n", s.describe(), s.area(), s.side);

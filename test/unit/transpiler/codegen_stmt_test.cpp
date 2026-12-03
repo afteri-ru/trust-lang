@@ -3,7 +3,7 @@
 namespace trust {
 TEST_F(TranspilerTest, GenerateSemicolonStmtSimpleAssign) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x = 5;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x = 5;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 15));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "=", range, parser::token_type::END);
@@ -16,16 +16,16 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtSimpleAssign) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_assign.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_assign.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("x = 5;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -34,7 +34,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtSimpleAssign) {
 
 /// Test: call expression as var initializer (x := foo(1, 2) → std::any x = foo(1, 2);)
 TEST_F(TranspilerTest, GenerateCallExprInInitializer) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "foo := 0; x := foo(1, 2);", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "foo := 0; x := foo(1, 2);", true);
     MapperRange fooRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 8));
     MapperRange xRange(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 22));
 
@@ -58,16 +58,16 @@ TEST_F(TranspilerTest, GenerateCallExprInInitializer) {
     seq.push_back(std::move(fooVar));
     seq.push_back(std::move(xVar));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_call.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_call.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("foo(1, 2)") != std::string::npos) << "result: " << result;
 }
 /// Test: expression statement with compound addition (x += 3 → checked __builtin_add_overflow;
@@ -75,7 +75,7 @@ TEST_F(TranspilerTest, GenerateCallExprInInitializer) {
 
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundAdd) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x += 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x += 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "+=", range, parser::token_type::END);
@@ -88,17 +88,17 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundAdd) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_add.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_add.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("__builtin_add_overflow(c_x, 3, &c_x)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("__builtin_add_overflow(x, 3, &x)") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -107,7 +107,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundAdd) {
 /// Test: expression statement with compound subtraction (x -= 3 → x -= 3;)
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundSub) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x -= 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x -= 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "-=", range, parser::token_type::END);
@@ -120,17 +120,17 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundSub) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_sub.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_sub.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("__builtin_sub_overflow(c_x, 3, &c_x)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("__builtin_sub_overflow(x, 3, &x)") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -139,7 +139,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundSub) {
 /// Test: expression statement with compound multiplication
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundMul) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x *= 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x *= 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "*=", range, parser::token_type::END);
@@ -152,17 +152,17 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundMul) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_mul.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_mul.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("__builtin_mul_overflow(c_x, 3, &c_x)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("__builtin_mul_overflow(x, 3, &x)") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -171,7 +171,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundMul) {
 /// Test: expression statement with compound division
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundDiv) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x /= 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x /= 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "/=", range, parser::token_type::END);
@@ -184,16 +184,16 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundDiv) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_div.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_div.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("x /= 3;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -203,7 +203,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundDiv) {
 /// Test: expression statement with compound remainder
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundRem) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x %= 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x %= 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "%=", range, parser::token_type::END);
@@ -216,17 +216,21 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundRem) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_rem.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_rem.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("x %= 3;") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    // `%=` защищён от нулевого делителя (единый классификатор `runtimeCheckOf`) — форма та же,
+    // что у `//=`; сообщение различает остаток от деления.
+    EXPECT_TRUE(result.find("x = ([&]{ int64_t __l = static_cast<int64_t>(x);") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("integer remainder by zero") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("return __l % __r; }())") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -235,7 +239,7 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundRem) {
 /// Test: integer division operator // → static_cast<int64_t>(x) / static_cast<int64_t>(y)
 TEST_F(TranspilerTest, GenerateExprIntDiv) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x // 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x // 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 16));
 
     auto opTerm = Term::Create(TermID::OP_MATH, "//", range, parser::token_type::END);
@@ -248,17 +252,17 @@ TEST_F(TranspilerTest, GenerateExprIntDiv) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_intdiv.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_intdiv.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("int64_t __l = static_cast<int64_t>(c_x)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("int64_t __l = static_cast<int64_t>(x)") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("return __l / __r;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -268,7 +272,7 @@ TEST_F(TranspilerTest, GenerateExprIntDiv) {
 /// Test: compound integer division //= → x = static_cast<int64_t>(x) / y
 TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundIntDiv) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 0; x //= 3;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 0; x //= 3;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 9), m_ctx.source().makeLoc(input_file, 17));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "//=", range, parser::token_type::END);
@@ -281,17 +285,17 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundIntDiv) {
     seq.push_back(std::make_shared<VarDecl>(std::move(xTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0")));
     seq.push_back(std::move(b));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     ASSERT_TRUE(runner.run(seq));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_intdiv_assign.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_intdiv_assign.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("c_x = ([&]{ int64_t __l = static_cast<int64_t>(c_x)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("x = ([&]{ int64_t __l = static_cast<int64_t>(x)") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("return __l / __r;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -301,10 +305,10 @@ TEST_F(TranspilerTest, GenerateSemicolonStmtCompoundIntDiv) {
 /// Test: function declaration with Int8 param, Void return
 TEST_F(TranspilerTest, GenerateFuncDeclInt8Param) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "%func(arg:Int8):Void := { };", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "func(arg:Int8):Void := { };", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
 
-    auto funcTerm = Term::Create(TermID::NAME, "%func", range, parser::token_type::NAME);
+    auto funcTerm = Term::Create(TermID::NAME, "func", range, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange param_range(m_ctx.source().makeLoc(input_file, 6), m_ctx.source().makeLoc(input_file, 9));
@@ -312,24 +316,24 @@ TEST_F(TranspilerTest, GenerateFuncDeclInt8Param) {
     auto param = std::make_shared<ArgNode>(std::move(paramTerm), std::make_shared<IdentType>("Int8"));
     func->m_params->push_back(param);
     func->m_type = std::make_shared<IdentType>("None");
-    func->m_body = std::vector<AstNodePtr>{};
+    func->m_definition = Definition::fromBody({});
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq); // register function name, result ignored for codegen test
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_func.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_func.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("void func(int8_t c_arg)") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("void func(int8_t arg)") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("{\n}") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -339,11 +343,11 @@ TEST_F(TranspilerTest, GenerateFuncDeclInt8Param) {
 /// Test: function declaration with multiple params and return type
 TEST_F(TranspilerTest, GenerateFuncDeclTyped) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "%func(a:Int32, b:Byte):Int64 := { ++ 0.0. ++; };", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "func(a:Int32, b:Byte):Int64 := { ++ 0.0. ++; };", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
     MapperRange ret_range(m_ctx.source().makeLoc(input_file, 30), m_ctx.source().makeLoc(input_file, 45));
 
-    auto funcTerm = Term::Create(TermID::NAME, "%func", range, parser::token_type::NAME);
+    auto funcTerm = Term::Create(TermID::NAME, "func", range, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange p1_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
@@ -360,28 +364,28 @@ TEST_F(TranspilerTest, GenerateFuncDeclTyped) {
     auto ret = std::make_shared<JumpStmt>(ParserToken::Kind::ReturnStmt, std::move(retTerm));
     auto val_ptr = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "0");
     ret->m_value = std::move(val_ptr);
-    // Именованный return (func ++ 0 ++) - обычный return; неименованный `++ 0 ++` - прерывание.
+    // Именованный return (func ++ 0 ++) - обычный return; неименованный `++ 0 ++` - исход.
     ret->m_label = std::make_shared<IdentName>("func");
-    func->m_body = std::vector<AstNodePtr>{};
-    func->m_body->push_back(ret);
+    func->m_definition = Definition::fromBody({});
+    (*func->body()).push_back(ret);
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq); // register function name, result ignored for codegen test
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_func2.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_func2.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     // Возврат - зарегистрированный тип Int64 → каноническое C++-имя int64_t.
-    EXPECT_TRUE(result.find("int64_t func(int32_t c_a, uint8_t c_b)") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("int64_t func(int32_t a, uint8_t b)") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("return 0;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
@@ -391,10 +395,10 @@ TEST_F(TranspilerTest, GenerateFuncDeclTyped) {
 /// Test: forward function declaration (no body)
 TEST_F(TranspilerTest, GenerateFuncDeclForward) {
 
-    MapperFile input_file = m_ctx.source().add_source("test.src", "%forward_func():Void := ;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "forward_func():Void := ;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 13));
 
-    auto funcTerm = Term::Create(TermID::NAME, "%forward_func", range, parser::token_type::NAME);
+    auto funcTerm = Term::Create(TermID::NAME, "forward_func", range, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_type = std::make_shared<IdentType>("Void");
     // no m_body = forward decl
@@ -403,17 +407,17 @@ TEST_F(TranspilerTest, GenerateFuncDeclForward) {
     seq.push_back(std::move(func));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq); // register function name, result ignored for codegen test
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_forward.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_forward.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("void forward_func()") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find(";\n") != std::string::npos) << "result: " << result;
 
@@ -423,10 +427,10 @@ TEST_F(TranspilerTest, GenerateFuncDeclForward) {
 
 /// Test: forward function declaration with Int32 return and params → декларация + #include <cstdint>
 TEST_F(TranspilerTest, GenerateForwardFuncDeclInt32) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "%add(a:Int32, b:Int32):Int32 := ...;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "add(a:Int32, b:Int32):Int32 := ...;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
 
-    auto funcTerm = Term::Create(TermID::NAME, "%add", range, parser::token_type::NAME);
+    auto funcTerm = Term::Create(TermID::NAME, "add", range, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange p1(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
@@ -442,27 +446,27 @@ TEST_F(TranspilerTest, GenerateForwardFuncDeclInt32) {
     seq.push_back(std::move(func));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         ASSERT_TRUE(runner.run(seq));
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_forward_int32.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_forward_int32.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("int32_t add(int32_t c_a, int32_t c_b);") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("int32_t add(int32_t a, int32_t b);") != std::string::npos) << "result: " << result;
     EXPECT_TRUE(result.find("#include <cstdint>") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
 }
 
-/// Test: forward variable declaration (x:Int32 := ...; → extern int32_t c_x;)
+/// Test: forward variable declaration (x:Int32 := ...; → extern int32_t x;)
 TEST_F(TranspilerTest, GenerateForwardVarDecl) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x:Int32 := ...;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x:Int32 := ...;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
 
     auto nameTerm = Term::Create(TermID::NAME, "x", range, parser::token_type::NAME);
@@ -471,48 +475,18 @@ TEST_F(TranspilerTest, GenerateForwardVarDecl) {
     seq.push_back(std::move(var));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         ASSERT_TRUE(runner.run(seq));
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_fwdvar.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_fwdvar.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("extern int32_t c_x;") != std::string::npos) << "result: " << result;
-
-    auto* reader = m_ctx.source().toReader();
-    ASSERT_NE(reader, nullptr);
-}
-
-/// Test: native variable `%x:Int32 := 5;` → манглинг `%` в C++-имя `int32_t x = 5;`.
-TEST_F(TranspilerTest, GenerateNativeVarManglesPercent) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "%x:Int32 := 5;", true);
-    MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
-
-    auto nameTerm = Term::Create(TermID::NAME, "%x", range, parser::token_type::NAME);
-    auto var =
-        std::make_shared<VarDecl>(std::move(nameTerm), std::make_shared<IdentType>("Int32"), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5"));
-    std::vector<AstNodePtr> seq;
-    seq.push_back(std::move(var));
-
-    {
-        SemanticPassRunner runner(m_ctx);
-        ASSERT_TRUE(runner.run(seq));
-    }
-
-    MapperFile out_idx = m_ctx.source().add_output("test_nativevar.cpp", true);
-    ASSERT_FALSE(out_idx.isInvalid());
-
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
-
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("int32_t x = 5;") != std::string::npos) << "result: " << result;
-    EXPECT_EQ(result.find("%x"), std::string::npos) << "нативное '%' не должно попадать в C++: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("extern int32_t x;") != std::string::npos) << "result: " << result;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -520,96 +494,96 @@ TEST_F(TranspilerTest, GenerateNativeVarManglesPercent) {
 
 /// Test: throw statement (-- expr -- → throw expr;)
 TEST_F(TranspilerTest, GenerateThrowStmt) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "-- value --;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "-- value --;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 14));
 
-    auto opTerm = Term::Create(TermID::INT_MINUS, "--", range, parser::token_type::END);
+    auto opTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", range, parser::token_type::END);
     auto stmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(opTerm));
     stmt->m_value = std::make_shared<IdentName>("value");
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(stmt));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_throw.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_throw.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("throw trust::IntMinus(c_value);") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("throw trust::OutcomeMinus(value);") != std::string::npos) << "result: " << result;
 }
 
 /// Test: throw void (-- -- → throw;)
 TEST_F(TranspilerTest, GenerateThrowVoid) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "-- --;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "-- --;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 7));
 
-    auto opTerm = Term::Create(TermID::INT_MINUS, "--", range, parser::token_type::END);
+    auto opTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", range, parser::token_type::END);
     auto stmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(opTerm));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(stmt));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_throw_void.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_throw_void.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("throw trust::IntMinus();") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("throw trust::OutcomeMinus();") != std::string::npos) << "result: " << result;
 }
 
-/// Test: try/catch-блок перехвата прерываний ({- ... -} → try{...}catch(trust::IntMinus&){}).
+/// Test: try/catch-блок перехвата исходов ({- ... -} → try{...}catch(trust::OutcomeMinus&){}).
 TEST_F(TranspilerTest, GenerateTryCatchStmt) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "{- -- err --; -};", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "{- -- err --; -};", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 15));
 
     auto blockTerm = Term::Create(TermID::BLOCK_MINUS, "{-", MapperRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 16)),
                                   parser::token_type::END);
     auto block = std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, std::move(blockTerm));
-    auto throwTerm = Term::Create(TermID::INT_MINUS, "--", MapperRange(m_ctx.source().makeLoc(input_file, 5), m_ctx.source().makeLoc(input_file, 13)),
+    auto throwTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", MapperRange(m_ctx.source().makeLoc(input_file, 5), m_ctx.source().makeLoc(input_file, 13)),
                                   parser::token_type::END);
     auto throwStmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(throwTerm));
     throwStmt->m_value = std::make_shared<IdentName>("err");
     block->m_body.push_back(std::move(throwStmt));
-    // синтетическая ветка catch для IntMinus (как строит visit_BLOCK_MINUS)
-    auto cb = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock, std::string());
-    cb->m_binding = std::make_shared<IdentType>(std::string("IntMinus"));
+    // синтетическая ветка catch для OutcomeMinus (как строит visit_BLOCK_MINUS)
+    auto cb = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock);
+    cb->m_binding = std::make_shared<IdentType>(std::string("OutcomeMinus"));
     block->m_catches.push_back(std::move(cb));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(block));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_trycatch.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_trycatch.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("try {") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("catch (trust::IntMinus&)") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("throw trust::IntMinus(c_err);") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("#include \"trust/interrupt.hpp\"") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("catch (trust::OutcomeMinus&)") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("throw trust::OutcomeMinus(err);") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("#include \"stdlib/outcomes.hpp\"") != std::string::npos) << "result: " << result;
 }
 
 /// Test: standalone literal in sequence (42 → 42;)
 TEST_F(TranspilerTest, GenerateStandaloneLiteral) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "42;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 4));
 
     auto litTerm = Term::Create(TermID::INTEGER, "42", range, parser::token_type::END);
@@ -617,23 +591,23 @@ TEST_F(TranspilerTest, GenerateStandaloneLiteral) {
     seq.push_back(std::make_shared<Literal>(ParserToken::Kind::IntLiteral, std::move(litTerm)));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_literal.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_literal.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("42;") != std::string::npos) << "result: " << result;
 }
 
-/// Test: standalone narrow string literal ('hello' → "hello";)
+/// Test: standalone narrow string literal ("hello" → "hello";)
 TEST_F(TranspilerTest, GenerateStandaloneStringLiteral) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "'hello';", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "\"hello\";", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 9));
 
     auto litTerm = Term::Create(TermID::STRCHAR, "hello", range, parser::token_type::END);
@@ -641,62 +615,37 @@ TEST_F(TranspilerTest, GenerateStandaloneStringLiteral) {
     seq.push_back(std::make_shared<Literal>(ParserToken::Kind::StrChar, std::move(litTerm)));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_str_literal.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_str_literal.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("\"hello\";") != std::string::npos) << "result: " << result;
 }
 
-/// Test: exports() contains variable declarations and function declarations
-TEST_F(TranspilerTest, GenerateExports) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 42; %foo():Void := { };", true);
-    MapperRange var_range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 9));
-    MapperRange func_range(m_ctx.source().makeLoc(input_file, 10), m_ctx.source().makeLoc(input_file, 28));
-
-    std::string varName = "x";
-    auto varTerm = Term::Create(TermID::NAME, varName, var_range, parser::token_type::NAME);
-    auto var = std::make_shared<VarDecl>(std::move(varTerm), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-
-    auto funcTerm = Term::Create(TermID::NAME, "%foo", func_range, parser::token_type::NAME);
-    auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
-    func->m_params = std::vector<AstNodePtr>{};
-    func->m_type = std::make_shared<IdentType>("None");
-    func->m_body = std::vector<AstNodePtr>{};
-
+/// Test: Sequence node walks body (nested declarations)
+TEST_F(TranspilerTest, UnproducibleKindIsExplicitError) {
+    // Program не производится AST-конвертером: попадание в кодоген - нарушение инварианта,
+    // а не молчаливый skip.
+    MapperFile input_file = m_ctx.source().addSource("program.src", "program", true);
+    MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 8));
+    auto term = Term::Create(TermID::NAME, "program", range, parser::token_type::NAME);
     std::vector<AstNodePtr> seq;
-    seq.push_back(std::move(var));
-    seq.push_back(std::move(func));
+    seq.push_back(std::make_shared<AstNodeAttr>(ParserToken::Kind::Program, std::move(term)));
 
-    {
-        SemanticPassRunner runner(m_ctx);
-        runner.run(seq);
-    }
-
-    MapperFile out_idx = m_ctx.source().add_output("test_exports.cpp", true);
-    ASSERT_FALSE(out_idx.isInvalid());
-
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
-
-    const auto& exports = gen.exports();
-    ASSERT_EQ(exports.size(), 2u);
-    EXPECT_EQ(exports[0].trustName, "x");
-    EXPECT_EQ(exports[0].cppName, "c_x");
-    EXPECT_EQ(exports[1].trustName, "%foo");
-    EXPECT_EQ(exports[1].cppName, "foo");
+    MapperFile out_idx = m_ctx.source().addOutput("program_out.cpp", true);
+    CppTranspiler gen(codegenServices(m_ctx));
+    EXPECT_THROW(gen.generateToFile(hirOf(seq), out_idx), std::exception);
 }
 
-/// Test: Sequence node walks body (nested declarations)
 TEST_F(TranspilerTest, GenerateSequenceWalk) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "{ x := 1; y := 2; }", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "{ x := 1; y := 2; }", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 22));
 
     MapperRange range_x(m_ctx.source().makeLoc(input_file, 3), m_ctx.source().makeLoc(input_file, 10));
@@ -717,24 +666,24 @@ TEST_F(TranspilerTest, GenerateSequenceWalk) {
     seq.push_back(std::move(seq_node));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_seq.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_seq.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("int8_t c_x = 1;") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("int8_t c_y = 2;") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("int8_t x = 1;") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("int8_t y = 2;") != std::string::npos) << "result: " << result;
 }
 
-/// Test: narrow string literal with embedded quote is escaped ('a"b' → "a\"b")
+/// Test: narrow string literal with embedded quote is escaped ("a\"b" → "a\"b")
 TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "s := 'a\"b';", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "s := \"a\\\"b\";", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 7));
 
     std::string name = "s";
@@ -744,51 +693,51 @@ TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
     seq.push_back(std::move(var));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_esc.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_esc.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("std::string c_s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("trust::StrChar s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
 }
 
 /// Test: атрибут иммутабельности (attr::ReadOnly) не меняет генерируемый код (current behaviour).
 TEST_F(TranspilerTest, GenerateReadOnlyAttrUnchanged) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 42;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 13));
 
     std::string name = "x";
     auto term = Term::Create(TermID::NAME, name, range, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(term), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->add_attr(m_ctx.attrs().lookup(attr::ReadOnly).value()); // иммутабельная переменная (атрибут)
+    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value()); // иммутабельная переменная (атрибут)
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
     {
-        SemanticPassRunner runner(m_ctx);
+        SemanticPassRunner runner(m_ctx, *m_types);
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().add_output("test_mut.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_mut.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
-    CppTranspiler gen(m_ctx);
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
 
-    std::string result = m_ctx.source().output_result(out_idx);
-    EXPECT_TRUE(result.find("const int8_t c_x = 42;") != std::string::npos) << "result: " << result;
+    std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_TRUE(result.find("const int8_t x = 42;") != std::string::npos) << "result: " << result;
 }
 
 /// Test: `x := :Int32` невалидно - в `:=` справа должно быть значение, а не тип-имя
 /// (тип объявляется через `::=`). Семантика выдаёт явную ошибку.
 TEST_F(TranspilerTest, GenerateTypeNameExprIsError) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := :Int32;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := :Int32;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 13));
 
     std::string name = "x";
@@ -797,7 +746,7 @@ TEST_F(TranspilerTest, GenerateTypeNameExprIsError) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
-    SemanticPassRunner runner(m_ctx);
+    SemanticPassRunner runner(m_ctx, *m_types);
     EXPECT_FALSE(runner.run(seq));
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
@@ -806,7 +755,7 @@ TEST_F(TranspilerTest, GenerateTypeNameExprIsError) {
 /// запускалась → inferredType INVALID) и таблица символов недоступна → ЯВНАЯ диагностика, а НЕ
 /// тихий fallback на std::any (AGENTS rule 5 / без fallback).
 TEST_F(TranspilerTest, GenerateUntypedVarUnknownTypeIsErrorNoFallback) {
-    MapperFile input_file = m_ctx.source().add_source("test.src", "x := 42;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "x := 42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 8));
 
     auto term = Term::Create(TermID::NAME, "x", range, parser::token_type::NAME);
@@ -814,17 +763,17 @@ TEST_F(TranspilerTest, GenerateUntypedVarUnknownTypeIsErrorNoFallback) {
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
-    MapperFile out_idx = m_ctx.source().add_output("test_err.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_err.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
-    CppTranspiler gen(m_ctx); // без разрешённой таблицы символов
-    gen.generateToFile(seq, out_idx);
+    CppTranspiler gen(codegenServices(m_ctx)); // без разрешённой таблицы символов
+    gen.generateToFile(hirOf(seq), out_idx);
 
     // Диагностика ошибки вывода (нет тихого std::any).
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
-    std::string result = m_ctx.source().output_result(out_idx);
+    std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_EQ(result.find("std::any"), std::string::npos) << "no silent std::any fallback: " << result;
 }
 
-/// Test: addNameMapping for variable name is queryable via getCppName.
+/// Test: addNameMapping for variable name is queryable via outNameOf.
 
 } // namespace trust

@@ -1,24 +1,26 @@
 #include "syntax/parser_test_fixture.hpp"
+
+using namespace trust;
 TEST_F(ParserTest, DocCommentAnywhereInSequence) {
     // Док перед объявлением, standalone док, док внутри блока функции.
-    ASSERT_TRUE(Parse("/// перед переменной\nx := 42;\n/// после\n%f():Void := {\n/// внутри функции\n++ 1 ++;\n};"));
-    // Доки, привязанные к объявлениям (`x`, `%f`), лежат в m_docs терма-идентификатора и
-    // НЕ являются отдельными DOCUMENT-термами. Док перед не-объявлением (`/// внутри функции`
-    // перед `++ 1 ++;`) остаётся sibling-узлом DOCUMENT. Без ошибок синтаксиса.
-    ASSERT_EQ(countDeclDocs(ast), 2) << "x and %f must carry their leading docs in m_docs";
+    ASSERT_TRUE(Parse("## перед переменной\nx := 42;\n## после\nf():Void := {\n## внутри функции\n|+ 1 +|;\n};"));
+    // Доки, привязанные к объявлениям (`x`, `f`), лежат в m_docs терма-идентификатора и
+    // НЕ являются отдельными DOCUMENT-термами. Док перед не-объявлением (`## внутри функции`
+    // перед `|+ 1 +|;`) остаётся sibling-узлом DOCUMENT. Без ошибок синтаксиса.
+    ASSERT_EQ(countDeclDocs(ast), 2) << "x and f must carry their leading docs in m_docs";
     ASSERT_EQ(countDocTerms(ast), 1) << "only the non-decl doc remains a DOCUMENT term";
 }
 
 TEST_F(ParserTest, DocCommentFullTextInTerm) {
-    ASSERT_TRUE(Parse("/// док\nx := 42;"));
-    // Док привязан к терму-идентификатору объявления (m_docs) и сохраняется целиком с маркером '///'.
+    ASSERT_TRUE(Parse("## док\nx := 42;"));
+    // Док привязан к терму-идентификатору объявления (m_docs) и сохраняется целиком с маркером '##'.
     bool found = false;
     std::function<void(const trust::TermPtr&)> visit = [&](const trust::TermPtr& t) {
         if (!t || found) {
             return;
         }
         for (const auto& d : t->m_docs) {
-            EXPECT_EQ("/// док", std::string(d->getText()));
+            EXPECT_EQ("## док", std::string(d->getText()));
             found = true;
             return;
         }
@@ -47,7 +49,7 @@ TEST_F(ParserTest, DocCommentFullTextInTerm) {
 // (в :=/::=) и автономным оператором (с ';'). Конд-термы привязываются к терму-имени (m_sequence).
 
 TEST_F(ParserTest, TrustCondPrePostOnFunc) {
-    ASSERT_TRUE(Parse("%f(x:Int):Int @{ pre --> a > 0 @} @{ post --> c >= 0 @} := { r := x; };"));
+    ASSERT_TRUE(Parse("f(x:Int):Int @{ pre --> a > 0 @} @{ post --> c >= 0 @} := { r := x; };"));
     ASSERT_EQ(0, m_ctx.diag().errorCount());
     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID());
     ASSERT_TRUE(ast->m_left);
@@ -63,7 +65,7 @@ TEST_F(ParserTest, TrustCondPrePostOnFunc) {
 
 TEST_F(ParserTest, TrustCondAdjacencyNoSeparators) {
     // Несколько trust-контрактов подряд, без разделителей, вперемешку.
-    ASSERT_TRUE(Parse("%f(x:Int):Int @{ pre --> a > 0 @} @{ pre --> b > 1 @} @{ post --> c >= 0 @} := { r := x; };"));
+    ASSERT_TRUE(Parse("f(x:Int):Int @{ pre --> a > 0 @} @{ pre --> b > 1 @} @{ post --> c >= 0 @} := { r := x; };"));
     ASSERT_EQ(0, m_ctx.diag().errorCount());
     ASSERT_EQ(TermID::CREATE_NAME, ast->getTermID());
     ASSERT_TRUE(ast->m_left);
@@ -180,26 +182,26 @@ TEST_F(ParserTest, TrustElemBasic) {
 // ═══════════════════════════════════════════════════════════════
 
 TEST_F(ParserTest, EmbedExpandsPredefLineMacro) {
-    // @__LINE__ внутри {% %} раскрывается в номер строки (вставка на строке 1).
-    ASSERT_TRUE(Parse("{% int x = @__LINE__; %}"));
+    // @_LINE_ внутри {% %} раскрывается в номер строки (вставка на строке 1).
+    ASSERT_TRUE(Parse("{% int x = @_LINE_; %}"));
     ASSERT_EQ(0, m_ctx.diag().errorCount());
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
-    EXPECT_EQ(std::string::npos, ast->getText().find("@__LINE__")) << ast->getText();
+    EXPECT_EQ(std::string::npos, ast->getText().find("@_LINE_")) << ast->getText();
     EXPECT_NE(std::string::npos, ast->getText().find("= 1;")) << ast->getText();
 }
 
 TEST_F(ParserTest, EmbedKeepsContextMacros) {
-    // Контекст-макрос @__FUNCTION__ (требует анализатора) в {% %} НЕ раскрывается здесь,
+    // Контекст-макрос @_FUNCTION_ (требует анализатора) в {% %} НЕ раскрывается здесь,
     // но фиксируется ДИАГНОСТИКА (вместо тихого fallback/глотания ошибки), а текст остаётся.
-    ASSERT_TRUE(Parse("{% int x = @__FUNCTION__; %}"));
+    ASSERT_TRUE(Parse("{% int x = @_FUNCTION_; %}"));
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
-    EXPECT_NE(std::string::npos, ast->getText().find("@__FUNCTION__")) << ast->getText();
+    EXPECT_NE(std::string::npos, ast->getText().find("@_FUNCTION_")) << ast->getText();
     EXPECT_GT(m_ctx.diag().errorCount(), 0) << "expected diagnostic for context macro in {% %}";
 }
 
 TEST_F(ParserTest, EmbedDiagnosesPragmaMacro) {
     // Прагма-макрос в {% %} не раскрывается - диагностика вместо тихого «ухода в сырой C++».
-    ASSERT_TRUE(Parse("{% int x = @__OPTION_PUSH__; %}"));
+    ASSERT_TRUE(Parse("{% int x = @_OPTION_PUSH_; %}"));
     ASSERT_EQ(TermID::EMBED, ast->getTermID()) << ast->toString();
     EXPECT_GT(m_ctx.diag().errorCount(), 0) << "expected diagnostic for pragma macro in {% %}";
 }

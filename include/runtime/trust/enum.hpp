@@ -1,11 +1,5 @@
 // trust/enum.hpp - типобезопасное перечисление для рантайма Trust.
-//
-// Публичный рантайм-заголовок: самодостаточный (только стандартные заголовки), чтобы
-// сгенерированные C++-программы могли включать его без зависимости от include-дерева
-// компилятора. На этапе сборки внедряется в trust-runtime.so/.a (через #embed, в ELF-секции
-// с именем "trust/enum.hpp"); пайплайн извлекает его во временный каталог `trust/`, когда
-// программа использует тип Enum.
-//
+// Delivery: package file `include/trust/enum.hpp` inside share/trust/stdlib.trust (available via -Istdlib/include).
 // Дизайн:
 //   - Enum - типобезопасное перечисление: ЕДИНЫЙ тип значений (Value) для всех членов.
 //   - Шаблон `Enum<ValueT, N, Self>` предоставляет generic-логику: поле значения value, поле
@@ -13,7 +7,8 @@
 //     <,>,<=,>=,==,!=, count(), fromName()/fromValue() (поиск по таблице Self::kMembers).
 //     Self - производная структура (CRTP), объявленная кодогенератором; её члены - `static const`
 //     константы (`Color.RED`), определяемые out-of-class (`const c_Color c_Color::c_RED{...};`),
-//     а таблица имя↔значение `static constexpr Self::kMembers[N]` - для fromName/fromValue.
+//     а таблица имя↔значение `static inline const Self::kMembers[N]` (C++17 inline-переменная:
+//     допускает инициализацию в классе для не-литеральных типов значений) - для fromName/fromValue.
 //   - СРАВНЕНИЕ ИДЁТ ПО ЗНАЧЕНИЮ ЧЛЕНА (value), а НЕ по позиции (ordinal): позиция и значение -
 //     разные понятия, порядок по позиции и по значению могут разойтись при произвольных
 //     значениях (RED=10, GREEN=2 → по значению RED > GREEN). Это как IntEnum: алиасы с равными
@@ -29,7 +24,10 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <string_view>
+
+#include "outcomes.hpp" // trust::OutcomeMinus: промах поиска члена — перехватываемый исход {- ... -}
 
 namespace trust {
 
@@ -42,9 +40,8 @@ struct EnumMember {
     const char* name;
 };
 
-// -- Enum<ValueT, N, Self> - generic-ядро типобезопасного перечисления ----------
 // ValueT - тип значений членов (Color.Value); N - число членов; Self - производная структура
-// (CRTP), предоставляющая `static constexpr EnumMember<ValueT> kMembers[N]` и `static const`
+// (CRTP), предоставляющая `static inline const EnumMember<ValueT> kMembers[N]` и `static const`
 // константы-члены.
 template <typename ValueT, std::size_t N, typename Self>
 struct Enum {
@@ -96,26 +93,27 @@ struct Enum {
 
     static constexpr std::size_t count() { return N; } // число членов
 
-    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → default Self.
-    // Не constexpr: Self::kMembers может содержать не-литеральные типы (Rational), инициализируемые
-    // в рантайме; поэтому поиск выполняется во время выполнения.
+    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
+    // (перехватываемый {- ... -}). Не constexpr: Self::kMembers может содержать не-литеральные типы
+    // (Rational), инициализируемые в рантайме; поэтому поиск выполняется во время выполнения.
     static Self fromName(std::string_view name) {
         for (std::size_t i = 0; i < N; ++i) {
             if (Self::kMembers[i].name == name) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        return Self{};
+        throw trust::OutcomeMinus(std::string("trust::Enum: no member named '") + std::string(name) + "'");
     }
 
-    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → default Self.
+    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
+    // (перехватываемый {- ... -}; тихого default нет - множество значений замкнуто на члены).
     static Self fromValue(Value v) {
         for (std::size_t i = 0; i < N; ++i) {
             if (Self::kMembers[i].value == v) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        return Self{};
+        throw trust::OutcomeMinus("trust::Enum: no member with the given value");
     }
 };
 

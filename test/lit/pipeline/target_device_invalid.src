@@ -1,0 +1,6 @@
+# RUN: %not %trust --target-device=tpu -q %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Целевое устройство сгенерированного кода: словарь cpu|gpu. Невалидное значение — ошибка,
+# не тихий fallback (AGENTS §5).
+x := 1;
+# CHECK: error: invalid value for --target-device: 'tpu' (expected: cpu|gpu)

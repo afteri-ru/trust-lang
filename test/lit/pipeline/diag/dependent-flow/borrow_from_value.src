@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `& value` — ЗАВИСИМЫЙ заём (borrow, не weak). Мутация источника `v` при живом заёме `r`
+# диагностируется в точке мутации (`-Wdependent`).
+@main():Int32 := {
+    v : Int32 := 5;
+    r : &Int32 := & v;
+    v = 7;                    # мутация источника под живым заёмом -> -Wdependent (error)
+    return *r;
+};
+# CHECK: error: cannot change the owner 'v' while dependent variable(s) 'r' are alive

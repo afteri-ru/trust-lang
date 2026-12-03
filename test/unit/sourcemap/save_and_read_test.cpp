@@ -16,7 +16,7 @@ using namespace trust;
 namespace fs = std::filesystem;
 
 // ═══════════════════════════════════════════════════════════════
-//  save_output + readFilesFromDisk: roundtrip test
+//  saveOutput + readFilesFromDisk: roundtrip test
 // ═══════════════════════════════════════════════════════════════
 
 TEST(SaveAndReadTest, SaveOutputThenReadFromDisk) {
@@ -35,22 +35,22 @@ TEST(SaveAndReadTest, SaveOutputThenReadFromDisk) {
     Context ctx(dataDir.generic_string());
 
     // Загружаем входной файл с диска - в msgpack попадёт абсолютный путь
-    MapperFile inputIdx = ctx.source().load_file(inputPath);
+    MapperFile inputIdx = ctx.source().loadFile(inputPath);
     EXPECT_FALSE(inputIdx.isInvalid());
     EXPECT_EQ(ctx.source().source(inputIdx), "create x = 42;");
 
     // Добавляем выходной файл и пишем в него
     // Передаём полный путь - normalizePath приведёт его к относительному от baseDir (dataDir)
-    MapperFile outIdx = ctx.source().add_output(outputPath, true); // полный путь → нормализуется в "output.cpp"
-    ctx.source().output_append(outIdx, "int x = 42;\n");
+    MapperFile outIdx = ctx.source().addOutput(outputPath, true); // полный путь → нормализуется в "output.cpp"
+    ctx.source().outputAppend(outIdx, "int x = 42;\n");
 
     // Добавляем ещё один выходной файл в подкаталоге
     std::string subdirOutputPath = (dataDir / "lib" / "helpers.cpp").generic_string();
-    MapperFile subdirIdx = ctx.source().add_output(subdirOutputPath, true); // → нормализуется в "lib/helpers.cpp"
-    ctx.source().output_append(subdirIdx, "int helper() { return 0; }\n");
+    MapperFile subdirIdx = ctx.source().addOutput(subdirOutputPath, true); // → нормализуется в "lib/helpers.cpp"
+    ctx.source().outputAppend(subdirIdx, "int helper() { return 0; }\n");
 
     // Сохраняем все выходные файлы на диск
-    ASSERT_TRUE(ctx.source().save_output(dataDir.generic_string()));
+    ASSERT_TRUE(ctx.source().saveOutput(dataDir.generic_string()));
 
     // Читаем сохранённые файлы и проверяем содержимое
     {
@@ -71,7 +71,7 @@ TEST(SaveAndReadTest, SaveOutputThenReadFromDisk) {
     // -- Получаем SourceMapReader (финализирует выходные файлы) --
     const SourceMapReader* reader = ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
-    ASSERT_EQ(reader->output_count(), 2);
+    ASSERT_EQ(reader->outputCount(), 2);
 
     // -- Сериализуем → десериализуем (симуляция IPC) --
     std::vector<unsigned char> packed = reader->packToMsgpack();
@@ -105,7 +105,7 @@ TEST(SaveAndReadTest, SaveOutputThenReadFromDisk) {
     EXPECT_EQ(restored->source(ReaderFile::make_output(0)), "int x = 42;\n");
 
     // Проверяем второй выходной файл (в подкаталоге lib/)
-    ASSERT_GE(restored->output_count(), 2);
+    ASSERT_GE(restored->outputCount(), 2);
     EXPECT_FALSE(restored->filename(ReaderFile::make_output(1)).empty());
     EXPECT_EQ(restored->source(ReaderFile::make_output(1)), "int helper() { return 0; }\n");
 
@@ -128,13 +128,13 @@ TEST(SaveAndReadTest, ChecksumMismatchDetected) {
     }
 
     Context ctx(dataDir.generic_string());
-    MapperFile inputIdx = ctx.source().load_file(inputPath);
+    MapperFile inputIdx = ctx.source().loadFile(inputPath);
     EXPECT_FALSE(inputIdx.isInvalid());
 
     // Добавляем выходной файл и пишем в него
-    MapperFile outIdx = ctx.source().add_output(outputPath, true); // полный путь → нормализуется в "output.cpp"
-    ctx.source().output_append(outIdx, "int x = 42;\n");
-    ASSERT_TRUE(ctx.source().save_output(dataDir.generic_string()));
+    MapperFile outIdx = ctx.source().addOutput(outputPath, true); // полный путь → нормализуется в "output.cpp"
+    ctx.source().outputAppend(outIdx, "int x = 42;\n");
+    ASSERT_TRUE(ctx.source().saveOutput(dataDir.generic_string()));
 
     // -- Сериализуем через packToMsgpack --
     const SourceMapReader* reader = ctx.source().toReader();
@@ -180,11 +180,11 @@ TEST(SaveAndReadTest, DiskReadFailure) {
     }
 
     Context ctx(dataDir.generic_string());
-    MapperFile inputIdx = ctx.source().load_file(inputPath);
+    MapperFile inputIdx = ctx.source().loadFile(inputPath);
     EXPECT_FALSE(inputIdx.isInvalid());
-    MapperFile outIdx = ctx.source().add_output(outputPath, true);
-    ctx.source().output_append(outIdx, "int x = 42;\n");
-    ASSERT_TRUE(ctx.source().save_output(dataDir.generic_string()));
+    MapperFile outIdx = ctx.source().addOutput(outputPath, true);
+    ctx.source().outputAppend(outIdx, "int x = 42;\n");
+    ASSERT_TRUE(ctx.source().saveOutput(dataDir.generic_string()));
 
     // -- Сериализуем → десериализуем --
     const SourceMapReader* reader = ctx.source().toReader();

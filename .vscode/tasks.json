@@ -4,31 +4,15 @@
         {
             "label": "cmake: configure (dev)",
             "type": "shell",
-            "command": "cmake -B _build -G \"Unix Makefiles\" -DCMAKE_BUILD_TYPE=Debug -DTRUST_BUILD_VSIX=ON -DWITH_TORCH=ON",
-            "problemMatcher": [
-                "$gcc"
+            "command": "cmake",
+            "args": [
+                "-B",
+                "_build",
+                "-G",
+                "Unix Makefiles",
+                "-DCMAKE_BUILD_TYPE=Debug",
+                "-DTRUST_BUILD_VSIX=ON",
             ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
-        },
-        {
-            "label": "cmake: configure (release)",
-            "type": "shell",
-            "command": "cmake -B _build -G \"Unix Makefiles\" -DWITH_TORCH=ON -DCMAKE_BUILD_TYPE=Release",
-            "problemMatcher": [
-                "$gcc"
-            ],
-            "group": {
-                "kind": "build",
-                "isDefault": true
-            }
-        },
-        {
-            "label": "cmake: build",
-            "type": "shell",
-            "command": "make build",
             "group": {
                 "kind": "build",
                 "isDefault": true
@@ -38,21 +22,68 @@
             ]
         },
         {
-            "label": "test: all (run all via ctest)",
+            "label": "cmake: configure (release)",
             "type": "shell",
-            "command": "make test-quiet",
+            "command": "cmake",
+            "args": [
+                "-B",
+                "_build",
+                "-G",
+                "Unix Makefiles",
+                "-DCMAKE_BUILD_TYPE=Release"
+            ],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            "label": "cmake: build",
+            "type": "shell",
+            "command": "${workspaceFolder}/_build/trust-build.sh",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": [
+                "$gcc"
+            ]
+        },
+        {
+            "label": "test: all (build + ctest)",
+            "type": "shell",
+            "command": "${workspaceFolder}/_build/trust-build.sh",
+            "args": [
+                "--target",
+                "run_tests"
+            ],
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
             "group": "test"
         },
         {
-            "label": "test: all verbose (full output)",
+            "label": "test: all verbose (ctest -V)",
             "type": "shell",
-            "command": "make test",
+            "command": "${workspaceFolder}/_build/trust-build.sh --target test-binaries && ctest --test-dir _build --output-on-failure -V",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
             "group": "test"
         },
         {
             "label": "test: direct unit_tests with filter",
             "type": "shell",
-            "command": "make unit_tests && ./_build/unit_tests --gtest_brief=1 --gtest_shuffle --gtest_filter=*HandleHover_MacroDefLinkFirst_WholeRange",
+            "command": "${workspaceFolder}/_build/trust-build.sh --target unit_tests && ./_build/unit_tests --gtest_brief=1 --gtest_shuffle --gtest_filter=*HandleHover_MacroDefLinkFirst_WholeRange",
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
             "group": "test"
         }
     ]

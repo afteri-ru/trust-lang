@@ -1,17 +1,11 @@
 #pragma once
 
-// include/driver/options.hpp
-// Модель опций драйвера и конвейера: emit-флаги, шаги конвейера, режимы компиляции/линковки,
-// разобранные опции (PipelineOpts) и результат разбора аргументов (ParseResult).
-// Вынесена из pipeline_lib, чтобы драйверные бинарники (trust/trust-lsp/trust-dap/playground)
-// и LSP-слой опций использовали её без линковки всего конвейера.
-
+#include <cstddef>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace trust {
-
-// -- Emit flags --
 
 enum class EmitFlags {
     None = 0,
@@ -19,7 +13,7 @@ enum class EmitFlags {
     AST = 1 << 1,
     Cpp = 1 << 2,
     LexemesOnly = 1 << 3,
-    Macros = 1 << 4, ///< --emit-macros: напечатать макроопределения после парсинга
+    Macros = 1 << 4,
 };
 
 inline constexpr EmitFlags operator|(EmitFlags a, EmitFlags b) {
@@ -30,44 +24,61 @@ inline constexpr EmitFlags operator&(EmitFlags a, EmitFlags b) {
     return static_cast<EmitFlags>(static_cast<int>(a) & static_cast<int>(b));
 }
 
-// -- Pipeline steps (bitmask) --
+inline constexpr EmitFlags& operator|=(EmitFlags& a, EmitFlags b) {
+    a = a | b;
+    return a;
+}
 
-enum class PipelineSteps {
+/// Установлен ли флаг `flag` во множестве `flags` (по образцу hasStep для FrontendSteps).
+inline constexpr bool hasEmitFlag(EmitFlags flags, EmitFlags flag) {
+    return (static_cast<int>(flags) & static_cast<int>(flag)) != 0;
+}
+
+/// Бэкенды (C++/SMT) шагами не являются: они запрашиваются через `RunRequest::cpp`/`smt`
+/// (присутствие optional = запрос).
+enum class FrontendSteps {
     None = 0,
-    ParseAST = 1 << 0,  // Parser (lexing + parsing together)
-    Semantic = 1 << 1,  // pass-менеджер семантики (SemanticPassRunner)
-    Transpile = 1 << 2, // CppTranspiler
-    Solver = 1 << 3,    // генерация SMT-LIB 2 (TrustToSmt) для --solver-mode=export/calculate
+    ParseAST = 1 << 0,
+    Semantic = 1 << 1,
 };
 
-inline constexpr PipelineSteps operator|(PipelineSteps a, PipelineSteps b) {
-    return static_cast<PipelineSteps>(static_cast<int>(a) | static_cast<int>(b));
+inline constexpr FrontendSteps operator|(FrontendSteps a, FrontendSteps b) {
+    return static_cast<FrontendSteps>(static_cast<int>(a) | static_cast<int>(b));
 }
 
-inline constexpr PipelineSteps operator&(PipelineSteps a, PipelineSteps b) {
-    return static_cast<PipelineSteps>(static_cast<int>(a) & static_cast<int>(b));
+inline constexpr FrontendSteps operator&(FrontendSteps a, FrontendSteps b) {
+    return static_cast<FrontendSteps>(static_cast<int>(a) & static_cast<int>(b));
 }
 
-inline constexpr bool hasStep(PipelineSteps flags, PipelineSteps step) {
+inline constexpr bool hasStep(FrontendSteps flags, FrontendSteps step) {
     return (static_cast<int>(flags) & static_cast<int>(step)) != 0;
 }
 
-// -- Compile mode --
+/// kProgram: главный модуль помечается в source map (`setMainModuleFile`), его индекс хранится для
+/// модульных TU, сайты импорта получают экспорт-интерфейс (`resolveImportExports`). kAnalysis - без
+/// программной обвязки (emit-режимы, тесты).
+enum class RunMode {
+    kAnalysis,
+    kProgram,
+};
+
+/// X-макрос - единый источник и enum, и make-цели (makeTargetForMode в toolchain/build/compile.cpp).
+#define TRUST_COMPILE_MODE_TARGETS(O)                   \
+    O(Executable, "executable") /* default */           \
+    O(ObjectFile, "object")     /* -c */                \
+    O(StaticLib, "static-lib")  /* -a / --static-lib */ \
+    O(SharedLib, "shared-lib")  /* -l / --shared-lib */
 
 enum class CompileMode {
-    Executable,  ///< Compile to executable (default)
-    ObjectFile,  ///< Compile to object file only (-c)
-    StaticLib,   ///< Compile to static library (-a / --static-lib)
+#define TRUST_COMPILE_MODE_ENUM(name, target) name,
+    TRUST_COMPILE_MODE_TARGETS(TRUST_COMPILE_MODE_ENUM)
+#undef TRUST_COMPILE_MODE_ENUM
 };
-
-// -- Runtime link mode --
 
 enum class RuntimeLink {
-    Static, ///< Link runtime as a static library (default; self-contained executable)
-    Shared, ///< Link runtime as a dynamic library (trust-runtime.so)
+    Static, ///< self-contained executable (default)
+    Shared, ///< link trust-runtime.so
 };
-
-// -- Pipeline parsed options --
 
 struct PipelineOpts {
     std::string input_file;
@@ -78,131 +89,132 @@ struct PipelineOpts {
     bool help_requested = false;
     bool version_requested = false;
 
-    // Package manager integration (CLI + JSON contract with trust-pm).
-    std::string pm_path;                ///< --pm=<path> (default: env TRUST_PM, else "trust-pm" on PATH)
-    std::string pm_mode = "auto";       ///< --pm-mode=auto|on|off (off = local files only)
-    std::string pm_manifest;            ///< explicit package manifest (default: <input dir>/trust.pkg.json)
-    std::vector<std::string> pm_sources; ///< --pm-source=<dir|url> (repeatable)
-    std::string pm_cache;               ///< --pm-cache=<dir>
-    bool pm_offline = false;            ///< --offline: never touch the network (cache only)
-    bool pm_frozen = false;             ///< --frozen: use the lock file only
-
-    // Compile options
     std::string temp_dir;
+    /// Корень проекта для путей `\file`/`\\module\...`; пусто = каталог входного файла.
+    std::string module_root;
+    /// Дополнительные корни поиска модулей (`-I`, repeatable; порядок значим).
+    std::vector<std::string> module_paths;
+    /// Дополнительные корни поиска пакетов (`--package-path`, repeatable; порядок значим).
+    std::vector<std::string> package_paths;
     std::string compiler;
     std::string compiler_options;
+    /// `--target-device=<cpu|gpu>`: целевое устройство исполнения сгенерированного кода. Значение —
+    /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` (R37). Пусто = default `cpu`.
+    std::string target_device;
     CompileMode compile_mode = CompileMode::Executable;
     RuntimeLink runtime_link = RuntimeLink::Static;
-    /// Поведенческий режим обработки trust-конструкций: `--solver-mode=<mode>` (assert|export|calculate).
-    /// Пустая строка = опция не передана (флаг FlagKind::SolverMode не задан - никакое поведение).
-    /// Severity-диагностика «присутствуют trust-условия» управляется отдельно через `-Wsolver`.
+    /// `--solver-mode=<mode>` (assert|export|calculate); пусто = не передана. Severity-диагностика
+    /// «присутствуют trust-условия» управляется отдельно через `-Wsolver`.
     std::string solver_mode;
-    /// Поведенческий флаг `--solver-loop-unroll`: глобально разворачивать циклы без инварианта
-    /// (bounded). Не диагностика (не severity). По умолчанию выключен - циклы без инварианта дают
-    /// диагностику `-Wsolver-loop`.
+    /// `--solver-loop-unroll`: разворачивать циклы без инварианта (bounded); не severity. Без флага
+    /// такие циклы дают `-Wsolver-loop`.
     bool solver_loop_unroll = false;
-    /// Поведенческий режим контроля переполнения стека: `--stack-check=<mode>` (off|explicit|recursion|auto).
-    /// Пустая строка = опция не передана (используется дефолт explicit из флага FlagKind::StackCheck).
+    /// `--stack-check=<mode>` (off|explicit|recursion|auto); пусто = дефолт explicit.
     std::string stack_check_mode;
-    /// Минимальный резерв стека (reserve) в байтах: `--stack-check-reserve=<bytes>`. Пустая строка =
-    /// опция не передана (используется рантайм-дефолт 8192).
+    /// `--stack-check-reserve=<bytes>`; пусто = рантайм-дефолт 8192.
     std::string stack_check_reserve;
-    /// Перечень функций (comma-separated trust-имена), ограничивающих m_stack_limit для limit-проверок:
-    /// `--stack-check-functions=<names>`. Пусто = все функции .stack_sizes.
+    /// `--stack-check-functions=<names>` (comma-separated): функции, ограничивающие m_stack_limit;
+    /// пусто = все функции .stack_sizes.
     std::string stack_check_functions;
-    /// Compile-time дефолт таймаута детектора взаимной блокировки для синхронизированных ссылок:
-    /// `-fsync-deadlock=<ms|s|us|ns|nano>` (без суффикса = секунды; дефолт рантайма 5s). Пустая строка =
-    /// опция не передана. Встраивается в начало main через trust::runtime::setSyncDeadlockFromString.
+    /// `--verify=<mode>` (сейчас: all); пусто = не передана.
+    std::string verify;
+    /// `--noop-backend`: внутренний триггер стаб-стадии бэкенда (R37) — доказательство
+    /// подключаемости бэкенда данными (строкой `BACKEND_STAGE_LIST`) без правок языковой модели.
+    /// Не пользовательская опция.
+    bool noop_backend = false;
+    /// `-farg-type-derive` / `-fno-arg-type-derive`: выводить C++-тип неявно нетипизированного
+    /// параметра из фактических типов аргументов на сайтах вызова (T1/T2/hot). `-fno-...` оставляет
+    /// обобщённую форму `trust::Any` во всех параметрах — A/B-вариант cross-check (R52).
+    /// Поведенческий флаг, не диагностика; внутренний (как `--noop-backend`).
+    bool arg_type_derive = true;
+    /// `-farg-type-limit=<any|variant|concrete>` — политика «не шире X» для вывода типа
+    /// параметра по типам аргументов. Пусто = default `variant`; неявный default даёт Warning,
+    /// явное значение поднимает нарушения до Error (явный `-Warg-type-limit` побеждает).
+    std::string arg_type_limit;
+    /// `-fsync-deadlock=<ms|s|us|ns|nano>` (без суффикса - секунды); пусто = не передана.
+    /// Встраивается в начало main через trust::runtime::setSyncDeadlockFromString.
     std::string sync_deadlock_timeout;
-    bool run = false; ///< --run: после сборки исполняемого файла запустить его
-    /// Аргументы командной строки, передаваемые запущенной программе при --run.
-    /// Собираются из позиционных аргументов ПОСЛЕ входного файла (шебанг: ./prog.src a b).
+    /// `--package <dir>`: упаковать каталог исходников (`trust.toml`) в архив `.trust`; вход - каталог.
+    bool package_requested = false;
+    /// `--extract <archive.trust> [-o <dir>]`: распаковать архив (по умолчанию `<name>/` в cwd).
+    bool extract_requested = false;
+    bool run = false;
+    /// Аргументы запускаемой программы при --run: позиционные ПОСЛЕ входного файла.
     std::vector<std::string> run_args;
-    /// Собрать build-каталог (.cppt/_main.cppt/Makefile/build.conf/trust/LICENSE) БЕЗ
-    /// компиляции/линковки. Используется trust-lsp `--emit-build-dir` для скачиваемого
-    /// архива. build.conf при этом формируется переносимым (без абсолютных путей и
-    /// привязки к рантайм-библиотеке).
+    /// Собрать build-каталог (.cppt/_main.cppt/Makefile/build.conf/trust/LICENSE) БЕЗ компиляции/
+    /// линковки (trust-lsp --emit-build-dir); build.conf при этом переносимый (без абсолютных путей).
     bool emit_build_dir_only = false;
-    /// Однофайловый режим генерации исполняемой программы (`-fsingle-file`/`-fno-single-file`):
-    /// `int main`-обёртка встраивается в тот же `.cppt`, отдельный `_main.cppt` не создаётся.
-    /// По умолчанию включается при `--run` (резолв - в pipeline_parser.cpp). Скрипт без
-    /// `__main__` в этом режиме пока не поддерживается - выводится диагностика (включение
-    /// даст будущий функционал «модуль-скрипт»).
+    /// `--emit-module-deps`: make-правила `<target>: <deps>`; отдельный emit-режим, не EmitFlags.
+    bool emit_module_deps = false;
+    /// `-fsingle-file`/`-fno-single-file`: main-обёртка в том же `.cppt`, отдельный `_main.cppt`
+    /// не создаётся. Авто-дефолт при `--run` (резолв - в pipeline/cli.cpp).
     bool single_file = false;
-    /// true, если флаг задан явно (`-fsingle-file`/`--single-file`/`-fno-single-file`). Если
-    /// не задан - применяется дефолт (включить при `--run`). Нужен, чтобы `-fno-single-file`
-    /// мог явно отключить авто-дефолт для `--run` (многофайловая сборка).
+    /// true, если флаг задан явно; нужен, чтобы `-fno-single-file` отключил авто-дефолт для `--run`.
     bool single_file_set = false;
 
-    /// Поведенческий флаг `-fcomments`/`-fno-comments` (не диагностика): вставлять ли
-    /// документирующие комментарии в генерируемый C++-код. По умолчанию true (добавлять).
+    /// `-fcomments`/`-fno-comments`: вставлять документирующие комментарии в генерируемый C++.
     bool comments = true;
-    /// Поведенческий флаг `-foverflow-check`/`-fno-overflow-check` (не диагностика): детекция
-    /// знакового целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-IntMinus.
-    /// Default = true (безопасность по умолчанию).
+    /// `-foverflow-check`/`-fno-overflow-check`: детекция знакового переполнения (+,-,* и +=,-=,*=).
     bool overflow_check = true;
+    /// `-fruntime-type-info`/`-fno-runtime-type-info`: использовать рантайм-идентичность типа для
+    /// динамических проверок (`~`); выключено — динамическая форма = ошибка компиляции.
+    bool runtime_type_info = true;
+    /// `-fmethod-tables`/`-fno-method-tables`: method/witness-таблицы для `<~`/`<~~`.
+    bool method_tables = true;
+    /// `-freflection`/`-fno-reflection`: name-index для строкового имени типа.
+    bool reflection = false;
     /// Каноничные строки ФАКТИЧЕСКИ заданных codegen-релевантных опций (заполняет applyOption):
-    /// напр. "-fno-overflow-check", "--stack-check=recursion", "-lfoo". Используется в записи
-    /// кеша --run (`.debug_trust_hash`): смена любой из них инвалидирует кеш. Нерелевантные
-    /// (-v/-q/-W/--temp-dir/-o) сюда не попадают; порядок нормализуется сортировкой.
+    /// смена любой инвалидирует кеш --run (.debug_trust_hash). Нерелевантные (-v/-q/-W/--temp-dir/-o)
+    /// не попадают; порядок нормализуется сортировкой.
     std::vector<std::string> codegen_args;
-    /// Поведенческий флаг `-fsourcemap`/`-fno-sourcemap` (не диагностика): добавлять ли
-    /// маппинг (source map) и экспорт-таблицу в генерируемый C++-файл. Файл `.src_map`
-    /// генерируется всегда; флаг управляет только `#embed "<name>.src_map"` и экспорт-таблицей.
+    /// `-fsourcemap`/`-fno-sourcemap`: управляет только встраиванием карты в `.cppt`
+    /// (сам `.src_map` пишется всегда).
     bool embed_source_map = true;
 
-    // -- Linking options (CLI-пересечение с @[link(...)] из исходника) --
-    /// Дополнительные библиотеки линковки из CLI (`-l<name>`). Объединяются с
-    /// `@[link("имя")]` из кода (linkLibs()) перед записью в build.conf (LIBS += ...).
+    /// `-ferror-limit=<N>`/`--error-limit=<N>`: предел ошибок (0 = без лимита). nullopt = не передана
+    /// (DiagnosticEngine использует kDefaultErrorLimit).
+    std::optional<std::size_t> error_limit;
+
+    /// `--diagnostics-format=<text|json|sarif>` (пусто = text); валидация - в parseCommandLine.
+    /// Не codegen-опция: в кеш `--run` не входит.
+    std::string diagnostics_format;
+
+    /// Дополнительные библиотеки линковки (`-l<name>`); объединяются с `@[link("имя")]` из кода.
     std::vector<std::string> link_libs_cli;
-    /// Каталоги поиска библиотек из CLI (`-L<dir>`), пишутся в build.conf LDFLAGS.
+    /// Каталоги поиска библиотек (`-L<dir>`); пишутся в build.conf LDFLAGS.
     std::vector<std::string> link_dirs;
 
-    // Standard library options
-    bool use_stdlib = true; // false если --no-stdlib
+    bool use_stdlib = true; ///< false при --no-stdlib
+    bool no_dsl = false;    ///< true при --no-dsl
+    std::string dsl_file;   ///< --dsl <file> вместо stdlib/dsl.src
 
-    // DSL macros options
-    bool no_dsl = false;  // true если --no-dsl
-    std::string dsl_file; // --dsl <file> вместо встроенного trust/dsl.src
+    /// `--semantic-on-errors`: разрешает семантику даже при ошибках лексера/парсера (AST частичный).
+    /// Transpile всё равно отсекается (runner.run() вернёт false при ошибках). CLI по умолчанию выключен.
+    bool allow_semantic_on_errors = false;
 
-    // Режим LSP-сервера: разрешает запускать семантический анализатор даже при наличии
-    // ошибок лексера/парсера (AST может быть частичным). Transpile при этом по-прежнему
-    // отсекается (runner.run() вернёт false при ошибках). CLI по умолчанию выключен.
-    bool allow_semantic_on_errors = false; // --semantic-on-errors
-
-    // -- Форматирование (pretty-print) --
-    bool format_requested = false;   ///< --format: отформатировать входной файл (вывод в stdout)
-    bool format_check = false;       ///< --format-check: проверить, отформатирован ли файл
-    bool format_dump_config = false; ///< --format-dump-config: вывести настройки с дефолтами/комментариями
-    /// --keywords=<list>: имена макросов, допустимые без '@' (запятая без пробелов). Пишется в
-    /// значение флага FlagKind::Keywords (управляет подавлением -Wsigil для bare-макросов).
+    bool format_requested = false;
+    bool format_check = false;
+    bool format_dump_config = false;
+    /// `--keywords=<list>`: макросы, допустимые без '@' (подавляет -Wsigil для bare-макросов).
     std::string keywords;
-    /// --keyword-sigil=<mode>: remove|add|none — обработка '@'-сигила ключевых слов в форматтере
-    /// (default = remove, убирать '@'). Пустая строка = CLI не задан (используется .trust-format).
+    /// `--keyword-sigil=<mode>` (remove|add|none); пусто = используется .trust-format.
     std::string keyword_sigil;
-    // Переопределения форматирования: только выбор конфига/стиля. Значения IndentWidth/UseTabs/
-    // ColumnLimit задаются в .trust-format (не через CLI-флаги переопределения).
-    std::string format_config;     ///< --format-config=<file>
+    /// Значения IndentWidth/UseTabs/ColumnLimit задаются только в .trust-format (не через CLI-флаги).
+    std::string format_config;
     bool format_no_config = false; ///< --format-style=none
-    bool complete_options = false; ///< --complete-options: вывести имена опций для shell-completion
-    bool complete_files = false;   ///< --complete-files: вывести опции со значением-файлом для shell-completion
+    bool complete_options = false;
+    bool complete_files = false;
 
-    // True if no emit flags specified (full compile mode)
-    bool should_compile() const { return emit_flags == EmitFlags::None; }
+    bool shouldCompile() const { return emit_flags == EmitFlags::None; }
 };
 
-// Результат парсинга: опции + оставшиеся аргументы
 struct ParseResult {
     PipelineOpts opts;
     std::vector<std::string> remaining_args;
-    /// CLI-диагностики `-W...` (в т.ч. `-Whelp`), собранные арity-aware парсером
-    /// `parseDriverArgs` (см. cli.hpp). Применяются через applyDiagnostics ->
-    /// Options::parse_argv. Справка по диагностикам печатается в trust.cpp через
-    /// Options::helpRequested() (единый флаг, set в parse_argv).
+    /// CLI-диагностики `-W...` (в т.ч. `-Whelp`), собранные parseDriverArgs (cli.hpp); применяются
+    /// через applyDiagnostics -> Options::parseArgv.
     std::vector<std::string> diag_args;
-    /// true, если в diag_args есть `-Whelp` (справка по диагностикам). Выставляется
-    /// парсером parseDriverArgs (единый источник для раннего пропуска проверки входного
-    /// файла в Pipeline::parseArgs; сама справка - через Options::helpRequested()).
+    /// true, если в diag_args есть `-Whelp`: ранний пропуск проверки входного файла в parseCommandLine.
     bool diag_help_requested = false;
     int exit_code = 0; // 0 = OK, 1 = error
 };

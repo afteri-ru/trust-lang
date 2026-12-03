@@ -11,7 +11,9 @@
 #   * BigInteger*Rational → Rational (m=16\1);
 #   * standalone сверхразрядный литерал `big := <huge>` → BigInteger (без ошибки переполнения).
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     x:BigInteger := 3; y:BigInteger := 4;
     z := x * y;
     a:BigInteger := 9; b:BigInteger := 3;
@@ -21,6 +23,6 @@
     bi:BigInteger := 8; rn:Rational := 2;
     m := bi * rn;
     big := 9223372036854775808;
-    print('z={} q={} rq={} m={} big={}', z, q, rq, m, big);
+    print("z={} q={} rq={} m={} big={}", z, q, rq, m, big);
 };
-{% int rational_arith__main__() { chk(); return 0; } %}
+{% int rational_arith_main_() { chk(); return 0; } %}

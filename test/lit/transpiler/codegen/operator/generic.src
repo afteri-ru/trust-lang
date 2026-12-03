@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Generic-операторы с СОБСТВЕННЫМИ типовыми параметрами: C++-шаблон + requires из границы.
+\std();
+:Point ::= :Class{ x: Int32 := _; };
+<T:Point> _eq_(a: T, b: T): Bool := { return a.x == b.x; };
+@main() := {
+    p : Point := :Point(1);
+    q : Point := :Point(1);
+    @print("{}\n", p == q);
+}
+# CHECK: #include <concepts>
+# CHECK: template <typename T> requires ((std::derived_from<T, Point>)) bool operator==(T a, T b) {
+# CHECK: (operator==(static_cast<Point>(p), static_cast<Point>(q)))

@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: t=true f=false n=false nn=true and=false or=true xor=true
+
+# Логические операторы: `!`, ДВОЙНОЕ отрицание `!!a`, `&&`, `||` (XOR для Bool — `a != b`).
+# Операнды обязаны быть Bool (truthiness нет); результат — Bool.
+\std();
+@main() := {
+    a : Bool := true;
+    b : Bool := false;
+    @print("t={} f={} n={} nn={} and={} or={} xor={}\n", a, b, !a, !!a, a && b, a || b, a != b);
+    @return 0;
+};

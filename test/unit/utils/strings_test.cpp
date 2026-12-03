@@ -3,6 +3,8 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -19,14 +21,22 @@ TEST(StringsTest, Trim) {
     EXPECT_EQ(trim("   \t  "), "");
 }
 
+TEST(StringsTest, EscapeJson) {
+    EXPECT_EQ(escapeJson(""), "");
+    EXPECT_EQ(escapeJson("plain"), "plain");
+    EXPECT_EQ(escapeJson("a\"b\\c"), "a\\\"b\\\\c");
+    EXPECT_EQ(escapeJson("line1\nline2\r\t"), "line1\\nline2\\r\\t");
+    EXPECT_EQ(escapeJson(std::string_view("\x01", 1)), "\\u0001");
+}
+
 TEST(StringsTest, IsNumber) {
-    EXPECT_FALSE(is_number(""));
-    EXPECT_TRUE(is_number("42"));
-    EXPECT_TRUE(is_number("-42"));
-    EXPECT_TRUE(is_number("0"));
-    EXPECT_FALSE(is_number("abc"));
-    EXPECT_FALSE(is_number("12a34"));
-    EXPECT_FALSE(is_number("-"));
+    EXPECT_FALSE(isNumber(""));
+    EXPECT_TRUE(isNumber("42"));
+    EXPECT_TRUE(isNumber("-42"));
+    EXPECT_TRUE(isNumber("0"));
+    EXPECT_FALSE(isNumber("abc"));
+    EXPECT_FALSE(isNumber("12a34"));
+    EXPECT_FALSE(isNumber("-"));
 }
 
 TEST(StringsTest, Tokenize) {
@@ -40,184 +50,164 @@ TEST(StringsTest, Tokenize) {
 }
 
 TEST(StringsTest, ExtractName) {
-    EXPECT_EQ(extract_name("", 0), "");
-    EXPECT_EQ(extract_name("abc", 10), "");
-    EXPECT_EQ(extract_name("hello world", 0), "hello");
-    EXPECT_EQ(extract_name("hello", 0), "hello");
-    EXPECT_EQ(extract_name(" hello", 3), "hello");
-    EXPECT_EQ(extract_name("my_var", 2), "my_var");
-    EXPECT_EQ(extract_name("std::vector", 5), "std::vector");
-    EXPECT_EQ(extract_name("123 abc", 0), "");
-    EXPECT_EQ(extract_name("var42", 3), "var42");
-    EXPECT_EQ(extract_name("_", 0), "_");
+    EXPECT_EQ(extractName("", 0), "");
+    EXPECT_EQ(extractName("abc", 10), "");
+    EXPECT_EQ(extractName("hello world", 0), "hello");
+    EXPECT_EQ(extractName("hello", 0), "hello");
+    EXPECT_EQ(extractName(" hello", 3), "hello");
+    EXPECT_EQ(extractName("my_var", 2), "my_var");
+    EXPECT_EQ(extractName("std::vector", 5), "std::vector");
+    EXPECT_EQ(extractName("123 abc", 0), "");
+    EXPECT_EQ(extractName("var42", 3), "var42");
+    EXPECT_EQ(extractName("_", 0), "_");
 }
 
 TEST(StringsTest, ExtractNameUtf8) {
     // "привет" в UTF8 - 12 байт
     const char* s = "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82";
-    EXPECT_EQ(extract_name(s, 0), std::string_view(s, 12));
-    EXPECT_EQ(extract_name(s, 6), std::string_view(s, 12));
-    EXPECT_EQ(extract_name(s, 0), std::string_view(s, std::strlen(s)));
-    EXPECT_EQ(extract_name(s, 1), std::string_view(s, 12));
+    EXPECT_EQ(extractName(s, 0), std::string_view(s, 12));
+    EXPECT_EQ(extractName(s, 6), std::string_view(s, 12));
+    EXPECT_EQ(extractName(s, 0), std::string_view(s, std::strlen(s)));
+    EXPECT_EQ(extractName(s, 1), std::string_view(s, 12));
 }
 
 // ══════════════════════════════════════════════════════════════
 //  Конвертация имени в C++ идентификатор и обратно
 // ══════════════════════════════════════════════════════════════
 
-TEST(NameToCppTest, Ascii) {
-    EXPECT_EQ(name_to_cpp("hello"), "c_hello");
-    EXPECT_EQ(name_to_cpp("foo_bar"), "c_foo_bar");
-    EXPECT_EQ(name_to_cpp("_private"), "c__private");
+TEST(NameToCppTest, AsciiIsIdentity) {
+    // Безопасное ASCII-имя - тождественно: trust `hello` -> C++ `hello` (прозрачный ABI).
+    EXPECT_EQ(nameToCpp("hello"), "hello");
+    EXPECT_EQ(nameToCpp("foo_bar"), "foo_bar");
+    EXPECT_EQ(nameToCpp("_private"), "_private");
 }
 
 TEST(NameToCppTest, Empty) {
     // Пустое имя → пустая строка (владеющая), не ломает конвертацию.
-    EXPECT_EQ(name_to_cpp(""), "");
-}
-
-TEST(StripNativePrefixTest, SlicesLeadingPercent) {
-    EXPECT_EQ(strip_native_prefix("%add"), "add");
-    EXPECT_EQ(strip_native_prefix("%std::max"), "std::max");
-    EXPECT_EQ(strip_native_prefix("x"), "x");
-    EXPECT_EQ(strip_native_prefix(""), "");
-    // Срезается только ВЕДУЩИЙ '%'.
-    EXPECT_EQ(strip_native_prefix("%a%"), "a%");
+    EXPECT_EQ(nameToCpp(""), "");
 }
 
 TEST(NameToCppTest, CppQualified) {
-    EXPECT_EQ(name_to_cpp("std::vector"), "cpp_std$$vector");
-    EXPECT_EQ(name_to_cpp("a::b::c"), "cpp_a$$b$$c");
+    // Квалифицированное имя - namespace-путь, а не один экранированный сегмент.
+    EXPECT_EQ(nameToCpp("std::vector"), "std::vector");
+    EXPECT_EQ(nameToCpp("a::b::c"), "a::b::c");
 }
 
-TEST(NameToCppTest, RussianTranslit) {
-    EXPECT_EQ(name_to_cpp("\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82"), "ru_privet");
-    EXPECT_EQ(name_to_cpp("\xD0\x9C\xD0\xB8\xD1\x80"), "ru_Mir");
-    // Полностью русское "Ю" - транслитерация, а не HEX
-    EXPECT_EQ(name_to_cpp("\xD0\xAE"), "ru_Yu");
+TEST(NameToCppTest, KeywordEscaped) {
+    // Ключевое слово C++ экранируется `u_`-hex-схемой (иначе генерируемый C++ не скомпилируется).
+    EXPECT_EQ(nameToCpp("int"), "u_696e74");
+    EXPECT_EQ(nameToCpp("class"), "u_636c617373");
+    EXPECT_EQ(decodeIdent(nameToCpp("int")), "int");
 }
 
-TEST(NameToCppTest, MixedIdentifierHexEncoded) {
-    // Смешанный идентификатор (русская буква + латинская ASCII) - ветка u8_,
-    // HEX-кодирование всех байтов: Ю = D0 AE, A = 41.
-    EXPECT_EQ(name_to_cpp("\xD0\xAE"
-                          "A"),
-              "u8_D0AE41");
+TEST(NameToCppTest, UnicodeEscapedReversibly) {
+    // Полностью русское имя транслитерируется с `ru_`-префиксом и ОБРАТИМО восстанавливается.
+    const char* privet = "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82"; // "привет"
+    const std::string encoded = nameToCpp(privet);
+    EXPECT_EQ(encoded, "ru_privet");
+    EXPECT_EQ(decodeIdent(encoded), privet);
+    // Смешанный идентификатор (кириллица + ASCII) - `u_`-hex-схема, обратимая.
+    const std::string mixed = std::string("\xD0\xAE") + "A"; // "ЮA"
+    const std::string mixedEnc = nameToCpp(mixed);
+    EXPECT_TRUE(mixedEnc.starts_with(std::string(kUtfIdentMarker)));
+    EXPECT_EQ(decodeIdent(mixedEnc), mixed);
 }
 
-TEST(CppToNameTest, Ascii) {
-    EXPECT_EQ(cpp_to_name("c_hello"), "hello");
-    EXPECT_EQ(cpp_to_name("c_foo_bar"), "foo_bar");
-}
-
-TEST(CppToNameTest, CppQualified) {
-    EXPECT_EQ(cpp_to_name("cpp_std$$vector"), "std::vector");
-    EXPECT_EQ(cpp_to_name("cpp_a$$b$$c"), "a::b::c");
-}
-
-TEST(CppToNameTest, RussianTranslit) {
-    EXPECT_EQ(cpp_to_name("ru_privet"), "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82");
-    EXPECT_EQ(cpp_to_name("ru_Mir"), "\xD0\x9C\xD0\xB8\xD1\x80");
-    EXPECT_EQ(cpp_to_name("ru_Yu"), "\xD0\xAE");
-}
-
-TEST(NameToCppTest, Native) {
-    // Нативные %-имена - уже C++-символы рантайма: '%' срезается, остальное как есть.
-    EXPECT_EQ(name_to_cpp("%add"), "add");
-    EXPECT_EQ(name_to_cpp("%x"), "x");
-    EXPECT_EQ(name_to_cpp("%std::max"), "std::max");
-}
-
-TEST(CppToNameTest, EmptyAndNative) {
-    EXPECT_EQ(cpp_to_name(""), "");
-    // Имя без известного префикса - нативное C++-имя: восстанавливается маркер '%'.
-    EXPECT_EQ(cpp_to_name("a"), "%a");
-    EXPECT_EQ(cpp_to_name("ab"), "%ab");
-    EXPECT_EQ(cpp_to_name("add"), "%add");
-}
-
-TEST(NameRoundTripTest, Native) {
-    for (const char* n : {"%add", "%x", "%std::max"}) {
-        EXPECT_EQ(cpp_to_name(name_to_cpp(n)), std::string(n));
+TEST(NameToCppTest, RoundTrip) {
+    // Кодек инъективен и обратим на произвольных именах (в т.ч. спецсимволы и маркер).
+    for (const std::string_view name :
+         {"f", "_tmp", "ns_x", "int", "operator", "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82", "_u_x", "a$b", "with space"}) {
+        EXPECT_EQ(decodeIdent(encodeIdent(name)), name) << "name: " << name;
     }
 }
 
-TEST(NameRoundTripTest, Russian) {
-    const char* russian[] = {
-        "\xD0\xBF\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82",
-        "\xD0\x9C\xD0\xB8\xD1\x80",
-        "\xD0\xA2\xD0\xB5\xD1\x81\xD1\x82",
-        "\xD0\xAE",
-    };
-    for (const char* name : russian) {
-        auto cpp = name_to_cpp(name);
-        EXPECT_FALSE(cpp.empty());
-        EXPECT_EQ(cpp_to_name(cpp), std::string(name));
-    }
+TEST(StripNativePrefixTest, SlicesLeadingPercent) {
+    EXPECT_EQ(stripNativePrefix("%add"), "add");
+    EXPECT_EQ(stripNativePrefix("%std::max"), "std::max");
+    EXPECT_EQ(stripNativePrefix("x"), "x");
+    EXPECT_EQ(stripNativePrefix(""), "");
+    // Срезается только ВЕДУЩИЙ '%'.
+    EXPECT_EQ(stripNativePrefix("%a%"), "a%");
 }
 
-// -- Вставки C++ (EmbedExpr): маркеры $/@ → name_to_cpp --
+// -- Вставки C++ (EmbedExpr): маркеры $/@ → nameToCpp --
 
 TEST(EmbedCppTest, TransformsLocalAndQualified) {
-    EXPECT_EQ(transform_embed_cpp("printf(\"%s\", $msg);"), "printf(\"%s\", c_msg);");
-    EXPECT_EQ(transform_embed_cpp("return @x == 42;"), "return c_x == 42;");
-    // @-квалификация с :: → cpp_std$$vector.
-    EXPECT_EQ(transform_embed_cpp("@std::vector"), "cpp_std$$vector");
-    EXPECT_EQ(transform_embed_cpp("@ns::x"), "cpp_ns$$x");
+    // Прозрачное имя: trust-локальная `$msg` -> `msg`, `@x` -> `x`.
+    EXPECT_EQ(transformEmbedCpp("printf(\"%s\", $msg);"), "printf(\"%s\", msg);");
+    EXPECT_EQ(transformEmbedCpp("return @x == 42;"), "return x == 42;");
+    // @-квалификация с :: → namespace-путь C++.
+    EXPECT_EQ(transformEmbedCpp("@std::vector"), "std::vector");
+    EXPECT_EQ(transformEmbedCpp("@ns::x"), "ns::x");
     // Чистый C++-текст без маркеров остаётся без изменений.
-    EXPECT_EQ(transform_embed_cpp("int x = 42;"), "int x = 42;");
+    EXPECT_EQ(transformEmbedCpp("int x = 42;"), "int x = 42;");
     // Маркер не перед именем (в строке/после спецсимвола) - копируется как есть.
-    EXPECT_EQ(transform_embed_cpp("printf(\"$%d\", x);"), "printf(\"$%d\", x);");
-    // Юникодное trust-имя конвертируется.
-    EXPECT_EQ(transform_embed_cpp("$привет"), "ru_privet");
+    EXPECT_EQ(transformEmbedCpp("printf(\"$%d\", x);"), "printf(\"$%d\", x);");
+    // Юникодное trust-имя конвертируется в экранированную (обратимую) форму.
+    EXPECT_EQ(decodeIdent(transformEmbedCpp("$привет")), "привет");
 }
 
 TEST(EmbedCppTest, ExtractsNames) {
-    auto names = extract_embed_names("a + $x + @y::z");
+    auto names = extractEmbedNames("a + $x + @y::z");
     ASSERT_EQ(names.size(), 2u);
     // $x - локальная переменная (маркер $ сохраняется: после нормализации локальная хранится с $).
     EXPECT_EQ(names[0], "$x");
     EXPECT_EQ(names[1], "y::z");
     // Маркеры не перед именами не извлекаются.
-    EXPECT_TRUE(extract_embed_names("printf(\"$%d\", x);").empty());
+    EXPECT_TRUE(extractEmbedNames("printf(\"$%d\", x);").empty());
 }
 
 TEST(StringsTest, EscapeCppStringAllSpecial) {
     // Кавычка, backslash и все управляющие символами в C++-escape.
-    EXPECT_EQ(escape_cpp_string("\""), "\\\"");
-    EXPECT_EQ(escape_cpp_string("\\"), "\\\\");
-    EXPECT_EQ(escape_cpp_string("\n"), "\\n");
-    EXPECT_EQ(escape_cpp_string("\t"), "\\t");
-    EXPECT_EQ(escape_cpp_string("\r"), "\\r");
-    EXPECT_EQ(escape_cpp_string(std::string("\0", 1)), "\\0");
-    EXPECT_EQ(escape_cpp_string("\a"), "\\a");
-    EXPECT_EQ(escape_cpp_string("\b"), "\\b");
-    EXPECT_EQ(escape_cpp_string("\f"), "\\f");
-    EXPECT_EQ(escape_cpp_string("\v"), "\\v");
-    EXPECT_EQ(escape_cpp_string("?"), "\\?");
-    // Прочие управляющие (0x1B, 0x01) → hex-escape.
-    EXPECT_EQ(escape_cpp_string(std::string("\x1B", 1)), "\\x1B");
-    EXPECT_EQ(escape_cpp_string(std::string("\x01", 1)), "\\x01");
+    EXPECT_EQ(escapeCppString("\""), "\\\"");
+    EXPECT_EQ(escapeCppString("\\"), "\\\\");
+    EXPECT_EQ(escapeCppString("\n"), "\\n");
+    EXPECT_EQ(escapeCppString("\t"), "\\t");
+    EXPECT_EQ(escapeCppString("\r"), "\\r");
+    EXPECT_EQ(escapeCppString(std::string("\0", 1)), "\\000");
+    EXPECT_EQ(escapeCppString("\a"), "\\a");
+    EXPECT_EQ(escapeCppString("\b"), "\\b");
+    EXPECT_EQ(escapeCppString("\f"), "\\f");
+    EXPECT_EQ(escapeCppString("\v"), "\\v");
+    EXPECT_EQ(escapeCppString("?"), "\\?");
+    // Прочие управляющие (0x1B, 0x01) → octal-escape фиксированной ширины.
+    EXPECT_EQ(escapeCppString(std::string("\x1B", 1)), "\\033");
+    EXPECT_EQ(escapeCppString(std::string("\x01", 1)), "\\001");
     // UTF-8 / печатные - без изменений.
-    EXPECT_EQ(escape_cpp_string("abc_123"), "abc_123");
+    EXPECT_EQ(escapeCppString("abc_123"), "abc_123");
 }
 
 TEST(StringsTest, UnescapeCppString) {
 
-    EXPECT_EQ(unescape_cpp_string("\\\""), "\"");
-    EXPECT_EQ(unescape_cpp_string("\\\\"), "\\");
-    EXPECT_EQ(unescape_cpp_string("\\n"), "\n");
-    EXPECT_EQ(unescape_cpp_string("\\t"), "\t");
-    EXPECT_EQ(unescape_cpp_string("\\x1B"), "\x1B");
+    EXPECT_EQ(unescapeCppString("\\\""), "\"");
+    EXPECT_EQ(unescapeCppString("\\\\"), "\\");
+    EXPECT_EQ(unescapeCppString("\\n"), "\n");
+    EXPECT_EQ(unescapeCppString("\\t"), "\t");
+    EXPECT_EQ(unescapeCppString("\\x1B"), "\x1B");
     // Неизвестная escape-последовательность сохраняется как символ.
-    EXPECT_EQ(unescape_cpp_string("\\q"), "q");
+    EXPECT_EQ(unescapeCppString("\\q"), "q");
     // Строка без escapes - без изменений.
-    EXPECT_EQ(unescape_cpp_string("plain"), "plain");
+    EXPECT_EQ(unescapeCppString("plain"), "plain");
+}
+
+TEST(StringsTest, EscapeCppStringDigitBoundary) {
+    // Escape фиксированной octal-ширины не поглощает следующую цифру/hex-символ.
+    const std::string nulDigit("\0"
+                               "1",
+                               2);
+    EXPECT_EQ(escapeCppString(nulDigit), "\\0001");
+    EXPECT_EQ(unescapeCppString(escapeCppString(nulDigit)), nulDigit);
+
+    const std::string escA("\x1B"
+                           "A",
+                           2);
+    EXPECT_EQ(escapeCppString(escA), "\\033A");
+    EXPECT_EQ(unescapeCppString(escapeCppString(escA)), escA);
 }
 
 TEST(StringsTest, EscapeUnescapeRoundTrip) {
     const std::string src("a\"b\\c\nd\te\rf\0g\ah\bi\fj\vk?l\x1Bm", 25);
-    EXPECT_EQ(unescape_cpp_string(escape_cpp_string(src)), src);
+    EXPECT_EQ(unescapeCppString(escapeCppString(src)), src);
 }
 
 // -- Сокращение пути и префиксация строк (отладочный вывод) --
@@ -230,8 +220,7 @@ TEST(StringsTest, FileNameOfAndShortenedPath) {
 }
 
 TEST(StringsTest, PrefixEachLine) {
-    EXPECT_EQ(prefixEachLine("scope: depth=2\n  [1] ModuleDecl", ".../f.src:7: "),
-              ".../f.src:7: scope: depth=2\n.../f.src:7:   [1] ModuleDecl\n");
+    EXPECT_EQ(prefixEachLine("scope: depth=2\n  [1] ModuleDecl", ".../f.src:7: "), ".../f.src:7: scope: depth=2\n.../f.src:7:   [1] ModuleDecl\n");
 }
 
 TEST(StringsTest, PrefixEachLineTrailingNewline) {
@@ -240,6 +229,110 @@ TEST(StringsTest, PrefixEachLineTrailingNewline) {
 
 TEST(StringsTest, PrefixEachLineSingleLine) {
     EXPECT_EQ(prefixEachLine("msg", "p: "), "p: msg\n");
+}
+
+TEST(StringsTest, CppQualifiedNameForm) {
+    // Форма spelling, который эмитится в C++ дословно (данные для линкера, R53).
+    EXPECT_TRUE(isCppQualifiedName("f"));
+    EXPECT_TRUE(isCppQualifiedName("_f2"));
+    EXPECT_TRUE(isCppQualifiedName("ns::f"));
+    EXPECT_TRUE(isCppQualifiedName("A::B::c"));
+    EXPECT_TRUE(isCppQualifiedName("имя")); // не-ASCII идентификатор допустим
+
+    EXPECT_FALSE(isCppQualifiedName(""));
+    EXPECT_FALSE(isCppQualifiedName("::a"));
+    EXPECT_FALSE(isCppQualifiedName("a::"));
+    EXPECT_FALSE(isCppQualifiedName("1a"));
+    EXPECT_FALSE(isCppQualifiedName("a b"));
+    EXPECT_FALSE(isCppQualifiedName("a:b"));
+    EXPECT_FALSE(isCppQualifiedName("f)"));
+    EXPECT_FALSE(isCppQualifiedName("f);x("));
+}
+
+TEST(StringsTest, SigilCodec) {
+    EXPECT_TRUE(isSigilChar('@'));
+    EXPECT_TRUE(isSigilChar('$'));
+    EXPECT_TRUE(isSigilChar('%'));
+    EXPECT_TRUE(isSigilChar(':'));
+    EXPECT_FALSE(isSigilChar('a'));
+
+    EXPECT_EQ(stripLeadingSigil("@f"), "f");
+    EXPECT_EQ(stripLeadingSigil("$f"), "f");
+    EXPECT_EQ(stripLeadingSigil("%f"), "f");
+    EXPECT_EQ(stripLeadingSigil(":f"), "f");
+    EXPECT_EQ(stripLeadingSigil("f"), "f");
+    EXPECT_EQ(stripLeadingSigil(""), "");
+    EXPECT_EQ(stripLeadingSigil("@@f"), "@f");
+}
+
+TEST(StringsTest, NameBytePredicates) {
+    EXPECT_TRUE(isIdentifierByte('_'));
+    EXPECT_TRUE(isIdentifierByte('Z'));
+    EXPECT_FALSE(isIdentifierByte('@'));
+
+    EXPECT_TRUE(isMacroNameByte('@'));
+    EXPECT_TRUE(isMacroNameByte('_'));
+    EXPECT_FALSE(isMacroNameByte(':'));
+    EXPECT_FALSE(isMacroNameByte('$'));
+
+    EXPECT_TRUE(isQualifiedNameExtentByte(':'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('\\'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('%'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('$'));
+    EXPECT_TRUE(isQualifiedNameExtentByte('@'));
+    EXPECT_FALSE(isQualifiedNameExtentByte(' '));
+}
+
+TEST(StringsTest, HexEncode) {
+    const std::uint8_t bytes[] = {0x00, 0x0f, 0xa5, 0xff};
+    EXPECT_EQ(hexEncode(std::span<const std::uint8_t>(bytes, sizeof bytes)), "000fa5ff");
+    EXPECT_EQ(hexEncode(std::string_view("\x01\x02", 2)), "0102");
+    EXPECT_EQ(hexEncode(std::span<const std::uint8_t>()), "");
+}
+
+TEST(StringsTest, DecodeUtf8CodePoint) {
+    const char* text = "A\xD0\x96"; // 'A' + U+0416 (Ж)
+    const char* p = text;
+    const char* end = text + 3;
+    const auto first = decodeUtf8CodePoint(p, end);
+    ASSERT_TRUE(first.has_value());
+    EXPECT_EQ(*first, static_cast<char32_t>('A'));
+    const auto second = decodeUtf8CodePoint(p, end);
+    ASSERT_TRUE(second.has_value());
+    EXPECT_EQ(*second, static_cast<char32_t>(0x0416));
+    EXPECT_EQ(p, end);
+
+    // Невалидный continuation-байт: p НЕ продвигается.
+    const char* bad = "\xD0x";
+    const char* bad_p = bad;
+    EXPECT_FALSE(decodeUtf8CodePoint(bad_p, bad + 2).has_value());
+    EXPECT_EQ(bad_p, bad);
+}
+
+TEST(StringsTest, DecodeUtf8AtSkipsInvalidByte) {
+    const std::string_view text("\xFF"
+                                "A",
+                                2);
+    std::size_t offset = 0;
+    EXPECT_EQ(decodeUtf8At(text, offset), 0xFFFFFFFFu);
+    EXPECT_EQ(offset, static_cast<std::size_t>(1));
+    EXPECT_EQ(decodeUtf8At(text, offset), static_cast<uint32_t>('A'));
+}
+
+TEST(StringsTest, JsonQuote) {
+    EXPECT_EQ(jsonQuote("plain"), "\"plain\"");
+    EXPECT_EQ(jsonQuote("a<b"), "\"a\\u003cb\"");
+    EXPECT_EQ(jsonQuote(std::string_view("\x01", 1)), "\"\\u0001\"");
+    EXPECT_EQ(jsonQuote("line\n"), "\"line\\n\"");
+}
+
+TEST(StringsTest, IsCppReservedIdent) {
+    EXPECT_TRUE(isCppReservedIdent("_Foo"));    // '_' + заглавная ([lex.name]/3.2-bis), любая область
+    EXPECT_TRUE(isCppReservedIdent("foo__bar")); // '__' где угодно ([lex.name]/3.1)
+    EXPECT_TRUE(isCppReservedIdent("__x"));
+    EXPECT_FALSE(isCppReservedIdent("_foo"));    // '_' + строчная — запрет только в глобальном ПИ
+    EXPECT_FALSE(isCppReservedIdent("foo"));
+    EXPECT_FALSE(isCppReservedIdent("_main_"));  // системное trust-имя, но C++-допустимо
 }
 
 } // namespace trust::utils

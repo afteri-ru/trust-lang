@@ -1,0 +1,101 @@
+#pragma once
+
+// Query-сервис резолва типов и имён в модульном пространстве: аннотации типов, ключи
+// регистрации типа, материализация «идентификатор обозначает тип», модульные ссылки,
+// runtime-символы/интринсики. Владеет только стеком типовых параметров generic-функций.
+// Материализованные факты пишутся в ПОЛЯ узлов AST (кодоген их не пересчитывает).
+
+#include "ast/ast_nodes.hpp"
+#include "location/module_index.hpp"
+#include "symbols/symbol_table.hpp"
+#include "types/names.hpp"
+#include "types/type_id.hpp"
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace trust {
+
+class Context;
+class NamespaceScope;
+class Symbol;
+class TypeSystem;
+
+class TypeResolution {
+  public:
+    /// `registry` — WRITER-ссылка реестра типов (E1): канал записи резолвера (интернирование
+    /// реф-типов и т.п.). Передаётся явно, а не через `Context` (R12).
+    TypeResolution(Context& ctx, TypeSystem& registry, const SymbolTable& symbols, const NamespaceScope& namespaces);
+
+    // Скоуп типовых параметров шаблона: параметры должны регистрироваться во ВНЕШНЕМ скоупе,
+    // а resolveTypeRef обязан видеть `T`. Scope — ТРАНЗИЕНТНОЕ состояние запроса (не логический
+    // тип-факт): допустим push/pop из const-аксессоров вывода (buildLambdaValueType).
+    void pushTemplateParamScope(std::vector<std::pair<std::string, TypeId>> params) const;
+    void popTemplateParamScope() const;
+    /// Активировать типовые параметры объявления функции (`<T> f(...)`, метод) как scope для
+    /// resolveTypeRef ДО buildFuncType. Парная — popTemplateParamScope().
+    void pushFuncTemplateParamScope(const FuncDecl& func_node) const;
+    [[nodiscard]] std::optional<TypeId> lookupTemplateParam(std::string_view name) const;
+
+    [[nodiscard]] std::vector<StorageKey> typeStorageKeys(std::string_view name) const;
+    [[nodiscard]] std::vector<StorageKey> typeStorageKeys(const AstNodeBase& decl, std::string_view name) const;
+    void aliasTypeKeys(TypeId id, const std::vector<StorageKey>& keys) const;
+
+    /// Резолвит аннотацию и МАТЕРИАЛИЗУЕТ результат в узле (`IdentName::resolvedTypeId`).
+    [[nodiscard]] std::optional<TypeId> resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType = nullptr) const;
+    /// Поиск типа по имени: скоуп-стек (алиасы/shadowing), затем реестр типов.
+    [[nodiscard]] std::optional<TypeId> lookupTypeName(std::string_view name) const;
+    /// Поиск типа ТОЛЬКО в реестре (те же ключи видимости). Фолбэк для шаблонной позиции: symbol-
+    /// резолв мог вернуть предобъявление non-template, затеняющее зарегистрированный шаблон
+    /// (provider-интерфейс импортируется позже, чем резолвится сигнатура). Не второй путь
+    /// вычисления факта: тот же кодек ключей, что у `lookupTypeName`.
+    [[nodiscard]] std::optional<TypeId> lookupTypeNameInRegistry(std::string_view name) const;
+    /// Материализует «идентификатор обозначает тип» (`IdentName`/`IdentType::resolvedTypeId`).
+    void recordTypeName(const AstNodeBase& node, TypeId type_id) const;
+    /// Тип, если символ обозначает ТИП, иначе INVALID_TYPE_ID.
+    [[nodiscard]] TypeId typeNameOfSymbol(const Symbol& sym) const;
+    /// Узел-объявление типа, к которому относится доверенный тип (nullptr - не доверенный).
+    [[nodiscard]] const AstNodeBase* trustTypeDeclOf(TypeId typeId) const;
+    /// Функциональный тип по сигнатуре объявления (вход `getOrCreateFunctionType`).
+    [[nodiscard]] TypeId buildFuncType(const FuncDecl& func_node) const;
+    /// Тип ЗНАЧЕНИЯ лямбды: для generic-лямбды — functional-тип с собственными типовыми параметрами
+    /// (closure-тип, `auto`-носитель); для обычной — тот же `buildFuncType`. ЕДИНЫЙ путь.
+    [[nodiscard]] TypeId buildLambdaValueType(const FuncDecl& func_node) const;
+    /// Типизация конструктора шаблона по типу-цели контекста (иначе no-op).
+    void coerceTemplateCtor(AstNodeBase* init, TypeId target) const;
+
+    void reportAmbiguousName(const AstNodeBase& node, std::string_view name, const std::vector<ModuleIndex>& candidates, std::string_view what) const;
+    [[nodiscard]] std::string moduleLabel(ModuleIndex index) const;
+
+    [[nodiscard]] bool isRegisteredRuntimeSymbol(std::string_view name) const;
+    [[nodiscard]] bool isRegisteredIntrinsic(std::string_view name) const;
+
+    /// WRITER-ссылка реестра типов (E1): резолвер — часть зоны записи (интернирует реф-типы).
+    [[nodiscard]] TypeSystem& registry() const noexcept { return m_registry; }
+
+  private:
+    [[nodiscard]] std::optional<TypeId> resolveTypeRefImpl(const AstNodeBase& type_node) const;
+    /// Единственная точка применения ортогональных квалификаторов аннотации (const + reftype).
+    /// `deleterOutsideType` (необязательный выход) — тип deleter'а, который НЕ входит в тип
+    /// (`shared`); у `unique` deleter — часть identity (`RefTypeData`), выход не заполняется.
+    [[nodiscard]] QualType applyAnnotationQualifiers(QualType base, const AstNodeAttr& node, MapperRange range, TypeId* deleterOutsideType = nullptr) const;
+    [[nodiscard]] std::optional<TypeId> resolveRefAnnotation(const AstNodeBase& type_node) const;
+    [[nodiscard]] std::optional<TypeId> resolveTupleAnnotation(const IdentType& it, std::string_view name) const;
+    /// Резолв одного типового аргумента `Name<...>`/`:Function<...>` (тип/value-проверки — у вызывающего).
+    [[nodiscard]] std::optional<TypeId> resolveTemplateArgNode(const AstNodeBase& arg) const;
+    /// Встроенный функциональный тип `:Function<:Ret, :P1, ..., :T...>` (return-first).
+    [[nodiscard]] std::optional<TypeId> resolveFunctionTypeAnnotation(const IdentType& it) const;
+
+    Context& m_ctx;
+    TypeSystem& m_registry;
+    const SymbolTable& m_symbols;
+    const NamespaceScope& m_namespaces;
+    /// Транзиентный стек scope'ов типовых параметров (query-state, не логический факт типа).
+    mutable std::vector<std::unordered_map<std::string, TypeId>> m_templateParamScopes;
+};
+
+} // namespace trust

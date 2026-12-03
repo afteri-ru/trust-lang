@@ -183,7 +183,7 @@ class LspClient {
                 this._processExited = true;
                 if (this._waiter) {
                     clearTimeout(this._waiter.timer);
-                    this._waiter.reject(new Error(`Process exited with code ${code} while waiting`));
+                    this._waiter.reject(new Error(`Process exited with code ${code} while waiting${stderrData ? `\nstderr:\n${stderrData}` : ''}`));
                     this._waiter = null;
                 }
                 if (!started) {
@@ -787,7 +787,7 @@ async function main() {
             await client.waitForResponse(initId);
             client.sendNotification('initialized', {});
 
-            // transpileSourceFile reads from DISK, so create a file with invalid syntax first
+            // didOpen без текста читает файл с ДИСКА, поэтому сначала создаём файл с невалидным синтаксисом
             const tmpDir2 = makeTestWorkDir(opts, 'lsp_invalid_syntax');
             const badFilePath = path.join(tmpDir2, 'invalid.src');
             fs.writeFileSync(badFilePath, 'x := ;\n');
@@ -823,7 +823,7 @@ async function main() {
         // Файл со строкой шебанга `#!... --solver-mode=assert -Wsigil=ignore` должен подавлять
         // предупреждения `trust condition(s) present` и `missing '@' sigil` в режиме по умолчанию
         // (env-after-shebang), и показывать их при `--shebang-mode=ignore`.
-        const shebangSrc = '#!trust --run -Wsigil=ignore --solver-mode=assert\n' +
+        const shebangSrc = '#!trustc --run -Wsigil=ignore --solver-mode=assert\n' +
             '%add(x:Int32):Int32\n' +
             '    trust_pre(x >= 0)\n' +
             '    trust_post(add >= 0) := {\n' +
@@ -921,7 +921,7 @@ async function main() {
         });
 
         // -- Test 9d: LSP broken shebang option -> Error diagnostic on the shebang line --
-        const brokenShebangSrc = '#!trust --solver-mode=bogus\n' +
+        const brokenShebangSrc = '#!trustc --solver-mode=bogus\n' +
             '%add(x:Int32):Int32\n' +
             '    trust_pre(x >= 0) := {\n' +
             '    return x + 1;\n' +

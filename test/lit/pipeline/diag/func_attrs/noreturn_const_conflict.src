@@ -1,0 +1,11 @@
+# RUN: %not %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "mutually exclusive" %t.out
+
+# `noreturn` несовместим с `func_const`/`func_pure` в C++ (g++: conflicts with attribute).
+# Ошибка конфликта НЕ отключается -Wfunc-attr-mismatch: даже при понижении severity
+# обязанность валидного C++ остаётся.
+boom():Void := { |- 1 -|; };
+
+@[func_const@] @[noreturn@] f():Int32 := { boom(); };
+
+@main():Int32 := { @return 0; };

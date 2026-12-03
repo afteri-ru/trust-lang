@@ -25,7 +25,7 @@ TrustLang uses several operators to create objects:
                         If an object with such a name does not exist yet, it is created; otherwise the value is reassigned.
                         Example: `x := 5;`, `hello(str) := { ... };`.
 
-- "**::=**" — declares a **new named type** (in C++ it may be implemented as an alias/`using`),
+- "**::=**" — declares a **new named (nominal) type** (in C++ it is represented by a distinct wrapper type `trust::Nominal<Tag, Base>`, not a transparent `using` — otherwise overloads differing only by nominal type would collapse into one C++ signature),
                         for example `MyInt ::= :Int32;`,
                         `Status ::= (OK=0, ERROR=1, BUSY=2,):Enum;`. Using "**::=**" to create
                         values/functions is impossible — the compiler reports: *"cannot assign a type ... to a value variable; use '::=' to declare a type alias"*.
@@ -39,7 +39,7 @@ TrustLang uses several operators to create objects:
 - "**::-**" applied to a **type** — declares a **second name of an already existing type** (semantic
                         synonym): `:MyAlias ::- MyInt;` or `:MyAlias ::- :Int32;` (including the
                         cross-module form `:MyAlias ::- \lib::T;`). No new type is created: `MyAlias`
-                        and the target share one `TypeId` (interchangeable in overloads, `~~~` yields
+                        and the target share one `TypeId` (interchangeable in overloads, `~` yields
                         `true`), while the C++ name and diagnostics use the target's name. Unlike `::=`,
                         which creates a NEW nominal type with the target as its base. The RHS must be a
                         type: a value/variable on the right is an error. The name on the left carries the
@@ -81,7 +81,7 @@ The principal difference between the operators is **whether they create an entit
 | `f(...):T := target ...;` | function (own identity) | implementation is the trust target | body taken from the target | implementation forwarding |
 | `f(...):T := %cpp ...;` | trust name of a function | native binding (import) | external symbol, not emitted | native name import |
 | `f :- target;`, `alias … as f;` | **nothing** | second name of the target | **not emitted** | — (alias) |
-| `:A ::= …;` | new nominal type | — | new type/alias | type forward = incomplete type |
+| `:A ::= …;` | new nominal type | — | new type (`Nominal` wrapper) | type forward = incomplete type |
 | `:A ::- T;` | second name of a type (one `TypeId`) | — | not emitted | — (type alias) |
 | `field := ...;` | — | — | — | **forbidden**: a data member cannot be forward-declared |
 
@@ -99,6 +99,19 @@ If an object with the specified name is absent, a *compilation* error occurs.
 the old value is not *removed*, but a stack of overridden names is created (a kind of table of virtual compile-time names),
 and the old (previous) object can be accessed from the new function by the system name "**$$**".*~~
 -->
+
+#### Walrus (declaration expression) {#walrus}
+
+`(name := expr)` declares `name` right inside an expression: the subexpression's value equals the
+value of `name`, and the declared `name` is visible further in the current block (the declaration is
+hoisted to the start of the block):
+
+```python
+r := (n := len(x)) + n;   # n is declared; r = len(x) + n
+```
+
+In unsupported positions (for example, in an `if`/`while` condition) walrus is not lowered and
+produces an explicit compile error.
 
 #### Value swap operator {#swap}
 The operator "**:=:**" (swap) does not create new variables, but only exchanges their values with each other.

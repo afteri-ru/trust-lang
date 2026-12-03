@@ -1,0 +1,26 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `~>` — динамический номинальный каст: статический подтип элидируется в static_cast;
+# `:Any` — runtime-проверка подтипа + типизированное извлечение, провал -> trust::OutcomeMinus.
+\std();
+:Animal ::= :Class{ age:Int32 := _; };
+:Dog ::= :Animal{ breed:Int32 := _; };
+
+up(x:Dog):Animal := {
+    y := x ~>? :Animal;
+    return x ~> :Animal;
+};
+# CHECK: std::optional<Animal>(static_cast<Animal>(x))
+# CHECK: static_cast<Animal>(x)
+
+@main():Int32 := {
+    a:Any := 5;
+    n := a ~> :Int32;
+    o := a ~>? :Int32;
+    @return n;
+}
+# CHECK: trust::anyTypeMatches<int32_t>
+# CHECK: trust::OutcomeMinus("dynamic cast failed")
+# CHECK: .getAs<int32_t>()
+# CHECK: std::optional<int32_t>
+# CHECK: return std::optional<int32_t>()

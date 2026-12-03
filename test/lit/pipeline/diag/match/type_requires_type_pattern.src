@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Type-оператор match требует type-паттерн: значение в ветке — явная ошибка (прежде дала бы битый C++).
+x:Int32 := 5;
+
+@main():Int32 := {
+    @match(x) ~ {
+        @case(1) { y := 1; };
+        @default { y := 0; };
+    };
+    @return 0;
+}
+
+# CHECK: error: type-matching operator '~' requires a type pattern

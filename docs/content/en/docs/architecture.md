@@ -10,9 +10,11 @@ weight: 70
 
 ### Architecture boundaries
 
-- **TrustLang is responsible for safety, not speed.** Multi-stage lowering (AST → HIR → MIR) exists for
-  analysis and property proofs; there is no middle-end optimizer. Performance optimization is performed by
-  the C++ compiler that receives the generated code.
+- **TrustLang is responsible for safety and provability; optimization is a boundary, not a prohibition.**
+  Multi-stage lowering (AST → HIR → MIR) exists for analysis and property proofs. The compiler performs the
+  **language-level optimization** — the choice of representation (erasure level), specialization, minimal
+  type-capability inference; the **machine level** (layout, regalloc, inlining, vectorization) is delegated to
+  the target compiler (there is no machine-level middle-end optimizer).
 - **Safety checks must survive C++ optimization.** They are emitted as observable operations
   (runtime functions/`throw`), not as potentially eliminable arithmetic; this is covered by building and
   running the artifact with `-O2/-O3`.
@@ -35,6 +37,28 @@ weight: 70
   representation; a fact owned by an external tool (C++ ABI, layout, mangling) is not modelled again — only a
   predicate and a verification. A violation is an architecture defect; the full requirement list is in
   `ARCHITECTURE.md` (section 3).
+
+### Optimization levels and C++ representation
+
+Optimization is a **boundary, not a prohibition**: TrustLang owns the language (semantic) level and delegates
+the machine level (layout, registers, inlining, vectorization) to the target compiler. The language level
+chooses the **C++ representation of a value** — along two independent axes:
+
+- **Axis A — erasure level (static, "which C++ type"):**
+  - **T1 — concrete:** the type is statically known → a concrete C++ type is emitted (`:Int64` → `int64_t`,
+    `:Array<Int64>` → `std::vector<int64_t>`, `:Range<Float64>` → `trust::Range<double>`).
+  - **T2 — closed set:** a finite set of types is known → `std::variant<Concrete…>` (e.g. the set `:A + :B`
+    or a variable's inferred type).
+  - **T3 — erased/universal:** the type is not statically known → a universal carrier (`:Any` / `:Dictionary`)
+    that carries a type tag (for `:Any` it is the EXACT trust type of the assigned value: `~` checks it).
+  Optimization between levels is **de-erasure**: replace erasure with a concrete type or a closed `variant`
+  wherever static analysis allows.
+- **Axis B — fast path inside the T3 carrier:** the universal carrier (`trust::Any` = `:Any`) itself keeps
+  scalar branches (`variant<scalars…, std::any>`, where `std::any` is merely a storage branch) — a
+  micro-optimization of the carrier, not a level change.
+
+The representation is chosen from the **static** type (not the runtime value): the "erasure level ↔ C++ type"
+mapping is part of code generation, not a second type model (R1/R39).
 
 ### Sequence of processing stages of the program source text
 
@@ -73,9 +97,9 @@ weight: 70
    `@stdlib/builtin/…` for built-in types, `@stdlib/…` for the standard library) live in `stdlib.trust` and are resolved through its
    include paths. Built-in implementations and library classes are loaded explicitly by `\std();`
    (which also loads the runtime implementations of memory/ownership wrappers via `\mem();` and of
-   interruption/exception types via `\exceptions();`). Optional native libraries (tensor) are delivered as separate provider
+   outcome/exception types via `\exceptions();`). Optional native libraries (tensor) are delivered as separate provider
    packages in `share/trust`; their `[[artifact]]` describes include dirs and link options, which are
-   added only on actual use (`@[link]`/`[[link.headers]]`). Source packages (`kind="source"`) are
+   added only on actual use (`@[link@]`/`[[link.headers]]`). Source packages (`kind="source"`) are
    delivered as sources only: the application compiler builds them into `libtrust_third_party.a`.
 10. Formal verification (AoRTE) is implemented as a separate transpiler of contracts into the SMT-LIB 2 format
    for an external SMT solver.

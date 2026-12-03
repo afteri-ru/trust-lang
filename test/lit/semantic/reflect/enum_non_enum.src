@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Перечислитель запрашивается только у enum-типа; иначе — явная ошибка.
+# CHECK: error: 'enumeratornames' applies only to an enum type, got 'Int32'
+\std();
+en := _enumeratornames_(:Int32);

@@ -10,11 +10,13 @@
 #   * 9223372036854775808 :BigInteger → BigInteger (сверхразрядный, без ошибки переполнения);
 #   * 256 :Int16 → Int16.
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     b := 1 :Bool;
     r := 5 :Rational;
     bi := 9223372036854775808 :BigInteger;
     i := 256 :Int16;
-    print('b={} r={} bi={} i={}', b, r, bi, i);
+    print("b={} r={} bi={} i={}", b, r, bi, i);
 };
-{% int annotation__main__() { chk(); return 0; } %}
+{% int annotation_main_() { chk(); return 0; } %}

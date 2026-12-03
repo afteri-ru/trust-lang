@@ -65,25 +65,6 @@ cmake --build _build --target trust-playground trust-lsp
   через форму `/stats/login` (cookie-сессия), скрипты - через заголовок `X-Stats-Token`;
   URL логина печатается при старте (`stats: http://…/stats/login`) и в `site_playground_run.sh`.
 
-## Реализация
-
-- `http.h/.cpp` - HTTP-ядро (`parseHttpRequest`/`serializeHttpResponse`), HTTP-клиент,
-  base64.
-- `config.h/.cpp` - парсер единого конфига с префиксами и валидацией токенов
-  (в т.ч. `worker.lsp_opts` - доп. опции, всегда передаваемые в `trust-lsp`).
-- `server.h/.cpp` - балансировщик: реестр, очередь, диспетчеризация, rate-limit,
-  endpoint `/download`.
-- `worker.h/.cpp` - исполнитель: слоты, HTTP-клиент (http/https), субпроцесс
-  `trust-lsp --json` с лимитами (`setrlimit` + таймаут), захват stderr в `log`;
-  для задач «собрать архив» (`/download`) вызывает `trust-lsp --emit-build-dir`.
-  При запуске (до подключения к балансировщику) воркер прогоняет **самопроверку**:
-  транспилирует простейшую программу и собирает из неё build-архив теми же путями,
-  что и реальные задачи; при провале - не регистрируется, а выдаёт диагностику и
-  завершается (fail-fast, напр. если нет `tar` или не находится `trust-runtime`).
-- `lsp/html_emit.cpp` - glue-JS (комбобокс, лог, кнопка скачивания) и `trust-lsp`
-  принимает `-W...` и пробрасывает их в pipeline через единую точку `applyDiagnostics`
-  (`applyDiagnostics` → `Options::parse_argv`).
-
 ## Развёртывание
 
 В `src/playground/deploy/` - идемпотентные установщики:
@@ -234,17 +215,16 @@ pkill -f 'hugo server --source docs'   # hugo (если запущен)
    (проходной ответ, без кеша).
 
 Остальные эндпоинты: `GET /health` (мониторинг), `GET /stats` (оператор, по токену),
-`OPTIONS /run` (CORS-preflight). Развёрнутое описание эндпоинтов - в коде
-`src/playground/server.cpp` (`handle`/`handleRun`/…).
+`OPTIONS /run` (CORS-preflight).
 
 ## 6. Build-архив
 
 - Генерирует **trust-lsp** (`--emit-build-dir`): build-каталог pipeline в однофайловом режиме
-  `-fsingle-file` (как `--run`) - `.cppt` (в него встроены и entry `<модуль>__main__`, и обёртка
-  `int main()`; для «модуль-скрипта» - top-level код без `__main__` - entry синтезируется
+  `-fsingle-file` (как `--run`) - `.cppt` (в него встроены и entry `<модуль>_main_`, и обёртка
+  `int main()`; для «модуль-скрипта» - top-level код без `_main_` - entry синтезируется
   транспилятором) / `Makefile` / `build.conf` / `LICENSE` / `trust/` (рантайм-заголовки
   извлекаются из trust-runtime). Отдельный `_main.cppt` не создаётся. Временные файлы удаляются.
-- `build.conf` - **единый переносимый** (идентичен локальной сборке `trust build`):
+- `build.conf` - **единый переносимый** (идентичен локальному `--emit-build-dir`):
   без абсолютных путей и без запекания компилятора - `CXXFLAGS += -I.` +
   `LIBS += -ltrust-runtime -lgmp`. Компилятор берётся из Makefile (`CXX ?= c++`) либо
   передаётся `make` на командной строке.

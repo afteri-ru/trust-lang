@@ -73,7 +73,16 @@ message(STATUS "Package stem:  ${TRUST_PKG_STEM}")
 message(STATUS "Package arch:  ${TRUST_PKG_ARCHIVE}")
 
 # Both distribution artifacts depend on the same produced binaries; keep the list in one place.
-set(TRUST_DIST_DEPENDS trust trust-lsp trust-playground trust_runtime trust_runtime_static)
+set(TRUST_DIST_DEPENDS trustc trust-lsp trust-playground trust_runtime trust_runtime_static)
+
+# Every declared tensor backend variant ships a plugin in the distribution; the packaging tests pin
+# this exact set (single owner of the variant list: cmake/vendor_deps.cmake, from the .def table).
+set(TRUST_PKG_EXPECTED_PLUGINS "")
+foreach(_variant_entry IN LISTS TRUST_TORCH_VARIANTS)
+    string(REPLACE "|" ";" _variant_parts "${_variant_entry}")
+    list(GET _variant_parts 0 _variant_suffix)
+    list(APPEND TRUST_PKG_EXPECTED_PLUGINS "libtrust_tensor_torch_${_variant_suffix}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}")
+endforeach()
 
 # -- Build-time script (configured once, run via cmake -P at build time) --
 configure_file(
@@ -86,17 +95,8 @@ configure_file(
 # `ALL`: архив собирается как часть обычной сборки (`cmake --build _build`),
 # независимо от шагов выполнения тестов (test-бинарники и ctest не требуются).
 # Явный запуск по-прежнему возможен: `cmake --build _build --target package`.
-<<<<<<< HEAD
-# Первый COMMAND - clean-tree pre-check (см. require_clean_tree.cmake): архив записывает
-# GitHash/версию в manifest, поэтому строится только из чистого закоммиченного дерева.
-add_custom_target(package ALL
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/require_clean_tree.cmake
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_package.cmake
-    DEPENDS trust trust-lsp trust-playground trust-pm trust_runtime trust_runtime_static
-=======
 # Регистрация — через общий helper (clean-tree pre-check + скрипт сборки).
 trust_artifact_target(package ALL
->>>>>>> release/0.7.x
     COMMENT "Building distribution archive ${TRUST_PKG_ARCHIVE}"
     COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_package.cmake
     DEPENDS ${TRUST_DIST_DEPENDS}
@@ -139,17 +139,8 @@ configure_file(
 
 if(DPKG_DEB_EXECUTABLE)
     # `ALL` only when dpkg tooling is present; otherwise a normal build must not
-<<<<<<< HEAD
-    # depend on Debian-only tools.
-    add_custom_target(deb ALL
-        # Clean-tree pre-check (same as `package`): a .deb is a release artifact.
-        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/require_clean_tree.cmake
-        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
-        DEPENDS trust trust-lsp trust-playground trust-pm trust_runtime trust_runtime_static
-=======
     # depend on Debian-only tools. Clean-tree pre-check — в общем helper.
     trust_artifact_target(deb ALL
->>>>>>> release/0.7.x
         COMMENT "Building Debian package (trust-lang_<version>_<arch>.deb)"
         COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
         DEPENDS ${TRUST_DIST_DEPENDS}
@@ -161,5 +152,19 @@ else()
     )
     message(STATUS "dpkg-deb not found; .deb package target disabled")
 endif() # DPKG_DEB_EXECUTABLE
+
+# -- `dist`: build ALL distribution artifacts in one call --
+# The archive and the .deb are the distribution outputs when packaging is enabled; the VSIX is added
+# when its target exists (TRUST_BUILD_VSIX). All land in <build>/dist.
+add_custom_target(dist
+    COMMENT "Build all distribution artifacts (archive + deb [+ vsix]) into <build>/dist"
+)
+add_dependencies(dist package)
+if(TARGET deb)
+    add_dependencies(dist deb)
+endif()
+if(TARGET vsix-trust-lang)
+    add_dependencies(dist vsix-trust-lang)
+endif()
 
 endif() # TRUST_BUILD_PACKAGE

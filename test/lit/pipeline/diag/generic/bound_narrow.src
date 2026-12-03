@@ -1,0 +1,9 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `-` СУЖАЕТ допустимое множество: из широкой ветки `:Integer` исключён `:Int8`, остальные целые
+# (напр. `:Int16`) остаются допустимыми.
+<T:(:Integer - :Int8)> positive(x: T): T := { @return x; };
+
+j : Int16 := positive(:Int16(9));
+
+# CHECK: int16_t j

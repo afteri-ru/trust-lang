@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Мутация захвата по значению — мутация КОПИИ; C++ требует `mutable`.
+@main() := {
+    x : Int32 := 0;
+    f := [x]() : Int32 { x = 1; @return x; };
+    y := f();
+}
+# CHECK: std::function<int32_t()> f = [x]() mutable -> int32_t {
+# CHECK: int32_t y = f();

@@ -1,0 +1,32 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+#
+# Runtime Any для строковых семейств UTF-8/16/32: значение сохраняется в быстрой ветке variant
+# (обобщение по семейству), извлекается через единый кодек, `~` идёт по trust-тегу.
+
+\std();
+\\builtin\str_tchar_wchar();
+@main():Int32 := {
+    x: Any := u"ёж";
+    s: StrChar16 := :StrChar16(x);
+    n := s.toNarrow();
+    @print("{} {}\n", n, s.size());
+    @if( x ~ :StrChar16 ) {
+        @print("tag ok\n");
+    };
+    y: Any := U"😀";
+    z: StrChar32 := :StrChar32(y);
+    nz := z.toNarrow();
+    @print("{} {}\n", nz, y ~ :StrChar32);
+    u: Any := u8"ёж";
+    u8v: StrChar8 := :StrChar8(u);
+    n8 := u8v.toNarrow();
+    @print("{} {}\n", n8, u ~ :StrChar8);
+    t: Any := 'abc';
+    @print("{} {}\n", t, t ~ :StrTChar);
+    @return 0;
+};
+# CHECK: ёж 2
+# CHECK: tag ok
+# CHECK: 😀 true
+# CHECK: ёж true
+# CHECK: abc true

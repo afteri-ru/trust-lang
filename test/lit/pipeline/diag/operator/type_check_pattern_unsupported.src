@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Образец поля — набор ИМЁН (`(a=_, b)`); значение после `=` документировано как игнорируемое.
+# Элемент, из которого имя не извлекается (распаковка/вложенный образец), НЕ пропускается молча:
+# иначе проверка оказалась бы слабее заявленной («есть все поля образца»).
+:Dog ::= :Class{ age:Int32 := _; };
+
+d := :Dog();
+has := d ~~ (age=_,);
+bad := d ~~ (...,);
+
+# CHECK: error: unsupported element in a structural pattern: only field members ('name', 'name: Type') are allowed; methods are declared by a class/interface pattern ('<~ :T')

@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/app %s && $TD/app | %FileCheck %s
+
+# Generic-функция: binding по именам/default выполняется ДО унификации шаблонов; default-выражение
+# подставляется в правильную позицию (аксессор объявления), включая пропуск в СЕРЕДИНЕ.
+\std();
+<T> f(a:T, b:Int32 = 1):Int32 := { @return b; };
+<T> g(a:T, b:Int32 = 2, c:Int32 = 3):Int32 := { @return b + c; };
+@main():Int32 := {
+    @print("{}\n", f(7));
+    @print("{}\n", g(.c=30, .a=:Int32(1)));
+    @return 0;
+}
+
+# GEN: int32_t b = trust_default_
+# CHECK: 1
+# CHECK-NEXT: 32

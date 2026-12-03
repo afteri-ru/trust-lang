@@ -66,7 +66,7 @@ TEST(FileIdxTest, RawFormat_OutputHasBit31) {
 
 TEST(LocationPackTest, InputLocation_NoBit31) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 3);
     // У входной Location бит 31 должен быть 0
     EXPECT_EQ(loc.asPacked() & LocationPack::OUTPUT_FILE_BIT, 0u);
@@ -75,8 +75,8 @@ TEST(LocationPackTest, InputLocation_NoBit31) {
 
 TEST(LocationPackTest, OutputLocation_HasBit31) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     auto loc = ctx.source().makeLoc(out, 3);
     // У выходной Location бит 31 должен быть 1
     EXPECT_NE(loc.asPacked() & LocationPack::OUTPUT_FILE_BIT, 0u);
@@ -85,7 +85,7 @@ TEST(LocationPackTest, OutputLocation_HasBit31) {
 
 TEST(LocationPackTest, InputLocation_FileIdxAndOffsetCorrect) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     auto loc = ctx.source().makeLoc(src, 3);
     EXPECT_EQ(loc.fileIdx(), src);
     EXPECT_EQ(loc.offset(), 3u);
@@ -93,8 +93,8 @@ TEST(LocationPackTest, InputLocation_FileIdxAndOffsetCorrect) {
 
 TEST(LocationPackTest, OutputLocation_FileIdxAndOffsetCorrect) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello world");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello world");
     auto loc = ctx.source().makeLoc(out, 5);
     EXPECT_EQ(loc.fileIdx(), out);
     EXPECT_EQ(loc.offset(), 5u);
@@ -102,21 +102,21 @@ TEST(LocationPackTest, OutputLocation_FileIdxAndOffsetCorrect) {
 
 TEST(LocationPackTest, InputLocation_MaxOffset) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", std::string(LocationPack::MAX_OFFSET_INPUT, 'x'));
+    MapperFile src = ctx.source().addSource("test.cpp", std::string(LocationPack::MAX_OFFSET_INPUT, 'x'));
     auto loc = ctx.source().makeLoc(src, LocationPack::MAX_OFFSET_INPUT);
     EXPECT_EQ(loc.offset(), LocationPack::MAX_OFFSET_INPUT);
 }
 
 TEST(LocationPackTest, InputLocation_ExceedMaxOffset_Fault) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
     EXPECT_THROW((void)MapperLocation::makeLoc(src, LocationPack::MAX_OFFSET_INPUT + 1), std::runtime_error);
 }
 
 TEST(LocationPackTest, OutputLocation_MaxOffset) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     // Проверяем, что максимальный offset (26 бит, 67108863) упаковывается
     auto loc = MapperLocation::makeLoc(out, LocationPack::MAX_OFFSET_OUTPUT);
     EXPECT_TRUE(loc.isOutput());
@@ -127,16 +127,16 @@ TEST(LocationPackTest, OutputLocation_MaxOffset) {
 
 TEST(LocationPackTest, OutputLocation_ExceedMaxOffset_Fault) {
     Context ctx;
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     EXPECT_THROW((void)MapperLocation::makeLoc(out, LocationPack::MAX_OFFSET_OUTPUT + 1), std::runtime_error);
 }
 
 TEST(LocationPackTest, InputOutput_CrossCheck_PackedFlags) {
     Context ctx;
-    MapperFile src = ctx.source().add_source("test.cpp", "hello");
-    MapperFile out = ctx.source().add_output("out.cpp");
-    (void)ctx.source().output_append(out, "hello");
+    MapperFile src = ctx.source().addSource("test.cpp", "hello");
+    MapperFile out = ctx.source().addOutput("out.cpp");
+    (void)ctx.source().outputAppend(out, "hello");
     auto locIn = ctx.source().makeLoc(src, 3);
     auto locOut = ctx.source().makeLoc(out, 3);
     // input: бит 31 = 0

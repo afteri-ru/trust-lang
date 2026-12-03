@@ -1,17 +1,20 @@
 #include "syntax/parser_test_fixture.hpp"
+#include "location/module_name.hpp"
+
+using namespace trust;
 TEST_F(ParserTest, Docs) {
     ASSERT_TRUE(Parse("/** doc */ { }"));
-    ASSERT_TRUE(Parse("/// \n{ }"));
-    ASSERT_TRUE(Parse("{ /// doc\n }"));
+    ASSERT_TRUE(Parse("## \n{ }"));
+    ASSERT_TRUE(Parse("{ ## doc\n }"));
 
     ASSERT_TRUE(Parse("/** doc\n\n */\n value := { };"));
-    ASSERT_TRUE(Parse("/// doc1 \n/// doc2\n value := { };"));
-    ASSERT_TRUE(Parse("value := 100; ///< doc"));
-    ASSERT_TRUE(Parse("value := 100; ///< doc\n"));
+    ASSERT_TRUE(Parse("## doc1 \n## doc2\n value := { };"));
+    ASSERT_TRUE(Parse("value := 100; ##< doc"));
+    ASSERT_TRUE(Parse("value := 100; ##< doc\n"));
 }
 
 TEST_F(ParserTest, HelloWorld) {
-    ASSERT_TRUE(Parse("hello(str=\"\") := { printf(format:FmtChar, ...):Int32 := Pointer('printf'); printf('%s', $1); $str;};"));
+    ASSERT_TRUE(Parse("hello(str=\"\") := { printf(format:FmtChar, ...):Int32 := Pointer(\"printf\"); printf(\"%s\", $1); $str;};"));
     //    ASSERT_EQ("!!!!!!!!!!!!!!", ast->toString());
 }
 
@@ -28,9 +31,9 @@ TEST_F(ParserTest, EnumTypeDecl) {
 TEST_F(ParserTest, NativeClassForwardDecl) {
     // Forward-объявление нативного класса / шаблон-класса через `::=`.
     EXPECT_TRUE(Parse("@include(\"string\") String ::= %std::string { };"));
-    EXPECT_TRUE(Parse("String ::= %std::string { %size(): UInt64 := ...; @::st(): Void := ...; };"));
+    EXPECT_TRUE(Parse("String ::= %std::string { size(): UInt64 := ...; @::st(): Void := ...; };"));
     // Явная реализация шаблон-класса `<T1,T2> Pair ::= %std::pair<T1,T2> { ... };`.
-    EXPECT_TRUE(Parse("@include(\"utility\") <T1,T2> Pair ::= %std::pair<T1,T2> { %first(): T1 := ...; };"));
+    EXPECT_TRUE(Parse("@include(\"utility\") <T1,T2> Pair ::= %std::pair<T1,T2> { first(): T1 := ...; };"));
     // Обобщённая форма (сахар) парсится; диагностика «not implemented» - в семантике.
     EXPECT_TRUE(Parse("<T1,T2> Pair ::= <T1,T2> %std::pair { };"));
     // RHS - ЛЮБОЕ имя (native - с ведущим '%'; обычное имя тоже допустимо).
@@ -60,19 +63,6 @@ TEST_F(ParserTest, Closure) {
     EXPECT_TRUE(Parse("closure(): Int32 ::= [name](arg, arg2=0) :Int32 {};"));
     EXPECT_TRUE(Parse("closure(): Int32 ::= [*name, &name](arg, arg2:Int32=0) :Int32 {};"));
 }
-
-// TEST_F(ParserTest, Attribute) {
-//     EXPECT_TRUE(Parse("[@ attr @] closure() ::= [](){};"));
-//     EXPECT_TRUE(Parse("[@ attr1() @] func() ::= {};"));
-//     EXPECT_TRUE(Parse("[@ attr1('str') @] func() ::= {};"));
-//     EXPECT_TRUE(Parse("[@ attr1(name='str') @] func() ::= {};"));
-//     EXPECT_TRUE(Parse("[@ attr1('str', 0) @] func() ::= {};"));
-//     EXPECT_TRUE(Parse("[@ attr1(name='str', name2=0) @] func() ::= {};"));
-
-//     EXPECT_TRUE(Parse("[@ attr1 @] [@ attr2 @] closure() ::= [](){};"));
-//     EXPECT_TRUE(Parse("[@ attr1() @] [@ attr2 @] [@ attr3 @] func() ::= {};"));
-//     EXPECT_TRUE(Parse("[@ attr1('str') @] [@attr2@] func() ::= {};"));
-// }
 
 TEST_F(ParserTest, Class) {
     // Определение класса через `::=`: базы БЕЗ скобок (типы-ссылки), допускается перечисление
@@ -135,7 +125,7 @@ TEST_F(ParserTest, Module) {
     //    ASSERT_TRUE(Parse("\\dir\\dir\\module (::ns::func, _)"));
 
     ASSERT_TRUE(Parse("\\module (name=func, name=func2, name=::func3)"));
-    ASSERT_TRUE(Parse("\\\\dir\\module (name=ns::func, name='')"));
+    ASSERT_TRUE(Parse("\\\\dir\\module (name=ns::func, name=\"\")"));
     ASSERT_TRUE(Parse("\\dir\\dir\\module (name=::ns::func, name=_)"));
 
     ASSERT_TRUE(Parse("\\module::var"));
@@ -149,10 +139,10 @@ TEST_F(ParserTest, Module) {
     //    ASSERT_TRUE(Parse("\\module (name=func, name=::name::*)"));
     //    ASSERT_TRUE(Parse("\\dir.module (name=ns::name::*, name=*)"));
 
-    ASSERT_FALSE(CheckCharModuleName("\\_module"));
-    ASSERT_FALSE(CheckCharModuleName("\\\\_module"));
-    ASSERT_FALSE(CheckCharModuleName("\\module_"));
-    ASSERT_FALSE(CheckCharModuleName("\\\\module_"));
+    ASSERT_FALSE(isValidModuleLogicalName("\\_module"));
+    ASSERT_FALSE(isValidModuleLogicalName("\\\\_module"));
+    ASSERT_FALSE(isValidModuleLogicalName("\\module_"));
+    ASSERT_FALSE(isValidModuleLogicalName("\\\\module_"));
 
     m_ctx.diag().clear();
     EXPECT_NO_THROW(Parse("\\_module"));
@@ -232,7 +222,7 @@ TEST_F(ParserTest, MacroCreate) {
     EXPECT_NO_THROW(Parse("{+ @@ name @@ macro +} @@@@;", macro));
 }
 
-TEST_F(ParserTest, DISABLED_Convert) {
+TEST_F(ParserTest, Convert) {
     std::vector<const char*> list = {
         "brother(human!, human!)?;",
         "func(arg1, arg2 = 5) :- { ($arg1 < $2) -> {% return $arg1; %}, [...] --> {% return *$1 * *$2; %}; };",
@@ -466,7 +456,7 @@ TEST_F(ParserTest, CallArgRefType) {
 }
 
 TEST_F(ParserTest, CallArgStringName) {
-    ASSERT_TRUE(Parse("term('name'=1);"));
+    ASSERT_TRUE(Parse("term(\"name\"=1);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ(1, ast->size());
     ASSERT_EQ("name", ast->at(0).first);
@@ -577,7 +567,7 @@ TEST_F(ParserTest, FinalizeAndTestWithNamespace) {
 
 // -- Конвертер Term→AstNode НЕ мутирует исходный Term (range-оверрайды вместо мутации). --
 TEST_F(ParserTest, ConverterDoesNotMutateTerm) {
-    MapperFile f = m_ctx.source().add_source("t.src", "x := 1;", true);
+    MapperFile f = m_ctx.source().addSource("t.src", "x := 1;", true);
     MapperRange nameRange(m_ctx.source().makeLoc(f, 1), m_ctx.source().makeLoc(f, 2)); // "x"
     MapperRange opRange(m_ctx.source().makeLoc(f, 4), m_ctx.source().makeLoc(f, 4));   // ":="
     MapperRange litRange(m_ctx.source().makeLoc(f, 6), m_ctx.source().makeLoc(f, 7));  // "1"
@@ -598,7 +588,7 @@ TEST_F(ParserTest, ConverterDoesNotMutateTerm) {
     auto* vd = dynamic_cast<VarDecl*>(nodes[0].get());
     ASSERT_TRUE(vd);
 
-    // Термы НЕ мутированы (прежний код расширял term->m_mapperRange оператора до [имя, expr]).
+    // Термы не мутированы: диапазоны имени и литерала остаются собственными.
     ASSERT_EQ(nameBefore.begin.offset(), name->m_mapperRange.begin.offset());
     ASSERT_EQ(nameBefore.end.offset(), name->m_mapperRange.end.offset());
     ASSERT_EQ(litBefore.begin.offset(), lit->m_mapperRange.begin.offset());
@@ -611,10 +601,12 @@ TEST_F(ParserTest, ConverterDoesNotMutateTerm) {
     ASSERT_EQ(litRange.end.offset(), vd->range().end.offset()) << "VarDecl range ends at initializer";
 }
 
-// Нереализованные TermID (без Kind) дают явную диагностику, а не тихий пустой узел.
-// Ранее NAMESPACE/PARENT/ESCAPE вели в заглушку SemicolonStmt и молча пропадали из вывода.
-TEST_F(ParserTest, UnimplementedTermsReportError) {
-    for (const TermID id : {TermID::LBRACE, TermID::NAMESPACE, TermID::PARENT, TermID::ESCAPE}) {
+// TermID без Kind (символьные терминалы) дают явную диагностику, а не тихий пустой узел.
+// NAMESPACE — Kind=NotApplicable (маркер, в AST не попадает) и проверяется отдельно.
+// AWAIT/YIELD РЕАЛИЗОВАНЫ (AwaitExpr/CoroutineYield), when_all/when_any — класс Sequence
+// (kind WhenAll/WhenAny); проверяются отдельными тестами.
+TEST_F(ParserTest, TermIdsWithoutKindReportError) {
+    for (const TermID id : {TermID::LBRACE}) {
         m_ctx.diag().clear();
         auto term = Term::Create(id, "x");
         std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(term, m_ctx);
@@ -634,5 +626,92 @@ TEST_F(ParserTest, NamedArgumentRangeExpanded) {
     auto* arg = dynamic_cast<ArgNode*>(call->m_args->at(0).get());
     ASSERT_TRUE(arg) << "named argument a=1 must convert to ArgNode";
     // range покрывает "a=1" (имя + оператор + значение).
-    ASSERT_EQ("a=1", m_ctx.source().getText(arg->range())) << "named-arg range must cover name=value";
+    ASSERT_EQ("a=1", m_ctx.source().textOf(arg->range())) << "named-arg range must cover name=value";
+}
+TEST_F(ParserTest, OptionalMarkerProducesOptionalAttribute) {
+    // `x?` и `@[optional]` — один и тот же факт: builtin-атрибут optional на AST VarDecl.
+    for (const char* src : {"x? : Int32 := 5;", "x? := 5;", "x? : &*Int32 := _;", "x? : &*Int32 := 5;", "x? : &?Int32 := _;", "x? : *Int32 := _;",
+                            "x? : Int32[4] := _;", "@[optional@] x : Int32 := 5;", "@[optional@] x := 5;"}) {
+        m_ctx.diag().clear();
+        ASSERT_TRUE(Parse(src)) << src;
+        ASSERT_EQ(0, m_ctx.diag().errorCount()) << src;
+        std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
+        ASSERT_FALSE(nodes.empty()) << src;
+        auto* vd = dynamic_cast<VarDecl*>(nodes[0].get());
+        ASSERT_TRUE(vd) << src;
+        EXPECT_TRUE(vd->has_attr(m_ctx.attrs(), attr::Optional)) << src;
+    }
+    // Старый синтаксис удалён: диагностируется как ошибка, AST не строится.
+    m_ctx.diag().clear();
+    Parse("x : ?Int32 := 5;");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0);
+}
+
+// Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия (`: @[attr] Name ...`):
+// продукция `type_class: COLON attr name_no_attr` привязывает атрибут к имя-терму слева — это
+// канонический носитель метки объявления типа. ПРЕФИКСНАЯ форма `@[attr] :Name` — синтаксическая
+// ошибка (атрибут-префикс относится к оператору, а не к типу).
+TEST_F(ParserTest, AttributeOnColonNameDeclarationAttachesToTypeName) {
+    const char* alias_src = ": @[awaitable@] Alias ::- :Int32;";
+    ASSERT_TRUE(Parse(alias_src)) << alias_src;
+    ASSERT_EQ(0, m_ctx.diag().errorCount()) << alias_src;
+    std::vector<AstNodePtr> alias_nodes = TermToAstConverter::termToAst(ast, m_ctx);
+    ASSERT_EQ(1u, alias_nodes.size()) << alias_src;
+    auto* alias = dynamic_cast<Binary*>(alias_nodes[0].get());
+    ASSERT_TRUE(alias != nullptr) << alias_src;
+    ASSERT_TRUE(alias->m_left != nullptr) << alias_src;
+    auto* alias_name = dynamic_cast<AstNodeAttr*>(alias->m_left.get());
+    ASSERT_TRUE(alias_name != nullptr) << alias_src;
+    EXPECT_TRUE(alias_name->has_attr(m_ctx.attrs(), attr::Awaitable)) << "marker must land on the type name";
+
+    m_ctx.diag().clear();
+    const char* record_src = ": @[coroutine@] Point ::= :Struct{ f():Int32 := { }; };";
+    ASSERT_TRUE(Parse(record_src)) << record_src;
+    ASSERT_EQ(0, m_ctx.diag().errorCount()) << record_src;
+    std::vector<AstNodePtr> record_nodes = TermToAstConverter::termToAst(ast, m_ctx);
+    ASSERT_EQ(1u, record_nodes.size()) << record_src;
+    auto* record = dynamic_cast<Binary*>(record_nodes[0].get());
+    ASSERT_TRUE(record != nullptr) << record_src;
+    ASSERT_TRUE(record->m_left != nullptr) << record_src;
+    auto* record_name = dynamic_cast<AstNodeAttr*>(record->m_left.get());
+    ASSERT_TRUE(record_name != nullptr) << record_src;
+    EXPECT_TRUE(record_name->has_attr(m_ctx.attrs(), attr::Coroutine)) << "marker must land on the type name";
+
+    m_ctx.diag().clear();
+    Parse("@[awaitable@] :Alias ::- :Int32;");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0) << "attribute prefix before ':Name' is not a declaration form";
+}
+
+// Равнозначное закрытие атрибута `]` (без '@'): привязка к имени-носителю та же, что у `@]`.
+// Неканоническая форма даёт -Wsigil; префиксная форма `@[attr] :Name` остаётся ошибкой.
+TEST_F(ParserTest, AttributeBareClosingEquivalence) {
+    const char* alias_src = ": @[awaitable] Alias ::- :Int32;";
+    ASSERT_TRUE(Parse(alias_src)) << alias_src;
+    ASSERT_EQ(0, m_ctx.diag().errorCount()) << alias_src;
+    EXPECT_GT(m_ctx.diag().warningCount(), 0) << "-Wsigil must report the missing '@' before the closing bracket";
+    std::vector<AstNodePtr> alias_nodes = TermToAstConverter::termToAst(ast, m_ctx);
+    ASSERT_EQ(1u, alias_nodes.size()) << alias_src;
+    auto* alias = dynamic_cast<Binary*>(alias_nodes[0].get());
+    ASSERT_TRUE(alias != nullptr) << alias_src;
+    ASSERT_TRUE(alias->m_left != nullptr) << alias_src;
+    auto* alias_name = dynamic_cast<AstNodeAttr*>(alias->m_left.get());
+    ASSERT_TRUE(alias_name != nullptr) << alias_src;
+    EXPECT_TRUE(alias_name->has_attr(m_ctx.attrs(), attr::Awaitable)) << "marker must land on the type name";
+
+    m_ctx.diag().clear();
+    const char* record_src = ": @[coroutine] Point ::= :Struct{ f():Int32 := { }; };";
+    ASSERT_TRUE(Parse(record_src)) << record_src;
+    ASSERT_EQ(0, m_ctx.diag().errorCount()) << record_src;
+    std::vector<AstNodePtr> record_nodes = TermToAstConverter::termToAst(ast, m_ctx);
+    ASSERT_EQ(1u, record_nodes.size()) << record_src;
+    auto* record = dynamic_cast<Binary*>(record_nodes[0].get());
+    ASSERT_TRUE(record != nullptr) << record_src;
+    ASSERT_TRUE(record->m_left != nullptr) << record_src;
+    auto* record_name = dynamic_cast<AstNodeAttr*>(record->m_left.get());
+    ASSERT_TRUE(record_name != nullptr) << record_src;
+    EXPECT_TRUE(record_name->has_attr(m_ctx.attrs(), attr::Coroutine)) << "marker must land on the type name";
+
+    m_ctx.diag().clear();
+    Parse("@[awaitable] :Alias ::- :Int32;");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0) << "attribute prefix before ':Name' is not a declaration form";
 }

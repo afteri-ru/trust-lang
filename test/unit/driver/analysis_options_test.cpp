@@ -42,7 +42,7 @@ TEST(AnalysisOptions, SolverModeAndSigilOrderIndependent) {
     const std::vector<std::string> args = {"-Wsigil=ignore", "--solver-mode=assert"};
     EXPECT_EQ(applyAnalysisArgs(ctx.opts(), args), "");
 
-    EXPECT_EQ(semantic::solverModeFromOptions(ctx.opts()), semantic::SolverMode::kAssert);
+    EXPECT_EQ(semantic::solverModeFromOptions(ctx.opts()), analysis::SolverMode::kAssert);
     EXPECT_TRUE(semantic::solverAssertEnabled(ctx.opts()));
     // -Wsigil=ignore: NoSigil выключен (Severity::Ignore).
     EXPECT_EQ(ctx.opts().get(semantic::DiagId::NoSigil), Severity::Ignore);
@@ -70,13 +70,34 @@ TEST(AnalysisOptions, OverflowCheckFlag) {
     EXPECT_TRUE(ctx.opts().isEnabledByName("overflow-check"));
 }
 
+TEST(AnalysisOptions, ErrorLimitAppliedToDiagnosticEngine) {
+    Context ctx;
+    EXPECT_EQ(ctx.diag().errorLimit(), kDefaultErrorLimit);
+
+    const std::vector<std::string> short_form = {"-ferror-limit=3"};
+    EXPECT_EQ(applyAnalysisArgs(ctx.opts(), short_form), "");
+    EXPECT_EQ(ctx.diag().errorLimit(), 3u);
+
+    const std::vector<std::string> long_form = {"--error-limit=0"};
+    EXPECT_EQ(applyAnalysisArgs(ctx.opts(), long_form), "");
+    EXPECT_EQ(ctx.diag().errorLimit(), 0u);
+}
+
+TEST(AnalysisOptions, InvalidErrorLimitReturnsError) {
+    Context ctx;
+    const std::vector<std::string> args = {"-ferror-limit=abc"};
+    EXPECT_NE(applyAnalysisArgs(ctx.opts(), args), "");
+    // Невалидное значение не применяется (лимит остаётся дефолтным).
+    EXPECT_EQ(ctx.diag().errorLimit(), kDefaultErrorLimit);
+}
+
 TEST(AnalysisOptions, ExecutionOptionsAreIgnored) {
     Context ctx;
     // Опции исполнения/линковки не являются опциями анализа и не должны ломаться/применяться.
     const std::vector<std::string> args = {"--run", "-o", "out", "--solver-mode=assert"};
     EXPECT_EQ(applyAnalysisArgs(ctx.opts(), args), "");
 
-    EXPECT_EQ(semantic::solverModeFromOptions(ctx.opts()), semantic::SolverMode::kAssert);
+    EXPECT_EQ(semantic::solverModeFromOptions(ctx.opts()), analysis::SolverMode::kAssert);
     // Отсутствие поведения при пустом списке.
     Context empty_ctx;
     applyAnalysisArgs(empty_ctx.opts(), {});
@@ -118,11 +139,30 @@ TEST(AnalysisOptions, InvalidSolverModeValueReturnsError) {
 
 TEST(AnalysisOptions, UnknownWOptionReturnsError) {
     Context ctx;
-    // Неизвестная -W-опция: Options::parse_argv бросает invalid_argument -> перехватывается.
+    // Неизвестная -W-опция: Options::parseArgv бросает invalid_argument -> перехватывается.
     const std::string err = applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"-Wbogus-warning"});
     EXPECT_FALSE(err.empty());
     EXPECT_NE(err.find("bogus-warning"), std::string::npos);
 }
 
 } // namespace
+// Список имён стек-чека: имя эмитится в C++ дословно (определение может быть в другой TU, R53),
+// поэтому валидатор опции обязан проверить ФОРМУ (квалифицированный идентификатор-путь).
+TEST(AnalysisOptions, StackCheckFunctionsRejectsNonIdentifierSpelling) {
+    Context ctx;
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=ns::f"}).empty());
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f1,f2"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=f);x("}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=ns::f;g"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-functions=,,"}).empty());
+}
+
+// Валидация резерва — у владельца значения (pipeline/cli.cpp дублирующую проверку не держит).
+TEST(AnalysisOptions, StackCheckReserveRejectsNonDecimal) {
+    Context ctx;
+    EXPECT_TRUE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=8192"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=-1"}).empty());
+    EXPECT_FALSE(trust::applyAnalysisArgs(ctx.opts(), std::vector<std::string>{"--stack-check-reserve=12x"}).empty());
+}
+
 } // namespace trust

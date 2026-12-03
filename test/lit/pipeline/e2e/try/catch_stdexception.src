@@ -5,23 +5,25 @@
 # CHECK: bad=-1 ok=123
 
 # Обобщённый catch(:StdException) ловит C++-исключение конверсии (std::stoll бросает
-# std::invalid_argument/out_of_range - НЕ прерывания trust), а не только IntAny/IntPlus/IntMinus.
+# std::invalid_argument/out_of_range - НЕ исхода trust), а не только OutcomeAny/OutcomePlus/OutcomeMinus.
 
+\std();
 @func parse_i64(s:StrChar):Int64 {
     try {
-        {% return (int64_t)std::stoll(c_s); %};
+        {% return (int64_t)std::stoll($s); %};
     } catch(:StdException) {
         return -1;
     };
     return -1;
 };
 
-%chk():Void := {
-    $bad := parse_i64('not a number');
-    $ok := parse_i64('123');
-    print('bad={} ok={}', $bad, $ok);
+@[export("chk")@]
+chk():Void := {
+    $bad := parse_i64("not a number");
+    $ok := parse_i64("123");
+    print("bad={} ok={}", $bad, $ok);
 };
-{% int catch_stdexception__main__() {
+{% int catch_stdexception_main_() {
     chk();
     return 0;
 }

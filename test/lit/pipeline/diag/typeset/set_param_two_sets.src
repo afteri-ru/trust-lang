@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# CHECK: error: function signature may use at most one distinct type set; two different sets would need combined dispatch
+
+# Два РАЗНЫХ набора в одной сигнатуре: каждый параметр развернулся бы в свой скрытый типовой параметр,
+# а совместная диспетчеризация потребовала бы перебора комбинаций членов — явная ошибка.
+a ::= :Int8 + :Float32;
+b ::= :Int16 + :Float64;
+f(x:a, y:b):Int32 := { @return 0; };
+@main() := { @return 0; }

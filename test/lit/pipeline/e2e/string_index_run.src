@@ -1,0 +1,40 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Индексация строки `s[i]` — единый оператор `_getitem_` (как Array): результат типизирован
+# как элемент семейства (`Char`/`Char8`/…), доступ проверяемый (`trust::seq_at`, отрицательный
+# индекс — от конца).
+# Тип результата проверяется явным присваиванием в переменную элемента.
+\std();
+
+@main(): Int32 := {
+    s0: StrChar := "abc";
+    c0 : Char := s0[0];
+    ok0 := (:Int32(c0) == :Int32(s0.at(0))) && (:Int32(s0[2]) == :Int32(s0.back()));
+
+    s8: StrChar8 := u8"abc";
+    c8 : Char8 := s8[1];
+    ok8 := (:Int32(c8) == :Int32(s8.at(1)));
+
+    s16: StrChar16 := u"abc";
+    c16 : Char16 := s16[2];
+    ok16 := (:Int32(c16) == :Int32(s16.at(2)));
+
+    s32: StrChar32 := U"abc";
+    c32 : Char32 := s32[0];
+    ok32 := (:Int32(c32) == :Int32(s32.at(0)));
+
+    sw: StrWChar := L"abc";
+    cw : WChar := sw[1];
+    okw := (:Int32(cw) == :Int32(sw.at(1)));
+
+    # `[]=` у строки — append (наращивание), а не запись элемента; `[]` — чтение.
+    s0 []= "d";
+    okAppend := (s0.size() == 4) && (:Int32(s0[3]) == :Int32(s0.back()));
+
+    if (!(ok0 && ok8 && ok16 && ok32 && okw && okAppend)) {
+        @return 1;
+    };
+    @print("PASS\n");
+    @return 0;
+};
+# CHECK: PASS

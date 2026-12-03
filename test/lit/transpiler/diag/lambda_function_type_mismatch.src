@@ -1,0 +1,5 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L2: несовпадение сигнатур при инициализации — явная ошибка анализатора.
+bad :Function<:Float64, :Int32> := [](x : Int32) : Int32 { @return x; };
+# CHECK: error: functional signature mismatch

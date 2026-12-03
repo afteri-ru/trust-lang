@@ -2,27 +2,26 @@
 
 > scope: include/trust
 > role: persistent-memory
-> last_reviewed: 2026-09-14
+> last_reviewed: 2026-11-22
 > review_period: 30
-> max_size: 4000
 
 ## Architecture
 
-Компонент `include/trust` содержит ТОЛЬКО инфраструктуру сборки самого КОМПИЛЯТОРА: C++20-модуль
-`trust` (PCM/объект собираются здесь: `trust.pcm`, `trust_module.o`) и генерируемый заголовок версии
-`version.h`. Рантайм-заголовки ВСТРОЕННЫХ типов — в `include/runtime/trust/`; исходники и заголовки
-СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
+Компонент `include/trust` — ДЕКЛАРАЦИЯ пространства имён компилятора: библиотечной цели нет
+(`trust_component(trust NO_LIB)`), каталог даёт генерируемый заголовок версии `trust/version.h`
+(подключается как `<build>/include/trust/version.h`) и README. Рантайм-заголовки ВСТРОЕННЫХ типов — в
+`include/runtime/trust/`; исходники и заголовки СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
 
 ## Facts and invariants
 
-- **⚠ `TRUST_COMPILE_OPTIONS` (сборка `trust.pcm`) должны включать И `-I${PROJECT_INCLUDE_DIR}`,
-  И `-I${PROJECT_INCLUDE_DIR}/runtime`:** заголовки встроенных типов публикуются как `trust/<h>.hpp`,
-  но физически лежат в `include/runtime/trust/` (иначе падает precompile модуля —
-  `utils/error.hpp` → `trust/assert.hpp`).
+- **Общий заголовок контракта представления типов:** `TypeId`/`QualType` определены в `include/runtime/trust/type_state.hpp`
+  и подключаются компилятором как `runtime/trust/type_state.hpp` (через `-I${PROJECT_INCLUDE_DIR}`).
+  `include/runtime` НЕ входит в общие include-пути компилятора: переопределяемые runtime-заголовки
+  доступны только самой runtime-библиотеке (и `utils/error.hpp` от них не зависит).
 
 ## Decisions
 
 ## Relations
 
 - Встроенные типы, рантайм-заголовки и критерий встроенности — `include/runtime/MEMORY.md`.
-- Стандартная библиотека — `include/stdlib/MEMORY.md`.
+- Стандартная библиотека — `include/stdlib/MEMORY.md` (контейнер), ядро — `core/MEMORY.md`.

@@ -30,10 +30,11 @@ guard_begin(component_deps_guard)
 # отдельная задача, а не повод отключить гейт.
 set(_known_exceptions
     "types->runtime"     # type_id.hpp/typekind.hpp: runtime/trust/type_state.hpp — единое ABI-определение (MEMORY runtime)
-    "runtime->stdlib"    # заголовки встроенных типов (stdlib/core/builtin/*.hpp) и провайдера tensor (stdlib/tensor/*.hpp)
+    "runtime->stdlib"    # заголовки встроенных типов (stdlib/core/builtin/*.hpp) и модуля tensor (stdlib/core/*.hpp)
                          # компилируются рантаймом (rational/big_integer/tensor + torch-адаптер) как C++-TU
-    "package->runtime"       # package.cpp: [build].runtime-abi — версия ABI из единого ABI-заголовка (E14/R48)
-    "module_loader->runtime" # package_store.cpp: сверка runtime-abi пакета с версией компилятора (R48)
+    "semantic->stdlib"   # tensor_source_check: точный статический счёт диапазона из Rational-литералов через
+                         # ту же trust::Rational/BigInteger (stdlib/core/builtin/*.hpp); GMP линкуется к компилятору
+                         # как внешняя библиотека (ребро компонента не создаёт)
 )
 
 # Запрещённые рёбра: семантическая граница слоёв (E20/R34). Ребро недопустимо ДАЖЕ если подкреплено
@@ -52,7 +53,7 @@ endif()
 
 # Провайдеры заголовков: корень include-пути считается зависимостью только если компонент
 # реально предоставляет заголовки. `trust` — пространство имён пакета (генерируемый
-# trust/version.h и ABI-заголовки runtime/trust), а не компонент с публичными заголовками.
+# trust/version.h и заголовки контракта представления runtime/trust), а не компонент с публичными заголовками.
 set(_provider_components "")
 foreach(_component IN LISTS _components)
     guard_files(_comp_headers ROOTS "${ROOT}/include/${_component}" GLOBS "*.hpp" "*.h")
@@ -270,7 +271,7 @@ foreach(_component IN LISTS _components)
         endif()
         set(_dep_component "${${_owner_key}}")
         if(_dep_component STREQUAL _component)
-            continue()  # ребро внутри компонента (например tensor_cpu -> runtime_lib)
+            continue()  # ребро внутри компонента (например tensor -> runtime_lib)
         endif()
         list(FIND _forbidden_edges "${_component}->${_dep_component}" _forbidden_edge)
         if(_forbidden_edge GREATER -1)

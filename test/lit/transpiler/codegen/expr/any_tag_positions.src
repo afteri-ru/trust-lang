@@ -1,0 +1,27 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Точный trust-тег `:Any` ставится при конструировании носителя во ВСЕХ четырёх позициях
+# стирания значения: возврат, инициализация переменной, присваивание, аргумент вызова.
+# Тег — trust-тип значения (5 → Int8 с inferred-квалификатором), а не C++-тип значения.
+\std();
+
+@useAny(v:Any):Int64 := { @return 0; };
+
+@retAny():Any := {
+    @return 42;
+    # CHECK: return trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(42)};
+};
+
+@main():Int32 := {
+    a:Any := 5;
+    # CHECK: trust::Any a = trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(5)};
+    b:Any := _;
+    b = 7;
+    # CHECK: b = trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(7)};
+    @useAny(9);
+    # CHECK: trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(9)}
+    # Элемент словаря со значением `:Any` — носитель как есть: повторного оборачивания нет.
+    d := (k = a,);
+    # CHECK: trust::Dict d = trust::Dict{{[{][{]"k", a[}][}]}};
+    return 0;
+};

@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Объявление оператора обязано иметь явный тип возврата (вывод не применяется — иначе форма
+# возврата неоднозначна до резолва).
+\std();
+:P ::= :Class{ x: Int32 := _; };
+_eq_(a: P, b: P) := { return true; };
+@main():Int32 := { @return 0; }
+# CHECK: error: operator '==' must have an explicit return type

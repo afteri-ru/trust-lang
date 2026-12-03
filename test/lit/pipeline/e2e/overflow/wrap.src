@@ -6,13 +6,15 @@
 
 # С -fno-overflow-check переполнение не детектируется: знаковый wrap (4000000000 -> -294967296).
 
-%chk():Void := {
+\std();
+@[export("chk")@]
+chk():Void := {
     a:Int32 := 2000000000;
     b:Int32 := 2000000000;
     s := a + b;
-    print('s={}', s);
+    print("s={}", s);
 };
-{% int wrap__main__() {
+{% int wrap_main_() {
     chk();
     return 0;
 }

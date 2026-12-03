@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# c_str() строки — @[dependent]-view: мутация строки при живом указателе запрещена.
+\std();
+@main() := {
+    s: StrChar := "abc";
+    p := s.c_str();
+    s = "xyz";                 # мутация источника при живом p -> ошибка
+}
+# CHECK: error: cannot change the owner 's' while dependent variable(s) 'p' are alive

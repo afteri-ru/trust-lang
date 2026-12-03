@@ -1,0 +1,38 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %trust -q -Wwiden-variant=warning --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust -q -Wwiden-variant=warning --temp-dir $TD -o $TD/wv %s && $TD/wv | %FileCheck %s --check-prefix=OUT
+# OUT: x-s
+# OUT: y-s
+#
+# АВТО-widening переменной (`x := 1; ...; x = "s"`) даёт замкнутый variant; ФИНАЛЬНЫЙ тип
+# материализуется на ВСЕ сайты записи (ранние тоже): инициализатор в подходящей альтернативе,
+# каждая запись - `emplace<Альтернатива>`. Сгенерированный C++ собирается, линкуется и
+# исполняется (R47). Второй блок проверяет выбор АЛЬТЕРНАТИВЫ по арифметическому расширению:
+# значение Int8 входит в числовую ветку double.
+\std();
+
+# GEN: std::variant<trust::StrChar, int8_t> x = int8_t(1);
+# GEN: x.emplace<int8_t>(2);
+# GEN: x.emplace<trust::StrChar>("s");
+# GEN: std::variant<trust::StrChar, double> y = double(1);
+# GEN: y.emplace<double>(2.5);
+# GEN: y.emplace<trust::StrChar>("s");
+# GEN: std::holds_alternative<trust::StrChar>(
+
+@main() := {
+    x := 1;
+    x = 2;
+    x = "s";
+    @match(x) ~ {
+        @case(:Int8) { print("x-i"); };
+        @case(:StrChar) { print("x-s"); };
+    };
+    y := 1;
+    y = 2.5;
+    y = "s";
+    @match(y) ~ {
+        @case(:Float64) { print("y-f"); };
+        @case(:StrChar) { print("y-s"); };
+    };
+    @return 0;
+}

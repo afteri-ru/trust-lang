@@ -1,8 +1,9 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+\mem();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # with(lock = *ref){...} else{...} - захват-блокировка ПОНИЖАЕТСЯ анализатором (WithStmt::lower):
-# Locker-темп `auto __cap_N = ref.lock();` (тип trust::Locker не языковой -> auto) и биндинг
-# `T& lock = *__cap_N;` (авторазыменов: `lock` в теле - значение). lock() бросает IntMinus при
+# Locker-темп `auto trust_cap_N = ref.lock();` (тип trust::Locker не языковой -> auto) и биндинг
+# `T& lock = *trust_cap_N;` (авторазыменов: `lock` в теле - значение). lock() бросает OutcomeMinus при
 # сбое захвата -> ловится catch(...) -> else (флаг не взведён). Транспилятор только эмитит.
 
 @main():Int32 := {
@@ -14,7 +15,7 @@
     };
     return *x;
 }
-# CHECK: trust::Shared<int32_t> c_x(5);
-# CHECK: auto c___cap_1 = c_x.lock();
-# CHECK: int32_t& c_lock = *c___cap_1;
-# CHECK: c_lock = 7;
+# CHECK: trust::Shared<int32_t> x(5);
+# CHECK: auto trust_cap_1 = x.lock();
+# CHECK: int32_t& lock = *trust_cap_1;
+# CHECK: lock = 7;

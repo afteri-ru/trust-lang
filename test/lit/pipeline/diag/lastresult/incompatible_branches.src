@@ -1,0 +1,13 @@
+# RUN: %trust -Wwiden-variant=warning --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Ветви составного источника с несовместимыми типами расширяются до ЗАМКНУТОГО набора-значения
+# (`std::variant`) с настраиваемой диагностикой -Wwiden-variant. По умолчанию смена группы —
+# Error; auto-variant включается `-Wwiden-variant=warning`. Диагностика говорит о несовместимых
+# типах ветвей (синтетическое имя временной пользователю не раскрывается как ошибка).
+# CHECK: was inferred as 'Int8' but is assigned a value of incompatible type 'StrChar'; a group change is not an allowed widening
+\std();
+f(a:Int32):Int32 := {
+    if (a > 0) { 1; } else { "s"; };
+    r := $^;
+    return r;
+};

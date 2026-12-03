@@ -7,8 +7,10 @@
 
 ## Состав
 
-- **`driver/options.hpp`** - модель опций: `EmitFlags` (что выводить), `PipelineSteps` (шаги
-  конвейера), `CompileMode`, `RuntimeLink`, `PipelineOpts` (все разобранные опции) и `ParseResult`
+- **`driver/options.hpp`** - модель опций: `EmitFlags` (что выводить), `FrontendSteps` (публичный ЗАПРОС
+  шагов фронтенда: биты `ParseAST`/`Semantic`; порядок фаз — в `pipeline/run/phases.hpp`),
+  `RunMode` (аналитический/программный прогон), `CompileMode`, `RuntimeLink`,
+  `PipelineOpts` (все разобранные опции) и `ParseResult`
   (опции + позиционные + собранные `-W`-аргументы + код возврата).
 - **`driver/cli.hpp`** - arity-aware CLI: `CliCategory`/`CliOpt`/`DriverOption`, общий
   `parseDriverArgs`, генерация `driverHelp`, `commonAnalysisOptions` (единый источник общих опций
@@ -16,6 +18,9 @@
 - **`driver/analysis_options.hpp`** - единая точка применения опций АНАЛИЗА к `diag::Options`:
   `applyBehavioralFlags`/`applyAnalysisOptions`/`applyAnalysisArgs`. Опции разбираются тем же
   arity-aware парсером, поэтому определения не дублируются.
+- **`driver/project_config.hpp`** - единственный разбор конфигурации проекта `.trust-format`
+  (`config::FormatOptions`, `KeywordSigil`, `findConfig`/`loadConfig`/`parseConfig`/`dumpConfig`,
+  `splitKeywordList`): файл читают конвейер (keywords) и форматтер (раскладка), второго парсера нет.
 
 ## Принципы
 

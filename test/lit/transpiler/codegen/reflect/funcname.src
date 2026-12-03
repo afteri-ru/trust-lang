@@ -1,0 +1,8 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# funcname: литерал системного имени оператора -> каноническое dunder-имя.
+\std();
+fn := `funcname`(`==`);
+fni := `funcname`(`[]`);
+# CHECK: trust::StrChar fn = "_eq_";
+# CHECK: trust::StrChar fni = "_getitem_";

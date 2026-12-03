@@ -1,0 +1,34 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Пользовательские *, ++, -- (prefix/postfix): C++ operator*, operator++(), operator++(int),
+# operator--(), operator--(int). Postfix dummy эмитится как int.
+\std();
+:Counter ::= :Class{
+    x: Int32 := 0;
+    _deref_(): Int32 := { return x; };
+    _inc_(): Int32 := { x += 1; return x; };
+    _inc_(dummy: Int32): Int32 := { x += 1; return x; };
+    _dec_(): Int32 := { x -= 1; return x; };
+    _dec_(dummy: Int32): Int32 := { x -= 1; return x; };
+};
+
+@main():Int32 := {
+    c : Counter := :Counter(0);
+    a := *c;
+    ++c;
+    c++;
+    --c;
+    c--;
+    @print("{} {}\n", a, *c);
+    @return 0;
+}
+# CHECK: int32_t operator*()
+# CHECK: int32_t operator++()
+# CHECK: int32_t operator++(int)
+# CHECK: int32_t operator--()
+# CHECK: int32_t operator--(int)
+# CHECK: ((c).operator*())
+# CHECK: ((c).operator++())
+# CHECK: ((c).operator++(0))
+# CHECK: ((c).operator--())
+# CHECK: ((c).operator--(0))

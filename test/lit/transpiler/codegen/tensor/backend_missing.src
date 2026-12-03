@@ -1,0 +1,12 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %not %trust -q --run %s --trust:tensor-backend=torch_nope 2> %t.err && cat %t.err | %FileCheck %s
+
+# Неизвестный backend -> fail-closed (без тихого fallback): загрузчик перечисляет установленные
+# плагины и предлагает установить провайдер-пакет. Проверяем наблюдаемую диагностику.
+
+\std();
+
+m :Float32[2,2] := [1,2,3,4,];
+x :Float32 := m[1,1];
+@print("x={}\n", x);
+
+# CHECK: no compatible tensor backend

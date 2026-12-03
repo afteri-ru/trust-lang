@@ -1,0 +1,22 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Обратная сторона единой шкалы: member-параметр точен, свободная форма требует
+# derived→base для обоих аргументов - побеждает member.
+\std();
+:P ::= :Class{
+    v: Int32 := 0;
+};
+:D ::= :P{
+    w: Int32 := 0;
+    _eq_(o: D): Bool := { return true; };
+};
+_eq_(a: P, b: P): Bool := { return false; };
+@main() := {
+    a : D := :D();
+    b : D := :D();
+    @print("result={}\n", a == b);
+    @return 0;
+}
+# CHECK: result=true

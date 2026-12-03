@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Оператор `//`/`//=` отсутствует в C++: `operator…` НЕ генерируется. Единообразно (операторы —
+# через символьный идентификатор) целевое написание — именованная функция, вызываемая напрямую.
+\std();
+:P ::= :Class{
+    x: Int32 := _;
+    _floordiv_(o: P): Int32 := { return x / o.x; };
+    _ifloordiv_(o: P): Void := { x = x / o.x; };
+};
+@main() := {
+    p : P := :P(7);
+    q : P := :P(2);
+    r := p // q;
+    p //= q;
+    @print("{} {}\n", r, p.x);
+    @return 0;
+}
+# CHECK: int32_t _floordiv_(P o)
+# CHECK: void _ifloordiv_(P o)
+# CHECK: ._floordiv_(
+# CHECK: ._ifloordiv_(
+# CHECK-NOT: operator//

@@ -1,31 +1,31 @@
 #pragma once
 
-// include/syntax/predef_macro.hpp
-// Реестры предопределённых макросов (@__...__ и др.) и их раскрытие/подстановка.
+// Реестры предопределённых макросов (@_..._ и др.) и их раскрытие/подстановка.
 // ДВЕ категории (см. predef_macro_x.hpp):
 //   - PredefMacroId  - «значение-макросы»: фиксированные значения, вычислимые на парсере;
 //   - ContextMacroId - «контекст-макросы» (информация анализатора): разрешаются на этапе анализатора
-//                      (NameResolutionPass), часть (@__MODULE_NAME__) статически вычислима на парсере.
+//                      (NameResolutionPass), часть (@_MODULE_NAME_) статически вычислима на парсере.
 // Прагмы (директивы/опции) - отдельный класс PragmaEvaluator (pragma_evaluator.hpp).
-// Вынесен из монолита Parser (src/syntax/parser.cpp) в отдельный класс - одна
+// Вынесен из монолита Parser (src/syntax/parser/parser.cpp) в отдельный класс - одна
 // ответственность, изолированно тестируем. Реестры - общие на процесс (static),
 // экземпляр нужен только для раскрытия (Context + timestamp).
 
-#include "syntax/term_types.h"
+#include "syntax/term/term_types.h"
 #include "syntax/predef_macro_x.hpp"
+#include "syntax/parser_services.hpp"
 
-#include "syntax/warning_push.h"
+#include "syntax/util/warning_push.h"
 #include "parser.yy.h"
-#include "syntax/warning_pop.h"
+#include "syntax/util/warning_pop.h"
 
 #include <ctime>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace trust {
-class Context;
 
 namespace syntax {
 
@@ -94,6 +94,11 @@ constexpr const char* contextMacroDesc(ContextMacroId id) {
 }
 /// Поиск идентификатора контекст-макроса по имени (точное совпадение).
 inline std::optional<ContextMacroId> contextMacroId(std::string_view name) {
+    // `$::` — синоним `@::` (полное имя текущей области имён). Лексер отдаёт обе формы
+    // токеном MACRO_CONTEXT; каноническое имя в таблице — `@::`.
+    if (name == "$::") {
+        return ContextMacroId::NamespaceFull;
+    }
     for (int i = 0; i < static_cast<int>(ContextMacroId::Count); ++i) {
         if (kContextMacros[i].name == name) {
             return static_cast<ContextMacroId>(i);
@@ -102,19 +107,22 @@ inline std::optional<ContextMacroId> contextMacroId(std::string_view name) {
     return std::nullopt;
 }
 
-/// true, если токен «выглядит» как предопределённый макрос (шаблон @__...__).
+/// true, если токен «выглядит» как предопределённый макрос (шаблон `@_..._`).
 /// Общий предикат для pragmaCheck (это прагма?) и диагностики «not implemented»
 /// в expandPredefMacro. Пользовательские макросы (@foo) этому шаблону не соответствуют.
 inline bool looksLikePredefMacro(std::string_view text) {
-    return text.size() > 5 && text.find("@__") == 0 && text.rfind("__") == text.size() - 2;
+    return text.size() > 3 && text.rfind("@_", 0) == 0 && text.back() == '_';
 }
 
 /// Реестры предопределённых макросов (значение- и контекст-) + раскрытие и подстановка внутри {% %}.
 class PredefMacroResolver {
   public:
-    explicit PredefMacroResolver(trust::Context& ctx);
+    explicit PredefMacroResolver(trust::ParserServices ctx);
 
-    // -- Реестры (static: общие на процесс, не требуют инстанса) --
+    template <class Ctx>
+        requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
+    explicit PredefMacroResolver(Ctx& ctx)
+    : PredefMacroResolver(trust::makeParserServices(ctx)) {}
 
     /// Имена всех предопределённых макросов (значение- + контекст- + прагма-) - для автодополнения.
     static std::vector<std::string> predefMacroNames();
@@ -123,20 +131,18 @@ class PredefMacroResolver {
     /// true, если терм - зарегистрированный контекст-макрос (информация анализатора).
     static bool checkContextMacro(const TermPtr& term);
 
-    /// Имена прагма-макросов (@__OPTION_*, @__HYGIENIC__, @__PRAGMA_*). Обрабатываются
+    /// Имена прагма-макросов (@_OPTION_*, @_HYGIENIC_, @_PRAGMA_*). Обрабатываются
     /// PragmaEvaluator, но НЕ входят в реестры предопределённых макросов (иначе сломался бы
     /// pragmaCheck). Список нужен для автодополнения и диагностики внутри {% %}.
     static const std::vector<std::string>& pragmaMacroNames();
 
-    // -- Раскрытие (нужен Context + timestamp) --
-
-    /// Раскрывает предопределённый макрос @__NAME__ (или @::/$\\\\\\) в терм. Единая точка входа:
+    /// Раскрывает предопределённый макрос @_NAME_ (или @::/$\\\\\\) в терм. Единая точка входа:
     /// значение-макросы подставляет (expandValueMacro), контекст-макросы штампует транзитными
     /// маркерами (stampContextMacro), прагмы оставляет без изменений (их ведёт PragmaEvaluator).
     parser::token_type expandPredefMacro(TermPtr& term);
-    /// Раскрывает @__NAME__ (значение-макросы и статически вычислимые контекст-макросы вроде
-    /// @__MODULE_NAME__) внутри C++-вставки {% ... %} «наравне с переменными»: каждое вхождение
-    /// заменяется значением. Нераскрываемые контекст-макросы (@__FUNCTION__ и др.) и прагмы здесь
+    /// Раскрывает @_NAME_ (значение-макросы и статически вычислимые контекст-макросы вроде
+    /// @_MODULE_NAME_) внутри C++-вставки {% ... %} «наравне с переменными»: каждое вхождение
+    /// заменяется значением. Нераскрываемые контекст-макросы (@_FUNCTION_ и др.) и прагмы здесь
     /// дают диагностику.
     void expandEmbedPredefMacros(std::string& text, const MapperRange& range);
 
@@ -144,11 +150,14 @@ class PredefMacroResolver {
     /// Раскрывает значение-макрос в терм (подстановка значения).
     parser::token_type expandValueMacro(TermPtr& term);
     /// Штампует контекст-макрос транзитным маркером (MACRO_CONTEXT/NAMESPACE/NAME/MODULE);
-    /// значение для статически вычислимых (@__MODULE_NAME__) подставляет на парсере.
+    /// значение для статически вычислимых (@_MODULE_NAME_) подставляет на парсере.
     parser::token_type stampContextMacro(TermPtr& term);
 
-    trust::Context& m_ctx;
+    trust::ParserServices m_ctx;
     time_t m_timestamp;
+    /// Счётчик @_COUNTER_ ЭТОЙ единицы разбора (Parser): детерминизм R42 — счётчик не является
+    /// процессным глобалом и не «протекает» между файлами/прогонами в одном процессе (LSP).
+    int m_counter = 0;
 };
 
 } // namespace syntax

@@ -1,0 +1,30 @@
+# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+#
+# when_all ждёт ВСЕ узлы, when_any — первый завершившийся (остальные отменяются).
+# Исполнение комбинаторов — библиотечный awaitable (async/when.hpp), точка замены планировщика.
+\std();
+
+@coroutine one():AsyncTask<Int32> := { @return 1; };
+
+@coroutine runAll():AsyncTask<Int32> := {
+    x : AsyncTask<Int32> := one();
+    y : AsyncTask<Int32> := one();
+    |**| (x, y);
+    @return 3;
+};
+
+@coroutine runAny():AsyncTask<Int32> := {
+    x : AsyncTask<Int32> := one();
+    y : AsyncTask<Int32> := one();
+    |***| (x, y);
+    @return 4;
+};
+
+@main():Int32 := {
+    print("{}", sync_wait(runAll()));
+    print("{}", sync_wait(runAny()));
+    @return 0;
+}
+
+# CHECK: 3
+# CHECK: 4

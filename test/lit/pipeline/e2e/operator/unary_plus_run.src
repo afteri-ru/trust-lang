@@ -1,0 +1,22 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: b=7 u=7 m=105 f=206 neg=-7
+
+# Унарный плюс `+x` (реализация симметрично унарному минусу): для встроенного числа - тождество/
+# промоушен (C++ `+x`); для пользовательского типа - объявленный `_pos_` (member и свободная форма).
+\std();
+:P ::= :Class{
+    x: Int32 := _;
+    _pos_(): Int32 := { return x + 100; };
+};
+:Q ::= :Class{ y: Int32 := _; };
+_pos_(a: Q): Int32 := { return a.y + 200; };
+@main() := {
+    n : Int32 := 7;
+    p : P := :P(5);
+    q : Q := :Q(6);
+    @print("b={} u={} m={} f={} neg={}\n", +n, +n, +p, +q, -n);
+    @return 0;
+}

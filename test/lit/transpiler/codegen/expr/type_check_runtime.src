@@ -1,0 +1,16 @@
+# RUN: %trust -Wdynamic-type-check=ignore -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Кодоген выражения `~` для полиморфного статического типа: trust::typeMatches<T>(lhs).
+\std();
+\exceptions();
+
+@classify(o:OutcomeAny):Bool := {
+  @return o ~ :OutcomeMinus;
+};
+
+@main():Int32 := {
+  @return 0;
+}
+
+# CHECK: #include "stdlib/outcomes.hpp"
+# CHECK: return (trust::typeMatches<trust::OutcomeMinus>(o));

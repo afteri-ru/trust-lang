@@ -8,10 +8,11 @@
 # формы эквивалентны, но квалификатор у переменной ЛИШНИЙ -> -Wref-kind-dup (default Warning;
 # подавлено -q). Каноническая форма - вид у ТИПА (см. type_side_sigil.src).
 
+\std();
 @main():Int32 := {
     &* x : &* Int32 := 5;
     &? w : &? Int32 := & x;
-    && u : && Int32 := 10;
-    print('x={} w={} u={}\n', *x, *w, *u);
+    &! u : &! Int32 := 10;
+    print("x={} w={} u={}\n", *x, *w, *u);
     return 0;
 };

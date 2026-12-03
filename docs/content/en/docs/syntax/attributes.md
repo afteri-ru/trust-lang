@@ -1,0 +1,130 @@
+---
+title: Standard and GNU C++ attributes
+tags: [syntax, attributes, codegen]
+description: TrustLang @[...] attributes for C++ declarations ([[nodiscard]], [[deprecated]], [[gnu::...]]) and their emission into generated code
+weight: 40
+---
+
+TrustLang `@[...]` attributes apply to declarations and statements and describe contracts for the
+analyzer and/or the code generator. The attributes listed here are **emitted into C++** in the
+standard syntax: ISO attributes as `[[...]]`, the GNU set as `[[gnu::...]]` (supported by clang and g++).
+
+## Standard C++ attributes
+
+| Attribute | C++ | Applies to |
+|---|---|---|
+| `@[nodiscard]` / `@[nodiscard("reason")]` | `[[nodiscard]]` / `[[nodiscard("reason")]]` | function/method, type (`struct`/class/enum) |
+| `@[deprecated]` / `@[deprecated("reason")]` | `[[deprecated]]` / `[[deprecated("reason")]]` | function/method, variable/field, type, nominal type alias (`::=`), `:Enum`/`:Variant` member |
+| `@[maybe_unused]` | `[[maybe_unused]]` | function/method, variable/field, parameter, type, nominal type alias, `:Enum`/`:Variant` member |
+| `@[no_unique_address]` | `[[no_unique_address]]` | non-static data member only |
+| `@[likely]` / `@[unlikely]` | `[[likely]]` / `[[unlikely]]` | `if` only (annotates the then-branch) |
+
+```python
+@[nodiscard] compute(x:Int32):Int32 := { @return x + 1; };
+
+: @[deprecated("use Point2")@] Point ::= :Struct{ x:Int32 := _; };
+
+@[no_unique_address] :Wrapper ::= :Struct{ tag:Empty := _; };
+```
+
+For `if`, the attribute goes before the `-->` marker:
+
+```python
+[a > 0] @[likely] --> { use(a); };
+```
+
+`likely` and `unlikely` are mutually exclusive. There is no separate attribute for the `else`
+branch — invert the condition instead. `nodiscard` requires a non-void return type and is not
+applicable to a destructor (C++ accepts it but ignores it).
+
+## GNU attributes
+
+| Attribute | C++ | Applies to |
+|---|---|---|
+| `@[always_inline]` | `[[gnu::always_inline]]` | function/method |
+| `@[noinline]` | `[[gnu::noinline]]` | function/method |
+| `@[flatten]` | `[[gnu::flatten]]` | function/method |
+| `@[used]` | `[[gnu::used]]` | function/method, module-level variable, `:Enum`/`:Variant` member |
+| `@[unused]` | `[[gnu::unused]]` | function/method, variable, field, parameter, `:Enum`/`:Variant` member |
+| `@[visibility("...")]` | `[[gnu::visibility("...")]]` | function/method, module-level variable, type, `:Enum`/`:Variant` member |
+| `@[aligned(N)]` | `[[gnu::aligned(N)]]` | variable (module-level and local), field, type, `:Enum`/`:Variant` member |
+| `@[packed]` | `[[gnu::packed]]` | type, field |
+| `@[section("...")]` | `[[gnu::section("...")]]` | function/method, module-level variable, `:Enum`/`:Variant` member |
+| `@[hot]` / `@[cold]` | `[[gnu::hot]]` / `[[gnu::cold]]` | function/method |
+
+Restrictions:
+- `always_inline` and `noinline` are mutually exclusive; `packed` and `aligned` on one declaration are too.
+- `aligned(N)`: `N` is a positive power of two no larger than 268435456 (the object-file limit of the
+  second compiler of the target matrix); `visibility` is `default`, `hidden`, `protected` or
+  `internal`; `section` is a non-empty section name.
+- `hot`/`cold` are also read by the optimization stage (representation choice); `cold` forbids specialization.
+- On a **local** variable only `deprecated`, `maybe_unused` and `aligned` are expressible:
+  `used`/`section` require non-local storage and `visibility` is ignored on a local variable, so
+  these combinations are rejected by semantics.
+  Dictionary/array literal elements and destructuring assignment targets are not declarations,
+  so standard attributes on them are rejected.
+  Destructuring declaration targets (`a, b := ...`) are local variables (same set); destructuring
+  assignment targets (`a, b = ...`) are not declarations, so attributes on them are rejected.
+- `used` on an `:Enum`/`:Variant` member is emitted on its out-of-class definition (that is the only
+  place where C++ accepts the attribute without a warning).
+
+```python
+@[always_inline] @[hot] fast(x:Int32):Int32 := { @return x; };
+
+@[aligned(16)] counter:Int32 := 0;
+
+: @[packed] Packet ::= :Struct{ a:Int32 := _; b:Int32 := _; };
+```
+
+## Expression-operator attributes
+
+An attribute is written **before the operator token** — after the left operand:
+
+- binary: `a @[attr] <op> b` (e.g. `(x) @[inbounds] + 2`, `a @[attr] == b`);
+- prefix: `@[attr] <op> a` (e.g. `@[inbounds] -x`, `@[attr] !x`);
+- index: `obj @[inbounds] [i]`.
+
+The attribute belongs to the operator itself. `@[inbounds]` applies **only to the index operator** `[]`:
+
+- **`@[inbounds]`** — opt-in unchecked access: instead of the checked `trust::seq_at(obj, i)`
+  (range check, negative index counted from the end) it emits the direct `(obj)[i]`. It applies only to
+  indexing of a bounds-checked built-in container (`Array`/`Str`); on a slice `a[i..j]`, on a
+  declaration/type, and on a binary/prefix operator it is an **error** (`-Winbounds-attr`, Error).
+  Index correctness becomes the program's responsibility (e.g. when the index is statically proven).
+
+```python
+a := [10, 20, 30,];
+b := a[1];                # trust::seq_at(a, 1) — checked
+c := a @[inbounds] [2];   # (a)[2] — unchecked (index guaranteed)
+```
+
+> **Limitation (LR(1)).** The index attribute and the binary/prefix attribute both follow the left
+> operand; a single `@[` token cannot distinguish them. The resolution picks the index attribute, so a
+> binary/prefix attribute on a **bare name** on the left requires parentheses: `(x) @[attr] + 2`
+> (parentheses fold the name into an expression). `x @[attr] + 2` without parentheses is a syntax error.
+> A do-while attribute (on a block body) is `{ ... } @[attr] <-> [cond]`.
+
+## Applicability restrictions
+
+An attribute on an unsuitable carrier is an **error** (never silently ignored): e.g. `@[nodiscard]`
+on a variable, `@[no_unique_address]` on a parameter, `@[likely]` on a loop, `@[hot]` on a statement. Attributes on a **type
+use** (a variable/parameter annotation) are rejected: attributes belong to declarations. A `::-`
+synonym and a named type set have no C++ declaration, so standard attributes are inexpressible there.
+Native function/variable imports, function name aliases (`:-`) and native-class interface members do not
+generate a C++ declaration, so standard attributes are rejected on them as well.
+
+Language-level attributes with a C++ effect (`@[readonly]`, `@[thread_local]`, `@[constexpr]`,
+`@[virtual]`, `@[override]`) are checked by the same applicability matrix: `@[readonly]` is valid on a
+variable/field/parameter and on a type usage (`x : @[readonly] Int32`) as well as on a native-class
+interface member (`^`); `@[readonly]` on a method is the C++ `const` qualifier (not on a
+constructor/destructor); `@[thread_local]` — on module/local variables; `@[constexpr]` — on
+functions/methods; `@[virtual]`/`@[override]` — on methods only.
+
+A lambda is not a declaration: standard attributes on its parameters are valid only where expressible
+(`maybe_unused`, `readonly`); attributes on the parameter type, the return type or a capture are
+rejected (captures are not declarations with C++ attributes).
+
+Not implemented (no language construct or toolchain support): `[[fallthrough]]`, `[[assume(...)]]`,
+`[[carries_dependency]]`, `[[indeterminate]]`. On `:Enum`/`:Variant` members the set from the tables above
+(`deprecated`, `maybe_unused`, `unused`, `used`, `visibility`, `aligned`, `section`) is supported;
+any other attribute on a member is rejected.

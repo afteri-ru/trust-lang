@@ -60,3 +60,11 @@ endif()
 
 string(TIMESTAMP TRUST_DATE_BUILD "%Y-%m-%d")
 
+# -- Tensor backend plugin ABI major --
+# Interface version of runtime/backends/tensor_backend.hpp (function table + metadata contract
+# between the tensor runtime loader and a backend plugin). Deliberately INDEPENDENT of
+# TRUST_VERSION_MAJOR (R48 representation contract): the plugin interface evolves on its own
+# cadence. Emitted into version.h and used for the plugin SONAME + loader validation.
+set(TRUST_TENSOR_BACKEND_ABI_MAJOR 1)
+
+

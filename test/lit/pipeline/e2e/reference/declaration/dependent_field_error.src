@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Зависимая ссылка (`&`) НЕ может быть полем: поле переживает владельца -> эскейп.
+# (Контракт: `&` — локальная неэскейпящая ссылка; параметр разрешён, поле запрещено.)
+
+\std();
+
+:Holder ::= :Class{
+    r : @[reftype("dependent")] Int32 := _;
+};
+
+@main():Int32 := {
+    return 0;
+};
+# CHECK: error: dependent reference '&' cannot be a field 'r' of 'Holder'

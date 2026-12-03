@@ -88,7 +88,18 @@ compute_jobs() {
     tr -d '[:space:]' < "${JOBS_FILE}"
 }
 
+# Каталог сборки создаётся ТОЛЬКО конфигурацией CMake: отсутствие build-файлов означает, что
+# configure не выполнялся или был прерван. Сообщение адресует действие, а не ошибку make/gmake.
+require_configured() {
+    if [[ ! -f "${BUILD_DIR}/CMakeCache.txt" || ! -f "${BUILD_DIR}/Makefile" ]]; then
+        echo "[trust-build] каталог сборки не сконфигурирован: ${BUILD_DIR}" >&2
+        echo "[trust-build] выполните: cmake -B '${BUILD_DIR}' -G 'Unix Makefiles' (VS Code: задача 'cmake: configure (dev)')" >&2
+        exit 2
+    fi
+}
+
 build() {
+    require_configured
     # Одна сборка за раз: несколько сессий с общим build-dir иначе делят память и каждая
     # получает полный бюджет -> OOM. Число задач считается ПОСЛЕ захвата блокировки:
     # к этому моменту память уже отражает работу предыдущей сборки.

@@ -10,8 +10,8 @@ methods of all parents. Unlike a dictionary, the set of fields of a class is det
 and can only be extended relative to the parent types.
 
 **Status:** the basic `:Struct` (strictly POD) and `:Class` (inheritance) are implemented, generated in C++ as
-`struct`; full-fledged OOP (virtual methods/override, constructors/destructors, static members)
-is not implemented in the current version. Of the "object-oriented" types, the enumerations
+`struct`; virtual methods `@[virtual]`/`@[override]`, user constructors and destructors are implemented.
+Static members at the language level and template operators are in the backlog. Of the "object-oriented" types, the enumerations
 `:Enum`, the variants `:Variant` and the tuples `:Tuple` are also implemented (see [Dictionaries and sets](dicts/)), as well as
 the forward declaration of native C++ classes (`String ::= %std::string { ... };` — see
 [Native types](native/)) and user **template classes** (`<T> :Box ::= :Class{...}` — see
@@ -33,7 +33,10 @@ Both types are generated as a C++ `struct` (members are public by default); `:St
 methods and fields is set by **standalone markers** in the class body (see
 [Member access](#member-visibility)). A leading `_`/`__` in a member NAME stays a naming
 convention (it affects autocompletion) and no longer restricts access. A bare member name (`obj.field`,
-`obj.method()`) is transferred into a direct access to the `struct` member.
+`obj.method()`) is transferred into a direct access to the `struct` member. An instance member can be
+declared with a leading dot sigil (`.field:Int32 := 0;`, `.method():T := ...;`): the dot is an instance-member
+marker and protects the name from macro substitution. Field access requires an explicit object (`c.field`);
+`.field` without an object is an error (access to the "current object" is not implemented).
 
 ### Inheritance access {#inheritance-access}
 
@@ -133,50 +136,89 @@ For **`:Struct`** (strictly POD) a default field value is **forbidden** by the a
 triviality): the field is declared as `field:Type := _;`. For **`:Class`** the field value is not checked —
 both `:= <value>` (emitted as a C++ default member initializer) and `:= _` (without an initializer) are allowed.
 
-Virtual methods (`@[virtual]`) and overriding (`@[override]`) are **not implemented** in the current version —
-their use leads to an explicit compilation error (rather than silent ignoring).
+Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual]` marks a
+virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override]` overrides a
+virtual method of a base class (matching name and signature are checked).
+
+A **constructor** is a method named after the class itself (`Res(i:Int32) := { id = i; };`), a **destructor**
+is `~Name()` (`~Res() := { ... };`); both translate to a C++ constructor/destructor and are called
+automatically (structural construction `Res(args)` and destruction on scope exit). Static members are not
+implemented yet.
 
 ## Operator overloading {#operators}
 
-An operator is declared as an **ordinary function with a system name** (`__eq__`, `__ne__`, `__lt__`,
-`__gt__`, `__le__`, `__ge__`, `__call__`, `__getitem__`, `__deref__`, `__inc__`, `__dec__`): in a class
-body — as a method, at file top level — as a free function. The body and signature are like those of an
-ordinary method.
+An operator is declared with a **system name** — the literal `` `==` ``, `` `[]` ``, `` `()` `` or its
+dunder equivalent `_eq_`, `_getitem_`, `_call_`. There are no direct symbols in the grammar:
+use the literal for conflicting forms (`` `[]` ``, `` `()` ``, `` `++` ``, `` `--` ``, `` `*` ``) and
+the dunder equivalent for free operators. In a class body — as a method; at file top level — as a
+free function. A glyph literal shared by two arities (`*`, `-`) denotes the PRIMARY form
+(`` `*` `` → `_deref_`, `` `-` `` → `_sub_`); declare the other form (`_mul_`/`_neg_`) by dunder.
 
 ```python
 Point ::= :Class{
     x: Int32 := _;
-    __eq__(o: Point): Bool := { ... };       # member → C++ operator==
-    __call__(i: Int32): Int32 := { ... };    # operator()  (member only)
-    __getitem__(i: Int32): Int32 := { ... }; # operator[]  (member only)
+    `==`(o: Point): Bool := { ... };          # member → C++ operator==
+    `()`(i: Int32): Int32 := { ... };         # operator()  (member only)
+    `[]`(i: Int32): Int32 := { ... };         # operator[]  (member only)
 };
 
-__ne__(a: Point, b: Point): Bool := { ... }; # free operator (all operands are parameters)
+_ne_(a: Point, b: Point): Bool := { ... };  # free operator (dunder equivalent)
 ```
 
-The `__...__` namespace is reserved for the compiler: only registered operator system functions may be
-declared; an unknown `__frob__` is an explicit error. The symbol (`==`, `[]`, `()`, …) remains syntax
-sugar: `a == b` is equivalent to `__eq__(a, b)`, `a[i]` — `__getitem__(a, i)`, `a(5)` — `__call__(a, 5)`.
-Direct calls `__eq__(a,b)` / `a.__eq__(b)` are also allowed.
+A system-name literal is not a program identifier: `` `==` `` and `_eq_` denote one identity. The
+symbol (`==`, `[]`, `()`, …) remains syntax sugar: `a == b` is equivalent to `_eq_(a, b)`, `a[i]` —
+`_getitem_(a, i)`, `a(5)` — `_call_(a, 5)`. Direct calls `_eq_(a,b)` / `a._eq_(b)` are also
+allowed.
 
-Code generation: the system name **never** appears in C++ (identifiers with `__` are reserved) — it is
-translated into `operator<sym>` (`__eq__` → `operator==`, `__getitem__` → `operator[]`,
-`__call__` → `operator()`). Overload selection is always performed by the analyzer; when several
-signatures exist, arguments are explicitly cast to the declared parameter types (`static_cast`), so C++
-never selects the overload again.
+Code generation: **all operators are implemented uniformly through the symbolic identifier** — an
+operator's identity is its system name (`_eq_`, `_floordiv_`, …), while the symbol (`==`, `[]`,
+`()`, …) remains syntax sugar. The C++-specific spelling `operator<sym>` is generated **only for
+operators that exist in C++** (`_eq_` → `operator==`, `_getitem_` → `operator[]`,
+`_call_` → `operator()`), and is the target C++ realization of the operator identified by its system
+name (without an intermediate wrapper — there is no second computation path). For operators that do not
+exist in C++ (`//`, `//=`), `operator…` is **not** generated — their target realization by identifier is a
+named function that the call site invokes directly. Overload
+selection is always performed by the analyzer; the chosen signature is bound explicitly
+(`static_cast`), so C++ never selects the overload again. The system name never appears in C++ as an
+identifier (names with `__` are reserved).
 
 Overloading is a normal **signature set** of one system name: different parameter types are allowed
-(including several `__eq__`, `__getitem__`, `__call__` in one type). An exact signature duplicate is an
-error; overloading on the return type alone is impossible (C++ compatibility). Implemented: comparisons
-`== != < > <= >=` (member and free), call/index `()`/`[]` (**member only**; `[]` accepts exactly one
-parameter), `*`, prefix/postfix `++`/`--`; the postfix dummy must be `Int32` (emitted as C++ `int`).
-A free operator must have at least one user-defined parameter type.
+(including several `_eq_`, `_add_`, `_getitem_`, `_call_` in one type). An exact signature
+duplicate is an error; overloading on the return type alone is impossible (C++ compatibility).
+Implemented:
+
+| Operators | Dunder | Forms |
+|---|---|---|
+| comparison `== != < > <= >=` | `_eq_` `_ne_` `_lt_` `_gt_` `_le_` `_ge_` | member and free |
+| strict comparison `=== !==` | `_eqexact_` `_neexact_` | member and free; no `operator…` (no C++ counterpart) |
+| call/index `()` / `[]` | `_call_` / `_getitem_` | member only; `[]` is variadic (1..N indices, `t[i,j]`) |
+| arithmetic `+ - * / %` | `_add_` `_sub_` `_mul_` `_div_` `_mod_` | member and free |
+| integer division `//` `//=` | `_floordiv_` `_ifloordiv_` | member and free; no `operator…` (no C++ counterpart) |
+| bitwise `.&. .|. .^. .<. .>>. .>.` | `_and_` `_or_` `_xor_` `_shl_` `_shr_` `_lshr_` | member and free |
+| unary `-` / `+` / `.~.` | `_neg_` / `_pos_` / `_invert_` | member and free |
+| compound assignment `+= -= *= /= //= %=` | `_iadd_` `_isub_` `_imul_` `_idiv_` `_ifloordiv_` `_imod_` | member and free |
+| dereference `*` | `_deref_` | member and free |
+| prefix/postfix `++` / `--` | `_inc_` / `_dec_` | member and free; a free receiver must be a mutable reference; the postfix dummy must be `Int32` |
+| logical conversion (for `!`/`!!`) | `_bool_` | member only; no parameters; returns `Bool` |
+
+The glyphs `*`, `-` and `+` are overloaded by **arity** (unary `_deref_`/`_neg_`/`_pos_` ↔ binary `_mul_`/`_sub_`/`_add_`).
+Integer division `//`/`//=` is overloadable via `_floordiv_`/`_ifloordiv_`; since `operator//` does not
+exist in C++, no `operator…` is generated for them — the call invokes the operator directly by its
+identifier (a named function). Logical `&&`/`||` are `Bool`-only (not overloadable); `!x` is a logical
+conversion to `Bool` (not overloadable; for a user type — a declared `_bool_` conversion). A free operator must have at least one user-defined parameter type. Dotted
+glyphs are translated into dot-free C++ spelling: `.&.` → `operator&`, `.~.` → `operator~`, `.>>.` → `operator>>`;
+`.>.` (logical shift) has no C++ counterpart (C++ does not distinguish logical/arithmetic `>>`) and is
+realized as the named function `trust::_lshr_`, so `.>>.` and `.>.` can coexist on one type. Template operators (`<T> _eq_(...)`) are supported — overload selection is
+template-aware.
 
 Usage is checked at the analysis stage: comparison/call/indexing require a declared operator on the type
 (otherwise — a compilation error, not a C++ error). The member and free forms of one symbol form
 **one overload set**: the choice follows the usual conversion rules (C++), so both forms compete on
 equal terms and ambiguity arises only for incomparable best candidates. Operators support **contracts**
-(`trust_pre`/`trust_post`, like functions and methods). Template operators (`<T> __eq__(...)`) are not
-implemented — an explicit error.
+(`trust_pre`/`trust_post`, like functions and methods).
+
+The free form of **compound assignment** (`+= -= *= /= //= %=`): the first parameter (receiver) must be
+a **mutable reference** (`@[reftype("ref")@]`, C++ `T&`) — like the free `operator+=(T&, const T&)` in
+C++. A by-value receiver would mutate a copy and is diagnosed as an error (no silent no-op).
 
 

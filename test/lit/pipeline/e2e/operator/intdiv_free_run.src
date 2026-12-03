@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
+# RUN: $TD/prog > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: a=3
+
+# Свободный оператор `//` (нет C++-аналога): целевое написание — именованная функция,
+# вызов напрямую по идентификатору; `operator…` не генерируется.
+\std();
+:P ::= :Class{ x: Int32 := _; };
+_floordiv_(a: P, b: P): Int32 := { return a.x / b.x; };
+@main() := {
+    p : P := :P(7);
+    q : P := :P(2);
+    a : Int32 := p // q;
+    @print("a={}\n", a);
+    @return 0;
+}

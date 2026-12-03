@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Маркер ссылки без имени `[&]` — точная диагностика.
+@main() := {
+    z := 1;
+    g := [&](x : Int32) : Int32 { @return x; };
+}
+# CHECK: error: a reference capture requires a variable name

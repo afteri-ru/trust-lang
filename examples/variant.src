@@ -1,0 +1,36 @@
+#!../_build/trustc --run -Wembed=ignore -Wsigil=ignore
+#
+# Variant value with payload (`:Variant` — a Rust/Swift enum with associated values).
+#  - construction is explicit: `Shape.Member(args)` (the single creation path, no implicit binding);
+#  - payload extraction is explicit via `:=` (tuple payload supports destructuring);
+#  - `~`-match distinguishes the active alternative by INDEX (no RTTI);
+#  - `@print` of the value prints the active alternative name; `count()` is the number of alternatives.
+#
+\std();
+
+Shape ::= (Circle:Float64, Rect:Tuple(:Float64, :Float64), Empty,):Variant;
+
+@print("count={}\n", Shape.count());
+
+c:Shape := Shape.Circle(1.5);          # payload alternative with a scalar payload
+r:Float64 := c.Circle;                 # explicit extraction of the payload
+@print("circle r={}\n", r);
+
+rect:Shape := Shape.Rect(1.5, 2.5);    # payload alternative with a tuple payload
+w, h := rect.Rect;                     # tuple payload destructuring
+@print("rect w={} h={}\n", w, h);
+
+e:Shape := Shape.Empty;                # bare alternative (no payload)
+@print("name={}\n", e);                # prints the active alternative name
+
+@match(c) ~ {
+    @case(Shape.Circle) { @print("matched Circle\n"); };
+    @case(Shape.Rect)   { @print("matched Rect\n"); };
+    @default            { @print("matched other\n"); };
+};
+
+@match(e) ~ {
+    @case(Shape.Circle) { @print("matched Circle\n"); };
+    @case(Shape.Empty)  { @print("matched Empty\n"); };
+    @default            { @print("matched other\n"); };
+};

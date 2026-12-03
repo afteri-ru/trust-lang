@@ -1,0 +1,24 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Полевые операторы в match (`~~`/`~~~`) используют ТОТ ЖЕ предикат и проектор, что выражения:
+# требования берутся из ПОЛЕЙ типа-образца; у не-полиморфного статического типа результат
+# свёрнут на этапе компиляции (ветка становится константным условием).
+\std();
+
+:Dog ::= :Class{ age:Int32 := 1; };
+
+@main():Int32 := {
+  d := :Dog();
+  @match(d) ~~ {
+      @case(:Dog) { @print("loose={}\n", 1); };
+      @default { @print("loose={}\n", 0); };
+  };
+  @match(d) ~~~ {
+      @case(:Dog) { @print("strict={}\n", 1); };
+      @default { @print("strict={}\n", 0); };
+  };
+  @return 0;
+}
+
+# CHECK: loose=1
+# CHECK: strict=1

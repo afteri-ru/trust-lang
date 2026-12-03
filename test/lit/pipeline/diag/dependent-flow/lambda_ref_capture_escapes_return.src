@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# L3: возврат ref-лямбды, сохранённой в локальной переменной, — побег за регион источника.
+make() :Function<:Int32> := {
+    z := 1;
+    fn := [&z]() : Int32 { @return z; };
+    @return fn;
+}
+# CHECK: error: derived view 'fn' escapes its scope (returned)

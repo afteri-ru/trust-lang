@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `optional` — квалификатор объявления: в не-декларативных позициях явная ошибка конвертации.
+@main():Int32 := {
+    d := (a? : Int32,);
+    p, q? := (1, 2,);
+    t : Tuple(a? : Int32) := _;
+    x : Optional<@[optional@] Int32> := _;
+    cap : Int32 := 1;
+    l := [@[optional@] cap](): Int32 { return cap; };
+    return 0;
+};
+
+# CHECK-DAG: optional marker is not allowed on a list element
+# CHECK-DAG: optional marker is not allowed on a destructuring target
+# CHECK-DAG: optional marker is not allowed on a type parameter
+# CHECK-DAG: optional marker is not allowed on a type argument
+# CHECK-DAG: optional marker is not allowed on a lambda capture

@@ -1,0 +1,8 @@
+# RUN: %trust -Whelp-reflect > %t.out && %FileCheck %s <%t.out
+#
+# Справка по встроенным рефлекторам компилятора: проекция реестра
+# `types/reflect` (единый источник имён/описаний). `__<имя>__` — обозначение семейства.
+# CHECK: Compiler builtins (static reflection) with their descriptions:
+# CHECK: typename (alias _typename_)  Static type name of a value or a type
+# CHECK: fields (alias _fields_)  Own fields of a record type
+# CHECK: fieldnames (alias _fieldnames_)  Own field names of a record type

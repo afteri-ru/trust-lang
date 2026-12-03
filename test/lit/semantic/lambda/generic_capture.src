@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Closure-класс generic-лямбды не имеет полей захвата — захваты явно не поддержаны.
+@main() := {
+    z := 1;
+    f := <T> [z](x: T): T { @return x; };
+}
+# CHECK: error: a generic lambda with captures is not supported

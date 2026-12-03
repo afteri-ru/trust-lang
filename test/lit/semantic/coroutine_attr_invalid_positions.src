@@ -1,0 +1,21 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Асинхронные метки (@[coroutine]/@[awaitable]) допустимы только на объявлении функции или
+# нативного типа/шаблона. На переменной/поле, параметре и return-типе — явная ошибка
+# (раньше атрибут молча игнорировался).
+\std();
+
+@[coroutine@] x := 1;
+
+@[awaitable@] y:Int32 := 1;
+
+f(p: @[coroutine@] AsyncTask<Int32>): @[awaitable@] Int32 := {
+    @return 1;
+};
+
+@main():Int32 := { 0 }
+
+# CHECK: error: @[coroutine] cannot be applied to the variable/field 'x'
+# CHECK: error: @[awaitable] cannot be applied to the variable/field 'y'
+# CHECK: error: @[coroutine] cannot be applied to function parameter 'p'
+# CHECK: error: @[awaitable] cannot be applied to the function return type

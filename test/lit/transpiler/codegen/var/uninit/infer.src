@@ -1,31 +1,32 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Вывод типа нетипизированной `x := _;` из последующих записей (монотонно, НЕ std::any);
+# Вывод типа нетипизированной `x := _;` из последующих записей (монотонно, НЕ :Any);
 # типизированный путь `x:Int32 := _;` (конкретный тип, определение без инициализатора);
-# `x:Any := _;` (явный std::any); сброс `x = _;` НЕ эмитит запись значения.
+# `x:Any := _;` (явный :Any → носитель trust::Any); сброс `x = _;` НЕ эмитит запись значения.
+\std();
 @main() := {
     a:Int32 := _;
     a = 5;
-    @print('{}', a);
-    # CHECK: int32_t c_a;
-    # CHECK: c_a = 5;
+    @print("{}", a);
+    # CHECK: int32_t a;
+    # CHECK: a = 5;
 
     b := _;
     b = 6;
-    @print('{}', b);
-    # CHECK: int8_t c_b;
-    # CHECK: c_b = 6;
+    @print("{}", b);
+    # CHECK: int8_t b;
+    # CHECK: b = 6;
 
     c:Any := _;
     c = 7;
-    @print('{}', c);
-    # CHECK: std::any c_c;
-    # CHECK: c_c = 7;
+    @print("{}", c);
+    # CHECK: trust::Any c;
+    # CHECK: c = trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(7)};
 
     d := 5;
     d = _;
     d = 8;
-    @print('{}', d);
-    # CHECK: int8_t c_d = 5;
-    # CHECK: c_d = 8;
+    @print("{}", d);
+    # CHECK: int8_t d = 5;
+    # CHECK: d = 8;
 };

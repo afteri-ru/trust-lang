@@ -27,14 +27,8 @@ Therefore, choosing only one memory management approach in a programming languag
 - Since interaction with C++ code is required, it is impossible to completely abandon raw pointers to data, but strict restrictions are introduced for them at the level of the compiler (static analyzer) in order to [limit errors when working with memory](https://github.com/rsashka/memsafe).
 - Working with memory must also include [protection of the stack from overflow](/en/docs/safety/stack_check/).
 
-The current memory management model is at the testing stage and will be documented in [version 0.7.0](/en/docs/status/).
+The memory management model is described below; the current implementation boundaries are listed in [Status](/en/docs/status/).
 These and other project concepts can be discussed on Reddit https://www.reddit.com/r/trust_lang/
-
-<!--
-In all other cases, a semantic description of the object lifetime is used.
-The memory management concept in *TrustLang* relies on the requirements (guarantees) that must be provided by the language and consists of the following points:
-
- and includes [RAII](https://en.wikipedia.org/wiki/Resource_acquisition_is_initialization)
 
 ## Lifetime model: orthogonal axes {#rules}
 
@@ -44,32 +38,33 @@ The lifetime of an object is described by several **orthogonal** aspects; each i
 |---|---|---|---|
 | Ownership (reference kind) | `@[reftype(<kind>)@]` | who owns the object and how | yes |
 | Access/synchronization | 2nd/3rd argument of `reftype` | how access is synchronized | yes |
-| Object dependency  | `@[borrowed@]` | an object's data depends on another source (invalidated when it is mutated) | no (analysis only) |
+| Object dependency  | `@[dependent@]` | an object's data depends on another source (invalidated when it is mutated) | no (analysis only) |
 | Lifetime region | `@[lifetime(<area>[, <name>])@]` | how long a non-owning view is valid | no (analysis only) |
-| Destruction | `@[deleter(D@)]` | how the resource is released | yes for `unique`, erased for `shared` |
+| Destruction | `@[deleter(D)@]` | how the resource is released | yes for `unique`, erased for `shared` |
 | Mutability | `@[readonly@]` / `^` | constness of access | qualifier |
-| Address stability | `@[pin@]` | the address is part of the identity | **not implemented** |
+| Address stability | `@[pin@]` | the address is part of the identity (no assign/move/swap) | no (analysis only) |
 
-The reference kind is specified by the attribute `@[reftype("...")@]` (or the symbolic marker `&&`/`&*`/`&?`) before the **type** (i.e. after `:`)
-or before the **variable** when automatic type inference of the variable is used.
+The reference kind is specified by the attribute `@[reftype("...")@]` (or the symbolic marker `&!`/`&*`/`&?`/`&`) before the **type** (i.e. after `:`)
+or before the **variable** only when the type is omitted (inferred from the initializer).
 Nested references are expressed by a chain of separate reference types, not by a "reference to a reference" in one declaration.
 
 ## Reference kinds {#variables}
 
 All variants of the reference kind (`RefType`):
 
-| Kind (`@[reftype("…")]`) | Marker | Meaning | C++ type | Copyability |
+| Kind (`@[reftype("…")@]`) | Marker | Meaning | C++ type | Copyability |
 |---|---|---|---|---|
 | `value` | — | ownership of a value (no reference) | `T` | by the type `T` |
 | `shared` | `&*` | shared ownership (reference counter) | `trust::Shared<T>` | copied (the counter grows) |
 | `weak` | `&?` | weak (non-owning) reference to `shared` | `trust::Weak<trust::Shared<T>>` | copied |
-| `unique` | `&&` | exclusive ownership (single owner) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (with a deleter) | **move-only** |
+| `dependent` | `&` | dependent reference (C++ `T&` analog): local, non-escaping, tied to its owner | `T&` | — (rebind) |
+| `unique` | `&!` | exclusive ownership (single owner) | `trust::StaticUnique<T>` (inline) / `trust::Unique<T,D>` (with a deleter) | **move-only** |
 | `ptr` | `@[reftype("ptr")@]` | raw pointer (explicit only) | `T*` | copied |
 | `ref` | `@[reftype("ref")@]` | native reference (explicit only) | `T&` | — |
-| `mptr` | — | pointer to member | `T C::*` | copied |
-| `rref` | — | rvalue reference | `T&&` | **reserved, not implemented** |
-| `ptrptr` | — | pointer to pointer | `T**` | **reserved, not implemented** |
-| `locker` | — | access guard to `shared`/`weak` (result of `lock()`) | `trust::Locker<T>` | move-only |
+| `mptr` | `@[reftype("mptr")@] Class::Member` | pointer to member | `T C::*` | copied |
+| `rref` | `@[reftype("rref")@]` | rvalue reference (native kind) | `T&&` | — (rebind) |
+| `ptrptr` | `@[reftype("ptrptr")@]` | pointer to pointer | `T**` | copied |
+| `locker` | — (only a result of `lock()`, not declarable) | access guard to `shared`/`weak` | `trust::Locker<T>` | move-only |
 
 Examples:
 
@@ -82,20 +77,21 @@ x : &*Int32 := 5;                        # marker on the TYPE: the same as share
 &? z := & x;                             # weak from shared (auto-inference)
 &* bad : Int32 := 5;                     # ERROR: the kind is on the variable, but the explicit type has no kind
 &* dup : &*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
+x : &*^Int32 := 5;                       # marker with '^': READONLY binding -> const trust::Shared<int32_t>
+x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -> const int32_t* (part of the type identity)
 ```
 
 **Copyability.** `shared`/`weak` are copied; `unique` is **move-only** — copying (initialization/
 assignment from another `unique`) is forbidden, ownership transfer is only `a :=: b` (swap) or `a :=: _`.
 
-**Native kinds.** Raw `ptr`/`ref` are specified only by an explicit `@[reftype(...)]` (a transitional compatibility axis
+**Native kinds.** Raw kinds (`ptr`/`ref`/`rref`/`ptrptr`) are specified only by an explicit `@[reftype(...)@]` (a transitional compatibility axis
 with C++) and are not mixed with smart references.
 
 ## Access policies (the access and synchronization axis) {#access}
 
 A policy is the 2nd (and, if necessary, the 3rd — the implementation class) argument of `reftype`; it is part of the type.
-Custom access policies are specified only for `shared`/`weak`. `unique` also has a policy, but it is
-**fixed** and not parameterizable: exclusive (monopolistic) access of the
-single owner.
+Custom access policies are specified only for `shared`/`weak`. `unique` has **no access policy**:
+monopolistic (exclusive) access of the single owner is a property of the kind itself, not a parameter.
 
 ```python
 s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int32_t, AccessMutex>
@@ -104,7 +100,7 @@ s : @[reftype("shared", AccessMutex)@] Int32 := 5;    # trust::AccessShared<int3
 | Kind | Policies | Access form |
 |---|---|---|
 | `shared`/`weak` | `AccessMutex`, `AccessRwMutex`, `AccessSingleThread` | guarded capture `lock()`/`lock_const()` |
-| `unique` | fixed: exclusive (monopolistic) access | direct access `*u` (zero-cost) |
+| `unique` | none (monopolistic access is a property of the kind) | direct access `*u` (zero-cost) |
 
 ## Deleter: releasing external resources {#deleter}
 
@@ -121,11 +117,12 @@ h : @[reftype("unique")@] @[deleter(FileDeleter)@] File := open_file(...);
 
 ## Lifetime regions and `@[lifetime@]` {#region}
 
-`@[lifetime(<area>[, <name>])@]` marks a **non-owning view** (`ptr`/`ref`) with a validity boundary (a region). The contract is validated; static region analysis and escape rules for returning from a function are under development. Details — in [Status](../status/).
+`@[lifetime(<area>[, <name>])@]` marks a **non-owning view** (`ptr`/`ref`/`rref`/`ptrptr`) with a validity boundary (a region). The contract is validated; static region analysis and escape rules for returning from a function are under development. Details — in [Status](../status/).
 
 ## Address stability (`@[pin@]`) {#pin}
 
-`@[pin]` (the address is part of the object identity) is **not implemented** in the current version.
+`@[pin@]` (the address is part of the object identity) — an analysis-only contract: assignment/move/swap
+of a pinned object is forbidden; it is not part of the C++ type or name mangling.
 
 ## Dereferencing and capture {#lock}
 
@@ -134,25 +131,29 @@ Access to the value of a reference is the dereference operator, which simultaneo
 
 - `*ref` — capture for reading/writing;
 - `*^ref` — capture for reading only (const);
+- `&^ref` — create a **const** reference (`const T&`) from a non-const variable; the target is read-only,
+  writing through it is a compile error. Taking a non-const reference (`&ref`) from an immutable value is
+  an error (use `&^ref`);
 - `with(l = *ref) { ... }` — holding the capture for the whole block; several references — a group capture.
 
 A repeated capture of the same object in one expression (`*a + *a`) is a warning `-Wdouble-capture`
 (for synchronized references this is self-locking).
 
 Guarded access to a synchronized object is provided by the guard `trust::Locker<T>` (for `shared`/`weak`;
-the result of `lock()`/`lock_const()`). For `unique` a policy is also defined — exclusive
-(monopolistic) access: there is only one owner, therefore access `*u` is direct, without a runtime guard;
-raw `ptr`/`ref` are also without a guard.
+the result of `lock()`/`lock_const()`). `unique` has no access policy: there is only one owner,
+therefore access `*u` is direct, without a runtime guard. Raw `ptr`/`ptrptr` are dereferenced through
+`trust::checked_deref` — a `nullptr` check that throws instead of UB; the native `ref` is dereferenced
+directly (C++ reference semantics).
 
 ## Move and exchange of ownership {#move}
 
 The operator `:=:`:
 
-- `a :=: b` — exchange of the references (ownerships) themselves of the same kind;
+- `a :=: b` — exchange of the variables (ownerships/references) themselves of the same kind; the types must
+  be compatible (exchange is also possible for values);
 - `*a :=: *b` — exchange of values through the references;
 - `x :=: _` — move to discard (the owner remains moved-from; for `unique`/`shared` the resource is
   released automatically);
 - `@move(x)` → `x :=: _`, `@swap(a, b)` → `a :=: b`.
 
--->
 

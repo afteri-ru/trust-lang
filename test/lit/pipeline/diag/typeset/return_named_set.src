@@ -1,0 +1,8 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Именованный набор в типе возврата — тоже набор-значение (`std::variant`), резолвится по имени.
+\std();
+combi ::= :Int8 + :Float64;
+f(x: Int64): combi := { @return :Int8(1); };
+@main() := { @return 0; }
+# CHECK: std::variant<int8_t, double> f(

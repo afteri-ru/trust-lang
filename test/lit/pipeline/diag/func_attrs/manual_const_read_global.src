@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.def 2>&1
+# RUN: grep -q "contradicts the body analysis: it reads a global variable" %t.def
+# RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "contradicts the body analysis" %t.ign
+# RUN: %trust -Wfunc-attr-mismatch=warning --emit-cpp %s > %t.warn 2>&1
+# RUN: grep -qF "warning: attribute '@[func_const]' on 'f' contradicts" %t.warn
+#
+# Ручной func_const запрещает чтение глобальных переменных; диагностика отключаема.
+counter : Int32 := 0;
+
+@[func_const@]
+f(): Int32 := { @return counter; };
+
+@main():Int32 := { @return 0; };

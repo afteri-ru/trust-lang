@@ -3,7 +3,7 @@
 # RUN: $TD/executable && echo "UNEXPECTED_PASS" || echo "EXPECTED_FAIL"
 # CHECK: EXPECTED_FAIL
 
-{% int fail__main__() {
+{% int fail_main_() {
     return 1;
 }
 %}

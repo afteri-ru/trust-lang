@@ -1,0 +1,18 @@
+\\builtin\rational_openssl;
+# builtin/rational_openssl.src - alternative implementation of built-in Rational/BigInteger
+# using OpenSSL BIGNUM (libcrypto). Not loaded by the umbrella `\std();`: selected explicitly by
+# loading this module instead of stdlib/builtin/rational.src (one implementation per type).
+#
+# Definitions use `=` (implementation of a pre-declared type), not `::=` (new type).
+
+@[include("@stdlib/builtin/rational_openssl.hpp")@]
+@[link("crypto")@]
+Rational = %openssl::Rational {
+    display^(len: Int64): StrChar := %display ...;
+};
+
+@[include("@stdlib/builtin/rational_openssl.hpp")@]
+@[link("crypto")@]
+BigInteger = %openssl::BigInteger {
+    display^(len: Int64): StrChar := %display ...;
+};

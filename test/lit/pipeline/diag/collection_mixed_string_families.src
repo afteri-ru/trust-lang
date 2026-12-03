@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Литерал коллекции: смешение РАЗНЫХ семейств одной группы Char/Str<Element> — ошибка типа
+# (это не T2-вариант разнородных групп: элементы — несовместимые кодировки одного вида значения).
+\std();
+@main() := {
+    a := ["a", u"b",];
+    b := :Array("a", U"b");
+}
+# CHECK: error: collection literal mixes character/string families: 'StrChar' and 'StrChar16'
+# CHECK: error: collection literal mixes character/string families: 'StrChar' and 'StrChar32'

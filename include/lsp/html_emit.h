@@ -1,5 +1,4 @@
-#ifndef TRUST_LSP_HTML_EMIT_H
-#define TRUST_LSP_HTML_EMIT_H
+#pragma once
 
 #include "lsp/lsp_protocol.h"
 
@@ -8,7 +7,6 @@
 
 namespace trust::lsp {
 
-// -- Результат in-process транспиляции Trust → C++ + построчный source-map --
 // Это «live-контракт» двухоконного playground (godbolt-стиль): страница
 // запрашивает его у отдельного сервера при каждом изменении исходника.
 struct HtmlResult {
@@ -50,4 +48,3 @@ std::string jsonEscape(const std::string& s);
 
 } // namespace trust::lsp
 
-#endif // TRUST_LSP_HTML_EMIT_H

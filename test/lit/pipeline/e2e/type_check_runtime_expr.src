@@ -1,0 +1,17 @@
+# RUN: %trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `~` на полиморфном статическом типе в ВЫРАЖЕНИИ проверяется в рантайме (RTTI), как в `match`.
+# Catch-привязка `e` — ссылка на фактический объект (без срезания динамического типа).
+\std();
+\exceptions();
+
+@main():Int32 := {
+  try_error {
+    |- 1 -|;
+  } catch(e:OutcomeAny) {
+    @print("runtime={}\n", e ~ :OutcomeMinus);
+  };
+  @return 0;
+}
+
+# CHECK: runtime=true

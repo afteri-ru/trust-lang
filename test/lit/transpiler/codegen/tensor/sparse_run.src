@@ -1,0 +1,17 @@
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+
+# Sparse-тензор: тип :SparseTensor[...] хранится в COO-виде (torch sparse); toDense() — плотная форма.
+# Элементный тип и форма сохраняются при смене вида хранения.
+
+\std();
+
+s :SparseTensor[2,2] := [1,0,0,4,];
+d := s.toDense();
+@print("{}\n", d);
+# CHECK: tensor(shape=[2, 2], data=[1, 0, 0, 4])
+
+e :Tensor[2,2] := [5,6,7,8,];
+sp := e.toSparse();
+back := sp.toDense();
+@print("{}\n", back);
+# CHECK: tensor(shape=[2, 2], data=[5, 6, 7, 8])

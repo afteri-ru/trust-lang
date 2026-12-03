@@ -1,12 +1,13 @@
-# RUN: %trust -q --temp-dir %T --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Проверка компиляции объявлений со строковыми типами
-# Узкие строки - в одинарных кавычках '…' (StrChar → std::string).
-s := 'hello';
-# CHECK: std::string c_s = "hello";
+# Узкие строки - в двойных кавычках "…" (StrChar → trust::StrChar).
+\std();
+s := "hello";
+# CHECK: trust::StrChar s = "hello";
 
-t:StrChar := 'world';
-# CHECK-NEXT: std::string c_t = "world";
+t:StrChar := "world";
+# CHECK-NEXT: trust::StrChar t = "world";
 
-u:String := 'test';
-# CHECK-NEXT: std::string c_u = "test";
+u:String := "test";
+# CHECK-NEXT: trust::StrChar u = "test";
