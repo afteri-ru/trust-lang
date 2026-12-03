@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <deque>
 #include <format>
 #include <initializer_list>
@@ -35,7 +36,9 @@ struct FixitSuggestion {
 struct DiagnosticEntry {
     MapperRange range;
     Severity severity;
-    std::string_view optName; ///< cli-имя диагностики; пустое = без привязки к опции (всегда выводится)
+    /// Числовой код error-диагностики (json `code`/sarif `ruleId`); `nullopt` — кода нет.
+    std::optional<std::uint32_t> code;
+    std::string_view optName; ///< cli-имя warning-диагностики; пустое = без привязки к опции
     std::string message;
     std::vector<FixitSuggestion> fixits; // привязанные fixit-подсказки
 };
@@ -76,34 +79,58 @@ class DiagnosticEngine {
     template <typename T, typename... Args>
         requires std::is_enum_v<T>
     DiagnosticEntry* report(Severity sev, MapperRange range, T opt, std::format_string<Args...> fmt, Args&&... args) {
-        return output(sev, range, diagName(opt), std::format(fmt, std::forward<Args>(args)...));
+        return emitExplicit(sev, range, diagName(opt), std::format(fmt, std::forward<Args>(args)...));
     }
 
-    /// Без id - всегда выводится (не проверяется по Options).
+    /// БЕЗ id - вариант УБРАН: каждая пользовательская диагностика обязана нести пер-компонентный
+    /// id (единый формат, модель Clang/Rust). Внутренние note/fatal — reportNote/reportFatal.
     template <typename... Args>
-    DiagnosticEntry* report(Severity sev, MapperRange range, std::format_string<Args...> fmt, Args&&... args) {
-        return output(sev, range, {}, std::format(fmt, std::forward<Args>(args)...));
-    }
+    DiagnosticEntry* report(Severity sev, MapperRange /*range*/, std::format_string<Args...> /*fmt*/, Args&&... /*args*/) = delete;
 
     /// ЕДИНАЯ точка отчёта по пер-компонентному id (R31): severity разрешается здесь ровно один раз,
     /// запись сохраняет cli-имя (optName) — источник `code`/`ruleId` для json/sarif. Прямые вызовы
-    /// `report(sev, id, …)` с явной severity сохраняют применение `-W` в `output`.
+    /// `report(sev, id, …)` с явной severity сохраняют применение `-W` в emitExplicit.
     template <typename T, typename... Args>
         requires std::is_enum_v<T>
-    DiagnosticEntry* reportWithOptions(const Options& opts, T kind, MapperRange range, std::format_string<Args...> fmt,
-                                       Args&&... args) {
-        const Severity sev = opts.get(kind);
-        if (sev == Severity::Ignore) {
-            return nullptr;
-        }
-        return output(sev, range, diagName(kind), std::format(fmt, std::forward<Args>(args)...), /*internal=*/false,
-                      /*optionsResolved=*/true);
+    DiagnosticEntry* reportWithOptions(const Options& opts, T kind, MapperRange range, std::format_string<Args...> fmt, Args&&... args) {
+        return emitUser(opts.get(kind), range, std::nullopt, diagName(kind), std::format(fmt, std::forward<Args>(args)...));
     }
 
-    /// С MapperLocation, без id.
+    /// Эмиссия диагностики-ОШИБКИ по error-коду (TRUST_ERROR_SET). Severity фиксирована `Error`;
+    /// опции `-W` НЕ применяются (errors не подавляемы — модель Clang/Rust). Числовой код —
+    /// `errorCode` (json `code`/sarif `ruleId`); текст — `errorMessage` (владелец — таблица),
+    /// форматируется аргументами в `reportErrorMessage` (format mismatch — ICE, не падение).
+    template <typename T, typename... Args>
+        requires std::is_enum_v<T>
+    DiagnosticEntry* reportError(T code, MapperRange range, Args&&... args) {
+        return reportErrorMessage(errorCode(code), range, errorMessage(code), std::make_format_args(args...));
+    }
+
+    /// То же по точечной локации (диагностики без диапазона — напр. ошибки разбора CLI).
+    template <typename T, typename... Args>
+        requires std::is_enum_v<T>
+    DiagnosticEntry* reportError(T code, MapperLocation loc, Args&&... args) {
+        return reportError(code, MapperRange{loc, loc}, std::forward<Args>(args)...);
+    }
+
+    /// Внутренняя note-запись БЕЗ кода (примечание, привязанное к родительской диагностике
+    /// или к стеку контекста). Кода нет намеренно: note не является самостоятельной диагностикой.
     template <typename... Args>
-    DiagnosticEntry* report(Severity sev, MapperLocation loc, std::format_string<Args...> fmt, Args&&... args) {
-        return output(sev, MapperRange{loc, loc}, {}, std::format(fmt, std::forward<Args>(args)...));
+    DiagnosticEntry* reportNote(MapperRange range, std::format_string<Args...> fmt, Args&&... args) {
+        return emitInternal(Severity::Note, range, std::format(fmt, std::forward<Args>(args)...));
+    }
+
+    /// Внутренняя fatal-запись БЕЗ кода (неподавляемый ICE-канал).
+    template <typename... Args>
+    DiagnosticEntry* reportFatal(MapperRange range, std::format_string<Args...> fmt, Args&&... args) {
+        return emitInternal(Severity::Fatal, range, std::format(fmt, std::forward<Args>(args)...));
+    }
+
+    /// Id + явная severity по точечной локации (пер-компонентный id обязателен).
+    template <typename T, typename... Args>
+        requires std::is_enum_v<T>
+    DiagnosticEntry* report(Severity sev, MapperLocation loc, T opt, std::format_string<Args...> fmt, Args&&... args) {
+        return report(sev, MapperRange{loc, loc}, opt, std::move(fmt), std::forward<Args>(args)...);
     }
 
     /// Зафиксировать fixit для указанной диагностики. entry может быть nullptr (тогда ничего не делается).
@@ -153,8 +180,23 @@ class DiagnosticEngine {
     void clear();
 
   private:
-    DiagnosticEntry* output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal = false,
-                            bool optionsResolved = false);
+    /// Пользовательская диагностика с УЖЕ разрешённой severity (reportWithOptions/reportError):
+    /// применяются только фильтры ignore/лимита/minSeverity.
+    DiagnosticEntry* emitUser(Severity sev, MapperRange range, std::optional<std::uint32_t> code, std::string_view optName, std::string_view msg);
+
+    /// Пользовательская диагностика с ЯВНОЙ severity сайта: сначала применяется политика `-W`
+    /// (подавление/повышение, без понижения явной severity), затем emitUser.
+    DiagnosticEntry* emitExplicit(Severity sev, MapperRange range, std::string_view optName, std::string_view msg);
+
+    /// Внутренняя запись (note/fatal): в обход опций/лимита/minSeverity.
+    DiagnosticEntry* emitInternal(Severity sev, MapperRange range, std::string_view msg);
+
+    /// Форматирование табличного текста ошибки; рассинхронизация `{}`/аргументов — FAULT (ICE),
+    /// а не необработанный `std::format_error`.
+    DiagnosticEntry* reportErrorMessage(std::uint32_t code, MapperRange range, std::string_view fmt, std::format_args args);
+
+    /// Единственная эмиссия итогового Note о лимите ошибок (в обход severity/minSeverity).
+    void emitErrorLimitNote(MapperRange range);
 
     Severity m_minSeverity = Severity::Remark;
     Options* m_opts = nullptr;

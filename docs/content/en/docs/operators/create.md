@@ -31,7 +31,7 @@ TrustLang uses several operators to create objects:
                         values/functions is impossible — the compiler reports: *"cannot assign a type ... to a value variable; use '::=' to declare a type alias"*.
 
   Also, a **forward declaration of a native class** is declared via `::=`:
-  `String ::= %std::string { size(): UInt64 := ...; };` — the RHS is the class name (native — with a leading `%`),
+  `String ::- %std::string { size(): UInt64 := ...; };` — the RHS is the class name (native — with a leading `%`),
   the body `{ ... }` — interface members (methods/fields/constructors), each `:= ...` (without a body). Constructing
   an object — calling the class name: `s: String := String("hello");` → `std::string("hello")`. More — in
   [Native types](../types/native/).

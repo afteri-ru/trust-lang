@@ -2,6 +2,7 @@
 
 #include "syntax/util/diag.hpp"
 #include "syntax/util/sigil_option.hpp"
+#include "diag/base_diags.hpp"
 
 #include <optional>
 
@@ -51,7 +52,7 @@ void Scanner::reportAttrClosingSigil() {
         return;
     }
     const MapperRange range = currentTokenRange();
-    auto* entry = m_ctx.diag().report(*kSeverity, range, "attribute closing ']' is missing '@' sigil");
+    auto* entry = m_ctx.diag().report(*kSeverity, range, diag::DiagId::NoSigil, "attribute closing ']' is missing '@' sigil");
     if (entry != nullptr && !range.isInvalid()) {
         m_ctx.diag().fixit(entry, range, "@]");
     }
@@ -239,7 +240,7 @@ TermPtr Scanner::buildNumberTerm(TermID id, parser::token_type tok, const char* 
     std::string cleaned = StripLineContinuations(text, len);
     const int digits = CountDecimalDigits(cleaned);
     if (digits < kMinContinuedDigits) {
-        m_ctx.diag().report(Severity::Warning, rng,
+        m_ctx.diag().report(Severity::Warning, rng, syntax::DiagId::LineContinuedNumber,
                             "Numeric literal is split across lines but has only {} digit(s); line continuation is meant for numbers with at least {} digits.",
                             digits, kMinContinuedDigits);
     }
@@ -250,7 +251,7 @@ void Scanner::braceMismatchError(TermID expected, TermID got) {
     std::string msg = std::string("Brace mismatch: expected '") + trust::toString(expected) + "' but got '" + trust::toString(got) +
                       "' (stack depth: " + std::to_string(m_braceStack.size()) + ")";
     auto loc = trust::MapperLocation::makeLoc(m_srcIdx, static_cast<size_t>(std::max(1, m_current_pos + 1)));
-    m_ctx.diag().report(trust::Severity::Error, trust::MapperRange(loc, loc), "{}", msg);
+    m_ctx.diag().reportError(trust::syntax::ErrorId::BraceMismatch, trust::MapperRange(loc, loc), msg);
 }
 
 SequenceType Scanner::ParseLexem(trust::ParserServices ctx, const std::string str) {

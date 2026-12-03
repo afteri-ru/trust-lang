@@ -127,21 +127,21 @@ namespace {
 void reportLiteralAnnotProblem(trust::Context& ctx, const Literal& lit, std::optional<TypeId> ann, const TypeReadModel& reg, LiteralAnnotProblem problem) {
     switch (problem) {
     case LiteralAnnotProblem::UnknownType:
-        ctx.diag().report(Severity::Error, lit.typeAnnotation->range(), "unknown type annotation '{}' on a literal", requiredText(*lit.typeAnnotation));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeAnnotation, lit.typeAnnotation->range(), requiredText(*lit.typeAnnotation));
         break;
     case LiteralAnnotProblem::RationalExpected:
-        ctx.diag().report(Severity::Error, lit.range(), "a rational literal 'num\\den' must be typed 'Rational' (found '{}')",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticRational, lit.range(),
                           reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::BoolNot01:
-        ctx.diag().report(Severity::Error, lit.range(), "boolean literal must be 0 or 1 (found '{}')", lit.text());
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticBooleanLiteral, lit.range(), lit.text());
         break;
     case LiteralAnnotProblem::IntOverflow:
-        ctx.diag().report(Severity::Error, lit.range(), "integer literal '{}' does not fit the annotated type '{}'", lit.text(),
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticIntegerLiteral, lit.range(), lit.text(),
                           reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::NonNumeric:
-        ctx.diag().report(Severity::Error, lit.range(), "cannot annotate a numeric literal with non-numeric type '{}'",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotAnnotate, lit.range(),
                           reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::None:
@@ -170,9 +170,8 @@ void ExprTyper::typeAwaitNode(AwaitExpr& node) {
     }
     const TypeId awaited = reg.awaitedTypeOf(operand);
     if (awaited == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, node.range(),
-                                   "co_await operand of type '{}' is not awaitable: expected a frame type marked "
-                                   "@[coroutine(awaitable)] or an @[awaitable] type",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCo, node.range()
+                                   ,
                                    m_actx.ctx().readTypes().printer().typeNameOf(operand));
         return;
     }

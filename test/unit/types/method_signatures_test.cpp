@@ -28,7 +28,7 @@ TEST_F(MethodSignaturesTest, PreservesOrderAndSubstitutesElement) {
 
     // Контейнерный тип подставляет элемент на месте типового параметра.
     const TypeId param = reg.read().getType(type_category::TemplateParam);
-    const TypeId arrayI32 = reg.interner().getOrCreateArrayType(i32);
+    const TypeId arrayI32 = reg.interner().getOrCreateVectorType(i32);
     const TypeId signature = reg.interner().getOrCreateFunctionType(boolean, {param});
     const std::vector<TypeId> out = effectiveMethodSignatures(reg, arrayI32, std::vector<TypeId>{signature});
     ASSERT_EQ(out.size(), 1U);

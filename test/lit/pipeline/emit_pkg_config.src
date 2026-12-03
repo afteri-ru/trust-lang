@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-pkg-config %s | %FileCheck %s
+
+# `--emit-pkg-config` prints a pkg-config (.pc) manifest for the generated library (P-6):
+# `@[link("m")]` shows up in Libs.
+@[link("m")@]
+fsqrt(x: Float64): Float64 := %sqrt...;
+
+@main(): Int32 := {
+    d := fsqrt(2.0);
+    @return 0;
+};
+# CHECK: Name:
+# CHECK: Version:
+# CHECK: -lm

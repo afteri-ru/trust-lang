@@ -3,7 +3,7 @@
 # Класс БЕЗ @[dependent] не отслеживается: переменная Pln не становится зависимой.
 \std();
 @include("optional")
-Pln ::= %std::optional<Int32> { };
+Pln ::- %std::optional<Int32> { };
 
 @main():Int32 := {
     a : Int32 := 1;

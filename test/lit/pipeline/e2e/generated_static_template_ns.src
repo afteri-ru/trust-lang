@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Класс-шаблон во ВЛОЖЕННОЙ области имён: шаблонное определение использует полное C++-имя
+# владельца с аргументами (`ns::Box<T>::count`), проекция владельца (R37/R53).
+ns:: {
+    <T> Box ::= :Class {
+        @::count : Int32 := 0;
+    };
+};
+@main():Int32 := { @return 0; };
+# CHECK: template <typename T>
+# CHECK: static int32_t count;
+# CHECK: int32_t ns::Box<T>::count = 0;

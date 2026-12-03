@@ -72,6 +72,13 @@ TEST_F(TypeHelpersFixture, LiteralType) {
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "2_147_483_648"), reg), reg.read().getType("Int64"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "100_000"), reg), reg.read().getType("Int32"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "999_999_999_999"), reg), reg.read().getType("Int64"));
+    // Префиксные формы базы: значение определяет тип независимо от записи (0x/0b/0o).
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0xFF"), reg), reg.read().getType("Int16"));   // 255
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0b1010"), reg), reg.read().getType("Int8")); // 10
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0o777"), reg), reg.read().getType("Int16"));  // 511
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0o100000"), reg), reg.read().getType("Int32")); // 32768
+    // Bare-0 — десятичное, НЕ octal (`010` = 10; восьмеричное — явный `0o`).
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "010"), reg), reg.read().getType("Int8")); // 10
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::FloatLiteral, "1.5"), reg), reg.read().getType("Float64"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrChar, "a"), reg), reg.read().getType("StrChar"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::StrWChar, "ab"), reg), reg.read().getType("StrWChar"));
@@ -265,6 +272,24 @@ TEST(TypeHelperTest, ParseIntegerLiteralUnified) {
     EXPECT_TRUE(v.negative);
     EXPECT_EQ(v.magnitude, 9223372036854775808ULL);
     EXPECT_FALSE(v.exceedsUInt64);
+    // Префиксные формы базы: 0x/0X hex, 0b/0B binary, 0o/0O octal; '_' между цифрами.
+    ASSERT_TRUE(parseIntegerLiteral("0x1F", v));
+    EXPECT_EQ(v.magnitude, 31ULL);
+    ASSERT_TRUE(parseIntegerLiteral("0X10", v));
+    EXPECT_EQ(v.magnitude, 16ULL);
+    ASSERT_TRUE(parseIntegerLiteral("0b1010", v));
+    EXPECT_EQ(v.magnitude, 10ULL);
+    ASSERT_TRUE(parseIntegerLiteral("0o17", v));
+    EXPECT_EQ(v.magnitude, 15ULL);
+    ASSERT_TRUE(parseIntegerLiteral("0xFF_FF", v));
+    EXPECT_EQ(v.magnitude, 65535ULL);
+    // Bare-0 — десятичное (современная модель; octal — явный `0o`).
+    ASSERT_TRUE(parseIntegerLiteral("010", v));
+    EXPECT_EQ(v.magnitude, 10ULL);
+    // Недопустимая для базы цифра / префикс без цифр — не литерал.
+    EXPECT_FALSE(parseIntegerLiteral("0o9", v));
+    EXPECT_FALSE(parseIntegerLiteral("0b2", v));
+    EXPECT_FALSE(parseIntegerLiteral("0x", v));
     // Не-литерал.
     EXPECT_FALSE(parseIntegerLiteral("", v));
     EXPECT_FALSE(parseIntegerLiteral("12a", v));

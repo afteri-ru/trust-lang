@@ -11,6 +11,7 @@
 #include "driver/analysis_options.hpp"
 #include "driver/cli.hpp"
 #include "session/context.hpp"
+#include "diag/base_diags.hpp"
 #include "semantic/diag.hpp"
 #include "semantic/solver.hpp"
 #include "gtest/gtest.h"
@@ -45,7 +46,7 @@ TEST(AnalysisOptions, SolverModeAndSigilOrderIndependent) {
     EXPECT_EQ(semantic::solverModeFromOptions(ctx.opts()), analysis::SolverMode::kAssert);
     EXPECT_TRUE(semantic::solverAssertEnabled(ctx.opts()));
     // -Wsigil=ignore: NoSigil выключен (Severity::Ignore).
-    EXPECT_EQ(ctx.opts().get(semantic::DiagId::NoSigil), Severity::Ignore);
+    EXPECT_EQ(ctx.opts().get(diag::DiagId::NoSigil), Severity::Ignore);
 }
 
 TEST(AnalysisOptions, KeywordsAndSolverLoopUnroll) {

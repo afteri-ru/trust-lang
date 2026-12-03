@@ -2,7 +2,7 @@
 # Экземплярные члены (без `%`): `.method()` / `.field`.
 # Доступ: s.method(), s.field → (s).name (C++-имя члена = проекция владельца).
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     .size(): UInt64 := ...;
     .data: @[reftype(ptr)@] Char^ := ...;
     .length(): UInt64 := ...;

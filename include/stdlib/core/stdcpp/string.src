@@ -1,0 +1,73 @@
+\\stdcpp\string;
+# Модуль имени C++-заголовка `<string>`: полные интерфейсы нативных классов `std::string`/`std::wstring`.
+# Самодостаточность: реализации built-in типов для литералов (`Str`).
+\\builtin\string();
+# C++-зависимость области: `<string>` нужен ЛЮБОМУ типу `std:: { ... }`.
+@[include("string")@]
+std:: {
+    string ::- %std::string {
+        size(): UInt64 := ...;
+        length(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        resize(n: UInt64): Void := ...;
+        reserve(n: UInt64): Void := ...;
+        shrink_to_fit(): Void := ...;
+        capacity(): UInt64 := ...;
+        @[dependent@]
+        c_str(): @[reftype(ptr)@] Char^ := ...;
+        # view в буфер строки: @[dependent] переносит контракт владения на переменную.
+        @[dependent@]
+        data(): @[reftype(ptr)@] Char^ := ...;
+        front(): Char := ...;
+        back(): Char := ...;
+        at(i: UInt64): Char := ...;
+        # Оператор индексации `s[i]` (C++ член `operator[]`).
+        `[]`(i: UInt64): Char := ...;
+        push_back(c: Char): Void := ...;
+        pop_back(): Void := ...;
+        append(s: @[reftype("ref")@] string^): Void := ...;
+        compare(s: @[reftype("ref")@] string^): Int32 := ...;
+    };
+
+    wstring ::- %std::wstring {
+        size(): UInt64 := ...;
+        length(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        resize(n: UInt64): Void := ...;
+        reserve(n: UInt64): Void := ...;
+        shrink_to_fit(): Void := ...;
+        capacity(): UInt64 := ...;
+        @[dependent@]
+        c_str(): @[reftype(ptr)@] WChar^ := ...;
+        # view в буфер строки: @[dependent] переносит контракт владения на переменную.
+        @[dependent@]
+        data(): @[reftype(ptr)@] WChar^ := ...;
+        front(): WChar := ...;
+        back(): WChar := ...;
+        at(i: UInt64): WChar := ...;
+        # Оператор индексации `s[i]` (C++ член `operator[]`).
+        `[]`(i: UInt64): WChar := ...;
+        push_back(c: WChar): Void := ...;
+        pop_back(): Void := ...;
+    };
+};
+
+# Сравнение `std::string`/`std::wstring` — СВОБОДНЫЕ операторы БЕЗ тела: C++ определяет их
+# свободными функциями, trust-реализации нет — C++-символ (`operator==` и т.д.) задаёт сам C++
+# (разрешается через ADL по операнду). Объявлены в модуле типа (module isolation) на ВЕРХНЕМ
+# уровне модуля — так их находит резолв свободных операторов по символу.
+_eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_ne_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_lt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+_eq_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+_ne_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+_lt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+_gt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+_le_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+_ge_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+

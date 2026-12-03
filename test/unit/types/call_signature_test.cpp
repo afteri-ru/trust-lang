@@ -110,9 +110,9 @@ TEST_F(CallSignatureFixture, ElementParamSubstitutesNestedTypes) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId tp = reg.read().getType(type_category::TemplateParam); // встроенный параметр контейнера
-    const TypeId arrT = reg.interner().getOrCreateArrayType(tp);
+    const TypeId arrT = reg.interner().getOrCreateVectorType(tp);
     const TypeId sig = reg.interner().getOrCreateFunctionType(tp, {arrT});
-    const TypeId arrI32 = reg.interner().getOrCreateArrayType(i32);
+    const TypeId arrI32 = reg.interner().getOrCreateVectorType(i32);
     // instantiateArrayMethod подставляет T→Elem РЕКУРСИВНО (nested Array<T>), а не только точный T.
     const TypeId eff = reg.interner().instantiateArrayMethod(arrI32, sig);
     const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(eff);

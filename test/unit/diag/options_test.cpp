@@ -195,14 +195,14 @@ TEST(Options, ParseArgvWnoSeverityDisables) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable); // default Warning
     opts.add(semantic::DiagId::Embed);          // default Warning
-    opts.add(semantic::DiagId::NoSigil);        // default Warning
+    opts.add(diag::DiagId::NoSigil);            // default Warning
     opts.add(semantic::DiagId::Solver);         // default Warning
     char* argv[] = {const_cast<char*>("-Wno-unused-variable"), const_cast<char*>("-Wno-embed"), const_cast<char*>("-Wno-sigil"),
                     const_cast<char*>("-Wno-solver")};
     opts.parseArgv(argv);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Ignore);
     EXPECT_EQ(opts.get(semantic::DiagId::Embed), Severity::Ignore);
-    EXPECT_EQ(opts.get(semantic::DiagId::NoSigil), Severity::Ignore);
+    EXPECT_EQ(opts.get(diag::DiagId::NoSigil), Severity::Ignore);
     EXPECT_EQ(opts.get(semantic::DiagId::Solver), Severity::Ignore);
 }
 

@@ -1,6 +1,7 @@
 #include "transpiler/emit/emit_ctx.hpp"
 
 #include "ast/declaration_ids.hpp"
+#include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "diag/base_diags.hpp"
 
@@ -65,6 +66,37 @@ ActiveTemplateParamsGuard::ActiveTemplateParamsGuard(CppEmitContext& ectx, std::
 
 ActiveTemplateParamsGuard::~ActiveTemplateParamsGuard() {
     m_ectx.m_activeTemplateParams = std::move(m_saved);
+}
+
+ScopeIntegrationGuard::ScopeIntegrationGuard(CppEmitContext& ectx, const ScopeBlock& scope)
+: m_ectx(ectx)
+, m_includeMark(ectx.m_accumulators.scopeIncludes.size())
+, m_linkMark(ectx.m_accumulators.scopeLinkLibs.size()) {
+    // Только namespace-область (`ns:: { ... }`); label/код-блок атрибуты интеграции не несут
+    // (семантика уже отвергла бы их).
+    if (!scope.isNamespaceScope()) {
+        return;
+    }
+    const AttrPool& pool = ectx.m_services.attrs();
+    if (const auto includeId = pool.lookup(attr::Include); includeId.has_value() && scope.has_attr(*includeId)) {
+        if (const std::vector<std::string>* args = scope.attr_args(*includeId)) {
+            for (const std::string& header : *args) {
+                if (!header.empty()) {
+                    ectx.m_accumulators.scopeIncludes.push_back(includeDirective(header));
+                }
+            }
+        }
+    }
+    if (const auto linkId = pool.lookup(attr::Link); linkId.has_value() && scope.has_attr(*linkId)) {
+        if (const std::vector<std::string>* args = scope.attr_args(*linkId); args != nullptr && !args->empty() && !args->at(0).empty()) {
+            ectx.m_accumulators.scopeLinkLibs.push_back(args->at(0));
+        }
+    }
+}
+
+ScopeIntegrationGuard::~ScopeIntegrationGuard() {
+    m_ectx.m_accumulators.scopeIncludes.resize(m_includeMark);
+    m_ectx.m_accumulators.scopeLinkLibs.resize(m_linkMark);
 }
 
 CppEmitContext::CppEmitContext(CodegenServices services, analysis::BehavioralModes behavioral, const representation::RepresentationTable* representations)

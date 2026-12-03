@@ -6,7 +6,7 @@
 # в скрытый типовой параметр с границей-набором (членство аргумента по подтипу). Сборка/линковка/исполнение (R47).
 \std();
 @include("vector")
-<T> vector ::= %std::vector { };
+<T> vector ::- %std::vector { };
 mix ::= :Int8 + :vector<Int32>;
 f(x:mix):Int32 := { @return :Int32(7); };
 @main() := {

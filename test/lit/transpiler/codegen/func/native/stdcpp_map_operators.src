@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Операторы импортированного `std::map<K,V>` (multi-param нативный шаблон):
+#   * член `[]` → `(m)[k]` (после инстанциации типовых параметров K→StrChar, V→Int32);
+#   * сравнение `==` — СВОБОДНЫЙ оператор БЕЗ тела → ИНФИКС (ADL std::operator==).
+# Module isolation: оператор над инстансом нативного шаблона привязан к модулю АБСТРАКТНОГО шаблона.
+\\stdcpp\map();
+
+val(m: @[reftype("ref")@] std::map<:StrChar, :Int32>, k: StrChar): Int32 := { @return m[k]; };
+cmp(a: @[reftype("ref")@] std::map<:StrChar, :Int32>, b: @[reftype("ref")@] std::map<:StrChar, :Int32>): Bool := { @return a == b; };
+
+@main() := {
+    @return 0;
+}
+# CHECK: (m)[static_cast<trust::StrChar>(k)]
+# CHECK: static_cast<std::map<trust::StrChar, int32_t>&>(a) == static_cast<std::map<trust::StrChar, int32_t>&>(b)

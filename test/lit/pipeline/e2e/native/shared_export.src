@@ -1,0 +1,11 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD --shared-lib -o $TD/libexport.so %s
+# RUN: nm -D $TD/libexport.so | %FileCheck %s
+
+# `@[export]` публикует символ в `.so` даже при `-fvisibility=hidden` (TL-BUG-004), а `--shared-lib`
+# линкует PIC shared-runtime, а не non-PIC `.a` (TL-BUG-005) — иначе создание `.so` падает на relocation.
+\shared_export;
+
+@[export("trust_add")@]
+trust_add(a:Int32, b:Int32):Int32 := { @return a + b; };
+# CHECK: T trust_add

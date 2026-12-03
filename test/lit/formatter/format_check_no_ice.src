@@ -1,0 +1,10 @@
+# RUN: %trust --format %s > %t.out 2> %t.err; %not grep "internal compiler error" %t.err
+# RUN: %trust --format-check %s > %t.out2 2> %t.err2; %not grep "internal compiler error" %t.err2
+
+# TL-0016: formatter-only режим не должен давать ICE контракта («module resolver is not set»),
+# даже если форматируемый исходник импортирует модуль (`\std();`). Форматтер печатает только
+# текущий файл и модули не раскрывает; ICE (stderr) не превращается в «успешный» exit 0.
+# (`--format-check` возвращает 1 для неформатированного файла — это НЕ ICE; проверяем отсутствие
+#  строки ICE именно в stderr, поэтому rc trustc маскируется через `;`.)
+\std();
+probe(): Int32 := { @return 1; };

@@ -12,6 +12,8 @@ set(TEST_SOURCES
     diag/context_stack_test.cpp
     diag/expansion_chain_test.cpp
     diag/one_entry_all_formats_test.cpp
+    diag/error_catalog_test.cpp
+    diag/error_report_test.cpp
     session/context_test.cpp
     session/context_bitpack_test.cpp
     optimize/representation_test.cpp

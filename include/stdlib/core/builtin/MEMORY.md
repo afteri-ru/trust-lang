@@ -2,15 +2,15 @@
 
 > scope: include/stdlib/core/builtin
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-06
 > review_period: 30
 
 ## Architecture
 
 Реализации предобъявленных встроенных типов на самом TrustLang (`string`, `rational` — дефолт GMP,
-`rational_openssl` — альтернатива, `dict`, `array`, `range`) и их C++-заголовки. Привязки методов
-(`name := %member ...;`) для Array/Range тоже здесь: ядро объявляет только интерфейс (без C++-имён).
-Default-реализации грузит зонтичный `\std();`.
+`rational_openssl` — альтернатива, `dict`, `array`, `range`, `vector`, `complex`) и их C++-заголовки.
+API типов (имена, сигнатуры, привязки `name(...) := %member ...;`) объявляется ЗДЕСЬ; ядро `types` несёт
+только identity/группу и невыразимый в `.src` минимум (`Tensor.shape`). Default-реализации грузит `\std();`.
 
 ## Facts and invariants
 
@@ -26,9 +26,10 @@ Default-реализации грузит зонтичный `\std();`.
 - **⚠ Одна реализация на builtin-TypeId:** повторное `=` — `-Wbuiltin-override` (дефолт warning); первая
   реализация сохраняется. Зависимостей реализаций компилятор НЕ знает: нужность реализации определяется
   единым provider-gate по факту использования типа. `rational_openssl.src` НЕ грузится через `\std();`.
-- **⚠ Методы builtin ШИРЕ ядрового интерфейса объявляются в `=`-теле модуля.** Дескрипторы builtin
-  иммутабельны (`BuiltinTypeCore`), поэтому такие методы идут в per-instance overlay `MethodTable`
-  (`addBuiltinExtraMethod`; `reset()` чистит). Ядро хранит только минимально достаточный интерфейс.
+- **⚠ API builtin объявляется В `=`-теле модуля (`.src` — единственный источник).** Дескрипторы builtin
+  иммутабельны (`BuiltinTypeCore`), поэтому методы идут в per-instance overlay `MethodTable`
+  (`addBuiltinMethod`; `reset()` чистит). Ядро хранит только интерфейс, НЕВЫРАЗИМЫЙ в `.src`
+  (`Tensor.shape: Vector<Int64>`: у `Vector<Elem>` нет поверхностного синтаксиса типа).
 - **⚠ Строки — ЕДИНЫЙ TrustLang-шаблон `Str<Elem>`** (`string.src`): реализация одна (C++-класс-шаблон
   генерируется из неё); `StrChar`… — seed-имена инстансов семейств, `TChar`-провайдеры задают только
   C++-проекцию символа и грузят общую реализацию. Внешнего `string.hpp` нет. `c_str/data` —
@@ -48,6 +49,10 @@ Default-реализации грузит зонтичный `\std();`.
   рантайм-примитив `@trust/string_support.hpp::str_repeat`). Строковые ЛИТЕРАЛЫ оборачиваются в свой
   C++-тип в позиции аргумента оператора/примитива (иначе `"-" + "-"` — арифметика указателей,
   `str_repeat("-", n)` — вывод `char[N]`).
+
+- **⚠ `span.src` — невладеющие view/курсор** (`StrSpan`/`ByteSpan` — алиасы `Span<char>`/`Span<Byte>`,
+  `StrCursor`): держит `span.hpp`; конверсии — свободные функции с привязками `%trust::<name>` (без EMBED);
+  проверка индекса/срез переиспользуют `checkedIndex`/`seq_slice`. Байт→строка — валидация UTF-8.
 
 ## Relations
 

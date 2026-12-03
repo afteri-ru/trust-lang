@@ -1,0 +1,21 @@
+\\stdcpp\list;
+# Модуль имени C++-заголовка `<list>`: интерфейс `std::list<T>` (точный алиас).
+\\builtin\string();
+std:: {
+    @[include("list")@]
+    <T> list ::- %std::list<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        front(): T := ...;
+        back(): T := ...;
+        push_back(v: T): Void := ...;
+        pop_back(): Void := ...;
+        push_front(v: T): Void := ...;
+        pop_front(): Void := ...;
+        resize(n: UInt64): Void := ...;
+        reverse(): Void := ...;
+        sort(): Void := ...;
+        unique(): Void := ...;
+    };
+};

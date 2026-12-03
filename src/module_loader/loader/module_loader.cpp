@@ -1,6 +1,7 @@
 #include "module_loader/module_loader.hpp"
 #include "module_loader/path/module_path_policy.hpp"
 #include "module_loader/interface/interface_install.hpp"
+#include "module_loader/loader/diag.hpp"
 #include "module_loader/module_export.hpp"
 #include "session/context.hpp"
 #include "sourcemap/writer.hpp"
@@ -146,7 +147,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     const std::string& source_text = m_ctx.source().fileEntryOf(src).getSource();
     const ModuleHeaderScan header = scanModuleHeader(source_text);
     if (!header.error.empty()) {
-        m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header), "{}", header.error);
+        m_ctx.diag().reportError(module_loader::ErrorId::ModuleHeader, moduleHeaderRange(src, header), header.error);
     }
     // Идентичность (логический путь) вычисляется ОДИН раз и хранится в реестре: загрузчик не
     // пересчитывает её в других местах (protected-доступ, относительные якоря).
@@ -160,21 +161,18 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     const std::optional<ModulePath> fileIdentity = moduleScope.empty() ? std::nullopt : moduleIdentityFromFile(moduleScope, headerCheckPath, modulePackage);
     if (header.found) {
         if (!isValidModuleLogicalName(header.header)) {
-            m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header), "invalid module header '{}'", header.header);
+            m_ctx.diag().reportError(module_loader::ErrorId::InvalidModule, moduleHeaderRange(src, header), header.header);
         } else if (!moduleScope.empty()) {
             const std::string expected = relativeIdentity.has_value() ? relativeIdentity->toString() : std::string{};
             if (expected.empty()) {
-                m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header), "cannot compute module path relative to scope root '{}'",
-                                    moduleScope.string());
+                m_ctx.diag().reportError(module_loader::ErrorId::ModulePath, moduleHeaderRange(src, header), moduleScope.string());
             } else if (header.header != expected) {
-                m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header), "module header '{}' does not match path (expected '{}')", header.header,
-                                    expected);
+                m_ctx.diag().reportError(module_loader::ErrorId::ModuleHeaderPath, moduleHeaderRange(src, header), header.header, expected);
             }
         }
     } else if (!allowNoHeader && header.error.empty()) {
         const MapperLocation begin = m_ctx.source().makeLoc(src, 0);
-        m_ctx.diag().report(Severity::Error, m_ctx.source().makeRange(begin, begin),
-                            "module file '{}' has no module header; expected '<path>;' as the first significant line", moduleId);
+        m_ctx.diag().reportError(module_loader::ErrorId::MissingModule, m_ctx.source().makeRange(begin, begin), moduleId);
     }
 
     // Логическое имя: для файла с заголовком — квалифицированный пакетом путь (заголовок даёт только
@@ -185,7 +183,14 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
         registry().setLogicalName(idx, header.header);
     } else {
         const std::filesystem::path filePath(m_ctx.source().fileEntryOf(src).getFilename());
-        registry().setLogicalName(idx, filePath.stem().string());
+        const std::string stem = filePath.stem().string();
+        // Headerless-программа: stem проецируется в C++-идентификатор entry (`<stem>_main_`).
+        // Недопустимое имя (`bad-name`) диагностируется здесь, а не превращается в невалидный C++.
+        if (!isValidModuleNameComponent(stem)) {
+            const MapperLocation begin = m_ctx.source().makeLoc(src, 0);
+            m_ctx.diag().reportError(module_loader::ErrorId::InvalidProgramStem, m_ctx.source().makeRange(begin, begin), stem);
+        }
+        registry().setLogicalName(idx, stem);
     }
     // Идентичность (логический путь): для файла с заголовком она совпадает с логическим именем и
     // выводится из него; для программы без заголовка путь от scope root вычислим только из ФС —
@@ -217,8 +222,7 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
         }
         const std::string& otherLogical = registry().logicalName(other);
         if (otherLogical != logical && encodeModuleNameForIdent(otherLogical) == encoded) {
-            m_ctx.diag().report(Severity::Error, moduleHeaderRange(src, header),
-                                "module paths '{}' and '{}' produce the same @_MODULE_NAME_ '{}'; rename one of them", otherLogical, logical, encoded);
+            m_ctx.diag().reportError(module_loader::ErrorId::ModuleName, moduleHeaderRange(src, header), otherLogical, logical, encoded);
             break;
         }
     }
@@ -642,7 +646,7 @@ void ModuleLoader::reportModuleNotFound(std::string_view moduleId, MapperRange r
 }
 
 void ModuleLoader::reportFatal(MapperRange range, std::string message) const {
-    m_ctx.diag().report(Severity::Fatal, range, "{}", message);
+    m_ctx.diag().reportFatal(range, "{}", message);
     // report(Fatal) бросает FatalError: управление сюда не возвращается.
     std::unreachable();
 }

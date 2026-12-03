@@ -2,7 +2,7 @@
 
 > scope: include/diag/serialize (+ src/diag/serialize)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-04
 > review_period: 30
 
 ## Architecture
@@ -12,6 +12,13 @@
 владение — у `DiagnosticEngine`. JSON-экранирование — `utils::escapeJson`.
 
 ## Facts and invariants
+
+- **⚠ Поле `code`/`ruleId` — двойная природа по классу диагностики:** для **error**-диагностик это
+  ЧИСЛОВОЙ код (`DiagnosticEntry::code` — `optional`, значение из записи `ErrorDesc`;
+  json `code` — число, sarif `ruleId` — его десятичная строка); для **warning** — строковое cli-имя
+  (`DiagnosticEntry::optName`); если обоих нет (note/fatal) — `null`. Второй модели данных нет:
+  оба поля — проекции одной `DiagnosticEntry`. Класс идентичности определяется ОБЪЯВЛЕНИЕМ, а не
+  эффективной severity.
 
 - **⚠ JSON/SARIF открываются конструктором и закрываются деструктором:** у движка нет сигнала «конец
   прогона»; границы держит время жизни форматтера (копирование запрещено, владение — `unique_ptr`).

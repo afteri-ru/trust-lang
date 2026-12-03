@@ -2,7 +2,7 @@
 
 > scope: include/pipeline/modules
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -24,7 +24,7 @@
   модуля; из её HIR строятся ОБА артефакта — `<enc>.hppt` и `.cppt`. Заголовок получает КАЖДЫЙ модуль
   (в т.ч. declaration-only), `.cppt` — только при out-of-line определениях. Header публикует РОВНО
   экспорт-набор: forward остаётся forward, полное определение в интерфейсе — полностью; определение
-  из тела за forward'ом интерфейса не подставляется, а также ТЕЛА generic/constexpr free-функций
+  из тела за forward'ом интерфейса не подставляется, а также ТЕЛА generic/comptime free-функций
   (`bodyMustBeInModuleHeader`); `HeaderArtifact::publishedDeclarations` — определения, которые `.cppt`
   не повторяет (иначе redefinition), и `.cppt` начинается с `#include` своего заголовка.
 - **⚠ Заголовок — артефакт карты исходников (R40):** сохраняется тем же путём, что `.cppt`

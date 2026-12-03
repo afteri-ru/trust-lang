@@ -1,0 +1,17 @@
+\\stdcpp\forward_list;
+# Модуль имени C++-заголовка `<forward_list>`: интерфейс `std::forward_list<T>` (точный алиас).
+\\builtin\string();
+std:: {
+    @[include("forward_list")@]
+    <T> forward_list ::- %std::forward_list<T> {
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        front(): T := ...;
+        push_front(v: T): Void := ...;
+        pop_front(): Void := ...;
+        resize(n: UInt64): Void := ...;
+        reverse(): Void := ...;
+        sort(): Void := ...;
+        unique(): Void := ...;
+    };
+};

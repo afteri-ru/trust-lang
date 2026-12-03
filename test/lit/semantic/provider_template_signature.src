@@ -12,4 +12,4 @@ take(it : Iterator<Int32>) : Int32 := { @return 1; };
     @return 0;
 }
 
-# GEN: int32_t take(Iterator<int32_t> it)
+# GEN: int32_t take(trust::Iterator<int32_t> it)

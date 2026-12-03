@@ -1,0 +1,24 @@
+\\stdcpp\vector;
+# Модуль имени C++-заголовка `<vector>`: полный интерфейс `std::vector<T>`.
+# Точный алиас: C++-имя представления built-in `:Vector` (унификация по идентичности; обёртки нет).
+\\builtin\string();
+\\builtin\vector();
+std:: {
+    @[include("vector")@]
+    <T> vector ::- %std::vector<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        resize(n: UInt64): Void := ...;
+        reserve(n: UInt64): Void := ...;
+        shrink_to_fit(): Void := ...;
+        capacity(): UInt64 := ...;
+        @[dependent@]
+        data(): @[reftype(ptr)@] T^ := ...;
+        front(): T := ...;
+        back(): T := ...;
+        at(i: UInt64): T := ...;
+        push_back(v: T): Void := ...;
+        pop_back(): Void := ...;
+    };
+};

@@ -2,7 +2,7 @@
 
 > scope: include/lsp/catalog
 > role: persistent-memory
-> last_reviewed: 2026-11-14
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -19,17 +19,18 @@
 - **⚠ Чтение пакета различает два состояния:** `readLspPacket` возвращает `LspPacketStatus`
   (`kNoData` — транспорт закрыт, цикл завершается; `kMalformed` — ответ `-32700` и продолжение).
   Различение обязательно: объединение состояний в одном null-значении делает битый пакет концом сеанса.
-- **⚠ `BuiltinCatalog` делегирует проекции ядру `types`:** `typeNames`/`isBuiltinTypeName`/`membersOf`
-  считает `BuiltinTypeCore` (`typeNames`/`containsType`/`membersOf`); каталог НЕ читает поля
-  `TypeDescriptor` (R49: адрес дескриптора наружу не выдаётся), своего реестра/`DiagnosticEngine` нет.
-- **⚠ `BuiltinCatalog` строится один раз на процесс и неизменяем (E9):** конструктор создаёт `Context(".")`
-  и грузит DSL из пакета ресурсов; каталог хранит ТОЛЬКО имена. Зависимость от CWD ограничена
-  чтением `.trust-format` (влияет на `keywords`, не на имена), новых фактов каталог не держит.
+- **⚠ `BuiltinCatalog` вычисляет члены из semantic-прогона stdlib:** конструктор прогоняет `Pipeline` над
+  синтетическим `\std();`, держит `SemanticModel`; `membersOf` — `MethodTable::memberKeysOf` (единственный
+  путь перечисления; `.src`-API является источником). `typeNames`/`isBuiltinTypeName` — проекции ядра `types`
+  (имена). Отсутствие модели после прогона — `EXPECT` (недоступность stdlib), без «пустого» fallback-каталога.
+- **⚠ `BuiltinCatalog` строится один раз на процесс и неизменяем (E9):** держит `Context`+`SemanticModel`
+  прогона; новых фактов, кроме `dslMacros()`, каталог не хранит. Зависимость от CWD ограничена чтением
+  `.trust-format` (влияет на `keywords`, не на имена).
 - **⚠ `lspReportHandlerError` — только лог:** причина внутреннего сбоя обработчика пишется в stderr
   безусловно, ответ клиенту — LSP-ошибка (`kLspInternalErrorCode`); пустой результат сбоем не является.
-- **⚠ `BuiltinCatalog` — только кэш DSL-имён (объявлено §4):** типы/члены/predef-макросы НЕ хранятся
-  (проекции считаются при каждом обращении). Хранится лишь `dslMacros()`: разбор `dsl.src`
-  (`pipeline::loadDslMacros`) дорог и из ядра не выводится; кэш неизменяем с момента старта процесса.
+- **⚠ `BuiltinCatalog` — только кэш DSL-имён (объявлено §4):** члены/типы/predef-макросы НЕ хранятся копией
+  (члены — проекция прогона при каждом обращении, типы — ядро). Хранится лишь `dslMacros()`: разбор `dsl.src`
+  дорог; кэш неизменяем с момента старта процесса.
 - **⚠ Макросы: видимость per-module, не per-site:** `nullopt` = stdlib DSL (виден везде),
   значение = модуль определения. `isSymbolVisible` к макросам НЕ применяется.
 - **⚠ Опции применяются ПО ИСТОЧНИКУ** (`applyAnalysisArgsBySource`, приоритет `opts_.shebangMode`):

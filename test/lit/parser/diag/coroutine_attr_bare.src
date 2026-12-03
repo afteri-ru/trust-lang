@@ -8,10 +8,10 @@
 
 @[include("@stdlib/async/task.hpp")@]
 @[coroutine(awaitable)]
-<T> LocalTask ::= %trust::Task<T> { };
+<T> LocalTask ::- %trust::Task<T> { };
 
 @[awaitable]
-<T> LocalAwaitable ::= %trust::LocalAwaiter<T> { };
+<T> LocalAwaitable ::- %trust::LocalAwaiter<T> { };
 
 @[coroutine]  double_it(x:Int32):AsyncTask<Int32> := {
     @return x * 2;

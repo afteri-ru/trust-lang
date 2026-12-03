@@ -2,7 +2,7 @@
 
 > scope: include/semantic/typer
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,13 @@
 `decl/variant_decl_analyzer`); единственный путь создания значения (R1).
 
 ## Facts and invariants
+
+- **⚠ Авто-`@[inbounds]` для `@[comptime]`-коллекции:** `AccessResolver` при индексном доступе к
+  `@[comptime]`-переменной (`IdentName::resolvedDecl` → `VarDecl` с `attr::Comptime`) с КОНСТАНТНЫМ
+  индексом, доказуемо лежащим в `[0, N)` (`arrayDimensions`), добавляет `attr::Inbounds`
+  (`manual=false`) — кодоген эмитит прямой `[]` без проверки границ. Рантайм-индекс и явный
+  `@[inbounds]` не затрагиваются (проверка сохраняется, R52): снятие оправдано только статичностью и
+  доказанной в-границах индекса.
 
 - **⚠ «Написание литерала → базовый тип» — один публичный предикат:** `semantic/literal_type_name.hpp`
   (`literalTypeNameOfText`); AST-типизация `literalType` решает по kind, потребители без узла (LSP)
@@ -181,6 +188,9 @@
 - **⚠ `Optional<T>`:** маркер `x?` — syntactic sugar; `Optional<T> ← T` разрешено рекурсивно по внутреннему
   типу, `T ← Optional<T>` и `Optional<T> ← Optional<U>` (`T != U`) — ошибки. `x? := _` — deferred-вывод
   внутреннего типа; `x? := someOptional` — диагностика.
+  **⚠ Параметр `a? : T`** оборачивается в `Optional<T>` в `FuncDeclAnalyzer::declareFuncParams` (тип СИМВОЛА
+  в теле), не только в `buildFuncType`; `_`/`none` в позиции optional-аргумента кодоген эмитит как
+  `std::nullopt` (`isOptionalCppTarget`, emit_common).
 - **Константность:** `^` — `QualType::isConst()` (type-state, не identity); `@[readonly]` — type-level const.
   Поле записи хранит объявленный `QualType` → const-поле типизируется как const, запись в него — ошибка.
 - **Сужение** — только в явно-типизированную цель по ширине (inferred-цели — нет). Цель-ссылка + значение ок
@@ -266,6 +276,8 @@
   trust-namespace имени. `$`-локальные не квалифицируются.
 
 - **⚠ Диапазон `a..b[..step]` — упорядоченная арифметика + дефолтный шаг `+1`:** (`types/call/promotion.hpp`: `commonArithmeticType`/`arbitraryPrecisionArithmeticType`, владелец `ContainerTyper::analyzeRangeExpr`): целые, вещественные (Float16→Float32), Rational, BigInteger; Bool изолированно — Bool, Bool с числами — НЕСОВМЕСТИМОСТЬ. `:Any`/комплексные/нечисловые — ОШИБКА (нужен полный порядок; `range.hpp` — `static_assert` на arithmetic). **Дефолтный шаг ВСЕГДА `+1`**: обратный диапазон — только явным отрицательным шагом; литеральные `start>stop` без шага — `-Wempty-range` (Error по умолчанию), рантайм — пусто. Число элементов: runtime `Range::count()` (в `range.hpp`) и статическая оценка `rangeLiteralElementCount` (в `tensor_source_check.hpp`): статически — по группе литералов: целые → `uint64`, вещественные → `double` (допуск 1e-9, как `floatCount_`), Rational → `trust::Rational` (та же арифметика, что `Range<Rational>::count`); переменные/унарный шаг/смешение → `nullopt` (runtime reshape). Компилятор использует `trust::Rational`/`BigInteger` из `stdlib/core/builtin` (обоснованное ребро `semantic->stdlib` в `component_deps_guard`; GMP линкуется к компилятору как внешняя либа). Не вводить второй вывод элементного типа/числа позиций внутри одной зоны.
+
+- **⚠ Статические члены (метод и данные) trust-класса — канон адресации `Type::name`, точечная `Type.name` диагностируется `-Wstatic-member-as-field`:** данные-`Type.CONST` резолвит единый `access_resolver` ДО поиска поля (`findStaticMethod` → тип из returnType, `lhsType` = владелец); вызов статического метода `Type.name(...)` — `method_call_typer` (`findStaticMethodInfo`). Адресация `Type::name` вне тела типа требует глобальной регистрации символа статического члена (`record_decl_analyzer` → `declareGlobal`, как у нативного класса). Кодоген эмитит `<Cpp>::<member>`; статический метод в теле класса — `static` + баре-имя.
 
 ## Relations
 

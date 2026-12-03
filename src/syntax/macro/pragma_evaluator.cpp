@@ -1,4 +1,6 @@
 #include "syntax/macro/pragma_evaluator.hpp"
+#include "syntax/util/diag.hpp"
+
 
 #include "syntax/predef_macro.hpp"
 #include "syntax/parser.h"
@@ -128,10 +130,10 @@ bool PragmaEvaluator::evalOptionTrueFalseRaw(SequenceType& macroBuf) {
     buf.erase(buf.begin(), buf.begin() + skip + 1);
 
     if (flag.empty()) {
-        m_ctx.diag().report(Severity::Error, prange, "{} expects option flag name!", ptext);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlagName, prange, ptext);
     }
     if (!m_ctx.opts().isFlagByName(flag)) {
-        m_ctx.diag().report(Severity::Error, prange, "Unknown option flag '{}' in {}!", flag, ptext);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlagUnknown, prange, flag, ptext);
     }
 
     const bool enabled = m_ctx.opts().isEnabledByName(flag);
@@ -155,9 +157,9 @@ bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
     // Аргумент обязан быть обрамлён скобками: @_CHECK_AREA_( <area> [, <behavior>] [, <attr>...] ).
     if (!call.ok) {
         if (call.unbalanced) {
-            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: unbalanced '(' - closing ')' not found");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::CheckArea, prange);
         } else {
-            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_ expects arguments: ( <area> [, <behavior>] [, <attr>...] )");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::CheckAreaArgs, prange);
         }
         buf.erase(buf.begin()); // съедаем имя, чтобы не сыпать вторичных ошибок грамматики
         return true;
@@ -175,17 +177,17 @@ bool PragmaEvaluator::evalCheckArea(SequenceType& buf) {
 
     // Валидация области (1-й аргумент) и поведения (2-й, если задан). Ошибки строгие.
     if (args.empty() || args[0].empty()) {
-        m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: missing required area argument");
+        m_ctx.diag().reportError(trust::syntax::ErrorId::CheckAreaMissing, prange);
         return true;
     }
     if (!areaKindFromString(args[0]).has_value()) {
-        m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: unknown area '{}'", args[0]);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::CheckAreaUnknown, prange, args[0]);
         return true;
     }
     if (args.size() >= 2) {
         const std::string& b = args[1];
         if (b != "default" && b != "ignore" && b != "warning" && b != "error") {
-            m_ctx.diag().report(Severity::Error, prange, "@_CHECK_AREA_: second argument must be one of 'default|ignore|warning|error', got '{}'", b);
+            m_ctx.diag().reportError(trust::syntax::ErrorId::CheckAreaInvalid, prange, b);
             return true;
         }
     }
@@ -218,9 +220,9 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
     // Аргумент обязан быть обрамлён скобками.
     if (!call.ok) {
         if (call.unbalanced) {
-            m_ctx.diag().report(Severity::Error, prange, "{}: unbalanced '(' - closing ')' not found", name);
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaUnbalanced, prange, name);
         } else {
-            m_ctx.diag().report(Severity::Error, prange, "{} expects arguments: {}", name, expected);
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaArgs, prange, name, expected);
         }
         buf.erase(buf.begin()); // съедаем имя, чтобы не сыпать вторичных ошибок грамматики
         return true;
@@ -245,12 +247,12 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
         for (const std::string& a : args) {
             if (a.find('=') == std::string::npos) { // позиционный: маска имени
                 if (namedCount != 0) {
-                    m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: name masks must precede named options (supported options: {})",
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::DebugScope, prange,
                                         trust::trace::scopeDumpOptionsUsage());
                     return true;
                 }
                 if (a.empty()) {
-                    m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: empty name mask");
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::DebugScopeEmpty, prange);
                     return true;
                 }
                 continue;
@@ -260,12 +262,12 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
             std::string_view value;
             std::string optErr;
             if (!trust::trace::parseScopeDumpOption(a, optId, value, optErr)) {
-                m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_SCOPE_: {} (supported options: {})", optErr, trust::trace::scopeDumpOptionsUsage());
+                m_ctx.diag().reportError(trust::syntax::ErrorId::DebugScopeOption, prange, optErr, trust::trace::scopeDumpOptionsUsage());
                 return true;
             }
         }
     } else if (args.size() > 1) {
-        m_ctx.diag().report(Severity::Error, prange, "@_DEBUG_ expects arguments: {}", expected);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::DebugArgs, prange, expected);
         return true;
     }
 
@@ -279,7 +281,7 @@ bool PragmaEvaluator::evalDebug(SequenceType& buf) {
     // Релизная сборка компилятора: отладочный вывод недоступен - вызов стирается, вместо вывода
     // выдаётся предупреждение (маркер/узел AST не создаётся).
     buf.erase(buf.begin(), buf.begin() + close + 1);
-    m_ctx.diag().report(Severity::Warning, prange, "{}: debug output is not available in a release build", name);
+    m_ctx.diag().report(Severity::Warning, prange, syntax::DiagId::DebugUnavailable, "{}: debug output is not available in a release build", name);
     (void)callRange;
     return true;
 #endif

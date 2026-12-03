@@ -1,0 +1,22 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Операторы импортированного `std::string`:
+#   * член `[]` → `(s)[i]` (C++ `operator[]`);
+#   * сравнения `== != < …` — СВОБОДНЫЕ операторы БЕЗ тела (C++ определяет их свободными функциями;
+#     C++-символ задаёт сам C++ через ADL), поэтому эмитятся ИНФИКСОМ (явный `operator!=(…)` в C++20
+#     невыразим — переписывается из `==`/`<=>`).
+\\stdcpp\string();
+
+@main() := {
+    a: std::string := std::string("x");
+    b: std::string := std::string("y");
+    c := a[0];
+    eq := a == b;
+    ne := a != b;
+    lt := a < b;
+    @return 0;
+}
+# CHECK: char c = (a)[static_cast<uint64_t>(0)];
+# CHECK: bool eq = ((static_cast<const std::string&>(a) == static_cast<const std::string&>(b)));
+# CHECK: bool ne = ((static_cast<const std::string&>(a) != static_cast<const std::string&>(b)));
+# CHECK: bool lt = ((static_cast<const std::string&>(a) < static_cast<const std::string&>(b)));

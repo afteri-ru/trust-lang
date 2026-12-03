@@ -166,7 +166,7 @@ func(.height=480, .width=640);  # порядок не важен
 Чистая функция не имеет побочных эффектов: возвращает результат только по своим аргументам и не
 изменяет состояние программы. Чистота выражается **атрибутами** объявления: `@[func_pure@]` →
 C++ `__attribute__((pure))` (чтение глобальных переменных разрешено), `@[func_const@]` →
-`__attribute__((const))` (чтение глобальных переменных запрещено), `@[constexpr@]` — вычисление на
+`__attribute__((const))` (чтение глобальных переменных запрещено), `@[comptime@]` — вычисление на
 этапе компиляции. Компилятор **автоматически выводит** сильнейший доказанный атрибут (`func_const`
 или `func_pure`) по результатам анализа тела, включая транзитивные вызовы; автоматически
 установленный атрибут несёт признак «установлен автоматически» (`manual=false`). Авто-вывод
@@ -238,7 +238,7 @@ native class template:
 
 ```trust
 @include("tuple")
-<T...> StdTuple ::= %std::tuple<T...> { };
+<T...> StdTuple ::- %std::tuple<T...> { };
 
 <T...> makeStdTuple(xs: T...): StdTuple<T...> := %std::make_tuple...;
 ```
@@ -278,7 +278,7 @@ native class template:
 
 ```trust
 @[include("@stdlib/thread.hpp")@]
-ThreadJob ::= %trust::ThreadJob {
+ThreadJob ::- %trust::ThreadJob {
     <F, T...> @::create(fn: @[thread@] F, args: T...): ThreadJob := ...;
 };
 # вызов: ThreadJob::create(&body, d) → trust::ThreadJob::create<..., AccessShared<...>>(...)

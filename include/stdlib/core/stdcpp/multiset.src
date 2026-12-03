@@ -1,0 +1,15 @@
+\\stdcpp\multiset;
+# Модуль имени C++-заголовка `<set>`: интерфейс `std::multiset<K>` (точный алиас).
+\\builtin\string();
+std:: {
+    @[include("set")@]
+    <K> multiset ::- %std::multiset<K> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        insert(k: K): Void := ...;
+        erase(k: K): UInt64 := ...;
+    };
+};

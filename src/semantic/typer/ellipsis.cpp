@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // ЕДИНЫЙ примитив семейства «замыкающего» многоточия в списках (аргументы вызова/элементы массива):
 // разбор, структурные правила, тип-совместимость и МАТЕРИАЛИЗАЦИЯ (разворот в конкретные элементы).
 // Кодогенерация о многоточии не знает: в AST она получает готовый список.
@@ -103,12 +105,12 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
         return true; // Spread - зона пост-прохода (рантайм-раскрытие не материализуется)
     }
     if (capacity < info.explicitCount) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: more explicit elements ({}) than positions ({})", what, info.explicitCount, capacity);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMore, node.range(), what, info.explicitCount, capacity);
         discardEllipsisElements(els, acc.arrayElements);
         return false;
     }
     if (info.form == EllipsisForm::Repeat && info.explicitCount == 0) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: nothing to repeat with '...': no explicit elements before it", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNothing, node.range(), what);
         discardEllipsisElements(els, acc.arrayElements);
         return false;
     }
@@ -117,7 +119,7 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
     if (info.form == EllipsisForm::Fill) {
         for (size_t p = info.explicitCount; p < capacity && p < targetTypes.size(); ++p) {
             if (!fillingTypeCompatible(reg, opType, targetTypes[p])) {
-                actx.ctx().diag().report(Severity::Error, node.range(), "{}: operand type '{}' is incompatible with position type '{}'", what,
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperandType, node.range(), what,
                                          reg.printer().typeNameOf(opType), reg.printer().typeNameOf(targetTypes[p]));
                 discardEllipsisElements(els, acc.arrayElements);
                 return false;
@@ -183,11 +185,11 @@ bool validateEllipsis(const EllipsisInfo& info, const AstNodeBase& node, Analysi
         return true;
     }
     if (info.count > 1) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: '...' is allowed only once", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticIs, node.range(), what);
         return false;
     }
     if (!info.isLast) {
-        actx.ctx().diag().report(Severity::Error, node.range(), "{}: '...' must be the last element", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMust, node.range(), what);
         return false;
     }
     return true;
@@ -198,7 +200,7 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
         return true;
     }
     if (variadic) {
-        actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of positions is unknown (variadic callee)");
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumberOf, call.range());
         discardEllipsisElements(*call.m_args, false);
         return false;
     }
@@ -258,14 +260,13 @@ void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePt
                 }
                 switch (c.form) {
                 case EllipsisForm::Fill:
-                    actx.ctx().diag().report(Severity::Error, c.node->range(),
-                                             "FILLING '... expr ...' requires a known number of positions (specify the array size or the callee signature)");
+                    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFilling, c.node->range());
                     break;
                 case EllipsisForm::Repeat:
-                    actx.ctx().diag().report(Severity::Error, c.node->range(), "'...' requires a known number of positions (array size or callee signature)");
+                    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRequiresKnown, c.node->range());
                     break;
                 case EllipsisForm::Spread:
-                    actx.ctx().diag().report(Severity::Error, c.node->range(), "expansion of '... <source>' is not implemented in this position");
+                    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExpansion, c.node->range());
                     break;
                 case EllipsisForm::None:
                     break;

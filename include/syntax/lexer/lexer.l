@@ -145,6 +145,12 @@ linecont \\\r?\n
  * строк `linecont` - чтобы длинное целое (в т.ч. числитель/знаменатель рационала)
  * можно было переносить по строкам частями. */
 longint  {integer}({linecont}{integer})*
+/* C++-подобные префиксы целочисленных литералов: hex/bin/octal.
+ * Bare-0-octal НЕ поддержан (современный тренд): `010` остаётся десятичным,
+ * восьмеричное задаётся явно `0o...`. `_` — разделитель разрядов между цифрами. */
+hexint  0[xX][0-9a-fA-F]([_]?[0-9a-fA-F])*
+binint  0[bB][01]([_]?[01])*
+octint  0[oO][0-7]([_]?[0-7])*
 name    ({ualpha}|[_])({ualpha}|{digit}|[_])*
 /* macro   @({ualpha}|[_])?({name})? */
 
@@ -525,6 +531,19 @@ L\"      { /* широкая строка с префиксом: L"…" → StrW
 
 {number}j  YY_TOKEN(COMPLEX);
 {number}i  YY_TOKEN(COMPLEX);
+
+{hexint} {
+            *yylval = buildNumberTerm(TermID::INTEGER, token::INTEGER, yytext, yyleng);
+            return token::INTEGER;
+        }
+{binint} {
+            *yylval = buildNumberTerm(TermID::INTEGER, token::INTEGER, yytext, yyleng);
+            return token::INTEGER;
+        }
+{octint} {
+            *yylval = buildNumberTerm(TermID::INTEGER, token::INTEGER, yytext, yyleng);
+            return token::INTEGER;
+        }
 
 {longint}\\-?{longint} {
             *yylval = buildNumberTerm(TermID::RATIONAL, token::RATIONAL, yytext, yyleng);

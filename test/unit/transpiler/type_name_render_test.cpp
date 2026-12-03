@@ -183,7 +183,7 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kClosure, "kClosure", makeClosure, {std::nullopt, std::nullopt, "", {}, false}},
     // Range<Elem>: конкретное C++-имя есть только у кодоген-слоя (номинального имени у типа нет).
     {TypeDataKind::kTemplate, "kTemplate (Range<Elem>)", makeRange, {std::nullopt, "trust::Range<int64_t>", "@stdlib/builtin/range.hpp", {}, true}},
-    {TypeDataKind::kArray, "kArray", makeArray, {std::nullopt, "std::vector<int32_t>", "", {"#include <vector>"}, true}},
+    {TypeDataKind::kArray, "kArray", makeArray, {std::nullopt, "std::array<int32_t, 3>", "", {"#include <array>"}, true}},
     {TypeDataKind::kTensor, "kTensor", makeTensor, {std::nullopt, "trust::Tensor<int32_t>", "@stdlib/tensor.hpp", {}, true}},
     // Указатель на член (`T C::*`): структурный узел; создаётся единственным конструктором
     // (getOrCreateMemberPointerType), оба слоя рендерят `MemberType Class::*`.
@@ -240,7 +240,7 @@ class TypeNameRenderTest : public ::testing::Test {
         // Провайдеры встроенных типов, участвующих в таблице (в реальной сборке — stdlib/builtin/*.src).
         (void)test::defineBuiltinImplChecked(m_types->read(), m_target, type::Tensor, "trust::Tensor", {"@stdlib/tensor.hpp"});
         (void)test::defineBuiltinImplChecked(m_types->read(), m_target, "Range", "trust::Range", {"@stdlib/builtin/range.hpp"}, {});
-        (void)test::defineBuiltinImplChecked(m_types->read(), m_target, type::Array, "std::vector", {"@stdlib/builtin/array.hpp"}, {});
+        (void)test::defineBuiltinImplChecked(m_types->read(), m_target, type::Array, "std::array", {"array"}, {});
     }
 
     void TearDown() override { setErrs(m_prevErr); }
@@ -310,7 +310,7 @@ TEST_F(TypeNameRenderTest, AbstractContainersHaveNoCppName) {
     EXPECT_FALSE(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(tuple).has_value());
     // Маркерные имена реализаций (никогда не эмитятся для абстрактного типа: кодоген отказывает).
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(range).value_or(""), "trust::Range");
-    EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(array).value_or(""), "std::vector");
+    EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(array).value_or(""), "std::array");
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(tensor).value_or(""), "trust::Tensor");
 
     for (const TypeId id : {tuple, range, array, tensor}) {

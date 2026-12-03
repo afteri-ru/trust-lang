@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Реализация NativeRefHook — диагностики нативных (сырых) C++-ссылок NR1–NR4
 // (см. include/semantic/nativeref.hpp).
 
@@ -6,6 +8,7 @@
 
 #include "ast/binary_op.hpp"
 #include "ast/ref_syntax.hpp"
+#include "ast/ast_nodes.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 
@@ -56,10 +59,17 @@ void NativeRefHook::registerNativeVar(const Symbol& sym, RefType kind) {
         return;
     }
     // NR2: нативная ссылка в статической/глобальной/TLS-переменной - утечка времени жизни.
+    // ИСКЛЮЧЕНИЕ: pointee строкового литерала живёт статически (на всё время программы), поэтому
+    // `const char* p = "..."` не утекает по времени жизни. Не-литеральный инициализатор (число,
+    // локальный адрес и т.п.) исключения не получает — fail-closed.
     if (sym.storage == Storage::Static || sym.storage == Storage::Global || sym.storage == Storage::ThreadLocal) {
-        m_actx.ctx().diag().report(Severity::Error, sym.decl->range(), "native reference cannot be stored in a static/global variable '{}' (lifetime escape)",
-                                   bare);
-        return;
+        const auto& vd = static_cast<const VarDecl&>(*sym.decl);
+        const AstNodeBase* init = vd.m_initializer.get();
+        if (init == nullptr || !is_string_literal_kind(init->kind())) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReferenceCannot, sym.decl->range(),
+                                       bare);
+            return;
+        }
     }
     const size_t depth = m_frames.size();
     m_frames.back().nativeVars[bare] = {depth, kind};
@@ -95,17 +105,14 @@ void NativeRefHook::checkFuncSignature(const FuncDecl& fn) {
                 const auto& pd = static_cast<const ArgNode&>(*p);
                 const RefType pk = pd.m_type ? nativeKindOfTypeNode(pd.m_type.get()) : RefType::kValue;
                 if (pk != RefType::kValue && pk != RefType::kDependent) {
-                    m_actx.ctx().diag().report(
-                        Severity::Error, pd.m_type->range(),
-                        "native reference is not allowed in a function parameter; use a reference type attribute (@[reftype(...)]) instead");
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReferenceIs, pd.m_type->range());
                 }
             }
         }
     }
     // NR1: возврат нативной ссылки из функции - запрещено.
     if (fn.m_type && nativeKindOfTypeNode(fn.m_type.get()) != RefType::kValue) {
-        m_actx.ctx().diag().report(Severity::Error, fn.m_type->range(),
-                                   "native reference cannot be returned from a function; use a value/smart type or a reference type attribute");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeReference, fn.m_type->range());
     }
 }
 
@@ -164,9 +171,8 @@ void NativeRefHook::checkAssignIntoOuterNative(const Binary& b) {
         return; // присваивается не нативная ссылка
     }
     if (info->first < m_frames.size()) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                   "cannot store a native reference into variable '{}' defined in an outer scope; native references may only be stored into a "
-                                   "new local variable of the current scope",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotStore, b.range()
+                                   ,
                                    lhs);
     }
 }
@@ -187,7 +193,7 @@ void NativeRefHook::checkSwapNativeAcrossScopes(const Binary& b) {
         return; // оба операнда должны быть нативными
     }
     if (li->first != ri->first) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot swap native references defined at different scope levels ('{}' and '{}')", l, r);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSwapNative, b.range(), l, r);
     }
 }
 

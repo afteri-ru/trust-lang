@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Статический член класса-ШАБЛОНА: out-of-class определение само является шаблоном —
+# `template <...>` + владелец с аргументами `Box<T>::count` (проекция владельца, R37/R53).
+<T> Box ::= :Class {
+    @::count : Int32 := 0;
+};
+@main():Int32 := { @return 0; };
+# CHECK: template <typename T>
+# CHECK: struct Box {
+# CHECK: static int32_t count;
+# CHECK: template <typename T>
+# CHECK: int32_t Box<T>::count = 0;

@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# API std::string, объявленный в string.src ШИРЕ ядрового интерфейса, и итератор/конверсии строк.
+# API std::string, объявленный в string.src (`.src` — источник API), и итератор/конверсии строк.
 \std();
 @main():Int32 := {
     s: StrChar := "hello";

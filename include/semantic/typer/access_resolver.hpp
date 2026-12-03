@@ -32,6 +32,10 @@ class AccessResolver {
     bool resolveTensorMethodCall(Binary& n, TypeId tensorType);
     /// Индексация пользовательского типа через объявленный оператор `[]`: `a[i]` → C++ `(obj)[idx]`.
     void resolveSubscriptOperatorAccess(Binary& n, TypeId objType);
+    /// Индексация СЫРОГО указателя `p[i]` (C-семантика доступа к элементу): прямой непроверяемый
+    /// доступ `(p)[i]` (не словарный `.at(i)`); результат — pointee. Сырые указатели (kPtr/kPtrPtr)
+    /// не несут объявленного `_getitem_`, поэтому словарный путь для них невалиден.
+    void resolvePointerSubscriptAccess(Binary& n, TypeId pointerType);
     void handleMethodCall(Binary& n);
 
   private:

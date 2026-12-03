@@ -1,0 +1,38 @@
+\\builtin\vector;
+# builtin/vector.src - implementation module of the built-in Vector container.
+# Vector<Elem> is the DYNAMIC sequence: its C++ representation is std::vector<Elem>. It is a DISTINCT
+# built-in type from the fixed-size `:Array` (std::array, builtin/array.src); the container kind is
+# part of type identity (SequenceContainerKind), NOT constness.
+# The module owns the C++ header <vector> directly.
+#
+# Bindings `name(...) := %member ...;` attach interface methods to std::vector members; the element
+# slot is spelled with the interface type parameter `TemplateParam`.
+
+@[include("vector")@]
+Vector = %std::vector {
+    count^(): UInt64 := %size ...;
+    # `length` — второе имя `count` (та же нативная привязка).
+    length^(): UInt64 := %size ...;
+    size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
+    at^(i: UInt64): TemplateParam := %at ...;
+    # Единый оператор индексации `v[i]` → проверяемый доступ с отрицательным отсчётом от конца
+    # (`trust::seq_at`; форма задаётся native-привязкой, R37).
+    _getitem_(i: Int64): TemplateParam := %seq_at ...;
+    first^(): TemplateParam := %front ...;
+    # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
+    front^(): TemplateParam := %front ...;
+    last^(): TemplateParam := %back ...;
+    back^(): TemplateParam := %back ...;
+    # Рост/изменение размера — свойство ДИНАМИЧЕСКОГО контейнера.
+    push_back(v: TemplateParam) := %push_back ...;
+    pop_back() := %pop_back ...;
+    clear() := %clear ...;
+    resize(n: UInt64) := %resize ...;
+    # view в буфер (std::vector::data) — dependent.
+    @[dependent@]
+    data^(): @[reftype(ptr)@] TemplateParam^ := %data ...;
+    capacity^(): UInt64 := %capacity ...;
+    reserve(n: UInt64) := %reserve ...;
+    shrink_to_fit() := %shrink_to_fit ...;
+};

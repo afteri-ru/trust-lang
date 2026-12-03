@@ -48,9 +48,10 @@ inline LiteralAnnotResult annotatedLiteralType(const Literal& lit, std::optional
     }
     const TypeId boolT = reg.store().desugaredTypeId(reg.getType(type::Bool));
     if (ac == boolT) {
-        const std::string clean = stripDigitSeparators(lit.text());
-        return (clean == "0" || clean == "1") ? LiteralAnnotResult{*ann, LiteralAnnotProblem::None}
-                                              : LiteralAnnotResult{INVALID_TYPE_ID, LiteralAnnotProblem::BoolNot01};
+        ParsedIntLiteral v;
+        const bool isZeroOrOne = lit.kind() == ParserToken::Kind::IntLiteral && parseIntegerLiteral(lit.text(), v) && !v.negative && !v.exceedsUInt64 &&
+                                 (v.magnitude == 0 || v.magnitude == 1);
+        return isZeroOrOne ? LiteralAnnotResult{*ann, LiteralAnnotProblem::None} : LiteralAnnotResult{INVALID_TYPE_ID, LiteralAnnotProblem::BoolNot01};
     }
     if (ag == Group::kIntegers || ag == Group::kUnsigned) {
         const bool fits = (lit.kind() == ParserToken::Kind::IntLiteral) && intFitsTarget(lit.text(), ak);

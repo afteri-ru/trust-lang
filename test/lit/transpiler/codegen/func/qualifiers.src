@@ -3,7 +3,7 @@
 # Квалификаторы функций из атрибутов:
 #   FuncConst   (@[func_const])   -> __attribute__((const))  (лидирующий),
 #   FuncPure    (@[func_pure])    -> __attribute__((pure))   (лидирующий),
-#   FuncConstexpr (@[constexpr])  -> constexpr               (лидирующий),
+#   Comptime    (@[comptime])     -> consteval               (лидирующий),
 #   NoExcept    (@[noexcept])     -> noexcept                (завершающий).
 
 @[noexcept@] f():Void := { };
@@ -15,8 +15,8 @@
 @[func_pure@] h(x:Int32):Int32 := { 42 };
 # CHECK: __attribute__((pure)) int32_t h(int32_t x){{( noexcept)?}} {
 
-@[constexpr@] k():Int32 := { 7 };
-# CHECK: constexpr int32_t k(){{( noexcept)?}} {
+@[comptime@] k():Int32 := { 7 };
+# CHECK: consteval int32_t k(){{( noexcept)?}} {
 
 # Лидирующий + завершающий квалификатор вместе.
 @[func_const@] @[noexcept@] m(x:Int32):Int32 := { 42 };

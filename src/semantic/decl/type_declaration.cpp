@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/decl/type_declaration.hpp"
 
 #include "semantic/core/name_resolution.hpp"
@@ -58,7 +60,7 @@ bool bindTypeName(AnalysisContext& actx, NameResolutionPass& core, std::string_v
     symbol.decl = decl;
     const DeclResult result = actx.symbols().declare(symbol);
     if (result == DeclResult::Duplicate) {
-        actx.ctx().diag().report(Severity::Error, range, "duplicate declaration '{}'", name);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, range, name);
         return false;
     }
     if (result != DeclResult::Inserted) {
@@ -82,7 +84,7 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
     // (диагностика на сайте использования), `declare` зарегистрирует идентичность модуля.
     const bool foreign = existing != nullptr && actx.symbols().isForeignDeclaration(*existing);
     if (existing != nullptr && !foreign && existing->type.getTypeId() != id) {
-        actx.ctx().diag().report(Severity::Error, range, "duplicate declaration '{}'", name);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, range, name);
         return false;
     }
     if (existing != nullptr && !foreign) {
@@ -94,7 +96,7 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
     }
     const DeclResult result = actx.symbols().declare(symbol);
     if (result == DeclResult::Duplicate) {
-        actx.ctx().diag().report(Severity::Error, range, "duplicate declaration '{}'", name);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, range, name);
         return false;
     }
     if (result != DeclResult::Inserted) {
@@ -136,13 +138,13 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
                 }
             }
             if (!used) {
-                actx.ctx().diag().report(Severity::Error, node->range(), "template parameter '{}' is not used in the signature", binderName);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateParameter, node->range(), binderName);
                 return std::nullopt;
             }
         }
     }
     if (registry.read().methods().hasOwnMethodSignature(owner, key, signature, binders)) {
-        actx.ctx().diag().report(Severity::Error, f.range(), "{} '{}' with the same parameter types is already declared in this type", what, displayName);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWith, f.range(), what, displayName);
         return std::nullopt;
     }
     registry.methods().addMethod(owner, key, signature, {}, callableParamInfo(f), binders, f.visibility, f.m_isOperator ? DeclId{} : f.declId(), isVirtual);
@@ -156,7 +158,7 @@ TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, st
     }
     const std::optional<TypeId> resolved = actx.types().resolveTypeRef(typeNode);
     if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
-        actx.ctx().diag().report(Severity::Error, typeNode.range(), "unknown base type '{}'", baseName);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknown, typeNode.range(), baseName);
         return INVALID_TYPE_ID;
     }
     return *resolved;
@@ -179,7 +181,7 @@ TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& 
                                       std::string_view containerName) {
     const std::optional<TypeId> resolved = actx.types().resolveTypeRef(annotation);
     if (!resolved.has_value()) {
-        actx.ctx().diag().report(Severity::Error, annotation.range(), "{} '{}': unknown member type", containerKind, containerName);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownMember, annotation.range(), containerKind, containerName);
         return INVALID_TYPE_ID;
     }
     return actx.registry().read().store().desugaredTypeId(*resolved);

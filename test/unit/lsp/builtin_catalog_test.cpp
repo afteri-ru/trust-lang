@@ -33,7 +33,7 @@ class BuiltinCatalogTest : public ::testing::Test {
     /// Члены встроенного типа как map (как их видит автодополнение).
     static std::map<std::string, bool> membersByName(const std::string& typeName) {
         std::map<std::string, bool> members;
-        for (const std::pair<std::string, bool>& member : BuiltinCatalog::membersOf(typeName)) {
+        for (const std::pair<std::string, bool>& member : BuiltinCatalog::instance().membersOf(typeName)) {
             members[member.first] = member.second;
         }
         return members;
@@ -42,10 +42,10 @@ class BuiltinCatalogTest : public ::testing::Test {
 
 // Встроенные типы присутствуют в каталоге (общее иммутабельное ядро).
 TEST_F(BuiltinCatalogTest, ContainsBuiltinTypes) {
-    const std::vector<std::string> names = BuiltinCatalog::typeNames();
+    const std::vector<std::string> names = BuiltinCatalog::instance().typeNames();
     ASSERT_FALSE(names.empty());
     for (const char* name : {"Int32", "StrChar", "Bool", "Dict", "Rational", "BigInteger"}) {
-        EXPECT_TRUE(BuiltinCatalog::isBuiltinTypeName(name)) << "missing builtin type: " << name;
+        EXPECT_TRUE(BuiltinCatalog::instance().isBuiltinTypeName(name)) << "missing builtin type: " << name;
         EXPECT_NE(std::find(names.begin(), names.end(), name), names.end()) << "missing builtin type: " << name;
     }
 }
@@ -59,8 +59,8 @@ TEST_F(BuiltinCatalogTest, StrCharHasMethods) {
     }
 }
 
-TEST_F(BuiltinCatalogTest, AllStringFamiliesHaveLengthAlias) {
-    // `length` — алиас `size` у всех строковых семейств (каталог = проекция ядра).
+TEST_F(BuiltinCatalogTest, AllStringFamiliesHaveLengthAsSecondName) {
+    // `length` — второе имя `size` у всех строковых семейств (`.src`-реализация).
     for (const char* type : {"StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
         const std::map<std::string, bool> methods = membersByName(type);
         EXPECT_TRUE(methods.count("length") != 0) << type;
@@ -68,13 +68,12 @@ TEST_F(BuiltinCatalogTest, AllStringFamiliesHaveLengthAlias) {
     }
 }
 
-// Алиасы нативных методов попадают в список имён для экспорта в LSP: каталог `Range`
-// содержит trust-имена методов, включая алиас `length` (нативное имя - `count`), нативные
-// `%size`/`%length` (в каталоге - как `size`/`length`) и обычные методы.
-TEST_F(BuiltinCatalogTest, RangeHasMethodsWithAlias) {
+// Члены нативных методов из `.src` попадают в список имён для LSP: каталог `Range`
+// содержит trust-имена методов, включая второе имя `length`, и обычные методы.
+TEST_F(BuiltinCatalogTest, RangeHasMethodsWithSecondName) {
     const std::map<std::string, bool> methods = membersByName("Range");
     ASSERT_FALSE(methods.empty()) << "Range must be in the builtin catalog";
-    // Обычные и нативные методы + алиас `length` (синоним `count`).
+    // Обычные и нативные методы + `length` (второе имя `count`).
     for (const char* m : {"count", "size", "length", "empty", "at", "start", "contains", "toVector", "toDict"}) {
         EXPECT_TRUE(methods.count(m) != 0) << "missing Range method: " << m;
         EXPECT_TRUE(methods.at(m)) << "expected function method: " << m;
@@ -83,8 +82,8 @@ TEST_F(BuiltinCatalogTest, RangeHasMethodsWithAlias) {
 
 // Каталог определяется встроенным ядром: неизвестное имя не является встроенным и членов не имеет.
 TEST_F(BuiltinCatalogTest, UnknownTypeIsNotBuiltin) {
-    EXPECT_FALSE(BuiltinCatalog::isBuiltinTypeName("NoSuchType"));
-    EXPECT_TRUE(BuiltinCatalog::membersOf("NoSuchType").empty());
+    EXPECT_FALSE(BuiltinCatalog::instance().isBuiltinTypeName("NoSuchType"));
+    EXPECT_TRUE(BuiltinCatalog::instance().membersOf("NoSuchType").empty());
 }
 
 // Предопределённые макросы парсера доступны из каталога.

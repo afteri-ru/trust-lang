@@ -31,11 +31,12 @@ class Options {
     explicit Options(DiagnosticEngine& diag);
 
     /// Регистрирует severity-диагностику. Метаданные через ADL: diagName/diagHelp/
-    /// diagDefaultSeverity/diagWarnGroups/diagCategory (id - пер-компонентный enum).
+    /// diagDefaultSeverity/diagWarnGroups (id - пер-компонентный enum). Категория `-Whelp`
+    /// у severity-диагностик одна — `DiagGroup::Diagnostics`.
     template <typename T>
         requires std::is_enum_v<T>
     void add(T id) {
-        addImpl(diagName(id), diagHelp(id), diagDefaultSeverity(id), diagWarnGroups(id), diagCategory(id));
+        addImpl(diagName(id), diagHelp(id), diagDefaultSeverity(id), diagWarnGroups(id), DiagGroup::Diagnostics);
     }
 
     /// Регистрирует feature-флаг (по умолчанию выключен). Метаданные через ADL:

@@ -112,7 +112,8 @@ void handleFormatting(trust::transport::Transport& transport, DocumentManager& d
         return;
     }
 
-    // Форматтер подписывается на Macro::on_macro_kind, прогоняет парсинг (в т.ч. модули).
+    // Форматтер подписывается на Macro::on_macro_kind, прогоняет парсинг ТЕКУЩЕГО файла (модули не
+    // раскрываются — formatter-only режиму ModuleResolver не нужен).
     macroCtx.diag().setMinSeverity(trust::Severity::Fatal);
     trust::ParserServices parseServices = trust::makeParserServices(macroCtx);
     trust::Parser parser(parseServices);

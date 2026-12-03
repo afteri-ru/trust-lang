@@ -54,7 +54,8 @@ int runFormatCommand(Context& ctx, const PipelineOpts& opts, const std::vector<s
         fopts.keyword_sigil = ksig;
     }
 
-    // Форматтер подписывается на Macro::on_macro_kind, прогоняет парсинг (в т.ч. модули) и
+    // Форматтер подписывается на Macro::on_macro_kind, прогоняет парсинг ТЕКУЩЕГО файла (модули не
+    // раскрываются — formatter-only режиму ModuleResolver не нужен) и
     // собирает классификацию макросов in-stream. Диагностики парсинга подавлены.
     ctx.diag().setMinSeverity(trust::Severity::Fatal);
     trust::ParserServices parseServices = trust::makeParserServices(ctx);

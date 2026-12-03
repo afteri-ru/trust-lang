@@ -8,6 +8,7 @@
 #pragma once
 
 #include "../outcomes.hpp"
+#include "trust/tuple.hpp"
 
 #include <compare>
 #include <cstdint>
@@ -34,6 +35,9 @@ class BigInteger {
     BigInteger(int64_t value) noexcept;
     // Десятичный литерал-строка, напр. "123", "-9223372036854775808".
     BigInteger(std::string_view value);
+    // Литерал-строка в заданной базе (2/8/16) без префикса: для C++-литералов `0x10`/`0b1010`/
+    // `0o17`, значение которых не влезает в 64 бита (иначе эмитится десятичное представление).
+    BigInteger(std::string_view digits, int base);
     BigInteger(const BigInteger& other) noexcept;
     BigInteger(BigInteger&& other) noexcept;
     BigInteger& operator=(BigInteger other) noexcept;
@@ -71,10 +75,14 @@ class BigInteger {
     // Helpers used by Rational (arbitrary-precision rational built on BigInteger).
     void negate() noexcept;
     // Делёж с остатком по floor (как mpz_fdiv_qr) - как Rational::GetAsInteger.
-    std::pair<BigInteger, BigInteger> divmod(const BigInteger& rhs) const;
+    trust::Tuple<BigInteger, BigInteger> divmod(const BigInteger& rhs) const;
     // Точное деление (rhs обязан делить нацело), как mpz_divexact.
     BigInteger divideExact(const BigInteger& rhs) const;
     static BigInteger gcd(const BigInteger& a, const BigInteger& b) noexcept;
+
+    // Instance-формы общего числового интерфейса (для единого шаблонного базиса).
+    BigInteger abs() const noexcept;
+    BigInteger gcd(const BigInteger& other) const noexcept;
 
   private:
     // Свободные операторы (ниже, inline) обращаются к приватным set_()/m_pimpl
@@ -114,6 +122,11 @@ class BigInteger::Impl {
         SetFromString(str);
     }
 
+    Impl(std::string_view str, int base) {
+        mpz_init(value);
+        SetFromString(str, base);
+    }
+
     Impl(const Impl& other) { mpz_init_set(value, other.value); }
 
     Impl(Impl&& other) noexcept {
@@ -131,12 +144,12 @@ class BigInteger::Impl {
         return *this;
     }
 
-    bool SetFromString(std::string_view str) {
+    bool SetFromString(std::string_view str, int base = 10) {
         if (str.empty()) {
             throw trust::OutcomeMinus("String cannot be empty");
         }
         std::string temp(str);
-        int result = mpz_set_str(value, temp.c_str(), 10);
+        int result = mpz_set_str(value, temp.c_str(), base);
         if (result != 0) {
             throw trust::OutcomeMinus("Failed to create BigInteger from string '" + std::string(str) + "'");
         }
@@ -162,6 +175,10 @@ inline BigInteger::BigInteger(int64_t value) noexcept
 
 inline BigInteger::BigInteger(std::string_view value)
 : m_pimpl(std::make_unique<Impl>(value)) {
+}
+
+inline BigInteger::BigInteger(std::string_view digits, int base)
+: m_pimpl(std::make_unique<Impl>(digits, base)) {
 }
 
 inline BigInteger::BigInteger(const BigInteger& other) noexcept
@@ -277,13 +294,13 @@ inline void BigInteger::negate() noexcept {
     mpz_neg(m_pimpl->value, m_pimpl->value);
 }
 
-inline std::pair<BigInteger, BigInteger> BigInteger::divmod(const BigInteger& rhs) const {
+inline trust::Tuple<BigInteger, BigInteger> BigInteger::divmod(const BigInteger& rhs) const {
     if (rhs.m_pimpl->isZero()) {
         throw trust::OutcomeMinus("Division by zero");
     }
     BigInteger q, r;
     mpz_fdiv_qr(q.m_pimpl->value, r.m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
-    return {std::move(q), std::move(r)};
+    return trust::Tuple<BigInteger, BigInteger>{std::move(q), std::move(r)};
 }
 
 inline BigInteger BigInteger::divideExact(const BigInteger& rhs) const {
@@ -299,6 +316,18 @@ inline BigInteger BigInteger::gcd(const BigInteger& a, const BigInteger& b) noex
     BigInteger result;
     mpz_gcd(result.m_pimpl->value, a.m_pimpl->value, b.m_pimpl->value);
     return result;
+}
+
+inline BigInteger BigInteger::abs() const noexcept {
+    BigInteger result(*this);
+    if (result.isNegative()) {
+        result.negate();
+    }
+    return result;
+}
+
+inline BigInteger BigInteger::gcd(const BigInteger& other) const noexcept {
+    return BigInteger::gcd(*this, other);
 }
 
 inline BigInteger& BigInteger::set_(int64_t value) noexcept {

@@ -5,9 +5,9 @@
 # RUN: $TD/app && echo "PASS"
 # CHECK: PASS
 #
-# Тело exported @[constexpr] free-функции обязано быть в заголовке: клиент использует её
+# Тело exported @[comptime] free-функции обязано быть в заголовке: клиент использует её
 # определение из другого модуля. `.cppt` модуля тело не повторяет.
-# HDR: constexpr int32_t
+# HDR: consteval int32_t
 # HDR: return 7;
 
 //--- main.src
@@ -16,4 +16,4 @@
 
 //--- lib.src
 \lib;
-@[constexpr@] k():Int32 := { @return 7; };
+@[comptime@] k():Int32 := { @return 7; };

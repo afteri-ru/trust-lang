@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #pragma once
 
 // Единая точка применения/проверки ЗАЯВЛЕННОГО вида ссылки (атрибут `@[reftype]` или маркер) к
@@ -34,15 +36,13 @@ enum class RefNameStyle {
     }
     // `unique` МОНОПОЛЕН: политик доступа НЕ имеет (REFType.md §13) — политика только у shared/weak.
     if (kind != RefType::kShared && kind != RefType::kWeak) {
-        ctx.diag().report(Severity::Error, range, "access policy is only valid for reference kinds 'shared'/'weak', got '{}'", refTypeName(kind));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAccess, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
     const TypeReadModel reg = ctx.readTypes();
     const auto pid = reg.findType(args->at(1));
     if (!pid.has_value() || !reg.store().isAccessPolicyTypeFor(kind, *pid)) {
-        ctx.diag().report(
-            Severity::Error, range,
-            "unknown access policy type '{}' for reference kind '{}' (expected a policy registered for this kind, e.g. AccessMutex for shared/weak)",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownAccess, range,
             args->at(1), refTypeName(kind));
         return INVALID_TYPE_ID;
     }
@@ -60,17 +60,17 @@ enum class RefNameStyle {
         return INVALID_TYPE_ID;
     }
     if (policy == INVALID_TYPE_ID) {
-        ctx.diag().report(Severity::Error, range, "implementation class requires an explicit access policy (2nd argument), got kind '{}'", refTypeName(kind));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticImplementationClassRequires, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
     if (kind != RefType::kShared && kind != RefType::kWeak) {
-        ctx.diag().report(Severity::Error, range, "implementation class is only valid for reference kinds 'shared'/'weak', got '{}'", refTypeName(kind));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticImplementationClass, range, refTypeName(kind));
         return INVALID_TYPE_ID;
     }
     const TypeReadModel reg = ctx.readTypes();
     const auto iid = reg.findType(args->at(2));
     if (!iid.has_value()) {
-        ctx.diag().report(Severity::Error, range, "unknown implementation type '{}' (expected a type registered in the TypeSystem, e.g. a native class)",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownImplementation, range,
                           args->at(2));
         return INVALID_TYPE_ID;
     }
@@ -107,7 +107,7 @@ enum class RefNameStyle {
     }
     const std::string namePart = subjectName.empty() ? std::string{} : " '" + std::string(subjectName) + "'";
     const std::string actualName = (style == RefNameStyle::Full) ? ctx.readTypes().printer().typeNameOf(base.getTypeId()) : std::string(refTypeName(actual));
-    ctx.diag().report(Severity::Error, range, "reference kind mismatch: variable{} is '{}' but its {} is '{}'", namePart, refTypeName(declared), actualLabel,
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticReferenceKindMismatch, range, namePart, refTypeName(declared), actualLabel,
                       actualName);
     return base;
 }
@@ -121,7 +121,7 @@ enum class RefNameStyle {
 inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, RefType kind, MapperRange range) {
     if (qualifier == attr::Deleter) {
         if (kind != RefType::kUnique && kind != RefType::kShared) {
-            ctx.diag().report(Severity::Error, range, "attribute '{}' is only valid for owning reference kinds 'unique'/'shared', got '{}'", attr::Deleter,
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnlyValid, range, attr::Deleter,
                               refTypeName(kind));
             return false;
         }
@@ -129,7 +129,7 @@ inline bool checkQualifierApplicable(Context& ctx, std::string_view qualifier, R
     }
     if (qualifier == attr::Lifetime) {
         if (!isNativeRefKind(kind)) {
-            ctx.diag().report(Severity::Error, range, "attribute '{}' is only valid for native non-owning views (ptr/ref/rref/ptrptr), got '{}'",
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsOnly, range,
                               attr::Lifetime, refTypeName(kind));
             return false;
         }
@@ -157,11 +157,11 @@ inline bool validateLifetimeArgs(Context& ctx, const std::vector<std::string>* a
         return false;
     }
     if (args == nullptr || args->empty()) {
-        ctx.diag().report(Severity::Error, range, "attribute 'lifetime' requires an area argument, e.g. @[lifetime(self)] or @[lifetime(param, x)]");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeLifetimeRequires, range);
         return false;
     }
     if (args->size() > 2) {
-        ctx.diag().report(Severity::Error, range, "attribute 'lifetime' accepts at most 2 arguments: area[, name]");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeLifetime, range);
         return false;
     }
     static constexpr std::string_view kAreas[] = {"self", "param", "var", "named", "program", "thread", "scope", "_"};
@@ -174,17 +174,17 @@ inline bool validateLifetimeArgs(Context& ctx, const std::vector<std::string>* a
         }
     }
     if (!known) {
-        ctx.diag().report(Severity::Error, range, "unknown 'lifetime' area '{}' (expected self/param/var/named/program/thread/scope/_)", area);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownLifetime, range, area);
         return false;
     }
     const bool needsName = (area == "param" || area == "var" || area == "named");
     const bool hasName = args->size() == 2 && !args->at(1).empty();
     if (needsName && !hasName) {
-        ctx.diag().report(Severity::Error, range, "attribute 'lifetime' area '{}' requires a name as the second argument", area);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeLifetimeAreaRequires, range, area);
         return false;
     }
     if (!needsName && hasName) {
-        ctx.diag().report(Severity::Error, range, "attribute 'lifetime' area '{}' does not take a name argument", area);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeLifetimeArea, range, area);
         return false;
     }
     return true;

@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cmake %s | %FileCheck %s
+
+# `--emit-cmake` prints a CMake INTERFACE manifest for the generated library (P-6).
+@[link("m")@]
+fsqrt(x: Float64): Float64 := %sqrt...;
+
+@main(): Int32 := {
+    d := fsqrt(2.0);
+    @return 0;
+};
+# CHECK: add_library(
+# CHECK: INTERFACE
+# CHECK: target_link_libraries(
+# CHECK: -lm

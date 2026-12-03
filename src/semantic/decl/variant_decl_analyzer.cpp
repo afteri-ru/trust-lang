@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Объявление типа-набора значений `Name ::= (...):Variant`: каждый член несёт СВОЙ тип (явная
 // аннотация / тип значения / ординал), регистрируется Variant-тип и метод `count`. Домен
 // variant-типов — отдельная зона: будущая рефлексия/сериализация членов расширяет только её.
@@ -66,7 +68,7 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
         ++ordinal;
     }
     if (members.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "variant '{}' must have at least one member", variant_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantMust, decl_range, variant_name);
         return;
     }
 

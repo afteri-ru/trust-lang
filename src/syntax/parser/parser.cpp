@@ -1,4 +1,6 @@
 #include "syntax/parser.h"
+#include "syntax/util/diag.hpp"
+
 #include "syntax/lexer.h"
 #include "syntax/macro.h"
 #include "syntax/parser_services.hpp"
@@ -88,6 +90,11 @@ struct SyntaxDiagnosticsRegistrar {
             opts.add(syntax::DiagId::DslMacroRedefined);
             opts.add(syntax::DiagId::TrailingDocLine);
             opts.add(syntax::DiagId::MixedEncoding);
+            opts.add(syntax::DiagId::LineContinuedNumber);
+            opts.add(syntax::DiagId::MacroMetadataError);
+            opts.add(syntax::DiagId::PragmaWarning);
+            opts.add(syntax::DiagId::DebugUnavailable);
+            opts.add(syntax::DiagId::TypeArgNoSigil);
         });
     }
 };
@@ -253,8 +260,7 @@ TermPtr Parser::makeMatchOperator(TermPtr op, TermPtr value, TermPtr body, TermP
     std::string glyph{op->getText()};
     if (glyph != spell::kEq && glyph != spell::kEqExact && glyph != spell::kTypeInherits && glyph != spell::kTypeFields && glyph != spell::kTypeFieldsStrict &&
         glyph != spell::kTypeIface && glyph != spell::kTypeIfaceStrict) {
-        m_ctx.diag().report(Severity::Error, op->m_mapperRange,
-                            "operator '{}' is not allowed in a match; use one of '==', '===', '~', '~~', '~~~', '<~', '<~~'", glyph);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::MatchOperator, op->m_mapperRange, glyph);
         // Компиляция уже невозможна; AST не должен получить неизвестный глиф (без ICE).
         glyph = std::string(spell::kEq);
     }
@@ -460,7 +466,7 @@ void Parser::reportPendingInterfaceMacro() {
     }
     const PendingInterfaceMacro pending = std::move(*m_pendingInterfaceMacro);
     m_pendingInterfaceMacro.reset();
-    m_ctx.diag().report(Severity::Error, pending.range, "macro '{}' cannot be used in the file interface: it is defined in a module", pending.name);
+    m_ctx.diag().reportError(trust::syntax::ErrorId::MacroIn, pending.range, pending.name);
 }
 
 trust::MapperRange RecentTokens::syntaxErrorRange(const trust::ParserServices& ctx) const {
@@ -498,7 +504,7 @@ void Parser::error(const std::string& m) {
     m_lastSyntaxErrorRange = r;
     // Лимит и итоговое сообщение ("too many errors ...") — обязанность DiagnosticEngine:
     // после достижения лимита он сам подавляет дальнейшие не-Fatal диагностики.
-    m_ctx.diag().report(Severity::Error, r, "{}", m);
+    m_ctx.diag().reportError(trust::syntax::ErrorId::ParserError, r, m);
 }
 
 bool Parser::syntaxErrorLimitReached() const {
@@ -510,14 +516,14 @@ void Parser::reportIncompleteMacro(const TermPtr& term) {
     bag_position = (m_macro_analisys_buff.size() > 1) ? m_macro_analisys_buff[m_macro_analisys_buff.size() - 2] : term;
     if (bag_position) {
         if (term) {
-            m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}' in file {}!", bag_position->getText(),
+            m_ctx.diag().reportError(trust::syntax::ErrorId::IncompleteSyntax25, bag_position->m_mapperRange, bag_position->getText(),
                                 m_ctx.source().filename(term->m_mapperRange.begin));
         } else {
-            m_ctx.diag().report(Severity::Error, bag_position->m_mapperRange, "Incomplete syntax near '{}'!", bag_position->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::IncompleteSyntax25, bag_position->m_mapperRange, bag_position->getText());
         }
     } else {
         // Нет терма для позиции (мягкая обработка ошибок): сообщение без локации.
-        m_ctx.diag().report(Severity::Error, MapperRange{}, "Incomplete syntax (macro buffer)");
+        m_ctx.diag().reportError(trust::syntax::ErrorId::IncompleteSyntaxMacro, MapperRange{});
     }
 }
 
@@ -671,26 +677,16 @@ size_t Parser::ParseTerm(TermPtr& result, const SequenceType& buffer, trust::Par
         throw ParserError("Fail skip count %d or buffer size %d!", static_cast<int>(offset), static_cast<int>(buffer.size()));
     }
 
-    /* term
-     * func()
-     *
-     * term: type
-     * func(): type
-     *
-     * term: type[]
-     * func(): type[]
-     *
-     */
+    // Разбирает первый терм буфера с его скобочной группой: `term` / `func()`. Терм САМОДОСТАТОЧЕН —
+    // хвостовая аннотация `: type` НЕ потребляется (следующие за термом токены принадлежат другому
+    // объявлению; напр. `@_PRAGMA_TRY_CLOSE_(...)` в try-теле не должен поглощать `: Type` идущего
+    // следом типизированного локаля). Возвращает число потреблённых токенов буфера.
 
     std::string source = buffer[offset]->toString();
     offset++;
     size_t skip = SkipBrackets(buffer, offset);
 
     if (skip) {
-        /*
-         * term
-         * func()
-         */
         for (size_t i = 0; i < skip; i++) {
             if (buffer[offset + i]) {
                 source += buffer[offset + i]->toString();
@@ -699,36 +695,6 @@ size_t Parser::ParseTerm(TermPtr& result, const SequenceType& buffer, trust::Par
         offset += skip;
     }
 
-    if (offset + 1 < buffer.size() && buffer[offset + 1]->getTermID() == TermID::COLON) {
-        offset++;
-        source += buffer[offset]->toString();
-
-        /*
-         * term: type
-         * func(): type
-         */
-
-        if (offset + 1 >= buffer.size()) {
-            throw ParserError("Typename missing!");
-        }
-
-        offset++;
-        source += buffer[offset]->toString();
-
-        skip = SkipBrackets(buffer, offset + 1);
-        if (skip) {
-            /*
-             * term: type[]
-             * func(): type[]
-             *
-             */
-            for (size_t i = 0; i < skip; i++) {
-                source += buffer[offset + i]->toString();
-            }
-
-            offset += (skip + 1);
-        }
-    }
     result = ParseTerm(source.c_str(), ctx, pragma_enable, macro_expand);
     return offset;
 }
@@ -741,7 +707,7 @@ TermPtr Parser::CheckModuleTerm(const TermPtr& term) {
     // (модуль не является префиксом разрешения имён).
     const std::optional<ModulePath> parsedPath = ModulePath::parse(term->getText());
     if (!parsedPath.has_value() || (!parsedPath->isAnchored() && !isValidModuleLogicalName(term->getText()))) {
-        m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Module name - backslash, underscore, lowercase English letters or number!");
+        m_ctx.diag().reportError(trust::syntax::ErrorId::InvalidModule, term->m_mapperRange);
         return term; // не обрабатываем невалидное имя модуля (ошибка уже записана)
     }
     if (!m_expand_module) {
@@ -755,7 +721,7 @@ TermPtr Parser::CheckModuleTerm(const TermPtr& term) {
         EXPECT(resolver != nullptr && "parser: module resolver is not set (Pipeline must inject ModuleLoader)");
         const std::vector<ModuleIndex> indices = resolver->resolveModules(term->getText(), term->m_mapperRange);
         if (indices.empty()) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Module '{}' resolved to no files", term->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::ModuleResolved, term->m_mapperRange, term->getText());
         }
         term->m_moduleIndices = std::move(indices);
         term->m_sequence.clear();
@@ -905,7 +871,7 @@ go_parse_string:
                     } else if (type == parser::token_type::MACRO_DEL) {
                         // Удаление макроса: `@@ имя @@@@`. Оформляем собранное имя в MACRO_DEL-терм.
                         if (lexer->m_macro_body->m_sequence.empty()) {
-                            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Empty macro name in delete `@@ @@@@` is not allowed!");
+                            m_ctx.diag().reportError(trust::syntax::ErrorId::EmptyMacro, term->m_mapperRange);
                             lexer->m_macro_body = nullptr;
                             continue;
                         }
@@ -950,7 +916,7 @@ go_parse_string:
         if (m_in_attr) {
             if (m_macro_analisys_buff[0]->getTermID() == TermID::MACRO) {
                 const auto& t = m_macro_analisys_buff[0];
-                m_ctx.diag().report(Severity::Error, t->m_mapperRange, "macro '{}' is not allowed inside an attribute '@[...@]'", t->getText());
+                m_ctx.diag().reportError(trust::syntax::ErrorId::MacroInAttribute, t->m_mapperRange, t->getText());
             }
             break;
         }
@@ -1022,7 +988,7 @@ go_parse_string:
                     }
                     exp_str += "'" + expected[i] + "'";
                 }
-                m_ctx.diag().report(Severity::Error, m_macro_analisys_buff[0]->m_mapperRange, "expected one of: {} but found '{}'", exp_str, found);
+                m_ctx.diag().reportError(trust::syntax::ErrorId::UnexpectedToken, m_macro_analisys_buff[0]->m_mapperRange, exp_str, found);
             }
             m_pragma.clearExpected();
         }

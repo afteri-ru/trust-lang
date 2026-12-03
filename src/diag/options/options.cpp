@@ -1,5 +1,6 @@
 #include "diag/options.hpp"
 
+#include "diag/base_diags.hpp"
 #include "diag/diag.hpp"
 #include "location/location.hpp"
 #include "utils/error.hpp"
@@ -25,7 +26,7 @@ void Options::addImpl(std::string_view name, std::string_view help, Severity def
     if (by_name_.count(name)) {
         auto loc = MapperLocation();
         if (m_diag) {
-            m_diag->report(Severity::Error, loc, "duplicate option name '{}'", name);
+            m_diag->reportError(diag::ErrorId::DuplicateOption, loc, name);
         }
         throw std::invalid_argument("Duplicate option name");
     }
@@ -39,7 +40,7 @@ void Options::addFlagImpl(std::string_view name, std::string_view help, DiagGrou
     if (flags_.count(name)) {
         auto loc = MapperLocation();
         if (m_diag) {
-            m_diag->report(Severity::Error, loc, "duplicate flag name '{}'", name);
+            m_diag->reportError(diag::ErrorId::DuplicateFlag, loc, name);
         }
         throw std::invalid_argument("Duplicate flag name");
     }
@@ -149,7 +150,7 @@ Severity Options::getByName(std::string_view name) const {
     if (it == by_name_.end()) {
         auto loc = MapperLocation();
         if (m_diag) {
-            m_diag->report(Severity::Error, loc, "unknown option '{}'", name);
+            m_diag->reportError(diag::ErrorId::UnknownOption, loc, name);
         }
         throw std::invalid_argument("Unknown option name");
     }
@@ -165,7 +166,7 @@ void Options::setByName(std::string_view name, Severity severity) {
     if (it == by_name_.end()) {
         auto loc = MapperLocation();
         if (m_diag) {
-            m_diag->report(Severity::Error, loc, "unknown option '{}'", name);
+            m_diag->reportError(diag::ErrorId::UnknownOption, loc, name);
         }
         throw std::invalid_argument("Unknown option name");
     }
@@ -282,7 +283,7 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
                 if (!setFlagValueByName(arg_name, name.substr(eq + 1))) {
                     auto loc = MapperLocation();
                     if (m_diag) {
-                        m_diag->report(Severity::Error, loc, "invalid value '{}' for option '-W{}'", name.substr(eq + 1), arg_name);
+                        m_diag->reportError(diag::ErrorId::InvalidFlag, loc, name.substr(eq + 1), arg_name);
                     }
                     throw std::invalid_argument(std::string("Invalid flag value for -W").append(arg_name));
                 }
@@ -300,7 +301,7 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
             if (!parsed.has_value()) {
                 auto loc = MapperLocation();
                 if (m_diag) {
-                    m_diag->report(Severity::Error, loc, "unknown status '{}'", val_str);
+                    m_diag->reportError(diag::ErrorId::UnknownStatus, loc, val_str);
                 }
                 throw std::invalid_argument(std::string("Unknown status value: ").append(val_str));
             }
@@ -316,7 +317,7 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
             if (entry == by_name_.end()) {
                 auto loc = MapperLocation();
                 if (m_diag) {
-                    m_diag->report(Severity::Error, loc, "unknown option '-W{}'", name);
+                    m_diag->reportError(diag::ErrorId::UnknownOption3, loc, name);
                 }
                 throw std::invalid_argument(std::string("Unknown option: -W").append(name));
             }

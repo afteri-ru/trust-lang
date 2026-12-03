@@ -16,6 +16,7 @@
 #include "ir/hir_module.hpp"
 #include "pipeline/pipeline.hpp"
 #include "support/cpp_facts_test_util.hpp"
+#include "support/builtin_src_methods_test_util.hpp"
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ident_name.hpp"
@@ -49,6 +50,8 @@ class TranspilerTest : public ::testing::Test {
         m_ctx.setTarget(m_target.get());
         // Seed целевых C++-фактов встроенных интринсиков (как `Pipeline`).
         test::seedIntrinsicCppFacts(*m_target, m_ctx.readTypes());
+        // Тестовое зеркало `.src`-API (в бою методы регистрирует анализатор `=`-тела).
+        test::installBuiltinSrcMethods(*m_types);
         // Реализации StrChar/StrWChar и Rational/BigInteger (в реальной сборке — stdlib/builtin/*.src).
         seedStringRuntimeImpl(m_ctx);
         seedRationalRuntimeImpl(m_ctx);
@@ -75,6 +78,9 @@ class TranspilerTest : public ::testing::Test {
         seedMemRuntimeImpl(m_ctx);
         seedOutcomeRuntimeImpl(m_ctx);
         seedAnyRuntimeImpl(m_ctx);
+        // `reset()` семантики чистит per-instance overlay — восстанавливаем `.src`-API.
+        m_types->methods().clearBuiltinMethods();
+        test::installBuiltinSrcMethods(*m_types);
         return buildHir(analyzedAst, m_ctx, *m_types);
     }
 

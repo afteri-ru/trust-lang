@@ -7,7 +7,7 @@
 //   2) каждый контекст-макрос штампуется транзитным маркером (не падает и не остаётся MACRO);
 //   3) каждый предопределённый макрос присутствует в реестре (predefMacroNames);
 //   4) каждая прагма присутствует в списке прагм (pragmaMacroNames) и распознаётся pragmaEval
-//      (не выводит «Uknown pragma»).
+//      (не выводит «Unknown pragma»).
 
 #include "syntax/util/warning_push.h"
 #include <gtest/gtest.h>
@@ -149,12 +149,12 @@ TEST(PredefPragmaCompleteness, UnknownPragmaReportsDiagnostic) {
 
     bool found = false;
     for (const auto& d : ctx.diag().diagnostics()) {
-        if (d.message.find("Uknown pragma") != std::string::npos) {
+        if (d.message.find("Unknown pragma") != std::string::npos) {
             found = true;
             break;
         }
     }
-    EXPECT_TRUE(found) << "expected 'Uknown pragma' diagnostic for unknown pragma";
+    EXPECT_TRUE(found) << "expected 'Unknown pragma' diagnostic for unknown pragma";
 }
 
 TEST(PredefPragmaCompleteness, UnsupportedPragmaInEmbedReportsDiagnostic) {
@@ -195,7 +195,7 @@ TEST(PredefPragmaCompleteness, AllPragmasHandled) {
 
         bool unknown = false;
         for (const auto& d : ctx.diag().diagnostics()) {
-            if (d.message.find("Uknown pragma") != std::string::npos) {
+            if (d.message.find("Unknown pragma") != std::string::npos) {
                 unknown = true;
                 break;
             }

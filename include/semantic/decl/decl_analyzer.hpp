@@ -30,7 +30,7 @@ class DeclAnalyzer {
     void analyzeTypeDecl(Binary& binary_node);
     /// Определение ранее объявленного типа `Name = %cpp { ... };` (TermID::TYPE_DEFINE).
     void analyzeTypeDefine(Binary& binary_node);
-    void analyzeEnumDecl(Binary& binary_node);
+    void analyzeEnumDecl(Binary& binary_node, bool cAbi = false);
     void analyzeVariantDecl(Binary& binary_node);
     void analyzeRecordDecl(Binary& binary_node);
     void analyzeFuncDecl(FuncDecl& func_node);
@@ -41,7 +41,7 @@ class DeclAnalyzer {
     // Функции объявляются обычным путём; нативный шаблон-ТИП — оператор типа (`<T> Name ::= %cpp { };`).
     /// `ownerModule` — модуль-владелец объявления: для ГЕНЕРИРУЕМОГО класса (`::=`-обёртка) он
     /// публикует интерфейс, поэтому on-use include типа — заголовок этого модуля.
-    void analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule);
+    void analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, bool importAlias);
     /// Проверка БАЗИСОВ генерируемого класса (`Name = %cpp, %std::string {...}` / `... , :Base {...}`):
     /// нативное имя — готовый C++-базис, обычное — тип-класс (резолвится). ЕДИНАЯ точка для
     /// `=`-реализаций builtin и `::=`-объявлений; ошибки НЕ прерывают анализ (материализация членов
@@ -59,6 +59,10 @@ class DeclAnalyzer {
     /// тип) и `=` (второе имя существующего типа). INVALID_TYPE_ID - RHS не имя типа либо цель
     /// не разрешилась (диагностика выдана). `opSpelling` попадает в текст диагностики.
     TypeId resolveAliasTargetType(const AstNodeBase& right, std::string_view opSpelling);
+
+    /// Регистрация нативного класса (`ClassDecl`) как trust-типа и материализация имени `left`
+    /// (единственный путь для `::=`-импорта и `::-`-импорта нативного класса).
+    void analyzeNativeClassDecl(Binary& binary_node, ClassDecl& ncd, std::string_view typeName, bool importAlias);
 
     std::unique_ptr<VarDeclAnalyzer> m_var;
     std::unique_ptr<FuncDeclAnalyzer> m_func;

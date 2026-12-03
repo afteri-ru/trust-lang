@@ -29,7 +29,6 @@ class BuiltinCoreBuilder {
     static TypeId registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data = 0, std::string_view cppName = {},
                                       bool markAttrs = false, std::optional<TypeClass> typeClass = std::nullopt);
     static void registerBuiltinTypes(BuiltinSeedZones& z);
-    static void registerBuiltinContainerMethods(BuiltinSeedZones& z);
 };
 
 } // namespace trust

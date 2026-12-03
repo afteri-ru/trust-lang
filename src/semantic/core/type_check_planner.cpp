@@ -37,7 +37,7 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
     const TypeReadModel& reg = actx.ctx().readTypes();
     const auto& opts = actx.ctx().opts();
     const auto fail = [&](std::string message) {
-        actx.ctx().diag().report(Severity::Error, request.range, "{}", std::move(message));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError2, request.range, std::move(message));
         return TypeCheckDecision{{}, true};
     };
     // Структурная проверка (`~~`/`~~~`) невыразима в рантайме: `detail` различает полиморфный и

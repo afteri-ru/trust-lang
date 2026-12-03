@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/typer/variant_access.hpp"
 
 #include "semantic/core/name_resolution.hpp"
@@ -51,7 +53,7 @@ bool resolveVariantConstruction(AnalysisContext& actx, NameResolutionPass& core,
         }
     }
     if (!member->alternative) {
-        actx.ctx().diag().report(Severity::Error, n.range(), "variant '{}': member '{}' is a type-level constant, not an alternative value",
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantMember, n.range(),
                                  reg.printer().typeNameOf(vtype), mname);
         n.resultType = n.commonType = QualType{};
         actx.facts().setExprType(&n, INVALID_TYPE_ID);

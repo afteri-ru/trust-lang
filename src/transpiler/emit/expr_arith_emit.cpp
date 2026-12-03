@@ -55,20 +55,7 @@ std::string_view overflowBuiltinOf(BinaryOp op) {
 // (`str_repeat("-", n)` вывел бы `char[N]`; `"-" + "-"` — арифметика указателей). Такие операнды
 // оборачиваются в свой C++-тип кодогеном строковых операторов.
 bool isStringLiteralNode(const AstNodeBase* n) {
-    if (n == nullptr) {
-        return false;
-    }
-    switch (n->kind()) {
-    case ParserToken::Kind::StrChar:
-    case ParserToken::Kind::StrWChar:
-    case ParserToken::Kind::StrTChar:
-    case ParserToken::Kind::StrChar8:
-    case ParserToken::Kind::StrChar16:
-    case ParserToken::Kind::StrChar32:
-        return true;
-    default:
-        return false;
-    }
+    return n != nullptr && is_string_literal_kind(n->kind());
 }
 
 } // namespace

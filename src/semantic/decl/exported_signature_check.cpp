@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Видимость типов в экспортируемых объявлениях (см. exported_signature_check.hpp).
 #include "types/type_read.hpp"
 #include "semantic/decl/exported_signature_check.hpp"
@@ -38,7 +40,7 @@ void checkExportedTypeVisibility(AnalysisContext& actx, TypeId root, MapperRange
         }
         // Типовой параметр шаблона - не file-private сущность (легален в сигнатуре).
         if (reg.store().isFilePrivate(id)) {
-            actx.ctx().diag().report(Severity::Error, range, "exported {} uses file-private type '{}'", entity, reg.printer().typeNameOf(id));
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExported, range, entity, reg.printer().typeNameOf(id));
             return;
         }
         // Алиас-цепочка отдельно не обходится: каждый exported-алиас проверяется в точке своего

@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# Импорт нативного класса через `::-` — проекция C++-класса (без обёртки): CppString ≡ std::string.
+\std();
+@include("string")
+CppString ::- %std::string { size(): UInt64 := ...; };
+@main() := {
+    s : CppString := "abc";
+    @print("size={}\n", s.size());
+    @return 0;
+};
+# CHECK: {{^}}size=3{{$}}

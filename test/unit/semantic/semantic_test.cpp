@@ -1,11 +1,41 @@
 #include "target/runtime_symbols.hpp"
 #include "semantic/semantic_test_fixture.hpp"
+#include "syntax/parser.h"
+#include "ast/term_to_ast.hpp"
+#include "ast/declaration_ids.hpp"
 #include "ir/hir_module.hpp"
 #include "semantic/ref/definite_assignment.hpp"
 #include "semantic/diag.hpp"
 #include "../types/type_flag_test_utils.hpp"
 
+#include <algorithm>
+
 namespace trust {
+namespace {
+/// Первый `ClassDecl` дерева (нативный импорт `::-`/`::=`): тестам нужен id типа с фактами.
+const ClassDecl* findClassDecl(const std::vector<AstNodePtr>& roots) {
+    std::vector<const AstNodeBase*> stack;
+    for (const auto& n : roots) {
+        if (n) {
+            stack.push_back(n.get());
+        }
+    }
+    while (!stack.empty()) {
+        const AstNodeBase* n = stack.back();
+        stack.pop_back();
+        if (n->kind() == ParserToken::Kind::ClassDecl) {
+            return static_cast<const ClassDecl*>(n);
+        }
+        for (const AstNodePtr& child : n->children()) {
+            if (child) {
+                stack.push_back(child.get());
+            }
+        }
+    }
+    return nullptr;
+}
+} // namespace
+
 TEST_F(SemanticTest, VarDeclSimple) {
     // x := 42
     const std::string name = "x";
@@ -1693,6 +1723,78 @@ TEST_F(SemanticTest, CheckAreaOverrideBehaviorIgnore) {
     for (const auto& d : m_ctx.diag().diagnostics()) {
         EXPECT_EQ(d.message.find("@_CHECK_AREA_"), std::string::npos);
     }
+}
+
+TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
+    // `@[include]`/`@[link]` перед namespace-блоком — единый факт области. Анализатор
+    // нативного класса материализует его в CppTypeFacts (on-use), а не хранит у себя.
+    Parser parser(m_ctx);
+    TermPtr term = parser.ParseText("@[include(\"stdexcept\")@] @[link(\"srcm\")@] std:: { logic_error ::- %std::logic_error { }; };");
+    ASSERT_TRUE(term);
+    std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
+
+    // Идентичность объявления и целевой C++-факт `%std::logic_error` назначаются ДО семантики
+    // (боевой `Pipeline` делает это тем же вызовом).
+    assignDeclarationIds(ast, "\\scope_attr_test", &m_ctx.declCppFacts(), &m_ctx.declNodes());
+
+    SemanticPassRunner runner(m_ctx, *m_types);
+    ASSERT_TRUE(runner.run(ast));
+
+    const ClassDecl* classDecl = findClassDecl(ast);
+    ASSERT_NE(classDecl, nullptr) << "native import alias must reach the AST as ClassDecl";
+    ASSERT_TRUE(classDecl->resolvedTypeId.isValid());
+
+    const TypeCppFactsView facts = test::cppFactsViewOf(m_ctx);
+    const std::vector<std::string>& includes = facts.preprocIncludesOf(classDecl->resolvedTypeId);
+    EXPECT_NE(std::find(includes.begin(), includes.end(), "#include <stdexcept>"), includes.end())
+        << "scope @[include] must be inherited by the declared type (on-use)";
+    const std::vector<std::string> libs = facts.linkLibsOf(classDecl->resolvedTypeId);
+    EXPECT_NE(std::find(libs.begin(), libs.end(), "srcm"), libs.end()) << "scope @[link] must be inherited by the declared type (on-use)";
+}
+
+TEST_F(SemanticTest, NamespaceScopeIntegrationDepsInheritOuterScopes) {
+    // Зависимости наследуются по ВСЕМ объемлющим namespace-областям (внутренняя + внешняя).
+    Parser parser(m_ctx);
+    TermPtr term = parser.ParseText("@[include(\"outer\")@] a:: { @[include(\"inner\")@] b:: { x ::- %std::string { }; }; };");
+    ASSERT_TRUE(term);
+    std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
+    assignDeclarationIds(ast, "\\scope_attr_nested", &m_ctx.declCppFacts(), &m_ctx.declNodes());
+
+    SemanticPassRunner runner(m_ctx, *m_types);
+    ASSERT_TRUE(runner.run(ast));
+
+    const ClassDecl* classDecl = findClassDecl(ast);
+    ASSERT_NE(classDecl, nullptr);
+    ASSERT_TRUE(classDecl->resolvedTypeId.isValid());
+
+    const TypeCppFactsView facts = test::cppFactsViewOf(m_ctx);
+    const std::vector<std::string>& includes = facts.preprocIncludesOf(classDecl->resolvedTypeId);
+    EXPECT_NE(std::find(includes.begin(), includes.end(), "#include <outer>"), includes.end());
+    EXPECT_NE(std::find(includes.begin(), includes.end(), "#include <inner>"), includes.end());
+}
+
+TEST_F(SemanticTest, ScopeIntegrationAttrsRejectedOnLabelBlock) {
+    // Атрибут области допустим только на namespace-блоке (`std::`); label-блок `ns { }` — нет.
+    Parser parser(m_ctx);
+    TermPtr term = parser.ParseText("@[include(\"stdexcept\")@] ns { x := 1; };");
+    ASSERT_TRUE(term);
+    std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
+
+    SemanticPassRunner runner(m_ctx, *m_types);
+    EXPECT_FALSE(runner.run(ast));
+    EXPECT_GT(m_ctx.diag().errorCount(), 0);
+}
+
+TEST_F(SemanticTest, NonScopeAttributeRejectedOnNamespaceScope) {
+    // На области допустимы ТОЛЬКО include/link; стандартный C++-атрибут объявления — ошибка.
+    Parser parser(m_ctx);
+    TermPtr term = parser.ParseText("@[nodiscard@] std:: { logic_error ::- %std::logic_error { }; };");
+    ASSERT_TRUE(term);
+    std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
+
+    SemanticPassRunner runner(m_ctx, *m_types);
+    EXPECT_FALSE(runner.run(ast));
+    EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
 } // namespace trust

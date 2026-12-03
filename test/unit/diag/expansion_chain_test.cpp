@@ -1,3 +1,5 @@
+#include "test_diag_ids.hpp"
+
 // test/unit/diag/expansion_chain_test.cpp
 // R50: макро-кадры — Note-записи единой модели из пары `use → definition` (порт), имя — слово буфера.
 #include "diag/diag.hpp"
@@ -34,7 +36,7 @@ TEST(DiagExpansionChain, MacroExpansionAddsNoteAtDefinition) {
     const MapperRange definition = span(file, ctx, 18, 20); // "42"
     ctx.source().addMacroMapping(use, definition);
 
-    ctx.diag().report(Severity::Error, use, "macro expansion failed");
+    ctx.diag().report(Severity::Error, use, trust::diagtest::DiagId::TestError, "macro expansion failed");
 
     const std::vector<std::string> msgs = messagesOf(ctx.diag());
     ASSERT_EQ(msgs.size(), 2u);
@@ -52,7 +54,7 @@ TEST(DiagExpansionChain, NestedExpansionsInnerToOuter) {
     ctx.source().addMacroMapping(useOuter, defOuter);
     ctx.source().addMacroMapping(span(file, ctx, 9, 15), defInner); // точка использования внутри определения
 
-    ctx.diag().report(Severity::Error, useOuter, "inside nested expansion");
+    ctx.diag().report(Severity::Error, useOuter, trust::diagtest::DiagId::TestError, "inside nested expansion");
 
     const std::vector<std::string> msgs = messagesOf(ctx.diag());
     ASSERT_EQ(msgs.size(), 3u);
@@ -68,7 +70,7 @@ TEST(DiagExpansionChain, CycleDoesNotHang) {
     const MapperRange definition = span(file, ctx, 3, 4);
     ctx.source().addMacroMapping(use, definition);
 
-    ctx.diag().report(Severity::Error, use, "self expansion");
+    ctx.diag().report(Severity::Error, use, trust::diagtest::DiagId::TestError, "self expansion");
 
     const std::vector<std::string> msgs = messagesOf(ctx.diag());
     ASSERT_EQ(msgs.size(), 2u);
@@ -81,7 +83,7 @@ TEST(DiagExpansionChain, NoExpansionNoNote) {
     const MapperFile file = ctx.source().addSource("t.src", "plain;\n");
     const MapperRange range = span(file, ctx, 1, 5);
 
-    ctx.diag().report(Severity::Error, range, "plain error");
+    ctx.diag().report(Severity::Error, range, trust::diagtest::DiagId::TestError, "plain error");
 
     ASSERT_EQ(ctx.diag().diagnostics().size(), 1u);
     EXPECT_EQ(messagesOf(ctx.diag())[0], "error: plain error");

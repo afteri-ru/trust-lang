@@ -1,0 +1,12 @@
+# RUN: %trust --print-error-codes | %FileCheck %s --check-prefix=PRINT
+# RUN: %trust --explain 10000 | %FileCheck %s --check-prefix=EXPLAIN
+# RUN: %not %trust --explain 999999 > %t.out 2>&1 && %FileCheck %s < %t.out --check-prefix=MISS
+#
+# CLI-справка по error-кодам из ЕДИНОГО реестра error-таблиц компонент (не статический docs-каталог):
+# шапка — версия компилятора; запись — code/component/message; `--explain` — одна запись.
+
+# PRINT: TrustLang
+# PRINT: error codes
+# PRINT: 10000  trust::ast
+# EXPLAIN: error[10000] (trust::ast):
+# MISS: unknown error code '999999'

@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/core/capture_last_result.hpp"
 
 #include "ast/binary_op.hpp"
@@ -72,10 +74,7 @@ enum class CaptureDiagKind { NoSource, CompositePath, CompositeNoValue, NoValue 
 // sink-оператора (не пересекая вложенные тела-скоупы) на ErrorExpr-заглушки-владельцы.
 void reportInitCondition(const AstNodePtr& node, CaptureLastResultContext& ctx) {
     if (ctx.ctx) {
-        ctx.ctx->diag().report(Severity::Error, node->range(),
-                               "pseudo-variable '$^' (result of the last operation) cannot be used in an "
-                               "init-condition or its condition: store the value in a separate variable first "
-                               "and use that variable in the condition");
+        ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariable, node->range());
     }
 }
 
@@ -95,26 +94,16 @@ void captureReportAndWrap(AstNodePtr node, CaptureDiagKind kind, CaptureLastResu
             if (!reported && ctx.ctx) {
                 switch (kind) {
                 case CaptureDiagKind::NoSource:
-                    ctx.ctx->diag().report(Severity::Error, child->range(),
-                                           "pseudo-variable '$^' (result of the last operation) has no preceding statement to "
-                                           "capture; it must follow a value-producing statement");
+                    ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariableResultOf, child->range());
                     break;
                 case CaptureDiagKind::CompositePath:
-                    ctx.ctx->diag().report(Severity::Error, child->range(),
-                                           "pseudo-variable '$^' (result of the last operation): every path of the preceding composite "
-                                           "statement must end with a value expression (a terminating statement also counts) - "
-                                           "'if' requires 'else', 'match' requires a default branch, and a loop requires an 'else' "
-                                           "branch for the zero-iteration path");
+                    ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariableResult, child->range());
                     break;
                 case CaptureDiagKind::CompositeNoValue:
-                    ctx.ctx->diag().report(Severity::Error, child->range(),
-                                           "pseudo-variable '$^' (result of the last operation): the preceding composite statement does "
-                                           "not produce a value to capture");
+                    ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariableResultOfTheLast, child->range());
                     break;
                 case CaptureDiagKind::NoValue:
-                    ctx.ctx->diag().report(Severity::Error, child->range(),
-                                           "pseudo-variable '$^' (result of the last operation): the "
-                                           "preceding statement produces no value to capture");
+                    ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariableResultOfThe, child->range());
                     break;
                 }
                 reported = true;

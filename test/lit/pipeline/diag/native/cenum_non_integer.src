@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# C-enum обязан иметь ЦЕЛОЧИСЛЕННЫЙ тип значений (C `enum` — интегральный тип).
+Bad ::= (A="x",):CEnum;
+@main(): Int32 := { @return 0; };
+# CHECK: requires an integer value type

@@ -48,7 +48,12 @@ class StructuralInterner {
     TypeId getOrCreateClosureType(TypeId signature, uint64_t nominal);
     TypeId getOrCreateTupleType(std::vector<std::pair<std::string, QualType>> elements);
     TypeId getOrCreateRangeType(TypeId elementType);
-    TypeId getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions = {});
+    /// Фиксированный массив `Array<Elem,[N]>`: размерности обязательны (для диагностируемого
+    /// «незавершённого» случая допускается пустой вектор — кодоген откажет явно).
+    TypeId getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions);
+    /// `Vector<Elem>` — динамический контейнер (C++ `std::vector<Elem>`), L1 различает его
+    /// от фиксированного `Array<Elem,N>` по `SequenceContainerKind` в identity.
+    TypeId getOrCreateVectorType(TypeId elementType);
     TypeId getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape = {}, bool sparse = false);
     /// `Str<Elem>` — структурный инстанс абстрактного builtin `:Str`; Data TypeKind = код семейства
     /// элемента. Для элементного `TemplateParam` (сигнатура шаблонной реализации) Data=0: код

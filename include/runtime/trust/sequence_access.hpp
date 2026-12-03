@@ -10,20 +10,25 @@
 
 namespace trust {
 
+/// Единая проверка индекса: отрицательный — от конца, выход за диапазон — `std::out_of_range`.
+/// Возвращает неотрицательный индекс в `[0, size)`. Единственный владелец правила границ
+/// (используется `seq_at` и view-типами `Span`).
+[[nodiscard]] constexpr std::int64_t checkedIndex(std::int64_t index, std::int64_t size) {
+    const std::int64_t adjusted = index < 0 ? index + size : index;
+    if (adjusted < 0 || adjusted >= size) {
+        throw std::out_of_range("trust: index out of range");
+    }
+    return adjusted;
+}
+
 /// Единый проверяемый доступ по индексу для `Seq[i]`: отрицательный индекс считается от конца,
 /// диапазон проверяется, результат — ссылка/значение элемента (`Seq::operator[]` уже безопасен
 /// после проверки). Работает для std::vector/std::array/std::basic_string (built-in Array/Str)
 /// и для `trust::SeqView` (view-срез).
 template <class Seq>
-[[nodiscard]] decltype(auto) seq_at(Seq&& seq, std::int64_t index) {
-    const auto size = static_cast<std::int64_t>(seq.size());
-    if (index < 0) {
-        index += size;
-    }
-    if (index < 0 || index >= size) {
-        throw std::out_of_range("trust: index out of range");
-    }
-    return seq[static_cast<std::size_t>(index)];
+[[nodiscard]] constexpr decltype(auto) seq_at(Seq&& seq, std::int64_t index) {
+    const std::int64_t adjusted = checkedIndex(index, static_cast<std::int64_t>(seq.size()));
+    return seq[static_cast<std::size_t>(adjusted)];
 }
 
 /// View-срез над непрерывной последовательностью (Rust `&v[a..b]`/Go `s[a:b]`): представление
@@ -43,7 +48,7 @@ class SeqView {
     [[nodiscard]] const Elem* data() const noexcept { return m_data; }
 
     /// Элемент по индексу (`[]`/`at`): безопасен после проверки в `seq_at`.
-    [[nodiscard]] const Elem& operator[](std::size_t index) const noexcept { return m_data[index]; }
+    [[nodiscard]] constexpr const Elem& operator[](std::size_t index) const noexcept { return m_data[index]; }
 
     [[nodiscard]] const Elem* begin() const noexcept { return m_data; }
     [[nodiscard]] const Elem* end() const noexcept { return m_data + m_size; }

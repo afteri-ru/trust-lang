@@ -73,7 +73,15 @@ inline constexpr RuntimeMetadataNeed& operator|=(RuntimeMetadataNeed& a, Runtime
 [[nodiscard]] inline RuntimeMetadataNeed runtimeMetadataNeedOf(const AstNodeBase& node) noexcept {
     RuntimeMetadataNeed need = RuntimeMetadataNeed::kNone;
     if (node.is<Binary>()) {
-        need |= runtimeMetadataNeedOf(static_cast<const Binary&>(node).m_typeCheck);
+        const Binary& bin = static_cast<const Binary&>(node);
+        need |= runtimeMetadataNeedOf(bin.m_typeCheck);
+        // Рантайм-каст `~>`/`~>?` из `:Any` проверяет подтип ПО ДЕСКРИПТОРУ (`anyTypeMatches` →
+        // `runtimeSubtype`), поэтому требует дескриптор типа-цели (базы эмитятся вместе с ним через
+        // `basesOf`). Источник — ФАКТ семантики (`m_castTarget` пишет только `typeCastBinaryResult`;
+        // статически элидированный каст помечен `m_castStatic`), а не вид оператора `m_op`.
+        if (!bin.m_castStatic && bin.m_castTarget != INVALID_TYPE_ID) {
+            need |= RuntimeMetadataNeed::kDescriptor;
+        }
     }
     // `:$0` требует дескриптор ТИПА (runtimeTypeInfoOf(typeid(*this))): без сгенерированных
     // дескрипторов динамический тип не найдётся в рантайме. Zero-cost иначе.

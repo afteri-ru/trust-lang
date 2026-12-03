@@ -1,15 +1,18 @@
 \\builtin\array;
 # builtin/array.src - implementation module of the built-in Array container.
-# Array<Elem> is compiler-selected: std::vector for mutable, std::array for const.
-# The native C++ name is a marker (abstract `:Array` is diagnosed before emission);
-# the module owns the C++ headers (vector + array) via array.hpp.
+# Array<Elem, [N]> is FIXED-SIZE: its C++ representation is std::array<Elem, N>. The dynamic container
+# is `:Vector` (std::vector, builtin/vector.src); the two are DISTINCT types (SequenceContainerKind).
+# The module owns the C++ header <array> directly. Growth methods (push_back/resize) are NOT
+# declared here: std::array cannot grow — they belong to :Vector.
 #
-# Bindings `name(...) := %member ...;` attach interface methods to std::vector members; the
-# element slot is spelled with the interface type parameter `TemplateParam`.
+# Bindings `name(...) := %member ...;` attach interface methods to std::array members; the element
+# slot is spelled with the interface type parameter `TemplateParam`.
 
-@[include("@stdlib/builtin/array.hpp")@]
-Array = %std::vector {
+@[include("array")@]
+Array = %std::array {
     count^(): UInt64 := %size ...;
+    # `length` — второе имя `count` (та же нативная привязка).
+    length^(): UInt64 := %size ...;
     size^(): UInt64 := %size ...;
     empty^(): Bool := %empty ...;
     at^(i: UInt64): TemplateParam := %at ...;
@@ -17,9 +20,13 @@ Array = %std::vector {
     # (`trust::seq_at`; форма задаётся native-привязкой, R37).
     _getitem_(i: Int64): TemplateParam := %seq_at ...;
     first^(): TemplateParam := %front ...;
+    # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
+    front^(): TemplateParam := %front ...;
     last^(): TemplateParam := %back ...;
-    push_back(v: TemplateParam) := %push_back ...;
-    pop_back() := %pop_back ...;
-    clear() := %clear ...;
-    resize(n: UInt64) := %resize ...;
+    back^(): TemplateParam := %back ...;
+    # view в буфер массива (std::array::data) — dependent.
+    @[dependent@]
+    data^(): @[reftype(ptr)@] TemplateParam^ := %data ...;
+    # Заполнение всех элементов одним значением (std::array::fill).
+    fill(v: TemplateParam) := %fill ...;
 };

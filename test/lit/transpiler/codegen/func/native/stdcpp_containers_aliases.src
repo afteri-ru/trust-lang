@@ -1,0 +1,52 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && cat %t.out | %FileCheck %s
+
+# Дополнительные STL-контейнеры как точные алиасы нативных шаблонов в блоке `std:: { ... }`:
+# trust-имя совпадает с квалифицированным C++-именем ⇒ класс-обёртка НЕ генерируется.
+\\stdcpp\set();
+\\stdcpp\multiset();
+\\stdcpp\multimap();
+\\stdcpp\deque();
+\\stdcpp\list();
+\\stdcpp\forward_list();
+\\stdcpp\stack();
+\\stdcpp\queue();
+\\stdcpp\priority_queue();
+\\stdcpp\unordered_set();
+\\stdcpp\unordered_map();
+\\stdcpp\unordered_multiset();
+\\stdcpp\unordered_multimap();
+
+@[export("ns::use_containers")@]
+use_containers(a: std::set<Int32>, b: std::multiset<Int32>, c: std::multimap<Int32, Int32>, d: std::deque<Int32>,
+               e: std::list<Int32>, f: std::forward_list<Int32>, g: std::stack<Int32>, h: std::queue<Int32>,
+               i: std::priority_queue<Int32>, j: std::unordered_set<Int32>, k: std::unordered_map<Int32, Int32>,
+               l: std::unordered_multiset<Int32>, m: std::unordered_multimap<Int32, Int32>): Void := { };
+
+# CHECK-DAG: #include <set>
+# CHECK-DAG: #include <map>
+# CHECK-DAG: #include <deque>
+# CHECK-DAG: #include <list>
+# CHECK-DAG: #include <forward_list>
+# CHECK-DAG: #include <stack>
+# CHECK-DAG: #include <queue>
+# CHECK-DAG: #include <unordered_set>
+# CHECK-DAG: #include <unordered_map>
+# CHECK-NOT: class std::set
+# CHECK-NOT: class std::deque
+# CHECK-NOT: class std::unordered_map
+# CHECK: std::set<int32_t>
+# CHECK: std::deque<int32_t>
+# CHECK: std::unordered_map<int32_t, int32_t>
+@[export("ns::mutate")@]
+mutate(d: @[reftype("ref")@] std::deque<Int32>, s: @[reftype("ref")@] std::set<Int32>,
+       l: @[reftype("ref")@] std::list<Int32>, st: @[reftype("ref")@] std::stack<Int32>): Void := {
+    d.push_back(1);
+    s.insert(2);
+    l.push_front(3);
+    st.push(4);
+};
+
+# CHECK: (d).push_back(static_cast<int32_t>(1));
+# CHECK: (s).insert(static_cast<int32_t>(2));
+# CHECK: (l).push_front(static_cast<int32_t>(3));
+# CHECK: (st).push(static_cast<int32_t>(4));

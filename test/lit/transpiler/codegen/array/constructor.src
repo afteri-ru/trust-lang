@@ -1,11 +1,11 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Конструкция массива `:Array(...)` → std::vector<Elem> (автовывод типа элемента, узкая разрядность).
+# Конструкция ФИКСИРОВАННОГО массива `:Array(...)` → std::array<Elem, N> (N = число элементов тела).
 
 \std();
 a := :Array(1,2,3);
-# CHECK: #include "stdlib/builtin/array.hpp"
-# CHECK: std::vector<int8_t> a = std::vector<int8_t>{1, 2, 3};
+# CHECK: #include <array>
+# CHECK: std::array<int8_t, 3> a = std::array<int8_t, 3>{1, 2, 3};
 
 b := :Array(10, 20, 30);
-# CHECK: std::vector<int8_t> b = std::vector<int8_t>{10, 20, 30};
+# CHECK: std::array<int8_t, 3> b = std::array<int8_t, 3>{10, 20, 30};

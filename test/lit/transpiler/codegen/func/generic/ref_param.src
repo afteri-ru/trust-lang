@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# S3: НАТИВНАЯ ссылка `@[reftype("ref")@]` поверх типового параметра. C++-вывод снимает ссылку
+# аргумента (binding lvalue→T&), поэтому T выводится из аргумента-значения — как у обычного
+# generic. До правки вызов отвергался (`no matching overload`). `dependent` здесь НЕ участвует:
+# это маркер ЗАВИСИМОЙ ссылки (может лежать внутри объекта по значению), не вид ссылки.
+<T> echo_ref(x: @[reftype("ref")@] T): T := { @return x; };
+
+v : Int32 := 41;
+r : Int32 := echo_ref(v);
+
+# CHECK: template <typename T> T echo_ref(T& x)
+# CHECK: echo_ref<int32_t>(static_cast<int32_t&>(v))

@@ -9,6 +9,7 @@
 #include "location/location.hpp"
 #include "location/module_index.hpp"
 #include "diag/diag.hpp"
+#include "diag/diag_set.hpp"
 
 #include <optional>
 #include <cstddef>
@@ -17,10 +18,18 @@
 
 namespace trust {
 
+// Error-код компоненты module_api (единый формат: стабильный id, severity фиксирована Error, не -W).
+#define MODULE_API_ERROR_LIST(M) \
+    M(ModuleNot, 13500, "Module '{}' is not loaded")
+
+TRUST_ERROR_SET(module_api, ErrorId, MODULE_API_ERROR_LIST)
+
+#undef MODULE_API_ERROR_LIST
+
 /// ЕДИНАЯ диагностика «модуль не загружен» для сайтов импорта:
 /// текст/severity задаются в одной точке (парсер, конвертер Term→AST, загрузчик).
 inline void reportModuleNotLoaded(DiagnosticEngine& diag, MapperRange range, std::string_view spelling) {
-    diag.report(Severity::Error, range, "Module '{}' is not loaded", spelling);
+    diag.reportError(module_api::ErrorId::ModuleNot, range, spelling);
 }
 
 class ModuleResolver : public ModuleNameLookup {

@@ -73,8 +73,11 @@ There is no separate logical `XOR` operator: for `Bool` use `a != b`.
 > condition (`while`/`do-while`) — the middle operand would be re-evaluated per iteration; store
 > the comparison in a variable.
 >
-> **Precedence:** logical and comparison operators form a flat, left-associative chain. Use
-> parentheses when mixing them: `(a < b) && (c < d)`.
+> **Precedence (as in C++/Python/Rust/Go):** lowest to highest — `..` (range) < `||` < `&&` <
+> comparisons (`== != < > <= >=`, and `===`/`!==`, `~`/`~~`/`<~`/`<~~`, casts) <
+> bitwise (`.&. .|. .^. .<. .>. .>>.`) < `+ -` < `* / // %`. A comparison binds **tighter** than
+> `&&`/`||`, and `&&` tighter than `||`. So `a == b || c == d` = `(a == b) || (c == d)` — no
+> parentheses needed.
 
 ### Bitwise operators {#bitwise}
 

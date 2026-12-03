@@ -33,7 +33,7 @@ class ModuleLoader : public ModuleResolver {
     // (главный файл или загруженный import); парсинг выполняется из него,
     // чтобы маппинги привязывались к реальному файлу.
     // Возвращает индекс загруженного модуля (кешируется: повторный вызов вернёт тот же индекс).
-    // При циклической зависимости - diag().report(Severity::Fatal, range, ...).
+    // При циклической зависимости - diag().reportFatal(range, ...).
     [[nodiscard]] ModuleIndex parseSourceModule(std::string_view moduleId, MapperFile src, MapperRange range = {}, std::filesystem::path scopeRoot = {},
                                                 std::string packageName = {}, bool allowNoHeader = true);
 

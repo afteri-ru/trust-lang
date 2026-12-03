@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# FILLING `... expr ...` в кодогенерации: число позиций - из типа-цели (dims) для массива и из
-# сигнатуры callee для вызова; операнд ПЕРЕВЫЧИСЛЯЕТСЯ на каждую оставшуюся позицию (эмитится
-# повторно - `next()` вызывается столько раз, сколько позиций заполняется).
+# FILLING `... expr ...` в кодогенерации: число позиций - из типа-цели (dims) для ФИКСИРОВАННОГО
+# массива `:Elem[N]` (std::array) и из сигнатуры callee для вызова; операнд ПЕРЕВЫЧИСЛЯЕТСЯ на
+# каждую оставшуюся позицию (эмитится повторно - `next()` вызывается столько раз, сколько позиций).
 
 \std();
 n := 0;
@@ -20,6 +20,6 @@ n := 0;
     @return 0;
 }
 
-# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 7, 7, 7};
-# CHECK: std::vector<int32_t> b = std::vector<int32_t>{9, next(), next()};
+# CHECK: std::array<int32_t, 5> v = std::array<int32_t, 5>{1, 2, 7, 7, 7};
+# CHECK: std::array<int32_t, 3> b = std::array<int32_t, 3>{9, next(), next()};
 # CHECK: f(static_cast<int32_t>(1), static_cast<int32_t>(7), static_cast<int32_t>(7), static_cast<int32_t>(7));

@@ -1,0 +1,14 @@
+# RUN: %not %trust -Wstatic-member-as-field=error --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# Точечный доступ к статическому члену trust-класса диагностируется `-Wstatic-member-as-field`
+# (канон адресации — `Type::name`); с `=error` это ошибка компиляции.
+#
+# CHECK: static member 'count' accessed as an instance field; use 'C::count'
+
+\std();
+C ::= :Class{ @::count: Int32 := 1; };
+@main(): Int32 := {
+    $v : Int32 := C.count;
+    return $v;
+};

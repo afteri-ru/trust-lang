@@ -37,10 +37,10 @@ TEST_F(TypesAlgorithmsFixture, SubstituteTemplateParamInArray) {
     TypeSystem& reg = *m_types;
     const TypeId param = reg.interner().getOrCreateTemplateParamType("T");
     const TypeId i32 = reg.read().getType("Int32");
-    const TypeId arr = reg.interner().getOrCreateArrayType(param);
+    const TypeId arr = reg.interner().getOrCreateVectorType(param);
 
     const TemplateBindings bindings{{param, false, {i32}}};
-    EXPECT_EQ(substituteTemplateParams({reg.read(), reg.interner()}, bindings, arr), reg.interner().getOrCreateArrayType(i32));
+    EXPECT_EQ(substituteTemplateParams({reg.read(), reg.interner()}, bindings, arr), reg.interner().getOrCreateVectorType(i32));
 }
 
 TEST_F(TypesAlgorithmsFixture, PackInSinglePositionIsInvalid) {

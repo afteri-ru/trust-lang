@@ -4,4 +4,4 @@
 # путь `.at()` нет — явная ошибка (провайдер-гейт, AGENTS п.5).
 a := [1,2,3,];
 b := a[0];
-# CHECK: error: operator '[]' of 'Array<Int8>' is not available: the built-in implementation is not loaded
+# CHECK: error: operator '[]' of 'Vector<Int8>' is not available: the built-in implementation is not loaded

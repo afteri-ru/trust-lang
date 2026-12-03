@@ -1,15 +1,52 @@
+#include "semantic/diag.hpp"
+
 // Текущая позиция в скоуп-стеке: namespace-путь (с кэшем), функция/класс, признаки скоупа.
 #include "semantic/core/namespace_scope.hpp"
 
 #include "symbols/scope_path.hpp"
 #include "session/context.hpp"
 #include "ast/ast_nodes.hpp"
+#include "attrs/attr_args.hpp"
+#include "attrs/attr_builtin.hpp"
 #include "diag/diag.hpp"
 #include "utils/strings.hpp"
 
 #include <utility>
 
 namespace trust {
+
+namespace {
+
+/// Аргументы атрибута `attr_name` со ВСЕХ объемлющих namespace-областей (внутренняя→внешняя).
+/// Единственный обход факта области; аксессоры применяют свою проекцию (include-директива/имя lib).
+std::vector<std::string> collectScopeAttributeArgs(const SymbolTable& symbols, const AttrPool& pool, std::string_view attr_name) {
+    std::vector<std::string> result;
+    const auto id = pool.lookup(attr_name);
+    if (!id.has_value()) {
+        return result;
+    }
+    symbols.forEachScope([&](const Scope& s) {
+        if (!s.creator || s.creator->kind() != ParserToken::Kind::ScopeBlock) {
+            return;
+        }
+        const auto& sb = static_cast<const ScopeBlock&>(*s.creator);
+        if (!sb.isNamespaceScope()) {
+            return;
+        }
+        const std::vector<std::string>* args = sb.attr_args(*id);
+        if (args == nullptr) {
+            return;
+        }
+        for (const std::string& arg : *args) {
+            if (!arg.empty()) {
+                result.push_back(arg);
+            }
+        }
+    });
+    return result;
+}
+
+} // namespace
 
 NamespaceScope::NamespaceScope(Context& ctx, const SymbolTable& symbols)
 : m_ctx(ctx)
@@ -28,11 +65,16 @@ std::string NamespaceScope::namespacePath() const {
     // последовательность скоупов разворачивается: путь - от внешней к внутренней.
     std::vector<std::vector<std::string>> scopeSegs;
     m_symbols.forEachScope([&](const Scope& s) {
-        // Класс (скоуп с creator=ClassDecl, см. analyzeClassDecl): имя класса - сегмент области
-        // имён, чтобы `@::`/`@_NAMESPACE_` внутри класса раскрывались в `ns::Class`, а статический
-        // член `@::field` → `ns::Class::field` (затем регистрируется как статическая переменная).
+        // Класс/record (скоуп с creator=ClassDecl/StructDecl): имя типа — сегмент области имён,
+        // чтобы `@::`/`@_NAMESPACE_` внутри тела раскрывались в `ns::Type`, а статический член
+        // `@::field` → `ns::Type::field` (регистрируется как статическая переменная). Record —
+        // та же класс-скоуп, что и нативный ClassDecl.
         if (s.creator && s.creator->kind() == ParserToken::Kind::ClassDecl) {
             scopeSegs.push_back({std::string(static_cast<const ClassDecl*>(s.creator)->text())});
+            return;
+        }
+        if (s.creator && s.creator->kind() == ParserToken::Kind::StructDecl) {
+            scopeSegs.push_back({std::string(static_cast<const RecordDecl*>(s.creator)->text())});
             return;
         }
         if (!s.creator || s.creator->kind() != ParserToken::Kind::ScopeBlock) {
@@ -77,6 +119,18 @@ std::string NamespaceScope::namespaceFull() const {
         return "::";
     }
     return "::" + path + "::";
+}
+
+std::vector<std::string> NamespaceScope::scopeIncludeDirectives() const {
+    std::vector<std::string> result;
+    for (const std::string& header : collectScopeAttributeArgs(m_symbols, m_ctx.attrs(), attr::Include)) {
+        result.push_back(includeDirective(header));
+    }
+    return result;
+}
+
+std::vector<std::string> NamespaceScope::scopeLinkLibs() const {
+    return collectScopeAttributeArgs(m_symbols, m_ctx.attrs(), attr::Link);
 }
 
 const FuncDecl* NamespaceScope::currentFunc() const {
@@ -147,7 +201,7 @@ bool NamespaceScope::requireFunction(const AstNodeBase& node, const char* macro)
     if (currentFunc()) {
         return true;
     }
-    m_ctx.diag().report(Severity::Error, node.range(), "macro {} can only be used inside a function", macro);
+    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticMacro, node.range(), macro);
     return false;
 }
 

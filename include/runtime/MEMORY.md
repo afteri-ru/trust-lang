@@ -2,7 +2,7 @@
 
 > scope: include/runtime
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-06
 > review_period: 30
 
 ## Architecture
@@ -36,9 +36,11 @@
 - **Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`, `outcomes`) — в `stdlib/core`;**
   заголовки встроенных типов — рядом со своими `.src`. Раскладка/исключения — Decisions ниже.
 
-- **⚠ `trust/sequence_access.hpp` — единый ПРОВЕРЯЕМЫЙ доступ по индексу:** `trust::seq_at(seq, i)`
-  (отрицательный индекс — от конца, диапазон проверяется; согласовано с `trust::Dict`). Кодоген `[]`
-  для built-in Array/Str эмитит его из формы привязки `kFreeFunction` (рантайм-символ `kSeqAt`).
+- **⚠ `trust/sequence_access.hpp` — единый ПРОВЕРЯЕМЫЙ доступ по индексу:** правило границ — ОДИН
+  `trust::checkedIndex(index, size)` (отрицательный — от конца, выход — `std::out_of_range`); его
+  используют `trust::seq_at(seq, i)` и view-типы `Span` (`StrSpan`/`ByteSpan`). `seq_at`-`constexpr`
+  (compile-time индексация из `@[comptime]`); кодоген `[]` для built-in Array/Str эмитит его из привязки
+  `kFreeFunction` (рантайм-символ `kSeqAt`).
 - **⚠ `trust::SeqView<Elem>` + `trust::seq_slice(seq, start, stop)` — view-срез Array/Str:**
   представление (указатель+длина), НЕ владеет буфером (Rust `&v[a..b]`/Go `s[a:b]`). Срез `a[i..j]`
   даёт тип `SeqView<Elem>` (TrustLang-обёртка над `trust::SeqView`, генерируется кодогеном как

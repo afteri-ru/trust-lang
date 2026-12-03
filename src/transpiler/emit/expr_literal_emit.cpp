@@ -18,6 +18,7 @@
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
+#include "utils/error.hpp"
 
 #include "transpiler/emit/expr_emit_util.hpp"
 #include <format>
@@ -28,36 +29,103 @@
 
 namespace trust {
 
+namespace {
+
+// Форма целочисленного литерала источника: база и цифры без префикса/знака/разделителей.
+struct IntLiteralForm {
+    bool nonDecimal = false;
+    int base = 10;
+    std::string digits;
+};
+
+IntLiteralForm intLiteralForm(std::string_view text) {
+    IntLiteralForm form;
+    const std::string clean = stripDigitSeparators(text);
+    std::size_t i = 0;
+    if (i < clean.size() && (clean[i] == '+' || clean[i] == '-')) {
+        ++i;
+    }
+    if (i + 1 < clean.size() && clean[i] == '0') {
+        switch (clean[i + 1]) {
+        case 'x':
+        case 'X':
+            form.nonDecimal = true;
+            form.base = 16;
+            i += 2;
+            break;
+        case 'b':
+        case 'B':
+            form.nonDecimal = true;
+            form.base = 2;
+            i += 2;
+            break;
+        case 'o':
+        case 'O':
+            form.nonDecimal = true;
+            form.base = 8;
+            i += 2;
+            break;
+        default:
+            break;
+        }
+    }
+    form.digits = i <= clean.size() ? clean.substr(i) : std::string{};
+    return form;
+}
+
+} // namespace
+
 // Литерал - всегда только текст (statement-позицию оборачивает SemicolonStmt, добавляя ';').
 void ExprEmitter::visit_IntLiteral(const Literal& n) {
-    // Разделители разрядов '_' срезаются перед эмитом: целевой C++ (clang в этой toolchain)
-    // не принимает `10_000` как разделитель разрядов, а значение литерала от формата не зависит.
-    const std::string cleaned = stripDigitSeparators(n.text());
-    // Сверхразрядный целочисленный литерал (вне Int64) типизирован как BigInteger: эмитим
-    // `trust::BigInteger("...")` - десятичный строковый конструктор. Постфиксная аннотация
-    // `N :Rational` → `trust::Rational("N", "1")` (числитель/знаменатель; работает и для
-    // сверхразрядных значений). Инклуды записываются через emitTypeName (единая точка сбора).
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     const TypeId bi = reg.store().desugaredTypeId(reg.getType(type::BigInteger));
     const TypeId rat = reg.store().desugaredTypeId(reg.getType(type::Rational));
     const TypeId tid = (n.typeState.getTypeId() != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(n.typeState.getTypeId()) : INVALID_TYPE_ID;
+    ParsedIntLiteral parsed;
+    const bool isInt = parseIntegerLiteral(n.text(), parsed);
+    const IntLiteralForm form = intLiteralForm(n.text());
+    // Машинно-целые (в пределах uint64) эмитим ДЕСЯТИЧНЫМ значением: устраняет `0o` (нет в C++)
+    // и C++-octal-интерпретацию ведущих нулей (Trust: `010` = 10). Значение от базы не зависит.
+    if (tid != bi && tid != rat) {
+        EXPECT(isInt && "integer literal text must parse as an integer");
+        m_ectx.append((parsed.negative ? "-" : "") + std::to_string(parsed.magnitude));
+        return;
+    }
+    // Сверхразрядный целочисленный литерал (вне Int64) типизирован как BigInteger/Rational:
+    // эмитим конструктор со строкой. Для влезающих в uint64 — десятичное представление; для
+    // недесятичной формы больше uint64 — base-aware конструктор BigInteger (без префикса).
+    const auto decimalText = [&]() -> std::string { return (parsed.negative ? "-" : "") + std::to_string(parsed.magnitude); };
     if (tid == bi) {
         auto cpp = m_driver.m_names.emitTypeName(bi);
         if (!cpp) {
             return; // emitTypeName уже сообщил диагностику
         }
-        m_ectx.append(std::format("{}(\"{}\")", *cpp, cleaned));
+        if (isInt && !parsed.exceedsUInt64) {
+            m_ectx.append(std::format("{}(\"{}\")", *cpp, decimalText()));
+        } else if (form.nonDecimal) {
+            m_ectx.append(std::format("{}(\"{}\", {})", *cpp, form.digits, form.base));
+        } else {
+            m_ectx.append(std::format("{}(\"{}\")", *cpp, stripDigitSeparators(n.text())));
+        }
         return;
     }
-    if (tid == rat) {
-        auto cpp = m_driver.m_names.emitTypeName(rat);
-        if (!cpp) {
+    auto cpp = m_driver.m_names.emitTypeName(rat);
+    if (!cpp) {
+        return;
+    }
+    if (isInt && !parsed.exceedsUInt64) {
+        m_ectx.append(std::format("{}(\"{}\", \"1\")", *cpp, decimalText()));
+        return;
+    }
+    if (form.nonDecimal) {
+        auto biCpp = m_driver.m_names.emitTypeName(bi);
+        if (!biCpp) {
             return;
         }
-        m_ectx.append(std::format("{}(\"{}\", \"1\")", *cpp, cleaned));
+        m_ectx.append(std::format("{}({}(\"{}\", {}))", *cpp, *biCpp, form.digits, form.base));
         return;
     }
-    m_ectx.append(cleaned);
+    m_ectx.append(std::format("{}(\"{}\", \"1\")", *cpp, stripDigitSeparators(n.text())));
 }
 
 void ExprEmitter::visit_RationalLiteral(const Literal& n) {
@@ -115,8 +183,8 @@ void ExprEmitter::visit_StrTChar(const Literal& n) {
         emitStringLiteral("U", n);
     } else {
         // Контракт провайдера TChar нарушен (не символьный C++-тип): явная диагностика кодогена.
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                 "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')", std::string(cpp));
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')",
+                                 std::string(cpp));
     }
 }
 

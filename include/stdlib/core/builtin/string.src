@@ -17,6 +17,8 @@
     @[dependent@]
     data^(): @[reftype(ptr)@] Elem^ := %data ...;
     size^(): UInt64 := %size ...;
+    # `length` — второе имя `size` (std::basic_string): та же нативная привязка, отдельной реализации нет.
+    length^(): UInt64 := %size ...;
     empty^(): Bool := %empty ...;
 
     # --- Методы класса (общий набор для всех семейств) ---
@@ -31,24 +33,24 @@
     reserve(n: UInt64) := %reserve ...;
     shrink_to_fit() := %shrink_to_fit ...;
     resize(n: UInt64) := %resize ...;
-    append(s: Str<Elem>) := %append ...;
+    append(s: Str<:Elem>) := %append ...;
     push_back(c: Elem) := %push_back ...;
     pop_back() := %pop_back ...;
-    insert(pos: UInt64, s: Str<Elem>) := %insert ...;
+    insert(pos: UInt64, s: Str<:Elem>) := %insert ...;
     erase(pos: UInt64, len: UInt64) := %erase ...;
-    replace(pos: UInt64, len: UInt64, s: Str<Elem>) := %replace ...;
-    assign(s: Str<Elem>) := %assign ...;
+    replace(pos: UInt64, len: UInt64, s: Str<:Elem>) := %replace ...;
+    assign(s: Str<:Elem>) := %assign ...;
     # find/rfind — позиция или -1 (npos): осознанное отклонение от C++ size_type ради
     # эргономики (аналог Java/Go). Контракт зафиксирован в types/registry/MEMORY.md.
-    find^(s: Str<Elem>): Int64 := %find ...;
-    rfind^(s: Str<Elem>): Int64 := %rfind ...;
-    substr^(pos: UInt64, len: UInt64): Str<Elem> := %substr ...;
-    compare^(s: Str<Elem>): Int32 := %compare ...;
-    starts_with^(s: Str<Elem>): Bool := %starts_with ...;
-    ends_with^(s: Str<Elem>): Bool := %ends_with ...;
-    contains^(s: Str<Elem>): Bool := %contains ...;
+    find^(s: Str<:Elem>): Int64 := %find ...;
+    rfind^(s: Str<:Elem>): Int64 := %rfind ...;
+    substr^(pos: UInt64, len: UInt64): Str<:Elem> := %substr ...;
+    compare^(s: Str<:Elem>): Int32 := %compare ...;
+    starts_with^(s: Str<:Elem>): Bool := %starts_with ...;
+    ends_with^(s: Str<:Elem>): Bool := %ends_with ...;
+    contains^(s: Str<:Elem>): Bool := %contains ...;
     # Итератор (borrowed) и конверсии между семействами — единый кодек (decode → encode).
-    chars^(): Iterator<Elem> := {
+    chars^(): Iterator<:Elem> := {
         {% return trust::Iterator<Elem>(this->begin(), this->end()); %}
     };
     toNarrow^(): StrChar := {

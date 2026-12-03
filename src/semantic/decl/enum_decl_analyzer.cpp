@@ -4,6 +4,7 @@
 
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/decl/attr_applicability.hpp"
+#include "attrs/attr_args.hpp"
 #include "semantic/decl/type_declaration.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/core/name_resolution.hpp"
@@ -25,7 +26,7 @@
 
 namespace trust {
 
-void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
+void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     const std::string enum_name = std::string(requiredText(*binary_node.m_left));
     TypeSystem& reg = m_actx.registry();
     const MapperRange decl_range = binary_node.range();
@@ -61,7 +62,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
         }
     }
     if (memberCount == 0) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "enum '{}' must have at least one member", enum_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEnumMust, decl_range, enum_name);
         return;
     }
 
@@ -93,8 +94,8 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
             if (valueType == INVALID_TYPE_ID) {
                 valueType = c;
             } else if (valueType != c) {
-                m_actx.ctx().diag().report(Severity::Error, ta->range(), "enum '{}' member types differ ('{}' vs '{}')", enum_name,
-                                           reg.read().printer().typeNameOf(valueType), reg.read().printer().typeNameOf(c));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEnumMember, ta->range(), enum_name,
+                                                reg.read().printer().typeNameOf(valueType), reg.read().printer().typeNameOf(c));
                 return;
             }
         }
@@ -152,6 +153,12 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
     // WidenAny). Ветка INVALID здесь невозможна - молча не подменяем, а ловим инвариантом.
     EXPECT(valueType != INVALID_TYPE_ID && "analyzeEnumDecl: value type must be resolved");
 
+    // C-ABI-перечисление: underlying обязан быть целочисленным (C `enum` — интегральный тип).
+    if (cAbi && reg.read().groupOf(valueType) != Group::kIntegers) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCEnumIntegral, decl_range, enum_name, reg.read().printer().typeNameOf(valueType));
+        return;
+    }
+
     const bool integerVT = reg.read().groupOf(valueType) == Group::kIntegers;
     unsigned long long cur = 0;
     bool haveValue = false;
@@ -190,7 +197,21 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
     }
 
     const auto enum_keys = m_actx.types().typeStorageKeys(binary_node, enum_name);
-    const TypeId enum_id = reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front());
+    // C-ABI: `@[export("TAG")]` задаёт точный C-тег типа (не символ) — только для CEnum.
+    std::string cppName;
+    if (cAbi) {
+        const AstNodeAttr* leftAttr = binary_node.m_left ? binary_node.m_left->as_attr() : nullptr;
+        const std::string* exportTag = leftAttr ? firstAttrArg(m_actx.ctx().attrs(), *leftAttr, attr::Export) : nullptr;
+        if (exportTag != nullptr) {
+            if (exportTag->find("::") != std::string::npos) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeArgument, binary_node.range(), attr::Export, *exportTag);
+                return;
+            }
+            cppName = *exportTag;
+        }
+    }
+    const TypeId enum_id = reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front(),
+                                                            cAbi, std::move(cppName));
 
     if (enum_id == INVALID_TYPE_ID) {
         return;
@@ -201,11 +222,13 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node) {
     }
 
     // Enum-специфичные методы: fromName(name: StrChar) -> Enum; fromValue(value: Value) -> Enum.
-    // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.)
-    const TypeId strCharId = reg.read().getType(type::StrChar);
-    auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
-    reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}));
-    reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}));
+    // (count() -> Int64 регистрирует общий хвост `finalizeSumTypeName`.) C-enum — голый enum, хелперов нет.
+    if (!cAbi) {
+        const TypeId strCharId = reg.read().getType(type::StrChar);
+        auto ftype = [&](TypeId ret, std::vector<TypeId> args) { return reg.interner().getOrCreateFunctionType(ret, std::move(args)); };
+        reg.methods().addMethod(enum_id, "fromName", ftype(enum_id, {strCharId}));
+        reg.methods().addMethod(enum_id, "fromValue", ftype(enum_id, {valueType}));
+    }
 }
 
 } // namespace trust

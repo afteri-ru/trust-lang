@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Зависимый тип статического члена (`: T`): под активными типовыми параметрами рендерится `T`;
+# определение — шаблон `T Box<T>::value = 0;`.
+<T> Box ::= :Class {
+    @::value : T := 0;
+};
+@main():Int32 := { @return 0; };
+# CHECK: static T value;
+# CHECK: template <typename T>
+# CHECK: T Box<T>::value = 0;

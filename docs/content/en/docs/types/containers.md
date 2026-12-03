@@ -25,15 +25,54 @@ A range element must be an **ordered arithmetic type**: integers (signed and uns
 real floats (`Float16/32/64`), `Rational`, `BigInteger`. Non-arithmetic types, `:Any` and complex numbers
 are not ranges (a total order is required) — that is an error.
 
-## Arrays (:Array)
+## Arrays and vectors (:Array, :Vector)
 
-One-dimensional arrays are supported by the literals `[1, 2, 3,]` (→ `std::vector<Elem>`), the constructor
-`:Array(...)`, access by index `a[i]` and array methods (`count`, `at`, `first`, `push_back`, ...).
+One-dimensional sequences are represented by TWO distinct built-in containers, and their C++ representation is
+unambiguous (the kind is part of the type, not of constness):
+
+- `:Vector<Elem>` — dynamic, C++ `std::vector<Elem>` (grows/shrinks: `push_back`, `pop_back`, `resize`,
+  `clear`, ...).
+- `:Array<Elem, [N]>` — fixed-size, C++ `std::array<Elem, N>`; it has access/size only (no growth).
+
+A literal `[1, 2, 3,]` with no explicit type (non-const) → `Vector`; a fixed annotation `:Elem[N]`
+(`v:Int32[10] := [...]`) and the const form `:Array^(...)` → `Array`. The constructor `:Array(...)` fixes the size
+(N = number of body elements), `:Vector(...)` creates a dynamic container. Index access `a[i]` and the common
+methods (`count`, `at`, `first`, `last`, ...) work for both; growth (`push_back`, `resize`) is `:Vector` only.
 Variables with an array type can be created both by value and as reference variables.
 
 The remaining positions of the array can be filled in with the operator `... expr ...` (as the last element) —
 the size is taken from the sized target type: `v:Int32[10] := [2, 3, ... 42 ...,];` (see
 [Creating values: filling tensors](../operators/create/)).
+
+### Compile-time data (`@[comptime]`)
+
+The `@[comptime]` attribute (the computation-time axis) together with `^`/`@[readonly]` yields a typed
+**data table computed at compile time** — an X-macro analogue with no loss of typing. The schema is an
+ordinary record type; the table is a fixed array of records (`:Elem[N]` also works for user types); as a
+module variable `@[comptime] ^` is emitted as C++ `constexpr std::array`, `@[comptime]` (without `^`) as
+`constinit`; an `@[comptime]` function (accessor) as `consteval`:
+
+```python
+:Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
+
+@[comptime@]
+rows^: Row[3] := [               # -> constexpr std::array<Row, 3>
+    Row("row1", 1, "value"),
+    Row("row2", 1),              # name = "default" (schema default field)
+    Row("row3", 3333, "NAME"),
+];
+
+@[comptime@]
+get_val(n:Int32):Int32 := { @return rows[n].val; };   # -> consteval
+```
+
+The type and arity of each row are checked against the schema at declaration; an invalid row is an error
+(no silent default). `@[comptime]` applies to a function/method and a module variable; on a local variable
+and on a field it is an error.
+
+Accessing a `@[comptime]` table by a **constant** index is automatically marked `@[inbounds]`: a direct
+`[]` is emitted (the index is static and in range, so the bounds check is redundant). An index computed
+at runtime keeps the checked access (`trust::seq_at`).
 
 ## Tensors (:Tensor)
 
@@ -118,6 +157,18 @@ automatically dependent on the source object: mutation of the source while the c
 the diagnostic `-Wdependent` at the mutation point (see [Control of derived-view invalidation](../safety/dependent/)).
 The dependency is released by `it = _;` or by binding it to another source. The attribute is
 inherited by derived types (`Iterator<Int32>` and others).
+
+## C++ Standard Library Containers
+
+Modules `\\stdcpp\*();` provide exact aliases of native C++ templates (NO wrapper class is generated; the
+required `<header>` is included on use): `vector`, `deque`, `list`, `forward_list`, `set`, `multiset`,
+`multimap`, `unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue`,
+`priority_queue`, plus `map`, `string`, `string_view`. A type is declared as `std::name<...>` (e.g.
+`std::set<Int32>`, `std::unordered_map<StrChar, Int32>`); methods are native C++ methods.
+
+The `@[dependent@]` marker is placed on methods returning a **view/reference to internal data** (`data`, `c_str`):
+the resulting variable depends on the source, and mutating the source while a live view exists is diagnosed
+(`-Wdependent`).
 
 ## Links
 

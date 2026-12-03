@@ -1,0 +1,24 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Raw-pointer element access p[i] (Char^/Int64^): C-style direct indexing, not .at(i).
+\std();
+
+ptr_sum(s: StrChar): Int64 := {
+    $p := s.data();
+    $i : UInt64 := 0;
+    $n : Int64 := 0;
+    while ($i < s.size()) {
+        $n += :Int64($p[$i]);
+        $i += 1;
+    };
+    @return $n;
+};
+
+@main(): Int32 := {
+    if (ptr_sum("") != 0) { @return 1; };
+    if (ptr_sum("A") != 65) { @return 2; };
+    if (ptr_sum("abc") != 294) { @return 3; };
+    @print("PASS\n");
+    @return 0;
+};
+# CHECK: PASS

@@ -88,6 +88,10 @@ struct PipelineOpts {
     bool quiet = false;
     bool help_requested = false;
     bool version_requested = false;
+    /// `--print-error-codes`: полная таблица error-кодов (из единого реестра) и выход.
+    bool print_error_codes = false;
+    /// `--explain <code>`: одна запись error-кода и выход (пусто = не задано).
+    std::string explain_code;
 
     std::string temp_dir;
     /// Корень проекта для путей `\file`/`\\module\...`; пусто = каталог входного файла.
@@ -146,6 +150,12 @@ struct PipelineOpts {
     bool emit_build_dir_only = false;
     /// `--emit-module-deps`: make-правила `<target>: <deps>`; отдельный emit-режим, не EmitFlags.
     bool emit_module_deps = false;
+    /// `--print-link-flags`: печатает разрешённые флаги линковки (LinkPlan libs + `-L` + linkOptions)
+    /// и завершается БЕЗ компиляции. Делает контракт линковки рантайма (TL-0006) машиночитаемым.
+    bool print_link_flags = false;
+    /// `--print-link-flags` (см. выше) и генерация сборочных манифестов (P-6): непусто —
+    /// значение `"pkg-config" | "cmake" | "meson"`; печатает манифест и завершается без компиляции.
+    std::string emit_build_manifest;
     /// `-fsingle-file`/`-fno-single-file`: main-обёртка в том же `.cppt`, отдельный `_main.cppt`
     /// не создаётся. Авто-дефолт при `--run` (резолв - в pipeline/cli.cpp).
     bool single_file = false;

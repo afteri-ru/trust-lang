@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Ссылочный статический член невыразим: ссылка переживает владельца (lifetime escape) — явная
+# диагностика, без эмиссии невалидного C++ (fail-closed).
+Point ::= :Class {
+    @::R : @[reftype(ptr)@] Int32 := 0;
+};
+@main():Int32 := { @return 0; };
+# CHECK: native reference cannot be stored in a static/global variable

@@ -16,6 +16,7 @@
 #include "types/reflect.hpp"
 #include "trust/version.h"
 #include "utils/error.hpp"
+#include "utils/ice.hpp"
 #include "utils/utils.hpp"
 
 #include <algorithm>
@@ -308,7 +309,11 @@ int main(int argc, char* argv[], char* envp[]) {
         return 0;
     }
     if (opts.format_requested) {
-        return trust::runFormatCommand(ctx, opts, trust::effectiveKeywords(ctx, opts));
+        try {
+            return trust::runFormatCommand(ctx, opts, trust::effectiveKeywords(ctx, opts));
+        } catch (const trust::ice::InternalCompilerError&) {
+            return 1; // ICE уже напечатан единым каналом; возвращать 0 нельзя
+        }
     }
     if (opts.package_requested) {
         if (opts.input_file.empty()) {

@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/module
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -21,7 +21,7 @@
   обязано быть эмитировано; тихий пропуск молча ломал бы заголовок).
 - **⚠ Заголовок публикуемого типа отдаёт только ПРОТОТИП;** определение печатает `.cppt` как out-of-line
   (`Owner::name`, default-аргументы не повторяются). В заголовке тело остаётся ТОЛЬКО когда его нельзя
-  вынести: член шаблонного record, шаблонный метод, `@[constexpr]` (`methodBodyMustBeInHeader`). Если
+  вынести: член шаблонного record, шаблонный метод, `@[comptime]` (`methodBodyMustBeInHeader`). Если
   такое тело ссылается на `__::`-символ, это Trust-диагностика (anonymous namespace `.cppt` невыразим
   в `.hppt`).
 - **⚠ Инстанциация шаблона уникальна по построению (R21/R40):** определение шаблона/члена шаблонного

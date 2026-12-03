@@ -1,0 +1,14 @@
+\\stdcpp\queue;
+# Модуль имени C++-заголовка `<queue>`: интерфейс `std::queue<T>` (адаптор, точный алиас).
+\\builtin\string();
+std:: {
+    @[include("queue")@]
+    <T> queue ::- %std::queue<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        front(): T := ...;
+        back(): T := ...;
+        push(v: T): Void := ...;
+        pop(): Void := ...;
+    };
+};

@@ -3,6 +3,7 @@
 // аксессоры (isArrayType/arrayElementType/arrayDimensions), константность как kConstFlag-бит
 // TypeId (withConst/typeIsConst), методы, многомерность (isMultiDimArray).
 
+#include "support/builtin_src_methods_test_util.hpp"
 #include "types/type_system.hpp"
 #include "type_flag_test_utils.hpp"
 #include "types/type_id.hpp"
@@ -24,6 +25,8 @@ class ArrayTypeFixture : public ::testing::Test {
     void SetUp() override {
         m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
+        // Тестовое зеркало `.src`-API (в бою его регистрирует анализатор `=`-тела).
+        test::installBuiltinSrcMethods(*m_types);
     }
 };
 
@@ -73,15 +76,17 @@ TEST_F(ArrayTypeFixture, ArrayAccessors) {
     EXPECT_TRUE(reg.read().store().arrayDimensions(int32).empty());
 }
 
-TEST_F(ArrayTypeFixture, ArrayDynamicDims) {
+TEST_F(ArrayTypeFixture, VectorHasEmptyDimensions) {
     TypeSystem& reg = *m_types;
     const TypeId int64 = reg.read().getType(type::Int64);
-    // Пустые размерности = динамический (std::vector), без константности.
-    const TypeId dyn = reg.interner().getOrCreateArrayType(int64, {});
-    ASSERT_NE(dyn, INVALID_TYPE_ID);
-    EXPECT_TRUE(reg.read().store().isArrayType(dyn));
-    EXPECT_TRUE(reg.read().store().arrayDimensions(dyn).empty());
-    EXPECT_FALSE(testFlag(dyn, TypeFlag::Const));
+    // Динамический контейнер — `:Vector` (std::vector): размерности пусты, вид = kVector.
+    // Это НЕ «Array без N»: фиксированный Array размерность обязан нести.
+    const TypeId vec = reg.interner().getOrCreateVectorType(int64);
+    ASSERT_NE(vec, INVALID_TYPE_ID);
+    EXPECT_TRUE(reg.read().store().isArrayType(vec));  // последовательный контейнер
+    EXPECT_TRUE(reg.read().store().isVectorType(vec)); // вид = вектор
+    EXPECT_TRUE(reg.read().store().arrayDimensions(vec).empty());
+    EXPECT_FALSE(testFlag(vec, TypeFlag::Const));
 }
 
 TEST_F(ArrayTypeFixture, ArrayMethodsRegistered) {
@@ -132,7 +137,9 @@ TEST_F(ArrayTypeFixture, DimensionsArePartOfIdentity) {
     EXPECT_EQ(reg.interner().getOrCreateArrayType(int32, {3, 4}), fixed);
     EXPECT_NE(reg.interner().getOrCreateArrayType(int32, {4, 3}), fixed);
     EXPECT_NE(reg.interner().getOrCreateArrayType(int32, {3}), fixed);
-    EXPECT_NE(reg.interner().getOrCreateArrayType(int32, {}), fixed);
+    // Динамический Vector<Elem> — ДРУГОЙ вид контейнера (SequenceContainerKind в identity).
+    EXPECT_NE(reg.interner().getOrCreateVectorType(int32), fixed);
+    EXPECT_TRUE(reg.read().store().isVectorType(reg.interner().getOrCreateVectorType(int32)));
 }
 
 } // namespace

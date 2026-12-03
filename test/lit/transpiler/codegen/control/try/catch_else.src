@@ -3,7 +3,7 @@
 
 # try/catch/else (классический синтаксис): try { ... } catch(:T){...} catch(_){...} else {...}.
 # Прагма @_PRAGMA_TRY_CLOSE_ превращает финальную '}' try-блока в '*}', ветки - match-item'ы
-# `[ value:Type ] -->`. else сворачивается последним оператором try; catch(_) → OutcomeAny.
+# `[ value:Type ] -->`. else сворачивается последним оператором try; catch(_) → catch(...).
 try {
     a := 1;
 } catch(:OutcomeMinus) {
@@ -22,6 +22,6 @@ try {
 # CHECK-NEXT: catch (trust::OutcomeMinus&) {
 # CHECK-NEXT:     int8_t b = 2;
 # CHECK-NEXT: }
-# CHECK-NEXT: catch (trust::OutcomeAny&) {
+# CHECK-NEXT: catch (...) {
 # CHECK-NEXT:     int8_t c = 3;
 # CHECK-NEXT: }

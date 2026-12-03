@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Потоковые контракты: см. include/semantic/ref/thread_check.hpp (границы ответственности).
 // Потоковая безопасность тела проверяется пост-проходом semantic/verify/function_attrs;
 // здесь — launch-контракт в точке запуска и применимость атрибутов.
@@ -86,7 +88,7 @@ void checkThreadResultVoid(AnalysisContext& actx, const FuncDecl& fn, const Func
     const TypeStore& store = actx.ctx().readTypes().store();
     const TypeId voidId = store.builtinIdByName(type::Void);
     if (fd.returnType != INVALID_TYPE_ID && fd.returnType != voidId) {
-        actx.ctx().diag().report(Severity::Error, fn.range(), "{} must return Void: a pthread body result cannot be delivered through join()", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMustReturn, fn.range(), what);
     }
 }
 
@@ -98,8 +100,7 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
     if (fn.isLambda() && fn.m_captures) {
         for (const auto& cap : *fn.m_captures) {
             if (cap && cap->is<ArgNode>() && cap->as<ArgNode>()->isReferenceCapture()) {
-                actx.ctx().diag().report(Severity::Error, cap->range(),
-                                         "reference-captured lambda cannot be a pthread body: capture the value ('[name]') or use a synchronized handle");
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReference, cap->range());
                 break;
             }
         }
@@ -133,23 +134,20 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
             }
             const RefType kind = typeRefOf(ptype);
             if (kind != RefType::kShared && kind != RefType::kWeak) {
-                actx.ctx().diag().report(Severity::Error, pd.range(),
-                                         "reference/pointer parameter '{}' of {} cannot cross the pthread boundary: a thread body accepts "
-                                         "only value/shared/weak parameters (raw/native references and unique ownership are rejected)",
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointer, pd.range()
+                                         ,
                                          pd.text(), what);
                 continue;
             }
             const TypeId policy = accessPolicyOf(store, ptype);
             if (marked && isSingleThreadAccessPolicy(store, policy)) {
-                actx.ctx().diag().report(Severity::Error, pd.range(),
-                                         "'@[thread_safe]' on '{}' contradicts access policy 'AccessSingleThread' (the object is confined to its own thread)",
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThreadSafe, pd.range(),
                                          pd.text());
                 continue;
             }
             if (!marked && !isThreadSafeAccessPolicy(store, policy)) {
-                actx.ctx().diag().report(Severity::Error, pd.range(),
-                                         "reference parameter '{}' of {} must be marked '@[thread_safe]' or carry a thread-safe access policy "
-                                         "(AccessMutex/AccessRwMutex)",
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceParameter, pd.range()
+                                         ,
                                          pd.text(), what);
             }
         }
@@ -200,8 +198,7 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
         }
         const FuncDecl* target = threadTargetOf(arg);
         if (target == nullptr) {
-            actx.ctx().diag().report(Severity::Error, arg->range(),
-                                     "argument bound to a '@[thread]' parameter must be a reference to a function ('& name') or a lambda");
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgument, arg->range());
             continue;
         }
         checkThreadLaunchSignature(actx, *target, "thread body function");
@@ -212,7 +209,7 @@ void checkThreadAttrApplicability(AnalysisContext& actx, const FuncDecl& fn) {
     const AttrPool& attrs = actx.ctx().attrs();
     // `@[thread_safe]` — маркер ТИПА при его определении, а не объявления функции.
     if (fn.has_attr(attrs, attr::ThreadSafe)) {
-        actx.ctx().diag().report(Severity::Error, fn.range(), "attribute '@[thread_safe]' applies to a type definition, not to a function declaration");
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeThread, fn.range());
     }
     // На ссылочном параметре `@[thread_safe]` — самодостаточное обязательство программиста
     // (docs/safety/concurrency): доступ к такому параметру считается потокобезопасным без
@@ -236,8 +233,7 @@ void checkThreadMemberApplicability(AnalysisContext& actx, const FuncDecl& fn) {
         }
         const auto& pd = static_cast<const ArgNode&>(*pnode);
         if (paramHasAttr(pd, attrs, attr::Thread)) {
-            actx.ctx().diag().report(Severity::Error, pd.range(),
-                                     "thread launch contract '@[thread]' is not supported on a class member's parameter; use a free function");
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThread, pd.range());
         }
     }
 }

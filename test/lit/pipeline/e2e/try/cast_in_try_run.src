@@ -1,0 +1,26 @@
+# RUN: %trust -q --run %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# `~>`, записанный в `try` ПЕРВЫМ оператором тела с типизированным локлём (`$b : B := ...`),
+# разбирается корректно; провал рантайм-каста ловится `catch(e:OutcomeMinus)`.
+#
+# CHECK: caught minus
+# CHECK: ok 1
+
+\std();
+A ::= :Class{ x:Int32 := 1; };
+B ::= :Class{ y:Int32 := 2; };
+@main(): Int32 := {
+    $any : Any := A();
+    try {
+        $b : B := $any ~> :B;
+        @print("unexpected {}\n", $b.y);
+    } catch(e:OutcomeMinus) {
+        @print("caught minus\n");
+    } catch(_) {
+        @print("caught other\n");
+    };
+    $a : A := $any ~> :A;
+    @print("ok {}\n", $a.x);
+    return 0;
+};

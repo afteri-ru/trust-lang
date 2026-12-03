@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -28,8 +28,9 @@
 - **⚠ Одна единица — один транспилятор:** транзиентные факты эмиссии не переживают второй `generate*`;
   повторный вызов — ICE (E6/R1).
 - **Term-изоляция:** транспилятор не обращается к Term — только `MapperRange`/текст узлов-носителей.
-- **⚠ Runtime-дескрипторы — по планам, а не по виду оператора:** `runtimeMetadataNeedOf` над
-  `TypeCheckPlan`; повторного решения по `m_op`/`Group` в кодогене нет.
+- **⚠ Runtime-дескрипторы — по фактам семантики, а не по виду оператора:** `runtimeMetadataNeedOf`
+  над `TypeCheckPlan` и `Binary::m_castTarget` (рантайм-каст `~>`/`~>?`); повторного решения по
+  `m_op`/`Group` в кодогене нет.
 - **Класс эмитит ЕДИНЫЙ `DeclEmitter::emitCppClass(CppClassSpec)`:** record, обёртка нативного типа и
   генерируемый builtin-класс лишь собирают спеку. Члены — в порядке объявления; доступ — по
   `AstNodeBase::visibility`.
@@ -50,6 +51,9 @@
   результат — `std::optional<T>` (провал → пусто). Целевой C++-тип —
   `m_names.emitTypeNameForNode(n.m_right)`; `tid` — `runtimeTypeIdLiteral(...)`. Своего решения «static/dynamic»
   кодоген НЕ принимает (R1/R2).
+- **⚠ C++-класс контейнера — по ВИДУ типа, НЕ по константности:** `TypeNameResolver::renderArray` печатает
+  `std::vector<Elem>` для `:Vector` и `std::array<Elem, N>` для `:Array` (N обязателен, иначе диагностика).
+  Второго решения «vector/array» в кодогене нет (R1/R37); инклуды `<vector>`/`<array>` — on-use.
 - **Наборы типов как ЗНАЧЕНИЕ** кодоген не эмитит — явная ошибка; копий семантических фактов нет
   (форма/тип/имя — через аксессоры `types`, R1/R14).
 

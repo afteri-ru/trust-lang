@@ -1,3 +1,5 @@
+#include "test_diag_ids.hpp"
+
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 
@@ -34,7 +36,7 @@ TEST(DiagContextStack, NotesFollowErrorInInnerToOuterOrder) {
     {
         const DiagnosticEngine::ContextScope outer(ctx.diag(), range, "requested here");
         const DiagnosticEngine::ContextScope inner(ctx.diag(), range, "in instantiation of template 'Rec'");
-        ctx.diag().report(Severity::Error, range, "recursive instantiation of template 'Rec'");
+        ctx.diag().report(Severity::Error, range, trust::diagtest::DiagId::TestError, "recursive instantiation of template 'Rec'");
     }
 
     const std::vector<std::string> msgs = messagesOf(ctx.diag());
@@ -66,7 +68,7 @@ TEST(DiagContextStack, ReturnedEntrySurvivesContextNotesForFixit) {
 
     {
         const DiagnosticEngine::ContextScope scope(ctx.diag(), range, "in expansion of macro 'm'");
-        DiagnosticEntry* entry = ctx.diag().report(Severity::Error, range, "plain error");
+        DiagnosticEntry* entry = ctx.diag().report(Severity::Error, range, trust::diagtest::DiagId::TestError, "plain error");
         ASSERT_NE(entry, nullptr);
         ctx.diag().fixit(entry, range, "replacement");
     }
@@ -83,7 +85,7 @@ TEST(DiagContextStack, NoNotesWithoutContext) {
     const MapperFile file = ctx.source().addSource("t.src", "line1\n");
     const MapperRange range = pointAt(ctx, file, 1);
 
-    ctx.diag().report(Severity::Error, range, "plain error");
+    ctx.diag().report(Severity::Error, range, trust::diagtest::DiagId::TestError, "plain error");
 
     ASSERT_EQ(ctx.diag().diagnostics().size(), 1u);
     EXPECT_EQ(severityName(ctx.diag().diagnostics()[0].severity), "error");

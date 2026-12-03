@@ -1,3 +1,5 @@
+#include "test_diag_ids.hpp"
+
 // test/unit/diag/diag_format_test.cpp
 // Сменный форматтер диагностик (--diagnostics-format): text по умолчанию, json/sarif —
 // проекции ЕДИНОЙ записи DiagnosticEntry (см. include/diag/diag_formatter.hpp).
@@ -88,7 +90,7 @@ TEST(DiagFormatTest, EngineDelegatesToJsonFormatter) {
         ErrStreamGuard guard(oss);
         DiagnosticEngine engine;
         engine.setFormatter(makeDiagnosticFormatter(DiagnosticsFormat::Json));
-        engine.report(Severity::Error, MapperRange{}, "engine message");
+        engine.report(Severity::Error, MapperRange{}, trust::diagtest::DiagId::TestError, "engine message");
         // scope закрывается -> движок/форматтер разрушены -> массив JSON закрыт "]"
     }
     const std::string out = oss.str();
@@ -101,7 +103,7 @@ TEST(DiagFormatTest, EngineDefaultsToTextFormatter) {
     std::ostringstream oss;
     ErrStreamGuard guard(oss);
     DiagnosticEngine engine;
-    engine.report(Severity::Error, MapperRange{}, "plain text message");
+    engine.report(Severity::Error, MapperRange{}, trust::diagtest::DiagId::TestError, "plain text message");
     EXPECT_EQ(oss.str(), "error: plain text message\n");
 }
 

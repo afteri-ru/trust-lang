@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# ABI-гарантия экспорта строковых функций. C++-linkage (`@[export("ns::f")]`,
+# имя с `::`) МАНГЛИТ TrustLang-тип: параметр `StrChar` эмитится как `trust::StrChar`
+# (C++-класс строки семейства Char). Внешний C++-потребитель подключает заголовок модуля и
+# вызывает функцию по C++-ABI; `[[gnu::visibility("default")]]` публикует символ.
+# (C-linkage `extern "C"` строки не принимает — на границе C строка есть указатель+длина,
+# см. StrSpan/(ptr,len); отрицательный случай — native/string_export_c_linkage.src.)
+#
+# CHECK: namespace ns
+# CHECK-SAME: int64_t take_str(trust::StrChar s)
+
+\std();
+@[export("ns::take_str")@]
+take_str(s: StrChar): Int64 := { @return 0; };
+
+@main(): Int32 := { @return 0; };

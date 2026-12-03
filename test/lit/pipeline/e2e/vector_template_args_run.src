@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# Явный `Vector<:Elem>` — структурный динамический контейнер (TL-BUG-001).
+\\builtin\string();
+\\builtin\vector();
+
+@main() := {
+  $v : Vector<:Int32> := [1, 2, 3,];
+  @print("{}\n", v[0]);
+  @return 0;
+};
+# CHECK: {{^}}1{{$}}

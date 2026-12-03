@@ -26,6 +26,17 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
 /// Чистая сборка текста build.conf по уже вычисленным входам.
 std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs, const std::filesystem::path& main_cppt_path);
 
+/// Чистая сборка строки флагов линковки по уже вычисленным входам (`--print-link-flags`):
+/// `-L<dir>` (пользователь + каталоги найденных toolchain-библиотек), разрешённые `libs`
+/// (+ `-lpthread` при stack-check) и `linkOptions`. Порядок — как в build.conf.
+std::string composeLinkFlags(const BuildRequest& spec, const BuildInputs& inputs);
+
+/// Build manifests for embedding into existing build systems (P-6): pure functions over
+/// already-resolved build inputs (name = package/target). Deterministic order (R42); no date.
+std::string composePkgConfig(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
+std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
+std::string composeMesonExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
+
 /// Генерирует build-файлы (Makefile, build.conf, _main.cppt, LICENSE) и распаковывает
 /// пакет стандартной библиотеки в `<build_dir>/stdlib`. БЕЗ компиляции/линковки.
 /// `inputs` заполняется вычисленными входами для последующей сборки.

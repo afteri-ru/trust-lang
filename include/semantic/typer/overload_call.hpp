@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #pragma once
 
 // Единые хелперы РАЗРЕШЕНИЯ ПЕРЕГРУЗКИ ВЫЗОВА: сбор типов аргументов и разрешение с
@@ -57,11 +59,11 @@ inline OverloadResolution resolveCallOverload(AnalysisContext& actx, std::span<c
         return r;
     }
     if (!r.ambiguous.empty()) {
-        actx.ctx().diag().report(Severity::Error, range, "call to overloaded {} is ambiguous: {} matching candidates", what, r.ambiguous.size());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
     } else if (r.failure == OverloadResolution::Failure::PackWithoutTemplate) {
-        actx.ctx().diag().report(Severity::Error, range, "call to {} requires template-aware resolution: a candidate has a type-pack parameter", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallToRequires, range, what);
     } else {
-        actx.ctx().diag().report(Severity::Error, range, "no matching overload for {} with {} argument(s)", what, argTypes.size());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadForWith, range, what, argTypes.size());
     }
     return r;
 }
@@ -81,40 +83,39 @@ inline OverloadResolution resolveCallOverloadWithTemplates(AnalysisContext& actx
         return r;
     }
     if (!r.ambiguous.empty()) {
-        actx.ctx().diag().report(Severity::Error, range, "call to overloaded {} is ambiguous: {} matching candidates", what, r.ambiguous.size());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
         return r;
     }
     if (r.failure == OverloadResolution::Failure::Conflict) {
-        actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for {}: conflicting deductions", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameter, range, what);
     } else if (r.failure == OverloadResolution::Failure::Unbound) {
         const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
         if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
-            actx.ctx().diag().report(Severity::Error, range,
-                                     "cannot deduce the parameter type from the type set bound of {} (the argument's type is not fixed)", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceThe, range, what);
         } else if (!param.empty()) {
-            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for {} from the call arguments", param, what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameterFor, range, param, what);
         } else {
-            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for {} from the call arguments", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParametersFor, range, what);
         }
     } else if (r.failure == OverloadResolution::Failure::BoundViolation) {
         const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
         if (!r.failureDetail.empty()) {
             // Причина сгенерирована предикатом границы (какого члена/типа не хватает) — печатаем её.
-            actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of {}: {}", what, r.failureDetail);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, range, what, r.failureDetail);
         } else if (semantic::isTypeSetParam(reg.read(), r.failedParam)) {
-            actx.ctx().diag().report(Severity::Error, range, "argument type is not a member of the parameter's type set bound in the call to {}", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentType, range, what);
         } else if (!param.empty()) {
-            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy the bound of parameter '{}' in the call to {}", param, what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgumentDoes, range, param, what);
         } else {
-            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy a template parameter bound in the call to {}", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgument, range, what);
         }
     } else if (r.failure == OverloadResolution::Failure::ReturnPack) {
-        actx.ctx().diag().report(Severity::Error, range, "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position",
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range,
                                  what);
     } else if (r.failure == OverloadResolution::Failure::PackWithoutTemplate) {
-        actx.ctx().diag().report(Severity::Error, range, "call to {} requires template-aware resolution: a candidate has a type-pack parameter", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallToRequires, range, what);
     } else {
-        actx.ctx().diag().report(Severity::Error, range, "no matching overload for {} with {} argument(s)", what, argTypes.size());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadForWith, range, what, argTypes.size());
     }
     return r;
 }
@@ -139,32 +140,31 @@ inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, co
     TypeSystem& reg = actx.registry();
     if (!r.ambiguous.empty()) {
         if (text.ambiguousCount) {
-            actx.ctx().diag().report(Severity::Error, range, "{}: {} matching candidates", text.ambiguous, r.ambiguous.size());
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatching, range, text.ambiguous, r.ambiguous.size());
         } else {
-            actx.ctx().diag().report(Severity::Error, range, "{}", text.ambiguous);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError1, range, text.ambiguous);
         }
         return;
     }
     if (templateAware && r.failure == OverloadResolution::Failure::Conflict) {
-        actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for {}: conflicting deductions", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameter, range, what);
     } else if (templateAware && r.failure == OverloadResolution::Failure::Unbound) {
         const std::string param = r.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(r.failedParam)) : std::string{};
         if (!param.empty()) {
-            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for {} from the call arguments", param, what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameterFor, range, param, what);
         } else {
-            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for {} from the call arguments", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParametersFor, range, what);
         }
     } else if (templateAware && r.failure == OverloadResolution::Failure::BoundViolation) {
         if (!r.failureDetail.empty()) {
-            actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of {}: {}", what, r.failureDetail);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNotSatisfy, range, what, r.failureDetail);
         } else {
-            actx.ctx().diag().report(Severity::Error, range, "template argument does not satisfy a template parameter bound in the call to {}", what);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgument, range, what);
         }
     } else if (templateAware && r.failure == OverloadResolution::Failure::ReturnPack) {
-        actx.ctx().diag().report(Severity::Error, range,
-                                 "cannot instantiate the result of {}: a type parameter pack is not allowed in a single-type position", what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range, what);
     } else {
-        actx.ctx().diag().report(Severity::Error, range, "{}", text.noMatch);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError2, range, text.noMatch);
     }
 }
 
@@ -176,7 +176,7 @@ inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, st
                                                        std::string what = {}) {
     TypeSystem& reg = actx.registry();
     if (std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
-        actx.ctx().diag().report(Severity::Error, range, "{}", text.uninstantiable);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError3, range, text.uninstantiable);
         return std::nullopt;
     }
     std::vector<OverloadCandidate> candidates;

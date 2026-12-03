@@ -3,6 +3,7 @@
 #include "semantic/core/pass.hpp"
 #include "ast/ast_nodes.hpp"
 #include "diag/diag.hpp"
+#include "diag/base_diags.hpp"
 #include "semantic/diag.hpp"
 #include "utils/strings.hpp"
 
@@ -15,9 +16,9 @@ std::string normalizeLocalSigil(AnalysisContext& actx, IdentName& node, MapperRa
         node.setTextInterned(sigil);
         // Быстрый фикс: заменить bare-имя на сигнальное `$name`. Отчёт через diag().report(...)
         // (возвращает DiagnosticEntry*) вместо ctx().report(...) (discard) - нужен fixit.
-        const Severity sev = actx.ctx().opts().get(semantic::DiagId::NoSigil);
+        const Severity sev = actx.ctx().opts().get(diag::DiagId::NoSigil);
         if (sev != Severity::Ignore) {
-            auto* entry = actx.ctx().diag().report(sev, range, semantic::DiagId::NoSigil, "creating a local variable '${}'", name);
+            auto* entry = actx.ctx().diag().report(sev, range, diag::DiagId::NoSigil, "creating a local variable '${}'", name);
             if (entry != nullptr && !range.isInvalid()) {
                 actx.ctx().diag().fixit(entry, range, sigil);
             }

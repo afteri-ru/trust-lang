@@ -11,13 +11,20 @@ tags: [types]
 
 | Элемент | Строка | C++ | Литерал |
 |---|---|---|---|
-| `:Char` | `:StrChar` | `char` / `std::string` | `"…"` |
-| `:Char8` | `:StrChar8` | `char8_t` / `std::u8string` | `u8"…"` |
-| `:Char16` | `:StrChar16` | `char16_t` / `std::u16string` | `u"…"` |
-| `:Char32` | `:StrChar32` | `char32_t` / `std::u32string` | `U"…"` |
-| `:WChar` | `:StrWChar` | `wchar_t` / `std::wstring` | `L"…"` |
+| `:Char` | `:StrChar` | `char` / `trust::StrChar` | `"…"` |
+| `:Char8` | `:StrChar8` | `char8_t` / `trust::StrChar8` | `u8"…"` |
+| `:Char16` | `:StrChar16` | `char16_t` / `trust::StrChar16` | `u"…"` |
+| `:Char32` | `:StrChar32` | `char32_t` / `trust::StrChar32` | `U"…"` |
+| `:WChar` | `:StrWChar` | `wchar_t` / `trust::StrWChar` | `L"…"` |
 | `:TChar` | `:StrTChar` | выбирается программой | `'…'` |
-| `:SysChar` (алиас `:WChar`) | `:StrSysChar` (алиас `:StrWChar`) | системные `wchar_t` / `std::wstring` | `L"…"` |
+| `:SysChar` (алиас `:WChar`) | `:StrSysChar` (алиас `:StrWChar`) | системные `wchar_t` / `trust::StrWChar` | `L"…"` |
+
+> **C++-тип строки — `trust::StrXxx`** (специализация `trust::Str<элемент,N>`, производная от
+> `std::basic_string<элемент>`), а не `std::string`: конверсия туда/обратно возможна, но ABI-символы
+> экспортных функций с `StrChar` не совпадают с `std::string const&` (для точной C++-ABI нужен адаптер
+> `StrChar(data,size)` ↔ `std::string(data,size)` либо C-linkage «указатель+длина»).
+> **Одиночный литерал `'x'` — это `:StrTChar`**, не `:Char`; для значения `:Char` используйте `:Char(0xNN)`
+> (например, `:Char(95)` для `'_'`).
 
 Символ — **не число**: арифметика над `:Char`/`:Char16`/… запрещена; приведение к числу — только явное
 (`:Int32(ch)`, `:UInt32(ch)`), приведение строки к C-строке — через `c_str()`/`data()`. Строка — не

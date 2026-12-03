@@ -1,3 +1,5 @@
+#include "pipeline/modules/diag.hpp"
+
 // Заголовки модулей и emit-вывод (tokens/ast/macros).
 #include "pipeline/pipeline.hpp"
 #include "pipeline/backend/emit.hpp"
@@ -98,9 +100,8 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
                     const bool generic = fn.m_templateParams.has_value() && !fn.m_templateParams->empty();
                     const bool native = fn.isNativeImport();
                     if (!generic && !native) {
-                        m_ctx.diag().report(Severity::Error, fn.range(),
-                                            "exported constexpr function '{}' must have a body: the module header publishes its definition",
-                                            entry.qualifiedName);
+                        m_ctx.diag().reportError(pipeline::ErrorId::ExportedComptime, fn.range(),
+                                                 entry.qualifiedName);
                     }
                     continue;
                 }

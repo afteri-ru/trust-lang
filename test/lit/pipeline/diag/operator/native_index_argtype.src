@@ -3,7 +3,7 @@
 # Native single-signature operator `[]`: анализатор проверяет тип индекса (C++-делегации
 # без проверки нет).
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     _getitem_(i:Int32):Int32 := ...;
 };
 @main() := {

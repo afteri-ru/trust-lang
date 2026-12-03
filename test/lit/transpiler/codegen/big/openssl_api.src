@@ -1,0 +1,25 @@
+\exceptions();
+\\builtin\rational_openssl();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Паритет интерфейса OpenSSL-бэкенда: те же методы, что у GMP (различается только C++-тип).
+@main():Int32 := {
+    r : Rational := 6;
+    b : BigInteger := 8;
+    i := r.GetAsInteger();
+    rc := r.reciprocal();
+    b.negate();
+    d := b.divideExact(4);
+    z := b.isZero();
+    a := b.abs();
+    g := b.gcd(b);
+    return 0;
+};
+# CHECK: openssl::Rational
+# CHECK: GetAsInteger()
+# CHECK: reciprocal()
+# CHECK: negate()
+# CHECK: divideExact(
+# CHECK: isZero()
+# CHECK: abs()
+# CHECK: gcd(

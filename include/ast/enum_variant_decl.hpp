@@ -13,7 +13,7 @@
 namespace trust {
 
 /// Вид ОБЪЯВЛЕНИЯ sum-типа по аннотации `DictLiteralNode::m_type`.
-enum class EnumVariantDeclKind : std::uint8_t { None, Enum, Variant };
+enum class EnumVariantDeclKind : std::uint8_t { None, Enum, CEnum, Variant };
 
 /// Вид объявления `:Enum`/`:Variant` из `DictLiteralNode`. `None` — обычный словарь/кортеж,
 /// либо префиксная форма `:Enum(...)`/`:Variant(...)` (type-call-значение, не объявление).
@@ -28,6 +28,9 @@ enum class EnumVariantDeclKind : std::uint8_t { None, Enum, Variant };
     const std::string_view name = annotation->text();
     if (name == type_category::Enum) {
         return EnumVariantDeclKind::Enum;
+    }
+    if (name == type_category::CEnum) {
+        return EnumVariantDeclKind::CEnum;
     }
     if (name == type_category::Variant) {
         return EnumVariantDeclKind::Variant;

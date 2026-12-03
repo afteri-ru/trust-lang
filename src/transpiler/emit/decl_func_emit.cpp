@@ -31,7 +31,7 @@ namespace trust {
 
 namespace {
 
-/// Квалификаторы функции из атрибутов: лидирующие (__attribute__((const/pure)), constexpr)
+/// Квалификаторы функции из атрибутов: лидирующие (__attribute__((const/pure)), consteval)
 /// и завершающий (noexcept). Для МЕТОДА класса добавляются `virtual` (лидирующий) и
 /// `override` (завершающий) по атрибутам `@[virtual]`/`@[override]`.
 void initFuncQualifiers(const FuncDecl& func, const AttrPool& attrs, bool isMember, std::string& lead, std::string& trail) {
@@ -45,8 +45,8 @@ void initFuncQualifiers(const FuncDecl& func, const AttrPool& attrs, bool isMemb
     } else if (func.has_attr(attrs, attr::FuncPure)) {
         lead += "__attribute__((pure)) ";
     }
-    if (func.has_attr(attrs, attr::FuncConstexpr)) {
-        lead += "constexpr ";
+    if (func.has_attr(attrs, attr::Comptime)) {
+        lead += "consteval ";
     }
     // `^`/`@[readonly]` на МЕТОДЕ — C++-квалификатор `const` (константный метод): завершающий,
     // до `noexcept`/`override` (`T f() const noexcept override`).
@@ -310,13 +310,29 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         sig.retType = "int";
     }
     initFuncQualifiers(func_node, m_ectx.m_services.attrs(), isMember, sig.lead, sig.trail);
+    // Статический МЕТОД trust-класса (имя-ключ содержит `::`): в C++ — член `static` с БАРЕ-именем
+    // ВНУТРИ тела класса. Owner-квалификация в теле класса недопустима («extra qualification on
+    // member»); адресация снаружи — `C::name(...)` (канон) / `C.name(...)` (warning).
+    if (isMember && utils::isStaticName(trustName)) {
+        sig.name = utils::cppDeclName(utils::shortNameOf(utils::bareName(trustName)));
+        sig.lead = "static " + sig.lead;
+    }
     // Чисто виртуальный слот: `@[virtual]` без тела → C++ `= 0` (абстрактный метод базового класса).
     if (isMember && func_node.has_attr(m_ectx.m_services.attrs(), attr::Virtual) && !func_node.hasBody()) {
         sig.pureVirtual = true;
     }
+    // `@[export]` публикует символ под внешним именем: при глобальном `-fvisibility=hidden`
+    // без default-видимости он остаётся `GLOBAL HIDDEN` и недоступен потребителю `.so`.
+    // Явный `@[visibility(...)]` уже эмитится через cppFuncAttrPrefix — дублировать запрещено.
+    const std::string exportVisibility =
+        (nativeExport && !func_node.has_attr(m_ectx.m_services.attrs(), attr::Visibility)) ? cppDefaultVisibilityAttr() : std::string();
     if (sig.nativeExportCLinkage) {
-        // extern: C-линковка (extern "C"); имя символа фиксировано атрибутом.
-        sig.lead = "extern \"C\" " + sig.lead;
+        // extern: C-линковка (`extern "C"`); имя символа фиксировано атрибутом. Атрибут видимости
+        // ставится ПОСЛЕ linkage-specification (`extern "C" [[gnu::visibility(...)]] ...`): перед
+        // `extern` список атрибутов недопустим ("an attribute list cannot appear here").
+        sig.lead = "extern \"C\" " + exportVisibility + sig.lead;
+    } else if (!exportVisibility.empty()) {
+        sig.lead = exportVisibility + sig.lead;
     }
 
     std::string paramTypesOnly;
@@ -540,8 +556,8 @@ void DeclEmitter::emitOperatorDelegator(const FuncDecl& func_node, const Signatu
     // Квалификаторы делегатора: const/noexcept/constexpr (адаптер синтаксиса; не virtual/не gnu-attr —
     // чистота/виртуальность наследуются от реализации, которую делегатор вызывает).
     std::string lead;
-    if (func_node.has_attr(m_ectx.m_services.attrs(), attr::FuncConstexpr)) {
-        lead = "constexpr ";
+    if (func_node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
+        lead = "consteval ";
     }
     std::string trail;
     if (isMember && func_node.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly)) {

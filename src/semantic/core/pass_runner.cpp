@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/core/pass_runner.hpp"
 
 #include "semantic/typer/arg_casts.hpp"
@@ -25,9 +27,9 @@ namespace trust {
 void reportInternalError(DiagnosticEngine& diag, bool recover, std::string_view what) {
     if (!recover) {
         // Fatal печатает диагностику и бросает FatalError (composition root -> код 1).
-        diag.report(Severity::Fatal, MapperRange{}, "internal compiler error during semantic analysis: {}\n{}", what, utils::backtraceString());
+        diag.reportFatal(MapperRange{}, "internal compiler error during semantic analysis: {}\n{}", what, utils::backtraceString());
     }
-    diag.report(Severity::Error, MapperRange{}, "internal error during semantic analysis: {}", what);
+    diag.reportError(trust::semantic::ErrorId::SemanticInternalError, MapperRange{}, what);
 }
 
 SemanticPassRunner::SemanticPassRunner(Context& ctx, TypeSystem& registry, bool recoverOnInternalError)
@@ -37,7 +39,7 @@ SemanticPassRunner::SemanticPassRunner(Context& ctx, TypeSystem& registry, bool 
 , m_analysis(std::make_unique<AnalysisContext>(ctx, registry)) {
 }
 
-bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
+bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegistry) {
     // Свежий контекст на каждый запуск (чистая таблица символов и скоуп-стек).
     m_analysis = std::make_unique<AnalysisContext>(m_ctx, m_registry);
     m_crashed = false;
@@ -45,7 +47,9 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
     // Упорядоченный жизненный цикл типов: реестр на каждый запуск сбрасывается к
     // builtin-состоянию, чтобы пользовательские алиасы и функциональные сигнатуры
     // не накапливались между run() (SymbolTable пер-ран; типы должны быть согласованы).
-    m_registry.reset();
+    if (resetRegistry) {
+        m_registry.reset();
+    }
 
     // Реестр хуков: порядок в списке = порядок колбэков ядра. Условие подключения объявляет
     // сам хук (`isEnabled`) - раннер условий реализации не содержит.
@@ -104,7 +108,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes) {
             throw;
         }
         if (!error.published()) {
-            m_ctx.diag().report(Severity::Error, MapperRange{}, "internal compiler error (details printed above)");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticInternal, MapperRange{});
         }
         crashed = true;
     } catch (const std::exception& e) {

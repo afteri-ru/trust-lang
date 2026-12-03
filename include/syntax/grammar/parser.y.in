@@ -3,6 +3,7 @@
 #include "syntax/term/term.h"
 #include "syntax/parser.h"
 #include "syntax/lexer.h"
+#include "syntax/util/diag.hpp"
 
 /* this "connects" the bison parser in the driver to the flex scanner class
  * object. it defines the yylex() function call to pull the next token from the
@@ -154,17 +155,21 @@
 
 @@TOKENS@@
 
-/* Приоритеты бинарных операторов выражения (bison-декларации; единый уровень правила `logical`).
- * По возрастанию: группа `operator` (сравнения/логика/битовые/`~`-проверки/номинал-касты
- * `~>`/`~>?`/coalescing `??`/составное присваивание)
- * < `+ -` < `* / // %`. Внутри группы `operator` все операторы — один уровень (left-assoc).
+/* Приоритеты бинарных операторов выражения (bison-декларации; уровни правила `logical`).
+ * Общепринятая модель (C++/Python/Rust/Go). По возрастанию:
+ *   `||`  <  `&&`  <  сравнения/касты/`??`/составное присваивание (`operator`)
+ *   <  битовые (`.&. .|. .^. .<. .>. .>>.`)  <  `+ -`  <  `* / // %`.
+ * Сравнение связывается КРЕПЧЕ `&&`/`||`; `&&` крепче `||`; битовые крепче сравнения.
  * `@[` (ATTRIBUTE) — низший: атрибут перед оператором не ломает ассоциативность. */
 %precedence ATTRIBUTE
 /* `..` — оператор диапазона, НИЗШИЙ приоритет: операнды (`logical`) связываются крепче
  * (`-5..(b+1)` и `a*b..c` группируются как операнды), `a..b..c` — левоассоциативно
  * `(a..b)..c`, слияние в 3-операндную форму делает действие `logical RANGE logical`. */
 %left RANGE
-%left OP_MATH OP_ASSIGN OP_LOGICAL OP_BITWISE OP_COMPARE OPERATOR_ANGLE_EQ OPERATOR_DUCK OPERATOR_AND TILDE GT LT OP_CAST OP_CAST_SAFE OP_COALESCE
+%left OP_LOGICAL
+%left OPERATOR_AND
+%left OP_MATH OP_ASSIGN OP_COMPARE OPERATOR_ANGLE_EQ OPERATOR_DUCK TILDE GT LT OP_CAST OP_CAST_SAFE OP_COALESCE
+%left OP_BITWISE
 %left PLUS MINUS
 %left STAR SLASH OPERATOR_DIV PERCENT
 
@@ -510,6 +515,17 @@ type_name_tmpl:  type_name
                 $$ = $1;
                 TERM($$)->m_template = TERM($template_args)->m_args;
                 TERM($$)->m_mapperRange.end = TERM($4)->m_mapperRange.end;
+            }
+        |  type_class   LT  template_args   GT  CARET
+            {
+                // `TemplatedType^` (`std::map<K,V>^`): после `>` хвостовой `^` НЕ входит в NAME-токен
+                // (лексер клеит `^` только к имени), поэтому приходит отдельным CARET. Маркер
+                // иммутабельности приклеивается к ТЕКСТУ терма — `applyReadonlyFromCaret` срежет его и
+                // применит attr::ReadOnly (как для плоского `TypeName^`).
+                $$ = $1;
+                TERM($$)->m_template = TERM($template_args)->m_args;
+                TERM($$)->m_mapperRange.end = TERM($5)->m_mapperRange.end;
+                TERM($$)->mutableText().append("^");
             }
 type_call_tmpl:  type_name_tmpl   call
             {
@@ -965,9 +981,18 @@ lval_var:  lval_obj
 /* Допустимые lvalue объекты */
 lval_call:  take  call
             {
-                // take (* / *^) - оператор; остаётся в AST как RefTakeExpr над call.
+                // take (* / *^) - оператор; остаётся в AST как RefTakeExpr.
+                // `*(expr)` — это call-терм `(args)` БЕЗ callee. При ОДНОМ позиционном аргументе
+                // операнд — сам терм выражения (а не call-узел): иначе converter строит из args
+                // ArgNode и теряет выражение → пустой `trust::checked_deref()`. При нескольких/
+                // именованных аргументах операндом остаётся call (семантика диагностирует).
                 $$ = $take;
-                TERM($$)->AppendRight(TERM($call));
+                const auto& callArgs = TERM($call)->m_args;
+                if (callArgs.has_value() && callArgs->size() == 1 && callArgs->front().first.empty() && callArgs->front().second) {
+                    TERM($$)->AppendRight(callArgs->front().second);
+                } else {
+                    TERM($$)->AppendRight(TERM($call));
+                }
             } 
         |  name  call
             {   
@@ -1134,8 +1159,7 @@ arg: ptr arg_name named_rhs
             // оператором-инструкцией, иное имя справа — ошибка.
             const std::string rhs(TERM($3)->getText());
             if (rhs != "_") {
-                driver.m_ctx.diag().report(Severity::Error, TERM($3)->m_mapperRange,
-                    "only a move-discard '(x :=: _)' is allowed in argument position; swap of two lvalues is a statement");
+                driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxOnly, TERM($3)->m_mapperRange);
             }
             $$ = $2;
             TERM($$)->AppendLeft(TERM($1));
@@ -1203,7 +1227,7 @@ template_arg:  name
                 $$ = $1;
                 // Голое имя `Int32` без сигила ':' - тип аргумента подразумевается; мягкое
                 // предупреждение (не ошибка). Рекомендуемая форма - `:Int32` (type_class).
-                driver.m_ctx.diag().report(Severity::Warning, TERM($1)->m_mapperRange,
+                driver.m_ctx.diag().report(Severity::Warning, TERM($1)->m_mapperRange, trust::syntax::DiagId::TypeArgNoSigil,
                                           "type argument '{}' without type sigil ':' - use ':{}'", TERM($1)->getText(), TERM($1)->getText());
             }
         | name  LT  template_args  GT
@@ -1633,8 +1657,8 @@ class_type_base:  type_name_tmpl
             }
         
 /* Forward-объявление класса / шаблона-класса через `::=`:
- *   @include("string")  String ::= %std::string { ... };             (нативный класс)
- *   @include("utility") <T1,T2> Pair ::= %std::pair<T1,T2> { ... };  (ЯВНАЯ реализация)
+ *   @include("string")  String ::- %std::string { ... };             (импорт нативного класса)
+ *   @include("utility") <T1,T2> Pair ::- %std::pair<T1,T2> { ... };  (ЯВНАЯ реализация)
  *   @include("utility") <T1,T2> Pair ::= <T1,T2> %std::pair { ... }; (ОБОБЩЁННАЯ, сахар)
  * trust-имя класса - слева от `::=`; RHS - ЛЮБОЕ имя (нативное - с ведущим '%': C++-имя без '%'),
  * члены тела - class_props (как у class_type_def). Класс - это forward-объявление: члены всегда
@@ -1905,6 +1929,14 @@ assign_seq:  assign_items  trust_cond_seq  assign_op  assign_expr
                     $$ = driver.processMacro(TERM($$));
                 }
             }
+        | LPAREN  logical  RPAREN  field  EQ  assign_expr
+            {
+                // Присваивание через постфиксный член после скобок: `(*ref).field = v`.
+                // rvalue-форма `(...).field` — отдельная продукция `factor`; здесь `=` фиксирует lvalue.
+                TERM($2)->m_parenthesized = true;
+                TERM($4)->m_left = TERM($2);
+                $$ = driver.makeAssign(TERM($4), TERM($6));
+            }
         | assign_items  SWAP  assign_items
             {
                 // Swap `x :=: y` - обмен двух ссылок/переменных. Единый узел Binary(AssignOp)
@@ -1954,10 +1986,18 @@ alias_target:  name
                 TERM($$)->FinalizeAndTest(TERM($$)->m_id);
             }
 
-/* RHS алиаса типа (`::-`): только тип - имя (`T`, `ns::T`) либо сигнальная форма (`:T`).
- * Record/native-определение тут недопустимо (это `=`/`::=`). */
+/* RHS алиаса типа (`::-`): тип (`T`, `ns::T`, `:T`) ИЛИ импорт нативного класса
+ * (`Name ::- %std::name { ... };`). Record-определение сюда не входит (это `=`/`::=`). */
 alias_type_rhs:  types
         |  name
+        |  native_class_fwd
+            {
+                // Импорт НАТИВНОГО класса через алиас: `Name ::- %std::name { ... };`.
+                // Тот же ClassDecl, что у `::=`, но узел помечается ALIAS_TYPE (m_isTypeAlias):
+                // семантика трактует это как импорт нативного класса (сохранение C++ ABI),
+                // а не как создание НОВОГО номинального класса (`::=`).
+                $$ = $1;
+            }
 
 
         
@@ -2038,6 +2078,17 @@ block_all: block_any
             {
                 $$ = $2;
                 TERM($$)->setTextOwned(std::string(TERM($1)->getText()));
+            }
+        | attr  block_ns  block_any
+            {
+                // Атрибуты C++-интеграции области (`@[include(...)@]`/`@[link(...)@]`) перед
+                // namespace-блоком: применяются ко ВСЕМ объектам области и читаются анализатором
+                // и кодогеном как единый факт `ScopeBlock` (см. NamespaceScope/TypeIncludeCollector).
+                // Aтрибуты терм-носителя (block_any) уже несут атрибуты своего объявления; область
+                // добавляет свои сверху. Текст области сохраняется как у `block_ns block_any`.
+                $$ = $3;
+                TERM($$)->setTextOwned(std::string(TERM($2)->getText()));
+                driver.mergeAttrs(TERM($$), TERM($1));
             }
 
 /* Квалифицированный префикс блока (`ns:: { ... }`): метка области перед телом.
@@ -2234,13 +2285,15 @@ try_any:  try_plus
  */
         
 /*
- * Единый уровень бинарных операторов (приоритет — %left-декларации выше):
+ * Уровни бинарных операторов (приоритет — %left-декларации выше; общепринятая модель C++/Python/Rust/Go):
  *   <logical> -> <logical> <binop> <logical> | <factor>
- *   <binop>   -> operator (сравнения/логика/битовые/~-проверки/составное присваивание)
+ *   <binop>   -> OP_LOGICAL (`||`, низший) | OPERATOR_AND (`&&`) | OP_BITWISE (`.&.`/сдвиги)
+ *              | operator (сравнения/касты/`??`/составное присваивание, %prec OP_COMPARE)
  *              | plus_minus_op (+ -) | mul_div_op (* // %) | SLASH (/, отдельно ради диагностики деления на 1)
  *   <factor>  -> первичное/унарное (rval_var | prefix_unary factor | ( logical ) | ...)
- * Приоритет правила через %prec: NT `operator` скрывает терминал, а группы `plus_minus_op`/`mul_div_op`
- * — свои (`%prec PLUS`/`%prec STAR`).
+ * Уровни: `||` < `&&` < сравнения < битовые < `+ -` < `* / // %`. Продукции с прямым терминалом берут
+ * его приоритет; NT `operator` скрывает терминал, поэтому задан `%prec OP_COMPARE`; группы
+ * `plus_minus_op`/`mul_div_op` — свои (`%prec PLUS`/`%prec STAR`).
  */
 
 operator: GT
@@ -2252,11 +2305,6 @@ operator: GT
             {
                 $$ = $1;
                 TERM($$)->m_id = TermID::OP_COMPARE;
-            }
-        |  OPERATOR_AND
-            {
-                $$ = $1;
-                TERM($$)->m_id = TermID::OP_LOGICAL;
             }
         |  OPERATOR_ANGLE_EQ
             {
@@ -2281,8 +2329,6 @@ operator: GT
             // Безопасный каст `~>?`: результат — Optional<T> (Kind CastOp); опкод из текста "~>?".
         |  OP_MATH
         |  OP_ASSIGN
-        |  OP_LOGICAL
-        |  OP_BITWISE
         |  OP_COMPARE
         |  OP_COALESCE
         
@@ -2307,6 +2353,14 @@ factor:   rval_var
             {
                 $$ = $2; 
                 TERM($$)->m_parenthesized = true; // маркер явных скобок (см. RANGE-слияние)
+            }
+        | LPAREN  logical  RPAREN  field
+            {
+                // Постфиксный член после скобок: `(*ref).field` / `(expr).method()`. Объект —
+                // выражение в скобках; результат — FIELD-терм (MemberAccess) с m_left=объект.
+                $$ = $4;
+                TERM($2)->m_parenthesized = true;
+                TERM($$)->m_left = TERM($2);
             }
         | LPAREN  assign_name  CREATE_NAME  assign_expr  RPAREN
             {
@@ -2392,8 +2446,7 @@ prefix_unary:  MINUS
                 // Префиксный битовый оператор: допустим ТОЛЬКО `.~.` (поразрядное НЕ).
                 // Остальные битовые глифы (`.&.`/`.|.`/`.^.`/`.<.`/`.>.`/`.>>.`) - только бинарные.
                 if (TERM($1)->getText() != ".~.") {
-                    driver.m_ctx.diag().report(Severity::Error, TERM($1)->m_mapperRange,
-                                               "bitwise operator '{}' is binary; only '.~.' (NOT) is a prefix operator",
+                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxBitwise, TERM($1)->m_mapperRange,
                                                TERM($1)->getText());
                 }
                 $$ = $1;
@@ -2404,9 +2457,33 @@ embed: EMBED
         
 condition: logical
 
-/* Единый уровень бинарных операторов (приоритет — %left-декларации выше). `factor` — первичное/унарное.
- * `operator`, `plus_minus_op` и `mul_div_op` — нетерминалы, поэтому приоритет правила задан %prec. */
+/* Уровни бинарных операторов (приоритет — %left-декларации выше). `factor` — первичное/унарное.
+ * `||`/`&&`/битовые — отдельные продукции с прямым терминалом (приоритет из %left);
+ * `operator`, `plus_minus_op` и `mul_div_op` — нетерминалы, приоритет правила задан %prec. */
 logical:  factor
+        |  logical  OP_LOGICAL  logical      %prec OP_LOGICAL
+            {
+                // Логическое ИЛИ `||` — собственный низший уровень приоритета логики.
+                $$ = $2;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        |  logical  OPERATOR_AND  logical      %prec OPERATOR_AND
+            {
+                // Логическое И `&&` — крепче `||`, слабее сравнений.
+                $$ = $2;
+                TERM($$)->m_id = TermID::OP_LOGICAL;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
+        |  logical  OP_BITWISE  logical      %prec OP_BITWISE
+            {
+                // Битовые `.&.`/`.|.`/`.^.`/сдвиги — крепче сравнений, слабее `+ -`.
+                $$ = $2;
+                TERM($$)->m_id = TermID::OP_BITWISE;
+                TERM($$)->AppendLeft(TERM($1));
+                TERM($$)->AppendRight(TERM($3));
+            }
         |  logical  operator  logical      %prec OP_COMPARE
             {
                 $$ = $2;
@@ -2428,8 +2505,7 @@ logical:  factor
         |  logical  SLASH  logical
             {
                 if(TERM($1)->getTermID() == TermID::INTEGER && TERM($3)->getText().compare("1")==0) {
-                    driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
-                                               "Do not use division by one (e.g. 123/1), as this operation does not make sense, but it is easy to confuse it with the notation of a rational literal (123\\1).");
+                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDo, TERM($2)->m_mapperRange);
                 }
                 $$ = $2;
                 TERM($$)->m_id = TermID::OP_MATH;
@@ -2477,8 +2553,7 @@ logical:  factor
         |  logical  attr  SLASH  logical
             {
                 if(TERM($1)->getTermID() == TermID::INTEGER && TERM($4)->getText().compare("1")==0) {
-                    driver.m_ctx.diag().report(Severity::Error, TERM($3)->m_mapperRange,
-                                               "Do not use division by one (e.g. 123/1), as this operation does not make sense, but it is easy to confuse it with the notation of a rational literal (123\\1).");
+                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDo, TERM($3)->m_mapperRange);
                 }
                 $$ = $3;
                 TERM($$)->m_id = TermID::OP_MATH;
@@ -2937,15 +3012,13 @@ lambda_op: LBRACKET  RBRACKET
             // Неявный захват `[=]` не поддерживается: имена обязаны быть перечислены явно.
             // Диагностика синтаксически обусловлена продукцией (GRAMMAR.md).
             $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
-            driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
-                                      "implicit capture '[=]' is not supported; list the captured names explicitly: '[a, b]'");
+            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxImplicit, TERM($2)->m_mapperRange);
         }
     | LBRACKET  ptr  RBRACKET
         {
             // Маркер ссылки без имени (`[&]`, `[&*]`, `[&!]`, `[&?]`): захватывать нечего.
             $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
-            driver.m_ctx.diag().report(Severity::Error, TERM($2)->m_mapperRange,
-                                      "a reference capture requires a variable name; write '[&name]' (or capture by value '[name]')");
+            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxReference, TERM($2)->m_mapperRange);
         }
     | LBRACKET  args  RBRACKET
         {   
@@ -3020,15 +3093,13 @@ lambda_type_opt: %empty
         {
             $$ = $1;
             TERM($$)->m_args.emplace();
-            driver.m_ctx.diag().report(Severity::Error, TERM($1)->m_mapperRange,
-                                      "directly-invoked lambda is not supported; wrap the lambda and call it: ( lambda )(args)");
+            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDirectly, TERM($1)->m_mapperRange);
         }
     |  lambda  LPAREN  args  RPAREN
         {
             $$ = $1;
             TERM($$)->m_args.swap(TERM($3)->m_args);
-            driver.m_ctx.diag().report(Severity::Error, TERM($1)->m_mapperRange,
-                                      "directly-invoked lambda is not supported; wrap the lambda and call it: ( lambda )(args)");
+            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDirectly, TERM($1)->m_mapperRange);
         }
 
 

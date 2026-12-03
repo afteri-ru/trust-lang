@@ -43,6 +43,9 @@ class TypeResolution {
 
     [[nodiscard]] std::vector<StorageKey> typeStorageKeys(std::string_view name) const;
     [[nodiscard]] std::vector<StorageKey> typeStorageKeys(const AstNodeBase& decl, std::string_view name) const;
+    /// Квалифицированное trust-имя в ТЕКУЩЕЙ области имён (`namespacePath` + локальное имя) — ЕДИНЫЙ
+    /// кодек с `typeStorageKeys`; отдельного построения квалификации нет.
+    [[nodiscard]] std::string qualifiedTypeName(std::string_view name) const;
     void aliasTypeKeys(TypeId id, const std::vector<StorageKey>& keys) const;
 
     /// Резолвит аннотацию и МАТЕРИАЛИЗУЕТ результат в узле (`IdentName::resolvedTypeId`).

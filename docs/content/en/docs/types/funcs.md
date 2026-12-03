@@ -165,7 +165,7 @@ with an ellipsis `...`.
 A pure function has no side effects: it returns a result only from its arguments and does not
 change the state of the program. Purity is expressed by declaration **attributes**: `@[func_pure@]` →
 C++ `__attribute__((pure))` (reading global variables is allowed), `@[func_const@]` →
-`__attribute__((const))` (reading global variables is forbidden), `@[constexpr@]` — compile-time
+`__attribute__((const))` (reading global variables is forbidden), `@[comptime@]` — compile-time
 evaluation. The compiler **automatically infers** the strongest proven attribute (`func_const` or
 `func_pure`) from the body analysis, including transitive calls; an automatically set attribute
 carries the "set automatically" flag (`manual=false`). Automatic inference is limited to C++-safe
@@ -240,7 +240,7 @@ class template:
 
 ```trust
 @include("tuple")
-<T...> StdTuple ::= %std::tuple<T...> { };
+<T...> StdTuple ::- %std::tuple<T...> { };
 
 <T...> makeStdTuple(xs: T...): StdTuple<T...> := %std::make_tuple...;
 ```
@@ -280,7 +280,7 @@ of its owning type (positionally, after the class parameters).
 
 ```trust
 @[include("@stdlib/thread.hpp")@]
-ThreadJob ::= %trust::ThreadJob {
+ThreadJob ::- %trust::ThreadJob {
     <F, T...> @::create(fn: @[thread@] F, args: T...): ThreadJob := ...;
 };
 # call: ThreadJob::create(&body, d) → trust::ThreadJob::create<..., AccessShared<...>>(...)

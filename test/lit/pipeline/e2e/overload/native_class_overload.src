@@ -1,0 +1,22 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Перегрузки методов ИМПОРТИРУЕМОГО нативного класса: несколько одноимённых членов интерфейса
+# (`V::insert` с 2 и 3 аргументами) регистрируются как набор сигнатур; выбор — анализатор, C++
+# разрешает перегрузку в наследованном std::vector<int32_t>::insert.
+\std();
+
+@[include("vector")@]
+V ::- %std::vector<Int32> {
+    .size(): UInt64 := ...;
+    .insert(pos: UInt64, v: Int32): Void := ...;
+    .insert(pos: UInt64, n: UInt64, v: Int32): Void := ...;
+};
+
+@main():Int32 := {
+    v:V := V();
+    v.insert(0, 5);
+    v.insert(0, 2, 7);
+    @return 0;
+};
+# CHECK: (v).insert(static_cast<uint64_t>(0), static_cast<int32_t>(5));
+# CHECK: (v).insert(static_cast<uint64_t>(0), static_cast<uint64_t>(2), static_cast<int32_t>(7));

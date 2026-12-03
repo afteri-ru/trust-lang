@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# Полиморфный метод через `shared`-ссылку: `b.f()` -> `(b)->f()` (TL-BUG-002).
+\mem();
+\\builtin\string();
+
+Base ::= :Class{ @[virtual@] f(): Int32 := { @return 1; }; };
+Derived ::= :Base{ @[override@] f(): Int32 := { @return 2; }; };
+
+@main() := {
+  $d : Derived := Derived();
+  &* b := $d;
+  @print("f={}\n", (*b).f());
+  @return 0;
+};
+# CHECK: {{^}}f=2{{$}}

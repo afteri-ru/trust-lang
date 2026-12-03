@@ -203,6 +203,17 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         }
     }
     if (pr != RefType::kValue || ar != RefType::kValue) {
+        // ⚠ НАТИВНАЯ ссылка (`@[reftype("ref")@]` → C++ `T&`) с VALUE-аргументом: C++-вывод снимает
+        // ссылку аргумента (binding lvalue→T&), поэтому шаблонный параметр выводится из pointee
+        // ПАРАМЕТРА против САМОГО аргумента. Симметрично ранжированию (`overloadConversionRank`).
+        // ⚠ `dependent` СЮДА НЕ ВХОДИТ: это маркер ЗАВИСИМОЙ ссылки (может лежать ВНУТРИ объекта,
+        // передаваемого ПО ЗНАЧЕНИЮ), а не нативный ссылочный вид — снятие ссылки было бы неверным.
+        if (pr == RefType::kRef && ar == RefType::kValue) {
+            const TypeId pointee = reg.store().getPointeeType(p);
+            if (pointee != INVALID_TYPE_ID) {
+                return unifyTemplateType(reg, pointee, a, ded);
+            }
+        }
         if (pr != ar) {
             ded.status = TemplateDeduction::Status::NotMatch;
             return false;

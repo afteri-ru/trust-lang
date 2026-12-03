@@ -291,11 +291,15 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
         return ctx.interner.getOrCreateRefType(rk, pointee, substituteTypeParamsImpl(ctx, byId, deleter0), substituteTypeParamsImpl(ctx, byId, policy0),
                                                substituteTypeParamsImpl(ctx, byId, impl0), pointeeConst);
     }
-    // Array<Elem> (размерности не зависят от параметра).
+    // Array<Elem,N>/Vector<Elem> (размерности не зависят от параметра; вид контейнера сохраняется).
     if (const auto* ad = ctx.read.store().getTypeDataAs<ArrayTypeData>(canonical)) {
         const TypeId elem0 = ad->elementType;
+        const TypeId elem = substituteTypeParamsImpl(ctx, byId, elem0);
+        if (ad->kind == SequenceContainerKind::kVector) {
+            return ctx.interner.getOrCreateVectorType(elem);
+        }
         const std::vector<uint64_t> dims = ad->dimensions;
-        return ctx.interner.getOrCreateArrayType(substituteTypeParamsImpl(ctx, byId, elem0), dims);
+        return ctx.interner.getOrCreateArrayType(elem, dims);
     }
     // Range<Elem> (TemplateTypeData).
     if (const auto* td = ctx.read.store().getTypeDataAs<TemplateTypeData>(canonical)) {

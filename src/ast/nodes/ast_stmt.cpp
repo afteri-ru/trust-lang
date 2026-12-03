@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Операторы AST: JumpStmt, ControlFlowStmt/IfStmt/WhileStmt/DoWhileStmt, MatchStmt,
 // WithStmt, try/catch, синтетические узлы lowering и ErrorExpr, LabelRef, SemicolonStmt.
 #include "ast/ast_nodes.hpp"
@@ -228,7 +230,7 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     // Форма `WITH lval` (блокировка ссылки: m_right - не BLOCK) вне скоупа этой итерации (RAII
     // захват значений) - диагностируем «not implemented».
     if (term->m_right && term->m_right->getTermID() != trust::TermID::BLOCK) {
-        ctx->diag().report(Severity::Error, term->m_mapperRange, "reference capture in 'with' is not implemented yet");
+        ctx->diag().reportError(trust::ast::ErrorId::AstReference, term->m_mapperRange);
         return;
     }
     if (term->m_right) {
@@ -253,7 +255,7 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (const Term* marker = optionalMarkerTerm(argTerm)) {
-                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a 'with' binding");
+                ctx->diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNotAllowedOnWith, marker->m_mapperRange);
             }
             AstNodePtr lock;    // RefTakeExpr (источник захвата) или nullptr
             AstNodePtr binding; // VarDecl (значение) или nullptr
@@ -284,7 +286,7 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
                     auto& bindingDecl = static_cast<VarDecl&>(*binding);
                     bindingDecl.m_inWith = true;
                     if (!bindingDecl.text().empty() && bindingDecl.text().front() == '%') {
-                        ctx->diag().report(Severity::Error, bindingDecl.range(), "'with' binding '{}' cannot declare a native name: use a trust identifier",
+                        ctx->diag().reportError(trust::ast::ErrorId::AstWith, bindingDecl.range(),
                                            bindingDecl.text());
                     }
                 }
@@ -404,7 +406,7 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
         const auto& arg = br->m_left;
         if (arg) {
             if (const Term* marker = optionalMarkerTerm(arg)) {
-                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a catch binding");
+                ctx->diag().reportError(trust::ast::ErrorId::AstOptional, marker->m_mapperRange);
             }
             if (arg->getTermID() == trust::TermID::ELLIPSIS) {
                 cb->m_binding = nullptr; // catch(...) → OutcomeAny (любые не перечисленные)
@@ -415,7 +417,7 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
                 // Значение задаёт конструкция, поэтому это Bound, а не Forward (см. initKind).
                 auto binding = std::make_shared<VarDecl>(std::string(arg->getText()), convertChild(*ctx, arg->m_type));
                 if (!binding->text().empty() && binding->text().front() == '%') {
-                    ctx->diag().report(Severity::Error, binding->range(), "catch binding '{}' cannot declare a native name: use a trust identifier",
+                    ctx->diag().reportError(trust::ast::ErrorId::AstCatch, binding->range(),
                                        binding->text());
                 }
                 binding->m_isCatchBinding = true;
@@ -440,7 +442,7 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
         // finally: блок из finally_part (маркер --> после try/catch/else-блока).
         m_finally = convertChild(*ctx, term->m_left);
         if (m_finally && hasControlTransfer(m_finally)) {
-            ctx->diag().report(Severity::Error, m_finally->range(), "control transfer (return/throw/break/continue) is not allowed in a finally block");
+            ctx->diag().reportError(trust::ast::ErrorId::AstControl, m_finally->range());
         }
     }
 }

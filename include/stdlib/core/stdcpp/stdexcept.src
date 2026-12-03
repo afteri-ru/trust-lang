@@ -1,0 +1,29 @@
+\\stdcpp\stdexcept;
+# Модуль имени C++-заголовка `<stdexcept>`: производные классы исключений `std` как НАТИВНЫЕ классы.
+# Слой stdcpp (портирование C++-кода), а НЕ внутренние target-C++-факты (`TypeCppFacts`).
+# База `std::exception` импортируется `\exceptions()` (`StdException = %std::exception { }`);
+# здесь — её производные. Иерархия времени выполнения задаётся самим `<stdexcept>`: C++
+# диспетчеризует catch по фактическому типу исключения, поэтому в многоуровневом `catch`
+# ветви разных типов упорядочиваются от производного к базовому.
+
+# C++-зависимость области: `<stdexcept>` нужен ЛЮБОМУ типу `std:: { ... }`.
+@[include("stdexcept")@]
+std:: {
+    logic_error ::- %std::logic_error { };
+
+    domain_error ::- %std::domain_error { };
+
+    invalid_argument ::- %std::invalid_argument { };
+
+    length_error ::- %std::length_error { };
+
+    out_of_range ::- %std::out_of_range { };
+
+    runtime_error ::- %std::runtime_error { };
+
+    range_error ::- %std::range_error { };
+
+    overflow_error ::- %std::overflow_error { };
+
+    underflow_error ::- %std::underflow_error { };
+};

@@ -13,7 +13,7 @@
     f(1, 2, 3, ... 9 ...);
     @return 0;
 }
-# CHECK: std::vector<int32_t> z = std::vector<int32_t>{1, 2};
-# CHECK: std::vector<int32_t> e = std::vector<int32_t>{7, 7, 7};
+# CHECK: std::array<int32_t, 2> z = std::array<int32_t, 2>{1, 2};
+# CHECK: std::array<int32_t, 3> e = std::array<int32_t, 3>{7, 7, 7};
 # CHECK: f(static_cast<int32_t>(7), static_cast<int32_t>(7), static_cast<int32_t>(7));
 # CHECK: f(static_cast<int32_t>(1), static_cast<int32_t>(2), static_cast<int32_t>(3));

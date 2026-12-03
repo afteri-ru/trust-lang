@@ -41,13 +41,12 @@ class MethodTable {
     void addMethod(TypeId type, MethodKey key, TypeId funcType, std::vector<MethodKey> aliases = {}, CallableParamInfo params = {},
                    TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
-    /// Регистрация метода, объявленного ШИРЕ ядрового интерфейса ВСТРОЕННОГО типа (`=`-тело
-    /// модуля). Дескриптор встроенного типа иммутабелен (ядро), поэтому метод попадает в
-    /// per-instance overlay и участвует в поиске наравне с ядровым интерфейсом.
-    void addBuiltinExtraMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params = {});
+    /// Регистрация метода встроенного типа, объявленного `.src`-реализацией (`=`-тело): дескриптор
+    /// ядра иммутабелен, метод складывается в per-instance overlay и участвует в поиске наравне с ним.
+    void addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params = {});
 
     /// Очистка per-instance overlay методов встроенных типов (reset() реестра).
-    void clearBuiltinExtraMethods() noexcept;
+    void clearBuiltinMethods() noexcept;
 
     /// Поиск метода по trust-spelling (разбор на границе) или готовому ключу.
     [[nodiscard]] std::optional<MethodRef> findMethodInfo(TypeId type, std::string_view trustSpelling) const;
@@ -68,6 +67,10 @@ class MethodTable {
     /// Статический член нативного класса по последнему сегменту имени.
     [[nodiscard]] std::vector<TypeId> findStaticMethod(TypeId type, std::string_view name) const;
 
+    /// Статический ЧЛЕН (метод/данные) trust/native-класса по последнему сегменту имени —
+    /// запись для резолва вызова `Type::name(...)` (парный к `findStaticMethod`, но отдаёт MethodRef).
+    [[nodiscard]] std::optional<MethodRef> findStaticMethodInfo(TypeId type, std::string_view name) const;
+
     /// Ключи методов, объявленных на типе и его базовых классах (обход как в `findMethodInfo`).
     /// Источник требований СТРУКТУРНОЙ границы (`~~V`): «какие члены обязана иметь запись».
     [[nodiscard]] std::vector<MethodKey> methodKeysOf(TypeId type) const;
@@ -86,16 +89,16 @@ class MethodTable {
     void addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
                        TemplateBinders binders, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
-    /// Поиск метода в per-instance overlay встроенного типа (методы, объявленные ШИРЕ ядрового интерфейса).
-    [[nodiscard]] std::optional<MethodRef> findInBuiltinExtras(TypeId builtinId, const MethodKey& want) const;
+    /// Поиск метода в per-instance overlay встроенного типа (`.src`-реализация).
+    [[nodiscard]] std::optional<MethodRef> findInBuiltinMethods(TypeId builtinId, const MethodKey& want) const;
 
     TypeStore& m_store;
     const FunctionIdentity& m_identity;
     /// Материализатор членов record-специализаций (см. setMemberMaterializer).
     StructuralInterner* m_materializer = nullptr;
-    /// Методы ВСТРОЕННЫХ типов, объявленные ШИРЕ ядрового интерфейса (per-instance overlay;
-    /// собственный дескриптор встроенного типа неизменяем). Ключ — канонический TypeId builtin.
-    std::unordered_map<TypeId, TypeDescriptor> m_builtinExtras;
+    /// Методы ВСТРОЕННЫХ типов из `.src`-реализаций (per-instance overlay; дескриптор ядра неизменяем).
+    /// Ключ — канонический TypeId builtin.
+    std::unordered_map<TypeId, TypeDescriptor> m_builtinMethods;
 };
 
 } // namespace trust

@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# `@[export("ns::gv")]` publishes a top-level variable under an exact C/C++ name (P-4):
+# the trust variable is emitted as a namespace-scope C++ object.
+@[export("ns::gv")@]
+gv: Int32 := 7;
+
+@main(): Int32 := { @return gv - 7; };
+# CHECK: namespace ns {
+# CHECK: int32_t gv = 7;

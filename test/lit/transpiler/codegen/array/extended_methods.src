@@ -1,0 +1,22 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Расширенный API динамического/фиксированного контейнера из builtin/*.src:
+# capacity/reserve/shrink_to_fit/data (Vector), fill/data (Array) — прямые члены STL.
+\std();
+@main() := {
+    v := [1,2,3,];
+    n := v.capacity();
+    # CHECK: uint64_t n = (v).capacity();
+    v.reserve(16);
+    # CHECK: (v).reserve(
+    v.shrink_to_fit();
+    # CHECK: (v).shrink_to_fit();
+    p := v.data();
+    # CHECK: (v).data();
+
+    a := :Array(1,2,3);
+    a.fill(0);
+    # CHECK: (a).fill(
+    q := a.data();
+    # CHECK: (a).data();
+};

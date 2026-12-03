@@ -1,3 +1,5 @@
+#include "pipeline/modules/diag.hpp"
+
 // Сохранение сгенерированного .cppt, копия LICENSE, экспорт-таблица и встраивание
 // source-map + записи кеша --run в ELF-секции.
 #include "pipeline/sourcemap/source_map.hpp"
@@ -62,7 +64,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         // Текст LICENSE в выходной файл НЕ встраивается - лицензия просто копируется
         // в каталог сборки (ниже), рядом с Makefile/build.conf.
         std::string prefix;
-        prefix += "// This file was generated automatically by TrustLang " TRUST_VERSION " on " + utils::currentDate() + "\n";
+        prefix += utils::generatedFileBanner(TRUST_VERSION_FULL);
         // Строка фактически заданных codegen-опций (трассируемость) - только при непустых опциях,
         // чтобы дефолтные сборки оставались неизменными. Входит в prefix (учитывается source-map).
         if (!trust_options.empty()) {
@@ -94,7 +96,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         }
         std::ofstream ofs(cppt_path);
         if (!ofs) {
-            services.diag().report(Severity::Error, MapperRange{}, "failed to write generated C++ file '{}'", cppt_path.string());
+            services.diag().reportError(pipeline::ErrorId::WriteCpp, MapperRange{}, cppt_path.string());
             return false;
         }
         ofs << cpp_content;

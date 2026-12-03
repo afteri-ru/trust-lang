@@ -296,6 +296,14 @@ class Shared {
     Shared(Shared&&) noexcept = default;
     Shared& operator=(Shared&&) noexcept = default;
 
+    /// Covariant upcast (C++ shared_ptr semantics): Shared<Derived> -> Shared<Base> when
+    /// Derived* converts to Base*. Preserves the control block (no re-allocation).
+    template <typename U, typename = std::enable_if_t<std::is_convertible_v<U*, V*>>>
+    explicit Shared(const Shared<U>& other) noexcept
+    : ptr_(std::static_pointer_cast<V>(other.get_shared())) {
+        detail::attach_weak_this(ptr_);
+    }
+
     /// PROMOTE: takes exclusive ownership from a Unique (any deleter) and shares it (allocates a
     /// control block). The source Unique becomes empty.
     template <typename D>

@@ -9,10 +9,34 @@
 @[link("gmp")@]
 Rational = %trust::Rational {
     display^(len: Int64): StrChar := %display ...;
+    GetAsBoolean^(): Bool := %GetAsBoolean ...;
+    GetAsInteger^(): Int64 := %GetAsInteger ...;
+    GetAsNumber^(): Float64 := %GetAsNumber ...;
+    isInteger^(): Bool := %isInteger ...;
+    reciprocal^(): Rational := %reciprocal ...;
+    isZero^(): Bool := %isZero ...;
+    isOne^(): Bool := %isOne ...;
+    isNegative^(): Bool := %isNegative ...;
+    negate() := %negate ...;
+    divideExact^(rhs: Rational): Rational := %divideExact ...;
+    abs^(): Rational := %abs ...;
+    gcd^(rhs: Rational): Rational := %gcd ...;
+    divmod^(rhs: Rational): Tuple(:Rational, :Rational) := %divmod ...;
 };
 
 @[include("@stdlib/builtin/big_integer.hpp")@]
 @[link("gmp")@]
 BigInteger = %trust::BigInteger {
     display^(len: Int64): StrChar := %display ...;
+    GetAsBoolean^(): Bool := %GetAsBoolean ...;
+    GetAsInteger^(): Int64 := %GetAsInteger ...;
+    GetAsNumber^(): Float64 := %GetAsNumber ...;
+    isZero^(): Bool := %isZero ...;
+    isOne^(): Bool := %isOne ...;
+    isNegative^(): Bool := %isNegative ...;
+    negate() := %negate ...;
+    divideExact^(rhs: BigInteger): BigInteger := %divideExact ...;
+    abs^(): BigInteger := %abs ...;
+    gcd^(rhs: BigInteger): BigInteger := %gcd ...;
+    divmod^(rhs: BigInteger): Tuple(:BigInteger, :BigInteger) := %divmod ...;
 };

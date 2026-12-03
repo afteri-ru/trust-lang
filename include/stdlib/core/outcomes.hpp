@@ -16,6 +16,7 @@
 #pragma once
 
 #include <any>
+#include <format>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -93,3 +94,34 @@ class OutcomeMinus : public OutcomeAny, public std::runtime_error {
 };
 
 } // namespace trust
+
+// Форматирование исходов через `@print("{}", e)` / std::format: без специализации
+// std::formatter<std::format> падает на static_assert. OutcomeMinus печатает сообщение (what()),
+// базовые исходы — имя класса (у них нет текста).
+namespace std {
+
+template <>
+struct formatter<trust::OutcomeMinus, char> : formatter<std::string, char> {
+    template <class FormatContext>
+    auto format(const trust::OutcomeMinus& value, FormatContext& ctx) const {
+        return formatter<std::string, char>::format(std::string(value.what()), ctx);
+    }
+};
+
+template <>
+struct formatter<trust::OutcomeAny, char> : formatter<std::string, char> {
+    template <class FormatContext>
+    auto format(const trust::OutcomeAny&, FormatContext& ctx) const {
+        return formatter<std::string, char>::format(std::string("OutcomeAny"), ctx);
+    }
+};
+
+template <>
+struct formatter<trust::OutcomePlus, char> : formatter<std::string, char> {
+    template <class FormatContext>
+    auto format(const trust::OutcomePlus&, FormatContext& ctx) const {
+        return formatter<std::string, char>::format(std::string("OutcomePlus"), ctx);
+    }
+};
+
+} // namespace std

@@ -183,7 +183,7 @@ TEST_F(MacroTest, MnemonicFunc_Basic) {
     ASSERT_STREQ("myfunc ( a , b ) := { body }", LexOut().c_str());
 }
 
-// Новые макросы-обёртки функций (func_const/func_pure/func_constexpr/func_sync/func_thread):
+// Новые макросы-обёртки функций (func_const/func_pure/func_comptime/func_sync/func_thread):
 // задают предустановленный встроенный атрибут через хелпер @attr(...) (→ `@[ <attr> @]`) и
 // объявление функции по образцу @func (`@$... := {`). Раскрытие не должно зацикливаться даже
 // для имён атрибутов, совпадающих с keyword-макросами (func_const/func_pure): содержимое
@@ -193,7 +193,7 @@ TEST_F(MacroTest, MnemonicFuncWithAttr) {
     ASSERT_NO_THROW(Parse("@@ attr(...) @@ @[ @$... @] @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ func_const $... { @@ @attr(func_const) @$... := { @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ func_pure $... { @@ @attr(func_pure) @$... := { @@@@;", macro));
-    ASSERT_NO_THROW(Parse("@@ func_constexpr $... { @@ @attr(constexpr) @$... := { @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@@ func_comptime $... { @@ @attr(comptime) @$... := { @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ func_sync $... { @@ @attr(sync) @$... := { @@@@;", macro));
     ASSERT_NO_THROW(Parse("@@ func_thread $... { @@ @attr(thread) @$... := { @@@@;", macro));
 
@@ -205,8 +205,8 @@ TEST_F(MacroTest, MnemonicFuncWithAttr) {
     ASSERT_STREQ("@[ func_pure @] p ( a , b ) : Int32 := { body }", LexOut().c_str());
 
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@func_constexpr k ( a, b ): Int32 { body }", macro));
-    ASSERT_STREQ("@[ constexpr @] k ( a , b ) : Int32 := { body }", LexOut().c_str());
+    ASSERT_NO_THROW(Parse("@func_comptime k ( a, b ): Int32 { body }", macro));
+    ASSERT_STREQ("@[ comptime @] k ( a , b ) : Int32 := { body }", LexOut().c_str());
 
     m_ctx.diag().clear();
     ASSERT_NO_THROW(Parse("@func_sync s ( a, b ): Int32 { body }", macro));

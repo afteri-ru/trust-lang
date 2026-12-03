@@ -1,0 +1,20 @@
+# RUN: %trust -q --run %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# Динамический каст `~>`/`~>?` от `:Any` к пользовательскому классу выполняет runtime-проверку
+# подтипа ПО ДЕСКРИПТОРУ: провал `~>?` → пустой Optional, успех `~>` → типизированное извлечение.
+#
+# CHECK: empty
+# CHECK: ok 1
+
+\std();
+A ::= :Class{ x:Int32 := 1; };
+B ::= :Class{ y:Int32 := 2; };
+@main(): Int32 := {
+    $any : Any := A();
+    $opt := $any ~>? :B;
+    if ($opt) { @print("unexpected ok\n"); } else { @print("empty\n"); };
+    $a : A := $any ~> :A;
+    @print("ok {}\n", a.x);
+    return 0;
+};

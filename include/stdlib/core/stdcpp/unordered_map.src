@@ -1,0 +1,21 @@
+\\stdcpp\unordered_map;
+# Модуль имени C++-заголовка `<unordered_map>`: интерфейс `std::unordered_map<K,V>` (точный алиас).
+\\builtin\string();
+\\builtin\dict();
+std:: {
+    @[include("unordered_map")@]
+    <K,V> unordered_map ::- %std::unordered_map<K,V> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        at(k: K): V := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        erase(k: K): UInt64 := ...;
+        _getitem_(k: K): V := ...;
+    };
+};
+
+# Сравнение `std::unordered_map` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K,V> _eq_(a: @[reftype("ref")@] std::unordered_map<K,V>, b: @[reftype("ref")@] std::unordered_map<K,V>): Bool := ...;
+<K,V> _ne_(a: @[reftype("ref")@] std::unordered_map<K,V>, b: @[reftype("ref")@] std::unordered_map<K,V>): Bool := ...;

@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #pragma once
 
 // Проверка C++-доступа к члену класса (private/protected) из текущего контекста анализа —
@@ -38,7 +40,7 @@ inline bool checkMemberAccess(AnalysisContext& actx, MapperRange range, TypeId o
     if (allowed) {
         return true;
     }
-    actx.ctx().diag().report(Severity::Error, range, "member '{}' of '{}' is {}", memberName, reg.printer().typeNameOf(owner),
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMemberOf, range, memberName, reg.printer().typeNameOf(owner),
                              access == Visibility::Private ? "private" : "protected");
     return false;
 }

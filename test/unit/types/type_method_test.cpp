@@ -2,6 +2,7 @@
 // Юнит-тесты нативных методов на встроенных типах (MethodTable::addMethod/findMethodInfo):
 // C-строка = указатель на Char/WChar, метод StrChar.c_str() и односторонний поиск.
 
+#include "support/builtin_src_methods_test_util.hpp"
 #include "support/cpp_facts_test_util.hpp"
 #include "types/type_system.hpp"
 #include "types/call/method_signatures.hpp"
@@ -24,6 +25,8 @@ class TypeMethodFixture : public ::testing::Test {
         m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
         test::installTargetFacts(m_ctx, m_target);
+        // Тестовое зеркало `.src`-API (в бою его регистрирует анализатор `=`-тела).
+        test::installBuiltinSrcMethods(*m_types);
     }
     Context m_ctx;
     std::unique_ptr<TypeSystem> m_types;
@@ -118,14 +121,14 @@ TEST_F(TypeMethodFixture, StrCharStringMethods) {
     const TypeId cstr = cStringOf(reg, "Char");
     ASSERT_NE(strChar, INVALID_TYPE_ID);
 
-    // size()/length() → UInt64 (размер std::string). `length` — АЛИАС `size`
-    // (резолвится в ключ цели, а не в отдельный метод).
+    // size()/length() → UInt64 (размер std::string). `length` — ВТОРОЕ ИМЯ `size`
+    // (та же нативная привязка `%size`, отдельной реализации нет).
     const auto* sz = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "size"));
     const auto* len = reg.read().store().getTypeDataAs<FunctionTypeData>(findMethodSig(reg, strChar, "length"));
     ASSERT_NE(sz, nullptr);
     ASSERT_NE(len, nullptr);
     EXPECT_EQ(findMethodSig(reg, strChar, "size"), findMethodSig(reg, strChar, "length"));
-    EXPECT_EQ(reg.read().methods().findMethodInfo(strChar, "length")->key.name, "size");
+    EXPECT_EQ(reg.read().methods().findMethodInfo(strChar, "length")->key.name, "length");
     EXPECT_EQ(sz->returnType, u64);
     EXPECT_EQ(len->returnType, u64);
 
@@ -141,9 +144,9 @@ TEST_F(TypeMethodFixture, StrCharStringMethods) {
     EXPECT_EQ(findMethodSig(reg, strChar, "data"), findMethodSig(reg, strChar, "c_str"));
 }
 
-TEST_F(TypeMethodFixture, AllStringFamiliesAliasLengthToSize) {
+TEST_F(TypeMethodFixture, AllStringFamiliesLengthIsSecondNameOfSize) {
     TypeSystem& reg = *m_types;
-    // `length` — единый синоним `size` у ВСЕХ строковых семейств (интерфейс строк однороден).
+    // `length` — второе имя `size` у ВСЕХ строковых семейств (одна сигнатура, разные ключи).
     for (const std::string_view name : {"StrChar", "StrChar8", "StrChar16", "StrChar32", "StrWChar", "StrTChar"}) {
         const TypeId str = reg.read().getType(name);
         ASSERT_NE(str, INVALID_TYPE_ID) << name;
@@ -151,8 +154,8 @@ TEST_F(TypeMethodFixture, AllStringFamiliesAliasLengthToSize) {
         const auto length = reg.read().methods().findMethodInfo(str, "length");
         ASSERT_TRUE(size.has_value()) << name;
         ASSERT_TRUE(length.has_value()) << name;
-        EXPECT_EQ(length->key, size->key) << name;
-        EXPECT_EQ(length->key.name, "size") << name;
+        EXPECT_EQ(length->key.name, "length") << name;
+        EXPECT_EQ(size->key.name, "size") << name;
         EXPECT_EQ(effectiveFirstSig(reg, str, *length), effectiveFirstSig(reg, str, *size)) << name;
     }
 }
@@ -178,13 +181,14 @@ TEST_F(TypeMethodFixture, StringFamiliesHaveElementType) {
 }
 
 // Инвариант «одна форма имени»: повторная регистрация метода в любой из двух форм - ошибка.
-// EXPECT бросает std::runtime_error, тесты падают сразу.
-TEST_F(TypeMethodFixture, AddMethodRejectsBothNameForms) {
+// Метод `c_str^` объявлен `.src`-реализацией (overlay); `addMethod` пишет только пользовательские
+// типы, поэтому вызов для builtin обязан упасть.
+TEST_F(TypeMethodFixture, AddMethodRejectsBuiltinRegistration) {
     TypeSystem& reg = *m_types;
     const TypeId strChar = reg.read().getType("StrChar");
     const TypeId cstr = cStringOf(reg, "Char");
-    // "c_str^" уже зарегистрирован в BuiltinCoreBuilder::registerBuiltinTypes (интерфейс StrChar) →
-    // повторная регистрация той же сигнатуры обязана упасть.
+    // "c_str^" объявлен `string.src` (overlay встроенного `:Str`) → повторная регистрация
+    // через `addMethod` (пользовательский путь) обязана упасть.
     EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
 }
 
@@ -196,13 +200,12 @@ TEST_F(TypeMethodFixture, AddMethodRejectsExactDuplicate) {
     EXPECT_THROW(reg.methods().addMethod(strChar, "c_str^", reg.interner().getOrCreateFunctionType(cstr, {})), std::runtime_error);
 }
 
-// Универсальный диапазон `:Range` имеет встроенные методы (trust::Range<Elem>): count()/size() →
-// UInt64 (C++ std::size_t), empty() → Bool; алиас trust `length` → `count`. Методы объявляются
-// ЧИСТЫМ Trust-интерфейсом (isNative == false): C++-член и include/link привязывает stdlib/builtin/range.src.
+// Универсальный диапазон `:Range` получает методы из `range.src` (trust::Range<Elem>):
+// count()/size() → UInt64 (C++ std::size_t), empty() → Bool; `length` — второе имя `count`.
 // Единый путь перечисления членов (`MethodTable::methodKeysOf`/`memberKeysOf`) зеркалит
-// `findMethodInfo`: для строкового ИНСТАНСА видны методы абстрактного `:Str` (fallback), алиасы —
-// только в `memberKeysOf`, а overlay (`string.src`, методы ШИРЕ ядра) участвует наравне с ядром.
-TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeFallbackAliasesAndOverlay) {
+// `findMethodInfo`: для строкового ИНСТАНСА видны методы абстрактного `:Str` (fallback), overlay
+// `.src` участвует наравне с ядровым контрактом.
+TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeImplementationOverlay) {
     TypeSystem& reg = *m_types;
     const TypeId strChar = reg.read().getType("StrChar");
     const TypeId strId = reg.read().getType(type::Str);
@@ -217,14 +220,14 @@ TEST_F(TypeMethodFixture, MemberKeysOfStringsIncludeFallbackAliasesAndOverlay) {
     const std::vector<MethodKey> core = reg.methods().methodKeysOf(strChar);
     EXPECT_TRUE(hasKey(core, "size"));
     EXPECT_TRUE(hasKey(core, "c_str"));
-    EXPECT_FALSE(hasKey(core, "length")) << "aliases are only reported by memberKeysOf";
+    EXPECT_TRUE(hasKey(core, "length")) << "length is a second method name in the implementation overlay";
 
     const std::vector<MethodKey> withAliases = reg.methods().memberKeysOf(strChar);
     EXPECT_TRUE(hasKey(withAliases, "length"));
     EXPECT_TRUE(hasKey(withAliases, "size"));
 
-    // Overlay: метод, объявленный ШИРЕ ядрового интерфейса (`string.src`: capacity^()).
-    reg.methods().addBuiltinExtraMethod(strId, methodKeyFromSpelling("capacity^"), reg.interner().getOrCreateFunctionType(u64, {}));
+    // Overlay: метод, объявленный `.src`-реализацией (`string.src`: capacity^()).
+    reg.methods().addBuiltinMethod(strId, methodKeyFromSpelling("capacity^"), reg.interner().getOrCreateFunctionType(u64, {}));
     const std::vector<MethodKey> withOverlay = reg.methods().memberKeysOf(strChar);
     EXPECT_TRUE(hasKey(withOverlay, "capacity"));
 }
@@ -246,12 +249,10 @@ TEST_F(TypeMethodFixture, RangeHasBuiltinMethods) {
     EXPECT_EQ(fd->returnType, uint64);
     EXPECT_TRUE(fd->paramTypes.empty());
 
-    // Алиас: trust `length` → `count` (алиас наследует реализацию цели); findMethodInfo
-    // возвращает ключ ЦЕЛИ ("count^").
+    // Второе имя: trust `length` — тот же C++-член (`%count`), отдельная запись с тем же типом.
     const auto length = reg.read().methods().findMethodInfo(range, "length");
     ASSERT_TRUE(length.has_value());
-    EXPECT_EQ(length->key, count->key);
-    EXPECT_EQ(length->key.name, "count");
+    EXPECT_EQ(length->key.name, "length");
     EXPECT_EQ(length->entries.front().signature, count->entries.front().signature);
 
     // size() - собственное нативное имя.
@@ -404,7 +405,7 @@ TEST_F(TypeMethodFixture, ContainerMethodDelegateResolvesOnInstance) {
     ASSERT_NE(rangeAbstract, INVALID_TYPE_ID);
 
     // Инстансы структурных контейнеров.
-    const TypeId array = reg.interner().getOrCreateArrayType(int32, {});
+    const TypeId array = reg.interner().getOrCreateArrayType(int32, {3});
     const TypeId range = reg.interner().getOrCreateRangeType(int32);
     ASSERT_NE(array, INVALID_TYPE_ID);
     ASSERT_NE(range, INVALID_TYPE_ID);

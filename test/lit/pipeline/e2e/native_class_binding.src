@@ -1,0 +1,31 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Нативный класс через `%` с СОВПАДЕНИЕМ trust-имени и C++-имени — чистый алиас на существующий
+# C++-класс: класс-обёртка НЕ генерируется (иначе манглинг символа стал бы именем обёртки).
+# Совпадение обязано учитывать область имён: форма с блоком (`std:: { string ::- %std::string }`)
+# даёт короткое `text()`, но КВАЛИФИЦИРОВАННОЕ C++-имя `std::string`.
+# При НЕсовпадении (`MyStr ::= %std::string`) `::=` создаёт новый класс — обёртка генерируется.
+#
+# CHECK: class MyStr : public std::string
+# CHECK-NOT: class string :
+# CHECK: tl_len(const std::string
+
+\std();
+
+std:: {
+    @[include("string")@]
+    string ::- %std::string {
+        size(): UInt64 := ...;
+    };
+};
+
+@[include("string")@]
+MyStr ::= %std::string {
+    size(): UInt64 := ...;
+};
+
+@[export("ns::tl_len")@]
+tl_len(s: std::string^): UInt64 := { return 7; };
+
+@[export("ns::wrap_len")@]
+wrap_len(s: @[reftype("ref")@] MyStr^): UInt64 := { return 7; };

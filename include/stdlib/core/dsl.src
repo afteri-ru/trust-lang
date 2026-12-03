@@ -99,12 +99,12 @@
 ## поэтому тело собирается как @attr(<attr>) + голова `$...` + `:= {`.
 ##   @func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
 ##   @func_pure    foo(...) { body }          ->  @[func_pure@] foo(...) := { body }
-##   @func_constexpr foo(...) { body }        ->  @[constexpr@] foo(...) := { body }
+##   @func_comptime foo(...) { body }       ->  @[comptime@] foo(...) := { body }
 ##   @func_sync    foo(...) { body }          ->  @[sync@] foo(...) := { body }
 ##   @func_thread  foo(...) { body }          ->  @[thread@] foo(...) := { body }
 @@ func_const $... { @@ @attr(func_const) @$... := { @@@@;
 @@ func_pure $... { @@ @attr(func_pure) @$... := { @@@@;
-@@ func_constexpr $... { @@ @attr(constexpr) @$... := { @@@@;
+@@ func_comptime $... { @@ @attr(comptime) @$... := { @@@@;
 @@ func_sync $... { @@ @attr(sync) @$... := { @@@@;
 @@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
 
@@ -115,7 +115,7 @@
 @macro forward $name $... @macro_body @$name @$... := ... @macro_end;
 ## Зависимый C++-заголовок (атрибут @[include(...)@]) для следующего объявления:
 ##   @include("cstdlib")  abort(x:Int32):Void := %abort...;   →  @[include("cstdlib")@] abort(...) := %abort...;
-##   @include("vector")   <T> vector ::= %std::vector { };    →  @[include("vector")@] <T> vector ::= %std::vector { };
+##   @include("vector")   <T> vector ::- %std::vector { };    →  @[include("vector")@] <T> vector ::- %std::vector { };
 ## БЕЗ завершающей ';' - атрибут привязывается к следующему объявлению нативного типа/функции.
 ## Заголовок эмитится в C++-код только вместе с этим объявлением.
 @macro include( $name ) @macro_body @[ include( @$name ) @] @macro_end;
@@ -222,4 +222,4 @@
 ## Дефолтный список макросов, допустимых без сигила '@' (keywords). Ставим ПОСЛЕ @_OPTION_POP_,
 ## чтобы значение пережило PUSH/POP (иначе сбросилось бы). Переопределяется .trust-format
 ## `Keywords:` и CLI `--keywords=` (приоритет: CLI > .trust-format > этот дефолт).
-@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_constexpr,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private");
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally");

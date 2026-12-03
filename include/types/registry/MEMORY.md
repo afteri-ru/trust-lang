@@ -2,7 +2,7 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -44,9 +44,10 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   `nameOf`, `methodsOf`, `methodAliasesOf`, `baseTypeOf`, `hasDescriptor`, `userTypeCount` и аксессоры
   формы. `descriptorOf`/`userDescriptors` **приватны**: адрес наружу не выдаётся — прямая адресация полей
   вне компонента невозможна по типу.
-- **⚠ Проекции ядра для потребителей без реестра — методы `BuiltinTypeCore`:** `typeNames`/`containsType`/
-  `membersOf` считает ВЛАДЕЛЕЦ; потребитель без `TypeSystem` (LSP-каталог) поля `TypeDescriptor` не
-  читает (R49). Ядро immutable — проекции не кэшируются.
+- **⚠ Ядро `BuiltinTypeCore` — идентичность/имена (`typeNames`/`containsType`):** API встроенных типов
+  объявляют `.src`-реализации (`=`-тело), методы живут в per-instance overlay `MethodTable`; ядро несёт
+  только минимальный интерфейс, НЕВЫРАЗИМЫЙ в `.src` (`Tensor.shape: Vector<Int64>` — у `Vector<Elem>` нет
+  поверхностного синтаксиса типа). Ядро immutable — проекции не кэшируются.
 - **⚠ Имена builtin-ядра интернируются в ПРОЦЕССНЫЙ пул:** `BuiltinTypeCore::name_to_id` переживает
   компиляцию; `BuiltinCoreBuilder::registerBuiltinType` биндит с `KeyPool::kProcess`,
   `registerNativeTemplate` для builtin (`Optional`) — с `processPool=true`. Иначе `string_view` имени
@@ -66,13 +67,21 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   компилируется без описания не-типовых полей.
 - **⚠ Интернирование НЕ прерывается на builtin-ядре:** `BuiltinTypeCore` хранит TypeKey-таблицу seed-типов,
   каждый инстанс продолжает её — иначе та же структура получила бы ВТОРОЙ TypeId.
+- **⚠ Инстанциация метода/оператора native-шаблона — по ИНДЕКСУ типового параметра
+  (`instantiateNativeTemplateMethod`):** все `::-`-шаблоны регистрируют РАЗЛИЧИМЫЕ named-параметры
+  (`owner`/`index`, см. `class_decl_analyzer`), сигнатура несёт их TypeId → подстановка по `index`
+  (K→args[0], V→args[1]). Встроенные контейнеры (`Vector`/`Array`/`Str`/`Range`/`Tensor`) используют
+  АБСТРАКТНЫЙ `TemplateParam` (признак — пустой `owner`) и биндятся к единственному аргументу.
+  Владение модулем инстанс не несёт — module isolation читает модуль АБСТРАКТНОГО шаблона
+  (`nativeTemplateOwner`).
 - **`preprocIncludes` — ЕДИНЫЙ список; первый элемент — основной заголовок** (ведущий `@` — quoted include).
   **⚠ Структурные контейнеры (`Array<T>`, `Range<T>`, `Tensor<T,shape>`) своей реализации НЕ несут:**
   include/libs/привязки принадлежат абстрактному builtin.
 - **⚠ Общее иммутабельное ядро встроенных** строит `BuiltinCoreBuilder`; корень разделяет результат
   (`builtinCore()`), инстанс хранит только пользовательские типы. `addMethod` — только на пользовательских.
-  **⚠ Методы builtin ШИРЕ ядрового интерфейса идут в per-instance overlay `MethodTable`**
-  (`addBuiltinExtraMethod`; `reset()` чистит).
+  **⚠ API builtin объявляет `.src`-реализация** и он идёт в per-instance overlay `MethodTable`
+  (`addBuiltinMethod`; `reset()` чистит). В ядре — только члены, НЕВЫРАЗИМЫЕ в `.src`
+  (`Tensor/SparseTensor.shape: Vector<Int64>`).
 - **⚠ trap (встроенность/предобъявление):** `BuiltinFlag` — признак ПРЕДОБЪЯВЛЕНИЯ, ставится
   seed-регистрацией; `NamedTypeRegistrar::registerType` его СБРАСЫВАЕТ. Классификация — `isBuiltinType`
   (`index <= builtinCount`), НЕ бит и НЕ `index==0`.

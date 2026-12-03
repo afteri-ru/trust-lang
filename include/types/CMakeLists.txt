@@ -12,7 +12,7 @@ trust_component(types
         registry/registry.cpp registry/type_store.cpp registry/type_store_projection.cpp registry/type_store_shape.cpp
         registry/type_name_index.cpp
         registry/named_type_registrar.cpp registry/builtin_core_builder.cpp
-        registry/builtin_core_builder_registration.cpp registry/builtin_core_builder_container_methods.cpp
+        registry/builtin_core_builder_registration.cpp
         registry/builtin_registry.cpp
         registry/structural_interner.cpp registry/structural_interner_containers.cpp registry/structural_interner_ref.cpp
         registry/type_printer.cpp registry/type_printer_trust.cpp

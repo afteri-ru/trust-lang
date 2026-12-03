@@ -55,7 +55,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         };
         for (std::string_view name : {std::string_view(attr::Thread)}) {
             if (misplaced(name)) {
-                m_actx.ctx().diag().report(Severity::Error, var_range, "attribute '@[{}]' applies only to functions/parameters, not to a variable/field", name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeAppliesOnly, var_range, name);
             }
         }
     }
@@ -79,7 +79,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
                             "identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", var_name);
     }
     if (op::isSystemName(var_name)) {
-        m_actx.ctx().diag().report(Severity::Error, var_range, "system name '{}' is reserved for compiler-generated entities", var_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystem, var_range, var_name);
         return;
     }
 
@@ -94,7 +94,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         if (type_id.has_value()) {
             var_type = *type_id;
         } else {
-            m_actx.ctx().diag().report(Severity::Error, var_node.m_type->range(), "unknown type '{}'", displayTextOrKind(*var_node.m_type));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownType, var_node.m_type->range(), displayTextOrKind(*var_node.m_type));
         }
     }
     // Конструктор record-шаблона типизируется по типу-цели (`b : Box<Int32> := Box()`):
@@ -125,9 +125,8 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     } else if (varKind.has_value() && var_node.m_type) {
         // Вид у переменной, но у явного типа вида нет - неоднозначная форма: либо вид задаётся
         // в типе (после ':'), либо тип опускается для авто-вывода (см. модель выше).
-        m_actx.ctx().diag().report(Severity::Error, var_range,
-                                   "reference variable '{}' has an explicit type without a reference kind; specify the reference kind in the type "
-                                   "(after ':'), or omit the type to auto-deduce it from the initializer",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceVariable, var_range
+                                   ,
                                    var_name);
         return;
     }
@@ -141,14 +140,14 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // через `::=` (`x ::= :Int32` → тип-алиас). Голый `:T` - TypeName; конструкция `:T(a)` - единый
     // узел DictLiteralNode (это выражение-значение, не затрагивается).
     if (init_node && init_node->kind() == ParserToken::Kind::TypeName) {
-        m_actx.ctx().diag().report(Severity::Error, var_range, "cannot assign a type '{}' to a value variable '{}'; use '::=' to declare a type alias",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignType, var_range,
                                    requiredText(*init_node), var_name);
         return;
     }
 
     // Нативная привязка-импорт: тип обязателен (он задаёт C++-представление внешнего символа).
     if (!init_node && var_node.isNativeImport() && !var_node.m_type) {
-        m_actx.ctx().diag().report(Severity::Error, var_range, "native import of variable '{}' must declare an explicit type: write '<name>:Type := %cpp ...;'",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeImportOf, var_range,
                                    var_name);
         return;
     }
@@ -161,8 +160,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // Граница API: короткие (символьные) маркеры ссылки допустимы ТОЛЬКО в локальном скоупе.
     // На уровне модуля (экспортируемое имя) вид задаётся исключительно явным @[reftype(...)].
     if (!isLocal && ((sigilKind.has_value() && hasShortRefMarker(*sigilKind)) || hasAutoRefKindAttr(var_node, declAttrs))) {
-        m_actx.ctx().diag().report(Severity::Error, var_range,
-                                   "short reference markers are only allowed in local scope; use the explicit attribute @[reftype(\"...\")] on the module API");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticShortReferenceMarkers, var_range);
     }
     // Bare-имя ДО сигил-нормализации: параметры/внешние локали хранятся без '$', а локаль
     // `x` нормализуется в '$x' - для детекции shadowing (общее C++-имя `c_x`) сравниваем и то,
@@ -207,7 +205,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         const bool wasConst = var_state.isConst();
         const TypeId optionalId = makeOptionalType(m_actx.registry(), var_state.getTypeId());
         if (optionalId == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, var_range, "cannot materialize Optional type for '{}'", var_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMaterialize, var_range, var_name);
             return;
         }
         var_state = QualType::fromTypeId(optionalId);
@@ -265,9 +263,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
             if (!bare.empty() && bare[0] == '$') {
                 bare.erase(0, 1);
             }
-            auto* entry = m_actx.ctx().diag().report(
-                Severity::Error, var_range,
-                "taking a weak reference from a shared variable requires the weak-reference marker; declare '&? {}' instead of '{}'", bare, bare);
+            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTaking, var_range, bare, bare);
             m_actx.ctx().diag().fixit(entry, var_node.nameRange(), "&? " + bare);
         }
     }
@@ -317,7 +313,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     }
     const DeclResult var_decl_result = m_actx.symbols().declareOrComplete(sym);
     if (var_decl_result == DeclResult::Duplicate) {
-        m_actx.ctx().diag().report(Severity::Error, var_range, "duplicate declaration '{}'", var_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, var_range, var_name);
         return;
     }
     if (var_decl_result == DeclResult::AlreadyRegistered) {

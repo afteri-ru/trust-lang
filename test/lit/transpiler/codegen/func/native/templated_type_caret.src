@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Хвостовой `^` после ШАБЛОННОГО типа (`std::map<K,V>^`): лексер клеит `^` только к имени, поэтому
+# после `>` приходит отдельный CARET — парсер принимает его (`type_name_tmpl ... GT CARET`), как у
+# плоского `TypeName^`.
+\\stdcpp\map();
+
+val(a: @[reftype("ref")@] std::map<:StrChar, :Int32>^, k: StrChar): Int32 := { @return a[k]; };
+
+@main() := {
+    @return 0;
+}
+# CHECK: val(const std::map<trust::StrChar, int32_t>& a, trust::StrChar k)
+# CHECK: (a)[static_cast<trust::StrChar>(k)]

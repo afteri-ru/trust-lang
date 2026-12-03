@@ -30,24 +30,6 @@ inline std::string stripDigitSeparators(std::string_view text) {
     return s;
 }
 
-// Единый хелпер для intLiteralType и проверки сужения литерала в целевую цель
-// (intFitsTarget). base 0 - десятичные/шестнадцатеричные/восьмеричные литералы C++.
-// Текст с ведущим '-' или не являющийся целым числом → false (не типизируем).
-// Разделители разрядов '_' срезаются (stripDigitSeparators) до парсинга.
-inline bool parseDecimalUInt(std::string_view text, unsigned long long& out) noexcept {
-    if (text.empty() || text[0] == '-') {
-        return false;
-    }
-    try {
-        std::string stripped = stripDigitSeparators(text);
-        std::size_t pos = 0;
-        out = std::stoull(stripped, &pos, 0);
-        return pos == stripped.size();
-    } catch (...) {
-        return false;
-    }
-}
-
 // Структура результата: знак + магнитуд. Магнитуд хранится в unsigned long long (точный,
 // если !exceedsUInt64); при переполнении (> UINT64_MAX) exceedsUInt64=true и magnitude
 // насыщается (→ BigInteger). Этого достаточно для вывода типа (нужно лишь «влезает ли в
@@ -58,34 +40,79 @@ struct ParsedIntLiteral {
     bool exceedsUInt64 = false;
 };
 
-// ЕДИНСТВЕННЫЙ разбор литерала: срезает '_', знак и ведущие нули; парсит магнитуд.
-// false — пустой/не-цифра (не целочисленный литерал). Используется всеми функциями
-// типизации литералов (intFitsTarget / intTypeForSignedMagnitude / intLiteralType).
+// ЕДИНСТВЕННЫЙ разбор целочисленного литерала: `_`-разделители срезаны, знак и префикс
+// разобраны, магнитуд вычислен в соответствующей базе.
+// Формы базы: `0x/0X` hex, `0b/0B` binary, `0o/0O` octal. Bare-0 НЕ octal: `010` — десятичное
+// 10 (современная модель; восьмеричное задаётся явно `0o`). Суффиксов `u/l/ll/z` нет — тип
+// литерала выводит анализатор. false — не целочисленный литерал (пустой/не-цифра/недопустимая
+// для базы цифра/префикс без цифр).
 inline bool parseIntegerLiteral(std::string_view text, ParsedIntLiteral& out) noexcept {
     std::string s = stripDigitSeparators(text);
     if (s.empty()) {
         return false;
     }
-    out.negative = s[0] == '-';
-    if (out.negative) {
-        s.erase(s.begin());
+    std::size_t i = 0;
+    out.negative = false;
+    if (s[i] == '+' || s[i] == '-') {
+        out.negative = s[i] == '-';
+        ++i;
     }
-    const std::size_t first = s.find_first_not_of('0');
-    s = (first == std::string_view::npos) ? std::string("0") : s.substr(first);
+    if (i >= s.size()) {
+        return false;
+    }
+    unsigned base = 10;
+    if (s[i] == '0' && i + 1 < s.size()) {
+        const char prefix = s[i + 1];
+        if (prefix == 'x' || prefix == 'X') {
+            base = 16;
+            i += 2;
+        } else if (prefix == 'b' || prefix == 'B') {
+            base = 2;
+            i += 2;
+        } else if (prefix == 'o' || prefix == 'O') {
+            base = 8;
+            i += 2;
+        }
+    }
+    if (i >= s.size()) {
+        return false; // префикс без цифр
+    }
     out.exceedsUInt64 = false;
     out.magnitude = 0;
-    for (const char c : s) {
-        if (c < '0' || c > '9') {
+    for (; i < s.size(); ++i) {
+        const char c = s[i];
+        unsigned d;
+        if (c >= '0' && c <= '9') {
+            d = static_cast<unsigned>(c - '0');
+        } else if (c >= 'a' && c <= 'f') {
+            d = static_cast<unsigned>(c - 'a') + 10U;
+        } else if (c >= 'A' && c <= 'F') {
+            d = static_cast<unsigned>(c - 'A') + 10U;
+        } else {
             return false;
         }
-        const unsigned long long d = static_cast<unsigned long long>(c - '0');
-        if (out.magnitude > (std::numeric_limits<unsigned long long>::max() - d) / 10ULL) {
+        if (d >= base) {
+            return false;
+        }
+        if (out.magnitude > (std::numeric_limits<unsigned long long>::max() - d) / base) {
             out.magnitude = std::numeric_limits<unsigned long long>::max();
             out.exceedsUInt64 = true;
             return true; // магнитуд > UINT64_MAX
         }
-        out.magnitude = out.magnitude * 10ULL + d;
+        out.magnitude = out.magnitude * base + d;
     }
+    return true;
+}
+
+// Единый хелпер: неотрицательное значение литерала в unsigned long long (размерности,
+// индексы, enum-значения). Отрицательное/переполнение → false. Делегирует единственному
+// разбору (второго парсера чисел нет, R1).
+inline bool parseDecimalUInt(std::string_view text, unsigned long long& out) noexcept {
+    ParsedIntLiteral v;
+    if (!parseIntegerLiteral(text, v) || v.negative || v.exceedsUInt64) {
+        return false;
+    }
+    out = v.magnitude;
     return true;
 }
 

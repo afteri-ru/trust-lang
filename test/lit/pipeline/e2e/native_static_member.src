@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Нативный класс-алиас: заголовок владельца только объявляет статический член, определение
+# `<C++-имя владельца>::<member> = init;` эмитит TrustLang в `.cppt`. Имя — проекция владельца,
+# без `@[export]` и без второго имени-символа (R37/R53).
+@[include("native.hpp")@]
+Widget ::- %Widget {
+    @::VERSION : Int32 := 7;
+};
+@main():Int32 := { @return 0; };
+# CHECK: int32_t Widget::VERSION = 7;

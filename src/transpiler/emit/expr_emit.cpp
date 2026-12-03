@@ -369,6 +369,11 @@ void ExprEmitter::emitBinaryOperand(const AstNodeBase* operand, TypeId operandTy
 
 void ExprEmitter::emitCastOperand(const AstNodeBase* operand, TypeId paramType) {
     EXPECT(operand != nullptr && "operator dispatch: missing operand");
+    // Пустое значение `_` в позиции optional-цели — `std::nullopt` (а не C++-идентификатор `_`).
+    if (isNoneMarker(operand) && isOptionalCppTarget(m_ectx.m_services.readTypes(), paramType)) {
+        m_ectx.append("std::nullopt");
+        return;
+    }
     auto cpp = m_driver.m_names.emitTypeName(paramType);
     EXPECT(cpp && !cpp->empty() && "operator dispatch: cannot emit the declared parameter type");
     m_ectx.append("static_cast<" + *cpp + ">(");
@@ -426,6 +431,34 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
     const OperatorForm form = binary_node.resolvedOperator.form;
     const std::string_view ns = binary_node.resolvedOperator.namespacePath;
+    // НАТИВНЫЙ свободный оператор (C++-символ — сам оператор C++): эмитится ИНФИКСОМ. Явный вызов
+    // `operator…(…)` невыразим для операторов, переписываемых C++20 (`!=`/`<`/… из `==`/`<=>`), и
+    // лишён ADL-контекста. Приведение операндов — то же, что у free-формы.
+    if (form == OperatorForm::Free && binary_node.resolvedOperator.native) {
+        const std::string_view glyph = m_ectx.operatorCppGlyph(symbol);
+        EXPECT(!glyph.empty() && "native operator: no C++ infix glyph");
+        const auto emitOperand = [&](const AstNodeBase* node, TypeId cast) {
+            if (cast != INVALID_TYPE_ID) {
+                emitCastOperand(node, cast);
+            } else {
+                m_driver.emitExpr(node);
+            }
+        };
+        if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
+            m_ectx.append("(" + std::string(glyph) + " ");
+            emitOperand(binary_node.m_right.get(), binary_node.argCasts.empty() ? INVALID_TYPE_ID : binary_node.argCasts[0]);
+            m_ectx.append(")");
+            return;
+        }
+        EXPECT(binary_node.m_left != nullptr && binary_node.m_right != nullptr && "native operator: expected binary operands");
+        const bool twoCasts = binary_node.argCasts.size() == 2;
+        m_ectx.append("(");
+        emitOperand(binary_node.m_left.get(), twoCasts ? binary_node.argCasts[0] : INVALID_TYPE_ID);
+        m_ectx.append(" " + std::string(glyph) + " ");
+        emitOperand(binary_node.m_right.get(), twoCasts ? binary_node.argCasts[1] : INVALID_TYPE_ID);
+        m_ectx.append(")");
+        return;
+    }
     // Унарная форма (`-x`/`.~.x`): операнд в m_right, m_left пуст.
     if (binary_node.m_left == nullptr && binary_node.m_right != nullptr) {
         const TypeId cast = (binary_node.argCasts.size() == 1) ? binary_node.argCasts[0] : INVALID_TYPE_ID;

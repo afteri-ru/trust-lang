@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Term->AST conversion (expression conversions).
 
 #include "ast/term_to_ast.hpp"
@@ -54,17 +56,15 @@ AstNodePtr TermToAstConverter::visit_ALIAS_NAME(const trust::TermPtr& term, Conv
     // Новая сущность не создаётся: узел FuncDecl несёт только привязку (`aliasTarget()`),
     // C++-функция не эмитится. Сигил типа на LHS - это алиас ТИПА (`::-`), другой оператор.
     if (!term->m_left || !term->m_right) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "name alias requires a name on the left and a target on the right");
+        ctx.diag().reportError(trust::ast::ErrorId::AstNameAlias, term->m_mapperRange);
         return nullptr;
     }
     if (term->m_left->getTermID() == trust::TermID::TYPE) {
-        ctx.diag().report(Severity::Error, term->m_left->m_mapperRange,
-                          "type alias uses '::-': write ':A ::- T;' (the ':-' operator aliases a name, not a type)");
+        ctx.diag().reportError(trust::ast::ErrorId::AstTypeAliasUses, term->m_left->m_mapperRange);
         return nullptr;
     }
     if (term->m_left->m_args.has_value()) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "name alias must not repeat the signature; write 'name :- target;' (the target overload set is used)");
+        ctx.diag().reportError(trust::ast::ErrorId::AstName, term->m_mapperRange);
         return nullptr;
     }
     // Алиас (`f :- g;`, `f :- ns::g;`, `a :- ns::;`, `:A ::- T;`): LHS — NAME.
@@ -93,8 +93,7 @@ AstNodePtr TermToAstConverter::visit_ASSIGN(const trust::TermPtr& term, ConvertS
     // пути AssignOp (оператор разбирает семантика, `handleUsingImport`).
     const bool usingForm = term->m_left && term->m_left->getTermID() == trust::TermID::ELLIPSIS;
     if (!usingForm && term->m_right && !term->m_right->m_moduleIndices.empty() && !term->m_right->isCall()) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "assignment from a module reference is not a declaration; use ':-' for a name alias: 'name :- target;'");
+        ctx.diag().reportError(trust::ast::ErrorId::AstAssignment, term->m_mapperRange);
         return nullptr;
     }
     // `Name = <class_def>` - ОПРЕДЕЛЕНИЕ ранее объявленного типа, а не присваивание:
@@ -110,15 +109,17 @@ AstNodePtr TermToAstConverter::visit_ASSIGN(const trust::TermPtr& term, ConvertS
     }
     // `:Name = <type>` больше НЕ объявляет второе имя типа: для этого есть `::-`.
     if (term->m_left && term->m_left->getTermID() == trust::TermID::TYPE && !term->m_left->m_args.has_value()) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "a type cannot be assigned; use '::-' to declare a second name for an existing type: ':A ::- T;'");
+        ctx.diag().reportError(trust::ast::ErrorId::AstType, term->m_mapperRange);
         return nullptr;
     }
     // `=` - оператор присваивания. Многоимённый LHS (`a, b = ... source;`, assign_items: цепочка
     // m_left) + RHS (`... source` - spread-коллекция, или выражение-кортеж) → деструктуризация-
     // присваивание (DestructureDecl, m_isAssign=true): цели - уже существующие переменные, в них
     // записываются элементы источника. Одиночный `a = expr` - обычный AssignOp (generic-путь).
-    const bool isDestructure = term->m_left && term->m_left->m_left && term->m_right;
+    // Цепочка имён укоренена в первом ПРОСТОМ имени (`AppendLeft` копит от первого): lvalue вида
+    // `a[i]` (INDEX) или `o.f` (FIELD) имеет m_left = ОБЪЕКТ, но целью деструктуризации НЕ является —
+    // такой `=` остаётся обычным присваиванием.
+    const bool isDestructure = term->m_left && term->m_left->m_left && term->m_right && term->m_left->getTermID() == TermID::NAME;
     if (isDestructure) {
         return std::make_shared<DestructureDecl>(ParserToken::Kind::DestructureDecl, term, &ctx);
     }
@@ -277,7 +278,7 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
         for (const auto& [aname, argTerm] : *term->m_template) {
             (void)aname;
             if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
-                ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+                ctx.diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNotAllowed, marker->m_mapperRange);
             }
             if (argTerm) {
                 if (AstNodePtr a = convertChild(ctx, argTerm)) {
@@ -309,7 +310,7 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
         for (const auto& [aname, argTerm] : *term->m_args) {
             (void)aname;
             if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
-                ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type parameter");
+                ctx.diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNotAllowedOn, marker->m_mapperRange);
             }
         }
         // Параметризованная АННОТАЦИЯ типа `Tuple(:Rational, sum:Rational)` (все аргументы -
@@ -403,8 +404,7 @@ AstNodePtr TermToAstConverter::visit_STRTCHAR(const trust::TermPtr& term, Conver
     if (term->m_args) {
         // Формат-вызов на литерале выбираемого семейства: std::format принимает только char/wchar_t,
         // а TChar в режимах u16/u32 несовместим — явная диагностика (без тихого выбора префикса).
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "format call on a TChar string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+        ctx.diag().reportError(trust::ast::ErrorId::AstFormat, term->m_mapperRange);
     }
     return TermVisitorDefault::visit_STRTCHAR(term, ctx);
 }
@@ -427,24 +427,21 @@ AstNodePtr TermToAstConverter::visit_STRCHAR8(const trust::TermPtr& term, Conver
     if (term->m_args) {
         // std::format принимает только char/wchar_t форматные строки: формат-вызов на UTF-8
         // литерале — явная диагностика (никакого тихого понижения до байтовой строки).
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "format call on a UTF-8 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+        ctx.diag().reportError(trust::ast::ErrorId::AstFormatCallOnUtf8, term->m_mapperRange);
     }
     return TermVisitorDefault::visit_STRCHAR8(term, ctx);
 }
 
 AstNodePtr TermToAstConverter::visit_STRCHAR16(const trust::TermPtr& term, ConvertServices& ctx) {
     if (term->m_args) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "format call on a UTF-16 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+        ctx.diag().reportError(trust::ast::ErrorId::AstFormatCall, term->m_mapperRange);
     }
     return TermVisitorDefault::visit_STRCHAR16(term, ctx);
 }
 
 AstNodePtr TermToAstConverter::visit_STRCHAR32(const trust::TermPtr& term, ConvertServices& ctx) {
     if (term->m_args) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange,
-                          "format call on a UTF-32 string literal is not supported: std::format accepts only StrChar/StrWChar format strings");
+        ctx.diag().reportError(trust::ast::ErrorId::AstFormatCallOn, term->m_mapperRange);
     }
     return TermVisitorDefault::visit_STRCHAR32(term, ctx);
 }

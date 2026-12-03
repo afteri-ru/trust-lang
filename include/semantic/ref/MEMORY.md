@@ -2,7 +2,7 @@
 
 > scope: include/semantic/ref
 > role: persistent-memory
-> last_reviewed: 2026-11-29
+> last_reviewed: 2026-12-04
 > review_period: 30
 
 ## Architecture
@@ -66,6 +66,10 @@
   `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова.
 - **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref"|"ptrptr")]`:** маркеров вида в нативной позиции нет;
   `*` — разыменование, `&` — address-of. `dependent` (`&`) — безопасный заём, НЕ нативный сырой вид.
+- **⚠ NR2 (нативная ссылка в static/global/TLS) — запрет утечки времени жизни, ОДНО исключение:**
+  инициализатор-строковый литерал (pointee живёт статически, `const char* p = "..."` безопасен);
+  прочие инициализаторы (число, локальный адрес) — `native reference cannot be stored ...`
+  (`NativeRefHook::registerNativeVar`). Классификация литерала — единый `is_string_literal_kind`.
 - **⚠ Два канона константности не смешивать (REFType.md §15.3):** `&*^`/`&!^`/`&?^` — константность
   ПРИВЯЗКИ (top-level const, перепривязка запрещена; запись `*ref` разрешена), `&^`/`*^` и
   `@[reftype(shared)@] T^` — константность ЦЕЛИ (бит 26 identity, запись запрещена). `getPointeeType(QualType)`

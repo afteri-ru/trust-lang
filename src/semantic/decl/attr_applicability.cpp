@@ -1,8 +1,11 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/decl/attr_applicability.hpp"
 
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "attrs/attr_pool.hpp"
+#include "ast/enum_variant_decl.hpp"
 #include "ast/token_base.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
@@ -72,15 +75,26 @@ constexpr Rule kRules[] = {
     // Языковые атрибуты с C++-проявлением: применимость — здесь (единый владелец «атрибут ×
     // носитель»); проверки тела/аргументов остаются в своих проходах (function_attrs и др.).
     // `readonly` на type-использовании ЗНАЧИМ: `x : @[readonly] Int32` → const-переменная.
-    {attr::ReadOnly, kVar | kLocalVar | kField | kParam | bit(AttrCarrier::Method) | bit(AttrCarrier::TypeUsage) | bit(AttrCarrier::NativeMember),
+    // На ТИПЕ ВОЗВРАТА `^`/`@[readonly]` задаёт const-возврат (`@[reftype("ptr")@] Char^` → `const char*`).
+    {attr::ReadOnly,
+     kVar | kLocalVar | kField | kParam | bit(AttrCarrier::Method) | bit(AttrCarrier::TypeUsage) | bit(AttrCarrier::NativeMember) |
+         bit(AttrCarrier::ReturnType),
      ArgKind::None},
     {attr::ThreadLocal, kVar | kLocalVar, ArgKind::None},
-    {attr::FuncConstexpr, kFunc, ArgKind::None},
+    // comptime — ось времени вычисления: функции (→ consteval) и переменные уровня модуля
+    // (→ constexpr при readonly, иначе constinit). На поле/параметре/члене сумы-типа — ошибка.
+    {attr::Comptime, kFunc | kVar, ArgKind::None},
     {attr::Virtual, bit(AttrCarrier::Method), ArgKind::None},
     {attr::Override, bit(AttrCarrier::Method), ArgKind::None},
     // `@[inbounds]` - атрибут ОПЕРАТОРА индексации (`obj @[inbounds] [i]`), а не объявления:
     // carriers=0 => применение к любому объявлению/типу диагностируется как неприменимое.
     {attr::Inbounds, 0u, ArgKind::None},
+    // `@[export]` — выбрать C/C++-символ можно только у СВОБОДНОЙ сущности (функция/модульная
+    // переменная): C++-имя члена класса структурно (`<owner>::<member>`, проекция владельца, R37/R53)
+    // и атрибутом не выбирается. NativeImport включён намеренно: конфликт «имя задано дважды»
+    // (атрибут + RHS-цель `:= %cpp`) уже диагностирует конвертер (`AstNativeNameIs`), матрица его
+    // не дублирует. Аргумент-имя валидирует конвертер (требуется непустое C/C++-имя).
+    {attr::Export, bit(AttrCarrier::Function) | bit(AttrCarrier::Variable) | bit(AttrCarrier::NativeImport), ArgKind::None},
 };
 
 /// Применим ли атрибут к носителю по таблице (используется для разрешения конфликтов).
@@ -138,7 +152,7 @@ void checkArgument(Context& ctx, const Rule& rule, const AstNodeAttr& node) {
     }
     const std::string* arg = firstAttrArg(ctx.attrs(), node, rule.m_name);
     const auto kReportMissing = [&](std::string_view what) {
-        ctx.diag().report(Severity::Error, node.range(), "attribute '@[{}]' requires a {}", rule.m_name, what);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeRequires, node.range(), rule.m_name, what);
     };
     switch (rule.m_arg) {
     case ArgKind::Section:
@@ -150,8 +164,7 @@ void checkArgument(Context& ctx, const Rule& rule, const AstNodeAttr& node) {
         if (arg == nullptr || arg->empty()) {
             kReportMissing("visibility argument ('default'|'hidden'|'protected'|'internal')");
         } else if (!validVisibility(*arg)) {
-            ctx.diag().report(Severity::Error, node.range(),
-                              "attribute '@[{}]' argument must be one of 'default', 'hidden', 'protected', 'internal' (got '{}')", rule.m_name, *arg);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeArgument, node.range(), rule.m_name, *arg);
         }
         break;
     case ArgKind::Alignment: {
@@ -161,10 +174,9 @@ void checkArgument(Context& ctx, const Rule& rule, const AstNodeAttr& node) {
         }
         std::uint64_t value = 0;
         if (!parsePositivePowerOfTwo(*arg, value)) {
-            ctx.diag().report(Severity::Error, node.range(), "attribute '@[{}]' requires a positive power-of-two byte count (got '{}')", rule.m_name, *arg);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeRequiresPositive, node.range(), rule.m_name, *arg);
         } else if (value > kMaxAlignment) {
-            ctx.diag().report(Severity::Error, node.range(), "attribute '@[{}]' alignment {} exceeds the target maximum {} bytes", rule.m_name, *arg,
-                              kMaxAlignment);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttribute, node.range(), rule.m_name, *arg, kMaxAlignment);
         }
         break;
     }
@@ -174,7 +186,7 @@ void checkArgument(Context& ctx, const Rule& rule, const AstNodeAttr& node) {
 }
 
 void reportConflict(Context& ctx, const AstNodeAttr& node, std::string_view first, std::string_view second) {
-    ctx.diag().report(Severity::Error, node.range(), "attributes '@[{}]' and '@[{}]' are mutually exclusive on the same declaration", first, second);
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributes, node.range(), first, second);
 }
 
 } // namespace
@@ -248,8 +260,7 @@ void checkFunctionalAttributeCarrier(Context& ctx, const AstNodeBase& node) {
     }
     // Носитель может быть лямбдой/переменной/параметром/типом/захватом: все они не являются
     // именованной функцией и не имеют C++-носителя для функционального атрибута.
-    ctx.diag().report(Severity::Error, node.range(),
-                      "attribute '@[{}]' applies only to a named function or method, not to a lambda, variable, parameter or type", *name);
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeApplies, node.range(), *name);
 }
 
 void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBase*> carriers, AttrCarrier carrier) {
@@ -283,13 +294,28 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
         if (carrier_node == nullptr) {
             continue;
         }
+        // `@[export]` на CEnum-объявлении задаёт C-тег типа (не символ) — допустимо (контракт export для CEnum).
+        if (rule.m_name == attr::Export && carrier == AttrCarrier::Type) {
+            bool isCEnum = false;
+            for (const AstNodeBase* node : nodes) {
+                if (node != nullptr && node->kind() == ParserToken::Kind::DictLiteral) {
+                    if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(*node)) == EnumVariantDeclKind::CEnum) {
+                        isCEnum = true;
+                        break;
+                    }
+                }
+            }
+            if (isCEnum) {
+                continue;
+            }
+        }
         // Синтетический узел (`$^`-capture и подобные) не является пользовательским объявлением:
         // перенесённый на него `ReadOnly` — внутренний маркер, а не атрибут исходного текста.
         if (carrier == AttrCarrier::LiteralElement && rule.m_name == attr::ReadOnly && carrier_node->range().isInvalid()) {
             continue;
         }
         if ((rule.m_carriers & kAllowedForCarrier) == 0) {
-            ctx.diag().report(Severity::Error, carrier_node->range(), "attribute '@[{}]' does not apply to {}", rule.m_name, attrCarrierName(carrier));
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDoes, carrier_node->range(), rule.m_name, attrCarrierName(carrier));
             continue;
         }
         checkArgument(ctx, rule, *carrier_node);
@@ -310,6 +336,29 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
     kConflict(attr::AlwaysInline, attr::NoInline);
     kConflict(attr::Packed, attr::Aligned);
     kConflict(attr::Hot, attr::Cold);
+}
+
+bool isScopeIntegrationAttribute(std::string_view name) noexcept {
+    return name == attr::Include || name == attr::Link;
+}
+
+void checkScopeAttributes(Context& ctx, const AstNodeBase& scopeNode, bool namespaceScope) {
+    const AstNodeAttr* node = scopeNode.as_attr();
+    if (node == nullptr || node->attrs().empty()) {
+        return;
+    }
+    const AttrPool& pool = ctx.attrs();
+    for (const AttrId id : node->attrs()) {
+        const std::string_view name = pool.get_name(id);
+        if (namespaceScope && isScopeIntegrationAttribute(name)) {
+            continue;
+        }
+        // C++-интеграция области — только include/link; всё прочее описывает конкретное
+        // объявление. На не-namespace блоке (label `ns { ... }`) запрещены и они.
+        const char* carrier = namespaceScope ? "a namespace scope (only @[include] and @[link] apply there)"
+                                             : "a non-namespace block scope (place @[include]/@[link] before a namespace block 'ns:: { ... }')";
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDoes, scopeNode.range(), name, carrier);
+    }
 }
 
 } // namespace semantic

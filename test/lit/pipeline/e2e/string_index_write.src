@@ -1,0 +1,22 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/str_index_write %s
+# RUN: $TD/str_index_write > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: s=zbc
+
+# Индексная позиция элемента НЕКОНСТАНТНОЙ строки модифицируема: `s[i] = <Char>` пишет в буфер
+# (C++ `trust::seq_at((s), i)` возвращает `Elem&` для не-const строки).
+\std();
+
+@[export("chk")@]
+chk():Void := {
+    s: StrChar := "abc";
+    z: StrChar := "z";
+    s[0] = z[0];
+    print("s={}\n", s);
+};
+{% int string_index_write_main_() {
+    chk();
+    return 0;
+}
+%}

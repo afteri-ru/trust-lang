@@ -1,0 +1,55 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Ошибочные сценарии view/курсора: проверяемый доступ `[]` вне диапазона, продвижение курсора
+# за конец и невалидный UTF-8 при конверсии ByteSpan -> StrChar выбрасывают исключение
+# (ловятся `catch(_)`); никаких silent-fallback.
+\std();
+
+@main(): Int32 := {
+    s: StrChar := "abc";
+    sp := strSpanOf(s);
+
+    idx := 0;
+    try {
+        idx = :Int32(sp[1]);
+    } catch(_) {
+        idx = -1;
+    };
+    oob := 0;
+    try {
+        oob = :Int32(sp[5]);
+    } catch(_) {
+        oob = 1;
+    };
+    @print("idx={} oob={}\n", idx, oob);
+
+    cur := cursorOf(sp);
+    adv := 0;
+    try {
+        cur.advance(2);
+    } catch(_) {
+        adv = 2;
+    };
+    try {
+        cur.advance(50);
+    } catch(_) {
+        adv = 1;
+    };
+    @print("adv={}\n", adv);
+
+    # "é" — 2 байта UTF-8; берём только первый (truncated) -> невалидная последовательность.
+    e: StrChar := "é";
+    bad := byteSpanOf(e.data(), 1);
+    utf := 0;
+    try {
+        z := toStrCharFrom(bad);
+        utf = :Int32(z.size());
+    } catch(_) {
+        utf = 1;
+    };
+    @print("utf8-bad={}\n", utf);
+    @return 0;
+};
+# CHECK: idx=98 oob=1
+# CHECK-NEXT: adv=1
+# CHECK-NEXT: utf8-bad=1

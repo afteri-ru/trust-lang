@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Целевой const (bit 26 identity, `@[reftype(kind)@] T^`): квалификатор кладётся НА ЦЕЛЬ (базу pointee),
+# единообразно для всех видов ссылок: `const T&`/`const T*`/`Shared<const T>` (const ВНУТРИ обёртки).
+\std();
+
+rf(x: @[reftype("ref")@] Int32^): UInt64 := { @return 0; };
+pt(x: @[reftype("ptr")@] Int32^): UInt64 := { @return 0; };
+sh(x: @[reftype("shared")@] Int32^): UInt64 := { @return 0; };
+un(x: @[reftype("unique")@] Int32^): UInt64 := { @return 0; };
+wk(x: @[reftype("weak")@] Int32^): UInt64 := { @return 0; };
+
+@main(): Int32 := {
+    @return 0;
+}
+# CHECK: const int32_t& x
+# CHECK: const int32_t* x
+# CHECK: trust::Shared<const int32_t> x
+# CHECK: trust::StaticUnique<const int32_t> x
+# CHECK: trust::Weak<trust::Shared<const int32_t>> x

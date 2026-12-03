@@ -214,7 +214,8 @@ TEST_F(TranspilerTest, GenerateToFileRangeConstCall) {
     seq.push_back(std::move(xvar));
 
     SemanticPassRunner runner(m_ctx, *m_types);
-    ASSERT_TRUE(runner.run(seq));
+    // `run` с сохранением overlay: тестовое зеркало `.src`-API уже подготовлено в SetUp.
+    ASSERT_TRUE(runner.run(seq, /*resetRegistry=*/false));
 
     MapperFile out_idx = m_ctx.source().addOutput("rc_out.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());

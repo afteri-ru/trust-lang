@@ -2,13 +2,14 @@
 
 > scope: include/toolchain/build (+ src/toolchain/build)
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
 
-Входы сборки (`BuildRequest`/`BuildInputs`), build.conf (`composeBuildConf`), build-файлы
-(Makefile/`_main.cppt`/LICENSE) и запуск make (`compileAndLink`). Кеш `--run` читает `cache/`.
+Входы сборки (`BuildRequest`/`BuildInputs`), build.conf (`composeBuildConf`), флаги линковки
+(`composeLinkFlags` — для `--print-link-flags`), build-файлы (Makefile/`_main.cppt`/LICENSE) и запуск make
+(`compileAndLink`). Кеш `--run` читает `cache/`.
 
 ## Facts and invariants
 
@@ -37,7 +38,12 @@
   (entry с параметрами — через `parseArgs`+`applySystemOptions`; entry без параметров — скан argv) и
   оборачивает вызов entry в `try/catch`: runtime-исключение печатается в stderr, код возврата 1 (без SIGABRT).
 - **⚠ `-ltrust-runtime` резолвится симлинком `libtrust-runtime.*`** во временном каталоге +
-  `LIBRARY_PATH`; временный каталог не попадает в build-каталог/архив.
+  `LIBRARY_PATH`; временный каталог не попадает в build-каталог/архив. Для `--shared-lib`/
+  `--link-runtime shared` симлинк указывает на PIC `trust-runtime.so`, иначе `.so` падает на relocation.
+- **⚠ `-I<dir>` — это и include-путь C++-сборки:** `BuildRequest::includeDirs` (из `opts.module_paths`)
+  добавляется в `CXXFLAGS` `build.conf` путём, ОТНОСИТЕЛЬНЫМ каталога сборки (легаси-заголовки).
+  Внешние манифесты/`--print-link-flags` резолвят toolchain-библиотеки в конкретный файл
+  (`externalLinkLibs`), а не `-l<name>` — иначе `-ltrust-runtime` не находится у потребителя.
 - **⚠ Окружение запуска = `prepareRunEnvironment()`** (LD_LIBRARY_PATH для toolchain-библиотек):
   вызывается ПЕРЕД запуском сгенерированной программы, в т.ч. на кеш-пути `--run`, где
   `compileAndLink` (и его подготовка окружения) пропускается; владелец каталогов — `runtime/`.

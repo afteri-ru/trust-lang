@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Проверка комбинаций наборов допустимых типов: см. include/semantic/typer/type_set.hpp.
 #include "types/type_read.hpp"
 #include "semantic/typer/type_set.hpp"
@@ -90,9 +92,7 @@ std::optional<std::vector<MemberRequirementTag>> requirementMembersOfPattern(con
         }
         if (name.empty()) {
             if (diag != nullptr) {
-                diag->report(Severity::Error, element->range(),
-                             "unsupported element in a structural pattern: only field members ('name', 'name: Type') are allowed; methods are declared by a "
-                             "class/interface pattern ('<~ :T')");
+                diag->reportError(trust::semantic::ErrorId::SemanticUnsupportedElement, element->range());
             }
             ok = false;
             continue;
@@ -125,7 +125,7 @@ std::optional<TypeId> requirementTypeOfPattern(const TypeResolution& types, Diag
     if (members->empty()) {
         // Пустой образец-граница вакуумен: доступ к членам не гарантирован.
         if (diag != nullptr) {
-            diag->report(Severity::Error, pattern.range(), "a structural bound pattern must declare at least one field");
+            diag->reportError(trust::semantic::ErrorId::SemanticStructural, pattern.range());
         }
         return std::nullopt;
     }
@@ -142,7 +142,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
     bool first = true;
     for (const TypeSetMember& member : members) {
         if (first && member.isMinus) {
-            diag.report(Severity::Error, member.member->range(), "type set cannot start with '-'");
+            diag.reportError(trust::semantic::ErrorId::SemanticTypeSetCannot, member.member->range());
             ok = false;
             break;
         }
@@ -150,21 +150,19 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
         const std::string_view sign = member.member ? std::string_view(requiredText(*member.member)) : std::string_view{};
         if (sign == "~~~") {
             // Строгое тождество — предикат ВЫРАЖЕНИЙ; как граница/член набора оно вырождает параметр.
-            diag.report(Severity::Error, member.member->range(), "strict identity '~~~' is not allowed in a type set");
+            diag.reportError(trust::semantic::ErrorId::SemanticStrict, member.member->range());
             ok = false;
             continue;
         }
         // Связка задаёт ПРЕДМЕТ ветки. Всё, что не входит в модель (например `==`/`===`/`!=`/`!==`/`<=`
         // приходят тем же токеном OP_COMPARE), отвергается явно, а не маппится молча в номинал.
         if (sign != "+" && sign != "-" && sign != ":" && sign != "~" && sign != "~~" && sign != "<~" && sign != "<~~") {
-            diag.report(Severity::Error, member.member->range(),
-                        "invalid connective '{}' in a type set: only ':', '~', '~~', '<~', '<~~' are allowed", sign);
+            diag.reportError(trust::semantic::ErrorId::SemanticInvalid, member.member->range(), sign);
             ok = false;
             continue;
         }
         if (isStructuralRelation(member.relation) && !allowStructural) {
-            diag.report(Severity::Error, member.member->range(),
-                        "a structural branch '<~' is not allowed in this position (it expresses a bound/interface, not a value type)");
+            diag.reportError(trust::semantic::ErrorId::SemanticStructuralBranch, member.member->range());
             ok = false;
             continue;
         }
@@ -179,19 +177,19 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
         }
         if (member.typeNode == nullptr) {
             // Член без типа (`ArgNode` без аннотации) — набор невалиден (диагностика вместо null-deref).
-            diag.report(Severity::Error, member.member->range(), "type set member must name a type");
+            diag.reportError(trust::semantic::ErrorId::SemanticTypeSetMember, member.member->range());
             ok = false;
             continue;
         }
         if (member.type == INVALID_TYPE_ID) {
-            diag.report(Severity::Error, member.typeNode->range(), "type '{}' not found", requiredText(*member.typeNode));
+            diag.reportError(trust::semantic::ErrorId::SemanticTypeNot, member.typeNode->range(), requiredText(*member.typeNode));
             ok = false;
             continue;
         }
         const std::string_view name = requiredText(*member.typeNode);
         const MapperRange typeRange = member.typeNode->range();
         if (isStructuralRelation(member.relation) && !reg.read().store().isRecordType(reg.read().store().desugaredTypeId(member.type))) {
-            diag.report(Severity::Error, typeRange, "structural bound pattern '{}' must be a record (class/struct) type", name);
+            diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPatternMust, typeRange, name);
             ok = false;
             continue;
         }
@@ -202,10 +200,9 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
                 // Вакуумный образец ничего не требует: граница была бы вакуумной («подходит
                 // любой тип»), а тело функции получило бы доступ к членам образца без гарантии.
                 if (member.relation == BoundRelation::kFields) {
-                    diag.report(Severity::Error, typeRange, "structural bound pattern '{}' has no fields: a field bound requires at least one field", name);
+                    diag.reportError(trust::semantic::ErrorId::SemanticStructuralBound, typeRange, name);
                 } else {
-                    diag.report(Severity::Error, typeRange,
-                                "structural bound pattern '{}' has no public methods: a structural bound requires behavior (fields are expressed by a member list)",
+                    diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPattern, typeRange,
                                 name);
                 }
                 ok = false;
@@ -216,7 +213,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
             bool rejected = false;
             for (const TypeSetBranch& b : model.branches) {
                 if (b.root == member.type) {
-                    diag.report(Severity::Error, typeRange, "duplicate type set branch start '{}'", name);
+                    diag.reportError(trust::semantic::ErrorId::SemanticDuplicateType, typeRange, name);
                     rejected = true;
                     break;
                 }
@@ -226,8 +223,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
                 // Структурная ветка цепочки не образует — в сравнении не участвует.
                 const bool both_nominal = b.relation == BoundRelation::kNominal && member.relation == BoundRelation::kNominal;
                 if (both_nominal && (isTypeSetSubtype(reg, member.type, b.root) || isTypeSetSubtype(reg, b.root, member.type))) {
-                    diag.report(Severity::Error, typeRange,
-                                "type set branch '{}' overlaps branch '{}'; branch heads must be incomparable (from different type chains)", name,
+                    diag.reportError(trust::semantic::ErrorId::SemanticTypeSetBranch, typeRange, name,
                                 reg.read().printer().typeNameOf(b.root));
                     rejected = true;
                     break;
@@ -249,7 +245,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
             // Исключение обязано быть СТРОГО уже головного типа ветки: более широкий тип исключать
             // бессмысленно, а равный — исключил бы всю ветку.
             if (member.type == last.root || !isTypeSetSubtype(reg, member.type, last.root)) {
-                diag.report(Severity::Error, typeRange, "type '{}' must be narrower than the type set branch start", name);
+                diag.reportError(trust::semantic::ErrorId::SemanticTypeMust, typeRange, name);
                 ok = false;
                 continue;
             }

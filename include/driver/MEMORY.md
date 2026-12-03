@@ -2,7 +2,7 @@
 
 > scope: include/driver
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-04
 > review_period: 30
 
 ## Architecture
@@ -49,6 +49,8 @@ codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--
 
 - Модель опций и CLI вынесены в `driver_lib`: LSP/playground/formatter получают опции, не линкуя `pipeline_lib`.
   Общая инфраструктура парсинга — одна, таблицы — у каждого бинарника свои.
+
+- **⚠ `--print-error-codes`/`--explain <code>` — справка по error-кодам из единого реестра `diag`:** разбираются табличным парсером (`DriverOptId`), печатаются в `parseCommandLine` до проверки входного файла и завершают прогон (`isSpecialExit`). `--explain` неизвестного кода — ошибка + код выхода 1. Значения — `PipelineOpts::print_error_codes`/`explain_code`.
 
 ## Relations
 

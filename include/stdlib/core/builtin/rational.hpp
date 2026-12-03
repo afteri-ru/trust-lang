@@ -10,6 +10,7 @@
 #include "../outcomes.hpp"
 
 #include "big_integer.hpp"
+#include "trust/tuple.hpp"
 
 #include <cstdint>
 #include <format>
@@ -57,6 +58,18 @@ class Rational {
     bool isInteger() const noexcept;
     Rational reciprocal() const;
     static Rational abs(const Rational& r) noexcept;
+
+    // Общий числовой интерфейс (instance-формы для единого шаблонного базиса).
+    bool isZero() const noexcept;
+    bool isOne() const noexcept;
+    bool isNegative() const noexcept;
+    void negate() noexcept;
+    Rational divideExact(const Rational& rhs) const;
+    Rational abs() const noexcept;
+    // gcd рациональных: gcd(num)/lcm(den).
+    Rational gcd(const Rational& rhs) const;
+    // floor-деление: q = floor(this/rhs), r = this - q*rhs (0 <= r < |rhs|).
+    trust::Tuple<Rational, Rational> divmod(const Rational& rhs) const;
 
     // Mutating arithmetic
     Rational& operator*=(const Rational& rhs) noexcept;
@@ -259,6 +272,61 @@ inline Rational Rational::abs(const Rational& r) noexcept {
         return result;
     }
     return r;
+}
+
+inline bool Rational::isZero() const noexcept {
+    return m_pimpl->m_numerator.isZero();
+}
+
+inline bool Rational::isOne() const noexcept {
+    return m_pimpl->m_numerator.op_equal(m_pimpl->m_denominator);
+}
+
+inline bool Rational::isNegative() const noexcept {
+    return m_pimpl->m_numerator.isNegative();
+}
+
+inline void Rational::negate() noexcept {
+    m_pimpl->m_numerator.negate();
+}
+
+inline Rational Rational::divideExact(const Rational& rhs) const {
+    Rational result(*this);
+    result /= rhs;
+    return result;
+}
+
+inline Rational Rational::abs() const noexcept {
+    return Rational::abs(*this);
+}
+
+inline Rational Rational::gcd(const Rational& rhs) const {
+    const BigInteger num = BigInteger::gcd(m_pimpl->m_numerator, rhs.m_pimpl->m_numerator);
+    const BigInteger den = (m_pimpl->m_denominator * rhs.m_pimpl->m_denominator) / BigInteger::gcd(m_pimpl->m_denominator, rhs.m_pimpl->m_denominator);
+    Rational result;
+    result.m_pimpl->m_numerator = num;
+    result.m_pimpl->m_denominator = den;
+    result.NormalizeSign();
+    result.reduce();
+    return result;
+}
+
+inline trust::Tuple<Rational, Rational> Rational::divmod(const Rational& rhs) const {
+    if (rhs.isZero()) {
+        throw trust::OutcomeMinus("Rational::divmod: division by zero");
+    }
+    Rational ratio(*this);
+    ratio /= rhs;
+    // floor-частное: floor(ratio) = divmod(num, den).first (den > 0 после нормализации).
+    const BigInteger qInt = trust::get<0>(ratio.m_pimpl->m_numerator.divmod(ratio.m_pimpl->m_denominator));
+    Rational q;
+    q.m_pimpl->m_numerator = qInt;
+    q.m_pimpl->m_denominator = BigInteger(1);
+    Rational prod = q;
+    prod *= rhs;
+    Rational rem(*this);
+    rem -= prod;
+    return trust::Tuple<Rational, Rational>{std::move(q), std::move(rem)};
 }
 
 inline Rational& Rational::operator*=(const Rational& rhs) noexcept {

@@ -80,8 +80,8 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     if (want.name.empty()) {
         return std::nullopt;
     }
-    // Методы, объявленные ШИРЕ ядрового интерфейса встроенного типа (`=`-тело модуля), живут в
-    // per-instance overlay MethodTable (собственный дескриптор builtin иммутабелен).
+    // Методы, объявленные `.src`-реализацией встроенного типа (`=`-тело), живут в per-instance
+    // overlay MethodTable (собственный дескриптор builtin иммутабелен).
     // Собственный дескриптор типа + базовые классы (наследование Record-типов): метод может быть
     // унаследован. Обход с защитой от циклов (производный не должен ссылаться на себя).
     std::vector<TypeId> pending{canonical};
@@ -110,7 +110,7 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
                 }
             }
         }
-        if (auto r = findInBuiltinExtras(cur, want)) {
+        if (auto r = findInBuiltinMethods(cur, want)) {
             return r;
         }
     }
@@ -124,7 +124,7 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
                 return r;
             }
         }
-        if (auto r = findInBuiltinExtras(strId, want)) {
+        if (auto r = findInBuiltinMethods(strId, want)) {
             return r;
         }
     }
@@ -135,19 +135,20 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
                 return r;
             }
         }
-        if (auto r = findInBuiltinExtras(rangeId, want)) {
+        if (auto r = findInBuiltinMethods(rangeId, want)) {
             return r;
         }
     }
-    // Параметризованный Array<Elem> - аналогично: методы объявлены на абстрактном `:Array`.
+    // Параметризованный Array<Elem,[N]>/Vector<Elem> - методы объявлены на соответствующем
+    // абстрактном builtin (`:Array` или `:Vector`, вид из типа, R1).
     if (m_store.isArrayType(canonical)) {
-        const TypeId arrayId = m_store.builtinIdByName(type::Array);
+        const TypeId arrayId = m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array);
         if (const TypeDescriptor* arrDesc = m_store.descriptorOf(arrayId)) {
             if (auto r = findMethodInDescriptor(*arrDesc, want)) {
                 return r;
             }
         }
-        if (auto r = findInBuiltinExtras(arrayId, want)) {
+        if (auto r = findInBuiltinMethods(arrayId, want)) {
             return r;
         }
     }
@@ -161,7 +162,7 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
                 return r;
             }
         }
-        if (auto r = findInBuiltinExtras(base, want)) {
+        if (auto r = findInBuiltinMethods(base, want)) {
             return r;
         }
     }
@@ -180,9 +181,9 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     return std::nullopt;
 }
 
-std::optional<MethodRef> MethodTable::findInBuiltinExtras(TypeId builtinId, const MethodKey& want) const {
-    const auto it = m_builtinExtras.find(builtinId);
-    if (it == m_builtinExtras.end()) {
+std::optional<MethodRef> MethodTable::findInBuiltinMethods(TypeId builtinId, const MethodKey& want) const {
+    const auto it = m_builtinMethods.find(builtinId);
+    if (it == m_builtinMethods.end()) {
         return std::nullopt;
     }
     auto found = findMethodInDescriptor(it->second, want);
@@ -229,7 +230,7 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
                 }
             }
         }
-        if (const auto it = m_builtinExtras.find(cur); it != m_builtinExtras.end()) {
+        if (const auto it = m_builtinMethods.find(cur); it != m_builtinMethods.end()) {
             appendDescriptorMethodKeys(it->second, includeAliases, keys);
         }
     }
@@ -241,7 +242,7 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
         if (const TypeDescriptor* desc = m_store.descriptorOf(builtinId)) {
             appendDescriptorMethodKeys(*desc, includeAliases, keys);
         }
-        if (const auto it = m_builtinExtras.find(builtinId); it != m_builtinExtras.end()) {
+        if (const auto it = m_builtinMethods.find(builtinId); it != m_builtinMethods.end()) {
             appendDescriptorMethodKeys(it->second, includeAliases, keys);
         }
     };
@@ -250,7 +251,7 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
     } else if (m_store.isRangeType(canonical)) {
         appendAbstractBuiltin(m_store.builtinIdByName(type_category::Range));
     } else if (m_store.isArrayType(canonical)) {
-        appendAbstractBuiltin(m_store.builtinIdByName(type::Array));
+        appendAbstractBuiltin(m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array));
     } else if (m_store.isTensorType(canonical)) {
         appendAbstractBuiltin(m_store.abstractTensorOf(canonical));
     } else if (m_store.isNativeTemplateType(canonical)) {

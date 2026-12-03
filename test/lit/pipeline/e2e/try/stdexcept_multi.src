@@ -1,0 +1,40 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/stdexcept_multi %s
+# RUN: $TD/stdexcept_multi > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: a=1 b=2
+
+# Многоуровневый catch ловит разные производные C++-исключения, импортированные как нативные
+# классы stdcpp (`stdexcept`): std::stoll бросает std::invalid_argument (нет цифр) и
+# std::out_of_range (переполнение) — каждая ветвь выбирается по фактическому типу.
+
+\std();
+\\stdcpp\stdexcept();
+
+@func classify(s:StrChar):Int32 {
+    try {
+        {% return (int32_t)std::stoll($s); %};
+    } catch(:std::invalid_argument) {
+        return 1;
+    } catch(:std::out_of_range) {
+        return 2;
+    } catch(:StdException) {
+        return 3;
+    } catch(_) {
+        return 4;
+    };
+    return 0;
+};
+
+@[export("chk")@]
+chk():Void := {
+    $a := classify("not a number");
+    $b := classify("99999999999999999999999999");
+    print("a={} b={}\n", $a, $b);
+};
+
+{% int stdexcept_multi_main_() {
+    chk();
+    return 0;
+}
+%}

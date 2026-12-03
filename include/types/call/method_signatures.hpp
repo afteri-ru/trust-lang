@@ -20,7 +20,8 @@ namespace trust {
 [[nodiscard]] inline std::vector<TypeId> effectiveMethodSignatures(TypeSystem& reg, TypeId objectType, std::span<const TypeId> signatures) {
     const TypeId canonical = reg.read().store().desugaredTypeId(objectType);
     const bool rangeLike = reg.read().store().isRangeType(objectType) || canonical == reg.read().getType(type_category::Range);
-    const bool arrayLike = reg.read().store().isArrayType(objectType) || canonical == reg.read().getType(type::Array);
+    const bool arrayLike =
+        reg.read().store().isArrayType(objectType) || canonical == reg.read().getType(type::Array) || canonical == reg.read().getType(type::Vector);
     const bool tensorLike = reg.read().store().isTensorLike(objectType);
     const bool stringLike = reg.read().store().isStringType(objectType) || canonical == reg.read().getType(type::Str);
     const bool nativeTemplateLike = reg.read().store().isNativeTemplateType(objectType);

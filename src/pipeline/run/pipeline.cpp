@@ -1,3 +1,4 @@
+#include "pipeline/modules/diag.hpp"
 #include "pipeline/pipeline.hpp"
 #include "pipeline/run/phases.hpp"
 #include "pipeline/run/target_options.hpp"
@@ -45,8 +46,11 @@ class PipelineIceContext final : public ice::ContextProvider {
     /// LSP (recover) — Error и продолжение с частичным результатом.
     [[nodiscard]] bool publishIce(std::string_view text) const override {
         const Pipeline& p = m_pipeline;
-        const Severity severity = p.m_opts.allow_semantic_on_errors ? Severity::Error : Severity::Fatal;
-        p.m_ctx.diag().report(severity, MapperRange{}, "{}", text);
+        if (p.m_opts.allow_semantic_on_errors) {
+            p.m_ctx.diag().reportError(pipeline::ErrorId::InternalError, MapperRange{}, text);
+        } else {
+            p.m_ctx.diag().reportFatal(MapperRange{}, "{}", text);
+        }
         return true;
     }
 

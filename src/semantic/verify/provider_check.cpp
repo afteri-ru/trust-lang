@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Семантический гейт реализаций builtin-типов (до HIR/кодогена).
 #include "semantic/verify/provider_check.hpp"
 
@@ -175,7 +177,7 @@ class ProviderChecker {
         if (!m_checkedBuiltins.insert(canonical).second) {
             return;
         }
-        m_ctx.diag().report(Severity::Error, range, "implementation of built-in type '{}' is not defined", m_types.printer().typeNameOf(canonical));
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticImplementationOf, range, m_types.printer().typeNameOf(canonical));
     }
 
     struct ChildChecker {

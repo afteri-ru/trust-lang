@@ -1,0 +1,13 @@
+\\stdcpp\priority_queue;
+# Модуль имени C++-заголовка `<queue>`: интерфейс `std::priority_queue<T>` (адаптор, точный алиас).
+\\builtin\string();
+std:: {
+    @[include("queue")@]
+    <T> priority_queue ::- %std::priority_queue<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        top(): T := ...;
+        push(v: T): Void := ...;
+        pop(): Void := ...;
+    };
+};

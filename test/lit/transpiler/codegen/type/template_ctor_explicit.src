@@ -7,7 +7,7 @@
 
 \std();
 @include("vector")
-<T> vector ::= %std::vector { };
+<T> vector ::- %std::vector { };
 
 <T> :Box ::= :Class{
     value: T := _;

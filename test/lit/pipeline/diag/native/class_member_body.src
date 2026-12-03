@@ -3,7 +3,7 @@
 # Тело нативного класса `::=` — интерфейс: реализация живёт в C++-заголовке,
 # тело метода было бы молча потеряно.
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     size(): UInt64 := { @return 1; };
 };
 @main():Int32 := { @return 0; };

@@ -85,9 +85,8 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
         if (cur == INVALID_TYPE_ID) {
             if (resultIsOptional) {
                 // Нельзя вывести внутренний тип: источник уже Optional — нужен явный тип.
-                m_actx.ctx().diag().report(Severity::Error, lhs->range(),
-                                           "cannot infer the inner type of optional '{}' from an optional assignment; "
-                                           "use an explicit '{}? : Optional<...>' type",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheInner, lhs->range()
+                                           ,
                                            requiredText(*lhs), requiredText(*lhs));
                 return;
             }
@@ -102,7 +101,7 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
                 const TypeId nwInner = reg.store().desugaredTypeId(result);
                 const bool compatible = curInner == nwInner || (isArithmeticGroup(typeGroupOf(curInner)) && isArithmeticGroup(typeGroupOf(nwInner)));
                 if (!compatible) {
-                    m_actx.ctx().diag().report(Severity::Error, lhs->range(), "cannot assign type '{}' to optional '{}' whose inner type was inferred as '{}'",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignTypeTo, lhs->range(),
                                                reg.printer().typeNameOf(nwInner), requiredText(*lhs), reg.printer().typeNameOf(curInner));
                     return;
                 }
@@ -110,7 +109,7 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
             stored = makeOptionalType(m_actx.registry(), result);
         }
         if (stored == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, lhs->range(), "cannot materialize Optional type for '{}'", requiredText(*lhs));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMaterialize, lhs->range(), requiredText(*lhs));
             return;
         }
     }
@@ -140,23 +139,20 @@ void TyperBase::widenInferredTarget(const AstNodeBase* lhs, TypeId result) {
                 if (!widened.type.has_value()) {
                     if (widened.rejection == UnionRejection::kOpenMember) {
                         // Набор не замкнут (есть Auto/Any/нетипизированный источник) — требуется аннотация.
-                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
-                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types are not a closed set — "
-                                                   "use an explicit '{} :Any := _' to allow values of different types",
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignTypeToWhose, lhs->range()
+                                                   ,
                                                    reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
                     } else if (widened.rejection == UnionRejection::kNominalSubtype) {
                         // Набор замкнут, но связанные типы записей невыразимы by-value: молчаливая
                         // срезка запрещена, тип не выводится.
-                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
-                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types have no single by-value "
-                                                   "representation (related record types would be sliced) — annotate '{}' explicitly",
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignTypeToWhoseType, lhs->range()
+                                                   ,
                                                    reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
                     } else {
                         // Набор замкнут, но невыразим by-value по иной причине (член-набор/нехранимый член):
                         // тип не выводится, нужна аннотация.
-                        m_actx.ctx().diag().report(Severity::Error, lhs->range(),
-                                                   "cannot assign type '{}' to '{}' whose type was inferred as '{}'; the value types have no single by-value "
-                                                   "representation — annotate '{}' explicitly",
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignTypeToWhoseType, lhs->range()
+                                                   ,
                                                    reg.printer().typeNameOf(nc), disp, reg.printer().typeNameOf(cc), disp);
                     }
                     return; // тип не перетираем; ошибка останавливает конвейер
@@ -209,9 +205,8 @@ void TyperBase::checkConstViewAssignment(const AstNodeBase* valueNode, QualType 
         return;
     }
     if (isConstView(sourceState) && !isConstView(targetState)) {
-        m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                   "cannot make a non-const reference '{}' from a const reference; declare the target as const "
-                                   "(e.g. '&^...' / `@[readonly]`)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMake, valueNode->range()
+                                   ,
                                    targetName);
     }
 }
@@ -226,7 +221,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     const TypeId dc = reg.store().desugaredTypeId(targetType);
     // Closure-тип не имеет C++-имени для trust-тега носителя `:Any` — явная семантическая ошибка.
     if (isAnyType(dc, reg) && reg.store().isClosureType(sc)) {
-        m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "a closure type cannot be converted to ':Any' (no C++ type name)");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticClosure, valueNode->range());
         return;
     }
     // Функциональная цель: совместимость сигнатур — единое правило
@@ -236,18 +231,17 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         if (reg.store().getTypeDataAs<FunctionTypeData>(sc) == nullptr) {
             if (reg.store().isClosureType(sc)) {
                 if (!functionValueTypesCompatible(reg, sourceType, targetType)) {
-                    m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                               "a closure type cannot be converted to functional type '{}': a generic lambda has a templated call operator",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticClosureType, valueNode->range(),
                                                reg.printer().typeNameOf(dc));
                 }
                 return;
             }
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot assign a non-callable value of type '{}' to functional type '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssign, valueNode->range(),
                                        reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
             return;
         }
         if (!functionValueTypesCompatible(reg, sourceType, targetType)) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "functional signature mismatch: cannot assign '{}' to '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionalSignature, valueNode->range(),
                                        reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
         }
         return;
@@ -264,13 +258,13 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
                 reg.store().desugaredTypeId(dstOptional->args[0]) == reg.store().desugaredTypeId(srcOptional->args[0])) {
                 return;
             }
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "optional inner type mismatch: cannot assign '{}' to '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptional, valueNode->range(),
                                        reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
             return;
         }
         if (dstOptional->args.size() == 1) {
             if (!optionalInnerCompatible(reg, dstOptional->args[0], sourceType)) {
-                m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "type '{}' is incompatible with optional '{}'", reg.printer().typeNameOf(sc),
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeIs, valueNode->range(), reg.printer().typeNameOf(sc),
                                            reg.printer().typeNameOf(dc));
                 return;
             }
@@ -281,7 +275,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     // Optional-источник нельзя молча положить в не-optional цель: нужен явный доступ к значению.
     const auto* srcOptional = reg.store().getTypeDataAs<NativeTemplateTypeData>(sc);
     if (srcOptional != nullptr && srcOptional->templateOf != INVALID_TYPE_ID && reg.store().desugaredTypeId(srcOptional->templateOf) == optionalBaseType(reg)) {
-        m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot copy optional '{}' into non-optional '{}'; use an explicit optional access",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCopyOptional, valueNode->range(),
                                    reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
         return;
     }
@@ -305,15 +299,12 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         std::string dstName(reg.printer().typeNameOf(dc));
         if (dRef && !sRef) {
             if (drt == RefType::kWeak) {
-                m_actx.ctx().diag().report(
-                    Severity::Error, valueNode->range(),
-                    "cannot initialize a weak reference from a value '{}'; weak requires an existing shared reference (use '& <shared_var>')", srcName);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInitializeWeak, valueNode->range(), srcName);
             }
             return; // shared/unique из значения - валидно (владеющая обёртка), числовое сужение неприменимо
         }
         if (sRef && !dRef) {
-            auto* entry = m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                                     "cannot copy a reference '{}' into a value variable '{}'; use '*{}' (locker) to access the value", srcName,
+            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCopy, valueNode->range(), srcName,
                                                      targetName, requiredText(*valueNode));
             if (entry != nullptr && !valueNode->range().isInvalid()) {
                 m_actx.ctx().diag().fixit(entry, valueNode->range(), "*" + std::string(requiredText(*valueNode)));
@@ -324,15 +315,14 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         // (shared/weak/unique/locker) ссылок (D8): разная идеология владения. Классификатор вида -
         // единый (isViewRefKind/isSmartRefKind, types/typekind.hpp).
         if (isViewRefKind(srt) != isViewRefKind(drt) && (isViewRefKind(srt) || isViewRefKind(drt))) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot mix native and smart references: cannot assign '{}' to '{}'", srcName,
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMixNative, valueNode->range(), srcName,
                                        dstName);
             return;
         }
         // Совпадение осей ссылки (двухосевая модель, единая классификация refAxisOf):
         // shared/weak vs unique - разные оси владения; native (сырой) и locker - отдельные оси.
         if (refAxisOf(srt) != refAxisOf(drt)) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                       "reference ownership mismatch: cannot assign '{}' to '{}' (shared/weak and unique are different ownership axes)",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceOwnership, valueNode->range(),
                                        srcName, dstName);
             return;
         }
@@ -340,9 +330,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         // move-only. Создание из значения (`unique := value`) допустимо (обработано выше);
         // перенос владения - только swap `a :=: b` / discard `a :=: _`.
         if (refAxisOf(srt) == RefAxis::Unique) {
-            m_actx.ctx().diag().report(
-                Severity::Error, valueNode->range(),
-                "cannot copy an exclusive (unique) reference '{}' into '{}'; exclusive ownership is move-only - use swap 'a :=: b' or discard 'a :=: _'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCopyAn, valueNode->range(),
                 srcName, dstName);
             return;
         }
@@ -350,7 +338,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         const TypeId spo = reg.store().getPointeeType(sc);
         const TypeId dpo = reg.store().getPointeeType(dc);
         if (spo != INVALID_TYPE_ID && dpo != INVALID_TYPE_ID && reg.store().desugaredTypeId(spo) != reg.store().desugaredTypeId(dpo)) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "reference pointee mismatch: cannot assign '{}' to '{}'", srcName, dstName);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointee, valueNode->range(), srcName, dstName);
         }
         return;
     }
@@ -359,8 +347,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     // явная конверсия — методы семейства (`toWide`/`toNarrow`, `c_str`) или формат-строка.
     const bool sameFamilyGroup = (sg == dg) && isCharStringFamilyGroup(sg);
     if (sameFamilyGroup && sc != dc) {
-        m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                   "character/string family mismatch: cannot assign '{}' to '{}' (families are distinct types; use an explicit conversion)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCharacterString, valueNode->range(),
                                    reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
         return;
     }
@@ -374,8 +361,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         if (!intFitsTarget(intLit.text(), int64Kind)) {
             // Цель BigInteger - ок (литерал остаётся BigInteger); фикс. целое/беззнаковое - ошибка.
             if (dg == Group::kIntegers || dg == Group::kUnsigned) {
-                m_actx.ctx().diag().report(Severity::Error, valueNode->range(),
-                                           "integer literal '{}' exceeds the range of Integer (Int64); use BigInteger or a Double (floating point)",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticIntegerLiteralExceeds, valueNode->range(),
                                            intLit.text());
             }
             return;
@@ -403,13 +389,13 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
             // (tensor_source_check), то же, что у конструкции `:Tensor[dims](...)`: несовпадение
             // (лишние/недостающие элементы) — ошибка компиляции, а не рантайм-reshape.
             if (const auto shapeError = tensor_source::tensorSourceShapeError(valueNode, reg.store().tensorDimensions(dc))) {
-                m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "{}", *shapeError);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError10, valueNode->range(), *shapeError);
             }
             return;
         case TensorSourceKind::Tensor:
             break; // dtype/форма источника-тензора проверяются ниже
         case TensorSourceKind::Other:
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot initialize a tensor from '{}': a tensor, a string or a dict is required",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInitialize, valueNode->range(),
                                        reg.printer().typeNameOf(sc));
             return;
         }
@@ -420,14 +406,14 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
         const TypeId de = reg.store().tensorElementType(dc);
         if (se != INVALID_TYPE_ID && se != autoType && de != INVALID_TYPE_ID && de != autoType &&
             reg.store().desugaredTypeId(se) != reg.store().desugaredTypeId(de)) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "cannot convert '{}' to '{}': tensor element types differ",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotConvert, valueNode->range(),
                                        reg.printer().typeNameOf(sc), reg.printer().typeNameOf(dc));
             return;
         }
         const auto& sourceShape = reg.store().tensorDimensions(sc);
         const auto& targetShape = reg.store().tensorDimensions(dc);
         if (!sourceShape.empty() && !targetShape.empty() && sourceShape != targetShape) {
-            m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "tensor initializer shape does not match the declared shape");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorInitializerShape, valueNode->range());
         }
         return;
     }
@@ -449,7 +435,7 @@ void TyperBase::checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId so
     // Сужение (переменная/неизвестное шире цели) → ошибка + fixit «use cast :Type(expr)».
     std::string dstName(reg.printer().typeNameOf(dc));
     std::string srcName(reg.printer().typeNameOf(sc));
-    auto* entry = m_actx.ctx().diag().report(Severity::Error, valueNode->range(), "value of type '{}' cannot be narrowed to '{}' (use cast :{}(expr))", srcName,
+    auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticValue, valueNode->range(), srcName,
                                              dstName, dstName);
     if (entry != nullptr && !valueNode->range().isInvalid()) {
         std::string replacement = std::format(":{}({})", dstName, requiredText(*valueNode));

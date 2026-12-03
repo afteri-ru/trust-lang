@@ -8,9 +8,11 @@
 #include "diag/report.hpp"
 #include "types/names/storage_key.hpp"
 #include "types/names/type_names.hpp"
+#include "types/call/template_unify.hpp"
 #include "types/registry/type_name_index.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/subst/template_subst.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type/data_record_access.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_read.hpp"
@@ -85,11 +87,19 @@ TypeId StructuralInterner::getOrCreateArrayType(TypeId elementType, std::vector<
     // ArrayShapeTag (structuralKeyTag), а не в имя записи TypeKeyChild.
     // Data=1 в Group::kContainers - конкретный структурный массив (абстрактный `:Array` - Data=0).
     TypeKind arrayKind = makeTypeKind(Group::kContainers, 1);
-    ArrayTypeData data{elementType, dimensions, false};
+    ArrayTypeData data{elementType, dimensions, false, SequenceContainerKind::kArray};
     TypeId id = getOrCreateStructuralType("", arrayKind, {TypeKeyChild{elementType}}, std::move(data));
     // Инклуды контейнера (std::vector/std::array) не зависят от элемента; добавляются при
     // кодогенерации по константности TypeId (resolveCppTypeId), поэтому здесь заголовки не задаём.
     return id;
+}
+
+TypeId StructuralInterner::getOrCreateVectorType(TypeId elementType) {
+    EXPECT(isUnqualifiedType(elementType) && "getOrCreateVectorType: element type must not carry type-state flags");
+    // Тот же Group::kContainers/Data=1; вид различает ArrayShapeTag (R1: один владелец вида — данные типа).
+    TypeKind vectorKind = makeTypeKind(Group::kContainers, 1);
+    ArrayTypeData data{elementType, {}, false, SequenceContainerKind::kVector};
+    return getOrCreateStructuralType("", vectorKind, {TypeKeyChild{elementType}}, std::move(data));
 }
 
 TypeId StructuralInterner::getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape, bool sparse) {
@@ -146,9 +156,32 @@ TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeI
         return templateFuncType;
     }
     const std::vector<TypeId>& args = m_read.store().nativeTemplateArgs(canonical);
-    // Для одного типового параметра (Iterator<T>) подстановка однозначна. Multi-arg
-    // native templates не имеют различимых TemplateParam TypeId — это явно
-    // неподдерживаемый сценарий, а не silent fallback.
+    // Собственные (named) типовые параметры шаблона в сигнатуре метода/оператора: подстановка по
+    // ИНДЕКСУ (`::-`-шаблоны; K→args[0], V→args[1]). Признак named-параметра — заданный `owner`.
+    std::vector<TypeId> params;
+    collectTemplateParams(m_read, templateFuncType, params);
+    bool anyNamed = false;
+    for (const TypeId p : params) {
+        const auto* pd = m_read.store().getTypeDataAs<TemplateParamTypeData>(p);
+        if (pd != nullptr && pd->owner != INVALID_TYPE_ID) {
+            anyNamed = true;
+            break;
+        }
+    }
+    if (anyNamed) {
+        TemplateBindings bindings;
+        bindings.reserve(params.size());
+        for (const TypeId p : params) {
+            const auto* pd = m_read.store().getTypeDataAs<TemplateParamTypeData>(p);
+            if (pd == nullptr || pd->index >= args.size()) {
+                return INVALID_TYPE_ID; // нет соответствующего аргумента — инстанциация невозможна
+            }
+            bindings.push_back(TemplateBinding{p, false, {args[pd->index]}});
+        }
+        return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, templateFuncType);
+    }
+    // Абстрактный единичный `TemplateParam` — встроенные контейнеры (Vector/Array/Str/Range/Tensor),
+    // чьи `.src`-сигнатуры используют sentinel `TemplateParam`: вид ↔ единственный аргумент.
     if (args.size() != 1) {
         return INVALID_TYPE_ID;
     }

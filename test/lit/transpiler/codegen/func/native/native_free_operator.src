@@ -1,0 +1,25 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# СВОБОДНЫЙ оператор БЕЗ тела над НАТИВНЫМ типом: C++-символ задаёт сам C++ (`operator==` через ADL).
+# Объявление помечается нативной привязкой → НЕ эмитится ни реализация, ни делегатор, ни forward-
+# декларация `operator==`; вызов эмитится ИНФИКСОМ и разрешается C++-ADL.
+\std();
+
+@[include("string")@]
+NStr ::- %std::string {
+    `[]`(i: UInt64): Char := ...;
+    size^(): UInt64 := ...;
+};
+
+_eq_(a: @[reftype("ref")@] NStr^, b: @[reftype("ref")@] NStr^): Bool := ...;
+
+@main(): Int32 := {
+    a: NStr := NStr("x");
+    b: NStr := NStr("y");
+    r := a == b;
+    if (r) { @return 1; };
+    @return 0;
+};
+# CHECK-NOT: bool operator==(NStr
+# CHECK-NOT: _eq_
+# CHECK: static_cast<const std::string&>(a) == static_cast<const std::string&>(b)

@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Типизированная compile-time коллекция (@[comptime]): фиксированный массив записей
+# (default-поля схемы заполняются) → constexpr std::array; доступ — consteval-функция.
+# Программа собирается и запускается: значения реально вычислены на компиляции.
+
+# CHECK: v0=1 v1=1 v2=3333
+
+\std();
+:Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
+
+@[comptime@]
+rows^: Row[3] := [
+    Row("row1", 1, "value"),
+    Row("row2", 1),
+    Row("row3", 3333, "NAME"),
+];
+
+@[comptime@]
+get_val(n:Int32):Int32 := { @return rows[n].val; };
+
+@main():Int32 := {
+    @print("v0={} v1={} v2={}\n", get_val(0), get_val(1), get_val(2));
+    @return 0;
+};

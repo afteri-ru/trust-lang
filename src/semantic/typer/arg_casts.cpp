@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "types/type_read.hpp"
 #include "semantic/typer/arg_casts.hpp"
 
@@ -6,6 +8,7 @@
 #include "diag/diag.hpp"
 #include "session/context.hpp"
 #include "types/group.hpp"
+#include "types/typekind.hpp"
 #include "types/type_system.hpp"
 #include "types/type_data.hpp"
 #include "types/names.hpp"
@@ -162,14 +165,24 @@ void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const Funct
             continue;
         }
         const TypeId argCanon = reg.store().desugaredTypeId(argType);
-        const TypeId paramCanon = reg.store().desugaredTypeId(param);
+        TypeId paramCanon = reg.store().desugaredTypeId(param);
+        // Невладеющая view-ссылка на строку (`ref`/`ptr`/`rref`/`ptrptr`/`dependent`): семейство
+        // сравнивается с Pointee, иначе `const StrChar&`-параметр ложно отвергался бы как чужое
+        // семейство. Разворачиваем только когда АРГУМЕНТ — значение (не сам view-указатель):
+        // передача `ptr<Char>` в `ptr<Char>` должна идти обычным сравнением identity.
+        // Владеющие умные обёртки (shared/weak/unique/locker) НЕ разворачиваются.
+        if (!isViewRefKind(typeRefOf(getTypeKind(argCanon))) && isViewRefKind(typeRefOf(getTypeKind(paramCanon)))) {
+            const TypeId pointee = reg.store().getPointeeType(paramCanon);
+            if (pointee != INVALID_TYPE_ID) {
+                paramCanon = reg.store().desugaredTypeId(pointee);
+            }
+        }
         const Group argGroup = typeGroupOf(argCanon);
         if (!isCharStringFamilyGroup(argGroup) || argGroup != typeGroupOf(paramCanon) || argCanon == paramCanon) {
             continue;
         }
-        ctx.diag().report(Severity::Error, value->range(),
-                          "call argument {}: character/string family mismatch: cannot pass '{}' as '{}' (families are distinct types; use an explicit "
-                          "conversion)",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCall, value->range()
+                          ,
                           i + 1, reg.printer().typeNameOf(argCanon), reg.printer().typeNameOf(paramCanon));
     }
 }

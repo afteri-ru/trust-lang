@@ -2,15 +2,71 @@
 #include "driver/cli.hpp"
 #include "trust/default_compiler.h"
 #include "diag/diag_formatter.hpp"
+#include "diag/diag_set.hpp"
 #include "driver/project_config.hpp"
 #include "semantic/solver.hpp"
 #include "semantic/analysis_api.hpp"
 #include "trust/version.h"
 #include "utils/utils.hpp"
 
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
 #include <iostream>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
 
 namespace trust {
+
+namespace {
+
+/// Запись единой таблицы error-кодов (проекция реестра; не второе хранилище).
+struct ErrorCodeEntry {
+    std::uint32_t code;
+    std::string_view component;
+    std::string_view message;
+};
+
+void printErrorCodeTable() {
+    std::vector<ErrorCodeEntry> entries;
+    forEachErrorTable([&](std::string_view component, ErrorTable table) {
+        for (const ErrorDesc& d : table) {
+            entries.push_back(ErrorCodeEntry{d.code, component, d.message});
+        }
+    });
+    std::sort(entries.begin(), entries.end(), [](const ErrorCodeEntry& a, const ErrorCodeEntry& b) { return a.code < b.code; });
+    std::string out = "TrustLang " + std::string(TRUST_VERSION) + " error codes (" + std::to_string(entries.size()) + ")\n";
+    for (const ErrorCodeEntry& e : entries) {
+        out += std::to_string(e.code) + "  " + std::string(e.component) + "  " + std::string(e.message) + "\n";
+    }
+    outs() << out;
+}
+
+bool printErrorExplain(std::string_view text) {
+    std::uint32_t code = 0;
+    const auto [ptr, ec] = std::from_chars(text.data(), text.data() + text.size(), code);
+    if (ec != std::errc{} || ptr != text.data() + text.size()) {
+        return false;
+    }
+    bool found = false;
+    forEachErrorTable([&](std::string_view component, ErrorTable table) {
+        if (found) {
+            return;
+        }
+        for (const ErrorDesc& d : table) {
+            if (d.code == code) {
+                outs() << "error[" << d.code << "] (" << component << "): " << d.message << "\n";
+                found = true;
+                return;
+            }
+        }
+    });
+    return found;
+}
+
+} // namespace
 
 ParseResult parseCommandLine(std::span<char*> argv) {
     ParseResult result;
@@ -54,6 +110,19 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         // с заглавным именем. Это же имя - единственный уникальный идентификатор,
         // по которому shell-completion отличает наш компилятор от другого бинаря.
         trust::outs() << "TrustLang " << TRUST_VERSION << "\n";
+        return result;
+    }
+
+    // Справка по error-кодам (единый реестр) — выход без входного файла.
+    if (result.opts.print_error_codes) {
+        printErrorCodeTable();
+        return result;
+    }
+    if (!result.opts.explain_code.empty()) {
+        if (!printErrorExplain(result.opts.explain_code)) {
+            trust::errs() << "error: unknown error code '" << result.opts.explain_code << "'\n";
+            result.exit_code = 1;
+        }
         return result;
     }
 
@@ -154,7 +223,7 @@ ParseResult parseCommandLine(std::span<char*> argv) {
 }
 
 bool isSpecialExit(const ParseResult& r) {
-    return r.opts.help_requested || r.opts.version_requested || r.exit_code != 0;
+    return r.opts.help_requested || r.opts.version_requested || r.opts.print_error_codes || !r.opts.explain_code.empty() || r.exit_code != 0;
 }
 
 } // namespace trust

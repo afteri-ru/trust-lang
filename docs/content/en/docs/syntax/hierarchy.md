@@ -111,7 +111,7 @@ Rules:
   error);
 - **an incomplete type for the client is a forward in the export set**, not a separate marker. A full
   type definition directly in the interface block makes the type complete. An external C/C++ type is
-  described by a native class forward (`T ::= %cpp_name { };` + `@[include@]`);
+  described by a native class forward (`T ::- %cpp_name { };` + `@[include@]`);
 - namespace blocks (`ns:: { ... }`), attributes (`@[...@]`) and **load operators with parentheses**
   (`\lib(a, b);`) are allowed inside; such an import means **re-export**: the name set filtered by
   masks joins this file's export set (name ownership does not change; the file's header gets
@@ -163,7 +163,7 @@ Rules:
 name (a program stem or `\file`) is used as is; if two DIFFERENT paths produce the same derived
 name, the compiler reports an error.
 
-The encoded name is used as the **module header name** (`<enc>.hpp`) and the base of the entry
+The encoded name is used as the **module header name** (`<enc>.hppt`) and the base of the entry
 function name (`<enc>_main_`) — structural consistency of build artifacts. The module name does
 **not** enter the symbol ABI: an entity's C++ name comes only from its namespace path (`ns::f` →
 `ns::f`, `MyStr.count` → `MyStr::count`), so a module is fully transparent relative to C++ (like a
@@ -228,7 +228,7 @@ library umbrella file.
 
 `trustc --emit-module-deps <input file>` prints the file dependency graph as make rules
 (`<target>: <deps>`): a rule for the input file's `.cppt` and a rule for each module's artifacts
-(`.hpp`, plus `.cppt` when out-of-line definitions exist). Dependencies are transitive: a module
+(`.hppt`, plus `.cppt` when out-of-line definitions exist). Dependencies are transitive: a module
 header includes the headers of its imports, so an artifact depends on ALL compilation sources and
 headers as well as on the used package archives (otherwise a change to a deep module's interface
 produces a stale build). Paths are relative to the current directory; the output can be included in
@@ -253,12 +253,12 @@ Form limitations:
 - interface names must be qualified (`ns::Type`) so that they do not depend on imports.
 
 A file without definitions (only declarations and native imports) does not get its own translation
-unit: its interface is published by the `.hpp` header, so no `.cppt` is generated for it (the header
+unit: its interface is published by the `.hppt` header, so no `.cppt` is generated for it (the header
 is still generated — see below).
 
-### Module header (`<enc>.hpp`) {#module-header}
+### Module header (`<enc>.hppt`) {#module-header}
 
-For every importable file the compiler generates a C++ header named `<encoded name>.hpp` (see
+For every importable file the compiler generates a C++ header named `<encoded name>.hppt` (see
 "Path prefixes and the header"). Its content is the file's **export set** (no automatic module
 namespace): declarations of exported types (a forward or a full definition, as in the
 export set), function prototypes, `extern` variables; the
@@ -275,17 +275,17 @@ unit); declaration positions for debugging and navigation stay in the module's `
   (`h := make();`): completeness is determined from the callee declaration (its return type), not
   only from an explicit variable annotation.
 - **The client includes the header:** at the import statement the generated C++ contains
-  `#include "<enc>.hpp"`; the module's own translation unit also starts with the header include and
+  `#include "<enc>.hppt"`; the module's own translation unit also starts with the header include and
   does not repeat published definitions.
 - **Re-export (facade):** an import inside the interface block (`\lib(a, b);`) publishes the owner's
-  names; the facade header is an umbrella: `#pragma once` + `#include "<owner enc>.hpp"`. If the
+  names; the facade header is an umbrella: `#pragma once` + `#include "<owner enc>.hppt"`. If the
   facade interface block has no declarations of its own, the header has no other declarations;
   otherwise the facade's own declarations are added next to the `#include`. Name ownership does not
   change — the definition and the C++ symbol stay with the owner. A namespace alias by area applies
   within the declaring module and is **not exported** to importers: re-export of namespace aliases is
   not planned — the consumer writes its own alias (`a :- ns::;`).
-- **Generic/constexpr free-function bodies go into the header:** an exported generic (`<T> f(...)`)
-  and an `@[constexpr@]` free function are published as definitions, so a client can instantiate/use
+- **Generic/comptime free-function bodies go into the header:** an exported generic (`<T> f(...)`)
+  and an `@[comptime@]` free function are published as definitions, so a client can instantiate/use
   them from another module; `.cppt` does not repeat those bodies. A reference from such a body to a
   `__::` helper is a Trust diagnostic (it cannot be expressed in the header).
 - **Every** importable file gets a header, including declaration-only ones (which have no `.cppt`).

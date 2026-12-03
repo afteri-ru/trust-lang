@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Объявления AST: Decl, VarDecl, FuncDecl, DestructureDecl.
 #include "ast/ast_nodes.hpp"
 #include "ast/nodes/ast_helpers.hpp"
@@ -94,7 +96,7 @@ VarDecl::VarDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
             }
         }
         if (isEllipsisAliasInitializer(m_initializer)) {
-            ctx->diag().report(Severity::Error, m_initializer->range(), "variable '{}' cannot forward an alias with '...'; use ':-' for a name alias", text());
+            ctx->diag().reportError(trust::ast::ErrorId::AstVariable, m_initializer->range(), text());
             m_initializer.reset();
         }
         if (m_initializer) {
@@ -126,7 +128,7 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
             const bool isRest = (*t)->m_right && (*t)->m_right->getTermID() == trust::TermID::ELLIPSIS;
             if (!reportedOptionalTarget) {
                 if (const Term* marker = optionalMarkerTerm(*t)) {
-                    ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a destructuring target");
+                    ctx->diag().reportError(trust::ast::ErrorId::AstOptionalMarker, marker->m_mapperRange);
                     reportedOptionalTarget = true;
                 }
             }
@@ -135,8 +137,7 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
             AstNodePtr targetNode = target;
             detail::convertAttrsToNode(*t, targetNode, *ctx);
             if (!target->text().empty() && target->text().front() == '%') {
-                ctx->diag().report(Severity::Error, target->range(),
-                                   "native name '{}' cannot be declared: a destructuring declaration creates trust identifiers only", target->text());
+                ctx->diag().reportError(trust::ast::ErrorId::AstNativeNameCannotBe, target->range(), target->text());
             }
             Target entry;
             entry.name = std::move(target);
@@ -244,7 +245,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (const Term* marker = optionalMarkerTerm(cterm)) {
-                ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a lambda capture");
+                ctx->diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIs, marker->m_mapperRange);
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::OPERATOR_PTR) {
@@ -252,13 +253,12 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 // unique (`[&!name]`) по ссылке не поддерживаются: владелец захватывается по
                 // значению `[name]` (unique — move-only, захват по значению запрещён).
                 if (cterm->getText() != "&") {
-                    ctx->diag().report(Severity::Error, cterm->m_mapperRange,
-                                       "reference capture marker '{}' is not supported; smart handles are captured by value '[name]'", cterm->getText());
+                    ctx->diag().reportError(trust::ast::ErrorId::AstReferenceCapture, cterm->m_mapperRange, cterm->getText());
                     continue;
                 }
                 const TermPtr target = cterm->m_right;
                 if (!target || target->getTermID() != trust::TermID::NAME || target->m_type || target->m_right || target->m_args) {
-                    ctx->diag().report(Severity::Error, cterm->m_mapperRange, "reference capture requires a plain variable name: write '[&name]'");
+                    ctx->diag().reportError(trust::ast::ErrorId::AstReferenceCaptureRequires, cterm->m_mapperRange);
                     continue;
                 }
                 AstNodePtr capture = std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, target, ctx);
@@ -272,11 +272,11 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
             }
             const std::string_view captureText = cterm->getText();
             if (captureText == "$0") {
-                ctx->diag().report(Severity::Error, cterm->m_mapperRange, "capturing the receiver ('$0') in a lambda is not supported");
+                ctx->diag().reportError(trust::ast::ErrorId::AstCapturing, cterm->m_mapperRange);
                 continue;
             }
             if (!captureText.empty() && captureText.front() == '$') {
-                ctx->diag().report(Severity::Error, cterm->m_mapperRange, "lambda capture '{}' uses a local-reference sigil; write the plain variable name",
+                ctx->diag().reportError(trust::ast::ErrorId::AstLambda, cterm->m_mapperRange,
                                    captureText);
                 continue;
             }
@@ -289,17 +289,14 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::NAME && cterm->m_type) {
-                ctx->diag().report(Severity::Error, cterm->m_mapperRange,
-                                   "typed lambda capture '[name:Type]' is not supported; capture a declared variable by value '[name]'");
+                ctx->diag().reportError(trust::ast::ErrorId::AstTyped, cterm->m_mapperRange);
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::ARGUMENT && cterm->m_right && !cterm->m_type) {
-                ctx->diag().report(Severity::Error, cterm->m_mapperRange,
-                                   "init-capture '[name = expr]' is not supported; declare the variable first and capture it by value '[name]'");
+                ctx->diag().reportError(trust::ast::ErrorId::AstInit, cterm->m_mapperRange);
                 continue;
             }
-            ctx->diag().report(Severity::Error, cterm->m_mapperRange,
-                               "unsupported lambda capture; only a plain variable name '[name]' or a reference capture '[&name]' is allowed");
+            ctx->diag().reportError(trust::ast::ErrorId::AstUnsupported, cterm->m_mapperRange);
         }
         // Тип возврата (опционально).
         if (term->m_type) {
@@ -530,8 +527,7 @@ static bool applyVisibilityMarker(const TermPtr& baseTerm, Visibility& access, C
         return true;
     }
     if (ctx != nullptr) {
-        ctx->diag().report(Severity::Error, baseTerm->m_mapperRange,
-                           "invalid inheritance access marker '{}' (expected '::' (public), '_::' (protected), '__::' (private))", text);
+        ctx->diag().reportError(trust::ast::ErrorId::AstInvalid, baseTerm->m_mapperRange, text);
     }
     return true;
 }
@@ -553,8 +549,7 @@ static std::vector<AstNodePtr> convertClassMembers(const std::vector<TermPtr>& m
                 access = *level;
                 continue;
             }
-            ctx.diag().report(Severity::Error, term->m_mapperRange,
-                              "invalid member access marker '{}' (expected '::' (public), '_::' (protected), '__::' (private))", term->getText());
+            ctx.diag().reportError(trust::ast::ErrorId::AstInvalidMember, term->m_mapperRange, term->getText());
             continue;
         }
         if (AstNodePtr node = convertChild(ctx, term)) {
@@ -622,8 +617,7 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
             m_bindsNativeCpp = true;
         } else if (ctx != nullptr) {
             // Без `%` RHS — не нативное имя; форма неотличима от обычного, поэтому ошибка в точке разбора.
-            ctx->diag().report(Severity::Error, rhs->m_mapperRange,
-                               "native class '{}' requires a '%'-prefixed C++ name on the right: 'Name ::= %cpp {{ ... }};'", text());
+            ctx->diag().reportError(trust::ast::ErrorId::AstNative, rhs->m_mapperRange, text());
         }
         // БАЗИСЫ генерируемого класса: RHS-цепочка после C++-имени (`Name = %cpp, %base, :Base`).
         // Нативное имя (`%std::string`) — готовый C++-базис (НЕ тип-ссылка, не резолвится);
@@ -661,7 +655,7 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
                 for (const auto& [aname, argTerm] : *baseTerm->m_template) {
                     (void)aname;
                     if (const Term* marker = optionalMarkerTerm(argTerm)) {
-                        ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+                        ctx->diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNotAllowed, marker->m_mapperRange);
                     }
                     if (argTerm && ctx) {
                         targs.push_back(TemplateArg{convertChild(*ctx, argTerm), false});
@@ -763,7 +757,7 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             for (const auto& [aname, argTerm] : *base->m_template) {
                 (void)aname;
                 if (const Term* marker = optionalMarkerTerm(argTerm)) {
-                    ctx->diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a type argument");
+                    ctx->diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNotAllowed, marker->m_mapperRange);
                 }
                 if (argTerm && ctx) {
                     targs.push_back(TemplateArg{convertChild(*ctx, argTerm), false});

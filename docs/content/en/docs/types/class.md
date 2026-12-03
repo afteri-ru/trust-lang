@@ -13,7 +13,7 @@ and can only be extended relative to the parent types.
 `struct`; virtual methods `@[virtual]`/`@[override]`, user constructors and destructors are implemented.
 Static members at the language level and template operators are in the backlog. Of the "object-oriented" types, the enumerations
 `:Enum`, the variants `:Variant` and the tuples `:Tuple` are also implemented (see [Dictionaries and sets](dicts/)), as well as
-the forward declaration of native C++ classes (`String ::= %std::string { ... };` — see
+the forward declaration of native C++ classes (`String ::- %std::string { ... };` — see
 [Native types](native/)) and user **template classes** (`<T> :Box ::= :Class{...}` — see
 [Generic programming](generics/#class-template)). The current implementation boundaries — in
 [Implementation status](../status/).

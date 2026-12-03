@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Доступ к члену через ссылку БЕЗ явного разыменования — диагностика TrustLang (а не сырой clang).
+\mem();
+A ::= :Class{ v: Int32 := 1; };
+@main() := {
+    &* b := A();
+    b.v = 42;
+    @return 0;
+};
+# CHECK: member access on reference 'shared<A>' is not allowed
+# CHECK: dereference it explicitly first

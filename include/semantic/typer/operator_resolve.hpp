@@ -36,6 +36,7 @@ struct ResolvedUserOperator {
     TypeId returnType{INVALID_TYPE_ID};
     TypeId signature{INVALID_TYPE_ID};
     bool member{false};
+    bool native{false};             ///< нативный свободный оператор (C++-символ — сам оператор, ADL)
     std::string_view namespacePath; ///< trust-namespace объявления (интернированный view; "" = корень)
 };
 
@@ -46,6 +47,7 @@ template <typename Node>
 inline void applyResolvedOperator(Node& node, const ResolvedUserOperator& resolved) {
     node.resolvedOperator.signature = resolved.signature;
     node.resolvedOperator.form = resolved.member ? OperatorForm::Member : OperatorForm::Free;
+    node.resolvedOperator.native = resolved.native;
     node.resolvedOperator.namespacePath = resolved.namespacePath;
 }
 /// `operator()` - только member-форма (реестр `op::OperatorInfo::allowFree == false`): достаточно

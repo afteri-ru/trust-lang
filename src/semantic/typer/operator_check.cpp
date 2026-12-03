@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Валидация объявления перегружаемого оператора (см. semantic/typer/operator_check.hpp).
 // Идентичность оператора — системное dunder-имя (`_eq_`, ...); допустимый набор и правила
 // member/free/арности — ЕДИНЫЙ источник types/operator_registry.hpp.
@@ -75,7 +77,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     if (f.m_templateParams.has_value()) {
         for (const auto& p : *f.m_templateParams) {
             if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
-                ctx.diag().report(Severity::Error, p->range(), "a type parameter pack is not supported in an operator declaration");
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPack, p->range());
                 return false;
             }
         }
@@ -83,7 +85,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     if (f.m_params) {
         for (const auto& p : *f.m_params) {
             if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
-                ctx.diag().report(Severity::Error, p->range(), "a type parameter pack is not supported in an operator declaration");
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPack, p->range());
                 return false;
             }
         }
@@ -95,15 +97,15 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     EXPECT(info != nullptr && "validateOperatorDecl: operator name must be registered");
     const std::string_view sym = info->symbol;
     if (isMember && !info->allowMember) {
-        ctx.diag().report(Severity::Error, f.range(), "operator '{}' cannot be declared as a class method", sym);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperator, f.range(), sym);
         return false;
     }
     if (!isMember && !info->allowFree) {
-        ctx.diag().report(Severity::Error, f.range(), "operator '{}' must be declared as a class method", sym);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorMust, f.range(), sym);
         return false;
     }
     if (!f.m_type) {
-        ctx.diag().report(Severity::Error, f.range(), "operator '{}' must have an explicit return type", sym);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorMustHave, f.range(), sym);
         return false;
     }
     const size_t params = (f.m_params ? f.m_params->size() : 0);
@@ -114,32 +116,31 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
         // Свободная форма мутирует получателя: первый параметр обязан быть изменяемой ссылкой
         // (C++ free `operator++(T&)`/`operator++(T&, int)`), иначе инкремент теряется (тихий no-op).
         if (!isMember && !isMutableRefReceiver(ctx, f, 0)) {
-            ctx.diag().report(Severity::Error, f.range(),
-                              "free increment/decrement operator '{}' requires its receiver (first parameter) to be a mutable reference "
-                              "('@[reftype(\"ref\")@]')",
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeIncrement, f.range()
+                              ,
                               sym);
             return false;
         }
         if (params == postfixParams) {
             if (!isInt32DummyParam(ctx, f, params - 1)) {
-                ctx.diag().report(Severity::Error, f.range(), "operator '{}' postfix form requires an 'Int32' dummy parameter (emitted as C++ int)", sym);
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorPostfix, f.range(), sym);
                 return false;
             }
             return true;
         }
         if (params != prefixParams) {
-            ctx.diag().report(Severity::Error, f.range(), "operator '{}' in this form expects {} (prefix) or {} (postfix) parameter(s), got {}", sym,
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorInThis, f.range(), sym,
                               prefixParams, postfixParams, params);
             return false;
         }
         return true;
     }
     if (const std::optional<size_t> minParams = op::operatorMinParamCount(info->arity, isMember); minParams.has_value() && params < *minParams) {
-        ctx.diag().report(Severity::Error, f.range(), "operator '{}' requires at least {} parameter(s), got {}", sym, *minParams, params);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorRequiresAt, f.range(), sym, *minParams, params);
         return false;
     }
     if (const std::optional<size_t> expected = op::operatorParamCount(info->arity, isMember); expected.has_value() && params != *expected) {
-        ctx.diag().report(Severity::Error, f.range(), "operator '{}' in this form expects {} parameter(s), got {}", sym, *expected, params);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorIn, f.range(), sym, *expected, params);
         return false;
     }
     // Свободный СОСТАВНОЙ оператор (`+= -= *= /= //= %=`): получатель — первый параметр — обязан
@@ -148,9 +149,8 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     // невалидный вход даёт явную ошибку, а не молчаливую потерю записи.
     if (!isMember && isCompoundAssignOp(parseBinaryOp(info->symbol)) && info->allowFree && f.m_params && !f.m_params->empty()) {
         if (!isMutableRefReceiver(ctx, f, 0)) {
-            ctx.diag().report(Severity::Error, f.range(),
-                              "free compound-assignment operator '{}' requires its receiver (first parameter) to be a mutable reference "
-                              "('@[reftype(\"ref\")@]')",
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeCompound, f.range()
+                              ,
                               sym);
             return false;
         }

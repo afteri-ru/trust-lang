@@ -381,6 +381,20 @@ TEST_F(ParserTest, ScalarType) {
     ASSERT_TRUE(Parse("100_000;"));
     ASSERT_EQ("100_000", ast->toString());
 
+    // C++-представления целых литералов: hex/bin/octal (bare-0 — десятичное).
+    ASSERT_TRUE(Parse("0x1F;"));
+    ASSERT_EQ("0x1F", ast->toString());
+    ASSERT_TRUE(Parse("0b1010;"));
+    ASSERT_EQ("0b1010", ast->toString());
+    ASSERT_TRUE(Parse("0o17;"));
+    ASSERT_EQ("0o17", ast->toString());
+    ASSERT_TRUE(Parse("0xFF_FF;"));
+    ASSERT_EQ("0xFF_FF", ast->toString());
+    ASSERT_TRUE(Parse("0x10 :Int32;"));
+    ASSERT_EQ("0x10:Int32", ast->toString());
+    ASSERT_TRUE(ast->m_type);
+    ASSERT_EQ(":Int32", ast->m_type->getText());
+
     ASSERT_TRUE(Parse("0.0;"));
     ASSERT_EQ("0.0", ast->toString());
 

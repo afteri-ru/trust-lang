@@ -1,0 +1,27 @@
+\exceptions();
+\\stdcpp\stdexcept();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Многоуровневый catch: несколько ветвей разных типов C++-исключений, импортированных
+# как НАТИВНЫЕ классы через stdcpp (`stdexcept`). C++ диспетчеризует по фактическому типу;
+# производные ветви идут раньше базовой `StdException`, catch-any — последним.
+
+try {
+    a := 1;
+} catch(:std::runtime_error) {
+    b := 2;
+} catch(:std::logic_error) {
+    c := 3;
+} catch(:StdException) {
+    d := 4;
+} catch(_) {
+    e := 5;
+} else {
+    f := 6;
+};
+# CHECK: #include <stdexcept>
+# CHECK: try {
+# CHECK: catch (std::runtime_error&) {
+# CHECK: catch (std::logic_error&) {
+# CHECK: catch (std::exception&) {
+# CHECK: catch (...) {

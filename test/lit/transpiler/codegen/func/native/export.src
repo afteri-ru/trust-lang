@@ -5,7 +5,7 @@
 
 @[export("ns::calc")@] calc(n:Int32):Int32 := { return n; };
 
-# CHECK: extern "C" __attribute__((const)) int32_t fib(
+# CHECK: extern "C" {{\[\[}}gnu::visibility("default"){{\]\]}} __attribute__((const)) int32_t fib(
 # CHECK: namespace ns {
 # CHECK: __attribute__((const)) int32_t calc(
 # CHECK-NOT: fib

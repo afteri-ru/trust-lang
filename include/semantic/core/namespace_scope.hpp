@@ -12,6 +12,8 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace trust {
 
@@ -25,6 +27,12 @@ class NamespaceScope {
     [[nodiscard]] std::string namespacePath() const;
     /// Полная область имён: "::ns::name::" (глобальная → "::").
     [[nodiscard]] std::string namespaceFull() const;
+    /// Include-директивы (`@[include(...)@]`) ВСЕХ объемлющих namespace-областей (внутренняя→внешняя,
+    /// с аргументами в порядке объявления). Единственный аксессор факта «C++-зависимости области»:
+    /// потребитель не хранит копию, а анализатор типа материализует её в `CppTypeFacts` (on-use).
+    [[nodiscard]] std::vector<std::string> scopeIncludeDirectives() const;
+    /// Имена библиотек (`@[link(...)@]`) объёмлющих namespace-областей (там же, где include).
+    [[nodiscard]] std::vector<std::string> scopeLinkLibs() const;
     /// Ближайшая функция (по скоупам снизу вверх) или nullptr.
     [[nodiscard]] const FuncDecl* currentFunc() const;
     /// Ближайший класс (по скоупам снизу вверх) или nullptr.

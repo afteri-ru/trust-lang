@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Term->AST conversion (declaration conversions).
 
 #include "ast/term_to_ast.hpp"
@@ -147,10 +149,20 @@ AstNodePtr TermToAstConverter::visit_CREATE_TYPE(const trust::TermPtr& term, Con
 AstNodePtr TermToAstConverter::visit_ALIAS_TYPE(const trust::TermPtr& term, ConvertServices& ctx) {
     // `:A ::- T;` - ВТОРОЕ имя существующего типа: новый TypeId НЕ создаётся (тот же TypeId, что
     // у цели). Узел - TypeDecl (как у `::=`), различает формы кэш `Binary::m_isTypeAlias`.
-    // Грамматика (`alias_type_rhs`) допускает только типовой RHS, поэтому определение
-    // record/native через `::-` невыразимо.
+    // Импорт НАТИВНОГО класса через алиас (`Name ::- %std::name { ... };`) — тот же ClassDecl,
+    // что у `::=`: ABI нативного класса сохраняется, `::=` создаёт новый номинальный класс.
+    if (isNativeClassFwdTerm(term->m_right)) {
+        auto ncd = std::make_shared<ClassDecl>(ParserToken::Kind::ClassDecl, term, &ctx);
+        if (term->m_left) {
+            AstNodePtr ncdBase = ncd;
+            detail::convertAttrsToNode(term->m_left, ncdBase, ctx);
+        }
+        auto b = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, term, &ctx);
+        b->m_right = ncd;
+        return b;
+    }
     if (!term->m_left || term->m_left->getTermID() != trust::TermID::TYPE) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "type alias requires a type sigil on the left: write ':A ::- T;' (use ':-' to alias a name)");
+        ctx.diag().reportError(trust::ast::ErrorId::AstTypeAlias, term->m_mapperRange);
         return nullptr;
     }
     return convertForKind<ParserToken::Kind::TypeDecl>(term, ctx);
@@ -193,7 +205,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
         // Объявление оператора символом (SYSTEM_NAME): символ обязан быть в реестре
         // реализованных операторов. Иначе это не оператор — явная диагностика, не «обычная функция».
         if (term->m_left->getTermID() == TermID::SYSTEM_NAME && op::functionNameOfSymbol(term->m_left->getText()).empty()) {
-            ctx.diag().report(Severity::Error, term->m_left->m_mapperRange, "operator '{}' is not implemented", std::string(term->m_left->getText()));
+            ctx.diag().reportError(trust::ast::ErrorId::AstOperator, term->m_left->m_mapperRange, std::string(term->m_left->getText()));
             return nullptr;
         }
         auto fd = std::make_shared<FuncDecl>(ParserToken::Kind::FuncDecl, term, &ctx);
@@ -262,9 +274,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
     // `x := ... source;` - spread с ОДНОЙ целью: неоднозначно (вся коллекция или первый элемент?)
     // и не поддерживается (точная привязка/rest требует маркер `rest...` или список имён). Guard.
     if (term->m_right && term->m_right->getTermID() == trust::TermID::ELLIPSIS && term->m_right->m_right) {
-        ctx.diag().report(Severity::Error, term->m_right->m_mapperRange,
-                          "spread '...' requires multiple destructuring targets "
-                          "(e.g. 'a, b := ... source;'); single-target 'x := ... source;' is not supported");
+        ctx.diag().reportError(trust::ast::ErrorId::AstSpread, term->m_right->m_mapperRange);
     }
     return std::make_shared<VarDecl>(ParserToken::Kind::VarDecl, term, &ctx);
 }

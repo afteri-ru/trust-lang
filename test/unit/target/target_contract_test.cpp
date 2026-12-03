@@ -27,16 +27,6 @@ TEST(TargetContractTest, ContextPortIsInjected) {
     EXPECT_EQ(&ctx.declCppFacts(), &target.declCppFacts());
 }
 
-/// Целевой C++-шаблон, унифицируемый с `:Array` (mutable → std::vector, const → std::array),
-/// — целевой факт бэкенда (R37): `TargetContract::isArrayUnifiedTemplate`.
-TEST(TargetContractTest, ArrayUnifiedTemplatesAreTargetFacts) {
-    EXPECT_TRUE(TargetContract::isArrayUnifiedTemplate("std::vector"));
-    EXPECT_TRUE(TargetContract::isArrayUnifiedTemplate("std::array"));
-    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate("std::vector<int>"));
-    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate("std::pair"));
-    EXPECT_FALSE(TargetContract::isArrayUnifiedTemplate(""));
-}
-
 /// Ширина символа — целевой факт: `wchar_t` зависит от ЦЕЛЕВОГО triple (не от хоста).
 TEST(TargetContractTest, CharWidthOfIsTargetFact) {
     EXPECT_EQ(TargetContract().charWidthOf("char"), 8u);

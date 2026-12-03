@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/int_literal_bases %s
+# RUN: $TD/int_literal_bases > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: a=255 b=10 c=511 d=10
+# CHECK: big=18446744073709551616
+
+# Сквозная проверка C++-форм целочисленных литералов: hex 0x, binary 0b, octal 0o,
+# bare-0 (десятичное). Сверхразрядный hex (>64 бит) типизируется BigInteger и эмитится
+# base-aware конструктором, значение печатается десятичным.
+\std();
+
+@[export("chk")@]
+chk():Void := {
+    a :Int16 := 0xFF;
+    b :Int8  := 0b1010;
+    c :Int16 := 0o777;
+    d :Int16 := 010;
+    big :BigInteger := 0x1_0000_0000_0000_0000;   # 2^64
+    print("a={} b={} c={} d={}\n", a, b, c, d);
+    print("big={}\n", big);
+};
+{% int int_literal_bases_main_() {
+    chk();
+    return 0;
+}
+%}
