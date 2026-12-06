@@ -20,9 +20,6 @@ tags: [overview, development, verification]
 - [x] Parser and literals for [basic data types](/en/docs/types/)
 - [x] The concept of [language guarantees](/en/docs/safety/) has been formulated
 - [x] The [playground](/en/docs/sandbox/) for testing examples has been developed
-<<<<<<< HEAD
-- [x] Package manager [trust-pm](/en/docs/pm/): CLI+JSON contract, `*.trust` format, cache and offline mode
-=======
 - [x] Generic functions and templated native imports (`<T>`, type inference); type packs (`<T...>`, `xs: T...`) for functions and user-defined native class templates
 - [x] Generic METHODS: static (`@::name`) and instance (`.name`) — type-argument deduction is the same as for free generic functions; a static member's C++ name is not mangled (`Cls::name<T...>(...)`)
 - [x] Generic OPERATORS with their own type parameters (member and free; a free form requires a user-defined bound): template-aware resolution, C++ `requires` from the bound, type-argument deduction from the operands
@@ -73,10 +70,10 @@ tags: [overview, development, verification]
 - [x] File binary interface — by design: the programmatic interface is defined in the module (part of
   the syntax), the binary one is the C++ ABI (delegated to the backend); the language introduces no
   separate binary file interface
-- [x] Module header (`.hpp`): the file's export set (without an automatic module namespace),
+- [x] Module header (`.hppt`): the file's export set (without an automatic module namespace),
   a self-contained TU; also generated for declaration-only files (which have no `.cppt`); a rule in
-  `--emit-module-deps`; the client TU includes the header (`#include "<enc>.hpp"`)
-- [x] Bodies of exported **generic** functions and `@[constexpr@]` free functions are published in
+  `--emit-module-deps`; the client TU includes the header (`#include "<enc>.hppt"`)
+- [x] Bodies of exported **generic** functions and `@[comptime@]` free functions are published in
   the header: a client instantiates/uses them from another module; `.cppt` does not repeat them;
   a reference to `__::` from such a body is a Trust diagnostic
 - [x] Standard C++ attributes and the GNU set: `@[nodiscard]`/`@[deprecated]`/`@[maybe_unused]`/
@@ -118,9 +115,4 @@ tags: [overview, development, verification]
   exclusion is expressed by an explicit name list or by the owner's export set
 - [x] Extended name lookup (`... = ns, ns::sub;`): scope-bound, overload sets
   merge, no cancellation statement (`... = _;` is an error)
-<<<<<<< HEAD
-- [ ] Full-fledged OOP (classes/methods) — not implemented; see [Classes](types/class/)
->>>>>>> release/0.7.x
-=======
-- [~] Full-fledged OOP: virtual methods `@[virtual]`/`@[override]` and user constructors/destructors are implemented; static members are not implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)
->>>>>>> release/0.7.x
+- [~] Full-fledged OOP: virtual methods `@[virtual]`/`@[override]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)

@@ -4,7 +4,7 @@
 # без атрибута на переменной или методе (атрибут наследуется самим типом).
 @include("optional")
 @[dependent@]
-Opt ::= %std::optional<Int32> { };
+Opt ::- %std::optional<Int32> { };
 
 @main():Int32 := {
     a : Int32 := 1;

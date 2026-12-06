@@ -35,7 +35,9 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     // кодоген эмитит C++-квалификаторы.
     pool.registerBuiltinAttr(attr::FuncConst, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::FuncPure, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::FuncConstexpr, {}, /*codegen=*/true);
+    // comptime: ось времени вычисления. Применимость (carrier) — `semantic/decl/attr_applicability`;
+    // C++-квалификатор (consteval/constexpr/constinit) выводит кодоген из carrier×comptime×readonly.
+    pool.registerBuiltinAttr(attr::Comptime, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::ThreadLocal, {}, /*analyzer=*/true, /*codegen=*/true);
     // noreturn: анализатор выводит/проверяет «тело не возвращает управление», кодоген эмитит [[noreturn]].
     pool.registerBuiltinAttr(attr::NoReturn, {}, /*analyzer=*/true, /*codegen=*/true);

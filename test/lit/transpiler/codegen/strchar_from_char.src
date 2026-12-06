@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# TL-0009: `:StrChar(c)` (Char→StrChar) материализует одноэлементную строку
+# `trust::StrChar(1, c)` (ctor std::basic_string(count, ch)), а не несобираемый
+# `trust::checked_cast<trust::StrChar>(char)`.
+\std();
+
+probe(c: Char): StrChar := {
+    out : StrChar := "";
+    out += :StrChar(c);
+    @return out;
+};
+
+# CHECK: out += trust::StrChar(1, c);

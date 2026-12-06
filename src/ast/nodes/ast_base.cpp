@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Out-of-line часть иерархии AstNodeBase: базовые классы узла (AstNodeBase/AstNodeAttr/HasText),
 // коллекционные узлы (Sequence/ArgNode/ScopeBlock/ModuleNode), trust-контракты
 // (TrustContract/TrustElem) и разбор атрибута @[...]. Один TU: "база + базовые узлы".
@@ -198,7 +200,7 @@ bool AstNodeBase::hasTrustProperty(PropertyKind kind) const {
 std::optional<AttrId> parseAttr(ConvertServices& ctx, MapperRange range, std::string_view name, std::optional<std::vector<std::string_view>> params) {
 
     if (name.empty()) {
-        ctx.diag().report(Severity::Error, range, "expected attribute name");
+        ctx.diag().reportError(trust::ast::ErrorId::AstExpected, range);
         return std::nullopt;
     }
 
@@ -209,7 +211,7 @@ std::optional<AttrId> parseAttr(ConvertServices& ctx, MapperRange range, std::st
         if (params.has_value()) {
             const Attr& attr = ctx.attrs().get(*existing_id);
             if (!attr.matches_params(*params)) {
-                ctx.diag().report(Severity::Error, range, "attribute '{}' has mismatched parameters", name);
+                ctx.diag().reportError(trust::ast::ErrorId::AstAttribute, range, name);
                 return std::nullopt;
             }
         }
@@ -222,7 +224,7 @@ std::optional<AttrId> parseAttr(ConvertServices& ctx, MapperRange range, std::st
     if (ctx.opts().isRegisteredByName(diagName(diag::DiagId::UnknownAttribute))) {
         ctx.report(range, diag::DiagId::UnknownAttribute, "unknown attribute '{}'", name);
     } else {
-        ctx.diag().report(Severity::Error, range, "unknown attribute '{}'", name);
+        ctx.diag().reportError(trust::ast::ErrorId::AstUnknown, range, name);
     }
     return std::nullopt;
 }

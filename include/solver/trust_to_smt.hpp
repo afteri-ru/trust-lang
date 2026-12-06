@@ -61,7 +61,7 @@ class TrustToSmt {
     /// Диагностика "solver export: <msg>" (ВНУТРЕННЯЯ ошибка: Error, экспорт прерывается).
     template <typename... Args>
     void report(const AstNodeBase& node, std::format_string<Args...> fmt, Args&&... args) const {
-        m_services.diag().report(Severity::Error, node.range(), "solver export: {}", std::format(fmt, std::forward<Args>(args)...));
+        m_services.diag().reportError(solver::ErrorId::SolverExport, node.range(), std::format(fmt, std::forward<Args>(args)...));
     }
     /// Код вне области проверки: диагностика с severity из `-Wverify-envelope`, VC пропускается.
     template <typename... Args>

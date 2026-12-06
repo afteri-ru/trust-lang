@@ -1,0 +1,9 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# `true`/`false` — keywords: допустимы без `@` (макрос не требуется, -Wsigil не срабатывает).
+\std();
+@main() := {
+    @print("{} {}\n", true, false);
+    @return 0;
+};
+# CHECK: {{^}}1 0{{$}}

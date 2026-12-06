@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -28,6 +28,15 @@
   Access*/AccessShared/StaticUnique/FreeDeleter/FileDeleter; `\exceptions();` — StdException +
   OutcomeAny/OutcomePlus/OutcomeMinus (оба грузит `\std();`). Кодоген-инъектируемые типы (ref-виды,
   `try`) требуют их явной загрузки.
+- **⚠ Импорт нативного класса — оператор алиаса `::-`:** `Name ::- %std::name { ... }` регистрирует
+  нативный класс с сохранением C++ ABI; `Name ::= %... { }` создаёт НОВЫЙ номинальный класс и даёт
+  предупреждение `-Wnative-import-alias` («use '::- ' …»). Все stdcpp-модули и stdlib
+  (`thread`/`async`/`iterator`/`sequence_view`) используют `::-` для нативных объявлений.
+- **⚠ Производные C++ исключения импортируются слоем stdcpp, не target-фактами:** `stdcpp/stdexcept.src`
+  (`\\stdcpp\\stdexcept()`, namespace `std::`) объявляет `runtime_error`/`logic_error`/`invalid_argument`/
+  `out_of_range`/... как НАТИВНЫЕ классы (`%std::...`); база `std::exception` — `StdException` из
+  `exceptions.src`. `TypeCppFacts` остаётся только внутренними сид-фактами. Многоуровневый `catch`
+  диспетчеризуется самим C++ (`<stdexcept>`) по фактическому типу: ветви производных — раньше базовой.
 - **⚠ Собственные ошибки C++-реализаций stdlib — `trust::OutcomeMinus`** (`: OutcomeAny`,
   `std::runtime_error`): ловится и TrustLang, и C++; std-протокольные `std::bad_alloc`/`bad_any_cast`/
   `format_error` остаются std.

@@ -26,7 +26,7 @@ TEST_F(TypeSystemFixture, PodPredicateClassifiesFieldTypes) {
     ASSERT_NE(cls, INVALID_TYPE_ID);
     EXPECT_TRUE(semantic::isDefinitelyNonPodFieldType(cls, model())); // класс-инстанс
 
-    const TypeId arr = types().interner().getOrCreateArrayType(i32);
+    const TypeId arr = types().interner().getOrCreateVectorType(i32);
     ASSERT_NE(arr, INVALID_TYPE_ID);
     EXPECT_TRUE(semantic::isDefinitelyNonPodFieldType(arr, model())); // std::vector
 

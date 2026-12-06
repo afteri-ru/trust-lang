@@ -10,10 +10,10 @@
 @include("string")
 @include("ios")
 
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     @::npos: Int64 := ...;
 };
-MyIos ::= %std::ios_base {
+MyIos ::- %std::ios_base {
     @::xalloc(): Int64 := ...;
 };
 

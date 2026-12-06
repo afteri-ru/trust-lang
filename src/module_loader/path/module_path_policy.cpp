@@ -102,7 +102,19 @@ ResolvedPath resolveInPath(const fs::path& root, const ModulePath& target, PathF
     const bool has_file = fs::is_regular_file(file, ec);
     const bool has_dir = fs::is_directory(dir, ec);
     if (has_file && has_dir) {
-        result.error = "both '" + file.string() + "' and directory '" + dir.string() + "' exist; rename one";
+        // Файл `<name>.src` и КАТАЛОГ `<name>/` могут СОСУЩЕСТВОВАТЬ: выбор однозначен по ФОРМЕ
+        // запроса — `\name()` (файл-форма) адресует файл, `\\name\...` (модульный путь/группа)
+        // адресует каталог. Неоднозначна только форма Either (без явной формы запроса).
+        if (form == PathForm::File) {
+            result.path = file;
+            return result;
+        }
+        if (form == PathForm::Directory) {
+            result.path = dir;
+            result.isDirectory = true;
+            return result;
+        }
+        result.error = "both '" + file.string() + "' and directory '" + dir.string() + "' exist; specify a file or a module import";
         return result;
     }
     if (has_file) {

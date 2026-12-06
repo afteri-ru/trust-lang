@@ -1,0 +1,20 @@
+\\stdcpp\deque;
+# Модуль имени C++-заголовка `<deque>`: интерфейс `std::deque<T>` (точный алиас).
+\\builtin\string();
+std:: {
+    @[include("deque")@]
+    <T> deque ::- %std::deque<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        at(i: UInt64): T := ...;
+        _getitem_(i: Int64): T := ...;
+        front(): T := ...;
+        back(): T := ...;
+        push_back(v: T): Void := ...;
+        pop_back(): Void := ...;
+        push_front(v: T): Void := ...;
+        pop_front(): Void := ...;
+        resize(n: UInt64): Void := ...;
+    };
+};

@@ -1,0 +1,49 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/rational_api %s
+# RUN: $TD/rational_api > %t.out
+# RUN: %FileCheck %s <%t.out
+# CHECK: i=6 d=-2
+# CHECK: pred=ok
+# CHECK: recip=ok
+# CHECK: abs=8 gcd=8
+# CHECK: dm=-3 1
+# CHECK: rat=ok
+
+# Полный методный API Rational/BigInteger (бэкенд GMP): конверсии (GetAsInteger/GetAsNumber),
+# предикаты (isInteger/isZero/isNegative), reciprocal, negate, divideExact.
+
+\std();
+@[export("chk")@]
+chk():Void := {
+    r : Rational := 6;
+    b : BigInteger := 8;
+    b.negate();
+    d := b.divideExact(4);
+    rc := r.reciprocal();
+    print("i={} d={}\n", r.GetAsInteger(), d);
+    if (r.isInteger() && b.isNegative() && !b.isZero()) {
+        print("pred=ok\n");
+    } else {
+        print("pred=bad\n");
+    };
+    if (!rc.isInteger()) {
+        print("recip=ok\n");
+    } else {
+        print("recip=bad\n");
+    };
+    a := b.abs();
+    g := b.gcd(b);
+    print("abs={} gcd={}\n", a, g);
+    qr := b.divmod(3);
+    print("dm={} {}\n", qr.0, qr.1);
+    if (!r.isOne() && !r.isNegative() && !b.isOne()) {
+        print("rat=ok\n");
+    } else {
+        print("rat=bad\n");
+    };
+};
+{% int rational_api_main_() {
+    chk();
+    return 0;
+}
+%}

@@ -118,6 +118,15 @@ void ExprEmitter::visit_ArrayAccess(const Binary& n) {
     // C++-доступа задаёт native-привязка (R37). Dict `[]` — названное исключение: `resolvedOperator`
     // не устанавливается, идёт словарный путь ниже.
     const TypeId subscriptLhs = n.lhsType.getTypeId();
+    // Raw-pointer element access p[i] (C semantics): direct (p)[i] (NOT dict .at()).
+    // A raw pointer carries no _getitem_ delegate, so the subscript form (kSubscript) applies.
+    if (subscriptLhs != INVALID_TYPE_ID) {
+        const RefType refKind = typeRefOf(subscriptLhs);
+        if (refKind == RefType::kPtr || refKind == RefType::kPtrPtr) {
+            emitSubscriptAccess(n, subscriptLhs);
+            return;
+        }
+    }
     if (n.resolvedOperator.form != OperatorForm::None) {
         EXPECT(subscriptLhs != INVALID_TYPE_ID && "operator '[]' emission requires the object type");
         emitSubscriptAccess(n, subscriptLhs);
@@ -570,6 +579,22 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         //   - иначе → `trust::checked_cast<T>` (numeric range check / static_cast).
         const AstNodeBase* operand = values[0];
         const TypeReadModel& reg = m_ectx.m_services.readTypes();
+        // Char → StrChar: `checked_cast<Str<…>>(char)` несобираем (у string нет конструктора из
+        // одиночного char). Материализуем one-element string через std::basic_string(count, ch):
+        // `StrChar(1, c)`. Семейство элемента источника и цели обязано совпадать (иначе — семант. ошибка).
+        if (annotationId != INVALID_TYPE_ID && operand != nullptr) {
+            const TypeId targetId = reg.store().desugaredTypeId(annotationId);
+            const TypeId opId = n.castSourceType.getTypeId();
+            if (reg.groupOf(targetId) == Group::kStrings && opId != INVALID_TYPE_ID && reg.groupOf(opId) == Group::kChars) {
+                const TypeId elemId = reg.store().stringElementType(targetId);
+                if (elemId != INVALID_TYPE_ID && reg.store().stringFamilyCodeOf(opId) == reg.store().stringFamilyCodeOf(elemId)) {
+                    m_ectx.append(typeCpp + "(1, ");
+                    m_driver.emitExpr(operand);
+                    m_ectx.append(")");
+                    return;
+                }
+            }
+        }
         bool operandIsAny = false;
         if (n.castSourceType.getTypeId() != INVALID_TYPE_ID) {
             // Тип операнда вычислила семантика (analyzeDictLiteral) - единственный надёжный путь

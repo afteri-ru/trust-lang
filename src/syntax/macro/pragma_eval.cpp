@@ -1,4 +1,6 @@
 #include "syntax/macro/pragma_evaluator.hpp"
+#include "syntax/util/diag.hpp"
+
 
 #include "syntax/predef_macro.hpp"
 #include "syntax/parser.h"
@@ -49,7 +51,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     const auto idOpt = pragmaMacroId(term->getText());
     if (!idOpt.has_value()) {
-        m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Uknown pragma '{}'", term->toString());
+        m_ctx.diag().reportError(trust::syntax::ErrorId::UnknownPragma, term->m_mapperRange, term->toString());
         return true;
     }
     const PragmaMacroId id = *idOpt;
@@ -59,7 +61,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
     switch (id) {
     case PragmaMacroId::Hygienic:
         if (term->size() != 1) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_HYGIENIC_ expects exactly one argument!");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::HygienicArg, term->m_mapperRange);
             return false;
         }
         {
@@ -79,7 +81,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     case PragmaMacroId::Option:
         if (term->size() != 2) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_OPTION_ expects exactly two arguments!");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaOption, term->m_mapperRange);
             return false;
         }
         {
@@ -92,19 +94,19 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
                 } else if (v == "off" || v == "0" || v == "false" || v == "ignore") {
                     m_ctx.opts().setEnabledByName(name, false);
                 } else if (!m_ctx.opts().setFlagValueByName(name, v)) {
-                    m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Invalid value '{}' for option '{}' in @_OPTION_!", v, name);
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaOptionInvalid, term->m_mapperRange, v, name);
                     return false;
                 }
                 return true;
             }
             if (!m_ctx.opts().isRegisteredByName(name)) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown option '{}' in @_OPTION_!", name);
+                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaOptionUnknown, term->m_mapperRange, name);
                 return false;
             }
             // Значения severity берутся из x-macro SEVERITIES (severityFromName), в т.ч. "ignore".
             const auto parsed = severityFromName(sev_name);
             if (!parsed.has_value()) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown status '{}' in @_OPTION_!", sev_name);
+                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaOptionUnknownStatus, term->m_mapperRange, sev_name);
                 return false;
             }
             m_ctx.opts().setByName(name, *parsed);
@@ -119,7 +121,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         try {
             m_ctx.opts().pop();
         } catch (const std::runtime_error& e) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "{}", e.what());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaEval, term->m_mapperRange, e.what());
         }
         return true;
 
@@ -130,12 +132,12 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         m_ctx.addMacroDoc(pragmaMacroName(PragmaMacroId::OptionFalse), pragmaMacroDesc(PragmaMacroId::OptionFalse));
 
         if (term->size() < 1) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "{} expects at least one argument (option flag name)!", term->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlag, term->m_mapperRange, term->getText());
             return false;
         }
         std::string flag(term->at(0).second->getText());
         if (!m_ctx.opts().isFlagByName(flag)) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown option flag '{}' in {}!", flag, term->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlagUnknown, term->m_mapperRange, flag, term->getText());
             return false;
         }
         const bool enabled = m_ctx.opts().isEnabledByName(flag);
@@ -157,12 +159,12 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
 
     case PragmaMacroId::OptionIIf: {
         if (term->size() != 3) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "{} expects exactly three arguments (option flag name, true, false)!", term->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlagSet, term->m_mapperRange, term->getText());
             return false;
         }
         std::string flag(term->at(0).second->getText());
         if (!m_ctx.opts().isFlagByName(flag)) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Unknown option flag '{}' in {}!", flag, term->getText());
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaFlagUnknown, term->m_mapperRange, flag, term->getText());
             return false;
         }
         const bool enabled = m_ctx.opts().isEnabledByName(flag);
@@ -184,18 +186,18 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
             message += term->at(i).second->getText();
         }
         if (id == PragmaMacroId::PragmaMessage) {
-            m_ctx.diag().report(Severity::Note, term->m_mapperRange, "{}", message);
+            m_ctx.diag().reportNote(term->m_mapperRange, "{}", message);
         } else if (id == PragmaMacroId::PragmaWarning) {
-            m_ctx.diag().report(Severity::Warning, term->m_mapperRange, "{}", message);
+            m_ctx.diag().report(Severity::Warning, term->m_mapperRange, syntax::DiagId::PragmaWarning, "{}", message);
         } else {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "{}", message);
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaMessage, term->m_mapperRange, message);
         }
         break;
     }
 
     case PragmaMacroId::PragmaExpected:
         if (term->size() == 0) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_EXPECTED_ expects at least one expected token!");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaExpected, term->m_mapperRange);
             return false;
         }
         m_expected.clear();
@@ -209,7 +211,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         // закрывающим (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END). Используется макросами try/try_error/
         // try_return, чтобы дать классический синтаксис try { ... }.
         if (term->size() != 1) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_TRY_CLOSE_ expects exactly one argument (\"*}}\" | \"-}}\" | \"+}}\")!");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaTry, term->m_mapperRange);
             return false;
         }
         // Резолвим закрывающий в parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END) здесь.
@@ -222,7 +224,7 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
             } else if (closer == "+}") {
                 m_tryClose = parser::token_type::TRY_PLUS_END;
             } else {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_TRY_CLOSE_: invalid closer '{}' (expected \"*}}\" | \"-}}\" | \"+}}\")",
+                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaTryClose, term->m_mapperRange,
                                     closer);
 
                 return false;
@@ -235,13 +237,13 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         // Context::macroDocs, ключ = первый терм без '@'): @_PRAGMA_DOC_("имя", "текст").
         // setMacroDoc переопределяет только УЖЕ СУЩЕСТВУЮЩИЙ макрос; если ключа нет - error.
         if (term->size() != 2) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_DOC_ expects exactly two arguments (macro name, documentation)!");
+            m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaDoc, term->m_mapperRange);
             return false;
         }
         {
             const std::string name(term->at(0).second->getText());
             if (!m_ctx.setMacroDoc(name, std::string(term->at(1).second->getText()))) {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_PRAGMA_DOC_: unknown macro '{}' (no doc to override)", name);
+                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaDocUnknown, term->m_mapperRange, name);
             }
         }
         return true;

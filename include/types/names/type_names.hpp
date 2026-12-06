@@ -95,6 +95,8 @@ inline constexpr std::string_view DenseTensor = "DenseTensor";
 inline constexpr std::string_view SparseTensor = "SparseTensor";
 
 inline constexpr std::string_view Array = "Array";
+// Динамический контейнер (C++ std::vector<Elem>): отдельный встроенный тип, НЕ «const/mutable Array».
+inline constexpr std::string_view Vector = "Vector";
 
 // View-срез над последовательностью (`Array`/`Str`): user-level native-шаблон, объявленный в
 // stdlib (`builtin/sequence_view.src`); C++-имя `trust::SeqView<Elem>`. Разрешается через findType
@@ -150,6 +152,8 @@ namespace trust::type_category {
 
 inline constexpr std::string_view Struct = "Struct";
 inline constexpr std::string_view Enum = "Enum";
+// C-ABI перечисление: эмитится как C/C++ `enum` (фиксированный underlying), не `struct : trust::Enum`.
+inline constexpr std::string_view CEnum = "CEnum";
 inline constexpr std::string_view Variant = "Variant";
 inline constexpr std::string_view Tuple = "Tuple";
 inline constexpr std::string_view Optional = "Optional";

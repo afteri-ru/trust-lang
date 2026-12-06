@@ -37,6 +37,18 @@ namespace trust {
     return std::format("trust::TypeId::fromRaw(0x{:016x}ULL)", id.raw());
 }
 
+/// Цель — инстанциация builtin `Optional<T>` (для `_` в позиции значения → `std::nullopt`).
+/// Единственное правило «optional-цель» для кодогена (stmt: сброс `x = _`; expr: пустой аргумент).
+[[nodiscard]] inline bool isOptionalCppTarget(const TypeReadModel& types, TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const auto* nt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
+    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
+    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base != INVALID_TYPE_ID &&
+           types.store().desugaredTypeId(nt->templateOf) == types.store().desugaredTypeId(base);
+}
+
 /// RAII-обёртка пары mapStart/mapStop: mapStart в конструкторе, mapStop в деструкторе.
 /// Гарантирует закрытие маппинга даже при раннем выходе (return/EXPECT). Некопируем.
 /// Range для mapStop всегда совпадает с range, переданным в mapStart.
@@ -369,6 +381,13 @@ inline std::string cppGnuAttr(const CppAttrSource& src, std::string_view name, s
     out += cpp;
     out += "]] ";
     return out;
+}
+
+/// [[gnu::visibility("default")]]. Принудительная default-видимость экспортируемого символа:
+/// при глобальном `-fvisibility=hidden` `@[export]` обязан публиковать символ (эмитится
+/// кодогеном, если явный `@[visibility]` не задан). См. `@[export]` в decl_func/decl_var.
+[[nodiscard]] inline std::string cppDefaultVisibilityAttr() {
+    return "[[gnu::visibility(\"default\")]] ";
 }
 
 /// [[gnu::name("arg")]]; строковый аргумент обязателен (семантика проверила наличие).

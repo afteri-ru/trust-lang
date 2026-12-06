@@ -1,9 +1,9 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # Определение типа массива `:Int32[3]` (размерности в квадратных скобках без финальной запятой):
-# изменяемый массив std::vector<int32_t> с известной размерностью 3 (для проверки границ).
+# ФИКСИРОВАННЫЙ массив std::array<int32_t, 3> с известной размерностью 3 (для проверки границ).
 
 \std();
 v:Int32[3] := [1,2,3,]:Int32;
-# CHECK: #include "stdlib/builtin/array.hpp"
-# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};
+# CHECK: #include <array>
+# CHECK: std::array<int32_t, 3> v = std::array<int32_t, 3>{1, 2, 3};

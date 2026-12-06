@@ -2,7 +2,7 @@
 
 > scope: include/lsp/services
 > role: persistent-memory
-> last_reviewed: 2026-11-29
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -36,7 +36,7 @@ Stateless-сервисы LSP: публикация диагностик/симв
   конца qualified-токена; относительное имя разрешается от `projectDir`, а не от CWD.
 - **⚠ Тексты символов — view в пул строк компиляции:** `SemanticModel` держит `shared_ptr` пула,
   `CachedSource` держит `Context`; `name`/`documentation` валидны между запросами.
-- **⚠ Члены типа для completion — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay `string.src`, базы, имена алиасов и fallback на абстрактные builtin; второй обход (вручную по `TypeStore::methodsOf`) неполон и запрещён (R2). Каталог без `TypeSystem` — проекция ядра (`BuiltinCore::membersOf`, core-only).
+- **⚠ Члены типа для completion — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay `.src`, базы, вторые имена и fallback на абстрактные builtin; второй обход (вручную по `TypeStore::methodsOf`) неполон и запрещён (R2). `BuiltinCatalog` держит semantic-модель stdlib и отдаёт члены через этот путь; ядро `types` — только имена типов.
 - **⚠ Тип литерала для member-completion — `semantic::literalTypeNameOfText` (публичный API владельца):**
   у незавершённого буфера узла AST может не быть, поэтому LSP читает единственное правило
   «написание → имя базового типа» (`semantic/literal_type_name.hpp`); собственной классификации нет.

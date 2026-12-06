@@ -21,9 +21,13 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 ### Name qualifiers {#sigil}
 - '**@**' — the *at* prefix is used to indicate the name of a [macro](/en/docs/syntax/macros/),
         which is processed by the preprocessor before the syntax analysis of the program source text begins.
-- '**$**' — the dollar sign at the beginning of an object name denotes a *temporary* name whose lifetime is
-        [limited by the language semantics](/en/docs/safety/memory/#rules). The form `$::` is a synonym of
-        the context macro `@::` (full name of the current namespace).
+        Macros are written with `@` (`@main`, `@printf`, `@dowhile`, …). Some keyword-macros (`true`,
+        `false`, `finally`, `if`, `while`, …) may be written without `@` — they are part of the keywords list.
+- '**$**' — the dollar sign at the beginning of a **local (temporary) variable** name: `$x := expr;`. The lifetime
+        of such a name is [limited by the language semantics](/en/docs/safety/memory/#rules) (local scope).
+        The form `$::` is a synonym of the context macro `@::` (full name of the current namespace).
+        A local name without the leading `$` is diagnosed as `Missing sigil` (`-Wsigil`, by default `warning`;
+        suppress with `-Wno-sigil` or `-Wsigil=ignore`).
 - '**::**' — the double colon separates [namespaces](/en/docs/syntax/hierarchy/)
         and is a sign of a *static* object whose value is preserved after leaving the current scope.
         If a name starts with '**::**', its scope will be global and it will be accessible from other program files.
@@ -215,5 +219,5 @@ The mutability property of the remaining arguments is specified when defining th
 ```
 ### Immutability of calls and attributes
 
-The immutability attribute can also relate to function calls. Purity is set by declaration attributes (`@[func_pure@]`/`@[func_const@]`/`@[constexpr@]`), and forced compile-time evaluation (`cube^(...)`) is **not implemented** in the current version — see [Functions](../types/funcs/) and [Status](../status/). Object attributes (including the real form `@[name(...)@]` before a declaration) are described in the section [Macros](macros/) and [Interaction with C/C++](../types/native/).
+The immutability attribute can also relate to function calls. Purity is set by declaration attributes (`@[func_pure@]`/`@[func_const@]`/`@[comptime@]`), and forced compile-time evaluation (`cube^(...)`) is **not implemented** in the current version — see [Functions](../types/funcs/) and [Status](../status/). Object attributes (including the real form `@[name(...)@]` before a declaration) are described in the section [Macros](macros/) and [Interaction with C/C++](../types/native/).
 

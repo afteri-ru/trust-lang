@@ -125,7 +125,7 @@ void TypeSystem::reset() {
     m_annotations.reset();
     m_coroutineFrameTypes.clear();
     m_awaitableTypes.clear();
-    m_methods.clearBuiltinExtraMethods();
+    m_methods.clearBuiltinMethods();
     // Единственная точка инвалидации производных снимков (SemanticModel): снимок, снятый до
     // reset(), при следующем обращении обнаружит расхождение поколения (R7).
     ++m_generation;

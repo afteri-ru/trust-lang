@@ -256,7 +256,12 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // Префикс влияет на смещение имени в выводе (source-map): имя идёт после "<prefix> <cpp_type> ".
     const bool readonlyVar = var_node.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
     std::string storagePrefix;
-    if (readonlyVar) {
+    if (var_node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
+        // Ось времени вычисления: readonly → constexpr (immutable, usable in constant expression),
+        // без readonly → constinit (compile-time init, остаётся изменяемой). constinit применим
+        // только к переменной со static-хранением (уровень модуля/namespace).
+        storagePrefix += readonlyVar ? "constexpr " : "constinit ";
+    } else if (readonlyVar) {
         storagePrefix += "const ";
     }
     if (var_node.has_attr(m_ectx.m_services.attrs(), attr::ThreadLocal)) {
@@ -265,11 +270,15 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // ISO/GNU-атрибуты объявления переменной — лидирующий префикс: стандартные атрибуты обязаны
     // стоять ПЕРЕД decl-specifiers (`extern [[...]]` невалиден в C++).
     const std::string attrPrefix = cppVarAttrPrefix(m_ectx.m_services.attrs(), var_node);
+    // `@[export]` переменной публикует символ: default-видимость обязательна при
+    // `-fvisibility=hidden`. Явный `@[visibility(...)]` не дублируется.
+    const std::string exportAttrPrefix =
+        (!nativeName.empty() && !var_node.has_attr(m_ectx.m_services.attrs(), attr::Visibility)) ? cppDefaultVisibilityAttr() : std::string();
     // `extern`: forward-декларация — всегда; для экспорта — только у const (у прочих типов
     // внешнее сцепление уже дефолтное). Атрибуты идут раньше `extern`.
     const bool forwardDecl = !var_node.m_initializer || m_ectx.m_mode.forwardDeclOnly;
     const bool needsExtern = forwardDecl || (!nativeName.empty() && readonlyVar);
-    const std::string prefix = attrPrefix + (needsExtern ? "extern " : "") + storagePrefix;
+    const std::string prefix = exportAttrPrefix + attrPrefix + (needsExtern ? "extern " : "") + storagePrefix;
     // Forward-объявление `x:Type := ...;` → C++ extern-декларация переменной (объявление без
     // определения); иначе - определение с инициализатором.
     // Маркер `_` в позиции инициализатора (`x := _;` / `x:Type := _;`) - «объявить без значения»,
@@ -312,14 +321,22 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             m_ectx.appendTo(output_idx, ", " + deleter_cpp + "{});");
         } else if (ref_wrapper) {
             // Инициализатор - адресная операция `& shared_var` (RefMakeExpr, даёт weak-временное
-            // `trust::Weak<...>(c_x)`): конструкторный стиль `Weak<...> c_w(Weak<...>(c_x))` дал бы
-            // most-vexing-parse (тип-внутри-типа) → используем копирующую `cpp_type name = <init>;`
-            // (с временного Weak это валидно). Прочие - конструкторный стиль `name(<init>);`.
+            // `trust::Weak<...>(c_x)`): копирующая `cpp_type name = <init>;` (с временного Weak валидно).
+            // Most-vexing-parse бывает только у `name(T())` (пустой конструктор-вызов парсится как
+            // объявление функции): там — brace `name{T()}` (explicit-ctor доступен в direct-list-init).
+            // Прочие инициализаторы — конструкторный стиль `name(<init>);`.
             const bool addrInit = var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::RefMakeExpr;
+            const CallExpr* callInit =
+                (var_node.m_initializer && var_node.m_initializer->kind() == ParserToken::Kind::CallExpr) ? var_node.m_initializer->as<CallExpr>() : nullptr;
+            const bool vexingInit = callInit != nullptr && (!callInit->m_args.has_value() || callInit->m_args->empty());
             if (addrInit) {
                 m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
                 m_driver.emitExpr(var_node.m_initializer.get());
                 m_ectx.appendTo(output_idx, ";");
+            } else if (vexingInit) {
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "{");
+                m_driver.emitExpr(var_node.m_initializer.get());
+                m_ectx.appendTo(output_idx, "};");
             } else {
                 m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "(");
                 m_driver.emitExpr(var_node.m_initializer.get());

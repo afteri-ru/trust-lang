@@ -1,0 +1,43 @@
+# RUN: %trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Легаси-данные: `union` и `struct` с битовыми полями. Отдельных trust-типов для них НЕ вводим —
+# импортируем существующие C++-типы (`::-`) и работаем через нативные поля/helper-функции.
+# Тест компилируется и исполняется, доказывая интероп значений через границу.
+#
+# CHECK: n=7
+# CHECK-NEXT: n2=42
+# CHECK-NEXT: size=5
+# CHECK-NEXT: size2=9
+
+\std();
+
+@[include("legacy_union_bits.hpp")@]
+
+SassNumber ::- %legacy::SassNumber {
+    .i: Int32 := ...;
+    .d: Float64 := ...;
+};
+
+SassFlags ::- %legacy::SassFlags {
+    .bold: UInt32 := ...;
+    .italic: UInt32 := ...;
+    .size: UInt32 := ...;
+};
+
+make_int(v: Int32): SassNumber := %legacy::make_int ...;
+number_as_int(n: SassNumber): Int32 := %legacy::number_as_int ...;
+make_flags(bold: UInt32, italic: UInt32, size: UInt32): SassFlags := %legacy::make_flags ...;
+flags_size(f: SassFlags): UInt32 := %legacy::flags_size ...;
+
+@main(): Int32 := {
+    n := make_int(7);
+    @print("n={}\n", number_as_int(n));
+    n.i = 42;
+    @print("n2={}\n", number_as_int(n));
+
+    f := make_flags(1, 0, 5);
+    @print("size={}\n", flags_size(f));
+    f.size = 9;
+    @print("size2={}\n", flags_size(f));
+    @return 0;
+};

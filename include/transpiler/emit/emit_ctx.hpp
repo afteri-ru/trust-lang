@@ -179,12 +179,18 @@ struct DeclFacts {
 };
 
 /// Накопители требований сгенерированного кода (инклуды/типы/линковка/POD-проверки).
+/// Активные include/link namespace-области при эмиссии: `collectInclude`/`collectLinkLib`
+/// добавляют директивы всех объемлющих областей к собственным атрибутам объявления.
+/// Стек живёт на `EmissionAccumulators` (см. ScopeIntegrationGuard).
 struct EmissionAccumulators {
     std::set<std::string> packageHeaders;
     std::set<std::string> requiredIncludes;
     std::set<TypeId> usedTypes;
     std::vector<std::string> structPodAsserts;
     std::set<std::string> linkLibs;
+    /// Активные C++-зависимости namespace-области (`@[include]`/`@[link]` перед `ns:: { ... }`).
+    std::vector<std::string> scopeIncludes;
+    std::vector<std::string> scopeLinkLibs;
 };
 
 /// Состояние единицы трансляции: entry-факты и режим однофайловой генерации.
@@ -301,6 +307,22 @@ class CppEmitContext {
 
     /// Активные имена типовых параметров шаблон-класса (стек времени эмиссии).
     std::vector<std::string> m_activeTemplateParams;
+};
+
+/// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include]`/
+/// `@[link]` директивы кладутся в стек эмиссии, на выходе — снимаются (ранние return не оставляют
+/// мусор). Собирает `ScopeBlock` как единственного владельца факта (NamespaceScope — семантика).
+class ScopeIntegrationGuard {
+  public:
+    ScopeIntegrationGuard(CppEmitContext& ectx, const ScopeBlock& scope);
+    ~ScopeIntegrationGuard();
+    ScopeIntegrationGuard(const ScopeIntegrationGuard&) = delete;
+    ScopeIntegrationGuard& operator=(const ScopeIntegrationGuard&) = delete;
+
+  private:
+    CppEmitContext& m_ectx;
+    std::size_t m_includeMark = 0;
+    std::size_t m_linkMark = 0;
 };
 
 /// Скоуп эмиссии одной единицы специализации: представление параметров читается из её ключа.

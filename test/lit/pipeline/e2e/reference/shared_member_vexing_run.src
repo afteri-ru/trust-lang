@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# `&* b := A();` не даёт most-vexing-parse: brace-инициализация Shared (TL-BUG-002).
+\mem();
+\\builtin\string();
+
+A ::= :Class{ x:Int32 := 1; };
+
+@main() := {
+  &* b := A();
+  @print("{}\n", (*b).x);
+  @return 0;
+};
+# CHECK: {{^}}1{{$}}

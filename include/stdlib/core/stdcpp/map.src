@@ -1,0 +1,25 @@
+\\stdcpp\map;
+# Модуль имени C++-заголовка `<map>`: полный интерфейс `std::map<K,V>`.
+# Точный алиас: trust-имя в блоке `std::` совпадает с квалифицированным C++-именем (обёртки нет).
+\\builtin\string();
+\\builtin\dict();
+std:: {
+    @[include("map")@]
+    <K,V> map ::- %std::map<K,V> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        at(k: K): V := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        erase(k: K): UInt64 := ...;
+        # Оператор индексации `m[k]` (C++ член `operator[]`).
+        `[]`(k: K): V := ...;
+    };
+};
+
+# Сравнение `std::map` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
+<K,V> _eq_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
+<K,V> _ne_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
+<K,V> _lt_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
+<K,V> _le_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;

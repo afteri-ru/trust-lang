@@ -63,13 +63,16 @@ struct TemplateTypeData {
     std::vector<TypeId> args;
 };
 
-// 4. Массив: тип элемента + размерности
+// 4. Массив/вектор: тип элемента + размерности. ВИД (`ArrayTypeData::kind`) различает
+// фиксированный Array (C++ std::array, N обязателен) и динамический Vector (C++ std::vector);
+// это часть identity (ArrayShapeTag). Константность (`:Array^`) — qualifier QualType, не здесь.
+enum class SequenceContainerKind : uint8_t { kArray = 0, kVector = 1 };
+
 struct ArrayTypeData {
     TypeId elementType;
-    std::vector<uint64_t> dimensions; // пусто = incomplete, [n] = constant
+    std::vector<uint64_t> dimensions; // Array: [n] обязательно; Vector: пусто
     bool isVariadic{false};           // срез/открытый массив
-    // Константность/фиксированность (`:Array^` → std::array) НЕ хранится здесь - это
-    // qualifier QualType (withConst), как у любых типов; mutable (std::vector) - без бита.
+    SequenceContainerKind kind{SequenceContainerKind::kArray};
 };
 
 // 4a. Тензор: тип элемента + статическая форма (пусто = динамическая/неизвестная).
@@ -161,6 +164,10 @@ struct EnumMemberData {
 struct EnumTypeData {
     TypeId valueType;                    // тип значений членов (Color.Value)
     std::vector<EnumMemberData> members; // члены в порядке объявления (ordinal)
+    /// C-ABI-перечисление: эмитится как `enum`, а не `struct : trust::Enum`; `valueType` обязан быть целым.
+    bool cAbi{false};
+    /// Заданный C-тег (владелец — здесь, R1); пусто — тег берётся codec-ом от trust-имени.
+    std::string cppName;
 
     /// Член enum по имени (nullptr — нет). ЕДИНЫЙ поиск члена (семантика и кодоген).
     [[nodiscard]] const EnumMemberData* findMember(std::string_view name) const noexcept {

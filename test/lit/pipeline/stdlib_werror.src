@@ -1,0 +1,6 @@
+# RUN: %trust -q -Werror --temp-dir %t.dir --emit-cpp %s > /dev/null
+
+# A plain \std(); program must build warning-free under -Werror (no -Wsigil noise; TL-0021).
+\std();
+
+@main(): Int32 := { @return 0; };

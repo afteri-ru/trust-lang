@@ -3,7 +3,7 @@
 # Пакетный заголовок ('@'-префикс) на объявлении нативного шаблона-ТИПА: путь резолвится как
 # quoted-include пакета (attrs::includeDirective возвращает аргумент как есть).
 @[include("@stdlib/opt.hpp")@]
-<T> optional ::= %std::optional { };
+<T> optional ::- %std::optional { };
 
 o: optional<Int32> := _;
 

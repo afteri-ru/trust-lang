@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../outcomes.hpp"
+#include "trust/tuple.hpp"
 // builtin/rational_openssl.hpp - example ALTERNATIVE implementation for built-in
 // Rational/BigInteger, implemented with OpenSSL BIGNUM (libcrypto). Delivered as
 // @stdlib/builtin/rational_openssl.hpp; the corresponding .src defines the built-in types
@@ -148,12 +149,12 @@ class BigInteger {
     }
     void negate() noexcept { BN_set_negative(m_bn, !BN_is_negative(m_bn)); }
 
-    std::pair<BigInteger, BigInteger> divmod(const BigInteger& rhs) const {
+    trust::Tuple<BigInteger, BigInteger> divmod(const BigInteger& rhs) const {
         if (rhs.isZero()) {
             throw trust::OutcomeMinus("openssl BigInteger: division by zero");
         }
         if (this == &rhs) {
-            return {BigInteger(1), BigInteger(0)};
+            return trust::Tuple<BigInteger, BigInteger>{BigInteger(1), BigInteger(0)};
         }
         BN_CTX* ctx = BN_CTX_new();
         BIGNUM* q = BN_new();
@@ -176,7 +177,7 @@ class BigInteger {
             outQ -= BigInteger(1);
             outR += rhs;
         }
-        return {std::move(outQ), std::move(outR)};
+        return trust::Tuple<BigInteger, BigInteger>{std::move(outQ), std::move(outR)};
     }
     BigInteger divideExact(const BigInteger& rhs) const {
         auto [q, r] = divmod(rhs);
@@ -195,6 +196,16 @@ class BigInteger {
         BN_CTX_free(ctx);
         return out;
     }
+
+    // Instance-формы общего числового интерфейса (для единого шаблонного базиса).
+    BigInteger abs() const {
+        BigInteger out(*this);
+        if (out.isNegative()) {
+            out.negate();
+        }
+        return out;
+    }
+    BigInteger gcd(const BigInteger& other) const { return BigInteger::gcd(*this, other); }
 
   private:
     BIGNUM* m_bn;
@@ -280,7 +291,7 @@ class Rational {
     std::string GetAsString() const { return m_num.GetAsString() + "\\" + m_den.GetAsString(); }
     operator std::string() const { return GetAsString(); }
     int64_t GetAsBoolean() const noexcept { return !m_num.isZero(); }
-    int64_t GetAsInteger() const { return m_num.divmod(m_den).first.GetAsInteger(); }
+    int64_t GetAsInteger() const { return trust::get<0>(m_num.divmod(m_den)).GetAsInteger(); }
     double GetAsNumber() const { return m_num.GetAsNumber() / m_den.GetAsNumber(); }
     std::string display(int64_t head_tail) const { return m_num.display(head_tail) + "\\" + m_den.display(head_tail); }
 
@@ -297,6 +308,39 @@ class Rational {
             out.m_num.negate();
         }
         return out;
+    }
+
+    // Общий числовой интерфейс (instance-формы для единого шаблонного базиса).
+    bool isZero() const noexcept { return m_num.isZero(); }
+    bool isOne() const noexcept { return m_num.op_equal(m_den); }
+    bool isNegative() const noexcept { return m_num.isNegative(); }
+    void negate() noexcept { m_num.negate(); }
+    Rational divideExact(const Rational& rhs) const {
+        Rational out(*this);
+        out /= rhs;
+        return out;
+    }
+    Rational abs() const { return Rational::abs(*this); }
+    // gcd рациональных: gcd(num)/lcm(den).
+    Rational gcd(const Rational& rhs) const {
+        const BigInteger num = BigInteger::gcd(m_num, rhs.m_num);
+        const BigInteger den = (m_den * rhs.m_den) / BigInteger::gcd(m_den, rhs.m_den);
+        return Rational(num, den);
+    }
+    // floor-деление: q = floor(this/rhs), r = this - q*rhs (0 <= r < |rhs|).
+    trust::Tuple<Rational, Rational> divmod(const Rational& rhs) const {
+        if (rhs.isZero()) {
+            throw trust::OutcomeMinus("openssl Rational::divmod: division by zero");
+        }
+        Rational ratio(*this);
+        ratio /= rhs;
+        const BigInteger qInt = trust::get<0>(ratio.m_num.divmod(ratio.m_den));
+        Rational q(qInt);
+        Rational prod = q;
+        prod *= rhs;
+        Rational rem(*this);
+        rem -= prod;
+        return trust::Tuple<Rational, Rational>{std::move(q), std::move(rem)};
     }
 
     Rational& operator*=(const Rational& rhs) {

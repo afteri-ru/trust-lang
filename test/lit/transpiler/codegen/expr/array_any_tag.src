@@ -7,9 +7,9 @@
 
 @main():Int32 := {
     x:Any := 5;
-    a := :Array(1, x);
-    # CHECK: std::vector<trust::Any> a = std::vector<trust::Any>{trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(1)}, x};
-    b := [2, x,];
+    a := :Array(1, x);   # фиксированный Array → std::array
+    # CHECK: std::array<trust::Any, 2> a = std::array<trust::Any, 2>{trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(1)}, x};
+    b := [2, x,];        # динамический Vector → std::vector
     # CHECK: std::vector<trust::Any> b = std::vector<trust::Any>{trust::Any{trust::QualType::fromRaw(0x80080380000000), int8_t(2)}, x};
     return 0;
 };

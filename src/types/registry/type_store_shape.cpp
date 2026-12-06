@@ -72,6 +72,11 @@ bool TypeStore::isArrayType(TypeId id) const noexcept {
     return getTypeDataAs<ArrayTypeData>(desugaredTypeId(id)) != nullptr;
 }
 
+bool TypeStore::isVectorType(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<ArrayTypeData>(desugaredTypeId(id));
+    return td != nullptr && td->kind == SequenceContainerKind::kVector;
+}
+
 TypeId TypeStore::arrayElementType(TypeId id) const noexcept {
     const auto* td = getTypeDataAs<ArrayTypeData>(desugaredTypeId(id));
     return td != nullptr ? td->elementType : INVALID_TYPE_ID;

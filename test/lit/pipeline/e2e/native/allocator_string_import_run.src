@@ -1,0 +1,26 @@
+# RUN: %trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out
+#
+# Импорт нативного класса с кастомным аллокатором в template-параметрах — через C++-АЛИАС
+# пользователя (`legacy_sass.hpp`: `using SassString = std::basic_string<char, ..., SassAllocator>;`).
+# Импорт `::-` сохраняет C++-ABI: TrustLang-тип `SassString` проецируется на `legacy::SassString`
+# без обёртки/копии; канонический `StrChar` не меняется (identity строки — R48). Тест
+# компилируется и исполняется, доказывая интероп значений.
+#
+# CHECK: size=3
+# CHECK-NEXT: helper=3
+
+\std();
+@[include("legacy_sass.hpp")@]
+SassString ::- %legacy::SassString {
+    size(): UInt64 := ...;
+};
+
+sass_make(): SassString := %legacy::sass_make ...;
+sass_len(s: @[reftype("ref")@] SassString^): UInt64 := %legacy::sass_len ...;
+
+@main(): Int32 := {
+    s := sass_make();
+    @print("size={}\n", s.size());
+    @print("helper={}\n", sass_len(s));
+    @return 0;
+};

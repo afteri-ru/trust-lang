@@ -87,8 +87,7 @@ void CallTyper::failCall(CallExpr& call) const {
 // функциональный тип они не входят.
 void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& fd, const FuncDecl* directLambda) {
     if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(),
-                                   "named arguments are not supported when calling a functional value; use positional arguments");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArgumentsAreNot, call.range());
         failCall(call);
         return;
     }
@@ -111,17 +110,17 @@ void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& f
         minArgs = std::min(minArgs, required);
     }
     if (!variadic && provided < minArgs) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at least {} argument(s), got {}", minArgs, provided);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionalValue, call.range(), minArgs, provided);
         failCall(call);
         return;
     }
     if (!variadic && provided > fd.paramTypes.size()) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at most {} argument(s), got {}", fd.paramTypes.size(), provided);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionalValueExpects, call.range(), fd.paramTypes.size(), provided);
         failCall(call);
         return;
     }
     if (variadic && provided < fd.paramTypes.size()) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "functional value expects at least {} argument(s), got {}", fd.paramTypes.size(), provided);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionalValue, call.range(), fd.paramTypes.size(), provided);
         failCall(call);
         return;
     }
@@ -138,7 +137,7 @@ void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& f
                 continue; // нетипизированный параметр лямбды: C++-параметр `Any`
             }
             if (overloadConversionRank(reg, argType, paramType) == conversion_rank::kNotViable) {
-                m_actx.ctx().diag().report(Severity::Error, arg->range(), "argument {} of the functional value cannot be converted from '{}' to '{}'", i + 1,
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentOf, arg->range(), i + 1,
                                            argType == INVALID_TYPE_ID ? std::string("unknown") : reg.printer().typeNameOf(argType),
                                            reg.printer().typeNameOf(paramType));
                 failCall(call);
@@ -151,12 +150,12 @@ void CallTyper::checkFunctionValueCall(CallExpr& call, const FunctionTypeData& f
 bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const FuncDecl* directLambda) {
     const std::string what = directLambda != nullptr ? std::string("generic lambda") : std::string("generic function value");
     if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "named arguments are not supported for a {}; use positional arguments", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamed, call.range(), what);
         failCall(call);
         return true;
     }
     if (const EllipsisInfo einfo = scanCallEllipsis(call); einfo.form != EllipsisForm::None) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "ellipsis in arguments is not supported for a {}", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsis, call.range(), what);
         discardEllipsisElements(*call.m_args, false);
         failCall(call);
         return true;
@@ -164,7 +163,7 @@ bool CallTyper::typeGenericCallable(CallExpr& call, TypeId signature, const Func
     if (directLambda != nullptr && directLambda->m_params) {
         for (const auto& p : *directLambda->m_params) {
             if (p && p->kind() == ParserToken::Kind::ArgNode && p->as<ArgNode>()->m_value != nullptr) {
-                m_actx.ctx().diag().report(Severity::Error, call.range(), "default arguments are not supported for a {}", what);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefault, call.range(), what);
                 failCall(call);
                 return true;
             }
@@ -194,8 +193,7 @@ void CallTyper::typeCallNode(CallExpr& call) {
     if (call.m_args) {
         for (const auto& a : *call.m_args) {
             if (a && a->as_attr() && a->as_attr()->has_attr(m_actx.ctx().attrs(), attr::Optional)) {
-                m_actx.ctx().diag().report(Severity::Error, a->range(),
-                                           "optional marker is not allowed on a call argument; declare the parameter as optional in the function signature");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptionalMarker, a->range());
             }
         }
     }
@@ -345,13 +343,13 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         // перегрузок типы default-выражений у кандидатов могут различаться; поддержана одна сигнатура
         // (явная диагностика вместо тихого выбора).
         if (sigs.size() != 1) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported for overloaded generic function '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArguments, call.range(),
                                        requiredText(*call.m_callee));
             failCall(call);
             return true;
         }
         if (einfo.form != EllipsisForm::None) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported with ellipsis for '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(),
                                        requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
@@ -365,7 +363,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         std::string bindError;
         auto bound = bindCallArguments(m_actx, rawArgs, *info, false, what, &bindError);
         if (!bound) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "no matching overload for {}: {}", what, bindError);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, call.range(), what, bindError);
             failCall(call);
             return true;
         }
@@ -392,7 +390,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         // Binding именованных/default аргументов. Generic-функции отложены: для них нужна
         // унификация шаблонов по bound-аргументам (отдельный этап).
         if (einfo.form != EllipsisForm::None) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported with ellipsis for '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAre, call.range(),
                                        requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
@@ -431,7 +429,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
         // аргументов нельзя. Допустимо только при ЕДИНСТВЕННОЙ сигнатуре; материализацию
         // списка выполняет analyzeCallFilling (по resolvedSignature ниже).
         if (fdecl->m_templateParams.has_value()) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "ellipsis in arguments is not supported for generic function '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsisIn, call.range(),
                                        requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
@@ -442,7 +440,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
                 m_actx.facts().setExprType(&call, fd->returnType);
             }
         } else {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "function '{}' is overloaded; ellipsis in arguments is not supported",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionIs, call.range(),
                                        requiredText(*call.m_callee));
             discardEllipsisElements(*call.m_args, false);
             failCall(call);
@@ -455,9 +453,7 @@ bool CallTyper::typeTrustFunctionCall(CallExpr& call, const Symbol& s, const Fun
             // Эффективная сигнатура вызова: подставленные типы, пак развёрнут.
             // Имя/суффикс — от ОБЪЯВЛЕННОЙ (r.chosen).
             if (r.effectiveSig == INVALID_TYPE_ID) {
-                m_actx.ctx().diag().report(
-                    Severity::Error, call.range(),
-                    "cannot substitute template parameters into the return type (a type parameter pack is not allowed in a single-type position)");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSubstitute, call.range());
                 failCall(call);
                 return true;
             }
@@ -506,7 +502,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
         if (userLike && !isNamedCallable && !isTypeName) {
             const auto opInfo = reg.read().methods().findMethodInfo(ctc, op::callFunctionName());
             if (!opInfo) {
-                m_actx.ctx().diag().report(Severity::Error, call.range(), "type '{}' has no operator '()'", reg.read().printer().typeNameOf(ctc));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHasNoOperator, call.range(), reg.read().printer().typeNameOf(ctc), "()");
                 failCall(call);
                 return true;
             }
@@ -527,7 +523,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
             const bool hasEllipsisOp = scanCallEllipsis(call).form != EllipsisForm::None;
             const std::string opWhat = std::format("operator '()' of type '{}'", reg.read().printer().typeNameOf(ctc));
             if (opIsGeneric && hasEllipsisOp) {
-                m_actx.ctx().diag().report(Severity::Error, call.range(), "ellipsis in arguments is not supported for generic operator '()' of type '{}'",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEllipsisInArguments, call.range(),
                                            reg.read().printer().typeNameOf(ctc));
                 discardEllipsisElements(*call.m_args, false);
                 failCall(call);
@@ -545,8 +541,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
             const bool opNamed = hasNamedArguments(call);
             if ((opNamed || opAnyDefaults) && !hasEllipsisOp) {
                 if (opIsGeneric) {
-                    m_actx.ctx().diag().report(Severity::Error, call.range(),
-                                               "named/default arguments are not supported for generic operator '()' of type '{}'",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefault, call.range(),
                                                reg.read().printer().typeNameOf(ctc));
                     failCall(call);
                     return true;
@@ -589,7 +584,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                         const bool arityMismatch =
                             only != nullptr && (variadicOnly ? argTypes.size() < only->paramTypes.size() : argTypes.size() != only->paramTypes.size());
                         if (arityMismatch) {
-                            m_actx.ctx().diag().report(Severity::Error, call.range(), "operator '()' of type '{}' expects {} argument(s), got {}",
+                            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfType, call.range(),
                                                        reg.read().printer().typeNameOf(ctc), only->paramTypes.size(), argTypes.size());
                             failCall(call);
                             return true;
@@ -630,7 +625,7 @@ bool CallTyper::typeCallOperator(CallExpr& call) {
                     return true;
                 }
             } else if (!opBindingDone && opInfo->entries.size() == 1 && nargs != fd->paramTypes.size()) {
-                m_actx.ctx().diag().report(Severity::Error, call.range(), "operator '()' of type '{}' expects {} argument(s), got {}",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfType, call.range(),
                                            reg.read().printer().typeNameOf(ctc), fd->paramTypes.size(), nargs);
                 failCall(call);
                 return true;
@@ -671,7 +666,7 @@ void CallTyper::materializeQualifiedCallee(CallExpr& call, const Symbol& symbol,
 
 void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s) {
     if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "named arguments are not supported for static member '{}'", requiredText(*call.m_callee));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArgumentsAre, call.range(), requiredText(*call.m_callee));
         failCall(call);
         return;
     }
@@ -723,14 +718,14 @@ void CallTyper::typeStaticMemberCall(CallExpr& call, const Symbol& s) {
 
 bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* fdecl) {
     if (hasNamedArguments(call)) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "named arguments are not supported for native function '{}'", requiredText(*call.m_callee));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedArguments, call.range(), requiredText(*call.m_callee));
         failCall(call);
         return true;
     }
     if (const CallableParamInfo* info = overloadParamInfoAt(s, 0); info != nullptr && info->hasAnyDefault()) {
         const std::size_t nargs = call.m_args ? call.m_args->size() : 0;
         if (nargs < info->slots.size()) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "default arguments are not supported for native function '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultArguments, call.range(),
                                        requiredText(*call.m_callee));
             failCall(call);
             return true;
@@ -751,8 +746,7 @@ bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* 
         }
         const std::string_view nativeSymbol = nativeSymbolStorage;
         if (!utils::isQualifiedName(nativeSymbol)) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(),
-                                       "overloaded native function '{}' is not supported: a C-linkage symbol cannot be overloaded (declare distinct names)",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOverloaded, call.range(),
                                        requiredText(*call.m_callee));
             failCall(call);
             return true;
@@ -766,9 +760,7 @@ bool CallTyper::typeNativeCall(CallExpr& call, const Symbol& s, const FuncDecl* 
             return true;
         }
         if (r.effectiveSig == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(
-                Severity::Error, call.range(),
-                "cannot substitute template parameters into the return type (a type parameter pack is not allowed in a single-type position)");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSubstitute, call.range());
             failCall(call);
             return true;
         }
@@ -998,7 +990,7 @@ void CallTyper::analyzeCallFilling(CallExpr& call) {
         fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(sym->type.getTypeId());
     }
     if (fd == nullptr) {
-        m_actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of parameters of the called function is unknown");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArguments, call.range());
         discardEllipsisElements(*call.m_args, false);
         return;
     }

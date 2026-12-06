@@ -30,6 +30,7 @@
 #include "semantic/decl/type_completeness.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/type_inference.hpp"
 #include "symbols/symbol_table.hpp"
 #include "module_api/module_resolver.hpp"
 #include "types/call.hpp"
@@ -70,6 +71,24 @@ bool referencesParameter(const AstNodeBase* node, const std::vector<std::string>
     return false;
 }
 
+/// Свободный оператор над НАТИВНЫМ типом (напр. `_eq_` для `std::string`): trust-тела нет, а
+/// C++-символ — сам оператор C++ (`operator==`, разрешается через ADL по операнду). true означает,
+/// что объявление следует пометить НАТИВНОЙ привязкой: генерируемый C++ не содержит ни реализации,
+/// ни делегатора, а вызов эмитится как C++-оператор.
+bool freeOperatorHasNativeOperand(Context& ctx, TypeId func_type) {
+    const auto* sig = ctx.readTypes().store().getTypeDataAs<FunctionTypeData>(func_type);
+    if (sig == nullptr) {
+        return false;
+    }
+    for (const TypeId param : sig->paramTypes) {
+        const TypeId operand = ctx.readTypes().store().desugaredTypeId(boundViewOf(ctx.readTypes(), param));
+        if (operand != INVALID_TYPE_ID && (ctx.readTypes().store().isNativeClassType(operand) || ctx.readTypes().store().isNativeTemplateType(operand))) {
+            return true;
+        }
+    }
+    return false;
+}
+
 } // namespace
 
 // АЛИАС имени: `f :- g;` / `f :- ns::g;`. Имя `f` адресует НАБОР перегрузок цели; объявление-цель
@@ -82,12 +101,12 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
     const AstNodeBase* target_node = func_node.aliasTarget().get();
     const auto* target = target_node != nullptr && target_node->is<IdentName>() ? target_node->as<IdentName>() : nullptr;
     if (target == nullptr) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias requires a namespace area target: write '{}:: :- ns::;'", alias);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceAliasRequires, func_node.range(), alias);
         return;
     }
     const std::string_view path = utils::namespaceAliasName(target->text());
     if (alias.empty() || path.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias requires both an alias and a target area");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceAliasRequiresBoth, func_node.range());
         return;
     }
     // Цепочка алиасов: целью служит уже привязанный namespace-алиас этого модуля (`a :- b::`).
@@ -111,7 +130,7 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
     std::string_view effectivePath = path;
     if (aliasTarget != nullptr) {
         if (alias == path) {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' aliases itself", alias);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespace, func_node.range(), alias);
             return;
         }
         // Цепочка уже схлопнута на конечную цель записи; невалидный targetModule — отложенный резолв.
@@ -130,7 +149,7 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
             }
         }
         if (matches == 0) {
-            m_actx.ctx().diag().report(Severity::Error, target->range(), "namespace '{}' not found", path);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceNot, target->range(), path);
             return;
         }
     }
@@ -139,13 +158,13 @@ void FuncDeclAnalyzer::analyzeNamespaceAlias(FuncDecl& func_node) {
     const ModuleIndex deferred = ModuleIndex::invalid();
     const ModuleIndex recordModule = matches == 1 ? module : deferred;
     if (recordModule.isValid() && recordModule == m_actx.symbols().currentModule() && alias == effectivePath) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' aliases itself", alias);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespace, func_node.range(), alias);
         return;
     }
     const NamespaceAliasRecord record{m_actx.symbols().currentModule(),     internText(alias), recordModule, internText(effectivePath),
                                       m_actx.symbols().currentScopeRange(), AliasOrigin::Local};
     if (!m_actx.symbols().aliases().recordAlias(m_actx.symbols().current(), record)) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "namespace alias '{}::' is already bound in this scope", alias);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceAlias, func_node.range(), alias);
         return;
     }
 }
@@ -156,7 +175,7 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     const AstNodeBase* target_node = func_node.aliasTarget().get();
     EXPECT(target_node != nullptr && "function alias must carry its target");
     if (!target_node->is<IdentName>()) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "function alias requires a target name ('g' or 'ns::g')");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionAliasRequires, func_node.range());
         return;
     }
     const auto& target = *target_node->as<IdentName>();
@@ -165,7 +184,7 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     // не требуется в узле.
     const Symbol* target_sym = m_actx.symbols().resolve(requiredText(target));
     if (target_sym == nullptr) {
-        m_actx.ctx().diag().report(Severity::Error, target.range(), "undefined name '{}' in alias target", requiredText(target));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefinedName, target.range(), requiredText(target));
         return;
     }
     // Цель импортирована из другого модуля: фиксируем модуль-владельца на узле цели, чтобы кодоген
@@ -176,21 +195,19 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     // Алиас имени — второе имя ФУНКЦИИ или ЗНАЧЕНИЯ/КОНСТАНТЫ. Для типов используется `::-`.
     const bool valueTarget = target_sym->decl != nullptr && target_sym->decl->is<VarDecl>();
     if (target_sym->decl == nullptr || (!target_sym->decl->is<FuncDecl>() && !valueTarget)) {
-        m_actx.ctx().diag().report(Severity::Error, target.range(),
-                                   "name alias supports functions and values only; '{}' is not a value or function (use '::-' for types)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticName, target.range(),
                                    requiredText(target));
         return;
     }
     if (target_sym->decl != nullptr && target_sym->decl->is<FuncDecl>()) {
         const auto& fn = *target_sym->decl->as<FuncDecl>();
         if (fn.m_templateParams.has_value() && !fn.m_templateParams->empty()) {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(),
-                                       "function alias cannot target generic function '{}': template arguments are resolved at the call site", fn.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctionAlias, func_node.range(), fn.text());
             return;
         }
     }
     if (!m_actx.symbols().bindAlias(func_node.text(), *target_sym, func_node)) {
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(), "alias name '{}' is already declared in this scope", func_node.text());
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAlias, func_node.range(), func_node.text());
         return;
     }
     // Хуки видят АЛИАС как объявление: имя/диапазон/документация — узла-алиаса, тип и набор
@@ -232,9 +249,9 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     if (func_node.has_attr(m_actx.ctx().attrs(), attr::NoDiscard)) {
         const std::string_view name = func_node.text();
         if (!name.empty() && name.front() == '~') {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[nodiscard]' cannot be applied to a destructor");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeNodiscard, func_node.range());
         } else if (func_node.m_type && (requiredText(*func_node.m_type) == "Void" || requiredText(*func_node.m_type) == "None")) {
-            m_actx.ctx().diag().report(Severity::Error, func_node.range(), "attribute '@[nodiscard]' requires a non-void return type");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeNodiscardRequires, func_node.range());
         }
     }
 
@@ -298,6 +315,12 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     if (!semantic::validateFreeOperatorOperand(m_actx.ctx(), func_node, func_type)) {
         return;
     }
+    // Свободный оператор над НАТИВНЫМ типом (напр. `==` для `std::string`): trust-тела нет, его
+    // C++-символ задаёт сам C++ (`operator==` через ADL). Помечаем нативной привязкой — кодоген
+    // не эмитит ни реализацию, ни делегатор, а вызов эмитится как C++-оператор (ADL).
+    if (func_node.m_isOperator && func_node.isForwardDeclaration() && !func_node.bindsNativeCpp() && freeOperatorHasNativeOperand(m_actx.ctx(), func_type)) {
+        func_node.m_bindsNativeCpp = true;
+    }
     if (!semantic::validateCoroutineReturn(m_actx, func_node, func_type)) {
         return;
     }
@@ -334,15 +357,13 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     case DeclResult::AlreadyRegistered:
         return; // идемпотентная повторная регистрация (ромбовидный/повторный импорт)
     case DeclResult::Duplicate:
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(),
-                                   "duplicate declaration '{}' (indistinguishable in C++: the same generated C++ name or the same native C++ "
-                                   "signature; C++ cannot overload on return type)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateDeclaration, func_node.range()
+                                   ,
                                    func_name);
         return;
     case DeclResult::SignatureMismatch:
-        m_actx.ctx().diag().report(Severity::Error, func_node.range(),
-                                   "definition of '{}' does not match the forward declaration: parameter types/template positions, "
-                                   "return type or trust conditions differ",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefinition, func_node.range()
+                                   ,
                                    func_name);
         return;
     default:
@@ -379,16 +400,14 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
         }
         if (!pd.m_value) {
             if (sawDefault) {
-                m_actx.ctx().diag().report(Severity::Error, pd.range(), "parameter '{}' without a default value follows a parameter with a default value",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticParameterWithout, pd.range(),
                                            pd.text());
             }
             return;
         }
         sawDefault = true;
         if (referencesParameter(pd.m_value.get(), param_names)) {
-            m_actx.ctx().diag().report(
-                Severity::Error, pd.m_value->range(),
-                "default value for parameter '{}' must not reference another parameter (C++ default arguments cannot depend on parameters)", pd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultValueFor, pd.m_value->range(), pd.text());
             return;
         }
         const TypeId defaultType = m_actx.facts().exprType(*pd.m_value);
@@ -397,11 +416,11 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
             return; // отсутствие/невалидность типа параметра уже диагностированы
         }
         if (defaultType == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, pd.m_value->range(), "cannot determine the type of the default value for parameter '{}'", pd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDetermine, pd.m_value->range(), pd.text());
             return;
         }
         if (overloadConversionRank(m_actx.registry(), defaultType, param->type.getTypeId()) < 0) {
-            m_actx.ctx().diag().report(Severity::Error, pd.m_value->range(), "default value type '{}' is not convertible to parameter '{}' of type '{}'",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultValue, pd.m_value->range(),
                                        m_actx.ctx().readTypes().printer().typeNameOf(defaultType), pd.text(),
                                        m_actx.ctx().readTypes().printer().typeNameOf(param->type.getTypeId()));
         }
@@ -420,7 +439,7 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
         }
         auto& pd = static_cast<ArgNode&>(*p);
         if (!pd.text().empty() && pd.text().front() == '%') {
-            m_actx.ctx().diag().report(Severity::Error, p->range(), "parameter '{}' cannot declare a native name: use a trust identifier", pd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticParameter, p->range(), pd.text());
             continue;
         }
         if (utils::isCppReservedIdent(utils::encodeIdent(pd.text()))) {
@@ -428,15 +447,14 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
                                 "parameter identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", pd.text());
         }
         if (op::isSystemName(pd.text())) {
-            m_actx.ctx().diag().report(Severity::Error, p->range(), "system name '{}' is reserved for compiler-generated entities", pd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystem, p->range(), pd.text());
             // Продолжаем объявление, чтобы не давать каскад «undefined name» в теле функции.
         }
         // Граница API: короткие (символьные) маркеры в типе параметра запрещены - сигнатура
         // функции является контрактом API; используйте явный @[reftype(...)]. Правило относится ко
         // ВСЕМ видам, имеющим короткий маркер (`&`/`&!`/`&*`/`&?`).
         if (const auto pk = refKindOfTypeNode(pd.m_type.get()); pk.has_value() && hasShortRefMarker(*pk)) {
-            m_actx.ctx().diag().report(Severity::Error, pd.m_type->range(),
-                                       "short reference markers are not allowed in a function parameter type; use the explicit attribute @[reftype(\"...\")]");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticShort, pd.m_type->range());
         }
         Symbol ps;
         ps.name = stableSymbolName(std::string(pd.text()));
@@ -445,7 +463,7 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
             if (const auto resolved = m_actx.types().resolveTypeRef(*pd.m_type); resolved.has_value()) {
                 ptype = *resolved;
             } else {
-                m_actx.ctx().diag().report(Severity::Error, pd.m_type->range(), "type '{}' not found", requiredText(*pd.m_type));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, pd.m_type->range(), requiredText(*pd.m_type));
             }
         }
         // Квалификаторы аннотации (const/reftype/policy/impl) уже материализованы resolveTypeRef.
@@ -462,12 +480,17 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
             ptype = m_actx.registry().interner().getOrCreatePackExpansionType(pstate.getTypeId());
             pstate = pstate.withIdentity(ptype);
         }
+        // Optional-параметр (`a? : T`): тип символа в теле функции — Optional<T>.
+        // Ref-вид уже материализован в pstate; обёртка применяется поверх (как у VarDecl).
+        if (!pd.isTypePack && pd.has_attr(m_actx.ctx().attrs(), attr::Optional) && pstate.isValid()) {
+            pstate = QualType::fromTypeId(makeOptionalType(m_actx.registry(), pstate.getTypeId()));
+        }
         ps.type = pstate;
         ps.decl = &pd;
         ps.storage = Storage::Local; // параметры функции - стек
         const DeclResult declareResult = m_actx.symbols().declare(ps);
         if (declareResult == DeclResult::Duplicate) {
-            m_actx.ctx().diag().report(Severity::Error, p->range(), "duplicate parameter '{}' in the declaration", pd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateParameter, p->range(), pd.text());
             continue;
         }
         // Неполный (forward) тип параметра допустим только за невладеющей ссылкой
@@ -523,7 +546,7 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
             continue;
         }
         if (name == "$0") {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "capturing the receiver ('$0') in a lambda is not supported");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCapturing, c.range());
             continue;
         }
         // Локальные имена нормализованы в '$name' - резолвим оба варианта.
@@ -532,33 +555,32 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
             s = m_actx.symbols().resolve("$" + name);
         }
         if (s == nullptr) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "captured name '{}' is not declared in the enclosing scope", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCaptured, c.range(), name);
             continue;
         }
         if (s->decl != nullptr && s->decl->is<FuncDecl>()) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture function '{}' in a lambda; use '&{}' to take its address", name, name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureFunction, c.range(), name, name);
             continue;
         }
         if (m_actx.types().typeNameOfSymbol(*s) != INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture type '{}' in a lambda", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureType, c.range(), name);
             continue;
         }
         // C++-лямбда захватывает только automatic-переменные; глобальные/статические имена
         // видны в теле напрямую, но в capture-списке невыразимы (иначе невалидный C++).
         if (s->storage != Storage::Local) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(),
-                                       "cannot capture '{}' in a lambda: only automatic variables and parameters of the enclosing function can be captured; "
-                                       "use the name directly for globals/statics",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureIn, c.range()
+                                       ,
                                        name);
             continue;
         }
         const std::string key = s->name.empty() ? bareName(name) : std::string(s->name);
         if (paramNames.contains(bareName(key))) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "lambda capture '{}' conflicts with a parameter of the same lambda", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLambda, c.range(), name);
             continue;
         }
         if (!seen.insert(key).second) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(), "duplicate lambda capture '{}'", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateLambda, c.range(), name);
             continue;
         }
         // Эксклюзивное владение (unique/move-only) нельзя захватить по значению; по ссылке —
@@ -566,19 +588,17 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
         const TypeId sourceType = s->type.getTypeId();
         if (c.isReferenceCapture()) {
             if (sourceType != INVALID_TYPE_ID && refAxisOf(sourceType) == RefAxis::Unique) {
-                m_actx.ctx().diag().report(Severity::Error, c.range(),
-                                           "cannot capture exclusive-ownership value '{}' by reference; unique ownership is move-only", name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCapture, c.range(), name);
                 continue;
             }
             if (sourceType != INVALID_TYPE_ID && typeRefOf(sourceType) != RefType::kValue) {
-                m_actx.ctx().diag().report(Severity::Error, c.range(), "cannot capture smart reference '{}' by reference; capture the handle by value '[{}]'",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureSmart, c.range(),
                                            name, name);
                 continue;
             }
         } else if (sourceType != INVALID_TYPE_ID && refAxisOf(sourceType) == RefAxis::Unique) {
-            m_actx.ctx().diag().report(Severity::Error, c.range(),
-                                       "cannot capture exclusive-ownership value '{}' by value; "
-                                       "lambda capture-by-value requires a copyable value",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureExclusive, c.range()
+                                       ,
                                        name);
             continue;
         }

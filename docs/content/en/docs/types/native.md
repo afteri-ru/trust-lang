@@ -98,6 +98,19 @@ fd = open("foo.txt", 0);   # trust-name call; the implementation is an external 
 
 The user-defined types `Enum`/`Variant`/`Tuple` are described in [Dictionaries and sets](../types/dicts/).
 
+### C-enum (`:CEnum`) {#cenum}
+
+A C-ABI enumeration is declared with the `:CEnum` postfix; the C tag is set by the `@[export("TAG")]`
+attribute (on a type declaration `@[export]` applies only to `:CEnum`). It is emitted as
+`enum TAG : <integral> { MEMBER = value, ... };` with a fixed underlying type (`valueType` must be
+integral). C-enums have no `:Enum` helpers (`count`/`fromName`/`fromValue`) — it is a plain `enum`;
+the regular `:Enum` remains the `trust::Enum` C++ wrapper.
+
+```trust
+@[export("SassValueKind")] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+# -> enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
+```
+
 ## Native template types
 
 Any native C++ template type can be declared in TrustLang code (registration during AST analysis);
@@ -106,7 +119,7 @@ the C++ header is included on-use when the type is used. The declaration is a pr
 
 ```trust
 @include("vector")
-<T> vector ::= %std::vector { };    # trust type vector<T> ↔ C++ std::vector
+<T> vector ::- %std::vector { };    # trust type vector<T> ↔ C++ std::vector
 
 v: vector<Int32> := [1, 2, 3,];
 # → #include <vector>  +  std::vector<int32_t> c_v = std::vector<int32_t>{1, 2, 3};
@@ -127,7 +140,7 @@ the class is defined in the C++ header, which is included on-use through the att
 
 ```trust
 @include("string")
-String ::= %std::string {          # trust class String ↔ C++ std::string
+String ::- %std::string {          # trust class String ↔ C++ std::string
     size(): UInt64 := ...;         # object method → s.size()
     empty(): Bool := ...;          # object method → s.empty()
     c_str(): @[reftype(ptr)@] Char^ := ...;       # object method → s.c_str()
@@ -137,7 +150,7 @@ String ::= %std::string {          # trust class String ↔ C++ std::string
 
 Syntax:
 
-- **`String ::= %std::string { ... };`** — the RHS must have `%` (the C++ name without `%`). The trust
+- **`String ::- %std::string { ... };`** — the RHS must have `%` (the C++ name without `%`). The trust
   name of the class is to the left of `::=`.
 - **Members** (all — forward, `:= ...`); the C++ name of a member is the owner projection, `%` is forbidden:
   - `name(...):Ret := ...;` — an object method → `obj.name(...)`;
@@ -157,11 +170,15 @@ Syntax:
 - The attribute `@[include("header")@]` (or the mnemonic `@include("header")`) before the declaration
   includes the C++ header **only when** this type is used (on-use).
 
-A C++ `struct` for a native class is **not generated** — the existing C++ name is used.
+**A native class is reused as an import.** An existing C++ class is attached as an import definition
+(operator `::-`): a trust entity is created whose name exactly matches the native C++ class name, with
+its imported methods. The codegen translates accesses into the **native methods** of that C++ class — no
+separate C++ class (wrapper) is generated, the existing C++ class is used. Creation and use of the trust
+entity do **not** depend on the names matching.
 
 ```trust
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     size(): UInt64 := ...;
     data: @[reftype(ptr)@] Char^ := ...;   # object field → s.data
 };
@@ -179,7 +196,7 @@ implementation** through the instantiation `%std::pair<T1,T2>` on the right (the
 
 ```trust
 @include("utility")
-<T1,T2> Pair ::= %std::pair<T1,T2> {    # trust template Pair ↔ std::pair
+<T1,T2> Pair ::- %std::pair<T1,T2> {    # trust template Pair ↔ std::pair
     first(): T1 := ...;                 # Pair<A,B>.first
     second(): T2 := ...;                # Pair<A,B>.second
 };
@@ -188,9 +205,60 @@ p: Pair<Int32, StrChar> := ...;
 # → std::pair<int32_t, std::string> + #include <utility>
 ```
 
-Both forms are supported: explicit (`Pair ::= %std::pair<T1,T2> { ... };`) and generalized
+Both forms are supported: explicit (`Pair ::- %std::pair<T1,T2> { ... };`) and generalized
 (`<T1,T2> Pair ::= <T1,T2> %std::pair { ... };`).
 
+## Operators of an imported class {#native-class-operators}
+
+Operators of a native class are declared with a **symbol literal** (`` `[]` ``, `` `==` ``, …) without a
+manual dunder name — as for [user-defined classes](class/#operators):
+
+- **member operator** (`` `[]` ``, `` `()` ``, `` `==` `` of a type where C++ defines `operator…` as a MEMBER)
+  is declared in the `::-` body without a native binding; the C++ symbol is derived from the operator symbol
+  (`` `[]`(i: UInt64): Char := ...; `` → `(s)[i]`);
+- **free operator** (C++ defines `operator…` as a FREE function, e.g. `std::string` comparisons) is declared
+  **without a body** at the top level of the module that declares the type (module isolation): there is no
+  trust implementation, the C++ symbol (`operator==` etc.) is provided by C++ itself, the call is emitted
+  **infix** and resolved through ADL:
+
+```trust
+\\stdcpp\string();
+
+# Member `[]`:
+#   string ::- %std::string { `[]`(i: UInt64): Char := ...; };
+# Free comparisons (in the stdcpp\string module itself):
+_eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+
+a: std::string := std::string("x");
+b: std::string := std::string("y");
+c := a[0];        # → (a)[static_cast<uint64_t>(0)]
+r := a == b;      # → (static_cast<std::string&>(a) == static_cast<std::string&>(b)), ADL → std::operator==
+```
+
+Limitations: an explicit native binding of an operator (`%std::operator==`) is inexpressible (the symbol
+breaks the native name). Operators over an instance of a native **template** with several parameters
+(`std::map<K,V>`) are supported: template parameters are distinguished by INDEX, operator instantiation
+substitutes K→args[0], V→args[1], and module isolation binds the operator to the abstract template's module.
+
+## Ready-made STL aliases: `\stdcpp();` {#stdcpp}
+
+The `\\stdcpp\<header>();` modules of the stdlib package are named after the C++ **headers**
+(`\\stdcpp\string()`, `\\stdcpp\string_view()`, `\\stdcpp\vector()`, `\\stdcpp\map()`) and provide
+**full native-class interfaces** under their own C++ names: `std::string`, `std::wstring`,
+`std::string_view`, `std::vector<T>`, `std::map<K,V>` — with on-use `@[include(...)]`. The aliases are
+declared in a `std:: { ... }` block, so the trust name matches the qualified C++ name and no wrapper
+class is generated (the existing C++ class is used; see [above](#native-class)). Unification with a
+built-in container (`std::vector`/`std::array` → `:Array`) is by **identity** (`builtinIdByName`), with
+no built-in names hard-coded in the compiler.
+
+```trust
+\\stdcpp\string();
+\\stdcpp\map();
+
+s: std::string := std::string("hello");
+n: UInt64 := s.size();                 # → (s).size(), ABI: std::string
+v: std::vector<Int32> := [1, 2, 3,];   # → std::vector<int32_t>
+```
 
 ## Integration with C/C++: embed inserts and overview (interaction)
 
@@ -209,10 +277,12 @@ abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external 
 @forward later():Int32                  # later():Int32 := ...;
 ```
 
-- `@[export("name")@]` — **export**: the trust implementation is published in C++ under the given name.
-  Without `::` — C linkage (`extern "C"`), with `::` — C++ linkage (namespace). Requires a definition
-  (body/initializer) and is forbidden on class members; an empty name (`@[export("")@]`) and the
-  attribute on a type/class/lambda are errors.
+- `@[export("name")@]` — **export**: the trust implementation is published in C++ under the given
+  name. Applies to a **free function or a top-level variable** (`@[export("ns::gv")@] gv:Int32 := 7;`
+  → `namespace ns { int32_t gv = 7; }`); class static fields/methods are published through the
+  **owner-type projection**, not by a per-member `@[export]`. Without `::` — C linkage (`extern "C"`),
+  with `::` — C++ linkage (namespace). Requires a definition (body/initializer); an empty name
+  (`@[export("")@]`) and the attribute on a type/class/lambda are errors.
 - `@forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
   must be in the same file (see [File interface](../syntax/hierarchy/#file-interface)).
 - Import is specified only by the RHS target: `name(...):T := %cpp ...;`; a bare
@@ -239,6 +309,17 @@ Native syntax is inserted into the output C++ code directly.
   (without `;`, before a declaration) expands into this attribute.
 - `@[libstd@]` — link with the standard library.
 - `@[format("printf", ...)@]` — check the arguments against the printf format string.
+- **Scope dependency** — `@[include("...")@]`/`@[link("...")@]` before a namespace block
+  (`std:: { ... }`) applies to ALL objects of the scope: the header/`-l` is included on-use when any
+  declaration from it is used. Other attributes are not allowed on a scope.
+
+```trust
+@[include("stdexcept")@]
+std:: {
+    logic_error ::- %std::logic_error { };
+    out_of_range ::- %std::out_of_range { };
+};
+```
 
 An example of including the header of a native function:
 
@@ -252,6 +333,22 @@ abort(x:Int32):Void := %abort...;   # → #include <cstdlib>; the symbol is exte
 The linking of a native target depends on the presence of `::` in its name: without `::`
 (`%sqrt`) — `extern "C"` (a C symbol of libc/libm); with `::` (`%std::sqrt`) — C++ linking
 without `extern "C"`. More about C++ generation — in [Architecture](../architecture/).
+
+## Type-compatibility matrix at the C/C++ boundary
+
+Linkage rule: a native name **without** `::` — C linkage (`extern "C"`), **with** `::` — C++ linkage.
+C linkage accepts only C-compatible types; others require C++ linkage.
+
+| Type at the boundary | `@[export]` without `::` (C linkage) | `@[export("a::b")@]` (C++ linkage) |
+|---|---|---|
+| Primitive (`Int32`/`Float64`/`Bool`/…) | yes | yes |
+| Pointer `@[reftype(ptr)@] T^` | yes | yes |
+| `:StrChar` and string families | no | yes |
+| Template/namespace type (`:Array`, `Str`, user class) | no | yes |
+| `:Optional<T>` | no | yes |
+
+Strings at the C boundary are passed as "pointer + length". `:StrChar` is `trust::StrChar`, not
+`std::string`: an exact C++ ABI at the seam is reached with an adapter or the C-linkage form.
 
 ## Links
 

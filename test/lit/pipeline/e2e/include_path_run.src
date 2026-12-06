@@ -1,0 +1,16 @@
+# RUN: TD=%t.dir && mkdir -p $TD/inc
+# RUN: printf '#pragma once\ninline int legacy_add(int a, int b) { return a + b; }\n' > $TD/inc/legacy.hpp
+# RUN: %trust -q --temp-dir $TD -I$TD/inc --run %s > %t.out && %FileCheck %s <%t.out
+
+# `-I<dir>` обязан попасть в C++-сборку: локальный легаси-заголовок находится через `#include <...>`,
+# иначе интеграция с существующим C++-проектом невозможна (TL-BUG-006/TL-SUG-005).
+\\builtin\string();
+
+@[include("legacy.hpp")@]
+legacy_add(a:Int32, b:Int32):Int32 := %legacy_add ...;
+
+@main() := {
+    @print("{}\n", legacy_add(2, 3));
+    @return 0;
+};
+# CHECK: 5

@@ -74,14 +74,14 @@ fs::path defaultArtifactPath(const BuildRequest& spec) {
     const fs::path buildDir = spec.cpptPath.parent_path();
     const fs::path basename = spec.cpptPath.stem();
     switch (spec.compileMode) {
-        case CompileMode::ObjectFile:
-            return buildDir / (basename.string() + ".o");
-        case CompileMode::StaticLib:
-            return buildDir / (basename.string() + ".a");
-        case CompileMode::SharedLib:
-            return buildDir / (basename.string() + ".so");
-        case CompileMode::Executable:
-            return buildDir / basename;
+    case CompileMode::ObjectFile:
+        return buildDir / (basename.string() + ".o");
+    case CompileMode::StaticLib:
+        return buildDir / (basename.string() + ".a");
+    case CompileMode::SharedLib:
+        return buildDir / (basename.string() + ".so");
+    case CompileMode::Executable:
+        return buildDir / basename;
     }
     return buildDir / basename;
 }
@@ -100,12 +100,17 @@ bool compileAndLink(const BuildRequest& spec) {
     RuntimeLibDirGuard runtimeGuard;
     std::vector<fs::path> libraryDirs;
     bool runtimeLinked = false;
+    // `.so`-артефакт нельзя линковать с non-PIC статическим рантаймом: для `--shared-lib` и
+    // `--link-runtime shared` берём PIC shared-runtime (trust-runtime.so), а не trust-runtime.a.
+    const bool useSharedRuntime = spec.runtimeLink == RuntimeLink::Shared || spec.compileMode == CompileMode::SharedLib;
     for (const std::string& lib : inputs.linkPlan.libs) {
         if (lib.rfind("-l", 0) != 0 || lib.size() <= 2) {
             continue;
         }
         const std::string name = lib.substr(2);
-        const fs::path located = locateToolchainLibrary(name);
+        // Рантайм: при shared-режиме `-ltrust-runtime` должен резолвиться в `.so` (PIC), иначе
+        // создание `.so`/использование shared-рантайма падает на relocation.
+        const fs::path located = (name == "trust-runtime" && useSharedRuntime) ? locateRuntimeLibrary(RuntimeLink::Shared) : locateToolchainLibrary(name);
         if (located.empty()) {
             continue; // системная библиотека: поиск линкера
         }
@@ -140,7 +145,7 @@ bool compileAndLink(const BuildRequest& spec) {
         // при `--run`: программа запускается в этом же процессе после make.
         prependEnvPath("LD_LIBRARY_PATH", dir.string());
     }
-    if (runtimeLinked && spec.runtimeLink == RuntimeLink::Shared) {
+    if (runtimeLinked && useSharedRuntime) {
         const fs::path runtime = locateRuntimeLibrary(RuntimeLink::Shared);
         if (!runtime.empty()) {
             prependEnvPath("LD_LIBRARY_PATH", runtime.parent_path().string());

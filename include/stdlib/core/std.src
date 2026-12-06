@@ -4,6 +4,7 @@
     \iterator();
     \async();
     \thread();
+    \\builtin\span();
 };
 
 # Built-in type implementations (one per type): loading a module registers its C++ type, headers and link.
@@ -11,6 +12,7 @@
 \\builtin\rational();
 \\builtin\dict();
 \\builtin\array();
+\\builtin\vector();
 \\builtin\range();
 \\builtin\sequence_view();
 \\builtin\float16();

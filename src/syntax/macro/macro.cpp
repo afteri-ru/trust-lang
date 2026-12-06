@@ -5,6 +5,7 @@
 #include "syntax/parser.h"
 #include "sourcemap/mapper.hpp"
 #include "syntax/util/diag.hpp"
+#include "diag/base_diags.hpp"
 #include "syntax/util/sigil_option.hpp"
 #include "utils/error.hpp"
 #include "utils/ice.hpp"
@@ -156,13 +157,13 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
     if (term->getTermID() == TermID::MACRO_DEL) {
         if (!RemoveMacro(term)) {
             // Явная диагностика (не тихий stderr): удаление несуществующего макроса.
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Macro '{}' not found for removal!", toMacroHash(term));
+            m_ctx.diag().reportError(trust::syntax::ErrorId::MacroNot, term->m_mapperRange, toMacroHash(term));
         }
         return term;
     }
 
     if (term->getTermID() != TermID::MACRO_SEQ || !term->m_right) {
-        m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Operand '{}' not a macros!", term->toString());
+        m_ctx.diag().reportError(trust::syntax::ErrorId::MacroOperand, term->m_mapperRange, term->toString());
         return term; // не продолжать EvalOpMacros с не-макросом
     }
 
@@ -243,7 +244,7 @@ TermPtr Macro::EvalOpMacros(TermPtr& term) {
             throw; // Fatal опубликован единой моделью (R31)
         } catch (const std::exception& e) {
             // Метаданные для LSP (имя/класс/коллбек) — best-effort, но ошибка не теряется.
-            m_ctx.diag().report(Severity::Warning, macro->m_mapperRange, "macro registration metadata error: {}", e.what());
+            m_ctx.diag().report(Severity::Warning, macro->m_mapperRange, syntax::DiagId::MacroMetadataError, "macro registration metadata error: {}", e.what());
         }
     }
     return macro;
@@ -588,8 +589,8 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             } else if (matched == macro_best && *iter != macro_done) {
                 // Два РАЗНЫХ макроса группы потребляют одинаковое число термов - настоящая
                 // неоднозначность выбора (не путать с разными арностями одной группы).
-                parser.m_ctx.diag().report(Severity::Error, macro_done->m_mapperRange, "Macro duplication '{}' and '{}'!", macro_done->toString(),
-                                           (*iter)->toString());
+                parser.m_ctx.diag().reportError(trust::syntax::ErrorId::MacroDuplication, macro_done->m_mapperRange, macro_done->toString(),
+                                                (*iter)->toString());
             }
         }
 
@@ -609,7 +610,8 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                 const auto& call0 = parser.m_macro_analisys_buff[0];
                 if (call0 && call0->getTermID() == TermID::NAME && !isKeywordSigilSuppressed(parser.m_ctx, call0->getText())) {
                     if (const std::optional<Severity> sev = sigilSeverity(parser.m_ctx.opts()); sev.has_value()) {
-                        auto* entry = parser.m_ctx.diag().report(*sev, call0->m_mapperRange, "macro '{}' is missing '@' sigil", call0->getText());
+                        auto* entry =
+                            parser.m_ctx.diag().report(*sev, call0->m_mapperRange, diag::DiagId::NoSigil, "macro '{}' is missing '@' sigil", call0->getText());
                         if (entry != nullptr && !call0->m_mapperRange.isInvalid()) {
                             parser.m_ctx.diag().fixit(entry, call0->m_mapperRange, "@" + std::string(call0->getText()));
                         }
@@ -628,14 +630,13 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             const std::string mname = (!macro_done->m_sequence.empty()) ? std::string(macro_done->m_sequence.front()->getText()) : macro_done->toString();
             if (parser.m_macro_depth >= kMacroNestingLimit && !parser.m_macro_recursion_reported) {
                 parser.m_macro_recursion_reported = true;
-                parser.m_ctx.diag().report(Severity::Error, call0->m_mapperRange, "recursive macro '{}' (nesting too deep)", mname);
+                parser.m_ctx.diag().reportError(trust::syntax::ErrorId::MacroRecursive, call0->m_mapperRange, mname);
                 return ExpandMacroResult::Break;
             }
             if (++parser.m_macro_expansion_total >= kMacroExpansionLimit) {
                 if (!parser.m_macro_recursion_reported) {
                     parser.m_macro_recursion_reported = true;
-                    parser.m_ctx.diag().report(Severity::Error, call0->m_mapperRange,
-                                               "recursive macro '{}' (expansion did not terminate; possible self-recursion)", mname);
+                    parser.m_ctx.diag().reportError(trust::syntax::ErrorId::MacroRecursion, call0->m_mapperRange, mname);
                 }
                 return ExpandMacroResult::Break;
             }
@@ -751,7 +752,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             parser.m_macro_analisys_buff.erase(parser.m_macro_analisys_buff.begin(), parser.m_macro_analisys_buff.begin() + size_remove);
 
             // Цепочка раскрытия (R50) — не RAII-стек: диагностики тела выдаются после раскрытия, а пара
-            // `use → definition` (`addMacroMapping`) читается в DiagnosticEngine::output().
+            // `use → definition` (`addMacroMapping`) читается в DiagnosticEngine::emitUser().
 
             SequenceType macro_block;
             if (macro_done->m_right->getTermID() == TermID::MACRO_STR) {
@@ -867,7 +868,7 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                               ".\n"
                               "The following macro mapping are available:\n" +
                               parser.m_macro->GetMacroMaping(parser.m_macro->toMacroHash(parser.m_macro_analisys_buff[0]), "\n");
-            auto* entry = parser.m_ctx.diag().report(Severity::Error, parser.m_macro_analisys_buff[0]->m_mapperRange, "{}", msg);
+            auto* entry = parser.m_ctx.diag().reportError(trust::syntax::ErrorId::MacroError, parser.m_macro_analisys_buff[0]->m_mapperRange, msg);
 
             // Fix-it: если рассинхрон на реальном токене буфера и ожидаемый терм - простой литерал
             // (не шаблон/EOF-маркер), предлагаем заменить найденный токен на ожидаемый.

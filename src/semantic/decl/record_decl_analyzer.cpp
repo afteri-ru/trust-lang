@@ -3,6 +3,7 @@
 // объявления (R13), а не откладываются до сборки C++.
 #include "semantic/decl/decl_analyzer.hpp"
 #include "semantic/decl/type_attr_check.hpp"
+#include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/decl/pod_predicate.hpp"
 #include "semantic/decl/type_declaration.hpp"
@@ -45,12 +46,12 @@ void validateOverrideAttrs(AnalysisContext& actx, const std::vector<BaseClass>& 
         return;
     }
     if (isStruct) {
-        actx.ctx().diag().report(Severity::Error, f.range(), "attribute '@[{}]' is not allowed on a Struct member: a POD type cannot be polymorphic",
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIs, f.range(),
                                  over ? attr::Override : attr::Virtual);
         return;
     }
     if (f.m_isOperator) {
-        actx.ctx().diag().report(Severity::Error, f.range(), "attribute '@[{}]' is not supported on an operator method", over ? attr::Override : attr::Virtual);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsNotSupported, f.range(), over ? attr::Override : attr::Virtual);
         return;
     }
     if (!over) {
@@ -84,8 +85,7 @@ void validateOverrideAttrs(AnalysisContext& actx, const std::vector<BaseClass>& 
         }
     }
     if (!found) {
-        actx.ctx().diag().report(Severity::Error, f.range(),
-                                 "method '{}' marked '@[override]' does not override a virtual method of a base class (same name and signature)", f.text());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethod, f.range(), f.text());
     }
 }
 
@@ -100,12 +100,11 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     const bool exported = semantic::isExportedTopLevel(m_actx);
     const std::string rec_name = std::string(rec.text());
     if (rec_name.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range, "record type must have a non-empty name");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRecordType, decl_range);
         return;
     }
     if (utils::stripTypeSigil(rec_name) == type_category::Function) {
-        m_actx.ctx().diag().report(Severity::Error, decl_range,
-                                   "type name 'Function' is reserved for the builtin functional type constructor ':Function<...>'");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNameFunction, decl_range);
         return;
     }
 
@@ -132,7 +131,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     if (isTemplate) {
         for (const auto& p : *rec.m_templateParams) {
             if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
-                m_actx.ctx().diag().report(Severity::Error, p->range(), "type parameter packs in class templates are not implemented yet");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPacksIn, p->range());
                 m_core.exitScope();
                 return;
             }
@@ -159,7 +158,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             }
         }
         if (structMarker && (classMarker || hasNonMarkerBase)) {
-            m_actx.ctx().diag().report(Severity::Error, decl_range, "Struct '{}' is POD and cannot inherit", rec_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructIsPod, decl_range, rec_name);
             m_core.exitScope();
             return;
         }
@@ -195,7 +194,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             // Ограничение `T:Bound` у record/class-шаблонов пока не поддержано: явная ошибка
             // (молчаливое игнорирование недопустимо - граница меняла бы identity параметра).
             if (p->is<ArgNode>() && p->as<ArgNode>()->m_type) {
-                m_actx.ctx().diag().report(Severity::Error, p->range(), "bounds on template parameters of a type declaration are not implemented yet");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBounds, p->range());
             }
             const TypeId pt = reg.interner().getOrCreateTemplateParamType(requiredText(*p), /*owner=*/rec_id, /*depth=*/0, /*index=*/paramIndex);
             templateParams.push_back(pt);
@@ -231,12 +230,12 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         const bool recordBase = reg.read().store().isRecordType(tid);
         const bool nativeBase = reg.read().store().isNativeClassType(tid) || reg.read().store().isNativeTemplateType(tid);
         if (!recordBase && !nativeBase) {
-            m_actx.ctx().diag().report(Severity::Error, b.type->range(), "base type '{}' must be a Struct/Class or a native class", base_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBase, b.type->range(), base_name);
             m_core.exitScope();
             return;
         }
         if (recordBase && !reg.read().store().isClassType(tid)) {
-            m_actx.ctx().diag().report(Severity::Error, b.type->range(), "Struct '{}' is POD and cannot be used as a base", base_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructIs, b.type->range(), base_name);
             m_core.exitScope();
             return;
         }
@@ -268,19 +267,52 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             continue;
         }
         auto& vd = static_cast<VarDecl&>(*member);
+        // Статический член `@::name` (маркер содержит '::'): не поле формы, а статический член типа.
+        // `analyzeNode` раскрывает `@::` → `ns::Type::name`, материализует тип/символ. Тип берём из
+        // символа (как у полей), но в `fields` НЕ кладём (иначе ICE emitCppClass).
+        if (std::string(vd.text()).find("::") != std::string::npos) {
+            m_core.analyzeNode(member);
+            const Symbol* s = m_actx.symbols().lookupCurrent(vd.text());
+            const QualType memberType = (s != nullptr) ? s->type : QualType{};
+            if (!memberType.isValid()) {
+                continue; // диагностика выдана анализатором переменной
+            }
+            // Адресация `Type::name` (канон): символ статического члена обязан быть виден по
+            // квалифицированному имени вне тела типа — как у нативного класса (`declareGlobal`).
+            if (s != nullptr) {
+                m_actx.symbols().declareGlobal(*s);
+            }
+            vd.inferredType = memberType; // кодоген: тип `static`-объявления/определения
+            vd.m_nativeOwner = rec_id;    // owner-projection `<Cpp>::<member>`
+            MethodKey skey = methodKeyFromSpelling(std::string(vd.text()));
+            skey.isStatic = true;
+            if (!m_actx.ctx().readTypes().methods().hasOwnMemberName(rec_id, skey)) {
+                const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(memberType.getTypeId(), {});
+                m_actx.registry().methods().addMethod(rec_id, skey, memberFn);
+            }
+            continue;
+        }
         if (vd.bindsNativeCpp()) {
-            m_actx.ctx().diag().report(Severity::Error, vd.range(), "native export is not applicable to record fields ('{}'): use the owner type projection",
-                                       vd.text());
+            // `@[export]` на поле отвергает ЕДИНАЯ матрица (носитель Field): поле-натив-импорт не доходит
+            // до var_decl_analyzer (analyzeNode пропускается), поэтому вызываем матрицу здесь.
+            // Собственное правило — нативный ИМПОРТ (`:= %cpp`) на поле: C++-декларация члена приходит из
+            // заголовка владельца, отдельного символа у поля нет. Экспорт уже отвергнут матрицей — не дублируем.
+            const bool exportOnField = vd.has_attr(m_actx.ctx().attrs(), attr::Export);
+            semantic::checkAttrApplicability(m_actx.ctx(), {&vd}, semantic::AttrCarrier::Field);
+            if (!exportOnField) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNot, vd.range(),
+                                           vd.text());
+            }
             continue;
         }
         if (vd.initKind() == VarInitKind::Forward) {
-            m_actx.ctx().diag().report(Severity::Error, vd.range(), "field '{}' cannot be a forward declaration; use ':=' with no value ('{} := _')", vd.text(),
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticField, vd.range(), vd.text(),
                                        vd.text());
             continue;
         }
         const bool noDefault = vd.initKind() != VarInitKind::Initialized;
         if (isStruct && !noDefault) {
-            m_actx.ctx().diag().report(Severity::Error, vd.range(), "Struct field '{}' must not have a default value (POD); use ':=' with no value ('{} := _')",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructFieldMust, vd.range(),
                                        vd.text(), vd.text());
             continue;
         }
@@ -289,15 +321,13 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         const QualType fstate = (s != nullptr) ? s->type : QualType{};
         const TypeId ft = fstate.getTypeId();
         if (ft == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, vd.range(), "field '{}' of '{}' must have a resolvable type", vd.text(), rec_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFieldOf, vd.range(), vd.text(), rec_name);
             continue;
         }
         // Зависимая ссылка (`&`) не может быть полем: поле переживает владельца -> эскейп.
         if (typeRefOf(ft) == RefType::kDependent) {
-            m_actx.ctx().diag().report(
-                Severity::Error, vd.range(),
-                "dependent reference '&' cannot be a field '{}' of '{}' (the reference would outlive its owner); use a value or an owning/observing "
-                "wrapper (shared/weak/unique)",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDependent, vd.range()
+                ,
                 vd.text(), rec_name);
             continue;
         }
@@ -308,15 +338,15 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         //   * const-массив-поле не имеет формы NSDMI в текущем кодогене -> запрет.
         if (fstate.isConst()) {
             if (isStruct) {
-                m_actx.ctx().diag().report(Severity::Error, vd.range(), "Struct field '{}' cannot be constant (POD); use a Class or remove '^'", vd.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStruct, vd.range(), vd.text());
                 continue;
             }
             if (noDefault) {
-                m_actx.ctx().diag().report(Severity::Error, vd.range(), "constant field '{}' requires a default value", vd.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstantField, vd.range(), vd.text());
                 continue;
             }
             if (reg.read().store().isArrayType(ft)) {
-                m_actx.ctx().diag().report(Severity::Error, vd.range(), "constant array field '{}' is not supported", vd.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstant, vd.range(), vd.text());
                 continue;
             }
         }
@@ -324,8 +354,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         // отвергается семантикой в точке объявления (R13) вместо ошибки C++ static_assert. Предикат
         // частичный (R4): неизвестные/нативные типы остаются вердикту целевого static_assert.
         if (isStruct && semantic::isDefinitelyNonPodFieldType(ft, reg.read())) {
-            m_actx.ctx().diag().report(Severity::Error, vd.range(),
-                                       "Struct field '{}' has a non-POD type; a POD Struct requires trivial standard-layout fields (use a Class)", vd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructField, vd.range(), vd.text());
             continue;
         }
         fields.push_back(TupleElementData{std::string(vd.text()), fstate, vd.visibility, vd.declId()});
@@ -362,10 +391,22 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         }
         m_core.analyzeNode(member);
         auto& f = static_cast<FuncDecl&>(*member);
+        // Статический метод (`@::name` → `C::name`): символ обязан быть виден по квалифицированному
+        // имени вне тела типа — адресация `Type::name` (как у нативного класса).
+        if (std::string(f.text()).find("::") != std::string::npos) {
+            if (const Symbol* ms = m_actx.symbols().lookupCurrent(f.text()); ms != nullptr) {
+                m_actx.symbols().declareGlobal(*ms);
+            }
+        }
         checkThreadMemberApplicability(m_actx, f);
         if (f.bindsNativeCpp()) {
-            m_actx.ctx().diag().report(Severity::Error, f.range(), "native export is not applicable to record methods ('{}'): use the owner type projection",
-                                       f.text());
+            // `@[export]` на методе отвергает единая матрица (носитель Method, вызов выше) — не
+            // дублируем. Нативный импорт (`:= %cpp`) на методе — собственное правило.
+            const bool exportOnMethod = f.has_attr(m_actx.ctx().attrs(), attr::Export);
+            if (!exportOnMethod) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNotApplicable, f.range(),
+                                           f.text());
+            }
             continue;
         }
         TypeId ft = INVALID_TYPE_ID;
@@ -377,14 +418,13 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         // в таблицу методов не попадают; C++-ctor/dtor эмитит кодоген по имени владельца.
         if (bare == rec_name || bare == "~" + rec_name) {
             if (bare == rec_name && f.m_type) {
-                m_actx.ctx().diag().report(Severity::Error, f.range(), "constructor '{}' must not declare a return type", bare);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstructor, f.range(), bare);
             }
             if (bare == "~" + rec_name && f.m_params && !f.m_params->empty()) {
-                m_actx.ctx().diag().report(Severity::Error, f.range(), "destructor of '{}' must take no parameters", rec_name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructor, f.range(), rec_name);
             }
             if (f.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
-                m_actx.ctx().diag().report(Severity::Error, f.range(),
-                                           "attribute '@[readonly]' does not apply to a constructor or destructor (no 'const' qualifier)");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeReadonly, f.range());
             }
             continue;
         }

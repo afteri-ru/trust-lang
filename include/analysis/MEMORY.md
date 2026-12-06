@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -31,9 +31,10 @@
   (`ArithmeticGuardForm` kNone/kOverflow) — единый `arithmeticGuardFormOf` (классификация
   `runtimeCheckOf` + политика `-foverflow-check`, включая `++`/`--`); кодоген ветвится по форме,
   а целевой примитив (`TargetContract::cppOverflowBuiltin`) — реализация проверяемой формы.
-- **⚠ `type_check_metadata.hpp` — единый вывод потребностей runtime-метаданных из `TypeCheckPlan`**:
+- **⚠ `type_check_metadata.hpp` — единый вывод потребностей runtime-метаданных из фактов семантики**:
   `RuntimeMetadataNeed` — битовые флаги `descriptor|methods|names` (не взаимоисключающие), `methods`/
-  `names` требуют `descriptor`. Читают кодоген и сборка; второй вывод по `m_op`/`Group` запрещён.
+  `names` требуют `descriptor`. Источники — `TypeCheckPlan` проверок и `Binary::m_castTarget`
+  (рантайм-каст `~>`/`~>?` требует дескриптор цели). Читают кодоген и сборка; второй вывод по `m_op`/`Group` запрещён.
 - **⚠ Поведенческие режимы `BehavioralModes` включают runtime-метаданные:** `runtimeTypeInfo`, `methodTables`,
   `reflection` — разрешаются семантикой из её флагов и передаются кодогену как данные (не читать Options).
 - **Имена функций контроля стека — из единого реестра интринсиков** (`types/intrinsics.hpp`):

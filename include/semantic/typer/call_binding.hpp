@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #pragma once
 
 // Привязка аргументов вызова к параметрам: позиционные, именованные (`.name=`) и
@@ -319,17 +321,17 @@ template <typename InfoFor>
 
 /// ЕДИНАЯ диагностика неуспеха binding-пути (аргументы не разложены по слотам).
 inline void reportBoundCandidatesFailure(AnalysisContext& actx, MapperRange range, const BoundCandidateSet& gathered, std::string_view what) {
-    actx.ctx().diag().report(Severity::Error, range, "no matching overload for {}: {}", what,
-                             gathered.firstError.empty() ? "arguments cannot be bound" : gathered.firstError);
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, range, what,
+                             gathered.firstError.empty() ? "" : gathered.firstError);
 }
 
 /// ЕДИНАЯ диагностика неуспеха ранжирования после binding (ambiguous / no match).
 inline void reportBoundResolutionFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, std::string_view what) {
     if (!r.ambiguous.empty()) {
-        actx.ctx().diag().report(Severity::Error, range, "call to overloaded {} is ambiguous: {} matching candidates", what, r.ambiguous.size());
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
         return;
     }
-    actx.ctx().diag().report(Severity::Error, range, "no matching overload for {} after argument binding", what);
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadFor, range, what);
 }
 
 } // namespace trust

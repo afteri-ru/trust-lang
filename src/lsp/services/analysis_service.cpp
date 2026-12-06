@@ -1,5 +1,6 @@
 #include "lsp/services/analysis_service.hpp"
 #include "lsp/catalog/lsp_utils.hpp"
+#include "lsp/services/diag.hpp"
 #include "lsp/lsp_protocol.h"
 
 #include "diag/diagnostic_location.hpp"
@@ -87,7 +88,7 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
     trust::MapperFile cppIdx = ctx->source().addOutput(cpptPath.filename().string());
 
     if (!shebangOptionError.empty()) {
-        ctx->diag().report(trust::Severity::Error, ctx->source().makeLoc(trustIdx, 1), "invalid analysis options in shebang: {}", shebangOptionError);
+        ctx->diag().reportError(trust::lsp::ErrorId::InvalidAnalysis, ctx->source().makeLoc(trustIdx, 1), shebangOptionError);
     }
 
     // Артефакты прежнего прогона этого документа перестают быть адресуемыми (заголовки модулей,
@@ -102,7 +103,7 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
             result = pipeline.run(trust::RunRequest::withCpp(cppIdx), trustIdx);
         } catch (const std::exception& e) {
             log("pipeline exception: " + std::string(e.what()));
-            ctx->diag().report(trust::Severity::Error, ctx->source().makeLoc(trustIdx, 1), "internal analysis error: {}", e.what());
+            ctx->diag().reportError(trust::lsp::ErrorId::InternalAnalysis, ctx->source().makeLoc(trustIdx, 1), e.what());
         }
 
         // Клиентский TU включает заголовки импортируемых модулей (`#include "<enc>.hppt"`):

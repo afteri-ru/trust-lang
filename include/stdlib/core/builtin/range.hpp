@@ -23,6 +23,7 @@
 #pragma once
 
 #include "../outcomes.hpp"
+#include "trust/tuple.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -339,7 +340,7 @@ class Range {
         const trust::BigInteger span = forward ? (m_stop - m_start) : (m_start - m_stop);
         const trust::BigInteger magnitude = forward ? m_step : (zero - m_step);
         const auto qr = span.divmod(magnitude);
-        const trust::BigInteger count = qr.second == zero ? qr.first : qr.first + trust::BigInteger(1);
+        const trust::BigInteger count = trust::get<1>(qr) == zero ? trust::get<0>(qr) : trust::get<0>(qr) + trust::BigInteger(1);
         return static_cast<std::size_t>(count.GetAsInteger());
     }
     [[nodiscard]] bool bigContains_(const T& v) const {
@@ -352,7 +353,7 @@ class Range {
         } else if (v > m_start || v <= m_stop) {
             return false;
         }
-        return (v - m_start).divmod(m_step).second == zero;
+        return trust::get<1>((v - m_start).divmod(m_step)) == zero;
     }
     /// Элемент T → trust::Any с естественным TypeKind (для toDict).
     static Any rangeAny_(const T& v) {

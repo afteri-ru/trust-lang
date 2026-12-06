@@ -2555,7 +2555,7 @@ void FunctionAttrsPass::reportAndInfer() {
             m_actx.ctx().report(diag.range, semantic::DiagId::FuncAttrUnverified, "{}", diag.text);
             break;
         case Pending::Kind::Applicability:
-            m_actx.ctx().diag().report(Severity::Error, diag.range, "{}", diag.text);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError11, diag.range, diag.text);
             break;
         }
     }

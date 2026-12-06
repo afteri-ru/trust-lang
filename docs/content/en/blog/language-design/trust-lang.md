@@ -395,7 +395,7 @@ print(str) := {
 #### Pure functions
 A pure function is also an ordinary function, only in the sense that functional programming puts into it.
 Purity of a function is expressed in the current implementation by declaration attributes
-(`@[func_pure@]`, `@[func_const@]`, `@[constexpr@]`), not by a dedicated operator. A pure function has
+(`@[func_pure@]`, `@[func_const@]`, `@[comptime@]`), not by a dedicated operator. A pure function has
 no access to the context and global objects, therefore it can process only the data that were passed
 to it as arguments.
 

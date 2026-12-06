@@ -23,10 +23,10 @@ namespace {
 void reportNoMatch(AnalysisContext& actx, TypeSystem& reg, std::string_view symbol, std::span<const TypeId> operands, MapperRange range) {
     EXPECT(operands.size() <= 2 && "resolveUserOperator: no-match diagnostic supports one or two operands");
     if (operands.size() == 1) {
-        actx.ctx().diag().report(Severity::Error, range, "no matching operator '{}' for type '{}'", symbol, reg.read().printer().typeNameOf(operands.front()));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNo, range, symbol, reg.read().printer().typeNameOf(operands.front()));
         return;
     }
-    actx.ctx().diag().report(Severity::Error, range, "no matching operator '{}' for types '{}' and '{}'", symbol, reg.read().printer().typeNameOf(operands[0]),
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatching, range, symbol, reg.read().printer().typeNameOf(operands[0]),
                              reg.read().printer().typeNameOf(operands[1]));
 }
 
@@ -46,16 +46,16 @@ void reportAmbiguous(AnalysisContext& actx, TypeSystem& reg, std::string_view sy
         (cand.objectOwner != INVALID_TYPE_ID ? memberAmbiguous : freeAmbiguous) = true;
     }
     if (memberAmbiguous && freeAmbiguous) {
-        actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous: declared both as a member of '{}' and as a free function", symbol,
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIs, range, symbol,
                                  reg.read().printer().typeNameOf(receiver));
         return;
     }
     EXPECT(operands.size() <= 2 && "resolveUserOperator: ambiguous diagnostic supports one or two operands");
     if (operands.size() == 1) {
-        actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for type '{}'", symbol, reg.read().printer().typeNameOf(operands.front()));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguous, range, symbol, reg.read().printer().typeNameOf(operands.front()));
         return;
     }
-    actx.ctx().diag().report(Severity::Error, range, "operator '{}' is ambiguous for types '{}' and '{}'", symbol, reg.read().printer().typeNameOf(operands[0]),
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguousFor, range, symbol, reg.read().printer().typeNameOf(operands[0]),
                              reg.read().printer().typeNameOf(operands[1]));
 }
 
@@ -80,7 +80,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
     // `-` sub/neg). Вариадические `[]`/`()` несут арность явно (передаёт вызывающий).
     const std::string_view fname = op::functionNameOfSymbolOfArity(symbol, arity);
     if (fname.empty()) {
-        actx.ctx().diag().report(Severity::Error, range, "operator '{}' is not implemented", symbol);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsNot, range, symbol);
         return std::nullopt;
     }
     const TypeId receiver = reg.read().store().desugaredTypeId(boundViewOf(reg.read(), operands.front()));
@@ -132,10 +132,9 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         const std::vector<TypeId> memberSigs = effectiveMethodSignatures(reg, receiver, *member);
         if (std::find(memberSigs.begin(), memberSigs.end(), INVALID_TYPE_ID) != memberSigs.end()) {
             if (failure != nullptr) {
-                actx.ctx().diag().report(Severity::Error, range, "{}", failure->uninstantiable);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError9, range, failure->uninstantiable);
             } else {
-                actx.ctx().diag().report(Severity::Error, range,
-                                         "operator '{}' of native template '{}' cannot be instantiated: multiple type parameters are not supported",
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range,
                                          symbol, reg.read().printer().typeNameOf(receiver));
             }
             return std::nullopt;
@@ -178,20 +177,20 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
             reportAmbiguous(actx, reg, symbol, receiver, candidates, resolution, operands, range);
         } else if (resolution.failure == OverloadResolution::Failure::BoundViolation) {
             if (!resolution.failureDetail.empty()) {
-                actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy the bound of operator '{}': {}", symbol, resolution.failureDetail);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNot, range, symbol, resolution.failureDetail);
             } else {
-                actx.ctx().diag().report(Severity::Error, range, "argument does not satisfy a template parameter bound of operator '{}'", symbol);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoes, range, symbol);
             }
         } else if (resolution.failure == OverloadResolution::Failure::Unbound) {
             const std::string param =
                 resolution.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(resolution.failedParam)) : std::string{};
             if (!param.empty()) {
-                actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter '{}' for operator '{}' from the operands", param, symbol);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplate, range, param, symbol);
             } else {
-                actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameters for operator '{}' from the operands", symbol);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameters, range, symbol);
             }
         } else if (resolution.failure == OverloadResolution::Failure::Conflict) {
-            actx.ctx().diag().report(Severity::Error, range, "cannot deduce template parameter for operator '{}': conflicting deductions", symbol);
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduce, range, symbol);
         } else {
             reportNoMatch(actx, reg, symbol, operands, range);
         }
@@ -211,6 +210,10 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         // Свободный оператор изолируется namespace'ом модуля объявления: у operator-функции
         // нет идентификатора для префикса.
         out.namespacePath = stableSymbolName(utils::namespacePathOf(freeSym->name));
+        // Нативный свободный оператор (без trust-тела, над нативным типом): C++-символ задаёт сам
+        // C++ — кодоген эмитит ИНФИКС (C++20 переписывает `!=`/`<`/… из `==`/`<=>`; явный вызов
+        // `operator!=(…)` не существует).
+        out.native = freeSym->decl != nullptr && freeSym->decl->is<FuncDecl>() && freeSym->decl->as<FuncDecl>()->isNativeImport();
     }
     return out;
 }

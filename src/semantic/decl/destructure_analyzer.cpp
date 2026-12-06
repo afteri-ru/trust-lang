@@ -47,7 +47,7 @@ bool DestructureAnalyzer::collectDestructureSlots(const DestructureDecl& node, s
         if (target.isRest) {
             hasRest = true;
             if (i + 1 != cnt) {
-                m_actx.ctx().diag().report(Severity::Error, target.name->range(), "rest target '...' must be the last destructuring target");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRest, target.name->range());
                 return false; // фатально: rest не последняя - цели не разбираем
             }
         } else {
@@ -93,8 +93,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
             analyzeDestructureTuple(node, src);
             return;
         }
-        m_actx.ctx().diag().report(Severity::Error, node.m_source ? node.m_source->range() : node.range(),
-                                   "destructuring requires a tuple source (or use '...' for a dictionary spread)");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringRequires, node.m_source ? node.m_source->range() : node.range());
         return;
     }
     // spread (коллекция Dict). Проверка типа источника: допустим только словарь (Dict) - иначе
@@ -102,8 +101,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     const TypeReadModel& reg = m_actx.registry();
     const TypeId srcType = node.m_source ? m_actx.facts().exprType(*node.m_source) : INVALID_TYPE_ID;
     if (!isDictTypeId(reg, srcType)) {
-        m_actx.ctx().diag().report(Severity::Error, node.m_source ? node.m_source->range() : node.range(),
-                                   "spread destructuring source must be a dictionary (Dict), got a non-collection type");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSpreadDestructuring, node.m_source ? node.m_source->range() : node.range());
         return;
     }
     // Тип источника известен семантике: lowering создаст временную-копию источника позже
@@ -122,14 +120,12 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
     if (size >= 0) {
         if (hasRest) {
             if (static_cast<int64_t>(elementTargets) > size) {
-                m_actx.ctx().diag().report(Severity::Error, node.m_source->range(),
-                                           "destructuring arity mismatch: {} element target(s) before rest but dictionary has {} element(s)", elementTargets,
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuring, node.m_source->range(), elementTargets,
                                            size);
                 return;
             }
         } else if (static_cast<int64_t>(elementTargets) != size) {
-            m_actx.ctx().diag().report(Severity::Error, node.m_source->range(),
-                                       "destructuring arity mismatch: {} target(s) but dictionary has {} element(s); add '...' rest or adjust targets",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringArityMismatch, node.m_source->range(),
                                        elementTargets, size);
             return;
         }
@@ -193,7 +189,7 @@ void DestructureAnalyzer::analyzeDestructure(DestructureDecl& node) {
                 // Шаг 2: аннотация типа на rest-цели запрещена - кодген фиксирует rest как Dict и
                 // аннотацию молча игнорировал бы. Явная диагностика вместо тихого игнора.
                 if (target.typeNode) {
-                    m_actx.ctx().diag().report(Severity::Error, t->range(), "type annotation on a rest target '{}...' is not supported; rest type is inferred",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(),
                                                requiredText(*t));
                     continue;
                 }
@@ -232,12 +228,11 @@ void DestructureAnalyzer::analyzeDestructureTuple(DestructureDecl& node, TypeId 
     // Арность: без rest - слоты == число элементов; с rest - слоты <= числа элементов (остаток).
     if (hasRest) {
         if (slots > elemCount) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(),
-                                       "destructuring arity mismatch: {} element target(s) before rest but tuple has {} element(s)", slots, elemCount);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringArity, node.range(), slots, elemCount);
             return;
         }
     } else if (slots != elemCount) {
-        m_actx.ctx().diag().report(Severity::Error, node.range(), "destructuring arity mismatch: {} target(s) but tuple has {} element(s)", slots, elemCount);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringArityMismatchTarget, node.range(), slots, elemCount);
         return;
     }
     size_t idx = 0;
@@ -275,7 +270,7 @@ void DestructureAnalyzer::analyzeDestructureTuple(DestructureDecl& node, TypeId 
             // Шаг 2: аннотация типа на rest-цели запрещена - тип rest выводится из оставшихся
             // элементов кортежа. Явная диагностика вместо тихого игнора.
             if (target.typeNode) {
-                m_actx.ctx().diag().report(Severity::Error, t->range(), "type annotation on a rest target '{}...' is not supported; rest type is inferred",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeAnnotation, t->range(),
                                            requiredText(*t));
                 continue;
             }
@@ -323,11 +318,9 @@ bool DestructureAnalyzer::restTargetNameAllowed(IdentName& t, bool isSpreadDict,
         return true; // мутация-идиома `item, dict... := ... dict`
     }
     if (isSpreadDict) {
-        m_actx.ctx().diag().report(Severity::Error, t.range(),
-                                   "rest target '{}...' reuses an existing variable; only the source itself may be reused (mutation idiom)", name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRestTarget, t.range(), name);
     } else {
-        m_actx.ctx().diag().report(Severity::Error, t.range(),
-                                   "tuple rest target '{}...' cannot reuse an existing variable; tuple rest is not a mutation (unlike dictionary spread)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTupleRest, t.range(),
                                    name);
     }
     return false;
@@ -356,7 +349,7 @@ void DestructureAnalyzer::declareDestructureTarget(IdentName& t, bool isRest, Ty
     sym.storage = Storage::Local;
     const DeclResult target_decl = m_actx.symbols().declareOrComplete(sym);
     if (target_decl == DeclResult::Duplicate) {
-        m_actx.ctx().diag().report(Severity::Error, range, "duplicate declaration '{}'", name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, range, name);
         return;
     }
     if (target_decl == DeclResult::AlreadyRegistered) {
@@ -375,7 +368,7 @@ TypeId DestructureAnalyzer::explicitTargetType(const DestructureDecl::Target& ta
     }
     auto resolved = m_actx.types().resolveTypeRef(*target.typeNode);
     if (!resolved) {
-        m_actx.ctx().diag().report(Severity::Error, target.typeNode->range(), "unknown type '{}'", requiredText(*target.typeNode));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownType, target.typeNode->range(), requiredText(*target.typeNode));
         return INVALID_TYPE_ID;
     }
     return *resolved;
@@ -404,7 +397,7 @@ void DestructureAnalyzer::assignDestructureTarget(IdentName& t, bool isRest) {
     }
     Symbol* s = m_actx.symbols().resolveMutable(name);
     if (!s) {
-        m_actx.ctx().diag().report(Severity::Error, range, "destructuring assignment target '{}' is not declared (use ':=' to create a variable)", name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructuringAssignment, range, name);
         return;
     }
     // Стабильная ссылка на место для пост-проходного definite-assignment (цель `=`).
@@ -412,7 +405,7 @@ void DestructureAnalyzer::assignDestructureTarget(IdentName& t, bool isRest) {
     target.resolvedDecl = s->decl;
     target.valueType = s->type;
     if (s->type.isConst()) {
-        m_actx.ctx().diag().report(Severity::Error, range, "cannot assign to constant destructuring target '{}'", name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignToConstant, range, name);
         return;
     }
 }

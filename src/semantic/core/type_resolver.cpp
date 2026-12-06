@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Резолв типов, ключей их регистрации, модульных ссылок и runtime-символов.
 #include "types/type_read.hpp"
 #include "semantic/core/type_resolver.hpp"
@@ -74,14 +76,12 @@ std::optional<std::vector<uint64_t>> parseDimensions(const IdentType& it, Diagno
     dims.reserve(it.dims()->size());
     for (const auto& d : *it.dims()) {
         if (!d || d->kind() != ParserToken::Kind::IntLiteral) {
-            diag.report(Severity::Error, d ? d->range() : it.range(), "{}", std::string(nonIntMsg));
+            diag.reportError(trust::semantic::ErrorId::SemanticError3, d ? d->range() : it.range(), std::string(nonIntMsg));
             return std::nullopt;
         }
         unsigned long long v = 0;
-        try {
-            v = std::stoull(stripDigitSeparators(requiredText(*d)), nullptr, 0);
-        } catch (...) {
-            diag.report(Severity::Error, d->range(), "{} '{}' is out of range", std::string(outOfRangeMsg), std::string(requiredText(*d)));
+        if (!parseDecimalUInt(requiredText(*d), v)) {
+            diag.reportError(trust::semantic::ErrorId::SemanticIsOut, d->range(), std::string(outOfRangeMsg), std::string(requiredText(*d)));
             return std::nullopt;
         }
         dims.push_back(v);
@@ -103,6 +103,11 @@ std::vector<StorageKey> TypeResolution::typeStorageKeys(const AstNodeBase& decl,
         decl.isFilePrivate() ? SiteDeclVisibility::Private
                              : (decl.visibility == AstNodeBase::Visibility::Protected ? SiteDeclVisibility::Protected : SiteDeclVisibility::Public);
     return m_symbols.declarationStorageKeys(utils::qualifyTrustName(m_namespaces.namespacePath(), name), /*moduleRoot=*/true, declVisibility);
+}
+
+std::string TypeResolution::qualifiedTypeName(std::string_view name) const {
+    // Тот же кодек, что у typeStorageKeys: namespace-путь текущей области + имя.
+    return utils::qualifyTrustName(m_namespaces.namespacePath(), name);
 }
 
 std::optional<TypeId> TypeResolution::lookupTemplateParam(std::string_view name) const {
@@ -192,7 +197,7 @@ std::optional<TypeId> TypeResolution::resolveRefAnnotation(const AstNodeBase& ty
     }
     const auto kind = refKindOfTypeNode(&type_node);
     if (!kind) {
-        m_ctx.diag().report(Severity::Error, type_node.range(), "unsupported reference sigil '{}' in type annotation", ParserToken::name(type_node.kind()));
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnsupportedReference, type_node.range(), ParserToken::name(type_node.kind()));
         return INVALID_TYPE_ID;
     }
     // `^`-суффикс маркера (`&!^`/`&*^`/`&?^`): READONLY — константность привязки; применяется к
@@ -274,7 +279,7 @@ void TypeResolution::reportAmbiguousName(const AstNodeBase& node, std::string_vi
         modules.append(moduleLabel(index));
     }
     const std::string hint = candidates.empty() ? std::string(name) : utils::qualifyTrustName(moduleLabel(candidates.front()), name);
-    m_ctx.diag().report(Severity::Error, node.range(), "ambiguous {} '{}': exported by {}; qualify it as '{}'", what, name, modules, hint);
+    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticAmbiguous, node.range(), what, name, modules, hint);
 }
 
 void TypeResolution::recordTypeName(const AstNodeBase& node, TypeId type_id) const {
@@ -375,7 +380,7 @@ std::optional<TypeId> TypeResolution::resolveTemplateArgNode(const AstNodeBase& 
 std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentType& it) const {
     const auto& args = *it.templateArgs();
     if (args.empty()) {
-        m_ctx.diag().report(Severity::Error, it.range(), "':Function' requires a return type: write ':Function<:Ret, :P1, ...>'");
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionRequiresReturn, it.range());
         return std::nullopt;
     }
     TypeId returnType = INVALID_TYPE_ID;
@@ -391,21 +396,20 @@ std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentT
         const std::optional<TypeId> resolved = resolveTemplateArgNode(*argNode);
         if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
             if (argNode->kind() == ParserToken::Kind::TypeName || argNode->kind() == ParserToken::Kind::Ident) {
-                m_ctx.diag().report(Severity::Error, argNode->range(), "unknown type argument '{}' in ':Function<...>'", requiredText(*argNode));
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeArgumentIn, argNode->range(), requiredText(*argNode));
             } else {
-                m_ctx.diag().report(Severity::Error, argNode->range(), "':Function<...>' accepts only type arguments; a value argument is not allowed");
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunction, argNode->range());
             }
             return std::nullopt;
         }
         const TypeId type = getUnqualifiedType(*resolved);
         if (args[i].isPack) {
             if (i + 1 != args.size()) {
-                m_ctx.diag().report(Severity::Error, argNode->range(), "in ':Function<...>' the variadic parameter pack must be the last argument");
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticInFunctionThe, argNode->range());
                 return std::nullopt;
             }
             if (!hasReturn) {
-                m_ctx.diag().report(Severity::Error, argNode->range(),
-                                    "in ':Function<...>' the first argument is the return type; a parameter pack cannot stand there");
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticInFunction, argNode->range());
                 return std::nullopt;
             }
             sawPack = true;
@@ -418,7 +422,7 @@ std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentT
             continue;
         }
         if (sawPack) {
-            m_ctx.diag().report(Severity::Error, argNode->range(), "in ':Function<...>' no parameter may follow the variadic parameter pack");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticIn, argNode->range());
             return std::nullopt;
         }
         if (!hasReturn) {
@@ -429,7 +433,7 @@ std::optional<TypeId> TypeResolution::resolveFunctionTypeAnnotation(const IdentT
         }
     }
     if (!hasReturn) {
-        m_ctx.diag().report(Severity::Error, it.range(), "':Function<...>' requires a return type as its first argument");
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionRequires, it.range());
         return std::nullopt;
     }
     return m_registry.interner().getOrCreateFunctionType(returnType, std::move(paramTypes), variadicType);
@@ -465,8 +469,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             const std::string_view text = utils::stripTypeSigil(it.text());
             const std::size_t pos = text.rfind("::");
             if (pos == std::string_view::npos || pos == 0 || pos + 2 >= text.size()) {
-                m_ctx.diag().report(Severity::Error, type_node.range(), "member pointer 'mptr' requires a '<Class>::<MemberType>' annotation, got '{}'",
-                                    it.text());
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticMemberPointer, type_node.range(), it.text());
                 return INVALID_TYPE_ID;
             }
             const std::string_view classPart = text.substr(0, pos);
@@ -474,11 +477,11 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             const auto cls = lookupTypeName(classPart);
             const auto mem = lookupTypeName(memberPart);
             if (!cls.has_value()) {
-                m_ctx.diag().report(Severity::Error, type_node.range(), "unknown class '{}' in member pointer annotation", classPart);
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownClass, type_node.range(), classPart);
                 return INVALID_TYPE_ID;
             }
             if (!mem.has_value()) {
-                m_ctx.diag().report(Severity::Error, type_node.range(), "unknown member type '{}' in member pointer annotation", memberPart);
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownMemberType, type_node.range(), memberPart);
                 return INVALID_TYPE_ID;
             }
             return m_registry.interner().getOrCreateMemberPointerType(getUnqualifiedType(*cls), getUnqualifiedType(*mem));
@@ -490,8 +493,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     if (name == "$") {
         const TypeId body = m_namespaces.currentTypeBodyId();
         if (!body.isValid()) {
-            m_ctx.diag().report(Severity::Error, type_node.range(),
-                                "':$' (static type of the current context) is only valid inside a type body (class/record)");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticStaticType, type_node.range());
             return INVALID_TYPE_ID;
         }
         return body;
@@ -506,8 +508,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     // `Function` — зарезервированное имя: без аргументов это ошибка, второй трактовки нет (R1).
     if (name == type_category::Function) {
         if (!it.isTemplate()) {
-            m_ctx.diag().report(Severity::Error, type_node.range(),
-                                "':Function' is the builtin functional type constructor; write ':Function<:Ret, :P1, ...>'");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionIsThe, type_node.range());
             return INVALID_TYPE_ID;
         }
         const std::optional<TypeId> fn = resolveFunctionTypeAnnotation(it);
@@ -520,25 +521,41 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     // переработал сравнение `:Int8 < 5` в `:Int8<5>`, где Int8 не шаблон).
     if (name == type::Str) {
         if (!it.isTemplate()) {
-            m_ctx.diag().report(Severity::Error, type_node.range(), "':Str' is the builtin string template; write ':Str<:Elem>'");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticStrIs, type_node.range());
             return INVALID_TYPE_ID;
         }
         const auto& targs = *it.templateArgs();
         if (targs.size() != 1) {
-            m_ctx.diag().report(Severity::Error, it.range(), "template ':Str' expects exactly one character type argument");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateStr, it.range());
             return INVALID_TYPE_ID;
         }
         const TypeId elem = targs.front().node ? resolveTemplateArgNode(*targs.front().node).value_or(INVALID_TYPE_ID) : INVALID_TYPE_ID;
         if (elem == INVALID_TYPE_ID) {
-            m_ctx.diag().report(Severity::Error, it.range(), "cannot resolve the character type argument of ':Str<...>'");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotResolve, it.range());
             return INVALID_TYPE_ID;
         }
         const TypeId canonicalElem = getUnqualifiedType(m_registry.read().store().desugaredTypeId(elem));
         if (typeGroupOf(canonicalElem) != Group::kChars && typeGroupOf(canonicalElem) != Group::kTemplateParam) {
-            m_ctx.diag().report(Severity::Error, it.range(), "':Str<...>' element must be a character family (Char/Char8/Char16/Char32/WChar/TChar)");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticStr, it.range());
             return INVALID_TYPE_ID;
         }
         return m_registry.interner().getOrCreateStringType(canonicalElem);
+    }
+    // Динамический builtin-контейнер `:Vector<:Elem>` — структурный `Vector<Elem>`
+    // (`getOrCreateVectorType`, тот же Group::kContainers). Абстрактный `:Vector` (без аргументов)
+    // остаётся валидным и резолвится обычным путём (его API объявляет builtin/vector.src).
+    if (name == type::Vector && it.isTemplate()) {
+        const auto& targs = *it.templateArgs();
+        if (targs.size() != 1) {
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplate, it.range(), name);
+            return INVALID_TYPE_ID;
+        }
+        const TypeId elem = targs.front().node ? resolveTemplateArgNode(*targs.front().node).value_or(INVALID_TYPE_ID) : INVALID_TYPE_ID;
+        if (elem == INVALID_TYPE_ID) {
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotResolve, it.range());
+            return INVALID_TYPE_ID;
+        }
+        return m_registry.interner().getOrCreateVectorType(getUnqualifiedType(elem));
     }
     if (it.isTemplate()) {
         auto& reg = m_registry;
@@ -573,7 +590,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                         // Неразрешённый ТИПОВОЙ аргумент - ошибка, а не тихий пропуск
                         // (value-аргументы: digits/literal/paren - отдельные kind, сюда не входят).
                         if (a->kind() == ParserToken::Kind::TypeName || a->kind() == ParserToken::Kind::Ident) {
-                            m_ctx.diag().report(Severity::Error, a->range(), "unknown type argument '{}'", requiredText(*a));
+                            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeArgument, a->range(), requiredText(*a));
                         }
                         continue;
                     }
@@ -582,7 +599,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     if (isPackArg) {
                         ++packCount;
                         if (!reg.read().store().isTemplateParamType(reg.read().store().desugaredTypeId(at))) {
-                            m_ctx.diag().report(Severity::Error, a->range(), "type parameter pack expansion requires a type parameter");
+                            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackExpansion, a->range());
                             continue;
                         }
                         at = reg.interner().getOrCreatePackExpansionType(at);
@@ -590,7 +607,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
                     args.push_back(at);
                 }
                 if (packCount > 1) {
-                    m_ctx.diag().report(Severity::Error, it.range(), "zip of multiple type parameter packs is not implemented; at most one pack is allowed");
+                    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticZip, it.range());
                 }
             }
             return args;
@@ -601,12 +618,12 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
             std::vector<TypeId> args = resolveArgs();
             for (const TypeId a : args) {
                 if (reg.read().store().isPackExpansionType(a)) {
-                    m_ctx.diag().report(Severity::Error, it.range(), "record template '{}' cannot take a type parameter pack", name);
+                    m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticRecord, it.range(), name);
                     return INVALID_TYPE_ID;
                 }
             }
             if (args.size() != expected) {
-                m_ctx.diag().report(Severity::Error, it.range(), "template '{}' expects {} type argument(s), but {} provided", name, expected, args.size());
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateExpects, it.range(), name, expected, args.size());
                 return INVALID_TYPE_ID;
             }
             // Контекст инстанциации (R30/R50): диагностики внутри (лимит глубины, цикл, подстановка
@@ -617,7 +634,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         }
         // Имя не найдено либо найдено, но не является шаблоном (record-шаблоны обработаны выше).
         if (!base.has_value() || !reg.read().store().isNativeTemplateType(*base)) {
-            m_ctx.diag().report(Severity::Error, it.range(), "type '{}' is not a template", name);
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeIsNot, it.range(), name);
             return INVALID_TYPE_ID;
         }
         const TypeReadModel trend = m_ctx.readTypes();
@@ -627,17 +644,17 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         // `Optional` — встроенный шаблон ровно с одним типовым аргументом; явная диагностика
         // вместо надежды на C++ static_assert (`std::optional<T, U>`).
         if (trend.store().desugaredTypeId(*base) == trend.store().desugaredTypeId(optionalBaseType(trend)) && args.size() != 1) {
-            m_ctx.diag().report(Severity::Error, it.range(), "template '{}' expects exactly one type argument", name);
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplate, it.range(), name);
             return INVALID_TYPE_ID;
         }
-        // Встроенные контейнеры: `std::vector` → `:Array` (mutable, std::vector<Elem>); `std::array`
-        // → константный `:Array^` (B2, std::array<Elem,N>). Инстанциация объединяется с `:Array`.
+        // Встроенный контейнер `std::vector` → динамический `:Vector<Elem>` (ОДНА идентичность;
+        // `std::array` не спец-случай: фиксированный массив задаётся `:Elem[N]`).
         if (cppTpl == "std::vector" && !args.empty()) {
             if (reg.read().store().isPackExpansionType(args[0])) {
-                m_ctx.diag().report(Severity::Error, it.range(), "a type parameter pack cannot be used as an array element type");
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticType, it.range());
                 return INVALID_TYPE_ID;
             }
-            return reg.interner().getOrCreateArrayType(args[0]);
+            return reg.interner().getOrCreateVectorType(args[0]);
         }
         // Общий нативный шаблон (`std::pair` и т.п.): идентичность — языковой ключ (абстрактный
         // шаблон `*base`); C++-имя/include — целевые факты абстрактного шаблона (on-use).
@@ -662,8 +679,18 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
         if (s->decl && s->decl->kind() == ParserToken::Kind::TypeDecl && s->type.getTypeId() != INVALID_TYPE_ID) {
             // Абстрактный пользовательский шаблон-класс без аргументов (`:Box` вместо `Box<...>`).
             if (m_ctx.readTypes().store().isRecordTemplate(s->type.getTypeId())) {
-                m_ctx.diag().report(Severity::Error, it.range(), "template '{}' requires type arguments (e.g. {}<Int32>)", name, name);
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateRequires, it.range(), name, name);
                 return INVALID_TYPE_ID;
+            }
+            // Массив фиксированного размера из пользовательского типа (`Rows: Row[2]`): из-за
+            // раннего symbol-резолва общий путь размерностей ниже недостижим — применяем здесь
+            // (тот же смысл, что у builtin-элемента: `:Elem[N]` → Array<Elem, [N]>).
+            if (it.dims() && !it.dims()->empty()) {
+                auto parsed = parseDimensions(it, m_ctx.diag(), "array dimension must be an integer literal", "array dimension");
+                if (!parsed) {
+                    return INVALID_TYPE_ID;
+                }
+                return m_registry.interner().getOrCreateArrayType(s->type.getTypeId(), std::move(*parsed));
             }
             return s->type.getTypeId();
         }
@@ -675,13 +702,13 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     }
     // Абстрактный пользовательский шаблон-класс без аргументов (`:Box` вместо `Box<...>`) - ошибка.
     if (m_ctx.readTypes().store().isRecordTemplate(*base)) {
-        m_ctx.diag().report(Severity::Error, it.range(), "template '{}' requires type arguments (e.g. {}<Int32>)", name, name);
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateRequires, it.range(), name, name);
         return INVALID_TYPE_ID;
     }
     // Голый native-шаблон (`:Optional`, `:vector`) без аргументов — не тип-значение:
     // инстанциация требует типовых аргументов (`:Optional<Int32>`).
     if (m_ctx.readTypes().store().isNativeTemplateType(*base)) {
-        m_ctx.diag().report(Severity::Error, it.range(), "template '{}' requires type arguments (e.g. {}<Int32>)", name, name);
+        m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateRequires, it.range(), name, name);
         return INVALID_TYPE_ID;
     }
     // Тензорный тип `:Tensor[dims]`: dtype выводится из инициализатора (аннотации элементов
@@ -690,7 +717,7 @@ std::optional<TypeId> TypeResolution::resolveTypeRefImpl(const AstNodeBase& type
     if (abstractTensor != INVALID_TYPE_ID) {
         const bool sparse = abstractTensor == m_ctx.readTypes().getType(type::SparseTensor);
         if (it.params() && !it.params()->empty()) {
-            m_ctx.diag().report(Severity::Error, it.range(), "tensor element type is specified by the initializer/annotation, not by ':Tensor(...)'");
+            m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTensorElement, it.range());
             return INVALID_TYPE_ID;
         }
         std::vector<uint64_t> shape;

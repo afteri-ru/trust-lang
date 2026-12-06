@@ -50,9 +50,10 @@ enum class LogicalConversion : std::uint8_t {
 /// единственный писатель, кодоген только читает. Одно хранимое представление факта для всех
 /// операторных форм (бинарные/унарные, `[]`, `()`, `*`, `++`/`--`).
 struct ResolvedOperator {
-    TypeId signature{INVALID_TYPE_ID};  ///< эффективная (инстанцированная) сигнатура выбранной перегрузки
+    TypeId signature{INVALID_TYPE_ID};     ///< эффективная (инстанцированная) сигнатура выбранной перегрузки
     OperatorForm form{OperatorForm::None}; ///< выбранная форма (member/free)
-    std::string_view namespacePath;      ///< trust-namespace объявления (значим для Free)
+    bool native{false};                    ///< нативный свободный оператор (C++-символ — сам оператор; задаёт C++)
+    std::string_view namespacePath;        ///< trust-namespace объявления (значим для Free)
 };
 
 class Literal : public WithText<AstNodeAttr> {
@@ -500,6 +501,14 @@ struct TensorIndexSpec {
            k == ParserToken::Kind::RationalLiteral;
 }
 
+/// Является ли kind строковым литералом (StrChar | StrChar8 | StrChar16 | StrChar32 | StrWChar | StrTChar).
+/// Единый источник набора: кодоген (обёртка строковых операндов) и семантика (NR2: pointee строкового
+/// литерала имеет статическую длительность хранения, поэтому указатель на него безопасен в static).
+[[nodiscard]] constexpr bool is_string_literal_kind(ParserToken::Kind k) noexcept {
+    return k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrChar8 || k == ParserToken::Kind::StrChar16 || k == ParserToken::Kind::StrChar32 ||
+           k == ParserToken::Kind::StrWChar || k == ParserToken::Kind::StrTChar;
+}
+
 /// Является ли kind литералом коллекции (набор элементов, хранящийся в m_body). Единая
 /// классификация коллекций для унификации нормализации элементов и кодогенерации: элементы
 /// любой коллекции нормализуются к ОДНОЙ форме Binary(AssignOp) (left=метка/пусто,
@@ -924,6 +933,10 @@ class ScopeBlock : public WithText<Sequence> {
     /// анонимный»), поэтому анонимным считается пустой text или ровно "{". Именованные
     /// области ("name::", "::ns::name") и скрытая "_" - не анонимные.
     [[nodiscard]] bool is_anonymous() const noexcept { return text().empty() || text() == "{"; }
+    /// Namespace-область (`ns:: { ... }`, `:: { ... }`, `a::b:: { ... }`): текст содержит `::`.
+    /// Единственный синтаксический предикат для места размещения интеграционных атрибутов
+    /// (`@[include]`/`@[link]`); label-блок (`ns { ... }`) и код-блок (`{ ... }`) — не namespace.
+    [[nodiscard]] bool isNamespaceScope() const noexcept { return text().find("::") != std::string_view::npos; }
     /// `__::`/`__` — private: только текущий файл.
     [[nodiscard]] bool is_private() const noexcept { return visibilityOf(text()) == Visibility::Private; }
     /// `_::`/`_` — protected: файлы той же группы/пакета.

@@ -9,7 +9,7 @@
 # разрушается, поэтому deleter вызывается СРАЗУ (до конца области видимости): freed=1.
 \std();
 @include("countdel.hpp")
-CountDel ::= %CountDel { };
+CountDel ::- %CountDel { };
 alloc_handle():@[reftype(ptr)@] Int32 := %test_alloc...;
 freed():Int32 := %freed_count...;
 

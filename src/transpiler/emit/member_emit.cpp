@@ -150,16 +150,38 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 return;
             }
         }
+        // Доступ к СТАТИЧЕСКОМУ члену record-типа `Type.CONST` (тип-уровневый доступ): эмитим
+        // `<C++-имя типа>::<member>` (проекция владельца), а не доступ к полю объекта.
+        if (typeNameId != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(typeNameId)) {
+            const CallExpr* call = nullptr;
+            std::string mname;
+            if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
+                call = static_cast<const CallExpr*>(n.m_right.get());
+                mname = call->m_callee ? std::string(requiredText(*call->m_callee)) : std::string();
+            } else if (n.m_right) {
+                mname = std::string(requiredText(*n.m_right));
+            }
+            if (!mname.empty() && !m_ectx.m_services.readTypes().methods().findStaticMethod(typeNameId, mname).empty()) {
+                auto typeCpp = m_driver.m_names.emitTypeName(typeNameId);
+                if (!typeCpp) {
+                    return;
+                }
+                emitTypeQualifiedMember(*typeCpp, std::string(utils::shortNameOf(utils::bareName(mname))), call);
+                return;
+            }
+        }
         // Доступ к СТАТИЧЕСКОМУ члену нативного класса `Cls.field` / `Cls.st(...)`: левый операнд -
         // ИМЯ ТИПА (нативный класс) → эмитим `<C++-имя типа>::<name>` (инклуд on-use) тем же
         // принтером типа, что и остальные тип-уровневые доступы.
         // Инстанс-член через имя типа семантика отклоняет до кодогена, поэтому здесь только статика.
         if (typeNameId != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeClassType(typeNameId)) {
-            std::string mname = n.m_right ? std::string(requiredText(*n.m_right)) : std::string();
             const CallExpr* call = nullptr;
+            std::string mname;
             if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
                 call = static_cast<const CallExpr*>(n.m_right.get());
-                mname = call->m_callee ? std::string(requiredText(*call->m_callee)) : mname;
+                mname = call->m_callee ? std::string(requiredText(*call->m_callee)) : std::string();
+            } else if (n.m_right) {
+                mname = std::string(requiredText(*n.m_right));
             }
             const auto typeCpp = m_driver.m_names.emitTypeName(typeNameId);
             if (!typeCpp) {
@@ -200,8 +222,9 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // явного `obj.method^()`, а не эмулирует константность переменной.
             TypeId objType =
                 (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
-            // Нативное имя: делегат реализации builtin ищется по КАНОНИЧЕСКОМУ имени метода
-            // (алиас `length` → `count` наследует реализацию цели), иначе - имя записи.
+            // Нативное имя: делегат реализации builtin ищется по КАНОНИЧЕСКОМУ ключу метода
+            // (`mi->key.name`): алиасы пользовательских типов наследуют реализацию цели; второе имя
+            // builtin (`length`) — отдельная запись с собственной привязкой `.src`.
             std::string mname(requiredText(*call.m_callee));
             std::string native;
             if (objType != INVALID_TYPE_ID) {
@@ -312,9 +335,8 @@ void ExprEmitter::visit_SafeField(const Binary& n) {
     }
     m_driver.m_includes.recordRequiredInclude("#include <optional>");
     const std::string fname = cppName(requiredText(*n.m_right), CppEntityKind::kField);
-    emitSingleEval(n.m_left.get(), "__sf", *optCpp, [&] {
-        m_ectx.append("if (!__sf.has_value()) return " + *optCpp + "(); return " + *optCpp + "((*__sf)." + fname + ");");
-    });
+    emitSingleEval(n.m_left.get(), "__sf", *optCpp,
+                   [&] { m_ectx.append("if (!__sf.has_value()) return " + *optCpp + "(); return " + *optCpp + "((*__sf)." + fname + ");"); });
 }
 
 } // namespace trust

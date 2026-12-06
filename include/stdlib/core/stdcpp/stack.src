@@ -1,0 +1,13 @@
+\\stdcpp\stack;
+# Модуль имени C++-заголовка `<stack>`: интерфейс `std::stack<T>` (адаптор, точный алиас).
+\\builtin\string();
+std:: {
+    @[include("stack")@]
+    <T> stack ::- %std::stack<T> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        top(): T := ...;
+        push(v: T): Void := ...;
+        pop(): Void := ...;
+    };
+};

@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# `@print("{}", e)` для пойманного OutcomeMinus компилируется (std::formatter) и печатает
+# сообщение (TL-BUG-008/TL-DOC-006).
+\\builtin\string();
+\exceptions();
+
+@main() := {
+  try {
+    $x := 9223372036854775807:Int64;
+    $y := $x + 1;
+  } catch (e: OutcomeMinus) {
+    @print("caught: {}\n", e);
+  };
+  @return 0;
+};
+# CHECK: caught:{{.*}}integer overflow

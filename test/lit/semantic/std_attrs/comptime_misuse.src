@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# @[comptime] применим к функции/методу и модульной переменной; на локальной переменной
+# (автоматическое хранение — constinit неприменим) и на поле — ошибка (не тихий игнор).
+\std();
+
+@main():Int32 := {
+    @[comptime@] loc:Int32 := 1;
+# CHECK: error: attribute '@[comptime]' does not apply to a local variable
+    @return 0;
+};
+
+:Cx ::= :Class{ @[comptime@] f:Int32 := _; };
+# CHECK: error: attribute '@[comptime]' does not apply to a non-static data member

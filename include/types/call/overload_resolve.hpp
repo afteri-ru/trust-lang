@@ -25,6 +25,7 @@
 #include "utils/error.hpp"
 #include "types/names/type_names.hpp"
 #include "types/typekind.hpp"
+#include "types/type_subtype.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -133,6 +134,20 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
         const auto optionalBase = reg.findType(type_category::Optional);
         if (optionalBase.has_value() && reg.store().desugaredTypeId(toOpt->templateOf) == reg.store().desugaredTypeId(*optionalBase)) {
             return overloadConversionRank(reg, from, toOpt->args[0]);
+        }
+    }
+    // Ковариантность умных/сырых ссылок: shared<D>→shared<B>, weak/unique/ptr/ptrptr — того же
+    // вида, если D — подтип B (как std::shared_ptr<D>→shared_ptr<B>); владение/control block
+    // сохраняются. Кодоген приводит к целевому виду (static_cast).
+    {
+        const RefType fk = typeRefOf(fc);
+        const RefType tk = typeRefOf(tc);
+        if (fk == tk && (fk == RefType::kShared || fk == RefType::kPtr)) {
+            const TypeId fp = reg.store().getPointeeType(fc);
+            const TypeId tp = reg.store().getPointeeType(tc);
+            if (fp != INVALID_TYPE_ID && tp != INVALID_TYPE_ID && isSubtypeOf(reg, fp, tp)) {
+                return conversion_rank::rank(conversion_rank::Tier::kExact);
+            }
         }
     }
     const Group fg = typeGroupOf(fc);

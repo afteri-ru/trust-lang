@@ -100,7 +100,7 @@ TEST_F(OverloadResolveFixture, AnyDoesNotMatchStructuredParameter) {
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId any = reg.read().getType(type_generic::Any);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
-    const TypeId arrayT = reg.interner().getOrCreateArrayType(t);
+    const TypeId arrayT = reg.interner().getOrCreateVectorType(t);
     const TypeId generic = reg.interner().getOrCreateFunctionType(i32, {arrayT});
     const std::vector<OverloadCandidate> candidates{candidate(generic, {any}, /*templateAware=*/true)};
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
@@ -394,8 +394,8 @@ TEST_F(OverloadResolveFixture, SelectCompositeTemplateWithoutInterning) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
-    const TypeId arrT = reg.interner().getOrCreateArrayType(t);
-    const TypeId arrI32 = reg.interner().getOrCreateArrayType(i32);
+    const TypeId arrT = reg.interner().getOrCreateVectorType(t);
+    const TypeId arrI32 = reg.interner().getOrCreateVectorType(i32);
     const TypeId genericSig = sig({arrT}, i32); // f(xs: Array<T>) -> Int32
     const std::vector<OverloadCandidate> candidates{
         candidate(genericSig, {arrI32}, /*templateAware=*/true),

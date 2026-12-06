@@ -2,7 +2,7 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -35,6 +35,10 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
 - **`isValidModuleLogicalName` — единый валидатор логического имени модуля** (1–3 ведущих `\`,
   компоненты через `\`, строчные латинские/цифры/`_`, без пустых компонентов и краевых `_`);
   живёт здесь, чтобы `module_loader` не зависел от `syntax` ради этой проверки.
+- **⚠ Headerless-программа (root без заголовка) валидируется по тому же правилу компонента:** stem
+  файла проецируется в C++-идентификатор entry (`<stem>_main_`), поэтому проверяется
+  `isValidModuleNameComponent` (общий владелец правила); иначе — диагностика (`InvalidProgramStem`),
+  а не невалидный C++.
 
 - **⚠ Ключевой инвариант — разные смыслы offset'ов у `Mapper*` и `Reader*`:** `Mapper*` — offset
   относительно **body** выходного файла (builder-space); `Reader*` — относительно **полного

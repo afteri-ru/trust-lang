@@ -5,7 +5,7 @@
 \std();
 
 @[awaitable@]
-Locker ::= %trust::Locker { };
+Locker ::- %trust::Locker { };
 
 @[coroutine@]  f(l: Locker):AsyncTask<Int32> := {
     |*| l |*|;

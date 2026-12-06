@@ -1,0 +1,52 @@
+# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+
+# Невладеющие view/курсор (StrSpan/StrCursor/ByteSpan): построение из StrChar
+# без копии, checked-доступ, sub/slice/trim/find/starts_with, обход курсором без арифметики
+# указателей, конверсия байтов в строку через строгий UTF-8 кодек.
+\std();
+
+@main(): Int32 := {
+    s: StrChar := "  hello world  ";
+    w: StrChar := "world";
+    h: StrChar := "hello";
+    lead: StrChar := "  ";
+    sp := strSpanOf(s);
+
+    # len, find по view (без копии строки).
+    @print("{} {}\n", sp.size(), sp.find(strSpanOf(w)));
+
+    # trim + checked-доступ + префикс.
+    t := sp.trim();
+    @print("{} {} {}\n", t.size(), :Int32(t[0]), t.starts_with(strSpanOf(h)));
+
+    # sub (замена ptr+n) и полуоткрытый slice.
+    @print("{}\n", sp.sub(2).size());
+    @print("{}\n", sp.slice(2, 7).size());
+
+    # Курсор: peek/at_end/eat.
+    cur := cursorOf(sp);
+    @print("{} {}\n", cur.peek(), cur.at_end());
+    if (cur.eat(strSpanOf(lead))) {
+        @print("ate {}\n", cur.size());
+    } else {
+        @print("no-eat\n");
+    };
+
+    # C-ABI: (const char*, len) -> StrSpan (pointer+длина, без копии).
+    p2 := strSpanOfPtr(sp.data(), 3);
+    @print("ptr {}\n", p2.size());
+
+    # Байтовый view над char-буфером, конверсия обратно в строку с валидацией UTF-8.
+    b := byteSpanOf(sp.data(), 5);
+    b2 := toStrCharFrom(b);
+    @print("bytes {} {}\n", b.size(), b2.size());
+    @return 0;
+};
+# CHECK: 15 8
+# CHECK-NEXT: 11 104 true
+# CHECK-NEXT: 13
+# CHECK-NEXT: 5
+# CHECK-NEXT: 32 false
+# CHECK-NEXT: ate 13
+# CHECK-NEXT: ptr 3
+# CHECK-NEXT: bytes 5 5

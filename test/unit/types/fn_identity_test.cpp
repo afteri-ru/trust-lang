@@ -77,8 +77,8 @@ TEST_F(FnIdentityFixture, UserAliasIsNominalButBuiltinAliasIsTransparent) {
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId alias = reg.registrar().registerType("MyInt", i32);
     ASSERT_NE(alias, INVALID_TYPE_ID);
-    const TypeId arrayAlias = reg.interner().getOrCreateArrayType(alias);
-    const TypeId arrayCanon = reg.interner().getOrCreateArrayType(i32);
+    const TypeId arrayAlias = reg.interner().getOrCreateVectorType(alias);
+    const TypeId arrayCanon = reg.interner().getOrCreateVectorType(i32);
     EXPECT_NE(arrayAlias, arrayCanon);
     const FunctionIdentity& identity = reg.identity();
     // `MyInt ::= :Int32` — НОВЫЙ тип Trust (в C++ реализуется через using).
@@ -185,8 +185,8 @@ TEST_F(FnIdentityFixture, ParameterizedTypeIdentityIncludesTemplateMarker) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId range = reg.interner().getOrCreateRangeType(i32);
-    const TypeId other =
-        reg.interner().getOrCreateStructuralType("", makeTypeKind(Group::kRanges, 1), {TypeKeyChild{i32}}, TypeData{TemplateTypeData{reg.read().getType(type_category::TemplateParam), {i32}}});
+    const TypeId other = reg.interner().getOrCreateStructuralType("", makeTypeKind(Group::kRanges, 1), {TypeKeyChild{i32}},
+                                                                  TypeData{TemplateTypeData{reg.read().getType(type_category::TemplateParam), {i32}}});
     ASSERT_NE(other, INVALID_TYPE_ID);
     const FunctionIdentity& identity = reg.identity();
     EXPECT_FALSE(identity.sameSemanticType(range, other));
@@ -301,15 +301,17 @@ TEST_F(FnIdentityFixture, InternKeyMatchesStructuralTagDerivation) {
     const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
 
     const TypeKind callable = makeTypeKind(Group::kCallable, 1);
-    const TypeId directVariadic = reg.interner().getOrCreateStructuralType("", callable, {TypeKeyChild{i32}, TypeKeyChild{i32}, TypeKeyChild{any}}, FunctionTypeData{i32, {i32}, any, INVALID_TYPE_ID, 0});
+    const TypeId directVariadic = reg.interner().getOrCreateStructuralType("", callable, {TypeKeyChild{i32}, TypeKeyChild{i32}, TypeKeyChild{any}},
+                                                                           FunctionTypeData{i32, {i32}, any, INVALID_TYPE_ID, 0});
     EXPECT_EQ(directVariadic, reg.interner().getOrCreateFunctionType(i32, {i32}, any));
 
-    const TypeId directPack = reg.interner().getOrCreateStructuralType("", callable, {TypeKeyChild{i32}, TypeKeyChild{t}}, FunctionTypeData{i32, {}, INVALID_TYPE_ID, t, 1});
+    const TypeId directPack =
+        reg.interner().getOrCreateStructuralType("", callable, {TypeKeyChild{i32}, TypeKeyChild{t}}, FunctionTypeData{i32, {}, INVALID_TYPE_ID, t, 1});
     EXPECT_EQ(directPack, reg.interner().getOrCreateFunctionType(i32, {}, INVALID_TYPE_ID, false, t, 1));
 
     const TypeKind trustedCallable = setTrustFlag(makeTypeKind(Group::kCallable, 1));
-    const TypeId directTrusted =
-        reg.interner().getOrCreateStructuralType("", trustedCallable, {TypeKeyChild{i32}, TypeKeyChild{i32}}, FunctionTypeData{i32, {i32}, INVALID_TYPE_ID, INVALID_TYPE_ID, 0});
+    const TypeId directTrusted = reg.interner().getOrCreateStructuralType("", trustedCallable, {TypeKeyChild{i32}, TypeKeyChild{i32}},
+                                                                          FunctionTypeData{i32, {i32}, INVALID_TYPE_ID, INVALID_TYPE_ID, 0});
     EXPECT_EQ(directTrusted, reg.interner().getOrCreateFunctionType(i32, {i32}, INVALID_TYPE_ID, /*hasTrust=*/true));
 }
 
@@ -371,7 +373,7 @@ TEST_F(FnIdentityFixture, CompareScopesDistinguishOverloadAndDeclaration) {
 TEST_F(FnIdentityFixture, IdentityOfIsIdempotentSinglePath) {
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
-    const TypeId arr = reg.interner().getOrCreateArrayType(i32);
+    const TypeId arr = reg.interner().getOrCreateVectorType(i32);
     const TypeStore& store = reg.read().store();
     const TypeId once = store.identityOf(arr, TypeIdentityScope::kCanonical);
     const TypeId twice = store.identityOf(once, TypeIdentityScope::kCanonical);

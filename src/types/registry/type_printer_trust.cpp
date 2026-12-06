@@ -83,7 +83,7 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         if (!elem) {
             return elem;
         }
-        return "Array<" + *elem + ">";
+        return std::string(reg.store().isVectorType(id) ? "Vector<" : "Array<") + *elem + ">";
     }
     if (reg.store().isStringType(id) && reg.store().nameOf(id).empty()) {
         auto elem = printTrustName(reg, reg.store().stringElementType(id), scope);

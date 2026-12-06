@@ -1,8 +1,10 @@
 # RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1
 # RUN: %FileCheck %s <%t.out
 
-# `:Array` (std::vector) self-ссылка ЛЕГАЛЬНА (heap-элементы, конечный размер) -> нет диагностики.
+# Самоссылочный контейнер обязан быть ДИНАМИЧЕСКИМ (Vector, C++ std::vector: heap-элементы, incomplete-тип
+# допустим). Фиксированный `:Array` (std::array<Node,4>) как поле самого Node НЕПРЕДСТАВИМ в C++ (нужен полный тип).
 \std();
-:Node ::= :Class{ kids : Node[4] := _; };
+\\stdcpp\vector();
+:Node ::= :Class{ kids : std::vector<Node> := _; };
 @main():Int32 := { return 0; };
 # CHECK: std::vector<Node>

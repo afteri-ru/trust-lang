@@ -1,4 +1,6 @@
 #include "syntax/parser/parser_error.hpp"
+#include "syntax/util/diag.hpp"
+
 #include "syntax/predef_macro.hpp"
 #include "syntax/module_header.hpp"
 
@@ -139,7 +141,7 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                         i += cand.size();
                         continue;
                     }
-                    m_ctx.diag().report(Severity::Error, occRange, "predefined macro '{}' cannot be expanded inside {{% %}} (context/not-implemented)", cand);
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::PredefMacro, occRange, cand);
                 } else if (contextMacroId(cand).has_value()) {
                     // Контекст-макрос: статически вычислимые (@_MODULE_NAME_ → NAME) раскрываются
                     // на парсере; требующие контекста функции/неймспейса (@_FUNCTION_ и др.) в
@@ -151,11 +153,11 @@ void PredefMacroResolver::expandEmbedPredefMacros(std::string& text, const Mappe
                         i += cand.size();
                         continue;
                     }
-                    m_ctx.diag().report(Severity::Error, occRange, "context macro '{}' cannot be expanded inside {{% %}} (requires analyzer context)", cand);
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::ContextMacro, occRange, cand);
                 } else if (pragmaMacroId(cand).has_value()) {
                     // Прагма-макрос внутри {% %} не раскрывается - диагностика вместо тихого
                     // «ухода в сырой C++».
-                    m_ctx.diag().report(Severity::Error, occRange, "pragma macro '{}' cannot be used inside {{% %}}", cand);
+                    m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaMacro, occRange, cand);
                 }
             }
         }
@@ -191,7 +193,7 @@ parser::token_type PredefMacroResolver::expandPredefMacro(TermPtr& term) {
     // Неизвестный предопределённый макрос (токен вида @_..._, но не определён ни как
     // значение-макрос, ни как контекст-макрос, ни как прагма) - диагностика вместо тихого пропуска.
     if (looksLikePredefMacro(text)) {
-        m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Predef macro '{}' not implemented!", term->toString());
+        m_ctx.diag().reportError(trust::syntax::ErrorId::PredefMacroNot, term->m_mapperRange, term->toString());
     }
     return term->m_lexer_type;
 }
@@ -301,7 +303,7 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
         break;
     }
 
-    m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Predef macro '{}' not implemented!", term->toString());
+    m_ctx.diag().reportError(trust::syntax::ErrorId::PredefMacroNot, term->m_mapperRange, term->toString());
     return term->m_lexer_type;
 }
 

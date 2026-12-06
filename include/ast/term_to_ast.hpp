@@ -62,7 +62,7 @@ class TermToAstConverter : public TermVisitorDefault {
     /// от `::=` - TermID оператора (семантика различает объявление и определение).
     AstNodePtr visit_TYPE_DEFINE(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `:A ::- T;` - ВТОРОЕ имя существующего типа (тот же TypeId): узел TypeDecl с кэшем
-    /// `Binary::m_isTypeAlias`; грамматика допускает только типовой RHS.
+    /// `Binary::m_isTypeAlias`. RHS - тип либо импорт нативного класса (`Name ::- %cpp { }`).
     AstNodePtr visit_ALIAS_TYPE(const trust::TermPtr& term, ConvertServices& ctx) override;
     /// `f :- ns::g;` - АЛИАС ИМЕНИ: FuncDecl-узел с `aliasTarget()` (новая сущность не
     /// создаётся, C++-функция не эмитится). Цель — имя, введённое импортом.

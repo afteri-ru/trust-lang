@@ -1,0 +1,15 @@
+\\stdcpp\unordered_multiset;
+# Модуль имени C++-заголовка `<unordered_set>`: интерфейс `std::unordered_multiset<K>` (точный алиас).
+\\builtin\string();
+std:: {
+    @[include("unordered_set")@]
+    <K> unordered_multiset ::- %std::unordered_multiset<K> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        insert(k: K): Void := ...;
+        erase(k: K): UInt64 := ...;
+    };
+};

@@ -1,0 +1,26 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -c main.src > %t.out 2>&1
+# RUN: cd $TD && test -f .trust/main/m_lib_a.hppt
+# RUN: cd $TD && %not %trust -c bad.src > %t.bad 2>&1
+# RUN: %FileCheck %s --input-file %t.bad --check-prefix=BAD
+#
+# Вложенный файл (в подкаталоге) адресуется ПУТЁМ МОДУЛЯ с двумя ведущими '\' — и в заголовке
+# файла (\\lib\a;), и в импорте (\\lib\a()). Сгенерированный заголовок модуля имеет расширение .hppt.
+# Форма с одиночным ведущим '\' по подпути (\lib\a()) отвергается.
+#
+# BAD: file path cannot have subpaths
+
+//--- lib/a.src
+\\lib\a;
+\std();
+pub(x:Int32):Int32 := { return x + 1; };
+//--- main.src
+\std();
+\\lib\a();
+@main(): Int32 := { @print("{}\n", pub(41)); return 0; };
+//--- bad.src
+\std();
+\lib\a();
+@main(): Int32 := { @print("{}\n", pub(41)); return 0; };
+

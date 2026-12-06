@@ -43,7 +43,7 @@ struct StructuralTagVisitor {
         } else if constexpr (std::is_same_v<D, ArrayTypeData>) {
             // Размерности и признак открытого массива (срез) - не TypeId, поэтому живут в
             // типизированном tag: `Array<T>`, `Array<T,[4]>` и открытый `Array<T,[]>` различны.
-            return ArrayShapeTag{d.dimensions, d.isVariadic};
+            return ArrayShapeTag{d.dimensions, d.isVariadic, d.kind};
         } else if constexpr (std::is_same_v<D, TensorTypeData>) {
             // Статическая форма тензора - тоже не TypeId: `Tensor<T,[2,3]>` != `Tensor<T,[3,2]>`.
             return TensorShapeTag{d.shape};

@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/verify/trust_analyzer.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/verify/format_check.hpp"
@@ -45,11 +47,11 @@ void TrustAnalyzer::processTrustConditions(const std::vector<AstNodePtr>& trust,
     }
     if (!ignore && !mode.has_value()) {
         if (sev == Severity::Warning) {
-            m_actx.ctx().diag().report(Severity::Warning, owner.range(), "trust condition(s) present");
+            m_actx.ctx().diag().report(Severity::Warning, owner.range(), semantic::DiagId::Solver, "trust condition(s) present");
         } else if (sev == Severity::Error) {
-            m_actx.ctx().diag().report(Severity::Error, owner.range(), "trust condition(s) present; compile with -Wsolver=ignore to ignore them");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTrust, owner.range());
         } else {
-            m_actx.ctx().diag().report(sev, owner.range(), "trust condition(s) present");
+            m_actx.ctx().diag().report(sev, owner.range(), semantic::DiagId::Solver, "trust condition(s) present");
         }
     }
     // Резолв имён в условиях (для любого активного режима/severity): невалидные имена - ошибки.

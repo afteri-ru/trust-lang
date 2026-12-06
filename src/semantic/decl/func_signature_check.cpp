@@ -41,7 +41,7 @@ bool validateReservedFuncName(Context& ctx, const FuncDecl& func_node) {
     if (!op::isSystemName(name) || name == moduleEntrySuffix() || name == op::boolConversionFunctionName() || op::isOperatorFunctionName(name)) {
         return true;
     }
-    ctx.diag().report(Severity::Error, func_node.range(), "system name '{}' is reserved; only registered operator system functions may be declared", name);
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticSystemName, func_node.range(), name);
     return false;
 }
 
@@ -82,7 +82,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
             if (binder.m_type->kind() == ParserToken::Kind::TypeName) {
                 const std::optional<TypeId> boundType = actx.types().resolveTypeRef(*binder.m_type);
                 if (!boundType.has_value()) {
-                    ctx.diag().report(Severity::Error, binder.m_type->range(), "type '{}' not found", requiredText(*binder.m_type));
+                    ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, binder.m_type->range(), requiredText(*binder.m_type));
                     bound_valid = false;
                 } else if (*boundType == INVALID_TYPE_ID) {
                     bound_valid = false; // причину уже выдал resolveTypeRef (напр. неоднозначное имя)
@@ -138,8 +138,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
                 EXPECT(hidden_id != INVALID_TYPE_ID && "type set bound must intern into a template parameter");
             } else if (hidden_set != set) {
                 // Два РАЗНЫХ набора потребовали бы совместной диспетчеризации (комбинаторика членов).
-                ctx.diag().report(Severity::Error, arg.m_type->range(),
-                                  "function signature may use at most one distinct type set; two different sets would need combined dispatch");
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionSignature, arg.m_type->range());
                 return false;
             }
             auto annotation = std::make_shared<IdentType>(kTypeSetParamName);
@@ -192,7 +191,7 @@ bool validateNativeForwardDecl(Context& ctx, const FuncDecl& func_node) {
     if (!func_node.isNativeImport() || func_node.hasBody() || func_node.m_type) {
         return true;
     }
-    ctx.diag().report(Severity::Error, func_node.range(), "native import of '{}' must declare an explicit return type: write 'name(...):T := %cpp ...;'",
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticNativeImport, func_node.range(),
                       func_node.text());
     return false;
 }
@@ -206,7 +205,7 @@ bool validateDelegationTarget(Context& ctx, const FuncDecl& func_node) {
     if (utils::bareName(*target) != self) {
         return true;
     }
-    ctx.diag().report(Severity::Error, func_node.range(), "declaration '{}' delegates to itself; bind the native C/C++ member on the right with ':= %{} ...;'",
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticDeclaration, func_node.range(),
                       func_node.text(), self);
     return false;
 }
@@ -222,7 +221,7 @@ void checkStackCheckAttr(Context& ctx, const FuncDecl& func_node) {
         return;
     }
     if (args->size() != 1) {
-        ctx.diag().report(Severity::Error, func_node.range(), "@[stack_check@] expects zero or one integer argument (stack size in bytes)");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticStackCheck, func_node.range());
         return;
     }
     const std::string& value = args->at(0);
@@ -234,7 +233,7 @@ void checkStackCheckAttr(Context& ctx, const FuncDecl& func_node) {
         }
     }
     if (!digits_only) {
-        ctx.diag().report(Severity::Error, func_node.range(), "@[stack_check({})@]: argument must be a non-negative integer (stack size in bytes)", value);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticStack, func_node.range(), value);
     }
 }
 
@@ -242,13 +241,11 @@ void checkCoroutineAttr(Context& ctx, const FuncDecl& func_node) {
     const AttrPool& attrs = ctx.attrs();
     if (const auto coroutineId = attrs.lookup(attr::Coroutine); coroutineId.has_value() && func_node.has_attr(*coroutineId)) {
         if (const auto* capabilities = func_node.attr_args(*coroutineId); capabilities != nullptr && !capabilities->empty()) {
-            ctx.diag().report(Severity::Error, func_node.range(),
-                              "@[coroutine(...)@]: frame capabilities are declared on the frame type declaration "
-                              "(@[coroutine(awaitable|yieldable)]), not on a coroutine function");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrame, func_node.range());
         }
     }
     if (const auto awaitableId = attrs.lookup(attr::Awaitable); awaitableId.has_value() && func_node.has_attr(*awaitableId)) {
-        ctx.diag().report(Severity::Error, func_node.range(), "@[awaitable] applies to a type declaration, not to a function");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAwaitable, func_node.range());
     }
     // Метки на параметрах и return-типе: протокол объявляется на объявлении типа/функции, а не на
     // типе-использовании; без этой проверки атрибут молча игнорировался бы (AGENTS п.5).
@@ -282,8 +279,7 @@ void checkReturnTypeQualifiers(Context& ctx, const FuncDecl& func_node) {
         if (!id.has_value() || !type_attr->has_attr(*id)) {
             return;
         }
-        ctx.diag().report(Severity::Error, type_attr->range(),
-                          "attribute '{}' is not supported on a function return type (qualifiers apply to variable/parameter declarations only)", attr_name);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsNot, type_attr->range(), attr_name);
     };
     reject(attr::Deleter);
     reject(attr::Lifetime);
@@ -299,8 +295,7 @@ void checkReturnRefMarkers(Context& ctx, const FuncDecl& func_node) {
     if (!kind.has_value() || !hasShortRefMarker(*kind)) {
         return;
     }
-    ctx.diag().report(Severity::Error, func_node.m_type->range(),
-                      "short reference markers are not allowed in a function return type; use the explicit attribute @[reftype(\"...\")]");
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticShortReference, func_node.m_type->range());
 }
 
 bool validateOperatorForm(Context& ctx, const FuncDecl& func_node, bool in_type_body, bool inside_function) {
@@ -308,7 +303,7 @@ bool validateOperatorForm(Context& ctx, const FuncDecl& func_node, bool in_type_
         return true;
     }
     if (inside_function) {
-        ctx.diag().report(Severity::Error, func_node.range(), "a free operator must be declared at module scope");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticFree, func_node.range());
         return false;
     }
     return validateOperatorDecl(ctx, func_node, /*isMember=*/false);
@@ -330,7 +325,7 @@ bool validateTemplateParamsUsed(const TypeResolution& types, TypeSystem& reg, Co
         if (std::find(used_params.begin(), used_params.end(), param_id) != used_params.end()) {
             return;
         }
-        ctx.diag().report(Severity::Error, binder.range(), "template parameter '{}' is not used in the signature", binder.text());
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTemplateParameter, binder.range(), binder.text());
         ok = false;
     });
     return ok;
@@ -341,7 +336,7 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
         return true;
     }
     if (!operatorHasUserOperand(ctx.types(), func_type)) {
-        ctx.diag().report(Severity::Error, func_node.range(), "free operator '{}' must have at least one parameter of a user-defined type",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperatorMust, func_node.range(),
                           std::string_view{func_node.text()});
         return false;
     }
@@ -356,15 +351,24 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
             for (const TypeId param : sig->paramTypes) {
                 // Граница типового параметра — языковой «владелец» оператора: его модуль.
                 const TypeId operandType = ctx.readTypes().store().desugaredTypeId(boundViewOf(ctx.readTypes(), param));
-                if (operandType != INVALID_TYPE_ID && ctx.readTypes().store().moduleOf(operandType) == func_node.module) {
+                if (operandType == INVALID_TYPE_ID) {
+                    continue;
+                }
+                if (ctx.readTypes().store().moduleOf(operandType) == func_node.module) {
+                    same_module = true;
+                    break;
+                }
+                // Инстанс НАТИВНОГО шаблона модуля не несёт: владелец модуля — абстрактный шаблон
+                // (`nativeTemplateOwner`). Иначе оператор над `std::map<K,V>` не прошёл бы проверку.
+                const TypeId tmplOwner = ctx.readTypes().store().nativeTemplateOwner(operandType);
+                if (tmplOwner != INVALID_TYPE_ID && tmplOwner != operandType && ctx.readTypes().store().moduleOf(tmplOwner) == func_node.module) {
                     same_module = true;
                     break;
                 }
             }
         }
         if (!same_module) {
-            ctx.diag().report(Severity::Error, func_node.range(),
-                              "free operator '{}' must be declared in the module of one of its parameter types (module isolation)",
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperator, func_node.range(),
                               std::string_view{func_node.text()});
             return false;
         }
@@ -377,16 +381,16 @@ bool validateBoolConversionDecl(Context& ctx, const FuncDecl& func_node, bool is
         return true;
     }
     if (!isMember) {
-        ctx.diag().report(Severity::Error, func_node.range(), "the boolean conversion '_bool_' must be declared as a member of a type");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticThe, func_node.range());
         return false;
     }
     const std::size_t params = func_node.m_params ? func_node.m_params->size() : 0;
     if (params != 0) {
-        ctx.diag().report(Severity::Error, func_node.range(), "boolean conversion '_bool_' takes no parameters, got {}", params);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticBooleanConversion, func_node.range(), params);
         return false;
     }
     if (!func_node.m_type) {
-        ctx.diag().report(Severity::Error, func_node.range(), "boolean conversion '_bool_' must declare the return type ':Bool'");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticBoolean, func_node.range());
         return false;
     }
     return true;
@@ -407,7 +411,7 @@ PackParamInfo collectPackParams(const FuncDecl& func_node) {
 
 bool validatePackDeclCount(Context& ctx, const FuncDecl& func_node, const PackParamInfo& pack_info) {
     if (pack_info.count > 1) {
-        ctx.diag().report(Severity::Error, func_node.range(), "multiple type parameter packs are not supported (pack zipping is not implemented)");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticMultiple, func_node.range());
         return false;
     }
     if (pack_info.count == 0) {
@@ -419,7 +423,7 @@ bool validatePackDeclCount(Context& ctx, const FuncDecl& func_node, const PackPa
             return;
         }
         has_variadic = true;
-        ctx.diag().report(Severity::Error, arg.range(), "C-style variadic '...' cannot be combined with a type parameter pack");
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticStyle, arg.range());
     });
     return !has_variadic;
 }
@@ -437,12 +441,12 @@ bool validatePackSlotShape(Context& ctx, const FuncDecl& func_node, const PackPa
         ++pack_slots;
         if (index + 1 != nparams) {
             invalid = true;
-            ctx.diag().report(Severity::Error, arg.range(), "type parameter pack must be the last parameter (non-trailing packs are not implemented)");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackMust, arg.range());
             return;
         }
         if (pack_info.count == 0) {
             invalid = true;
-            ctx.diag().report(Severity::Error, arg.range(), "function parameter pack '{}' requires a template parameter declared as '<T...>'", arg.text());
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFunctionParameter, arg.range(), arg.text());
         }
     });
     if (invalid) {
@@ -450,7 +454,7 @@ bool validatePackSlotShape(Context& ctx, const FuncDecl& func_node, const PackPa
     }
     if (pack_info.count == 1 && pack_slots == 0) {
         const std::string pack_name = *pack_info.names.begin();
-        ctx.diag().report(Severity::Error, func_node.range(), "type parameter pack '{}' must be used as a trailing function parameter pack ('xs: {}...')",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackMustBe, func_node.range(),
                           pack_name, pack_name);
         return false;
     }
@@ -510,12 +514,12 @@ bool PackUsageChecker::visit(TypeId raw, bool list_context) {
         // Раскрытие `T...`: паттерн обязан быть типовым параметром, объявленным с '...'.
         const TypeId pattern = m_reg.store().desugaredTypeId(m_reg.store().packExpansionPattern(type));
         if (!m_reg.store().isTemplateParamType(pattern)) {
-            m_diag.report(Severity::Error, m_range, "type parameter pack expansion requires a type parameter");
+            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterPackExpansion, m_range);
             return false;
         }
         const std::string name{m_reg.store().templateParamName(pattern)};
         if (m_pack_info.names.count(name) == 0) {
-            m_diag.report(Severity::Error, m_range, "type parameter '{}' is used as a pack expansion but is not declared with '...'", name);
+            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterIs, m_range, name);
             return false;
         }
         return true;
@@ -526,12 +530,11 @@ bool PackUsageChecker::visit(TypeId raw, bool list_context) {
             return true;
         }
         if (m_mode == PackUsageMode::NonPackParameter) {
-            m_diag.report(Severity::Error, m_range, "type parameter packs are only allowed as the trailing pack parameter ('xs: T...')");
+            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterPacks, m_range);
             return false;
         }
         if (!list_context) {
-            m_diag.report(Severity::Error, m_range,
-                          "type parameter pack '{}' cannot be used in a single-type position; expand it in a type-argument list (e.g. StdTuple<{}...>)", name,
+            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterPackCannotBe, m_range, name,
                           name);
             return false;
         }
@@ -582,8 +585,7 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
                      pack_info.names.count(std::string(types.store().templateParamName(pattern_param))) != 0;
     }
     if (!pattern_ok) {
-        ctx.diag().report(Severity::Error, pack_slot->range(),
-                          "the type of pack parameter '{}' must use exactly one type parameter declared with '...' (bare 'T...' or a zip pattern such as 'Ctor<T>...')",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTheType, pack_slot->range(),
                           pack_slot->text());
         return false;
     }
@@ -620,9 +622,8 @@ bool validateCoroutineReturn(AnalysisContext& actx, const FuncDecl& func_node, T
     if (returnType != INVALID_TYPE_ID && actx.registry().isCoroutineFrameType(returnType)) {
         return true;
     }
-    actx.ctx().diag().report(Severity::Error, func_node.range(),
-                             "coroutine function '{}' must return a coroutine frame type (a type marked @[coroutine], e.g. "
-                             "AsyncTask<T>): the declared return type is emitted as the C++ coroutine return type",
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFunction, func_node.range()
+                             ,
                              func_node.text());
     return false;
 }

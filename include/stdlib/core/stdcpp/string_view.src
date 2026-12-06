@@ -1,0 +1,20 @@
+\\stdcpp\string_view;
+# Модуль имени C++-заголовка `<string_view>`: полный интерфейс `std::string_view`.
+\\builtin\string();
+std:: {
+    @[include("string_view")@]
+    string_view ::- %std::string_view {
+        size(): UInt64 := ...;
+        length(): UInt64 := ...;
+        empty(): Bool := ...;
+        # view в буфер: @[dependent] переносит контракт владения на переменную.
+        @[dependent@]
+        data(): @[reftype(ptr)@] Char^ := ...;
+        front(): Char := ...;
+        back(): Char := ...;
+        at(i: UInt64): Char := ...;
+        remove_prefix(n: UInt64): Void := ...;
+        remove_suffix(n: UInt64): Void := ...;
+        compare(s: @[reftype("ref")@] string_view^): Int32 := ...;
+    };
+};

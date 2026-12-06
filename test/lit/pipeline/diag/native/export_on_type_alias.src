@@ -4,4 +4,4 @@
 @[export("X")@]
 A ::= :Int32;
 @main():Int32 := { @return 0; };
-# CHECK: error: native export is applicable only to a free function or variable
+# CHECK: does not apply to a type

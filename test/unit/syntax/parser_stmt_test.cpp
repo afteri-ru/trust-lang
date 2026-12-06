@@ -164,7 +164,26 @@ TEST_F(ParserTest, NamespaceToScopeBlockName) {
     ASSERT_FALSE(sb->is_anonymous());
 }
 
-// Иммутабельность '^' не применима к меткам блоков/областям имён:
+// Атрибуты C++-интеграции (`@[include]`/`@[link]`) перед namespace-блоком относятся к ОБЛАСТИ
+// (`ScopeBlock`), а не к первому объявлению внутри: единый факт области читают анализатор/кодоген.
+TEST_F(ParserTest, NamespaceScopeIntegrationAttrsOnScopeBlock) {
+    ASSERT_TRUE(Parse("@[include(\"stdexcept\")@] @[link(\"m\")@] std:: { logic_error ::- %std::logic_error { }; };"));
+
+    std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
+    ASSERT_EQ(1, nodes.size());
+    auto* sb = dynamic_cast<ScopeBlock*>(nodes[0].get());
+    ASSERT_TRUE(sb);
+    ASSERT_EQ("std::", sb->name()) << "scope label is preserved as the block text";
+    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Include)) << "@[include] must stay on the scope block";
+    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Link)) << "@[link] must stay on the scope block";
+}
+
+// Атрибут перед ГОЛЫМ блоком `{...}` не поддержан: атрибут области привязан только к
+// namespace-квалифицированному блоку (`ns:: { ... }`).
+TEST_F(ParserTest, AttributeOnAnonymousBlockRejected) {
+    Parse("@[include(\"x\")@] { x := 1; };");
+    EXPECT_GT(m_ctx.diag().errorCount(), 0) << "attribute before an anonymous block is a syntax error";
+}
 // termToAst должен выдать ошибку и НЕ проставить attr::ReadOnly.
 TEST_F(ParserTest, NamespaceImmutableError) {
     ASSERT_TRUE(Parse("ns^ { x := 1; };"));

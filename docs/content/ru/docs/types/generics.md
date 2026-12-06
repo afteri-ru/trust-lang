@@ -56,7 +56,7 @@ closure-класс) **поддержаны**. Подробнее о
 
 ```trust
 @include("vector")
-<T> vector ::= %std::vector { };    # объявляет тип vector<T> с C++-именем std::vector
+<T> vector ::- %std::vector { };    # объявляет тип vector<T> с C++-именем std::vector
 
 v: vector<Int32> := [1, 2, 3,];
 # → #include <vector>
@@ -88,7 +88,7 @@ x:copy := [1, 2, 3,];
 
 ```trust
 @include("utility")
-<T1,T2> Pair ::= %std::pair<T1,T2> {   # trust-шаблон Pair ↔ std::pair
+<T1,T2> Pair ::- %std::pair<T1,T2> {   # trust-шаблон Pair ↔ std::pair
     first(): T1 := ...;                # Pair<A,B>.first
     second(): T2 := ...;               # Pair<A,B>.second
 };
@@ -97,7 +97,7 @@ p: Pair<Int32, StrChar> := ...;
 # → std::pair<int32_t, std::string> + #include <utility>
 ```
 
-Поддерживаются явная форма (`Pair ::= %std::pair<T1,T2> { ... };`) и обобщённая
+Поддерживаются явная форма (`Pair ::- %std::pair<T1,T2> { ... };`) и обобщённая
 (`<T1,T2> Pair ::= <T1,T2> %std::pair { ... };`). Подробнее — [Нативные типы](../types/native/).
 
 ## Пользовательские шаблон-классы {#class-template}

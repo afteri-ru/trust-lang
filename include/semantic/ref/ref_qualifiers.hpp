@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #pragma once
 
 // Единственная реализация применения ортогональных квалификаторов объявления/аннотации:
@@ -18,9 +20,7 @@ namespace trust {
     if (!base.isValid()) {
         const AttrPool& attrs0 = ctx.attrs();
         if (const auto did0 = attrs0.lookup(attr::Deleter); did0.has_value() && node.has_attr(*did0)) {
-            ctx.diag().report(Severity::Error, range,
-                              "attribute 'deleter' requires an explicit type annotation (the resource value type cannot be inferred); "
-                              "use '<name> : @[reftype(...)@] @[deleter(D)@] <Type> := <handle>'");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDeleterRequiresAn, range);
         }
         return base;
     }
@@ -35,19 +35,18 @@ namespace trust {
     if (hasReftype) {
         const std::vector<std::string>* rargs = node.attr_args(*reftype_id);
         if (!rargs || rargs->empty()) {
-            ctx.diag().report(Severity::Error, range, "attribute 'reftype' requires a reference-kind parameter, e.g. @[reftype(\"ptr\")]");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeReftypeRequires, range);
         } else {
             auto refkind = refKindFromAttrArgs(rargs);
             if (!refkind) {
-                ctx.diag().report(Severity::Error, range, "unknown reference kind '{}'", rargs->front());
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownReference, range, rargs->front());
             } else if (*refkind == RefType::kLocker) {
                 // `locker` — внутренний вид-результат `lock()/lock_const()` (RAII-охранник), а не вид
                 // владения. В объявлении не задаётся: пользователь получает его через `*ref`/`with`.
-                ctx.diag().report(Severity::Error, range,
-                                  "reference kind 'locker' is an internal guard result (obtained via '*ref'/'with'); it cannot be declared");
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticReferenceKind, range);
             } else {
                 if (rargs->size() > 3) {
-                    ctx.diag().report(Severity::Error, range, "attribute 'reftype' accepts at most 3 arguments: kind[, access_policy[, impl]]");
+                    ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeReftype, range);
                 }
                 const TypeId accessPolicy = resolveAccessPolicy(ctx, rargs, *refkind, range);
                 const TypeId impl = resolveImpl(ctx, rargs, *refkind, accessPolicy, range);
@@ -64,14 +63,14 @@ namespace trust {
         const std::vector<std::string>* dargs = node.attr_args(*deleter_attr);
         const RefType curKind = typeRefOf(base.getTypeId());
         if (!dargs || dargs->empty()) {
-            ctx.diag().report(Severity::Error, range, "attribute 'deleter' requires a deleter type parameter, e.g. @[deleter(FreeDeleter)]");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDeleterRequires, range);
         } else if (dargs->size() != 1) {
-            ctx.diag().report(Severity::Error, range, "attribute 'deleter' accepts exactly one argument: the deleter type name");
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDeleter, range);
         } else if (checkQualifierApplicable(ctx, attr::Deleter, curKind, range)) {
             TypeSystem& reg = types.registry();
             const auto did = types.lookupTypeName(dargs->front());
             if (!did.has_value() || (!reg.read().store().isDeleterPolicyType(*did) && !reg.read().store().isNativeClassType(*did))) {
-                ctx.diag().report(Severity::Error, range, "unknown deleter type '{}' (expected a registered deleter type, e.g. FreeDeleter, or a native class)",
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range,
                                   dargs->front());
             } else {
                 // Resolve — единственная точка: кодоген тип D не резолвит по тексту (R39/R53).

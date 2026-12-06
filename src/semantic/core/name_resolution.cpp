@@ -171,7 +171,7 @@ void NameResolutionPass::exitScope() {
             qualified.name = stableSymbolName(name);
             const DeclResult result = m_actx.symbols().declareInRoot(qualified);
             if (result == DeclResult::Duplicate || result == DeclResult::SignatureMismatch) {
-                m_actx.ctx().diag().report(Severity::Error, creator->range(), "duplicate declaration '{}'", name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicate, creator->range(), name);
             }
         }
         // Namespace-алиас — тоже объявление области: квалифицированный (`outer::ns`) он переживает
@@ -182,7 +182,7 @@ void NameResolutionPass::exitScope() {
             NamespaceAliasRecord promoted = alias;
             promoted.alias = internText(utils::qualifyTrustName(prefix, alias.alias));
             if (!m_actx.symbols().aliases().promoteAliasToRoot(m_actx.symbols().moduleRootScope(), promoted)) {
-                m_actx.ctx().diag().report(Severity::Error, creator->range(), "namespace alias '{}::' is already bound in this scope", promoted.alias);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceAlias, creator->range(), promoted.alias);
             }
         }
     }
@@ -209,8 +209,7 @@ void NameResolutionPass::checkSearchScope(const UsingScopeRecord& search) {
     // (`T::member`) и namespace-областью не является; значение/функция области не создают.
     const Symbol* owner = m_actx.symbols().resolve(search.path);
     if (owner != nullptr && m_actx.types().typeNameOfSymbol(*owner) != INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, search.operatorRange,
-                                   "target '{}' is a type, not a namespace; 'using namespace' accepts namespaces only (use '{}::member' for static members)",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTargetIs, search.operatorRange,
                                    search.path, search.path);
         return;
     }
@@ -219,16 +218,16 @@ void NameResolutionPass::checkSearchScope(const UsingScopeRecord& search) {
         return;
     }
     if (owner != nullptr && owner->decl != nullptr && owner->decl->is<FuncDecl>()) {
-        m_actx.ctx().diag().report(Severity::Error, search.operatorRange, "target '{}' is a function, not a namespace; extended search has no effect",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTarget, search.operatorRange,
                                    search.path);
         return;
     }
     if (owner != nullptr) {
-        m_actx.ctx().diag().report(Severity::Error, search.operatorRange, "target '{}' is a value, not a namespace; extended search has no effect",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTargetIsValue, search.operatorRange,
                                    search.path);
         return;
     }
-    m_actx.ctx().diag().report(Severity::Error, search.operatorRange, "namespace '{}' has no names; extended search has no effect (check the spelling)",
+    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamespaceHas, search.operatorRange,
                                search.path);
 }
 
@@ -258,8 +257,7 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     // выражение) — явная ошибка. Роли аргументов/элементов проверяются в своих местах.
     if (const auto* attrNode = self->as_attr();
         attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<ArgNode>()) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(),
-                                   "attribute 'optional' is only applicable to a variable, field or function parameter declaration");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeOptional, self->range());
     }
 
     // Раскрытие контекст-макросов (ContextMacro → Literal/IdentName, квалификатор @::
@@ -528,7 +526,7 @@ void NameResolutionPass::doWalrus(AstNodePtr& self, bool) {
     // Walrus `(name := expr)` разворачивается ПРЕ-семантически (captureLastResult) в объявление +
     // ссылку на имя. Выживший узел (напр. внутри условия управляющей конструкции, где разворот не
     // применяется) - явная ошибка, а не тихая типизация.
-    m_actx.ctx().diag().report(Severity::Error, self->range(), "walrus declaration is not supported in this position; declare the variable first and use it");
+    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWalrus, self->range());
     m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
 }
 
@@ -585,7 +583,7 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
                     // Тип-паттерн (`match(x){ :Int32 => ... }`): материализуем разрешённый тип
                     // для кодогена (тот рендерит паттерн без повторного резолва имени).
                     if (!m_actx.types().resolveTypeRef(*p).has_value()) {
-                        m_actx.ctx().diag().report(Severity::Error, p->range(), "unknown type '{}' in match pattern", requiredText(*p));
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeIn, p->range(), requiredText(*p));
                     }
                 } else if (p->kind() == ParserToken::Kind::MemberAccess) {
                     // Вариант-паттерн `Shape.Member`: резолвим ТИП-имя слева; сам паттерн
@@ -688,7 +686,7 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
                 }
                 m_actx.facts().setExprType(self.get(), selfSym->type.getTypeId());
             } else {
-                m_actx.ctx().diag().report(Severity::Error, self->range(), "'$0' (current object) is only valid inside a method");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
             }
         } else if (self->is<IdentName>()) {
             handleIdent(self);
@@ -708,16 +706,14 @@ void NameResolutionPass::doContextTypeValue(AstNodePtr& self, bool consumed) {
             }
             m_actx.facts().setExprType(self.get(), typeInfo);
         } else {
-            m_actx.ctx().diag().report(Severity::Error, self->range(), "':$0' (runtime type of the current object) is only valid inside a method");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Runtime, self->range());
         }
     }
     finishTraverse(self);
 }
 
 void NameResolutionPass::reportResultCaptureError(const AstNodePtr& self) {
-    m_actx.ctx().diag().report(Severity::Error, self->range(),
-                               "pseudo-variable '$^' (result of the last operation) cannot be bound here: it must be used in a statement that "
-                               "directly follows a value-producing statement in the same block");
+    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticPseudo, self->range());
 }
 
 void NameResolutionPass::doEmbedExpr(AstNodePtr& self, bool consumed) {
@@ -729,7 +725,7 @@ void NameResolutionPass::doEmbedExpr(AstNodePtr& self, bool consumed) {
 
 void NameResolutionPass::doSystemName(AstNodePtr& self, bool consumed) {
     if (!consumed) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(), "system name literal is not a value");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystemNameLiteral, self->range());
     }
     finishTraverse(self);
 }
@@ -765,18 +761,15 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
             const TypeId element = reg.frameResultTypeOf(frame); // frame-тип всегда даёт тип результата
             if (js.m_value != nullptr) {
                 if (yieldable) {
-                    m_actx.ctx().diag().report(Severity::Error, js.range(),
-                                               "coroutine frame type '{}' produces values with '|^| v |^|': return with a value is not its protocol",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrameTypeProduces, js.range(),
                                                m_actx.ctx().readTypes().printer().typeNameOf(frame));
                 } else if (element == voidType) {
-                    m_actx.ctx().diag().report(Severity::Error, js.range(),
-                                               "coroutine frame type '{}' is over Void: return with a value has no form (use 'return;')",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrameTypeIs, js.range(),
                                                m_actx.ctx().readTypes().printer().typeNameOf(frame));
                 }
             } else if (!yieldable && element != voidType) {
                 // Пустая форма требует `return_void` — он есть только у Void-специализации.
-                m_actx.ctx().diag().report(Severity::Error, js.range(),
-                                           "coroutine frame type '{}' requires a return value: use return with a value (or a frame over Void)",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrameTypeRequires, js.range(),
                                            m_actx.ctx().readTypes().printer().typeNameOf(frame));
             }
         }
@@ -789,7 +782,7 @@ void NameResolutionPass::handleReturnStmt(AstNodePtr& self) {
         if (labelText != "::") {
             const std::string fn = outcomeFuncName(js.m_funcDecl);
             if (fn.empty() || outcomeLabelName(labelText) != fn) {
-                m_actx.ctx().diag().report(Severity::Error, js.m_label->range(), "named outcome '{}' is not a return label of the current function '{}'",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedOutcome, js.m_label->range(),
                                            labelText, fn);
             }
         }
@@ -815,7 +808,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
         return; // тип значения уже диагностирован
     }
     if (!functionValueTypesCompatible(reg, source, *target)) {
-        m_actx.ctx().diag().report(Severity::Error, jump.m_value->range(), "functional return mismatch: cannot return '{}' as '{}'",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFunctional, jump.m_value->range(),
                                    reg.printer().typeNameOf(source), reg.printer().typeNameOf(*target));
     }
 }
@@ -828,19 +821,18 @@ void NameResolutionPass::handleCoroutineTransfer(AstNodePtr& self) {
     const bool isYield = self->kind() == ParserToken::Kind::CoroutineYield;
     const char* what = isYield ? "yield" : "await";
     if (!coroutine) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine {} is only valid inside a function marked @[coroutine]", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineIs, self->range(), what);
     } else if (isYield) {
         // `co_yield` требует `yield_value` у promise frame-типы (capability `yieldable`).
         const TypeId frame = coroutineFrameTypeOf(*fn);
         if (frame != INVALID_TYPE_ID && !m_actx.registry().isYieldableFrameType(frame)) {
-            m_actx.ctx().diag().report(Severity::Error, self->range(),
-                                       "coroutine frame type '{}' has no yield protocol: '|^| v |^|' requires a frame type marked @[coroutine(yieldable)]",
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFrameType, self->range(),
                                        m_actx.ctx().readTypes().printer().typeNameOf(frame));
         }
     }
     const bool hasValue = isYield ? (self->as<JumpStmt>()->m_value != nullptr) : (self->as<AwaitExpr>()->m_value != nullptr);
     if (!hasValue) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine {} requires an operand", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineRequires, self->range(), what);
     }
 }
 
@@ -851,10 +843,10 @@ void NameResolutionPass::handleWhen(AstNodePtr& self) {
     const FuncDecl* fn = m_actx.namespaces().currentFunc();
     const bool coroutine = fn != nullptr && fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine);
     if (!coroutine) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine combinator '{}' is only valid inside a function marked @[coroutine]", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutine, self->range(), what);
     }
     if (when.m_body.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, self->range(), "coroutine combinator '{}' requires at least one operand", what);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineCombinator, self->range(), what);
     }
 }
 
@@ -885,7 +877,7 @@ void NameResolutionPass::handleEmbedExpr(AstNodePtr& self) {
             }
         }
         if (!found) {
-            m_actx.ctx().diag().report(Severity::Warning, embed.range(), "embed references name '{}' not declared in trust code", nm);
+            m_actx.ctx().diag().report(Severity::Warning, embed.range(), semantic::DiagId::Embed, "embed references name '{}' not declared in trust code", nm);
         }
         EmbedNameRef ref;
         ref.sigil = (!nm.empty() && nm.front() == '$') ? '$' : '@';
@@ -960,15 +952,14 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
     // Параметр-пакет нельзя использовать как значение: он существует только для раскрытия
     // в C++-сигнатуре (`T... xs`) и передаётся целиком, а не поэлементно.
     if (sym && sym->type.getTypeId() != INVALID_TYPE_ID && m_actx.ctx().readTypes().store().isPackExpansionType(sym->type.getTypeId())) {
-        m_actx.ctx().diag().report(Severity::Error, node.range(), "type parameter pack '{}' cannot be used as a value in an expression", name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackCannot, node.range(), name);
     }
     // Trust-контракты: в пред-условии (kind=Pre) имя самой функции (возвращаемое значение)
     // ЗАПРЕЩЕНО; в пост-условии (kind=Post) - легально (это возврат). Контекст и текущая функция
     // выводятся из стека скоупов (creator), а не из отдельного состояния (см. currentTrustKind).
     if (sym && m_actx.namespaces().currentTrustKind() == PropertyKind::Pre) {
         if (const FuncDecl* f = m_actx.namespaces().currentFunc(); f && sym->decl == f) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(),
-                                       "cannot use function '{}' (return value) in a precondition; use it only in a postcondition", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotUseFunction, node.range(), name);
         }
     }
     // Зарегистрированные runtime-символы (например trust::_abort_) и интринсики языка
@@ -1008,7 +999,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
             return sym;
         }
         if (!m_usingAmbiguityReported) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(), "undefined name '{}'", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
         }
         m_usingAmbiguityReported = false;
     }
@@ -1087,8 +1078,7 @@ Symbol* NameResolutionPass::resolveSimple(AstNodeBase* node, std::string_view na
         }
         if (resolved.ambiguous) {
             m_usingAmbiguityReported = true;
-            m_actx.ctx().diag().report(Severity::Error, node != nullptr ? node->range() : MapperRange{},
-                                       "ambiguous name '{}': found in several 'using' namespaces of one scope; qualify it explicitly", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAmbiguousName, node != nullptr ? node->range() : MapperRange{}, name);
         }
     }
     return nullptr;
@@ -1127,12 +1117,11 @@ bool NameResolutionPass::handleUsingImport(const AstNodeBase& self) {
     for (const AstNodeBase* path_node : path_nodes) {
         const std::string_view path = requiredText(*path_node);
         if (path.empty()) {
-            m_actx.ctx().diag().report(Severity::Error, path_node->range(), "empty namespace path in extended name search");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEmpty, path_node->range());
             continue;
         }
         if (path == "_") {
-            m_actx.ctx().diag().report(Severity::Error, path_node->range(),
-                                       "extended name search cannot be cancelled: it ends with the current scope; use a nested block to limit it");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExtended, path_node->range());
             continue;
         }
         m_actx.symbols().aliases().recordUsing(m_actx.symbols().current(), UsingScopeRecord{m_actx.symbols().currentModule(), internText(path),

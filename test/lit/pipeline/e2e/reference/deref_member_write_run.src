@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+
+# Запись через разыменование ссылки и постфиксный член: `(*ref).field = v`.
+\mem();
+\std();
+A ::= :Class{ id: Int32 := 1; };
+@main() := {
+    $a : A := A();
+    &* d := $a;
+    (*d).id = 10;
+    @print("id={}\n", (*d).id);
+    @return 0;
+};
+# CHECK: {{^}}id=10{{$}}

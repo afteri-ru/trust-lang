@@ -1,3 +1,5 @@
+#include "ast/nodes/diag.hpp"
+
 // Term->AST conversion driver: dispatch, attribute transfer, sequence flattening.
 
 #include "ast/term_to_ast.hpp"
@@ -54,7 +56,7 @@ AstNodePtr dispatchTerm(const trust::TermPtr& term, TermVisitor& visitor, Conver
         // с позицией в исходном файле. Возвращаем nullptr: convert/convertSeq его
         // безопасно пропускают, а конвейер (pipeline) не запускает semantic/transpile
         // при наличии ошибок (см. Pipeline::run: проверка errorCount после ParseAST).
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "construct '{}' is not implemented", trust::toString(term->getTermID()));
+        ctx.diag().reportError(trust::ast::ErrorId::AstConstruct, term->m_mapperRange, trust::toString(term->getTermID()));
         return nullptr;
     }
 }
@@ -168,42 +170,33 @@ void applyExportBinding(const AstNodePtr& node, ConvertServices& ctx) {
     const bool isFunction = kind == ParserToken::Kind::FuncDecl;
     const bool isVariable = kind == ParserToken::Kind::VarDecl;
     if (!isFunction && !isVariable) {
-        // Диагностика — только на самом объявлении. Вложенные узлы имени/типа могут нести тот же
-        // атрибут при разборе (`@[include]`/`@[export]` на терме-имени); они не являются
-        // объявлением и здесь пропускаются, иначе одна ошибка репортилась бы дважды.
-        if (kind == ParserToken::Kind::TypeDecl || kind == ParserToken::Kind::ClassDecl || kind == ParserToken::Kind::StructDecl ||
-            kind == ParserToken::Kind::DestructureDecl) {
-            ctx.diag().report(Severity::Error, node->range(),
-                              "native export is applicable only to a free function or variable; '{}' does not publish a C/C++ symbol",
-                              node->kind() == ParserToken::Kind::DestructureDecl ? "destructuring declaration" : "type declaration");
-        }
+        // Применимость `@[export]` к носителю — единая матрица (`semantic/decl/attr_applicability`):
+        // тип/деструктуризация получают отказ там, в точке анализа вида носителя. Здесь — только выход.
         return;
     }
     const std::vector<std::string>* args = attrNode->attr_args(*exportId);
     if (args == nullptr || args->empty() || args->at(0).empty()) {
         // Пустой/отсутствующий аргумент не является маркером: экспорт обязан назвать C/C++-символ.
-        ctx.diag().report(Severity::Error, node->range(), "native export requires a non-empty C/C++ symbol name argument: '@[export(\"name\")]'");
+        ctx.diag().reportError(trust::ast::ErrorId::AstNativeExportRequiresNon, node->range());
         return;
     }
     const std::string& name = args->at(0);
     if (isFunction && static_cast<const FuncDecl&>(*node).isLambda()) {
-        ctx.diag().report(Severity::Error, node->range(),
-                          "native export is not applicable to a lambda: the exported C/C++ symbol must be a named free function");
+        ctx.diag().reportError(trust::ast::ErrorId::AstNativeExportIs, node->range());
         return;
     }
     auto& decl = static_cast<Decl&>(*node);
     if (decl.bindsNativeCpp()) {
-        ctx.diag().report(Severity::Error, node->range(), "native name is set twice: by the right-hand side ':= %name ...' and by '@[export(\"{}\")]'", name);
+        ctx.diag().reportError(trust::ast::ErrorId::AstNativeNameIs, node->range(), name);
         return;
     }
     const bool hasBody = isFunction ? static_cast<const FuncDecl&>(decl).hasBody() : static_cast<const VarDecl&>(decl).initKind() == VarInitKind::Initialized;
     if (!hasBody) {
-        ctx.diag().report(Severity::Error, node->range(), "native export '{}' requires a definition (function body / variable initializer)", name);
+        ctx.diag().reportError(trust::ast::ErrorId::AstNativeExportRequires, node->range(), name);
         return;
     }
     if (isFunction && static_cast<const FuncDecl&>(decl).m_templateParams.has_value()) {
-        ctx.diag().report(Severity::Error, node->range(),
-                          "native export of a template declaration is not supported: the exported C/C++ symbol must be concrete");
+        ctx.diag().reportError(trust::ast::ErrorId::AstNativeExportOf, node->range());
         return;
     }
     decl.m_pendingNativeCppName = name;
@@ -221,8 +214,7 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
         const AstNodeBase* left = binary != nullptr ? binary->m_left.get() : nullptr;
         const HasText* leftText = left != nullptr ? left->as_text() : nullptr;
         if (leftText != nullptr && !leftText->text().empty() && leftText->text().front() == '%') {
-            ctx.diag().report(Severity::Error, left->range(),
-                              "native name '{}' cannot be declared: a declaration creates a trust identifier only; declare the trust name on the left",
+            ctx.diag().reportError(trust::ast::ErrorId::AstNativeNameCannot, left->range(),
                               leftText->text());
         }
         return;
@@ -240,7 +232,7 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
         (k == ParserToken::Kind::ClassDecl || k == ParserToken::Kind::StructDecl)
             ? "declare the trust name on the left and the C++ name on the right: 'Name ::= %cpp { };'"
             : (k == ParserToken::Kind::VarDecl ? "write '<name>:Type := %cpp ...;' (native import)" : "write '<name>(...):T := %cpp ...;' (native import)");
-    ctx.diag().report(Severity::Error, node->range(), "native name '{}' cannot be declared: a declaration creates a trust identifier only; {}", name, hint);
+    ctx.diag().reportError(trust::ast::ErrorId::AstNativeName, node->range(), name, hint);
 }
 
 } // namespace detail
@@ -259,7 +251,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         // TermID с Kind=NotApplicable (например COMMA_LEXEME) НИКОГДА не должен доходить
         // до конвертации в AstNode. Если он сюда попал - это ошибка логики (в отличие от
         // TermID без Kind, где конструкция лишь не реализована). Диагностируем как фатальную.
-        ctx.diag().report(Severity::Fatal, term->m_mapperRange, "construct '{}' is not applicable (must not appear in AST)",
+        ctx.diag().reportFatal(term->m_mapperRange, "construct '{}' is not applicable (must not appear in AST)",
                           trust::toString(term->getTermID()));
         return nullptr;
     } else if constexpr (K == ParserToken::Kind::Ident) {
@@ -270,9 +262,8 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         // по trust-именам. Объявление-источник имени проверяется отдельно
         // (rejectNativeDeclaredName), сюда его терм не попадает.
         if (!term->getText().empty() && term->getText().front() == '%') {
-            ctx.diag().report(Severity::Error, term->m_mapperRange,
-                              "native reference '{}' is not allowed: use the trust name of the declared entity "
-                              "(declare the native name on the entity: ':= %cpp ...' or '@[export(\"name\")]')",
+            ctx.diag().reportError(trust::ast::ErrorId::AstNativeReference, term->m_mapperRange
+                              ,
                               term->getText());
             return nullptr;
         }
@@ -390,7 +381,7 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
                 // области - они обрабатываются, а не «unhandled» (иначе reportUnhandledAttributes).
                 marker->addAttr(*id, /*manual=*/false);
             } else {
-                m_ctx.diag().report(Severity::Error, term->m_mapperRange, "@_CHECK_AREA_: unknown attribute '{}'", argTexts[i]);
+                m_ctx.diag().reportError(trust::ast::ErrorId::AstCheck, term->m_mapperRange, argTexts[i]);
             }
         }
         return marker;
@@ -455,7 +446,7 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
     if (utils::isConstName(text) && immutableContext) {
         const bool typeCallPrefix = node->kind() == ParserToken::Kind::DictLiteral && static_cast<const DictLiteralNode*>(node.get())->prefix;
         if (!typeCallPrefix) {
-            m_ctx.diag().report(Severity::Error, term->m_mapperRange, "Immutable qualifier '^' is not applicable in block labels or namespaces");
+            m_ctx.diag().reportError(trust::ast::ErrorId::AstImmutable, term->m_mapperRange);
         }
     }
 
@@ -481,7 +472,7 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
                 }
             } else if (isAppend) {
                 // `x @{ ... @} []= v` - утверждение после append-имени недопустимо (не определение).
-                m_ctx.diag().report(Severity::Error, condTerm->m_mapperRange, "trust-condition is only allowed at a declaration (':='/':='), not after '[]='");
+                m_ctx.diag().reportError(trust::ast::ErrorId::AstTrust, condTerm->m_mapperRange);
             }
         }
     }
@@ -584,7 +575,7 @@ void appendDictElementsFromArgs(ConvertServices& ctx, const trust::TermPtr& term
     for (const auto& [name, argTerm] : *term->m_args) {
         // `optional` — квалификатор объявления; у элемента словаря/enum/variant объявления нет.
         if (const trust::Term* marker = optionalMarkerTerm(argTerm)) {
-            ctx.diag().report(Severity::Error, marker->m_mapperRange, "optional marker is not allowed on a list element");
+            ctx.diag().reportError(trust::ast::ErrorId::AstOptionalMarkerIsNot, marker->m_mapperRange);
         }
         AstNodePtr value;
         AstNodePtr typeAnn; // явная аннотация типа члена (`name:Type`)

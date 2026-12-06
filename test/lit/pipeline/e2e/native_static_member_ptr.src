@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Нативный класс-алиас: статическое поле-указатель на строковый литерал (`static const char*`).
+# Заголовок владельца только объявляет член; определение `<C++-имя владельца>::<member> = "..."` эмитит
+# TrustLang. Литерал даёт статическую длительность pointee — NR2 его допускает.
+@[include("native.hpp")@]
+Widget ::- %Widget {
+    @::CHARACTERS : @[reftype(ptr)@] Char^ := "xyz";
+    @::VLQ_BASE : Int32 := 16;
+};
+@main():Int32 := { @return 0; };
+# CHECK: const char* Widget::CHARACTERS = "xyz";
+# CHECK: int32_t Widget::VLQ_BASE = 16;

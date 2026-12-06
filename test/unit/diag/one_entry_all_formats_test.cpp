@@ -86,5 +86,30 @@ TEST(DiagOneEntryAllFormats, ReportPathHonoursIgnoreOption) {
     EXPECT_TRUE(ctx.diag().diagnostics().empty());
 }
 
+// R31: числовой код error-диагностики (запись `ErrorDesc`) проецируется во все форматы:
+// json `code` — число, sarif `ruleId` — его десятичная строка; текст — из записи.
+TEST(DiagOneEntryAllFormats, NumericErrorCodeProjectsToFormats) {
+    Context ctx;
+    const MapperFile f = ctx.source().addSource("t.trust", "aaaa\n");
+    DiagnosticEntry entry;
+    entry.severity = Severity::Error;
+    entry.code = 12345;
+    entry.message = "numeric-coded error";
+    entry.range = {ctx.source().locFromLine(f, 1), ctx.source().locFromLine(f, 1)};
+
+    std::ostringstream json;
+    std::ostringstream sarif;
+    {
+        JsonFormatter fmt(json);
+        fmt.write(entry, &ctx);
+    }
+    {
+        SarifFormatter fmt(ToolInfo{"TrustLang", "test"}, sarif);
+        fmt.write(entry, &ctx);
+    }
+    EXPECT_NE(json.str().find("\"code\": 12345"), std::string::npos) << json.str();
+    EXPECT_NE(json.str().find("\"message\": \"numeric-coded error\""), std::string::npos) << json.str();
+    EXPECT_NE(sarif.str().find("\"ruleId\": \"12345\""), std::string::npos) << sarif.str();
+}
 } // namespace
 } // namespace trust

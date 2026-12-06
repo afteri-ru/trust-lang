@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 // Definite assignment: CFG + forward must-dataflow по стабильным местам (узлы объявлений).
 
 #include "semantic/ref/definite_assignment.hpp"
@@ -412,7 +414,7 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
 
     std::stable_sort(reporter.errors.begin(), reporter.errors.end(), [](const ReadError& a, const ReadError& b) { return a.site->range() < b.site->range(); });
     for (const ReadError& error : reporter.errors) {
-        ctx.diag().report(Severity::Error, error.site->range(), "{}", error.message);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticError4, error.site->range(), error.message);
     }
 
     for (const VarDecl* var : places.untyped) {
@@ -429,9 +431,8 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
         if (!name.empty() && name.front() == '$') {
             name.erase(0, 1);
         }
-        ctx.diag().report(Severity::Error, var->nameRange(),
-                          "cannot infer the type of untyped '{} := _' from any assignment; "
-                          "annotate it ('{} :Any := _') or remove the declaration",
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheType, var->nameRange()
+                          ,
                           name, name);
     }
 }

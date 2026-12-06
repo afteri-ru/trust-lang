@@ -1,0 +1,12 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Генерируемый класс во ВЛОЖЕННОЙ области имён: имя владельца в определении статического
+# члена — полное C++-имя (`ns::Point::ORIGIN`), проекция владельца (R37/R53).
+ns:: {
+    Point ::= :Class {
+        @::ORIGIN : Int32 := 0;
+    };
+};
+@main():Int32 := { @return 0; };
+# CHECK: static int32_t ORIGIN;
+# CHECK: int32_t ns::Point::ORIGIN = 0;

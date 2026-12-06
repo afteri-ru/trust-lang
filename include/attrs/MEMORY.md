@@ -2,7 +2,7 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-11-30
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -84,7 +84,8 @@
   `DestructureNonDeclarationTarget` — никакого тихого игнора.
 - **⚠ Единая матрица покрывает и языковые C++-квалификаторы:** `readonly` (переменная/поле/параметр,
   **TypeUsage**, член нативного интерфейса `^`, метод — C++ `const`; на ctor/dtor запрещён),
-  `thread_local` (модульная/локальная переменная), `constexpr` (функция/метод), `virtual`/`override`
+  `thread_local` (модульная/локальная переменная), `comptime` (функция → `consteval`; модульная
+  переменная → `constexpr` при `readonly`, иначе `constinit`), `virtual`/`override`
   (только метод). Тихий игнор на прочих носителях запрещён; захват лямбды — отдельный носитель
   `LambdaCapture` (атрибуты отвергаются). Синтетический элемент литерала (invalid range) с `ReadOnly`
   — внутренний маркер `$^`-capture, а не пользовательский атрибут; матрица его пропускает.
@@ -94,6 +95,8 @@
   (применимость: только Array/Str, не срез `a[i..j]`) + `semantic/typer/binary_typer` (запрет на
   прочих операторах) и `transpiler/emit/expr_container_emit` (эмиссия).
   В матрице применимости объявлений записан с carriers=0 → использование на объявлении/типе — ошибка.
+
+- **⚠ `@[export]` — НЕ C++-эмитирующий атрибут и НЕ для членов:** назначение — выбрать C/C++-символ свободной сущности (манглинг/`extern "C"`). Применимость — в единой матрице `semantic/decl/attr_applicability`: carriers `Function|Variable|NativeImport`. На члене C++-имя структурно (`<owner>::<member>`, проекция владельца) — `@[export]` там отвергается (R1/R53; второе имя-хранилище).
 
 ## Relations
 

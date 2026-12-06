@@ -1,0 +1,15 @@
+\\stdcpp\set;
+# Модуль имени C++-заголовка `<set>`: интерфейс `std::set<K>` (точный алиас, обёртки нет).
+\\builtin\string();
+std:: {
+    @[include("set")@]
+    <K> set ::- %std::set<K> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        insert(k: K): Void := ...;
+        erase(k: K): UInt64 := ...;
+    };
+};

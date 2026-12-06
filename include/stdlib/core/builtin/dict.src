@@ -9,4 +9,9 @@
 @[include("@stdlib/builtin/dict.hpp")@]
 Dict = %trust::Dict {
     size^(): UInt64 := %size ...;
+    empty^(): Bool := %empty ...;
+    clear() := %clear ...;
+    contains^(name: StrChar): Bool := %contains ...;
+    index^(name: StrChar): Int64 := %index ...;
+    extend(other: Dict) := %extend ...;
 };

@@ -126,7 +126,7 @@ void collectTypeItems(const trust::TypeSystem* reg, trust::ModuleIndex mainModul
         }
         items.push_back(makeCompletionItem(insert, kKindClass, userDefined ? "type" : "builtin type", line, utf16Start, utf16End));
     };
-    for (const std::string& name : trust::BuiltinCatalog::typeNames()) {
+    for (const std::string& name : trust::BuiltinCatalog::instance().typeNames()) {
         add(name, false);
     }
     if (reg) {
@@ -504,7 +504,7 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
                 typeId = *tid;
                 typeName = key;
             }
-        } else if (trust::BuiltinCatalog::isBuiltinTypeName(key)) {
+        } else if (trust::BuiltinCatalog::instance().isBuiltinTypeName(key)) {
             typeName = key;
         }
     }
@@ -550,10 +550,21 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
         emitMember(f, false);
     }
 
+    // Члены встроенного типа ищем по имени АБСТРАКТНОГО builtin-владельца (типизированный
+    // предикат `abstractBuiltinOf`): структурные инстансы (`Range<Int64>`, `Vector<Int8>`) не
+    // интернированы в модели каталога. Для не-структурных типов имя используется как есть.
+    std::string catalogTypeName = typeName;
+    if (reg && typeId != trust::INVALID_TYPE_ID) {
+        const trust::TypeId abstractBuiltin = reg->read().builtins().abstractBuiltinOf(typeId);
+        if (abstractBuiltin != trust::INVALID_TYPE_ID) {
+            catalogTypeName = reg->read().printer().typeNameOf(abstractBuiltin);
+        }
+    }
+
     if (typeId != trust::INVALID_TYPE_ID && reg) {
         // ЕДИНЫЙ путь перечисления членов (`MethodTable::memberKeysOf`): свой дескриптор, базы,
-        // overlay `string.src` и fallback на абстрактные builtin. Aliases дают доверенные имена
-        // для автодополнения ("size", "length", "count" — без '%'/'^').
+        // overlay `.src` и fallback на абстрактные builtin. Вторые имена (`length`/`front`/`back`)
+        // дают доверенные имена для автодополнения (без '%'/'^').
         for (const trust::MethodKey& key : reg->read().methods().memberKeysOf(typeId)) {
             emitMember(key.name, true);
         }
@@ -566,9 +577,11 @@ void collectMemberItems(const trust::TypeSystem* reg, const trust::SymbolIndex* 
                 }
             }
         }
-    } else if (!typeName.empty()) {
-        // Реестр недоступен (нет кеша) - члены встроенного типа вычисляются из общего ядра.
-        for (const auto& [mname, isFunc] : trust::BuiltinCatalog::membersOf(typeName)) {
+    }
+    if (!catalogTypeName.empty()) {
+        // Члены встроенного типа вычисляются из semantic-прогона stdlib (`BuiltinCatalog`):
+        // модель документа может не загружать `.src`-реализацию, каталог дополняет её.
+        for (const auto& [mname, isFunc] : trust::BuiltinCatalog::instance().membersOf(catalogTypeName)) {
             emitMember(mname, isFunc);
         }
     }

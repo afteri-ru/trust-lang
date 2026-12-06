@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -82,6 +82,10 @@
 - **⚠ trap (`@include`/`@link` на нативной функции):** нативные импорты/шаблон-типы НЕ эмитят C++-функцию
   (ранний return из `generateFuncDeclToFile`); `collectInclude`/`collectLinkLib` обязаны вызываться ДО этих
   return, иначе заголовок/`-l` молча теряются.
+- **⚠ `@[include]`/`@[link]` namespace-области — активный стек эмиссии:** `ScopeIntegrationGuard` (RAII в
+  `visit_ScopeBlock`) кладёт директивы области в `EmissionAccumulators::scopeIncludes/scopeLinkLibs`;
+  `collectInclude`/`collectLinkLib` добавляют их к собственным атрибутам объявления. Один владелец факта —
+  `ScopeBlock` (семантика читает его через `NamespaceScope`); стек только транспортирует, копии нет.
 - **⚠ Вариант наследования эмитит `cppClassFrame`:** базы — `std::vector<CppBase>{name, access}`;
   печать `: <kw> Base` в порядке перечисления. Источник: Record — реестр (`BaseClass.access`),
   native/builtin — AST (`NativeBase`/`TypeBase.access`). Дефолт — Public для ВСЕХ типов;
@@ -95,8 +99,19 @@
   именем-алиасом, `resolvedDecl` — цель. Квалифицированный spelling не переписывается.
 - **Две формы нативных функций:** импорт (`:= %cpp ...;` — внешний символ, C++-декларация не эмитится)
   vs экспорт (`@[export("name")]` — trust-реализация под C/C++-именем). `@[link]` — только на импорт.
+- **⚠ `@[export]` сам публикует символ (default-видимость):** при глобальном `-fvisibility=hidden`
+  кодоген добавляет `[[gnu::visibility("default")]]` (функции/переменные), если явный `@[visibility]`
+  не задан; дублирование запрещено. Для C-linkage атрибут ставится ПОСЛЕ `extern "C"`.
 - **Заголовки:** `@include("name")` эмитится ТОЛЬКО с объявлением. Для нативных типов-шаблонов — preprocIncludes
   (on-use); для простых алиасов `::=` этот путь НЕ работает (канонизация теряет инклуды).
+- **⚠ Член/метод значения ссылки — только через разыменование + `.`:** кодоген всегда печатает
+  `.member`; значение получают `*ref`/`*^ref` (в `semantic` разыменование ссылки — встроенный deref,
+  приоритетнее пользовательского `*`) и затем `.`. Доступ к ссылке без явного разыменования (аналог
+  `->` в C++) отсутствует; `b.field`/`b.method()` на shared/weak/unique/ptr/ptrptr/locker — ДИАГНОСТИКА
+  семантики (`SemanticReferenceMember`), а не `(b).field`.
+  Postfix `(...).member`/`(...).m()` парсится (`factor: LPAREN logical RPAREN field`). Инициализация
+  shared/locker из `T()` — brace `name{T()}` (копирующая `name = T()` невозможна: ctor `explicit`;
+  `name(T())` — most-vexing-parse).
 - **⚠ Именованные блоки-метки** для break/continue — РУЧНЫМИ goto-метками в lowering, НЕ нативный C++26
   `break label` (clang++-22 не поддерживает). Имя метки печатается ЕДИНЫМ кодеком C++-имени
   (`utils::cppIdent`): небезопасное имя блока даёт валидную C++-метку (`u_`-hex / `ru_`-транслитерация;
@@ -208,6 +223,9 @@
   (целевой кодек `target`, R1/R37): второй таблицы trust-глиф→C++-глиф в кодогене нет. Для операторов без
   C++-аналога (`//`/`//=`) глиф пуст, а `operatorCppName` даёт dunder-имя (`trust::_floordiv_`); встроенные
   ветки `.~.`/`.>.` применяются только при `resolvedOperator.form == OperatorForm::None`.
+  **⚠ Нативный свободный оператор — ИНФИКС (`resolvedOperator.native`):** оператор над нативным типом без
+  trust-тела (C++-символ — сам оператор) эмитится `(lhs <glyph> rhs)` (`operatorCppGlyph`), НЕ `operator…(…)` —
+  C++20 переписывает `!=`/`<`/… из `==`/`<=>` и явный вызов отсутствует.
   **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки (R37):** форма берётся из
   `MethodDelegates::subscriptFormOf` (member-method → `(obj).at(args)`, subscript → `(obj)[args]`,
   call → `(obj)(args)`); веток по виду контейнера нет. Пользовательский `operator[]` (без привязки)
@@ -274,6 +292,13 @@
   on-use. Один путь для плоской ссылки через `using`, вызванной статики и `Cls.field`. У generic-статического
   члена семантика выводит типовые аргументы (`CallExpr::resolvedTemplateArgs`) — кодоген печатает их явно
   (`<Owner>::<member><F, T...>(...)`) общим блоком типовых аргументов вызова.
+- **⚠ Статические ДАННЫЕ record/class:** объявление `static <type> <name>;` в теле (единый `emitCppClass`),
+  определение `<Owner>::<member> = init;` — `emitNativeStaticDataMembers` в `.cppt` (record: через
+  `emitRecordDecl` либо `emitPublishedRecordMembers`; нативный алиас: `emitNativeClassWrapper` либо
+  `emitPublishedRecordMembers`). Тип — `VarDecl::inferredType` (материализован семантикой; отсутствие — ICE);
+  имя — проекция владельца (R37/R53). Шаблонный статик — определение-шаблон (`template<...>` +
+  владелец `<T>`, под `ActiveTemplateParamsGuard`); ссылочный — отвергает семантика.
+  Тип-уровневый доступ `Type.MEMBER` (`isRecordType` + `findStaticMethod`) эмитит `<Cpp>::<member>`.
 
 - **⚠ Реализация builtin ГЕНЕРИРУЕТ класс,** если объявлены БАЗИСЫ (`Name = %cpp, %base {...}`) либо есть член с
   телом (`analysis::builtinImplGeneratesCppClass`): `%member`-привязки объявлений НЕ эмитятся, C++-имя
@@ -294,6 +319,11 @@
   только предупреждение `-Wstack-check-fn-symbol`; вторым владельцем C++-имени не является (владельцы —
   `target::DeclCppFacts` для нативных привязок, кодек `cppName` для языковых имён). Живёт одну единицу
   эмиссии; повторный `generate*` — ICE (E6).
+
+- **⚠ Предикат «алиас/обёртка» нативного класа — проекция факта типа, НЕ пересчисление:** въ ходя
+  `emitNativeClassWrapper` сравнивает нативное C++-имя (`cppNameOf` объявления) с C++-имянем
+  зарегестрированного типа (`declaredCppName(clsId)`); совпадение — алиас (клас НЕ эмитится). Решение
+  «обёртка/алиас» — владелец АНАЛИЗАТОР (`semantic/decl`); втораво пересчёта в кодегене НЕТ.
 
 ## Decisions
 

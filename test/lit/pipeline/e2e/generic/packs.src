@@ -7,7 +7,7 @@
 # пользовательского native class template `StdTuple` (C++ std::tuple).
 \std();
 @include("tuple")
-<T...> StdTuple ::= %std::tuple<T...> { };
+<T...> StdTuple ::- %std::tuple<T...> { };
 
 <T...> makeStdTuple(xs: T...): StdTuple<T...> := %std::make_tuple...;
 <T...> count(xs: T...): Int32 := { @return 0; };

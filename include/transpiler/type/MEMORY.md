@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/type
 > role: persistent-memory
-> last_reviewed: 2026-11-23
+> last_reviewed: 2026-12-06
 > review_period: 30
 
 ## Architecture
@@ -18,17 +18,30 @@ C++-представление из публичных аксессоров `Typ
 
 - **⚠ AST state-поля — `QualType`:** для эмиссии C++-типа (const/type-level) — только QualType-перегрузки
   (`emitTypeName(QualType)`, `CppTypeRenderer::render(QualType)`); `.raw()`/TypeId-перегрузки state НЕ переносят —
-  потеря state искажает тип (`:Array^` → `std::array`, а не `std::vector`). Проверка: `transpiler/codegen/array/const.src`.
+  потеря state теряет const (`:Array^` → `std::array` вместо `const std::array`). Проверка:
+  `transpiler/codegen/array/const.src`.
+- **⚠ Низкоуровневый const pointee (bit 26 `TypeKind`, `@[reftype(kind)@] T^`) — в ЕДИНОЙ обёртке
+  `wrapRefKind`:** квалификатор ЦЕЛИ (`const T&`/`const T*`/`Shared<const T>`) кладётся на базу pointee ДО
+  обёртки вида — так же, как в `printCppName`. Собственные рендереры резолвера (`renderNativeTemplate`/
+  `renderRange`/`renderArray`/`renderTuple`/`renderTypeSet`/`renderTensor`)
+  строят имя через `wrapRefKind(refKind, base, canonical)` (ref-биты у этих структурных типов живут в
+  `TypeKind`, отдельного `RefTypeData` нет). const ЗНАЧЕНИЯ (`state.isConst()`) — лидирующий `const ` для
+  ЛЮБОЙ категории (`applyValueConst`) — как у номинальных (simple/запись/enum/variant/native-class/string), так
+  и у структурных конструкций (Vector/Array/Tuple/TypeSet/Tensor/Range/native-template). C++ стирает top-level
+  const by-value параметра из типа функции ([dcl.fct]/5), поэтому эмиссия единообразна и безвредна. Проверка:
+  `transpiler/codegen/type/const_target_refkinds.src`.
 - **⚠ Тип из аннотации — `std::optional`:** `emitTypeNameForNode` возвращает `nullopt`, когда имени нет
   (нет типа-аннотации) либо аннотация невыразима; во втором случае диагностика выдана, и случаи различаются
   по ней (R9: пустая строка — не признак «нет имени»).
 - **⚠ Квалификаторы аннотации/переменной материализованы семантикой:** `IdentType::resolvedState` и
   `VarDecl::inferredType`; кодоген НЕ применяет reftype повторно.
 - **C++-имя типа — два слоя (оба в кодогене):** `CppTypeRenderer::render` — НОМИНАЛЬНОЕ имя
-  (`types`-данные + факты), `resolveCppTypeId` — кодоген-политику (`std::tuple`/`vector`/`array`, `trust::Tensor`,
-  enum/variant, include on-use, диагностика). `resolveViaPrinter` делегирует `CppTypeRenderer`. Диспетчеризация —
-  исчерпывающий `std::visit`: новый вариант не компилируется без renderer'а. `CppTypeRenderer::render` — всегда
-  qualified; резолвер НЕ манглит вручную. Контракт слоёв — табличный тест `type_name_render_test.cpp`.
+  (`types`-данные + факты); `resolveCppTypeId` — понижение КОНСТРУКЦИЙ (`std::tuple`/`vector`/`array`,
+  `std::variant`, `trust::Tensor`/`Range`, native-template) + include on-use + диагностика. Для типа с
+  номинальным фактом резолвер ДЕЛЕГИРУЕТ имя рендереру (simple/function/ref/record/enum/variant/template-param/
+  string/native-class). Диспетчеризация — исчерпывающий `std::visit`: новый вариант не компилируется без
+  renderer'а. `CppTypeRenderer::render` — всегда qualified; резолвер НЕ манглит вручную. Контракт слоёв —
+  табличный тест `type_name_render_test.cpp`.
 - **⚠ namespace-путь кодируется ОДИН раз — на входе `OutputState::namespaceStack`:** элемент стека —
   уже готовый C++-путь (`utils::cppNamespacePath` от trust-текста области, маркеры `::`/пустые сегменты
   отбрасывает сам кодек). `OutputState::qualifiedCppName` только конкатенирует стек с коротким именем;
@@ -50,12 +63,25 @@ C++-представление из публичных аксессоров `Typ
   `refTypeRuntimeIncludes(kind, sync)`; sync композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
 - **Include значения-функции — целевой факт `target`:** `preprocIncludesOf` берёт его
   через `TargetContract::functionValueIncludes()` (R37).
+- **⚠ include/link namespace-области — не факт типа:** для эмитируемых объявлений их несёт активный
+  стек `EmissionAccumulators` (ставит `ScopeIntegrationGuard` в `visit_ScopeBlock`), который
+  `collectInclude`/`collectLinkLib` складывает с атрибутами объявления. Для on-use типа (импорт)
+  семантика уже материализовала зависимости области в `CppTypeFacts` — кодоген второй раз не выводит.
 
 ## Decisions
 
-- **`CppTypeRenderer` и `TypeNameResolver` не сливаются:** `CppTypeRenderer::render` — номинальные имена,
-  `resolveCppTypeId` — кодоген-политика. Новый `TypeDataKind` обязан классифицироваться обоими слоями
-  (табличный тест). Оба слоя живут в кодогене (C++-рендеринг вынесен из `types`).
+- **`CppTypeRenderer` и `TypeNameResolver` не сливаются:** это ДВА
+  разных владельца. `CppTypeRenderer::render` — ЧИСТАЯ функция `(TypeData + целевые факты) → C++-имя`
+  без побочных эффектов и без `CppEmitContext`; её вызывают и там, где нужен только имя (`member_emit`,
+  `emit_common`, POD-проверки, unit-тесты). `resolveCppTypeId` — понижение КОНСТРУКЦИЙ языка
+  (`Vector`→`std::vector`, `Array`→`std::array`, `Tuple`→`trust::Tuple`, `TypeSet`→`std::variant`,
+  `Tensor`→`trust::Tensor`, `Range`→`trust::Range`, native-template) + include-on-use + диагностики +
+  контекст `activeTemplateParams` — требует `CppEmitContext`. Слияние навесило бы сайд-эффекты и
+  кодоген-политику на чистую функцию. **Граница держится правилом:** резолвер ОБЯЗАН делегировать имя
+  `CppTypeRenderer`, когда для типа есть номинальный факт (simple/function/ref/record/enum/variant/
+  template-param/string/native-class); собственное имя он строит ТОЛЬКО для конструкций БЕЗ номинального
+  факта (контейнеры/tuple/typeset/tensor/range/native-template). Новый `TypeDataKind` обязан
+  классифицироваться обоими слоями (табличный тест `type_name_render_test.cpp`). Оба слоя — в кодогене.
 
 ## Relations
 

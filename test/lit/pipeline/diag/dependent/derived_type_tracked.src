@@ -4,7 +4,7 @@
 # тоже считается зависимой от источника.
 @include("optional")
 @[dependent@]
-<T> Box ::= %std::optional<T> { };
+<T> Box ::- %std::optional<T> { };
 
 @main():Int32 := {
     a : Int32 := 1;

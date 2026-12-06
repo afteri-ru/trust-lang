@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+#
+# Константные статические данные: `@[readonly]` даёт `const`-тип; объявление `static const <T>`,
+# определение `<const T> <Cpp>::<member> = init;`. Тот же путь, что у не-константных данных.
+Point ::= :Class {
+    @::PI : @[readonly] Float64 := 3.14;
+};
+@main():Int32 := { @return 0; };
+# CHECK: static const double PI;
+# CHECK: const double Point::PI = 3.14;

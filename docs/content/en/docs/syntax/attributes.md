@@ -113,12 +113,14 @@ synonym and a named type set have no C++ declaration, so standard attributes are
 Native function/variable imports, function name aliases (`:-`) and native-class interface members do not
 generate a C++ declaration, so standard attributes are rejected on them as well.
 
-Language-level attributes with a C++ effect (`@[readonly]`, `@[thread_local]`, `@[constexpr]`,
+Language-level attributes with a C++ effect (`@[readonly]`, `@[thread_local]`, `@[comptime]`,
 `@[virtual]`, `@[override]`) are checked by the same applicability matrix: `@[readonly]` is valid on a
 variable/field/parameter and on a type usage (`x : @[readonly] Int32`) as well as on a native-class
 interface member (`^`); `@[readonly]` on a method is the C++ `const` qualifier (not on a
-constructor/destructor); `@[thread_local]` — on module/local variables; `@[constexpr]` — on
-functions/methods; `@[virtual]`/`@[override]` — on methods only.
+constructor/destructor); `@[thread_local]` — on module/local variables; `@[comptime]` — on a
+function/method and on a module variable (the C++ qualifier is derived from
+carrier × `comptime` × `readonly`: function → `consteval`; variable + `^` → `constexpr`, without
+`^` → `constinit`); `@[virtual]`/`@[override]` — on methods only.
 
 A lambda is not a declaration: standard attributes on its parameters are valid only where expressible
 (`maybe_unused`, `readonly`); attributes on the parameter type, the return type or a capture are

@@ -69,7 +69,7 @@ TypeId NamedTypeRegistrar::registerAlias(TypeKind kind, std::string_view name, T
 }
 
 TypeId NamedTypeRegistrar::registerEnumType(std::string_view name, TypeId valueType, std::vector<EnumMemberData> members, MapperRange sourceRange,
-                                            bool hasTrust, std::optional<StorageKey> storageKey) {
+                                            bool hasTrust, std::optional<StorageKey> storageKey, bool cAbi, std::string cppName) {
     const StorageKey key = m_names.registrationKey(storageKey, name);
     if (!m_names.reserve(key, name, sourceRange)) {
         return INVALID_TYPE_ID;
@@ -81,7 +81,7 @@ TypeId NamedTypeRegistrar::registerEnumType(std::string_view name, TypeId valueT
     if (hasTrust) {
         kind = setTrustFlag(kind);
     }
-    EnumTypeData data{valueType, std::move(members)};
+    EnumTypeData data{valueType, std::move(members), cAbi, std::move(cppName)};
     TypeDescriptor desc{
         std::string(name), // name - владеющая копия
         {},                // attrs (пусто - атрибуты enum пока не используются)

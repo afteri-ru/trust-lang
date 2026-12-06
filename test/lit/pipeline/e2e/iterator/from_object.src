@@ -7,5 +7,5 @@
     it : Iterator<Int32> := Iterator(a);
     @return 0;
 }
-# CHECK: #include "iterator.hppt"
-# CHECK: Iterator<int32_t> it = Iterator<int32_t>(a);
+# CHECK: #include "stdlib/iterator.hpp"
+# CHECK: trust::Iterator<int32_t> it = trust::Iterator<int32_t>(a);

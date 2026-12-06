@@ -12,6 +12,7 @@
 #include "syntax/parser_services.hpp"
 #include "syntax/term/term.h"
 #include "syntax/term/term_types.h"
+#include "utils/ice.hpp"
 #include "utils/strings.hpp"
 #include "utils/utils.hpp"
 
@@ -77,10 +78,15 @@ FormatResult format(std::string_view source, const std::string& sourceName, cons
         toks.push_back(std::move(tok));
     };
 
-    // Прогон парсера: токены и классификация макросов собираются in-stream.
+    // Прогон парсера: токены и классификация макросов собираются in-stream. Модули НЕ
+    // раскрываются: форматтер печатает только текущий файл, а ModuleResolver для formatter-only
+    // режима не внедряется (иначе `\module` давал бы ICE контракта). DSL-классификация берётся из
+    // macro->macroKinds() (базовые + in-stream определения текущего файла).
     parser.context().diag().setMinSeverity(Severity::Fatal);
     try {
-        parser.ParseWithSource(srcIdx, /*expand_module=*/true);
+        parser.ParseWithSource(srcIdx, /*expand_module=*/false);
+    } catch (const trust::ice::InternalCompilerError&) {
+        throw; // ICE уже опубликован каналом; не превращать его в «успешный» пустой результат
     } catch (const std::exception&) {
     }
 

@@ -9,6 +9,12 @@ This section brings together the *TrustLang* capabilities that are responsible f
 quality** of programs: safe memory management, protection from data races, correctness control at
 compile time and formal verification.
 
+> **Safety is a mandatory requirement, not an option.** The C++ principle "you don't pay for what you
+> don't use" **does not apply** to safety/reliability: guarantees and checks must not be disabled for
+> convenience or performance. Lowering requirements is allowed **only with proven safety** of the code
+> (an SMT proof, a verified contract/invariant); otherwise the full set of guarantees applies, and the
+> checks remain observable operations that the optimizer cannot remove.
+
 Each capability is described in detail **in exactly one place** (the source page) and is only
 mentioned here with a summary and a link. Detailed lists of options/diagnostics are not duplicated —
 their source is the tool's help (`trustc --help`, `trustc -Whelp`, LSP hovers).

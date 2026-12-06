@@ -2,7 +2,7 @@
 
 # Поле нативного класса не имеет trust-места хранения: значение не эмитится и недопустимо.
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     data: @[reftype(ptr)@] Char^ := "x";
 };
 @main():Int32 := { @return 0; };

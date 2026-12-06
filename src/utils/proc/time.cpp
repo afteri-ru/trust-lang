@@ -26,4 +26,8 @@ std::string currentDate() {
     return formatTimestamp(std::time(nullptr), "%Y-%m-%d");
 }
 
+std::string generatedFileBanner(std::string_view version) {
+    return "// This file was generated automatically by TrustLang " + std::string(version) + " on " + currentDate() + "\n";
+}
+
 } // namespace trust::utils

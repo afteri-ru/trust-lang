@@ -3,8 +3,8 @@
 # Экспорт публикует C/C++-символ свободной функции/переменной; у типа такого символа нет.
 @include("string")
 @[export("X")@]
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     size(): UInt64 := ...;
 };
 @main():Int32 := { @return 0; };
-# CHECK: error: native export is applicable only to a free function or variable
+# CHECK: does not apply to a type

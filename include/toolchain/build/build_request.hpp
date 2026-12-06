@@ -30,11 +30,12 @@ struct BuildRequest {
     RuntimeLink runtimeLink = RuntimeLink::Static;
     bool singleFile = false; ///< main-обёртка встроена в главный `.cppt`
     bool verbose = false;
-    std::string compiler;              ///< CXX/LD для make (пусто — из Makefile)
-    std::string compilerOptions;       ///< `-f...` опции пользователя
-    std::vector<std::string> linkDirs; ///< `-L<dir>`
-    std::string syncDeadlockTimeout;   ///< `-fsync-deadlock=<...>` для main-обёртки
-    std::filesystem::path outputFile;  ///< `-o`: копия артефакта
+    std::string compiler;                 ///< CXX/LD для make (пусто — из Makefile)
+    std::string compilerOptions;          ///< `-f...` опции пользователя
+    std::vector<std::string> linkDirs;    ///< `-L<dir>`
+    std::vector<std::string> includeDirs; ///< `-I<dir>` (легаси-заголовки): пробрасываются в CXXFLAGS
+    std::string syncDeadlockTimeout;      ///< `-fsync-deadlock=<...>` для main-обёртки
+    std::filesystem::path outputFile;     ///< `-o`: копия артефакта
 };
 
 /// Однократно вычисленные входы сборки (prepareBuildInputs).

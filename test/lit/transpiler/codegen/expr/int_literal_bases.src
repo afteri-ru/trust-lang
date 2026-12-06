@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Целочисленные литералы в формах C++ (0x/0b/0o) и bare-0 (десятичное). Значение не зависит
+# от записи: кодоген эмитит ДЕСЯТИЧНОЕ представление (устраняет `0o` и C++-octal ведущих нулей).
+\std();
+
+a :Int16 := 0xFF;      # hex: 255
+b :Int8  := 0b1010;    # binary: 10
+c :Int16 := 0o777;     # octal: 511
+d :Int16 := 010;       # bare-0 десятичное: 10
+
+# CHECK: int16_t a = 255;
+# CHECK: int8_t b = 10;
+# CHECK: int16_t c = 511;
+# CHECK: int16_t d = 10;

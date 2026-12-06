@@ -12,6 +12,7 @@
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "ast/ident_name.hpp"
 #include "ast/token.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
@@ -54,7 +55,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         // Тип объекта неизвестен (напр. Any) - сигнатуру метода получить нельзя; многоточие не может
         // быть раскрыто (кодогенерация не должна получить нераскрытое многоточие).
         if (einfo.form != EllipsisForm::None) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "call arguments: number of parameters of the called method is unknown");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallArgumentsNumber, call.range());
             discardEllipsisElements(*call.m_args, false);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
@@ -71,8 +72,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     // остаётся параметром (кодоген эмитит `x.v()`), поиск — по головному типу одно-веточной границы.
     if (isUnionBoundParam(reg.read(), objType)) {
         // Объединение веток: единственного источника членов нет (и в C++ его не выразить).
-        m_actx.ctx().diag().report(Severity::Error, n.range(),
-                                   "cannot access members through a union bound of type parameter '{}'; a single bound branch is required",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannot, n.range(),
                                    std::string(reg.read().printer().typeNameOf(objType)));
         if (call.m_args) {
             discardEllipsisElements(*call.m_args, false);
@@ -81,10 +81,25 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         return;
     }
     const TypeId memberView = boundViewOf(reg.read(), objType);
-    const auto methodInfo = reg.read().methods().findMethodInfo(memberView, mname);
+    // Вызов СТАТИЧЕСКОГО члена через ИМЯ ТИПА (`C.make()`): левый операнд — имя типа, а не объект;
+    // ищем в статических членах владельца (единый аксессор `findStaticMethodInfo`). Точечный доступ
+    // к статике диагностируется `-Wstatic-member-as-field` (канон адресации — `C::make()`).
+    const bool staticAccess = n.m_left && n.m_left->kind() == ParserToken::Kind::Ident && n.m_left->as<IdentName>()->isTypeName();
+    std::optional<MethodRef> methodInfo;
+    if (staticAccess) {
+        methodInfo = reg.read().methods().findStaticMethodInfo(memberView, mname);
+        if (methodInfo) {
+            const std::string tname = std::string(reg.read().printer().typeNameOf(objType));
+            m_actx.ctx().report(n.range(), semantic::DiagId::StaticMemberAsField, "static member '{}' accessed as an instance field; use '{}::{}'", mname, tname,
+                                mname);
+        }
+    }
+    if (!methodInfo) {
+        methodInfo = reg.read().methods().findMethodInfo(memberView, mname);
+    }
     if (!methodInfo) {
         const std::string tname = std::string(reg.read().printer().typeNameOf(objType));
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no method '{}'", tname, mname);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHasNo, n.range(), tname, mname);
         if (call.m_args) {
             discardEllipsisElements(*call.m_args, false);
         }
@@ -109,8 +124,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     }
     const std::vector<TypeId> sigs = effectiveMethodSignatures(reg, memberView, *methodInfo);
     if (reg.read().store().isNativeTemplateType(objType) && std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(),
-                                   "method '{}' of native template '{}' cannot be instantiated: multiple type parameters are not supported", mname,
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOf, n.range(), mname,
                                    reg.read().printer().typeNameOf(objType));
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -133,7 +147,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     const bool named = hasNamedArguments(call);
     if (named || anyDefaults) {
         if (hasEllipsis) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "named/default arguments are not supported with ellipsis for method '{}'", mname);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedDefaultArgumentsAreNot, call.range(), mname);
             discardEllipsisElements(*call.m_args, false);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
@@ -169,7 +183,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
             funcType = sigs.front();
         } else {
             if (hasEllipsis) {
-                m_actx.ctx().diag().report(Severity::Error, call.range(), "method '{}' of type '{}' is overloaded; ellipsis in arguments is not supported",
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfTypeIs, call.range(),
                                            mname, reg.read().printer().typeNameOf(objType));
                 discardEllipsisElements(*call.m_args, false);
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -234,7 +248,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         const bool variadic = fd->variadicType != INVALID_TYPE_ID;
         const bool arityOk = variadic ? nargs >= fd->paramTypes.size() : nargs == fd->paramTypes.size();
         if (!arityOk) {
-            m_actx.ctx().diag().report(Severity::Error, call.range(), "method '{}' of type '{}' expects {} argument(s), got {}", mname,
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfType, call.range(), mname,
                                        reg.read().printer().typeNameOf(objType), fd->paramTypes.size(), nargs);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;

@@ -15,4 +15,8 @@ namespace trust::utils {
 /// (иначе повторные сборки неизменного кода теряли бы ccache-кэш и байт-детерминизм артефактов).
 [[nodiscard]] std::string currentDate();
 
+/// Единая строка-шапка генерируемого артефакта: проект, версия компилятора (build-id) и дата.
+/// Единственный владелец формата шапки (используется `.cppt` и заголовком модуля `.hppt`, P-9).
+[[nodiscard]] std::string generatedFileBanner(std::string_view version);
+
 } // namespace trust::utils

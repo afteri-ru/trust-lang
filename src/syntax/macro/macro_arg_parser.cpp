@@ -1,4 +1,6 @@
 #include "syntax/macro/macro_split.hpp"
+#include "syntax/util/diag.hpp"
+
 
 #include "syntax/term/term.h"
 #include "syntax/parser/parser_error.hpp"
@@ -29,7 +31,7 @@ SequenceType makeMacroId(trust::ParserServices& ctx, const SequenceType& seq) {
     while (pos < seq.size()) {
 
         if (kDenyChars.find(seq[pos]->getText()[0]) != std::string::npos) {
-            ctx.diag().report(Severity::Error, seq[pos]->m_mapperRange, "Symbol '{}' in lexem sequence not allowed!", seq[pos]->getText()[0]);
+            ctx.diag().reportError(trust::syntax::ErrorId::LexemSymbol, seq[pos]->m_mapperRange, seq[pos]->getText()[0]);
         }
 
         // Разделитель типа возврата (`@@ ... ): $ret @@`) и терминатор сигнатуры
@@ -103,7 +105,7 @@ SequenceType makeMacroId(trust::ParserServices& ctx, const SequenceType& seq) {
 
 SequenceType getMacroId(trust::ParserServices& ctx, TermPtr& term) {
     if (!term->isMacro()) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "Term '{}' as {} not a macro!", term->toString(), trust::toString(term->m_id));
+        ctx.diag().reportError(trust::syntax::ErrorId::TermNot, term->m_mapperRange, term->toString(), trust::toString(term->m_id));
         return {}; // не продолжать обработку не-макроса (иначе ASSERT/UB)
     }
 

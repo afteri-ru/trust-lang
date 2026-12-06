@@ -10,6 +10,7 @@
 #include "utils/utils.hpp"
 
 #include <ostream>
+#include <string>
 #include <string_view>
 
 namespace trust {
@@ -64,7 +65,11 @@ void SarifFormatter::write(const DiagnosticEntry& entry, const SourceTextProvide
     m_out << (m_first ? "\n" : ",\n");
     m_first = false;
     m_out << "        {\"ruleId\": ";
-    diag::json::writeStringOrNull(m_out, entry.optName);
+    if (entry.code.has_value()) {
+        diag::json::writeString(m_out, std::to_string(*entry.code));
+    } else {
+        diag::json::writeStringOrNull(m_out, entry.optName);
+    }
     m_out << ", \"level\": ";
     diag::json::writeString(m_out, sarifLevel(entry.severity));
     m_out << ", \"message\": {\"text\": ";

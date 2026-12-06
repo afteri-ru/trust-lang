@@ -49,7 +49,7 @@ struct CppClassSpec {
 };
 
 /// Тело free-функции обязано быть в заголовке модуля: generic (C++ template) или
-/// `@[constexpr]` (определение нужно в TU использования).
+/// `@[comptime]` (определение нужно в TU использования).
 [[nodiscard]] bool bodyMustBeInModuleHeader(const FuncDecl& func, const AttrPool& attrs);
 
 class DeclEmitter {
@@ -61,6 +61,9 @@ class DeclEmitter {
     void generateTypeDeclToFile(const Binary& binary_node, MapperFile output_idx);
     void emitEnumStruct(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
                         std::string_view attributePrefix = {});
+    /// Эмиссия C-ABI-перечисления: `enum <tag> : <integral> { MEMBER = value, ... };` (unscoped, фикс. underlying).
+    void emitCEnum(std::string_view enum_trust, const DictLiteralNode& dict, TypeId enum_id, MapperFile output_idx, MapperRange typeNameRange,
+                   std::string_view attributePrefix = {});
     void emitVariantStruct(std::string_view variant_trust, const DictLiteralNode& dict, TypeId variant_id, MapperFile output_idx, MapperRange typeNameRange,
                            std::string_view attributePrefix = {});
     /// Эмиссия пользовательского Record-типа (Struct/Class): `struct Name [: public Base...] { ... };`.
@@ -74,6 +77,12 @@ class DeclEmitter {
     /// поэтому out-of-line определения (`Owner::name`) эмитятся в исполняющем артефакте (`.cppt`).
     /// Не вызывается в forward-режиме (эмиссия самого заголовка).
     void emitPublishedRecordMembers(const Binary& typeDecl);
+    /// Out-of-class определения статических ДАННЫХ нативного класса-алиаса
+    /// (`<C++-имя владельца>::<member> = init;`): заголовок владельца только объявляет член,
+    /// определение обязано быть в исполняющем артефакте (`.cppt`). Только статические поля с
+    /// инициализатором; владелец — полное C++-имя типа (`TypeId`).
+    void emitNativeStaticDataMembers(const std::vector<AstNodePtr>& members, TypeId ownerTypeId, const std::optional<std::vector<AstNodePtr>>& templateParams,
+                                     MapperFile output_idx);
     void mapDeclaredName(MapperFile output_idx, MapperRange trustRange, uint32_t prefixLen, std::string_view name, std::string_view cppName);
     /// Декларация члена Enum/Variant `    static const <memberCpp> c_NAME;` в буфер + name-маппинг
     /// (hover). ЕДИНАЯ точка для обоих: C++-тип и trust-имя — из реестра, диапазон — из AST-элемента.

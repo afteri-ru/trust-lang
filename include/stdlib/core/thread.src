@@ -15,14 +15,14 @@
 # and rethrown by `join()`; a guarded job calls `on_error()` instead.
 
 @[include("@stdlib/thread.hpp")@]
-ThreadAttributes ::= %trust::ThreadAttributes {
+ThreadAttributes ::- %trust::ThreadAttributes {
     .stackSize(bytes: UInt64): Void := ...;
     .name(n: StrChar): Void := ...;
     .detached(): Void := ...;
 };
 
 @[include("@stdlib/thread.hpp")@]
-ThreadJob ::= %trust::ThreadJob {
+ThreadJob ::- %trust::ThreadJob {
     # Задача потока собирается СТАТИЧЕСКИМИ member-шаблонами (generic-методы): тип тела `F` выводится
     # из ссылки на функцию/лямбды, пакет `T...` — из аргументов. Реализация — в C++-заголовке;
     # `void*`-граница pthread скрыта в C++-слое.
@@ -35,7 +35,7 @@ ThreadJob ::= %trust::ThreadJob {
 };
 
 @[include("@stdlib/thread.hpp")@]
-PThread ::= %trust::PThread {
+PThread ::- %trust::PThread {
     .join(): Void := ...;
     .detach(): Void := ...;
     .joinable^(): Bool := ...;

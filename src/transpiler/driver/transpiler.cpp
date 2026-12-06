@@ -18,7 +18,9 @@
 #include "types/tensor_source.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/partial_switch.hpp"
+#include "utils/utils.hpp"
 #include "utils/strings.hpp"
+#include "trust/version.h"
 #include <format>
 #include <functional>
 #include <memory>
@@ -211,7 +213,8 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
     m_includes.emitCollectedIncludes(output_idx);
     // `#pragma once` и umbrella-заголовки РЕЭКСПОРТИРУЕМЫХ модулей — первыми в файле
     // (leading-буфер). Свои объявления фасада идут ниже.
-    std::string leading = "#pragma once\n";
+    std::string leading = utils::generatedFileBanner(TRUST_VERSION_FULL);
+    leading += "#pragma once\n";
     if (!moduleIncludes.empty()) {
         leading += "\n";
         for (const auto& include : moduleIncludes) {

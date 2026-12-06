@@ -153,6 +153,7 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                     text += std::to_string(dim) + ",";
                 }
                 text += ";V=" + std::to_string(d.isVariadic ? 1 : 0);
+                text += ";K=" + std::to_string(d.kind == SequenceContainerKind::kVector ? 1 : 0);
                 return text;
             } else if constexpr (std::is_same_v<D, TensorTypeData>) {
                 // Dense/sparse is encoded in TypeKind::Data (not in TypeData) - single source of truth.

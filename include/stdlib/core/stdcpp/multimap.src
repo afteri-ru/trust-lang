@@ -1,0 +1,15 @@
+\\stdcpp\multimap;
+# Модуль имени C++-заголовка `<map>`: интерфейс `std::multimap<K,V>` (точный алиас).
+\\builtin\string();
+\\builtin\dict();
+std:: {
+    @[include("map")@]
+    <K,V> multimap ::- %std::multimap<K,V> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        erase(k: K): UInt64 := ...;
+    };
+};

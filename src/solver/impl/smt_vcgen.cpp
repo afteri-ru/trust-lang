@@ -626,7 +626,7 @@ std::vector<TrustToSmt::BodyEncoder::ExitState> TrustToSmt::BodyEncoder::runLoop
             break;
         case analysis::SolverLoopMode::kWarning:
         default:
-            self.m_services.diag().report(Severity::Warning, loop.node->range(),
+            self.m_services.diag().report(Severity::Warning, loop.node->range(), solver::DiagId::LoopNoInvariant,
                                           "loop without an invariant is not verified by the solver; add an invariant or enable unrolling");
             break;
         }

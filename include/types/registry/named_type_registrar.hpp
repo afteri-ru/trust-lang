@@ -40,7 +40,7 @@ class NamedTypeRegistrar {
     TypeId registerBuiltinAlias(std::string_view name, TypeId target);
 
     TypeId registerEnumType(std::string_view name, TypeId valueType, std::vector<EnumMemberData> members, MapperRange sourceRange = {}, bool hasTrust = false,
-                            std::optional<StorageKey> storageKey = std::nullopt);
+                            std::optional<StorageKey> storageKey = std::nullopt, bool cAbi = false, std::string cppName = {});
     TypeId registerVariantType(std::string_view name, std::vector<VariantMemberData> members, MapperRange sourceRange = {}, bool hasTrust = false,
                                std::optional<StorageKey> storageKey = std::nullopt);
 

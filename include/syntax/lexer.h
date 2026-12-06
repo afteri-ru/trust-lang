@@ -4,6 +4,7 @@
 #include "syntax/parser.h"
 
 #include "syntax/parser_services.hpp"
+#include "syntax/util/diag.hpp"
 
 #include <string>
 #include <type_traits>
@@ -173,7 +174,7 @@ class Scanner : public TrustFlexLexer {
         // m_offset - курсор заполнения буфера flex (число скормленных байт = конец файла).
         // Иначе ЛЮБАЯ ошибка лексера ("Unexpected character", "Unterminated string", ...)
         // рисовалась бы на последнем символе файла.
-        m_ctx.diag().report(trust::Severity::Error, currentTokenRange(), "{}", msg);
+        m_ctx.diag().reportError(trust::syntax::ErrorId::LexerError, currentTokenRange(), msg);
     }
 
     // Override Flex C++ scanner input to read from SourceMapper

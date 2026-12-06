@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -31,6 +31,19 @@
   чтения (`isThreadSafeAccessPolicy`/`isSingleThreadAccessPolicy`); `semantic` имена политик не хардкодит.
 - **⚠ Три уровня видимости — ЕДИНЫЙ источник `types/visibility.hpp`** (`TRUST_VISIBILITY_LEVELS`):
   enum, C++-ключевое слово и имя области; тот же тип — вариант наследования базы и доступ члена класса.
+- **⚠ `:Array` vs `:Vector` — ВИД последовательностного контейнера в ТИПЕ (`SequenceContainerKind`):**
+  `ArrayTypeData.kind` и `ArrayShapeTag.kind` входят в identity (`Array<T,[N]>` ≠ `Vector<T>`). `Array` —
+  фиксированный C++ `std::array<Elem,N>` (N обязателен), `Vector` — динамический `std::vector<Elem>`.
+  `isArrayType` = «последовательный контейнер» (оба), вид различает `isVectorType`; `abstractBuiltinOf`
+  проецирует на `:Vector`/`:Array`. Кодоген печатает класс по ВИДУ, НЕ по `isConst()`. Литерал без типа
+  (неконст) → Vector; `:Elem[N]`/`:Array(...)`/`:Array^` → Array; `std::vector<T>` → Vector. Рост
+  (`push_back`/`resize`) объявлен только на `:Vector`, `:Array` — доступ/размер. `getOrCreateArrayType`
+  требует размерность (пустой вектор — лишь для диагностируемого «незавершённого» случая); динамический
+  контейнер создаётся ТОЛЬКО `getOrCreateVectorType`.
+- **⚠ Явная форма `Vector<:Elem>`** (тип-аннотация в коде) резолвится в структурный `Vector<Elem>`
+  через `getOrCreateVectorType` — особый случай в `semantic/type_resolver` (как `Str<:Elem>`), а не
+  «not a template». Абстрактный `:Vector` без аргументов остаётся валидным (реализацию даёт builtin/vector.src).
+  Фиксированный массив задаётся `:Elem[N]`/`:Array(...)`, а не `Array<:Elem>`.
 - **⚠ Встроенный тип — предобъявление + отдельная реализация:** предрегистрация в реестре (`registry`),
   реализация — ОПРЕДЕЛЕНИЕ `=` (`::=` для встроенного имени запрещён), одна реализация на `TypeId`
   (`stdlib/core/builtin`). Provider-gate — в `pipeline` до HIR.
@@ -68,6 +81,8 @@
   ломать сборку, а не молча получать «нет категории»). Трейты — независимые оси, не сливаются в один предикат.
 - **⚠ `TypeReadModel::groupOf` — единственный путь «каноническая группа типа»:** снимает алиасы;
   потребители не собирают `typeGroupOf(store().desugaredTypeId(...))` вручную (R2).
+- **⚠ Ковариантность умных/сырых ссылок в ранге перегрузки:** `overloadConversionRank` для
+  `shared<D>`→`shared<B>` и `ptr<D>`→`ptr<B>` при `isSubtypeOf(D,B)` даёт exact (единая проверка подтипа).
 - **⚠ «Открытость» члена представления — ОДИН предикат `isOpenRepresentationMember` (`INVALID/Any/Auto`):**
   его берут и `closedUnionOf`, и классификатор уровня `optimize`; второе определение правила запрещено.
 - **⚠ Целевые C++-факты (C++-имя/include/libs/шаблон, делегаты методов) — в компоненте `target`:**
@@ -97,8 +112,8 @@
   преобразование), `Data` — код семейства (1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar, 6=TChar), а НЕ
   ширина. Ширина символа — целевой факт `TargetContract::charWidthOf`
   (в `types` не хранится; `wchar_t` — по целевому triple). `c_str()/data()` — const
-  `@[dependent]`-методы (view в буфер строки). **⚠ `length` — алиас `size` у ВСЕХ строковых семейств**
-  (регистрируется как алиас ядра; отдельного метода/реализации нет). **⚠ `TypeClass` — явный факт жизненного цикла:** строки
+  `@[dependent]`-методы (view в буфер строки). **⚠ `length` — ВТОРОЕ ИМЯ `size` у ВСЕХ строковых
+  семейств** (`.src`-реализация объявляет его с той же нативной привязкой `%size`; отдельного C++-вызова нет). **⚠ `TypeClass` — явный факт жизненного цикла:** строки
   (и Rational/BigInteger/Dict) — `kNonTrivial`, а НЕ `kTrivial`; класс НЕ выводится из `Data`
   (`type_state.hpp::makeBuiltinTypeKind` — единый канонический kind builtin, включая `BuiltinFlag`/class).
 

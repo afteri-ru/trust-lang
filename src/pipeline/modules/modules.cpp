@@ -1,3 +1,5 @@
+#include "pipeline/modules/diag.hpp"
+
 // Модульные единицы трансляции: корневой узел, прогон модуля, выводы и файлы.
 #include "pipeline/pipeline.hpp"
 #include "ast/declaration_ids.hpp"
@@ -49,10 +51,9 @@ void Pipeline::checkExportedGenericDeclarations(ModuleIndex mainModuleIndex, con
             if (definition) {
                 continue;
             }
-            m_ctx.diag().report(Severity::Error, fn.range(),
-                                "module declares generic function '{}' without a body: declaration-only form cannot express C++ templates "
-                                "(add a definition in this module)",
-                                entry.qualifiedName);
+            m_ctx.diag().reportError(pipeline::ErrorId::ExportedGeneric, fn.range()
+                                     ,
+                                     entry.qualifiedName);
         }
     }
 }
@@ -76,10 +77,9 @@ void Pipeline::checkCrossModuleCollisions(const SemanticModel& semantics) {
     // Функции: коллизия — только при совпадении языковой перегрузки (одно имя + та же сигнатура).
     std::unordered_map<std::string, std::vector<std::pair<const FuncDecl*, ModuleIndex>>> functionDefs;
     const auto reportCollision = [&](const ExportEntry& entry, ModuleIndex first, ModuleIndex second) {
-        m_ctx.diag().report(Severity::Error, entry.node->range(),
-                            "exported name '{}' is defined in multiple modules ({} and {}): generated C++ names are module-independent, "
-                            "so the definitions collide; move one into a namespace ('ns:: {{ ... }}')",
-                            entry.qualifiedName, loader().moduleLogicalName(first), loader().moduleLogicalName(second));
+        m_ctx.diag().reportError(pipeline::ErrorId::ExportedName, entry.node->range()
+                                 ,
+                                 entry.qualifiedName, loader().moduleLogicalName(first), loader().moduleLogicalName(second));
     };
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         const ModuleIndex idx{i};
@@ -170,7 +170,7 @@ std::optional<PipelineResult> Pipeline::runCppToFile(MapperFile inputFile) {
     // resolved back to the generated file (findFile / mappingAt).
     MapperFile outputIdx = m_ctx.source().addOutput(cpptPath.filename().string());
     if (outputIdx.isInvalid()) {
-        m_ctx.diag().report(Severity::Error, MapperRange{}, "failed to create output file entry for '{}'", cpptPath.filename().string());
+        m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, cpptPath.filename().string());
         return std::nullopt;
     }
 
@@ -214,7 +214,7 @@ Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIn
         }
         MapperFile outputIdx = m_ctx.source().addOutput(artifact.cppPath.filename().string());
         if (outputIdx.isInvalid()) {
-            m_ctx.diag().report(Severity::Error, MapperRange{}, "failed to create output file entry for '{}'", artifact.cppPath.filename().string());
+            m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, artifact.cppPath.filename().string());
             out.ok = false;
             return out;
         }

@@ -6,10 +6,10 @@
 # запуск неуспешным.
 @[include("@stdlib/async/task.hpp")@]
 @[coroutine@]
-<T> LocalTask ::= %trust::Task<T> { };
+<T> LocalTask ::- %trust::Task<T> { };
 
 @[awaitable@]
-<T> LocalAwaitable ::= %trust::LocalAwaiter<T> { };
+<T> LocalAwaitable ::- %trust::LocalAwaiter<T> { };
 
 @[coroutine@] f():LocalTask<Int32> := { 42 };
 @main():Int32 := { 0 };

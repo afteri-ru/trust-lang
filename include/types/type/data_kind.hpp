@@ -73,6 +73,7 @@ struct NativeTemplateTag {
 struct ArrayShapeTag {
     std::vector<uint64_t> dimensions;
     bool isVariadic{false};
+    SequenceContainerKind kind{SequenceContainerKind::kArray};
 
     friend bool operator==(const ArrayShapeTag&, const ArrayShapeTag&) = default;
 };

@@ -95,8 +95,7 @@ class TargetContract {
     [[nodiscard]] static std::string_view cppOperatorGlyph(std::string_view symbol) noexcept;
 
     /// C++-шаблон контейнера, который унифицируется с языковым `:Array` (проекция, не обёртка):
-    /// `std::vector` (mutable) и `std::array` (const). Целевой факт бэкенда (R37): для другого
-    /// бэкенда правило не существует.
+    /// `std::vector` (mutable) и `std::array` (const). Целевой факт бэкенда (R37).
     [[nodiscard]] static bool isArrayUnifiedTemplate(std::string_view cppName) noexcept;
 
     [[nodiscard]] const MethodDelegates& methodDelegates() const noexcept { return m_methodDelegates; }

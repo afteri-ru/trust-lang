@@ -152,11 +152,11 @@
         },
         {
           "name": "keyword.control.trust",
-          "match": "@(?:func|extern|forward|if|elif|else|while|dowhile|loop|module|return|break|continue|match|case|default|namespace|with|func_const|func_pure|func_constexpr|func_sync|func_thread)\\b"
+          "match": "@(?:func|extern|forward|if|elif|else|while|dowhile|loop|module|return|break|continue|match|case|default|namespace|with|func_const|func_pure|func_comptime|func_sync|func_thread)\\b"
         },
         {
           "name": "keyword.control.trust",
-          "match": "\\b(?:func|extern|forward|if|elif|else|while|dowhile|loop|module|return|break|continue|match|case|default|namespace|with|func_const|func_pure|func_constexpr|func_sync|func_thread)\\b"
+          "match": "\\b(?:func|extern|forward|if|elif|else|while|dowhile|loop|module|return|break|continue|match|case|default|namespace|with|func_const|func_pure|func_comptime|func_sync|func_thread)\\b"
         },
         {
           "name": "keyword.macro.trust",

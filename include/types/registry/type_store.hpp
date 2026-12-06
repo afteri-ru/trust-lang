@@ -133,7 +133,11 @@ class TypeStore {
     [[nodiscard]] bool hasDeclaredRecord(TypeId id) const noexcept;
 
     [[nodiscard]] bool isRangeType(TypeId id) const noexcept;
+    /// Структурный последовательностный контейнер: `Array<Elem,[N]>` (фиксированный) ЛИБО
+    /// `Vector<Elem>` (динамический). Вид различает `isVectorType`.
     [[nodiscard]] bool isArrayType(TypeId id) const noexcept;
+    /// `Vector<Elem>` (C++ `std::vector<Elem>`) — динамический контейнер; `Array` → false.
+    [[nodiscard]] bool isVectorType(TypeId id) const noexcept;
     [[nodiscard]] bool isTensorType(TypeId id) const noexcept;
     [[nodiscard]] bool isSparseTensorType(TypeId id) const noexcept;
     /// Абстрактный builtin тензора для тензороподобного типа: конкретный `Tensor<Elem,shape>` →

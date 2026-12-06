@@ -11,13 +11,20 @@ are its specializations/family names (seed instances); the C++ class template is
 
 | Element | String | C++ | Literal |
 |---|---|---|---|
-| `:Char` | `:StrChar` | `char` / `std::string` | `"…"` |
-| `:Char8` | `:StrChar8` | `char8_t` / `std::u8string` | `u8"…"` |
-| `:Char16` | `:StrChar16` | `char16_t` / `std::u16string` | `u"…"` |
-| `:Char32` | `:StrChar32` | `char32_t` / `std::u32string` | `U"…"` |
-| `:WChar` | `:StrWChar` | `wchar_t` / `std::wstring` | `L"…"` |
+| `:Char` | `:StrChar` | `char` / `trust::StrChar` | `"…"` |
+| `:Char8` | `:StrChar8` | `char8_t` / `trust::StrChar8` | `u8"…"` |
+| `:Char16` | `:StrChar16` | `char16_t` / `trust::StrChar16` | `u"…"` |
+| `:Char32` | `:StrChar32` | `char32_t` / `trust::StrChar32` | `U"…"` |
+| `:WChar` | `:StrWChar` | `wchar_t` / `trust::StrWChar` | `L"…"` |
 | `:TChar` | `:StrTChar` | chosen by the program | `'…'` |
-| `:SysChar` (alias of `:WChar`) | `:StrSysChar` (alias of `:StrWChar`) | system `wchar_t` / `std::wstring` | `L"…"` |
+| `:SysChar` (alias of `:WChar`) | `:StrSysChar` (alias of `:StrWChar`) | system `wchar_t` / `trust::StrWChar` | `L"…"` |
+
+> **The C++ string type is `trust::StrXxx`** (a `trust::Str<element,N>` specialization derived from
+> `std::basic_string<element>`), not `std::string`: conversion both ways is possible, but the ABI symbols
+> of exported functions taking `StrChar` do not match `std::string const&` (for an exact C++ ABI use an
+> adapter `StrChar(data,size)` ↔ `std::string(data,size)`, or C-linkage with pointer+length).
+> **A single-quoted literal `'x'` is `:StrTChar`**, not `:Char`; for a `:Char` value use `:Char(0xNN)`
+> (e.g. `:Char(95)` for `'_'`).
 
 A character is **not a number**: arithmetic on `:Char`/`:Char16`/… is forbidden; conversion to a number is
 explicit only (`:Int32(ch)`, `:UInt32(ch)`); conversion to a C string goes through `c_str()`/`data()`.

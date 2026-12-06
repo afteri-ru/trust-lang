@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD -o $TD/stdcpp %s
+# RUN: nm $TD/stdcpp | %FileCheck --check-prefix=NM %s
+# NM: _ZN2ns7cpp_lenER
+# NM-SAME: basic_string
+#
+# Проверка манглинга: экспортированная функция `ns::cpp_len` получает C++-имя `_ZN2ns7cpp_lenE…`, а её
+# параметр — точный ABI `std::__cxx11::basic_string<…>` (существующий C++-класс, НЕ обёртка). Так
+# подтверждается, что `std::string` из `\stdcpp();` — алиас на нативный `std::string`.
+
+\\stdcpp\string();
+
+@[export("ns::cpp_len")@]
+cpp_len(s: @[reftype("ref")@] std::string^): UInt64 := { return 7; };
+
+@main() := {
+    @return 0;
+}

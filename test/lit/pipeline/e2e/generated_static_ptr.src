@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s | %FileCheck %s
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD/build -o $TD/app %s
+# RUN: nm -C $TD/app | grep 'Point::CHARACTERS'
+#
+# Генерируемый класс: статический указатель на строковый литерал (`static const char*`) — тип-уровневый
+# член `@::name`. Инициализатор-литерал имеет статическую длительность хранения, поэтому NR2
+# (lifetime escape для native-ref в static) его допускает. Имя — проекция владельца (R37/R53).
+\std();
+Point ::= :Class {
+    @::CHARACTERS : @[reftype(ptr)@] Char^ := "xyz";
+};
+@main():Int32 := { @return 0; };
+# CHECK: static const char* CHARACTERS;
+# CHECK: const char* Point::CHARACTERS = "xyz";

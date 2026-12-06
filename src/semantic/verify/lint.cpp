@@ -57,7 +57,7 @@ void LintHook::finalize() {
         const semantic::DiagId kind = is_parameter ? semantic::DiagId::UnusedParameter : semantic::DiagId::UnusedVariable;
         if (m_aggressive) {
             const char* what = is_parameter ? "parameter" : "variable";
-            m_actx.ctx().diag().report(Severity::Error, range, "unused {} '{}' (aggressive lint)", what, name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnused, range, what, name);
         } else {
             const char* what = is_parameter ? "parameter" : "variable";
             m_actx.ctx().report(range, kind, "unused {} '{}'", what, name);

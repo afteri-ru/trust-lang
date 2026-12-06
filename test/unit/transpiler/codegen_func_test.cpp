@@ -201,8 +201,9 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::StrChar> {\n    using Base = trust::Variant<Data, int8_t, trust::StrChar>;\n    using Variant = Base::Storage;"),
-                std::string::npos)
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::StrChar> {\n    using Base = trust::Variant<Data, int8_t, trust::StrChar>;\n    "
+                       "using Variant = Base::Storage;"),
+              std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const int8_t Data::i{42};"), std::string::npos) << cpp;
 }
@@ -791,7 +792,7 @@ TEST_F(TranspilerTest, GenerateVarDeclReadOnlyThreadLocal) {
 
 /// Test: атрибуты функции → лидирующие/завершающие квалификаторы C++.
 /// FuncConst -> __attribute__((const)), FuncPure -> __attribute__((pure)),
-/// FuncConstexpr -> constexpr (лидирующие), NoExcept -> noexcept (завершающий).
+/// Comptime -> consteval (лидирующие), NoExcept -> noexcept (завершающий).
 TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "f():Void := { };", true);
 
@@ -820,7 +821,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     std::vector<AstNodePtr> seq;
     seq.push_back(makeFunc("fc", rangeAt(1, 5), {lookup(attr::FuncConst)}, "Int32"));
     seq.push_back(makeFunc("fp", rangeAt(6, 10), {lookup(attr::FuncPure)}, "Int32"));
-    seq.push_back(makeFunc("fx", rangeAt(11, 15), {lookup(attr::FuncConstexpr)}));
+    seq.push_back(makeFunc("fx", rangeAt(11, 15), {lookup(attr::Comptime)}));
     seq.push_back(makeFunc("fn", rangeAt(16, 20), {lookup(attr::NoExcept)}));
     seq.push_back(makeFunc("fcpn", rangeAt(21, 25), {lookup(attr::FuncConst), lookup(attr::FuncPure), lookup(attr::NoExcept)}, "Int32"));
 
@@ -839,7 +840,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("__attribute__((const)) int32_t fc()") != std::string::npos) << result;
     EXPECT_TRUE(result.find("__attribute__((pure)) int32_t fp()") != std::string::npos) << result;
-    EXPECT_TRUE(result.find("constexpr void fx()") != std::string::npos) << result;
+    EXPECT_TRUE(result.find("consteval void fx()") != std::string::npos) << result;
     EXPECT_TRUE(result.find("void fn() noexcept") != std::string::npos) << result;
     // const сильнее pure: печатается только сильнейший GNU-атрибут (пара конфликтует в g++/clang).
     EXPECT_TRUE(result.find("__attribute__((const)) int32_t fcpn() noexcept") != std::string::npos) << result;
@@ -940,6 +941,47 @@ TEST_F(TranspilerTest, GenerateNativeNoIncludeByDefault) {
 
     const std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_EQ(result.find("#include <cstdlib>"), std::string::npos) << result;
+}
+
+/// Test: `@[include(...)]`/`@[link(...)]` перед namespace-блоком — зависимости ВСЕХ объявлений
+/// области: нативный импорт внутри `testns:: { ... }` получает их без собственных атрибутов.
+TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
+    MapperFile input_file =
+        m_ctx.source().addSource("test_scope.src", "@[include(\"cstdlib\")@] @[link(\"srcm\")@] testns:: { f(x:Int32):Void := %f...; };", true);
+    MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 80));
+
+    auto scope = std::make_shared<ScopeBlock>("testns::");
+    auto inc_id = m_ctx.attrs().lookup(attr::Include);
+    ASSERT_TRUE(inc_id.has_value());
+    scope->addAttr(*inc_id);
+    scope->setAttrArgs(*inc_id, {"cstdlib"});
+    auto link_id = m_ctx.attrs().lookup(attr::Link);
+    ASSERT_TRUE(link_id.has_value());
+    scope->addAttr(*link_id);
+    scope->setAttrArgs(*link_id, {"srcm"});
+
+    auto term = Term::Create(TermID::NAME, "f", range, parser::token_type::NAME);
+    auto func = std::make_shared<FuncDecl>(std::move(term));
+    func->m_params = std::vector<AstNodePtr>{};
+    func->m_type = std::make_shared<IdentType>("Void");
+    scope->m_body.push_back(func);
+
+    std::vector<AstNodePtr> seq;
+    seq.push_back(scope);
+    markNativeCpp(seq, m_ctx, func.get(), "f");
+
+    SemanticPassRunner runner(m_ctx, *m_types);
+    ASSERT_TRUE(runner.run(seq));
+
+    MapperFile out_idx = m_ctx.source().addOutput("test_scope.cpp", true);
+    ASSERT_FALSE(out_idx.isInvalid());
+    CppTranspiler gen(codegenServices(m_ctx));
+    gen.generateToFile(hirOf(seq), out_idx);
+
+    const std::string result = m_ctx.source().outputResult(out_idx);
+    EXPECT_NE(result.find("#include <cstdlib>"), std::string::npos) << result;
+    const auto& libs = gen.linkLibs();
+    EXPECT_NE(libs.find("-lsrcm"), libs.end()) << "scope @[link] must reach the link plan";
 }
 
 /// Test: импорт нативной функции `fabs(x:Int32):Int32 := %abs...;` - АЛИАС:

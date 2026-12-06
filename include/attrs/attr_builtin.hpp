@@ -6,8 +6,10 @@ namespace trust {
 
 namespace attr {
 
-// ЕДИНСТВЕННЫЙ атрибут иммутабельности данных ('^' в имени); FuncConst/FuncPure/FuncConstexpr
-// относятся к эффектам/чистоте функций (другой смысл).
+// ЕДИНСТВЕННЫЙ атрибут иммутабельности данных ('^' в имени); FuncConst/FuncPure относятся к
+// эффектам/чистоте функций (другой смысл). Comptime — ось ВРЕМЕНИ вычисления (ортогональна
+// ReadOnly): C++-квалификатор выводится из carrier × Comptime × ReadOnly
+// (функция → consteval; объект+ReadOnly → constexpr; объект без ReadOnly → constinit).
 inline constexpr std::string_view ReadOnly = "readonly";
 inline constexpr std::string_view Pure = "pure";
 inline constexpr std::string_view Send = "send";
@@ -97,7 +99,9 @@ inline constexpr std::string_view Lifetime = "lifetime";
 // Function qualifiers / storage class: consumed by the C++ code generator.
 inline constexpr std::string_view FuncConst = "func_const";
 inline constexpr std::string_view FuncPure = "func_pure";
-inline constexpr std::string_view FuncConstexpr = "constexpr";
+// Ось времени вычисления: значение/функция вычисляются на компиляции. C++-квалификатор —
+// из carrier × Comptime × ReadOnly (см. комментарий вверху файла).
+inline constexpr std::string_view Comptime = "comptime";
 inline constexpr std::string_view ThreadLocal = "thread_local";
 
 // Корутина; на ФУНКЦИИ — тело корутины, на ТИПЕ/ШАБЛОНЕ — экземпляры являются frame-типами.

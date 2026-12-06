@@ -132,6 +132,8 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     spec.runtimeHeaders.insert(spec.runtimeHeaders.end(), modules.packageHeaders.begin(), modules.packageHeaders.end());
     spec.linkLibs = out->cpp->linkLibs;
     spec.linkLibs.insert(spec.linkLibs.end(), modules.linkLibs.begin(), modules.linkLibs.end());
+    // `-l<lib>` из CLI — тот же канал линковки, что и `@[link(...)]` (единый список spec.linkLibs).
+    spec.linkLibs.insert(spec.linkLibs.end(), opts.link_libs_cli.begin(), opts.link_libs_cli.end());
     // Entry-имя — единственная формула `moduleEntryIdent(logical)` (владелец — `location`).
     spec.entryFunctionName = moduleEntryIdent(pipeline.moduleLogicalName(out->mainModuleIndex));
     spec.entryParams = out->cpp->entryParams;
@@ -146,6 +148,9 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     spec.compiler = opts.compiler;
     spec.compilerOptions = opts.compiler_options;
     spec.linkDirs = opts.link_dirs;
+    // `-I<dir>` — не только корень поиска модулей, но и include-путь C++-сборки: легаси-заголовки
+    // (`@[include("legacy.hpp")@]`) должны находиться в каталоге пользователя.
+    spec.includeDirs = opts.module_paths;
     spec.syncDeadlockTimeout = opts.sync_deadlock_timeout;
     spec.outputFile = opts.output_file;
 
@@ -154,8 +159,45 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
         return 1;
     }
 
+    // `--print-link-flags`: печать разрешённых флагов линковки и выход (без компиляции). Делает
+    // контракт линковки рантайма (TL-0006) машиночитаемым для внешних потребителей.
+    if (opts.print_link_flags) {
+        toolchain::BuildInputs linkInputs;
+        std::string linkErr;
+        if (!toolchain::prepareBuildInputs(spec, linkInputs, linkErr)) {
+            trust::errs() << "error: " << linkErr << "\n";
+            return 1;
+        }
+        const std::string flags = toolchain::composeLinkFlags(spec, linkInputs);
+        if (!flags.empty()) {
+            trust::outs() << flags << "\n";
+        }
+        return 0;
+    }
+
     // `--emit-build-dir`: только материализация build-каталога (единый переносимый build.conf),
     // без компиляции/линковки — вход скачиваемого архива.
+    // --emit-pkg-config / --emit-cmake / --emit-meson: print a build manifest and exit (P-6).
+    if (!opts.emit_build_manifest.empty()) {
+        toolchain::BuildInputs maniInputs;
+        std::string maniErr;
+        if (!toolchain::prepareBuildInputs(spec, maniInputs, maniErr)) {
+            trust::errs() << "error: " << maniErr << "\n";
+            return 1;
+        }
+        const std::string maniName = std::filesystem::path(opts.input_file).stem().string();
+        std::string manifest;
+        if (opts.emit_build_manifest == "pkg-config") {
+            manifest = toolchain::composePkgConfig(maniName, spec, maniInputs);
+        } else if (opts.emit_build_manifest == "cmake") {
+            manifest = toolchain::composeCmakeExport(maniName, spec, maniInputs);
+        } else {
+            manifest = toolchain::composeMesonExport(maniName, spec, maniInputs);
+        }
+        trust::outs() << manifest;
+        return 0;
+    }
+
     if (opts.emit_build_dir_only) {
         toolchain::BuildInputs inputs;
         return toolchain::writeBuildFiles(spec, inputs) ? 0 : 1;

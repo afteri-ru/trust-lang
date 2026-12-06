@@ -2,7 +2,7 @@
 
 # Дубль C++-сигнатуры статического native-члена — диагностика анализатора (не EXPECT-падение).
 @include("string")
-MyStr ::= %std::string {
+MyStr ::- %std::string {
     @::pick(x:Int32):Int32 := ...;
     @::pick(x:Int32):Int32 := ...;
 };

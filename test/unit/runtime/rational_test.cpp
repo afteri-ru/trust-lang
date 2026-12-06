@@ -130,4 +130,28 @@ TEST(RationalTest, ThrowsOnDivisionByZero) {
     EXPECT_THROW(Rational(1) / Rational(0), std::runtime_error);
 }
 
+TEST(RationalTest, CommonPredicatesAndOps) {
+    Rational z(0);
+    Rational one(1);
+    Rational n(-3);
+    EXPECT_TRUE(z.isZero());
+    EXPECT_FALSE(one.isZero());
+    EXPECT_TRUE(one.isOne());
+    EXPECT_TRUE(n.isNegative());
+    n.negate();
+    EXPECT_EQ(n.GetAsString(), "3\\1");
+    EXPECT_EQ(n.abs().GetAsString(), "3\\1");
+    EXPECT_EQ(Rational(-3).abs().GetAsString(), "3\\1");
+    EXPECT_EQ(Rational(3).divideExact(Rational(2)).GetAsString(), "3\\2");
+    EXPECT_EQ(Rational(12).gcd(Rational(18)).GetAsString(), "6\\1");
+}
+
+TEST(RationalTest, DivmodFloor) {
+    // a=7/2, b=2: a/b=1.75 -> q=floor(1.75)=1, r=a-q*b=3/2.
+    auto [q, r] = Rational("7", "2").divmod(Rational(2));
+    EXPECT_EQ(q.GetAsString(), "1\\1");
+    EXPECT_EQ(r.GetAsString(), "3\\2");
+    EXPECT_THROW(Rational(1).divmod(Rational(0)), std::runtime_error);
+}
+
 } // namespace

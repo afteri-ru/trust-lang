@@ -2,10 +2,10 @@
 
 # Литерал массива `[1,2,3,]` с автовыводом типа элемента (узкая разрядность) и явной аннотацией.
 
-# Автовывод с сохранением узкой разрядности: `[1,2,3,]` → std::vector<int8_t>
+# Автовывод с сохранением узкой разрядности: `[1,2,3,]` → std::vector<int8_t> (динамический Vector)
 \std();
 a := [1,2,3,];
-# CHECK: #include "stdlib/builtin/array.hpp"
+# CHECK: #include <vector>
 # CHECK: std::vector<int8_t> a = std::vector<int8_t>{1, 2, 3};
 
 # Явный тип элемента `]:Int32` → std::vector<int32_t>

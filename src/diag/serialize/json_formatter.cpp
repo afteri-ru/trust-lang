@@ -33,7 +33,11 @@ void JsonFormatter::write(const DiagnosticEntry& entry, const SourceTextProvider
     m_out << "    \"severity\": ";
     diag::json::writeString(m_out, severityName(entry.severity));
     m_out << ",\n    \"code\": ";
-    diag::json::writeStringOrNull(m_out, entry.optName);
+    if (entry.code.has_value()) {
+        m_out << *entry.code;
+    } else {
+        diag::json::writeStringOrNull(m_out, entry.optName);
+    }
     m_out << ",\n    \"message\": ";
     diag::json::writeString(m_out, entry.message);
     m_out << ",\n    \"file\": ";

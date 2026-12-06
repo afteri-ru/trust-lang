@@ -28,6 +28,12 @@
 namespace trust {
 
 void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
+    // Активные `@[link]` namespace-области — для объявлений внутри неё (on-use области).
+    for (const std::string& lib : m_ectx.m_accumulators.scopeLinkLibs) {
+        if (!lib.empty()) {
+            m_ectx.m_accumulators.linkLibs.insert("-l" + lib);
+        }
+    }
     // @[link("имя")] - ТРЕБУЕТСЯ ровно один аргумент (имя библиотеки); иначе атрибут не применяется.
     const auto link_id = m_ectx.m_services.attrs().lookup(attr::Link);
     if (!link_id.has_value() || !node.has_attr(*link_id)) {
@@ -44,18 +50,21 @@ void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
 // аргументы). Форма директивы - единая (attrs::includeDirective, контракт attr::Include);
 // пакетный '@'-заголовок доходит до recordRequiredInclude в исходной форме (он сам срезает '@').
 void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
+    // Собственные аргументы `@[include]` объявления (если атрибут есть).
     const auto inc_id = m_ectx.m_services.attrs().lookup(attr::Include);
-    if (!inc_id.has_value() || !node.has_attr(*inc_id)) {
-        return;
-    }
-    const std::vector<std::string>* args = node.attr_args(*inc_id);
-    if (args == nullptr) {
-        return;
-    }
-    for (const std::string& header : *args) {
-        if (!header.empty()) {
-            recordRequiredInclude(includeDirective(header));
+    if (inc_id.has_value() && node.has_attr(*inc_id)) {
+        const std::vector<std::string>* args = node.attr_args(*inc_id);
+        if (args != nullptr) {
+            for (const std::string& header : *args) {
+                if (!header.empty()) {
+                    recordRequiredInclude(includeDirective(header));
+                }
+            }
         }
+    }
+    // Активные include-директивы namespace-области — для объявлений внутри неё (on-use области).
+    for (const std::string& include : m_ectx.m_accumulators.scopeIncludes) {
+        recordRequiredInclude(include);
     }
 }
 

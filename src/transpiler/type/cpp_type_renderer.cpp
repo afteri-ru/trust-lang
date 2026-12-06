@@ -172,7 +172,8 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
     std::string base;
     if (types.store().isStringType(id)) {
         const TypeId elem = types.store().stringElementType(id);
-        auto elemCpp = elem != INVALID_TYPE_ID ? printCppName(types, facts, elem, false) : std::expected<std::string, std::string>{std::unexpect, "string element type is unresolved"};
+        auto elemCpp = elem != INVALID_TYPE_ID ? printCppName(types, facts, elem, false)
+                                               : std::expected<std::string, std::string>{std::unexpect, "string element type is unresolved"};
         if (!elemCpp) {
             return elemCpp;
         }
@@ -188,6 +189,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             return std::unexpected(std::move(inner.error()));
         }
         base = std::move(*inner);
+    } else if (const auto* enumData = types.store().getTypeDataAs<EnumTypeData>(types.store().desugaredTypeId(id));
+               enumData != nullptr && enumData->cAbi && !enumData->cppName.empty()) {
+        // C-ABI-перечисление: имя типа = заданный C-тег (R1-владелец — EnumTypeData::cppName).
+        base = enumData->cppName;
     } else if (const std::string_view declared = facts.declaredCppName(id); !declared.empty()) {
         base = std::string(declared);
     } else if (const auto* tp = types.store().getTypeDataAs<TemplateParamTypeData>(types.store().desugaredTypeId(id)); tp != nullptr) {

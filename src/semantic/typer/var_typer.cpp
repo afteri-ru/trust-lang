@@ -90,23 +90,14 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
             }
         }
         if (scan.unknown) {
-            m_actx.ctx().diag().report(
-                Severity::Error, f.range(),
-                "cannot infer the lambda return type: the type of an '@return' value is unknown; annotate the lambda return type explicitly");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheLambdaReturnTypeThe, f.range());
         } else if (scan.trusted) {
-            m_actx.ctx().diag().report(
-                Severity::Error, f.range(),
-                "cannot infer the lambda return type: the returned type carries trust conditions; annotate the lambda return type explicitly");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheLambdaReturnType, f.range());
         } else if (scan.sawValue && scan.sawVoid) {
-            m_actx.ctx().diag().report(
-                Severity::Error, f.range(),
-                "cannot infer the lambda return type: the body has both value and void '@return'; annotate the lambda return type explicitly");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheLambdaReturn, f.range());
         } else if (scan.conflict) {
             const TypeReadModel& reg = m_actx.ctx().readTypes();
-            m_actx.ctx().diag().report(Severity::Error, f.range(),
-                                       "cannot infer the lambda return type: '@return' values have different types ('{}' and the first return type); annotate "
-                                       "the lambda return type explicitly",
-                                       reg.printer().typeNameOf(scan.type));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheLambda, f.range(), reg.printer().typeNameOf(scan.type));
         } else if (scan.sawValue) {
             const TypeReadModel& reg = m_actx.ctx().readTypes();
             auto annotation = std::make_shared<IdentType>(reg.printer().typeNameOf(scan.type));
@@ -123,12 +114,12 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
     if (f.m_templateParams.has_value()) {
         // Closure-тип — именованный класс: поля захватов и default-аргументы operator() не поддержаны.
         if (f.m_captures && !f.m_captures->empty()) {
-            m_actx.ctx().diag().report(Severity::Error, f.range(), "a generic lambda with captures is not supported");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticGeneric, f.range());
         }
         if (f.m_params) {
             for (const auto& p : *f.m_params) {
                 if (p && p->kind() == ParserToken::Kind::ArgNode && p->as<ArgNode>()->m_value != nullptr) {
-                    m_actx.ctx().diag().report(Severity::Error, p->range(), "default arguments are not supported in a generic lambda");
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultArgumentsAre, p->range());
                 }
             }
         }
@@ -152,8 +143,7 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
                 }
             }
             if (!found) {
-                m_actx.ctx().diag().report(Severity::Error, node->range(), "template parameter '{}' of a generic lambda is not deducible from its parameters",
-                                           binderName);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateParameterOf, node->range(), binderName);
             }
         }
     }
@@ -235,10 +225,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
         if (isTrustedType(t)) {
             const TypeReadModel& treg = m_actx.registry();
             const std::string tn = treg.printer().typeNameOf(t);
-            m_actx.ctx().diag().report(
-                Severity::Error, v.range(),
-                "type '{}' carries trust conditions and cannot be auto-deduced; annotate the variable type explicitly (e.g. '{} :{} := ...')", tn, v.text(),
-                tn);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeCarries, v.range(), tn, v.text(), tn);
             return;
         }
         // Копирование эксклюзивного владения (unique) запрещено: владелец единственный,
@@ -252,10 +239,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
                 if (!varName.empty() && varName.front() == '$') {
                     varName.erase(0, 1);
                 }
-                m_actx.ctx().diag().report(Severity::Error, v.range(),
-                                           "cannot initialize an exclusive (unique) reference '{}' from another exclusive reference; exclusive "
-                                           "ownership is move-only - use swap 'a :=: b' or discard 'a :=: _'",
-                                           varName);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInitializeAn, v.range(), varName);
                 return;
             }
         }
@@ -265,10 +249,8 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
         // неоднозначность (Optional<U> или Optional<Optional<U>>) — явная диагностика.
         if (v.has_attr(m_actx.ctx().attrs(), attr::Optional)) {
             if (isOptionalTypeId(m_actx.registry().read(), t)) {
-                m_actx.ctx().diag().report(Severity::Error, v.m_initializer->range(),
-                                           "cannot infer the inner type of optional '{}' from an optional initializer; "
-                                           "use '{} := ...' or an explicit '{}? : Optional<...>' type",
-                                           v.text(), v.text(), v.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheInnerType, v.m_initializer->range(), v.text(), v.text(),
+                                                v.text());
                 v.inferredType = QualType{};
                 if (Symbol* s = m_actx.symbols().resolveMutable(v.text())) {
                     s->type = QualType::fromTypeId(INVALID_TYPE_ID).withInferred();
@@ -277,7 +259,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
             }
             const TypeId optionalId = makeOptionalType(m_actx.registry(), t);
             if (optionalId == INVALID_TYPE_ID) {
-                m_actx.ctx().diag().report(Severity::Error, v.range(), "cannot materialize Optional type for '{}'", v.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMaterialize, v.range(), v.text());
                 return;
             }
             t = optionalId;
@@ -307,10 +289,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
                 // функции) - требуется явная аннотация. Ошибка блокирует конвейер до
                 // кодогена; отдельного «cannot infer» не выдаём (см. finishUntypedUnderscoreDecls,
                 // работающий только для Storage::Local).
-                m_actx.ctx().diag().report(Severity::Error, v.range(),
-                                           "non-local '{} := _' requires an explicit type annotation (e.g. '{} :Any := _'); "
-                                           "the type cannot be inferred from assignments outside a function body",
-                                           v.text(), v.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNon, v.range(), v.text(), v.text());
             } else {
                 // Локальная `x := _;`: отложенный вывод. НЕ ставим Any. Символ несёт
                 // Inferred на INVALID-структуре (тип заполнит первая запись); чтение до записи
@@ -359,7 +338,8 @@ void VarTyper::typeExplicitVarDecl(VarDecl& v) {
                 (targetCanon == treg.read().getType(type_category::Tuple) && initType != INVALID_TYPE_ID &&
                  treg.read().store().isTypeDataKind(initType, TypeDataKind::kTuple)) ||
                 (targetCanon == treg.read().getType(type_category::Range) && initType != INVALID_TYPE_ID && treg.read().store().isRangeType(initType)) ||
-                (targetCanon == treg.read().getType(type::Array) && initType != INVALID_TYPE_ID && treg.read().store().isArrayType(initType));
+                (targetCanon == treg.read().getType(type::Array) && initType != INVALID_TYPE_ID && treg.read().store().isArrayType(initType)) ||
+                (targetCanon == treg.read().getType(type::Vector) && initType != INVALID_TYPE_ID && treg.read().store().isVectorType(initType));
             if (concreteMatch) {
                 v.inferredType = QualType::fromTypeId(initType).withoutInferred();
             }
@@ -389,13 +369,12 @@ void VarTyper::typeExplicitVarDecl(VarDecl& v) {
             if (targetNeedsDtype && v.m_initializer && v.m_initializer->kind() != ParserToken::Kind::ArrayInit) {
                 const TypeId initType = m_actx.facts().exprType(*v.m_initializer);
                 if (!reg.read().store().isTensorType(initType)) {
-                    m_actx.ctx().diag().report(Severity::Error, v.m_initializer->range(),
-                                               "cannot infer the tensor element type for '{}'; annotate the initializer", v.text());
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheTensor, v.m_initializer->range(), v.text());
                 } else {
                     const auto& targetDims = reg.read().store().tensorDimensions(target);
                     const auto& initDims = reg.read().store().tensorDimensions(initType);
                     if (!targetDims.empty() && !initDims.empty() && targetDims != initDims) {
-                        m_actx.ctx().diag().report(Severity::Error, v.m_initializer->range(), "tensor initializer shape does not match the declared shape");
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorInitializerShape, v.m_initializer->range());
                     } else {
                         v.inferredType = QualType::fromTypeId(initType);
                         if (Symbol* ts = m_actx.symbols().resolveMutable(v.text())) {

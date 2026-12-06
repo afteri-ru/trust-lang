@@ -106,10 +106,10 @@ inline CppTemplateParams cppTemplateParams(const std::optional<std::vector<AstNo
 }
 
 /// Тело метода может жить в заголовке модуля только если его НЕЛЬЗЯ вынести out-of-line:
-/// член шаблонного record либо шаблонный метод и `@[constexpr]`. «Шаблонность» метода —
-/// тот же критерий, что у `cppTemplateParams` (непустые имена), а не «непустой список узлов».
+/// член шаблонного record либо шаблонный метод и `@[comptime]`. «Шаблонность» метода — тот же
+/// критерий, что у `cppTemplateParams` (непустые имена), а не «непустой список узлов».
 inline bool methodBodyMustBeInHeader(const FuncDecl& func, bool recordIsTemplate, const AttrPool& attrs) {
-    return recordIsTemplate || !cppTemplateParams(func.m_templateParams).names.empty() || func.has_attr(attrs, attr::FuncConstexpr);
+    return recordIsTemplate || !cppTemplateParams(func.m_templateParams).names.empty() || func.has_attr(attrs, attr::Comptime);
 }
 
 /// Разбор значения члена Enum/Variant из элемента, нормализованного `dictElements(..., kSumMember)`

@@ -16,6 +16,8 @@ namespace trust {
 enum class DriverOptId {
     Help,
     Version,
+    PrintErrorCodes,
+    Explain,
     Verbose,
     Quiet,
     Input,
@@ -30,6 +32,10 @@ enum class DriverOptId {
     EmitLexemes,
     EmitMacros,
     EmitModuleDeps,
+    PrintLinkFlags,
+    EmitPkgConfig,
+    EmitCmake,
+    EmitMeson,
     Comments,
     OverflowCheck,
     ErrorLimit,
@@ -91,6 +97,12 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
     case DriverOptId::Version:
         opts.version_requested = true;
         break;
+    case DriverOptId::PrintErrorCodes:
+        opts.print_error_codes = true;
+        break;
+    case DriverOptId::Explain:
+        opts.explain_code = value;
+        break;
     case DriverOptId::Verbose:
         opts.verbose = true;
         break;
@@ -132,6 +144,18 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         break;
     case DriverOptId::EmitModuleDeps:
         opts.emit_module_deps = true;
+        break;
+    case DriverOptId::PrintLinkFlags:
+        opts.print_link_flags = true;
+        break;
+    case DriverOptId::EmitPkgConfig:
+        opts.emit_build_manifest = "pkg-config";
+        break;
+    case DriverOptId::EmitCmake:
+        opts.emit_build_manifest = "cmake";
+        break;
+    case DriverOptId::EmitMeson:
+        opts.emit_build_manifest = "meson";
         break;
     case DriverOptId::Comments:
         if (const auto v = parseBoolFlagValue(value)) {
@@ -359,6 +383,9 @@ std::vector<DriverOption> buildTrustTable() {
     std::vector<DriverOption> out = {
         {int(DriverOptId::Help), "help", "h", CliOpt::Flag, "", "Show this help message", CliCategory::General},
         {int(DriverOptId::Version), "version", "", CliOpt::Flag, "", "Show version information", CliCategory::General},
+        {int(DriverOptId::PrintErrorCodes), "print-error-codes", "", CliOpt::Flag, "",
+         "Print all error codes with messages (code, component, message) and exit", CliCategory::General},
+        {int(DriverOptId::Explain), "explain", "", CliOpt::Value, "code", "Explain one error code and exit", CliCategory::General},
         {int(DriverOptId::Verbose), "verbose", "v", CliOpt::Flag, "", "Verbose output", CliCategory::General},
         {int(DriverOptId::Quiet), "quiet", "q", CliOpt::Flag, "", "Quiet mode (suppress warnings)", CliCategory::General},
         {int(DriverOptId::DiagnosticsFormat), "diagnostics-format", "", CliOpt::Value, "format",
@@ -378,6 +405,14 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::EmitMacros), "emit-macros", "", CliOpt::Flag, "", "Print macro definitions after parsing", CliCategory::CompileModel},
         {int(DriverOptId::EmitModuleDeps), "emit-module-deps", "", CliOpt::Flag, "", "Print the file dependency graph (make rules: <target>: <deps>)",
          CliCategory::CompileModel},
+        {int(DriverOptId::PrintLinkFlags), "print-link-flags", "", CliOpt::Flag, "", "Print the resolved link flags (libs + -L + link options) and exit without compiling",
+         CliCategory::CompileModel},
+        {int(DriverOptId::EmitPkgConfig), "emit-pkg-config", "", CliOpt::Flag, "",
+         "Print a pkg-config (.pc) manifest for the generated library and exit without compiling", CliCategory::CompileModel},
+        {int(DriverOptId::EmitCmake), "emit-cmake", "", CliOpt::Flag, "",
+         "Print a CMake INTERFACE manifest (CMakeLists.txt) and exit without compiling", CliCategory::CompileModel},
+        {int(DriverOptId::EmitMeson), "emit-meson", "", CliOpt::Flag, "",
+         "Print a Meson manifest (meson.build) and exit without compiling", CliCategory::CompileModel},
         {int(DriverOptId::Comments), "comments", "", CliOpt::Flag, "",
          "Emit documentation comments in the generated C++ (default: on). Behavioral flag, not a diagnostic: "
          "-fcomments/-fno-comments",

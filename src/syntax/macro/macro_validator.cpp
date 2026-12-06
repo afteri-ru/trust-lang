@@ -1,4 +1,5 @@
 #include "syntax/macro/macro_split.hpp"
+#include "syntax/util/diag.hpp"
 
 #include "syntax/term/term.h"
 #include "utils/strings.hpp"
@@ -15,15 +16,15 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
     // Некорректный (повреждённый) терм макроса НЕ должен валить процесс (ASSERT/abort):
     // сообщаем диагностику и не регистрируем макрос (см. EvalOpMacros: `if (!checkMacro) return`).
     if (!term) {
-        ctx.diag().report(Severity::Error, MapperRange{}, "Macro term is null (internal parser error)");
+        ctx.diag().reportError(trust::syntax::ErrorId::MacroNull, MapperRange{});
         return false;
     }
     if (!term->m_right) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "Macro definition has no body!");
+        ctx.diag().reportError(trust::syntax::ErrorId::MacroNo, term->m_mapperRange);
         return false;
     }
     if (term->m_sequence.empty()) {
-        ctx.diag().report(Severity::Error, term->m_mapperRange, "Macro sequence is empty!");
+        ctx.diag().reportError(trust::syntax::ErrorId::MacroEmpty, term->m_mapperRange);
         return false;
     }
 
@@ -41,7 +42,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
         auto& elem = idseq[idxi];
         if (elem->isCall()) {
             if (args) {
-                ctx.diag().report(Severity::Error, elem->m_mapperRange, "Only one term in a macro can have arguments");
+                ctx.diag().reportError(trust::syntax::ErrorId::MacroMultiple, elem->m_mapperRange);
             }
             args = elem;
             // Локальный шаблон с аргументами (`$name(...)`): ParseTerm сливает `$name` и
@@ -50,7 +51,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             if (utils::isLocalName(elem->getText())) {
                 const std::string tname(elem->getText().substr(0, elem->getText().find('(')));
                 if (tmpl.find(tname) != tmpl.end()) {
-                    ctx.diag().report(Severity::Error, elem->m_mapperRange, "Reuse of argument name!");
+                    ctx.diag().reportError(trust::syntax::ErrorId::MacroArg, elem->m_mapperRange);
                 }
                 tmpl.insert(tname);
             }
@@ -61,7 +62,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             // дубликатом имени. Дубликаты именованных шаблонов ($name) - ошибка.
             if (elem->getText().compare("$...") != 0) {
                 if (tmpl.find(std::string(elem->getText())) != tmpl.end()) {
-                    ctx.diag().report(Severity::Error, elem->m_mapperRange, "Reuse of argument name!");
+                    ctx.diag().reportError(trust::syntax::ErrorId::MacroArg, elem->m_mapperRange);
                 }
                 tmpl.insert(std::string(elem->getText()));
             }
@@ -72,7 +73,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
                 // он НЕ последний - это обычная вариативная группа, не оператор.
                 if (idxi + 1 == nid) {
                     if (is_operator) {
-                        ctx.diag().report(Severity::Error, elem->m_mapperRange, "Statement pattern should be only one!");
+                        ctx.diag().reportError(trust::syntax::ErrorId::MacroStatement, elem->m_mapperRange);
                     }
                     op_term = elem;
                     is_operator = true;
@@ -82,7 +83,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             // NAME - обычное имя; MACRO (`@foo`) - имя другого макроса в сигнатуре
             // (напр. `@@ @foo func ... @@`). Оба - допустимые термы имени.
             if (utils::isTrustReservedName(elem->getText())) {
-                ctx.diag().report(Severity::Error, elem->m_mapperRange, "Reserved term name used!");
+                ctx.diag().reportError(trust::syntax::ErrorId::MacroReserved, elem->m_mapperRange);
             }
             // OK
         } else if (elem->m_id == TermID::COLON || elem->m_id == TermID::LBRACE) {
@@ -90,13 +91,13 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             // в сигнатуре (`@@ func $name ( ... ): $... { @@`). Термы-маркеры, тело не использует их.
             // OK
         } else {
-            ctx.diag().report(Severity::Error, elem->m_mapperRange, "Unexpected term in macro!");
+            ctx.diag().reportError(trust::syntax::ErrorId::MacroUnexpected, elem->m_mapperRange);
         }
     }
 
     if (is_operator) {
         if (term->m_sequence.back()->getText().compare("$...") != 0) {
-            ctx.diag().report(Severity::Error, op_term->m_mapperRange, "Statement pattern must be the last term!");
+            ctx.diag().reportError(trust::syntax::ErrorId::MacroStatementPattern, op_term->m_mapperRange);
         }
     }
 
@@ -109,13 +110,13 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
         if (!args->at(i).first.empty()) {
             named = true;
             if (args_name.find(args->at(i).first) != args_name.end()) {
-                ctx.diag().report(Severity::Error, args->at(i).second->m_mapperRange, "Reuse of argument name!");
+                ctx.diag().reportError(trust::syntax::ErrorId::MacroArg, args->at(i).second->m_mapperRange);
             }
             args_name.insert(args->at(i).first);
         } else {
             if (args->at(i).second->m_id == TermID::ELLIPSIS) {
                 if (i + 1 != args->size()) {
-                    ctx.diag().report(Severity::Error, args->at(i).second->m_mapperRange, "The ellipsis can only be the last in the list of arguments!");
+                    ctx.diag().reportError(trust::syntax::ErrorId::MacroEllipsis, args->at(i).second->m_mapperRange);
                 }
                 arg_count--;
                 is_ellips = true;
@@ -123,7 +124,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
                 break;
             }
             if (named) {
-                ctx.diag().report(Severity::Error, args->at(i).second->m_mapperRange, "Positional arguments must come before named arguments!");
+                ctx.diag().reportError(trust::syntax::ErrorId::MacroPositional, args->at(i).second->m_mapperRange);
             }
         }
         // LOCAL pattern names inside parentheses (e.g. $result in return($result))
@@ -135,7 +136,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             }
         }
         if (args_name.find(std::string(args->at(i).second->getText())) != args_name.end()) {
-            ctx.diag().report(Severity::Error, args->at(i).second->m_mapperRange, "Reuse of argument name!");
+            ctx.diag().reportError(trust::syntax::ErrorId::MacroArg, args->at(i).second->m_mapperRange);
         }
         args_name.insert(std::string(args->at(i).second->getText()));
     }
@@ -146,14 +147,10 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
     // Для случая (2) подсказываем: после последнего `$...` добавить терм-маркер (напр. `{`), чтобы
     // `$...` стал вариативной группой с групповой адресацией вместо операторного шаблона.
     if (is_operator && args && ellipsis_count < 2) {
-        ctx.diag().report(Severity::Error, args->m_mapperRange, "The statement macro cannot be a function call!");
+        ctx.diag().reportError(trust::syntax::ErrorId::MacroStatementCall, args->m_mapperRange);
     }
     if (is_operator && ellipsis_count >= 2) {
-        ctx.diag().report(Severity::Error, op_term->m_mapperRange,
-                          "Macro contains several '$...' (trailing operator '$...' plus another '$...' in brackets) - "
-                          "they collide as '@$...' and cannot be disambiguated. Add a terminator lexeme "
-                          "(e.g. '{{') right after the trailing '$...' so it becomes a variadic group "
-                          "with group addressing (@$1.../@$2...) instead of a statement operator");
+        ctx.diag().reportError(trust::syntax::ErrorId::MacroMultipleEllipsis, op_term->m_mapperRange);
     }
 
     if (term->m_right->getTermID() == TermID::MACRO_SEQ) {
@@ -174,7 +171,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
                 // группу. Ошибка только когда `$...` в сигнатуре нет вовсе (фиксированная арность) —
                 // тогда `@$...` некуда резолвить и макрос нераскрываем (fail-fast на определении).
                 if (ellipsis_count == 0) {
-                    ctx.diag().report(Severity::Error, elem->m_mapperRange, "The macro has a fixed number of arguments, ellipsis cannot be used!");
+                    ctx.diag().reportError(trust::syntax::ErrorId::MacroFixed, elem->m_mapperRange);
                 }
             } else if (elem->m_id == TermID::MACRO_ARGPOS) {
                 const std::string t(elem->getText()); // "@$N" или "@$G.N"
@@ -183,7 +180,7 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
                     // @$N - позиционный аргумент группы 1 (N >= 1).
                     const int64_t num = std::strtol(t.c_str() + 2, nullptr, 10);
                     if (num <= 0 || num > arg_count) {
-                        ctx.diag().report(Severity::Error, elem->m_mapperRange, "Invalid argument number!");
+                        ctx.diag().reportError(trust::syntax::ErrorId::MacroInvalid, elem->m_mapperRange);
                     }
                 } else {
                     // @$G.N - элемент N группы G.
@@ -193,12 +190,12 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
                     // фиксированных аргументов; для вариативной группы 1 (`( ... )`) и внескобочных
                     // групп (g>=2, размер неизвестен) допускается любой N>=1 (проверится при раскрытии).
                     if (n <= 0 || (g == 1 && !is_ellips && n > arg_count)) {
-                        ctx.diag().report(Severity::Error, elem->m_mapperRange, "Invalid argument number!");
+                        ctx.diag().reportError(trust::syntax::ErrorId::MacroInvalid, elem->m_mapperRange);
                     }
                 }
             } else if (elem->m_id == TermID::MACRO_ARGNAME) {
                 if (args_name.find(std::string(elem->getText().substr(2))) == args_name.end() && tmpl.find(std::string(elem->getText().substr(1))) == tmpl.end()) {
-                    ctx.diag().report(Severity::Error, elem->m_mapperRange, "Macro argument name not found!");
+                    ctx.diag().reportError(trust::syntax::ErrorId::MacroArgName, elem->m_mapperRange);
                 }
             }
         }

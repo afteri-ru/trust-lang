@@ -156,9 +156,9 @@ void NameResolutionPass::analyzeCheckAreaStmt(AstNodePtr& self) {
         curList = "module(top-level)";
     }
     if (!attrsOk) {
-        m_actx.ctx().diag().report(sev, rng, "@_CHECK_AREA_: current area '{}' lacks required attribute(s)", curList);
+        m_actx.ctx().diag().report(sev, rng, semantic::DiagId::CheckArea, "@_CHECK_AREA_: current area '{}' lacks required attribute(s)", curList);
     } else {
-        m_actx.ctx().diag().report(sev, rng, "@_CHECK_AREA_: macro allowed only inside area '{}', but current area is '{}'", areaKindName(required), curList);
+        m_actx.ctx().diag().report(sev, rng, semantic::DiagId::CheckArea, "@_CHECK_AREA_: macro allowed only inside area '{}', but current area is '{}'", areaKindName(required), curList);
     }
 }
 
@@ -212,7 +212,7 @@ void NameResolutionPass::analyzeDebugStmt(AstNodePtr& self) {
     trust::debug::ScopeDumpOpts opts;
     std::string err;
     if (!trust::debug::parseScopeDumpArgs(named, opts, err)) {
-        m_actx.ctx().diag().report(Severity::Error, st->range(), "@_DEBUG_SCOPE_: {} (supported options: {})", err, trust::trace::scopeDumpOptionsUsage());
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDebug, st->range(), err, trust::trace::scopeDumpOptionsUsage());
     } else {
         if (!nameMasks.empty()) {
             opts.name_mask = nameMasks;
@@ -235,8 +235,7 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
     const MapperRange rng = match.range();
     const std::vector<std::string>* args = match.attr_args(*matcher_id);
     if (!args || args->empty() || (*args)[0].empty()) {
-        m_actx.ctx().diag().report(Severity::Error, rng,
-                                   "@[matcher(...)] expects one argument - the name of a predicate function 'bool fn(T_value, T_pattern)'");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcher, rng);
         return;
     }
     const std::string name = (*args)[0];
@@ -244,16 +243,14 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
     // Matcher переопределяет сравнение ПО ЗНАЧЕНИЮ; сопоставление по типу несовместимо.
     const bool typeMatch = isTypeMatchOp(match.m_op);
     if (typeMatch) {
-        m_actx.ctx().diag().report(Severity::Error, rng,
-                                   "@[matcher(\"{}\")] is not applicable to type-matching operator '{}'; matcher overrides value comparison", name,
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherIsNot, rng, name,
                                    matchOpSpelling(match.m_op));
         return;
     }
     // matcher-предикат резолвится по trust-имени; нативных имён в выражениях нет.
     Symbol* s = resolveSimple(nullptr, name);
     if (!s || !s->decl || s->decl->kind() != ParserToken::Kind::FuncDecl) {
-        m_actx.ctx().diag().report(Severity::Error, rng,
-                                   "@[matcher(\"{}\")]: '{}' is not a declared function; a matcher predicate must be declared before this match", name, name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherIs, rng, name, name);
         return;
     }
     // Результат резолва сохраняется на узле: кодоген читает объявление, а не повторно резолвит
@@ -265,14 +262,14 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
         return; // сигнатура неизвестна (обобщённая/шаблон) - кодоген эмитит вызов как есть
     }
     if (fd->paramTypes.size() != 2) {
-        m_actx.ctx().diag().report(Severity::Error, rng, "@[matcher(\"{}\")]: predicate must take exactly 2 arguments (T_value, T_pattern), got {}", name,
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherPredicateMust, rng, name,
                                    fd->paramTypes.size());
         return;
     }
     const TypeId rt = fd->returnType == INVALID_TYPE_ID ? INVALID_TYPE_ID : reg.store().desugaredTypeId(fd->returnType);
     const bool returnsBool = rt != INVALID_TYPE_ID && typeGroupOf(rt) == Group::kLogical;
     if (!returnsBool) {
-        m_actx.ctx().diag().report(Severity::Error, rng, "@[matcher(\"{}\")]: predicate must return bool (got '{}')", name,
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherPredicate, rng, name,
                                    fd->returnType == INVALID_TYPE_ID ? "void" : std::string(reg.printer().typeNameOf(fd->returnType)));
     }
 }
@@ -291,7 +288,7 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
     for (MatchStmt::MatchCase& c : match.m_cases) {
         for (MatchStmt::MatchCasePattern& pattern : c.patterns) {
             if (!pattern.node) {
-                m_actx.ctx().diag().report(Severity::Error, match.range(), "type-matching operator '{}' requires a pattern", spelling);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeMatchingOperator, match.range(), spelling);
                 continue;
             }
             TypeCheckRequest request;
@@ -329,17 +326,16 @@ void NameResolutionPass::analyzeMatchTypeBranches(MatchStmt& match) {
                     // Образец обязан принадлежать типу scrutinee (иначе сравнение индексов ложно).
                     const TypeId cand = m_actx.registry().read().store().desugaredTypeId(scrutinee);
                     if (cand != m_actx.registry().read().store().desugaredTypeId(vtype)) {
-                        m_actx.ctx().diag().report(Severity::Error, pattern.node->range(),
-                                                   "type-matching operator '{}': alternative pattern belongs to a different variant type", spelling);
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeMatching, pattern.node->range(), spelling);
                         continue;
                     }
                     pattern.check = TypeCheckPlan::runtimeNominalVariantMemberIndex(*idx);
                     continue;
                 }
-                m_actx.ctx().diag().report(Severity::Error, pattern.node->range(), "type-matching operator '{}' requires a type pattern", spelling);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeMatchingOperatorRequires, pattern.node->range(), spelling);
                 continue;
             } else {
-                m_actx.ctx().diag().report(Severity::Error, pattern.node->range(), "type-matching operator '{}' requires a type pattern", spelling);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeMatchingOperatorRequires, pattern.node->range(), spelling);
                 continue;
             }
             const TypeCheckDecision decision = planTypeCheck(m_actx, request);

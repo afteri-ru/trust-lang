@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "semantic/core/chained_comparison.hpp"
 
 #include "ast/binary_op.hpp"
@@ -118,9 +120,7 @@ void failChainsInLoopCondition(AstNodePtr& node, ChainComparisonContext& ctx) {
     }
     if (chainRoot(node)) {
         if (ctx.ctx) {
-            ctx.ctx->diag().report(Severity::Error, node->range(),
-                                   "chained comparison in a loop condition is not supported: the middle operand would be "
-                                   "evaluated once instead of per iteration; store the comparison in a variable first");
+            ctx.ctx->diag().reportError(trust::semantic::ErrorId::SemanticChained, node->range());
         }
         node = std::make_shared<ErrorExpr>(std::move(node));
         return;

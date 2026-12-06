@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Запись в элемент КОНСТАНТНОЙ строки запрещена на уровне Trust (не только в C++):
+# константность получателя `[]` читается у его выражения.
+\std();
+@main():Int32 := {
+    s^: StrChar := "abc";
+    z: StrChar := "z";
+    s[0] = z[0];
+    return 0;
+};
+# CHECK: error: cannot write through a read-only reference: its target is immutable

@@ -112,9 +112,24 @@ class ModuleNameLookup {
 /// include-путь `-I<subdir>` (добавляет build.conf).
 inline constexpr std::string_view kBuiltinModuleArtifactSubdir = "builtin";
 
+/// Один компонент имени модуля: непустой, символы `[a-z0-9_]`, `_` не первая/последняя.
+/// ЕДИНСТВЕННЫЙ владелец правила компонента; используется и для полного логического пути,
+/// и для stem headerless-программы (проецируется в C++-идентификатор entry `<stem>_main_`).
+[[nodiscard]] inline bool isValidModuleNameComponent(std::string_view component) noexcept {
+    if (component.empty() || component.front() == '_' || component.back() == '_') {
+        return false;
+    }
+    for (const char c : component) {
+        if (!(c == '_' || std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)))) {
+            return false;
+        }
+    }
+    return true;
+}
+
 /// Проверяет логическое имя модуля: 1–3 ведущих '\' (корни), затем компоненты через '\'.
-/// Символы — строчные латинские, цифры и '_'; '_' не может начинать/завершать имя или
-/// компонент; пустые компоненты запрещены (иначе один файл достижим разными написаниями).
+/// Каждый компонент проверяется `isValidModuleNameComponent`; пустые компоненты запрещены
+/// (иначе один файл достижим разными написаниями).
 [[nodiscard]] inline bool isValidModuleLogicalName(std::string_view name) noexcept {
     std::size_t pos = 0;
     while (pos < name.size() && name[pos] == '\\') {
@@ -123,28 +138,17 @@ inline constexpr std::string_view kBuiltinModuleArtifactSubdir = "builtin";
     if (pos == 0 || pos > 3 || pos == name.size()) {
         return false;
     }
-    bool componentStart = true;
-    bool prevUnderscore = false;
-    for (; pos < name.size(); ++pos) {
-        const char c = name[pos];
-        if (c == '\\') {
-            if (componentStart || prevUnderscore) {
+    const std::string_view rest = name.substr(pos);
+    std::size_t start = 0;
+    for (std::size_t i = 0; i <= rest.size(); ++i) {
+        if (i == rest.size() || rest[i] == '\\') {
+            if (!isValidModuleNameComponent(rest.substr(start, i - start))) {
                 return false;
             }
-            componentStart = true;
-            prevUnderscore = false;
-            continue;
+            start = i + 1;
         }
-        if (!(c == '_' || std::islower(static_cast<unsigned char>(c)) || std::isdigit(static_cast<unsigned char>(c)))) {
-            return false;
-        }
-        if (componentStart && c == '_') {
-            return false;
-        }
-        componentStart = false;
-        prevUnderscore = (c == '_');
     }
-    return !componentStart && !prevUnderscore;
+    return true;
 }
 
 } // namespace trust

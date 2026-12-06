@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-06
 > review_period: 30
 
 ## Architecture
@@ -84,6 +84,13 @@
   (throw, не nullptr/false): дескриптор обязан быть сгенерирован (нужда `RuntimeMetadataNeed::kDescriptor`,
   которую у `:$0` ставит `type_check_metadata.hpp`). `RuntimeTypeInfo::operator==`/`!=` — по identity
   (`.type`), не по адресу.
+
+- **⚠ `span.hpp` — невладеющие view/курсор над `(ptr,size)`: единый шаблон `Span<Elem>`** с алиасами
+  `StrSpan`(`char`)/`ByteSpan`(`uint8_t`) и `StrCursor`. Проверка индекса — общий `trust::checkedIndex`
+  (тот же, что `seq_at`), срез — `trust::seq_slice` (логика границ не дублируется); `_getitem_` типа —
+  `operator[]` (`checkedIndex`, отрицательный индекс от конца). Заменяет запрещённую арифметику указателей
+  (`ptr+n` → `sub(n)`/`advance(n)`). Конверсии — свободные функции, объявляются в `span.src` привязками
+  `%trust::<name>` (без EMBED); байт→строка — с явной валидацией UTF-8 (`trust::unicode`).
 
 ## Decisions
 

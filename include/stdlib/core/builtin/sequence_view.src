@@ -6,7 +6,7 @@
 # члена = trust-имени (`_getitem_` → `operator[]`).
 
 @[include("@trust/sequence_access.hpp")@]
-<Elem> SeqView ::= %trust::SeqView<Elem> {
+<Elem> SeqView ::- %trust::SeqView<Elem> {
     size^(): UInt64 := ...;
     empty^(): Bool := ...;
     _getitem_(i: Int64): Elem := ...;

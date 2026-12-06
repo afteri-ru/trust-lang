@@ -29,13 +29,11 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             ident != nullptr && ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) {
             const auto& fn = *ident->resolvedDecl->as<FuncDecl>();
             if (fn.m_templateParams.has_value()) {
-                m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                           "cannot take the address of generic function '{}'; a template has no single signature", requiredText(*ident));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeThe, node->range(), requiredText(*ident));
                 return;
             }
             if (const Symbol* sym = m_actx.symbols().resolve(requiredText(*ident)); sym != nullptr && sym->overloads.size() > 1) {
-                m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                           "cannot take the address of overloaded function '{}'; the target signature is ambiguous", requiredText(*ident));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeTheAddress, node->range(), requiredText(*ident));
                 return;
             }
             const TypeId funcType = m_actx.types().buildFuncType(fn);
@@ -70,8 +68,7 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
         } else if (rt == RefType::kUnique) {
             // Монопольное владение: вторую ссылку (alias) на то же значение получить нельзя -
             // допустимы только move/swap. `& u` запрещено.
-            m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                       "cannot take a reference to a monopolistic 'unique' owner; use move/swap (':=:' / @move) instead");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeReference, node->range());
         } else {
             // `& value` / `& dependent_var` -> ЗАВИСИМАЯ ссылка (borrow, C++ `T&`): r становится
             // представлением, зависимым от источника (инвалидация при мутации/перемещении).
@@ -79,8 +76,7 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             // проверке присваивания: dependent не приводится к weak).
             if (!readonlyRef && opState.isConst()) {
                 // Неконстантную ссылку на иммутабельное значение получить нельзя: цель read-only.
-                m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                           "cannot take a mutable reference to an immutable value; use the const-reference operator '&^'");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTake, node->range());
                 return;
             }
             const QualType pointee = treg.read().store().getPointeeType(opState);
@@ -111,27 +107,12 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
         if (opType == INVALID_TYPE_ID) {
             return;
         }
-        // Пользовательский operator* (record/native/native-template): `*it` -> C++ `(*it)`.
-        // Обрабатывается ДО ссылочной ветки: у класса `*` - обычный объявленный оператор.
-        if (semantic::isUserOperatorType(treg, opType)) {
-            if (const auto* attrNode = node->as_attr(); attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
-                m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                           "read-only dereference '*^' is not supported for a user-defined operator '*'; use plain '*'");
-                return;
-            }
-            const std::array<TypeId, 1> operands{opType};
-            const auto resolved = semantic::resolveUserOperator(m_actx, "*", op::Arity::kUnary, operands, /*postfix=*/false, node->range());
-            if (!resolved.has_value()) {
-                return;
-            }
-            ref.m_lowering = RefTakeExpr::TakeLowering::UserOperator;
-            semantic::applyResolvedOperator(ref, *resolved);
-            m_actx.facts().setExprState(node, QualType::fromTypeId(resolved->returnType).withoutInferred());
-            return;
-        }
         const RefType rt = typeRefOf(opType);
         if (rt == RefType::kShared || rt == RefType::kWeak || rt == RefType::kUnique || rt == RefType::kPtr || rt == RefType::kPtrPtr ||
             rt == RefType::kDependent) {
+            // Разименование ССЫЛКИ — встроенный deref (приоритетнее пользовательского `*`):
+            // `isUserOperatorType` разворачивает `shared<Class>` к целевому классу, и без этого
+            // приоритета `*ref` на shared-ссылке на класс ошибочно искал бы оператор класса.
             ref.m_opRefKind = rt; // для прочих потребителей (dependent-checker)
             // Lowering доступа решает АНАЛИЗАТОР (кодоген — буквальный перевод по m_lowering).
             if (rt == RefType::kUnique) {
@@ -153,10 +134,24 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
                     (rt == RefType::kPtrPtr) ? treg.interner().applyRefType(pointee.withoutInferred(), RefType::kPtr) : pointee.withoutInferred();
                 m_actx.facts().setExprState(node, result);
             }
+        } else if (semantic::isUserOperatorType(treg, opType)) {
+            // Пользовательский operator* на VALUE-классе (record/native/native-template): `*it`
+            // -> C++ `(*it)`. Для ссылки `*` — встроенный deref (ветка выше).
+            if (const auto* attrNode = node->as_attr(); attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRead, node->range());
+                return;
+            }
+            const std::array<TypeId, 1> operands{opType};
+            const auto resolved = semantic::resolveUserOperator(m_actx, "*", op::Arity::kUnary, operands, /*postfix=*/false, node->range());
+            if (!resolved.has_value()) {
+                return;
+            }
+            ref.m_lowering = RefTakeExpr::TakeLowering::UserOperator;
+            semantic::applyResolvedOperator(ref, *resolved);
+            m_actx.facts().setExprState(node, QualType::fromTypeId(resolved->returnType).withoutInferred());
+            return;
         } else {
-            m_actx.ctx().diag().report(Severity::Error, node->range(),
-                                       "operator '*' (dereference) requires a reference (shared/weak/unique/ptr/ptrptr/dependent), got '{}'",
-                                       treg.read().printer().typeNameOf(opType));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorDereference, node->range(), treg.read().printer().typeNameOf(opType));
         }
         // -Wnative-ref: разименование нативной (сырой) ссылки/указателя (`*` - общий оператор
         // для всех видов, но для нативных выводится диагностика о его использовании).

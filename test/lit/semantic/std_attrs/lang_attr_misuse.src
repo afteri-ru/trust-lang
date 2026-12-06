@@ -5,8 +5,8 @@
 # C++-проявления — ошибка (не тихий игнор).
 \std();
 
-@[constexpr@] cx:Int32 := 1;
-# CHECK: error: attribute '@[constexpr]' does not apply to a variable declaration
+:Cf ::= :Class{ @[comptime@] cf:Int32 := _; };
+# CHECK: error: attribute '@[comptime]' does not apply to a non-static data member
 
 @[readonly@] rf():Int32 := { @return 1; };
 # CHECK: error: attribute '@[readonly]' does not apply to a function declaration
@@ -20,8 +20,8 @@
 :Ct ::= :Class{ @[readonly@] Ct() := { }; };
 # CHECK: error: attribute '@[readonly]' does not apply to a constructor or destructor
 
-BadCx ::= (@[constexpr@] CA = 1,):Enum;
-# CHECK: error: attribute '@[constexpr]' does not apply to an enum/variant member
+BadCx ::= (@[comptime@] CA = 1,):Enum;
+# CHECK: error: attribute '@[comptime]' does not apply to an enum/variant member
 
 d := (@[readonly@] k = 1,);
 # CHECK: error: attribute '@[readonly]' does not apply to a dictionary/array literal element

@@ -9,7 +9,7 @@
 # + on-use `#include <vector>`; реальная программа компилируется и линкуется с рантаймом.
 \std();
 @include("vector")
-<T> vector ::= %std::vector { };
+<T> vector ::- %std::vector { };
 
 @main() := {
     v: vector<Int32> := [1, 2, 3,];

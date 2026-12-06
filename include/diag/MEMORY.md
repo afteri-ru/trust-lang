@@ -2,7 +2,7 @@
 
 > scope: include/diag
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-04
 > review_period: 30
 
 ## Architecture
@@ -16,6 +16,19 @@
 
 ## Facts and invariants
 
+- **⚠ Два класса диагностик, единый реестр в заголовке компоненты:** warnings/messages объявляются
+  `TRUST_DIAG_SET` (id = `-W`-опция; severity настраивается через `Options`, подавляемы `-Wno-*`,
+  эмиссия — `reportWithOptions`); **errors** объявляются `TRUST_ERROR_SET` (severity ОДИН раз
+  фиксирована `Error`, НЕ `-W`-опция, не подавляемы — модель Clang/Rust), эмиссия —
+  `DiagnosticEngine::reportError`. Оба набора — в ОДНОМ заголовке компоненты, id — в одном namespace.
+  Внутренние note/fatal — `reportNote`/`reportFatal` (без кода: не самостоятельные диагностики).
+- **⚠ Error-код — ОДНА запись `ErrorDesc{code, message}` (R1):** массив `k<ENUM>Descs` — единственное
+  хранилище внешнего числового id и текста-владельца; enum — КЛЮЧ-ИНДЕКС той же таблицы (не второй
+  носитель кода). `errorCode`/`errorMessage` — тотальный O(1) доступ без поиска и fallback;
+  call-site передаёт только аргументы формата. Значения enum — внутренние, внешний контракт — `code`.
+- **⚠ Внешние error-коды — стабильный контракт:** эволюция только ДОБАВЛЕНИЕМ новых кодов; перенумерация
+  или переиспользование существующего кода — ломающее изменение (CI/фильтры по `code`). Уникальность
+  кодов проверяется тестом `DiagErrorCatalog.CodesUniqueAndMessagesPresent`, не системой сборки (§16).
 - **⚠ Единая точка отчёта по опции — `DiagnosticEngine::reportWithOptions` (R31)** (свободная
   `diag::reportWithOptions` — ADL-free вход для компонентов без session): severity разрешается ОДИН раз,
   запись сохраняет cli-имя в `optName` — источник json `code`/sarif `ruleId`.
@@ -49,16 +62,28 @@
   начала файла» нерезолвима, декодер приравнивает её к отсутствующей (`valid()==false`).
 - **cli-имена поведенческих флагов — `diag/flag_ids.hpp`;** **`diag::boolFlagSpelling(name, enabled)` —
   единственный форматтер `-f`/`-fno-`** (парсер и driver).
+- **⚠ Идентичность диагностики — РОВНО ОДНА:** `DiagnosticEntry::code` (`optional`; errors) XOR
+  `optName` (cli-имя; warnings); note/fatal — ни того, ни другого. Инвариант проверяет `emitUser`
+  (`EXPECT`). Класс идентичности определяется ОБЪЯВЛЕНИЕМ (реестром), а не эффективной severity:
+  escalated warning (`report(Severity::Error, warning-id, …)`) сохраняет cli-имя и не получает число.
+- **⚠ Явная severity сайта НЕ понижается опцией:** `emitExplicit` (для `report(sev, id, …)`)
+  применяет `-W` только как подавление (`=ignore`) или повышение (напр. `-W<name>=error`); если
+  явная `sev` ВЫШЕ, она сохраняется. Иначе диагностика с per-site override (`behavior=Error`) была
+  бы понижена до дефолта опции и требование (блокирующая ошибка) терялось бы.
+- **⚠ `reportError` форматирует текст владельца-таблицы:** рассинхронизация числа `{}` и аргументов —
+  `FAULT` (управляемый ICE с кодом), а не необработанный `std::format_error`.
 - **⚠ Стек контекста диагностики — у ДВИЖКА (`ContextScope`/`pushContext`/`popContext`, R30):** кадры
   снимаются RAII; ошибка внутри стека сопровождается Note-записями от внутреннего кадра к внешнему (R31).
   Диагностическое состояние контекста НЕ хранится в AST/узле.
-- **⚠ Цепочка раскрытия макроса — те же Note-записи единой модели (R50), порождённые в `output()`:**
+- **⚠ Цепочка раскрытия макроса — те же Note-записи единой модели (R50), порождённые в `emitUser()`:**
   источник — порт `SourceTextProvider::expansionChain(range)` (владелец — `sourcemap`); отдельного поля
   provenance нет; защита — `m_emittingChain`.
 
 ## Decisions
 
 - Хранение исходников/маппинг вынесены в `sourcemap_lib`, фасад `Context` — в `session_lib`.
+
+- **⚠ Реестр error-таблиц — единый источник CLI-справки по кодам:** `TRUST_ERROR_SET` при static-init регистрирует УКАЗАТЕЛЬ на свою таблицу `k<Enum>Descs[]` (`registerErrorTable`); реестр (`registry.cpp`) хранит пары `(component, ErrorTable)`, копий нет (R1). `forEachErrorTable` читают `trustc --print-error-codes`/`--explain <code>` (версия в шапке; запись `code/component/message`). Статический docs-каталог не заводится.
 
 ## Relations
 

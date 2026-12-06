@@ -2,7 +2,7 @@
 
 > scope: include/semantic/core
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -17,6 +17,11 @@
 
 - **`resolveTypeRef` различает псевдо-имя `$`:** `type_name` с текстом `$` (форма `:$`) резолвится
   в `NamespaceScope::currentTypeBodyId()`; вне тела типа — ошибка (у `$` в позиции типа нет иного смысла).
+- **⚠ C++-зависимости области — `NamespaceScope::scopeIncludeDirectives()`/`scopeLinkLibs()`:** единственный
+  аксессор факта `@[include]`/`@[link]` с объемлющих `ScopeBlock` (внутренняя→внешняя, только
+  namespace-области `sb.isNamespaceScope()`). Потребитель не хранит копию: анализатор типа материализует
+  директивы в `CppTypeFacts` (on-use). `NameResolutionPass::doScopeBlock` валидирует носитель
+  (`semantic::checkScopeAttributes`, см. `semantic/decl`).
 - **⚠ `:$0` — значение, не тип:** Kind `ContextTypeValue` (текст `$0`) типизируется как нативный
   `:TypeInfo` и только при доступном приёмнике (символ `$0` в класс-скоупе метода); вне метода —
   ошибка. Отличать от `$0` (Kind `ArgNode` — приёмник `(*this)`) по Kind, а не по тексту.
@@ -24,6 +29,12 @@
   `IdentName::resolvedTypeId`, полный тип с квалификаторами — в `IdentType::resolvedState` (ОДИН раз, кэш).
   Анализаторы не переприменяют attrs аннотации — только attrs узла объявления (`applyRefAttrs`). Кодоген
   читает тип из узла и не резолвит имя. Тип-имена в позициях `Ident` материализует `recordTypeName`.
+- **⚠ Тип-аннотация `Elem[N]` применяет размерности и к ПОЛЬЗОВАТЕЛЬСКОМУ типу (record/class):**
+  резолв имени пользовательского типа в `TypeResolution` идёт РАННИМ `return` из symbol-ветки (до
+  общего пути размерностей builtin-элемента). Размерности `[N]` обрабатываются ПРЯМО в этой ветке
+  (`getOrCreateArrayType`) — иначе `Row[2]` молча давал бы `Row` (дальше индексация → «type has no
+  operator []»). Это основа compile-time коллекций (`@[comptime] rows^: Row[N]`).
+
 - **`captureLastResult` — ПРЕ-семантический проход** (`$^` переписывается до ядра). Источник
   значения: оператор-выражение (временная с инициализатором), декларация `x := ...` (само `x`),
   составной оператор — хвост КАЖДОЙ ветви в синтетическую `__trust_last_N := _` (`DeferredInit`,
@@ -109,6 +120,8 @@
   ЕДИНСТВЕННОГО владельца — AST-объявления члена (`VarDecl` тела record): реестр формы
   (`TupleElementData`) атрибутов НЕ хранит (второе хранилище запрещено, R1); тип-объявление резолвится
   символом, record-узел — из него.**
+
+- **⚠ Класс-скоуп включает RECORD-тип:** `namespacePath()` берёт имя и у creator `ClassDecl` (нативный класс), и у `StructDecl` (пользовательский record) — record это та же класс-скоуп. Поэтому `@::`/`@_NAMESPACE_` в теле record раскрываются в `ns::Type`, а `@::field` → `ns::Type::field` (статический член); иначе маркер статики терялся бы до анализатора.
 
 ## Relations
 

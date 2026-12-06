@@ -15,10 +15,8 @@ DiagnosticEngine::DiagnosticEngine()
 : m_formatter(makeDiagnosticFormatter(DiagnosticsFormat::Text)) {
 }
 
-// output() - ядро вывода: формат file:line:col + исходная строка + caret (^~~).
-// Для non-point диапазонов на той же строке рисует подчёркивание.
-// Также выполняет фильтрацию: Fatal не фильтруется, опции и minSeverity применяются
-// к остальным severity.
+// emitUser/emitExplicit/emitInternal — именованные входы накопления диагностики: фильтрация
+// (ignore/лимит/minSeverity) здесь ДО счётчиков; рендеринг — за форматтером (второй модели нет).
 
 void DiagnosticEngine::setMinSeverity(Severity sev) {
     m_minSeverity = sev;
@@ -58,6 +56,12 @@ void DiagnosticEngine::clear() {
     m_contextStack.clear();
 }
 
+// Единственная точка итогового Note о лимите ошибок: одна формулировка, один флаг.
+void DiagnosticEngine::emitErrorLimitNote(MapperRange range) {
+    m_errorLimitReported = true;
+    emitInternal(Severity::Note, range, std::format("too many errors emitted ({}); stopping now", m_errorLimit));
+}
+
 void DiagnosticEngine::pushContext(MapperRange range, std::string label) {
     m_contextStack.push_back(ContextFrame{range, std::move(label)});
 }
@@ -71,41 +75,43 @@ void DiagnosticEngine::popContext() {
 // Маппинг severity → строка — единый источник severityName (диагностики/severity.hpp); используется
 // форматтерами напрямую (в т.ч. TextFormatter), отдельного switch нет.
 
-DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::string_view opt_name, std::string_view msg, bool internal,
-                                          bool optionsResolved) {
-    // Ignore - не диагностика: не выводится и не сохраняется (страховка; уровень игнора
-    // обычно отсекается раньше - в Options::get / report с привязкой к опции).
+DiagnosticEntry* DiagnosticEngine::emitExplicit(Severity sev, MapperRange range, std::string_view optName, std::string_view msg) {
+    // Явная severity сайта может ЭСКАЛИРОВАТЬ диагностику (напр. проверка области с
+    // `behavior=Error`): побеждает более высокая; `-W<name>=...`/`-Wno-<name>` — только
+    // подавление/повышение, НЕ понижение явной severity. Fatal не фильтруется.
+    if (sev != Severity::Fatal && m_opts != nullptr && !optName.empty()) {
+        const Severity opt_sev = m_opts->getByName(optName);
+        if (opt_sev == Severity::Ignore) {
+            return nullptr;
+        }
+        if (opt_sev > sev) {
+            sev = opt_sev;
+        }
+    }
+    return emitUser(sev, range, std::nullopt, optName, msg);
+}
+
+DiagnosticEntry* DiagnosticEngine::emitUser(Severity sev, MapperRange range, std::optional<std::uint32_t> code, std::string_view optName,
+                                            std::string_view msg) {
+    // Ignore - не диагностика: не выводится и не сохраняется (единая точка подавления).
     if (sev == Severity::Ignore) {
         return nullptr;
     }
     // После достижения лимита ошибок дальнейшие не-Fatal диагностики подавляются.
-    // Итоговое сообщение (internal) выводится в обход этого ограничения.
-    if (!internal && sev != Severity::Fatal && errorLimitReached()) {
+    if (sev != Severity::Fatal && errorLimitReached()) {
         if (!m_errorLimitReported) {
-            m_errorLimitReported = true;
-            output(Severity::Note, range, {}, std::format("too many errors emitted ({}); stopping now", m_errorLimit), /*internal=*/true);
+            emitErrorLimitNote(range);
         }
         return nullptr;
     }
-    // Fatal - не фильтруется ни опциями, ни minSeverity: всегда выводится и прерывает выполнение.
-    if (!internal && sev != Severity::Fatal) {
-        // Если severity ещё не разрешена владельцем отчёта (прямой вызов с явной severity),
-        // применяем -W по имени; единая точка reportWithOptions уже разрешила её.
-        if (!optionsResolved && m_opts && !opt_name.empty()) {
-            const Severity opt_sev = m_opts->getByName(opt_name);
-            if (opt_sev == Severity::Ignore) {
-                // opt = "ignore" - не выводим диагностику
-                return nullptr;
-            }
-            sev = opt_sev;
-        }
-
-        if (sev < m_minSeverity) {
-            return nullptr;
-        }
+    if (sev != Severity::Fatal && sev < m_minSeverity) {
+        return nullptr;
     }
+    // Идентичность диагностики — ОДНА: либо числовой код (errors), либо cli-имя (warnings);
+    // note/fatal не имеют ни того, ни другого (R1).
+    EXPECT(!(code.has_value() && !optName.empty()) && "diagnostic carries both numeric and cli identity");
 
-    // Счётчики отражают ВЫВЕДЕННЫЕ диагностики: фильтрация (ignore/лимит/minSeverity) выше.
+    // Счётчики отражают ВЫВЕДЕННЫЕ диагностики: фильтрация выше.
     if (sev == Severity::Error) {
         m_errorCount++;
     }
@@ -113,45 +119,64 @@ DiagnosticEntry* DiagnosticEngine::output(Severity sev, MapperRange range, std::
         m_warningCount++;
     }
 
-    // Сохраняем диагностику для последующего извлечения. Указатель стабилен: `m_diagnostics` —
-    // deque, а рекурсивный output() добавляет Note-кадры в конец.
-    m_diagnostics.push_back({range, sev, opt_name, std::string(msg), {}});
+    // `deque` — стабильные адреса: цепочка Note-кадров ниже не инвалидирует `entry`.
+    m_diagnostics.push_back({range, sev, code, optName, std::string(msg), {}});
     DiagnosticEntry* entry = &m_diagnostics.back();
 
-    // Рендеринг: форматтер (text по умолчанию / json / sarif) — проекция той же записи
-    // DiagnosticEntry; второй модели данных (отдельного текстового пути) нет.
+    // Рендеринг — проекция той же записи `DiagnosticEntry` (второй модели данных нет).
     m_formatter->write(*entry, m_source);
 
-    // Цепочка контекста (R30/R50): сначала динамические кадры (inner→outer), затем макро-кадры из пары
-    // `use → definition` владельца карты (порт, R34). Note-записи той же модели; m_emittingChain — рекурсия.
-    if (!internal && !m_emittingChain && sev != Severity::Note) {
+    // Цепочка контекста (R30/R50): динамические кадры (inner→outer), затем макро-кадры
+    // `use → definition` владельца карты; `m_emittingChain` — защита от рекурсии.
+    if (!m_emittingChain && sev != Severity::Note) {
         m_emittingChain = true;
         for (auto it = m_contextStack.rbegin(); it != m_contextStack.rend(); ++it) {
-            output(Severity::Note, it->range, {}, it->label, /*internal=*/true);
+            emitInternal(Severity::Note, it->range, it->label);
         }
         if (m_source != nullptr && !range.begin.isInvalid()) {
             const std::vector<ExpansionFrame> frames = m_source->expansionChain(range);
             for (const ExpansionFrame& frame : frames) {
                 const std::string label = frame.name.empty() ? std::string("in expansion of macro") : std::format("in expansion of macro '{}'", frame.name);
-                output(Severity::Note, frame.origin, {}, label, /*internal=*/true);
+                emitInternal(Severity::Note, frame.origin, label);
             }
         }
         m_emittingChain = false;
     }
 
-    // Достижение лимита ошибок: ровно одно итоговое сообщение (в обход фильтров), после
-    // чего output() подавляет все не-Fatal диагностики (см. проверку в начале).
-    if (!internal && sev == Severity::Error && m_errorLimit != 0 && static_cast<std::size_t>(m_errorCount) == m_errorLimit && !m_errorLimitReported) {
-        m_errorLimitReported = true;
-        output(Severity::Note, range, {}, std::format("too many errors emitted ({}); stopping now", m_errorLimit), /*internal=*/true);
+    // Достижение лимита: ровно одно итоговое сообщение (в обход фильтров).
+    if (sev == Severity::Error && m_errorLimit != 0 && static_cast<std::size_t>(m_errorCount) == m_errorLimit && !m_errorLimitReported) {
+        emitErrorLimitNote(range);
     }
 
-    // Fatal - прерываем выполнение после вывода диагностики.
     if (sev == Severity::Fatal) {
         throw FatalError(std::string(msg));
     }
-
     return entry;
+}
+
+DiagnosticEntry* DiagnosticEngine::emitInternal(Severity sev, MapperRange range, std::string_view msg) {
+    if (sev == Severity::Ignore) {
+        return nullptr;
+    }
+    m_diagnostics.push_back({range, sev, std::nullopt, {}, std::string(msg), {}});
+    DiagnosticEntry* entry = &m_diagnostics.back();
+    m_formatter->write(*entry, m_source);
+    if (sev == Severity::Fatal) {
+        throw FatalError(std::string(msg));
+    }
+    return entry;
+}
+
+DiagnosticEntry* DiagnosticEngine::reportErrorMessage(std::uint32_t code, MapperRange range, std::string_view fmt, std::format_args args) {
+    // Владелец текста — таблица ошибок; рассинхронизация `{}`/аргументов — дефект каталога,
+    // поэтому управляемый ICE (FAULT) вместо необработанного std::format_error.
+    std::string msg;
+    try {
+        msg = std::vformat(fmt, args);
+    } catch (const std::format_error& error) {
+        FAULT("error {}: message/argument mismatch: {}", code, error.what());
+    }
+    return emitUser(Severity::Error, range, code, {}, msg);
 }
 
 void DiagnosticEngine::fixit(DiagnosticEntry* entry, MapperRange range, std::string_view replacement) {

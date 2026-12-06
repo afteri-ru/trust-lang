@@ -1,0 +1,19 @@
+\std();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Постфиксный доступ к члену/методу ПОСЛЕ скобок: `(expr).field` / `(expr).method()` — правило
+# грамматики `factor: LPAREN logical RPAREN field`. Значение ссылки берётся разыменованием (`*ref`),
+# член/метод — через `.` (форма `(*ref).field` строго поддержана).
+A ::= :Class{
+    x:Int32 := 1;
+    f():Int32 := { @return 2; };
+};
+
+mk():A := { @return A(); };
+
+@main():Int32 := {
+    @print("{} {}", (mk()).x, (mk()).f());
+    @return 0;
+};
+# CHECK: (mk()).x
+# CHECK: (mk()).f()

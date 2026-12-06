@@ -130,4 +130,10 @@ TEST(BigIntegerTest, DisplayRejectsNonPositiveL) {
     EXPECT_THROW(BigInteger(1).display(-3), trust::OutcomeMinus);
 }
 
+TEST(BigIntegerTest, InstanceAbsGcd) {
+    EXPECT_EQ(BigInteger(-8).abs().GetAsString(), "8");
+    EXPECT_EQ(BigInteger(8).abs().GetAsString(), "8");
+    EXPECT_EQ(BigInteger(12).gcd(BigInteger(18)).GetAsString(), "6");
+}
+
 } // namespace

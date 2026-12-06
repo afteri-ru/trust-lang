@@ -1,0 +1,13 @@
+# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `&&` крепче `||`: `true || false && false` = `true || (false && false)` = true.
+# При плоской лево-ассоциативной цепочке вышло бы `(true || false) && false` = false.
+\std();
+
+@main():Int32 := {
+    r:Bool := true || false && false;
+    @if(r) { @print("and_or_ok\n"); } @else { @print("and_or_bad\n"); };
+    @return 0;
+}
+
+# CHECK: and_or_ok

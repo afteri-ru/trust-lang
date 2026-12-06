@@ -55,7 +55,7 @@ A native C++ template type is declared with a prefix of type parameters and a na
 
 ```trust
 @include("vector")
-<T> vector ::= %std::vector { };    # declares the type vector<T> with the C++ name std::vector
+<T> vector ::- %std::vector { };    # declares the type vector<T> with the C++ name std::vector
 
 v: vector<Int32> := [1, 2, 3,];
 # → #include <vector>
@@ -87,7 +87,7 @@ and an **explicit implementation** `%std::pair<T1,T2>` on the right:
 
 ```trust
 @include("utility")
-<T1,T2> Pair ::= %std::pair<T1,T2> {   # trust-template Pair ↔ std::pair
+<T1,T2> Pair ::- %std::pair<T1,T2> {   # trust-template Pair ↔ std::pair
     first(): T1 := ...;                # Pair<A,B>.first
     second(): T2 := ...;               # Pair<A,B>.second
 };
@@ -96,7 +96,7 @@ p: Pair<Int32, StrChar> := ...;
 # → std::pair<int32_t, std::string> + #include <utility>
 ```
 
-Both the explicit form (`Pair ::= %std::pair<T1,T2> { ... };`) and the generalized one
+Both the explicit form (`Pair ::- %std::pair<T1,T2> { ... };`) and the generalized one
 (`<T1,T2> Pair ::= <T1,T2> %std::pair { ... };`) are supported. More — [Native types](../types/native/).
 
 ## User template classes {#class-template}

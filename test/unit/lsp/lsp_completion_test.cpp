@@ -137,7 +137,7 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_StrCharMethods) {
 
 TEST_F(TrustLspTest, HandleCompletion_StrCharMethodsIncludeImplementationOverlay) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
-    // \std() загружает string.src: методы ШИРЕ ядрового интерфейса (`at`, `substr`, `toWide`, …)
+    // \std() загружает string.src: методы API (`at`, `substr`, `toWide`, …)
     // обязаны быть видны через ЕДИНЫЙ путь перечисления членов (memberKeysOf).
     h.open("\\std();\n\nx := \"abc\";\n# x.\n");
 
@@ -295,7 +295,7 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_DictType) {
 }
 
 // Переменная-диапазон `a := 1..10` (тип Range<Int64>): методы берутся из абстрактного `:Range`
-// (fallback - собственный дескриптор Range<Int64> пуст), включая алиас `length` (нативное `count`).
+// (fallback - собственный дескриптор Range<Int64> пуст), включая `length` (второе имя `count`).
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_RangeVariable) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     h.open("a := 1..10;\n# a.\n");
@@ -304,13 +304,13 @@ TEST_F(TrustLspTest, HandleCompletion_MemberAccess_RangeVariable) {
     ASSERT_FALSE(resp.is_discarded());
     EXPECT_TRUE(h.hasLabel(resp, "count()")) << resp.dump();
     EXPECT_TRUE(h.hasLabel(resp, "size()")) << resp.dump();
-    EXPECT_TRUE(h.hasLabel(resp, "length()")) << resp.dump(); // алиас (нативное count)
+    EXPECT_TRUE(h.hasLabel(resp, "length()")) << resp.dump(); // второе имя count
     EXPECT_TRUE(h.hasLabel(resp, "empty()")) << resp.dump();
     EXPECT_TRUE(h.hasLabel(resp, "at()")) << resp.dump();
     EXPECT_TRUE(h.hasLabel(resp, "start()")) << resp.dump();
 }
 
-// Члены самого типа `Range.` - включая алиас `length` (нативное имя `count`).
+// Члены самого типа `Range.` - включая `length` (второе имя `count`).
 TEST_F(TrustLspTest, HandleCompletion_MemberAccess_RangeType) {
     CompletionHelpers h{transport, *lsp, testSrcFile};
     h.open("# Range.\n");

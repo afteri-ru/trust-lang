@@ -1,3 +1,5 @@
+#include "semantic/diag.hpp"
+
 #include "types/type_read.hpp"
 #include "semantic/decl/type_completeness.hpp"
 
@@ -80,13 +82,13 @@ void requireCompleteValueType(AnalysisContext& actx, const AstNodeBase* typeNode
         // Владение с обязательной полнотой: unique_ptr разрушает объект через deleter.
         if (ref == RefType::kUnique && clientIncomplete) {
             const TypeId pointee = reg.store().desugaredTypeId(getUnqualifiedType(reg.store().getPointeeType(id)));
-            actx.ctx().diag().report(Severity::Error, range, "{} holds an owning 'unique' reference to incomplete type '{}': the full definition is required",
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticHolds, range,
                                      entity, reg.printer().typeNameOf(pointee));
         }
         return; // прочие виды ссылок полноты не требуют
     }
     if (clientIncomplete) {
-        actx.ctx().diag().report(Severity::Error, range, "{} uses incomplete type '{}' by value; use a pointer/reference or provide the definition", entity,
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUses, range, entity,
                                  reg.printer().typeNameOf(reg.store().desugaredTypeId(id)));
     }
 }

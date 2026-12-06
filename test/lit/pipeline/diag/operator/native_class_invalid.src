@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Оператор в forward-объявлении НАТИВНОГО класса валидируется так же, как у user-record.
-Str2 ::= %std::string {
+Str2 ::- %std::string {
     _frob_(o: Str2): Str2 := ...;
 };
 @main() := { @return 0; }

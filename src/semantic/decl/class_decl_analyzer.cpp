@@ -14,6 +14,7 @@
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/token.hpp"
+#include "ast/token_type.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -37,12 +38,12 @@ namespace {
 /// Диагностика выдаётся здесь; nullopt — объявление пропускается.
 std::optional<TypeId> resolveClassFieldType(AnalysisContext& actx, VarDecl& vd, std::string_view bare) {
     if (!vd.m_type) {
-        actx.ctx().diag().report(Severity::Error, vd.range(), "native field '{}' must have an explicit type in a forward declaration", bare);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeField, vd.range(), bare);
         return std::nullopt;
     }
     const TypeId ftype = actx.types().resolveTypeRef(*vd.m_type).value_or(INVALID_TYPE_ID);
     if (ftype == INVALID_TYPE_ID) {
-        actx.ctx().diag().report(Severity::Error, vd.m_type->range(), "unknown field type '{}'", requiredText(*vd.m_type));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownField, vd.m_type->range(), requiredText(*vd.m_type));
         return std::nullopt;
     }
     return ftype;
@@ -58,7 +59,8 @@ TemplateBinders combinedBinders(const TemplateBinders& classBinders, const FuncD
 }
 
 } // namespace
-void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
+
+void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule, bool importAlias) {
     MapperRange range = ncd.range();
     const std::string trustName{ncd.text()};
     const std::string cppName{m_actx.ctx().declCppFacts().cppNameOf(ncd.declId())};
@@ -74,15 +76,15 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // одинаково (cppName `std::pair`); маппинг `Pair<A,B>`→`std::pair<A,B>` происходит при
     // инстанциации по типовым параметрам (m_templateArgs для обобщённой остаётся nullopt).
     if (trustName.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, range, "native class must have a non-empty name");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMustHave, range);
         return;
     }
     if (utils::stripTypeSigil(trustName) == type_category::Function) {
-        m_actx.ctx().diag().report(Severity::Error, range, "type name 'Function' is reserved for the builtin functional type constructor ':Function<...>'");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNameFunction, range);
         return;
     }
     if (cppName.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, range, "native class '{}' must have a non-empty C++ name (use a '%'-prefixed name)", trustName);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMust, range, trustName);
         return;
     }
 
@@ -98,27 +100,36 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         }
     }
     if (hasPackParam && !ncd.m_body.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, range, "type parameter packs in native template classes are supported only for empty-body type synonyms");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPacksInNative, range);
         return;
     }
 
-    // preprocInclude из `@[include("header")@]` (голое имя → угловой инклуд), подтягивается
+    // preprocIncludes из `@[include("header")@]` (голое имя → угловой инклуд), подтягивается
     // on-use при использовании типа (как у нативного шаблона-типа). '@'-префикс (пакет
     // stdlib.trust) пробрасывается как есть - заголовок доступен через -Istdlib/include.
-    std::string preprocInclude;
+    // Объемлющие namespace-области с `@[include(...)@]` наследуются ВСЕ: единый факт области
+    // читается через NamespaceScope (R1/R2), тип материализует его в CppTypeFacts.
+    std::vector<std::string> preprocIncludes;
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
         if (const std::string* header = firstAttrArg(attrs, ncd, attr::Include)) {
-            preprocInclude = includeDirective(*header);
+            preprocIncludes.push_back(includeDirective(*header));
+        }
+        for (std::string include : m_actx.namespaces().scopeIncludeDirectives()) {
+            preprocIncludes.push_back(std::move(include));
         }
     }
 
-    // Логические библиотеки из `@[link("name")]` - применяются ON-USE (recordUsedType).
+    // Логические библиотеки из `@[link("name")]` — применяются ON-USE (recordUsedType);
+    // `@[link(...)]` области наследуются так же, как include.
     std::vector<std::string> linkLibs;
     {
         const AttrPool& attrs = m_actx.ctx().attrs();
         if (const std::string* lib = firstAttrArg(attrs, ncd, attr::Link)) {
             linkLibs.push_back(*lib);
+        }
+        for (std::string lib : m_actx.namespaces().scopeLinkLibs()) {
+            linkLibs.push_back(std::move(lib));
         }
     }
 
@@ -133,8 +144,11 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // Шаблоны `std::vector`/`std::array` — ИСКЛЮЧЕНИЕ: они унифицируются с `:Array` (спец-случай
     // в type_resolver), поэтому остаются проекцией (класс-обёртка сломала бы Array-семантику).
     const bool arrayUnifiedTemplate = m_actx.ctx().target().isArrayUnifiedTemplate(cppName);
-    const bool wrapperize = trustName != cppName && !arrayUnifiedTemplate;
-    const std::string ownCppName = wrapperize ? trustName : cppName;
+    // Владелец «обёртка/алиас»: сравнение с полным trust-именем (квалифицированным), а не с
+    // коротким `ncd.text()`.
+    const std::string qualifiedTrustName = m_actx.types().qualifiedTypeName(trustName);
+    const bool wrapperize = !importAlias && qualifiedTrustName != cppName && !arrayUnifiedTemplate;
+    const std::string ownCppName = wrapperize ? qualifiedTrustName : cppName;
     // ГЕНЕРИРУЕМЫЙ класс-обёртка публикуется заголовком СВОЕГО модуля (заголовок модуля = интерфейс):
     // on-use include типа — этот заголовок. `@[include]` при этом остаётся инклудом БАЗИСА и
     // собирается кодогеном при эмиссии самой обёртки (collectInclude на объявлении).
@@ -142,7 +156,8 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         if (ModuleResolver* resolver = m_actx.ctx().moduleResolver(); resolver != nullptr && ownerModule.isValid()) {
             const std::string encoded = moduleEncodedName(resolver->moduleLogicalName(ownerModule));
             if (!encoded.empty()) {
-                preprocInclude = "#include \"" + moduleHeaderFileName(encoded) + "\"";
+                preprocIncludes.clear();
+                preprocIncludes.push_back("#include \"" + moduleHeaderFileName(encoded) + "\"");
             }
         }
     }
@@ -151,7 +166,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     if (ncd.m_templateParams.has_value()) {
         for (const auto& p : *ncd.m_templateParams) {
             if (p && p->is<ArgNode>() && p->as<ArgNode>()->m_type) {
-                m_actx.ctx().diag().report(Severity::Error, p->range(), "bounds on template parameters of a type declaration are not implemented yet");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBounds, p->range());
             }
         }
     }
@@ -172,9 +187,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         } else {
             facts.cppName = ownCppName; // нативный класс: C++-имя класса.
         }
-        if (!preprocInclude.empty()) {
-            facts.preprocIncludes.push_back(preprocInclude);
-        }
+        facts.preprocIncludes = std::move(preprocIncludes);
         facts.libs = std::move(linkLibs);
         const TypeId factsKey = m_actx.ctx().readTypes().store().cppFactsKeyOf(m_actx.ctx().readTypes().store().desugaredTypeId(cls));
         m_actx.ctx().target().typeCppFacts().set(factsKey, std::move(facts));
@@ -195,12 +208,12 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             for (const std::string& capability : *capabilities) {
                 bool* slot = capability == attr::CoroutineAwaitable ? &awaitable : (capability == attr::CoroutineYieldable ? &yieldable : nullptr);
                 if (slot == nullptr) {
-                    m_actx.ctx().diag().report(Severity::Error, ncd.range(), "@[coroutine({})@]: unknown capability (expected '{}' or '{}')", capability,
-                                               attr::CoroutineAwaitable, attr::CoroutineYieldable);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineUnknown, ncd.range(), capability, attr::CoroutineAwaitable,
+                                                    attr::CoroutineYieldable);
                     continue;
                 }
                 if (*slot) {
-                    m_actx.ctx().diag().report(Severity::Error, ncd.range(), "@[coroutine({})@]: duplicate capability", capability);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineDuplicate, ncd.range(), capability);
                     continue;
                 }
                 *slot = true;
@@ -224,17 +237,22 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
     // и для регистрации статических членов. Типовые параметры шаблона объявляются в этом же скоупе.
     m_core.enterScope(ncd);
     if (ncd.m_templateParams) {
-        const TypeId tpl = m_actx.ctx().readTypes().getType(type_category::TemplateParam);
+        // Типовые параметры native-шаблона РАЗЛИЧИМЫ по ИНДЕКСУ: иначе несколько параметров слились бы
+        // в один абстрактный `TemplateParam` и инстанциация методов/операторов
+        // (`instantiateNativeTemplateMethod`) подставила бы только первый аргумент.
+        std::size_t paramIndex = 0;
         for (const auto& p : *ncd.m_templateParams) {
             if (!p) {
+                ++paramIndex;
                 continue;
             }
             Symbol ps;
             ps.name = stableSymbolName(std::string(requiredText(*p)));
-            ps.type = QualType::fromTypeId(tpl);
+            ps.type = QualType::fromTypeId(m_actx.registry().interner().getOrCreateTemplateParamType(requiredText(*p), cls, /*depth=*/0, paramIndex));
             ps.decl = p.get();
             ps.storage = Storage::Local;
             m_actx.symbols().declare(ps);
+            ++paramIndex;
         }
     }
 
@@ -288,8 +306,15 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         const Decl* memberDecl = member->is<FuncDecl>() ? static_cast<const Decl*>(member->as<FuncDecl>())
                                                         : (member->is<VarDecl>() ? static_cast<const Decl*>(member->as<VarDecl>()) : nullptr);
         if (memberDecl != nullptr && memberDecl->bindsNativeCpp()) {
-            m_actx.ctx().diag().report(Severity::Error, member->range(),
-                                       "native export is not applicable to class members ('{}'): use the owner type projection", bare);
+            // `@[export]` на члене отвергает единая матрица (носитель NativeMember, вызов выше) — не
+            // дублируем. Нативный импорт (`:= %cpp`) на члене — собственное правило: C++-декларация
+            // члена приходит из заголовка владельца, отдельного символа у члена нет.
+            const AstNodeAttr* memberAttrs = member->as_attr();
+            const auto exportId = m_actx.ctx().attrs().lookup(attr::Export);
+            const bool exportOnMember = memberAttrs != nullptr && exportId.has_value() && memberAttrs->has_attr(*exportId);
+            if (!exportOnMember) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIs, member->range(), bare);
+            }
             continue;
         }
         // Нативный класс `::=` описывает ИНТЕРФЕЙС: тело класса находится в C++-заголовке, поэтому
@@ -297,16 +322,16 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
         // поля не эмитятся и были бы молча потеряны.
         if (member->kind() == ParserToken::Kind::FuncDecl) {
             if (!static_cast<const FuncDecl&>(*member).isForwardDeclaration()) {
-                m_actx.ctx().diag().report(Severity::Error, member->range(),
-                                           "native class member '{}' must be a forward declaration (':= ...'): the class body is defined in the C++ header",
-                                           bare);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassMember, member->range(), bare);
                 continue;
             }
         } else if (member->kind() == ParserToken::Kind::VarDecl) {
-            if (static_cast<const VarDecl&>(*member).initKind() != VarInitKind::Forward) {
-                m_actx.ctx().diag().report(Severity::Error, member->range(),
-                                           "native class field '{}' must be a forward declaration (':= ...'): the class body is defined in the C++ header",
-                                           bare);
+            const VarDecl& vd = static_cast<const VarDecl&>(*member);
+            // Экземплярное поле нативного интерфейса не имеет trust-места хранения (заголовок только
+            // объявляет интерфейс) — значение потерялось бы. Статическое поле (`@::name`) — ИСКЛЮЧЕНИЕ:
+            // `:= init` есть out-of-class определение (эмитит кодоген), `: T;` — лишь объявление.
+            if (!isStatic && vd.initKind() != VarInitKind::Forward) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClassField, member->range(), bare);
                 continue;
             }
         }
@@ -321,8 +346,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             continue;
         }
         if (op::isSystemName(bare) && !op::isOperatorFunctionName(bare)) {
-            m_actx.ctx().diag().report(Severity::Error, member->range(),
-                                       "system name '{}' is reserved; only registered operator system functions may be declared", bare);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystemName, member->range(), bare);
             continue;
         }
         // Оператор-метод (FuncDecl с m_isOperator): имя - СИМВОЛ (`==`, `()`, `[]`), правило
@@ -357,7 +381,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
                     continue; // идемпотентная повторная регистрация (ромбовидный/повторный импорт)
                 }
                 if (sr == DeclResult::Duplicate || sr == DeclResult::SignatureMismatch) {
-                    m_actx.ctx().diag().report(Severity::Error, f.range(), "static member '{}' is already declared in this scope", bare);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticMember, f.range(), bare);
                     continue;
                 }
                 m_actx.symbols().declareGlobalOrComplete(ss); // персистентно: поиск по `... = ns`
@@ -367,15 +391,30 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
                 if (!ftype) {
                     continue;
                 }
-                const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(*ftype, {});
+                // Тип статического члена материализуется в узел (факт семантики R6): кодоген печатает
+                // определение `<owner>::<member> = init;` по `inferredType`, не резолвя имя (R39).
+                // Квалификаторы аннотации типа (`@[reftype(ptr)] Char^`) живут в `IdentType::resolvedState`
+                // (их применил `resolveTypeRef`); attrs узла объявления применяет `applyRefAttrs`.
+                // Без этого нативный указатель-статик терял вид ссылки (R1/R2).
+                QualType fieldState = QualType::fromTypeId(*ftype);
+                if (vd.m_type && vd.m_type->kind() == ParserToken::Kind::TypeName) {
+                    const auto& annotation = static_cast<const IdentType&>(*vd.m_type);
+                    if (annotation.resolvedState.isValid()) {
+                        fieldState = annotation.resolvedState;
+                    }
+                }
+                fieldState = m_core.applyRefAttrs(fieldState, vd, vd.range(), &vd.m_deleterType);
+                const TypeId fieldTypeId = fieldState.getTypeId();
+                vd.inferredType = fieldState.withoutInferred();
+                const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(fieldTypeId, {});
                 if (m_actx.ctx().readTypes().methods().hasOwnMemberName(cls, staticKey)) {
-                    m_actx.ctx().diag().report(Severity::Error, vd.range(), "static member '{}' is already declared in this type", bare);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticMemberIs, vd.range(), bare);
                     continue;
                 }
                 m_actx.registry().methods().addMethod(cls, staticKey, memberFn);
                 Symbol ss;
                 ss.name = stableSymbolName(mname);
-                ss.type = QualType::fromTypeId(*ftype);
+                ss.type = fieldState;
                 ss.decl = member.get();
                 ss.storage = Storage::Static;
                 vd.m_nativeOwner = cls; // C++-имя и @[include] печатает кодоген по владельцу
@@ -404,7 +443,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
                 continue;
             }
             if (!f.hasBody() && !f.m_type) {
-                m_actx.ctx().diag().report(Severity::Error, f.range(), "native method '{}' must have a return type in a forward declaration", bare);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeMethod, f.range(), bare);
                 continue;
             }
             const std::string_view what = f.m_isOperator ? "operator" : "method";
@@ -422,7 +461,7 @@ void DeclAnalyzer::analyzeClassDecl(ClassDecl& ncd, ModuleIndex ownerModule) {
             }
             const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(*ftype, {});
             if (m_actx.ctx().readTypes().methods().hasOwnMemberName(cls, ikey)) {
-                m_actx.ctx().diag().report(Severity::Error, vd.range(), "member '{}' is already declared in this type", bare);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMemberIs, vd.range(), bare);
                 continue;
             }
             m_actx.registry().methods().addMethod(cls, ikey, memberFn, {}, {}, {}, vd.visibility);
@@ -439,11 +478,11 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
     // Ошибки базисов НЕ прерывают анализ объявления: члены тела обязаны быть материализованы
     // (иначе HIR verify даёт ICE); кодоген на ошибках не запускается (errorCount > 0).
     if (!ncd.m_nativeBaseCppNames.empty() && !ncd.m_baseTypes.empty()) {
-        m_actx.ctx().diag().report(Severity::Error, ncd.range(), "native class '{}' cannot mix native ('%name') and type (':Name') bases", typeName);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeClass, ncd.range(), typeName);
     }
     for (const NativeBase& nativeBase : ncd.m_nativeBaseCppNames) {
         if (nativeBase.cppName.empty()) {
-            m_actx.ctx().diag().report(Severity::Error, ncd.range(), "native base class of '{}' must have a C++ name after '%'", typeName);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNative, ncd.range(), typeName);
         }
     }
     for (const auto& base : ncd.m_baseTypes) {
@@ -456,7 +495,7 @@ void DeclAnalyzer::validateClassBases(ClassDecl& ncd, std::string_view typeName)
             continue;
         }
         if (!m_actx.ctx().readTypes().store().isRecordType(baseId)) {
-            m_actx.ctx().diag().report(Severity::Error, base.type->range(), "base type '{}' of native class '{}' must be a Struct/Class", baseText, typeName);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBaseType, base.type->range(), baseText, typeName);
         }
     }
 }

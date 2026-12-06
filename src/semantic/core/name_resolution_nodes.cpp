@@ -197,6 +197,9 @@ void NameResolutionPass::doModuleDecl(AstNodePtr& self, bool) {
 // регистрируются в модульном скоупе под module-qualified ключом. Остальные блоки - обычный скоуп.
 void NameResolutionPass::doScopeBlock(AstNodePtr& self, bool) {
     auto& sb = static_cast<ScopeBlock&>(*self);
+    // C++-интеграция (`@[include]`/`@[link]`) допустима только на namespace-области; прочие
+    // атрибуты на блоке — ошибка (единый перечень — semantic/decl/attr_applicability).
+    semantic::checkScopeAttributes(m_actx.ctx(), *self, sb.isNamespaceScope());
     const bool moduleLevel = m_actx.symbols().depth() == 2 && m_actx.namespaces().currentFunc() == nullptr;
     if (moduleLevel && sb.is_private()) {
         FilePrivateGuard privateScope(m_actx.symbols());
@@ -283,7 +286,7 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
             semantic::checkReturnTypeQualifiers(ctx, f);
             semantic::checkReturnRefMarkers(ctx, f);
             if (f.m_type && f.m_type->kind() == ParserToken::Kind::TypeSet) {
-                ctx.diag().report(Severity::Error, f.m_type->range(), "a type set in a lambda return type is not supported");
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeSetIn, f.m_type->range());
             }
             if (f.m_params) {
                 for (const auto& pnode : *f.m_params) {
@@ -292,10 +295,10 @@ void NameResolutionPass::analyzeFuncDeclNode(AstNodePtr& self) {
                     }
                     const auto& pd = static_cast<const ArgNode&>(*pnode);
                     if (pd.isTypePack) {
-                        ctx.diag().report(Severity::Error, pnode->range(), "a type parameter pack in a lambda parameter is not supported");
+                        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameter, pnode->range());
                     }
                     if (pd.m_type && pd.m_type->kind() == ParserToken::Kind::TypeSet) {
-                        ctx.diag().report(Severity::Error, pd.m_type->range(), "a type set in a lambda parameter is not supported");
+                        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeSet, pd.m_type->range());
                     }
                 }
             }
@@ -361,7 +364,7 @@ void NameResolutionPass::analyzeCatchBlockNode(AstNodePtr& self) {
     // здесь, чтобы факт был материализован для кодогена (иначе тип не будет разрешён).
     if (cb.m_binding && cb.m_binding->kind() == ParserToken::Kind::TypeName) {
         if (!m_actx.types().resolveTypeRef(*cb.m_binding).has_value()) {
-            m_actx.ctx().diag().report(Severity::Error, cb.m_binding->range(), "unknown catch type '{}'", requiredText(*cb.m_binding));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownCatch, cb.m_binding->range(), requiredText(*cb.m_binding));
         }
     }
     if (cb.m_binding && cb.m_binding->kind() == ParserToken::Kind::VarDecl) {
@@ -373,7 +376,7 @@ void NameResolutionPass::analyzeCatchBlockNode(AstNodePtr& self) {
             if (tid.has_value()) {
                 sym.type = QualType::fromTypeId(*tid);
             } else {
-                m_actx.ctx().diag().report(Severity::Error, vd.m_type->range(), "unknown catch type '{}'", requiredText(*vd.m_type));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownCatch, vd.m_type->range(), requiredText(*vd.m_type));
             }
         }
         sym.decl = &vd;
@@ -397,12 +400,11 @@ void NameResolutionPass::analyzeTrustElemNode(AstNodePtr& self) {
             const std::string bname(requiredText(*te.m_args[0]));
             const Symbol* declared = resolveSimple(nullptr, bname);
             if (!declared) {
-                m_actx.ctx().diag().report(Severity::Error, te.m_args[0]->range(), "quantifier bound variable '{}' must be a variable declared earlier", bname);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticQuantifierBound, te.m_args[0]->range(), bname);
                 return;
             }
             if (declared->type.isInferred()) {
-                m_actx.ctx().diag().report(Severity::Error, te.m_args[0]->range(),
-                                           "quantifier bound variable '{}' has an inferred type; declare it with an explicit type", bname);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticQuantifier, te.m_args[0]->range(), bname);
                 return;
             }
             const TypeId bt = declared->type.getTypeId();
@@ -452,8 +454,8 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
                 continue; // ошибка операнда уже диагностирована
             }
             if (!m_actx.registry().isCoroutineFrameType(operand) || !m_actx.registry().isAwaitableType(operand)) {
-                m_actx.ctx().diag().report(Severity::Error, arg->range(), "operand of '{}' must be an awaitable coroutine frame type (AsyncTask<T>), got '{}'",
-                                           what, m_actx.ctx().readTypes().printer().typeNameOf(operand));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperand, arg->range(), what,
+                                                m_actx.ctx().readTypes().printer().typeNameOf(operand));
             }
         }
     }
@@ -477,9 +479,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
             const TypeId src = m_actx.facts().exprType(*vd.m_initializer);
             const TypeId voidId = m_actx.ctx().readTypes().getType(type::Void);
             if (src == INVALID_TYPE_ID || (voidId != INVALID_TYPE_ID && src == voidId)) {
-                m_actx.ctx().diag().report(Severity::Error, self->range(),
-                                           "pseudo-variable '$^' (result of the last operation): the "
-                                           "preceding statement produces no value to capture (void)");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticPseudoVariableResultOfThe, self->range());
             }
         }
     }

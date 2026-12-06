@@ -17,6 +17,8 @@
 #include "semantic/typer/type_inference.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/token.hpp"
+#include "ast/ident_name.hpp"
+#include "ast/ast_nodes.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "diag/registry.hpp"
@@ -30,12 +32,66 @@
 
 namespace trust {
 
+namespace {
+
+// Авто-@[inbounds] для доступа к элементу compile-time коллекции (`@[comptime]`): при КОНСТАНТНОМ
+// индексе, доказуемо лежащем в границах, проверка диапазона избыточна — эмитится прямой `(obj)[i]`.
+// Рантайм-индекс сохраняет проверяемый доступ (`trust::seq_at`); явный `@[inbounds]` не переопределяется.
+void maybeAutoInbounds(AnalysisContext& actx, Binary& n, TypeId leftT) {
+    if (n.kind() != ParserToken::Kind::ArrayAccess || leftT == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel& reg = actx.registry();
+    if (!reg.store().isArrayType(leftT) || n.has_attr(actx.ctx().attrs(), attr::Inbounds)) {
+        return;
+    }
+    const auto* base = (n.m_left && n.m_left->kind() == ParserToken::Kind::Ident) ? n.m_left->as<IdentName>() : nullptr;
+    const VarDecl* baseDecl = (base != nullptr && base->resolvedDecl != nullptr && base->resolvedDecl->is<VarDecl>())
+                                  ? base->resolvedDecl->as<VarDecl>()
+                                  : nullptr;
+    if (baseDecl == nullptr || !baseDecl->has_attr(actx.ctx().attrs(), attr::Comptime)) {
+        return;
+    }
+    const AstNodeBase* idx = n.m_right.get();
+    if (idx == nullptr || idx->kind() != ParserToken::Kind::IntLiteral) {
+        return;
+    }
+    unsigned long long value = 0;
+    const std::vector<uint64_t>& dims = reg.store().arrayDimensions(leftT);
+    if (dims.empty() || !parseDecimalUInt(requiredText(*idx), value) || value >= dims.front()) {
+        return;
+    }
+    if (const std::optional<AttrId> inbounds = actx.ctx().attrs().lookup(attr::Inbounds); inbounds.has_value()) {
+        n.addAttr(*inbounds, /*manual=*/false);
+    }
+}
+
+} // namespace
+
 // Доступ к элементу словаря. MemberAccess (имя `d.two` или статический индекс `d.1`) и
 // ArrayAccess (динамический индекс `d[1]`). Объект анализируется; имя поля справа от '.'
 // НЕ резолвится как переменная; статический индекс проверяется по размерности объекта.
 void AccessResolver::analyzeAccess(Binary& n) {
     if (n.m_left) {
         m_core.analyzeNode(n.m_left);
+    }
+    // Доступ к члену через ссылку требует ЯВНОГО разыменования (аналога `->` в языке нет):
+    // `b.field`/`b.method()` на shared/weak/unique/ptr/ptrptr/locker не эмитится как `(b).field`.
+    // Сначала `(*b).field` (или `x := *b; x.field`). `b[i]` для сырого указателя — отдельный путь ниже.
+    if (n.kind() == ParserToken::Kind::MemberAccess && n.m_left) {
+        const TypeReadModel& treg = m_actx.registry();
+        const TypeId memberLeft = treg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left));
+        const RefType rk = typeRefOf(memberLeft);
+        if (memberLeft != INVALID_TYPE_ID && (rk == RefType::kShared || rk == RefType::kWeak || rk == RefType::kUnique || rk == RefType::kPtr ||
+                                              rk == RefType::kPtrPtr || rk == RefType::kLocker)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceMember, n.range(), std::string(treg.printer().typeNameOf(memberLeft)));
+            n.resultType = n.commonType = QualType{};
+            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+            if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
+                m_core.analyzeNode(n.m_right);
+            }
+            return;
+        }
     }
     // Тензорные методы `sum()/matmul(t)/reshape(dims...)`: сигнатура зависит от самого тензора,
     // поэтому обрабатываются ДО общего реестра методов.
@@ -57,6 +113,7 @@ void AccessResolver::analyzeAccess(Binary& n) {
     }
     const TypeReadModel& reg = m_actx.registry();
     const TypeId leftT = n.m_left ? reg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID;
+    maybeAutoInbounds(m_actx, n, leftT);
     // @[inbounds] (opt-out проверки границ) применим ТОЛЬКО к индексному доступу Array/Str, где
     // рантайм проверяет диапазон (`trust::seq_at`). Срез `a[i..j]` границ не проверяет, на прочих
     // типах opt-out снимать нечего - явная ошибка (не тихий игнор).
@@ -75,6 +132,16 @@ void AccessResolver::analyzeAccess(Binary& n) {
         resolveSafeFieldAccess(n, leftT);
         return;
     }
+    // Индексация СЫРОГО указателя `p[i]` (C-семантика доступа к элементу): прямой непроверяемый
+    // доступ `(p)[i]` (не словарный `.at(i)`). Сырые указатели (kPtr/kPtrPtr) не несут объявленного
+    // `_getitem_`, поэтому словарный путь для них невалиден; элемент — pointee.
+    if (n.kind() == ParserToken::Kind::ArrayAccess && leftT != INVALID_TYPE_ID) {
+        const RefType refKind = typeRefOf(leftT);
+        if (refKind == RefType::kPtr || refKind == RefType::kPtrPtr) {
+            resolvePointerSubscriptAccess(n, leftT);
+            return;
+        }
+    }
     if (resolveObjectAccess(n, leftT)) {
         return;
     }
@@ -85,13 +152,13 @@ void AccessResolver::analyzeAccess(Binary& n) {
 void AccessResolver::resolveSafeFieldAccess(Binary& n, TypeId leftT) {
     const TypeReadModel& treg = m_actx.registry();
     if (!n.m_right || n.m_right->kind() != ParserToken::Kind::Ident) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "'?.' requires a field name on the right");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRequires, n.range());
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
     const TypeId desug = (leftT == INVALID_TYPE_ID) ? INVALID_TYPE_ID : treg.store().desugaredTypeId(leftT);
     if (desug == INVALID_TYPE_ID || !isOptionalTypeId(treg, desug)) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "left operand of '?.' must be an Optional<Record>, got '{}'",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLeft, n.range(),
                                    leftT == INVALID_TYPE_ID ? std::string("?") : std::string(treg.printer().typeNameOf(desug)));
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -99,7 +166,7 @@ void AccessResolver::resolveSafeFieldAccess(Binary& n, TypeId leftT) {
     const TypeId inner = optionalInnerTypeOf(treg, desug);
     const TypeId innerD = (inner == INVALID_TYPE_ID) ? INVALID_TYPE_ID : treg.store().desugaredTypeId(inner);
     if (innerD == INVALID_TYPE_ID || !treg.store().isRecordType(innerD)) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "'?.' requires an Optional<Record>; '{}' has no fields",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRequiresAn, n.range(),
                                    std::string(treg.printer().typeNameOf(desug)));
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -107,7 +174,7 @@ void AccessResolver::resolveSafeFieldAccess(Binary& n, TypeId leftT) {
     n.lhsType = QualType::fromTypeId(leftT);
     const QualType ftype = treg.store().findField(innerD, requiredText(*n.m_right));
     if (!ftype.isValid()) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no field '{}'", std::string(treg.printer().typeNameOf(innerD)),
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHas, n.range(), std::string(treg.printer().typeNameOf(innerD)),
                                    requiredText(*n.m_right));
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -131,8 +198,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     const TypeId memberView = boundViewOf(treg, leftT);
     if (isUnionBoundParam(treg, leftT)) {
         // Объединение веток границы: единственного источника членов нет (и в C++ не выразить).
-        m_actx.ctx().diag().report(Severity::Error, n.range(),
-                                   "cannot access members through a union bound of type parameter '{}'; a single bound branch is required",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannot, n.range(),
                                    std::string(treg.printer().typeNameOf(leftT)));
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -174,7 +240,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     // в словарный путь `.at()` для него нет - явная ошибка (AGENTS п.5, provider-gate).
     if (n.kind() == ParserToken::Kind::ArrayAccess && leftT != INVALID_TYPE_ID &&
         (treg.store().isArrayType(leftT) || treg.store().isStringType(leftT) || treg.store().isTensorType(leftT))) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "operator '[]' of '{}' is not available: the built-in implementation is not loaded",
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOf, n.range(),
                                    std::string(treg.printer().typeNameOf(leftT)));
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -187,7 +253,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     // (не уходим в словарный путь `.at()`, который для такого типа невалиден).
     if (n.kind() == ParserToken::Kind::ArrayAccess && memberView != INVALID_TYPE_ID &&
         (treg.store().isRecordType(memberView) || treg.store().isNativeClassType(memberView) || treg.store().isNativeTemplateType(memberView))) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no operator '[]'", treg.printer().typeNameOf(leftT));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHasNoOperator, n.range(), treg.printer().typeNameOf(leftT), "[]");
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         if (n.m_right) {
@@ -204,7 +270,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
             const auto* ed = treg.store().getTypeDataAs<EnumTypeData>(leftT);
             if (ed) {
                 if (ed->findMember(mname) == nullptr) {
-                    m_actx.ctx().diag().report(Severity::Error, n.range(), "enum '{}' has no member '{}'", treg.printer().typeNameOf(leftT), mname);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticEnum, n.range(), treg.printer().typeNameOf(leftT), mname);
                     n.resultType = n.commonType = QualType{};
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 } else {
@@ -227,7 +293,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
                 // (`std::get<I>(value)`) от тип-уровневого доступа (`Type.MEMBER` → `Type::MEMBER`).
                 n.lhsType = QualType::fromTypeId(leftT);
                 if (member == nullptr) {
-                    m_actx.ctx().diag().report(Severity::Error, n.range(), "variant '{}' has no member '{}'", treg.printer().typeNameOf(leftT), mname);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantHas, n.range(), treg.printer().typeNameOf(leftT), mname);
                     n.resultType = n.commonType = QualType{};
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 } else if (member->alternative && leftIsTypeName && member->type == INVALID_TYPE_ID) {
@@ -236,13 +302,13 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
                     m_actx.facts().setExprType(&n, leftT);
                 } else if (member->alternative && leftIsTypeName) {
                     // payload-альтернативу без аргументов не создать: нужен вызов `Shape.Member(args)`.
-                    m_actx.ctx().diag().report(Severity::Error, n.range(), "variant '{}': alternative '{}' carries a payload; construct it as '{}.{}(...)'",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariant, n.range(),
                                                treg.printer().typeNameOf(leftT), mname, treg.printer().typeNameOf(leftT), mname);
                     n.resultType = n.commonType = QualType{};
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 } else if (member->alternative && member->type == INVALID_TYPE_ID) {
                     // Извлечение из bare-альтернативы: payload отсутствует.
-                    m_actx.ctx().diag().report(Severity::Error, n.range(), "variant alternative '{}.{}' has no payload to extract",
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticVariantAlternative, n.range(),
                                                treg.printer().typeNameOf(leftT), mname);
                     n.resultType = n.commonType = QualType{};
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -303,7 +369,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         // явная ошибка, а НЕ тихий `Any` (см. правило «нет fallback для невалидных данных»).
         if (ftype == INVALID_TYPE_ID) {
             const std::string tname = std::string(treg.printer().typeNameOf(leftT));
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no field '{}'", tname, requiredText(*n.m_right));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHas, n.range(), tname, requiredText(*n.m_right));
             n.resultType = n.commonType = QualType{};
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return true;
@@ -316,12 +382,34 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     // Тип поля даёт аксессор формы владельца (обход базовых классов — внутри `types`). Тип объекта
     // сохраняем в lhsType (кодген эмитит прямое `.`-обращение к члену struct). Не найдено - ошибка.
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_right && memberView != INVALID_TYPE_ID && treg.store().isRecordType(memberView)) {
+        // Статический член record-типа (`Type.CONST`, тип-уровневый доступ): не поле формы, а
+        // `static`-данные. Тип — returnType сигнатуры члена; `lhsType` = тип владельца, чтобы кодоген
+        // эмитил `<Cpp>::<member>` (проекция владельца, R37/R53), а не доступ к полю.
+        {
+            const std::vector<TypeId> statics = treg.methods().findStaticMethod(memberView, requiredText(*n.m_right));
+            if (statics.size() == 1) {
+                const auto* sfd = treg.store().getTypeDataAs<FunctionTypeData>(statics.front());
+                const TypeId rtype = sfd ? sfd->returnType : INVALID_TYPE_ID;
+                if (rtype != INVALID_TYPE_ID) {
+                    // Точечный доступ к статике диагностируется `-Wstatic-member-as-field`
+                    // (канон адресации — `Type::name`), как у нативных классов.
+                    const std::string memberName(requiredText(*n.m_right));
+                    const std::string tname = std::string(treg.printer().typeNameOf(memberView));
+                    m_actx.ctx().report(n.range(), semantic::DiagId::StaticMemberAsField, "static member '{}' accessed as an instance field; use '{}::{}'", memberName,
+                                        tname, memberName);
+                    n.lhsType = QualType::fromTypeId(memberView);
+                    n.resultType = n.commonType = QualType::fromTypeId(rtype);
+                    m_actx.facts().setExprType(&n, rtype);
+                    return true;
+                }
+            }
+        }
         // Поле члена типового параметра: поиск от имени границы; статический тип — параметр.
         n.lhsType = QualType::fromTypeId(memberView);
         const QualType ftype = treg.store().findField(memberView, requiredText(*n.m_right));
         if (!ftype.isValid()) {
             const std::string tname = std::string(treg.printer().typeNameOf(leftT));
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "type '{}' has no field '{}'", tname, requiredText(*n.m_right));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHas, n.range(), tname, requiredText(*n.m_right));
             n.resultType = n.commonType = QualType{};
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return true;
@@ -346,8 +434,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
             for (const MemberRequirementTag& member : requirement->shape.members) {
                 if (member.kind == MemberRequirementKind::kField && member.name == fname) {
                     if (member.type == INVALID_TYPE_ID) {
-                        m_actx.ctx().diag().report(Severity::Error, n.range(),
-                                                   "field '{}' is required to exist, but its type is not declared in the bound; declare it as '{}: Type'",
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticFieldIs, n.range(),
                                                    fname, fname);
                         n.resultType = n.commonType = QualType{};
                         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -359,7 +446,7 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
                     return true;
                 }
             }
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "the bound of type '{}' has no field '{}'", std::string(treg.printer().typeNameOf(leftT)),
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTheBound, n.range(), std::string(treg.printer().typeNameOf(leftT)),
                                        fname);
             n.resultType = n.commonType = QualType{};
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
@@ -381,12 +468,12 @@ void AccessResolver::resolveDictAccess(Binary& n) {
             // Статический индекс `d.1`: проверка по статической размерности объекта.
             const int64_t size = m_core.typer().dictSizeOf(n.m_left.get());
             if (size < 0) {
-                m_actx.ctx().diag().report(Severity::Error, n.range(), "static dict index requires a compile-time known size (use d[expr] for dynamic access)");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticDict, n.range());
             } else {
                 unsigned long long idx = 0;
                 if (parseDecimalUInt(requiredText(*n.m_right), idx) && static_cast<int64_t>(idx) >= size) {
                     // Ошибка на доступе к индексу: каретка на всём `d.N` (Clang-style).
-                    m_actx.ctx().diag().report(Severity::Error, n.range(), "static dict index {} out of range (size {})", idx, size);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStatic, n.range(), idx, size);
                 }
             }
         }
@@ -421,16 +508,16 @@ void AccessResolver::resolveTupleAccess(Binary& n, TypeId tupleType) {
             }
         }
         if (index < 0) {
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "tuple has no field '{}'", name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTupleHas, n.range(), name);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
         }
     }
     if (index < 0 || index >= static_cast<int64_t>(td->elements.size())) {
         if (isMember) {
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "tuple index {} out of range (size {})", index, td->elements.size());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTupleIndex, n.range(), index, td->elements.size());
         } else {
-            m_actx.ctx().diag().report(Severity::Error, n.range(), "tuple dynamic index is not supported: std::get requires a compile-time constant index");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTuple, n.range());
         }
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -468,7 +555,7 @@ bool AccessResolver::reportStaticIndexOutOfRange(const Binary& n, TypeId contain
     if (dims->empty() || idx < dims->front()) {
         return false;
     }
-    m_actx.ctx().diag().report(Severity::Error, n.range(), "{} index {} out of range (size {})", what, idx, dims->front());
+    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticIndex, n.range(), what, idx, dims->front());
     return true;
 }
 
@@ -516,15 +603,14 @@ void AccessResolver::resolveContainerSlice(Binary& n, TypeId containerType) {
         m_core.analyzeNode(stopCopy);
     }
     if (range.hasStep()) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "a slice step is not supported for Array/Str views; use a contiguous `a[i..j]`");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSlice, n.range());
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
     const std::optional<TypeId> viewTemplate = reg.read().findType(type::SeqView);
     if (!viewTemplate.has_value()) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(),
-                                   "slice views are unavailable: the 'SeqView' built-in is not registered (load the standard library)");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSliceViews, n.range());
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -562,7 +648,7 @@ void AccessResolver::resolveTensorSlice(Binary& n, TypeId tensorType) {
         }
     }
     if (dims.size() != 1) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "tensor slice requires a one-dimensional tensor");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorSlice, n.range());
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -587,7 +673,7 @@ bool AccessResolver::checkTensorElementIndices(const Binary& n, TypeId tensorTyp
         return false; // форма динамическая - статических проверок нет
     }
     if (n.m_indices.size() != dims.size()) {
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "tensor requires {} index(es), but {} provided", dims.size(), n.m_indices.size());
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorRequires, n.range(), dims.size(), n.m_indices.size());
         return true;
     }
     // Статическая проверка постоянных неотрицательных индексов по известной форме.
@@ -598,7 +684,7 @@ bool AccessResolver::checkTensorElementIndices(const Binary& n, TypeId tensorTyp
         }
         unsigned long long idx = 0;
         if (parseDecimalUInt(requiredText(*idxNode), idx) && idx >= dims[axis]) {
-            m_actx.ctx().diag().report(Severity::Error, idxNode->range(), "tensor index {} out of range (size {})", idx, dims[axis]);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorIndexOut, idxNode->range(), idx, dims[axis]);
             return true;
         }
     }
@@ -642,7 +728,7 @@ bool AccessResolver::resolveTensorMethodCall(Binary& n, TypeId tensorType) {
         return true;
     };
     auto fail = [&](const MapperRange& range, std::string_view msg) {
-        m_actx.ctx().diag().report(Severity::Error, range, "{}", msg);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError5, range, msg);
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return true;
@@ -846,12 +932,12 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             };
             if (dims.empty()) {
-                m_actx.ctx().diag().report(Severity::Error, n.range(), "extended tensor indexing requires a statically known shape");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExtendedTensor, n.range());
                 failIdx();
                 return;
             }
             if (!idxErr.empty()) {
-                m_actx.ctx().diag().report(Severity::Error, n.range(), "{}", idxErr);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError6, n.range(), idxErr);
                 failIdx();
                 return;
             }
@@ -867,14 +953,14 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
                     const TypeId it = m_actx.facts().exprType(*s.value);
                     const Group g = (it == INVALID_TYPE_ID) ? Group::kAuto : treg.read().groupOf(it);
                     if (!(g == Group::kIntegers || g == Group::kUnsigned)) {
-                        m_actx.ctx().diag().report(Severity::Error, s.value->range(), "tensor index must be an integer");
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorIndex, s.value->range());
                         failIdx();
                         return;
                     }
                     if (s.value->kind() == ParserToken::Kind::IntLiteral) {
                         unsigned long long v = 0;
                         if (parseDecimalUInt(requiredText(*s.value), v) && v >= dims[orig]) {
-                            m_actx.ctx().diag().report(Severity::Error, s.value->range(), "tensor index {} out of range (size {})", v, dims[orig]);
+                            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorIndexOut, s.value->range(), v, dims[orig]);
                             failIdx();
                             return;
                         }
@@ -946,7 +1032,7 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
     const TypeId ret = resolved->returnType;
     if (ret == INVALID_TYPE_ID) {
         // void operator[] не даёт значения в выражении - явная ошибка (без тихого Any).
-        m_actx.ctx().diag().report(Severity::Error, n.range(), "operator '[]' of '{}' must return a value", objName);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfMust, n.range(), objName);
         n.resultType = n.commonType = QualType{};
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
@@ -955,6 +1041,30 @@ void AccessResolver::resolveSubscriptOperatorAccess(Binary& n, TypeId objType) {
     semantic::applyResolvedOperator(n, *resolved);
     n.resultType = n.commonType = QualType::fromTypeId(ret);
     m_actx.facts().setExprType(&n, ret);
+}
+
+// Raw-pointer element access p[i] (C semantics): direct (p)[i], NOT dict .at();
+// element = pointee, no bounds check. Codegen routes the pointer via n.lhsType.
+void AccessResolver::resolvePointerSubscriptAccess(Binary& n, TypeId pointerType) {
+    if (n.m_right) {
+        m_core.analyzeNode(n.m_right);
+    }
+    for (auto& idx : n.m_indices) {
+        if (idx) {
+            m_core.analyzeNode(idx);
+        }
+    }
+    if (n.m_indices.empty() && !n.m_right) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticPointer, n.range());
+        n.resultType = n.commonType = QualType{};
+        m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        return;
+    }
+    const TypeReadModel& reg = m_actx.registry();
+    const QualType elt = reg.store().getPointeeType(QualType::fromTypeId(pointerType));
+    n.lhsType = QualType::fromTypeId(pointerType);
+    n.resultType = n.commonType = elt;
+    m_actx.facts().setExprType(&n, elt.getTypeId());
 }
 
 void AccessResolver::handleMethodCall(Binary& n) {

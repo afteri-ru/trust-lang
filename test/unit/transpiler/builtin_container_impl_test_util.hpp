@@ -8,7 +8,7 @@ namespace trust {
 
 inline void seedArrayRuntimeImpl(Context& ctx) {
     if (!test::builtinImplemented(ctx.readTypes(), ctx.target(), "Array")) {
-        test::defineBuiltinImpl(ctx.readTypes(), ctx.target(), "Array", "std::vector", {"@stdlib/builtin/array.hpp"}, {});
+        test::defineBuiltinImpl(ctx.readTypes(), ctx.target(), "Array", "std::vector", {"array"}, {});
     }
 }
 

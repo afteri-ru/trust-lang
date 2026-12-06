@@ -1,0 +1,33 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+#
+# Пакет `\stdcpp();` — точные алиасы типов STL. Объявления в блоке `std:: { ... }` дают trust-имя,
+# совпадающее с квалифицированным C++-именем (`std::string`, `std::map`), поэтому класс-обёртка НЕ
+# генерируется: используется существующий C++-класс (точный C++-ABI на шве интеропа). Заголовки on-use.
+#
+# CHECK-DAG: #include <string>
+# CHECK-DAG: #include <vector>
+# CHECK-DAG: #include <map>
+# CHECK-NOT: class std::string
+# CHECK-NOT: class std::vector
+# CHECK-NOT: class std::map
+# CHECK: std::map<std::string, int32_t>
+# CHECK: std::string s = std::string("hello");
+# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};
+# CHECK: (s).size()
+
+\\stdcpp\string();
+\\stdcpp\vector();
+\\stdcpp\map();
+
+@[export("ns::cpp_len")@]
+cpp_len(s: @[reftype("ref")@] std::string^): UInt64 := { return 7; };
+
+@[export("ns::map_size")@]
+map_size(m: std::map<std::string, Int32>): UInt64 := { return 7; };
+
+@main() := {
+    s: std::string := std::string("hello");
+    v: std::vector<Int32> := [1, 2, 3,];
+    @print("size={} vsize={}\n", s.size(), v.size());
+    @return 0;
+}

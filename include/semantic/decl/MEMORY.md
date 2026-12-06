@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-05
 > review_period: 30
 
 ## Architecture
@@ -26,6 +26,17 @@
 - **⚠ Метод и база — единые точки:** `registerMethodSignature` (дубль по параметрам → диагностика, иначе
   `addMethod`, вид — параметром `what`) и `resolveBaseTypeRef` (снятие `:` + резолв + `unknown base type`);
   record и native class используют только эти точки.
+- **⚠ Тела-less свободный оператор над НАТИВНЫМ типом → нативный импорт:** `analyzeFuncDecl` (после
+  `validateFreeOperatorOperand`) помечает его `m_bindsNativeCpp` (критерий — `freeOperatorHasNativeOperand`:
+  нативный класс/шаблон среди параметров). Кодоген тогда НЕ эмитит ни реализацию, ни делегатор; результат
+  несёт `ResolvedUserOperator::native`, вызов — ИНФИКС (C++-символ задаёт C++). Операторы объявляются на
+  ВЕРХНЕМ уровне модуля типа (namespace-блок дал бы `ns::_eq_` — не находится потребителем).
+- **⚠ Типовые параметры native-шаблона — РАЗЛИЧИМЫЕ named (по индексу):** `class_decl_analyzer`
+  регистрирует каждый параметр `getOrCreateTemplateParamType(name, owner=cls, index)` (несколько параметров
+  не сливаются в один абстрактный `TemplateParam`). Встроенные контейнеры используют sentinel `TemplateParam`.
+  Без различения `instantiateNativeTemplateMethod` не смог бы подставить второй аргумент.
+  Module isolation (`validateFreeOperatorOperand`) для инстанса native-шаблона читает модуль АБСТРАКТНОГО
+  шаблона (`nativeTemplateOwner`) — инстанс модуля не несёт.
 
 - **⚠ Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия** (`: @[coroutine] Point ::= ...`,
   `: @[awaitable] Alias ::- T;`): продукция `type_class: COLON attr name_no_attr` привязывает атрибут к
@@ -55,13 +66,15 @@
   C++ `= 0`), `override` проверяется против виртуального метода базы (`CallableSignature::isVirtual`).
   Конструктор — член с именем КЛАССА, деструктор — `~Имя` (маркер `~` восстанавливается в `FuncDecl`;
   оба эмитятся как C++ ctor/dtor без типа возврата/суффикса).
-- **⚠ Forward-объявление классов/шаблон-классов (`X ::= %std::...{...};`)** — узел `ClassDecl`, обрабатывается
-  из `analyzeTypeDecl` (узел-ребёнок в `analyzeNode` — no-op, иначе двойная регистрация). Методы/поля — через
-  `addMethod`; **поле без типа или не-найденное — ERROR, НЕ `Any`.** Члены: статический — имя с `::`, 
-  экземплярный — без. Шаблонность ВЫВОДИТСЯ из `m_template`.
-- **⚠ `:A ::- T;` — ВТОРОЕ имя существующего типа (не новый):** тот же `TypeId`; LHS вводится как НОВОЕ имя и
-  обязан быть свободен. `=` — ТОЛЬКО для реализации/доопределения объявленного типа по RHS record/native.
-  Экспортируемый синоним — `checkExportedTypeVisibility` (private — ошибка).
+- **⚠ Нативный класс импортируется `::-` (`X ::- %std::...{...};`); `::=` создаёт НОВЫЙ номинальный**
+  **класс и предупреждает `-Wnative-import-alias`.** Оба варианта — узел `ClassDecl`, обработка —
+  единый путь `analyzeNativeClassDecl` (`analyzeClassDecl` + материализация имени `left`); узел-ребёнок в
+  `analyzeNode` — no-op (иначе двойная регистрация). Методы/поля — через `addMethod`; **поле без типа или
+  не-найденное — ERROR, НЕ `Any`.** Члены: статический — имя с `::`, экземплярный — без. Шаблонность
+  ВЫВОДИТСЯ из `m_template`.
+- **⚠ `:A ::- T;` (тип-цель) — ВТОРОЕ имя существующего типа (не новый):** тот же `TypeId`; LHS вводится как
+  НОВОЕ имя и обязан быть свободен. `=` — ТОЛЬКО для реализации/доопределения объявленного типа по RHS
+  record/native. Экспортируемый синоним — `checkExportedTypeVisibility` (private — ошибка).
 - **⚠ Цепочки namespace-алиасов:** целью `a :- b::;` служит уже привязанный namespace-алиас этого модуля;
   `NamespaceAliasRecord` хранит КОНЕЧНУЮ цель (один хоп), цикл недостижим (однопроходность: цель
   объявлена до алиаса).
@@ -80,6 +93,13 @@
 - **Нативные шаблоны-типы** регистрируются абстрактным шаблоном (НЕ как функция); резолв `vector<Int32>`
   интернирует инстанциацию; дубль C++-имени со встроенным — Warning.
 
+- **⚠ C++-зависимости namespace-области наследуются типом:** `class_decl_analyzer`/`type_decl_analyzer`
+  дополняют `CppTypeFacts::preprocIncludes`/`libs` директивами `NamespaceScope::scopeIncludeDirectives()`/
+  `scopeLinkLibs()` (on-use). `wrapperize`-класс по-прежнему публикует on-use заголовок модуля-владельца,
+  а include/link базиса собирает кодоген на эмиссии. На `ScopeBlock` допустимы ТОЛЬКО `@[include]`/`@[link]`
+  (`isScopeIntegrationAttribute`); прочие атрибуты и не-namespace (label) блок — ошибка
+  (`checkScopeAttributes`; отдельного carrier'а в матрице объявлений нет — область проверяется здесь же).
+
 - **⚠ Применимость C++-атрибутов — единая матрица `attr_applicability`:** анализаторы
   сообщают только вид носителя (`Variable`(модульная)/`LocalVariable`/`Field`/`StaticMember`/`Parameter`/
   `ReturnType`/`Function`/`Method`/`FunctionAlias`/`NativeImport`/`Type`/`TypeAlias`/`TypeSynonym`/
@@ -87,9 +107,10 @@
   `IfStatement`/`Statement`); таблица «атрибут × носитель», аргументы (`reason`/`visibility`/`aligned`/
   `section`) и взаимоисключения (`likely`×`unlikely`, `always_inline`×`noinline`, `packed`×`aligned`,
   `hot`×`cold`) — только там. Матрица покрывает и языковые C++-квалификаторы (`readonly`/`thread_local`/
-  `constexpr`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно (R1).
-  `TypeSynonym` (::-/именованный набор), `FunctionAlias`, `NativeImport` и `NativeMember` не имеют
-  C++-декларации → новые атрибуты отвергаются; исключение — `readonly` на `NativeMember` (`^` — const
+  `comptime`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно (R1).
+  `TypeSynonym` (`::-` с ТИП-целью / именованный набор), `FunctionAlias`, `NativeImport` и `NativeMember` не имеют
+  C++-декларации → новые атрибуты отвергаются; `::-`-импорт НАТИВНОГО класса использует носитель `Type`
+  (C++-декларация существует). Исключение — `readonly` на `NativeMember` (`^` — const
   метода/поля интерфейса), на `TypeUsage` (`x : @[readonly] Int32`) и на `Method` (C++ `const`-метод;
   ctor/dtor запрещены). Синтетический элемент литерала (invalid range) с `ReadOnly` — внутренний маркер
   `$^`-capture: applicability его пропускает; пользовательский атрибут на элементе литерала отвергается.
@@ -107,6 +128,17 @@
   (аннотация члена → канонический TypeId + «unknown member type») и `finalizeSumTypeName` (alias-ключи +
   биндинг имени + `count()`) — ЕДИНЫЕ точки в `type_declaration`; домены Enum/Variant остаются раздельными
   (различающаяся семантика — свои зоны).
+
+
+- **⚠ Нативный класс `%cpp`: решение «обёртка/алиас» — здесь (владелец `class_decl_analyzer`).**
+  `wrapperize = !importAlias && C++-имя RHS != ПОЛНОЕ trust-имя && !array-unified`. `importAlias` —
+  оператор объявления: `::-` (ALIAS_TYPE, `analyzeTypeDefine`) → `true` (проекция C++-класса, обёртки НЕТ);
+  `::=` (TYPE_CREATE, `analyzeTypeDecl`) → `false` (новый номинальный класс; обёртка при несовпадении имён).
+  Сравнение — с `TypeResolution::qualifiedTypeName` (в области имён `ncd.text()` короткое). Кодоген predicate
+  НЕ пересчитывает — читает C++-имя типа (`declCppFacts`→`declaredCppName`): обёртка (сгенерированный
+  класс-наследник) либо чистый алиас.
+
+- **⚠ Статические члены record/class (`@::name`):** record-анализатор НЕ кладёт их в `fields` формы (иначе ICE `emitCppClass`), а регистрирует как статический член (`methods().addMethod(rec_id, key{isStatic}, fn)`), материализует `VarDecl::inferredType` (тип — из символа, как у полей) и `m_nativeOwner=rec_id` (owner-projection). Кодоген: `static <type> <name>;` в `.hppt`, `<Owner>::<member> = init;` в `.cppt` (для класса-шаблона — определение-шаблон: `template<...>` + владелец с `<T>`). Ссылочные статические данные отвергает семантика (lifetime escape), КРОМЕ указателя на строковый литерал (pointee статической длительности). Нативный статик-член с ref-квалификатором: тип берётся из `IdentType::resolvedState` + `applyRefAttrs` (иначе `@[reftype]`/`^` терялись и эмитился pointee).
 
 ## Relations
 

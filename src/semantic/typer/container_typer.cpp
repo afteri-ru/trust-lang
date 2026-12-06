@@ -126,11 +126,9 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         const TypeReadModel& treg = reg.read();
         const TypeId srcD = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
         const TypeId anyD = treg.store().desugaredTypeId(treg.getType(type_generic::Any));
-        const bool targetIsClass = treg.store().isRecordType(target) || treg.store().isNativeClassType(target) ||
-                                   treg.store().isNativeTemplateType(target);
+        const bool targetIsClass = treg.store().isRecordType(target) || treg.store().isNativeClassType(target) || treg.store().isNativeTemplateType(target);
         if (srcD == anyD && targetIsClass) {
-            m_actx.ctx().diag().report(Severity::Error, dl.range(),
-                                       "casting a ':Any' value to a class type is not allowed via ':T(...)'; use '~> :T' (dynamic) or '~>? :T' (safe)");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCasting, dl.range());
             m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
             return;
         }
@@ -140,7 +138,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     if (dl.prefix && target != INVALID_TYPE_ID && tensorReverseKindOf(reg.read(), dl.castSourceType.getTypeId(), target) == TensorReverseKind::ToString) {
         const auto& dims = reg.read().store().tensorDimensions(dl.castSourceType.getTypeId());
         if (!dims.empty() && dims.size() != 1) {
-            m_actx.ctx().diag().report(Severity::Error, dl.range(), "tensor to string requires a one-dimensional tensor");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorTo, dl.range());
             m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
             return;
         }
@@ -153,8 +151,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         (reg.read().store().isRecordType(target) || reg.read().store().isNativeClassType(target) || reg.read().store().isNativeTemplateType(target))) {
         for (const auto& el : dl.m_body) {
             if (el && el->kind() == ParserToken::Kind::ArgNode && !static_cast<const ArgNode&>(*el).text().empty()) {
-                m_actx.ctx().diag().report(Severity::Error, el->range(), "named constructor arguments are not implemented for type '{}'",
-                                           reg.read().printer().typeNameOf(target));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, el->range(), reg.read().printer().typeNameOf(target));
                 m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                 return;
             }
@@ -172,15 +169,13 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             if (it->dims()) {
                 for (const auto& d : *it->dims()) {
                     if (!d || d->kind() != ParserToken::Kind::IntLiteral) {
-                        m_actx.ctx().diag().report(Severity::Error, d ? d->range() : dl.range(), "tensor shape dimensions must be integer literals");
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorShape, d ? d->range() : dl.range());
                         m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                         return;
                     }
                     unsigned long long v = 0;
-                    try {
-                        v = std::stoull(stripDigitSeparators(requiredText(*d)), nullptr, 0);
-                    } catch (...) {
-                        m_actx.ctx().diag().report(Severity::Error, d->range(), "tensor dimension '{}' is out of range", std::string(requiredText(*d)));
+                    if (!parseDecimalUInt(requiredText(*d), v)) {
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorDimension, d->range(), std::string(requiredText(*d)));
                         m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                         return;
                     }
@@ -212,8 +207,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                         convElem = reg.read().store().rangeElementType(only.resultType.getTypeId());
                     }
                     if (convElem == INVALID_TYPE_ID) {
-                        m_actx.ctx().diag().report(Severity::Error, dl.range(),
-                                                   "cannot infer the element type of the tensor construction; add an explicit element type annotation");
+                        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferThe, dl.range());
                         m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                         return;
                     }
@@ -222,7 +216,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     // СТАТИЧЕСКИ единым правилом (tensor_source_check, общий с присваиванием `t := src`).
                     if (only.m_value) {
                         if (const auto shapeError = tensor_source::tensorSourceShapeError(only.m_value.get(), dims)) {
-                            m_actx.ctx().diag().report(Severity::Error, dl.range(), "{}", *shapeError);
+                            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError7, dl.range(), *shapeError);
                             m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                             return;
                         }
@@ -277,12 +271,17 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         m_actx.facts().setExprType(&dict_node, target);
         return;
     }
-    // Конструкция массива `:Array(...)` / `:Array^(...)`: префиксная форма с аннотацией `:Array`.
-    // Элементный тип выводится из значений (join), как у литерала `[...]` (analyzeArrayInit);
-    // интернируем структурный Array<Elem> (тип сохраняем в DictLiteralNode::arrayType).
-    // Константность контейнера `:Array^` (attr::ReadOnly на m_type) → isConst (std::array).
+    // Конструкция контейнера с префиксной аннотацией:
+    //   `:Array(...)` / `:Array^(...)` → ФИКСИРОВАННЫЙ Array<Elem,[N]> (C++ std::array);
+    //   `:Vector(...)`                 → ДИНАМИЧЕСКИЙ Vector<Elem>     (C++ std::vector).
+    // Элементный тип выводится из значений (join) либо хвостовой аннотации `):Elem`.
+    // Вид задаёт trust-тип-цель, НЕ константность (R1): константность — только QualType-квалификатор.
     const TypeId arrayId = reg.read().getType(type::Array);
-    if (target != INVALID_TYPE_ID && reg.read().store().desugaredTypeId(target) == arrayId) {
+    const TypeId vectorId = reg.read().getType(type::Vector);
+    const TypeId targetCanon = (target != INVALID_TYPE_ID) ? reg.read().store().desugaredTypeId(target) : INVALID_TYPE_ID;
+    const bool toArray = targetCanon != INVALID_TYPE_ID && targetCanon == reg.read().store().desugaredTypeId(arrayId);
+    const bool toVector = targetCanon != INVALID_TYPE_ID && targetCanon == reg.read().store().desugaredTypeId(vectorId);
+    if (toArray || toVector) {
         bool isConst = false;
         if (const AstNodeBase* mtype = dl.m_type.get()) {
             if (const AstNodeAttr* a = mtype->as_attr()) {
@@ -312,21 +311,25 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                     raw.push_back(et);
                 }
             }
-            // Узкая разрядность (как у литерала `[...]`): `:Array(1,2,3)` → std::vector<int8_t>.
+            // Узкая разрядность (как у литерала `[...]`): `:Array(1,2,3)` → std::array<int8_t, 3>.
             elemType = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &dl);
         }
         if (elemType == INVALID_TYPE_ID) {
             elemType = reg.read().getType(type_generic::Any);
         }
         elemType = getUnqualifiedType(elemType);
-        // FILLING `... expr ...` в конструкции `:Array(...)`: число позиций неизвестно (в цели
-        // размерность не задана) - оставляем dims пустой, кодогенерация выдаст диагностику.
+        // FILLING `... expr ...`: число позиций неизвестно. Для фиксированного Array это делает N
+        // невыводимым (кодоген выдаст диагностику); Vector от числа позиций не зависит.
         const EllipsisInfo ell = scanArrayEllipsis(dl);
-        const std::vector<uint64_t> dims =
-            (ell.form != EllipsisForm::None) ? std::vector<uint64_t>{} : std::vector<uint64_t>{static_cast<uint64_t>(dl.m_body.size())};
-        const TypeId arrBase = reg.interner().getOrCreateArrayType(elemType, dims);
+        TypeId arrBase = INVALID_TYPE_ID;
+        if (toVector) {
+            arrBase = reg.interner().getOrCreateVectorType(elemType);
+        } else {
+            const std::vector<uint64_t> dims =
+                (ell.form != EllipsisForm::None) ? std::vector<uint64_t>{} : std::vector<uint64_t>{static_cast<uint64_t>(dl.m_body.size())};
+            arrBase = reg.interner().getOrCreateArrayType(elemType, dims);
+        }
         if (arrBase != INVALID_TYPE_ID) {
-            // Константность (`:Array^`) - state-квалификатор QualType (withConst), а не поле типа.
             const QualType arr = isConst ? QualType::fromTypeId(arrBase).withConst() : QualType::fromTypeId(arrBase);
             dl.arrayType = arr;
             m_actx.facts().setExprState(&dict_node, arr);
@@ -342,10 +345,8 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         const TypeId dst = treg.store().desugaredTypeId(target);
         const Group sg = typeGroupOf(src);
         if (isCharStringFamilyGroup(sg) && sg == typeGroupOf(dst) && src != dst) {
-            m_actx.ctx().diag().report(Severity::Error, dl.range(),
-                                       "character/string family mismatch: a direct cast from '{}' to '{}' is not defined (convert with the family codecs "
-                                       "toNarrow()/toWide()/toUtf8()/toUtf16()/toUtf32())",
-                                       treg.printer().typeNameOf(src), treg.printer().typeNameOf(dst));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCharacter, dl.range(), treg.printer().typeNameOf(src),
+                                            treg.printer().typeNameOf(dst));
             m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
             return;
         }
@@ -453,11 +454,11 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         elemType = reg.read().getType(type_generic::Any);
     }
     elemType = getUnqualifiedType(elemType);
-    // Многоточие: число позиций задаёт тип-цель - до его применения размерность неизвестна
-    // (разворот/материализацию делает coerceArrayInitToTarget).
-    const std::vector<uint64_t> dims =
-        (ell.form != EllipsisForm::None) ? std::vector<uint64_t>{} : std::vector<uint64_t>{static_cast<uint64_t>(node.m_body.size())};
-    const TypeId arrType = reg.interner().getOrCreateArrayType(elemType, dims);
+    // Литерал `[...]` без явного типа: неконстантный → ДИНАМИЧЕСКИЙ Vector (C++ std::vector).
+    // Фиксированный Array (std::array, N) задаётся аннотацией `:Elem[N]` / `:Array(...)`;
+    // константная цель коэрцируется в coerceArrayInitToTarget. Число позиций в identity Vector
+    // не входит (размер — рантайм-факт), проверка границ остаётся в trust::seq_at.
+    const TypeId arrType = reg.interner().getOrCreateVectorType(elemType);
     if (arrType != INVALID_TYPE_ID) {
         node.arrayType = QualType::fromTypeId(arrType);
         m_actx.facts().setExprType(&node, arrType);
@@ -488,14 +489,14 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
                 elem = getUnqualifiedType(elem);
             }
             if (elem == INVALID_TYPE_ID) {
-                m_actx.ctx().diag().report(Severity::Error, node.range(), "cannot infer the element type of the tensor range initializer");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheElementType, node.range());
                 m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
                 return;
             }
             const std::vector<uint64_t> targetShape = reg.read().store().tensorDimensions(target);
             if (onlyNode.m_value) {
                 if (const auto shapeError = tensor_source::tensorSourceShapeError(onlyNode.m_value.get(), targetShape)) {
-                    m_actx.ctx().diag().report(Severity::Error, node.range(), "{}", *shapeError);
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError8, node.range(), *shapeError);
                     m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
                     return;
                 }
@@ -547,8 +548,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
         elem = resolveUnionType(raw, ScalarWidthPolicy::kDeclared, &node);
     }
     if (elem == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, node.range(),
-                                   "cannot infer the element type of the tensor initializer; add an explicit element type annotation");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheElement, node.range());
         m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
         return;
     }
@@ -561,7 +561,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     const EllipsisInfo ell = scanArrayEllipsis(node);
     if (ell.form != EllipsisForm::None) {
         if (shape.empty()) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor filler '...' requires a known shape");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorFiller, node.range());
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -583,7 +583,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
         // Вывод формы из вложенных литералов; нерегулярная вложенность - ошибка.
         std::optional<std::vector<uint64_t>> inferred = inferTensorShapeFromNesting(node);
         if (!inferred) {
-            m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor initializer is not rectangular");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorInitializerIs, node.range());
             m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
             return;
         }
@@ -592,7 +592,7 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
 
     const int64_t expected = shapeProduct(shape);
     if (expected != count) {
-        m_actx.ctx().diag().report(Severity::Error, node.range(), "tensor initializer has {} element(s), but the declared shape requires {}", count, expected);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorInitializer, node.range(), count, expected);
         m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
         return;
     }
@@ -667,7 +667,16 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
             return; // не-числовое или сужение - не коэрцируем
         }
     }
-    const TypeId arr = reg.interner().getOrCreateArrayType(targetElem, dims);
+    // Вид результата = вид ЦЕЛИ (R1): литерал коэрцируется в Vector или фиксированный Array
+    // ровно тем C++-классом, что записан в targetType. Для Array размер берётся из цели (N),
+    // а не из числа элементов источника.
+    TypeId arr = INVALID_TYPE_ID;
+    if (reg.read().store().isVectorType(targetType)) {
+        arr = reg.interner().getOrCreateVectorType(targetElem);
+    } else {
+        const auto& targetDims = reg.read().store().arrayDimensions(targetType);
+        arr = reg.interner().getOrCreateArrayType(targetElem, targetDims.empty() ? dims : targetDims);
+    }
     if (arr != INVALID_TYPE_ID) {
         node.arrayType = QualType::fromTypeId(arr);
         m_actx.facts().setExprType(&node, arr);
@@ -717,10 +726,8 @@ TypeId ContainerTyper::resolveUnionType(const std::vector<TypeId>& types, Scalar
             return;
         }
         familyMixReported = true;
-        m_actx.ctx().diag().report(Severity::Error, literal->range(),
-                                   "collection literal mixes character/string families: '{}' and '{}' (families are distinct types; use an explicit "
-                                   "conversion or a dynamic :Any element)",
-                                   reg.printer().typeNameOf(a), reg.printer().typeNameOf(b));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCollection, literal->range(), reg.printer().typeNameOf(a),
+                                        reg.printer().typeNameOf(b));
     };
     for (const TypeId t : types) {
         const TypeId c = reg.store().desugaredTypeId(t);
@@ -900,14 +907,13 @@ void ContainerTyper::analyzeRangeExpr(RangeExpr& range_node) {
         }
     }
     if (bad) {
-        m_actx.ctx().diag().report(Severity::Error, range_node.range(), "range operands must be an ordered arithmetic type (Int/Float/Rational/BigInteger)");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRangeOperandsMust, range_node.range());
         m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
         return;
     }
     const bool boolMixed = hasBool && !numeric.empty();
     if (boolMixed) {
-        m_actx.ctx().diag().report(Severity::Error, range_node.range(),
-                                   "range operands cannot mix Bool with numeric types (Bool is logical, not arithmetic)");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRange, range_node.range());
         m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
         return;
     }
@@ -915,7 +921,7 @@ void ContainerTyper::analyzeRangeExpr(RangeExpr& range_node) {
     if (!numeric.empty()) {
         elem = commonArithmeticType(reg.read(), numeric);
         if (elem == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, range_node.range(), "range operands have no common arithmetic type");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRangeOperands, range_node.range());
             m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
             return;
         }
@@ -926,7 +932,7 @@ void ContainerTyper::analyzeRangeExpr(RangeExpr& range_node) {
         elem = reg.read().store().desugaredTypeId(reg.read().getType(type::Bool));
     } else {
         // Элементный тип не арифметический — ошибка (fail-closed, без тихой универсализации).
-        m_actx.ctx().diag().report(Severity::Error, range_node.range(), "cannot infer the arithmetic element type of the range");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInfer, range_node.range());
         m_actx.facts().setExprType(&range_node, INVALID_TYPE_ID);
         return;
     }

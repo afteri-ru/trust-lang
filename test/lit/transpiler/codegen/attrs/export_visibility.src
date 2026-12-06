@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `@[export]` публикует символ: при глобальном `-fvisibility=hidden` компилятор обязан сам
+# добавить default-видимость (TL-BUG-004/TL-SUG-001). Явный `@[visibility]` не дублируется.
+\export_visibility;
+
+@[export("trust_add")@]
+trust_add(a:Int32, b:Int32):Int32 := { @return a + b; };
+
+@[export("trust_ns::mul")@]
+mul(a:Int32, b:Int32):Int32 := { @return a * b; };
+
+@[export("hidden_fn")@] @[visibility("hidden")@]
+hidden_fn():Int32 := { @return 1; };
+
+# C-linkage: видимость ставится ПОСЛЕ `extern "C"` (перед linkage-спецификацией недопустима).
+# CHECK: extern "C" {{\[\[}}gnu::visibility("default"){{\]\]}} int32_t trust_add(int32_t a, int32_t b)
+# C++-linkage: атрибут перед типом возврата.
+# CHECK: {{\[\[}}gnu::visibility("default"){{\]\]}} int32_t mul(int32_t a, int32_t b)
+# Явная видимость сохраняется и не заменяется default.
+# CHECK: extern "C" {{\[\[}}gnu::visibility("hidden"){{\]\]}} {{.*}}int32_t hidden_fn()

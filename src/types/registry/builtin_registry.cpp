@@ -9,7 +9,7 @@ namespace trust {
 TypeId BuiltinRegistry::abstractBuiltinOf(TypeId id) const noexcept {
     const TypeId canonical = m_store.desugaredTypeId(id);
     if (m_store.isArrayType(canonical)) {
-        return m_store.builtinIdByName(type::Array);
+        return m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array);
     }
     if (m_store.isRangeType(canonical)) {
         return m_store.builtinIdByName(type_category::Range);

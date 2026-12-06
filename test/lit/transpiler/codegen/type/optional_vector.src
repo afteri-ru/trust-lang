@@ -3,7 +3,7 @@
 # Optional над нативным шаблоном-типом: `x? : vector<Int32>` и явный nested-template.
 \std();
 @include("vector")
-<T> vector ::= %std::vector { };
+<T> vector ::- %std::vector { };
 
 @main():Int32 := {
     x? : vector<Int32> := _;

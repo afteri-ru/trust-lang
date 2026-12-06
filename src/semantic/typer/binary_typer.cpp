@@ -192,9 +192,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const bool lClosure = reg.store().isClosureType(lt);
         const bool rClosure = reg.store().isClosureType(rt);
         if ((lClosure || rClosure) && reg.store().desugaredTypeId(lt) != reg.store().desugaredTypeId(rt)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                       "cannot assign '{}' to '{}': closure types are nominal (different lambdas are different types)",
-                                       reg.printer().typeNameOf(rt), reg.printer().typeNameOf(lt));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignTo, b.range(), reg.printer().typeNameOf(rt),
+                                            reg.printer().typeNameOf(lt));
             b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
             m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
             return INVALID_TYPE_ID;
@@ -249,9 +248,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         if (lRef || rRef) {
             const AstNodeBase* bad = lRef ? b.m_left.get() : b.m_right.get();
             const char* opname = (b.kind() == ParserToken::Kind::MathOp) ? "arithmetic" : "comparison";
-            auto* entry = m_actx.ctx().diag().report(
-                Severity::Error, b.range(), "{} '{}' on a reference is not allowed (no pointer/reference arithmetic); use '*{}' (locker) to access the value",
-                opname, binaryOpSpelling(b.m_op), bad ? requiredText(*bad) : "");
+            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOn, b.range(), opname, binaryOpSpelling(b.m_op),
+                                                          bad ? requiredText(*bad) : "");
             if (entry != nullptr && bad && !bad->range().isInvalid()) {
                 m_actx.ctx().diag().fixit(entry, bad->range(), "*" + std::string(requiredText(*bad)));
             }
@@ -273,7 +271,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             const TypeId lc = (lt != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(lt) : INVALID_TYPE_ID;
             const TypeId rc = (rt != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(rt) : INVALID_TYPE_ID;
             if (!(lEnum && rEnum && lc == rc)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "type-safe enum comparison requires both operands to be the same enum type");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeSafe, b.range());
                 b.resultType = b.commonType = QualType{};
                 m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
                 return INVALID_TYPE_ID;
@@ -306,8 +304,7 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const TypeId boolT = reg.store().desugaredTypeId(reg.getType(type::Bool));
         auto rejectBool = [&](const AstNodeBase* operand, TypeId t) {
             if (operand != nullptr && t != INVALID_TYPE_ID && reg.store().desugaredTypeId(t) == boolT) {
-                m_actx.ctx().diag().report(Severity::Error, operand->range(),
-                                           "cannot use Bool value in arithmetic '{}'; use an explicit integer type or a cast", binaryOpSpelling(b.m_op));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotUseBool, operand->range(), binaryOpSpelling(b.m_op));
             }
         };
         rejectBool(b.m_left.get(), lt);
@@ -334,16 +331,11 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             return nullptr;
         };
         if (const AstNodeBase* bad = offendingOperand(Group::kChars)) {
-            m_actx.ctx().diag().report(Severity::Error, bad->range(),
-                                       "character value cannot be used in arithmetic '{}'; use an explicit conversion (e.g. :Int32(ch))",
-                                       binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCharacterValue, bad->range(), binaryOpSpelling(b.m_op));
             return failArithmetic();
         }
         if (const AstNodeBase* bad = offendingOperand(Group::kStrings)) {
-            m_actx.ctx().diag().report(Severity::Error, bad->range(),
-                                       "string value cannot be used with arithmetic operator '{}'; use '+' to concatenate, '*' to repeat, "
-                                       "append/'[]=' to grow, or a format string",
-                                       binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStringValue, bad->range(), binaryOpSpelling(b.m_op));
             return failArithmetic();
         }
     }
@@ -359,10 +351,9 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const bool rAP = rg == Group::kArbitraryPrecision;
         if (lAP || rAP) {
             if (isIntDivOp(b.m_op)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "integer division '{}' is not supported for BigInteger/Rational",
-                                           binaryOpSpelling(b.m_op));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticInteger, b.range(), binaryOpSpelling(b.m_op));
             } else if ((lAP && rg == Group::kNumbers) || (rAP && lg == Group::kNumbers)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot mix BigInteger/Rational with a floating-point number without an explicit cast");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMix, b.range());
             }
         }
     }
@@ -380,8 +371,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const bool needInt = (b.kind() == ParserToken::Kind::BitwiseOp) || isIntDivOp(b.m_op);
         if (needInt && (floatish(lt) || floatish(rt))) {
             const char* what = (b.kind() == ParserToken::Kind::BitwiseOp) ? "bitwise operator" : "integer division";
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "{} '{}' requires integer operands, got '{}' and '{}'", what, binaryOpSpelling(b.m_op),
-                                       reg.printer().typeNameOf(lt), reg.printer().typeNameOf(rt));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRequiresInteger, b.range(), what, binaryOpSpelling(b.m_op),
+                                            reg.printer().typeNameOf(lt), reg.printer().typeNameOf(rt));
             b.lhsType = QualType::fromTypeId(lt);
             b.rhsType = QualType::fromTypeId(rt);
             b.resultType = b.commonType = QualType{};
@@ -396,8 +387,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         const TypeId lc = reg.store().desugaredTypeId(lt);
         const TypeId rc = reg.store().desugaredTypeId(rt);
         if (lc != rc) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "operator '{}' requires operands of the same type, got '{}' and '{}'",
-                                       binaryOpSpelling(b.m_op), reg.printer().typeNameOf(lc), reg.printer().typeNameOf(rc));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorRequiresOperands, b.range(), binaryOpSpelling(b.m_op),
+                                            reg.printer().typeNameOf(lc), reg.printer().typeNameOf(rc));
             b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
             m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
             return INVALID_TYPE_ID;
@@ -406,8 +397,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     // Встроенное сравнение несовместимых операндов (напр. Int32 == StrChar) невыразимо в C++:
     // диагностируем здесь (единый источник; value-шаблоны match проверяются тем же путём).
     if (b.kind() == ParserToken::Kind::CompareOp && !comparisonOperandsCompatible(reg, lt, rt)) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "operator '{}' cannot compare '{}' and '{}'", binaryOpSpelling(b.m_op),
-                                   reg.printer().typeNameOf(lt), reg.printer().typeNameOf(rt));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorCannot, b.range(), binaryOpSpelling(b.m_op), reg.printer().typeNameOf(lt),
+                                        reg.printer().typeNameOf(rt));
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -503,17 +494,16 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
             if (isLogical) {
                 if (reg.store().desugaredTypeId(le) != reg.store().desugaredTypeId(boolT) ||
                     reg.store().desugaredTypeId(re) != reg.store().desugaredTypeId(boolT)) {
-                    m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor logical operator '{}' requires Bool tensor operands",
-                                               binaryOpSpelling(b.m_op));
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorLogical, b.range(), binaryOpSpelling(b.m_op));
                     return fail();
                 }
             } else if (reg.store().desugaredTypeId(le) != reg.store().desugaredTypeId(re)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor operands must have the same element type");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorOperandsMust, b.range());
                 return fail();
             }
             const TensorBroadcastShape bc = broadcastTensorShapes(reg.store().tensorDimensions(lt), reg.store().tensorDimensions(rt));
             if (!bc.compatible) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor operands have shapes that cannot be broadcast to a common shape");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorOperands, b.range());
                 return fail();
             }
             resultShape = bc.shape;
@@ -521,13 +511,12 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
             // tensor ⊗ скаляр: скаляр приводится к элементу тензора (broadcast по всем осям).
             const TypeId scalar = lTensor ? rt : lt;
             if (isLogical) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor logical operator '{}' requires two Bool tensor operands",
-                                           binaryOpSpelling(b.m_op));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorLogicalOperator, b.range(), binaryOpSpelling(b.m_op));
                 return fail();
             }
             const Group sg = (scalar == INVALID_TYPE_ID) ? Group::kAuto : reg.groupOf(scalar);
             if (scalar == INVALID_TYPE_ID || !isArithmeticOrBigGroup(sg)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor comparison requires a numeric scalar operand");
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorComparison, b.range());
                 return fail();
             }
         }
@@ -546,12 +535,12 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
                 const TypeId le = reg.store().tensorElementType(lt);
                 const TypeId re = reg.store().tensorElementType(rt);
                 if (reg.store().desugaredTypeId(le) != reg.store().desugaredTypeId(re)) {
-                    m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor operands must have the same element type");
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorOperandsMust, b.range());
                     return fail();
                 }
                 const TensorBroadcastShape bc = broadcastTensorShapes(reg.store().tensorDimensions(lt), reg.store().tensorDimensions(rt));
                 if (!bc.compatible) {
-                    m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor operands have shapes that cannot be broadcast to a common shape");
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensorOperands, b.range());
                     return fail();
                 }
                 resultShape = bc.shape;
@@ -559,7 +548,7 @@ TypeId BinaryTyper::typeTensorBinary(Binary& b, TypeId lt, TypeId rt, const Type
                 const TypeId scalar = lTensor ? rt : lt;
                 const Group sg = (scalar == INVALID_TYPE_ID) ? Group::kAuto : reg.groupOf(scalar);
                 if (scalar == INVALID_TYPE_ID || !isArithmeticOrBigGroup(sg)) {
-                    m_actx.ctx().diag().report(Severity::Error, b.range(), "tensor arithmetic requires a numeric scalar operand");
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTensor, b.range());
                     return fail();
                 }
             }
@@ -603,14 +592,11 @@ TypeId BinaryTyper::typeStringBinary(Binary& b, TypeId lt, TypeId rt) {
     if (b.m_op == BinaryOp::Add || b.m_op == BinaryOp::AddAssign) {
         // Конкатенация: оба операнда — строки ОДНОГО семейства (конверсия — toNarrow/toWide/...).
         if (!(lStr && rStr)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "string concatenation '{}' requires two string operands", binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStringConcatenation, b.range(), binaryOpSpelling(b.m_op));
             return fail();
         }
         if (reg.store().desugaredTypeId(lt) != reg.store().desugaredTypeId(rt)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                       "string concatenation '{}' requires operands of the same string family; "
-                                       "convert explicitly with toNarrow/toWide/toUtf8/toUtf16/toUtf32",
-                                       binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticString, b.range(), binaryOpSpelling(b.m_op));
             return fail();
         }
     } else {
@@ -620,7 +606,7 @@ TypeId BinaryTyper::typeStringBinary(Binary& b, TypeId lt, TypeId rt) {
         const TypeId count = (b.m_op == BinaryOp::MulAssign) ? rt : (lStr ? rt : lt);
         const Group cg = (count == INVALID_TYPE_ID) ? Group::kAuto : typeGroupOf(reg.store().desugaredTypeId(count));
         if (!strOk || (lStr && rStr) || (cg != Group::kIntegers && cg != Group::kUnsigned)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "string repetition '{}' requires a string and an integer count", binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStringRepetition, b.range(), binaryOpSpelling(b.m_op));
             return fail();
         }
     }
@@ -666,7 +652,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         if (auto r = m_actx.types().resolveTypeRef(*rhs)) {
             target = *r;
         } else {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "unknown type name '{}' in type check", std::string(requiredText(*rhs)));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeName, b.range(), std::string(requiredText(*rhs)));
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
@@ -674,7 +660,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         if (auto f = m_actx.types().lookupTypeName(requiredText(*rhs))) {
             target = *f;
         } else {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "unknown type name '{}' in type check", std::string(requiredText(*rhs)));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeName, b.range(), std::string(requiredText(*rhs)));
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
@@ -682,7 +668,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         const TypeId rhsCanonical = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(rt);
         const Group rhsGroup = rhsCanonical == INVALID_TYPE_ID ? Group::kAuto : typeGroupOf(rhsCanonical);
         if (rhsGroup != Group::kStrings) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "type name from a runtime variable must be a string");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeName, b.range());
             m_actx.facts().setExprType(&b, boolT);
             return boolT;
         }
@@ -694,7 +680,7 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         m_actx.facts().setExprType(&b, boolT);
         return boolT;
     } else if (!rhsPattern) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "type-check operator '{}' requires a type name or a dict pattern on the right", spelling);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeCheck, b.range(), spelling);
         m_actx.facts().setExprType(&b, boolT);
         return boolT;
     }
@@ -733,8 +719,8 @@ TypeId BinaryTyper::typeCoalesce(Binary& b, TypeId lt, TypeId rt) {
     b.lhsType = QualType::fromTypeId(lt);
     b.rhsType = QualType::fromTypeId(rt);
     if (lt == INVALID_TYPE_ID || !isOptionalTypeId(reg, lt)) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "left operand of operator ?? must be an Optional<T>, got '{}'",
-                                   lt == INVALID_TYPE_ID ? std::string("?") : std::string(reg.printer().typeNameOf(reg.store().desugaredTypeId(lt))));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLeftOperand, b.range(),
+                                        lt == INVALID_TYPE_ID ? std::string("?") : std::string(reg.printer().typeNameOf(reg.store().desugaredTypeId(lt))));
         b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -748,8 +734,7 @@ TypeId BinaryTyper::typeCoalesce(Binary& b, TypeId lt, TypeId rt) {
     // Optional ссылочного значения (`Optional<Shared<T>>`): fallback-значение ссылочного типа с
     // неявным временем жизни не поддержано — явная ошибка (без тихого fallback, AGENTS §5).
     if (typeRefOf(reg.store().desugaredTypeId(inner)) != RefType::kValue) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "operator ?? on '{}' is not supported yet: coalescing a reference Optional is not implemented",
-                                   reg.printer().typeNameOf(reg.store().desugaredTypeId(lt)));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOn, b.range(), reg.printer().typeNameOf(reg.store().desugaredTypeId(lt)));
         b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -772,7 +757,7 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         }
     }
     if (target == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "dynamic cast requires a type name on the right");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDynamic, b.range());
         b.resultType = QualType{};
         b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -786,8 +771,7 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const bool ltAny = ltD != INVALID_TYPE_ID && ltD == anyD;
     const bool staticSub = ltD != INVALID_TYPE_ID && isSubtypeOf(reg, ltD, targetD);
     if (!staticSub && !ltAny) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                   "cannot dynamically cast to the target: source is neither ':Any' nor a statically known subtype");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDynamically, b.range());
         b.resultType = QualType{};
         b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -798,7 +782,7 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     if (isSafe) {
         result = makeOptionalType(m_actx.registry(), target);
         if (result == INVALID_TYPE_ID) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "unable to build Optional<target> for a safe cast");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnable, b.range());
             b.resultType = QualType{};
             b.commonType = QualType{};
             m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -834,26 +818,22 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
     if (spread) {
         // Распаковка `[]= ...` допустима только для контейнера-словаря (merge/extend).
         if (ltC != INVALID_TYPE_ID && ltC != reg.getType(type::Dict)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "spread append '[]= ...' is only supported for a dictionary container");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSpread, b.range());
         }
         // Вложенный LHS (`d['x'] []= ...`, `d[0] []= ...`, `d.field []= ...`) - отложено.
         if (b.m_left && (b.m_left->kind() == ParserToken::Kind::ArrayAccess || b.m_left->kind() == ParserToken::Kind::MemberAccess)) {
-            m_actx.ctx().diag().report(Severity::Error, b.m_left->range(),
-                                       "nested append '[]=' is not implemented yet: append is only allowed on a plain container");
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNested, b.m_left->range());
         }
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return;
     }
 
     if (ltC != INVALID_TYPE_ID && rtC != INVALID_TYPE_ID && typeGroupOf(ltC) == Group::kStrings && ltC != rtC) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                   "append '[]=' to a string container requires a value of the same string family; convert explicitly with "
-                                   "toNarrow/toWide/toUtf8/toUtf16/toUtf32");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAppend, b.range());
     }
     // Вложенный LHS (`d['x'] []= v`, `d[0] []= v`, `d.field []= v`) - отложено.
     if (b.m_left && (b.m_left->kind() == ParserToken::Kind::ArrayAccess || b.m_left->kind() == ParserToken::Kind::MemberAccess)) {
-        m_actx.ctx().diag().report(Severity::Error, b.m_left->range(),
-                                   "nested append '[]=' is not implemented yet: append is only allowed on a plain container");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNested, b.m_left->range());
     }
     m_actx.facts().setExprType(&b, rt);
     return;
@@ -920,10 +900,10 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
             if (s->type.isConst() && !makeConst) {
                 // Статическая const-переменная (объявлена с '^'/readonly). Became-const
                 // (`x^ = ...`) отслеживает CFG/dataflow-проход definite_assignment.
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot assign to constant variable '{}'", s->name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignToConstantVariable, b.range(), s->name);
             }
             if (!isSwapOp(b.m_op) && isPinnedTarget(m_actx, s)) {
-                m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot assign to pinned object '{}': its address is part of its identity", s->name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignToPinned, b.range(), s->name);
             }
             // Definite-assignment и became-const — flow-факты CFG/dataflow-прохода,
             // в QualType не хранятся.
@@ -935,13 +915,23 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
     if (target != nullptr && writes && target->kind() == ParserToken::Kind::MemberAccess && m_actx.facts().exprState(*target).isConst()) {
         const auto* ma = target->as<Binary>();
         const std::string field = (ma != nullptr && ma->m_right) ? std::string(requiredText(*ma->m_right)) : std::string{};
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot assign to constant field '{}'", field);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignToConstantField, b.range(), field);
     }
     // Запись через read-only ссылку/указатель (`*r = ...`, `*p = ...`): цель — константный
     // pointee (top-level const ссылки ЛИБО низкоуровневый const pointee `const T*`). Ошибка на
     // уровне Trust, а не только в C++.
     if (target != nullptr && writes && target->kind() == ParserToken::Kind::RefTakeExpr && m_actx.facts().exprState(*target).isConst()) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot write through a read-only reference: its target is immutable");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotWrite, b.range());
+    }
+    // Запись в ЭЛЕМЕНТ через индекс (`s[i] = ...`, `a[i] += ...`, `a[i]++`): для НЕКОНСТАНТНОГО
+    // контейнера это законная мутация буфера (`trust::seq_at((s), i)` → ссылка). Для КОНСТАНТНОГО
+    // контейнера (`s^`, `@[readonly]`) — ошибка на уровне Trust, а не только в C++ (константность
+    // получателя `[]` читается у его выражения).
+    if (target != nullptr && writes && target->kind() == ParserToken::Kind::ArrayAccess) {
+        const auto* acc = target->as<Binary>();
+        if (acc != nullptr && acc->m_left && m_actx.facts().exprState(*acc->m_left).isConst()) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotWrite, b.range());
+        }
     }
     // Расширение выводимой цели по истории присвоений - для любых операций ЗАПИСИ
     // (AssignOp "=", составные "+=", а также "++"/"--"). Bool сюда не попадает: он в
@@ -1006,12 +996,10 @@ TypeId BinaryTyper::typeLogicalNot(Binary& b) {
         if (ok) {
             return succeed(LogicalConversion::UserConversion);
         }
-        m_actx.ctx().diag().report(Severity::Error, b.m_right->range(), "logical '!' on '{}' requires a boolean conversion '_bool_(): Bool'",
-                                   reg.printer().typeNameOf(canon));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogical, b.m_right->range(), reg.printer().typeNameOf(canon));
         return fail();
     }
-    m_actx.ctx().diag().report(Severity::Error, b.m_right->range(), "logical '!' requires Bool or a boolean-convertible operand, got '{}'",
-                               reg.printer().typeNameOf(canon));
+    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogicalRequires, b.m_right->range(), reg.printer().typeNameOf(canon));
     return fail();
 }
 
@@ -1025,7 +1013,7 @@ TypeId BinaryTyper::typeBitNot(Binary& b) {
     }
     const TypeId canon = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(rt);
     if (canon == INVALID_TYPE_ID || typeGroupOf(canon) != Group::kIntegers) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "bitwise '.~.' requires an integer operand");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBitwise, b.range());
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -1050,8 +1038,8 @@ TypeId BinaryTyper::typeLogicalBinary(Binary& b, TypeId lt, TypeId rt) {
     if (!isBoolType(reg, lt) || !isBoolType(reg, rt)) {
         const AstNodeBase* bad = !isBoolType(reg, lt) ? b.m_left.get() : b.m_right.get();
         const TypeId badType = !isBoolType(reg, lt) ? lt : rt;
-        m_actx.ctx().diag().report(Severity::Error, bad ? bad->range() : b.range(), "logical operator '{}' requires Bool operands, got '{}'",
-                                   binaryOpSpelling(b.m_op), reg.printer().typeNameOf(reg.store().desugaredTypeId(badType)));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogicalOperator, bad ? bad->range() : b.range(), binaryOpSpelling(b.m_op),
+                                        reg.printer().typeNameOf(reg.store().desugaredTypeId(badType)));
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -1075,7 +1063,7 @@ TypeId BinaryTyper::typeUnaryMinus(Binary& b) {
     }
     const TypeId promo = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : promoteSingleNumeric(reg, rt);
     if (promo == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "unary '-' requires a numeric operand");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnary, b.range(), "-");
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -1100,7 +1088,7 @@ TypeId BinaryTyper::typeUnaryPlus(Binary& b) {
     }
     const TypeId promo = (rt == INVALID_TYPE_ID) ? INVALID_TYPE_ID : promoteSingleNumeric(reg, rt);
     if (promo == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().report(Severity::Error, b.range(), "unary '+' requires a numeric operand");
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnary, b.range(), "+");
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
@@ -1152,9 +1140,9 @@ TypeId BinaryTyper::typeIncDec(Binary& b) {
     const bool numeric = isArithmeticOrBigGroup(g);
     if (isBool || !numeric) {
         if (isBool) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot use Bool value in arithmetic '{}'", binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotUse, b.range(), binaryOpSpelling(b.m_op));
         } else {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "operator '{}' requires a numeric operand", binaryOpSpelling(b.m_op));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorRequires, b.range(), binaryOpSpelling(b.m_op));
         }
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
@@ -1181,7 +1169,7 @@ TypeId BinaryTyper::typeSwap(Binary& b, TypeId lt, TypeId rt, const TypeReadMode
             continue; // move-discard `x :=: _`
         }
         if (Symbol* s = m_actx.symbols().resolveMutable(opName); isPinnedTarget(m_actx, s)) {
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot move/swap pinned object '{}': its address is part of its identity", s->name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotMove, b.range(), s->name);
         }
     }
     // Swap/move пишет в оба операнда: const-поле целью быть не может.
@@ -1189,7 +1177,7 @@ TypeId BinaryTyper::typeSwap(Binary& b, TypeId lt, TypeId rt, const TypeReadMode
         if (op != nullptr && op->kind() == ParserToken::Kind::MemberAccess && m_actx.facts().exprState(*op).isConst()) {
             const auto* ma = op->as<Binary>();
             const std::string field = (ma != nullptr && ma->m_right) ? std::string(requiredText(*ma->m_right)) : std::string{};
-            m_actx.ctx().diag().report(Severity::Error, b.range(), "cannot swap constant field '{}'", field);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotSwap, b.range(), field);
         }
     }
     // Форма `var :=: _`: правая часть - идентификатор `_` (None) → std::move(var).
@@ -1206,9 +1194,7 @@ TypeId BinaryTyper::typeSwap(Binary& b, TypeId lt, TypeId rt, const TypeReadMode
                 }
                 return std::string(reg.printer().typeNameOf(tid));
             };
-            m_actx.ctx().diag().report(Severity::Error, b.range(),
-                                       "swap ':=:' requires operands of compatible types, got '{}' and '{}' (values can be swapped via '*lhs :=: *rhs')",
-                                       typeDisplay(lt), typeDisplay(rt));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSwap, b.range(), typeDisplay(lt), typeDisplay(rt));
         }
     }
     b.lhsType = QualType::fromTypeId(lt);

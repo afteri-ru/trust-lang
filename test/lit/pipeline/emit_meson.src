@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-meson %s | %FileCheck %s
+
+# `--emit-meson` prints a Meson manifest for the generated library (P-6).
+@[link("m")@]
+fsqrt(x: Float64): Float64 := %sqrt...;
+
+@main(): Int32 := {
+    d := fsqrt(2.0);
+    @return 0;
+};
+# CHECK: project(
+# CHECK: declare_dependency(
+# CHECK: -lm

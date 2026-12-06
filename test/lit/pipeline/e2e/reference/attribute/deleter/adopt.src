@@ -12,7 +12,7 @@
 # нативной функции alloc_handle() (сырой указатель), а не значение; вид/D заданы атрибутами.
 \std();
 @include("countdel.hpp")
-CountDel ::= %CountDel { };
+CountDel ::- %CountDel { };
 alloc_handle():@[reftype(ptr)@] Int32 := %test_alloc...;
 freed():Int32 := %freed_count...;
 

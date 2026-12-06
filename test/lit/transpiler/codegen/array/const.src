@@ -1,12 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Константная (фиксированная) форма массива `:Array^` → std::array<Elem, N>.
+# Константная форма массива `:Array^` → std::array<Elem, N>. Квалификатор ТИПА `^` даёт лидирующий
+# `const ` для ЛЮБОЙ категории (см. docs/content .../containers.md «константная `:Array^(...)`»).
 
 \std();
 a := :Array^(10,20,30);
-# CHECK: #include "stdlib/builtin/array.hpp"
-# CHECK: std::array<int8_t, 3> a = std::array<int8_t, 3>{10, 20, 30};
+# CHECK: #include <array>
+# CHECK: const std::array<int8_t, 3> a = const std::array<int8_t, 3>{10, 20, 30};
 
 # С явной аннотацией типа элемента `:Array^(...):Int32` → std::array<int32_t, N>.
 b := :Array^(1,2,3):Int32;
-# CHECK: std::array<int32_t, 3> b = std::array<int32_t, 3>{1, 2, 3};
+# CHECK: const std::array<int32_t, 3> b = const std::array<int32_t, 3>{1, 2, 3};

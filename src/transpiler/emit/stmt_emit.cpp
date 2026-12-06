@@ -25,19 +25,6 @@
 
 namespace trust {
 
-namespace {
-/// Цель — инстанциация builtin `Optional<T>` (для `x = _` → `std::nullopt`).
-bool isOptionalTarget(const TypeReadModel& types, TypeId id) {
-    if (id == INVALID_TYPE_ID) {
-        return false;
-    }
-    const auto* nt = types.store().getTypeDataAs<NativeTemplateTypeData>(types.store().desugaredTypeId(id));
-    const TypeId base = types.findType(type_category::Optional).value_or(INVALID_TYPE_ID);
-    return nt != nullptr && nt->templateOf != INVALID_TYPE_ID && base != INVALID_TYPE_ID &&
-           types.store().desugaredTypeId(nt->templateOf) == types.store().desugaredTypeId(base);
-}
-} // namespace
-
 void StmtEmitter::emitBlockBodyToFile(const std::vector<AstNodePtr>& body, MapperRange blockRange, MapperFile output_idx, bool mapBlock,
                                       const std::string& beforeCloseLabel, const std::string& afterOpen, const std::vector<AstNodePtr>* preTrust,
                                       const std::vector<AstNodePtr>* postTrust) {
@@ -173,6 +160,9 @@ void StmtEmitter::emitNamespaceScope(const ScopeBlock& n, const std::string& nam
 }
 
 void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
+    // C++-зависимости области (`@[include]`/`@[link]` перед `ns:: { ... }`) активны на всё тело:
+    // объявления внутри добавляют их к собственным атрибутам (collectInclude/collectLinkLib).
+    ScopeIntegrationGuard scopeIntegration(m_ectx, n);
     // Блок интерфейса файла: объявления эмитятся на верхнем уровне модуля без фигурных скобок
     // (эквивалент `::`), поэтому в TU модуля это прототипы/определения типов.
     if (n.isModuleInterface()) {
@@ -381,7 +371,7 @@ void StmtEmitter::visit_SemicolonStmt(const SemicolonStmt& n) {
         if (isPlainAssignOp(b.m_op) && isNoneMarker(b.m_right.get())) {
             // Optional-цель: `_` означает сброс в пустой optional (`std::nullopt`),
             // а не «нет записи». Для не-optional цели сброс остаётся no-op.
-            if (isOptionalTarget(m_ectx.m_services.readTypes(), b.lhsType.getTypeId())) {
+            if (isOptionalCppTarget(m_ectx.m_services.readTypes(), b.lhsType.getTypeId())) {
                 m_driver.emitExpr(b.m_left.get());
                 m_ectx.append(" = std::nullopt;");
             }
@@ -444,12 +434,14 @@ void StmtEmitter::generateWithToFile(const WithStmt& node, MapperFile output_idx
             f = static_cast<const VarDecl*>(node.m_failFlag.get());
         }
         if (!f) {
-            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "with else/finally flag temporary is missing (lowering did not synthesize it)");
+            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen,
+                                     "with else/finally flag temporary is missing (lowering did not synthesize it)");
             return;
         }
         flag = emitSyntheticVar(*f, output_idx);
         if (flag.empty()) {
-            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for with else/finally flag '{}'", requiredText(*f));
+            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for with else/finally flag '{}'",
+                                     requiredText(*f));
             return;
         }
         // emitSyntheticVar закончил строкой перевода; позиционируем `try {` на отступ statement'а.
@@ -556,8 +548,8 @@ std::string StmtEmitter::emitFinallyLambda(const AstNodePtr& finallyNode) {
 void StmtEmitter::emitFinallyGuardObject(const std::string& fn) {
     auto& out = m_ectx.m_output.out;
     m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
-    m_ectx.appendTo(out, "struct trust_finally_guard_" + fn + " { decltype(" + fn + ")& fn; ~trust_finally_guard_" + fn + "() { fn(); } } " +
-                              fn + "_guard{" + fn + "};\n");
+    m_ectx.appendTo(out, "struct trust_finally_guard_" + fn + " { decltype(" + fn + ")& fn; ~trust_finally_guard_" + fn + "() { fn(); } } " + fn + "_guard{" +
+                             fn + "};\n");
 }
 
 void StmtEmitter::visit_WithStmt(const WithStmt& n) {
@@ -593,7 +585,8 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
     // Оператор перехвата `try { A } catch(:T){B} catch(...){C} else{D};` (Вариант A, нативный C++ catch).
     // Диспетчеризация - самим C++ по типу исключения (учёт подтипов); else сворачивается последним
     // оператором try (Python-семантика: выполняется, если исходов НЕ было).
-    // catch(...) (m_type==nullptr) → catch(trust::OutcomeAny&) - любые не перечисленные, должен быть последним.
+    // catch(_)/(...)/(без привязки) → `catch (...)` - любое исключение (включая нативные C++),
+    // должен быть последним. Синтезированный авто-catch `$^` остаётся типизированным по TryKind.
     m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     auto& out = m_ectx.m_output.out;
@@ -654,6 +647,7 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
         m_ectx.appendTo(out, "catch (");
         std::string ctype;
         std::string varName;
+        bool catchAll = false;
         if (cb.m_binding) {
             // Единый узел catch-аргумента: VarDecl(e,T) → тип из m_type + имя; IdentType(T) → тип.
             AstNodePtr typeNode = cb.m_binding;
@@ -673,16 +667,20 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
                 ctype = defaultCatchCppName();
             }
         } else {
-            // catch-any (_ / none / ...) → OutcomeAny (имя из реестра).
-            auto intAnyName = m_driver.m_names.emitTypeName(m_ectx.m_services.readTypes().getType(type::OutcomeAny));
-            EXPECT(intAnyName.has_value() && !intAnyName->empty() && "OutcomeAny must have a registered C++ name before codegen");
-            ctype = *intAnyName;
+            // catch-any (_ / none / ...) → `catch (...)`: ловит ЛЮБОЕ исключение, включая нативные
+            // C++ (`std::runtime_error`), а не только `trust::OutcomeAny`. Иначе исключение легаси-
+            // кода завершает процесс — небезопасно для постепенной миграции C++.
+            catchAll = true;
         }
-        m_ectx.appendTo(out, ctype + "&");
-        if (!varName.empty()) {
-            // Имя связанной переменной catch манглится как обычная локальная (e → c_e),
-            // чтобы ссылки из тела catch (visit_Ident → cppName) совпадали с C++-параметром.
-            m_ectx.appendTo(out, " " + utils::cppDeclName(varName));
+        if (catchAll) {
+            m_ectx.appendTo(out, "...");
+        } else {
+            m_ectx.appendTo(out, ctype + "&");
+            if (!varName.empty()) {
+                // Имя связанной переменной catch манглится как обычная локальная (e → c_e),
+                // чтобы ссылки из тела catch (visit_Ident → cppName) совпадали с C++-параметром.
+                m_ectx.appendTo(out, " " + utils::cppDeclName(varName));
+            }
         }
         m_ectx.appendTo(out, ") {");
         m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});

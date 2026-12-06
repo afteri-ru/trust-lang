@@ -1,7 +1,10 @@
 #include "module_loader/interface/interface_install.hpp"
+#include "module_loader/loader/diag.hpp"
 #include "location/module_name.hpp"
 
 #include "diag/diag.hpp"
+#include "diag/options.hpp"
+#include "diag/registry.hpp"
 #include "ast/definitions.hpp"
 #include "module_loader/module_export.hpp"
 #include "module_loader/module_loader.hpp"
@@ -16,6 +19,14 @@
 #include <vector>
 
 namespace trust {
+
+namespace {
+struct ModuleLoaderDiagRegistrar {
+    ModuleLoaderDiagRegistrar() {
+        registerDiagnostics([](Options& opts) { opts.add(module_loader::DiagId::NamespaceAliasNotExported); });
+    }
+} g_moduleLoaderDiagRegistrar;
+} // namespace
 
 void stampModuleLevelNode(AstNodeBase& node, ModuleIndex module, AstNodeBase::Visibility inherited) {
     node.module = module;
@@ -56,7 +67,7 @@ void checkInterfaceBody(Context& ctx, const std::vector<AstNodePtr>& body, bool 
         if (node->kind() == ParserToken::Kind::ModuleDecl && nested) {
             const auto& mn = static_cast<const ModuleNode&>(*node);
             if (mn.isImport()) {
-                ctx.diag().report(Severity::Error, node->range(), "re-export import is allowed only at the top level of the file interface");
+                ctx.diag().reportError(module_loader::ErrorId::ReexportNot, node->range());
             }
             continue;
         }
@@ -66,7 +77,7 @@ void checkInterfaceBody(Context& ctx, const std::vector<AstNodePtr>& body, bool 
         const auto& block = static_cast<const ScopeBlock&>(*node);
         if (block.is_hidden()) {
             const std::string_view spelling = block.is_private() ? "__::" : "_::";
-            ctx.diag().report(Severity::Error, node->range(), "non-public block ('{}') is not allowed in the file interface", spelling);
+            ctx.diag().reportError(module_loader::ErrorId::NonPublic, node->range(), spelling);
             continue;
         }
         checkInterfaceBody(ctx, block.m_body, /*nested=*/true);
@@ -83,13 +94,13 @@ ScopeBlock* locateInterfaceBlock(Context& ctx, std::vector<AstNodePtr>& body, st
             continue;
         }
         if (block != nullptr || node->kind() != ParserToken::Kind::ScopeBlock) {
-            ctx.diag().report(Severity::Error, node->range(), "internal: malformed file interface block");
+            ctx.diag().reportError(module_loader::ErrorId::MalformedInterface, node->range());
             return nullptr;
         }
         block = static_cast<ScopeBlock*>(node.get());
     }
     if (block == nullptr) {
-        ctx.diag().report(Severity::Error, MapperRange{}, "internal: file interface block was not parsed");
+        ctx.diag().reportError(module_loader::ErrorId::InterfaceBlock, MapperRange{});
     }
     return block;
 }
@@ -223,7 +234,7 @@ void validateDeclaredOnly(Context& ctx, const std::vector<ExportEntry>& exports,
                 continue;
             }
         }
-        ctx.diag().report(Severity::Error, entry.node->range(), "'{}' is declared in the file interface but not defined in this file", entry.qualifiedName);
+        ctx.diag().reportError(module_loader::ErrorId::InterfaceDecl, entry.node->range(), entry.qualifiedName);
     }
 }
 } // namespace
@@ -246,7 +257,7 @@ void installFileInterface(Context& ctx, ModuleLoader& loader, ModuleIndex idx, c
     for (const AstNodeBase* aliasNode : scan.nonExportableNamespaceAliases) {
         if (aliasNode != nullptr) {
             const auto& aliasDecl = *static_cast<const FuncDecl*>(aliasNode);
-            ctx.diag().report(Severity::Warning, aliasDecl.range(), "namespace alias '{}' targets a namespace area and is not exported to importers",
+            ctx.diag().report(Severity::Warning, aliasDecl.range(), module_loader::DiagId::NamespaceAliasNotExported, "namespace alias '{}' targets a namespace area and is not exported to importers",
                               aliasDecl.text());
         }
     }

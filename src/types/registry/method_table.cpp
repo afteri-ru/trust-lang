@@ -56,7 +56,7 @@ namespace {
 
 /// Тело регистрации метода в ДЕСКРИПТОРЕ (собственном дескрипторе пользовательского типа или в
 /// overlay встроенного): проверки формы ключа, добавление перегрузки и алиасов. ЕДИНАЯ точка для
-/// addMethodImpl и addBuiltinExtraMethod (без дублирования правил).
+/// addMethodImpl и addBuiltinMethod (без дублирования правил).
 void registerMethodIntoDescriptor(TypeDescriptor& desc, MethodKey key, bool isNative, TypeId funcType, std::vector<MethodKey> aliases, CallableParamInfo params,
                                   TemplateBinders binders, const FunctionIdentity& identity, Visibility access, DeclId decl, bool isVirtual) {
     EXPECT(isUnqualifiedType(funcType) && "addMethod: function type id must not carry type-state flags");
@@ -114,18 +114,18 @@ void MethodTable::addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeI
     registerMethodIntoDescriptor(*desc, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, m_identity, access, decl, isVirtual);
 }
 
-void MethodTable::addBuiltinExtraMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params) {
-    // Дескрипторы встроенных типов живут в ИММУТАБЕЛЬНОМ ядре (BuiltinTypeCore): методы ШИРЕ
-    // ядрового интерфейса (объявленные в `=`-реализации модуля) складываются в per-instance overlay.
+void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params) {
+    // Дескрипторы встроенных типов живут в иммутабельном ядре (BuiltinTypeCore): метод,
+    // объявленный `.src`-реализацией (`=`-тело), складывается в per-instance overlay.
     const TypeId canonical = m_store.desugaredTypeId(type);
-    EXPECT(m_store.isBuiltinType(canonical) && "addBuiltinExtraMethod: methods beyond the core interface are only allowed on built-in types");
-    TypeDescriptor& desc = m_builtinExtras[canonical];
+    EXPECT(m_store.isBuiltinType(canonical) && "addBuiltinMethod: methods are only allowed on built-in types");
+    TypeDescriptor& desc = m_builtinMethods[canonical];
     registerMethodIntoDescriptor(desc, std::move(key), /*isNative=*/false, funcType, /*aliases=*/{}, std::move(params), /*binders=*/{}, m_identity,
                                  /*access=*/Visibility::Public, /*decl=*/{}, /*isVirtual=*/false);
 }
 
-void MethodTable::clearBuiltinExtraMethods() noexcept {
-    m_builtinExtras.clear();
+void MethodTable::clearBuiltinMethods() noexcept {
+    m_builtinMethods.clear();
 }
 
 namespace {
@@ -175,8 +175,8 @@ bool MethodTable::hasOwnMethodSignature(TypeId type, MethodKey key, TypeId signa
     if (descriptorHasMethodSignature(*desc, key, sig, binders, m_identity)) {
         return true;
     }
-    // Методы ШИРЕ ядрового интерфейса встроенного типа живут в per-instance overlay.
-    if (const auto it = m_builtinExtras.find(canonical); it != m_builtinExtras.end()) {
+    // Методы `.src`-реализации встроенного типа живут в per-instance overlay.
+    if (const auto it = m_builtinMethods.find(canonical); it != m_builtinMethods.end()) {
         return descriptorHasMethodSignature(it->second, key, sig, binders, m_identity);
     }
     return false;
@@ -195,34 +195,41 @@ bool MethodTable::hasOwnMemberName(TypeId type, MethodKey key) const {
     if (descriptorHasMemberName(*desc, key)) {
         return true;
     }
-    if (const auto it = m_builtinExtras.find(canonical); it != m_builtinExtras.end()) {
+    if (const auto it = m_builtinMethods.find(canonical); it != m_builtinMethods.end()) {
         return descriptorHasMemberName(it->second, key);
     }
     return false;
 }
 
 std::vector<TypeId> MethodTable::findStaticMethod(TypeId type, std::string_view name) const {
+    // Единый поиск статического члена — `findStaticMethodInfo`; здесь только проекция сигнатур.
+    const std::optional<MethodRef> info = findStaticMethodInfo(type, name);
+    if (!info) {
+        return {};
+    }
+    std::vector<TypeId> out;
+    out.reserve(info->entries.size());
+    for (const CallableSignature& entry : info->entries) {
+        out.push_back(entry.signature);
+    }
+    return out;
+}
+
+std::optional<MethodRef> MethodTable::findStaticMethodInfo(TypeId type, std::string_view name) const {
     const TypeId canonical = m_store.desugaredTypeId(type);
     const TypeDescriptor* desc = m_store.descriptorOf(canonical);
     if (!desc) {
-        return {};
+        return std::nullopt;
     }
-    // Статический член: ключ несёт полное `ns::Class::name`, имя члена - последний сегмент.
     for (const auto& [k, info] : desc->methods) {
         if (!k.isStatic) {
             continue;
         }
-        const std::string_view last = utils::shortNameOf(k.name);
-        if (last == name) {
-            std::vector<TypeId> out;
-            out.reserve(info.overloads.size());
-            for (const CallableSignature& entry : info.overloads) {
-                out.push_back(entry.signature);
-            }
-            return out;
+        if (utils::shortNameOf(k.name) == name && !info.overloads.empty()) {
+            return MethodRef{k, canonical, info.overloads, info.isNative};
         }
     }
-    return {};
+    return std::nullopt;
 }
 
 } // namespace trust

@@ -1,0 +1,15 @@
+\\stdcpp\unordered_multimap;
+# Модуль имени C++-заголовка `<unordered_map>`: интерфейс `std::unordered_multimap<K,V>` (точный алиас).
+\\builtin\string();
+\\builtin\dict();
+std:: {
+    @[include("unordered_map")@]
+    <K,V> unordered_multimap ::- %std::unordered_multimap<K,V> {
+        size(): UInt64 := ...;
+        empty(): Bool := ...;
+        clear(): Void := ...;
+        count(k: K): UInt64 := ...;
+        contains(k: K): Bool := ...;
+        erase(k: K): UInt64 := ...;
+    };
+};

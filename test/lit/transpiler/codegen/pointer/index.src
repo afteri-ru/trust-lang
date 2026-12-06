@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# Raw-pointer element access p[i] (C semantics): direct (p)[i], NOT (p).at(i).
+\std();
+
+first(s: StrChar): Int64 := {
+    $p := s.data();
+    @return :Int64($p[0]);
+};
+# CHECK: (p)[0]

@@ -1,0 +1,19 @@
+# RUN: %trust --run %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# Статические члены trust-класса (`@::name`; методы и данные): канон адресации — `C::name`;
+# точечная форма `C.name` разрешена (диагностируется `-Wstatic-member-as-field`).
+#
+# CHECK: scope 1 7
+# CHECK: dot 1 7
+
+\std();
+C ::= :Class{
+    @::count: Int32 := 1;
+    @::make(): Int32 := { return 7; };
+};
+@main(): Int32 := {
+    @print("scope {} {}\n", C::count, C::make());
+    @print("dot {} {}\n", C.count, C.make());
+    return 0;
+};
