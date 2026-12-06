@@ -4,7 +4,7 @@
 # The provider header lives next to the provider .src and is published as @stdlib/...
 # display returns StrChar, so the shared string implementation is required too (strict coverage).
 @[include("@trust/string_support.hpp")@]
-<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+<Elem, Alloc> Str = %trust::TString<Elem, Alloc> {
     @[dependent@]
     c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
     @[dependent@]

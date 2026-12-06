@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ref_ignored %s
-# RUN: $TD/ref_ignored > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: after=9
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ref_ignored %s'
+# RUN: %run-if-full '$TD/ref_ignored > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # with(_ = *ref){...} - игнорируемый биндинг: захват ссылки на всё тело блока (Locker-темп
 # удерживается), без биндинга значения. В теле к значению обращаемся через *x.
@@ -16,3 +16,9 @@
     print("after={}\n", *x);
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: ref_ignored_main_(
+# CHECK: after=9

@@ -1,0 +1,24 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# issue 04 (вариант «специализация», функции): специализация шаблон-функции выражается ПЕРЕГРУЗКОЙ
+# (конкретная не-generic функция рядом с generic-шаблоном). Правило C++ «при РАВНЫХ
+# последовательностях конверсий не-шаблон предпочтительнее шаблона» уже реализовано
+# (`chooseBestOverload`): вызов с ТОЧНЫМ типом аргумента выбирает конкретную функцию.
+\std();
+
+<T> ident(x: T): Int32 := {
+    @return 0;
+};
+
+ident(x: Int32): Int32 := {
+    @return x;
+};
+
+@main(): Int32 := {
+    y : Int32 := 5;
+    a : Int32 := ident(y);
+    @return a;
+}
+# CHECK: template <typename T>
+# CHECK: int32_t ident(int32_t x)
+# CHECK: int32_t a = ident(static_cast<int32_t>(y));

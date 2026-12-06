@@ -102,7 +102,7 @@ fs::path makePackage(const fs::path& dir, const std::string& manifest) {
     writeFile(dir / "sub" / "mod_b.src", "b:Int32 := 2;\n");
     writeFile(dir / "notes.txt", "notes\n");
     writeFile(dir / "junk.cppt", "// artifact\n");
-    writeFile(dir / "junk.src_map", "map\n");
+    writeFile(dir / "junk.mapt", "map\n");
     writeFile(dir / "junk.o", "obj\n");
     writeFile(dir / "junk.so", "so\n");
     writeFile(dir / "app", "bin\n");
@@ -429,7 +429,7 @@ TEST(PackageCreate, ProducesArchiveWithBuildBlock) {
     EXPECT_NE(list.find("./sub/mod_b.src"), std::string::npos);
     EXPECT_NE(list.find("./notes.txt"), std::string::npos);
     EXPECT_EQ(list.find("junk.cppt"), std::string::npos);
-    EXPECT_EQ(list.find("junk.src_map"), std::string::npos);
+    EXPECT_EQ(list.find("junk.mapt"), std::string::npos);
     EXPECT_EQ(list.find("junk.o"), std::string::npos);
     EXPECT_EQ(list.find("junk.so"), std::string::npos);
     EXPECT_EQ(list.find("app"), std::string::npos);

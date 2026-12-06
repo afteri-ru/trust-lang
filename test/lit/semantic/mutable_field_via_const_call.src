@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# Транзитивность: `b^()` вызывает const-метод `a^()`, который пишет `@[mutable]`-поле — РАЗРЕШЕНО
+# (ошибочная проверка по транзитивному writesReceiver дала бы ложную ошибку).
+:A ::= :Class{
+    @[mutable@] m : Int32 := 0;
+    a^() : Int32 := { m = m + 1; @return m; };
+    b^() : Int32 := { @return a(); };
+};
+
+@main():Int32 := {
+    o^ : A := A();
+    @return o.b();
+}
+# CHECK: mutable int32_t m
+# CHECK: int32_t a(){{( noexcept)?}} const
+# CHECK: int32_t b(){{( noexcept)?}} const

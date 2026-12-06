@@ -1,0 +1,17 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# I-007: постфиксная цепочка после доступа к полю — `t.s[0]` (индекс от поля, не только от имени).
+# Объект индексации — любой lvalue-доступ (`lval_obj ... [i]`), адресация — проверяемый `trust::seq_at`.
+\std();
+
+Tok ::= :Class { s : StrChar := ""; Tok(v: StrChar) := { s = v; }; };
+
+@main(): Int32 := {
+    t : Tok := Tok("hello");
+    c := t.s[0];
+    @print("{}\n", c);
+    @return 0;
+};
+# GEN: trust::seq_at((t).s
+# CHECK: h

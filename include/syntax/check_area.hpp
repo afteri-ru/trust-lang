@@ -15,23 +15,21 @@ namespace trust {
 
 // X-macro: M(EnumName, "имя", ("описание для справки")). Описание в скобках, чтобы
 // запятые в тексте не разбивали аргумент макроса.
-#define TRUST_CHECK_AREAS(M)                                           \
-    M(Module, "module", ("Module (top-level compilation unit)"))       \
-    M(Namespace, "namespace", ("Namespace body"))                      \
-    M(Class, "class", ("Class body"))                                  \
-    M(Method, "method", ("Function declared inside a class (method)")) \
-    M(Function, "function", ("Free function body"))                    \
-    M(Template, "template", ("Generic/template declaration body"))     \
-    M(Block, "block", ("Block / lexical scope"))                       \
-    M(While, "while", ("while loop body"))                             \
-    M(DoWhile, "dowhile", ("do-while loop body"))                      \
-    M(Repeat, "repeat", ("repeat loop body"))                          \
-    M(Loop, "loop", ("Any loop (while/do-while/repeat)"))              \
-    M(With, "with", ("with context-manager body"))                     \
-    M(Try, "try", ("try body"))                                        \
-    M(TryError, "try_error", ("try_error body"))                       \
-    M(TryReturn, "try_return", ("try_return body"))                    \
-    M(Catch, "catch", ("catch block"))                                 \
+#define TRUST_CHECK_AREAS(M)                                               \
+    M(Module, "module", ("Module (top-level compilation unit)"))           \
+    M(Namespace, "namespace", ("Namespace body"))                          \
+    M(Class, "class", ("Class body"))                                      \
+    M(Method, "method", ("Function declared inside a class (method)"))     \
+    M(Function, "function", ("Free function body"))                        \
+    M(Template, "template", ("Generic/template declaration body"))         \
+    M(Block, "block", ("Block / lexical scope"))                           \
+    M(While, "while", ("while loop body"))                                 \
+    M(DoWhile, "dowhile", ("do-while loop body"))                          \
+    M(Repeat, "repeat", ("repeat loop body"))                              \
+    M(Loop, "loop", ("Any loop (while/do-while/repeat)"))                  \
+    M(With, "with", ("with context-manager body"))                         \
+    M(Try, "try", ("try body"))                                            \
+    M(Catch, "catch", ("catch block"))                                     \
     M(If, "if", ("if statement (whole if, any branch: then/elseif/else)")) \
     M(Match, "match", ("match statement (whole match, any case/default)"))
 

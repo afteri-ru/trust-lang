@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # R21/R40: одна и та же инстанциация шаблона (`Box<Int32>`), использованная в ДВУХ единицах
 # трансляции (main и lib), линкуется без дублей определений. Модель — C++-подобная неявная
@@ -26,3 +26,8 @@
     get(): T := { return value; };
 };
 mk():Box<Int32> := { b : Box<Int32> := Box(); b.set(1); @return b; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

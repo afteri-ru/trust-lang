@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
 # Контроль переполнения (default ON): знаковая машинная арифметика ±1 для _inc_/_dec_
-# транслируется через __builtin_*_overflow, на переполнении - throw trust::OutcomeMinus.
+# транслируется через __builtin_*_overflow, на переполнении - throw trust::Error.
 x:Int32 := 1;
 x++;
 # CHECK: __builtin_add_overflow(x, 1, &x)

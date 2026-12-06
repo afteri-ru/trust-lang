@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Ключ `std::map` обязан быть СРАВНИМЫМ: граница `<K <~ :IComparable>` — системный интерфейс-core,
+# опирающийся на intrinsic-оператор `<` языка (ядро знает его как встроенный). Нечисловой/нестроковый
+# ключ (Struct без operator<) — ошибка АНАЛИЗАТОРА в точке инстанциации, а не тихий пропуск до
+# невалидного C++ (`std::map<Bad,...>` не компилируется).
+\\stdcpp\map();
+:Bad ::= :Struct{ a: Int32 := _; };
+f(m: std::map<:Bad,:Int32>): Void := { };
+@main(): Int32 := { @return 0; };
+# CHECK: error: argument does not satisfy the bound of template 'std::map'

@@ -5,7 +5,6 @@
 # Базовый скоуп DSL неизменяем из файлов: переопределение группы, определённой вне модулей,
 # отклоняется (`-Wdsl-macro-redefined`, по умолчанию Error) и НЕ применяется. Поэтому интерфейс
 # файла не зависит от импортёра: без запрета `flag` получил бы тело из main.src.
-# CHECK: error: macro group 'true' is defined in the DSL base scope; a file cannot redefine it
 
 //--- main.src
 @@ true @@ 0 @@@@;
@@ -16,3 +15,5 @@
 \lib {
     flag:Bool := true;
 };
+
+# CHECK: error: macro group 'true' is defined in the DSL base scope; a file cannot redefine it

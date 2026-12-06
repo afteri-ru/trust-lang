@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/private_helpers $TD/main.src
-# RUN: $TD/private_helpers && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/private_helpers $TD/main.src'
+# RUN: %run-if-full '$TD/private_helpers && echo "PASS"'
 #
 # Default-public + `__::` file-private: private helper виден экспортируемой функции
 # своего модуля (module-context), но не участвует в интерфейсе импорта.
@@ -17,3 +17,8 @@ __:: {
     helper(x:Int32):Int32 := { @return x + 1; };
 };
 api(x:Int32):Int32 := { @return helper(x); };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

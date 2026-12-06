@@ -39,6 +39,11 @@ inline constexpr std::string_view kDeclare = ":=";
 inline constexpr std::string_view kTypeCreate = "::=";
 inline constexpr std::string_view kTypeAlias = "::-";
 inline constexpr std::string_view kAppend = "[]=";
+// `[]:=` — внутренний ключ оператора ЗАПИСИ по подписке (`_setitem_`). Синтаксис в выражениях —
+// `lhs[k] = v` (подписка в позиции LHS присваивания); отдельного глифа-токена НЕТ, строка служит
+// только ключом реестра (символ+арность → dunder).
+inline constexpr std::string_view kSetItem = "[]:=";
+
 inline constexpr std::string_view kMember = ".";
 // Safe-dot `?.` — безопасный доступ к полю `Optional<record>` (результат — Optional<поле>).
 inline constexpr std::string_view kSafeMember = "?.";
@@ -65,10 +70,15 @@ inline constexpr std::string_view kShr = ".>>.";
 // `.>.` — всегда логический (беззнаковый) сдвиг; не дубль `.>>.`.
 inline constexpr std::string_view kShrAlt = ".>.";
 
-// Динамический каст по номинальному отношению (`~>` — value или исход; `~>?` — Optional<T>).
-// В семействе `~`: `~` проверяет, `~>` приводит. Только НОМИНАЛЬНОЕ отношение (не `~~`/`<~`).
+// Каст по НОМИНАЛЬНОМУ отношению (`~>` — value или исход; `~>?` — Optional<T>).
+// В семействе `~`: `~` проверяет, `~>` приводит. Предмет каста — только номинал (не поля `~~` и не
+// интерфейс `<~`); строгая форма того же номинала — `~~>` (точный тип).
 inline constexpr std::string_view kCast = "~>";
 inline constexpr std::string_view kCastSafe = "~>?";
+// Точный каст (строгая форма каст-семьи): результат — тип-цель, только если динамический тип
+// источника РОВНО цель (`typeid`-identity, не подтип). `~~>` — провал → исход; `~~>?` — Optional.
+inline constexpr std::string_view kCastExact = "~~>";
+inline constexpr std::string_view kCastExactSafe = "~~>?";
 
 // Coalescing `a ?? b`: значение левого `Optional<T>` либо правый операнд (значение-по-умолчанию).
 // Не путать с постфиксным `?` (маркер optional-ОБЪЯВЛЕНИЯ `x? := ...`): `??` — двухсимвольный токен.

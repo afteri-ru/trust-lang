@@ -5,7 +5,7 @@
 # разрешает перегрузку в наследованном std::vector<int32_t>::insert.
 \std();
 
-@[include("vector")@]
+@[include("<vector>")@]
 V ::- %std::vector<Int32> {
     .size(): UInt64 := ...;
     .insert(pos: UInt64, v: Int32): Void := ...;

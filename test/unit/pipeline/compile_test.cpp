@@ -31,7 +31,7 @@ struct TestDir {
     std::string exePath() const { return path + "/input"; }
 
     std::string cpptPath() const { return path + "/input.cppt"; }
-    std::string trustPath() const { return path + "/input.src_map"; }
+    std::string trustPath() const { return path + "/input.mapt"; }
     std::string makefilePath() const { return path + "/Makefile"; }
     std::string buildConfPath() const { return path + "/build.conf"; }
 

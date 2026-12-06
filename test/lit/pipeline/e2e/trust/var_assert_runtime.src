@@ -1,11 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --solver-mode=assert --temp-dir $TD -o $TD/va %s
+# RUN: %run-if-full '%trust -q --solver-mode=assert --temp-dir $TD -o $TD/va %s'
 # RUN: ($TD/va 2> %t.err || true) && %FileCheck %s <%t.err
 
 # Утверждение переменной (`y @{ check --> y < 0 @} := 5;`): при инициализации y=5 нарушает `y < 0` →
 # trust::_abort_ завершает программу с сообщением `file:line: y < 0`.
 
-# CHECK: var_assert_runtime.src:[[#]]: y < 0
 
 @[export("chk")@]
 chk():Void := {
@@ -16,3 +16,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: var_assert_runtime_main_(
+# CHECK: var_assert_runtime.src:[[#]]: y < 0

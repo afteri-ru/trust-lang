@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --cpp-standard=c++14 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Гейт целевого стандарта для `if constexpr`: `@[comptime]` с УСЛОВИЕМ (не маркер `_`) эмитит
+# C++ `if constexpr` (C++17). Под целевым стандартом ниже C++17 — ошибка (fail-closed).
+
+g(i: Int32): Int32 := {
+    [ true ] constexpr --> { @return 1; }, [ ... ] --> { @return i; };
+};
+
+mainFn(): Int32 := {
+    @return g(1);
+};
+# CHECK: error: if constexpr requires c++17 or newer, but the target C++ standard is c++14

@@ -17,6 +17,9 @@ An integer literal gets the minimum signed type into which its value fits
 (for example, `5` → `:Int8`), and a value that does not fit into `:Int64` becomes `:BigInteger`.
 The type of a literal can be set by the explicit annotation `literal :Type` (for example, `1 :Bool`, `255 :Int16`) —
 when leaving the type range, a compilation error occurs, not a silent overflow.
+A typed literal used as the left operand of a comparison (`<`) is written in parentheses: `(1:Bool) < 5`
+(without parentheses `:Type<` is parsed as opening a template — the compiler reports an error and offers a
+`fix-it` with the parenthesized form).
 
 For interaction with native C++ code, integers have unsigned synonyms
 (`:Byte`, `:Word`, `:DWord`, `:UInt16`/`:UInt32`/`:UInt64`, ...), which are used when calling
@@ -28,8 +31,8 @@ value).
 
 Arithmetic of signed machine integers (`+`, `-`, `*` and the compound `+=`, `-=`, `*=`) is controlled for
 overflow: the result of the operation is checked by the built-in function `__builtin_*_overflow`, and on
-overflow a **program exception `trust::OutcomeMinus`** is thrown (caught by the trust block
-`{- ... -}` and the `try` construct), rather than undefined behavior (UB), as in C++.
+overflow a **program exception `trust::Error`** is thrown (caught by the trust block
+`{| ... |}` and the `try` construct), rather than undefined behavior (UB), as in C++.
 The exception message contains the source code location in the format `file:line:` (as with `@assert`),
 for example `rational.src:8: integer overflow in '*='`.
 
@@ -40,13 +43,15 @@ definition wrap, `:BigInteger`/`:Rational` have arbitrary precision, and `/`,
 
 Additionally, **unary minus** is controlled (`-x`: overflow at `-INT_MIN`) and
 **integer division** `//`/`//=` — safeguards against division by zero and against `INT64_MIN / -1`
-(undefined behavior in C++). All violations also lead to a catchable `trust::OutcomeMinus`.
+(undefined behavior in C++). All violations also lead to a catchable `trust::Error`.
 
 ### Boolean type {#bool}
 
 The boolean type `:Bool` accepts only the values `0` or `1` (`false`/`true`). It is singled out into a separate
-category (the values `@true`/`@false` in DSL are `1 :Bool`/`0 :Bool`). `Bool` **does not participate in
-numeric arithmetic**: `+ - *`, compound `+= …` and `++`/`--` over `Bool` are a compilation error (an explicit
+category: the DSL macros `true`/`false`/`yes`/`no` expand to `(1:Bool)`/`(0:Bool)` (the parentheses break the
+`:Type<` template-form ambiguity, so the comparison `true < 5` needs no explicit parentheses). `Bool` **is
+comparable** with numbers (the `kArithmetics` numeric category) but **does not participate in numeric
+arithmetic**: `+ - *`, compound `+= …` and `++`/`--` over `Bool` are a compilation error (an explicit
 integer type or a cast is required).
 
 ## Floating-point numbers

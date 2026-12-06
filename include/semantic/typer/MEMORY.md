@@ -2,7 +2,7 @@
 
 > scope: include/semantic/typer
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,32 @@
 `decl/variant_decl_analyzer`); единственный путь создания значения (R1).
 
 ## Facts and invariants
+
+- **⚠ Недоказуемый `~>` делится ПО ЗАМКНУТОСТИ иерархии:** `typeCastBinaryResult` — если отношение не
+  доказано и НЕ `:Any`, то для ЗАМКНУТОЙ trust-иерархии (оба типа — trust record) это ошибка
+  `SemanticCannotDynamically`, а если иерархия НЕПОЛНА (любая сторона — нативный `::-`-импорт
+  (`isNativeClassType`/`isNativeTemplateType`) либо типовой параметр (`isTemplateParamType`, CRTP)) —
+  предупреждение `DiagId::UnprovenDowncast` + runtime-`dynamic_cast` (`castDowncast`). Второго места
+  решения «native/param» нет; проверка полиморфности источника сохраняется для обоих путей.
+
+- **⚠ Явные типовые аргументы вызова — форма `:f<:T>(args)` через СИГИЛ `:`:** парсится грамматикой
+  `tmpl_ctor` как префиксный `DictLiteralNode` (`m_type = IdentType(f<...>)`). Если имя резолвится в
+  ФУНКЦИЮ (не тип), `ContainerTyper::analyzeDictLiteral` подставляет типовые аргументы в сигнатуру
+  (вместо вывода), помечает узел `DictLiteralNode::m_explicitCalleeDecl`, кодоген эмитит `f<targs>(args)`.
+  Отдельной грамматики/маркера нет (иначе конфликт `<` со сравнением).
+
+- **⚠ Value-параметр шаблона (`<N:Int32>`) — значение, НЕ типовой параметр:** различение «value-параметр
+  vs граница `T:Bound`» — ЕДИНЫЙ предикат `semantic::valueTemplateParamType` (`typer/template_param.*`):
+  аннотация-ФУНДАМЕНТАЛЬНЫЙ встроенный скаляр (не алиас!) с группой kIntegers/kUnsigned/kNumbers/kLogical/
+  kChars ⇒ значение; набор/класс/структура ⇒ типовой параметр с границей. **⚠ Алиас — это ГРАНИЦА, а не
+  значение:** `:Integer`/`:Byte`/`:Double`/… (`registerBuiltinAlias`) desugar'ятся в скаляр, поэтому признак
+  «value» требует `desugaredTypeId(id) == id` (не алиас); иначе существующий идиом числовой границы
+  `<T:Integer>` → `std::integral<T>` ломается. Факт несёт `ArgNode::isValueTemplateParam`
+  (ставит `desugarTypeSetSignature`). Следствия: параметр НЕ интернируется как TemplateParam
+  (`pushFuncTemplateParamScope`/`materializeResolvedTemplateArgs` его пропускают), НЕ проверяется на
+  «использован в сигнатуре», в скоупе ТЕЛА регистрируется как ЗНАЧЕНИЕ своего типа
+  (`FuncDeclAnalyzer::declareFuncParams`), а кодоген эмитит `template <int32_t N>`
+  (`cppTemplateParams` через резолвер типа значения) и вызов `f<5>()`.
 
 - **⚠ Авто-`@[inbounds]` для `@[comptime]`-коллекции:** `AccessResolver` при индексном доступе к
   `@[comptime]`-переменной (`IdentName::resolvedDecl` → `VarDecl` с `attr::Comptime`) с КОНСТАНТНЫМ
@@ -38,8 +64,9 @@
   перегрузки) и `typeNativeCall` для единственной нативной сигнатуры (там нет `resolvedSignature`).
   Предикат группы — `types/group.hpp::isCharStringFamilyGroup` (единственный для присваивания/аргумента).
   Прямой каст `:Str<Element>(s)` между семействами отвергается в `analyzeDictLiteral` (конверсия — методы;
-  источник `:Any` разрешён — извлечение по тегу). **⚠ `[]=` строки:** append принимает значение ТОГО ЖЕ
-  семейства (`typeAppendStmt`, проверка группы `kStrings` + кода семейства); кросс-семейный RHS — ошибка.
+  источник `:Any` разрешён — извлечение по тегу). **⚠ `[]=` (append) — ОБЪЯВЛЯЕМЫЙ оператор `_appenditem_`:**
+  `typeAppendStmt` разрешает его ЕДИНЫМ `resolveUserOperator` (символ `[]=`/`spell::kAppend`, как `[]`→`_getitem_`);
+  для строк объявленный `_appenditem_(s: Str<:Elem>)` требует ТОГО ЖЕ семейства (кросс-семейный RHS — ошибка).
 - **⚠ `resolveUserOperator` — ЕДИНЫЙ резолвер ВСЕХ операторных форм** (`types/call`-резолвер +
   `semantic/typer/operator_resolve`): вход — символ+арность, операнды (получатель первым `operands[0]`),
   `postfix`, необязательные `CallFailureText`+`what` (форменные тексты `[]`/`()`),
@@ -84,6 +111,10 @@
   оператор `[]`:** `AccessResolver::resolveContainerSlice` (маршрут по предикату `isRangeIndexAccess` до
   операторного пути) строит инстанциацию native-шаблона `SeqView<Elem>` (`findType(type::SeqView)`);
   результат — не владеющий буфером view; кодоген — `trust::seq_slice((obj), start, stop)`.
+  **⚠ Границы диапазона анализируются по ИСХОДНЫМ слотам `RangeExpr::m_body` ОБОИХ индексных узлов**
+  (`analyzeSliceBoundaries`): `Binary::m_right` и `Binary::m_indices` — РАЗНЫЕ узлы-дубли первого
+  индекса, обход (HIR) посещает ОБА; анализ только одного оставлял второй неразрешённым → ICE в
+  HIR-верификаторе. `analyzeNode` может ЗАМЕНИТЬ узел — анализ копии-псевдонима потерял бы замену.
   Литерал коллекции (`resolveUnionType`, ненулевой узел-литерал) диагностирует смешение семейств той же
   группы; контекст enum/destructuring передаёт `nullptr` (правило не применяется), гетерогенность ГРУПП
   остаётся замкнутым variant (T2).
@@ -144,11 +175,18 @@
   `trust::interfaceMatches` по сгенерированной method-таблице (номинальные trust-типы и `:Any`);
   `-fno-method-tables` запрещает. Строковое имя типа — opt-in `-freflection` (`nominalMatches`/
   `interfaceMatchesByName`), иначе Error.
-- **⚠ Динамический каст `~>`:** результат — тип-цель (не `Bool`); если `isSubtypeOf(src, target)` доказуем —
-  `Binary::m_castStatic=true` (кодоген `static_cast`, проверка элидирована); иначе источник ОБЯЗАН быть
-  `:Any` (runtime `anyTypeMatches`+`getAs`, провал→`OutcomeMinus`); прочие источники — ошибка компиляции.
-  `Binary::m_castTarget`/`m_castStatic` — семантика единственный писатель, кодоген только читает.
-  `~>?` (CastSafe) → `Optional<T>` (значение или пусто); статически доказанный случай — непустой Optional.
+- **⚠ Динамический каст `~>` — от ЛЮБОГО типа (не только `:Any`/`ptr`):** результат — тип-цель (не `Bool`).
+  Ссылочный источник сравнивается по POINTEE (ЛЮБОЙ ref-вид, не только `kPtr`). Upcast/identity
+  (`isSubtypeOf(src, target)`) → `Binary::m_castStatic=true` (кодоген `static_cast`); downcast
+  (`isSubtypeOf(target, srcPointee)` — refDown, либо `valueDown` для значения) → `Binary::m_castDowncast`
+  (`dynamic_cast<T*>` для `ptr`, иначе `dynamic_cast<T&>` → значение `T`); источник `:Any` — runtime
+  `anyTypeMatches`+`getAs` (провал→`Error`). Вид ссылки РЕЗУЛЬТАТА сохраняет только `ptr` (`T*`);
+  прочие источники дают ЗНАЧЕНИЕ `T`. `Binary::m_castTarget`/`m_castStatic`/`m_castDowncast` — семантика
+  единственный писатель, кодоген только читает. **⚠ Identity — static, а не dynamic:** `Derived&` даёт
+  `refUp && refDown` ОДНОВРЕМЕННО, поэтому `m_castDowncast = (refDown||valueDown) && !m_castStatic`
+  (иначе `const Derived& ~> :Derived` ошибочно шёл бы в `dynamic_cast<Derived*>`). Несвязанные наследованием
+  типы (ни upcast, ни downcast, не `:Any`) — ошибка компиляции. `~>?` (CastSafe) → `Optional<T>` (значение
+  или пусто); статически доказанный случай — непустой Optional.
   Не путать с `~` (Bool-проверка) и `~~`/`<~`
   (структурные проверки членов — НЕ каст). **`:T(x)` (type-call) для `:Any`→class/record ЗАПРЕЩЁН**
   (номинальный каст — только `~>`/`~>?`); numeric/string-конверсии и `:T(dict)`-конструктор — НЕ каст,
@@ -181,17 +219,18 @@
 - **⚠ Битовые и `//` — только целые операнды:** бинарные `.&. .|. .^. .<. .>>. .>.` и `//`/`//=` при
   float-подобном операнде (kNumbers/BFloat/Complex) — ошибка компиляции (иначе C++ `double & double`
   / усечение `//`); Bool/AP/символы/строки/`:Any`/тензор обрабатываются своими ветками выше.
-- **⚠ Совместимость операндов сравнения — в `typeBinaryResult`:** встроенные скаляры сравнимы только
+- **⚠ Совместимость операндов сравнения — единый `types/call/comparison_match.hpp::comparisonOperandsCompatible`:** встроенные скаляры сравнимы только
   внутри числового/Bool семейства либо при СОВПАДЕНИИ типа (число vs строка — Trust-ошибка, а не C++);
-  структурные/placeholder-типы не судятся; пользовательские — через `resolveUserOperator`. Value-шаблоны
-  `match` проверяются тем же путём (`NameResolutionPass::analyzeMatchPatterns` синтезирует `==`).
+  структурные/placeholder-типы не судятся; пользовательские — через `resolveUserOperator`. Типизатор
+  (`typeBinaryResult`) лишь вызывает это отношение и диагностирует; второго вычисления нет (R2).
+  Value-шаблоны `match` проверяются тем же путём (`NameResolutionPass::analyzeMatchPatterns` синтезирует `==`).
 - **⚠ `Optional<T>`:** маркер `x?` — syntactic sugar; `Optional<T> ← T` разрешено рекурсивно по внутреннему
   типу, `T ← Optional<T>` и `Optional<T> ← Optional<U>` (`T != U`) — ошибки. `x? := _` — deferred-вывод
   внутреннего типа; `x? := someOptional` — диагностика.
   **⚠ Параметр `a? : T`** оборачивается в `Optional<T>` в `FuncDeclAnalyzer::declareFuncParams` (тип СИМВОЛА
   в теле), не только в `buildFuncType`; `_`/`none` в позиции optional-аргумента кодоген эмитит как
   `std::nullopt` (`isOptionalCppTarget`, emit_common).
-- **Константность:** `^` — `QualType::isConst()` (type-state, не identity); `@[readonly]` — type-level const.
+- **Константность:** `^` — `QualType::isConst()` (type-state, не identity); `@[const]` — type-level const.
   Поле записи хранит объявленный `QualType` → const-поле типизируется как const, запись в него — ошибка.
 - **Сужение** — только в явно-типизированную цель по ширине (inferred-цели — нет). Цель-ссылка + значение ок
   (обёртка), weak из значения — ошибка; источник-ссылка → цель-значение — ошибка; обе ссылки — оси/pointee совпадают.
@@ -217,6 +256,15 @@
   проверка делителя; C++-выбор `operator…`) был бы ошибочно применён к пользовательскому оператору.
   `overloadConversionRank` зеркалит неявные C++-конверсии; `INVALID` и параметр `:Any` = низший ранг;
   `Any→Any` exact, `Any→concrete` not viable.
+- **⚠ Ранжирование односимвольного литерала `Char`/`StrChar` (`overloadArgumentRank`):** для аргумента —
+  строкового ЛИТЕРАЛА длины 1 (`OverloadArgument::charLiteralElement` = его элемент-тип, пишет
+  `callArgCharLiterals`/`singleCharLiteralElementOfArg`) цель-`Char` СВОЕЙ семьи считается ТОЧНОЙ
+  (`kExact`); его же строковая цель уже `kExact` (литерал — `StrChar`). Итог: при ЕДИНСТВЕННОЙ перегрузке
+  неоднозначности нет (`f("Z")`→`Char`, `g("Z")`→`StrChar`); при наличии ОБЕИХ перегрузок выбор
+  НЕОДНОЗНАЧЕН — **явная ошибка** (`call to overloaded … is ambiguous`), а НЕ «тихий» каст. Длина >1 флага
+  не ставит (`StrChar`). Тип аргумента НЕ меняется. То же правило применено к ctor-вызову типа
+  (`resolveConstructorCharLiteralCall`: ctor-набор по имени типа резолвится ТОЛЬКО при наличии
+  односимвольного литерала; прочие ctor-вызовы C++ разрешает сам).
 - **⚠ Нативные (`%`) вызовы:** для метода анализатор проверяет арность/типы; для НАБОРА перегрузок выбирает
   сигнатуру; для единственной конверсию делает C++. Имя нативного символа НЕ манглируется; перегрузка
   C-символа (`extern "C"`) — запрещена, C++-имя (`%lib::f`) — перегружается.

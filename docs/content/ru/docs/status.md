@@ -13,8 +13,11 @@ tags: [overview, development, verification]
   (число — «не ноль», строка — непустота, `Optional` — наличие, `:Any` — runtime, пользовательский
   тип — конверсия `_bool_(): Bool`); `!!x` — само логическое значение (`Bool`)
 - [x] Динамический каст `~>` (номинал): статический подтип — `static_cast` (проверка элидирована),
-  `:Any` — runtime-проверка подтипа + типизированное извлечение, провал — `OutcomeMinus`; `~>?`
+  `:Any` — runtime-проверка подтипа + типизированное извлечение, провал — `Error`; `~>?`
   (безопасный) — `Optional<T>` (значение или `_`)
+- [x] Точный каст `~~>` (ровно тип, не подтип): identity — `static_cast`, downcast по `ptr`/ref — runtime
+  `typeid`-identity, `:Any` — точный trust-тег; провал — `Error`; `~~>?` (безопасный) — `Optional<T>`.
+  Keyword-формы `as_exact`/`as_exact?`; в `match` не входит (действие, не предикат)
 - [x] Опциональные значения: `x? : T`, `x? := expr`, `x? := _`, optional-поля/параметры; явная
   равнозначная форма `@[optional@]`; явный тип `:Optional<T>` (отображение на `std::optional<T>`;
   вложенность только явно); иные позиции атрибута — ошибка
@@ -32,19 +35,47 @@ tags: [overview, development, verification]
 - [ ] Системное имя `$$` (родительский объект) — зарезервировано, не реализовано
 - [x] Второе имя существующего типа (`:A ::- T;`): семантический синоним (один `TypeId`), в отличие от `::=` (новый номинальный тип)
 - [x] Статическая рефлексия (встроенные функции компилятора `_name_`): имя типа, поля/базы/методы record,
-  члены enum, типовые параметры, атрибуты объявлений и полей — [Встроенные функции компилятора](/ru/docs/syntax/reflection/)
+  члены enum, типовые параметры, статические данные-члены, атрибуты объявлений и полей, род/видимость
+  членов, сигнатуры функций (`_return_type_of_`/`_parameters_of_`), навигация к типу-владельцу
+  (`_parent_of_`) — [Встроенные функции компилятора](/ru/docs/syntax/reflection/)
 - [x] Корутины (`@[coroutine@]`, явный frame-тип `AsyncTask<T>`/`AsyncGenerator<T>`/`SyncGenerator<T>`,
   `co_await` как выражение, `when_all`/`when_any`) и awaitable-типы (`@[awaitable@]`, builtin `Awaitable`);
   отмена задачи — `OperationCancelled` — [Многопоточность и асинхронность](/ru/docs/safety/concurrency/)
 
+## Целевой C++
+
+- [x] Опция `--cpp-standard=<c++NN>` (`c++11`…`c++26`, default `c++23`): стандарт целевого C++ для
+  генерируемого кода. Конструкция/объявление, невыразимое под ним, — **ошибка** (fail-closed): каталог
+  фич (`target/cpp_features.hpp`) покрывает `if constexpr`/`consteval`/`constinit`/`requires`-clause/
+  `co_await`/`if consteval`/`std::format`/`[[likely]]`/`[[no_unique_address]]`/`std::is_trivial_v` и
+  стандартные атрибуты; декларативное требование `@[cpp_std("<min>"[, "<removed>"])@]` (распространяется
+  на namespace-область; локальный атрибут имеет приоритет). Версии стандарта хардкодятся только для
+  генерируемых конструкций; требования заголовков/модулей объявляются в `.src` и проверяются динамически.
+- [x] Компиляционная ветвь по времени вычисления `if consteval` (`@[comptime@]` + маркер «без условия» `_`;
+  C++23) — [Условия и циклы](/ru/docs/operators/flow/).
+- [x] Модули stdlib C++-интеропа (`\stdcpp\...`): контейнеры (`string`, `string_view`, `vector`, `map`,
+  `set`, `deque`, …), утилиты (`cmath` + `lerp` C++20, `algorithm`, `utility` — `pair`/`make_pair`/`swap`,
+  `tuple`, `chrono`, `format` C++20, `filesystem` — операции над `std::filesystem::path` и свободные функции
+  `<filesystem>`, `fstream`, `stdexcept`); модуль `string` несёт `std::string::npos`, `std::string::size_type`
+  и все экземплярные члены нативных классов (dot-форма `.size()`/`.data^()`/`.first` — защита имени от
+  keyword-макроса; вызов `a.size()`; члены-операторы `_eq_`/`_getitem_` — без точки); КАЖДЫЙ модуль заголовков
+  и реализация builtin объявляют минимальный `@[cpp_std@]` (на области `std::`/на объявлении типа); вариативность
+  по целевой ОС/стандарту через `@_TARGET_OS_`/`@_OPTION_SWITCH_` и `@[cpp_std@]` (применим к функции/типу/
+  нативному импорту/члену нативного класса; проверка при ИСПОЛЬЗОВАНИИ — для функции/метода на сайте вызова,
+  для типа при материализации C++-имени);
+  встроенный `eprint` (stderr, симметрично `print`).
+
 ## Ссылки и управление памятью
 
-- [x] Виды ссылок: `value`, `shared`, `weak`, `unique` (в т.ч. `@[deleter]`), `dependent`; нативные
+
+## Ссылки и управление памятью
+
+- [x] Виды ссылок: `value`, `shared`, `weak`, `unique` (в т.ч. `@[deleter@]`), `dependent`; нативные
   `ptr`/`ref`/`rref`/`ptrptr`/`mptr` — только явным `@[reftype(...)@]`.
 - [x] Символические маркеры `&`/`&!`/`&*`/`&?` (и `^`-варианты константности привязки),
   авто-вывод вида при опущенном типе; правило «вид задаётся ровно в одной позиции».
 - [x] Операторы `*`/`*^`/`&`/`&^`/`:=:`; политики доступа `AccessMutex`/`AccessRwMutex`/`AccessSingleThread`;
-  `with(...)`; `@[pin]`; контракт `@[lifetime]`; `@[dependent]` и `-Wdependent-*`; диагностики
+  `with(...)`; `@[pin@]`; контракт `@[lifetime@]`; `@[dependent@]` и `-Wdependent-*`; диагностики
   рекурсивных ссылок `-Wrecursive-*`.
 - [x] Рантайм C++ (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
   `alias()`, `EnableSharedFromThis` (`shared_from_this`), `use_count`/`owner_before`, demote при
@@ -52,7 +83,7 @@ tags: [overview, development, verification]
   выражаются синтаксисом TrustLang.
 - [ ] Не реализовано на уровне языка: promote (`unique`→`shared`), atomic/intrusive backend
   (`@[reftype(shared, AtomicPolicy)@]`), контейнеры ссылок, межпроцедурные займы и возврат view из
-  функции, `obj.*ref`, COW/clone, обёртка `not_null`, `try_lock`-синтаксис. `@[lifetime]`
+  функции, `obj.*ref`, COW/clone, обёртка `not_null`, `try_lock`-синтаксис. `@[lifetime@]`
   валидируется как контракт; статический анализ регионов и escape-правила возврата — в разработке.
 
 ## Модули, группы и пакеты
@@ -76,9 +107,9 @@ tags: [overview, development, verification]
 - [x] Тела exported **generic**-функций и `@[comptime@]` free-функций публикуются в заголовке:
   клиент инстанцирует/использует их из другого модуля, `.cppt` их не повторяет; ссылка на `__::`
   в таком теле — Trust-диагностика
-- [x] Стандартные C++-атрибуты и GNU-набор: `@[nodiscard]`/`@[deprecated]`/`@[maybe_unused]`/
-  `@[no_unique_address]`/`@[likely]`/`@[unlikely]` эмитятся как `[[...]]`; `@[always_inline]`/`@[noinline]`/
-  `@[flatten]`/`@[used]`/`@[unused]`/`@[visibility]`/`@[aligned]`/`@[packed]`/`@[section]`/`@[hot]`/`@[cold]` —
+- [x] Стандартные C++-атрибуты и GNU-набор: `@[nodiscard@]`/`@[deprecated@]`/`@[maybe_unused@]`/
+  `@[no_unique_address@]`/`@[likely@]`/`@[unlikely@]` эмитятся как `[[...]]`; `@[always_inline@]`/`@[noinline@]`/
+  `@[flatten@]`/`@[used@]`/`@[unused@]`/`@[visibility@]`/`@[aligned@]`/`@[packed@]`/`@[section@]`/`@[hot@]`/`@[cold@]` —
   как `[[gnu::...]]`; применимость и аргументы проверяет семантика, см. [Атрибуты](syntax/attributes/).
   Члены `:Enum`/`:Variant` принимают `deprecated`/`maybe_unused`/`unused`/`used`/`visibility`/`aligned`/`section`
   (атрибуты эмитятся на static-члене; `used` — на out-of-class определении).
@@ -114,4 +145,4 @@ tags: [overview, development, verification]
   исключение выражается явным перечислением имён либо экспорт-набором владельца
 - [x] Расширенный поиск имён (`... = ns, ns::sub;`): привязан к области
   видимости, наборы перегрузок сливаются, отдельной отмены нет (`... = _;` — ошибка)
-- [~] Полноценное ООП: виртуальные методы `@[virtual]`/`@[override]`, пользовательские конструкторы/деструкторы и статические члены (методы и данные, `Type::Name`) реализованы; базовые `:Struct`/`:Class` реализованы, см. [Классы](types/class/)
+- [~] Полноценное ООП: виртуальные методы `@[virtual@]`/`@[override@]`, пользовательские конструкторы/деструкторы и статические члены (методы и данные, `Type::Name`) реализованы; базовые `:Struct`/`:Class` реализованы, см. [Классы](types/class/)

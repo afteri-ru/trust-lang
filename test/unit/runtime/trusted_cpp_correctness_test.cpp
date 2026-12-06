@@ -26,20 +26,20 @@ static_assert(std::is_same_v<decltype(std::declval<Locker<int, true>>().operator
 static_assert(std::is_same_v<decltype(*std::declval<Shared<int>>()), int&>);
 static_assert(std::is_same_v<decltype(*std::declval<const Shared<int>>()), const int&>);
 
-TEST_F(TrustedCppTest, ReadOnlyLockReturnsConstRef) {
-    Shared<int> s(42);
+TEST_F(TrustedCppTest, ConstLockReturnsConstRef) {
+    Shared<int> s = Shared<int>::from_value(42);
     const auto& v = *s.lock_const();
     EXPECT_EQ(v, 42);
 }
 
 TEST_F(TrustedCppTest, MutableLockReturnsMutableRef) {
-    Shared<int> s(0);
+    Shared<int> s = Shared<int>::from_value(0);
     *s.lock() = 42;
     EXPECT_EQ(*s.lock_const(), 42);
 }
 
 TEST_F(TrustedCppTest, LockerGetMutable) {
-    Shared<int> s(0);
+    Shared<int> s = Shared<int>::from_value(0);
     {
         auto locked = s.lock();
         locked.get() = 7;
@@ -47,13 +47,13 @@ TEST_F(TrustedCppTest, LockerGetMutable) {
     EXPECT_EQ(s.lock_const().get(), 7);
 }
 
-TEST_F(TrustedCppTest, LockerGetReadOnly) {
-    Shared<int> s(9);
+TEST_F(TrustedCppTest, LockerGetConst) {
+    Shared<int> s = Shared<int>::from_value(9);
     EXPECT_EQ(s.lock_const().get(), 9);
 }
 
 TEST_F(TrustedCppTest, ConstSharedLockable) {
-    const Shared<int> s(42);
+    const Shared<int> s = Shared<int>::from_value(42);
     EXPECT_EQ(*s.lock_const(), 42);
     // const Shared по-прежнему позволяет исключительную блокировку (как `const shared_ptr<T>`).
     EXPECT_EQ(*s.lock(), 42);
@@ -61,7 +61,7 @@ TEST_F(TrustedCppTest, ConstSharedLockable) {
 
 // -- reset() -------------------------------------------------------------------------------
 TEST_F(TrustedCppTest, WeakReset) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto w = s.weak();
     EXPECT_TRUE(w.has_value());
     w.reset();
@@ -86,14 +86,14 @@ TEST_F(TrustedCppTest, TryLockNullReturnsNullopt) {
 }
 
 TEST_F(TrustedCppTest, TryLockNonNullReturnsValue) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     EXPECT_TRUE(s.try_lock().has_value());
     EXPECT_TRUE(s.try_lock_const().has_value());
 }
 
 // -- lock() - SHARED capture (НЕ опустошает источник) -------------------------------------
 TEST_F(TrustedCppTest, LockIsSharedCaptureNotTransfer) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     {
         auto guard = s.lock();
         *guard = 100;
@@ -104,7 +104,7 @@ TEST_F(TrustedCppTest, LockIsSharedCaptureNotTransfer) {
 
 // -- const-qualified Weak lock --------------------------------------------------------------
 TEST_F(TrustedCppTest, ConstWeakLock) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     const auto w = s.weak();
     EXPECT_EQ(*w.lock(), 42);
     EXPECT_EQ(*w.lock_const(), 42);

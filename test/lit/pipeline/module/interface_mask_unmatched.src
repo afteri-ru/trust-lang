@@ -6,8 +6,6 @@
 # Маски сайта импорта применяются к ЭКСПОРТ-НАБОРУ файла, который задан его интерфейсом: имя, не
 # упомянутое в интерфейсе, не совпадает ни с одной маской (предупреждение) и не попадает в
 # forward-declarations импортёра.
-# CHECK: import mask 'g' does not match any exported declaration of module '\lib'
-# CHECK-NOT: g(
 
 //--- main.src
 \lib(f, g);
@@ -19,3 +17,6 @@
 };
 f():Int32 := { @return 1; };
 g():Int32 := { @return 2; };
+
+# CHECK: import mask 'g' does not match any exported declaration of module '\lib'
+# CHECK-NOT: g(

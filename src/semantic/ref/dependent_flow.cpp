@@ -74,6 +74,7 @@ struct FnScan {
     std::set<const AstNodeBase*> lambdaViews;
     std::map<const AstNodeBase*, std::vector<const AstNodeBase*>> escapeOnWrite; ///< AssignOp -> утёкшие view places
     std::map<const AstNodeBase*, const AstNodeBase*> returnView;                 ///< JumpStmt(return) -> view place
+    std::map<const AstNodeBase*, const AstNodeBase*> returnDependent;            ///< JumpStmt(return) -> source (inline view-выражение)
     /// Сайты побега лямбды со ссылочными захватами (передача значением/возврат литерала).
     std::vector<const AstNodeBase*> escapeLambda;
 };
@@ -264,6 +265,12 @@ class Analyzer {
                          bareLocalName(requiredText(*view)), source);
         }
     }
+    /// Возврат ВЫРАЖЕНИЯ-представления (без промежуточного места), напр. `@return strSpanOf(local)`.
+    void reportEscapeReturnedExpr(const AstNodeBase* site, const std::string& source) const {
+        if (markReported(site, DiagId::DependentEscape, nullptr)) {
+            m_ctx.report(site->range(), DiagId::DependentEscape, "derived view escapes its scope (returned); source '{}'", source);
+        }
+    }
 
     friend struct Forward;
 };
@@ -325,16 +332,36 @@ bool Analyzer::exprIsDependent(const AstNodeBase* init) const {
     }
     if (init->kind() == ParserToken::Kind::CallExpr) {
         const auto& call = static_cast<const CallExpr&>(*init);
-        return call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident && m_markedClasses.count(std::string(requiredText(*call.m_callee))) != 0;
+        if (!(call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident)) {
+            return false;
+        }
+        const std::string name(requiredText(*call.m_callee));
+        // Конструктор помеченного @[dependent]-КЛАССА ЛИБО СВОБОДНАЯ @[dependent]-ФУНКЦИЯ
+        // (`strSpanOf(s)`, `cursorOf(sp)`, `byteSpanOf(p,n)`, `strSpanOfPtr(p,n)`) — результат
+        // держит невладеющий view в переданный аргумент (P-001).
+        return m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0;
+    }
+    if (init->kind() == ParserToken::Kind::ArrayAccess) {
+        // Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (не владеет буфером, см.
+        // `AccessResolver::resolveContainerSlice`): результат держит view в контейнер `a`.
+        // Тензорный срез — НЕ сюда (свой вид; `t[a..b]` не невладеющий SeqView).
+        const auto& b = static_cast<const Binary&>(*init);
+        const AstNodeBase* idx = !b.m_indices.empty() ? b.m_indices.front().get() : b.m_right.get();
+        if (idx != nullptr && idx->kind() == ParserToken::Kind::RangeExpr) {
+            const TypeId cont = b.lhsType.getTypeId();
+            const bool tensor = cont != INVALID_TYPE_ID && m_ctx.readTypes().store().isTensorType(m_ctx.readTypes().store().desugaredTypeId(cont));
+            return !tensor;
+        }
+        return false;
     }
     return false;
 }
 
 bool Analyzer::callIsConst(const Binary& memberAccess) const {
-    // Явный признак const-вызова на самом узле (`obj.method^()`) — attr::ReadOnly.
+    // Явный признак const-вызова на самом узле (`obj.method^()`) — attr::Const.
     if (memberAccess.m_right && memberAccess.m_right->kind() == ParserToken::Kind::CallExpr) {
         const auto& call = *memberAccess.m_right->as<CallExpr>();
-        if (call.has_attr(m_attrs, attr::ReadOnly)) {
+        if (call.has_attr(m_attrs, attr::Const)) {
             return true;
         }
         if (!call.m_callee) {
@@ -371,9 +398,16 @@ const AstNodeBase* Analyzer::sourceRootOfInit(const AstNodeBase* init) {
     }
     if (init->kind() == ParserToken::Kind::CallExpr) {
         const auto& call = static_cast<const CallExpr&>(*init);
-        if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident && m_markedClasses.count(std::string(requiredText(*call.m_callee))) != 0) {
-            if (call.m_args && !call.m_args->empty()) {
-                return flow::placeRoot((*call.m_args)[0].get());
+        if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident && call.m_args && !call.m_args->empty()) {
+            const std::string name(requiredText(*call.m_callee));
+            // Помеченный @[dependent]-КЛАСС (`Tok(...)`) либо @[dependent]-ФУНКЦИЯ (`strSpanOf(s)`):
+            // источник — первый аргумент (для view-конструктора/функции это ref-источник).
+            if (m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0) {
+                const AstNodeBase* value = (*call.m_args)[0].get();
+                if (value != nullptr && value->kind() == ParserToken::Kind::ArgNode) {
+                    value = value->as<ArgNode>()->m_value.get();
+                }
+                return flow::placeRoot(value);
             }
         }
     }
@@ -678,8 +712,16 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
             if (jump.m_value->is<FuncDecl>() && lambdaHasRefCapture(*jump.m_value->as<FuncDecl>())) {
                 addLambdaEscape(fs, jump.m_value.get());
             }
-            if (const AstNodeBase* view = flow::placeRoot(jump.m_value.get()); view && fs.byPlace.count(view) != 0) {
+            const AstNodeBase* view = flow::placeRoot(jump.m_value.get());
+            if (view != nullptr && fs.byPlace.count(view) != 0) {
                 fs.returnView[&jump] = view;
+            } else if (exprIsDependent(jump.m_value.get())) {
+                // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) — без промежуточного
+                // места. Побег только если источник — ЛОКАЛЬНАЯ переменная (view переживёт её);
+                // источник-параметр живёт весь вызов и утечки нет.
+                if (const AstNodeBase* src = sourceRootOfInit(jump.m_value.get()); src != nullptr && src->is<VarDecl>()) {
+                    fs.returnDependent[&jump] = src;
+                }
             }
         }
     }
@@ -935,6 +977,26 @@ void Analyzer::analyzeFunction(const FuncDecl& fn, const ControlFlowGraph& cfg) 
                 m_ctx.report(site->range(), DiagId::DependentEscape,
                              "reference-captured lambda escapes its scope; capture by value ('[name]') or invoke it at the declaration site");
             }
+        }
+    }
+    // Возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) не создаёт инстанс-место,
+    // поэтому обрабатывается ДО dataflow (как побег лямбды). Порядок — по диапазонам (R42).
+    if (!fs.returnDependent.empty()) {
+        std::vector<std::pair<const AstNodeBase*, const AstNodeBase*>> rets(fs.returnDependent.begin(), fs.returnDependent.end());
+        std::sort(rets.begin(), rets.end(), [](const auto& a, const auto& b) {
+            if (a.first->range().isInvalid() != b.first->range().isInvalid()) {
+                return !a.first->range().isInvalid();
+            }
+            if (!a.first->range().isInvalid()) {
+                const auto cmp = a.first->range() <=> b.first->range();
+                if (cmp != 0) {
+                    return cmp < 0;
+                }
+            }
+            return a.first < b.first;
+        });
+        for (const auto& [site, src] : rets) {
+            reportEscapeReturnedExpr(site, bareLocalName(requiredText(*src)));
         }
     }
     if (fs.inst.empty()) {

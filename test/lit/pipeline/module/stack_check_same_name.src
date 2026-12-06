@@ -7,8 +7,6 @@
 # Два модуля объявляют одноимённую (`guard`) защищаемую функцию в РАЗНЫХ областях имён (модуль в
 # C++-имя не входит — изоляция через namespace); лимиты разные, клиент вызывает обе
 # квалифицированно — каждая получает СВОЮ проверку.
-# CHECK: check_overflow(4096)
-# CHECK: check_overflow(8192)
 
 //--- main.src
 \std();
@@ -29,3 +27,6 @@ b:: {
     @[stack_check(8192)@]
     guard(x:Int32):Int32 := { @return x; };
 };
+
+# CHECK: check_overflow(4096)
+# CHECK: check_overflow(8192)

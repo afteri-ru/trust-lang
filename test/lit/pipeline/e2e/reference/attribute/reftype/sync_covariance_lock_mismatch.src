@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Ковариантность синхронизированной ссылки разрешена ТОЛЬКО при СОВПАДЕНИИ эффективного Lock:
+# разные политики (AccessMutex vs AccessRwMutex) дают разные механизмы доступа -> upcast запрещён
+# (fail-closed: два разных замка на один объект недопустимы). Единый владелец правила —
+# `isCovariantRefConversion`; эффективный Lock — `effectiveLockOf`.
+\std();
+Base ::= :Class{ };
+Der  ::= :Base{ };
+@main(): Int32 := {
+    d : @[reftype("shared", "AccessMutex")@] Der := Der();
+    b : @[reftype("shared", "AccessRwMutex")@] Base := d;
+    return 0;
+};
+# CHECK: error: reference pointee mismatch

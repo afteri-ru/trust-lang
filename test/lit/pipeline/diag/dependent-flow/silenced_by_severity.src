@@ -7,6 +7,6 @@
     &* x := 5;
     &? w := & x;
     x :=: _;
-    @print("{}\n", *w);
+    @print("{}\n", **w);
 }
 # CHECK: This file was generated automatically

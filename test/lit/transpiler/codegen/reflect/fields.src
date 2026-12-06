@@ -9,14 +9,15 @@
   y:Int32 := _;
 };
 p:Point := _;
-tnType := `typename`(:Point);
-tnValue := _typename_(p);
-fn := `fieldnames`(:Point);
-fs := _fields_(:Point);
-# CHECK: trust::StrChar tnType = "Point";
-# CHECK: trust::StrChar tnValue = "Point";
-# CHECK: std::vector<trust::StrChar> fn = std::vector<trust::StrChar>{"x", "y"};
+tnType := `name_of`(:Point);
+tnValue := _name_of_(p);
+fn := `data_member_names_of`(:Point);
+fs := _data_members_of_(:Point);
+# CHECK: trust::TString<char, std::allocator<char>> tnType = "Point";
+# CHECK: trust::TString<char, std::allocator<char>> tnValue = "Point";
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> fn = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"x", "y"};
 # CHECK: trust::Dict fs = trust::Dict
 # CHECK: "x",
+# CHECK: trust::MetaInfo{trust::TypeId::fromRaw(
 # CHECK: "y",
-# CHECK: trust::StrChar("Int32")
+# CHECK: trust::MetaInfo{trust::TypeId::fromRaw(

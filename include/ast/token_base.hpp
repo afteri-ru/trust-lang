@@ -45,7 +45,7 @@ enum class PropertyKind; // ast/trust_prop.hpp (тип trust-контракта:
     case ParserToken::Kind::StructDecl:  // class^
     case ParserToken::Kind::RefTakeExpr: // *^ - take с иммутабельностью
     case ParserToken::Kind::RefMakeExpr: // &^ - ptr с иммутабельностью
-    case ParserToken::Kind::CallExpr:    // method^() - const-вызов: '^' на имени callee (ReadOnly на вызове)
+    case ParserToken::Kind::CallExpr:    // method^() - const-вызов: '^' на имени callee (Const на вызове)
         return true;
     default:
         return false;
@@ -539,11 +539,11 @@ namespace detail {
 }
 } // namespace detail
 
-/// Единый хелпер иммутабельности ('^' → attr::ReadOnly). Используется:
+/// Единый хелпер иммутабельности ('^' → attr::Const). Используется:
 ///   - assignNameFromRaw при создании name-node (срез '^' и атрибут — в одной точке);
 ///   - конвертером Term→AST для не-имён (`*^`, `&^`, `method^()`).
-/// Сам '^' из текста НЕ срезает. Возвращает true, если ReadOnly применён (raw оканчивается '^'
+/// Сам '^' из текста НЕ срезает. Возвращает true, если Const применён (raw оканчивается '^'
 /// И kind допускает квалификатор). Определён в ast_children.cpp (нужен полный тип AttrPool).
-bool applyReadonlyFromCaret(AstNodeAttr& node, std::string_view raw, AttrPool* pool);
+bool applyConstFromCaret(AstNodeAttr& node, std::string_view raw, AttrPool* pool);
 
 } // namespace trust

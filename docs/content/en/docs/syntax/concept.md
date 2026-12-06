@@ -40,9 +40,9 @@ for its own area:
 ## Attributes {#attrs}
 
 An attribute is written in square brackets with a leading `@`: `@[name@]` is the canonical form;
-`@[name]` is an equivalent form without `@` before the closing bracket. Parameters are written in
+`@[name@]` is an equivalent form without `@` before the closing bracket. Parameters are written in
 parentheses: `@[coroutine(awaitable)@]`. A non-canonical closing `]` is diagnosed by `-Wsigil` with
-a fix-it to `@]` (suppress with `-Wsigil=ignore`). Macros are not expanded inside `@[ ... ]`:
+a fix-it to `@]` (suppress with `-Wsigil=ignore`). Macros are not expanded inside `@[ ... @]`:
 the attribute content is a name and literal parameters, not code.
 
 ## Reference kinds in a declaration {#references}

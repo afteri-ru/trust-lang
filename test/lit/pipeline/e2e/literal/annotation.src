@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/annotation %s
-# RUN: $TD/annotation > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: b=true r=5\1 bi=9223372036854775808 i=256
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/annotation %s'
+# RUN: %run-if-full '$TD/annotation > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Статическая типизация числовых литералов постфиксной аннотацией `literal :Type`:
 #   * 1 :Bool → явный Bool (снимает неоднозначность 0/1);
@@ -20,3 +20,9 @@ chk():Void := {
     print("b={} r={} bi={} i={}", b, r, bi, i);
 };
 {% int annotation_main_() { chk(); return 0; } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: annotation_main_(
+# CHECK: b=true r=5\1 bi=9223372036854775808 i=256

@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # Алиас изменяемого значения — второе имя того же места хранения: запись через алиас
 # видна по имени цели.
@@ -14,3 +14,8 @@ a :- v;
 //--- lib.src
 \lib;
 v:Int32 := 1;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

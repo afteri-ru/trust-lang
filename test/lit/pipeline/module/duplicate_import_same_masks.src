@@ -4,7 +4,6 @@
 #
 # Повторный импорт того же файла с теми же нормализованными масками в одном скоупе — ошибка
 # (конфигурируемая диагностика duplicate-import).
-# CHECK: error: duplicate import of module '\lib' with the same masks in this scope
 
 //--- main.src
 \lib();
@@ -14,3 +13,5 @@
 //--- lib.src
 \lib;
 f():Int32 := { @return 1; };
+
+# CHECK: error: duplicate import of module '\lib' with the same masks in this scope

@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# S005: нативные операторы для `::-`-класса выражаются ДЕКЛАРАТИВНО — свободными dunder-функциями
+# (`_eq_`, `_add_`, …) в импортирующем модуле (паттерн stdlib для std::string). Автоимпорт неизвестных
+# C++-операторов через ADL не делается (утечка ошибок в сгенерированный C++ — нарушение fail-closed):
+# компилятор не парсит C++-заголовки, поэтому контракт объявляется явно. Кодоген эмитит естественный
+# C++-оператор (ADL/член), тип результата берётся из объявления.
+\std();
+@[include("mystr.hpp")@]
+MyStr ::- %mystr {
+    .size^(): UInt64 := ...;
+};
+_eq_(a: @[reftype("ref")@] MyStr^, b: @[reftype("ref")@] MyStr^): Bool := ...;
+use(a: MyStr, b: MyStr): Bool := { @return a == b; };
+@main(): Int32 := { @return 0; };
+# CHECK: static_cast<const mystr&>(a) == static_cast<const mystr&>(b)

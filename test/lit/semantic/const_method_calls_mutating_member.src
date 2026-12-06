@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Классический C++: const-метод (`^`) вызывает на приёмнике (`$0`) только const-методы своего класса;
+# вызов не-`^`-метода через явный `$0.` — ошибка.
+:A ::= :Class{
+    v : Int32 := 1;
+    inc() : Int32 := { v = v + 1; @return v; };
+    show^() : Int32 := { @return $0.inc(); };
+};
+
+@main():Int32 := {
+    a : A := A();
+    @return a.show^();
+}
+# CHECK: error: mutating method 'inc' cannot be called on a const receiver

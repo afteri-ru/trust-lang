@@ -6,6 +6,7 @@
 #include "pipeline/backend/checks.hpp"
 #include "pipeline/backend/stages.hpp"
 #include "pipeline/dsl/dsl.hpp"
+#include "pipeline/modules/artifacts.hpp"
 #include "pipeline/modules/symbols.hpp"
 #include "pipeline/paths/paths.hpp"
 #include "pipeline/run/phases.hpp"
@@ -32,6 +33,7 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -198,6 +200,11 @@ backend::StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, Map
     // (semantic-only, SMT/контракты, LSP) работает с интерфейсами и реализаций не требует.
     if (run.semanticOk && run.req.cpp && !verifySemanticProviders(m_ctx, *run.result.astNodes)) {
         run.semanticOk = false;
+    }
+    // Операнды возбуждения (`%| x |%`) доступны только на типизированной AST (после семантики, до HIR):
+    // проверяем, что брошенный класс — исключение, и что неименованная передача несёт значение.
+    if (run.semanticOk) {
+        reportThrowNotException(m_ctx.runServices(), *run.result.astNodes);
     }
     // Семантическая модель — продукт фазы, а не LSP-опция: таблица символов (persistent),
     // видимость импорта и ссылки собираются всегда, в т.ч. на частичном AST после ошибок.
@@ -391,6 +398,40 @@ backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile
         back_req.verify = std::move(verify_target);
     }
     backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
+    // Классификатор заголовков ПАКЕТОВ (program `<stem>.hppt` / stdlib `stdlib.hppt`): сайты
+    // импортов включают заголовок ТОЛЬКО кросс-пакетный (один TU на пакет).
+    const std::filesystem::path build_dir = computeBuildDir(m_opts);
+    const std::filesystem::path program_header_path = rootModuleHeaderPath(build_dir, loader().moduleLogicalName(run.result.mainModuleIndex));
+    const std::string program_header_name = program_header_path.filename().string();
+    const std::string stdlib_header_name = computeStdlibHpptPath(m_opts).filename().string();
+    const std::function<std::string(ModuleIndex)> package_header_of = [&](ModuleIndex owner) -> std::string {
+        return loader().isStdlibModule(owner) ? stdlib_header_name : program_header_name;
+    };
+    // Главный TU пакета программы: индекс output-записи (для дописывания тел пользовательских
+    // модулей) и интерфейсная проекция главного модуля (пакетный заголовок + пропуск публикуемых
+    // объявлений в `.cppt`). Заголовок пакета эмитит `generateModuleOutputs`; здесь нужна только
+    // проекция (published decls) — она выводится из фактов интерфейса, не из эмиссии.
+    backend::HeaderArtifact main_header;
+    if (back_req.cpp.has_value()) {
+        m_program_cppt_idx = back_req.cpp->index;
+        // Главный TU пакета — единица АГРЕГАЦИИ только при НЕСКОЛЬКИХ модулях пакета: тогда он
+        // включает пакетный заголовок и пропускает публикуемые объявления. Одно-модульный пакет —
+        // САМОДОСТАТОЧНЫЙ TU (без `#include` заголовка, объявления мапятся в `.cppt`). То же правило
+        // применяет `generateModuleOutputs` (`programPackageIsMultiModule`).
+        if (run.result.semantics.has_value()) {
+            // Forward-объявления обязаны использовать экспортное C++-имя своего определения и в
+            // ОДНОстраничном `.cppt` (там `projectModuleHeader` не вызывается) — иначе undefined symbol.
+            propagateForwardExportNames(back_req.mainModuleIndex, *run.result.semantics);
+        }
+        if (run.result.semantics.has_value() && programPackageIsMultiModule(loader(), m_opts, back_req.mainModuleIndex)) {
+            ModuleHeaderProjection projection = projectModuleHeader(back_req.mainModuleIndex, *run.result.semantics, package_header_of);
+            main_header.path = program_header_path;
+            main_header.publishedDeclarations = std::move(projection.publishedDeclarations);
+            main_header.headerDeclIds = std::move(projection.headerDeclIds);
+            back_req.mainHeader = &main_header;
+        }
+    }
+    back_req.packageHeaderOf = &package_header_of;
     backend::StageOutputs outputs;
     if (!backend::runBackendStages(backend::kBackendStages, services, back_req, outputs)) {
         return backend::StageOutcome::Error; // ошибка стадии уже диагностирована

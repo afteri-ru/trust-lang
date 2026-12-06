@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: v=7
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Объявляемый МУТИРУЮЩИЙ оператор составного присваивания `_iadd_` (member): `x += y`
 # мутирует получателя через C++ `operator+=` (единый резолвер операторов с `+`/`==`/`[]`).
@@ -17,3 +17,9 @@
     @print("v={}\n", x.v);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: compound_assign_run_main_(
+# CHECK: v=7

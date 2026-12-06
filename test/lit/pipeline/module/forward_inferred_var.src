@@ -4,7 +4,6 @@
 #
 # При ОПУЩЕННОЙ аннотации полнота проверяется по объявлению callee: клиент не вправе
 # получить неполный тип по значению через вывод типа (`h := make();`).
-# CHECK: error: variable 'h' uses incomplete type 'Handle' by value
 
 //--- main.src
 \lib(Handle, make);
@@ -17,3 +16,5 @@
 };
 :Handle ::= :Struct{ id:Int32 := _; };
 make():Handle := { @return Handle(1); };
+
+# CHECK: error: variable 'h' uses incomplete type 'Handle' by value

@@ -42,7 +42,7 @@ i--;        # i == 1
 
 The operand must be a modifiable lvalue of a numeric type (a variable, field or element). The operators
 are equivalent to `x += 1` / `x -= 1` and are subject to the same [integer overflow
-checking](../types/numbers/): for signed machine integer arithmetic, an overflow raises `OutcomeMinus`.
+checking](../types/numbers/): for signed machine integer arithmetic, an overflow raises `Error`.
 Applying them to constants or non-numeric values is a compilation error.
 
 > **Note:** `++` and `--` are two-character tokens, so an unspaced notation like `a--b` is recognized
@@ -92,6 +92,11 @@ a cast to the unsigned type of the same width followed by `>>`, `.~.`→`~`. Bit
 contracts the same operators are translated into the BV operators
 (`bvshl`/`bvashr`/`bvlshr`/`bvand`/`bvor`/`bvxor`/`bvnot`). Status — in the section
 [Implementation status](../status/).
+
+**C++ forms are not parsed.** The natural `&`/`|`/`^`/`<<`/`>>`/`~` and the compound `|=`/`&=`/`^=`
+are **not** bitwise operators in TrustLang: `~` is the nominal type check (`x ~ :T`), `&` takes a
+reference. When porting C++, the compiler emits a precise diagnostic and a fix-it: `a |= b` →
+`a = a .|. b`, `a & b` → `a .&. b`, `~a` → `.~. a`. Syntax hints — `-Whelp-dsl`.
 
 ## Arithmetic comparison
 
@@ -157,6 +162,11 @@ type) requires a runtime method table and is a compilation error without it.
 These operators have no negations — the `Bool` result is checked as usual: the `else` branch
 in `if`/`match`, or a comparison with `false`.
 
+**Keyword forms (DSL, no `@`).** The same operations also have keywords: `is`(`~`), `has`(`~~`),
+`has_only`(`~~~`), `implements`(`<~`), `implements_only`(`<~~`); for casts — `as`(`~>`),
+`as?`(`~>?`), `as_exact`(`~~>`), `as_exact?`(`~~>?`). Examples: `d is :Base`, `d has (f=_,)`,
+`d implements :IView`, `d as :Base`, `d as? :Base`, `d as_exact :Dog`.
+
 ### Static and dynamic checking
 
 - **Static (the main path):** if the type of the left operand is inferred at compile time, the result
@@ -180,11 +190,20 @@ in `if`/`match`, or a comparison with `false`.
 `x ~> :T` is a dynamic (nominal) cast: it converts a value to type `T` along the inheritance relation.
 Unlike the `~` checks, it returns not `Bool` but a value of type `T`.
 
-- If the relation is **statically provable** (the static type of `x` is `T` or its subtype), the check is
-  elided and `static_cast` is emitted (zero cost).
-- Otherwise the source must be `:Any`: a runtime subtype check is performed against the trust tag
-  (`anyTypeMatches`) followed by typed extraction (`getAs`); on failure — the `OutcomeMinus` outcome.
-- A source that is neither `:Any` nor a subtype of `T` is a compile error.
+- If the relation is **statically provable** (upcast/identity: the static type of `x` is `T` or its subtype),
+  the check is elided and `static_cast` is emitted (zero cost). The result keeps the reference kind only for
+  `ptr` (`T*`); for other sources (value / reference) the result is the VALUE `T`.
+- **Downcast** (the static type of `x` is a base and `T` is its descendant): `dynamic_cast` is emitted — a
+  runtime check (`b: Base&; b ~> :Derived` yields a `Derived` value; `p: ptr Base; p ~> :Derived` — `Derived*`);
+  on failure — the `Error` outcome for `~>` and the empty `_` for `~>?`.
+- A source of `:Any`: a runtime subtype check against the trust tag (`anyTypeMatches`) followed by typed
+  extraction (`getAs`); on failure — the `Error` outcome.
+- A source unrelated to `T` by inheritance (neither upcast nor downcast) and not `:Any`. If the hierarchy
+  is **closed** (both types are trust types declared in `.src`), it is a compile error. If the hierarchy is
+  **not visible** to the compiler — a native `::-` import or a not-yet-resolved type parameter (`CRTP`) —
+  a runtime check (`dynamic_cast`) is emitted together with the suppressible warning
+  `-Wunproven-downcast` (`=ignore|warning|error`) recommending that the parents be declared/imported (for a
+  native class — add its base classes to the `::-` import). With a known hierarchy there is no warning.
 
 > **`:T(...)` for `:Any`→class is forbidden.** Casting an erased `:Any` value to a class/record type
 > via `:T(x)` is a nominal cast; use `~> :T` (dynamic) or `~>? :T` (safe). Numeric/string conversions
@@ -198,8 +217,37 @@ failure (no exception). The statically proven case always yields a non-empty `Op
 :Dog ::= :Animal{ breed:Int32 := _; };
 up(x:Dog):Animal := { return x ~> :Animal; };   # static_cast (proven)
 a:Any := 5;
-n := a ~> :Int32;                              # runtime check + getAs; failure -> OutcomeMinus
+n := a ~> :Int32;                              # runtime check + getAs; failure -> Error
 ```
+
+## Exact cast `~~>` {#cast-exact}
+
+`x ~~> :T` is an **exact** dynamic cast: it converts to `T` only if the dynamic type of `x` is
+**exactly** `T` (not a descendant). It is the strict form of the `~>` cast in the same family:
+`~>` matches by subtype, `~~>` by equality (analogous to `typeid(x) == typeid(T)`, like `downcast`
+in Rust and `x.(T)` for a concrete `T` in Go).
+
+- **Identity** (static type of `x` is exactly `T`): resolved statically, emits `static_cast`.
+- **Downcast is possible** (`ptr`/reference to a base, `T` is a descendant): runtime `typeid`-identity
+  check (`typeid(x) == typeid(T)`); the result is `T*` for a `ptr` source, otherwise the VALUE `T`
+  (a copy).
+- Source `:Any`: runtime **exact** trust-tag check (`anyTypeMatchesExactly`).
+- On failure — the `Error` outcome (`~~>`) or the empty `_` (`~~>?`).
+- Upcast-only (target is a base of the source), unrelated types and a by-value source in a downcast
+  are a **compile error** (an exact dynamic-type match is impossible).
+- It is **not** a `match` operator: a cast is an action (a value), whereas `match` operators are
+  `Bool` predicates. It is available as an ordinary expression inside a `@case` body.
+
+```trust
+d := Derived();
+q := d ~~> :Derived;                    # identity -> Derived (static_cast)
+p : @[reftype("ptr")@] Base := ...;     # pointer to a base
+b := p ~~> :Derived;                    # typeid-identity -> Derived* (failure -> outcome)
+a:Any := Derived();
+o : Optional<Derived> := a ~~>? :Derived;   # Optional on an EXACT match
+```
+
+Keyword forms: `as_exact`(`~~>`), `as_exact?`(`~~>?`).
 
 ## Safe navigation `?.` {#safe-nav}
 
@@ -249,7 +297,13 @@ and `_call_` (like the other operators; the correspondence table is in
   (`:Array`/`:Str`/`:Tensor`) use the SAME operator: bounds are checked by default, a negative index
   counts from the end, and a slice `a[i..j]` yields a non-owning view.
 - `a(args)` → `_call_` — calling a value of the type (any number of arguments).
+- `a []= v` → `_appenditem_` — **appending** (append, `push_back` semantics): built-in containers declare
+  it as a binding (`:Vector` → `%push_back`, `:Str` → `%append`); `Dict` is special (a positional element
+  as `Any` with an empty name; `a []= ... d2` → `extend`).
+- `a[k] = v` → `_setitem_` — **assignment by subscript** (insert-on-write): a declared operator
+  (`OrderedMap` → `%put`), WITHOUT returning a reference into internal storage. Containers whose
+  `_getitem_` returns a reference (`:Array`/`:Str`) write through it (their own form) and need no `_setitem_`.
 
 The form of the target C++ access is given by the implementation binding (`[]` → `obj[i]`,
-`()` → `obj(...)`).
+`()` → `obj(...)`, `[]=` → `obj.<member>(v)`, `[]:=` (write) → `obj.<member>(k, v)`).
 

@@ -1,14 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: printf '#pragma once\n#include <cstdlib>\nstatic int g_freed = 0;\nstruct CountDel { void operator()(int* p) const { ++g_freed; std::free(p); } };\nstatic int* test_alloc() { return static_cast<int*>(std::malloc(sizeof(int))); }\nstatic int freed_count() { return g_freed; }\n' > $TD/countdel.hpp
-# RUN: %trust -q --temp-dir $TD --options "-I$TD" -o $TD/move_release %s
-# RUN: $TD/move_release > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: freed_after_move=1
+# RUN: %run-if-full '%trust -q --temp-dir $TD --options "-I$TD" -o $TD/move_release %s'
+# RUN: %run-if-full '$TD/move_release > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `@move(h)` (→ `h :=: _`) перемещает владение в discard: временное материализуется и сразу
 # разрушается, поэтому deleter вызывается СРАЗУ (до конца области видимости): freed=1.
 \std();
-@include("countdel.hpp")
+@include("<countdel.hpp>")
 CountDel ::- %CountDel { };
 alloc_handle():@[reftype(ptr)@] Int32 := %test_alloc...;
 freed():Int32 := %freed_count...;
@@ -20,3 +20,9 @@ freed():Int32 := %freed_count...;
     @print("freed_after_move={}\n", freed());
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: move_discard_release_main_(
+# CHECK: freed_after_move=1

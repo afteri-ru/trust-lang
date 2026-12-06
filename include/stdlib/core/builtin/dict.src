@@ -7,11 +7,12 @@
 # value still needs Rational's own implementation (checked by the uniform provider-gate).
 
 @[include("@stdlib/builtin/dict.hpp")@]
+@[cpp_std("c++11")@]
 Dict = %trust::Dict {
-    size^(): UInt64 := %size ...;
-    empty^(): Bool := %empty ...;
-    clear() := %clear ...;
-    contains^(name: StrChar): Bool := %contains ...;
-    index^(name: StrChar): Int64 := %index ...;
-    extend(other: Dict) := %extend ...;
+    .size^(): UInt64 := %size ...;
+    .empty^(): Bool := %empty ...;
+    .clear() := %clear ...;
+    .contains^(name: StrChar): Bool := %contains ...;
+    .index^(name: StrChar): Int64 := %index ...;
+    .extend(other: Dict) := %extend ...;
 };

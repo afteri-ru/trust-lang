@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/field_default_value.o %s && test -f $TD/field_default_value.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/field_default_value.o %s && test -f $TD/field_default_value.o'
 
 # Default-значение поля Class эмитится ТЕМ ЖЕ путём, что default-аргумент функции
 # (единый рендер выражения): строковый/дробный/отрицательный литерал и арифметическое
@@ -9,7 +9,7 @@
 \std();
 :Holder ::= :Class{ s:String := "hello"; f:Float32 := 1.5; n:Int32 := -5; x:Int32 := 1 + 2; z:Int32 := _; };
 # CHECK: struct Holder {
-# CHECK-NEXT:     trust::StrChar s{"hello"};
+# CHECK-NEXT:     trust::TString<char, std::allocator<char>> s{"hello"};
 # CHECK-NEXT:     float f{1.5};
 # CHECK-NEXT:     int32_t n{-5};
 # CHECK-NEXT:     int32_t x{(1 + 2)};
@@ -18,3 +18,6 @@
 
 h:Holder := Holder();
 @print("{} {} {} {} {}", h.s, h.f, h.n, h.x, h.z);
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

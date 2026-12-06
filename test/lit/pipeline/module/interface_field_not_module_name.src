@@ -4,7 +4,6 @@
 #
 # Поле типа не является именем уровня модуля: объявления из тела типа не попадают в
 # экспорт-поверхность, поэтому `x` не резолвится.
-# CHECK: error: undefined name 'x'
 
 //--- main.src
 \lib();
@@ -13,3 +12,5 @@
 //--- lib.src
 \lib;
 :Point ::= :Struct{ x:Int32 := _; };
+
+# CHECK: error: undefined name 'x'

@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --cpp-standard=c++17 --temp-dir $TD/build $TD/main.src --emit-cpp > /dev/null 2>&1
+# RUN: %FileCheck %s --check-prefix=NO8 <$TD/build/stdlib.hppt
+#
+# I-009 (гвард): под `--cpp-standard=c++17` C++20-специфика строкового семейства НЕ эмитится —
+# нет `char8_t` и метода `.toUtf8()` (u8-семейство требует C++20). Объединённый заголовок пакета
+# stdlib использует только доступные возможности. (Полная c++17-сборка дополнительно требует
+# гвардов кодогена `requires`/`remove_cvref_t` и `trust/io.hpp` std::format — отдельный пласт.)
+# NO8-NOT: char8_t
+# NO8-NOT: toUtf8
+
+//--- main.src
+\std();
+f(): StrChar := { s : StrChar := "x"; @return s; };

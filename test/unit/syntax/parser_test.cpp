@@ -888,7 +888,7 @@ TEST_F(ParserTest, TermArgsRef) {
     ASSERT_EQ("term", ast->getText());
     ASSERT_EQ(3, ast->size());
 
-    // `^`-суффиксные маркеры (`&!^`/`&*^`/`&?^` — readonly-владельцы) и `&^` (const-ссылка).
+    // `^`-суффиксные маркеры (`&!^`/`&*^`/`&?^` — const-владельцы) и `&^` (const-ссылка).
     ASSERT_TRUE(Parse("term(&^arg1, &!^arg2, &*^arg3);"));
     ASSERT_EQ(TermID::NAME, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ("term", ast->getText());

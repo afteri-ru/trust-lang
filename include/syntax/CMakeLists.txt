@@ -11,12 +11,13 @@ set_source_files_properties(
     PROPERTIES GENERATED TRUE)
 
 trust_component(syntax
-    INTERNAL_DIRS grammar lexer macro parser util
+    INTERNAL_DIRS genlexer grammar lexer macro parser util
     PUBLIC_DIRS term
     PUBLIC_HEADERS
-        check_area.hpp lexer.h macro.h module_header.hpp parser.h pragma_macro_x.hpp
+        check_area.hpp genlexer.hpp lexer.h macro.h module_header.hpp parser.h pragma_macro_x.hpp
         predef_macro.hpp predef_macro_x.hpp parser_services.hpp
     SOURCES
+        genlexer/parse_flex.cpp genlexer/regex.cpp genlexer/dfa.cpp genlexer/emit.cpp genlexer/genlexer.cpp
         lexer/lexer.cpp macro/macro.cpp macro/macro_arg_parser.cpp macro/macro_expander.cpp
         macro/macro_matcher.cpp macro/macro_validator.cpp macro/pragma_evaluator.cpp
         macro/pragma_eval.cpp macro/predef_macro.cpp parser/parser.cpp term/term.cpp

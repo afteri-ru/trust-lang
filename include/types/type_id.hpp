@@ -71,6 +71,13 @@ constexpr RefAxis refAxisOf(QualType state) noexcept {
     return hasPointeeConstFlag(getTypeKind(id)) || (isViewRefKind(typeRefOf(id)) && state.isConst());
 }
 
+/// Единственный предикат «тип несёт ссылочный вид» (fast-path бит или составной RefTypeData):
+/// вид ссылки читается из TypeKind, поэтому покрывает оба представления. Алиас наследует RefType
+/// базы, канонизация не требуется. INVALID → false.
+[[nodiscard]] constexpr bool isReferenceType(TypeId id) noexcept {
+    return id != INVALID_TYPE_ID && typeRefOf(id) != RefType::kValue;
+}
+
 /// registry_index обязан влезать в 24 бита (kMaxTypeIndex); новые индексы проверяет
 /// TypeStore::allocateTypeIndex (EXPECT). Явная диагностика вместо молчаливой маски: значение
 /// вне диапазона заняло бы qualifier-байт и схлопнулось бы с другим identity-ключом.

@@ -1,21 +1,21 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# R2: атрибуты объявления. Для record/class-типа атрибуты владеет дочерний узел объявления
-# (не обёртка TypeDecl) — рефлектор читает фактического владельца.
+# Атрибуты объявления: единый рефлектор `annotations_of_` на хэндле `decl_of_(name)`.
 \std();
 @[dependent@]
 Widget ::= :Class{
   id:Int32 := _;
 };
-at := _attributes_(:Widget);
-ha := _hasattribute_(:Widget, "dependent");
-ba := _attribute_(:Widget, "dependent");
+at := _annotations_of_(_decl_of_(Widget));
+ha := _has_annotation_(_decl_of_(Widget), "dependent");
+ba := _annotation_of_(_decl_of_(Widget), "dependent");
 @[export("c_f")@]
 f():Int32 := { @return 1; };
-fa := _attributes_(f);
-fb := _attribute_(f, "export");
-# CHECK: std::vector<trust::StrChar> at = std::vector<trust::StrChar>{"dependent"};
-# CHECK: bool ha = 1;
-# CHECK: std::vector<trust::StrChar> ba = std::vector<trust::StrChar>{};
-# CHECK: std::vector<trust::StrChar> fa = std::vector<trust::StrChar>{"export"};
-# CHECK: std::vector<trust::StrChar> fb = std::vector<trust::StrChar>{"c_f"};
+fa := _annotations_of_(_decl_of_(f));
+fb := _annotation_of_(_decl_of_(f), "export");
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> at = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"dependent"};
+# CHECK: bool ha = true;
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> ba = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{};
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> fa = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"export"};
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> fb = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"c_f"};
+

@@ -1,0 +1,14 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# I-005: вложенные явные приведения `:A(:B(x))` — внешний узел это ЗНАЧЕНИЕ (каст), а не
+# параметризованная аннотация типа: TYPE-терм с call-аргументами (`:UInt8(s[0])`) — конструкция.
+\std();
+@main(): Int32 := {
+    s : StrChar := "ё";
+    b := :UInt32(:UInt8(s[0]));
+    @print("{}\n", b);
+    @return 0;
+};
+# GEN: checked_cast<uint32_t>(trust::checked_cast<uint8_t>(
+# CHECK: 209

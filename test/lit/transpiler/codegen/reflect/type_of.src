@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# type_of: отражаемый тип как значение `:MetaInfo` (типовая идентичность, НЕ строка). Рантайм-носитель
+# строится по identity типа; дескриптор типа эмитится по нужде (kDescriptor|kNames).
+\std();
+:Point ::= :Struct{
+  x:Int32 := _;
+  y:Int32 := _;
+};
+t := _type_of_(:Point);
+# CHECK: #include "trust/meta_info.hpp"
+# CHECK: trust::MetaInfo t = trust::MetaInfo{trust::TypeId::fromRaw(

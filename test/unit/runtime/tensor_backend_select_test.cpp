@@ -55,7 +55,7 @@ TEST(TensorBackendSelect, DescribeBackendCudaDriverMinFromTable) {
     ASSERT_TRUE(describe_backend("torch_cu132", desc));
     EXPECT_EQ(desc.vendor, "nvidia");
     EXPECT_EQ(desc.family, BackendFamily::Cuda); // a GPU plugin serves the GPU family ONLY
-    EXPECT_EQ(desc.driver_min, 13020); // cu132 -> CUDA 13.2 -> 1000*13 + 10*2
+    EXPECT_EQ(desc.driver_min, 13020);           // cu132 -> CUDA 13.2 -> 1000*13 + 10*2
     EXPECT_EQ(desc.runtime_libs, "libc10.so,libtorch_cpu.so,libtorch.so,libc10_cuda.so,libtorch_cuda.so");
     PluginDesc c134;
     ASSERT_TRUE(describe_backend("torch_cu134", c134));

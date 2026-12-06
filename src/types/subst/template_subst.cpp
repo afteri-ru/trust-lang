@@ -6,12 +6,16 @@
 #include "types/type_system.hpp"
 #include "types/type_data.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/type/type_traversal.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 
+#include <optional>
 #include <string>
+#include <type_traits>
 #include <unordered_map>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace trust {
@@ -205,6 +209,105 @@ std::vector<TypeId> substituteTemplateArgList(TypeWriteContext ctx, const Templa
 using SubstArgMap = std::unordered_map<TypeId, TypeId, std::hash<TypeId>>;
 TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, TypeId type);
 
+namespace {
+
+template <typename>
+inline constexpr bool kUnhandledSubstData = false;
+
+/// Исчерпывающая реконструкция типа подстановкой: `std::visit` + `static_assert` (зеркало
+/// `forEachTypeChild`, но ВОЗВРАЩАЕТ новый TypeId вместо сбора type-детей). Нереконструируемые
+/// контейнеры (enum/variant/typeset/requirement/member-pointer) — fail-closed: если внутри
+/// окажется связанный параметр, возвращается INVALID (диагностирует вызывающий), а не тихий
+/// пропуск (R9). Новый вариант `TypeData` не компилируется без описания его реконструкции.
+struct SubstVisitor {
+    TypeWriteContext ctx;
+    const SubstArgMap& byId;
+    TypeId canonical;
+
+    /// Меняет ли подстановка хотя бы одного type-ребёнка (для нереконструируемых контейнеров).
+    [[nodiscard]] bool childChanges(const TypeData& data) const {
+        bool changed = false;
+        forEachTypeChild(data, [&](TypeId child) {
+            if (!changed && substituteTypeParamsImpl(ctx, byId, child) != child) {
+                changed = true;
+            }
+        });
+        return changed;
+    }
+
+    template <typename D>
+    TypeId operator()(const D& d) const {
+        const auto sub = [&](TypeId child) { return substituteTypeParamsImpl(ctx, byId, child); };
+        if constexpr (std::is_same_v<D, FunctionTypeData>) {
+            std::vector<TypeId> params;
+            params.reserve(d.paramTypes.size());
+            for (const TypeId p : d.paramTypes) {
+                params.push_back(sub(p));
+            }
+            // Pack-слот, позиция и trust-бит — часть идентичности сигнатуры: сохраняются.
+            return ctx.interner.getOrCreateFunctionType(sub(d.returnType), std::move(params), sub(d.variadicType), isTrustedType(canonical),
+                                                        sub(d.paramPackType), d.paramPackPosition);
+        } else if constexpr (std::is_same_v<D, RefTypeData>) {
+            // pointee обязателен у ссылки; INVALID — вложенная инстанциация уже выдала диагностику.
+            const TypeId pointee = sub(d.pointeeType);
+            if (pointee == INVALID_TYPE_ID) {
+                return INVALID_TYPE_ID;
+            }
+            return ctx.interner.getOrCreateRefType(typeRefOf(canonical), pointee, sub(d.deleterType), sub(d.accessPolicyType), sub(d.implType),
+                                                   hasPointeeConstFlag(getTypeKind(canonical)));
+        } else if constexpr (std::is_same_v<D, TensorTypeData>) {
+            return ctx.interner.getOrCreateTensorType(sub(d.elementType), d.shape, ctx.read.store().isSparseTensorType(canonical));
+        } else if constexpr (std::is_same_v<D, TupleTypeData>) {
+            std::vector<std::pair<std::string, QualType>> elems;
+            elems.reserve(d.elements.size());
+            for (const TupleElementData& e : d.elements) {
+                elems.emplace_back(e.name, e.type.withIdentity(sub(e.type.getTypeId())));
+            }
+            return ctx.interner.getOrCreateTupleType(std::move(elems));
+        } else if constexpr (std::is_same_v<D, NativeTemplateTypeData>) {
+            std::vector<TypeId> args;
+            args.reserve(d.args.size());
+            for (const TypeId a : d.args) {
+                args.push_back(sub(a));
+            }
+            return ctx.interner.getOrCreateNativeTemplateType(d.templateOf, std::move(args));
+        } else if constexpr (std::is_same_v<D, RecordTypeData>) {
+            if (RecordTypeAccess::templateOf(d) == INVALID_TYPE_ID) {
+                return canonical; // абстрактный шаблон/обычный record: подстановка идёт В инстанциацию, не сюда
+            }
+            std::vector<TypeId> args;
+            const std::vector<TypeId> a0 = RecordTypeAccess::templateArgsOf(d);
+            args.reserve(a0.size());
+            for (const TypeId a : a0) {
+                args.push_back(sub(a));
+            }
+            return ctx.interner.getOrCreateRecordTemplateInstance(RecordTypeAccess::templateOf(d), std::move(args));
+        } else if constexpr (std::is_same_v<D, PackExpansionTypeData>) {
+            const TypeId pattern = sub(d.pattern);
+            if (pattern == INVALID_TYPE_ID) {
+                return INVALID_TYPE_ID;
+            }
+            return ctx.interner.getOrCreatePackExpansionType(pattern);
+        } else if constexpr (std::is_same_v<D, SimpleTypeData> || std::is_same_v<D, ClosureTypeData> || std::is_same_v<D, NativeClassTypeData> ||
+                             std::is_same_v<D, TemplateParamTypeData> || std::is_same_v<D, TemplateValueTypeData>) {
+            return canonical; // нет подставляемых type-полей (или параметр уже проверен по byId)
+        } else if constexpr (std::is_same_v<D, EnumTypeData> || std::is_same_v<D, VariantTypeData> || std::is_same_v<D, TypeSetTypeData> ||
+                             std::is_same_v<D, RequirementTypeData> || std::is_same_v<D, MemberPointerTypeData>) {
+            // Нет реконструктора: если подстановка затронула бы ребёнка — явный INVALID (R9), не тихий пропуск.
+            const std::optional<TypeData>& full = ctx.read.store().getTypeData(canonical);
+            if (full.has_value() && childChanges(*full)) {
+                return INVALID_TYPE_ID;
+            }
+            return canonical;
+        } else {
+            static_assert(kUnhandledSubstData<D>, "substituteTypeParamsImpl: unhandled TypeData variant - describe its reconstruction");
+            return canonical;
+        }
+    }
+};
+
+} // namespace
+
 TypeId substituteTypeParams(TypeWriteContext ctx, const std::vector<std::pair<TypeId, TypeId>>& mapping, TypeId type) {
     if (type == INVALID_TYPE_ID || mapping.empty()) {
         return type;
@@ -246,112 +349,11 @@ TypeId substituteTypeParamsImpl(TypeWriteContext ctx, const SubstArgMap& byId, T
             return ctx.interner.applyRefType(substitutedPointee, fastKind, pointeeConst);
         }
     }
-    // ВАЖНО: рекурсивные подстановки добавляют дескрипторы в TypeStore; дескрипторы хранятся в
-    // std::deque (адреса стабильны), но набор данных шаблона может измениться — снимаем нужные
-    // поля в ЛОКАЛЬНЫЕ копии ДО рекурсии.
-    // Функциональная сигнатура (метод): возврат/параметры/variadic/pack.
-    if (const auto* fd = ctx.read.store().getTypeDataAs<FunctionTypeData>(canonical)) {
-        const TypeId ret0 = fd->returnType;
-        const TypeId var0 = fd->variadicType;
-        const TypeId pack0 = fd->paramPackType;
-        const uint8_t packPos = fd->paramPackPosition;
-        const std::vector<TypeId> p0 = fd->paramTypes;
-        // Pack-слот и trust-бит — ЧАСТЬ идентичности сигнатуры: потеряв их, подставленная
-        // сигнатура совпала бы с сигнатурой без паков/условий (дубль в TypeKey).
-        const bool hasTrust = isTrustedType(canonical);
-        std::vector<TypeId> params;
-        params.reserve(p0.size());
-        for (const TypeId p : p0) {
-            params.push_back(substituteTypeParamsImpl(ctx, byId, p));
-        }
-        const TypeId ret = substituteTypeParamsImpl(ctx, byId, ret0);
-        const TypeId var = substituteTypeParamsImpl(ctx, byId, var0);
-        const TypeId pack = substituteTypeParamsImpl(ctx, byId, pack0);
-        return ctx.interner.getOrCreateFunctionType(ret, std::move(params), var, hasTrust, pack, packPos);
-    }
-    // Тип замыкания: номинальная единица (внутренности не подставляются — биндеры связаны внутри).
-    if (ctx.read.store().getTypeDataAs<ClosureTypeData>(canonical) != nullptr) {
+    const std::optional<TypeData>& data = ctx.read.store().getTypeData(canonical);
+    if (!data.has_value()) {
         return canonical;
     }
-    // Ссылочный узел (shared<T>/unique<T,...> и пр.).
-    if (const auto* rd = ctx.read.store().getTypeDataAs<RefTypeData>(canonical)) {
-        const RefType rk = typeRefOf(canonical);
-        const TypeId pointee0 = rd->pointeeType;
-        const TypeId deleter0 = rd->deleterType;
-        const TypeId policy0 = rd->accessPolicyType;
-        const TypeId impl0 = rd->implType;
-        const bool pointeeConst = hasPointeeConstFlag(getTypeKind(canonical));
-        // pointee обязателен у ссылки; INVALID означает, что вложенная инстанциация уже выдала
-        // диагностику (цикл/лимит глубины R26) — не вызываем applyRefType с INVALID (R9).
-        const TypeId pointee = substituteTypeParamsImpl(ctx, byId, pointee0);
-        if (pointee == INVALID_TYPE_ID) {
-            return INVALID_TYPE_ID;
-        }
-        // deleter/policy/impl — ОПЦИОНАЛЬНЫ (INVALID у них легитимен), поэтому передаются как есть.
-        return ctx.interner.getOrCreateRefType(rk, pointee, substituteTypeParamsImpl(ctx, byId, deleter0), substituteTypeParamsImpl(ctx, byId, policy0),
-                                               substituteTypeParamsImpl(ctx, byId, impl0), pointeeConst);
-    }
-    // Array<Elem,N>/Vector<Elem> (размерности не зависят от параметра; вид контейнера сохраняется).
-    if (const auto* ad = ctx.read.store().getTypeDataAs<ArrayTypeData>(canonical)) {
-        const TypeId elem0 = ad->elementType;
-        const TypeId elem = substituteTypeParamsImpl(ctx, byId, elem0);
-        if (ad->kind == SequenceContainerKind::kVector) {
-            return ctx.interner.getOrCreateVectorType(elem);
-        }
-        const std::vector<uint64_t> dims = ad->dimensions;
-        return ctx.interner.getOrCreateArrayType(elem, dims);
-    }
-    // Range<Elem> (TemplateTypeData).
-    if (const auto* td = ctx.read.store().getTypeDataAs<TemplateTypeData>(canonical)) {
-        if (ctx.read.store().isStringType(canonical)) {
-            return ctx.interner.getOrCreateStringType(substituteTypeParamsImpl(ctx, byId, td->args.front()));
-        }
-        if (!td->args.empty()) {
-            const TypeId elem0 = td->args[0];
-            return ctx.interner.getOrCreateRangeType(substituteTypeParamsImpl(ctx, byId, elem0));
-        }
-    }
-    // Tensor<Elem, shape>.
-    if (const auto* td = ctx.read.store().getTypeDataAs<TensorTypeData>(canonical)) {
-        const TypeId elem0 = td->elementType;
-        const std::vector<uint64_t> shape = td->shape;
-        return ctx.interner.getOrCreateTensorType(substituteTypeParamsImpl(ctx, byId, elem0), shape, ctx.read.store().isSparseTensorType(canonical));
-    }
-    // Structural tuple: element types may contain template parameters (names are not types).
-    if (const auto* tt = ctx.read.store().getTypeDataAs<TupleTypeData>(canonical)) {
-        const std::vector<TupleElementData> e0 = tt->elements;
-        std::vector<std::pair<std::string, QualType>> elems;
-        elems.reserve(e0.size());
-        for (const auto& e : e0) {
-            elems.emplace_back(e.name, e.type.withIdentity(substituteTypeParamsImpl(ctx, byId, e.type.getTypeId())));
-        }
-        return ctx.interner.getOrCreateTupleType(std::move(elems));
-    }
-    // Нативный шаблон-тип (`std::pair<T,U>`).
-    if (const auto* nt = ctx.read.store().getTypeDataAs<NativeTemplateTypeData>(canonical)) {
-        const TypeId templateOf = nt->templateOf;
-        const std::vector<TypeId> a0 = nt->args;
-        std::vector<TypeId> args;
-        args.reserve(a0.size());
-        for (const TypeId a : a0) {
-            args.push_back(substituteTypeParamsImpl(ctx, byId, a));
-        }
-        return ctx.interner.getOrCreateNativeTemplateType(templateOf, std::move(args));
-    }
-    // Вложенная инстанциация record-шаблона (напр. база `Base<:T>`).
-    if (const auto* rec = ctx.read.store().getTypeDataAs<RecordTypeData>(canonical)) {
-        if (RecordTypeAccess::templateOf(*rec) != INVALID_TYPE_ID) {
-            const TypeId tmplOf0 = RecordTypeAccess::templateOf(*rec);
-            const std::vector<TypeId> a0 = RecordTypeAccess::templateArgsOf(*rec);
-            std::vector<TypeId> args;
-            args.reserve(a0.size());
-            for (const TypeId a : a0) {
-                args.push_back(substituteTypeParamsImpl(ctx, byId, a));
-            }
-            return ctx.interner.getOrCreateRecordTemplateInstance(tmplOf0, std::move(args));
-        }
-    }
-    return type;
+    return std::visit(SubstVisitor{ctx, byId, canonical}, *data);
 }
 
 } // namespace trust

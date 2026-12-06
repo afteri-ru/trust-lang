@@ -9,37 +9,39 @@ namespace trust {
 
 // Кодирование Location в raw (uint32):
 //   raw = 0                         - невалидный
-//   bit 31 = 0: входной файл:       raw = index + 1 (1..511)
-//   bit 31 = 1: выходной файл:      raw = (index + 1) | OUTPUT_FILE_BIT (1..31)
-//   bit 31 = 0: входной файл:       bits 30-22 = index+1 (9 бит, 511)
-//                                   bits 21-0  = offset (22 бита, ~4MB)
-//   bit 31 = 1: выходной файл:      bits 30-26 = index+1 (5 бит, 31)
-//                                   bits 25-0  = offset (26 бит, ~64MB)
+//   bit 31 = 0: входной файл:       raw = index + 1 (1..1023)
+//   bit 31 = 1: выходной файл:      raw = index | OUTPUT_FILE_BIT (0..127)
+//   bit 31 = 0: входной файл:       bits 30-21 = index+1 (10 бит, 1023)
+//                                   bits 20-0  = offset (21 бита, ~2MB)
+//   bit 31 = 1: выходной файл:      bits 30-24 = index+1 (7 бит, 127)
+//                                   bits 23-0  = offset (24 бита, ~16MB)
 struct LocationPack {
     using RawType = uint32_t;
 
-    static constexpr int FILE_BITS_INPUT = 9;
-    static constexpr int MAX_FILES_INPUT = (1 << FILE_BITS_INPUT) - 1; // 511
+    static constexpr int FILE_BITS_INPUT = 10;
+    static constexpr int MAX_FILES_INPUT = (1 << FILE_BITS_INPUT) - 1; // 1023
 
-    static constexpr int FILE_BITS_OUTPUT = 5;
-    static constexpr int MAX_FILES_OUTPUT = (1 << FILE_BITS_OUTPUT) - 1; // 31
+    // 7 бит индекса выходного файла (2^7 = 128 файлов). Offset — 24 бита (~16MB), многократный
+    // запас к реальному размеру агрегированного `.cppt` (крупнейший ~66KB).
+    static constexpr int FILE_BITS_OUTPUT = 7;
+    static constexpr int MAX_FILES_OUTPUT = (1 << FILE_BITS_OUTPUT) - 1; // 127
 
     static constexpr RawType OUTPUT_FILE_BIT = 1u << 31; // флаг выходного файла (в TaggedFile и TaggedLocation)
 
-    static constexpr int OFFSET_BITS_INPUT = 22;
-    static constexpr int MAX_OFFSET_INPUT = (1 << OFFSET_BITS_INPUT) - 1; // 4'194'303 (~4MB)
+    static constexpr int OFFSET_BITS_INPUT = 21;
+    static constexpr int MAX_OFFSET_INPUT = (1 << OFFSET_BITS_INPUT) - 1; // 2'097'151 (~2MB)
 
-    static constexpr int OFFSET_BITS_OUTPUT = 26;
-    static constexpr int MAX_OFFSET_OUTPUT = (1 << OFFSET_BITS_OUTPUT) - 1; // 67'108'863 (~64MB)
+    static constexpr int OFFSET_BITS_OUTPUT = 24;
+    static constexpr int MAX_OFFSET_OUTPUT = (1 << OFFSET_BITS_OUTPUT) - 1; // 16'777'215 (~16MB)
 };
 
 static_assert(LocationPack::FILE_BITS_INPUT + LocationPack::OFFSET_BITS_INPUT + 1 == 32);
-static_assert(LocationPack::MAX_FILES_INPUT == 511);
-static_assert(LocationPack::MAX_OFFSET_INPUT == 4'194'303);
+static_assert(LocationPack::MAX_FILES_INPUT == 1023);
+static_assert(LocationPack::MAX_OFFSET_INPUT == 2'097'151);
 
 static_assert(LocationPack::FILE_BITS_OUTPUT + LocationPack::OFFSET_BITS_OUTPUT + 1 == 32);
-static_assert(LocationPack::MAX_FILES_OUTPUT == 31);
-static_assert(LocationPack::MAX_OFFSET_OUTPUT == 67'108'863);
+static_assert(LocationPack::MAX_FILES_OUTPUT == 127);
+static_assert(LocationPack::MAX_OFFSET_OUTPUT == 16'777'215);
 
 // TaggedFile - шаблонный идентификатор файла (входного или выходного).
 template <typename Tag>
@@ -57,8 +59,10 @@ struct TaggedFile {
         return TaggedFile{static_cast<LocationPack::RawType>(idx + 1u)};
     }
     [[nodiscard]] static constexpr TaggedFile make_output(size_t idx) {
-        EXPECT(idx + 1u < LocationPack::MAX_FILES_OUTPUT);
-        return TaggedFile{static_cast<LocationPack::RawType>(idx + 1u) | LocationPack::OUTPUT_FILE_BIT};
+        // Выходной индекс хранится НАПРЯМУЮ (без +1: бит OUTPUT_FILE_BIT уже отличает от «невалидного»
+        // raw==0), поэтому 7 бит индекса дают ровно 128 выходных файлов (0..127).
+        EXPECT(idx < (1u << LocationPack::FILE_BITS_OUTPUT) && "output file index out of range");
+        return TaggedFile{static_cast<LocationPack::RawType>(idx) | LocationPack::OUTPUT_FILE_BIT};
     }
 
     [[nodiscard]] constexpr bool isInvalid() const {
@@ -72,13 +76,17 @@ struct TaggedFile {
 
     [[nodiscard]] constexpr LocationPack::RawType as_index() const {
         EXPECT(!isInvalid());
+        if (isOutput()) {
+            // Выходной индекс хранится НАПРЯМУЮ (см. make_output).
+            return raw & ~LocationPack::OUTPUT_FILE_BIT;
+        }
         return (raw & ~LocationPack::OUTPUT_FILE_BIT) - 1;
     }
 
     static constexpr void checkLimit(LocationPack::RawType value) {
         // clang-format off
-        EXPECT(((value & ~LocationPack::OUTPUT_FILE_BIT) < LocationPack::MAX_FILES_INPUT
-                || ((value & ~LocationPack::OUTPUT_FILE_BIT) < LocationPack::MAX_FILES_OUTPUT && (value & LocationPack::OUTPUT_FILE_BIT)))
+        EXPECT((((value & LocationPack::OUTPUT_FILE_BIT) == 0 && (value & ~LocationPack::OUTPUT_FILE_BIT) < LocationPack::MAX_FILES_INPUT)
+                || ((value & LocationPack::OUTPUT_FILE_BIT) != 0 && (value & ~LocationPack::OUTPUT_FILE_BIT) <= LocationPack::MAX_FILES_OUTPUT))
                && "file index out of range");
         // clang-format on
     }

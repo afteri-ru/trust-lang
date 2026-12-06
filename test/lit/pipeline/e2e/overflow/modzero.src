@@ -1,10 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/modzero %s
-# RUN: $TD/modzero > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: modzero-caught
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/modzero %s'
+# RUN: %run-if-full '$TD/modzero > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Целочисленный остаток на ноль (UB) -> trust::OutcomeMinus, ловится {- ... -}.
+# Целочисленный остаток на ноль (UB) -> trust::Error, ловится {| ... |}.
 # Проверка % обязательна так же, как для //: это не wrap-арифметика.
 
 \std();
@@ -12,9 +12,9 @@
 chk():Void := {
     a:Int32 := 10;
     b:Int32 := 0;
-    {-
+    {|
         z := a % b;
-    -};
+    |};
     print("modzero-caught");
 };
 {% int modzero_main_() {
@@ -22,3 +22,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: modzero_main_(
+# CHECK: modzero-caught

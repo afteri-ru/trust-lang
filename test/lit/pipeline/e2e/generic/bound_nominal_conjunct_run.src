@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+
+# НОМИНАЛЬНАЯ группа-конъюнкция `<T ~ (:Base1, :Base2)>`: подтип ОБОИХ базовых типов (множественное
+# наследование). C++-проекция — конъюнкция `derived_from` с обязательным комментарием.
+\std();
+
+:Base1 ::= :Class{ a(): Int32 := { @return 1; }; };
+:Base2 ::= :Class{ b(): Int32 := { @return 2; }; };
+:Both ::= :Base1, :Base2{ c(): Int32 := { @return 3; }; };
+
+<T ~ (:Base1, :Base2)> take(x:T):Int32 := { @return 7; };
+
+@main() := { @print("r={}\n", take(:Both())); @return 0; }
+
+# GEN: requires ((/* trust-conjunction */ std::derived_from<T, Base1> && std::derived_from<T, Base2>))
+
+# CHECK: r=7

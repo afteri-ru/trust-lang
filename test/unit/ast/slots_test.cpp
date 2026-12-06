@@ -210,7 +210,7 @@ TEST(AstSlots, TryCatchTraversesBodyCatchesElse) {
 TEST(AstSlots, CatchBlockTraversesBodyOnly) {
     auto node = std::make_shared<CatchBlock>(K::CatchBlock);
     node->m_body = {lit()};
-    node->m_binding = std::make_shared<VarDecl>("e", typeName("OutcomeAny"), nullptr);
+    node->m_binding = std::make_shared<VarDecl>("e", typeName("Exception"), nullptr);
     EXPECT_EQ(childKinds(*node), "IntLiteral");
 }
 

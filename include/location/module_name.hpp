@@ -101,22 +101,36 @@ class ModuleNameLookup {
     return encodeModuleNameForIdent(logicalPath);
 }
 
-/// ЕДИНСТВЕННАЯ формула имени сгенерированного заголовка модуля: `<enc>.hppt` (суффикс `t` отличает
-/// сгенерированные артефакты от настоящих C++-файлов). Повторять формулу в других компонентах запрещено.
+/// Расширения сгенерированных артефактов (R1: ЕДИНСТВЕННЫЙ владелец). Суффикс `t` отличает
+/// сгенерированные артефакты от настоящих C++-файлов. Повторять формулу в других компонентах запрещено.
+inline constexpr std::string_view kModuleHeaderExtension = ".hppt";
+inline constexpr std::string_view kTranslationUnitExtension = ".cppt";
+/// Расширение карты исходников (source map) — sidecar-артефакт каждого сгенерированного TU
+/// (`<tu>.mapt`). ЕДИНСТВЕННЫЙ владелец расширения.
+inline constexpr std::string_view kSourceMapExtension = ".mapt";
+
+/// ЕДИНСТВЕННАЯ формула имени сгенерированного заголовка модуля/пакета: `<enc>.hppt`.
 [[nodiscard]] inline std::string moduleHeaderFileName(std::string_view encodedModule) {
-    return std::string(encodedModule) + ".hppt";
+    return std::string(encodedModule) + std::string(kModuleHeaderExtension);
 }
 
-/// Подкаталог каталога сборки для артефактов stdlib-модулей (builtin): убирает builtin-файлы
-/// из корня программы. `#include` эмитится по БАЗОВОМУ имени, а доступность обеспечивает
-/// include-путь `-I<subdir>` (добавляет build.conf).
-inline constexpr std::string_view kBuiltinModuleArtifactSubdir = "builtin";
+/// ЕДИНСТВЕННАЯ формула имени сгенерированной единицы трансляции модуля/пакета: `<enc>.cppt`.
+[[nodiscard]] inline std::string translationUnitFileName(std::string_view encodedModule) {
+    return std::string(encodedModule) + std::string(kTranslationUnitExtension);
+}
 
-/// Один компонент имени модуля: непустой, символы `[a-z0-9_]`, `_` не первая/последняя.
+/// Имя агрегированного ПАКЕТА stdlib: объединённые интерфейсы/определения ВСЕХ stdlib-модулей
+/// (один TU на пакет). Имена строятся ОБЩЕЙ формулой по имени пакета (см. `moduleHeaderFileName`/
+/// `translationUnitFileName`): `stdlib.hppt` / `stdlib.cppt`.
+inline constexpr std::string_view kStdlibPackageName = "stdlib";
+
+/// Один компонент имени модуля: непустой, начинается со строчной латинской буквы, символы
+/// `[a-z0-9_]`, `_` не первая/последняя. Ведущая цифра запрещена: компонент проецируется в
+/// C++-идентификатор (`<stem>_main_`), который не может начинаться с цифры.
 /// ЕДИНСТВЕННЫЙ владелец правила компонента; используется и для полного логического пути,
 /// и для stem headerless-программы (проецируется в C++-идентификатор entry `<stem>_main_`).
 [[nodiscard]] inline bool isValidModuleNameComponent(std::string_view component) noexcept {
-    if (component.empty() || component.front() == '_' || component.back() == '_') {
+    if (component.empty() || component.front() == '_' || component.back() == '_' || std::isdigit(static_cast<unsigned char>(component.front()))) {
         return false;
     }
     for (const char c : component) {

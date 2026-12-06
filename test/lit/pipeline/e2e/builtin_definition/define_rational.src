@@ -4,7 +4,7 @@
 # Реализация привязывается к предобъявлению Rational; кодогенерация использует её.
 # display возвращает StrChar, поэтому общая реализация строки обязательна (строгое покрытие).
 @[include("@trust/string_support.hpp")@]
-<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+<Elem, Alloc> Str = %trust::TString<Elem, Alloc> {
     @[dependent@]
     c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
     @[dependent@]

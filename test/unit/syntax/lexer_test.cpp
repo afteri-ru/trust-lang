@@ -170,7 +170,7 @@ TEST_F(Lexer, YieldGlyph) {
     EXPECT_EQ("|^|", tokens[0]->getText()) << tokens[0]->getText();
 }
 TEST_F(Lexer, AwaitWhenGlyphs) {
-    // await: |*| (один), |**| (ВСЕ), |***| (ХОТЯ БЫ ОДИН) - цельные токены рамки передач.
+    // await: |*| (один), |**| (ВСЕ), |***| (ХОТЯ БЫ ОДИН) - цельные токены обрамления передач.
     ASSERT_EQ(1, TokenParse("|*|"));
     EXPECT_EQ(1, Count(TermID::AWAIT)) << Dump();
     EXPECT_EQ("|*|", tokens[0]->getText()) << tokens[0]->getText();
@@ -420,23 +420,23 @@ TEST_F(Lexer, Arg) {
 }
 
 TEST_F(Lexer, Args) {
-    ASSERT_EQ(11, TokenParse("$0 $1 $22 $333 $4sss $sss1 |-| |+| $* $^  ")) << Dump();
+    ASSERT_EQ(11, TokenParse("$0 $1 $22 $333 $4sss $sss1 %| |% $* $^  ")) << Dump();
     EXPECT_EQ(5, Count(TermID::ARGUMENT)) << Dump();
     // `$^` (псевдопеременная «результат последней операции») — НЕ аргумент: лексится как NAME (как `$$`),
     // чтобы доходить до AST обычным IdentName('$^'), а не ArgNode (см. is_last_result / token_base).
     EXPECT_EQ(1, Count(TermID::ARGS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::TRANSFER_PLUS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::TRANSFER_MINUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_BEGIN)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_END)) << Dump();
     EXPECT_EQ(2, Count(TermID::NAME)) << Dump();
     EXPECT_EQ(1, Count(TermID::LOCAL)) << Dump();
 }
 
 TEST_F(Lexer, MutArgs) {
-    ASSERT_EQ(11, TokenParse("$0^ $1^ $22 $333 $4sss^ $sss1^ |-| |+| $* $^  ")) << Dump();
+    ASSERT_EQ(11, TokenParse("$0^ $1^ $22 $333 $4sss^ $sss1^ %| |% $* $^  ")) << Dump();
     EXPECT_EQ(5, Count(TermID::ARGUMENT)) << Dump();
     EXPECT_EQ(1, Count(TermID::ARGS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::TRANSFER_PLUS)) << Dump();
-    EXPECT_EQ(1, Count(TermID::TRANSFER_MINUS)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_BEGIN)) << Dump();
+    EXPECT_EQ(1, Count(TermID::TRANSFER_END)) << Dump();
     EXPECT_EQ(2, Count(TermID::NAME)) << Dump();
     EXPECT_EQ(1, Count(TermID::LOCAL)) << Dump();
 }

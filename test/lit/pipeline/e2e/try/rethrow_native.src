@@ -1,0 +1,37 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/rethrow_native %s'
+# RUN: %run-if-full '$TD/rethrow_native > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Нативное C++-исключение перехватывается trust-блоком catch и ПРОБРАСЫВАЕТСЯ (`@throw` →
+# C++ `throw;`) без обёртки в trust::Error; внешний C++ catch ловит его в исходном типе.
+
+\std();
+\exceptions();
+
+@[export("chk")@]
+chk():Void := {
+    try {
+        {% throw std::runtime_error("boom"); %};
+    } catch(:std::exception) {
+        @throw;
+    };
+};
+
+{% int rethrow_native_main_() {
+    try {
+        chk();
+    } catch (const std::exception& e) {
+        printf("caught %s\n", e.what());
+        return 0;
+    }
+    return 1;
+}
+%}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: rethrow_native_main_(
+# CHECK: caught boom

@@ -10,8 +10,10 @@
 
 #include <cstddef>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -56,22 +58,26 @@ class Pipeline {
     /// бэкенды. Артефакты бэкендов возвращаются в `PipelineResult` (presence = произведено).
     PipelineResult run(const RunRequest& req, MapperFile inputFile);
 
-    /// Артефакты модулей: заголовок `<enc>.hppt` для каждого загруженного модуля (кроме главного)
-    /// и отдельный `.cppt`, если модуль даёт out-of-line определения. Вызывается после
-    /// `run`/`runCppToFile`: главный TU включает заголовки модулей (`#include "<enc>.hppt"`),
-    /// поэтому заголовки должны существовать до компиляции (CLI, `--emit-cpp`, LSP).
+    /// Артефакты пакетов: заголовок `<pkg>.hppt` пакета (объединённые интерфейсы) и, при наличии
+    /// out-of-line определений, отдельный `.cppt` пакета. Пакеты: program (main + пользовательские
+    /// модули; его `.cppt`/`.hppt` — основной TU/заголовок) и stdlib (`stdlib.cppt`/`stdlib.hppt`).
+    /// Вызывается после `run`/`runCppToFile`: главный TU включает пакетный заголовок
+    /// (`#include "<pkg>.hppt"`) и заголовки пакетов-зависимостей, поэтому заголовки должны
+    /// существовать до компиляции (CLI, `--emit-cpp`, LSP).
     struct ModuleOutputs {
+        /// Дополнительные `.cppt` ПАКЕТОВ (не главный TU программы): напр. `stdlib.cppt`.
         std::vector<std::filesystem::path> cpptPaths;
-        /// Интерфейсы модулей (`<enc>.hppt`): артефакты той же карты исходников (R40), поэтому путь
+        /// Заголовки пакетов (`<pkg>.hppt`): артефакты той же карты исходников (R40), поэтому путь
         /// нужен потребителям (LSP регистрирует их для навигации из заголовка в `.src`).
         std::vector<std::filesystem::path> headerPaths;
-        std::vector<std::string> packageHeaders; ///< рантайм-заголовки модульных артефактов
-        std::vector<std::string> linkLibs;       ///< `-l<имя>` из атрибутов модульных артефактов
+        std::vector<std::string> packageHeaders; ///< рантайм-заголовки пакетных артефактов
+        std::vector<std::string> linkLibs;       ///< `-l<имя>` из атрибутов пакетных артефактов
         bool ok = true;                          ///< все артефакты сгенерированы (иначе диагностика уже выдана)
     };
-    ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics);
+    ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics,
+                                        const representation::RepresentationTable* representations = nullptr, const HirModule* mainHir = nullptr);
 
-    /// Прогон с C++-бэкендом в build-каталог: `.cppt` + `.src_map` пишет сам Pipeline
+    /// Прогон с C++-бэкендом в build-каталог: `.cppt` + `.mapt` пишет сам Pipeline
     /// (backend::CppTarget::path). nullopt - ошибка фронтенда/записи. Атрибуты — в PipelineResult::cpp.
     /// Вход драйвера сборки (`builddriver`): артефакты производит конвейер, сборку вызывает нижестоящий слой.
     std::optional<PipelineResult> runCppToFile(MapperFile inputFile);
@@ -104,6 +110,10 @@ class Pipeline {
     /// Текущая фаза/модуль — состояние прогона, читаемое ICE-провайдером (не факт языка).
     PhaseKind m_current_phase = PhaseKind::ReadParse;
     ModuleIndex m_current_module{};
+    /// Индекс output-записи агрегированного `.cppt` ПАКЕТА программы (главный TU). Устанавливается
+    /// на C++-стадии (`runBackendsPhase`); `generateModuleOutputs` дописывает в него тела
+    /// пользовательских модулей пакета и сохраняет один раз.
+    MapperFile m_program_cppt_idx{};
 
     friend class PipelineIceContext;
 
@@ -153,11 +163,38 @@ class Pipeline {
     };
     ModuleUnitLowering lowerModuleUnit(ModuleIndex moduleIdx);
 
-    /// Запись заголовка модуля (`<enc>.hppt`) по `path`: интерфейсная проекция экспорт-набора
-    /// модуля (`CppTranspiler::generateHeaderToFile`). nullopt - ошибка кодогенерации/записи
-    /// (диагностика уже выдана).
-    std::optional<backend::HeaderArtifact> emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path,
-                                                            const SemanticModel& semantics);
+    /// Интерфейсная проекция модуля: узлы заголовка, публикуемые определения, полный набор
+    /// объявлений заголовка и кросс-пакетные `#include` заголовков пакетов-владельцев.
+    struct ModuleHeaderProjection {
+        std::vector<AstNodePtr> headerNodes;
+        std::vector<const AstNodeBase*> publishedDeclarations;
+        std::set<DeclId> headerDeclIds;
+        std::vector<std::string> packageIncludes; ///< имена заголовков ДРУГИХ пакетов (кросс-пакет)
+    };
+
+    /// Проекция интерфейса модуля (без эмиссии): `packageIncludeOf(owner)` возвращает имя
+    /// заголовка ПАКЕТА-владельца `owner` ("" — владелец в пакете самого модуля, `#include`
+    /// подавляется). Диагностики (ExportedComptime и др.) выдаются здесь.
+    [[nodiscard]] ModuleHeaderProjection projectModuleHeader(ModuleIndex moduleIdx, const SemanticModel& semantics,
+                                                             const std::function<std::string(ModuleIndex)>& packageIncludeOf,
+                                                             const std::set<DeclId>& suppressedDecls = {});
+
+    /// Прокидывает целевое C++-имя экспорта (`@[export]`) с ОПРЕДЕЛЕНИЯ на forward-объявление его
+    /// перегрузки (единый канонический символ): forward и вызовы через него обязаны использовать тот же
+    /// C++-символ, что определение (иначе undefined symbol). Вызывается и для одностраничного пакета,
+    /// где `projectModuleHeader` не выполняется.
+    void propagateForwardExportNames(ModuleIndex moduleIdx, const SemanticModel& semantics);
+
+    /// Эмиссия интерфейсной проекции модуля в агрегированный заголовок пакета (`headerIdx`) —
+    /// append к уже существующему буферу. `preamble` — первый модуль пакета (баннер/`#pragma once`
+    /// один раз). Возвращает рантайм-заголовки/линковки, использованные интерфейсом.
+    struct HeaderEmission {
+        std::vector<std::string> packageHeaders;
+        std::vector<std::string> linkLibs;
+    };
+    [[nodiscard]] HeaderEmission emitModuleHeaderInto(const HirModule& hir, ModuleIndex moduleIdx, const ModuleHeaderProjection& projection,
+                                                      MapperFile headerIdx, const std::filesystem::path& headerPath, bool preamble,
+                                                      const representation::RepresentationTable* representations = nullptr, bool suppressMapping = false);
 
     // Loads DSL macros into m_ctx (stdlib/dsl.src from the stdlib package by default, --dsl <file>
     // replaces it, --no-dsl disables). Loaded once and inherited by every

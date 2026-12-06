@@ -1,10 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: %not grep -q -- '-ltrust-runtime' $TD/build.conf
 # RUN: %not grep -q -- '-lgmp' $TD/build.conf
 # RUN: %not grep -q -- '-lpthread' $TD/build.conf
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # Link demand is driven by actually used headers/declarations, not by the fact that
 # the stdlib package was extracted. A program with no runtime-backed headers must not
@@ -13,3 +13,9 @@
 {% int basic_main_() {
     return 0;
 } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: basic_main_(
+# CHECK: PASS

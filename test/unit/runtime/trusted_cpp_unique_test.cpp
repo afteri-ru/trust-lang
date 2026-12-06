@@ -153,14 +153,14 @@ TEST_F(TrustedCppTest, UniqueToSharedViaConstructor) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SharedToUniqueViaToUnique) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     StaticUnique<int> b = std::move(s).to_unique();
     EXPECT_FALSE(s.has_value()); // source empty
     EXPECT_EQ(*b, 42);
 }
 
 TEST_F(TrustedCppTest, SharedToUniqueChangesIdentity) {
-    Shared<int> s(5);
+    Shared<int> s = Shared<int>::from_value(5);
     int* before = &s.get();
     StaticUnique<int> b = std::move(s).to_unique();
     EXPECT_NE(&b.get(), before); // value was moved into a new object
@@ -168,7 +168,7 @@ TEST_F(TrustedCppTest, SharedToUniqueChangesIdentity) {
 }
 
 TEST_F(TrustedCppTest, SharedToUniqueWithOtherOwnerThrows) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     Shared<int> s2 = s; // use_count == 2
     EXPECT_THROW(std::move(s).to_unique(), std::runtime_error);
     EXPECT_TRUE(s.has_value()); // unchanged on failure
@@ -184,7 +184,7 @@ TEST_F(TrustedCppTest, SharedToUniqueOnNullThrows) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SharedBorrowObserverDoesNotTransferOwnership) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto r = s.borrow();
     EXPECT_TRUE(r.valid());
     EXPECT_TRUE(s.has_value()); // source is NOT emptied
@@ -198,8 +198,8 @@ TEST_F(TrustedCppTest, SharedBorrowObserverDoesNotTransferOwnership) {
     EXPECT_EQ(s.use_count(), 1L);
 }
 
-TEST_F(TrustedCppTest, SharedBorrowConstIsReadOnly) {
-    Shared<int> s(42);
+TEST_F(TrustedCppTest, SharedBorrowConstIsConst) {
+    Shared<int> s = Shared<int>::from_value(42);
     auto r = s.borrow_const();
     auto g = r.access();
     static_assert(std::is_same_v<decltype(*g), const int&>);
@@ -208,7 +208,7 @@ TEST_F(TrustedCppTest, SharedBorrowConstIsReadOnly) {
 }
 
 TEST_F(TrustedCppTest, SharedBorrowDoesNotRequireSoleOwner) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     Shared<int> s2 = s;  // use_count == 2
     auto r = s.borrow(); // observer: allowed with other owners
     EXPECT_TRUE(r.valid());
@@ -225,7 +225,7 @@ TEST_F(TrustedCppTest, SharedBorrowOnNullThrows) {
 TEST_F(TrustedCppTest, SharedBorrowEscapesAndExpiresAfterLastOwner) {
     SharedBorrowedRef<int, false> r;
     {
-        Shared<int> s(42);
+        Shared<int> s = Shared<int>::from_value(42);
         r = s.borrow();
         EXPECT_TRUE(r.valid());
     } // last strong owner is gone
@@ -234,7 +234,7 @@ TEST_F(TrustedCppTest, SharedBorrowEscapesAndExpiresAfterLastOwner) {
 }
 
 TEST_F(TrustedCppTest, SharedBorrowStaysValidWhileAnyOwnerAlive) {
-    Shared<int> owner(5);
+    Shared<int> owner = Shared<int>::from_value(5);
     SharedBorrowedRef<int, false> r;
     {
         Shared<int> temp = owner; // use_count == 2
@@ -262,7 +262,7 @@ TEST_F(TrustedCppTest, PromoteThenBorrow) {
 }
 
 TEST_F(TrustedCppTest, DemoteThenDirectAccess) {
-    Shared<int> s(5);
+    Shared<int> s = Shared<int>::from_value(5);
     StaticUnique<int> b = std::move(s).to_unique();
     *b = 8;
     EXPECT_EQ(*b, 8);
@@ -286,12 +286,12 @@ int readThroughGuard(Guard& g) {
 TEST_F(TrustedCppTest, UnifiedGuardInterfaceAtRuntime) {
     Unique<int> b(11);
     EXPECT_EQ(*b, 11); // Unique has NO guard - direct access (monopolistic)
-    Shared<int> s(22);
+    Shared<int> s = Shared<int>::from_value(22);
     {
         auto g = s.borrow().access();
         EXPECT_EQ(readThroughGuard(g), 22);
     }
-    Shared<int> s2(33);
+    Shared<int> s2 = Shared<int>::from_value(33);
     {
         auto g = s2.lock(); // shared capture
         EXPECT_EQ(readThroughGuard(g), 33);

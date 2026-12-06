@@ -1,11 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/integer_display %s
-# RUN: $TD/integer_display > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=123...890 (30)
-# CHECK: b=12...90 (10)
-# CHECK: c=-12...90 (10)
-# CHECK: r=100...000 (31)\3
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/integer_display %s'
+# RUN: %run-if-full '$TD/integer_display > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Метод показа `x.display(L)` у BigInteger и Rational: голова = хвост = L цифр, N - общее число
 # десятичных цифр (без знака). У Rational сокращается каждый компонент num\den независимо.
@@ -22,3 +19,12 @@ chk():Void := {
     print("a={} b={} c={} r={}", a.display(3), b.display(2), c.display(2), r.display(3));
 };
 {% int integer_display_main_() { chk(); return 0; } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: integer_display_main_(
+# CHECK: a=123...890 (30)
+# CHECK: b=12...90 (10)
+# CHECK: c=-12...90 (10)
+# CHECK: r=100...000 (31)\3

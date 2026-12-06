@@ -1,7 +1,7 @@
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q -Wno-assert --temp-dir $TD -o $TD/amo %s
-# RUN: $TD/amo && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q -Wno-assert --temp-dir $TD %s --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q -Wno-assert --temp-dir $TD -o $TD/amo %s'
+# RUN: %run-if-full '$TD/amo && echo "PASS"'
 
 # assert(cond) при -Wno-assert (по умолчанию): проверка/диагностика выключены, программа не падает.
 
@@ -14,3 +14,8 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

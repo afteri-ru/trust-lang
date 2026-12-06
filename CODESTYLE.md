@@ -21,6 +21,11 @@
 | Namespace | snake_case | `trust::parser` |
 | File | snake_case ≤15 chars | `token_info.hpp` |
 
+**TrustLang: имена шаблонов.** Имя шаблона-определения (инстанцируемого в конкретные типы) РЕКОМЕНДУЕТСЯ
+давать с префиксом `T` (`TBigInteger`, `TRational`) — соглашение общее для имён ШАБЛОНОВ (не привязано к
+встроенным типам) и необязательное: `T…` читается как «здесь объявлено семейство/интерфейс», а конкретный
+тип (инстанс шаблона) — без префикса (`BigInteger`, `Rational`).
+
 All macro in TrustLang *.src files MUST have `@` sigil prefix, except keyword list in trust/dsl.src!
 
 **Исключение:** макросы, перечисленные в списке ключевых слов `keywords` в `std/dsl.src`

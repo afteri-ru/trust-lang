@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --cpp-standard=c++11 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Окно стандарта у `@[include]` + авто-вывод `@[cpp_std]`: `AsyncTask` объявлен с
+# `@[include("@stdlib/async/task.hpp", "c++20")]` (ручной `@[cpp_std]` не нужен — выводится из окна).
+# `\std();` под c++11 НЕ отвергается (ре-экспорт — не использование), но ФАКТ использования `AsyncTask`
+# под c++11 — отвергается (on-use). (Iterator уже C++11-совместим и under c++11 допустим.)
+
+\std();
+
+use(t: AsyncTask<:Int32>): Void := { @return; };
+# CHECK: error: AsyncTask<Int32> requires c++20 or newer, but the target C++ standard is c++11

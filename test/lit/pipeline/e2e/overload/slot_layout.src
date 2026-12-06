@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: 10 20
-# CHECK: 2 2
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # The interning key encodes the SLOT layout: `f(a,b:Any)` and `f(a,...)` have the same flat
 # children list but are DIFFERENT signatures; `g<T>(x:T)` and `g<T...>(xs:T...)` likewise.
@@ -19,3 +18,10 @@ f(a:Int32, ...):Int32 := { @return 20; };
     @print("{} {}\n", g(), g(1, 2));
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: slot_layout_main_(
+# CHECK: 10 20
+# CHECK: 2 2

@@ -2,7 +2,7 @@
 
 > scope: include/symbols/decl
 > role: persistent-memory
-> last_reviewed: 2026-11-28
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
@@ -36,6 +36,13 @@
 - **⚠ `ExportRecord::symbol` — невладеющий `Symbol*`** (владелец — `ScopeStack`: узел скоупа живёт
   до конца прогона): набор перегрузок пополняется в том же объекте и сразу виден поверхности;
   поверхность — единственное хранилище записей.
+- **⚠ КРОСС-модульные одноимённые ФУНКЦИИ образуют набор перегрузок, а не «дубль объявления»:**
+  `DeclarationRegistry::hasConflictingDeclaration` НЕ считает конфликтом пару FuncDecl×FuncDecl из РАЗНЫХ
+  модулей, занявшую общий (плоский) ключ (иначе кросс-модульный `_eq_` для `std::pair` и `std::map` ломает любой
+  прогон с `map`). Идентичность перегрузок (дубли/forward-completion/native-collision по `kOverload`/`kInterop`)
+  решает per-key `declareOrCompleteInScope`. **Private vs exported одного имени В ОДНОМ модуле — по-прежнему
+  дубль** (`private_same_module_duplicate`, `global_vs_private_duplicate`); не-функции на общем ключе
+  конфликтуют как прежде. Плоский ключ иностранного модуля — неоднозначность видимости, не дубль.
 
 ## Relations
 

@@ -1,0 +1,36 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --emit-cpp $TD/main.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir $TD/b -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/b/main.hppt'
+#
+# Forward-тип в интерфейсе чужого модуля: клиент получает только предварительное объявление
+# (`struct Handle;`) и вправе использовать неполный тип за НЕВЛАДЕЮЩЕЙ ссылкой — `shared`, `weak`,
+# `ref` (и `ptr`). Владеющая `unique` и by-value — ошибка (см. forward_by_value_error.src).
+# GEN: take_s(trust::Shared<Handle>
+# GEN: take_w(trust::Weak<trust::Shared<Handle>>
+# GEN: take_r(Handle&
+# HDR: #pragma once
+# HDR: struct Handle;
+# HDR-NOT: Handle {
+
+//--- main.src
+\std();
+\lib(Handle);
+:Holder ::= :Class{ s: @[reftype("shared")@] Handle := _; };
+take_s(h: @[reftype("shared")@] Handle):Int32 := { @return 0; };
+take_w(h: @[reftype("weak")@] Handle):Int32 := { @return 0; };
+take_r(h: @[reftype("ref")@] Handle):Int32 := { @return 0; };
+@main():Int32 := { @return 0; };
+
+//--- lib.src
+\lib {
+    Handle ::= :Struct ...;
+};
+:Handle ::= :Struct{ id:Int32 := _; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

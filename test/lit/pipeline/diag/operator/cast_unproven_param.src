@@ -1,0 +1,15 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Типовой параметр-ЦЕЛЬ каста (`~> :D`): в generic-теле `D` абстрактен, иерархия не доказана
+# (CRTP self-downcast: `D : Base` известен лишь при инстанциации) -> runtime-каст + предупреждение.
+# При доказанной иерархии (static downcast) предупреждения не будет.
+\std();
+<T,D> Base ::= :Class {
+    @[virtual@] name(): Int32 := { @return 1; };
+    down(): D := { @return this ~> :D; };
+    downSafe(): Optional<D> := { @return this ~>? :D; };
+};
+@main(): Int32 := { @return 0; }
+
+# CHECK: warning: dynamic cast '~>' from 'Base' to 'D' cannot be proven at compile time
+# CHECK: warning: dynamic cast '~>?' from 'Base' to 'D' cannot be proven at compile time

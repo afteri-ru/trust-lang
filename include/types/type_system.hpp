@@ -12,6 +12,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "types/type/data_payload.hpp"
 #include "types/call/binders.hpp"
 #include "types/registry/annotation_facts.hpp"
 #include "types/registry/builtin_registry.hpp"
@@ -109,6 +110,12 @@ class TypeSystem {
     /// у не-шаблонного awaiter-объекта результата нет (`Void`); INVALID — тип не awaitable.
     [[nodiscard]] TypeId awaitedTypeOf(TypeId id) const;
 
+    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона (R59): `@[comptime] <name> := <param> <op> <образец>`.
+    // ЕДИНСТВЕННЫЙ владелец факта (инвалидация — reset()); хранится вне AST (AST импортируемых
+    // модулей не входит в корневой), ключ — TypeId абстрактного шаблона.
+    void addTemplateCondition(TypeId templateId, TemplateCondition condition);
+    [[nodiscard]] const std::vector<TemplateCondition>& templateConditionsOf(TypeId templateId) const;
+
     // Пакет — ОТДЕЛЬНЫЙ структурный узел PackExpansion(pattern), а НЕ флаг в
     // TemplateParamTypeData: TypeKey не содержит TypeData, поэтому флаг в data не различал бы
     // `T` и `T...`. Group::kEllipsis занят runtime-вариадиками (`...` в вызовах/прототипах),
@@ -159,6 +166,8 @@ class TypeSystem {
     /// Frame-тип хранит и протокол: `Sequence` невозможен без frame-метки (одно хранилище).
     std::map<TypeId, FrameProtocol> m_coroutineFrameTypes;
     std::set<TypeId> m_awaitableTypes;
+    /// Условия тела record-шаблонов (R59); ключ — TypeId абстрактного шаблона; очищаются reset().
+    std::map<TypeId, std::vector<TemplateCondition>> m_templateConditions;
 
     /// Поколение реестра: инкрементируется КАЖДЫМ `reset()` (единственная точка инвалидации
     /// производных снимков). Читатели снимка (`SemanticModel`) сверяют поколение и падают

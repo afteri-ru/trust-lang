@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/autocomp %s'
+# RUN: %run-if-full '$TD/autocomp > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# I-02/P-09 (feedback trustlang-feedback): компилятор C++ выбирается АВТОМАТИЧЕСКИ, когда
+# `--compiler` не задан (раньше был жёстко зашит один путь версии). Здесь `--compiler` НЕ передан:
+# сборка обязана пройти через автовыбор ($CXX/PATH/версии), слинковаться и исполниться.
+\std();
+@main():Int32 := { @print("autodetect-ok\n"); @return 0; };
+
+# GEN: compiler_autodetect_main_(
+
+# CHECK: autodetect-ok
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -12,7 +12,7 @@ operation, so performing it for each action is inefficient. The **context manage
 captures several references/objects at once and performs a group of actions under a common lock,
 and also serves for **automatic resource release (RAII)** when leaving the block.
 
-In the base syntax — the operator `**( ... )`; in DSL it corresponds to the macro `@with`
+In the base syntax — the operator `|&| ( ... )` (group capture of references); in DSL it corresponds to the macro `@with`
 (see [Keyword syntax (DSL)](../syntax/macros/)). Comparison of the notation forms using
 the example of capturing-locking a reference:
 
@@ -20,7 +20,7 @@ the example of capturing-locking a reference:
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
 <tr><td><pre><code>@with(lock = *ref) {
     ...   # critical section
-};</code></pre></td><td><pre><code>**( lock = *ref ) {
+};</code></pre></td><td><pre><code>|&| ( lock = *ref ) {
     ...   # critical section
 };
 </code></pre></td></tr>
@@ -42,7 +42,7 @@ types and the reference model — in [Memory management](../safety/memory/).
 ```
 
 - `with(lock = *ref)` — creates a temporary lock `auto __cap = ref.lock();`, the binding `lock`
-  is automatically dereferenced to the value; calling `lock()` throws `OutcomeMinus` on failure → the `else` branch.
+  is automatically dereferenced to the value; calling `lock()` throws `Error` on failure → the `else` branch.
 - `with(_ = *ref)` — capture of the reference for the whole body without binding the value.
 - `with(*ref)` — a temporary lock: it is released immediately, the body is executed without a lock.
 - Binding a reference variable without `*`/`*^` (`with(v = ref)`) — a compiler warning.
@@ -82,7 +82,7 @@ The context manager accepts a `@finally` branch (base form — `--> { ... }`), w
 
 ## Implementation status
 
-The `with` forms with reference-kind markers (`&`/`&?`/`&!`) in the capture position, the `__timeout__` parameter,
+The `with` forms with reference-kind markers (`&`/`&?`/`&!`) in the capture position,
 inter-thread synchronization and the types `:Class`/`:Thread`
 are **not implemented** in the current version (see [Status](../status/)). The reference-kind markers themselves
 (`&?` — weak, etc.) are implemented and described in [Memory management](../safety/memory/). Working: reference variables

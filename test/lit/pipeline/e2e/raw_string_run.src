@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
 # Raw-литералы: backslash — литеральный символ (не escape), тело может содержать кавычку и
 # перевод строки. Нормализация выполняется в lexer; кодоген имеет единый путь обычного литерала.
@@ -14,5 +15,11 @@ line2)";                       # raw-строка с переводом стро
     @print("[{}][{}][{}][{}]\n", a.toNarrow(), b.toNarrow(), c.toNarrow(), d.toNarrow());
     @return 0;
 };
+
+# GEN: raw_string_run_main_(
+
 # CHECK: [\n][a"b\c][line1
 # CHECK: line2][\t]
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

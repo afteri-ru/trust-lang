@@ -23,8 +23,14 @@ are its specializations/family names (seed instances); the C++ class template is
 > `std::basic_string<element>`), not `std::string`: conversion both ways is possible, but the ABI symbols
 > of exported functions taking `StrChar` do not match `std::string const&` (for an exact C++ ABI use an
 > adapter `StrChar(data,size)` ↔ `std::string(data,size)`, or C-linkage with pointer+length).
-> **A single-quoted literal `'x'` is `:StrTChar`**, not `:Char`; for a `:Char` value use `:Char(0xNN)`
-> (e.g. `:Char(95)` for `'_'`).
+> **A single literal in a character position.** A string literal containing exactly **one** element of
+> its family, in a position where an element character is expected (`:Char`, `:Char8`, `:Char16`,
+> `:Char32`, `:WChar`, `:TChar`), is implicitly converted to that character (the C/C++ `'c'` analogue):
+> `c : Char := " ";` instead of `:Char(0x20)`, `s.push_back("x")`, `:Char("Z")`, `c == " "`. In all other
+> positions the literal stays a string (`"x"` — `:StrChar`, `'x'` — `:StrTChar`). Conditions: the
+> **family matches** and the element count is **exactly one**; otherwise it is an explicit compile error.
+> A multibyte narrow literal (`"ё"` — two UTF-8 bytes) is NOT a single `:Char`; for wide families
+> `u"ё"`/`U"ё"`/`L"ё"` is one element. Character types do not allow arithmetic.
 
 A character is **not a number**: arithmetic on `:Char`/`:Char16`/… is forbidden; conversion to a number is
 explicit only (`:Int32(ch)`, `:UInt32(ch)`); conversion to a C string goes through `c_str()`/`data()`.
@@ -77,7 +83,7 @@ Strings provide the methods of the underlying C++ class: element access
 `replace`, `assign`) and operations (`find`, `rfind`, `substr`, `compare`, `starts_with`, `ends_with`,
 `contains`). `find`/`rfind` return `Int64`: the position, or `-1` when the substring is not found (npos;
 a deliberate deviation from the C++ `size_type`). All strings provide `c_str()` and `data()` (result — a pointer to the family element,
-`ptr<const Element>`). The result of `c_str()/data()` is a dependent view (`@[dependent]`):
+`ptr<const Element>`). The result of `c_str()/data()` is a dependent view (`@[dependent@]`):
 while the pointer is alive the string must not be mutated/moved. Access methods (`size`, `at`, `find`, …)
 are read-only and do not invalidate this view; mutating methods (`clear`, `append`, `insert`, …) do.
 
@@ -85,9 +91,24 @@ Access to a single element by index is the built-in operation `s[i]` (as for `:A
 as the family element (`Elem`) and is **bounds-checked** (lowered to `at`). The `[]` operator is a read;
 for strings `[]=` is **growing** (append), not element assignment.
 
+## `:Char` classification {#char-class}
+
+Locale-independent classification of a single `:Char` (a byte) — the C ctype replacement: no locale
+dependence and no UB on a negative `char`. Available from `\std();`: `isAlpha(c)`/`isDigit(c)`/
+`isAlnum(c)`/`isSpace(c)`, `toLower(c)`/`toUpper(c)` (return `:Char`), `codePoint(c)` (numeric code).
+ASCII only: non-ASCII bytes (>= 0x80) classify as `false` / are returned unchanged.
+
+```trust
+\std();
+s := "A7x";
+i := isAlpha(s[0]);      # true
+u := toUpper(s[2]);      # 'X'
+n := codePoint(s[0]);    # 65
+```
+
 ## String iteration and conversion {#iterate}
 
-A cursor over a string is the single iterator type `Iterator<T>` of the standard library, marked
+A cursor over a string is the library iterator kind `IterRandomAccess<Elem>`, marked
 `@[dependent@]` (see [Iterating collections](containers/)). The `chars()` method is read-only (const): it
 returns a cursor over the **family elements** (code units), built from the string's `begin/end`; while the
 cursor is alive the string must not be changed. For `:StrChar` an element is a byte, for `:StrChar16` it is a
@@ -111,8 +132,8 @@ printing) re-encodes the text with the same codec, so the strict contract applie
 
 ```python
 s : StrChar := "hello";
-it : Iterator<Char> := s.chars();
-@while( it.hasNext() ) { ch := *it; ++it; };
+it : IterRandomAccess<Char> := s.chars();
+@while( it ) { ch := *it; ++it; };
 w : StrWChar := s.toWide();
 back : StrChar := w.toNarrow();
 u : StrChar16 := u"hello";

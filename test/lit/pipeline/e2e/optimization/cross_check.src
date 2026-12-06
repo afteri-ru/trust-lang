@@ -1,11 +1,11 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
 # RUN: %trust -q --emit-cpp %s > %t.opt.cpp 2>&1 && %FileCheck %s --check-prefix=OPT <%t.opt.cpp
 # RUN: %trust -q -fno-arg-type-derive --emit-cpp %s > %t.noopt.cpp 2>&1 && %FileCheck %s --check-prefix=NOOPT <%t.noopt.cpp
-# RUN: %trust -q --temp-dir $TD/opt -o $TD/opt/prog %s
-# RUN: $TD/opt/prog > %t.opt.out
-# RUN: %trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s
-# RUN: $TD/noopt/prog > %t.noopt.out
-# RUN: diff %t.opt.out %t.noopt.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD/opt -o $TD/opt/prog %s'
+# RUN: %run-if-full '$TD/opt/prog > %t.opt.out'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s'
+# RUN: %run-if-full '$TD/noopt/prog > %t.noopt.out'
+# RUN: %run-if-full 'diff %t.opt.out %t.noopt.out'
 # RUN: %trust -q --emit-cpp %s > %t.emit1.cpp 2>&1
 # RUN: %trust -q --emit-cpp %s > %t.emit2.cpp 2>&1
 # RUN: tail -n +2 %t.emit1.cpp > %t.emit1.b && tail -n +2 %t.emit2.cpp > %t.emit2.b && diff %t.emit1.b %t.emit2.b
@@ -33,3 +33,5 @@ pick(x):Int32 := { @return 7; };
 # NOOPT: int32_t many(trust::Any x)
 # NOOPT-NOT: int32_t many(int8_t x)
 # NOOPT: int32_t pick(trust::Any x)
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

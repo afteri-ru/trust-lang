@@ -8,6 +8,6 @@
     c: TChar := s.at(0);
     p := s.c_str();
 }
-# CHECK: trust::Str<char16_t, 6> s = u"abc";
+# CHECK: trust::TString<char16_t, std::allocator<char16_t>> s = u"abc";
 # CHECK: char16_t c = (s).at(static_cast<uint64_t>(0));
 # CHECK: const char16_t* p = (s).c_str();

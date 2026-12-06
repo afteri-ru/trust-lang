@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 
 #include <coroutine>
 #include <cstddef>
@@ -98,14 +98,14 @@ class SyncGenerator {
 
         [[nodiscard]] const T& operator*() const {
             if (!m_handle || m_handle.done() || m_handle.promise().m_value == nullptr) {
-                throw trust::OutcomeMinus("trust::SyncGenerator: no value to dereference");
+                throw std::runtime_error("trust::SyncGenerator: no value to dereference");
             }
             return *m_handle.promise().m_value;
         }
 
         iterator& operator++() {
             if (!m_handle || m_handle.done()) {
-                throw trust::OutcomeMinus("trust::SyncGenerator: increment past the end");
+                throw std::runtime_error("trust::SyncGenerator: increment past the end");
             }
             m_handle.resume();
             rethrowIfFailed();
@@ -129,7 +129,7 @@ class SyncGenerator {
 
     [[nodiscard]] iterator begin() {
         if (m_started) {
-            throw trust::OutcomeMinus("trust::SyncGenerator: begin() may be called only once");
+            throw std::runtime_error("trust::SyncGenerator: begin() may be called only once");
         }
         m_started = true;
         if (!m_handle) {
@@ -264,7 +264,7 @@ class AsyncGenerator {
             co_return std::nullopt;
         }
         if (promise.m_value == nullptr) {
-            throw trust::OutcomeMinus("trust::AsyncGenerator: producer resumed without a value");
+            throw std::runtime_error("trust::AsyncGenerator: producer resumed without a value");
         }
         co_return std::optional<T>(*promise.m_value);
     }
@@ -278,7 +278,7 @@ class AsyncGenerator {
         std::coroutine_handle<> await_suspend(std::coroutine_handle<> consumer) {
             promise_type& promise = m_handle.promise();
             if (promise.m_consumer) {
-                throw trust::OutcomeMinus("trust::AsyncGenerator: concurrent next() is not supported");
+                throw std::runtime_error("trust::AsyncGenerator: concurrent next() is not supported");
             }
             promise.m_consumer = consumer;
             return m_handle;

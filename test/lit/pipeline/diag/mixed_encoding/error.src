@@ -1,9 +1,10 @@
 # RUN: %not %trust --emit-cpp -Wmixed-encoding=error %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Severity настраиваема: `-Wmixed-encoding=error` превращает предупреждение в ошибку компиляции.
-# CHECK: error: identifier 'fooимя' mixes ASCII and non-ASCII characters
 
 @f() : Int32 := {
     fooимя : Int32 := 7;
     return fooимя;
 };
+
+# CHECK: error: identifier 'fooимя' mixes ASCII and non-ASCII characters

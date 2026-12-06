@@ -1,0 +1,19 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# I-05 (feedback trustlang-feedback): стандартные модули stdcpp НЕ должны порождать
+# предупреждений из собственного исходника (type-arg-no-sigil: «type argument 'K' without type
+# sigil ':'»). Свободные операторы == у std::map/std::unordered_map обязаны принимать типовые
+# аргументы с сигилом ':' (std::map<:K,:V>), иначе при использовании == шумит CI/-Werror.
+# Пользовательские предупреждения (напр. «creating a local variable») здесь не проверяются.
+\\stdcpp\map();
+\\stdcpp\unordered_map();
+
+cmpm(a: @[reftype("ref")@] std::map<:StrChar,:Int32>, b: @[reftype("ref")@] std::map<:StrChar,:Int32>): Bool := { @return a == b; };
+cmpu(a: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>, b: @[reftype("ref")@] std::unordered_map<:StrChar,:Int32>): Bool := { @return a == b; };
+
+@main(): Int32 := {
+    @return 0;
+}
+# CHECK-NOT: type-arg-no-sigil
+# CHECK: int32_t stdcpp_no_stdlib_sigil_warnings_main_

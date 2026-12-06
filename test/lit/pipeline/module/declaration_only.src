@@ -1,13 +1,12 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
 # RUN: %trust -q --temp-dir $TD/b --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/b/dm.hppt
-# RUN: test -f $TD/b/dm.src_map
+# RUN: %FileCheck %s --check-prefix=HDR <$TD/b/main.hppt
+# RUN: test -f $TD/b/main.mapt
 #
 # declaration-only (compiled) форма модуля - обычный `.src` с объявлением без тела.
-# Клиентский TU включает заголовок модуля, а прототип публикует сам заголовок; отдельной ветки
-# загрузки нет. Заголовок — артефакт карты исходников (R40): `.src_map` пишется и без `.cppt`.
-# CHECK: #include "dm.hppt"
+# Объединённый ЗАГОЛОВОК ПАКЕТА программы (`<stem>.hppt`) публикует прототип; отдельной ветки
+# загрузки нет. Заголовок — артефакт карты исходников (R40): `.mapt` пишется у `.cppt` пакета.
 # HDR: #pragma once
 # HDR: int32_t dm_f(int32_t x);
 
@@ -18,3 +17,5 @@
 //--- dm.src
 \dm;
 dm_f(x:Int32):Int32 := ...;
+
+# CHECK: #include "main.hppt"

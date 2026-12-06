@@ -2,14 +2,19 @@
 # Модуль имени C++-заголовка `<map>`: интерфейс `std::multimap<K,V>` (точный алиас).
 \\builtin\string();
 \\builtin\dict();
+\\stdcpp\utility();   # определение `std::pair` (элемент-член `value_type`)
+\\stdcpp\functional(); # функторы-дефолты Compare (`std::less`); `std::pair<const K,V>`-хелпер
+@[include("<map>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("map")@]
-    <K,V> multimap ::- %std::multimap<K,V> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        count(k: K): UInt64 := ...;
-        contains(k: K): Bool := ...;
-        erase(k: K): UInt64 := ...;
+    <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> multimap ::- %std::multimap<K, V, Compare, Alloc> {
+        # Элемент итерации — из определения импортированного шаблона (шаблон от нескольких аргументов).
+        :value_type ::- :std::pair<:K,:V>;
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .count(k: K): UInt64 := ...;
+        .contains(k: K): Bool := ...;
+        .erase(k: K): UInt64 := ...;
     };
 };

@@ -1,8 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # В одном списке допустим только ОДИН FILLING.
-# CHECK: error: array elements: '...' is allowed only once
 @main() := {
     v:Int32[5] := [1, ... 2 ..., ... 3 ...,];
     @return 0;
 }
+
+# CHECK: error: array elements: '...' is allowed only once

@@ -7,18 +7,20 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 #include "trust/tuple.hpp"
 
-#include <compare>
 #include <cstdint>
 #include <cstdlib>
-#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#if __cplusplus >= 202002L
+#include <compare>
+#include <format>
+#endif
 
 #include <gmp.h>
 
@@ -146,12 +148,12 @@ class BigInteger::Impl {
 
     bool SetFromString(std::string_view str, int base = 10) {
         if (str.empty()) {
-            throw trust::OutcomeMinus("String cannot be empty");
+            throw std::runtime_error("String cannot be empty");
         }
         std::string temp(str);
         int result = mpz_set_str(value, temp.c_str(), base);
         if (result != 0) {
-            throw trust::OutcomeMinus("Failed to create BigInteger from string '" + std::string(str) + "'");
+            throw std::runtime_error("Failed to create BigInteger from string '" + std::string(str) + "'");
         }
         return true;
     }
@@ -212,7 +214,7 @@ inline int64_t BigInteger::GetAsBoolean() const noexcept {
 
 inline int64_t BigInteger::GetAsInteger() const {
     if (m_pimpl->isOverflow()) {
-        throw trust::OutcomeMinus("BigInteger integer overflow!");
+        throw std::runtime_error("BigInteger integer overflow!");
     }
     return mpz_get_si(m_pimpl->value);
 }
@@ -223,7 +225,7 @@ inline double BigInteger::GetAsNumber() const noexcept {
 
 inline std::string BigInteger::display(int64_t head_tail) const {
     if (head_tail < 1) {
-        throw trust::OutcomeMinus("BigInteger::display: L must be >= 1");
+        throw std::runtime_error("BigInteger::display: L must be >= 1");
     }
     const std::size_t l = static_cast<std::size_t>(head_tail);
     std::string s = GetAsString();
@@ -284,7 +286,7 @@ inline BigInteger& BigInteger::operator*=(const BigInteger& rhs) noexcept {
 
 inline BigInteger& BigInteger::operator/=(const BigInteger& rhs) {
     if (rhs.m_pimpl->isZero()) {
-        throw trust::OutcomeMinus("Division by zero");
+        throw std::runtime_error("Division by zero");
     }
     mpz_tdiv_q(m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
     return *this;
@@ -296,7 +298,7 @@ inline void BigInteger::negate() noexcept {
 
 inline trust::Tuple<BigInteger, BigInteger> BigInteger::divmod(const BigInteger& rhs) const {
     if (rhs.m_pimpl->isZero()) {
-        throw trust::OutcomeMinus("Division by zero");
+        throw std::runtime_error("Division by zero");
     }
     BigInteger q, r;
     mpz_fdiv_qr(q.m_pimpl->value, r.m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
@@ -305,7 +307,7 @@ inline trust::Tuple<BigInteger, BigInteger> BigInteger::divmod(const BigInteger&
 
 inline BigInteger BigInteger::divideExact(const BigInteger& rhs) const {
     if (rhs.m_pimpl->isZero()) {
-        throw trust::OutcomeMinus("Division by zero");
+        throw std::runtime_error("Division by zero");
     }
     BigInteger result;
     mpz_divexact(result.m_pimpl->value, m_pimpl->value, rhs.m_pimpl->value);
@@ -345,16 +347,34 @@ inline BigInteger& BigInteger::set_(std::string_view value) {
     return *this;
 }
 
-// Free operators. Сравнение реализовано через operator== и operator<=> (C++20): из них
-// компилятор синтезирует != (из ==) и <, <=, >, >= (из <=>) - без копипаста шести операторов.
+// Free operators. Сравнение — через `op_compare`. Под C++20 общий `operator<=>` даёт
+// `<,<=,>,>=`; под низким — явные операторы (без C++20-синтеза).
 inline bool operator==(const BigInteger& lhs, const BigInteger& rhs) noexcept {
     return lhs.op_equal(rhs);
 }
 
+#if __cplusplus >= 202002L
 inline std::strong_ordering operator<=>(const BigInteger& lhs, const BigInteger& rhs) noexcept {
     const int c = lhs.op_compare(rhs);
     return c < 0 ? std::strong_ordering::less : (c > 0 ? std::strong_ordering::greater : std::strong_ordering::equal);
 }
+#else
+inline bool operator!=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return !(lhs == rhs);
+}
+inline bool operator<(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) < 0;
+}
+inline bool operator>(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) > 0;
+}
+inline bool operator<=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) <= 0;
+}
+inline bool operator>=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) >= 0;
+}
+#endif
 
 inline BigInteger operator+(BigInteger lhs, const BigInteger& rhs) noexcept {
     return lhs += rhs;
@@ -389,7 +409,8 @@ inline BigInteger operator-(const BigInteger& r) noexcept {
 // Fill/align/width/type 's' are supported (as for a plain string), but
 // *precision* is rejected: for an integer a precision spec has no numeric
 // meaning, and inheriting the string formatter's precision would silently
-// truncate the decimal string.
+// truncate the decimal string. `std::format` — C++20.
+#if __cplusplus >= 202002L
 template <>
 struct std::formatter<trust::BigInteger> {
     std::formatter<std::string> str_;
@@ -415,3 +436,5 @@ struct std::formatter<trust::BigInteger> {
         return str_.format(v.GetAsString(), ctx);
     }
 };
+
+#endif // __cplusplus >= 202002L

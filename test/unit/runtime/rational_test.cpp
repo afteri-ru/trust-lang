@@ -119,7 +119,7 @@ TEST(RationalTest, DisplayShortensEachPart) {
     // Короткое число - оба компонента полностью.
     EXPECT_EQ(Rational("3", "4").display(2), "3\\4");
     // L < 1 - ошибка (наследуется от BigInteger::display).
-    EXPECT_THROW(Rational("3", "4").display(0), trust::OutcomeMinus);
+    EXPECT_THROW(Rational("3", "4").display(0), std::runtime_error);
 }
 
 TEST(RationalTest, ThrowsOnZeroDenominator) {

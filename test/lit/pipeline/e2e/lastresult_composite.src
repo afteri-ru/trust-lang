@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `$^` после составных операторов: значение вычисляется один раз и совпадает с хвостом
 # выполненной ветви (if / match / цикл с else).
@@ -21,12 +22,18 @@
     w := $^;
     @print("while={}\n", w);
 
-    {+ a + 10; +};
+    {| a + 10; |};
     t := :Int32($^);
     @print("try={}\n", t);
     @return 0;
 }
+
+# GEN: lastresult_composite_main_(
+
 # CHECK: if=6
 # CHECK-NEXT: match=13
 # CHECK-NEXT: while=3
 # CHECK-NEXT: try=13
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

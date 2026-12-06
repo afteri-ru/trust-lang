@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full %not %trust -q --compiler %cxx_gcc --run %s 2> %t.err
+# RUN: %run-if-full %FileCheck %s --check-prefix=DIAG <%t.err
+#
+# REQUIRES: with-gxx
+#
+# Потоковая компиляция (P3-3): trustc сам вызывает C++-компилятор, запрашивает JSON-диагностики
+# (`-fdiagnostics-format=json`, GCC ≥14) и маппит позицию `.cppt`→`.src` через `.mapt` (владелец
+# cpp↔src — sourcemap). Ошибка C++ из `{% %}`-вставки показывается с позицией в `.src`.
+# Неподдерживающий JSON компилятор (clang) — вывод печатается сырым текстом без парсинга.
+\std();
+@main():Int32 := {
+    {% static_assert(false, "boom"); %};
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая фаза (`--emit-cpp` + %FileCheck) выполняется ВСЕГДА; `%run-if-full` —
+# тяжёлая (compile+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: static_assert(false, "boom")
+# DIAG: .src:13:{{[0-9]+}}: static assertion failed

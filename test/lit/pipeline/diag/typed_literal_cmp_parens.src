@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Сравнение типизированного литерала БЕЗ скобок: в value-пути `:Type<` открывает шаблон
+# (`t_tmpl_core`), поэтому сравнение требует канонической скобочной формы `(1:Bool) < 5`.
+# Диагностика + fixit, оборачивающий литерал в скобки.
+x := 1:Bool < 5;
+# CHECK-NOT: syntax error
+# CHECK: error: typed literal comparison needs parentheses
+# CHECK: note: fix-it: replace with '(1:Bool)'

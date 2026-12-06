@@ -4,6 +4,7 @@
 
 #include "package/archive/archive_io.hpp"
 #include "package/manifest.hpp"
+#include "location/module_name.hpp"
 #include "trust/version.h"
 #include "utils/hash.hpp"
 #include "utils/utils.hpp"
@@ -32,7 +33,7 @@ bool isExcludedFile(const fs::path& p) {
         return true;
     }
     const std::string ext = p.extension().string();
-    return ext == ".cppt" || ext == ".src_map" || ext == ".o" || ext == ".so";
+    return ext == kTranslationUnitExtension || ext == kSourceMapExtension || ext == ".o" || ext == ".so";
 }
 
 /// Временный staging-каталог, удаляемый по выходу (RAII).

@@ -2,7 +2,7 @@
 
 > scope: include/symbols/table
 > role: persistent-memory
-> last_reviewed: 2026-11-10
+> last_reviewed: 2026-12-06
 > review_period: 30
 
 ## Architecture
@@ -32,6 +32,10 @@
   `VarDecl::inferredType`/`IdentName::resolvedTypeId` (AST-факты для КОДОГЕНА) — разные потребители
   (кодоген `SymbolTable` не читает). `overloads[].signature` и представитель `Symbol::type` — ПРОЕКЦИЯ
   набора, не дубль.
+- **⚠ Константность МЕТОДА — часть идентичности перегрузки символа:** `SymbolOverload::isConst`
+  (из `attr::Const` при регистрации члена) отличает const/non-const перегрузки одного метода
+  (`get^()`+`get()`); сигнатура функции константность не несёт, и без флага `decl_registry::
+  declareOrCompleteInScope` дал бы ложный «duplicate declaration».
 
 ## Relations
 

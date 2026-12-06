@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# ЕДИНЫЙ владелец членов встроенного шаблона (R1/R2): и методы, и член-типы инстансов находятся
+# через ОДИН путь (`memberOwnerBuiltinOf`): абстрактный builtin контейнера ЛИБО маркер generic
+# native-шаблона. Проверяем член-тип `value_type` у `Optional`/`Vector`/`Array`.
+\std();
+
+@[export("ns::use")@]
+use(a: Optional<Int32>::value_type, b: Vector<Int32>::value_type, c: Array<Int32, 3>::value_type): Void := { }
+
+# CHECK: void use(int32_t a, int32_t b, int32_t c)

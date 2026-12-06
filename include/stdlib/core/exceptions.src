@@ -1,18 +1,33 @@
 \exceptions;
-# exceptions.src - implementations of the built-in exception/outcome types
-# (one functional area, Group::kExceptions):
-#   StdException            - std::exception (classic C++ exception base);
-#   OutcomeAny/OutcomePlus/OutcomeMinus - control-flow outcomes (OutcomeMinus also std::runtime_error).
+# exceptions.src - implementations of the built-in exception types (one functional area,
+# Group::kExceptions):
+#   Exception - std::exception (classic C++ exception base; trust-имя БЕЗ namespace, C++-имя
+#               и квалифицированный алиас `std::exception` объявлены ниже);
+#   Error     - typed error base (message/code), inherits std::runtime_error.
+# Модель языка: НАТИВНЫЕ C++-исключения. Неименованный исход `%| e |%` бросает исключение,
+# именованный `func %| v |%` - обычный return; перехват - `{| ... |}` -> C++ try/catch,
+# проброс пойманного - `%|%` -> C++ `throw;`.
 # Loaded explicitly via `\exceptions();` (or the umbrella `\std();`).
 
-@[include("stdexcept")@]
-StdException = %std::exception { };
+@[include("<stdexcept>")@]
+@[cpp_std("c++11")@]
+Exception = %std::exception {
+    # Текст исключения (`std::exception::what`).
+    .what(): StrChar := %what ...;
+};
 
-@[include("@stdlib/outcomes.hpp")@]
-OutcomeAny = %trust::OutcomeAny { };
+# C++-квалифицированное имя базы: `catch(:std::exception)` → `catch (std::exception&)` (тот же TypeId).
+:std::exception ::- :Exception;
 
-@[include("@stdlib/outcomes.hpp")@]
-OutcomePlus = %trust::OutcomePlus { };
-
-@[include("@stdlib/outcomes.hpp")@]
-OutcomeMinus = %trust::OutcomeMinus { };
+# Базовый ТИПИЗИРОВАННЫЙ класс ошибки `Error : std::runtime_error` (Group kExceptions).
+# Держим в ЭТОМ модуле (без нового выходного файла: `\exceptions();` уже грузится `\std();`).
+# Оператор `%| x |%` (DSL `@throw`) бросает значение КАК ЕСТЬ (нативный тип, без обёртки):
+# базовый тип сохраняется, поэтому `catch(e:Error)` даёт `.message()`/`.code()`.
+@[include("@stdlib/error.hpp")@]
+@[cpp_std("c++11")@]
+Error = %trust::Error {
+    # Текст ошибки (то же, что std::exception::what).
+    .message^(): StrChar := %message ...;
+    # Числовой код ошибки.
+    .code^(): Int32 := %code ...;
+};

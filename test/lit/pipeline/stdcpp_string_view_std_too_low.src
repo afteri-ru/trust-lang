@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --cpp-standard=c++14 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Динамическая проверка требуемого стандарта: `\stdcpp\string_view()` объявляет `@[cpp_std("c++17")]`
+# на `std::string_view` в `.src`. Под целевым стандартом ниже C++17 — ошибка (fail-closed).
+
+\\stdcpp\string_view();
+
+useSV(s: std::string_view): UInt64 := {
+    @return s.size();
+};
+
+mainFn(): Int32 := {
+    @return 0;
+};
+# CHECK: error: string_view requires c++17 or newer, but the target C++ standard is c++14

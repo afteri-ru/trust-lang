@@ -1,0 +1,43 @@
+\\stdcpp\fstream;
+# Модуль имени C++-заголовка `<fstream>`: файловые потоки (портативно, C++11).
+# P-04: чтение/запись — свободные функции над потоками; реализации — trust::readAll/readLine/writeStream.
+\\stdcpp\string();
+@[include("<fstream>")@]
+@[cpp_std("c++11")@]
+std:: {
+    ifstream ::- %std::ifstream {
+        .is_open(): Bool := ...;
+        .good(): Bool := ...;
+        .eof(): Bool := ...;
+        .fail(): Bool := ...;
+        .close(): Void := ...;
+        .open(path: @[reftype("ref")@] std::string^): Void := ...;
+        .seekg(pos: Int64): Void := ...;
+        .tellg(): Int64 := ...;
+    };
+    ofstream ::- %std::ofstream {
+        .is_open(): Bool := ...;
+        .good(): Bool := ...;
+        .fail(): Bool := ...;
+        .flush(): Void := ...;
+        .close(): Void := ...;
+        .open(path: @[reftype("ref")@] std::string^): Void := ...;
+        .seekp(pos: Int64): Void := ...;
+        .tellp(): Int64 := ...;
+    };
+    fstream ::- %std::fstream {
+        .is_open(): Bool := ...;
+        .good(): Bool := ...;
+        .close(): Void := ...;
+        .open(path: @[reftype("ref")@] std::string^): Void := ...;
+    };
+};
+
+# Свободные функции чтения/записи (P-04). Параметр-поток — изменяемая нативная ссылка.
+@[include("@trust/io.hpp")@]
+@[cpp_std("c++11")@]
+getline(f: @[reftype("ref")@] std::ifstream^): std::string := %trust::readLine ...;
+@[cpp_std("c++11")@]
+readAll(f: @[reftype("ref")@] std::ifstream^): std::string := %trust::readAll ...;
+@[cpp_std("c++11")@]
+write(f: @[reftype("ref")@] std::ofstream^, data: @[reftype("ref")@] std::string^): Void := %trust::writeStream ...;

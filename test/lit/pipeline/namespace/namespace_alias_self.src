@@ -1,5 +1,5 @@
-# RUN: %not %trust -q --temp-dir %t.dir -o %t.app %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: namespace alias 'x::' aliases itself
+# RUN: %not %trust -q --temp-dir %t.dir %s > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%not %trust -q --temp-dir %t.dir -o %t.app %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 #
 # Namespace-алиас на самого себя (`x :- x::;`) не имеет смысла: префикс совпадает с целью
 # в СВОЁМ модуле — явная диагностика (без тихого самоприсвоения).
@@ -9,3 +9,8 @@ x:: {
 };
 x :- x::;
 @main():Int32 := { @return 0; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: error: namespace alias 'x::' aliases itself

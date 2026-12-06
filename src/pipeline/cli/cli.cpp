@@ -8,10 +8,14 @@
 #include "semantic/analysis_api.hpp"
 #include "trust/version.h"
 #include "utils/utils.hpp"
+#include "target/triple.hpp"
+#include "target/cpp_standard.hpp"
 
 #include <algorithm>
 #include <charconv>
 #include <cstdint>
+#include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <string_view>
@@ -21,6 +25,85 @@
 namespace trust {
 
 namespace {
+
+namespace fs = std::filesystem;
+
+// Проверка исполняемости файла — единая реализация utils::isExecutableFile (без локального дубля).
+using utils::isExecutableFile;
+
+// Поиск имени в $PATH (первое исполняемое вхождение). Пустой путь — не найдено.
+fs::path findInPath(std::string_view name) {
+    const char* pathEnv = std::getenv("PATH");
+    if (!pathEnv) {
+        return {};
+    }
+    std::string_view paths(pathEnv);
+    while (true) {
+        const auto colon = paths.find(':');
+        const std::string_view entry = paths.substr(0, colon);
+        if (!entry.empty()) {
+            fs::path cand = fs::path(std::string(entry)) / std::string(name);
+            if (isExecutableFile(cand)) {
+                return cand;
+            }
+        }
+        if (colon == std::string_view::npos) {
+            break;
+        }
+        paths = paths.substr(colon + 1);
+    }
+    return {};
+}
+
+// Версионированные имена `base-N` в $PATH в порядке убывания N (свежее — раньше).
+fs::path findVersioned(std::string_view base) {
+    for (int n = 30; n >= 10; --n) {
+        const fs::path p = findInPath(std::string(base) + "-" + std::to_string(n));
+        if (!p.empty()) {
+            return p;
+        }
+    }
+    return {};
+}
+
+// Автовыбор C++-компилятора (I-02/P-09 из trustlang-feedback). Приоритет: `--compiler` уже
+// в opts.compiler и до сюда не доходит; здесь — $CXX, $TRUST_CXX, PATH (`c++`/`g++`/`clang++`),
+// версионированные `clang++-N`/`g++-N`; запечённый `TRUST_DEFAULT_COMPILER` — только если реально
+// исполняем (иначе жёсткое имя версии ломает перенос между дистрибутивами). Пустой результат —
+// builddriver при реальной сборке даст `no C++ compiler found` (без запуска make по битому пути).
+std::string resolveCppCompiler() {
+    if (const char* cxx = std::getenv("CXX"); cxx && *cxx) {
+        fs::path p(cxx);
+        if (isExecutableFile(p) || !findInPath(cxx).empty()) {
+            return cxx;
+        }
+    }
+    if (const char* tc = std::getenv("TRUST_CXX"); tc && *tc) {
+        if (isExecutableFile(fs::path(tc)) || !findInPath(tc).empty()) {
+            return tc;
+        }
+    }
+    // Запечённый при сборке toolchain компилятор совместим с его флагами (clang-специфичные,
+    // напр. `-fstack-size-section`) → предпочитаем его, если он есть на машине; иначе (типовой
+    // случай переноса — битое имя версии) — поиск по PATH ($clang++/g++/c++) и версиям.
+    const fs::path baked(TRUST_DEFAULT_COMPILER);
+    if (isExecutableFile(baked)) {
+        return baked.string();
+    }
+    for (std::string_view name : {"clang++", "g++", "c++"}) {
+        const fs::path p = findInPath(name);
+        if (!p.empty()) {
+            return p.string();
+        }
+    }
+    for (std::string_view base : {"clang++", "g++"}) {
+        const fs::path p = findVersioned(base);
+        if (!p.empty()) {
+            return p.string();
+        }
+    }
+    return {};
+}
 
 /// Запись единой таблицы error-кодов (проекция реестра; не второе хранилище).
 struct ErrorCodeEntry {
@@ -75,8 +158,8 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
-    // Set default compiler from CMake config
-    result.opts.compiler = TRUST_DEFAULT_COMPILER;
+    // Компилятор по умолчанию НЕ запекается здесь: если пользователь не задал `--compiler`,
+    // он разрешается автовыбором (resolveCppCompiler) в конце разбора (I-02/P-09).
 
     // Арity-aware табличный парсер опций драйвера (см. cli.hpp): сам собирает -W в
     // diag_args, позиционные отдельно (не «доедаются» опциями-списками), ошибки -> errs().
@@ -190,6 +273,21 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
+    // Валидация --target: triple должен классифицироваться в поддерживаемую OS (нет тихого fallback).
+    if (!result.opts.target_triple.empty() && trust::parseTriple(result.opts.target_triple).osKind == trust::TargetOs::Unknown) {
+        trust::errs() << "error: unsupported --target triple '" << result.opts.target_triple << "' (expected windows|linux|darwin)\n";
+        result.exit_code = 1;
+        return result;
+    }
+
+    // Валидация --cpp-standard: написания нет в таблице уровней -> ошибка (нет тихого fallback).
+    if (!result.opts.cpp_standard.empty() && !trust::parseCppStandard(result.opts.cpp_standard)) {
+        trust::errs() << "error: invalid value for --cpp-standard: '" << result.opts.cpp_standard << "' (expected: " << trust::cppStandardSpellingList()
+                      << ")\n";
+        result.exit_code = 1;
+        return result;
+    }
+
     // Оставшиеся аргументы: парсер ошибок не оставляет (неизвестные -> exit_code!=0);
     // остаются пустыми.
     result.remaining_args.clear();
@@ -217,6 +315,13 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         if (result.opts.run) {
             trust::errs() << "warning: --run is ignored when using emit flags\n";
         }
+    }
+
+    // Автовыбор C++-компилятора, если `--compiler` не задан и разбор прошёл (I-02/P-09).
+    // Пустой результат не диагностируется здесь (emit-режимы не собирают); builddriver при
+    // реальной сборке даст `no C++ compiler found` вместо запуска make по битому пути.
+    if (result.opts.compiler.empty()) {
+        result.opts.compiler = resolveCppCompiler();
     }
 
     return result;

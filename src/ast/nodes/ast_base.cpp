@@ -21,6 +21,7 @@ namespace trust {
 Sequence::Sequence(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 : AstNodeAttr(k, term) {
     EXPECT(term && "Sequence term-constructor requires a source Term");
+    isConjunctGroup = term->m_isConjunctGroup;
     if (ctx) {
         convertChildren(*ctx, term, m_body);
     }

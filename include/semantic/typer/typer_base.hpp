@@ -32,6 +32,12 @@ class TyperBase {
 
     void widenInferredTarget(const AstNodeBase* lhs, TypeId result);
     void checkAssignmentNarrowing(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName);
+    /// Неявная коэрция ОДНОСИМВОЛЬНОГО строкового литерала в элемент-`Char` СВОЕЙ семьи, когда цель —
+    /// символьное значение той же группы. Единственный владелец правила: используется и обычным
+    /// присваиванием (`x = " "`) через `checkAssignmentNarrowing`, и записью в элемент/поле
+    /// (`s[i] = "-"`, `obj.c = "-"`). Возвращает true, если цель — символьное значение (литерал
+    /// материализован либо выдана диагностика); false — форма не про строку→символ.
+    bool coerceStringLiteralToChar(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType);
     /// Константную цель/ссылку нельзя превратить в неконстантную: `r : &Int32 := &^ v` (и присваивание
     /// `r = &^ v` при неконстантном `r`) — ошибка. Проверяются только ссылочные типы; предикат — `isConstView`.
     void checkConstViewAssignment(const AstNodeBase* valueNode, QualType sourceState, QualType targetState, std::string_view targetName);

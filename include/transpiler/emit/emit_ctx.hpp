@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <format>
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -123,9 +124,13 @@ struct OutputState {
     MapperFile out;
     std::vector<ScopeContext> scopeStack;
     std::vector<std::string> namespaceStack;
-    int hiddenNamespaceDepth = 0;
     ModuleIndex currentModule = ModuleIndex::invalid();
     std::string selfHeaderInclude;
+    /// Препендить `selfHeaderInclude` первой директивой `generateToFile`. `false` — модуль
+    /// дописывается в TU, чей пакетный заголовок уже включён (один TU на пакет); при этом
+    /// `selfHeaderInclude` СОХРАНЯЕТСЯ как сигнал «диапазоны объявлений принадлежат заголовку»
+    /// (R40: `recordRange=false` в карте).
+    bool prependSelfInclude = true;
     /// Директива `#include "<own>.hppt"` собственного заголовка модуля: при генерации
     /// заголовка/`.cppt` include типа из ТОГО ЖЕ модуля не эмитится (self-include бессмыслен).
     std::string ownHeaderInclude;
@@ -147,6 +152,11 @@ struct EmitModeState {
     bool inDefaultArg = false;
     bool inCppBlock = false;
     bool forwardDeclOnly = false;
+    /// Идёт эмиссия ИНТЕРФЕЙСА модуля (header-проход, `generateHeaderToFile`) — «публикация/загрузка»,
+    /// а НЕ использование потребителем. Отличается от `forwardDeclOnly` тем, что НЕ снимается
+    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std]` типа (R37) на этот
+    /// проход НЕ срабатывает: ре-экспорт c++20-типа (`\std();`) не должен отвергать программу.
+    bool interfaceEmit = false;
 };
 
 /// Факты объявлений: identity объявления (`DeclId`, R23) → значение/индекс по тексту.
@@ -187,6 +197,8 @@ struct EmissionAccumulators {
     std::set<std::string> requiredIncludes;
     std::set<TypeId> usedTypes;
     std::vector<std::string> structPodAsserts;
+    /// static_assert-проверки интерфейсных границ native-шаблонов (на инстанцирование).
+    std::vector<std::string> nativeInterfaceAsserts;
     std::set<std::string> linkLibs;
     /// Активные C++-зависимости namespace-области (`@[include]`/`@[link]` перед `ns:: { ... }`).
     std::vector<std::string> scopeIncludes;
@@ -219,17 +231,72 @@ class CppEmitContext {
                             const representation::RepresentationTable* representations = nullptr);
 
     /// Единственный sink вывода кодогена (R1 по имени): append в текущий артефакт прогона.
-    void append(std::string_view text) { m_services.source().outputAppend(m_output.out, text); }
+    void append(std::string_view text) { routeAppend(m_output.out, text); }
     /// Append в явно названный артефакт (заголовок/исходник модуля).
-    void appendTo(MapperFile file, std::string_view text) { m_services.source().outputAppend(file, text); }
+    void appendTo(MapperFile file, std::string_view text) { routeAppend(file, text); }
+
+    /// Захват последующего вывода В ЦЕЛЕВОЙ файл `target` в буфер (остальные файлы, напр. временные
+    /// для `renderExprToString`, не затрагиваются). Определение ВЛОЖЕННОГО типа строится в строку и
+    /// вставляется в тело владельца. Парные `beginOutputCapture`/`endOutputCapture`.
+    void beginOutputCapture(MapperFile target, std::string& sink) {
+        m_captureTarget = target;
+        m_captureSink = &sink;
+    }
+    void endOutputCapture() {
+        m_captureSink = nullptr;
+        m_captureTarget.reset();
+    }
+
+    /// Направить последующие `append`(в `file`) в HOST-POSTLUDE-секцию выходного файла (эмитится
+    /// ПОСЛЕ тела, после всех `namespace`). `nullopt` — обычный режим. Нужно для `std::formatter<T>` и
+    /// out-of-line кода для типа, объявленного внутри `namespace` (специализация обязана быть глобальной).
+    void setPostludeTarget(std::optional<MapperFile> file) { m_postludeTarget = file; }
 
     /// Резолв имён функций в C++-адреса (`reinterpret_cast<void*>(&c_name)`) для ограничения
     /// `m_stack_limit`. Неизвестное или неоднозначное имя — диагностика; возвращаются адреса
     /// только разрешённых функций (порядок сохраняется).
     std::vector<std::string> resolveStackCheckAddresses(const std::vector<std::string>& names);
 
+    /// Fail-closed гейт целевого стандарта C++ (R37): если конструкция `what` (напр. `if consteval`)
+    /// требует уровня выше целевого (`--cpp-standard`) — диагностика-ошибка `CppStandardTooLow`.
+    /// Эмиссию останавливает ошибка; тихого пропуска/подмены нет.
+    void requireCppFeature(CppFeature feature, MapperRange range, std::string_view what) const;
+
+    /// Тот же гейт для НЕ-конструкции с уже известным минимальным стандартом. Единственный владелец
+    /// проверки `supportsCppStandard` в кодогене; `requireCppFeature` делегирует сюда.
+    void requireCppStandard(CppStandard required, MapperRange range, std::string_view what) const;
+
+    /// Гейт целевого стандарта для СТАНДАРТНЫХ C++-атрибутов узла объявления (R37): [[deprecated]]
+    /// (C++14), [[nodiscard]]/[[maybe_unused]] (C++17), [[no_unique_address]] (C++20). Ставится в
+    /// точках, где attr-префикс узла попадает в вывод; невыразимый на целевом стандарте атрибут —
+    /// диагностика `CppStandardTooLow` (fail-closed). GNU-атрибуты (`[[gnu::*]]`) версии не требуют.
+    void gateStdAttrs(const AstNodeAttr& node, MapperRange range) const;
+
+    /// Декларативное требование стандарта `@[cpp_std("<min>"[, "<removed>"])]` объявления.
+    struct CppStdRequirement {
+        CppStandard min;                    ///< минимальный стандарт (обязателен)
+        std::optional<CppStandard> removed; ///< стандарт, в котором объявление deprecated/удалено (опционально)
+    };
+    /// Требование стандарта у объявления (`nullopt` — атрибута нет).
+    [[nodiscard]] std::optional<CppStdRequirement> declaredCppStdOf(const AstNodeAttr& node) const;
+    /// Гейт `@[cpp_std]`: при недостатке/устаревании целевого стандарта — диагностика `CppStandardTooLow` (fail-closed).
+    void requireDeclaredCppStandard(const AstNodeAttr& node, MapperRange range, std::string_view what) const;
+
+    /// Гейт `@[cpp_std]`, объявленного на самом ТИПЕ (`CppTypeFacts` типа). Проверяется ON-USE
+    /// (при материализации C++-имени типа), а НЕ при эмиссии объявления: тип регистрируется всегда.
+    void requireDeclaredTypeCppStandard(TypeId typeId, MapperRange range, std::string_view what) const;
+
     /// C++-имя сущности (единая точка для значений/функций). Модуль в имя не входит.
     [[nodiscard]] std::string cppName(std::string_view trustName, CppEntityKind kind) const;
+
+    /// Модуль-уникальный суффикс C++-имени ВНУТРЕННЕГО (file-private) символа: `$$<enc>`
+    /// (разделитель `$` коллизионно-безопасен — не встречается ни в имени, ни в `<enc>`).
+    /// Заменяет механизм anonymous namespace: одноимённые file-private символы разных модулей не
+    /// сливаются при агрегации модулей пакета в один TU. Пусто — модуль невалиден/имя пустое.
+    [[nodiscard]] std::string internalNameSuffix(ModuleIndex module) const;
+
+    /// То же для PROTECTED (`_::`) module-level символа: `$<enc>` (один `$`; private — `$$<enc>`).
+    [[nodiscard]] std::string internalProtectedNameSuffix(ModuleIndex module) const;
 
     /// C++-имя свободного оператора: `<ns>::operator<sym>` (модуль в имя не входит).
     [[nodiscard]] std::string operatorCppName(std::string_view symbol, std::string_view trustNamespacePath) const;
@@ -281,6 +348,11 @@ class CppEmitContext {
 
     CodegenServices m_services;
 
+    /// Заголовок ПАКЕТА модуля (program — `<stem>.hppt`, stdlib — `stdlib.hppt`): сайт импорта
+    /// включает заголовок ТОЛЬКО кросс-пакетный; внутри пакета — без `#include` (один TU на пакет).
+    /// Пусто — не задан (unit-кодоген без импортов); сайт импорта тогда FAULT (нет второго режима).
+    std::function<std::string(ModuleIndex)> packageHeaderOf;
+
     /// Факт представления значений (владелец — стадия `Optimize`, R39): `nullptr` — кодоген
     /// использует языковой тип слота. Читается через `representationOf`, не пересчитывается.
     const representation::RepresentationTable* m_representations = nullptr;
@@ -307,6 +379,25 @@ class CppEmitContext {
 
     /// Активные имена типовых параметров шаблон-класса (стек времени эмиссии).
     std::vector<std::string> m_activeTemplateParams;
+
+  private:
+    /// Единый маршрутизатор вывода: в постлюд-секцию, если она нацелена на `file`, иначе — в тело.
+    void routeAppend(MapperFile file, std::string_view text) {
+        if (m_captureSink != nullptr && m_captureTarget.has_value() && *m_captureTarget == file) {
+            m_captureSink->append(text);
+            return;
+        }
+        if (m_postludeTarget.has_value() && *m_postludeTarget == file) {
+            m_services.source().outputPostlude(file, text);
+        } else {
+            m_services.source().outputAppend(file, text);
+        }
+    }
+    std::optional<MapperFile> m_postludeTarget;
+    /// Активный буфер захвата вывода (`beginOutputCapture`); `nullptr` — обычный режим.
+    std::string* m_captureSink = nullptr;
+    /// Файл-цель захвата: перехватывается вывод ТОЛЬКО в него (временные файлы не затрагиваются).
+    std::optional<MapperFile> m_captureTarget;
 };
 
 /// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include]`/

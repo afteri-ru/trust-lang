@@ -299,6 +299,18 @@ parser::token_type PredefMacroResolver::expandValueMacro(TermPtr& term) {
     case PredefMacroId::RootDir:
         return setName(std::string(m_ctx.source().filename(term->m_mapperRange.begin)));
 
+    case PredefMacroId::TargetTriple:
+        return setStr(std::string(m_ctx.m_target_triple));
+
+    case PredefMacroId::TargetOs:
+        return setStr(std::string(m_ctx.m_target_os));
+
+    case PredefMacroId::TargetArch:
+        return setStr(std::string(m_ctx.m_target_arch));
+
+    case PredefMacroId::TargetCppStandard:
+        return setStr(std::string(m_ctx.m_target_cpp_standard));
+
     case PredefMacroId::Count:
         break;
     }

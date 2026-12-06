@@ -13,6 +13,8 @@
 #include "attrs/attr_pool.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
+#include "ast/token_type.hpp"
+#include "semantic/typer/type_inference.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -59,7 +61,18 @@ bool isUntypedUnderscore(const VarDecl& var) {
     return var.initKind() == VarInitKind::DeferredInit;
 }
 
-void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs) {
+/// Место хранит `Optional<T>` (пустой optional легален): по атрибуту `?` либо по типу явной `:Optional<T>`.
+bool placeHoldsOptional(const VarDecl& var, const AttrPool& attrs, const TypeReadModel& reg) {
+    if (var.has_attr(attrs, attr::Optional)) {
+        return true;
+    }
+    const TypeId declared = var.inferredType.isValid()
+                                ? var.inferredType.getTypeId()
+                                : (var.m_type && var.m_type->is<IdentType>() ? var.m_type->as<IdentType>()->resolvedTypeId : INVALID_TYPE_ID);
+    return declared != INVALID_TYPE_ID && isOptionalTypeId(reg, declared);
+}
+
+void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs, const TypeReadModel& reg) {
     // Тела вложенных функций/лямбд - отдельные CFG.
     if (node.is<FuncDecl>() || node.is<RecordDecl>() || node.is<ClassDecl>()) {
         return;
@@ -67,8 +80,7 @@ void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attr
     if (node.is<VarDecl>()) {
         const auto& var = *node.as<VarDecl>();
         addPlace(places, &node);
-        // Optional<T>-место: пустой optional — легальное значение, read-before-init не применяется.
-        if (var.has_attr(attrs, attr::Optional)) {
+        if (placeHoldsOptional(var, attrs, reg)) {
             if (const auto id = places.table.find(&node); id) {
                 places.optionalPlaces.insert(*id);
             }
@@ -113,7 +125,7 @@ void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attr
     node.collectChildren(children);
     for (AstNodePtr* child : children) {
         if (child && *child) {
-            collectPlacesInNode(**child, places, attrs);
+            collectPlacesInNode(**child, places, attrs, reg);
         }
     }
 }
@@ -139,7 +151,7 @@ void collectExternalRefs(AstNodeBase& node, Places& places) {
     }
 }
 
-Places collectPlaces(const FuncDecl& func, const AttrPool& attrs) {
+Places collectPlaces(const FuncDecl& func, const AttrPool& attrs, const TypeReadModel& reg) {
     Places places;
     if (func.m_params) {
         for (const AstNodePtr& param : *func.m_params) {
@@ -159,7 +171,7 @@ Places collectPlaces(const FuncDecl& func, const AttrPool& attrs) {
     if (func.hasBody()) {
         for (const AstNodePtr& stmt : *func.body()) {
             if (stmt) {
-                collectPlacesInNode(*stmt, places, attrs);
+                collectPlacesInNode(*stmt, places, attrs, reg);
             }
         }
         if (func.isLambda()) {
@@ -248,12 +260,12 @@ class DaAnalysis {
 
     bool hasPlace(const AstNodeBase* decl) const { return decl && m_places.table.find(decl).has_value(); }
 
-    bool hasReadOnly(const AstNodeBase* node) const {
+    bool hasConst(const AstNodeBase* node) const {
         const AstNodeAttr* attrNode = node ? node->as_attr() : nullptr;
-        return attrNode && attrNode->has_attr(m_attrs, attr::ReadOnly);
+        return attrNode && attrNode->has_attr(m_attrs, attr::Const);
     }
 
-    bool isDeclaredConst(const AstNodeBase* decl) const { return hasReadOnly(decl); }
+    bool isDeclaredConst(const AstNodeBase* decl) const { return hasConst(decl); }
 
     /// Статическую const-переменную (VarDecl/ArgNode) проверяет основной проход через
     /// QualType; DA не дублирует её диагностику. Не-const VarDecl/ArgNode — зона DA
@@ -393,7 +405,7 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
     if (!func.hasBody()) {
         return;
     }
-    Places places = collectPlaces(func, ctx.attrs());
+    Places places = collectPlaces(func, ctx.attrs(), ctx.readTypes());
     if (places.table.size() == 0) {
         return;
     }

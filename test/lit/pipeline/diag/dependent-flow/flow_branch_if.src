@@ -8,7 +8,7 @@
     if (true) {
         x :=: _;
     };
-    @print("{}\n", *w);
+    @print("{}\n", **w);
 }
 # CHECK: error: cannot move/swap source 'x' while a derived view is alive
 # CHECK-NOT: cannot move/swap source 'x'

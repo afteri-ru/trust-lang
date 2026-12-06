@@ -89,7 +89,33 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
         if (refKind == RefType::kRef || refKind == RefType::kDependent) {
             const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(to));
             if (pointee != INVALID_TYPE_ID) {
-                return overloadConversionRank(reg, from, pointee);
+                const int pointeeRank = overloadConversionRank(reg, from, pointee);
+                if (pointeeRank < 0) {
+                    return pointeeRank;
+                }
+                // lvalue→T& связывается только reference-СОВМЕСТИМЫМ lvalue: арифметическая конверсия
+                // (Int8→Int32 и т.п.) даёт ВРЕМЕННОЕ значение, а не ссылку — C++-биндинг невалиден, и
+                // кодоген не вправе эмитить `static_cast<T&>(...)` между разными типами (TL-B008).
+                const TypeId fromCanonical = reg.store().desugaredTypeId(from);
+                const RefType fromKind = typeRefOf(fromCanonical);
+                const TypeId fromBase = (fromKind == RefType::kRef || fromKind == RefType::kDependent) ? reg.store().getPointeeType(fromCanonical) : from;
+                if (fromBase != INVALID_TYPE_ID && isArithmeticGroup(reg.groupOf(fromBase)) && isArithmeticGroup(reg.groupOf(pointee)) &&
+                    !reg.identity().sameSemanticType(fromBase, pointee)) {
+                    return conversion_rank::kNotViable;
+                }
+                return pointeeRank;
+            }
+        }
+    }
+    // Аргумент-ссылка (`ref`/dependent view): чтение view даёт pointee (C++ lvalue→value). Зеркало
+    // блока выше (ссылочный ПАРАМЕТР). Без него ref-аргумент не связывается с параметром-значением —
+    // напр. `std::string::compare(ref string)` или `std::filesystem::path::compare(replacement)`.
+    {
+        const RefType fromKind = typeRefOf(reg.store().desugaredTypeId(from));
+        if (fromKind == RefType::kRef || fromKind == RefType::kDependent) {
+            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(from));
+            if (pointee != INVALID_TYPE_ID) {
+                return overloadConversionRank(reg, pointee, to);
             }
         }
     }
@@ -136,19 +162,12 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
             return overloadConversionRank(reg, from, toOpt->args[0]);
         }
     }
-    // Ковариантность умных/сырых ссылок: shared<D>→shared<B>, weak/unique/ptr/ptrptr — того же
-    // вида, если D — подтип B (как std::shared_ptr<D>→shared_ptr<B>); владение/control block
-    // сохраняются. Кодоген приводит к целевому виду (static_cast).
-    {
-        const RefType fk = typeRefOf(fc);
-        const RefType tk = typeRefOf(tc);
-        if (fk == tk && (fk == RefType::kShared || fk == RefType::kPtr)) {
-            const TypeId fp = reg.store().getPointeeType(fc);
-            const TypeId tp = reg.store().getPointeeType(tc);
-            if (fp != INVALID_TYPE_ID && tp != INVALID_TYPE_ID && isSubtypeOf(reg, fp, tp)) {
-                return conversion_rank::rank(conversion_rank::Tier::kExact);
-            }
-        }
+    // Ковариантность умных/сырых ссылок: `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>` (как
+    // `std::shared_ptr<D>`→`std::shared_ptr<B>`); владение/control block сохраняются, динамический
+    // тип не срезается. ЕДИНЫЙ владелец правила — `isCovariantRefConversion` (types/type_subtype.hpp);
+    // второй реализации (локального блока) нет.
+    if (isCovariantRefConversion(reg, fc, tc)) {
+        return conversion_rank::rank(conversion_rank::Tier::kExact);
     }
     const Group fg = typeGroupOf(fc);
     const Group tg = typeGroupOf(tc);
@@ -236,6 +255,17 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     }
     // Номинальный алиас и его представление совпадают (fc == tc), но Trust-типы различны:
     // конверсия представления (record/прочие нечисловые алиасы); хуже любой числовой.
+    // Строковый литерал → элемент-`Char` СВОЕЙ семьи: конверсия реализуется в месте использования
+    // (только односимвольный литерал — её проверяет постконтроль `checkArgumentFamilyMismatch`).
+    // Тир ниже exact, поэтому строковая перегрузка (`Str<Elem>`) всегда предпочтительнее; несемейные
+    // группы и неустановленное семейство (Data=0 у `Str<T>`) — нежизнеспособны.
+    if (fg == Group::kStrings && tg == Group::kChars) {
+        const std::uint8_t fromFam = reg.store().stringFamilyOf(fc);
+        const std::uint8_t toFam = reg.store().stringFamilyCodeOf(tc);
+        if (fromFam != 0 && fromFam == toFam) {
+            return conversion_rank::rank(conversion_rank::Tier::kRepresentation);
+        }
+    }
     if (fc == tc) {
         return conversion_rank::rank(conversion_rank::Tier::kRepresentation);
     }
@@ -284,7 +314,27 @@ struct OverloadArgument {
     TypeId type{INVALID_TYPE_ID};
     TypeId target{INVALID_TYPE_ID};
     bool ranked = true;
+    /// Элемент-тип ОДНОСИМВОЛЬНОГО строкового литерала в этой позиции (INVALID — не такой литерал).
+    /// Факт о позиции, а не о типе: используется tie-break'ом `overloadArgumentRank` (Char/StrChar).
+    TypeId charLiteralElement{INVALID_TYPE_ID};
 };
+
+/// Ранг конверсии аргумента с учётом односимвольного строкового литерала (Char/StrChar).
+/// Литерал длины 1 (`arg.charLiteralElement` — его элемент-тип СВОЕЙ семьи) неявно конвертируется и в
+/// `Char` СВОЕЙ семьи (эта цель становится ТОЧНОЙ), и в свою строку (`StrChar`, тоже exact) — если
+/// присутствуют ОБЕ перегрузки, выбор НЕОДНОЗНАЧЕН (ошибка), а не «тихий» каст: ранги Char- и
+/// string-цели в этом случае равны. Длина >1 флага не ставит → идёт общим путём (побеждает `StrChar`).
+inline int overloadArgumentRank(const TypeReadModel& reg, const OverloadArgument& arg, TypeId target) {
+    if (arg.charLiteralElement != INVALID_TYPE_ID) {
+        const TypeId tc = reg.store().desugaredTypeId(target);
+        const Group tg = typeGroupOf(tc);
+        const std::uint8_t family = reg.store().stringFamilyCodeOf(arg.charLiteralElement);
+        if (family != 0 && tg == Group::kChars && reg.store().stringFamilyCodeOf(tc) == family) {
+            return conversion_rank::rank(conversion_rank::Tier::kExact);
+        }
+    }
+    return overloadConversionRank(reg, arg.type, target);
+}
 
 struct OverloadCandidate {
     TypeId declaredSig = INVALID_TYPE_ID;
@@ -516,8 +566,8 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                     // равен аргументу); конкретная позиция ранжируется напрямую.
                     std::vector<TypeId> pparams;
                     collectTemplateParams(reg, paramTypes[pos], pparams);
-                    const int k = pparams.empty() ? overloadConversionRank(reg, cand.arguments[i].type, paramTypes[pos])
-                                                  : conversion_rank::rank(conversion_rank::Tier::kExact);
+                    const int k =
+                        pparams.empty() ? overloadArgumentRank(reg, cand.arguments[i], paramTypes[pos]) : conversion_rank::rank(conversion_rank::Tier::kExact);
                     if (k < 0) {
                         ok = false;
                         break;
@@ -526,7 +576,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                 } else if (hasPack) {
                     ranks.push_back(0); // pack-позиция: унификация уже гарантировала совместимость
                 } else if (variadic) {
-                    const int k = overloadConversionRank(reg, cand.arguments[i].type, variadicType);
+                    const int k = overloadArgumentRank(reg, cand.arguments[i], variadicType);
                     if (k < 0) {
                         ok = false;
                         break;
@@ -574,7 +624,7 @@ inline OverloadResolution selectCallCandidate(const TypeReadModel& reg, std::spa
                     pt = (i < implicitObject) ? cand.objectOwner
                                               : ((i - implicitObject < fd->paramTypes.size()) ? fd->paramTypes[i - implicitObject] : fd->variadicType);
                 }
-                const int k = overloadConversionRank(reg, argument.type, pt);
+                const int k = overloadArgumentRank(reg, argument, pt);
                 if (k < 0) {
                     ok = false;
                     break;

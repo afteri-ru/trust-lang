@@ -181,7 +181,10 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
                 reportRuntimeWarning(actx, request, "dynamic Any type");
                 return TypeCheckDecision{plan, false};
             }
-            if (isClassLikeGroup(typeGroupOf(pattern))) {
+            // «Нет рантайм-дескриптора» — ТОЛЬКО класс-подобные и ПОЛЬЗОВАТЕЛЬСКИЕ нативные шаблоны.
+            // Встроенные производные типы (строки: Group+Data = семейство) дескриптор ИМЕЮТ —
+            // `~ :StrChar` идёт exact-путём `runtimeNominalAnyExact`.
+            if (isClassLikeGroup(typeGroupOf(pattern)) || (reg.store().isNativeTemplateType(pattern) && !isBuiltinDerivedType(pattern, reg))) {
                 return fail(std::format(
                     "runtime nominal check '{}' on a type-erased value requires a runtime descriptor for sample '{}'; the sample is native/unsupported",
                     request.operatorSpelling, reg.printer().typeNameOf(pattern)));

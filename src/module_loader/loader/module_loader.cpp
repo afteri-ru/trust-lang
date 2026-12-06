@@ -247,6 +247,10 @@ ModuleIndex ModuleLoader::parseSourceModule(std::string_view moduleId, MapperFil
     std::vector<AstNodePtr> bodyAst;
     ConvertServices convertServices = makeConvertServices(m_ctx);
     convertModuleBody(convertServices, term, bodyAst);
+    // Scope-атрибут `@[cpp_std]` (перед областью имён) распространяется на объявления тела — до
+    // семантики, чтобы требование читалось с объявления (сайт вызова/эмиссия типа). Тот же шаг, что
+    // в `TermToAstConverter::termToAst`: конверсия Term→AST идёт двумя путями и оба обязаны его делать.
+    propagateScopeStdAttributes(convertServices, bodyAst);
     if (header.hasInterface) {
         // Интерфейс помечает блок (`isModuleInterface`) — штамп модуля идёт ПОСЛЕ него,
         // иначе блок интерфейса неотличим от анонимного кодового блока.

@@ -1,0 +1,43 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Полнота зеркала методов контейнеров: не-итераторные формы (`insert`/`erase`/`emplace_back`/`assign`,
+# `insert_or_assign`, `bucket_count`) — единый template-путь с нативным C++-членом.
+\\stdcpp\vector();
+\\stdcpp\deque();
+\\stdcpp\map();
+\\stdcpp\unordered_map();
+
+@main(): Int32 := {
+    v : Vector<Int32> := [1, 2, 3,];
+    v.emplace_back(4);     # 1,2,3,4
+    v.assign(2, 7);        # 7,7
+    v.emplace_back(4);     # 7,7,4
+    @print("{} {} {}\n", v[0], v.count(), v.last());
+    d : std::deque<Int32> := :std::deque<Int32>();
+    d.emplace_back(5);
+    d.emplace_front(6);
+    @print("{} {} {}\n", d.front(), d.back(), d.size());
+    m : std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
+    m.insert_or_assign(1, 10);
+    m.insert_or_assign(1, 11);
+    @print("m={}\n", m.at(1));
+    u : std::unordered_map<:Int32,:Int32> := :std::unordered_map<:Int32,:Int32>();
+    u.try_emplace(2, 20);
+    @print("u={} b={}\n", u.at(2), u.bucket_count() > 0);
+    @return 0;
+}
+
+# GEN: (v).emplace_back(
+# GEN: (v).assign(
+# GEN: (d).emplace_front(
+# GEN: .insert_or_assign(
+# GEN: .try_emplace(
+# CHECK: 7 3 4
+# CHECK: 6 5 2
+# CHECK: m=11
+# CHECK: u=20 b=true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

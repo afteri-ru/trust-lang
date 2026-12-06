@@ -2,7 +2,7 @@
 
 # Нативный класс `MyStr ::= %std::string { ... };` под (B) генерируется как КЛАСС-ОБЁРТКА
 # с именем trust-класса, наследующий C++-тип RHS (`class MyStr : public std::string`).
-@include("string")
+@include("<string>")
 MyStr ::= %std::string { };
 
 s: MyStr := 0;

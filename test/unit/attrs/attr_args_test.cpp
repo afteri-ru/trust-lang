@@ -68,12 +68,30 @@ TEST(AttrArgsIncludeDirective, QuotesAreQuotedInclude) {
     EXPECT_EQ(includeDirective("\"local.hpp\""), "#include \"local.hpp\"");
 }
 
+TEST(AttrArgsIncludeDirective, PartialDelimiterIsNotADirective) {
+    // Форма решается по ОБОИМ разделителям: один ведущий символ директиву не задаёт — на уровне
+    // `includeDirective` незакрытый аргумент трактуется как голое имя (кавычный инклуд).
+    // Семантика такой аргумент ОТВЕРГАЕТ (ErrorId::SemanticInclude) до кодогена (см. lit-тест).
+    EXPECT_EQ(includeDirective("<vector"), "#include \"<vector\"");
+    EXPECT_EQ(includeDirective("vector>"), "#include \"vector>\"");
+}
+
+TEST(AttrArgsIncludeDirective, MalformedPredicateDetectsUnclosedDelimiters) {
+    EXPECT_TRUE(includeArgumentIsMalformed("<vector"));
+    EXPECT_TRUE(includeArgumentIsMalformed("\"foo"));
+    EXPECT_TRUE(includeArgumentIsMalformed("<"));
+    EXPECT_FALSE(includeArgumentIsMalformed("<vector>"));
+    EXPECT_FALSE(includeArgumentIsMalformed("\"foo.hpp\""));
+    EXPECT_FALSE(includeArgumentIsMalformed("vector"));
+    EXPECT_FALSE(includeArgumentIsMalformed("@trust/x.hpp"));
+}
+
 TEST(AttrArgsIncludeDirective, AtPrefixIsPackageHeader) {
     EXPECT_EQ(includeDirective("@stdlib/async/thread_pool.hpp"), "@stdlib/async/thread_pool.hpp");
 }
 
-TEST(AttrArgsIncludeDirective, BareNameIsAngleInclude) {
-    EXPECT_EQ(includeDirective("vector"), "#include <vector>");
+TEST(AttrArgsIncludeDirective, BareNameIsQuotedInclude) {
+    EXPECT_EQ(includeDirective("vector"), "#include \"vector\"");
 }
 
 TEST(AttrArgsIncludeDirective, EmptyHeaderIsInternalError) {

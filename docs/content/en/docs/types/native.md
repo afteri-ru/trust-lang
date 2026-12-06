@@ -67,7 +67,9 @@ fcrc(crc:UInt32):UInt32 := %crc32...;
 
 If a native declaration/type requires including a C++ header, specify it with the attribute
 `@[include("name")@]` before the declaration (or with the mnemonic `@include("name")` without `;`). A bare name →
-an angle include `#include <name>`; an argument with a leading `"`/`<` — the directive as is. The header
+a quoted include `#include "name"` (project headers); the angle form is requested with a full `<...>` wrapping
+(`@[include("<vector>")@]` → `#include <vector>`); an argument wrapped in `"..."`/`<...>` — the directive as is.
+An unclosed delimiter (a leading `<`/`"` without the matching closing one) is an error. The header
 is emitted into the generated C++ only together with this declaration:
 
 ```trust
@@ -100,14 +102,14 @@ The user-defined types `Enum`/`Variant`/`Tuple` are described in [Dictionaries a
 
 ### C-enum (`:CEnum`) {#cenum}
 
-A C-ABI enumeration is declared with the `:CEnum` postfix; the C tag is set by the `@[export("TAG")]`
-attribute (on a type declaration `@[export]` applies only to `:CEnum`). It is emitted as
+A C-ABI enumeration is declared with the `:CEnum` postfix; the C tag is set by the `@[export("TAG")@]`
+attribute (on a type declaration `@[export@]` applies only to `:CEnum`). It is emitted as
 `enum TAG : <integral> { MEMBER = value, ... };` with a fixed underlying type (`valueType` must be
 integral). C-enums have no `:Enum` helpers (`count`/`fromName`/`fromValue`) — it is a plain `enum`;
 the regular `:Enum` remains the `trust::Enum` C++ wrapper.
 
 ```trust
-@[export("SassValueKind")] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
+@[export("SassValueKind")@] Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 # -> enum SassValueKind : int32_t {Null = 0, Bool = 1, Number = 2};
 ```
 
@@ -156,7 +158,10 @@ Syntax:
   - `name(...):Ret := ...;` — an object method → `obj.name(...)`;
   - `@::st(...):Ret := ...;` — a **static method** of the class (the name with `::`; `@::` → `ns::Class::`) → `Cls::st(...)`;
   - `field:Type := ...;` — an object field → `obj.field`;
-  - `@::static_field:Type := ...;` — a **static field** → `Cls::static_field`.
+  - `@::static_field:Type := ...;` — a **static field** → `Cls::static_field`;
+  - `:Type ::- T;` — a **member type** of the class (a C++ nested type, e.g. `value_type`): introduces
+    the short type name inside the body and `Cls::Type` outside; for a native template it is addressed as
+    `Cls<Args>::Type` (see below).
 - **Native binding `%name`:** the name after `%` is an external C++ name and is **protected from macro
   substitution** (a macro with the same name is not expanded; the same applies to `%a::b`). The `.%name`
   form (a native field through a dot) is **invalid** — members are accessed by their plain name
@@ -167,6 +172,9 @@ Syntax:
 - **Access to a static member:** `Cls::name` (namespace style, without a warning) or `Cls.name`
   (as to a field) → `cppName::name`; the access `Cls.name` issues `-Wstatic-member-as-field` (by default
   `warning`; `-Wstatic-member-as-field=ignore|error`).
+- **A static member of a template instance in value position** is addressed directly, without an instance
+  alias: `:Type<Args>::st(...)` (the `::` form) or `:Type<Args>.st(...)` (the `.` form, no warning) →
+  `<C++ instance name>::st(...)`.
 - The attribute `@[include("header")@]` (or the mnemonic `@include("header")`) before the declaration
   includes the C++ header **only when** this type is used (on-use).
 
@@ -189,6 +197,50 @@ d: @[reftype(ptr)@] Char^ := s.data;                    # field → (c_s).data
 # → #include <string>
 ```
 
+## Defining members of an external class: a member body in a `::-` import {#native-class-member-impl}
+
+**The case.** A large C++ class (e.g. `Parser` ~100 KB or `Base64VLQ`) is migrated to TrustLang
+**method by method**. The class is declared as a `::-` import (its interface is a projection of the
+existing C++ class): members that stay in C++ are forward declarations (`:= ...;`); the member whose
+implementation **we** provide is given **with a body** (`:= { ... }`). This is a *member-level export*:
+codegen emits an **out-of-class definition** of that member (`<Ret> <Owner>::<member>(...) { ... }`)
+in the module's implementation artifact (`.cppt`); no wrapper class is generated — the existing C++
+class is used. The migrated method's definition is removed from the **project's own C++ sources**
+(the project that TrustLang compiles) — the generated `.cppt` takes its place. The external
+class/header is left untouched: we merely **provide** the definition of one of its declared members.
+
+```trust
+@include("parser.h")
+Sass::Parser ::- %Sass::Parser {            # trust name == C++ name → a pure alias (no wrapper)
+    tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++ (project's parser.cpp)
+    parse(s: StrChar): Expr := {             # a member WITH a body → we provide the implementation
+        t := $0.tokenize(s);                 # call ANOTHER member of THIS object (implementation in C++)
+        @return Expr(t);
+    };
+};
+# → in `.cppt`: Expr Sass::Parser::parse(trust::StrChar s) { ... (*this).tokenize(s) ... }
+#   (the `parse` definition in the project's C++ sources is no longer needed)
+```
+
+Inside a method body the current object is the pseudo-variable `$0` (as in user-class methods);
+codegen emits the receiver `(*this)`. Calls to **other** members of the same class go through an object:
+
+```trust
+p := Sass::Parser();                         # constructor → C++ Sass::Parser()
+a := p.parse("a + b");                       # our method (definition — in the generated `.cppt`)
+b := p.tokenize("x");                        # a member implemented in C++
+```
+
+This also works for `const` methods (`^`/`@[const]`) and for an instance member of any class; for a
+**static** member use the `@::name(...)` form. The signature and ABI are checked exactly: the
+out-of-class definition will not compile if it does not match the declaration from the C++ header
+(the responsibility of the target C++ compiler, R4).
+
+**Restriction.** A body can be given **only** to a member declared in the C++ header: an external
+class **cannot be extended with new members** (a new member has no C++ declaration — the out-of-class
+definition will not compile). For a **created** wrapper class (`::=`) a member body is disallowed —
+no C++ declaration is emitted, the body would be silently lost (hence it is an error).
+
 ## Forward declaration of native template classes {#native-class-template}
 
 A native C++ template class is declared in the same way, but with type parameters on the left and an **explicit
@@ -208,6 +260,55 @@ p: Pair<Int32, StrChar> := ...;
 Both forms are supported: explicit (`Pair ::- %std::pair<T1,T2> { ... };`) and generalized
 (`<T1,T2> Pair ::= <T1,T2> %std::pair { ... };`).
 
+### Member types {#member-types}
+
+Inside the body of a native class/template you can declare a **member type** — an alias to an existing
+type (a C++ nested type, e.g. `value_type`): `:Type ::- T;`. A member type participates in analysis as an
+ordinary type (in method signatures, variable annotations) and is addressed by the short name inside the
+body, and as `Cls::Type` outside. For a native **template** it is addressed per instance
+(`Cls<Args>::Type`); the type parameters in its declaration are substituted with the instance arguments.
+
+```trust
+@include("map")
+<K,V> MapLike ::- %std::map<K,V> {
+    :value_type ::- :std::pair<K,V>;   # for an instance — std::pair<K,V> with K/V substituted
+    at(k: K): V := ...;
+};
+
+m: MapLike<Int32, StrChar> := ...;
+v: MapLike<Int32, StrChar>::value_type := ...;   # → std::pair<int32_t, std::string>
+```
+
+Member types can also be addressed as a **chain**: `Owner<...>::A::B::…` — each successive member type is
+looked up on the type produced by the previous step (with type-argument substitution at each step):
+
+```trust
+<K,V> Pair ::- %std::pair<K,V> {
+    :first_type ::- :K;
+    :second_type ::- :V;
+};
+<K,V> Outer ::- %std::pair<K,V> {
+    :element ::- :Pair<:K,:V>;
+};
+
+# → int32_t (Outer<Int32,Int8>::element = Pair<Int32,Int8>; ::first_type = Int32)
+x: Outer<Int32,Int8>::element::first_type := ...;
+```
+
+Only the **alias** form (`:Type ::- T;`) is supported: a nested record/enum/variant in an import body is
+not expressible (no C++ class is generated on the import side) and produces an explicit compilation error.
+
+### Logical conversion and extension members {#native-class-extensions}
+
+- **`_bool_(): Bool := ...;`** — the logical conversion of a native type; in C++ it is translated into the
+  contextual conversion `static_cast<bool>(x)` (a real `operator bool`, including `explicit`), so
+  `!x`/`!!x`/conditions work without a wrapper.
+- **Extension member**: a member with a native binding to a **free function** (`raw(): T := %trust::fn;`)
+  is implemented by a separate trust function (including a template one) for that type; the codegen emits
+  `<fn>((obj), args)` instead of an object method, so the native class ABI is unchanged.
+- **A static method of a native template** is declared once (`@::st(...) := ...;`) and is available through
+  an instance alias (`Alias<...>`); in C++ — `<C++ instance name>::st(...)`.
+
 ## Operators of an imported class {#native-class-operators}
 
 Operators of a native class are declared with a **symbol literal** (`` `[]` ``, `` `==` ``, …) without a
@@ -220,6 +321,11 @@ manual dunder name — as for [user-defined classes](class/#operators):
   **without a body** at the top level of the module that declares the type (module isolation): there is no
   trust implementation, the C++ symbol (`operator==` etc.) is provided by C++ itself, the call is emitted
   **infix** and resolved through ADL:
+
+> **All operator forms of a native type** (unary/binary/compound/`++`/`--`/comparisons/arithmetic) are
+> emitted INFIX (or `++(x)`/`(x)++`) — regardless of whether the C++ operator is a member or a free
+> function; `(a).operator==(b)` is not expressible for free C++ operators. An operator with no C++ form
+> (`//` etc.) requires a binding to a free function (`:= %fn`). `_bool_` → `static_cast<bool>(x)`.
 
 ```trust
 \\stdcpp\string();
@@ -243,21 +349,25 @@ substitutes K→args[0], V→args[1], and module isolation binds the operator to
 ## Ready-made STL aliases: `\stdcpp();` {#stdcpp}
 
 The `\\stdcpp\<header>();` modules of the stdlib package are named after the C++ **headers**
-(`\\stdcpp\string()`, `\\stdcpp\string_view()`, `\\stdcpp\vector()`, `\\stdcpp\map()`) and provide
-**full native-class interfaces** under their own C++ names: `std::string`, `std::wstring`,
-`std::string_view`, `std::vector<T>`, `std::map<K,V>` — with on-use `@[include(...)]`. The aliases are
-declared in a `std:: { ... }` block, so the trust name matches the qualified C++ name and no wrapper
-class is generated (the existing C++ class is used; see [above](#native-class)). Unification with a
-built-in container (`std::vector`/`std::array` → `:Array`) is by **identity** (`builtinIdByName`), with
-no built-in names hard-coded in the compiler.
+(`\\stdcpp\string()`, `\\stdcpp\string_view()`, `\\stdcpp\vector()`, `\\stdcpp\array()`,
+`\\stdcpp\map()`) and provide native-class interfaces under their own C++ names: `std::string`,
+`std::wstring`, `std::string_view`, `std::vector<T>`, `std::array<T,N>`, `std::map<K,V>` — with on-use
+`@[include(...)@]`. The trust name matches the qualified C++ name, so no wrapper class is generated (the
+existing C++ class is used; see [above](#native-class)). For `std::string`/`std::string_view`/`std::map`
+the interface is declared directly in `.src`; `std::vector`/`std::array` are **qualified aliases** of the
+built-in markers (`:std::vector ::- :Vector;`, `:std::array ::- :Array;`): the interface/growth is owned by
+the SINGLE `builtin/vector.src`/`builtin/array.src`. Unification with a built-in container is by the
+alias' **identity**, with no built-in names hard-coded in the compiler.
 
 ```trust
 \\stdcpp\string();
+\\stdcpp\array();
 \\stdcpp\map();
 
 s: std::string := std::string("hello");
 n: UInt64 := s.size();                 # → (s).size(), ABI: std::string
 v: std::vector<Int32> := [1, 2, 3,];   # → std::vector<int32_t>
+a: std::array<Int8,3> := :Array(1, 2, 3);    # → std::array<int8_t, 3>
 ```
 
 ## Integration with C/C++: embed inserts and overview (interaction)
@@ -278,11 +388,20 @@ abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external 
 ```
 
 - `@[export("name")@]` — **export**: the trust implementation is published in C++ under the given
-  name. Applies to a **free function or a top-level variable** (`@[export("ns::gv")@] gv:Int32 := 7;`
-  → `namespace ns { int32_t gv = 7; }`); class static fields/methods are published through the
-  **owner-type projection**, not by a per-member `@[export]`. Without `::` — C linkage (`extern "C"`),
-  with `::` — C++ linkage (namespace). Requires a definition (body/initializer); an empty name
-  (`@[export("")@]`) and the attribute on a type/class/lambda are errors.
+  name. Applies to a **free function or a top-level variable**, and also to a class **static datum**
+  of a value type or an owning reference (`shared`/`unique`) that is immutable
+  (`@[export("Owner::MEMBER")@] @[const@] @::MEMBER : Int32 := 0;` → the symbol `<Owner>::<MEMBER>`
+  with default visibility). A non-owning reference (would escape its lifetime) or a mutable static
+  datum is explicitly rejected. Class static **methods** are published through the
+  **owner-type projection**, with no per-member `@[export@]`.
+  - **A name without `::` — C-ABI symbol (linker synonym):** the real trust/C++ name (source) is
+    KEPT (the module interface/header stay consistent; internal linkage uses the real name), while
+    the external symbol `name` is published through an `asm` label (no wrapper, zero cost). The
+    signature type must be C-compatible (strings/classes/templates → error by default).
+  - **A name with `::` — C++ linkage (namespace rename):** the trust implementation is published
+    under the full C++ name.
+  Requires a definition (body/initializer); an empty name (`@[export("")@]`) and the attribute on a
+  type/class/lambda are errors.
 - `@forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
   must be in the same file (see [File interface](../syntax/hierarchy/#file-interface)).
 - Import is specified only by the RHS target: `name(...):T := %cpp ...;`; a bare
@@ -303,8 +422,9 @@ Native syntax is inserted into the output C++ code directly.
 
 - `@[link("name")@]` — add `-l<name>` to linking.
 - `@[include("header")@]` — include the C++ header for a native declaration/type. A bare name
-  (`@[include("vector")@]`) → an angle include `#include <vector>`; an argument with a leading `"`/`<` →
-  the directive as is (`#include "my/header.h"` / `#include <cstdlib>`). The header is emitted into the
+  (`@[include("header.hpp")@]`) → a quoted include `#include "header.hpp"`; the angle form is
+  requested with a full `<...>` wrapping (`@[include("<vector>")@]` → `#include <vector>`); an argument wrapped in `"..."`/`<...>` →
+  the directive as is (`#include "my/header.h"` / `#include <cstdlib>`). An unclosed delimiter is an error. The header is emitted into the
   generated C++ only together with the declaration (not globally). The mnemonic `@include("name")`
   (without `;`, before a declaration) expands into this attribute.
 - `@[libstd@]` — link with the standard library.
@@ -314,7 +434,7 @@ Native syntax is inserted into the output C++ code directly.
   declaration from it is used. Other attributes are not allowed on a scope.
 
 ```trust
-@[include("stdexcept")@]
+@[include("<stdexcept>")@]
 std:: {
     logic_error ::- %std::logic_error { };
     out_of_range ::- %std::out_of_range { };
@@ -339,7 +459,7 @@ without `extern "C"`. More about C++ generation — in [Architecture](../archite
 Linkage rule: a native name **without** `::` — C linkage (`extern "C"`), **with** `::` — C++ linkage.
 C linkage accepts only C-compatible types; others require C++ linkage.
 
-| Type at the boundary | `@[export]` without `::` (C linkage) | `@[export("a::b")@]` (C++ linkage) |
+| Type at the boundary | `@[export@]` without `::` (C linkage) | `@[export("a::b")@]` (C++ linkage) |
 |---|---|---|
 | Primitive (`Int32`/`Float64`/`Bool`/…) | yes | yes |
 | Pointer `@[reftype(ptr)@] T^` | yes | yes |

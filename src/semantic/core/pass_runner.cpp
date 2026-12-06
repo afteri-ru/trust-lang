@@ -7,6 +7,7 @@
 #include "semantic/core/macro_expander.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
 #include "semantic/verify/lint.hpp"
+#include "semantic/verify/naming.hpp"
 #include "semantic/verify/function_attrs.hpp"
 #include "semantic/ref/stack_check_infer.hpp"
 #include "semantic/core/symbol_collector.hpp"
@@ -56,11 +57,13 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     NameResolutionPass core(*m_analysis);
     m_activeHooks.clear();
     std::vector<std::unique_ptr<InlineAnalysisHook>> hooks;
-    hooks.reserve(6);
+    hooks.reserve(7);
     // ContextMacroExpander ПЕРВЫЙ: раскрывает ContextMacro/квалификатор @:: до обработки ядра
     // (обязательная часть семантики, не опциональный анализатор).
     hooks.push_back(std::make_unique<ContextMacroExpander>(*m_analysis));
     hooks.push_back(std::make_unique<LintHook>(*m_analysis));
+    // Рекомендации по именованию (off by default; -Wnaming). Отдельный анализатор, не входит в lint.
+    hooks.push_back(std::make_unique<NamingHook>(*m_analysis));
     hooks.push_back(std::make_unique<SymbolCollectorHook>(*m_analysis));
     // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent]/weak — flow-анализ DependentFlowPass).
     hooks.push_back(std::make_unique<NativeRefHook>(*m_analysis));

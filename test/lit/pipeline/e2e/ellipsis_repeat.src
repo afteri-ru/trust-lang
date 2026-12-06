@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/repeat %s
-# RUN: $TD/repeat > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/repeat %s'
+# RUN: %run-if-full '$TD/repeat > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `...` (повтор всех предыдущих) до заданного размера; неполный последний цикл усекается.
 \std();
@@ -12,5 +13,11 @@
     print("w={} {} {} {} {} {} {}\n", w[0], w[1], w[2], w[3], w[4], w[5], w[6]);
     return 0;
 }
+
+# GEN: ellipsis_repeat_main_(
+
 # CHECK: v=7 8 7 8 7
 # CHECK: w=1 2 3 1 2 3 1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

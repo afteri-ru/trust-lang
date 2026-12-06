@@ -5,12 +5,16 @@
 #include "toolchain/build/link_plan.hpp"
 #include "toolchain/runtime/runtime_locator.hpp"
 
+#include "trust/default_ccache.h"
 #include "utils/utils.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <vector>
 
@@ -86,8 +90,76 @@ fs::path defaultArtifactPath(const BuildRequest& spec) {
     return buildDir / basename;
 }
 
+// Значение-выключатель кэша: off/0/false/no без учёта регистра ASCII.
+bool isDisabledCcacheValue(std::string_view value) {
+    std::string lowered;
+    lowered.reserve(value.size());
+    for (const char c : value) {
+        lowered.push_back(static_cast<char>(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c));
+    }
+    return lowered == "off" || lowered == "0" || lowered == "false" || lowered == "no";
+}
+
 } // namespace
-bool compileAndLink(const BuildRequest& spec) {
+
+// TL-011: проверка записываемости кэш-каталога ccache по фактическому созданию пробного файла.
+// Учитывает CCACHE_DIR → XDG_CACHE_HOME/ccache → ~/.cache/ccache. Если каталога нет — проверяем
+// ближайший существующий родитель (ccache создаст каталог). Недоступность (read-only FS) → false.
+bool ccacheCacheDirWritable() {
+    fs::path cacheDir;
+    if (const char* dir = std::getenv("CCACHE_DIR"); dir != nullptr && *dir != '\0') {
+        cacheDir = dir;
+    } else if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg != nullptr && *xdg != '\0') {
+        cacheDir = fs::path(xdg) / "ccache";
+    } else if (const char* home = std::getenv("HOME"); home != nullptr && *home != '\0') {
+        cacheDir = fs::path(home) / ".cache" / "ccache";
+    } else {
+        return true; // нечего проверять — не блокируем ccache
+    }
+    std::error_code ec;
+    fs::path probeDir = fs::exists(cacheDir, ec) ? cacheDir : cacheDir.parent_path();
+    while (!probeDir.empty() && !fs::exists(probeDir, ec)) {
+        probeDir = probeDir.parent_path();
+    }
+    const fs::path probe = (probeDir.empty() ? cacheDir : probeDir) / ".trust-ccache-write-probe";
+    std::ofstream out(probe, std::ios::binary | std::ios::app);
+    if (!out) {
+        return false;
+    }
+    out.close();
+    std::error_code rmEc;
+    fs::remove(probe, rmEc);
+    return true;
+}
+
+std::string resolveCcacheLauncher(std::string_view bakedDefault) {
+    // Явное выключение имеет приоритет над запечённым путём и явными путями.
+    if (const char* use = std::getenv("TRUST_USE_CCACHE"); use != nullptr && *use != '\0' && isDisabledCcacheValue(use)) {
+        return {};
+    }
+    if (const char* explicitTrust = std::getenv("TRUST_CCACHE"); explicitTrust != nullptr && *explicitTrust != '\0') {
+        return std::string(explicitTrust);
+    }
+    if (const char* explicitCcache = std::getenv("CCACHE"); explicitCcache != nullptr && *explicitCcache != '\0') {
+        return std::string(explicitCcache);
+    }
+    // Запечённый при сборке компилятора путь годится, только если он реально исполняем —
+    // иначе перенос бинарника на машину без ccache по этому пути молча ломал бы make.
+    if (!bakedDefault.empty() && utils::isExecutableFile(std::filesystem::path(std::string(bakedDefault)))) {
+        // TL-011: если кэш-каталог ccache недоступен для записи (read-only CI/песочница), ccache
+        // падал бы на `make` сырой ошибкой. Авто-найденный (запечённый) ccache в таком окружении
+        // НЕ используем — откатываемся на прямой компилятор (сборка остаётся работоспособной).
+        if (!ccacheCacheDirWritable()) {
+            trust::errs() << "warning: ccache cache directory is not writable; building without ccache "
+                             "(set CCACHE_DISABLE=1 to silence, or CCACHE_DIR to a writable path)\n";
+            return {};
+        }
+        return std::string(bakedDefault);
+    }
+    return {};
+}
+
+bool compileAndLink(const BuildRequest& spec, std::string* outCompilerOutput, bool printRawOutput) {
     BuildInputs inputs;
     if (!writeBuildFiles(spec, inputs)) {
         return false;
@@ -156,12 +228,44 @@ bool compileAndLink(const BuildRequest& spec) {
     std::string command = "make -C " + shellQuote(buildDir.string()) + " -f Makefile " + target;
     // build.conf единый (без путей): компилятор передаётся командной строкой make.
     if (!spec.compiler.empty()) {
-        command += " CXX=" + shellQuote(spec.compiler) + " LD=" + shellQuote(spec.compiler);
+        // ccache-обёртка для generated-сборки: путь из env/запечённого значения (resolveCcacheLauncher).
+        // Оборачивается только CXX (компиляция); LD остаётся прямым компилятором (линковку не кэшируем).
+        const std::string launcher = resolveCcacheLauncher(std::string_view{TRUST_DEFAULT_CCACHE});
+        const std::string cxx = launcher.empty() ? spec.compiler : launcher + " " + spec.compiler;
+        command += " CXX=" + shellQuote(cxx) + " LD=" + shellQuote(spec.compiler);
+#ifndef _WIN32
+        if (!launcher.empty()) {
+            // Кросс-каталожные direct-хиты: путь/CWD источника не участвуют в хеше входа.
+            // Не перетираем осознанно выставленное пользователем значение.
+            ::setenv("CCACHE_NOHASHDIR", "1", /*overwrite=*/0);
+        }
+#endif
+    }
+    // Захват stderr компилятора (P3-3): диагностики маппятся на `.src` вызывающим (builddriver).
+    // Исходный текст всё равно печатается пользователю ниже.
+    fs::path diagnosticPath;
+    if (outCompilerOutput != nullptr) {
+        diagnosticPath = buildDir / "trust-build-diagnostics.log";
+        command += " 2>" + shellQuote(diagnosticPath.string());
     }
     if (spec.verbose) {
         trust::errs() << "info: running: " << command << "\n";
     }
     const int status = std::system(command.c_str());
+    if (outCompilerOutput != nullptr) {
+        std::ifstream diagFile(diagnosticPath, std::ios::binary);
+        if (diagFile) {
+            *outCompilerOutput = std::string(std::istreambuf_iterator<char>(diagFile), std::istreambuf_iterator<char>());
+        }
+        std::error_code rmEc;
+        fs::remove(diagnosticPath, rmEc);
+        if (printRawOutput && !outCompilerOutput->empty()) {
+            trust::errs() << *outCompilerOutput;
+            if (outCompilerOutput->back() != '\n') {
+                trust::errs() << '\n';
+            }
+        }
+    }
     if (status != 0) {
         trust::errs() << "error: make " << target << " failed (exit code " << status << ")\n";
         return false;
@@ -185,6 +289,37 @@ bool compileAndLink(const BuildRequest& spec) {
         }
     }
     return true;
+}
+
+bool compilerSupportsJsonDiagnostics(std::string_view compiler) {
+    if (compiler.empty()) {
+        return false;
+    }
+    // `-fdiagnostics-format=json` есть у GCC (>=14); clang отвергает значение 'json'.
+    // Проба на пустой TU: поддерживающий компилятор печатает `[]` и возвращает 0; clang/старый
+    // компилятор возвращает ненулевой код с сообщением об опции.
+    const std::string command = shellQuote(std::string(compiler)) + " -fdiagnostics-format=json -fsyntax-only -x c++ /dev/null >/dev/null 2>&1";
+    const int status = std::system(command.c_str());
+#ifndef _WIN32
+    return status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+#else
+    return status == 0;
+#endif
+}
+
+bool compilerSupportsSarifDiagnostics(std::string_view compiler) {
+    if (compiler.empty()) {
+        return false;
+    }
+    // `-fdiagnostics-format=sarif` есть у clang; GCC принимает только `sarif-stderr`/`sarif-file`.
+    // Та же проба на пустой TU: clang печатает пустой SARIF и возвращает 0.
+    const std::string command = shellQuote(std::string(compiler)) + " -fdiagnostics-format=sarif -fsyntax-only -x c++ /dev/null >/dev/null 2>&1";
+    const int status = std::system(command.c_str());
+#ifndef _WIN32
+    return status != -1 && WIFEXITED(status) && WEXITSTATUS(status) == 0;
+#else
+    return status == 0;
+#endif
 }
 
 void prepareRunEnvironment() {

@@ -1,6 +1,7 @@
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD --shared-lib -o $TD/libexport.so %s
-# RUN: nm -D $TD/libexport.so | %FileCheck %s
+# RUN: %trust -q --temp-dir $TD --shared-lib %s --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD --shared-lib -o $TD/libexport.so %s'
+# RUN: %run-if-full 'nm -D $TD/libexport.so | %FileCheck %s'
 
 # `@[export]` публикует символ в `.so` даже при `-fvisibility=hidden` (TL-BUG-004), а `--shared-lib`
 # линкует PIC shared-runtime, а не non-PIC `.a` (TL-BUG-005) — иначе создание `.so` падает на relocation.
@@ -9,3 +10,6 @@
 @[export("trust_add")@]
 trust_add(a:Int32, b:Int32):Int32 := { @return a + b; };
 # CHECK: T trust_add
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

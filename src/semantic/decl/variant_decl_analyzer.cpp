@@ -75,6 +75,9 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     const auto variant_keys = m_actx.types().typeStorageKeys(binary_node, variant_name);
     const TypeId variant_id =
         reg.registrar().registerVariantType(variant_name, std::move(members), decl_range, !binary_node.m_trust.empty(), variant_keys.front());
+    if (variant_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
+        reg.registrar().markProtected(variant_id);
+    }
 
     if (variant_id == INVALID_TYPE_ID) {
         return;

@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# P-001: свободная @[dependent]-функция (`strSpanOf`) делает результат зависимым от
+# ref-аргумента; мутация источника при живом view — R6 (`-Wdependent`).
+\std();
+@main():Int32 := {
+    s: StrChar := "hello";
+    sp := strSpanOf(s);
+    s += "0123456789012345678901234567890123456789";
+    return 0;
+}
+# CHECK: error: cannot change the owner 's' while dependent variable(s) 'sp' are alive

@@ -67,7 +67,7 @@ void ExprEmitter::visit_RefMakeExpr(const RefMakeExpr& n) {
 void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
     // `*ref` / `*^ref` (take): разыменование ссылочного операнда - доступ к данным. Форму доступа
     // РЕШИЛ АНАЛИЗАТОР (`RefTakeExpr::m_lowering`, `typeRefExpr`); кодоген - буквальный перевод
-    // (без обращения к таблице символов). Операнд - m_body[0]; read-only `*^` - attr::ReadOnly.
+    // (без обращения к таблице символов). Операнд - m_body[0]; read-only `*^` - attr::Const.
     if (n.m_body.empty()) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "operator '*' (take) has no operand");
         return;
@@ -96,6 +96,24 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
         // dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а.
         m_driver.emitExpr(n.m_body[0].get());
         return;
+    case TL::OptionalUnwrap: {
+        // `*opt` — ПРОВЕРЕННОЕ снятие значения из `Optional<T>` (пусто → fail-closed исключение,
+        // не UB); зеркало `std::optional::value()`. Read-only `*^opt`/const-цель → `const T&`
+        // (`std::as_const(op).value()`); иначе `(op).value()` даёт `T&`.
+        m_driver.m_includes.recordRequiredInclude("#include <optional>");
+        const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const) || n.m_resultType.isConst();
+        if (immutable) {
+            m_driver.m_includes.recordRequiredInclude("#include <utility>");
+            m_ectx.append("std::as_const(");
+            m_driver.emitExpr(n.m_body[0].get());
+            m_ectx.append(").value()");
+        } else {
+            m_ectx.append("(");
+            m_driver.emitExpr(n.m_body[0].get());
+            m_ectx.append(").value()");
+        }
+        return;
+    }
     case TL::Direct:
         // ptr: `trust::checked_deref(p)`; ptrptr (`T**`): та же форма — перегрузка `checked_deref(T**)`
         // снимает один уровень и возвращает `T*`.
@@ -129,12 +147,28 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
         // `*(ref.lock())` / `*(ref.lock_const())` (lock() проверяет null/истечение).
         // Read-only: явный `*^ref` ИЛИ константная цель (`const T*`/`const Shared<T>`): m_resultType
         // несёт const-квалификатор pointee (проекция bit 26/привязки), поэтому выбираем lock_const.
-        const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly) || n.m_resultType.isConst();
+        const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const) || n.m_resultType.isConst();
         m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
         m_ectx.append("*(");
         m_driver.emitExpr(n.m_body[0].get());
         m_ectx.append(immutable ? ".lock_const()" : ".lock()");
         m_ectx.append(")");
+        return;
+    }
+    case TL::WeakUpgrade: {
+        // `*w` — upgrade weak → владеющая shared: `trust::Shared<PoT>::from_shared_ptr(w.lock_shared())`.
+        // Возвращает ссылку на ТОТ ЖЕ объект (идентичность сохранена), пусто — если weak истекла
+        // (проверка — при последующем разыменовании результата).
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        std::string cpp;
+        if (auto nm = m_driver.m_names.emitTypeName(n.m_resultType.getTypeId())) {
+            cpp = *nm;
+        } else {
+            cpp = m_driver.m_names.anyTypeName();
+        }
+        m_ectx.append(cpp + "::from_shared_ptr(");
+        m_driver.emitExpr(n.m_body[0].get());
+        m_ectx.append(".lock_shared())");
         return;
     }
     }
@@ -143,14 +177,14 @@ void ExprEmitter::visit_RefTakeExpr(const RefTakeExpr& n) {
 void ExprEmitter::visit_RefLockExpr(const Sequence& n) {
     // Захват блокировки ссылки (создаёт LOWERING для `with`): <ref>.lock() / <ref>.lock_const().
     // Операнд - единственный ребёнок (m_body[0]). Read-only (`.lock_const()`) - синтетический
-    // узел без Term, признак задаёт lowering атрибутом attr::ReadOnly (общий принцип).
+    // узел без Term, признак задаёт lowering атрибутом attr::Const (общий принцип).
     if (n.m_body.empty()) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "ref lock capture '*' has no operand");
         return;
     }
     m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
     m_driver.emitExpr(n.m_body[0].get());
-    const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
+    const bool immutable = n.has_attr(m_ectx.m_services.attrs(), attr::Const);
     m_ectx.append(immutable ? ".lock_const()" : ".lock()");
 }
 

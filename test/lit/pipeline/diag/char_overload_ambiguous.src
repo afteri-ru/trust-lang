@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# I-004: односимвольный строковый литерал неявно конвертируется И в `Char` (своей семьи), И в свою
+# строку `StrChar`. Если присутствуют ОБЕ перегрузки — это НЕОДНОЗНАЧНОЕ неявное приведение: явная
+# ошибка, а не «тихий» выбор перегрузки (каст).
+\std();
+
+f(c: Char): Int32 := { return 1; };
+f(s: StrChar): Int32 := { return 2; };
+
+@main(): Int32 := { @print("{}\n", f("Z")); @return 0; };
+# CHECK: error: call to overloaded function 'f' is ambiguous

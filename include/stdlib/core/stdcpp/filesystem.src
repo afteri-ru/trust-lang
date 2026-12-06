@@ -1,0 +1,62 @@
+\\stdcpp\filesystem;
+# Модуль имени C++-заголовка `<filesystem>` (C++17): тип `std::filesystem::path` и операции над путями/ФС.
+# `string()`/`generic_string()` возвращают `std::string` — модуль грузит `\\stdcpp\string();`.
+\\stdcpp\string();
+
+@[include("<filesystem>")@]
+@[cpp_std("c++17")@]
+std:: {
+    filesystem::path ::- %std::filesystem::path {
+        # Разбор пути (возвращают `path`).
+        .filename(): filesystem::path := ...;
+        .stem(): filesystem::path := ...;
+        .extension(): filesystem::path := ...;
+        .parent_path(): filesystem::path := ...;
+        .relative_path(): filesystem::path := ...;
+        .lexically_normal(): filesystem::path := ...;
+        .lexically_relative(base: @[reftype("ref")@] filesystem::path^): filesystem::path := ...;
+        .replace_extension(replacement: @[reftype("ref")@] filesystem::path^): filesystem::path := ...;
+        .remove_filename(): filesystem::path := ...;
+        # Предикаты формы пути.
+        .is_absolute(): Bool := ...;
+        .is_relative(): Bool := ...;
+        .has_root_name(): Bool := ...;
+        .has_root_directory(): Bool := ...;
+        .has_root_path(): Bool := ...;
+        .has_relative_path(): Bool := ...;
+        .has_parent_path(): Bool := ...;
+        .has_filename(): Bool := ...;
+        .has_stem(): Bool := ...;
+        .has_extension(): Bool := ...;
+        .empty(): Bool := ...;
+        # К строке (`std::string`) и сравнение (лексическое).
+        .string(): std::string := ...;
+        .generic_string(): std::string := ...;
+        .compare(other: @[reftype("ref")@] filesystem::path^): Int32 := ...;
+    };
+};
+
+# Свободные операции `<filesystem>` — в namespace-блоке `std::filesystem` (trust-имя = C++-имя).
+@[include("<filesystem>")@]
+@[cpp_std("c++17")@]
+std::filesystem:: {
+    exists(p: @[reftype("ref")@] path^): Bool := %std::filesystem::exists ...;
+    is_directory(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_directory ...;
+    is_regular_file(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_regular_file ...;
+    is_symlink(p: @[reftype("ref")@] path^): Bool := %std::filesystem::is_symlink ...;
+    equivalent(a: @[reftype("ref")@] path^, b: @[reftype("ref")@] path^): Bool := %std::filesystem::equivalent ...;
+    create_directory(p: @[reftype("ref")@] path^): Bool := %std::filesystem::create_directory ...;
+    create_directories(p: @[reftype("ref")@] path^): Bool := %std::filesystem::create_directories ...;
+    remove(p: @[reftype("ref")@] path^): Bool := %std::filesystem::remove ...;
+    remove_all(p: @[reftype("ref")@] path^): UInt64 := %std::filesystem::remove_all ...;
+    rename(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := %std::filesystem::rename ...;
+    copy(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Void := %std::filesystem::copy ...;
+    copy_file(from: @[reftype("ref")@] path^, to: @[reftype("ref")@] path^): Bool := %std::filesystem::copy_file ...;
+    file_size(p: @[reftype("ref")@] path^): UInt64 := %std::filesystem::file_size ...;
+    resize_file(p: @[reftype("ref")@] path^, size: UInt64): Void := %std::filesystem::resize_file ...;
+    current_path(): path := %std::filesystem::current_path ...;
+    temp_directory_path(): path := %std::filesystem::temp_directory_path ...;
+    absolute(p: @[reftype("ref")@] path^): path := %std::filesystem::absolute ...;
+    canonical(p: @[reftype("ref")@] path^): path := %std::filesystem::canonical ...;
+    weakly_canonical(p: @[reftype("ref")@] path^): path := %std::filesystem::weakly_canonical ...;
+};

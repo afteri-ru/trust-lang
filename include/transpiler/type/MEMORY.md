@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/type
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -23,7 +23,7 @@ C++-представление из публичных аксессоров `Typ
 - **⚠ Низкоуровневый const pointee (bit 26 `TypeKind`, `@[reftype(kind)@] T^`) — в ЕДИНОЙ обёртке
   `wrapRefKind`:** квалификатор ЦЕЛИ (`const T&`/`const T*`/`Shared<const T>`) кладётся на базу pointee ДО
   обёртки вида — так же, как в `printCppName`. Собственные рендереры резолвера (`renderNativeTemplate`/
-  `renderRange`/`renderArray`/`renderTuple`/`renderTypeSet`/`renderTensor`)
+  `renderTuple`/`renderTypeSet`/`renderTensor`)
   строят имя через `wrapRefKind(refKind, base, canonical)` (ref-биты у этих структурных типов живут в
   `TypeKind`, отдельного `RefTypeData` нет). const ЗНАЧЕНИЯ (`state.isConst()`) — лидирующий `const ` для
   ЛЮБОЙ категории (`applyValueConst`) — как у номинальных (simple/запись/enum/variant/native-class/string), так
@@ -49,16 +49,26 @@ C++-представление из публичных аксессоров `Typ
 - **Граница контракта `trust::Any` — `toRuntimeType`:** элемент несёт `QualType` целиком, identity встроенных
   и прозрачных алиасов — kind-only (`registry_index=0`, слот реестра в рантайме не воспроизводим); у
   номинальных пользовательских типов `registry_index` сохраняется. Невалидный тип элемента — `EXPECT`.
-- **Абстрактные `:Tuple`/`:Range`/`:Array` без конкретики** (параметр/поле/возврат без инициализатора) — явная
-  диагностика кодогена; с инициализатором — конкретный структурный тип сужением семантики.
-- **Нативные шаблоны-типы:** `kNativeTemplate` → `cppTemplate<argsCpp>` + инклуд on-use; тип-конструктор НЕ
-  эмитится как C++-функция. `nativeTemplateCppName` требует альтернативу `NativeTemplateTypeData`
+- **Абстрактные builtin-маркеры без конкретики** (параметр/поле/возврат без инициализатора) — явная
+  диагностика кодогена: нативные шаблоны (`:Vector`/`:Array`/`:Range`/`:Str`/`:Optional` — `renderNativeTemplate`);
+  прочие абстрактные маркеры — общий отказ `printCppName`; `:Tensor`/`:SparseTensor` — отдельная ветка
+  (категория LibTorch). С инициализатором — конкретный структурный тип сужением семантики.
+- **Нативные шаблоны-типы:** `TemplateFlag` (TypeKind бит 27) + группа значения → `cppTemplate<argsCpp>` + инклуд on-use; тип-конструктор НЕ
+  эмитится как C++-функцию. `nativeTemplateCppName` требует альтернативу `NativeTemplateTypeData`
   (`EXPECT`): иной `TypeData` — нарушение дискриминатора, пустое имя молча попало бы в артефакт.
+- **⚠ Строки — обычный шаблон `Str<Elem, Alloc>`:** C++-имя строки синтезируется ОБЩИМ шаблонным
+  механизмом (`CppTypeRenderer`: C++-имя шаблона `trust::TString` из целевого факта + типовые аргументы
+  `Str<Elem, Alloc>` → `trust::TString<char, std::allocator<char>>`); отдельного строкового кодека
+  (`string_cpp_name`) НЕТ. Сгенерированный класс — `template <class Elem, class Alloc = std::allocator<Elem>> class String`.
 - **⚠ `Optional<T>`:** native-template с seed `std::optional`/`<optional>`; рендерится как
   `std::optional<...>`. Для `Optional<Shared/Unique<...>>` значение оборачивается явным C++-типом
   внутренней ссылки (optional не конвертирует `T` в ссылочную обёртку неявно).
 - **Forward-объявление нативных классов:** C++-struct НЕ эмитится; C++-имя члена — проекция владельца (`obj.name` → `(obj).name`), поле —
   `(obj).field`, конструктор `MyStr(...)` → `std::string(...)`.
+- **⚠ Член `::-`-импорта С ТЕЛОМ (member-level export) — OUT-OF-CLASS определение в `.cppt`:** единый
+  helper `DeclEmitter::emitNativeClassMemberImplementations` (owner = C++-имя из целевого факта
+  class/template; `forwardDeclOnly` — не эмитит); вызывается из алиас-ветки `emitNativeClassWrapper`
+  и из `emitPublishedRecordMembers`. Forward-члены нативного интерфейса по-прежнему не эмитятся.
 - **C++-имя ссылки/backend — единый источник:** `refTypeCppName(kind, pointee[, deleter])` +
   `refTypeRuntimeIncludes(kind, sync)`; sync композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
 - **Include значения-функции — целевой факт `target`:** `preprocIncludesOf` берёт его

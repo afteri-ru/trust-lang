@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.bin %s 2>&1 | %FileCheck %s; true
+# RUN: %trust -q --temp-dir %t.dir %s 2>&1 | %FileCheck %s; true --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.bin %s 2>&1 | %FileCheck %s; true'
 
 # Тензорную цель можно инициализировать только тензором, строкой или словарём; иное - ошибка
 # (нет тихого проскока проверки конверсии).
@@ -9,3 +10,6 @@ x :Int32 := 5;
 m :Float32[2,2] := x;
 
 # CHECK: cannot initialize a tensor
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

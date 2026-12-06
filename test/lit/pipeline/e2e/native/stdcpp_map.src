@@ -1,0 +1,35 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/stdcpp_map %s'
+# RUN: %run-if-full '$TD/stdcpp_map > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# issue 03: `std::map<K,V>` — нативный шаблон с ДВУМЯ типовыми параметрами. Методы `size()`/
+# `empty()`/`clear()` (без типовых параметров) и `at`/`count`/`contains`/`erase`/`[]` (с `K`/`V`)
+# инстанцируются; программа компилируется, линкуется и выполняется. Тип указывается с сигилом `:`.
+
+\\stdcpp\map();
+\\stdcpp\string();
+
+@main(): Int32 := {
+    m: std::map<:StrChar,:Int32> := :std::map<:StrChar,:Int32>();
+    m["a"] = 10;
+    m["b"] = 20;
+    @print("size={}\n", m.size());
+    @print("at={}\n", m.at("a"));
+    @print("contains={}\n", m.contains("b"));
+    @print("count={}\n", m.count("a"));
+    m.erase("a");
+    @print("after={}\n", m.size());
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: stdcpp_map_main_(
+# CHECK: size=2
+# CHECK: at=10
+# CHECK: contains=true
+# CHECK: count=1
+# CHECK: after=1

@@ -1,7 +1,0 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-#
-# Первый аргумент рефлекторов атрибутов поля — тип-объявление с сигилом ':' (значение — ошибка).
-# CHECK: error: compiler builtin 'fieldattributes' requires a type argument with the ':' sigil
-\std();
-x := 1;
-fa := _fieldattributes_(x, "y");

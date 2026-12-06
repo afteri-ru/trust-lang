@@ -23,11 +23,12 @@ namespace trust::op {
 
 // Арность оператора (число операндов; неявный *this у member-форм не считается).
 enum class Arity : uint8_t {
-    kUnary,  // один операнд
-    kBinary, // два операнда (сравнения)
-    kCall,   // operator() - произвольное число аргументов
-    kIndex,  // operator[] - вариадический: 1..N индексов (multidim-subscript)
-    kIncDec, // ++/--: prefix (0 member / 1 free) и postfix (1 member / 2 free)
+    kUnary,      // один операнд
+    kBinary,     // два операнда (сравнения)
+    kCall,       // operator() - произвольное число аргументов
+    kIndex,      // operator[] - вариадический: 1..N индексов (multidim-subscript)
+    kIndexWrite, // operator[] write (`_setitem_`): N индексов + ЗНАЧЕНИЕ (запись по подписке)
+    kIncDec,     // ++/--: prefix (0 member / 1 free) и postfix (1 member / 2 free)
 };
 
 struct OperatorInfo {
@@ -44,42 +45,43 @@ struct OperatorInfo {
 // `()`/`[]` - только member. `++`/`--` - member (member-форма) и свободные (свободная форма
 // требует получатель-изменяемую ссылку `T&`, C++ free `operator++(T&)`/`operator++(T&, int)`).
 // `*` - member и free.
-#define TRUST_OPERATOR_IMPLEMENTED(O)                                    \
-    O(spell::kEq, "_eq_", Arity::kBinary, true, true)        /* ==  */ \
-    O(spell::kNe, "_ne_", Arity::kBinary, true, true)        /* !=  */ \
-    O(spell::kLt, "_lt_", Arity::kBinary, true, true)        /* <   */ \
-    O(spell::kGt, "_gt_", Arity::kBinary, true, true)        /* >   */ \
-    O(spell::kLe, "_le_", Arity::kBinary, true, true)        /* <=  */ \
-    O(spell::kGe, "_ge_", Arity::kBinary, true, true)        /* >=  */ \
-    O(spell::kEqExact, "_eqexact_", Arity::kBinary, true, true)  /* === */ \
-    O(spell::kNeExact, "_neexact_", Arity::kBinary, true, true)  /* !== */ \
-    O(spell::kCall, "_call_", Arity::kCall, true, false)     /* ()  */ \
-    O(spell::kIndex, "_getitem_", Arity::kIndex, true, false) /* [] */ \
-    O(spell::kMul, "_deref_", Arity::kUnary, true, true)     /* *x  */ \
-    O(spell::kInc, "_inc_", Arity::kIncDec, true, true)      /* ++  */ \
-    O(spell::kDec, "_dec_", Arity::kIncDec, true, true)      /* --  */ \
-    O(spell::kAdd, "_add_", Arity::kBinary, true, true)      /* +   */ \
-    O(spell::kSub, "_sub_", Arity::kBinary, true, true)      /* -   */ \
-    O(spell::kMul, "_mul_", Arity::kBinary, true, true)      /* *   */ \
-    O(spell::kDiv, "_div_", Arity::kBinary, true, true)      /* /   */ \
-    O(spell::kIntDiv, "_floordiv_", Arity::kBinary, true, true)  /* //  */ \
-    O(spell::kMod, "_mod_", Arity::kBinary, true, true)      /* %   */ \
-    O(spell::kBitAnd, "_and_", Arity::kBinary, true, true)   /* .&. */ \
-    O(spell::kBitOr, "_or_", Arity::kBinary, true, true)     /* .|. */ \
-    O(spell::kBitXor, "_xor_", Arity::kBinary, true, true)   /* .^. */ \
-    O(spell::kShl, "_shl_", Arity::kBinary, true, true)      /* .<. */ \
-    O(spell::kShr, "_shr_", Arity::kBinary, true, true)      /* .>>. */ \
-    O(spell::kShrAlt, "_lshr_", Arity::kBinary, true, true)  /* .>. */ \
-    O(spell::kSub, "_neg_", Arity::kUnary, true, true)       /* -x  */ \
-    O(spell::kAdd, "_pos_", Arity::kUnary, true, true)       /* +x  */ \
-    O(spell::kBitNot, "_invert_", Arity::kUnary, true, true) /* .~.x */ \
-    O(spell::kAddAssign, "_iadd_", Arity::kBinary, true, true)      /* +=  */ \
-    O(spell::kSubAssign, "_isub_", Arity::kBinary, true, true)      /* -=  */ \
-    O(spell::kMulAssign, "_imul_", Arity::kBinary, true, true)      /* *=  */ \
-    O(spell::kDivAssign, "_idiv_", Arity::kBinary, true, true)      /* /=  */ \
-    O(spell::kIntDivAssign, "_ifloordiv_", Arity::kBinary, true, true) /* //= */ \
-    O(spell::kModAssign, "_imod_", Arity::kBinary, true, true)      /* %=  */
-
+#define TRUST_OPERATOR_IMPLEMENTED(O)                                                   \
+    O(spell::kEq, "_eq_", Arity::kBinary, true, true)                  /* ==  */        \
+    O(spell::kNe, "_ne_", Arity::kBinary, true, true)                  /* !=  */        \
+    O(spell::kLt, "_lt_", Arity::kBinary, true, true)                  /* <   */        \
+    O(spell::kGt, "_gt_", Arity::kBinary, true, true)                  /* >   */        \
+    O(spell::kLe, "_le_", Arity::kBinary, true, true)                  /* <=  */        \
+    O(spell::kGe, "_ge_", Arity::kBinary, true, true)                  /* >=  */        \
+    O(spell::kEqExact, "_eqexact_", Arity::kBinary, true, true)        /* === */        \
+    O(spell::kNeExact, "_neexact_", Arity::kBinary, true, true)        /* !== */        \
+    O(spell::kCall, "_call_", Arity::kCall, true, false)               /* ()  */        \
+    O(spell::kIndex, "_getitem_", Arity::kIndex, true, false)          /* [] */         \
+    O(spell::kAppend, "_appenditem_", Arity::kBinary, true, false)     /* []= append */ \
+    O(spell::kSetItem, "_setitem_", Arity::kIndexWrite, true, false)   /* []=write */   \
+    O(spell::kMul, "_deref_", Arity::kUnary, true, true)               /* *x  */        \
+    O(spell::kInc, "_inc_", Arity::kIncDec, true, true)                /* ++  */        \
+    O(spell::kDec, "_dec_", Arity::kIncDec, true, true)                /* --  */        \
+    O(spell::kAdd, "_add_", Arity::kBinary, true, true)                /* +   */        \
+    O(spell::kSub, "_sub_", Arity::kBinary, true, true)                /* -   */        \
+    O(spell::kMul, "_mul_", Arity::kBinary, true, true)                /* *   */        \
+    O(spell::kDiv, "_div_", Arity::kBinary, true, true)                /* /   */        \
+    O(spell::kIntDiv, "_floordiv_", Arity::kBinary, true, true)        /* //  */        \
+    O(spell::kMod, "_mod_", Arity::kBinary, true, true)                /* %   */        \
+    O(spell::kBitAnd, "_and_", Arity::kBinary, true, true)             /* .&. */        \
+    O(spell::kBitOr, "_or_", Arity::kBinary, true, true)               /* .|. */        \
+    O(spell::kBitXor, "_xor_", Arity::kBinary, true, true)             /* .^. */        \
+    O(spell::kShl, "_shl_", Arity::kBinary, true, true)                /* .<. */        \
+    O(spell::kShr, "_shr_", Arity::kBinary, true, true)                /* .>>. */       \
+    O(spell::kShrAlt, "_lshr_", Arity::kBinary, true, true)            /* .>. */        \
+    O(spell::kSub, "_neg_", Arity::kUnary, true, true)                 /* -x  */        \
+    O(spell::kAdd, "_pos_", Arity::kUnary, true, true)                 /* +x  */        \
+    O(spell::kBitNot, "_invert_", Arity::kUnary, true, true)           /* .~.x */       \
+    O(spell::kAddAssign, "_iadd_", Arity::kBinary, true, true)         /* +=  */        \
+    O(spell::kSubAssign, "_isub_", Arity::kBinary, true, true)         /* -=  */        \
+    O(spell::kMulAssign, "_imul_", Arity::kBinary, true, true)         /* *=  */        \
+    O(spell::kDivAssign, "_idiv_", Arity::kBinary, true, true)         /* /=  */        \
+    O(spell::kIntDivAssign, "_ifloordiv_", Arity::kBinary, true, true) /* //= */        \
+    O(spell::kModAssign, "_imod_", Arity::kBinary, true, true)         /* %=  */
 
 inline constexpr OperatorInfo kImplementedOperators[] = {
 #define TRUST_OPERATOR_ENTRY(symbol, function_name, arity, allow_member, allow_free) OperatorInfo{symbol, function_name, arity, allow_member, allow_free},
@@ -184,6 +186,16 @@ namespace detail {
     return functionNameOfSymbol(spell::kIndex);
 }
 
+/// Dunder-имя оператора наращивания (`_appenditem_`) - append `[]=`.
+[[nodiscard]] inline std::string_view appendFunctionName() noexcept {
+    return functionNameOfSymbol(spell::kAppend);
+}
+
+/// Dunder-имя оператора ЗАПИСИ по подписке (`_setitem_`) - `lhs[k] = v`.
+[[nodiscard]] inline std::string_view setItemFunctionName() noexcept {
+    return functionNameOfSymbol(spell::kSetItem);
+}
+
 /// Dunder-имя оператора вызова (`_call_`).
 [[nodiscard]] inline std::string_view callFunctionName() noexcept {
     return functionNameOfSymbol(spell::kCall);
@@ -193,6 +205,13 @@ namespace detail {
 /// и кодогена (R1/R5). Конверсия объявляется member-методом без параметров, возвращающим `Bool`.
 [[nodiscard]] inline std::string_view boolConversionFunctionName() noexcept {
     return "_bool_";
+}
+
+/// Dunder-имя printable-формы записи (`_data_`) — ЕДИНЫЙ источник имени (R1): метод класса
+/// (модуль reflection), отдающий данные для форматной печати (может включать ПРИВАТНЫЕ поля).
+/// Объявляется пользователем как обычный метод-член (как `_bool_`); кодоген зовёт его в точке печати.
+[[nodiscard]] inline std::string_view printDataFunctionName() noexcept {
+    return "_data_";
 }
 
 /// Ожидаемое число ПАРАМЕТРОВ объявления. Arity считает ОПЕРАНДЫ: member-форма имеет неявный
@@ -206,6 +225,8 @@ namespace detail {
         return isMember ? 1u : 2u;
     case Arity::kIndex:
         return std::nullopt; // operator[] - вариадический (1..N); минимум проверяет валидация объявления
+    case Arity::kIndexWrite:
+        return std::nullopt; // operator[] write (`_setitem_`) - N индексов + значение; минимум - ниже
     case Arity::kCall:
         return std::nullopt; // operator() - произвольное число аргументов
     case Arity::kIncDec:
@@ -216,9 +237,13 @@ namespace detail {
 
 /// Минимальное число ПАРАМЕТРОВ объявления для вариадической формы (member `[]`/`()`).
 /// nullopt - форма не вариадическая (ограничение задаёт `operatorParamCount`).
-[[nodiscard]] inline std::optional<size_t> operatorMinParamCount(Arity arity, bool /*isMember*/) noexcept {
+[[nodiscard]] inline std::optional<size_t> operatorMinParamCount(Arity arity, bool isMember) noexcept {
     if (arity == Arity::kIndex) {
         return 1u; // `[]` принимает хотя бы один индекс (C++23 multidim - тоже >=1)
+    }
+    if (arity == Arity::kIndexWrite) {
+        // `_setitem_`: N индексов (>=1) + значение; member - без неявного *this, free - с получателем.
+        return isMember ? 2u : 3u;
     }
     return std::nullopt;
 }

@@ -1,7 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -Wdynamic-type-check=ignore -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: $TD/app > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -Wdynamic-type-check=ignore -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Inter-module runtime-проверка: модуль-владелец НЕ содержит runtime-проверок, но его публичные
 # типы обязаны нести дескрипторы в заголовке; иначе клиент не может проверить `<~` в рантайме.
@@ -27,3 +28,6 @@
 
 # CHECK: import_iface=true
 # CHECK: import_match=1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

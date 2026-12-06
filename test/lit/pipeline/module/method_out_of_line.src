@@ -1,10 +1,10 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/lib.hppt
-# RUN: cat $TD/build/lib-[0-9a-f]*.cppt | %FileCheck %s --check-prefix=IMPL
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
+# RUN: %run-if-full 'cat $TD/build/main.cppt | %FileCheck %s --check-prefix=IMPL'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # Метод типа, опубликованного заголовком модуля, НЕ эмитится inline в `.hpp`: заголовок содержит
 # прототип, а тело живёт в исполняющем артефакте модуля (`.cppt`) как out-of-line определение.
@@ -25,3 +25,8 @@
     describe():Int32 := { return kind + 100; };
 };
 mk():Shape := { return Shape(); };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

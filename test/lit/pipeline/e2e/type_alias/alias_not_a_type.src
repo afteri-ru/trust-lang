@@ -2,7 +2,8 @@
 #
 # Второе имя вводится ТОЛЬКО для типа: RHS-значение (переменная) — ошибка, без «алиаса на
 # переменную».
-# CHECK: error: '::-' right side must be a type, 'v' is not a type
 
 v:Int32 := 1;
 :A ::- v;
+
+# CHECK: error: '::-' right side must be a type, 'v' is not a type

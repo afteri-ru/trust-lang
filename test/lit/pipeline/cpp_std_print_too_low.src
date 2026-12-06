@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `@print`/`@eprint` печатают через `std::format` (их рантайм `@trust/io.hpp`) — требуют C++20:
+# под низким целевым стандартом выводится декларативная диагностика версии C++ (fail-closed),
+# а не падение в g++ на заголовке io.hpp.
+
+\std();
+@main():Int32 := {
+    @print("hi\n");
+    @return 0;
+};
+# CHECK: error: @print requires c++20 or newer, but the target C++ standard is c++17

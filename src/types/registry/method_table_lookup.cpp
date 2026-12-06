@@ -2,10 +2,9 @@
 #include "types/registry/method_table.hpp"
 
 #include "types/func/fn_identity.hpp"
+#include "types/registry/builtin_registry.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/registry/type_store.hpp"
-#include "types/names/type_names.hpp"
-#include "utils/error.hpp"
 #include "utils/strings.hpp"
 
 #include <algorithm>
@@ -114,68 +113,20 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
             return r;
         }
     }
-    // Параметризованный Range<Elem> сам методов не несёт: они объявлены ОДИН раз на абстрактном
-    // `:Range` (структурный ключ, типовой параметр T). Для структурного Range<Elem> ищем там
-    // (сигнатуру с T подставит handleMethodCall/instantiateRangeMethod).
-    if (m_store.isStringType(canonical)) {
-        const TypeId strId = m_store.builtinIdByName(type::Str);
-        if (const TypeDescriptor* strDesc = m_store.descriptorOf(strId)) {
-            if (auto r = findMethodInDescriptor(*strDesc, want)) {
-                return r;
-            }
-        }
-        if (auto r = findInBuiltinMethods(strId, want)) {
-            return r;
-        }
-    }
-    if (m_store.isRangeType(canonical)) {
-        const TypeId rangeId = m_store.builtinIdByName(type_category::Range);
-        if (const TypeDescriptor* rangeDesc = m_store.descriptorOf(rangeId)) {
-            if (auto r = findMethodInDescriptor(*rangeDesc, want)) {
-                return r;
-            }
-        }
-        if (auto r = findInBuiltinMethods(rangeId, want)) {
-            return r;
-        }
-    }
-    // Параметризованный Array<Elem,[N]>/Vector<Elem> - методы объявлены на соответствующем
-    // абстрактном builtin (`:Array` или `:Vector`, вид из типа, R1).
-    if (m_store.isArrayType(canonical)) {
-        const TypeId arrayId = m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array);
-        if (const TypeDescriptor* arrDesc = m_store.descriptorOf(arrayId)) {
-            if (auto r = findMethodInDescriptor(*arrDesc, want)) {
-                return r;
-            }
-        }
-        if (auto r = findInBuiltinMethods(arrayId, want)) {
-            return r;
-        }
-    }
-    // Параметризованный Tensor<Elem, shape> - методы объявлены на абстрактном `:Tensor`
-    // (для sparse - на `:SparseTensor`); сигнатуры подставляет instantiateTensorMethod.
-    if (m_store.isTensorType(canonical)) {
-        const TypeId base = m_store.abstractTensorOf(canonical);
-        EXPECT(base != INVALID_TYPE_ID && "findMethodInfo: concrete tensor must map to an abstract builtin");
-        if (const TypeDescriptor* desc = m_store.descriptorOf(base)) {
+    // Единый владелец членов инстанса встроенного шаблона (R1/R2): абстрактный builtin структурного
+    // контейнера (`abstractBuiltinOfType`: Array/Vector/Range/Tensor/Str) ЛИБО маркер generic
+    // native-шаблона (`templateOf`: Optional/Pair/…). Методы объявлены ОДИН раз на этом владельце
+    // (дескриптор) или в его builtin-overlay (`.src`-реализация `=`). ОДИН путь вместо прежних
+    // веток String/Range/Array/Tensor/native-template.
+    const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
+    if (owner != INVALID_TYPE_ID && owner != canonical) {
+        if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
             if (auto r = findMethodInDescriptor(*desc, want)) {
                 return r;
             }
         }
-        if (auto r = findInBuiltinMethods(base, want)) {
+        if (auto r = findInBuiltinMethods(owner, want)) {
             return r;
-        }
-    }
-    // Пользовательский native-шаблон-инстанс: методы объявлены на абстрактном шаблоне (языковой
-    // ключ `templateOf`). Сигнатуры подставляет instantiateNativeTemplateMethod при резолве.
-    if (m_store.isNativeTemplateType(canonical)) {
-        const auto* tpl = m_store.getTypeDataAs<NativeTemplateTypeData>(canonical);
-        if (tpl != nullptr && tpl->templateOf != INVALID_TYPE_ID) {
-            if (const TypeDescriptor* tplDesc = m_store.descriptorOf(tpl->templateOf)) {
-                if (auto r = findMethodInDescriptor(*tplDesc, want)) {
-                    return r;
-                }
-            }
         }
     }
     return std::nullopt;
@@ -234,31 +185,15 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
             appendDescriptorMethodKeys(it->second, includeAliases, keys);
         }
     }
-    // Параметризованные builtin-типы собственных методов не несут: они объявлены ОДИН раз на
-    // абстрактном типе (`:Str`/`:Range`/`:Array`/`:Tensor`) или шаблоне (native) — зеркалим fallback
-    // `findMethodInfo`, чтобы перечисление членов совпадало с поиском.
-    const auto appendAbstractBuiltin = [&](TypeId builtinId) {
-        EXPECT(builtinId != INVALID_TYPE_ID && "collectMemberKeys: abstract builtin must be registered");
-        if (const TypeDescriptor* desc = m_store.descriptorOf(builtinId)) {
+    // Единый владелец членов инстанса встроенного шаблона (зеркалит findMethodInfo): абстрактный
+    // builtin структурного контейнера ЛИБО маркер generic native-шаблона; дескриптор + builtin-overlay.
+    const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
+    if (owner != INVALID_TYPE_ID && owner != canonical) {
+        if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
             appendDescriptorMethodKeys(*desc, includeAliases, keys);
         }
-        if (const auto it = m_builtinMethods.find(builtinId); it != m_builtinMethods.end()) {
+        if (const auto it = m_builtinMethods.find(owner); it != m_builtinMethods.end()) {
             appendDescriptorMethodKeys(it->second, includeAliases, keys);
-        }
-    };
-    if (m_store.isStringType(canonical)) {
-        appendAbstractBuiltin(m_store.builtinIdByName(type::Str));
-    } else if (m_store.isRangeType(canonical)) {
-        appendAbstractBuiltin(m_store.builtinIdByName(type_category::Range));
-    } else if (m_store.isArrayType(canonical)) {
-        appendAbstractBuiltin(m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array));
-    } else if (m_store.isTensorType(canonical)) {
-        appendAbstractBuiltin(m_store.abstractTensorOf(canonical));
-    } else if (m_store.isNativeTemplateType(canonical)) {
-        // Абстрактный native-шаблон собственных методов не имеет (descriptor уже в обходе).
-        const auto* tmpl = m_store.getTypeDataAs<NativeTemplateTypeData>(canonical);
-        if (tmpl != nullptr && tmpl->templateOf != INVALID_TYPE_ID) {
-            appendAbstractBuiltin(tmpl->templateOf);
         }
     }
     return keys;

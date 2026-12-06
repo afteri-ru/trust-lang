@@ -11,6 +11,7 @@
 #include "types/type_data.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_system.hpp"
+#include "types/call.hpp"
 #include "types/typekind.hpp"
 
 #include <optional>
@@ -26,30 +27,61 @@ namespace {
 std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolution& types, const Sequence& node) {
     const std::vector<TypeSetMember> members = parseTypeSetMembers(node, types);
     std::vector<TypeSetBranchData> branches;
-    for (const TypeSetMember& member : members) {
-        if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
-            // Ветка-ОБРАЗЕЦ требований к ПОЛЯМ: интернируем требование (и TypeId — на узел для кодогена).
-            const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
-            if (!requirement.has_value()) {
+    if (node.isConjunctGroup) {
+        // ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)`: одна ветка; первый элемент — root, прочие — conjuncts.
+        std::vector<TypeId> patterns;
+        BoundRelation relation = BoundRelation::kNominal;
+        for (std::size_t i = 0; i < members.size(); ++i) {
+            const TypeSetMember& member = members[i];
+            TypeId pattern = INVALID_TYPE_ID;
+            if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
+                const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
+                if (!requirement.has_value()) {
+                    return std::nullopt;
+                }
+                pattern = *requirement;
+            } else if (member.typeNode != nullptr && member.type != INVALID_TYPE_ID) {
+                pattern = member.type;
+            } else {
                 return std::nullopt;
             }
-            branches.push_back(TypeSetBranchData{*requirement, {}, BoundRelation::kFields});
-            continue;
+            if (i == 0) {
+                relation = member.relation;
+            }
+            patterns.push_back(pattern);
         }
-        if (member.typeNode == nullptr || member.type == INVALID_TYPE_ID) {
+        if (patterns.empty()) {
             return std::nullopt;
         }
-        if (member.isMinus) {
-            if (branches.empty()) {
+        TypeSetBranchData branch{patterns.front(), {}, relation};
+        branch.conjuncts.assign(patterns.begin() + 1, patterns.end());
+        branches.push_back(std::move(branch));
+    } else {
+        for (const TypeSetMember& member : members) {
+            if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
+                // Ветка-ОБРАЗЕЦ требований к ПОЛЯМ: интернируем требование (и TypeId — на узел для кодогена).
+                const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
+                if (!requirement.has_value()) {
+                    return std::nullopt;
+                }
+                branches.push_back(TypeSetBranchData{*requirement, {}, BoundRelation::kFields});
+                continue;
+            }
+            if (member.typeNode == nullptr || member.type == INVALID_TYPE_ID) {
                 return std::nullopt;
             }
-            branches.back().excluded.push_back(member.type);
-        } else {
-            branches.push_back(TypeSetBranchData{member.type, {}, member.relation});
+            if (member.isMinus) {
+                if (branches.empty()) {
+                    return std::nullopt;
+                }
+                branches.back().excluded.push_back(member.type);
+            } else {
+                branches.push_back(TypeSetBranchData{member.type, {}, member.relation});
+            }
         }
-    }
-    if (branches.empty()) {
-        return std::nullopt;
+        if (branches.empty()) {
+            return std::nullopt;
+        }
     }
     // Некорректный набор не материализуем: дубль/пересечение головных типов уже отвергнуты
     // валидатором (объявление диагностировано), а интернер обязан получать только корректный набор.
@@ -60,7 +92,9 @@ std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolu
         if (isStructuralRelation(branch.relation)) {
             const TypeId root = reg.store().desugaredTypeId(branch.root);
             const bool isRequirement = reg.store().getTypeDataAs<RequirementTypeData>(root) != nullptr;
-            if (!isRequirement && !reg.store().isRecordType(root)) {
+            // Системные интерфейсы-core (`:IComparable`/`:IEquatable`) — допустимый структурный образец
+            // (стандартная функциональность на intrinsic-операторах); обычный образец — record.
+            if (!isRequirement && !isSystemInterfaceType(root, reg) && !reg.store().isRecordType(root)) {
                 return std::nullopt;
             }
         }
@@ -126,6 +160,32 @@ bool isTypeSetParam(const TypeReadModel& reg, TypeId param) {
     }
     const auto* data = reg.store().getTypeDataAs<TemplateParamTypeData>(reg.store().desugaredTypeId(param));
     return data != nullptr && data->name == kTypeSetParamName;
+}
+
+std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const ArgNode& binder) {
+    if (!binder.m_type || binder.m_type->kind() != ParserToken::Kind::TypeName) {
+        return std::nullopt;
+    }
+    const std::optional<TypeId> resolved = types.resolveTypeRef(*binder.m_type);
+    if (!resolved.has_value() || *resolved == INVALID_TYPE_ID) {
+        return std::nullopt;
+    }
+    const TypeReadModel& reg = types.registry().read();
+    const TypeId unqualified = getUnqualifiedType(*resolved);
+    const TypeId canonical = reg.store().desugaredTypeId(unqualified);
+    // Только ФУНДАМЕНТАЛЬНЫЙ встроенный тип (НЕ алиас): алиас (`:Integer`→`Int64`, `:Byte`→`UInt8`,
+    // `:Double`→`Float64`, …) — это существующий идиом ГРАНИЦЫ (числовая граница проецируется в
+    // C++-концепт по группе), а не тип значения параметра.
+    if (canonical != unqualified) {
+        return std::nullopt;
+    }
+    const Group group = reg.groupOf(canonical);
+    // КОНКРЕТНЫЙ встроенный значимый тип (числа/логический/символ) — это значение параметра;
+    // набор/класс/структура остаются типовым параметром `T:Bound`.
+    if (group == Group::kIntegers || group == Group::kUnsigned || group == Group::kNumbers || group == Group::kLogical || group == Group::kChars) {
+        return canonical;
+    }
+    return std::nullopt;
 }
 
 TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const ArgNode& binder, TypeId owner, uint32_t depth, uint32_t index) {

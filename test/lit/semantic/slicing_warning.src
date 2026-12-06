@@ -1,0 +1,13 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+
+# Срезающая копия — by-value копия полиморфного производного в базу теряет
+# динамический тип; диагностируется `-Wslicing`.
+\std();
+:Base ::= :Class{ @[virtual@] kind():Int32 := { @return 1; }; };
+:Derived ::= :Base{ @[override@] kind():Int32 := { @return 2; }; };
+@main():Int32 := {
+    d : Derived := Derived();
+    b : Base := d;
+    @return b.kind() - 1;
+}
+# CHECK: warning: copying a polymorphic value of 'Derived' into a by-value 'Base' slices the dynamic type

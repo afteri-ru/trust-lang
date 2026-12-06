@@ -483,5 +483,33 @@ TEST_F(RefTypeFixture, BindingConstDoesNotProjectIntoPointee) {
     }
 }
 
+TEST_F(RefTypeFixture, RefFacadeOperations) {
+    TypeSystem& reg = *m_types;
+    const TypeStore& store = reg.read().store();
+    const TypeId int32 = reg.read().getType("Int32");
+
+    // isReferenceType — единый предикат ссылочности (fast-path бит и составной узел).
+    EXPECT_FALSE(isReferenceType(int32));
+    EXPECT_FALSE(isReferenceType(INVALID_TYPE_ID));
+    for (RefType k : {RefType::kPtr, RefType::kShared, RefType::kUnique, RefType::kDependent, RefType::kRef}) {
+        EXPECT_TRUE(isReferenceType(reg.interner().applyRefType(int32, k))) << refTypeName(k);
+    }
+
+    // pointeeOf — безопасное извлечение: не ссылка → nullopt (без ловушки «сам тип»).
+    EXPECT_FALSE(store.pointeeOf(QualType::fromTypeId(int32)).has_value());
+    EXPECT_FALSE(store.pointeeOf(QualType{}).has_value());
+    const QualType ptr = reg.interner().applyRefType(QualType::fromTypeId(int32), RefType::kPtr);
+    const std::optional<QualType> pointee = store.pointeeOf(ptr);
+    ASSERT_TRUE(pointee.has_value());
+    EXPECT_EQ(pointee->getTypeId(), int32);
+
+    // const pointee проецируется в результат (const T*).
+    const QualType cptr = reg.interner().applyRefType(QualType::fromTypeId(int32), RefType::kPtr, /*pointeeConst=*/true);
+    const std::optional<QualType> constPointee = store.pointeeOf(cptr);
+    ASSERT_TRUE(constPointee.has_value());
+    EXPECT_TRUE(constPointee->isConst());
+    EXPECT_EQ(constPointee->getTypeId(), int32);
+}
+
 } // namespace
 } // namespace trust

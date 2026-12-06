@@ -1,0 +1,27 @@
+\\builtin\ordered_map;
+# builtin/ordered_map.src - implementation module of the `OrderedMap<K,V>` container.
+# Ownership: owns keys/values (value semantics); insertion order is PRESERVED; keys are unique.
+# Key hash/equality: std::hash<K>/operator== (like std::unordered_map<K,V>) - strings/integers work;
+# a user record key needs a std::hash specialization. `sort_keys()` needs `operator<` on K.
+\\builtin\vector();
+@[include("@stdlib/builtin/ordered_map.hpp")@]
+@[cpp_std("c++11")@]
+<K,V> OrderedMap ::- %trust::OrderedMap<K,V> {
+    .size(): UInt64 := ...;
+    .empty(): Bool := ...;
+    .clear(): Void := ...;
+    .contains(k: K): Bool := ...;
+    .put(k: K, v: V): Void := ...;
+    .at(k: K): V := ...;
+    # `m[k]` — ЕДИНЫЙ оператор индексации `[]` → проверяемое чтение `%at` (никакого возврата
+    # ссылки во внутреннее хранилище: значение возвращается ПО ЗНАЧЕНИЮ).
+    _getitem_(k: K): V := %at ...;
+    # `m[k] = v` — объявляемый оператор ЗАПИСИ по подписке `_setitem_(k: K, v: V) := %put ...;`
+    # (insert-on-write, БЕЗ возврата ссылки во внутреннее хранилище).
+    _setitem_(k: K, v: V): Void := %put ...;
+    .remove(k: K): Bool := ...;
+    .keys(): Vector<:K> := ...;
+    .values(): Vector<:V> := ...;
+    # Ключи в СОРТИРОВАННОМ порядке (operator< на K) - сортированный обход (порт `units.cpp`).
+    .sort_keys(): Vector<:K> := ...;
+};

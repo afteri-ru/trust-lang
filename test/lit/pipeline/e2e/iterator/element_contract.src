@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+#
+# T2: ЕДИНЫЙ контракт элемента контейнера. Индексация `a[i]` (структурный элемент инстанса) и
+# итерация `*it` (объявленный член-тип `value_type`) дают ОДИН C++-тип элемента. Для контейнера с
+# несколькими типовыми аргументами элемент итерации — объявленный `value_type` (для map = `pair`),
+# а не первый типовой аргумент.
+\std();
+\\stdcpp\map();
+@main():Int32 := {
+    v : Vector<Int32> := :Vector<Int32>();
+    v.push_back(1);
+    x := v[0];
+    it := IterRandomAccess(v);
+    y := *it;
+    m : std::map<:Int32,:Int32> := :std::map<:Int32,:Int32>();
+    m.emplace(1, 2);
+    mit := IterBidirectional(m);
+    p := *mit;
+    @return x + y + p.first;
+}
+# GEN: int32_t x =
+# GEN: int32_t y =
+# GEN: std::pair<int32_t, int32_t> p =

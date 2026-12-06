@@ -79,20 +79,20 @@ TEST(SyncGeneratorTest, RejectsSecondBegin) {
     SyncGenerator<int> generator = makeInts();
     auto first = generator.begin();
     ASSERT_NE(first, std::default_sentinel);
-    EXPECT_THROW(generator.begin(), trust::OutcomeMinus);
+    EXPECT_THROW(generator.begin(), std::runtime_error);
 }
 
 TEST(SyncGeneratorTest, RejectsDereferenceAfterEnd) {
     SyncGenerator<int> generator = makeEmpty();
     auto it = generator.begin();
     EXPECT_EQ(it, std::default_sentinel);
-    EXPECT_THROW(*it, trust::OutcomeMinus);
+    EXPECT_THROW(*it, std::runtime_error);
 }
 
 TEST(SyncGeneratorTest, RejectsIncrementPastEnd) {
     SyncGenerator<int> generator = makeEmpty();
     auto it = generator.begin();
-    EXPECT_THROW(++it, trust::OutcomeMinus);
+    EXPECT_THROW(++it, std::runtime_error);
 }
 
 TEST(SyncGeneratorTest, LazyRangeOverVector) {

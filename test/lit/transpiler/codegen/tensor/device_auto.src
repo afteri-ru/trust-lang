@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s --trust:tensor-device=auto > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s --trust:tensor-device=auto > %t.out && cat %t.out | %FileCheck %s'
 
 # Политика вычислителя `auto`: предпочесть GPU (CUDA:0), если доступен, иначе CPU.
 # Программа корректна на обоих вычислителях (результат одинаков) — тест переносим между машинами.
@@ -10,3 +11,6 @@ n := m * 2;
 x :Float32 := n[1,1];
 @print("x={}\n", x);
 # CHECK: x=8
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

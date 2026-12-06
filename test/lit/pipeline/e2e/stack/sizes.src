@@ -1,10 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD/ss_o0 $TD/ss_o3
-# RUN: %trust -q --temp-dir $TD/ss_o0 --stack-check=explicit --options "-O0" -o $TD/ss_o0/ss %s
-# RUN: $TD/ss_o0/ss > %t.o0
-# RUN: %trust -q --temp-dir $TD/ss_o3 --stack-check=explicit --options "-O3" -o $TD/ss_o3/ss %s
-# RUN: $TD/ss_o3/ss > %t.o3
-# RUN: %FileCheck %s --check-prefix=O0 < %t.o0
-# RUN: %FileCheck %s --check-prefix=O3 < %t.o3
+# RUN: %run-if-full '%trust -q --temp-dir $TD/ss_o0 --stack-check=explicit --options "-O0" -o $TD/ss_o0/ss %s'
+# RUN: %run-if-full '$TD/ss_o0/ss > %t.o0'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/ss_o3 --stack-check=explicit --options "-O3" -o $TD/ss_o3/ss %s'
+# RUN: %run-if-full '$TD/ss_o3/ss > %t.o3'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=O0 < %t.o0'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=O3 < %t.o3'
 # RUN: sed -n 's/^limit=//p' %t.o0 > %t.o0v
 # RUN: sed -n 's/^limit=//p' %t.o3 > %t.o3v
 # RUN: awk 'NR==FNR{a=$0; next} { exit !(a > $0) }' %t.o0v %t.o3v
@@ -33,3 +34,8 @@
 
 # O0: limit={{[0-9]+}}
 # O3: limit={{[0-9]+}}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: sizes_main_(

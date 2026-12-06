@@ -1,12 +1,11 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# @[export("name")] — экспорт под точным C/C++-именем; ABI: `::` ⇒ C++, иначе C.
+# @[export("name")] — C-ABI-экспорт: trust-имя (source) сохраняется; символ `name` публикуется
+# `asm`-меткой (без обёртки). Имя с `::` — прежний C++-linkage (namespace-переименование).
 @[export("fib")@] fib(n:Int32):Int32 := { return n; };
 
 @[export("ns::calc")@] calc(n:Int32):Int32 := { return n; };
 
-# CHECK: extern "C" {{\[\[}}gnu::visibility("default"){{\]\]}} __attribute__((const)) int32_t fib(
+# CHECK: {{\[\[}}gnu::visibility("default"){{\]\]}} __attribute__((const)) int32_t fib(int32_t n) noexcept asm("fib");
 # CHECK: namespace ns {
 # CHECK: __attribute__((const)) int32_t calc(
-# CHECK-NOT: fib
-# CHECK-NOT: calc

@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.out > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # Сравнения и логические операции над тензорами: поэлементный Bool-тензор.
 # Скаляр приводится к элементу тензора; логика — только над Bool-тензорами.
@@ -29,3 +30,6 @@ q := b < 3;
 r := p && q;
 @print("{}\n", r);
 # CHECK: tensor(shape=[2, 2], data=[false, false, true, true])
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

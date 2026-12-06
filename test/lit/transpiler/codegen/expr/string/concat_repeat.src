@@ -8,11 +8,11 @@
     a :StrChar := "ab";
     b :StrChar := "cd";
     c := a + b;
-# CHECK: trust::StrChar c = ((a + b));
+# CHECK: trust::TString<char, std::allocator<char>> c = ((a + b));
     d := a * 3;
-# CHECK: trust::StrChar d = (trust::str_repeat(a, 3));
+# CHECK: trust::TString<char, std::allocator<char>> d = (trust::str_repeat(a, 3));
     e := 3 * a;
-# CHECK: trust::StrChar e = (trust::str_repeat(a, 3));
+# CHECK: trust::TString<char, std::allocator<char>> e = (trust::str_repeat(a, 3));
     f :StrChar := a;
     f *= 2;
 # CHECK: (f = trust::str_repeat(f, 2));

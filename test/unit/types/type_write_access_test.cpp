@@ -22,7 +22,7 @@ template <class T>
 concept HasAliasTypeName =
     requires(T& t, TypeId target, const StorageKey& key, std::string_view name, MapperRange range) { t.aliasTypeName(target, key, name, range); };
 template <class T>
-concept HasAliasKey = requires(T& t, TypeId id, const StorageKey& key) { t.aliasKey(id, key); };
+concept HasAliasKey = requires(T& t, TypeId id, const StorageKey& key, MapperRange range) { t.aliasKey(id, key, range); };
 
 static_assert(HasRegisterType<NamedTypeRegistrar>, "NamedTypeRegistrar owns named-type creation");
 static_assert(HasAddMethod<MethodTable>, "MethodTable owns method registration");
@@ -76,7 +76,7 @@ TEST_F(TypeWriteAccessTest, NamesZoneOwnsVisibilityKeyAliasing) {
     ASSERT_NE(alias, INVALID_TYPE_ID);
 
     const StorageKey siteKey = exportedKey("site", "SiteAlias");
-    types().names().aliasKey(alias, siteKey);
+    types().names().aliasKey(alias, siteKey, {});
     EXPECT_EQ(model().findType(siteKey), alias);
 }
 

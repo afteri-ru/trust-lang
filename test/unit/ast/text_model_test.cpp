@@ -121,19 +121,19 @@ TEST(TextModelTest, IdentifierNormalizationIsSingleSided) {
     StringInterner pool;
     StringInternerScope scope(pool);
     AttrPool attrs;
-    const auto readonlyId = attrs.lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonlyId.has_value());
+    const auto constId = attrs.lookup(attr::Const);
+    ASSERT_TRUE(constId.has_value());
 
     const TermPtr term = Term::Create(TermID::NAME, "x^");
     IdentName name(term, &attrs);
 
     EXPECT_EQ(name.text(), "x");
     EXPECT_FALSE(pool.owns("x^")) << "raw identifier spelling must not be interned";
-    EXPECT_TRUE(name.has_attr(*readonlyId));
-    EXPECT_EQ(name.attrs().size(), 1u) << "ReadOnly must be applied exactly once";
+    EXPECT_TRUE(name.has_attr(*constId));
+    EXPECT_EQ(name.attrs().size(), 1u) << "Const must be applied exactly once";
 
     // Повторный вызов (например, конвертером) не добавляет второй атрибут.
-    applyReadonlyFromCaret(name, "x^", &attrs);
+    applyConstFromCaret(name, "x^", &attrs);
     EXPECT_EQ(name.attrs().size(), 1u);
 }
 
@@ -146,10 +146,10 @@ TEST(TextModelTest, TypeNameStripsColonAndCaret) {
 
     EXPECT_EQ(type.text(), "Int32");
     EXPECT_FALSE(pool.owns(":Int32"));
-    EXPECT_TRUE(type.has_attr(*attrs.lookup(attr::ReadOnly)));
+    EXPECT_TRUE(type.has_attr(*attrs.lookup(attr::Const)));
 }
 
-TEST(TextModelTest, ArgNodeNormalizesNameAndAppliesReadonly) {
+TEST(TextModelTest, ArgNodeNormalizesNameAndAppliesConst) {
     StringInterner pool;
     StringInternerScope scope(pool);
     AttrPool attrs;
@@ -157,10 +157,10 @@ TEST(TextModelTest, ArgNodeNormalizesNameAndAppliesReadonly) {
     ArgNode arg(term, nullptr, nullptr, &attrs);
 
     EXPECT_EQ(arg.text(), "argv");
-    EXPECT_TRUE(arg.has_attr(*attrs.lookup(attr::ReadOnly)));
+    EXPECT_TRUE(arg.has_attr(*attrs.lookup(attr::Const)));
 }
 
-TEST(TextModelTest, SpecialLastResultNameKeepsCaretAndReadonly) {
+TEST(TextModelTest, SpecialLastResultNameKeepsCaretAndConst) {
     StringInterner pool;
     StringInternerScope scope(pool);
     AttrPool attrs;
@@ -240,17 +240,10 @@ TEST(TextModelTest, PlainSequenceHasNoTextButNamedScopeDoes) {
     EXPECT_EQ(module.importSpelling(), "mod");
 }
 
-// S2: вид перехвата TryCatchStmt — поле TryKind, а не текст-маркер `{+`/`{-`/`{*`.
-TEST(TextModelTest, TryCatchStmtCarriesTryKindNotText) {
-    TryCatchStmt plus(ParserToken::Kind::TryCatchStmt, Term::Create(TermID::BLOCK_PLUS, "+"));
-    EXPECT_EQ(plus.m_tryKind, TryKind::Plus);
-    EXPECT_EQ(plus.as_text(), nullptr);
-
-    TryCatchStmt minus(ParserToken::Kind::TryCatchStmt, Term::Create(TermID::BLOCK_MINUS, "-"));
-    EXPECT_EQ(minus.m_tryKind, TryKind::Minus);
-
-    TryCatchStmt any(ParserToken::Kind::TryCatchStmt, Term::Create(TermID::BLOCK_TRY, "*"));
-    EXPECT_EQ(any.m_tryKind, TryKind::Any);
+// S2: вид перехвата TryCatchStmt — единый блок `{| ... |}` (BLOCK_TRY); текст-маркер не хранится.
+TEST(TextModelTest, TryCatchStmtCarriesNoText) {
+    TryCatchStmt any(ParserToken::Kind::TryCatchStmt, Term::Create(TermID::BLOCK_TRY, "{|"));
+    EXPECT_EQ(any.as_text(), nullptr);
 }
 
 // requiredText - только для носителей текста: у не-носителя EXPECT (no silent empty).
@@ -330,6 +323,7 @@ constexpr bool isTextCarrierKind(ParserToken::Kind k) noexcept {
         TEXT_CARRIER_KIND(StructDecl)
         TEXT_CARRIER_KIND(ArgNode)
         TEXT_CARRIER_KIND(ContextTypeValue)
+        TEXT_CARRIER_KIND(TypeInfoRef)
         TEXT_CARRIER_KIND(ScopeBlock)
         TEXT_CARRIER_KIND(ModuleDecl)
 #undef TEXT_CARRIER_KIND

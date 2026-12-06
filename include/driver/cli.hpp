@@ -199,11 +199,12 @@ inline std::string parseDriverArgs(std::span<std::string> args, std::span<const 
                 continue;
             }
             if (tok[1] == 'W') {
-                // Команды справки `-Whelp` / `-Whelp-dsl` / `-Whelp-predef-macros` /
+                // Команды справки `-Whelp` / `-Whelp-dsl` / `-Whelp-dsl-full` / `-Whelp-predef-macros` /
                 // `-Whelp-check-areas`: ранний сигнал для пропуска проверки входного файла
                 // (печать - в приложении; `-Whelp` печатается через Options, макро-справки - в trustc.cpp).
                 diag_args.push_back(tok);
-                if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas" || tok == "-Whelp-reflect") {
+                if (tok == "-Whelp" || tok == "-Whelp-dsl" || tok == "-Whelp-dsl-full" || tok == "-Whelp-predef-macros" || tok == "-Whelp-check-areas" ||
+                    tok == "-Whelp-reflect") {
                     diag_help_requested = true;
                 }
                 continue;
@@ -273,9 +274,9 @@ inline std::string driverHelp(std::span<const DriverOption> table) {
         }
     }
     out += "\nDiagnostics: use `-Whelp` to list all diagnostics and -Wall/-Wextra/-Werror.\n";
-    out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-predef-macros` (predefined @_..._ macros).\n";
+    out += "Macro help: use `-Whelp-dsl` (DSL macros) or `-Whelp-dsl-full` (with full doc comments) or `-Whelp-predef-macros` (predefined @_..._ macros).\n";
     out += "Areas: use `-Whelp-check-areas` (syntactic areas for @_CHECK_AREA_).\n";
-    out += "Compiler builtins: use `-Whelp-reflect` (static reflection builtins, name form `__<имя>__`).\n";
+    out += "Compiler builtins: use `-Whelp-reflect` (static reflection builtins, name form `_<имя>_`).\n";
 
     return out;
 }

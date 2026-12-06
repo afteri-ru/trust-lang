@@ -81,6 +81,11 @@ class SourceMapReader : public SourceMap<ReaderFile> {
 
     [[nodiscard]] std::optional<std::string> wordAt(Location loc) const;
 
+    /// Текст строки `line` (1-based, без завершающего '\n') выходного/входного файла `idx`.
+    /// Пустой, если строка вне файла или текст файла не загружен. Нужен для пересчёта столбца
+    /// из кодовых точек (clang SARIF) в байтовый (внутреннее представление offset'ов).
+    [[nodiscard]] std::string_view sourceLine(ReaderFile idx, uint32_t line) const;
+
     [[nodiscard]] Location lspToLocation(ReaderFile idx, int line, int character) const;
 
     [[nodiscard]] std::string rangeToFragmentString(Range range) const;

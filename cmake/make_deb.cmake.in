@@ -3,7 +3,7 @@
 # Stages a Debian package tree and packs it into a .deb for automatic
 # installation (`sudo apt install ./<name>.deb` or `sudo dpkg -i <name>.deb`).
 
-set(_stem "trust-lang_@TRUST_VERSION_SHORT@_@TRUST_DEB_ARCH@")
+set(_stem "trust-lang_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
 set(_root "@CMAKE_BINARY_DIR@/deb/${_stem}")
 set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
 
@@ -27,6 +27,22 @@ file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_root}/usr/bin")
 # -- Runtime libraries (shared + static) --
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.so" DESTINATION "${_root}/usr/lib")
 file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.a" DESTINATION "${_root}/usr/lib")
+# P-07: совместимые имена с префиксом `lib` (симлинки), чтобы внешняя C++-линковка `-ltrust-runtime`
+# работала стандартным образом (сейчас файлы без префикса: trust-runtime.{a,so}).
+file(CREATE_LINK "trust-runtime.so" "${_root}/usr/lib/libtrust-runtime.so" SYMBOLIC)
+file(CREATE_LINK "trust-runtime.a" "${_root}/usr/lib/libtrust-runtime.a" SYMBOLIC)
+# P-07: pkg-config для внешних C++-проектов/CMake (cflags+libs одним запросом).
+file(MAKE_DIRECTORY "${_root}/usr/lib/pkgconfig")
+file(WRITE "${_root}/usr/lib/pkgconfig/trust-runtime.pc" [[
+prefix=/usr
+exec_prefix=${prefix}
+libdir=${exec_prefix}/lib
+
+Name: trust-runtime
+Description: TrustLang runtime (io/backtrace), linked by generated programs
+Version: @TRUST_VERSION_SHORT@
+Libs: -L${libdir} -ltrust-runtime -lgmp -lpthread
+]])
 # Tensor runtime loader (torch-agnostic; libtrust_tensor.so*) alongside the other runtime libs.
 # The loader is ALWAYS built; its absence is a build defect (never ship a package without it).
 file(GLOB _trust_tensor_loader "@CMAKE_BINARY_DIR@/libtrust_tensor.so*")
@@ -96,13 +112,11 @@ execute_process(COMMAND du -sk "${_root}/usr" OUTPUT_VARIABLE _du_out)
 string(REGEX REPLACE "[ \t].*" "" _size_kb "${_du_out}")
 string(STRIP "${_size_kb}" _size_kb)
 
-# -- control -- (Version is strictly the release number: a Debian package for a
-# distribution must not carry a build-specific git hash, or apt would see every
-# rebuild as a new version. The hash stays in the tarball artifact instead, whose
-# manifest records VersionFull/GitHash. Debian packages are produced only in release
-# builds, so TRUST_VERSION_SHORT == the effective release version here.)
+# -- control -- (Version: the Debian package version, owned by cmake/version.cmake as
+# TRUST_DEB_VERSION - release keeps the clean number, dev adds a "~git<date>.<hash>" marker that
+# sorts below the release, so a rebuild never shadows the released package.)
 set(_control "Package: trust-lang\n")
-string(APPEND _control "Version: @TRUST_VERSION_SHORT@\n")
+string(APPEND _control "Version: @TRUST_DEB_VERSION@\n")
 string(APPEND _control "Section: devel\n")
 string(APPEND _control "Priority: optional\n")
 string(APPEND _control "Architecture: @TRUST_DEB_ARCH@\n")

@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# Граница нативного вызова (P1-4 / TL-0106): нативный импорт, объявленный возвращающим владеющую
+# ссылку `@[reftype("shared")]`, соответствует C++-функции, возвращающей `std::shared_ptr<T>`.
+# Адаптер — ЕДИНАЯ named-фабрика `trust::Shared<T>::from_shared_ptr(expr)` (refcount сохраняется).
+#
+\std();
+@[include("<legacy.hpp>")@]
+SharedObj ::- %legacy::SharedObj {
+  kind(): StrChar := ...;
+};
+make_number(): @[reftype("shared")@] SharedObj := %legacy::make_number...;
+
+@main(): Int32 := {
+  o : @[reftype("shared")@] SharedObj := make_number();
+  @return 0;
+};
+# CHECK: from_shared_ptr(legacy::make_number())

@@ -1,0 +1,13 @@
+\\stdcpp\tuple;
+# Модуль имени C++-заголовка `<tuple>` (C++11): `std::tuple`, `std::make_tuple`.
+@[include("<tuple>")@]
+@[cpp_std("c++11")@]
+std:: {
+    <T...> tuple ::- %std::tuple<T...> { };
+    <T...> make_tuple(args: T...): std::tuple<T...> := %std::make_tuple ...;
+};
+
+
+# R57: `TTuple` (конкретный) и `tuple` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::tuple`.
+:TTuple ::- :std::tuple;
+:tuple ::- :std::tuple;

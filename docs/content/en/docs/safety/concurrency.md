@@ -104,7 +104,7 @@ typed.
 
 ```python
 \std();
-@[thread]
+@[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 42;
 };
@@ -119,26 +119,26 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
 };
 ```
 
-The body is passed as an explicit function reference (`& name`) or a lambda. `@[thread]` marks a
+The body is passed as an explicit function reference (`& name`) or a lambda. `@[thread@]` marks a
 thread-safe function/method (regardless of the return type); pthread-boundary requirements are
 enforced **at the launch site**: the body must return `Void` (a pthread body result is not
 delivered) and accepts only `value`, or `shared`/`weak` with a thread-safe access policy or a type
-marked `@[thread_safe]` at its definition; raw/native references (`ref`/`ptr`/`rref`/`ptrptr`) and
+marked `@[thread_safe@]` at its definition; raw/native references (`ref`/`ptr`/`rref`/`ptrptr`) and
 `unique` are rejected (silent aliasing loss/lifetime). A launch target must be proven thread-safe:
-without a proven `@[thread]` the launch reports `-Wthread-unsafe-launch` (error by default).
+without a proven `@[thread@]` the launch reports `-Wthread-unsafe-launch` (error by default).
 
 The body of a thread-safe function must not access **external** variables (program-storage, receiver
-fields, reference arguments) without a thread-safety marker: `@[readonly]`, `shared`/`weak` with a
+fields, reference arguments) without a thread-safety marker: `@[const@]`, `shared`/`weak` with a
 synchronizing policy, `thread_local`, or a type/declaration/field/reference parameter marked
-`@[thread_safe]` (on a reference parameter the marker is self-sufficient; no separate type marker is
+`@[thread_safe@]` (on a reference parameter the marker is self-sufficient; no separate type marker is
 required). A violation is the `-Wthread-external-access` diagnostic (**error** by default). Calling a
-function/method without a proven `@[thread]` contract (manual or automatic) is the
+function/method without a proven `@[thread@]` contract (manual or automatic) is the
 `-Wthread-unsafe-call` diagnostic (**error** by default). Thread safety is **inferred automatically**
-from the body and transitive calls; an automatically set `@[thread]` carries `manual=false` and is
+from the body and transitive calls; an automatically set `@[thread@]` carries `manual=false` and is
 attached to functions/methods/lambdas, but not to templates (a generic body is not an instantiation
-contract), `@[virtual]`/`@[override]`, constructors/destructors, coroutines or `main`. Therefore calling such a callee without a
-manual `@[thread]` is not proven; a virtual method call (dynamic implementation) is never provable.
-A contradicted manual `@[thread]` is **not removed** (user code is inviolable): the compiler reports a
+contract), `@[virtual@]`/`@[override@]`, constructors/destructors, coroutines or `main`. Therefore calling such a callee without a
+manual `@[thread@]` is not proven; a virtual method call (dynamic implementation) is never provable.
+A contradicted manual `@[thread@]` is **not removed** (user code is inviolable): the compiler reports a
 diagnostic (error by default), and callers trust the contract.
 
 ### Error delivery (orthogonal to access synchronization)
@@ -154,23 +154,23 @@ state terminates the program with an explicit error.
 
 ### Thread attributes
 
-- `@[thread]` — **thread safety** of a function/method/lambda (allowed on methods; unrelated to the
+- `@[thread@]` — **thread safety** of a function/method/lambda (allowed on methods; unrelated to the
   return type) or the **launch parameter** carrying the body.
-- `@[thread_safe]` — a **type marker at its definition** (`@[thread_safe] Safe ::= :Class{...}`) or a
+- `@[thread_safe@]` — a **type marker at its definition** (`@[thread_safe@] Safe ::= :Class{...}`) or a
   marker on a declaration/field/reference parameter: access to such an object is safe from a thread.
-- The body error handler (`ThreadJob::createGuarded`) is passed through a `@[thread]` parameter and
+- The body error handler (`ThreadJob::createGuarded`) is passed through a `@[thread@]` parameter and
   checked as a thread body at the launch site; the "no arguments" contract is enforced by a C++ `static_assert`
   (there is no separate attribute).
 
 An access policy (`AccessMutex`/`AccessRwMutex`) is a **checked fact of the type**;
-`@[thread_safe]` is an explicit programmer obligation (not proven by the compiler). Both are
+`@[thread_safe@]` is an explicit programmer obligation (not proven by the compiler). Both are
 allowed and orthogonal to error delivery. `-pthread` is present when the stdlib is loaded
 (`\std();`), see the async-layer section.
 
 Thread-safety primitives are implemented on POSIX pthread; the coroutine executor (`AsyncPool`) is
 implemented on C++26 `std::execution` (scheduler/sender; the NVIDIA/stdexec reference implementation).
 The executor engine is compiled into `trust-runtime`, so the single execution model is used for async
-workers while the pthread primitives remain the thread foundation; the `@[thread]`/`@[thread_safe]`
+workers while the pthread primitives remain the thread foundation; the `@[thread@]`/`@[thread_safe@]`
 language contract does not change.
 
 ## Status

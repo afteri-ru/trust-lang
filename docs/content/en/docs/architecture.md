@@ -90,8 +90,11 @@ mapping is part of code generation, not a second type model (R1/R39).
    code navigation.
 9. If the generated C++ uses TrustLang runtime headers, they are delivered from the standard
    library package `share/trust/stdlib.trust` (trust sources, built-in-type implementations
-   `builtin/*.src` next to their C++ headers `builtin/*.hpp`). The package is unpacked into the build directory, and `build.conf`
-   adds the include paths `-Istdlib -Istdlib/include`; headers are not copied individually.
+   `builtin/*.src` next to their C++ headers `builtin/*.hpp`). The package's C++ headers
+   (`trust/*.hpp`, `stdlib/*.hpp`) and manifest are materialized into the build directory; the
+   TrustLang sources are taken from the unpacked-package cache — the package tree is not duplicated
+   into the build directory. `build.conf` adds the include paths `-Istdlib -Istdlib/include`; headers
+   are not copied individually.
    Header delivery rules: **C++ standard library** headers (angle brackets, `<...>`) are provided
    by the C++ compiler in use; TrustLang's own headers (`@trust/…` for runtime primitives and
    `@stdlib/builtin/…` for built-in types, `@stdlib/…` for the standard library) live in `stdlib.trust` and are resolved through its

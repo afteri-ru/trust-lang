@@ -4,13 +4,13 @@
 # StrChar/String (узкая) ← "…"; StrWChar (широкая) ← L"…" (собственный литерал семейства).
 \std();
 a:StrChar := "hello";
-# CHECK: trust::StrChar a = "hello";
+# CHECK: trust::TString<char, std::allocator<char>> a = "hello";
 
 b:String := "world";
-# CHECK-NEXT: trust::StrChar b = "world";
+# CHECK-NEXT: trust::TString<char, std::allocator<char>> b = "world";
 
 c:StrWChar := L"wide";
-# CHECK-NEXT: trust::StrWChar c = L"wide";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"wide";
 
 # Дополнительно: Any (обобщённый тип); значение конструируется носителем с ТОЧНЫМ trust-тегом
 # (литерал 42 → Int8, тег включает inferred-квалификатор).

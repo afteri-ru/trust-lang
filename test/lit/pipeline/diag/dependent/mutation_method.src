@@ -4,7 +4,7 @@
 \std();
 @main():Int32 := {
     a := [1, 2, 3,];
-    it : Iterator<Int32> := Iterator(a);
+    it : IterRandomAccess<Int32> := IterRandomAccess(a);
     a.push_back(4);
     @return 0;
 }

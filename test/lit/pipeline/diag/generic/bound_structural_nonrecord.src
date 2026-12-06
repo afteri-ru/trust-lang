@@ -1,6 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: structural bound pattern 'Int32' must be a record (class/struct) type
 
 # Образец структурной границы обязан быть записью: у простого типа нечего требовать.
 <T <~ :Int32> f(x:T):Int32 := { @return 1; };
 @main() := { @return 0; }
+
+# CHECK: error: structural bound pattern 'Int32' must be a record (class/struct) type

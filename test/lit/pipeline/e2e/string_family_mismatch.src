@@ -5,5 +5,5 @@
 \std();
 a: StrChar8 := "abc";
 b: StrChar16 := "abc";
-# CHECK: error: character/string family mismatch: cannot assign 'StrChar' to 'StrChar8'
-# CHECK: error: character/string family mismatch: cannot assign 'StrChar' to 'StrChar16'
+# CHECK: error: cannot assign 'StrChar' to 'StrChar8': native template types are not identical
+# CHECK: error: cannot assign 'StrChar' to 'StrChar16': native template types are not identical

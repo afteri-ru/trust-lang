@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# I-002: срез последовательности `v[a..b]` — невладеющий view `SeqView`; мутация владельца
+# (`push_back`) при живом view запрещена (R6).
+\std();
+@main():Int32 := {
+    v := [1, 2, 3, 4,];
+    sp := v[0..2];
+    v.push_back(9);
+    return sp.size();
+}
+# CHECK: error: cannot change the owner 'v' while dependent variable(s) 'sp' are alive

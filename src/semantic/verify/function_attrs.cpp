@@ -93,10 +93,10 @@ struct FunctionShape {
     std::unordered_map<std::string_view, const ArgNode*> captureNode;
 };
 
-/// Ссылочный вид через ЕДИНЫЙ предикат `types`/`semantic/core` (R1/R2): здесь только канонизация
-/// type id (desugaring), логика «это ссылка» — `isRefTypeId`.
+/// Ссылочный вид через ЕДИНЫЙ предикат `types::isReferenceType` (R1/R2): здесь только канонизация
+/// type id (desugaring).
 bool isRefLikeType(const TypeStore& store, TypeId type) {
-    return type != INVALID_TYPE_ID && isRefTypeId(store.desugaredTypeId(type));
+    return type != INVALID_TYPE_ID && isReferenceType(store.desugaredTypeId(type));
 }
 
 FunctionShape shapeOf(const FuncDecl& fn, const TypeStore& store, const DeclInfoMap& declInfo, const AttrPool& attrs) {
@@ -199,6 +199,12 @@ struct Summary {
     MapperRange firstWriteGlobal{};
     MapperRange firstReadGlobal{};
     MapperRange firstWriteReceiver{};
+    /// Поля приёмника, записанные В ТЕЛЕ (прямая запись): для проверки «`@[mutable]`-метод пишет
+    /// только `@[mutable]`-поля». Транзитивные записи через вызовы сюда не входят (консервативно).
+    std::vector<const AstNodeBase*> writtenReceiverFields;
+    /// Прямые вызовы НЕ-const методов на приёмнике (`this.foo()`/`foo()`): для проверки
+    /// «const-метод вызывает только const-методы своего класса».
+    std::vector<std::pair<MapperRange, std::string>> nonConstReceiverCalls;
     MapperRange firstReadRefArg{};
     MapperRange firstWriteRefArg{};
 };
@@ -433,16 +439,10 @@ ExitSet exitsOfNode(const AstNodeBase& node) {
         return ExitSet{false, true, false}; // вложенная функция: не терминатор текущего тела
     }
     if (node.kind() == ParserToken::Kind::ReturnStmt) {
-        const auto* jump = asNode<JumpStmt>(node);
-        // Неименованный `|+ value +|` — положительный исход: кодоген эмитит throw trust::OutcomePlus
-        // (через вызовы), поэтому это НЕ обычный возврат — путь уходит наружу.
-        if (jump != nullptr && jump->m_label == nullptr) {
-            return ExitSet{false, false, true};
-        }
-        return ExitSet{true, false, false};
+        return ExitSet{true, false, false}; // именованный исход `func %| v |%` = возврат из функции
     }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
-        return ExitSet{false, false, true};
+        return ExitSet{false, false, true}; // неименованный исход `%| e |%` = исключение
     }
     if (node.kind() == ParserToken::Kind::BreakStmt || node.kind() == ParserToken::Kind::ContinueStmt || node.kind() == ParserToken::Kind::CoroutineYield) {
         return ExitSet{false, false, false}; // выход из цикла/корутины, не из функции
@@ -662,6 +662,10 @@ class BodyEffects {
     [[nodiscard]] bool isMethodOwner() const { return m_pass.isMethod(m_fn); }
 
     void record(Target target, Access access, MapperRange range);
+    /// Запись поля приёмника в теле (прямая): фиксируем VarDecl поля для проверки `@[mutable]`.
+    void captureReceiverFieldWrite(const AstNodeBase* lvalue);
+    /// Поле приёмника за lvalue-выражением (`f`, `x.f`, `x.f[i]`); nullptr — не поле приёмника.
+    [[nodiscard]] const AstNodeBase* receiverFieldOf(const AstNodeBase* lvalue) const;
     void markUnknown();
     void markThrow(MapperRange range);
     void markVirtualCall(MapperRange range);
@@ -796,6 +800,36 @@ void BodyEffects::record(Target target, Access access, MapperRange range) {
     recordEffect(m_summary, target, access, range, nullptr);
 }
 
+const AstNodeBase* BodyEffects::receiverFieldOf(const AstNodeBase* lvalue) const {
+    if (lvalue == nullptr) {
+        return nullptr;
+    }
+    if (const auto* id = asNode<IdentName>(lvalue); id != nullptr) {
+        return (id->resolvedDecl != nullptr && isFieldDecl(id->resolvedDecl)) ? id->resolvedDecl : nullptr;
+    }
+    if (lvalue->kind() == ParserToken::Kind::MemberAccess) {
+        const auto* ma = lvalue->as<Binary>();
+        if (ma != nullptr && ma->m_right != nullptr) {
+            if (const auto* id = asNode<IdentName>(ma->m_right.get()); id != nullptr && id->resolvedDecl != nullptr && isFieldDecl(id->resolvedDecl)) {
+                return id->resolvedDecl;
+            }
+        }
+        return nullptr;
+    }
+    if (lvalue->kind() == ParserToken::Kind::ArrayAccess) {
+        const auto* a = lvalue->as<Binary>();
+        return a != nullptr ? receiverFieldOf(a->m_left.get()) : nullptr;
+    }
+    return nullptr;
+}
+
+void BodyEffects::captureReceiverFieldWrite(const AstNodeBase* lvalue) {
+    const AstNodeBase* fieldDecl = receiverFieldOf(lvalue);
+    if (fieldDecl != nullptr && targetOfDecl(fieldDecl) == Target::Receiver) {
+        m_summary.writtenReceiverFields.push_back(fieldDecl);
+    }
+}
+
 void BodyEffects::markUnknown() {
     m_summary.unknownEffects = true;
 }
@@ -819,14 +853,6 @@ void BodyEffects::walkBody(const std::vector<AstNodePtr>& body) {
 void BodyEffects::walkNode(const AstNodeBase& node) {
     if (node.is<FuncDecl>()) {
         return; // вложенная функция/лямбда анализируется отдельным узлом
-    }
-    if (node.kind() == ParserToken::Kind::ReturnStmt) {
-        const auto* jump = asNode<JumpStmt>(node);
-        // НЕИМЕНОВАННЫЙ `|+ value +|` — «положительный исход»: кодоген эмитит
-        // `throw trust::OutcomePlus(...)` (сквозной возврат через вызовы), а НЕ обычный return.
-        if (jump != nullptr && jump->m_label == nullptr) {
-            markThrow(node.range());
-        }
     }
     if (node.kind() == ParserToken::Kind::ThrowStmt) {
         markThrow(node.range());
@@ -974,6 +1000,7 @@ void BodyEffects::handleBinary(const Binary& bin) {
     }
     if (isPlainAssignOp(bin.m_op)) {
         record(targetOf(bin.m_left.get()), Access{false, true}, bin.range());
+        captureReceiverFieldWrite(bin.m_left.get());
         if (bin.m_left) {
             walkAssignTarget(*bin.m_left); // под-выражения lvalue (индексы/вызовы), но не чтение цели
         }
@@ -984,6 +1011,7 @@ void BodyEffects::handleBinary(const Binary& bin) {
     }
     if (isCompoundAssignOp(bin.m_op) || isIncDecOp(bin.m_op) || isSwapOp(bin.m_op) || bin.m_op == BinaryOp::Append) {
         record(targetOf(bin.m_left.get()), Access{true, true}, bin.range());
+        captureReceiverFieldWrite(bin.m_left.get());
         if (bin.m_left) {
             walkNode(*bin.m_left);
         }
@@ -1042,6 +1070,11 @@ void BodyEffects::handleFreeCall(const CallExpr& call) {
         markUnknown();
         return;
     }
+    // Голый внутриклассовый вызов метода (`priv()` = неявный `this.priv()`): если метод не const
+    // (`@[const]`) — из const-метода недопустим. Фиксируем для вызывающего.
+    if (m_pass.isMethod(*target) && !utils::isStaticName(target->text()) && !target->has_attr(m_pass.m_attrs, attr::Const)) {
+        m_summary.nonConstReceiverCalls.push_back({call.range(), std::string(requiredText(*target))});
+    }
     applyCallee(target, call, Target::None, false);
 }
 
@@ -1067,6 +1100,11 @@ void BodyEffects::handleMethodCall(const Binary& memberAccess) {
         markVirtualCall(memberAccess.range()); // динамическая реализация тела не является контрактом
         markUnknown();
         return;
+    }
+    // Вызов метода ЭТОГО класса на приёмнике не-`@[const]` (не C++ const): из const-метода
+    // недопустим (классический C++ — на const-объекте только const-методы). Фиксируем для вызывающего.
+    if (receiver == Target::Receiver && !resolution.target->has_attr(m_pass.m_attrs, attr::Const)) {
+        m_summary.nonConstReceiverCalls.push_back({memberAccess.range(), std::string(requiredText(*resolution.target))});
     }
     applyCallee(resolution.target, *call, receiver, true);
 }
@@ -1202,7 +1240,7 @@ std::vector<bool> BodyEffects::argumentRefLike(const CallExpr& call) const {
     return out;
 }
 /// Потокобезопасность ОДНОЙ функции/метода: обращения к глобальному состоянию/ссылкам должны
-/// иметь `@[thread_safe]`/`@[readonly]`/синхронизирующую policy, все callee — быть thread-safe.
+/// иметь `@[thread_safe]`/`@[const]`/синхронизирующую policy, все callee — быть thread-safe.
 /// direct-признак и рёбра вызовов; неподвижная точка — в FunctionAttrsPass.
 class ThreadWalker {
   public:
@@ -1459,7 +1497,7 @@ void ThreadWalker::handleFreeCall(const CallExpr& call) {
         const TypeStore& store = m_pass.m_reg.store();
         const TypeId canonical = store.desugaredTypeId(built);
         const Group group = m_pass.m_reg.groupOf(canonical);
-        if (group != Group::kStructs && group != Group::kClassDefs && group != Group::kNativeClass && group != Group::kNativeTemplate) {
+        if (group != Group::kStructs && group != Group::kClassDefs && group != Group::kNativeClass && !store.isNativeTemplateType(canonical)) {
             return; // не-объектный тип: литерал/скаляр общего состояния не трогает
         }
         const std::string_view typeName = store.nameOf(canonical);
@@ -1486,7 +1524,7 @@ void ThreadWalker::handleFreeCall(const CallExpr& call) {
             if (group != Group::kStructs && group != Group::kClassDefs) {
                 return; // native-класс: контракт ctor проверен
             }
-        } else if (group == Group::kNativeClass || group == Group::kNativeTemplate) {
+        } else if (group == Group::kNativeClass || store.isNativeTemplateType(canonical)) {
             markUnsafeCall(typeName, call.range()); // native-конструктор без контракта
             return;
         }
@@ -1960,12 +1998,12 @@ bool FunctionAttrsPass::declThreadSafe(const AstNodeBase* decl, const AstNodeBas
             return true;
         }
         const auto* attrNode = decl->as_attr();
-        if (attrNode != nullptr && (attrNode->has_attr(m_attrs, attr::ThreadSafe) || attrNode->has_attr(m_attrs, attr::ReadOnly))) {
+        if (attrNode != nullptr && (attrNode->has_attr(m_attrs, attr::ThreadSafe) || attrNode->has_attr(m_attrs, attr::Const))) {
             return true;
         }
         if (const auto* var = asNode<VarDecl>(decl); var != nullptr && var->m_type) {
             if (hasAttrOnNodeOrType(nullptr, var->m_type.get(), m_attrs, attr::ThreadSafe) ||
-                hasAttrOnNodeOrType(nullptr, var->m_type.get(), m_attrs, attr::ReadOnly)) {
+                hasAttrOnNodeOrType(nullptr, var->m_type.get(), m_attrs, attr::Const)) {
                 return true;
             }
         }
@@ -1974,7 +2012,7 @@ bool FunctionAttrsPass::declThreadSafe(const AstNodeBase* decl, const AstNodeBas
         }
     }
     if (typeNode != nullptr &&
-        (hasAttrOnNodeOrType(nullptr, typeNode, m_attrs, attr::ThreadSafe) || hasAttrOnNodeOrType(nullptr, typeNode, m_attrs, attr::ReadOnly))) {
+        (hasAttrOnNodeOrType(nullptr, typeNode, m_attrs, attr::ThreadSafe) || hasAttrOnNodeOrType(nullptr, typeNode, m_attrs, attr::Const))) {
         return true;
     }
     if (type != INVALID_TYPE_ID) {
@@ -2155,7 +2193,7 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
             issue.unsafeCall
                 ? std::format("thread-safe function '{}' calls '{}', which is not proven thread-safe (no '@[thread]' contract)", fnName, issue.name)
                 : std::format("thread-safe function '{}' accesses external variable '{}' without a thread-safe marker; mark it '@[thread_safe]' or "
-                              "'@[readonly]', or pass it as a thread-safe reference parameter",
+                              "'@[const]', or pass it as a thread-safe reference parameter",
                               fnName, issue.name);
         pending.push_back(Pending{issue.range, issue.unsafeCall, text});
         // Ручной @[thread] — контракт программиста (код пользователя): противоречие только
@@ -2184,10 +2222,11 @@ void FunctionAttrsPass::analyzeThreadSafety(const std::vector<std::vector<std::s
 
 void FunctionAttrsPass::reportAndInfer() {
     struct Pending {
-        enum class Kind : std::uint8_t { Mismatch, Unverified, Applicability };
+        enum class Kind : std::uint8_t { Mismatch, Unverified, Applicability, MutableField, MutatingReceiverCall };
         MapperRange range{};
         Kind kind = Kind::Mismatch;
         std::string text;
+        std::string text2; ///< второй аргумент диагностики (имя поля для MutableField)
     };
     std::vector<Pending> pending;
     std::vector<FuncKey> contradictedManual;
@@ -2236,6 +2275,34 @@ void FunctionAttrsPass::reportAndInfer() {
         }
         if (autoId.has_value()) {
             addAutoAttrToAliases(record, *autoId);
+        }
+    }
+
+    // Const-корректность (классический C++): const-метод (`^`/`@[const]`) может писать поле
+    // приёмника ТОЛЬКО если поле помечено `@[mutable]` (C++ `mutable`), и вызывать на приёмнике —
+    // только const-методы своего класса. Транзитивность обеспечена рекурсивно: вызов не-const метода
+    // диагностируется (12524), а const-метод сам проверяется. Поэтому опираемся на ПРЯМЫЕ записи/вызовы.
+    for (const auto& [key, record] : m_records) {
+        (void)key;
+        const FuncDecl* fn = record.node.decl;
+        if (fn == nullptr || isCtorOrDtor(*fn)) {
+            continue;
+        }
+        if (!fn->has_attr(m_attrs, attr::Const)) {
+            continue; // не const-метод: мутация приёмника разрешена
+        }
+        if (record.summary.unknownEffects) {
+            continue;
+        }
+        for (const AstNodeBase* fieldDecl : record.summary.writtenReceiverFields) {
+            const AstNodeAttr* fieldAttr = fieldDecl->as_attr();
+            if (fieldAttr != nullptr && fieldAttr->has_attr(m_attrs, attr::Mutable)) {
+                continue; // C++ `mutable`-поле: запись из const-метода разрешена
+            }
+            pending.push_back(Pending{fieldDecl->range(), Pending::Kind::MutableField, std::string(requiredText(*fn)), std::string(requiredText(*fieldDecl))});
+        }
+        for (const auto& [range, calleeName] : record.summary.nonConstReceiverCalls) {
+            pending.push_back(Pending{range, Pending::Kind::MutatingReceiverCall, std::string(requiredText(*fn)), calleeName});
         }
     }
 
@@ -2556,6 +2623,12 @@ void FunctionAttrsPass::reportAndInfer() {
             break;
         case Pending::Kind::Applicability:
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError11, diag.range, diag.text);
+            break;
+        case Pending::Kind::MutableField:
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstMethodWritesNonMutableField, diag.range, diag.text, diag.text2);
+            break;
+        case Pending::Kind::MutatingReceiverCall:
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstMethodMutatingCall, diag.range, diag.text2);
             break;
         }
     }

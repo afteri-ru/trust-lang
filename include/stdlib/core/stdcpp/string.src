@@ -3,71 +3,157 @@
 # Самодостаточность: реализации built-in типов для литералов (`Str`).
 \\builtin\string();
 # C++-зависимость области: `<string>` нужен ЛЮБОМУ типу `std:: { ... }`.
-@[include("string")@]
+@[include("<string>")@]
+@[cpp_std("c++11")@]
 std:: {
     string ::- %std::string {
-        size(): UInt64 := ...;
-        length(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        resize(n: UInt64): Void := ...;
-        reserve(n: UInt64): Void := ...;
-        shrink_to_fit(): Void := ...;
-        capacity(): UInt64 := ...;
+        .size(): UInt64 := ...;
+        .length(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .resize(n: UInt64): Void := ...;
+        .reserve(n: UInt64): Void := ...;
+        .shrink_to_fit(): Void := ...;
+        .capacity(): UInt64 := ...;
         @[dependent@]
-        c_str(): @[reftype(ptr)@] Char^ := ...;
+        .c_str(): @[reftype(ptr)@] Char^ := ...;
         # view в буфер строки: @[dependent] переносит контракт владения на переменную.
         @[dependent@]
-        data(): @[reftype(ptr)@] Char^ := ...;
-        front(): Char := ...;
-        back(): Char := ...;
-        at(i: UInt64): Char := ...;
+        .data(): @[reftype(ptr)@] Char^ := ...;
+        .front(): Char := ...;
+        .back(): Char := ...;
+        .at(i: UInt64): Char := ...;
         # Оператор индексации `s[i]` (C++ член `operator[]`).
         `[]`(i: UInt64): Char := ...;
-        push_back(c: Char): Void := ...;
-        pop_back(): Void := ...;
-        append(s: @[reftype("ref")@] string^): Void := ...;
-        compare(s: @[reftype("ref")@] string^): Int32 := ...;
+        .push_back(c: Char): Void := ...;
+        .pop_back(): Void := ...;
+        .append(s: @[reftype("ref")@] string^): Void := ...;
+        .compare(s: @[reftype("ref")@] string^): Int32 := ...;
+        # Подстрока (копия — не зависима) и поиск (возвращают СМЕЩЕНИЕ, скаляр — не view:
+        # @[dependent] к нему неприменим).
+        .substr(pos: UInt64, count: UInt64): string := ...;
+        .find(s: @[reftype("ref")@] string^): UInt64 := ...;
+        .rfind(s: @[reftype("ref")@] string^): UInt64 := ...;
+        .find_first_of(s: @[reftype("ref")@] string^): UInt64 := ...;
+        .find_last_of(s: @[reftype("ref")@] string^): UInt64 := ...;
+        # Модификация (C++-возврат `string&` спроецирован на значение `string`).
+        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] string^): string := ...;
+        .insert(pos: UInt64, s: @[reftype("ref")@] string^): string := ...;
+        .erase(pos: UInt64, count: UInt64): string := ...;
+        .assign(s: @[reftype("ref")@] string^): string := ...;
+        .copy(dest: @[reftype(ptr)@] Char^, count: UInt64): UInt64 := ...;
+        # C++20: starts_with/ends_with; C++23: contains. Декларативное требование стандарта — проверка на вызове.
+        @[cpp_std("c++20")@]
+        .starts_with(prefix: @[reftype("ref")@] string^): Bool := ...;
+        @[cpp_std("c++20")@]
+        .ends_with(suffix: @[reftype("ref")@] string^): Bool := ...;
+        @[cpp_std("c++23")@]
+        .contains(s: @[reftype("ref")@] string^): Bool := ...;
+        # Нативная константа `npos` и метод `swap`: имя `.swap` (dot-сигил) защищает его от
+        # DSL-макроса `swap(a,b)`; вызов — `a.swap(b)`.
+        @::npos: UInt64 := ...;
+        .swap(other: @[reftype("ref")@] string^): Void := ...;
+
+        # --- Перегрузки для семейства StrChar (I-04/P-01 из trustlang-feedback) ---
+        # `StrChar` = `trust::TString<char, std::allocator<char>>` ПРОИЗВОДЕН от `std::basic_string<char>` (= `std::string`),
+        # поэтому C++-приёмник принимает его напрямую; анализатор же сопоставляет нативный параметр
+        # по ТОЧНОМУ типу, поэтому нужен явный trust-overload. Только чтение (const-ref), без срезки.
+        .append(s: @[reftype("ref")@] StrChar^): Void := ...;
+        .compare(s: @[reftype("ref")@] StrChar^): Int32 := ...;
+        .find(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
+        .rfind(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
+        .find_first_of(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
+        .find_last_of(s: @[reftype("ref")@] StrChar^): UInt64 := ...;
+        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] StrChar^): string := ...;
+        .insert(pos: UInt64, s: @[reftype("ref")@] StrChar^): string := ...;
+        .assign(s: @[reftype("ref")@] StrChar^): string := ...;
+        @[cpp_std("c++20")@]
+        .starts_with(prefix: @[reftype("ref")@] StrChar^): Bool := ...;
+        @[cpp_std("c++20")@]
+        .ends_with(suffix: @[reftype("ref")@] StrChar^): Bool := ...;
+        @[cpp_std("c++23")@]
+        .contains(s: @[reftype("ref")@] StrChar^): Bool := ...;
     };
 
     wstring ::- %std::wstring {
-        size(): UInt64 := ...;
-        length(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        resize(n: UInt64): Void := ...;
-        reserve(n: UInt64): Void := ...;
-        shrink_to_fit(): Void := ...;
-        capacity(): UInt64 := ...;
+        .size(): UInt64 := ...;
+        .length(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .resize(n: UInt64): Void := ...;
+        .reserve(n: UInt64): Void := ...;
+        .shrink_to_fit(): Void := ...;
+        .capacity(): UInt64 := ...;
         @[dependent@]
-        c_str(): @[reftype(ptr)@] WChar^ := ...;
+        .c_str(): @[reftype(ptr)@] WChar^ := ...;
         # view в буфер строки: @[dependent] переносит контракт владения на переменную.
         @[dependent@]
-        data(): @[reftype(ptr)@] WChar^ := ...;
-        front(): WChar := ...;
-        back(): WChar := ...;
-        at(i: UInt64): WChar := ...;
+        .data(): @[reftype(ptr)@] WChar^ := ...;
+        .front(): WChar := ...;
+        .back(): WChar := ...;
+        .at(i: UInt64): WChar := ...;
         # Оператор индексации `s[i]` (C++ член `operator[]`).
         `[]`(i: UInt64): WChar := ...;
-        push_back(c: WChar): Void := ...;
-        pop_back(): Void := ...;
+        .push_back(c: WChar): Void := ...;
+        .pop_back(): Void := ...;
+        .append(s: @[reftype("ref")@] wstring^): Void := ...;
+        .compare(s: @[reftype("ref")@] wstring^): Int32 := ...;
+        .substr(pos: UInt64, count: UInt64): wstring := ...;
+        .find(s: @[reftype("ref")@] wstring^): UInt64 := ...;
+        .rfind(s: @[reftype("ref")@] wstring^): UInt64 := ...;
+        .replace(pos: UInt64, count: UInt64, s: @[reftype("ref")@] wstring^): wstring := ...;
+        .insert(pos: UInt64, s: @[reftype("ref")@] wstring^): wstring := ...;
+        .erase(pos: UInt64, count: UInt64): wstring := ...;
+        .assign(s: @[reftype("ref")@] wstring^): wstring := ...;
+        @[cpp_std("c++20")@]
+        .starts_with(prefix: @[reftype("ref")@] wstring^): Bool := ...;
+        @[cpp_std("c++20")@]
+        .ends_with(suffix: @[reftype("ref")@] wstring^): Bool := ...;
+        @[cpp_std("c++23")@]
+        .contains(s: @[reftype("ref")@] wstring^): Bool := ...;
+        @::npos: UInt64 := ...;
+        .swap(other: @[reftype("ref")@] wstring^): Void := ...;
     };
+    # `std::string::size_type` (== `std::size_t`). Имя типа-алиаса в области имён хранится по
+    # КОРОТКОМУ сегменту, поэтому ОТДЕЛЬНЫЙ `std::wstring::size_type` не выразим: оба семейства
+    # используют общий размерный тип `UInt64`.
+    :string::size_type ::- :UInt64;
 };
 
 # Сравнение `std::string`/`std::wstring` — СВОБОДНЫЕ операторы БЕЗ тела: C++ определяет их
 # свободными функциями, trust-реализации нет — C++-символ (`operator==` и т.д.) задаёт сам C++
 # (разрешается через ADL по операнду). Объявлены в модуле типа (module isolation) на ВЕРХНЕМ
 # уровне модуля — так их находит резолв свободных операторов по символу.
+@[cpp_std("c++11")@]
 _eq_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
 _ne_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
 _lt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
 _gt_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
 _le_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+@[cpp_std("c++11")@]
 _ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bool := ...;
+# Конкатенация `std::string` (I-04/P-01): встроенный примитив `+` покрывает только семейства StrChar,
+# нативного `std::string` он не касается. Возвращает НОВОЕ значение (копия+append), без UB.
+@[cpp_std("c++11")@]
+_add_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): std::string := {
+    out : std::string := :std::string(a);
+    out.append(b);
+    @return out;
+};
+@[cpp_std("c++11")@]
 _eq_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+@[cpp_std("c++11")@]
 _ne_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+@[cpp_std("c++11")@]
 _lt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+@[cpp_std("c++11")@]
 _gt_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+@[cpp_std("c++11")@]
 _le_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
+@[cpp_std("c++11")@]
 _ge_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;
 

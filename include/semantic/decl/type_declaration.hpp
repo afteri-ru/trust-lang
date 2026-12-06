@@ -44,6 +44,12 @@ bool completeForwardTypeName(AnalysisContext& actx, NameResolutionPass& core, st
 std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders,
                                               std::string_view what, std::string_view displayName, bool isVirtual);
 
+/// Регистрация OPERATOR-МЕТОДА владельца (record/native class) — ЕДИНАЯ точка: валидация формы
+/// (`validateOperatorDecl`: символ/арность/member-форма/тип возврата) + запись в MethodTable под
+/// системным именем. Оператор НЕ адресуем значением (в таблицу символов не попадает) — резолв идёт
+/// по типу операнда. `false` — объявление пропущено (невалидная форма либо дубль сигнатуры).
+bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders, bool isVirtual);
+
 /// Снять `:`-сигил и разрешить тип базового узла; `baseName` — имя без сигила.
 /// `INVALID_TYPE_ID` — база не разрешилась (диагностика выдана).
 TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName);
@@ -58,14 +64,13 @@ void addSumTypeCountMethod(TypeSystem& reg, TypeId typeId);
 /// Резолв явной аннотации типа члена сумы (`:Enum`/`:Variant`): канонический (desugared) TypeId либо
 /// INVALID_TYPE_ID при неразрешённой аннотации (диагностика выдана). Единый путь: неизвестный тип
 /// члена одинаково диагностируется для enum и variant (`containerKind` — «enum»/«variant»).
-TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind,
-                                      std::string_view containerName);
+TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind, std::string_view containerName);
 
 /// Единый хвост регистрации именованного sum-типа: alias-ключи, биндинг имени в скоупе, метод `count()`.
 /// `false` — имя не привязано (диагностику выдаёт `bindTypeName`). Экспорт-проверка вызывается
 /// вызывающим отдельно (её subject у enum/variant различается).
-bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys,
-                         AstNodeBase& declNode, MapperRange declRange, std::string_view name);
+bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys, AstNodeBase& declNode,
+                         MapperRange declRange, std::string_view name);
 
 } // namespace semantic
 } // namespace trust

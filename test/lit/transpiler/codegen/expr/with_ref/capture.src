@@ -3,7 +3,7 @@
 
 # with(lock = *ref){...} else{...} - захват-блокировка ПОНИЖАЕТСЯ анализатором (WithStmt::lower):
 # Locker-темп `auto trust_cap_N = ref.lock();` (тип trust::Locker не языковой -> auto) и биндинг
-# `T& lock = *trust_cap_N;` (авторазыменов: `lock` в теле - значение). lock() бросает OutcomeMinus при
+# `T& lock = *trust_cap_N;` (авторазыменов: `lock` в теле - значение). lock() бросает Error при
 # сбое захвата -> ловится catch(...) -> else (флаг не взведён). Транспилятор только эмитит.
 
 @main():Int32 := {
@@ -15,7 +15,7 @@
     };
     return *x;
 }
-# CHECK: trust::Shared<int32_t> x(5);
+# CHECK: trust::Shared<int32_t> x = trust::shared_wrap<int32_t>(5);
 # CHECK: auto trust_cap_1 = x.lock();
 # CHECK: int32_t& lock = *trust_cap_1;
 # CHECK: lock = 7;

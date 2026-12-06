@@ -236,12 +236,15 @@ TEST(OperatorRegistryTest, EveryEntryIsSelfConsistentAndExpressible) {
         //     (`()`/`[]`/`++`/`--`), которые не являются бинарными выражениями.
         const bool incDec = (op.symbol == spell::kInc || op.symbol == spell::kDec);
         const bool callForm = (op.symbol == spell::kCall);
+        // Форма ЗАПИСИ по подписке (`[]:=` — `_setitem_`): синтаксис в выражениях — `a[k] = v`,
+        // отдельного глифа-выражения НЕТ (как `[]`/`()`); строка служит ключом реестра.
+        const bool subscriptWrite = (op.symbol == spell::kSetItem);
         if (op.symbol == spell::kIndex) {
             // `[]` — операторная форма индекса; AST-opcode кодирует ОТКРЫВАЮЩУЮ скобку `[`.
             // Единственная проекция между ними — эта пара констант (не «немой» пропуск).
             EXPECT_EQ(binaryOpSpelling(BinaryOp::Index), spell::kIndexOpen) << op.symbol;
             EXPECT_EQ(parseBinaryOp(spell::kIndexOpen), BinaryOp::Index) << op.symbol;
-        } else if (!callForm && !incDec) {
+        } else if (!callForm && !incDec && !subscriptWrite) {
             const BinaryOp parsed = parseBinaryOp(op.symbol);
             ASSERT_NE(parsed, BinaryOp::None) << op.symbol;
             // Round-trip: глиф реестра == глиф AST-opcode (единый лист `TRUST_BINARY_OP_SPELLINGS`).

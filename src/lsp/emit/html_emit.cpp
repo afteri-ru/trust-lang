@@ -6,6 +6,7 @@
 
 #include "session/context.hpp"
 #include "sourcemap/mapper.hpp"
+#include "location/module_name.hpp"
 #include "driver/cli.hpp"
 #include "pipeline/pipeline.hpp"
 #include "driver/analysis_options.hpp"
@@ -165,7 +166,7 @@ HtmlResult transpileToResult(const std::string& trust_code, const std::string& f
 
     try {
         trust::MapperFile trust_idx = ctx->source().addSource(file_name, std::string(trust_code));
-        trust::MapperFile cpp_idx = ctx->source().addOutput("playground.cppt");
+        trust::MapperFile cpp_idx = ctx->source().addOutput(trust::translationUnitFileName("playground"));
 
         trust::Pipeline pipeline(*ctx, pipeline_opts);
         pipeline.run(trust::RunRequest::withCpp(cpp_idx), trust_idx);

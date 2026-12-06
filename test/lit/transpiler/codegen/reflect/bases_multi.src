@@ -1,0 +1,11 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# bases_of: несколько прямых баз (порядок объявления) -> :Array<MetaInfo>.
+\std();
+:A ::= :Class{ a:Int32 := _; };
+:B ::= :Class{ b:Int32 := _; };
+:D ::= :A, :B{ };
+bs := _bases_of_(:D);
+# CHECK: std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>> bs = std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>>{trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: "A"
+# CHECK: "B"

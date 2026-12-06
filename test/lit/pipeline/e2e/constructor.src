@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
-# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 
 # A2: пользовательский конструктор (имя == имя класса) инициализирует поля; деструктор
 # вызывается при выходе объекта из области (RAII).
@@ -19,5 +20,11 @@
     @print("{}\n", r.value());
     @return 0;
 };
+
+# GEN: constructor_main_(
+
 # CHECK: 7
 # CHECK: bye 7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

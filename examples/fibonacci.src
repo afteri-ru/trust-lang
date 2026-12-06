@@ -10,7 +10,7 @@
 @func parse_bigint(s:StrChar):BigInteger {
     try {
         {% return trust::BigInteger($s); %};
-    } catch(:StdException) {
+    } catch(:std::exception) {
         return :BigInteger(-1);
     };
     return :BigInteger(-1);
@@ -45,7 +45,7 @@ calc(n:BigInteger):Void := {
         return 1;
     };
 
-    try_error {
+    try {
         calc($n);
     } catch(_) {
         @print("STACK OVERFLOW caught computing fibonacci({})\n", $n);

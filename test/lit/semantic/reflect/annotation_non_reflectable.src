@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Атрибуты отражаются только у ОБЪЯВЛЕНИЯ и ПОЛЯ record: у метода — явная ошибка.
+\std();
+:Widget ::= :Class{
+  tag():Int32 := { @return 0; };
+};
+a := _annotations_of_(_member_of_(:Widget, "tag"));
+
+# CHECK: error: 'annotations_of' is available only for a declaration or a record field

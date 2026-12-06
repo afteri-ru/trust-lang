@@ -8,6 +8,9 @@
 #include "pipeline/backend/stages.hpp"
 #include "pipeline/modules/artifacts.hpp"
 #include "pipeline/paths/paths.hpp"
+#include "pipeline/run/run.hpp"
+#include "pipeline/sourcemap/source_map.hpp"
+#include "driver/codegen_args.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ir/hir_module.hpp"
 #include "module_loader/import_exports.hpp"
@@ -17,8 +20,12 @@
 #include "session/context.hpp"
 #include "syntax/term/term.h"
 #include "transpiler/transpiler.hpp"
+#include "types/type_read.hpp"
+#include "types/types.hpp"
 #include "utils/utils.hpp"
+#include <algorithm>
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -51,9 +58,7 @@ void Pipeline::checkExportedGenericDeclarations(ModuleIndex mainModuleIndex, con
             if (definition) {
                 continue;
             }
-            m_ctx.diag().reportError(pipeline::ErrorId::ExportedGeneric, fn.range()
-                                     ,
-                                     entry.qualifiedName);
+            m_ctx.diag().reportError(pipeline::ErrorId::ExportedGeneric, fn.range(), entry.qualifiedName);
         }
     }
 }
@@ -69,6 +74,84 @@ bool isCollisionRelevantFunction(const AstNodePtr& node) {
     return definesEntity(fn) && fn.aliasKind() == AliasKind::None && !fn.bindsNativeCpp();
 }
 
+/// Тип, объявляемый узлом-объявлением типа (`Name ::= ...` / `Name ::- ...`): левое имя несёт
+/// материализованный семантикой `resolvedTypeId`. INVALID — не TypeDecl либо имя не разрешено.
+TypeId declaredTypeOfTypeDecl(const AstNodeBase& node) {
+    const auto* binary = node.is<Binary>() ? node.as<Binary>() : nullptr;
+    if (binary == nullptr || binary->m_left == nullptr || !binary->m_left->is<IdentName>()) {
+        return INVALID_TYPE_ID;
+    }
+    return binary->m_left->as<IdentName>()->resolvedTypeId;
+}
+
+/// Транзитивно добавить тип и его type-детей в `used`. true — если добавлен хотя бы один НОВЫЙ тип.
+bool addTypeClosure(const TypeReadModel& types, TypeId id, std::set<TypeId>& used) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canonical = types.store().desugaredTypeId(id);
+    if (canonical == INVALID_TYPE_ID || !used.insert(canonical).second) {
+        return false;
+    }
+    if (const auto data = types.store().getTypeData(canonical); data.has_value()) {
+        forEachTypeChild(*data, [&](TypeId child) { addTypeClosure(types, child, used); });
+    }
+    return true;
+}
+
+/// Провайдер-гейт на уровне ВКЛЮЧЕНИЯ (R1/R37): подавить объявления типов stdlib-модулей, которые
+/// НЕ используются программой. Алгоритм — неподвижная точка: тип stdlib-объявления «нужен», если
+/// он в `used` (использованные программой типы + замыкание по type-детям); нужный тип добавляет
+/// своих type-детей, что может «оживить» другие объявления. Подавление — EAGER только для stdlib
+/// (пакет program публикует ВСЕ свои типы). Возвращает DeclId подавляемых объявлений.
+std::set<DeclId> computeSuppressedStdlibDecls(ModuleLoader& loader, const TypeReadModel& types, std::set<TypeId> used) {
+    struct Entry {
+        TypeId declared;
+        DeclId id;
+    };
+    std::vector<Entry> entries;
+    for (std::size_t i = 0; i < loader.moduleCount(); ++i) {
+        const ModuleIndex idx{i};
+        if (!loader.isLoaded(idx) || !loader.isStdlibModule(idx)) {
+            continue;
+        }
+        for (const ExportEntry& entry : loader.interfaceFacts(idx).entries) {
+            if (!entry.node || entry.node->kind() != ParserToken::Kind::TypeDecl) {
+                continue;
+            }
+            const TypeId declared = declaredTypeOfTypeDecl(*entry.node);
+            if (declared == INVALID_TYPE_ID) {
+                continue;
+            }
+            const DeclId id = declarationIdOf(*entry.node);
+            if (id.isValid()) {
+                entries.push_back({declared, id});
+            }
+        }
+    }
+    std::set<DeclId> kept;
+    bool changed = true;
+    while (changed) {
+        changed = false;
+        for (const Entry& e : entries) {
+            if (kept.count(e.id) != 0 || used.count(types.store().desugaredTypeId(e.declared)) == 0) {
+                continue;
+            }
+            kept.insert(e.id);
+            if (addTypeClosure(types, e.declared, used)) {
+                changed = true;
+            }
+        }
+    }
+    std::set<DeclId> suppressed;
+    for (const Entry& e : entries) {
+        if (kept.count(e.id) == 0) {
+            suppressed.insert(e.id);
+        }
+    }
+    return suppressed;
+}
+
 } // namespace
 
 void Pipeline::checkCrossModuleCollisions(const SemanticModel& semantics) {
@@ -77,9 +160,8 @@ void Pipeline::checkCrossModuleCollisions(const SemanticModel& semantics) {
     // Функции: коллизия — только при совпадении языковой перегрузки (одно имя + та же сигнатура).
     std::unordered_map<std::string, std::vector<std::pair<const FuncDecl*, ModuleIndex>>> functionDefs;
     const auto reportCollision = [&](const ExportEntry& entry, ModuleIndex first, ModuleIndex second) {
-        m_ctx.diag().reportError(pipeline::ErrorId::ExportedName, entry.node->range()
-                                 ,
-                                 entry.qualifiedName, loader().moduleLogicalName(first), loader().moduleLogicalName(second));
+        m_ctx.diag().reportError(pipeline::ErrorId::ExportedName, entry.node->range(), entry.qualifiedName, loader().moduleLogicalName(first),
+                                 loader().moduleLogicalName(second));
     };
     for (std::size_t i = 0; i < loader().moduleCount(); ++i) {
         const ModuleIndex idx{i};
@@ -175,9 +257,9 @@ std::optional<PipelineResult> Pipeline::runCppToFile(MapperFile inputFile) {
     }
 
     RunRequest req;
-    req.cpp = backend::CppTarget{outputIdx, cpptPath};
+    req.cpp = backend::CppTarget{outputIdx, cpptPath, /*deferSave=*/true};
     PipelineResult result = run(req, inputFile);
-    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.cpp || !result.cpp->saved) {
+    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.cpp) {
         return std::nullopt;
     }
     return result;
@@ -187,51 +269,192 @@ std::string Pipeline::moduleLogicalName(ModuleIndex idx) const {
     return std::string(loader().moduleLogicalName(idx));
 }
 
-Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics) {
+Pipeline::ModuleOutputs Pipeline::generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics,
+                                                        const representation::RepresentationTable* representations, const HirModule* mainHir) {
     ModuleOutputs out;
-    // Один проекционный набор: генерация и `--emit-module-deps` читают одну функцию.
-    for (const ModuleArtifact& artifact : moduleArtifactSet(loader(), m_opts, mainModuleIndex)) {
-        // Один lowering на модуль: из него строятся И `<enc>.hppt`, И `.cppt`.
-        ModuleUnitLowering unit = lowerModuleUnit(artifact.index);
-        if (!unit.hir) {
-            out.ok = false; // диагностика уже выдана (frontend/verify)
-            return out;
+    const TypeReadModel readTypes = m_ctx.readTypes();
+    // Один `.hppt` + один `.cppt` на ПАКЕТ компиляции: program (main + пользовательские модули) и
+    // stdlib (stdlib-модули). Заголовок пакета — объединённые интерфейсы, `.cppt` — определения.
+    // Главный TU пакета program уже эмитирован backend-стадией (`runCppToFile`, без записи) в
+    // `m_program_cppt_idx`; здесь дописываются тела пользовательских модулей и запись одна.
+    const std::filesystem::path buildDir = computeBuildDir(m_opts);
+    const std::filesystem::path programCpptPath = computeCpptPath(m_opts);
+    const std::filesystem::path programHeaderPath = rootModuleHeaderPath(buildDir, loader().moduleLogicalName(mainModuleIndex));
+    const std::filesystem::path stdlibCpptPath = computeStdlibCpptPath(m_opts);
+    const std::filesystem::path stdlibHeaderPath = computeStdlibHpptPath(m_opts);
+    const std::string programHeaderName = programHeaderPath.filename().string();
+    const std::string stdlibHeaderName = stdlibHeaderPath.filename().string();
+    backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
+    const analysis::BehavioralModes modes = codegenBehavioralModes(m_ctx.opts());
+    const std::function<std::string(ModuleIndex)> packageHeaderOf = [&](ModuleIndex owner) -> std::string {
+        return loader().isStdlibModule(owner) ? stdlibHeaderName : programHeaderName;
+    };
+    // Единое правило агрегации (см. runBackendsPhase): при ОДНО-модульном пакете главный TU —
+    // самодостаточный (объявления мапятся в `.cppt`), поэтому заголовок main эмитится без маппинга;
+    // при нескольких модулях заголовок несёт объявления (маппинг), а `.cppt` — только тела.
+    const bool multiModuleProgram = programPackageIsMultiModule(loader(), m_opts, mainModuleIndex);
+
+    // Порядок эмиссии модулей пакета — ОБРАТНЫЙ порядку загрузки (импортируемый модуль
+    // регистрируется ПОСЛЕ импортёра, поэтому индекс растёт вдоль рёбер «импортёр → зависимость»):
+    // зависимости эмитятся раньше зависимых, что делает агрегированный заголовок самодостаточным.
+    const std::vector<ModuleArtifact> artifacts = moduleArtifactSet(loader(), m_opts, mainModuleIndex);
+    std::vector<const ModuleArtifact*> programMods;
+    std::vector<const ModuleArtifact*> stdlibMods;
+    for (const ModuleArtifact& a : artifacts) {
+        (a.isStdlib ? stdlibMods : programMods).push_back(&a);
+    }
+    const auto byDescIndex = [](const ModuleArtifact* a, const ModuleArtifact* b) { return a->index.value > b->index.value; };
+    std::sort(programMods.begin(), programMods.end(), byDescIndex);
+    std::sort(stdlibMods.begin(), stdlibMods.end(), byDescIndex);
+    const auto fail = [&out]() {
+        out.ok = false;
+        return out;
+    };
+
+    // Типы, реально используемые пакетом program (замыкание по type-полям HIR): SEED гейта
+    // публикации stdlib-объявлений. Собирается на програмном проходе ниже (main+пользовательские).
+    std::set<TypeId> programUsedTypes;
+
+    // --- Пакет program: заголовок (main + пользовательские модули) + тела user-модулей в главный TU ---
+    std::optional<MapperFile> programHeaderIdx;
+    bool programHeaderStarted = false;
+    for (const ModuleArtifact* art : programMods) {
+        // Главный модуль: используем HIR ПРОГОНА (тот же клон, что у кодогена `.cppt` и таблицы
+        // представлений) — иначе агрегированный заголовок разошёлся бы с `.cppt` по C++-типам
+        // специализированных параметров. Прочие модули пакета — свой lowering.
+        ModuleUnitLowering unit;
+        const HirModule* moduleHir = nullptr;
+        if (art->index == mainModuleIndex && mainHir != nullptr) {
+            moduleHir = mainHir;
+        } else {
+            unit = lowerModuleUnit(art->index);
+            if (!unit.hir) {
+                return fail(); // диагностика уже выдана
+            }
+            moduleHir = &*unit.hir;
         }
-        // Заголовок получает КАЖДЫЙ импортируемый модуль, включая declaration-only: его интерфейс
-        // (типы, прототипы, native-декларации) — самостоятельный артефакт для клиентов.
-        const std::optional<backend::HeaderArtifact> header = emitModuleHeader(*unit.hir, artifact.index, artifact.headerPath, semantics);
-        if (!header) {
-            out.ok = false; // диагностика уже выдана
-            return out;
+        collectTypesInAst(readTypes, moduleHir->nodes(), programUsedTypes);
+        ModuleHeaderProjection proj = projectModuleHeader(art->index, semantics, packageHeaderOf);
+        if (m_ctx.diag().errorCount() > 0) {
+            return fail();
         }
-        out.headerPaths.push_back(artifact.headerPath);
-        // `@[include]`/`@[link]` заголовка нужны всегда: опубликованные там типы в `.cppt` не
-        // повторяются, а у declaration-only модуля `.cppt` вообще нет.
-        out.packageHeaders.insert(out.packageHeaders.end(), header->packageHeaders.begin(), header->packageHeaders.end());
-        out.linkLibs.insert(out.linkLibs.end(), header->linkLibs.begin(), header->linkLibs.end());
-        if (artifact.cppPath.empty()) {
-            continue; // declaration-only модуль: отдельный `.cppt` не нужен
+        if (!programHeaderIdx.has_value()) {
+            MapperFile idx = m_ctx.source().addOutput(programHeaderName);
+            if (idx.isInvalid()) {
+                m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, programHeaderName);
+                return fail();
+            }
+            programHeaderIdx = idx;
         }
-        MapperFile outputIdx = m_ctx.source().addOutput(artifact.cppPath.filename().string());
-        if (outputIdx.isInvalid()) {
-            m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, artifact.cppPath.filename().string());
-            out.ok = false;
-            return out;
+        HeaderEmission he = emitModuleHeaderInto(*moduleHir, art->index, proj, *programHeaderIdx, programHeaderPath, !programHeaderStarted, representations,
+                                                 /*suppressMapping=*/art->index == mainModuleIndex && !multiModuleProgram);
+        if (m_ctx.diag().errorCount() > 0) {
+            return fail();
         }
-        // Единый C++-бэкенд с главным юнитом: модульный `.cppt` — проекция готовых фактов.
-        // `&*header` передаёт `#include` своего заголовка и набор опубликованных им объявлений.
-        backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
+        out.packageHeaders.insert(out.packageHeaders.end(), he.packageHeaders.begin(), he.packageHeaders.end());
+        out.linkLibs.insert(out.linkLibs.end(), he.linkLibs.begin(), he.linkLibs.end());
+        programHeaderStarted = true;
+        // Тела пользовательских модулей дописываются в главный TU (main уже эмитирован).
+        if (art->index == mainModuleIndex || !art->hasOutOfLine) {
+            continue;
+        }
+        backend::HeaderArtifact moduleHeader;
+        moduleHeader.path = programHeaderPath;
+        moduleHeader.publishedDeclarations = proj.publishedDeclarations;
+        moduleHeader.headerDeclIds = proj.headerDeclIds;
         backend::CppArtifact codegen =
-            backend::emitCppArtifact(services, backend::CodegenRequest{*unit.hir, backend::CppTarget{outputIdx, artifact.cppPath},
-                                                                       /*entryFunctionName=*/std::nullopt, /*programRecord=*/{}, &*header,
-                                                                       codegenBehavioralModes(m_ctx.opts())});
-        if (!codegen.saved) {
-            out.ok = false; // диагностика уже выдана (codegen/запись)
-            return out;
-        }
+            backend::emitCppArtifact(services, backend::CodegenRequest{*moduleHir, backend::CppTarget{m_program_cppt_idx, programCpptPath, /*deferSave=*/true},
+                                                                       /*entryFunctionName=*/std::nullopt, /*programRecord=*/{}, &moduleHeader, modes,
+                                                                       /*representations=*/representations,
+                                                                       /*deferSave=*/true, /*prependSelfInclude=*/false, &packageHeaderOf});
         out.packageHeaders.insert(out.packageHeaders.end(), codegen.packageHeaders.begin(), codegen.packageHeaders.end());
         out.linkLibs.insert(out.linkLibs.end(), codegen.linkLibs.begin(), codegen.linkLibs.end());
-        out.cpptPaths.push_back(artifact.cppPath);
+    }
+    // Заголовок пакета program (пишется без собственного `.mapt`: делит stem с главным `.cppt`).
+    if (programHeaderIdx.has_value()) {
+        if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), *programHeaderIdx, programHeaderPath, m_opts.verbose, /*program_record=*/{},
+                                      /*embed_source_map=*/false, /*trust_options=*/{}, /*write_src_map=*/false)) {
+            return fail();
+        }
+        out.headerPaths.push_back(programHeaderPath);
+    }
+    // Единственная запись главного TU программы (main + тела пользовательских модулей). Главный TU
+    // адресуется потребителями как основной `.cppt` (`CppTarget::path`), поэтому в `cpptPaths`
+    // (дополнительные TU пакетов) не входит.
+    if (!m_program_cppt_idx.isInvalid()) {
+        const std::string program_record = buildProgramRecord(std::filesystem::path(m_opts.input_file), loader(), mainModuleIndex, m_opts);
+        if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), m_program_cppt_idx, programCpptPath, m_opts.verbose, program_record, m_opts.embed_source_map,
+                                      codegenArgsRecord(m_opts))) {
+            return fail();
+        }
+    }
+    // --- Пакет stdlib: заголовок + тела stdlib-модулей в отдельный `.cppt` ---
+    // Гейт публикации: из stdlib объявляются только типы, используемые (транзитивно) программой.
+    const std::set<DeclId> suppressedStdlibDecls = computeSuppressedStdlibDecls(loader(), readTypes, programUsedTypes);
+    std::optional<MapperFile> stdlibHeaderIdx;
+    std::optional<MapperFile> stdlibCpptIdx;
+    bool stdlibHeaderStarted = false;
+    bool stdlibCpptStarted = false;
+    for (const ModuleArtifact* art : stdlibMods) {
+        ModuleUnitLowering unit = lowerModuleUnit(art->index);
+        if (!unit.hir) {
+            return fail();
+        }
+        ModuleHeaderProjection proj = projectModuleHeader(art->index, semantics, packageHeaderOf, suppressedStdlibDecls);
+        if (m_ctx.diag().errorCount() > 0) {
+            return fail();
+        }
+        if (!stdlibHeaderIdx.has_value()) {
+            MapperFile idx = m_ctx.source().addOutput(stdlibHeaderName);
+            if (idx.isInvalid()) {
+                m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, stdlibHeaderName);
+                return fail();
+            }
+            stdlibHeaderIdx = idx;
+        }
+        HeaderEmission he = emitModuleHeaderInto(*unit.hir, art->index, proj, *stdlibHeaderIdx, stdlibHeaderPath, !stdlibHeaderStarted);
+        if (m_ctx.diag().errorCount() > 0) {
+            return fail();
+        }
+        out.packageHeaders.insert(out.packageHeaders.end(), he.packageHeaders.begin(), he.packageHeaders.end());
+        out.linkLibs.insert(out.linkLibs.end(), he.linkLibs.begin(), he.linkLibs.end());
+        stdlibHeaderStarted = true;
+        if (!art->hasOutOfLine) {
+            continue;
+        }
+        if (!stdlibCpptIdx.has_value()) {
+            MapperFile idx = m_ctx.source().addOutput(stdlibCpptPath.filename().string());
+            if (idx.isInvalid()) {
+                m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, stdlibCpptPath.filename().string());
+                return fail();
+            }
+            stdlibCpptIdx = idx;
+        }
+        backend::HeaderArtifact moduleHeader;
+        moduleHeader.path = stdlibHeaderPath;
+        moduleHeader.publishedDeclarations = proj.publishedDeclarations;
+        moduleHeader.headerDeclIds = proj.headerDeclIds;
+        backend::CppArtifact codegen = backend::emitCppArtifact(
+            services, backend::CodegenRequest{*unit.hir, backend::CppTarget{*stdlibCpptIdx, stdlibCpptPath, /*deferSave=*/true},
+                                              /*entryFunctionName=*/std::nullopt, /*programRecord=*/{}, &moduleHeader, modes, /*representations=*/nullptr,
+                                              /*deferSave=*/true, /*prependSelfInclude=*/!stdlibCpptStarted, &packageHeaderOf});
+        stdlibCpptStarted = true;
+        out.packageHeaders.insert(out.packageHeaders.end(), codegen.packageHeaders.begin(), codegen.packageHeaders.end());
+        out.linkLibs.insert(out.linkLibs.end(), codegen.linkLibs.begin(), codegen.linkLibs.end());
+    }
+    if (stdlibHeaderIdx.has_value()) {
+        if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), *stdlibHeaderIdx, stdlibHeaderPath, m_opts.verbose, /*program_record=*/{},
+                                      /*embed_source_map=*/false, /*trust_options=*/{}, /*write_src_map=*/false)) {
+            return fail();
+        }
+        out.headerPaths.push_back(stdlibHeaderPath);
+    }
+    if (stdlibCpptIdx.has_value()) {
+        if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), *stdlibCpptIdx, stdlibCpptPath, m_opts.verbose, /*program_record=*/{},
+                                      /*embed_source_map=*/m_opts.embed_source_map, codegenArgsRecord(m_opts))) {
+            return fail();
+        }
+        out.cpptPaths.push_back(stdlibCpptPath);
     }
     return out;
 }

@@ -1,5 +1,6 @@
 # RUN: %trust -Whelp-predef-macros > %t.out && %FileCheck %s <%t.out
 # RUN: %trust -Whelp-dsl > %t.dsl.out && %FileCheck --check-prefix=DSL %s <%t.dsl.out
+# RUN: %trust -Whelp-dsl-full > %t.dslfull.out && %FileCheck --check-prefix=DSLFULL %s <%t.dslfull.out
 #
 # Справка по предопределённым макросам (@_..._) и по макросам загруженного DSL.
 # Эти команды не требуют входного файла (аналог `-Whelp`).
@@ -11,7 +12,16 @@
 # CHECK: @_MODULE_NAME_
 # CHECK: @_OPTION_
 # CHECK: @_PRAGMA_DOC_
-# DSL: DSL macros (names from the loaded DSL
+# DSL: DSL macros (names from the loaded DSL with the first line of their doc comments):
 # DSL:   assert
+# DSL:   catch
 # DSL:   func
+# DSL:   func_pure
+# DSL:   match
+# DSL:   portingGuide  Porting C++ → TrustLang (essentials). A type is written with ':'
 # DSL:   print
+# DSL:   return  return;
+# Полный док в `-Whelp-dsl-full` (многострочный док с отступом под первой строкой).
+# DSLFULL: DSL macros (names from the loaded DSL with their full doc comments):
+# DSLFULL:   portingGuide  Porting C++ → TrustLang (essentials).
+# DSLFULL:       (instantiation/cast without ':': Int32(x)). ':=' DECLARES a new object

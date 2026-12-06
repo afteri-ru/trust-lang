@@ -6,7 +6,7 @@
 
 # Без пустых операторов (baseline).
 f(a:Int32):Int32 := {
-    f |+ a +|;
+    f %| a |%;
 };
 # CHECK: int32_t f(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
@@ -15,7 +15,7 @@ f(a:Int32):Int32 := {
 # Ведущий пустой оператор.
 g(a:Int32):Int32 := {
     ;
-    g |+ a +|;
+    g %| a |%;
 };
 # CHECK: int32_t g(int32_t a){{( noexcept)?}} {
 # CHECK-NEXT:     return a;
@@ -23,7 +23,7 @@ g(a:Int32):Int32 := {
 
 # Хвостовой пустой оператор.
 h(a:Int32):Int32 := {
-    h |+ a +|;
+    h %| a |%;
     ;
 };
 # CHECK: int32_t h(int32_t a){{( noexcept)?}} {
@@ -34,7 +34,7 @@ h(a:Int32):Int32 := {
 j(a:Int32):Int32 := {
     ;
     ;
-    j |+ a +|;
+    j %| a |%;
     ;
 };
 # CHECK: int32_t j(int32_t a){{( noexcept)?}} {

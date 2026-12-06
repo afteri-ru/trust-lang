@@ -5,6 +5,6 @@
     &* x := 5;
     &? w := & x;
     x :=: _;              # перемещение владельца под займом -> ошибка
-    @print("{}\n", *w);
+    @print("{}\n", **w);
 }
 # CHECK: error: cannot move/swap source 'x' while a derived view is alive

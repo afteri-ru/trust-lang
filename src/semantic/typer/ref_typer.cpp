@@ -3,6 +3,7 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/diag.hpp"
 #include "semantic/typer/operator_resolve.hpp"
+#include "semantic/typer/type_inference.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/token.hpp"
 #include "types/type_system.hpp"
@@ -47,8 +48,8 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
         }
         TypeSystem& treg = m_actx.registry();
         // `&^ expr` — константная ссылка/наблюдатель (read-only ЦЕЛЬ): `^` выражен атрибутом
-        // ReadOnly (applyReadonlyFromCaret) либо m_sigilReadonly. Запись через неё запрещена.
-        const bool readonlyRef = ref.m_sigilReadonly || (ref.has_attr(m_actx.ctx().attrs(), attr::ReadOnly));
+        // Const (applyConstFromCaret) либо m_sigilConst. Запись через неё запрещена.
+        const bool constRef = ref.m_sigilConst || (ref.has_attr(m_actx.ctx().attrs(), attr::Const));
         const QualType opState = m_actx.facts().exprState(*operand);
         const TypeId opType = opState.getTypeId();
         if (opType == INVALID_TYPE_ID) {
@@ -59,7 +60,7 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             const QualType pointee = treg.read().store().getPointeeType(opState);
             if (pointee.isValid()) {
                 QualType weak = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kWeak);
-                if (readonlyRef) {
+                if (constRef) {
                     weak = weak.withConst();
                 }
                 ref.m_resultType = weak; // для кодогенерации (локальные символы недоступны)
@@ -74,7 +75,7 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             // представлением, зависимым от источника (инвалидация при мутации/перемещении).
             // Weak получается ТОЛЬКО из shared (ветка выше); weak из value - ошибка (ниже, в
             // проверке присваивания: dependent не приводится к weak).
-            if (!readonlyRef && opState.isConst()) {
+            if (!constRef && opState.isConst()) {
                 // Неконстантную ссылку на иммутабельное значение получить нельзя: цель read-only.
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTake, node->range());
                 return;
@@ -82,7 +83,7 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             const QualType pointee = treg.read().store().getPointeeType(opState);
             const QualType borrowBase = (pointee.isValid() && isViewRefKind(rt)) ? pointee.withoutInferred() : opState.withoutInferred();
             QualType dep = treg.interner().applyRefType(borrowBase, RefType::kDependent);
-            if (readonlyRef) {
+            if (constRef) {
                 dep = dep.withConst();
             }
             ref.m_resultType = dep; // для кодогенерации (локальные символы недоступны)
@@ -108,8 +109,25 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             return;
         }
         const RefType rt = typeRefOf(opType);
+        // `*opt` — проверенное снятие значения из встроенного `Optional<T>` (значение ИЛИ `_`):
+        // результат — payload `T` (read-only `*^opt` → `const T&`). Пустой optional — fail-closed
+        // исключение (не UB), семантика зеркалит `.value()`. Единственный путь извлечения без
+        // sentinel/дефолта (TL-003): `Optional` не разыменовывается как ссылка.
+        if (isOptionalTypeId(treg.read(), opType)) {
+            const TypeId payload = optionalInnerTypeOf(treg.read(), opType);
+            if (payload != INVALID_TYPE_ID) {
+                const bool constRef = ref.has_attr(m_actx.ctx().attrs(), attr::Const);
+                ref.m_lowering = RefTakeExpr::TakeLowering::OptionalUnwrap;
+                QualType result = QualType::fromTypeId(payload).withoutInferred();
+                if (constRef) {
+                    result = result.withConst();
+                }
+                m_actx.facts().setExprState(node, result);
+            }
+            return;
+        }
         if (rt == RefType::kShared || rt == RefType::kWeak || rt == RefType::kUnique || rt == RefType::kPtr || rt == RefType::kPtrPtr ||
-            rt == RefType::kDependent) {
+            rt == RefType::kDependent || rt == RefType::kRef) {
             // Разименование ССЫЛКИ — встроенный deref (приоритетнее пользовательского `*`):
             // `isUserOperatorType` разворачивает `shared<Class>` к целевому классу, и без этого
             // приоритета `*ref` на shared-ссылке на класс ошибочно искал бы оператор класса.
@@ -119,10 +137,17 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
                 const auto* rd = treg.read().store().getTypeDataAs<RefTypeData>(opType);
                 const bool hasDeleter = rd != nullptr && rd->deleterType != INVALID_TYPE_ID;
                 ref.m_lowering = hasDeleter ? RefTakeExpr::TakeLowering::UniqueDirect : RefTakeExpr::TakeLowering::StaticUnique;
-            } else if (rt == RefType::kShared || rt == RefType::kWeak) {
+            } else if (rt == RefType::kShared) {
                 ref.m_lowering = RefTakeExpr::TakeLowering::SharedLocked;
-            } else if (rt == RefType::kDependent) {
-                // Зависимая ссылка (`T&`): данные — сам операнд (C++-ссылка уже адресует объект).
+            } else if (rt == RefType::kWeak) {
+                // `*w` — UPGRADE слабой ссылки во владеющую `shared` (снять один уровень ссылки):
+                // результат — shared<PoT> на тот же объект (идентичность сохранена). `**w` далее —
+                // разыменование полученного shared.
+                ref.m_lowering = RefTakeExpr::TakeLowering::WeakUpgrade;
+            } else if (rt == RefType::kDependent || rt == RefType::kRef) {
+                // Зависимая ссылка (`T&`/`@[reftype(dependent)]`) и нативная ссылка (`@[reftype(ref)]`, C++ `T&`):
+                // данные — сам операнд (C++-ссылка уже адресует объект). Для kRef это делает валидным fix-it `*x`,
+                // который выдаёт диагностика "on a reference is not allowed" при сравнении/арифметике ссылки.
                 ref.m_lowering = RefTakeExpr::TakeLowering::ReferenceDirect;
             } else {
                 // ptr/ptrptr: `trust::checked_deref(op)` (для `T**` — одноимённая перегрузка).
@@ -130,14 +155,26 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             }
             const QualType pointee = treg.read().store().getPointeeType(opState);
             if (pointee.isValid()) {
-                const QualType result =
-                    (rt == RefType::kPtrPtr) ? treg.interner().applyRefType(pointee.withoutInferred(), RefType::kPtr) : pointee.withoutInferred();
+                QualType result;
+                if (rt == RefType::kPtrPtr) {
+                    result = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kPtr);
+                } else if (rt == RefType::kWeak) {
+                    // `*w` → владеющая shared-ссылка (upgrade), а не значение. Политика доступа
+                    // наследуется от weak: синхронизированная weak даёт `AccessShared<T,P>`
+                    // (тот же control block), обычная — `Shared<T>`.
+                    const auto* wrd = treg.read().store().getTypeDataAs<RefTypeData>(opType);
+                    const TypeId wPolicy = wrd != nullptr ? wrd->accessPolicyType : INVALID_TYPE_ID;
+                    const TypeId wImpl = wrd != nullptr ? wrd->implType : INVALID_TYPE_ID;
+                    result = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kShared, INVALID_TYPE_ID, wPolicy, wImpl);
+                } else {
+                    result = pointee.withoutInferred();
+                }
                 m_actx.facts().setExprState(node, result);
             }
         } else if (semantic::isUserOperatorType(treg, opType)) {
             // Пользовательский operator* на VALUE-классе (record/native/native-template): `*it`
             // -> C++ `(*it)`. Для ссылки `*` — встроенный deref (ветка выше).
-            if (const auto* attrNode = node->as_attr(); attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+            if (const auto* attrNode = node->as_attr(); attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Const)) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRead, node->range());
                 return;
             }

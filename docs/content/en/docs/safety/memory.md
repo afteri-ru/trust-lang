@@ -41,7 +41,7 @@ The lifetime of an object is described by several **orthogonal** aspects; each i
 | Object dependency  | `@[dependent@]` | an object's data depends on another source (invalidated when it is mutated) | no (analysis only) |
 | Lifetime region | `@[lifetime(<area>[, <name>])@]` | how long a non-owning view is valid | no (analysis only) |
 | Destruction | `@[deleter(D)@]` | how the resource is released | yes for `unique`, erased for `shared` |
-| Mutability | `@[readonly@]` / `^` | constness of access | qualifier |
+| Mutability | `@[const@]` / `^` | constness of access | qualifier |
 | Address stability | `@[pin@]` | the address is part of the identity (no assign/move/swap) | no (analysis only) |
 
 The reference kind is specified by the attribute `@[reftype("...")@]` (or the symbolic marker `&!`/`&*`/`&?`/`&`) before the **type** (i.e. after `:`)
@@ -77,7 +77,7 @@ x : &*Int32 := 5;                        # marker on the TYPE: the same as share
 &? z := & x;                             # weak from shared (auto-inference)
 &* bad : Int32 := 5;                     # ERROR: the kind is on the variable, but the explicit type has no kind
 &* dup : &*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
-x : &*^Int32 := 5;                       # marker with '^': READONLY binding -> const trust::Shared<int32_t>
+x : &*^Int32 := 5;                       # marker with '^': const binding -> const trust::Shared<int32_t>
 x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -> const int32_t* (part of the type identity)
 ```
 
@@ -126,10 +126,12 @@ of a pinned object is forbidden; it is not part of the C++ type or name mangling
 
 ## Dereferencing and capture {#lock}
 
-Access to the value of a reference is the dereference operator, which simultaneously performs capture (for
-`shared`/`weak` — with locking during synchronization):
+Access to the value of a reference is the dereference operator. `*` removes ONE level of reference:
+for `shared` — capture (with locking during synchronization) and access to the data; for `weak` — UPGRADE
+to an owning `shared` (the same object; the data is obtained with a second `*`: `**w`):
 
-- `*ref` — capture for reading/writing;
+- `*ref` — capture for reading/writing (for `weak`: upgrade to an owning `shared`);
+- `**weak` — the value through weak (upgrade + dereference);
 - `*^ref` — capture for reading only (const);
 - `&^ref` — create a **const** reference (`const T&`) from a non-const variable; the target is read-only,
   writing through it is a compile error. Taking a non-const reference (`&ref`) from an immutable value is

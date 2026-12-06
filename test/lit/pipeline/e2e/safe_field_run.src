@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/safe_field %s
-# RUN: $TD/safe_field > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/safe_field %s'
+# RUN: %run-if-full '$TD/safe_field > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `obj?.field` — безопасный доступ к полю `Optional<Record>`: значение либо пусто (`_`).
 # Совместно с `??`: `p?.x ?? 0` — значение поля или значение по умолчанию.
@@ -15,4 +16,10 @@
     @print("a={} b={}", a, b);
     @return 0;
 }
+
+# GEN: safe_field_run_main_(
+
 # CHECK: a=3 b=7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

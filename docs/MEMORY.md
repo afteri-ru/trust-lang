@@ -2,7 +2,7 @@
 
 > scope: docs (сайт и пользовательская документация trust-lang.net)
 > role: persistent-memory
-> last_reviewed: 2026-11-14
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
@@ -37,7 +37,7 @@
   верификация — `safety/verification.md`; инструменты — `sandbox.md`; статус — `status.md`.
 - **Нет категории «итераторы»:** перебор — цикл с деструктуризацией элемента.
 - **Сравнение с аналогами — только в блоге** (`blog/comparison/`, `blog/language-design/`).
-- Раздел «Архитектура» — appendix для разработчиков; карта возможностей — `docs/_index.md`.
+- Раздел «Архитектура» — appendix для разработчиков; карта возможностей — `content/ru/docs/_index.md`.
 
 ## Relations
 

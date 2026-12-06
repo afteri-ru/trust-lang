@@ -49,6 +49,18 @@ inline void defineBuiltinImpl(const TypeReadModel& read, TargetContract& target,
     target.typeCppFacts().set(read.store().cppFactsKeyOf(read.store().desugaredTypeId(id)), std::move(facts));
 }
 
+/// Реализация builtin-ТИПА как native-ШАБЛОНА в тестах: C++-имя шаблона (`cppTemplate`) в `target`
+/// (в реальной сборке — stdlib/builtin/*.src). Для `:Range`/`:Array`/`:Vector`/`:Str`.
+inline void defineBuiltinTemplateImpl(const TypeReadModel& read, TargetContract& target, std::string_view name, std::string cppTemplate,
+                                      std::vector<std::string> includes = {}, std::vector<std::string> libs = {}) {
+    const TypeId id = read.getType(name);
+    CppTypeFacts facts;
+    facts.cppTemplate = std::move(cppTemplate);
+    facts.preprocIncludes = std::move(includes);
+    facts.libs = std::move(libs);
+    target.typeCppFacts().set(read.store().cppFactsKeyOf(read.store().desugaredTypeId(id)), std::move(facts));
+}
+
 /// Есть ли у builtin-типа `name` загруженная (пользовательская) реализация.
 inline bool builtinImplemented(const TypeReadModel& read, const TargetContract& target, std::string_view name) {
     const TypeId id = read.getType(name);

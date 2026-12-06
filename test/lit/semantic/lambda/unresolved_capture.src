@@ -2,6 +2,6 @@
 
 # Имя в списке захватов должно быть объявлено в объёмлющем скоупе.
 @main() := {
-    g := [q](x : Int32) : Int32 { |+ x +| };
+    g := [q](x : Int32) : Int32 { %| x |% };
 }
 # CHECK: error: captured name 'q' is not declared in the enclosing scope

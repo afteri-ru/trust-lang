@@ -30,6 +30,7 @@
 #include "semantic/decl/type_completeness.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/template_param.hpp"
 #include "semantic/typer/type_inference.hpp"
 #include "symbols/symbol_table.hpp"
 #include "module_api/module_resolver.hpp"
@@ -195,8 +196,7 @@ void FuncDeclAnalyzer::analyzeNameAlias(FuncDecl& func_node) {
     // Алиас имени — второе имя ФУНКЦИИ или ЗНАЧЕНИЯ/КОНСТАНТЫ. Для типов используется `::-`.
     const bool valueTarget = target_sym->decl != nullptr && target_sym->decl->is<VarDecl>();
     if (target_sym->decl == nullptr || (!target_sym->decl->is<FuncDecl>() && !valueTarget)) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticName, target.range(),
-                                   requiredText(target));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticName, target.range(), requiredText(target));
         return;
     }
     if (target_sym->decl != nullptr && target_sym->decl->is<FuncDecl>()) {
@@ -339,6 +339,24 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         }
     }
     registerFuncSymbol(func_node, func_type);
+    // Тип-ключевой факт (владелец `types`): тип-операнд ПРЕДОСТАВЛЯЕТ объявленный СВОБОДНЫЙ
+    // оператор. Нужен проверке интерфейсной границы (`<~ :IComparable>`/`:IEquatable`) независимо
+    // от области видимости места проверки — как lookup реализаций trait/инстансов в других языках.
+    // Регистрируются конкретные операнды; generic-оператор (`<T> _lt_(a:T,b:T)`) пропускается
+    // (операнд — типовой параметр, конкретного типа-носителя нет).
+    if (func_node.m_isOperator && op::isOperatorFunctionName(func_node.text())) {
+        const TypeStore& store = m_actx.registry().read().store();
+        const auto* sig = store.getTypeDataAs<FunctionTypeData>(store.desugaredTypeId(func_type));
+        if (sig != nullptr) {
+            for (const TypeId pt : sig->paramTypes) {
+                const TypeId operand = store.desugaredTypeId(store.getPointeeType(pt));
+                if (operand == INVALID_TYPE_ID || store.isTemplateParamType(operand)) {
+                    continue;
+                }
+                m_actx.registry().methods().addTypeOperator(operand, std::string(func_node.text()));
+            }
+        }
+    }
 }
 
 // Z16: символ функции в текущем скоупе + уведомление хуков. Ошибки дубля/несовпадения forward-
@@ -351,20 +369,19 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     sym.type = QualType::fromTypeId(func_type);
     sym.decl = &func_node;
     sym.overloads.push_back(SymbolOverload{func_type, callableParamInfo(func_node), &func_node});
+    // Константность члена (`@[const]`/`^`) — часть идентичности перегрузки символа:
+    // const/non-const варианты одного метода различаются только ею (сигнатура её не несёт).
+    sym.overloads.back().isConst = func_node.has_attr(m_actx.ctx().attrs(), attr::Const);
 
     // Forward-объявление (без тела) может быть завершено последующим определением.
     switch (m_actx.symbols().declareOrComplete(sym)) {
     case DeclResult::AlreadyRegistered:
         return; // идемпотентная повторная регистрация (ромбовидный/повторный импорт)
     case DeclResult::Duplicate:
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateDeclaration, func_node.range()
-                                   ,
-                                   func_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateDeclaration, func_node.range(), func_name);
         return;
     case DeclResult::SignatureMismatch:
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefinition, func_node.range()
-                                   ,
-                                   func_name);
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefinition, func_node.range(), func_name);
         return;
     default:
         break;
@@ -400,8 +417,7 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
         }
         if (!pd.m_value) {
             if (sawDefault) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticParameterWithout, pd.range(),
-                                           pd.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticParameterWithout, pd.range(), pd.text());
             }
             return;
         }
@@ -421,8 +437,8 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
         }
         if (overloadConversionRank(m_actx.registry(), defaultType, param->type.getTypeId()) < 0) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultValue, pd.m_value->range(),
-                                       m_actx.ctx().readTypes().printer().typeNameOf(defaultType), pd.text(),
-                                       m_actx.ctx().readTypes().printer().typeNameOf(param->type.getTypeId()));
+                                            m_actx.ctx().readTypes().printer().typeNameOf(defaultType), pd.text(),
+                                            m_actx.ctx().readTypes().printer().typeNameOf(param->type.getTypeId()));
         }
     });
 }
@@ -504,6 +520,34 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
             hook->onDeclare(ps);
         }
     }
+    // Value-параметры шаблона (`<N:Int32>`) видны в теле функции как compile-time ЗНАЧЕНИЯ своего
+    // типа (не типы): регистрируем одноимённые символы в скоупе тела, чтобы `N` резолвилось как
+    // значение. В C++-шапке такой параметр эмитится `template <int32_t N>` (decl_emit_common).
+    if (func_node.m_templateParams.has_value()) {
+        for (const auto& p : *func_node.m_templateParams) {
+            if (!p || !p->is<ArgNode>()) {
+                continue;
+            }
+            const ArgNode& binder = *p->as<ArgNode>();
+            if (!binder.isValueTemplateParam) {
+                continue;
+            }
+            const std::optional<TypeId> valueType = semantic::valueTemplateParamType(m_actx.types(), binder);
+            EXPECT(valueType.has_value() && "value template parameter must resolve to a value type");
+            Symbol vs;
+            vs.name = stableSymbolName(std::string(binder.text()));
+            vs.type = QualType::fromTypeId(*valueType);
+            vs.decl = p.get();
+            vs.storage = Storage::Local;
+            if (m_actx.symbols().declare(vs) == DeclResult::Duplicate) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateParameter, binder.range(), binder.text());
+                continue;
+            }
+            for (auto& hook : m_core.hooks()) {
+                hook->onDeclare(vs);
+            }
+        }
+    }
 }
 
 // Лямбда-выражение: резолв захватов в ОБЪЁМЛЮЩЕМ скоупе (вызывается ДО enterScope лямбды).
@@ -569,9 +613,7 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
         // C++-лямбда захватывает только automatic-переменные; глобальные/статические имена
         // видны в теле напрямую, но в capture-списке невыразимы (иначе невалидный C++).
         if (s->storage != Storage::Local) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureIn, c.range()
-                                       ,
-                                       name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureIn, c.range(), name);
             continue;
         }
         const std::string key = s->name.empty() ? bareName(name) : std::string(s->name);
@@ -592,14 +634,11 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
                 continue;
             }
             if (sourceType != INVALID_TYPE_ID && typeRefOf(sourceType) != RefType::kValue) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureSmart, c.range(),
-                                           name, name);
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureSmart, c.range(), name, name);
                 continue;
             }
         } else if (sourceType != INVALID_TYPE_ID && refAxisOf(sourceType) == RefAxis::Unique) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureExclusive, c.range()
-                                       ,
-                                       name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotCaptureExclusive, c.range(), name);
             continue;
         }
         c.resultType = s->type;   // тип захваченной переменной (для ref-захвата — тип источника)

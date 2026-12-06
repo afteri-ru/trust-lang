@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
 # Единый итератор `chars()` на ВСЕХ строковых семействах. Элемент итератора — кодовая единица
 # семейства (`Char`/`Char8`/…), поэтому для байтового семейства печатаются символы, а для
@@ -8,10 +9,10 @@
 
 @main():Int32 := {
     s0: StrChar := "abc";
-    it0 : Iterator<Char> := s0.chars();
+    it0 : IterRandomAccess<Char> := s0.chars();
     n0 := 0;
     @print("StrChar chars: ");
-    @while (it0.hasNext()) {
+    @while (it0) {
         ch := *it0;
         @print("{}", ch);
         n0 += 1;
@@ -20,10 +21,10 @@
     @print(" n={}\n", n0);
 
     s8: StrChar8 := u8"abc";
-    it8 : Iterator<Char8> := s8.chars();
+    it8 : IterRandomAccess<Char8> := s8.chars();
     n8 := 0;
     @print("StrChar8 units:");
-    @while (it8.hasNext()) {
+    @while (it8) {
         u := *it8;
         @print(" {}", :Int32(u));
         n8 += 1;
@@ -32,10 +33,10 @@
     @print(" n={} text={}\n", n8, s8.toNarrow());
 
     s16: StrChar16 := u"abc";
-    it16 : Iterator<Char16> := s16.chars();
+    it16 : IterRandomAccess<Char16> := s16.chars();
     n16 := 0;
     @print("StrChar16 units:");
-    @while (it16.hasNext()) {
+    @while (it16) {
         u := *it16;
         @print(" {}", :Int32(u));
         n16 += 1;
@@ -44,10 +45,10 @@
     @print(" n={} text={}\n", n16, s16.toNarrow());
 
     s32: StrChar32 := U"abc";
-    it32 : Iterator<Char32> := s32.chars();
+    it32 : IterRandomAccess<Char32> := s32.chars();
     n32 := 0;
     @print("StrChar32 units:");
-    @while (it32.hasNext()) {
+    @while (it32) {
         u := *it32;
         @print(" {}", :Int32(u));
         n32 += 1;
@@ -56,10 +57,10 @@
     @print(" n={} text={}\n", n32, s32.toNarrow());
 
     sw: StrWChar := L"abc";
-    itw : Iterator<WChar> := sw.chars();
+    itw : IterRandomAccess<WChar> := sw.chars();
     nw := 0;
     @print("StrWChar units:");
-    @while (itw.hasNext()) {
+    @while (itw) {
         u := *itw;
         @print(" {}", :Int32(u));
         nw += 1;
@@ -68,10 +69,10 @@
     @print(" n={} text={}\n", nw, sw.toNarrow());
 
     st: StrTChar := 'abc';
-    itt : Iterator<TChar> := st.chars();
+    itt : IterRandomAccess<TChar> := st.chars();
     nt := 0;
     @print("StrTChar units:");
-    @while (itt.hasNext()) {
+    @while (itt) {
         u := *itt;
         @print(" {}", :Int32(u));
         nt += 1;
@@ -86,9 +87,15 @@
     };
     @return 0;
 };
+
+# GEN: from_string_families_main_(
+
 # CHECK: StrChar chars: abc n=3
 # CHECK-NEXT: StrChar8 units: 97 98 99 n=3 text=abc
 # CHECK-NEXT: StrChar16 units: 97 98 99 n=3 text=abc
 # CHECK-NEXT: StrChar32 units: 97 98 99 n=3 text=abc
 # CHECK-NEXT: StrWChar units: 97 98 99 n=3 text=abc
 # CHECK-NEXT: StrTChar units: 97 98 99 n=3 text=abc
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

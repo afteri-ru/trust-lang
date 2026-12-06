@@ -13,20 +13,20 @@ namespace trust {
 /// (для --run — <cwd>/.trust/<stem>).
 std::filesystem::path computeBuildDir(const PipelineOpts& opts);
 
-/// cppt_path = build_dir / <input_stem>.cppt
+/// cppt_path = build_dir / <input_stem>.cppt — агрегированный `.cppt` ПАКЕТА программы
+/// (main + пользовательские модули): один TU на пакет.
 std::filesystem::path computeCpptPath(const PipelineOpts& opts);
 
-/// Путь модульного `.cppt`: `<stem>-<md5(канонический путь)[0..12]>.cppt`. Хеш уникален для
-/// пути модуля и детерминирован, поэтому модули с одинаковым именем файла (`\a\util` и
-/// `\b\util`) не перезаписывают артефакты, а имена не зависят от порядка загрузки.
-/// `builtin` — артефакт stdlib-модуля кладётся в подкаталог `kBuiltinModuleArtifactSubdir`.
-std::filesystem::path moduleCppPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin = false);
+/// Путь агрегированного `.cppt` ПАКЕТА stdlib (все stdlib-модули, один TU): `build_dir/stdlib.cppt`.
+std::filesystem::path computeStdlibCpptPath(const PipelineOpts& opts);
 
-/// Путь заголовка модуля: `build_dir / <enc>.hppt`, где `<enc>` — `moduleEncodedName(modulePath)`
-/// (база имени заголовка, не namespace символов): одна формула с именем entry. Уникальность
-/// `<enc>` гарантирует загрузчик (коллизия кодированных имён — ошибка компиляции).
-/// Требует импортируемый модуль (логический путь с префиксом `\` или `\\`/`\\\`).
-/// `builtin` — заголовок stdlib-модуля кладётся в подкаталог `kBuiltinModuleArtifactSubdir`.
-std::filesystem::path moduleHeaderPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin = false);
+/// Путь агрегированного ЗАГОЛОВКА пакета stdlib (объединённые интерфейсы stdlib-модулей):
+/// `build_dir/stdlib.hppt`.
+std::filesystem::path computeStdlibHpptPath(const PipelineOpts& opts);
+
+/// Путь публичного заголовка ГЛАВНОГО (неимпортируемого root) модуля, он же ЗАГОЛОВОК ПАКЕТА
+/// программы (объединённые интерфейсы main + пользовательских модулей): `build_dir / <enc>.hppt`,
+/// где `<enc>` — кодированное имя модуля-корня (`<stem>`). Допускает headerless root.
+std::filesystem::path rootModuleHeaderPath(const std::filesystem::path& buildDir, std::string_view logicalName);
 
 } // namespace trust

@@ -65,27 +65,18 @@ inline constexpr std::string_view Rational = "Rational";
 // Та же группа kArbitraryPrecision, что и у Rational (Data: Rational=1, BigInteger=2).
 inline constexpr std::string_view BigInteger = "BigInteger";
 
-// C++-классы исходов потока (OutcomeAny - база, OutcomePlus - возврат, OutcomeMinus - ошибка).
-// C++-имена `trust::OutcomeAny`/`OutcomePlus`/`OutcomeMinus` приходят из `stdlib/core/exceptions.src`
-// (при регистрации — forward-интерфейс без cppName).
-inline constexpr std::string_view OutcomeAny = "OutcomeAny";
-inline constexpr std::string_view OutcomePlus = "OutcomePlus";
-inline constexpr std::string_view OutcomeMinus = "OutcomeMinus";
-
 // Отмена асинхронной операции (async-слой): ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации; C++-имя/заголовок
 // `trust::OperationCancelled` приходят из async-модуля stdlib (`async.src` → cancellation.hpp).
 // Отмена видна ожидающему как это исключение (без silent fallback).
 inline constexpr std::string_view OperationCancelled = "OperationCancelled";
 
-// Базовый C++-класс исключений (catch(:StdException) → `catch (std::exception&)`).
-// Ловит ЛЮБОЕ std::exception-производное (в т.ч. ошибки конверсии std::stoll/BigInteger
-// и trust::OutcomeMinus, т.к. тот наследует std::runtime_error). catch - обобщённый аргумент,
-// не только OutcomeAny/OutcomePlus/OutcomeMinus.
-inline constexpr std::string_view StdException = "StdException";
-
 // Тип значения `:$0` — рантайм-дескриптор типа (`typeid(*this)`). C++-имя/заголовок
 // `trust::RuntimeTypeInfo` приходят из stdlib/builtin/typeinfo.src (при регистрации — предобъявление).
 inline constexpr std::string_view TypeInfo = "TypeInfo";
+
+// Единое значение статической рефлексии (аналог C++26 `std::meta::info`): тип, член, перечислитель,
+// атрибут. C++-имя/заголовок `trust::MetaInfo` приходят из stdlib/builtin/metainfo.src.
+inline constexpr std::string_view MetaInfo = "MetaInfo";
 
 inline constexpr std::string_view Dict = "Dict";
 inline constexpr std::string_view Dictionary = "Dictionary";
@@ -99,9 +90,9 @@ inline constexpr std::string_view Array = "Array";
 inline constexpr std::string_view Vector = "Vector";
 
 // View-срез над последовательностью (`Array`/`Str`): user-level native-шаблон, объявленный в
-// stdlib (`builtin/sequence_view.src`); C++-имя `trust::SeqView<Elem>`. Разрешается через findType
+// stdlib (`builtin/sequence_view.src`); C++-имя `trust::TSeqView<Elem>`. Разрешается через findType
 // при построении типа-результата среза (не предобъявлен в ядре — грузится `\std()`).
-inline constexpr std::string_view SeqView = "SeqView";
+inline constexpr std::string_view TSeqView = "TSeqView";
 
 // Группа Group::kAccessPolicy; C++-имя (trust::Access*) приходит из stdlib/core/mem.src
 // (при регистрации — forward-интерфейс). Имя в реестре = РЕАЛЬНОЕ имя класса:
@@ -158,6 +149,7 @@ inline constexpr std::string_view Variant = "Variant";
 inline constexpr std::string_view Tuple = "Tuple";
 inline constexpr std::string_view Optional = "Optional";
 inline constexpr std::string_view Expected = "Expected";
+inline constexpr std::string_view Allocator = "allocator";
 
 inline constexpr std::string_view Function = "Function";
 inline constexpr std::string_view Closure = "Closure";
@@ -168,6 +160,11 @@ inline constexpr std::string_view Delegate = "Delegate";
 
 inline constexpr std::string_view Class = "Class";
 inline constexpr std::string_view Interface = "Interface";
+// Системные ИНТЕРФЕЙСЫ-core (стандартная функциональность на intrinsics): ядро языка знает их как
+// встроенные маркеры. Наличие члена проверяется ОБЩИМ путём (intrinsic-операторы + объявленные
+// операторы), а не перечислением типов. Пользовательские интерфейсы объявляются в `.src`.
+inline constexpr std::string_view IComparable = "IComparable"; // требует `<` (упорядоченность)
+inline constexpr std::string_view IEquatable = "IEquatable";   // требует `==`
 
 inline constexpr std::string_view Range = "Range";
 inline constexpr std::string_view Slice = "Slice";
@@ -186,6 +183,8 @@ inline constexpr std::string_view Thread = "Thread";
 inline constexpr std::string_view Mutex = "Mutex";
 inline constexpr std::string_view Condition = "Condition";
 
+// Базовый класс исключений (Group kExceptions). Trust-имя — БЕЗ namespace; C++-имя/алиас
+// `std::exception` задаёт stdlib/core/exceptions.src (`catch(:std::exception)` → `catch (std::exception&)`).
 inline constexpr std::string_view Exception = "Exception";
 inline constexpr std::string_view Error = "Error";
 

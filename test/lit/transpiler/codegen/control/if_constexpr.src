@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Проверка генерации C++ для compile-time ветви `if constexpr`.
+# keyword `constexpr` — макрос-алиас атрибута `@[comptime]` (`[cond] constexpr -->` == `[cond] @[comptime] -->`).
+x:Int32 := 10;
+[ true ] constexpr --> {
+    a := 1;
+},
+[...] --> {
+    b := 2;
+};
+# CHECK: if constexpr (true) {
+# CHECK-NEXT:     int8_t a = 1;
+# CHECK-NEXT: } else {
+# CHECK-NEXT:     int8_t b = 2;
+# CHECK-NEXT: }

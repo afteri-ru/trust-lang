@@ -4,14 +4,15 @@
 # АНАЛИЗАТОРОМ (эффект + удаление) и НЕ доходят до кодогенерации. Транспилятор делает
 # FAULT, если маркер дожил (visit_DebugStmt/visit_CheckAreaStmt) - здесь проверяем, что
 # в сгенерированный C++ маркеры не просачиваются.
-# CHECK: f
-# CHECK-NOT: _CHECK_AREA_
-# CHECK-NOT: @_DEBUG_SCOPE_
-# CHECK-NOT: DebugStmt
-# CHECK-NOT: CheckAreaStmt
 f() : Int32 := {
     @_DEBUG_SCOPE_();
     @_DEBUG_();
     @_CHECK_AREA_(function);
     return 0;
 };
+
+# CHECK: f
+# CHECK-NOT: _CHECK_AREA_
+# CHECK-NOT: @_DEBUG_SCOPE_
+# CHECK-NOT: DebugStmt
+# CHECK-NOT: CheckAreaStmt

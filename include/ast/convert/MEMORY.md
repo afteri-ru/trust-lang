@@ -2,7 +2,7 @@
 
 > scope: include/ast/convert
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-10
 > review_period: 30
 
 ## Architecture
@@ -29,12 +29,19 @@ break/continue для HIR-lowering и CFG (реэкспорт через пуб�
   присваивание/деструктуризация.
 - **⚠ `SYSTEM_NAME` — три контекста, один источник:** в позиции имени объявления `declNameFromTerm`
   переводит литерал системного имени в dunder; в call-позиции `visit_SYSTEM_NAME` канонизирует поверхностное
-  имя в reserved `_fields_`-форму; как аргумент — отдельный узел `SystemName`. Обычный call-путь не
+  имя в reserved `_name_of_`-форму; как аргумент — отдельный узел `SystemName`. Обычный call-путь не
   путает пользовательскую `fields(...)` с рефлектором; неизвестный символ — ошибка.
 - **⚠ `convertForKind<K>` определён ТОЛЬКО в `term_to_ast.cpp`.** Прямые вызовы из других TU
   (`term_to_ast_decl.cpp` → `TypeDecl`; `term_to_ast_expr.cpp` → `MathOp`, `AssignOp`) требуют ЯВНЫХ
   инстанциаций в `term_to_ast.cpp` — иначе linker: undefined symbol `convertForKind<Kind>`. Добавляя
   прямой вызов `convertForKind<Kind>` в новой TU — добавь explicit instantiation.
+- **⚠ `visit_TAKE` — специализация (операнд в ЕДИНСТВЕННОМ ребёнке `m_right`):** generic-путь разворачивает
+  `m_right`-цепочку и для `*h.x` (операнд — FIELD `h.x`) добавляет лишний ребёнок `x`. RefTakeExpr/RefMakeExpr
+  несут ОПЕРАНД (не список операторов); их `m_body` понижается без `SemicolonStmt` (`isOperandSequenceKind`, `ir/hir`).
+- **⚠ `:Type(args)` в позиции аргумента: `argIsTypeForm` различает тип и значение по call-аргументам.**
+  TYPE-терм БЕЗ call-аргументов — типовая форма (`:Rational`, `:MyClass<:Int8>`); TYPE-терм С
+  call-аргументами (`:UInt8(x)`, `type_call`) — КОНСТРУКЦИЯ значения. Иначе `:A(:B(x))` ложно трактуется
+  `isAllTupleTypeArgs` как параметризованная АННОТАЦИЯ, и внешний узел теряет значение (`cannot assign a type`).
 
 ## Relations
 

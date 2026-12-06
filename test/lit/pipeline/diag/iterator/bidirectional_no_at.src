@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `at`/`advance` — методы ТОЛЬКО вида произвольного доступа: у `IterBidirectional` их нет
+# (capability-гейт на уровне типа).
+\std();
+\\stdcpp\list();
+@main():Int32 := {
+    c : std::list<:Int32> := :std::list<:Int32>();
+    b : IterBidirectional<Int32> := IterBidirectional(c);
+    y := b.at(0);
+    @return 0;
+}
+# CHECK: type 'IterBidirectional<Int32>' has no method 'at'

@@ -1,10 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # `$^` после цикла без `else`: цикл может выполниться ноль раз - путь без значения.
-# CHECK: error: pseudo-variable '$^' (result of the last operation): every path of the preceding composite statement must end with a value expression
 f():Int32 := {
     i := 0;
     [i < 3] <-> { i = i + 1; };
     r := $^;
     return r;
 };
+
+# CHECK: error: pseudo-variable '$^' (result of the last operation): every path of the preceding composite statement must end with a value expression

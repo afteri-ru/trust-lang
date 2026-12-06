@@ -48,9 +48,15 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     // Многоточие `obj.m(a, ... expr ...)`/`obj.m(a, ...)`: разбор ЕДИНЫМ примитивом
     // (semantic/ellipsis), как у вызовов функций; арность проверяется с учётом числа позиций.
     const EllipsisInfo einfo = scanCallEllipsis(call);
-    // Не-const: instantiateRangeMethod интернирует функциональный тип (мутирует реестр).
+    // Не-const: instantiateNativeTemplateMethod интернирует функциональный тип (мутирует реестр).
     TypeSystem& reg = m_actx.registry();
-    const TypeId objType = n.m_left ? reg.read().store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID;
+    // Левый операнд — имя ТИПА (обычное `C` или узел-типа `:Type<...>` в value-позиции): владелец
+    // члена — сам ТИП (resolvedTypeId), а не тип значения (exprType) — см. статический доступ ниже.
+    const bool leftIsName = n.m_left && (n.m_left->kind() == ParserToken::Kind::Ident || n.m_left->kind() == ParserToken::Kind::TypeName);
+    const IdentName* leftIdent = leftIsName ? n.m_left->as<IdentName>() : nullptr;
+    const bool leftIsTypeName = leftIdent != nullptr && leftIdent->isTypeName();
+    const TypeId objType = leftIsTypeName ? reg.read().store().desugaredTypeId(leftIdent->resolvedTypeId)
+                                          : (n.m_left ? reg.read().store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID);
     if (objType == INVALID_TYPE_ID) {
         // Тип объекта неизвестен (напр. Any) - сигнатуру метода получить нельзя; многоточие не может
         // быть раскрыто (кодогенерация не должна получить нераскрытое многоточие).
@@ -72,8 +78,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     // остаётся параметром (кодоген эмитит `x.v()`), поиск — по головному типу одно-веточной границы.
     if (isUnionBoundParam(reg.read(), objType)) {
         // Объединение веток: единственного источника членов нет (и в C++ его не выразить).
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannot, n.range(),
-                                   std::string(reg.read().printer().typeNameOf(objType)));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannot, n.range(), std::string(reg.read().printer().typeNameOf(objType)));
         if (call.m_args) {
             discardEllipsisElements(*call.m_args, false);
         }
@@ -83,15 +88,17 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     const TypeId memberView = boundViewOf(reg.read(), objType);
     // Вызов СТАТИЧЕСКОГО члена через ИМЯ ТИПА (`C.make()`): левый операнд — имя типа, а не объект;
     // ищем в статических членах владельца (единый аксессор `findStaticMethodInfo`). Точечный доступ
-    // к статике диагностируется `-Wstatic-member-as-field` (канон адресации — `C::make()`).
-    const bool staticAccess = n.m_left && n.m_left->kind() == ParserToken::Kind::Ident && n.m_left->as<IdentName>()->isTypeName();
+    // к статике ПЛОСКИМ именем типа диагностируется `-Wstatic-member-as-field` (канон — `C::make()`);
+    // для явного узла-типа в value-позиции (`:Type<...>.st`/`::st`) предупреждение не выдаём — канон
+    // адресации `Type<...>::st` неотличим от `.`-формы в AST.
+    const bool staticAccess = leftIsTypeName;
     std::optional<MethodRef> methodInfo;
     if (staticAccess) {
         methodInfo = reg.read().methods().findStaticMethodInfo(memberView, mname);
-        if (methodInfo) {
+        if (methodInfo && n.m_left->kind() == ParserToken::Kind::Ident) {
             const std::string tname = std::string(reg.read().printer().typeNameOf(objType));
-            m_actx.ctx().report(n.range(), semantic::DiagId::StaticMemberAsField, "static member '{}' accessed as an instance field; use '{}::{}'", mname, tname,
-                                mname);
+            m_actx.ctx().report(n.range(), semantic::DiagId::StaticMemberAsField, "static member '{}' accessed as an instance field; use '{}::{}'", mname,
+                                tname, mname);
         }
     }
     if (!methodInfo) {
@@ -111,6 +118,12 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     if (!methodInfo->entries.empty()) {
         checkMemberAccess(m_actx, n.range(), methodInfo->owner, objType, methodInfo->entries.front().access, mname);
     }
+    // Const-корректность (11.0b): мутирующий (не-const) МЕТОД TRUST-типа на const-получателе
+    // невыразим в C++ (эмитировалось `(a).bump()` от const-объекта = невалидный C++). Нативные
+    // методы не проверяем: trust-интерфейс может не нести `^`, а фактический C++-метод — const.
+    if (!staticAccess && !methodInfo->isNative && n.m_left != nullptr && !methodInfo->key.isConst && m_actx.facts().exprState(*n.m_left).isConst()) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstMethodMutatingCall, n.range(), mname);
+    }
     // МЕТОД - НАБОР сигнатур (перегрузки). Эффективные сигнатуры (подстановка T→Elem для
     // контейнеров и типовых аргументов native-template) строит ЕДИНЫЙ примитив слоя types.
     // C++-суффикс метода берётся из methodInfo->entries по индексу кандидата: у инстанса
@@ -124,8 +137,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     }
     const std::vector<TypeId> sigs = effectiveMethodSignatures(reg, memberView, *methodInfo);
     if (reg.read().store().isNativeTemplateType(objType) && std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOf, n.range(), mname,
-                                   reg.read().printer().typeNameOf(objType));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOf, n.range(), mname, reg.read().printer().typeNameOf(objType));
         m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
         return;
     }
@@ -183,8 +195,8 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
             funcType = sigs.front();
         } else {
             if (hasEllipsis) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfTypeIs, call.range(),
-                                           mname, reg.read().printer().typeNameOf(objType));
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfTypeIs, call.range(), mname,
+                                                reg.read().printer().typeNameOf(objType));
                 discardEllipsisElements(*call.m_args, false);
                 m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                 return;
@@ -205,14 +217,14 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
                 }
             }
             if (methodIsGeneric) {
-                const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what);
+                const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call));
                 if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                     return;
                 }
                 funcType = r.effectiveSig;
             } else {
-                const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(), what);
+                const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call));
                 if (r.chosen == INVALID_TYPE_ID) {
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                     return;
@@ -248,8 +260,8 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         const bool variadic = fd->variadicType != INVALID_TYPE_ID;
         const bool arityOk = variadic ? nargs >= fd->paramTypes.size() : nargs == fd->paramTypes.size();
         if (!arityOk) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfType, call.range(), mname,
-                                       reg.read().printer().typeNameOf(objType), fd->paramTypes.size(), nargs);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodOfType, call.range(), mname, reg.read().printer().typeNameOf(objType),
+                                            fd->paramTypes.size(), nargs);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
         }

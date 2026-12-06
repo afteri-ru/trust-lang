@@ -18,7 +18,7 @@ struct Node : EnableSharedFromThis<Node> {
 } // namespace
 
 TEST_F(TrustedCppTest, SharedFromThisReturnsSelfHeldShared) {
-    Shared<Node> n(Node(5));
+    Shared<Node> n = Shared<Node>::from_value(Node(5));
     auto self = n.get_shared()->shared_from_this();
     EXPECT_TRUE(self.has_value());
     EXPECT_EQ(self->value, 5);
@@ -27,7 +27,7 @@ TEST_F(TrustedCppTest, SharedFromThisReturnsSelfHeldShared) {
 TEST_F(TrustedCppTest, SharedFromThisKeepsObjectAlive) {
     Shared<Node> self;
     {
-        Shared<Node> n(Node(7));
+        Shared<Node> n = Shared<Node>::from_value(Node(7));
         self = n.get_shared()->shared_from_this();
     }
     // The original owner is gone, but the self-reference keeps the object alive.
@@ -43,7 +43,7 @@ TEST_F(TrustedCppTest, SharedFromThisWithoutOwnerThrows) {
 TEST_F(TrustedCppTest, WeakFromThisExpiresWithOwner) {
     Weak<Shared<Node>> w;
     {
-        Shared<Node> n(Node(3));
+        Shared<Node> n = Shared<Node>::from_value(Node(3));
         w = n.get_shared()->weak_from_this();
         EXPECT_TRUE(w.has_value());
     }
@@ -58,7 +58,7 @@ TEST_F(TrustedCppTest, WeakFromThisWithoutOwnerIsEmpty) {
 }
 
 TEST_F(TrustedCppTest, CopyDoesNotInheritSelfReference) {
-    Shared<Node> n(Node(4));
+    Shared<Node> n = Shared<Node>::from_value(Node(4));
     Node copy = *n; // copies the object, not the owner link
     EXPECT_THROW(copy.shared_from_this(), std::runtime_error);
 }

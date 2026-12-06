@@ -19,7 +19,7 @@ cmake_install.cmake
 /_build*/
 examples/trust/
 examples/LICENSE
-*.src_map
+*.mapt
 
 
 # Compiler generated files
@@ -29,7 +29,7 @@ examples/LICENSE
 **/*.s
 *.o
 *.d
-*.src_map
+*.mapt
 *.cppt
 build.conf
 

@@ -1,8 +1,9 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
-# RUN: %FileCheck %s --check-prefix=CALL <$TD/build/main.cppt
-# RUN: $TD/app
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CALL <$TD/build/main.cppt'
+# RUN: %run-if-full '$TD/app'
 #
 # C: Алиас функции в ТЕЛЕ файла (`\facade;` + `\lib(g);` + `f :- g;`): имя-алиас входит
 # в экспорт-набор файла и видно клиенту, вызов эмитится C++-именем ЦЕЛИ.
@@ -20,3 +21,6 @@ g(x:Int32):Int32 := { @return x + 1; };
 \facade;
 \lib(g);
 f :- g;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

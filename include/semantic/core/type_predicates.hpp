@@ -10,6 +10,8 @@
 #include "types/type_read.hpp"
 #include "types/typekind.hpp"
 
+#include <optional>
+
 namespace trust {
 
 // :Dict по каноническому id (spread-merge `[]= ... dict`).
@@ -20,12 +22,24 @@ inline bool isDictTypeId(const TypeReadModel& reg, TypeId tid) noexcept {
     return reg.store().desugaredTypeId(tid) == reg.getType(type::Dict);
 }
 
-// Тип несёт признак ссылки (отличный от kValue); учитывает составные RefTypeData.
-inline bool isRefTypeId(TypeId tid) noexcept {
-    if (tid == INVALID_TYPE_ID) {
+// Полиморфен ли тип: есть хотя бы один виртуальный метод (свой или унаследованный из баз).
+// Нужен там, где C++-кодоген требует полиморфный источник (`dynamic_cast`, номинал-каст `~>`).
+inline bool typeHasVirtualMethodOf(const TypeReadModel& read, TypeId type) {
+    if (type == INVALID_TYPE_ID) {
         return false;
     }
-    return typeRefOf(tid) != RefType::kValue;
+    for (const MethodKey& key : read.methods().memberKeysOf(type)) {
+        const std::optional<MethodRef> ref = read.methods().findMethodInfo(type, key);
+        if (!ref.has_value()) {
+            continue;
+        }
+        for (const CallableSignature& entry : ref->entries) {
+            if (entry.isVirtual) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 } // namespace trust

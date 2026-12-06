@@ -2,7 +2,7 @@
 
 > scope: include/toolchain (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -21,9 +21,6 @@ toolchain-библиотек). Публичный API — `toolchain/build.hpp`/
   из другого каталога кеш не получает (главный файл обязан совпасть). Формат записи —
   `utils/build_record.hpp` (владелец), строка опций — `driver/codegenArgsRecord`; `toolchain` только
   читает (`runCacheValid`), пишет кодоген в шапке `.cppt`.
-- **⚠ ccache-обёртка генерируемой C++:** при наличии `ccache` в PATH make получает
-  `CXX='ccache <compiler>'` (кавычки обязательны — значение one word). Отключить —
-  `TRUST_TOOLCHAIN_CCACHE=0`.
 - **⚠ Link plan demand-driven:** извлечение пакета само link-опций не добавляет; правила и ошибки —
   контракт `package`; `kind=toolchain` ищется `locateToolchainLibrary`, `system` → `-l<name>`.
 - **⚠ Стандарт целевого C++ — из контракта, не из шаблона:** `BuildRequest::cppStandard` (из
@@ -31,6 +28,10 @@ toolchain-библиотек). Публичный API — `toolchain/build.hpp`/
   значения — `target::kDefaultCppStandard`.
 - **Зависимости компонента:** `package`, `driver` (`PipelineOpts`), `utils`; НЕ `semantic`/`transpiler`/
   `ir`/`pipeline` — иначе LLVM-бэкенд тянул бы C++-компилятор.
+
+- **Тестовая лента (toolchain):** тесты, компилирующие реальный C++ через `builddriver`, проверяют
+  компиляцию как **тяжёлую фазу** (compile+link+run, гейт `%run-if-full`, `TRUST_LIT_FULL`); лёгкая
+  `--emit-cpp`+`%FileCheck` кодоген-часть выполняется всегда.
 
 ## Decisions
 

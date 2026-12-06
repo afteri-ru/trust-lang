@@ -9,10 +9,10 @@
 @main(): Int32 := {
     # 1) StrChar: посимвольный обход и печать символов.
     s0: StrChar := "Hi!";
-    it0 : Iterator<Char> := s0.chars();
+    it0 : IterRandomAccess<Char> := s0.chars();
     n0 := 0;
     @print("StrChar chars: ");
-    @while (it0.hasNext()) {
+    @while (it0) {
         ch := *it0;
         @print("{}", ch);
         n0 += 1;
@@ -22,10 +22,10 @@
 
     # 2) StrChar8: кодовые единицы char8_t.
     s8: StrChar8 := u8"Hi!";
-    it8 : Iterator<Char8> := s8.chars();
+    it8 : IterRandomAccess<Char8> := s8.chars();
     n8 := 0;
     @print("StrChar8 units:");
-    @while (it8.hasNext()) {
+    @while (it8) {
         u := *it8;
         @print(" {}", :Int32(u));
         n8 += 1;
@@ -35,10 +35,10 @@
 
     # 3) StrChar16.
     s16: StrChar16 := u"Hi!";
-    it16 : Iterator<Char16> := s16.chars();
+    it16 : IterRandomAccess<Char16> := s16.chars();
     n16 := 0;
     @print("StrChar16 units:");
-    @while (it16.hasNext()) {
+    @while (it16) {
         u := *it16;
         @print(" {}", :Int32(u));
         n16 += 1;
@@ -48,10 +48,10 @@
 
     # 4) StrChar32.
     s32: StrChar32 := U"Hi!";
-    it32 : Iterator<Char32> := s32.chars();
+    it32 : IterRandomAccess<Char32> := s32.chars();
     n32 := 0;
     @print("StrChar32 units:");
-    @while (it32.hasNext()) {
+    @while (it32) {
         u := *it32;
         @print(" {}", :Int32(u));
         n32 += 1;
@@ -61,10 +61,10 @@
 
     # 5) StrWChar — широкие символы.
     sw: StrWChar := L"Hi!";
-    itw : Iterator<WChar> := sw.chars();
+    itw : IterRandomAccess<WChar> := sw.chars();
     nw := 0;
     @print("StrWChar units:");
-    @while (itw.hasNext()) {
+    @while (itw) {
         u := *itw;
         @print(" {}", :Int32(u));
         nw += 1;
@@ -74,10 +74,10 @@
 
     # 6) StrTChar — проекция выбирается провайдером (здесь wchar_t).
     st: StrTChar := 'Hi!';
-    itt : Iterator<TChar> := st.chars();
+    itt : IterRandomAccess<TChar> := st.chars();
     nt := 0;
     @print("StrTChar units:");
-    @while (itt.hasNext()) {
+    @while (itt) {
         u := *itt;
         @print(" {}", :Int32(u));
         nt += 1;
@@ -87,9 +87,9 @@
 
     # 7) Конверсия + итератор по StrChar; явный вид шаблона Str<Elem> == seed-имя.
     narrow: StrChar := s16.toNarrow();
-    itn : Iterator<Char> := narrow.chars();
+    itn : IterRandomAccess<Char> := narrow.chars();
     @print("narrow chars: ");
-    @while (itn.hasNext()) {
+    @while (itn) {
         ch := *itn;
         @print("{}", ch);
         ++itn;
@@ -117,8 +117,20 @@
     line *= 2;
     @print("compound: {}\n", line);
 
+    # 10) Односимвольный строковый литерал в позиции элемента-:Char конвертируется в символ своей
+    #     семьи (аналог 'c' в C/C++): вместо :Char(0x20) пишем " ". Семья обязана совпадать, элемент
+    #     ровно один; иначе — ошибка компиляции. Символ — не число (арифметики нет).
+    space : Char := " ";            # StrChar " "  → :Char
+    ua    : Char16 := u"A";         # StrChar16 u"A" → :Char16
+    via   : Char := :Char("Z");     # явная конструкция
+    sc    : StrChar := "";
+    sc.push_back("z");              # односимвольный литерал как элемент (аргумент)
+    charOk := (:Int32(space) == 32) && (ua == u"A") && (:Int32(via) == 90) &&
+              (sc.size() == 1) && (sc[0] == "z");
+    @print("char-literal: '{}' = {} via='{}' sc='{}' ok={}\n", space, :Int32(space), via, sc, charOk);
+
     ok := (:Int32(n0) == :Int32(3)) && (:Int32(n8) == :Int32(3)) && (:Int32(n16) == :Int32(3)) &&
-          (:Int32(n32) == :Int32(3)) && (:Int32(nw) == :Int32(3)) && (:Int32(nt) == :Int32(3));
+          (:Int32(n32) == :Int32(3)) && (:Int32(nw) == :Int32(3)) && (:Int32(nt) == :Int32(3)) && charOk;
     if (!ok) {
         @return 1;
     };

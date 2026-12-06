@@ -1,0 +1,38 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Визитор БЕЗ CRTP (TL-013, рекомендуемая замена). В C++ CRTP (`Operation_CRTP<T,D>` с
+# `static_cast<D*>(this)`) — способ статической диспетчеризации ради скорости. В TrustLang
+# self-каст в generic-классе не выражается; штатная замена — ВИРТУАЛЬНАЯ диспетчеризация:
+# базовый визитор объявляет `@[virtual] fallback()` (аналог `D::fallback`) и `@[virtual] visit()`
+# (аналог `operator()`); `visit` вызывает `fallback` через `this` — динамически, без
+# `static_cast<D*>(this)`. Наследник переопределяет `fallback` через `@[override]`.
+
+\std();
+
+Node ::= :Class { kind: Int32 := 0; };
+
+Visitor ::= :Class {
+    # Аналог `D::fallback`: переопределяется наследником.
+    @[virtual] fallback(n: @[reftype("ref")] Node^): Int32 := { @return 0; };
+    # Аналог `Operation_CRTP::operator()`: вызывает fallback БЕЗ static_cast<D*>(this).
+    @[virtual] visit(n: @[reftype("ref")] Node^): Int32 := { @return fallback(n); };
+};
+
+EvalVisitor ::= :Visitor {
+    @[override] fallback(n: @[reftype("ref")] Node^): Int32 := { @return (*n).kind + 1; };
+};
+
+@main(): Int32 := {
+    n := Node();
+    n.kind = 41;
+    v : &*Visitor := EvalVisitor();
+    @print("{}\n", (*v).visit(n));
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: visitor_no_crtp_run_main_(
+# CHECK: 42

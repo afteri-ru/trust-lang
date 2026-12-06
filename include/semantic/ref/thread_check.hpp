@@ -4,7 +4,7 @@
 //
 // `@[thread]` — признак того, что функцию/метод БЕЗОПАСНО выполнять в отдельном потоке
 // (независимо от типа возврата). Потоковая безопасность тела (все обращения к глобальному
-// состоянию/ссылкам имеют `@[thread_safe]`/`@[readonly]`/синхронизирующую policy, все callee
+// состоянию/ссылкам имеют `@[thread_safe]`/`@[const]`/синхронизирующую policy, все callee
 // потокобезопасны) выводится и проверяется пост-проходом semantic/verify/function_attrs.
 //
 // Здесь — только:
@@ -48,7 +48,7 @@ void checkThreadMemberApplicability(AnalysisContext& actx, const FuncDecl& fn);
 [[nodiscard]] const FuncDecl* threadTargetOf(const AstNodeBase* arg);
 
 /// Атрибут на узле ИЛИ на узле его ТИПА: парсер может привязать `@[thread]`/`@[thread_safe]`
-/// к любому из двух (`fn: @[thread] F`, `K : @[readonly] Int32`) — один факт в двух позициях.
+/// к любому из двух (`fn: @[thread] F`, `K : @[const] Int32`) — один факт в двух позициях.
 [[nodiscard]] bool hasAttrOnNodeOrType(const AstNodeBase* node, const AstNodeBase* typeNode, const AttrPool& attrs, std::string_view name);
 
 /// Атрибут параметра на самом ArgNode или на его узле типа.

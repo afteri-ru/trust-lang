@@ -1,8 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: cannot access members through a union bound of type parameter
 
 # Объединение веток в границе: единственного источника членов нет, поэтому доступ к членам
 # через такую границу запрещён (явная диагностика вместо «нет метода» у параметра).
 :IView ::= :Class{ v():Int32 := { @return 3; }; };
 <T:(<~:IView + :Int32)> g(x:T):Int32 := { @return x.v(); };
 @main() := { @return 0; }
+
+# CHECK: error: cannot access members through a bound of type parameter

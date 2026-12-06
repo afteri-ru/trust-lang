@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# const-метод вызывает const-метод своего класса — разрешено; оба эмитятся C++ `const`.
+:A ::= :Class{
+    x : Int32 := 1;
+    get^() : Int32 := { @return x; };
+    twice^() : Int32 := { @return get() + get(); };
+};
+
+@main():Int32 := {
+    a^ : A := A();
+    @return a.twice();
+}
+# CHECK: int32_t get(){{( noexcept)?}} const
+# CHECK: int32_t twice(){{( noexcept)?}} const

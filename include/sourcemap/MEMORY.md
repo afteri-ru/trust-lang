@@ -2,7 +2,7 @@
 
 > scope: include/sourcemap
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
@@ -43,6 +43,12 @@ msgpack-сериализация. Детали формата — `sourcemap/REA
   вперёд); встраивание — байтовый массив в генерируемом `.cppt`.
 - **⚠ Шапка генерируемых артефактов детерминирована (только ДАТА, не время):** `utils::currentDate()` —
   единый помощник; иначе MD5 выходного файла менялся бы каждый прогон, ломая R42 и ccache-хиты.
+- **⚠ Postlude — симметрия prepend, но НЕ конец файла:** `OutputBuffer.m_postlude` (пишет `outputPostlude`) —
+  секция кода, обязанного стоять ВНЕ пользовательских `namespace` (напр. `std::formatter<T>` для типа в `ns`).
+  `flushPostlude` переносит её в ТЕЛО в текущей позиции; вызывается при выходе на ГЛОБАЛЬНЫЙ уровень
+  (закрытие внешнего `namespace`). Конец файла недостаточен: specialized `std::formatter` должен быть виден
+  точкам использования В ТЕЛЕ (напр. `main`), которые идут ПОСЛЕ `namespace`-блока. `outputResult` =
+  `prepend + body + остаток_postlude` (остаток — страховка).
 
 ## Decisions
 

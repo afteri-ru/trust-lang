@@ -3,7 +3,7 @@
 # Генерация C++ для оператора match по ТИПУ (`~`) через DSL-макросы @match/@case/@default.
 # Не-полиморфный статический тип СВОРАЧИВАЕТСЯ тем же предикатом, что выражения (`if (true/false)`);
 # полиморфный тип проверяется В РАНТАЙМЕ: trust::typeMatches<T>(tmp) (dynamic_cast, подтипы) и
-# требует #include "stdlib/outcomes.hpp".
+# требует #include "stdlib/type_match.hpp".
 \std();
 :Base ::= :Class{ @[virtual] f():Int32 := { @return 1; }; };
 :Derived ::= :Base{ f():Int32 := { @return 2; }; };
@@ -23,7 +23,7 @@ x:Int32 := 5;
     @return 0;
 }
 
-# CHECK: #include "stdlib/outcomes.hpp"
+# CHECK: #include "stdlib/type_match.hpp"
 # CHECK: const int32_t _match1 = x;
 # CHECK-NEXT: if (true) {
 # CHECK-NEXT:     int8_t y = 1;

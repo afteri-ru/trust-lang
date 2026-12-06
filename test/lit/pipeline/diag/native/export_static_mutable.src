@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `@[export("Owner::MEMBER")]` статического данного требует НЕИЗМЕНЯЕМОСТИ (P2-3): мутабельные
+# данные не публикуются (ABI мутабельного глобального символа небезопасен).
+Point ::= :Class {
+    @[export("Point::ORIGIN")@]
+    @::ORIGIN : Int32 := 0;
+};
+@main():Int32 := { @return 0; };
+# CHECK: the member must be immutable

@@ -113,7 +113,6 @@ inline TypeId arbitraryPrecisionArithmeticType(const TypeReadModel& reg, TypeId 
     return (ll >= rl) ? lc : rc;
 }
 
-
 // Общий арифметический тип НАБОРА операндов — ЕДИНСТВЕННЫЙ владелец числового расширения
 // (fold бинарного продвижения: machine int/uint/float через commonArithmeticType, Rational/
 // BigInteger через arbitraryPrecisionArithmeticType). Bool/символы/строки сюда не входят —
@@ -128,8 +127,8 @@ inline TypeId commonArithmeticType(const TypeReadModel& reg, const std::vector<T
             acc = reg.store().desugaredTypeId(t);
             continue;
         }
-        const Group ag = typeGroupOf(reg.store().desugaredTypeId(acc));
-        const Group tg = typeGroupOf(reg.store().desugaredTypeId(t));
+        const Group ag = reg.groupOf(acc);
+        const Group tg = reg.groupOf(t);
         if (ag == Group::kArbitraryPrecision || tg == Group::kArbitraryPrecision) {
             acc = arbitraryPrecisionArithmeticType(reg, acc, t);
         } else {

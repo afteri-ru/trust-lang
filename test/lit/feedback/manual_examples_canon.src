@@ -1,0 +1,5 @@
+# RUN: bash %srcroot/test/lit/feedback/check_manual_examples.sh %srcroot %trust_bin
+#
+# TL-012: гейт канона атрибутов (`@[name@]`) на примерах руководства, поставляемых в manual/examples
+# (перечень — TRUST_MANUAL_EXAMPLE_RELPATHS в cmake/manual.cmake). Каждый пример компилируется, и
+# проверяется ОТСУТСТВИЕ диагностики «missing '@' sigil» (неканоническая запись). Поведенческий тест.

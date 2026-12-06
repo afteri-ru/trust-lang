@@ -128,7 +128,7 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
             const TypeId ptype = fd->paramTypes[slot++];
             const bool hasRefType = isReferenceParam(ptype);
             const bool marked =
-                typeIsThreadSafe(actx, ptype) || paramHasAttr(pd, actx.ctx().attrs(), attr::ThreadSafe) || paramHasAttr(pd, actx.ctx().attrs(), attr::ReadOnly);
+                typeIsThreadSafe(actx, ptype) || paramHasAttr(pd, actx.ctx().attrs(), attr::ThreadSafe) || paramHasAttr(pd, actx.ctx().attrs(), attr::Const);
             if (!hasRefType) {
                 continue;
             }

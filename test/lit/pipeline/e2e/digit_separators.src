@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/digit_separators %s
-# RUN: $TD/digit_separators > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=10000 b=2147483647 c=2147483648
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/digit_separators %s'
+# RUN: %run-if-full '$TD/digit_separators > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Разделители разрядов '_' в целочисленных литералах корректно обрабатываются
 # сквозным образом: лексер допускает '_', типизация срезает их (единый хелпер
@@ -22,3 +22,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: digit_separators_main_(
+# CHECK: a=10000 b=2147483647 c=2147483648

@@ -22,7 +22,7 @@ TEST(RuntimeTypeInfo, DuplicateNameRejected) {
     EXPECT_THROW(registerRuntimeType(&sameName), std::runtime_error);
 }
 
-// Производные строковые классы — как генерируемый trust::Str<Elem,Family> (базис — строковый класс).
+// Производные строковые классы — как генерируемый trust::TString<Elem, Alloc> (базис — строковый класс).
 struct DerivedString : std::string {};
 struct DerivedU8String : std::u8string {};
 struct DerivedU16String : std::u16string {};

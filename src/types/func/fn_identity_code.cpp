@@ -147,14 +147,6 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                     text += typeCode(d.args[i], binders, depth + 1, scope);
                 }
                 return text + ")";
-            } else if constexpr (std::is_same_v<D, ArrayTypeData>) {
-                std::string text = "A(" + typeCode(d.elementType, binders, depth + 1, scope) + ")D=";
-                for (const uint64_t dim : d.dimensions) {
-                    text += std::to_string(dim) + ",";
-                }
-                text += ";V=" + std::to_string(d.isVariadic ? 1 : 0);
-                text += ";K=" + std::to_string(d.kind == SequenceContainerKind::kVector ? 1 : 0);
-                return text;
             } else if constexpr (std::is_same_v<D, TensorTypeData>) {
                 // Dense/sparse is encoded in TypeKind::Data (not in TypeData) - single source of truth.
                 std::string text =
@@ -163,17 +155,6 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                     text += std::to_string(dim) + ",";
                 }
                 return text;
-            } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
-                // Parameterized abstract type (`Range<Elem>`): the template marker is part of the
-                // identity, and ALL arguments matter (not just the first one).
-                std::string text = "G" + atom(m_printer.typeNameOf(d.templateTypeId)) + "(";
-                for (std::size_t i = 0; i < d.args.size(); ++i) {
-                    if (i) {
-                        text += ",";
-                    }
-                    text += typeCode(d.args[i], binders, depth + 1, scope);
-                }
-                return text + ")";
             } else if constexpr (std::is_same_v<D, RecordTypeData>) {
                 if (RecordTypeAccess::templateOf(d) != INVALID_TYPE_ID) {
                     const auto& templateArgs = RecordTypeAccess::templateArgsOf(d);
@@ -218,6 +199,10 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                 std::string text = "TS(";
                 for (const auto& branch : d.branches) {
                     text += typeCode(branch.root, binders, depth + 1, scope);
+                    // Конъюнкты группы (`op (X, Y, …)`) — часть кода: `&` отличает их от исключений `-`.
+                    for (const TypeId conjunct : branch.conjuncts) {
+                        text += "&" + typeCode(conjunct, binders, depth + 1, scope);
+                    }
                     for (const TypeId excluded : branch.excluded) {
                         text += "-" + typeCode(excluded, binders, depth + 1, scope);
                     }
@@ -243,6 +228,9 @@ std::string FunctionIdentity::computeTypeCode(TypeId id, const TemplateBinders& 
                     text += ";";
                 }
                 return text + ")";
+            } else if constexpr (std::is_same_v<D, TemplateValueTypeData>) {
+                // Узел-значение аргумента шаблона: идентичность — канонический литерал.
+                return "V(" + d.literal + ")";
             } else if constexpr (std::is_same_v<D, SimpleTypeData> || std::is_same_v<D, EnumTypeData> || std::is_same_v<D, VariantTypeData> ||
                                  std::is_same_v<D, NativeClassTypeData>) {
                 // Nominal identity is fully expressed by the full name.

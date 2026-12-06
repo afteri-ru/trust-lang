@@ -1,0 +1,14 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %trust --emit-lexer %srcroot/test/lit/pipeline/e2e/genlexer/mini.l -o $TD/lexer.src
+# RUN: %run-if-full 'head -1 $TD/lexer.src | grep -q '\''#!/usr/bin/env -S trustc --run'\'''
+# RUN: %run-if-full 'grep -q '\''lexReadFile'\'' $TD/lexer.src'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/lexer $TD/lexer.src'
+# RUN: %run-if-full '$TD/lexer %srcroot/test/lit/pipeline/e2e/genlexer/mini.in > $TD/out.txt'
+# RUN: %run-if-full 'printf '\''abc\tNAME\n+\tPLUS\n123\tINT\n'\'' > $TD/expected.txt'
+# RUN: %run-if-full 'diff $TD/expected.txt $TD/out.txt'
+#
+# Генерируемый модуль — автономный лексер (шебанг), читает входной файл по аргументу и печатает
+# по строке '<текст>\t<TOKEN>' на лексему — байтово сравнимо с золотым эталоном.
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

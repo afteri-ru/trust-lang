@@ -1,0 +1,28 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: mkdir -p %t.dir
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.bin %s'
+# RUN: %t.bin > %t.out
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Единый `*` снимает один уровень ссылки: `*w` для weak — UPGRADE во владеющую shared на тот же
+# объект (идентичность сохранена); `**w` — значение через weak.
+
+\std();
+Node ::= :Class{ k: Int32 := 0; };
+@main():Int32 := {
+    &* n := Node();
+    &? w := & n;
+    (*n).k = 7;
+    &* s := *w;              # upgrade: s = тот же объект, что n
+    (*s).k = 99;
+    print("n.k={} s.k={}\n", (*n).k, (*s).k);
+    print("weak={}\n", **w);
+    return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: weak_upgrade_main_(
+# CHECK: n.k=99 s.k=99
+# CHECK: weak={k=99}

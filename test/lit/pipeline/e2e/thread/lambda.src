@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
 # RUN: grep -q -- '-pthread' $TD/build.conf
-# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+# RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 #
 # Тело потока — лямбда (без захватов): контракт параметров проверяется анализатором на цели-лямбде.
 
@@ -16,4 +17,9 @@
     @return 0;
 };
 
+# GEN: lambda_main_(
+
 # CHECK: 11
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -110,12 +110,15 @@ class TermToAstConverter : public TermVisitorDefault {
     /// из маркера.
     AstNodePtr visit_OPERATOR_PTR(const trust::TermPtr& term, ConvertServices& ctx) override;
 
+    /// `*`/`*^` → RefTakeExpr с ЕДИНСТВЕННЫМ операндом (m_right).
+    AstNodePtr visit_TAKE(const trust::TermPtr& term, ConvertServices& ctx) override;
+
     /// Немедленный вызов лямбды `( lambda )(args)` (TermID::LAMBDA_CALL): callee - не идентификатор,
     /// а лямбда-терм (m_left), поэтому generic-путь (callee=IdentName) не подходит. Аргументы - m_args.
     AstNodePtr visit_LAMBDA_CALL(const trust::TermPtr& term, ConvertServices& ctx) override;
 
     /// `SYSTEM_NAME call` (`fields`(x)`): системное имя в call-позиции — вызов встроенного
-    /// рефлектора. Callee канонизируется в reserved-форму (`_fields_`), чтобы обычный
+    /// рефлектора. Callee канонизируется в reserved-форму (`_name_of_`), чтобы обычный
     /// call-путь не путал пользовательскую `fields(...)` с рефлектором. Без вызова — узел
     /// `SystemName` (аргумент-символ `funcname(`==`)`).
     AstNodePtr visit_SYSTEM_NAME(const trust::TermPtr& term, ConvertServices& ctx) override;
@@ -123,11 +126,8 @@ class TermToAstConverter : public TermVisitorDefault {
     /// `&`/`&!`/`&*`/`&?` (умные маркеры) → RefMakeExpr (см. TermVisitorDefault).
     /// `*`/`*^` → RefTakeExpr (см. TermVisitorDefault).
 
-    /// Блоки перехвата исходов `{+ ... +}`/`{- ... -}`/`{* ... *}` (BLOCK_PLUS/BLOCK_MINUS/
-    /// BLOCK_TRY) → TryCatchStmt (Sequence). Класс перехватываемого исхода закодирован в
-    /// text() узла ('{+'/'{-'/'{*'); НЕ ScopeBlock (как обычный { ... }).
-    AstNodePtr visit_BLOCK_PLUS(const trust::TermPtr& term, ConvertServices& ctx) override;
-    AstNodePtr visit_BLOCK_MINUS(const trust::TermPtr& term, ConvertServices& ctx) override;
+    /// Блок перехвата `{| ... |}` (BLOCK_TRY) → TryCatchStmt (Sequence). НЕ ScopeBlock
+    /// (как обычный { ... }).
     AstNodePtr visit_BLOCK_TRY(const trust::TermPtr& term, ConvertServices& ctx) override;
 
     ConvertServices m_ctx;
@@ -148,6 +148,11 @@ void attachTermAttrs(ConvertServices& ctx, const trust::TermPtr& term, AstNodePt
 /// а пользовательские `{ ... }` (BLOCK-термы) сохраняются как ScopeBlock-узлы. Иначе блок
 /// верхнего уровня неотличим от контейнера тела модуля и его граница теряется.
 void convertModuleBody(ConvertServices& ctx, const trust::TermPtr& term, std::vector<AstNodePtr>& out);
+
+/// Распространить scope-атрибут `@[cpp_std(...)]` (перед областью имён/блоком) на объявления тела,
+/// не имеющие собственного атрибута (локальный приоритет). ОБЯЗАТЕЛЬНА после `convertModuleBody` в
+/// ЛЮБОМ пути конверсии Term→AST (иначе scope-level `@[cpp_std]` не действует на объявления модуля).
+void propagateScopeStdAttributes(ConvertServices& ctx, std::vector<AstNodePtr>& body);
 
 template <class Ctx>
     requires(!std::is_same_v<std::remove_cvref_t<Ctx>, ConvertServices>)

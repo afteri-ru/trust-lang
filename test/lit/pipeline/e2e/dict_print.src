@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/dict_print %s
-# RUN: $TD/dict_print > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: whole=(10, two=2, name=3, последний=8,)
-# CHECK: single=8
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/dict_print %s'
+# RUN: %run-if-full '$TD/dict_print > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Печать целого словаря `print(d)` выводит ВСЕ пары «имя=значение» (std::formatter<trust::Dict>
 # через dictToString) - как в других языках (Python print(dict), JS console.log(obj), JSON).
@@ -17,3 +16,10 @@
     print("single={}\n", d.последний);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: dict_print_main_(
+# CHECK: whole=(10, two=2, name=3, последний=8,)
+# CHECK: single=8

@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# issue 02: контейнер shared-ссылок. `Vector<@[reftype("shared")@] A>` — элемент сохраняет
+# вид ссылки: и объявление, и инициализатор дают `std::vector<trust::Shared<A>>` (раньше
+# объявление теряло shared у элемента — `std::vector<A>` ≠ `std::vector<trust::Shared<A>>`).
+\std();
+
+:A ::= :Class{ v : Int32 := 1; };
+
+@main():Int32 := {
+    &* a := A();
+    v : Vector<@[reftype("shared")@] A> := [a,];
+    @return 0;
+}
+# CHECK: std::vector<trust::Shared<A>, std::allocator<trust::Shared<A>>> v = std::vector<trust::Shared<A>, std::allocator<trust::Shared<A>>>{a};

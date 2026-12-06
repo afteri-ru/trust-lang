@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# B003/S008: строковый литерал (static storage duration) контекстно типизируется в `const Char*`
+# (`@[reftype(ptr)] Char^`) в позиции возврата; проверка `@return` использует МАТЕРИАЛИЗОВАННЫЙ тип
+# аннотации (с квалификатором reftype), а не базу. Висячих указателей нет — литерал статический.
+\std();
+@[export("legacy::unit_name")@]
+unit_name(): @[reftype(ptr)@] Char^ := { @return "px"; };
+@main(): Int32 := { @return 0; };
+# CHECK: const char* unit_name()
+# CHECK: return "px";

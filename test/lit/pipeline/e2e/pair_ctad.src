@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# T4: ОБОБЩЁННЫЙ CTAD шаблона — многоаргументный вывод по объявленной арности (`pair(k,v)` →
+# `pair<typeof k, typeof v>`), единый вход `deduceNativeTemplateCtorInstance`.
+\std();
+\\stdcpp\utility();
+@main():Int32 := {
+    p := pair(1, 2);
+    @print("{} {}\n", p.first, p.second);
+    @return 0;
+}
+# GEN: std::pair<int8_t, int8_t> p =
+# CHECK: 1 2

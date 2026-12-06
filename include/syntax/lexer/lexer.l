@@ -181,6 +181,7 @@ module      \\?{module_name}+
 %x state_EMBED
 %x state_MACRO_STR
 %x state_SYSTEM_NAME
+%x state_RAW_SEQUENCE
 %x state_RAW_STRING
 %x state_RAW_BODY
 
@@ -508,6 +509,19 @@ L\"      { /* широкая строка с префиксом: L"…" → StrW
 } /* End of state_STRING state*/
 
 
+"``"      { yy_push_state(state_RAW_SEQUENCE);
+            m_content_begin = m_current_pos; }
+
+<state_RAW_SEQUENCE>{
+  "``"      { yy_pop_state();
+              auto src = m_ctx.source().source(m_srcIdx);
+              int len = contentLength(false);
+              YY_TOKEN_SRC(RAW_SEQUENCE, src.data() + m_content_begin, len); }
+  \n        /* skip */
+  .         /* skip */
+  <<EOF>>   { LexerError("Unterminated `` raw sequence"); yyterminate(); }
+}
+
 `         { yy_push_state(state_SYSTEM_NAME);
             m_content_begin = m_current_pos; }
 
@@ -620,30 +634,23 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "@\\,"      YY_TOKEN(COMMA_LEXEME);
 
         /* AST */
-        /* Передачи/ожидания управления - единая рамка |...|:
-         *   return  |+|  /  |+ v +|  (положительная полярность)
-         *   throw   |-|  /  |- e -|  (отрицательная полярность)
+        /* Передачи/ожидания управления - единое обрамление |...|:
+         *   исход %|  /  %| v |%  (неименованный = throw, именованный = return)
          *   break   |>|               (вперёд, за пределы цикла)
          *   continue|<|               (назад, к началу цикла)
          *   yield   |^|  /  |^| v |^| (корутинная передача; симметричная форма)
-         *   await   |*|  /  |*| a |*| (ожидание; счёт звёзд - квантор) */
-"|+|"       YY_TOKEN(TRANSFER_PLUS);
-"|+"        YY_TOKEN(TRANSFER_PLUS_BEGIN);
-"+|"        YY_TOKEN(TRANSFER_PLUS_END);
-"|-|"       YY_TOKEN(TRANSFER_MINUS);
-"|-"        YY_TOKEN(TRANSFER_MINUS_BEGIN);
-"-|"        YY_TOKEN(TRANSFER_MINUS_END);
+         *   await   |*|  /  |*| a |*| (ожидание; счёт звёзд - квантор)
+         * Перехват исключений - блок {| ... |} (нативный try/catch). */
+"%|%"        YY_TOKEN(TRANSFER_RETHROW);
+"%|"        YY_TOKEN(TRANSFER_BEGIN);
+"|%"        YY_TOKEN(TRANSFER_END);
 "|>|"       YY_TOKEN(TRANSFER_BREAK);
 "|<|"       YY_TOKEN(TRANSFER_CONTINUE);
 "|^|"       YY_TOKEN(YIELD);
 
         /* Blocks */
-"{*"        m_braceStack.push_back(TermID::BLOCK_TRY); YY_TOKEN(TRY_ALL_BEGIN);
-"*}"        checkBraceClose(TermID::BLOCK_TRY); YY_TOKEN(TRY_ALL_END);
-"{+"        m_braceStack.push_back(TermID::BLOCK_PLUS); YY_TOKEN(TRY_PLUS_BEGIN);
-"+}"        checkBraceClose(TermID::BLOCK_PLUS); YY_TOKEN(TRY_PLUS_END);
-"{-"        m_braceStack.push_back(TermID::BLOCK_MINUS); YY_TOKEN(TRY_MINUS_BEGIN);
-"-}"        checkBraceClose(TermID::BLOCK_MINUS); YY_TOKEN(TRY_MINUS_END);
+"{|"        m_braceStack.push_back(TermID::BLOCK_TRY); YY_TOKEN(TRY_ALL_BEGIN);
+"|}"        checkBraceClose(TermID::BLOCK_TRY); YY_TOKEN(TRY_ALL_END);
 
 
 "//"        YY_TOKEN(OPERATOR_DIV);
@@ -665,7 +672,7 @@ ${name}"^"? YY_TOKEN(LOCAL);
 
     /* Links and dereference. Числовые маркеры `&N` удалены: вид ссылки задаётся
      * только символьно (`&`/`&!`/`&*`/`&?`); суффикс `^` — иммутабельность (`&^` — const-ссылка,
-     * `&!^`/`&*^`/`&?^` — readonly-владельцы).
+     * `&!^`/`&*^`/`&?^` — const-владельцы).
      * `&!` — unique (второй символ `!`); логический И `&&` — отдельный токен OPERATOR_AND
      * (`&!` длиннее `&` — flex longest-match предпочитает маркер односимвольному AMP). */
 "&^"        YY_TOKEN(OPERATOR_PTR);
@@ -682,7 +689,10 @@ ${name}"^"? YY_TOKEN(LOCAL);
      * (`%std::sqrt`) сохраняется. */
 
 "*^"        YY_TOKEN(TAKE_CONST);
-"**"        YY_TOKEN(WITH);
+    /* Групповой захват ссылок (`with(...)`/DSL `@with`): оператор `|&| ( ... ) { ... }`
+     * (по образцу операторов передач `|*|`/`|^|`; `&` — тема «ссылка/захват»). Токена `**`
+     * нет: `**` — два `STAR` (двойное разыменование `**w`). */
+"|&|"       YY_TOKEN(WITH);
 
 
     /* Bitwise operators. `.>>.` — сдвиг вправо ПО ЗНАКУ типа: для signed — арифметический
@@ -696,6 +706,8 @@ ${name}"^"? YY_TOKEN(LOCAL);
 ".^."        YY_TOKEN(OP_BITWISE);
 ".~."        YY_TOKEN(OP_BITWISE);
 
+"~~>?"      YY_TOKEN(OP_CAST_EXACT_SAFE);
+"~~>"       YY_TOKEN(OP_CAST_EXACT);
 "~~~"       YY_TOKEN(OPERATOR_DUCK);
 "~~"        YY_TOKEN(OPERATOR_DUCK);
 "<~~"       YY_TOKEN(OP_COMPARE);
@@ -717,11 +729,11 @@ ${name}"^"? YY_TOKEN(LOCAL);
      * `a ?? b` — значение левого `Optional<T>` либо правый операнд (значение-по-умолчанию). */
 "??"        YY_TOKEN(OP_COALESCE);
 
-    /* Async: операции над awaitable/корутиной (рамка передач |...|; счёт звёзд - квантор).
+    /* Async: операции над awaitable/корутиной (обрамление передач |...|; счёт звёзд - квантор).
      *   await     |*|    (один;        симметричная форма: |*| a |*|)
      *   await-all |**|   (ВСЕ;        |**| (a, b)  - аналог when_all)
      *   await-any |***|  (ХОТЯ БЫ ОДИН; |***| (a, b) - аналог when_any)
-     *   yield     |^|    (рамка передач; симметричная форма: |^| v |^|) */
+     *   yield     |^|    (обрамление передач; симметричная форма: |^| v |^|) */
 "|***|"     YY_TOKEN(WHEN_ANY);
 "|**|"      YY_TOKEN(WHEN_ALL);
 "|*|"       YY_TOKEN(AWAIT);

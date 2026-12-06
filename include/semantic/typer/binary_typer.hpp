@@ -13,6 +13,11 @@ namespace trust {
 class Binary;
 class TypeSystem;
 
+/// Есть ли у типа логическое значение (Bool либо определённая конверсия к bool: число/символ/
+/// строка/Optional/`:Any`/пользовательский `_bool_`). ЕДИНАЯ классификация с `!x`; потребители
+/// (условия `if`/`while`/`do-while`) при `false` обязаны выдать ошибку.
+[[nodiscard]] bool hasLogicalValue(AnalysisContext& actx, TypeId type);
+
 class BinaryTyper : public TyperBase {
   public:
     BinaryTyper(AnalysisContext& actx, NameResolutionPass& core)

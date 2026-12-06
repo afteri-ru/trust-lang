@@ -19,6 +19,8 @@
 #                 build_wrapper — TRUST_TEST_JOBS (ctest -j, default cores);
 #                 test — TRUST_TEST_MEMORY_LIMIT_MIB / TRUST_TEST_KILL_AFTER_SEC (per-test пределы);
 #                 testing — TRUST_REFACTOR_SKIP_TESTS (временный, default OFF);
+#                 lit — TRUST_LIT_FULL (тяжёлый lit-хвост нативных сборок: dev default OFF = быстрый
+#                 прогон, тяжёлые UNSUPPORTED; release default ON = полный, выключать запрещено);
 #                 тесты — TRUST_LIT_TEST_TIMEOUT, TRUST_UNIT_SHARDS / TRUST_UNIT_SINGLE / TRUST_GTEST_SEED,
 #                 EXAMPLES_PARALLEL
 #  env обёртки:   TRUST_BUILD_STATUS_DIR (каталог статуса), TRUST_BUILD_LOCK_FILE (вложенные вызовы)
@@ -29,7 +31,7 @@
 cmake_minimum_required(VERSION 3.28)
 
 # -- Compilers --
-set(CLANG_VERSION 24)
+set(CLANG_VERSION 23)
 set(CMAKE_C_COMPILER clang-${CLANG_VERSION} CACHE FILEPATH "" FORCE)
 set(CMAKE_CXX_COMPILER clang++-${CLANG_VERSION} CACHE FILEPATH "" FORCE)
 
@@ -87,3 +89,4 @@ include(build_wrapper)
 # -- Components, driver executable, packages, tests --
 include(components)
 include(testing)
+

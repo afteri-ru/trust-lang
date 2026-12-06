@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ns_types $TD/main.src
-# RUN: $TD/ns_types && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ns_types $TD/main.src'
+# RUN: %run-if-full '$TD/ns_types && echo "PASS"'
 #
 # Types in namespace containers: storage-ключ реестра namespace-квалифицирован
 # (`ns::Point`), display-имя остаётся коротким. Одинаковый spelling в разных namespace
@@ -21,3 +21,8 @@ ns2:: {
     make(v:Int32):Int32 := { p:Point := Point(v + 1); @return p.x; };
 };
 @main():Int32 := { @return ns::make(1) + ns2::make(1) - 3; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

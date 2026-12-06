@@ -2,9 +2,9 @@
 #
 # Example: static (compile-time) reflection — compiler builtins `_name_(...)`.
 #
-#   * record: type name, own fields, all fields (with bases), bases, methods, declaration attributes;
+#   * record: type name, own field names, methods, declaration attributes;
 #   * enum:   iterate member names + print an enum value (prints the active member name);
-#   * dict:   `_fields_` projection (field name -> type name);
+#   * typed member identity: `_data_members_of_`/`_bases_of_` return `:MetaInfo` values (type identity);
 #   * field attributes on a record field.
 \std();
 
@@ -26,24 +26,23 @@ Widget ::= :Class{
 Level ::= (LOW=1, MID=2, HIGH=3,):Enum;
 
 @main():Int32 := {
-    # --- record ---
-    tn := _typename_(:Dog);        # "Dog"
-    fn := _fieldnames_(:Dog);      # own field names
-    bs := _bases_(:Dog);           # ["Animal"]
-    ms := _methods_(:Dog);         # ["bark"]
-    wt := _attributes_(:Widget);   # ["dependent"]
+    # --- record: name, field names, methods, declaration attributes ---
+    tn := _name_of_(:Dog);                    # "Dog"
+    ti := _type_of_(:Dog);                    # :MetaInfo — типовая идентичность (печатается именем)
+    fn := _data_member_names_of_(:Dog);       # own field names
+    ms := _methods_of_(:Dog);                 # ["bark"]
+    wt := _annotations_of_(_decl_of_(Widget));          # ["dependent"]
 
     # --- enum: iteration + printing (member name) ---
-    en := _enumeratornames_(:Level);   # ["LOW", "MID", "HIGH"]
+    en := _enumerators_of_(:Level);           # ["LOW", "MID", "HIGH"]
     lv := Level.MID;
 
-    # --- dict projection + field attributes ---
-    fields := _fields_(:Widget);                          # id -> "Int32", tag -> "Int32"
-    fattrs := _fieldattributes_(:Widget, "tag");           # ["maybe_unused"]
+    # --- field attributes ---
+    fattrs := _annotations_of_(_member_of_(:Widget, "tag"));   # ["maybe_unused"]
 
-    @print("type={} field0={} base0={} method0={}\n", tn, fn[0], bs[0], ms[0]);
+    @print("type={} field0={} method0={}\n", tn, fn[0], ms[0]);
+    @print("type_of={} (id={})\n", ti, ti == _type_of_(:Dog));
     @print("enum={} {} {} print={}\n", en[0], en[1], en[2], lv);
     @print("attr0={} field_attr0={}\n", wt[0], fattrs[0]);
-    @print("w_id_type={} w_tag_type={}\n", fields.id, fields.tag);
     @return 0;
 }

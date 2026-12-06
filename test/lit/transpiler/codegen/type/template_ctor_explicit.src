@@ -1,13 +1,12 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/template_ctor_explicit.o %s && test -f $TD/template_ctor_explicit.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/template_ctor_explicit.o %s && test -f $TD/template_ctor_explicit.o'
 
 # Явная конструкция шаблон-типа в позиции значения: `:Box<Int32>(...)` (record-шаблон) и
-# `:vector<Int32>(...)` (нативный шаблон `std::vector` унифицируется с `:Array` — проекция, не обёртка). Новое правило `tmpl_ctor`
-# в позиции значения (RHS `:=`); обычные сравнения не затронуты.
+# `:vector<Int32>(...)` (нативный шаблон; `:vector` — алиас builtin `:Vector`, `.src`, R57).
+# Новое правило `tmpl_ctor` в позиции значения (RHS `:=`); обычные сравнения не затронуты.
 
 \std();
-@include("vector")
-<T> vector ::- %std::vector { };
+\\stdcpp\vector();
 
 <T> :Box ::= :Class{
     value: T := _;
@@ -20,4 +19,7 @@ b : Box<Int32> := :Box<Int32>(5);
 # CHECK: Box<int32_t> b = Box<int32_t>(5);
 
 v := :vector<Int32>(1, 2, 3);
-# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> v = std::vector<int32_t, std::allocator<int32_t>>{1, 2, 3};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

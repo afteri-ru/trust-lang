@@ -15,6 +15,8 @@
 #include <type_traits>
 #include <utility>
 
+#include "trust/compat.hpp"
+
 namespace trust {
 
 template <class... Ts>
@@ -33,8 +35,9 @@ struct Tuple {
 
     /// Конструктор из ПОЭЛЕМЕНТНЫХ аргументов (нужен фабрике альтернативы варианта:
     /// `trust::Variant<...>::make<I>(payloadArgs...)` конструирует tuple-payload на месте).
-    template <class... Args>
-        requires(sizeof...(Args) > 0 && sizeof...(Args) == sizeof...(Ts) && (std::is_constructible_v<Ts, Args> && ...))
+    /// Условие через SFINAE (не C++20 `requires`) — совместимо с низким целевым стандартом.
+    template <class... Args,
+              trust::enable_if_t<(sizeof...(Args) > 0 && sizeof...(Args) == sizeof...(Ts) && (std::is_constructible<Ts, Args>::value && ...)), int> = 0>
     Tuple(Args&&... args)
     : values(std::forward<Args>(args)...) {}
 
@@ -55,20 +58,17 @@ struct Tuple {
 
     // Преобразующие конструкторы (tuple-like), как у std::tuple: принимают `Tuple<U...>` и
     // `std::tuple<U...>` с конвертируемыми элементами (напр. `Tuple<int8_t,...>` из makeTuple(int,...)).
-    template <class... Us>
-        requires(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible_v<Ts, const Us&> && ...))
+    // Условие — через SFINAE (не C++20 `requires`) для совместимости с низким целевым стандартом.
+    template <class... Us, trust::enable_if_t<(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible<Ts, const Us&>::value && ...)), int> = 0>
     Tuple(const Tuple<Us...>& other)
     : values(other.values) {}
-    template <class... Us>
-        requires(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible_v<Ts, Us> && ...))
+    template <class... Us, trust::enable_if_t<(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible<Ts, Us>::value && ...)), int> = 0>
     Tuple(Tuple<Us...>&& other)
     : values(std::move(other.values)) {}
-    template <class... Us>
-        requires(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible_v<Ts, const Us&> && ...))
+    template <class... Us, trust::enable_if_t<(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible<Ts, const Us&>::value && ...)), int> = 0>
     Tuple(const std::tuple<Us...>& other)
     : values(other) {}
-    template <class... Us>
-        requires(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible_v<Ts, Us> && ...))
+    template <class... Us, trust::enable_if_t<(sizeof...(Us) == sizeof...(Ts) && (std::is_constructible<Ts, Us>::value && ...)), int> = 0>
     Tuple(std::tuple<Us...>&& other)
     : values(std::move(other)) {}
 };

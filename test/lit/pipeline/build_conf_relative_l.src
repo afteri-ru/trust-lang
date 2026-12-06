@@ -1,0 +1,15 @@
+# RUN: TD=%t.d && mkdir -p $TD/mylib
+# RUN: %trust -q --temp-dir $TD -L$TD/mylib %s --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -c -L$TD/mylib -o %t.o %s'
+# RUN: %run-if-full '%FileCheck %s --input-file=$TD/build.conf'
+#
+# Интеграция сборки: относительный `-L` нормализуется ТАК ЖЕ, как `-I` — относительно каталога
+# сборки (make исполняется там). Абсолютный `-L$TD/mylib` в build.conf превращается в `-Lmylib`
+# (mylib лежит ПРЯМО в каталоге сборки), а не остаётся абсолютным/сырым.
+
+x := 42;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: LDFLAGS  += -Lmylib

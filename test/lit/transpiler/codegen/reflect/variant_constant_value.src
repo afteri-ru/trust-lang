@@ -1,0 +1,7 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# value_of на КОНСТАНТЕ-члене варианта: вычисленное значение как :Int64.
+\std();
+Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
+v := _value_of_(_member_of_(:Shape, "Zero"));
+# CHECK: int64_t v = 0;

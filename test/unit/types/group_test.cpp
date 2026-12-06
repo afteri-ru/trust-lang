@@ -12,7 +12,7 @@ namespace trust {
 namespace {
 
 constexpr CategoryMask kAllCategoryBits = (1u << static_cast<uint8_t>(ValueCategory::kCount)) - 1u;
-constexpr std::size_t kGroupCount = static_cast<std::size_t>(Group::kStrings) + 1;
+constexpr std::size_t kGroupCount = static_cast<std::size_t>(Group::kTemplateValue) + 1;
 
 TEST(GroupTaxonomyTest, CategoryMasksUseOnlyKnownBits) {
     for (std::size_t i = 0; i < kGroupCount; ++i) {
@@ -41,7 +41,6 @@ TEST(GroupTaxonomyTest, CategoryMembership) {
     EXPECT_TRUE(belongsToCategory(Group::kComplex, ValueCategory::kArithmetics));
     EXPECT_TRUE(belongsToCategory(Group::kArbitraryPrecision, ValueCategory::kArithmetics));
     EXPECT_TRUE(belongsToCategory(Group::kDicts, ValueCategory::kContainers));
-    EXPECT_TRUE(belongsToCategory(Group::kNativeTemplate, ValueCategory::kContainers));
     EXPECT_TRUE(belongsToCategory(Group::kTensors, ValueCategory::kTensors));
     EXPECT_TRUE(belongsToCategory(Group::kEnums, ValueCategory::kStructured));
     EXPECT_TRUE(belongsToCategory(Group::kVariants, ValueCategory::kStructured));
@@ -83,7 +82,6 @@ TEST(GroupTaxonomyTest, AbstractGroupsRequireEmptyData) {
     EXPECT_TRUE(isAbstractGroup(Group::kAny));
     EXPECT_FALSE(isAbstractGroup(Group::kIntegers));
     EXPECT_FALSE(isAbstractGroup(Group::kDicts));
-    EXPECT_FALSE(isAbstractGroup(Group::kNativeTemplate));
 }
 
 TEST(GroupTaxonomyTest, ProviderGateMarkers) {
@@ -106,7 +104,6 @@ TEST(GroupTaxonomyTest, ClassLikeVersusRuntimePolymorphic) {
     // Runtime-polymorphic — только группы, чей C++-полиморфизм не виден в MethodTable.
     EXPECT_TRUE(isRuntimePolymorphicGroup(Group::kClasses));
     EXPECT_TRUE(isRuntimePolymorphicGroup(Group::kExceptions));
-    EXPECT_TRUE(isRuntimePolymorphicGroup(Group::kNativeTemplate));
     EXPECT_FALSE(isRuntimePolymorphicGroup(Group::kStructs));
     EXPECT_FALSE(isRuntimePolymorphicGroup(Group::kClassDefs));
 }

@@ -14,6 +14,7 @@
 #include "types/type_system.hpp"
 #include "types/types.hpp"
 #include "target/runtime_symbols.hpp"
+#include "target/cpp_include.hpp"
 #include "types/intrinsics.hpp"
 #include "types/call.hpp"
 #include "types/type_id.hpp"
@@ -50,19 +51,22 @@ void TypeIncludeCollector::collectLinkLib(const AstNodeAttr& node) {
 // аргументы). Форма директивы - единая (attrs::includeDirective, контракт attr::Include);
 // пакетный '@'-заголовок доходит до recordRequiredInclude в исходной форме (он сам срезает '@').
 void TypeIncludeCollector::collectInclude(const AstNodeAttr& node) {
-    // Собственные аргументы `@[include]` объявления (если атрибут есть).
+    // Собственные аргументы `@[include]` объявления (если атрибут есть). Запись с окном стандарта,
+    // не покрывающим ЦЕЛЕВОЙ стандарт, не эмитится (R37: заголовок, недоступный под --cpp-standard).
     const auto inc_id = m_ectx.m_services.attrs().lookup(attr::Include);
     if (inc_id.has_value() && node.has_attr(*inc_id)) {
         const std::vector<std::string>* args = node.attr_args(*inc_id);
         if (args != nullptr) {
-            for (const std::string& header : *args) {
-                if (!header.empty()) {
-                    recordRequiredInclude(includeDirective(header));
+            const std::optional<CppStandard> target = m_ectx.m_services.target().cppStandardLevel();
+            for (const CppIncludeEntry& entry : parseIncludeEntries(*args)) {
+                if (cppIncludeActiveAt(entry, target)) {
+                    recordRequiredInclude(includeDirective(entry.header));
                 }
             }
         }
     }
     // Активные include-директивы namespace-области — для объявлений внутри неё (on-use области).
+    // Окно стандарта уже применено при накоплении (ScopeIntegrationGuard).
     for (const std::string& include : m_ectx.m_accumulators.scopeIncludes) {
         recordRequiredInclude(include);
     }
@@ -105,6 +109,7 @@ void TypeIncludeCollector::recordUsedType(TypeId type_id) {
     // производные POD-проверки байт-стабильны и не зависят от индексной identity `TypeId` (R42).
     if (m_ectx.m_accumulators.usedTypes.insert(canonical).second) {
         recordStructPodAssert(canonical);
+        recordNativeInterfaceAsserts(canonical);
     }
     // Нативный класс/шаблон может нести @[link(...)] на объявлении, реализация builtin —
     // `@[link]` в `.src`. Применяется ON-USE: импорт модуля сам по себе не добавляет link-опции.
@@ -176,11 +181,104 @@ void TypeIncludeCollector::recordStructPodAssert(TypeId id) {
         return;
     }
     recordRequiredInclude("#include <type_traits>");
+    // `std::is_trivial_v`/`std::is_standard_layout_v` (variable templates) — C++17; гейт стандарта.
+    m_ectx.requireCppFeature(CppFeature::TypeTraitsVariableTemplate, MapperRange{}, "std::is_trivial_v");
     m_ectx.m_accumulators.structPodAsserts.push_back(podAssertText(*cpp, tmplName));
 }
 
 void TypeIncludeCollector::emitStructPodAsserts(MapperFile output_idx) const {
     for (const std::string& a : m_ectx.m_accumulators.structPodAsserts) {
+        m_ectx.appendTo(output_idx, a + "\n");
+    }
+}
+
+// static_assert ИНТЕРФЕЙСНОЙ ГРАНИЦЫ native-шаблона на КОНКРЕТНОМ инстанцировании (`<K <~ :IComparable>`):
+// делегированная C++-проверка контракта (R4), чтобы источник проблемы (тип-аргумент) был виден на
+// месте инстанцирования, а не внутри `<map>`. Регистрируется при ПЕРВОМ использовании (порядок = R42).
+
+void TypeIncludeCollector::recordNativeInterfaceAsserts(TypeId id) {
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const TypeId canonical = reg.store().desugaredTypeId(id);
+    const auto* nt = reg.store().getTypeDataAs<NativeTemplateTypeData>(canonical);
+    if (nt == nullptr || nt->templateOf == INVALID_TYPE_ID) {
+        return;
+    }
+    // C++-трейт ТРЕБУЕМОГО capability-члена образца-интерфейса — ЕДИНЫЙ владелец правила
+    // (работает и для системных интерфейсов-core `:IComparable`/`:IEquatable`, и для `.src`-интерфейсов
+    // вроде `:IHashable`): требование члена → делегированная C++-проверка (R4).
+    const auto traitForCapabilityMember = [](std::string_view name) -> const char* {
+        if (name == "_lt_" || name == "_le_" || name == "_gt_" || name == "_ge_") {
+            return "is_less_comparable";
+        }
+        if (name == "_eq_" || name == "_ne_") {
+            return "is_equality_comparable";
+        }
+        if (name == "hash") {
+            return "is_hashable";
+        }
+        return nullptr;
+    };
+    const TypeId tpl = reg.store().desugaredTypeId(nt->templateOf);
+    const std::vector<TypeId>& params = reg.store().nativeTemplateParamsOf(tpl);
+    for (std::size_t i = 0; i < params.size() && i < nt->args.size(); ++i) {
+        const auto* tp = reg.store().getTypeDataAs<TemplateParamTypeData>(reg.store().desugaredTypeId(params[i]));
+        if (tp == nullptr || tp->bound == INVALID_TYPE_ID) {
+            continue;
+        }
+        const auto* set = reg.store().getTypeDataAs<TypeSetTypeData>(reg.store().desugaredTypeId(tp->bound));
+        if (set == nullptr) {
+            continue;
+        }
+        // Требуемые capability-члены всех структурных веток/конъюнктов образца-интерфейса.
+        std::vector<std::string> capabilityMembers;
+        const auto collectBranchCapabilities = [&](TypeId root, BoundRelation relation) {
+            if (isSystemInterfaceType(root, reg)) {
+                // Системные интерфейсы-core: сравнение (`<`) и равенство (`==`) — intrinsic-возможности.
+                const TypeId icmp = reg.store().builtinIdByName(type_category::IComparable);
+                const TypeId rd = reg.store().desugaredTypeId(root);
+                if (icmp != INVALID_TYPE_ID && rd == reg.store().desugaredTypeId(icmp)) {
+                    capabilityMembers.emplace_back("_lt_");
+                } else {
+                    capabilityMembers.emplace_back("_eq_");
+                }
+                return;
+            }
+            for (const MemberRequirementTag& m : memberRequirementsOfPattern(reg, root, relation)) {
+                if (m.kind == MemberRequirementKind::kMethod && traitForCapabilityMember(m.name) != nullptr) {
+                    capabilityMembers.push_back(m.name);
+                }
+            }
+        };
+        for (const TypeSetBranchData& branch : set->branches) {
+            if (!isStructuralRelation(branch.relation)) {
+                continue;
+            }
+            collectBranchCapabilities(branch.root, branch.relation);
+            for (const TypeId conjunct : branch.conjuncts) {
+                collectBranchCapabilities(conjunct, branch.relation);
+            }
+        }
+        const auto argCpp = CppTypeRenderer(reg, m_ectx.cppFactsView()).render(nt->args[i]);
+        if (!argCpp) {
+            continue; // имя типа-аргумента уже диагностировалось общим путём — без дубля
+        }
+        std::set<std::string> emitted;
+        for (const std::string& name : capabilityMembers) {
+            const char* trait = traitForCapabilityMember(name);
+            if (!emitted.insert(trait).second) {
+                continue; // один трейт — один static_assert на инстанцирование
+            }
+            const std::string tplName(reg.printer().typeNameOf(tpl));
+            recordRequiredInclude("@trust/type_capabilities.hpp");
+            m_ectx.m_accumulators.nativeInterfaceAsserts.push_back("static_assert(trust::" + std::string(trait) + "<" + *argCpp +
+                                                                   ">::value, \"trust: argument of template '" + tplName +
+                                                                   "' does not satisfy its interface bound\");");
+        }
+    }
+}
+
+void TypeIncludeCollector::emitNativeInterfaceAsserts(MapperFile output_idx) const {
+    for (const std::string& a : m_ectx.m_accumulators.nativeInterfaceAsserts) {
         m_ectx.appendTo(output_idx, a + "\n");
     }
 }

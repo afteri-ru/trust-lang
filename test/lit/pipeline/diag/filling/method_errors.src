@@ -1,8 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # FILLING у вызова метода: ошибки проверяются ТЕМ ЖЕ примитивом, что у функций.
-# CHECK: error: call arguments: '...' must be the last element
-# CHECK: error: call arguments: more explicit elements (3) than positions (2)
 :Calc ::= :Class{
     base:Int32 := 100;
     add(a:Int32, b:Int32):Int32 := { return base + a + b; };
@@ -13,3 +11,6 @@
     c.add(1, 2, 3, ... 9 ...);
     return 0;
 }
+
+# CHECK: error: call arguments: '...' must be the last element
+# CHECK: error: call arguments: more explicit elements (3) than positions (2)

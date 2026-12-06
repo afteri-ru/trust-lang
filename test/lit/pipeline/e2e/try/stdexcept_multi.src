@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/stdexcept_multi %s
-# RUN: $TD/stdexcept_multi > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=1 b=2
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/stdexcept_multi %s'
+# RUN: %run-if-full '$TD/stdexcept_multi > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Многоуровневый catch ловит разные производные C++-исключения, импортированные как нативные
 # классы stdcpp (`stdexcept`): std::stoll бросает std::invalid_argument (нет цифр) и
@@ -18,7 +18,7 @@
         return 1;
     } catch(:std::out_of_range) {
         return 2;
-    } catch(:StdException) {
+    } catch(:std::exception) {
         return 3;
     } catch(_) {
         return 4;
@@ -38,3 +38,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: stdexcept_multi_main_(
+# CHECK: a=1 b=2

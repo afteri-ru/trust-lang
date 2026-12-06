@@ -90,12 +90,8 @@ inline void collectTemplateParams(const TypeReadModel& reg, TypeId type, std::ve
         seen.push_back(t);
         // ⚠ Ref-вид проверяется ДО `isTemplateParamType`: fast-path ref-бит поверх `TemplateParam`
         // (`shared<T>`) по группе выглядит как сам `T`, но это ссылочный тип; его pointee/aux
-        // поля - отдельные type-дети.
-        if (const auto* mp = reg.store().getTypeDataAs<MemberPointerTypeData>(t); mp != nullptr) {
-            stack.push_back(mp->classType);
-            stack.push_back(mp->memberType);
-            continue;
-        }
+        // поля - отдельные type-дети (для fast-path бита RefTypeData нет — общий обход ниже его
+        // не увидел бы, поэтому pointee берётся здесь).
         if (typeRefOf(t) != RefType::kValue) {
             stack.push_back(reg.store().getPointeeType(t));
             if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(t); rd != nullptr) {
@@ -300,16 +296,6 @@ inline bool unifyTemplateType(const TypeReadModel& reg, TypeId param, TypeId arg
         }
         ded.status = TemplateDeduction::Status::NotMatch;
         return false;
-    }
-    // Array<Elem, dims>.
-    if (reg.store().isArrayType(p) && reg.store().isArrayType(a)) {
-        const auto* pd = reg.store().getTypeDataAs<ArrayTypeData>(p);
-        const auto* ad = reg.store().getTypeDataAs<ArrayTypeData>(a);
-        if (pd == nullptr || ad == nullptr || pd->dimensions != ad->dimensions || pd->isVariadic != ad->isVariadic) {
-            ded.status = TemplateDeduction::Status::NotMatch;
-            return false;
-        }
-        return unifyTemplateType(reg, pd->elementType, ad->elementType, ded);
     }
     // Range<Elem>.
     if (reg.store().isRangeType(p) && reg.store().isRangeType(a)) {

@@ -3,13 +3,14 @@
 #
 # `@[reftype("ptr")@] Char^` в типе возврата нативной функции выражает `const char*`.
 #
-# CHECK: const char* n = legacy_name();
 
 \std();
-@[include("legacy.hpp")@]
+@[include("<legacy.hpp>")@]
 legacy_name(): @[reftype("ptr")@] Char^ := %legacy_name...;
 @main(): Int32 := {
     $n := legacy_name();
     @print("{}\n", $n);
     return 0;
 };
+
+# CHECK: const char* n = legacy_name();

@@ -1,0 +1,32 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# issue 04: value-аргумент НАТИВНОГО шаблона-типа (`array<Int32, 4>`): аргумент — compile-time ЗНАЧЕНИЕ,
+# а не тип. Инстанс получает целевое C++-имя (`std::array<int32_t, 4>`); значение входит в identity
+# (`Arr<Int32,4> != Arr<Int32,5>`).
+\std();
+
+@[include("<array>")@]
+<T, N:Int32> Arr ::- %std::array<T, N> {
+    count^(): UInt64 := ...;
+};
+
+take(a: Arr<:Int32, 4>): Int32 := {
+    @return 0;
+};
+
+take5(b: Arr<:Int32, 5>): Int32 := {
+    @return 0;
+};
+
+take_expr(c: Arr<:Int32, (1+2)>): Int32 := {
+    @return 0;
+};
+
+@main(): Int32 := {
+    @return 0;
+}
+# CHECK: std::array<int32_t, 4> a
+# CHECK: std::array<int32_t, 5> b
+# CHECK: std::array<int32_t, 3> c
+# `Arr<Int32,4>` и `Arr<Int32,5>` — РАЗНЫЕ типы (значение входит в identity);
+# константное выражение `(1+2)` СВОРАЧИВАЕТСЯ и даёт тот же тип, что литерал `3`.

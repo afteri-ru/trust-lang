@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# `:Chars` — ЯЗЫКОВАЯ граница элемента `Str<Elem>`: каждое символьное семейство инстанцирует единый
+# native-шаблон строк `trust::TString<Elem, Alloc>` (cppTemplate из string.src, не хардкод кодогена).
+\std();
+
+a : Str<:Char8> := u8"hi";
+c : Str<:Char> := "hi";
+
+@main(): Int32 := { @return 0; };
+# CHECK: trust::TString<char8_t,
+# CHECK: trust::TString<char,

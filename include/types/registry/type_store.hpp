@@ -39,6 +39,16 @@ class TypeStore {
     [[nodiscard]] std::string_view nameOf(TypeId id) const noexcept;
     /// Методы типа (`obj.method`): структурный ключ → запись; nullptr — дескриптора нет. Read-only view.
     [[nodiscard]] const std::map<MethodKey, MethodInfo>* methodsOf(TypeId id) const noexcept;
+    /// Объявленный ЧЛЕН-ТИП владельца (вложенный C++ тип / синтетическое расширение): имя-члена →
+    /// объявленный trust-тип, БЕЗ подстановки типовых параметров и без обхода баз. INVALID — нет.
+    /// Единственный аксессор таблицы `TypeDescriptor::memberTypes` (E1/R1); инстанциация нативного
+    /// шаблона — отдельный шаг (`StructuralInterner::instantiateNativeTemplateMemberType`).
+    [[nodiscard]] TypeId declaredMemberTypeOf(TypeId owner, std::string_view name) const noexcept;
+    /// Имена член-типов владельца (детерминированный порядок ключей map). Пусто — нет член-типов.
+    [[nodiscard]] std::vector<std::string> memberTypeNamesOf(TypeId owner) const;
+    /// ЕДИНЫЙ писатель член-типа владельца-ВСТРОЕННОГО типа (дескриптор ядра иммутабелен → overlay,
+    /// симметрично overlay методов). Вход со стороны семантики — `MethodTable::addMemberType`.
+    void addBuiltinMemberType(TypeId owner, std::string name, TypeId declaredType);
     /// Алиасы методов (bare-имя → ключ цели); nullptr — дескриптора нет. Read-only view.
     [[nodiscard]] const std::map<std::string, MethodKey>* methodAliasesOf(TypeId id) const noexcept;
     /// Непосредственная цель алиаса (`A → B → Int32`); INVALID — тип не алиас.
@@ -99,12 +109,14 @@ class TypeStore {
         return names;
     }
 
-    /// Поле record-типа: объявленный тип, C++-доступ и тип-ВЛАДЕЛЕЦ (объявление поля с обходом
-    /// базовых классов). ЕДИНЫЙ обход для `findField` и проверки доступа к члену.
+    /// Поле record-типа: объявленный тип, C++-доступ, тип-ВЛАДЕЛЕЦ (объявление поля с обходом
+    /// базовых классов) и КЛЮЧ объявления поля (`DeclId`). ЕДИНЫЙ обход для `findField`, проверки
+    /// доступа к члену и рефлексии АТРИБУТОВ поля (узел-владелец атрибутов читается по `declId`).
     struct FieldAccessInfo {
         TypeId owner{INVALID_TYPE_ID};
         QualType type;
         Visibility access{Visibility::Public};
+        DeclId declId{};
     };
     [[nodiscard]] std::optional<FieldAccessInfo> findFieldAccess(TypeId type, std::string_view name) const noexcept;
 
@@ -116,6 +128,9 @@ class TypeStore {
     [[nodiscard]] std::string_view namespacePath(TypeId id) const;
     [[nodiscard]] ModuleIndex moduleOf(TypeId id) const;
     [[nodiscard]] bool isFilePrivate(TypeId id) const;
+    /// Protected (`_::`) module-level тип (не экспорт, не file-private): доступен файлам той же
+    /// группы/пакета; в C++-имени получает `$<enc>`-суффикс (в отличие от `$$<enc>` file-private).
+    [[nodiscard]] bool isProtected(TypeId id) const;
 
     [[nodiscard]] TypeId desugaredTypeId(TypeId id) const noexcept;
     [[nodiscard]] TypeId semanticTypeId(TypeId id) const noexcept;
@@ -162,14 +177,28 @@ class TypeStore {
     [[nodiscard]] TypeId rangeElementType(TypeId id) const noexcept;
     [[nodiscard]] TypeId arrayElementType(TypeId id) const noexcept;
     [[nodiscard]] TypeId tensorElementType(TypeId id) const noexcept;
-    [[nodiscard]] const std::vector<uint64_t>& arrayDimensions(TypeId id) const noexcept;
+    [[nodiscard]] std::vector<uint64_t> arrayDimensions(TypeId id) const noexcept;
     [[nodiscard]] const std::vector<uint64_t>& tensorDimensions(TypeId id) const noexcept;
 
     [[nodiscard]] const std::vector<TypeId>& nativeTemplateArgs(TypeId id) const noexcept;
+    /// Узел-значение аргумента шаблона (`array<Int32, 4>`): compile-time значение, не тип.
+    [[nodiscard]] bool isTemplateValueType(TypeId id) const noexcept;
+    /// Канонический текст значения узла-значения; "" — не узел-значение.
+    [[nodiscard]] std::string_view templateValueLiteral(TypeId id) const noexcept;
     /// Языковой ключ нативного шаблона: абстрактный шаблон (`templateOf`) для инстанциации, иначе
     /// сам тип (для абстрактного шаблона). Не нативный шаблон — сам `id` (canonical). R37: C++-имя
     /// в идентичность не входит.
     [[nodiscard]] TypeId nativeTemplateOwner(TypeId id) const noexcept;
+    /// Объявленные типовые параметры НАТИВНОГО шаблона (из `.src`-объявления native-шаблона или
+    /// `=`-реализации builtin; напр. `<Elem> Vector` → [Elem]). ЕДИНСТВЕННЫЙ источник арности
+    /// native-шаблона (R1); пусто — арность не объявлена (маркер без `.src`-декларации).
+    [[nodiscard]] const std::vector<TypeId>& nativeTemplateParamsOf(TypeId id) const noexcept;
+
+    /// ДЕФОЛТЫ объявленных типовых параметров native-шаблона (`.src`-декларация `<Elem, Alloc = allocator<Elem>>`):
+    /// вектор выровнен с `nativeTemplateParamsOf`; `INVALID_TYPE_ID` — параметр без дефолта.
+    /// Дефолт — ТИП-ПАТТЕРН, зависящий от более ранних параметров: при инстанциации подставляется
+    /// уже выбранными аргументами. ЕДИНСТВЕННЫЙ источник дефолтов native-шаблона (R1).
+    [[nodiscard]] const std::vector<TypeId>& nativeTemplateDefaultsOf(TypeId id) const noexcept;
 
     [[nodiscard]] bool isRecordTemplate(TypeId id) const noexcept;
     [[nodiscard]] const std::vector<TypeId>& templateParamsOf(TypeId id) const noexcept;
@@ -193,7 +222,12 @@ class TypeStore {
     [[nodiscard]] bool isDeleterPolicyType(TypeId id) const noexcept;
 
     /// Pointee с переносом квалификаторов входа (const/inferred) — симметрично applyRefType.
+    /// ⚠ Для НЕ-ссылки возвращает сам тип (не INVALID): это низкоуровневая проекция, а не предикат
+    /// ссылочности. Предикат — `isReferenceType`, безопасное извлечение — `pointeeOf`.
     [[nodiscard]] QualType getPointeeType(QualType state) const noexcept;
+    /// Pointee-цель ссылки с переносом квалификаторов; `nullopt` — значение не ссылка (kValue/kMptr).
+    /// Единственный безопасный путь «разыменовать, если это ссылка» (без ловушки «сам тип»).
+    [[nodiscard]] std::optional<QualType> pointeeOf(QualType state) const noexcept;
 
     /// Id встроенного типа по имени из общего ядра (INVALID — нет такого встроенного имени).
     [[nodiscard]] TypeId builtinIdByName(std::string_view name) const noexcept;
@@ -208,6 +242,11 @@ class TypeStore {
     /// Дескриптор типа: только для зоны `types` (E1/R49). Вне компонента читаются ТОЛЬКО именованные
     /// аксессоры (`nameOf`/`methodsOf`/`fieldsOf`/`basesOf`/…); адрес дескриптора не выдаётся.
     [[nodiscard]] const TypeDescriptor* descriptorOf(TypeId id) const noexcept;
+
+    /// Identity базового типа: снимает qualifier-биты и FAST-PATH биты вида ссылки/pointee-const.
+    /// Для составного RefTypeData-узла возвращает сам узел (его pointee — отдельный ребёнок).
+    /// ЕДИНЫЙ источник «identity без ref-битов» (используется `getPointeeType` и `cppFactsKeyOf`).
+    [[nodiscard]] TypeId baseIdentityOf(TypeId id) const noexcept;
 
     /// Сброс per-instance состояния к встроенному ядру (ядро только читается).
     void resetToBuiltin(const BuiltinTypeCore& core);
@@ -227,6 +266,10 @@ class TypeStore {
 
     void setDeclaredRecord(TypeId id, std::vector<TypeId> templateParams);
     std::optional<std::vector<TypeId>> takeDeclaredRecord(TypeId id);
+    /// Запись объявленных параметров native-шаблона (overlay: ядро builtin иммутабельно; для
+    /// пользовательского шаблона тоже overlay, чтобы не расширять NativeTemplateTypeData). R1.
+    /// `defaults` — выровненный вектор дефолтов (INVALID — без дефолта).
+    void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
     /// Изъятие пользовательских дескрипторов (при построении BuiltinTypeCore в seed-режиме).
     std::deque<TypeDescriptor> takeDescriptors();
 
@@ -241,6 +284,15 @@ class TypeStore {
 
     std::deque<TypeDescriptor> m_descriptors;
     std::map<TypeId, std::vector<TypeId>> m_declaredRecords;
+    /// Объявленные типовые параметры НАТИВНЫХ шаблонов (overlay; ключ — канонический TypeId
+    /// маркера). ЕДИНСТВЕННЫЙ источник арности native-шаблона; очищается `resetToBuiltin`.
+    std::map<TypeId, std::vector<TypeId>> m_nativeTemplateParams;
+    /// Дефолты объявленных параметров native-шаблона (overlay; выровнены с `m_nativeTemplateParams`;
+    /// `INVALID_TYPE_ID` — без дефолта). ЕДИНСТВЕННЫЙ источник; очищается `resetToBuiltin`.
+    std::map<TypeId, std::vector<TypeId>> m_nativeTemplateDefaults;
+    /// Член-типы ВСТРОЕННЫХ типов (overlay: дескриптор ядра иммутабелен). Ключ — канонический
+    /// TypeId builtin; очищается `resetToBuiltin`. Единственный писатель — `addBuiltinMemberType`.
+    std::map<TypeId, std::map<std::string, TypeId>> m_builtinMemberTypes;
     const BuiltinTypeCore* m_builtin = nullptr;
 };
 

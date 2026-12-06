@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Вложенный тип в классе внутри ПРИВАТНОГО блока `__:: { }` (C++ anonymous namespace). Postlude
+# (out-of-class код) сбрасывается в тело при выходе на ГЛОБАЛЬНЫЙ уровень, поэтому тип печати виден
+# точкам использования (здесь — `main`).
+\std();
+__:: {
+  :A ::= :Class{ :Type ::= (X=0,):Enum; };
+};
+@main():Int32 := {
+  @print("{}\n", A::Type.X);
+  @return 0;
+}
+
+# GEN: A$$nested_type_hidden::Type::X
+# GEN: nested_type_hidden_main_(
+
+# CHECK: X
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

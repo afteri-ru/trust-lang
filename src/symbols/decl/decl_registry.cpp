@@ -143,6 +143,11 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
             if (entries[i].decl == sym.decl) {
                 return DeclResult::AlreadyRegistered;
             }
+            // const/non-const перегрузки члена различаются КОНСТАНТНОСТЬЮ (сигнатура её не несёт):
+            // это разные перегрузки, а не дубль (`get^()` и `get()`).
+            if (entries[i].isConst != incoming.isConst) {
+                continue;
+            }
             if (identity.compare(entries[i].signature, bindersOfDecl(entries[i].decl), incoming.signature, bindersOfDecl(incoming.decl),
                                  IdentityScope::kOverload) != SignatureRelation::kDifferent) {
                 found = i;
@@ -154,6 +159,9 @@ DeclResult declareOrCompleteInScope(Scope& scope, const Symbol& sym, const Stora
         bool nativeCollision = false;
         if (found == entries.size() && (isNativeFuncDecl(sym.decl) || anyNativeOverload(entries))) {
             for (std::size_t i = 0; i < entries.size(); ++i) {
+                if (entries[i].isConst != incoming.isConst) {
+                    continue; // разные константностью — не один и тот же нативный символ
+                }
                 if (identity.compare(entries[i].signature, bindersOfDecl(entries[i].decl), incoming.signature, bindersOfDecl(incoming.decl),
                                      IdentityScope::kInterop) != SignatureRelation::kDifferent) {
                     nativeCollision = true;
@@ -322,6 +330,14 @@ bool DeclarationRegistry::hasConflictingDeclaration(const Scope& scope, const Sy
         }
         const auto it = scope.symbols.find(key);
         if (it != scope.symbols.end() && it->second.decl != sym.decl) {
+            // Функции образуют набор перегрузок: одноимённая функция другого модуля на общем
+            // ключе — это кандидат перегрузки, а НЕ конфликт объявления. Идентичность перегрузок
+            // (дубли/forward-completion/native-collision) решает per-key `declareOrCompleteInScope`.
+            const bool crossModuleFunctions = it->second.decl != nullptr && it->second.decl->is<FuncDecl>() && sym.decl != nullptr &&
+                                              sym.decl->is<FuncDecl>() && it->second.decl->module != sym.decl->module;
+            if (crossModuleFunctions) {
+                continue;
+            }
             return true;
         }
     }

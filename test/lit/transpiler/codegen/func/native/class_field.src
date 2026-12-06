@@ -2,7 +2,7 @@
 
 # Поле нативного класса `field:Type` регистрируется как типизированный член; доступ `obj.field`
 # эмитит `(obj).field` с типом поля, а не словарный `.at(...)`.
-@include("string")
+@include("<string>")
 MyStr ::= %std::string {
     data: @[reftype(ptr)@] Char^ := ...;
     size(): UInt64  := ...;

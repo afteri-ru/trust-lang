@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# value_of применим только к перечислителю enum или константе-члену варианта: поле record — ошибка.
+\std();
+:Widget ::= :Struct{
+  id:Int32 := _;
+};
+v := _value_of_(_member_of_(:Widget, "id"));
+
+# CHECK: error: 'value_of' applies only to an enum member or a variant constant member

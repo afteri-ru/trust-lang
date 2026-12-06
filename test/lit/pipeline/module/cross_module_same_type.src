@@ -1,13 +1,12 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/cross_type $TD/main.src > %t.out 2>&1
-# RUN: $TD/cross_type && echo "PASS" >> %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir $TD $TD/main.src > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/cross_type $TD/main.src > %t.out 2>&1'
+# RUN: %run-if-full '$TD/cross_type && echo "PASS" >> %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Одноимённые ТИПЫ разных модулей сосуществуют, если разведены ОБЛАСТЯМИ ИМЁН (`a::Point` /
 # `b::Point`): C++-имя типа выводится из namespace-пути программиста, модуль в него не входит.
-# CHECK: PASS
-# CHECK-NOT: error:
 
 //--- main.src
 \lib_a();
@@ -26,3 +25,9 @@ a:: {
 b:: {
     :Point ::= :Struct{ y:Int32 := _; };
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS
+# CHECK-NOT: error:

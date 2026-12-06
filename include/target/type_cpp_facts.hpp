@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "runtime/trust/type_state.hpp" // TypeId/std::hash<TypeId> — единый заголовок контракта представления
+#include "target/cpp_standard.hpp"      // CppStandard — требование стандарта, объявленное на типе
 
 namespace trust {
 
@@ -29,6 +31,10 @@ struct CppTypeFacts {
     std::vector<std::string> preprocIncludes; ///< директивы препроцессора; первый — основной
     std::vector<std::string> libs;            ///< логические библиотеки `@[link("name")]` (on-use)
     std::string cppTemplate;                  ///< C++-имя нативного шаблона (пусто — не шаблон)
+    /// Требование стандарта из `@[cpp_std("c++NN"[,"removed")])` объявления типа (R37, как libs/include).
+    /// Проверяется ON-USE (TypeNameResolver), НЕ на эмиссии объявления: тип регистрируется всегда.
+    std::optional<CppStandard> minCppStandard;
+    std::optional<CppStandard> removedCppStandard; ///< второй аргумент (`removed`), если задан
 };
 
 /// Строка seed-таблицы встроенных интринсиков: trust-имя → целевые C++-факты.
@@ -50,6 +56,11 @@ class TypeCppFacts {
     void set(TypeId id, CppTypeFacts facts);
     /// Seed-факты встроенного интринсика — НЕ помечают ключ как user (предикат `hasUser`).
     void seed(TypeId id, CppTypeFacts facts);
+
+    /// Записать ТОЛЬКО требование стандарта, объявленное на объявлении типа (`@[cpp_std]`), не трогая
+    /// прочие факты и НЕ помечая ключ как user: тип регистрируется всегда, требование проверяется
+    /// on-use (TypeNameResolver). Создаёт запись при отсутствии (cppName пуст — решает рендерер).
+    void setCppStandard(TypeId id, std::optional<CppStandard> min, std::optional<CppStandard> removed);
 
     [[nodiscard]] const CppTypeFacts* factsOf(TypeId id) const noexcept;
     /// Есть ли ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано».

@@ -1,9 +1,10 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Private-тип не может затенять встроенное имя.
-# CHECK: error: built-in type 'Int32' is pre-declared
+# Ядровый встроенный тип (число) зарезервирован: приватный тип не может затенять `Int32`.
 
 __:: {
     :Int32 ::= :Struct{ x:Int32 := _; };
 };
 @main():Int32 := { @return 0; };
+
+# CHECK: error: built-in type 'Int32' is pre-declared

@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ref_swapvals %s
-# RUN: $TD/ref_swapvals > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=2 b=1
-# CHECK: moved=0
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ref_swapvals %s'
+# RUN: %run-if-full '$TD/ref_swapvals > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Swap `:=:` работает и с обычными (не ссылочными) значениями: `a :=: b` → std::swap(a, b);
 # форма `var :=: _` → std::move(var) (перемещение значения в discard - оставляет объект в
@@ -20,3 +19,10 @@
     print("moved={}\n", m);
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: basic_main_(
+# CHECK: a=2 b=1
+# CHECK: moved=0

@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: t=true f=false n=false nn=true and=false or=true xor=true
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Логические операторы: `!`, ДВОЙНОЕ отрицание `!!a`, `&&`, `||` (XOR для Bool — `a != b`).
 # Операнды обязаны быть Bool (truthiness нет); результат — Bool.
@@ -13,3 +13,9 @@
     @print("t={} f={} n={} nn={} and={} or={} xor={}\n", a, b, !a, !!a, a && b, a || b, a != b);
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: logical_run_main_(
+# CHECK: t=true f=false n=false nn=true and=false or=true xor=true

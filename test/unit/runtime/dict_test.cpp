@@ -8,9 +8,9 @@
 #include <string>
 #include <variant>
 
+using trust::Any;
 using trust::Dict;
 using trust::Rational;
-using trust::Any;
 
 namespace {
 
@@ -86,13 +86,13 @@ TEST(DictTest, AccessByIndexAndNegativeIndex) {
 
 TEST(DictTest, ThrowsOnBadIndex) {
     Dict d{{"", Any{kInt32, 1}}};
-    EXPECT_THROW(d.at(1), trust::OutcomeMinus);
-    EXPECT_THROW(d.at(-2), trust::OutcomeMinus);
+    EXPECT_THROW(d.at(1), std::runtime_error);
+    EXPECT_THROW(d.at(-2), std::runtime_error);
 }
 
 TEST(DictTest, ThrowsOnMissingName) {
     Dict d{{"two", Any{kInt32, 2}}};
-    EXPECT_THROW(d.at("nope"), trust::OutcomeMinus);
+    EXPECT_THROW(d.at("nope"), std::runtime_error);
 }
 
 TEST(DictTest, PushBackAndClear) {
@@ -106,10 +106,7 @@ TEST(DictTest, PushBackAndClear) {
 }
 
 TEST(DictTest, GetAsTyped) {
-    Dict d{{"int", Any{kInt32, 42}},
-           {"dbl", Any{kFloat64, 2.5}},
-           {"str", Any{kStrCharTag, std::string("hi")}},
-           {"flag", Any{kBool, true}}};
+    Dict d{{"int", Any{kInt32, 42}}, {"dbl", Any{kFloat64, 2.5}}, {"str", Any{kStrCharTag, std::string("hi")}}, {"flag", Any{kBool, true}}};
     EXPECT_EQ(d.getAs<int>("int"), 42);
     EXPECT_DOUBLE_EQ(d.getAs<double>("dbl"), 2.5);
     EXPECT_EQ(d.getAs<std::string>("str"), "hi");
@@ -212,7 +209,7 @@ TEST(DictTest, PopFront) {
     d.pop_front();
     d.pop_front();
     EXPECT_TRUE(d.empty());
-    EXPECT_THROW(d.pop_front(), trust::OutcomeMinus);
+    EXPECT_THROW(d.pop_front(), std::runtime_error);
 }
 
 TEST(DictTest, RuntimeStateLayoutMatchesCompilerLayout) {
@@ -287,6 +284,5 @@ TEST(DictTest, ComplexBigIntegerDictRoundTrip) {
     EXPECT_EQ(d.at("c").getAs<std::complex<double>>(), (std::complex<double>{3.0, -4.0}));
     EXPECT_EQ(d.at("b").getAs<trust::BigInteger>().GetAsString(), "42");
 }
-
 
 } // namespace

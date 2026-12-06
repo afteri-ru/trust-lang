@@ -1,0 +1,6 @@
+# RUN: %not %trust --cpp-standard=c++99 -q %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Целевой стандарт C++: значения — уровни из target/cpp_standard.hpp. Невалидное значение — ошибка,
+# не тихий fallback (AGENTS §5). Каталог уровней — единый владелец написаний.
+x := 1;
+# CHECK: error: invalid value for --cpp-standard: 'c++99' (expected: c++11|c++14|c++17|c++20|c++23|c++26)

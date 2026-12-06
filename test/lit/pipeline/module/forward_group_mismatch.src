@@ -4,7 +4,6 @@
 #
 # Формат объявления обязан совпадать с реализацией: forward `:Struct` нельзя доопределить
 # как `:Class` (группа типа фиксируется объявлением).
-# CHECK: error: record 'Pt' was declared as Struct and cannot be defined as Class
 
 //--- main.src
 \lib();
@@ -15,3 +14,5 @@
     :Pt ::= :Struct ...;
 };
 :Pt ::= :Class{ x:Int32 := _; };
+
+# CHECK: error: record 'Pt' was declared as Struct and cannot be defined as Class

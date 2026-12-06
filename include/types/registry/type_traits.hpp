@@ -52,9 +52,9 @@ constexpr TypeDataKind typeDataKindOf() noexcept {
 // видов — совпасть с числом значений. Вставка/удаление альтернативы в любом месте ломает хотя бы
 // одну из проверок (сдвигается индекс последней альтернативы либо счётчик).
 static_assert(typeDataKindOf<SimpleTypeData>() == TypeDataKind::kSimple, "TypeDataKind is out of sync with TypeData: the first variant must map to kSimple");
-static_assert(typeDataKindOf<RequirementTypeData>() == TypeDataKind::kRequirement,
-              "TypeDataKind is out of sync with TypeData: the last variant must map to kRequirement");
-static_assert(kTypeDataKindCount == static_cast<std::size_t>(TypeDataKind::kRequirement) + 1,
+static_assert(typeDataKindOf<TemplateValueTypeData>() == TypeDataKind::kTemplateValue,
+              "TypeDataKind is out of sync with TypeData: the last variant must map to kTemplateValue");
+static_assert(kTypeDataKindCount == static_cast<std::size_t>(TypeDataKind::kTemplateValue) + 1,
               "TypeDataKind is out of sync with TypeData: add a value for every variant (order matters)");
 
 /// Значение TypeDataKind валидно (в пределах числа видов).

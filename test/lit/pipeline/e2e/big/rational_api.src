@@ -1,13 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/rational_api %s
-# RUN: $TD/rational_api > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: i=6 d=-2
-# CHECK: pred=ok
-# CHECK: recip=ok
-# CHECK: abs=8 gcd=8
-# CHECK: dm=-3 1
-# CHECK: rat=ok
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/rational_api %s'
+# RUN: %run-if-full '$TD/rational_api > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Полный методный API Rational/BigInteger (бэкенд GMP): конверсии (GetAsInteger/GetAsNumber),
 # предикаты (isInteger/isZero/isNegative), reciprocal, negate, divideExact.
@@ -47,3 +42,14 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: rational_api_main_(
+# CHECK: i=6 d=-2
+# CHECK: pred=ok
+# CHECK: recip=ok
+# CHECK: abs=8 gcd=8
+# CHECK: dm=-3 1
+# CHECK: rat=ok

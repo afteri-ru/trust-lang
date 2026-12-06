@@ -1,19 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/divzero %s
-# RUN: $TD/divzero > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: divzero-caught
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/divzero %s'
+# RUN: %run-if-full '$TD/divzero > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Целочисленное деление на ноль (UB) -> trust::OutcomeMinus, ловится {- ... -}.
+# Целочисленное деление на ноль (UB) -> trust::Error, ловится {| ... |}.
 
 \std();
 @[export("chk")@]
 chk():Void := {
     a:Int32 := 10;
     b:Int32 := 0;
-    {-
+    {|
         z := a // b;
-    -};
+    |};
     print("divzero-caught");
 };
 {% int divzero_main_() {
@@ -21,3 +21,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: divzero_main_(
+# CHECK: divzero-caught

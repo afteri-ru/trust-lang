@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+
+# Группа-КОНЪЮНКЦИЯ `<T <~ (:A, :B)>` — сахар ОПЕРАТОРА проверки типа: кандидат обязан предоставить
+# методы ОБОИХ образцов (запятая = И). Доступ к членам через границу-группу запрещён (единого источника
+# нет), поэтому тело лишь возвращает константу.
+\std();
+
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+
+<T <~ (:IView, :IView2)> call(x:T):Int32 := { @return 1; };
+
+:Impl ::= :Class{ v():Int32 := { @return 7; }; w():Int32 := { @return 8; }; };
+
+@main() := { @print("r={}\n", call(:Impl())); @return 0; }
+
+# C++-проекция: AND внутри ветки-группы + обязательный проверяемый комментарий.
+# GEN: /* trust-conjunction */
+# GEN: requires(T p)
+
+# CHECK: r=1

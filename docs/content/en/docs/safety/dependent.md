@@ -48,7 +48,7 @@ not at runtime.
 
 - a **class/type** marked with `@[dependent@]` (by contract it holds a view/pointer to someone else's
   data — any variable of such a type is dependent). The attribute is **inherited by derived types**
-  (specializations/aliases, e.g. `Iterator<T>`); no separate marking of methods is required;
+  (specializations/kinds, e.g. the iterator kinds `IterForward<T>`/`IterBidirectional<T>`); no separate marking of methods is required;
 - a **method** marked with `@[dependent@]` (it returns a view into internal data — the result is
   dependent on the object);
 - a **variable** marked with `@[dependent@]` (it explicitly declares the variable dependent).

@@ -3,7 +3,6 @@
 # RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Private helper не экспортируется и не виден импортёру (module-context при выходе из модуля).
-# CHECK: error: undefined name 'helper'
 
 //--- main.src
 \lib(api);
@@ -15,3 +14,5 @@ __:: {
     helper(x:Int32):Int32 := { @return x; };
 };
 api(x:Int32):Int32 := { @return helper(x); };
+
+# CHECK: error: undefined name 'helper'

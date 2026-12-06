@@ -4,14 +4,14 @@
 # u8"…"/u"…"/U"…" → StrChar8/16/32. Несколько символов - строка (не одиночный char).
 \std();
 a := "abc";
-# CHECK: trust::StrChar a = "abc";
+# CHECK: trust::TString<char, std::allocator<char>> a = "abc";
 
 b := L"abc";
-# CHECK-NEXT: trust::StrWChar b = L"abc";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> b = L"abc";
 
 # Явные аннотации семейства.
 c:StrChar := "x";
-# CHECK-NEXT: trust::StrChar c = "x";
+# CHECK-NEXT: trust::TString<char, std::allocator<char>> c = "x";
 
 d:StrWChar := L"y";
-# CHECK-NEXT: trust::StrWChar d = L"y";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> d = L"y";

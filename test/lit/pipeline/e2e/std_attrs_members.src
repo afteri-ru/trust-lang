@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/std_attrs_members %s
-# RUN: $TD/std_attrs_members > %t.out && %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/std_attrs_members %s'
+# RUN: %run-if-full '$TD/std_attrs_members > %t.out && %FileCheck %s <%t.out'
 
 # e2e: атрибуты членов :Enum/:Variant во всех выразимых позициях и экспорт const с атрибутом
 # обязаны давать компилируемый и работающий C++.
@@ -11,4 +12,9 @@ V ::= (@[deprecated@] X = 1, @[maybe_unused@] Y = 2,):Variant;
 
 main() := { print("v={}", g_const + 1); };
 
+# GEN: std_attrs_members_main_(
+
 # CHECK: v=9
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

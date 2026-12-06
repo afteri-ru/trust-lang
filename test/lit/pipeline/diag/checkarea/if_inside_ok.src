@@ -1,10 +1,11 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Whole-if область: маркер @_CHECK_AREA_(if) внутри if проходит и удаляется (кода не даёт).
-# CHECK: int32_t u_4066()
 @f() : Int32 := {
     if (true) {
         @_CHECK_AREA_(if, error);
     };
     return 0;
 };
+
+# CHECK: int32_t u_4066()

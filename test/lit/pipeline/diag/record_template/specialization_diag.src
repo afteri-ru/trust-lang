@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Специализация шаблона без первичного шаблона и с несовпадающей арностью — явные ошибки
+# (молчаливое создание нового типа запрещено).
+:NoSuch<:Int32> ::= :Class{ v: Int32 := _; };
+# CHECK: error: explicit specialization of 'NoSuch': no matching primary template found
+
+<T, U> :Pair ::= :Class{ a: T := _; b: U := _; };
+:Pair<:Int32> ::= :Class{ a: Int32 := _; };
+# CHECK: error: template 'Pair' expects 2 type argument(s), but 1 provided

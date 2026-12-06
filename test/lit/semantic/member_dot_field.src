@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s -o %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Экземплярный член, объявленный dot-сигилом (`.a`): точка — СИНТАКСИЧЕСКИЙ маркер, не часть имени.
+# C++-имя члена — bare `a` (раньше эмитилось `u_2e61`, и доступ `x.a` падал: 'type O has no field a').
+\std();
+O ::= :Class{ .a: Int32 := 0; };
+@main(): Int32 := {
+  x := :O();
+  x.a = 5;
+  @print("{}\n", x.a);
+  @return 0;
+};
+# CHECK: struct O {
+# CHECK: int32_t a{0};

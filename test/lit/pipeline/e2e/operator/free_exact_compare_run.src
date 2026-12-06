@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: eq=true ne=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # СВОБОДНЫЕ формы строгого сравнения `_eqexact_`/`_neexact_` (ранее покрыта только member-форма).
 # C++-аналога нет → целевое написание — именованная реализация `trust::_eqexact_`/`trust::_neexact_`;
@@ -17,3 +17,9 @@ _neexact_(a: P, b: P): Bool := { @return a.x !== b.x; };
     @print("eq={} ne={}\n", a === b, a !== b);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: free_exact_compare_run_main_(
+# CHECK: eq=true ne=false

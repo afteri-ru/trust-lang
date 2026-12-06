@@ -2,14 +2,17 @@
 # Модуль имени C++-заголовка `<unordered_map>`: интерфейс `std::unordered_multimap<K,V>` (точный алиас).
 \\builtin\string();
 \\builtin\dict();
+\\stdcpp\functional(); # функторы-дефолты Hash/KeyEqual; `std::pair<const K,V>`-хелпер
+\\stdcpp\key_constraints(); # интерфейс-ограничение ключа `:IHashable`
+@[include("<unordered_map>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("unordered_map")@]
-    <K,V> unordered_multimap ::- %std::unordered_multimap<K,V> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        count(k: K): UInt64 := ...;
-        contains(k: K): Bool := ...;
-        erase(k: K): UInt64 := ...;
+    <K <~ (:IEquatable, :IHashable), V, Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:std::MapValue<:K,:V>>> unordered_multimap ::- %std::unordered_multimap<K, V, Hash, KeyEq, Alloc> {
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .count(k: K): UInt64 := ...;
+        .contains(k: K): Bool := ...;
+        .erase(k: K): UInt64 := ...;
     };
 };

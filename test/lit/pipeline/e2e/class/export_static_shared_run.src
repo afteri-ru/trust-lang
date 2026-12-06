@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# ВЛАДЕЮЩая ссылка (`shared`) в экспортируемом статике допустима (RAII-владение), в отличие от
+# невладеющих ссылок (P2-3). Инициализатор оборачивается ЕДИНЫМ эмиттером значения (A2).
+
+\std();
+
+Point ::= :Class {
+    @[export("Point::S")@]
+    @[const@]
+    @::S : @[reftype("shared")@] Int32 := 41;
+};
+
+@main():Int32 := {
+    @print("ok\n");
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run).
+
+# GEN: visibility("default")
+# GEN: Shared<int32_t> Point::S = trust::shared_wrap<int32_t>(41)
+# CHECK: ok

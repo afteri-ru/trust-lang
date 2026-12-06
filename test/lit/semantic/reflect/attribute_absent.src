@@ -1,10 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Отсутствующий атрибут — ошибка (никакого «пустого значения по умолчанию»).
-# CHECK: error: declaration has no attribute 'nope' (reflection does not substitute a default)
+# Отсутствующий атрибут сущности — ошибка (никакого «пустого значения по умолчанию»).
 \std();
 @[dependent@]
 Widget ::= :Class{
   id:Int32 := _;
 };
-ba := _attribute_(:Widget, "nope");
+ba := _annotation_of_(_decl_of_(Widget), "nope");
+
+# CHECK: error: the entity has no attribute 'nope' (reflection does not substitute a default)

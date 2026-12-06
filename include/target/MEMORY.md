@@ -2,20 +2,27 @@
 
 > scope: include/target
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
 
 `TargetContract` — per-run владелец целевых C++-фактов (вне языковой модели): `TargetInfo` (целевая
-платформа: triple, стандарт C++, features, провайдер сборки), `DeclCppFacts`
-(C++-имя/суффикс объявления), `TypeCppFacts` (`TypeId → {cppName, preprocIncludes, libs, cppTemplate}`),
-`MethodDelegates` (делегаты нативных методов), таблица рантайм-символов (`runtime_symbols.hpp`).
+платформа), `DeclCppFacts`
+(C++-имя/суффикс объявления), `TypeCppFacts` (C++-имя/include/libs/шаблон и поля стандарта, материализуемые
+из `@[cpp_std]` объявления типа и проверяемые ON-USE кодогеном, не на загрузке модуля),
+`MethodDelegates` (делегаты нативных методов), `ParsedTriple` (`target/triple.hpp`), таблица рантайм-символов (`runtime_symbols.hpp`).
 Порт — `Context::target()`/`Context::declCppFacts()` (невладеющий, внедряет `Pipeline`). Компонент не
 зависит от `types`/`ast`.
 
 ## Facts and invariants
 
+- **⚠ Ширина символа и triple — целевые факты `TargetContract` (R1/R37):** `TargetContract` считает ОДИН раз
+  `ParsedTriple` (`target/triple.hpp`: `llvm::Triple` — нормализация/arch/os/env; host при пустом
+  `TargetInfo::triple` — `llvm::sys::getDefaultTargetTriple`). Ширина `wchar_t` — `TargetContract::osWcharWidth()`
+  (Windows 16 / прочие 32 из единой X-macro `TRUST_TARGET_OS_TABLE`); `charWidthOf` читает её. Потребитель
+  `syntax` НЕ классифицирует triple: `Context::targetOs/targetArch/targetTriple` отдают готовые строки, `@_TARGET_*`
+  — проекции; классификация платформы — только здесь (второго хранилища/windows-детекции нет).
 - **⚠ `TargetInfo` — единственное представление целевой платформы (R1/R37/E20):** значения (triple/стандарт
   C++/features/провайдер/устройство) считаются ОДИН раз при создании контракта
   (`pipeline/run/target_options.hpp` → ctor `TargetContract`) и хранятся у владельца; стадии бэкенда читают
@@ -28,13 +35,13 @@
   не «протекают» между запусками, т.к. каждый запуск получает свежий контракт; `reset()` реестра их не
   трогает.
 - **⚠ Ширина символа — целевой факт (`TargetContract::charWidthOf`), НЕ `Data` и НЕ `types`:** `Data`
-  группы `kChars`/`kStrings` — код семейства; `wchar_t` платформенно-зависим, поэтому ширина считается по
-  ЦЕЛЕВОМУ triple (`windows/mingw/cygwin` → 16, иначе 32; пустой triple — хост). Solver читает ширину через
-  этот аксессор; при отсутствии C++-реализации — неинтерпретированный сорт (выдуманной ширины нет).
+  группы `kChars`/`kStrings` — код семейства; `wchar_t` платформенно-зависим (ширина — см. буллет о triple
+  выше). Solver читает ширину через этот аксессор; при отсутствии C++-реализации — неинтерпретированный
+  сорт (выдуманной ширины нет).
 - **⚠ `TypeCppFacts`/`DeclCppFacts`/`MethodDelegates` — единственные владельцы (R1):** адресация тип-фактов —
   по каноническому ключу `TypeStore::cppFactsKeyOf` (чистый предикат в `types`); seed интринсиков засевает
   `Pipeline` из `builtinCppSeed()`, `hasUser` отличает пользовательскую реализацию от seed. Строка seed с
-  `cppTemplate` (например `Optional → std::optional`, `#include <optional>`) заполняет `CppTypeFacts::cppTemplate`. Читатели:
+  `cppTemplate` (например `allocator → std::allocator`, `#include <memory>`) заполняет `CppTypeFacts::cppTemplate`. Читатели:
   порт кодогена `transpiler/type/TypeCppFactsView` (карта + языковые предикаты адресации) и отдельный путь
   семантики через `Context`. Второго хранилища нет.
 - **⚠ Include значения-функции (`std::function`) — целевой факт контракта:** `TargetContract::functionValueIncludes()`;
@@ -64,9 +71,39 @@
   иное→member-method). Кодоген печатает форму ИЗ ПРИВЯЗКИ (`subscriptFormOf`) — компиляторных веток по
   виду контейнера нет. `kFreeFunction` = свободная рантайм-функция индексации (`trust::seq_at`,
   проверяемая, отрицательный отсчёт от конца).
-- **⚠ Унификация с `:Array` — целевой предикат `TargetContract::isArrayUnifiedTemplate`:** написания
-  `std::vector`/`std::array` (mutable/const представление Array) — факт C++-бэкенда (R37); `types`
-  орфографию контейнеров не хранит.
+- **⚠ Унификация с `:Array`/`:Vector` — через `.src`-алиас (НЕ по C++-имени):** написания `std::vector`/
+  `std::array` задаёт `.src` (`cppTemplate`), а ЕДИНСТВЕННЫЙ путь сведения `std::vector<T>` ≡ `:Vector<T>` —
+  `.src`-алиас `:std::vector ::- :Vector;` (`stdcpp/vector.src`). Резолверных спец-веток по `cppTemplate` нет;
+  сравнение по целевому C++-имени запрещено (§3.C).
+  `types` орфографию контейнеров не хранит.
+- **⚠ Целевой стандарт C++ — уровни из `target/cpp_standard.hpp` (R1/R37):** X-macro таблица
+  `TRUST_CPP_STANDARD_TABLE` (c++11..c++26) — ЕДИНСТВЕННЫЙ источник enum `CppStandard`, написания
+  (`cppStandardSpelling`) и порядка (`cppStandardAtLeast`); `parseCppStandard` — парсер, `nullopt` при
+  неизвестном. Stored value — строка `TargetInfo::cpp_standard` (round-trip в `build.conf -std=`),
+  дефолт `kDefaultCppStandard` = `cppStandardSpelling(kDefaultCppStandardLevel)` (не дублируется).
+  `TargetContract::cppStandardLevel()/supportsCppStandard()` — предикаты. Опция драйвера `--cpp-standard`
+  заполняет `TargetInfo` (`target_options.hpp`, FAULT при неизвестном).
+- **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (R1/R37):** каталог «генерируемая конструкция →
+  мин. стандарт» — `target/cpp_features.hpp` (`CppFeature`, ЕДИНСТВЕННЫЙ источник). Требования
+  стандарта у ВСЕГО ОСТАЛЬНОГО (заголовки/модули/библиотеки) объявляются ТОЛЬКО в `.src` соответствующих
+  моделей через `@[cpp_std(...)]` и проверяются ДИНАМИЧЕСКИ при загрузке/использовании имени. Таблицы
+  «заголовок/библиотека → стандарт» в компиляторе НЕТ (запрещена).
+- **⚠ Каталог фич и декларативное требование стандарта (`target/cpp_features.hpp`, R37):** X-macro
+  `TRUST_CPP_FEATURE_TABLE` (CppFeature→min standard) — ЕДИНСТВЕННЫЙ источник (`cppFeatureMinStandard`).
+  Внутренние конструкции кодогена (IfConsteval=C++23, StdFormat=C++20) проверяет `CppEmitContext::requireCppFeature`;
+  ПОЛЬЗОВАТЕЛЬСКОЕ/стандартное требование — декларативный атрибут `@[cpp_std("c++NN")]`
+  (`requireDeclaredCppStandard`). Оба пути — диагностика `CppStandardTooLow` (Error, fail-closed).
+  Проверка `@[cpp_std]`: на сайте вызова функции (в т.ч. нативный импорт) и при эмиссии объявления типа.
+
+- **⚠ Окно целевого стандарта у `@[include]` + авто-вывод `@[cpp_std]` (`target/cpp_include.hpp`, R37):**
+  `@[include("hdr"[, "min"[, "removed"]])]` — запись заголовка с ОКНОМ `[min,removed)` целевого стандарта:
+  `#include` эмитится только если target ∈ окна (`cppIncludeActiveAt`; гейт — единый `recordRequiredInclude`
+  и точки чтения атрибута: `TypeIncludeCollector::collectInclude`, `ScopeIntegrationGuard`, `namespace_scope`
+  (per-scope), `class_decl_analyzer`/`type_decl_analyzer`). Явный `@[cpp_std]` объявления ПЕРЕБИВАЕТ; при его
+  отсутствии окно ВЫВОДИТСЯ из `@[include]` (`effectiveDeclStdWindow`) — дублирование `@[include]+@[cpp_std]`
+  не нужно. Проверка `@[cpp_std]` ТИПА — ТОЛЬКО при использовании: на интерфейсном проходе
+  (`EmitModeState::interfaceEmit`, header-проход `generateHeaderToFile`) НЕ выполняется, иначе ре-экспорт
+  c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом (R37).
 
 ## Decisions
 

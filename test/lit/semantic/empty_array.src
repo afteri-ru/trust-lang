@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+
+# Пустой литерал массива — `[,]` (обязательная завершающая запятая, как у непустого).
+# `[]` — синтаксическая ошибка by design (проверяется отдельным тестом).
+# Элементный тип пустого литерала берётся ИЗ ЦЕЛИ аннотации (не Any).
+\std();
+
+@main():Int32 := {
+    v : Vector<:Int32> := [,];
+    @return 0;
+}
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> v = std::vector<int32_t, std::allocator<int32_t>>{};

@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
 # RUN: %trust -q --emit-cpp %s > %t.opt.cpp 2>&1 && %FileCheck %s --check-prefix=OPT <%t.opt.cpp
-# RUN: %trust -q --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt.out
-# RUN: %trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt.out
-# RUN: diff %t.opt.out %t.noopt.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt.out'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt.out'
+# RUN: %run-if-full 'diff %t.opt.out %t.noopt.out'
 
 # C3: иерархия записей НЕ сводится к базовому типу при выборе представления (by-value копия в базу
 # срезала бы значение). Не-hot функция остаётся `trust::Any`; горячая получает перегрузки по ТОЧНЫМ
@@ -34,3 +34,6 @@ hot_sink(x):Int32 := { @return 8; };
 # OPT-NOT: int32_t sink(Base x)
 # OPT: int32_t hot_sink(Base x)
 # OPT: int32_t hot_sink(Derived x)
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

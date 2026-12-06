@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/private_type $TD/main.src
-# RUN: $TD/private_type && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/private_type $TD/main.src'
+# RUN: %run-if-full '$TD/private_type && echo "PASS"'
 #
 # Одноимённые private-типы в разных модулях: module-qualified TypeId identity,
 # каждый модуль эмитит тип в своём anonymous namespace.
@@ -25,3 +25,8 @@ __:: {
     :Point ::= :Struct{ x:Int32 := _; };
 };
 fb():Int32 := { @return 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

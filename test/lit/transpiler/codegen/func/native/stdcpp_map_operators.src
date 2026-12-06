@@ -12,5 +12,5 @@ cmp(a: @[reftype("ref")@] std::map<:StrChar, :Int32>, b: @[reftype("ref")@] std:
 @main() := {
     @return 0;
 }
-# CHECK: (m)[static_cast<trust::StrChar>(k)]
-# CHECK: static_cast<std::map<trust::StrChar, int32_t>&>(a) == static_cast<std::map<trust::StrChar, int32_t>&>(b)
+# CHECK: (m)[static_cast<trust::TString<char, std::allocator<char>>>(k)]
+# CHECK: static_cast<std::map<trust::TString<char, std::allocator<char>>, int32_t, std::less<trust::TString<char, std::allocator<char>>>, std::allocator<trust::MapValue<trust::TString<char, std::allocator<char>>, int32_t>>>&>(a) == static_cast<std::map<trust::TString<char, std::allocator<char>>, int32_t, std::less<trust::TString<char, std::allocator<char>>>, std::allocator<trust::MapValue<trust::TString<char, std::allocator<char>>, int32_t>>>&>(b)

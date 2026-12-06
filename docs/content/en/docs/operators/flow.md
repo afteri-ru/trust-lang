@@ -22,6 +22,17 @@ and the base syntax (about the two notation forms see [Macros and DSL](../syntax
 </code></pre></td></tr>
 </table>
 
+> **A condition must carry a logical value.** `if`/`while`/`do-while` accept `:Bool`, a value with its
+> own logic (number/char — "non-zero", string — non-empty, `:Any` — runtime,
+> containers/native types — their own C++ bool) or a trust class/record with a DECLARED `_bool_()`
+> conversion. **`Optional` is not an implicit logical value:** a bare `if (opt)` is a compilation error,
+> presence must be tested EXPLICITLY — `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))` (the
+> `Optional`→bool conversion itself is allowed and is performed by the `!` operator). There is no
+> mechanical conversion to a NONEXISTENT logical value: a trust class/record without `_bool_` used as a
+> condition is also an error. The flag is produced BY the operator/type itself (comparisons, `!`, the
+> checks `~`/`~~`/`<~`/`<~~` return `:Bool`), not by the place that uses its result: for example,
+> `x ~> :T` yields a value of type `T` without `_bool_` and is not allowed as a condition.
+
 To write loops, the operator `<->` is used (in the base notation) or the macros `@while`/`@dowhile`
 (in DSL). The condition is written in square brackets; depending on the relative position of the condition and the
 body, a loop can be a precondition loop (`while`) or a postcondition loop (`do while`). Equivalent forms:
@@ -56,6 +67,47 @@ was never fulfilled.
 
 > **Note:** this differs from the analogous construct in Python, where the `else` section is always executed,
 > except when the loop is exited by `break`.
+
+## Compile-time branch (`if constexpr`)
+
+The attribute `@[comptime@]` before the `-->` marker marks a branch evaluated at compile time: the
+condition must be a constant, and C++ emits `if constexpr (...)` (the untaken branch is discarded
+there). The familiar spelling is the **`constexpr`** keyword, a macro alias of the same
+`@[comptime@]` attribute:
+
+<table>
+<tr><th>Keyword / base syntax</th><th>Attribute form</th></tr>
+<tr><td><pre><code>[ true ] constexpr --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};</code></pre></td><td><pre><code>[ true ] @[comptime@] --&gt; {
+    fast();
+}, [ ... ] --&gt; {
+    generic();
+};</code></pre></td></tr>
+</table>
+
+`comptime` is a single attribute on the computation-time axis: depending on context it projects to
+`consteval`/`constexpr`/`constinit`, and on an `if` branch to C++ `if constexpr`. `constexpr` renames
+nothing: it is just a new macro alias of the `comptime` attribute for familiar spelling. Constant-ness
+is checked by C++ at instantiation; the Trust analyzer conservatively analyzes both branches (stricter
+than C++ discarding), so an invalid discarded branch is never accepted silently.
+
+## Compile-time-context branch (`if consteval`)
+
+A branch executed only when the current evaluation is a compilation one (C++ `if consteval`). The
+construct has no condition: the "no condition" marker is `_` (`:None`). It is the same `comptime`
+attribute; the difference from `if constexpr` is the absence of a condition. It is allowed only
+inside a function:
+
+```python
+if consteval {
+    fast();
+} @else {
+    generic();
+};
+```
 
 ## Local declarations in a condition
 
@@ -130,6 +182,12 @@ operator:
 
 These are the same glyphs as in expressions: one "subject × strength" family. The value is always written
 in `[...]`. The `!=`, `!==`, `<=` operators are forbidden in `match`.
+
+For an enumeration (`:Enum`/`:CEnum`), a value `match` (`==`/`===`) **without a `@default` branch** that
+does not cover all members produces a **warning** (diagnostic `-Wenum-match-not-exhaustive`, enabled by
+default, silenced with `-Wenum-match-not-exhaustive=ignore`); the message lists the uncovered members.
+If any branch is not a direct enum member (a computed value), completeness is not provable and the check
+is skipped.
 
 Type-check branches are matched by the TYPE of the value, not by its value:
 

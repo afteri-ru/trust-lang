@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: eq=true ne=false lt=true gt=false le=true ge=true
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Единообразное объявление операторов СИСТЕМНЫМ именем: dunder-аналог для свободных операторов
 # (`_eq_` → `==`), литерал SYSTEM_NAME — для конфликтных форм (см. symbol_member_run.src).
@@ -20,3 +20,9 @@ _ge_(a: Val, b: Val): Bool := { return true; };
     @print("eq={} ne={} lt={} gt={} le={} ge={}\n", a == b, a != b, a < b, a > b, a <= b, a >= b);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: symbol_decl_run_main_(
+# CHECK: eq=true ne=false lt=true gt=false le=true ge=true

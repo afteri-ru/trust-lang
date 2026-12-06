@@ -1,12 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Рефлексия атрибутов поля record: имена атрибутов, наличие, отсутствие (без подстановки).
+# Рефлексия атрибутов поля record через единый хэндл `member_of_`: имена, наличие, отсутствие (без подстановки).
 
-# CHECK: fa0=maybe_unused
-# CHECK: hf=1
-# CHECK: absent=0
 
 \std();
 :Widget ::= :Struct{
@@ -15,9 +13,17 @@
 };
 
 @main():Int32 := {
-  fa := _fieldattributes_(:Widget, "name");
+  fa := _annotations_of_(_member_of_(:Widget, "name"));
   @print("fa0={}\n", fa[0]);
-  @print("hf={}\n", _hasfieldattribute_(:Widget, "name", "maybe_unused"));
-  @print("absent={}\n", _hasfieldattribute_(:Widget, "name", "deprecated"));
+  @print("hf={}\n", _has_annotation_(_member_of_(:Widget, "name"), "maybe_unused"));
+  @print("absent={}\n", _has_annotation_(_member_of_(:Widget, "name"), "deprecated"));
   @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: field_attributes_run_main_(
+# CHECK: fa0=maybe_unused
+# CHECK: hf=true
+# CHECK: absent=false

@@ -18,7 +18,7 @@
     M(ModuleHeaderPath, 13008, "module header '{}' does not match path (expected '{}')")                               \
     M(MissingModule, 13009, "module file '{}' has no module header; expected '<path>;' as the first significant line") \
     M(ModuleName, 13010, "module paths '{}' and '{}' produce the same @_MODULE_NAME_ '{}'; rename one of them")        \
-    M(InvalidProgramStem, 13011, "invalid module name '{}': file names must match [a-z0-9_] (lowercase latin letters, digits, '_'; '_' not first/last)")
+    M(InvalidProgramStem, 13011, "invalid module name '{}': must start with a lowercase latin letter and match [a-z0-9_] (lowercase letters, digits, '_'; '_' not first/last)")
 
 TRUST_ERROR_SET(trust::module_loader, ErrorId, MODULE_LOADER_ERROR_LIST)
 

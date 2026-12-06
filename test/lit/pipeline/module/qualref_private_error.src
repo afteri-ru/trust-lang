@@ -4,7 +4,6 @@
 #
 # private-цель (`__::`) не входит в экспорт-набор модуля: имя не видно импортёру даже при
 # обращении из другого файла.
-# CHECK: error: undefined name 'g'
 
 //--- main.src
 \lib();
@@ -15,3 +14,5 @@
 __:: {
     g():Int32 := { @return 1; };
 };
+
+# CHECK: error: undefined name 'g'

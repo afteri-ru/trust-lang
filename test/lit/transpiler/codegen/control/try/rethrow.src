@@ -1,0 +1,15 @@
+\exceptions();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# rethrow: `%|%` (DSL `@throw;`) внутри ветви catch → C++ `throw;` — повторный бросок
+# ТЕКУЩЕГО исключения (без обёртки в `trust::Error`). Так перехваченное нативное
+# C++-исключение сохраняет динамический тип и ловится внешним `catch(<base>&)`.
+
+try {
+    a := 1;
+} catch(:std::exception) {
+    @throw;
+};
+# CHECK: catch (std::exception&) {
+# CHECK-NEXT:     throw;
+# CHECK-NEXT: }

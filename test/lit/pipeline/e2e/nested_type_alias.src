@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Вложенный АЛИАС в теле класса: `:Type ::= <T>;` — номинал (новый тип); `:Type ::- <T>;` —
+# второе имя (синоним). C++ `using` внутри тела владельца, адрес `Owner::Type` совпадает.
+\std();
+:A ::= :Class{
+  :K ::= :Int32;
+  :Syn ::- :Int32;
+  v:K := 5;
+  w:Syn := 7;
+};
+@main():Int32 := {
+  a := A();
+  @print("{} {}\n", a.v, a.w);
+  @return 0;
+}
+
+# GEN: nested_type_alias_main_(
+
+# CHECK: 5 7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

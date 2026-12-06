@@ -1,5 +1,5 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # T2 (`std::variant`): замкнутый набор из ДВУХ несравнимых типов у НЕ-горячей функции.
 # Параметр не наблюдается телом, набор замкнут — де-эрэйз даёт закрытый вариант, а не `Any` и не
@@ -15,3 +15,6 @@ pick(x):Int32 := { @return 7; };
 # GEN: int32_t pick(
 # GEN: std::variant<
 # CHECK: 7 7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Вложенный тип в классе-ШАБЛОНЕ поддержан: определение типа — ВНУТРИ тела владельца; out-of-class
+# определения членов вложенного типа получают `template <...>`-шапку и квалификацию `Box<T>::Type::`.
+\std();
+<T> :Box ::= :Class{ :Type ::= (X=0, Y=1,):Enum; };
+# CHECK: template <typename T>
+# CHECK-NEXT: struct Box {
+# CHECK-NEXT: struct Type : trust::Enum<int8_t, 2, Type> {
+# CHECK: static const Type X;
+# CHECK: template <typename T>
+# CHECK: const Box<T>::Type Box<T>::Type::X{0, 0};
+# CHECK: template <typename T>
+# CHECK: const Box<T>::Type Box<T>::Type::Y{1, 1};
+@main():Int32 := { @return 0; }

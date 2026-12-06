@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Единый шаблон Vector<Elem, Alloc>: нестандартный аллокатор -> целевой std::vector<Elem, Alloc>.
+# Симметрично string_allocator.src; C++-имя шаблона (cppTemplate) и арность/дефолт аллокатора
+# задаёт .src-объявление builtin/vector.src (R37/R57).
+
+\std();
+
+MyAlloc ::= :Class{};
+
+use(v: Vector<Int32, :MyAlloc>) : Int32 := { @return 0; };
+
+# GEN: std::vector<int32_t, MyAlloc>

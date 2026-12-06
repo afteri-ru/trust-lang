@@ -1,8 +1,8 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
 # TL-0009: `:StrChar(c)` (Char→StrChar) материализует одноэлементную строку
-# `trust::StrChar(1, c)` (ctor std::basic_string(count, ch)), а не несобираемый
-# `trust::checked_cast<trust::StrChar>(char)`.
+# `trust::TString<char, std::allocator<char>>(1, c)` (ctor std::basic_string(count, ch)), а не несобираемый
+# `trust::checked_cast<trust::TString<char, std::allocator<char>>>(char)`.
 \std();
 
 probe(c: Char): StrChar := {
@@ -11,4 +11,4 @@ probe(c: Char): StrChar := {
     @return out;
 };
 
-# CHECK: out += trust::StrChar(1, c);
+# CHECK: out += trust::TString<char, std::allocator<char>>(1, c);

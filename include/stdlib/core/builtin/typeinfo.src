@@ -4,6 +4,7 @@
 # Loaded explicitly by the umbrella `\std();` (or `\\builtin\typeinfo();`). Required whenever
 # `:$0` (or a value of type TypeInfo) is MATERIALIZED.
 @[include("@trust/type_info.hpp")@]
+@[cpp_std("c++11")@]
 # Операторы сравнения: C++-символ (member `operator==`/`operator!=`) выводится из символа
 # оператора (контракт бэкенда), привязка `%...` не требуется — как у внешнего native-класса.
 TypeInfo = %trust::RuntimeTypeInfo {

@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Печать КОНТЕЙНЕРОВ, чей элемент — языковой тип (:Enum): printArg рендерит элементы ТЕМ ЖЕ единым
+# входом (рекурсивно, через toString()), а не нативным range-форматтером (который требовал бы
+# std::formatter<элемент>). Регресс печати Array/Vector/Optional языковых типов (S4-a backend).
+
+
+\std();
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+
+@main():Int32 := {
+  arr := :Array(Color.RED, Color.BLUE);
+  vec := :Vector(Color.BLUE, Color.RED, Color.GREEN);
+  opt? : Color := Color.RED;
+  empty? : Color := _;
+  ints := :Vector(1, 2, 3);
+  @print("arr={}\n", arr);
+  @print("vec={}\n", vec);
+  @print("opt={}\n", opt);
+  @print("empty={}\n", empty);
+  @print("ints={}\n", ints);
+  @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: enum_container_print_run_main_(
+# CHECK: arr=[RED, BLUE]
+# CHECK: vec=[BLUE, RED, GREEN]
+# CHECK: opt=RED
+# CHECK: empty=_
+# CHECK: ints=[1, 2, 3]

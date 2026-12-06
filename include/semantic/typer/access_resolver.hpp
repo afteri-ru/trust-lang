@@ -43,7 +43,7 @@ class AccessResolver {
     /// `obj?.field` (SafeField): объект — `Optional<Record>`, результат — `Optional<тип поля>`.
     void resolveSafeFieldAccess(Binary& n, TypeId leftT);
     void resolveDictAccess(Binary& n);
-    /// Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (native-шаблон `trust::SeqView`,
+    /// Срез Array/Str `a[i..j]` → view `SeqView<Elem>` (native-шаблон `trust::TSeqView`,
     /// НЕ владеет буфером; результат — проверяемое представление диапазона).
     void resolveContainerSlice(Binary& n, TypeId containerType);
     /// Валидация элементного доступа к тензору (`t[i]`/`t[i,j]`): ранг и постоянные границы.

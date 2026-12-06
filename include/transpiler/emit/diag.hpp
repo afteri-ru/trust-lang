@@ -10,8 +10,14 @@
 
 // Severity-диагностики transpiler. `Codegen`: фронтенд передал конструкцию, для которой бэкенд
 // не может построить корректный C++; сообщение всегда конкретизирует причину.
-#define TRANSPILER_DIAG_LIST(M) \
-    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None)
+#define TRANSPILER_DIAG_LIST(M)                                                                                    \
+    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None) \
+    M(CppStandardTooLow, "cpp-standard-too-low", Error,                                                                          \
+      "A generated C++ construct requires a higher C++ standard than the target --cpp-standard allows", WG_None) \
+    M(RecordPrivateFields, "record-private-fields", Warning,                                                                        \
+      "A record with private fields is printed with public fields only; add an in-class reflection data() method to print private fields", WG_None) \
+    M(IndexUnchecked, "index-unchecked", Warning,                                                                                   \
+      "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds]'", WG_None)
 
 TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 
@@ -29,7 +35,7 @@ TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 #define TRANSPILER_FLAG_LIST(M)                                                                                       \
     M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++") \
     M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                           \
-      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw trust::OutcomeMinus")                      \
+      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                      \
     TRANSPILER_W_FLAG_LIST(M)
 
 TRUST_FLAG_SET(trust::transpiler, FlagKind, TRANSPILER_FLAG_LIST)

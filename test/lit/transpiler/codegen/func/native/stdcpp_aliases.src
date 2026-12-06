@@ -4,16 +4,6 @@
 # совпадающее с квалифицированным C++-именем (`std::string`, `std::map`), поэтому класс-обёртка НЕ
 # генерируется: используется существующий C++-класс (точный C++-ABI на шве интеропа). Заголовки on-use.
 #
-# CHECK-DAG: #include <string>
-# CHECK-DAG: #include <vector>
-# CHECK-DAG: #include <map>
-# CHECK-NOT: class std::string
-# CHECK-NOT: class std::vector
-# CHECK-NOT: class std::map
-# CHECK: std::map<std::string, int32_t>
-# CHECK: std::string s = std::string("hello");
-# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};
-# CHECK: (s).size()
 
 \\stdcpp\string();
 \\stdcpp\vector();
@@ -31,3 +21,14 @@ map_size(m: std::map<std::string, Int32>): UInt64 := { return 7; };
     @print("size={} vsize={}\n", s.size(), v.size());
     @return 0;
 }
+
+# CHECK-DAG: #include <string>
+# CHECK-DAG: #include <vector>
+# CHECK-DAG: #include "trust/container_support.hpp"
+# CHECK-NOT: class std::string
+# CHECK-NOT: class std::vector
+# CHECK-NOT: class std::map
+# CHECK: std::map<std::string, int32_t, std::less<std::string>, std::allocator<trust::MapValue<std::string, int32_t>>>
+# CHECK: std::string s = std::string("hello");
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> v = std::vector<int32_t, std::allocator<int32_t>>{1, 2, 3};
+# CHECK: (s).size()

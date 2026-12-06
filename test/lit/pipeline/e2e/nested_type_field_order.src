@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# ПОЛЕ ВЛОЖЕННОГО ТИПА, объявленное ДО самого вложенного типа (порядок в теле). Определение
+# вложенного типа hoist'ится в НАЧАЛО тела владельца — поле видит ПОЛНЫЙ тип (C++ требует полный
+# тип поля, forward-декларации недостаточно).
+\std();
+:Owner ::= :Class{
+  kind:Type := _;
+  :Type ::= (NONE=0, ON=1,):Enum;
+};
+@main():Int32 := {
+  o := Owner();
+  o.kind = Owner::Type.ON;
+  @print("{}\n", o.kind);
+  @return 0;
+}
+
+# GEN: nested_type_field_order_main_(
+
+# CHECK: ON
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

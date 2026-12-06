@@ -8,22 +8,22 @@
 :Cf ::= :Class{ @[comptime@] cf:Int32 := _; };
 # CHECK: error: attribute '@[comptime]' does not apply to a non-static data member
 
-@[readonly@] rf():Int32 := { @return 1; };
-# CHECK: error: attribute '@[readonly]' does not apply to a function declaration
+@[const@] rf():Int32 := { @return 1; };
+# CHECK: error: attribute '@[const]' does not apply to a function declaration
 
-: @[readonly@] RT ::= :Struct{ v:Int32 := _; };
-# CHECK: error: attribute '@[readonly]' does not apply to a type declaration
+: @[const@] RT ::= :Struct{ v:Int32 := _; };
+# CHECK: error: attribute '@[const]' does not apply to a type declaration
 
 :TL ::= :Struct{ @[thread_local@] tf:Int32 := _; };
 # CHECK: error: attribute '@[thread_local]' does not apply to a non-static data member
 
-:Ct ::= :Class{ @[readonly@] Ct() := { }; };
-# CHECK: error: attribute '@[readonly]' does not apply to a constructor or destructor
+:Ct ::= :Class{ @[const@] Ct() := { }; };
+# CHECK: error: attribute '@[const]' does not apply to a constructor or destructor
 
 BadCx ::= (@[comptime@] CA = 1,):Enum;
 # CHECK: error: attribute '@[comptime]' does not apply to an enum/variant member
 
-d := (@[readonly@] k = 1,);
-# CHECK: error: attribute '@[readonly]' does not apply to a dictionary/array literal element
+d := (@[const@] k = 1,);
+# CHECK: error: attribute '@[const]' does not apply to a dictionary/array literal element
 
 @main():Int32 := { @return 0; };

@@ -1,12 +1,11 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %not %trust -q --temp-dir $TD -o $TD/app $TD/main.src > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %not %trust -q --temp-dir $TD $TD/main.src > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%not %trust -q --temp-dir $TD -o $TD/app $TD/main.src > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Модуль вне ABI: одноимённые ОПРЕДЕЛЕНИЯ разных модулей в ОДНОЙ области дают multiple definition.
 # Компилятор диагностирует коллизию раньше линкера (C++-имена модуль-независимы).
-# CHECK: error: exported name 'f' is defined in multiple modules
-# CHECK: move one into a namespace
 
 //--- main.src
 \lib_a(f);
@@ -20,3 +19,9 @@ f(a:Int32):Int32 := { @return a; };
 //--- lib_b.src
 \lib_b;
 f(a:Int32):Int32 := { @return a; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: error: exported name 'f' is defined in multiple modules
+# CHECK: move one into a namespace

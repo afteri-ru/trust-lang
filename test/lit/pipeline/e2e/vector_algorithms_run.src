@@ -1,0 +1,31 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# P-004: безопасные алгоритмы над `:Vector` (единый механизм: std::stable_sort/reverse/unique над
+# владеющим контейнером; поиск — проверяемый доступ). Стабильная сортировка — детерминизм (R42).
+\std();
+@main():Int32 := {
+    v := [3, 1, 2, 2, 1,];
+    sort(v);
+    unique(v);
+    @print("u:{} {} {}\n", v[0], v[1], v[2]);
+    a := [1, 2, 3,];
+    reverse(a);
+    @print("rev:{}\n", a[0]);
+    @print("idx={} has={} find={}\n", index_of(a, 2), contains(a, 2), find(a, 3));
+    b := [3, 1, 2,];
+    sort_by(b, [](x: Int8, y: Int8): Bool { @return x > y; });
+    @print("desc:{} {}\n", b[0], b[2]);
+    @return 0;
+};
+# GEN: sort<int8_t>(
+# CHECK: u:1 2 3
+# CHECK: rev:3
+# CHECK: idx=1 has=true find=0
+# CHECK: desc:3 1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

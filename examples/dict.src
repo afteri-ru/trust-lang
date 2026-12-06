@@ -1,4 +1,4 @@
-#!../_build/trustc --run -Wembed=ignore -Wsigil=ignore 
+#!../_build/trustc --run -Wembed=ignore -Wsigil=ignore
 #
 # Example of using the Dict: literal `(1, two=2, name='3',)`
 # Ways to access elements:

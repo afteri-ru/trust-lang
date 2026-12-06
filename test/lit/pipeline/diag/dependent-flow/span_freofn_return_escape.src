@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp -Wdependent-escape=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# P-001: возврат ВЫРАЖЕНИЯ-представления (`@return strSpanOf(local)`) — побег за регион
+# локального источника (`dependent-escape`), даже без промежуточной переменной.
+\std();
+make_sp(): StrSpan := {
+    s : StrChar := "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-0123456789";
+    @return strSpanOf(s);
+};
+@main():Int32 := {
+    sp := make_sp();
+    @print("{}\n", sp.size());
+    return 0;
+}
+# CHECK: error: derived view escapes its scope (returned); source 's'

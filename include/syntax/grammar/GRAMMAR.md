@@ -2,7 +2,7 @@
 
 > Контракт разработчика. Пользовательское описание — `docs/content/ru/docs/**` (первоисточник),
 > `docs/content/en/**` — перевод. Единственный источник конфликтов — шапка `parser.y.in`
-> (`%expect 9`); здесь она не дублируется. Терминалы — `syntax/term/term_types.h`; лексические
+> (`%expect 8`); здесь она не дублируется. Терминалы — `syntax/term/term_types.h`; лексические
 > правила — `syntax/lexer/lexer.l`.
 
 ## Слои
@@ -41,9 +41,10 @@
 | `<->` | `REPEAT` | `repeat` |
 | `==` / `===` / `~` / `~~` / `~~~` / `<~` / `<~~` | `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK` | `match` (AST-узел `MATCHING`) |
 | `~>` / `~>?` | `OP_CAST` / `OP_CAST_SAFE` | `operator` → `logical` (номинал-каст; Kind `CastOp`, опкод `CastDynamic`/`CastSafe`) |
+| `~~>` / `~~>?` | `OP_CAST_EXACT` / `OP_CAST_EXACT_SAFE` | `operator` → `logical` (точный номинал-каст; Kind `CastOp`, опкод `CastExact`/`CastExactSafe`) |
 | `??` | `OP_COALESCE` | `operator` → `logical` (coalescing `Optional<T>`; Kind `CoalesceOp`, опкод `Coalesce`) |
 | `?.name` | `SAFE_DOTNAME` → `SAFE_FIELD` | `field` (`SafeField`; безопасный доступ к полю `Optional`-объекта) |
-| `\|+\|` / `\|-\|` / `\|>\|` / `\|<\|` | `TRANSFER_PLUS` / `TRANSFER_MINUS` / `TRANSFER_BREAK` / `TRANSFER_CONTINUE` | `exit_part` |
+| `\|%\|` / `\|>\|` / `\|<\|` | `TRANSFER`(имен.=return/безым.=throw) / `TRANSFER_RETHROW` / `TRANSFER_BREAK` / `TRANSFER_CONTINUE` | `exit_part`/`exit` |
 | `\|^\|` | `YIELD` | корутинные передачи |
 | `\|*\|` / `\|**\|` / `\|***\|` | `AWAIT` / `WHEN_ALL` / `WHEN_ANY` | await-формы |
 | `..` / `...` | `RANGE` / `ELLIPSIS` | диапазоны; `ELLIPSIS` — rest/forward/native |
@@ -111,10 +112,10 @@
 |---|---|
 | `sequence`, `expression`, `separator` | единая последовательность операторов (верхний уровень и `{ ... }`) |
 | `assign_seq`, `assign_item`, `assign_lval` | объявление/присваивание; цель объявления и RHS |
-| `type_plain`, `type_name`, `type_item`, `types`, `type_name_tmpl`, `type_call_tmpl` | слои типа; шаблон добавлен отдельно ради `1:Bool < var` |
-| `arg`, `args`, `arg_label`, `name_or_dot`, `dot_arg_name`, `template_arg`, `template_args`, `template_params` | аргументы значения (`()`) vs типа/шаблона (`<>`); `dot_arg_name` — метка dot-сигила; `arg_label` — метка (имя/строка или dot); `name_or_dot` — имя/dot для форм с типом |
-| `class_base`, `class_body`, `class_props`, `class_elem`, `member_name`, `dot_member_name`, `member_type_opt`, `class_member`, `class_type_def`, `native_class_fwd` | тело класса/record/native-объявления; `class_body` — единое тело `{...}`; `class_elem` — член с необязательным ведущим доком; `dot_member_name` — экземплярный член (`.name`); `member_type_opt` — необязательный тип члена |
-| `block`, `try_all/plus/minus`, `match_body` | блоки `{}`/`{* *}`/`{+ +}`/`{- -}` |
+| `type_class`, `type_plain`, `type_name`, `type_ref_*`, `type_item`, `types`, `type_call`, `t_tmpl_core`, `type_name_tmpl`, `type_call_tmpl`, `tmpl_ctor` | слои типа; шаблонный тип — ЕДИНЫЙ `t_tmpl_core` (`type_class LT template_args GT`), используемый во ВСЕХ сценариях (аннотация/value/ctor/база); `tmpl_ctor` = `t_tmpl_core call` (конструкция значения И база-вызов конструктора) |
+| `arg`, `args`, `arg_label`, `name_or_dot`, `dot_arg_name`, `template_arg`, `template_args`, `template_params` | аргументы значения (`()`) vs типа/шаблона (`<>`); `template_arg` — type-аргумент (`name`/`type_name_tmpl`) или value-аргумент (`digits`: `4`, `1.5`, `1:Bool` из `true`/`false`); `dot_arg_name` — метка dot-сигила; `arg_label` — метка (имя/строка или dot); `name_or_dot` — имя/dot для форм с типом |
+| `class_base`, `class_body`, `class_props`, `class_elem`, `member_name`, `dot_member_name`, `member_type_opt`, `class_member`, `class_type_def`, `class_type_base`, `class_type_bases`, `native_class_fwd` | тело класса/record/native-объявления; `class_body` — единое тело `{...}`; `class_elem` — член с необязательным ведущим доком; `dot_member_name` — экземплярный член (`.name`); `member_type_opt` — необязательный тип члена; `class_type_base` — базис record-типа ИЛИ маркер наследования (`::`/`_::`/`__::`); ведущий `attr` (`@[virtual] :Base`) — виртуальная база |
+| `block`, `try_all`, `match_body` | блоки `{}` / `{| |}` |
 | `if_then`, `follow`, `repeat`, `match`, `match_op`, `match_body`, `match_pattern`, `match_tail_pattern`, `try_stmt` | управляющие конструкции; `match_op` — общий вид оператора `match`; `match_pattern` — первый образец ветки, `match_tail_pattern` — продолжение после `,` |
 | `condition`, `cond_items`, `cond_decl`, `cond_prefix`, `init_cond`, `post_cond` | условие; `init_cond` (`[ объявления ; условие ]`) допускает init-объявления для `if`/else-if/`match`/while-предусловия; `post_cond` — условие БЕЗ объявлений (постусловие do-while) |
 | `transfer`, `exit_part`, `exit_prefix` | return/throw/break/continue/yield/await и именованные передачи |
@@ -127,9 +128,14 @@
 ## Осознанные несводимости
 
 - `args` и `template_args` не сливаются: голое имя в `<>` — тип, в `()` — значение.
-- `type_item` vs `type_name_tmpl` — «инвертированный» шаблон: в операнд-позиции `<` обязан
-  оставаться сравнением.
-- `tmpl_ctor` — отдельное правило ради ровно одного S/R (`type_class • LT`).
+- В операнд-позиции `:Type<` ОТКРЫВАЕТ шаблон: value-путь (`type_item`) включает шаблон-форму
+  `t_tmpl_core` — полное покрытие сценариев. Поэтому сравнение типизированного литерала пишется со
+  скобками: `(1:Bool) < 5` (скобки разрывают цепочку до `<`). Голое `1:Bool < 5` ловится
+  recovery-правилом `digits: digits_literal type_class LT template_args error` → Error + fixit
+  `(1:Bool) < 5` (`Parser::reportTypedLiteralCompareNeedsParens`).
+- `tmpl_ctor` (`t_tmpl_core call`) — ЕДИНОЕ правило для конструкции значения (`body`) и шаблонной
+  базы-вызова конструктора (`class_item`); шаблонный базис без вызова — через `type_name_tmpl`. Его
+  S/R `type_class • LT` учтён в `%expect`.
 - `class_props` — собственный SEQUENCE-контейнер: `m_right` члена хранит его тело, не списокчленов.
 - `name`/`ns_part`/`exit_prefix`/`block_ns` содержат повторяющиеся квалифицированные формы:
   это разложение для LALR, а не разные языковые сущности. `block_all` построен через `block_ns`;
@@ -141,6 +147,14 @@
 - `type_set_expr` не сворачивается в «одна ветка + связка»: каждая `+`-ветка несёт СВОЮ связку
   (`~`/`~~`/`<~`/`<~~`) в `appendTypeSetMember`. Обёртка-ветка потеряла бы связку и подменила её
   на `+` — это изменение семантики (проверено тестом `bound_constraint_union`).
+- **ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)`** — сахар ОПЕРАТОРА проверки типа (запятая = И; `m_isConjunctGroup`
+  отличает её от веток-объединений): `conjoin_group: LPAREN conjoin_elems RPAREN`,
+  `conjoin_elems: conjoin_elem | conjoin_elems COMMA conjoin_elem`, `conjoin_elem: types | dictionary`.
+  Члены — типы или литеральные образцы-требования; связка ОДНА (ставит родительская продукция
+  `setConjunctSign`). Отличие от словаря `(x, y,)`: у группы НЕТ завершающей запятой перед `)`.
+  **⚠ Группа НЕ добавлена к `~~` (`OPERATOR_DUCK`):** запись `~~ (X, Y)` неотличима от литерального
+  словаря-образца → LALR reduce/reduce-конфликт; AND ПОЛЕЙ выражается ОДНИМ списком-словарём
+  `~~ (a: Int32, b: Bool, )`. Группа доступна для `~` (TILDE) и `<~`/`<~~` (OP_COMPARE). `%expect` = 8.
 - `repeat` и формы `assign_item`/`arg` с осями attr/else/optional не факторизуются без
   промежуточного контейнера: attr крепится к оператору, else — в `m_right`, optional — в `m_attr`;
   общий носитель дублировал бы факт (R1). Оставляем явные альтернативы.
@@ -162,6 +176,8 @@
 а не от типов/областей видимости:
 
 - голый типовой аргумент в `<>` (`name` без сигила `:`) — `Warning` (`template_arg`);
+- сравнение типизированного литерала БЕЗ скобок (`1:Bool < 5`; `:Type<` в value-позиции открывает
+  шаблон) — `Error` + fixit `(1:Bool) < 5` (recovery-правило `digits`);
 - деление на 1 (`123/1` неотличимо от рационального литерала `123\1`) — `Error` (`logical SLASH logical`);
 - прямой вызов лямбды `lambda(args)` — `Error` с указанием канонической формы `( lambda )(args)`;
 - неявный захват `[=]` и маркер ссылки без имени `[&]`/`[&*]`/`[&!]`/`[&?]` — `Error` (точная

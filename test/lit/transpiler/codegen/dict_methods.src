@@ -6,8 +6,8 @@
     d := (a=1, b=2,);
     e := d.empty();
     # CHECK: bool e = (d).empty();
-    has := d.contains("a");
-    # CHECK: bool has = (d).contains(
+    hasKey := d.contains("a");
+    # CHECK: bool hasKey = (d).contains(
     idx := d.index("a");
     # CHECK: int64_t idx = (d).index(
     d2 := (c=3,);

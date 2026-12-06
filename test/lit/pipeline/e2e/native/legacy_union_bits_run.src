@@ -1,17 +1,14 @@
-# RUN: %trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Легаси-данные: `union` и `struct` с битовыми полями. Отдельных trust-типов для них НЕ вводим —
 # импортируем существующие C++-типы (`::-`) и работаем через нативные поля/helper-функции.
 # Тест компилируется и исполняется, доказывая интероп значений через границу.
 #
-# CHECK: n=7
-# CHECK-NEXT: n2=42
-# CHECK-NEXT: size=5
-# CHECK-NEXT: size2=9
 
 \std();
 
-@[include("legacy_union_bits.hpp")@]
+@[include("<legacy_union_bits.hpp>")@]
 
 SassNumber ::- %legacy::SassNumber {
     .i: Int32 := ...;
@@ -41,3 +38,12 @@ flags_size(f: SassFlags): UInt32 := %legacy::flags_size ...;
     @print("size2={}\n", flags_size(f));
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: legacy_union_bits_run_main_(
+# CHECK: n=7
+# CHECK-NEXT: n2=42
+# CHECK-NEXT: size=5
+# CHECK-NEXT: size2=9

@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 
 #include <condition_variable>
 #include <coroutine>
@@ -192,7 +192,7 @@ class Task {
         template <typename Promise>
         std::coroutine_handle<> await_suspend(std::coroutine_handle<Promise> consumer) {
             if (!m_handle) {
-                throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
+                throw std::runtime_error("trust::Task: awaiting an empty task");
             }
             auto& child = m_handle.promise();
             CancelStatePtr childState = child.cancelState();
@@ -216,7 +216,7 @@ class Task {
 
         decltype(auto) await_resume() {
             if (!m_handle) {
-                throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
+                throw std::runtime_error("trust::Task: awaiting an empty task");
             }
             auto& promise = m_handle.promise();
             if (promise.exception()) {
@@ -227,7 +227,7 @@ class Task {
                 return;
             } else {
                 if (!promise.m_value.has_value()) {
-                    throw trust::OutcomeMinus("trust::Task: coroutine finished without a value");
+                    throw std::runtime_error("trust::Task: coroutine finished without a value");
                 }
                 return T(std::move(*promise.m_value));
             }
@@ -240,7 +240,7 @@ class Task {
     /// Tasks are awaitable as rvalues only: awaiting consumes the coroutine frame.
     [[nodiscard]] Awaiter operator co_await() && {
         if (!m_handle) {
-            throw trust::OutcomeMinus("trust::Task: awaiting an empty task");
+            throw std::runtime_error("trust::Task: awaiting an empty task");
         }
         return Awaiter(std::exchange(m_handle, {}));
     }
@@ -310,7 +310,7 @@ SyncWaitCoroutine syncWaitDriver(Task<T> task, std::shared_ptr<SyncWaitState<T>>
 template <typename T>
 T sync_wait(Task<T> task) {
     if (task.empty()) {
-        throw trust::OutcomeMinus("trust::sync_wait: task is empty");
+        throw std::runtime_error("trust::sync_wait: task is empty");
     }
 
     auto state = std::make_shared<detail::SyncWaitState<T>>();
@@ -324,7 +324,7 @@ T sync_wait(Task<T> task) {
         return;
     } else {
         if (!state->value.has_value()) {
-            throw trust::OutcomeMinus("trust::sync_wait: coroutine finished without a value");
+            throw std::runtime_error("trust::sync_wait: coroutine finished without a value");
         }
         return std::move(*state->value);
     }

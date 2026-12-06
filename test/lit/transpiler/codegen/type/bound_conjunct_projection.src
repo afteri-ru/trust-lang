@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Группа-конъюнкция: AND внутри ветки (`&&`) + обязательный ПРОВЕРЯЕМЫЙ комментарий
+# `/* trust-conjunction */`. Идентичность набора от ПОРЯДКА членов группы не зависит (AND коммутативна:
+# `(:IView,:IView2)` == `(:IView2,:IView)`); C++-проекция для inline-группы повторяет порядок записи.
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+
+<I <~ (:IView, :IView2)> f(x:I):Int32 := { @return 1; };
+<I2 <~ (:IView2, :IView)> g(x:I2):Int32 := { @return 2; };
+:Only ::= :Class{ v():Int32 := { @return 5; }; };
+<J <~ (:IView)> h(x:J):Int32 := { @return 3; };
+
+@main() := { return 0; }
+
+# CHECK: requires ((/* trust-conjunction */ requires(I p) { { p.v() } -> std::convertible_to<int32_t>; } && requires(I p) { { p.w() } -> std::convertible_to<int32_t>; })) int32_t f(I x)
+# CHECK: requires ((/* trust-conjunction */ requires(I2 p) { { p.w() } -> std::convertible_to<int32_t>; } && requires(I2 p) { { p.v() } -> std::convertible_to<int32_t>; })) int32_t g(I2 x)
+# Одноэлементная группа `(:IView)` — ОБЫЧНАЯ одиночная ветка (нет комментария конъюнкции).
+# CHECK: requires ((requires(J p) { { p.v() } -> std::convertible_to<int32_t>; })) int32_t h(J x)

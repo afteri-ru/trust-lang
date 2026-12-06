@@ -1,0 +1,13 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+
+# НЕполиморфный базовый тип — срезающей копии нет (динамического типа не существует),
+# предупреждение `-Wslicing` не выдаётся.
+\std();
+:Plain ::= :Class{ x:Int32 := 0; };
+:PlainDer ::= :Plain{ };
+@main():Int32 := {
+    pd : PlainDer := PlainDer();
+    pv : Plain := pd;
+    @return pv.x;
+}
+# CHECK-NOT: slices the dynamic type

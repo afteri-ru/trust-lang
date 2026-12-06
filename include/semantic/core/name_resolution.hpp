@@ -108,6 +108,7 @@ class NameResolutionPass {
     void doIdentOrArg(AstNodePtr& self, bool consumed);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (тип `:TypeInfo`); вне метода — ошибка.
     void doContextTypeValue(AstNodePtr& self, bool consumed);
+    void doTypeInfoRef(AstNodePtr& self, bool consumed);
     void doEmbedExpr(AstNodePtr& self, bool consumed);
     /// Литерал системного имени (`SYSTEM_NAME`): как значение запрещён (потребитель — рефлекторы).
     void doSystemName(AstNodePtr& self, bool consumed);
@@ -210,6 +211,11 @@ class NameResolutionPass {
     /// синтезирует узел `==` и типизирует его ЕДИНОЙ логикой `ExprTyper` (без дублирования правил).
     /// Type-match и matcher-режим пропускаются (у них своя семантика).
     void analyzeMatchPatterns(MatchStmt& match);
+
+    /// Полнота match по перечислению без `@default` (P3-1): если все паттерны — члены того же
+    /// enum-типа, отсутствие ветвей для части членов — ошибка. Для иных паттернов полнота
+    /// недоказуема → пропуск. Действует для `:Enum` и `:CEnum`.
+    void checkEnumMatchExhaustive(MatchStmt& match);
 
     /// План type-ветвей match (`~`/`~~`/`~~~`/`<~`/`<~~`): валидирует вид паттерна и пишет
     /// `MatchCasePattern::check` через ЕДИНЫЙ `planTypeCheck` (тот же, что у выражений).

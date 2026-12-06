@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Элемент `Str<Elem>` ограничен ЯЗЫКОВЫМ набором `Chars` (символьные семейства), а НЕ строковыми
+# типами: `StrChar` (строка) отвергается ОБЩИМ `boundViolationReason` (не спец-веткой резолвера).
+\std();
+
+s : Str<:StrChar> := "x";
+
+@main(): Int32 := { @return 0; };
+# CHECK: error: argument does not satisfy the bound of template 'Str'

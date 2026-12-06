@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Член-ТИП нативного алиаса обязан быть АЛИАСОМ (`:name ::- T;`): вложенный record/enum/variant
+# невыразим (C++-класс на стороне импорта не эмитится) — явная диагностика, а не тихий пропуск.
+\\stdcpp\string();
+@[include("<string>")@]
+MyStr ::- %std::string {
+    :Inner ::= :Class { x: Int32 := 0; };
+    .size(): UInt64 := ...;
+};
+
+# CHECK: error: native class member type 'Inner' must be a type alias

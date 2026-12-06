@@ -4,7 +4,6 @@
 #
 # Имя, исключённое маской, не видно импортёру (file-local ключ), но анализ тела модуля
 # не ломается (см. mask_body.src).
-# CHECK: error: undefined name 'g'
 
 //--- main.src
 \lib(f);
@@ -14,3 +13,5 @@
 \lib;
 g():Int32 := { @return 1; };
 f():Int32 := { @return g(); };
+
+# CHECK: error: undefined name 'g'

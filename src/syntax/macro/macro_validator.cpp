@@ -90,6 +90,13 @@ bool checkMacro(trust::ParserServices& ctx, const TermPtr& term) {
             // `:` - разделитель типа возврата, `{` - терминатор сигнатуры (граница блока тела)
             // в сигнатуре (`@@ func $name ( ... ): $... { @@`). Термы-маркеры, тело не использует их.
             // OK
+        } else if (elem->m_id == TermID::OPTIONAL) {
+            // `?` - литеральный терм-маркер сигнатуры (напр. `@@ as ? @@` — keyword-макрос `as?`).
+            // Допустим ТОЛЬКО как НЕ-первый терм: раскрытие стартует на NAME/MACRO (ExpandTermMacro),
+            // поэтому `?` в позиции первого терма нераскрываем — явная ошибка (без тихого мёртвого макроса).
+            if (idxi == 0) {
+                ctx.diag().reportError(trust::syntax::ErrorId::MacroUnexpected, elem->m_mapperRange);
+            }
         } else {
             ctx.diag().reportError(trust::syntax::ErrorId::MacroUnexpected, elem->m_mapperRange);
         }

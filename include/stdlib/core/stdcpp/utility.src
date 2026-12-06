@@ -1,0 +1,36 @@
+\\stdcpp\utility;
+# Модуль имени C++-заголовка `<utility>`: `std::pair`, `std::swap`, `std::make_pair`.
+# `std::swap` объявлен здесь (реальный заголовок `<utility>`), а не в `algorithm`.
+\\builtin\string();
+@[include("<utility>")@]
+@[cpp_std("c++11")@]
+std:: {
+    <T1,T2> pair ::- %std::pair<T1,T2> {
+        .first: T1 := ...;
+        .second: T2 := ...;
+    };
+    <T1,T2> make_pair(a: T1, b: T2): std::pair<T1,T2> := %std::make_pair ...;
+};
+
+# `std::swap` — КВАЛИФИЦИРОВАННОЕ имя (объявление `swap(...)` без `::` разворачивалось бы keyword-макросом
+# `swap(a,b)` из DSL); объявляется на верхнем уровне модуля, как в `string.src` для свободных операторов.
+@[include("<utility>")@]
+@[cpp_std("c++11")@]
+<T> std::swap(a: @[reftype("ref")@] T^, b: @[reftype("ref")@] T^): Void := %std::swap ...;
+
+# Сравнение `std::pair` — свободные операторы БЕЗ тела (C++ свободные функции; ADL), как у `std::map`.
+@[cpp_std("c++11")@]
+<T1,T2> _eq_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+@[cpp_std("c++11")@]
+<T1,T2> _ne_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+@[cpp_std("c++11")@]
+<T1,T2> _lt_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+@[cpp_std("c++11")@]
+<T1,T2> _le_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+@[cpp_std("c++11")@]
+<T1,T2> _gt_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+@[cpp_std("c++11")@]
+<T1,T2> _ge_(a: @[reftype("ref")@] std::pair<:T1,:T2>, b: @[reftype("ref")@] std::pair<:T1,:T2>): Bool := ...;
+
+# R57: строчный C++-стилевой алиас `pair` — ВТОРОЕ ИМЯ нативного шаблона `std::pair` (тот же TypeId).
+:pair ::- :std::pair;

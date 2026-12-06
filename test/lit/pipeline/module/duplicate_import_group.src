@@ -4,7 +4,6 @@
 #
 # Для группового импорта duplicate-import сообщается ОДИН раз на сайт, а не по разу на каждый
 # файл группы.
-# CHECK-COUNT-1: error: duplicate import of module '\\g' with the same masks in this scope
 
 //--- main.src
 \\g();
@@ -18,3 +17,5 @@ fa():Int32 := { @return 1; };
 //--- g/b.src
 \\g\b;
 fb():Int32 := { @return 2; };
+
+# CHECK-COUNT-1: error: duplicate import of module '\\g' with the same masks in this scope

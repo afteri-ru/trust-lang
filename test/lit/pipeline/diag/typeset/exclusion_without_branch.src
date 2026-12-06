@@ -1,8 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: type 'Missing' not found
-# CHECK-NOT: Assertion
 
 # Отбракованный старт ветки (неизвестный тип) не оставляет ОТКРЫТУЮ ветку: последующий '-' не должен
 # приводить к обращению к пустому списку веток (диагностика уже выдана, обход продолжается).
 x ::= :Missing - :Int8;
 @main() := { @return 0; }
+
+# CHECK: error: type 'Missing' not found
+# CHECK-NOT: Assertion

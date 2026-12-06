@@ -15,6 +15,10 @@ class CallTyper : public TyperBase {
     : TyperBase(actx, core) {}
 
     void typeCallNode(CallExpr& call);
+    /// Char/StrChar: ctor-вызов типа (`C(args)`) с односимвольным строковым литералом разрешается
+    /// ЕДИНЫМ резолвером (тот же tie-break, что у свободных функций) — `C("Z")` выбирает ctor-`Char`;
+    /// выбранная сигнатура задаёт приведение аргумента. Прочие формы/строки не затрагиваются.
+    void resolveConstructorCharLiteralCall(CallExpr& call, const Symbol& symbol, TypeId denotedCanonical);
     /// Печатаемое C++-имя ВЫБРАННОЙ перегрузки: если объявление живёт в namespace-области,
     /// текст ссылки нормализуется на `path::name` (+ `moduleRef` для чужого модуля). Нужно для
     /// слияния `using` из разных областей и для алиасов: spelling ссылки не содержит пути.

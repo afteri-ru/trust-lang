@@ -1,7 +1,8 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # Форма директивы @[include] на объявлении нативного шаблона-ТИПА подчиняется единому контракту
-# attr::Include (attrs::includeDirective): аргумент с ведущим '<' задаёт директиву целиком.
+# attr::Include (attrs::includeDirective): аргумент, ЗАКЛЮЧЁННЫЙ в `<...>` (оба разделителя),
+# задаёт директиву целиком.
 @[include("<opt.hpp>")@]
 <T> optional ::- %std::optional { };
 

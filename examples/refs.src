@@ -19,10 +19,10 @@
     &? w := & s;                  # weak (из shared через address-of `& s`)
     &! u := 10:Int32;             # unique
 
-    @print("s={} w={} u={}\n", *s, *w, *u);
+    @print("s={} w={} u={}\n", *s, **w, *u);
 
     *s = 7;
-    @print("s=7 -> w={} (weak видит тот же объект)\n", *w);
+    @print("s=7 -> w={} (weak видит тот же объект)\n", **w);
 
     *u = 11;
     @print("unique={}\n", *u);
@@ -33,7 +33,7 @@
     @print("swap refs (a<->b): a={} b={}\n", *a, *b);
 
     &? c := & a;
-    @print("weak c={}\n", *c);
+    @print("weak c={}\n", **c);
 
     &* p := 100:Int32;            # shared
     &! q := 200:Int32;            # unique

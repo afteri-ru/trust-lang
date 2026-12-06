@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/inheritance.o %s && test -f $TD/inheritance.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/inheritance.o %s && test -f $TD/inheritance.o'
 
 # Многоуровневое наследование Class (Shape → Rect → Square) и POD-Struct (Point).
 # Class-поля с default → C++ NSDMI (`{value}`); Struct-поля - без инициализатора (POD).
@@ -50,3 +50,6 @@ s:Square := Square();
 # CHECK: (r).area()
 # CHECK: (s).area()
 # CHECK: (s).side
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

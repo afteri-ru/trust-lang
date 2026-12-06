@@ -1,5 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Аргумент-объявление обязан резолвиться в объявление (литерал — не объявление).
-# CHECK: error: compiler builtin 'attributes' expects a declaration name (variable/function/type), but '1' is not declared
-at := _attributes_(1);
+# Хэндл объявления обязан резолвиться в объявление (неизвестное имя — ошибка).
+\std();
+at := _annotations_of_(_decl_of_(nosuch));
+
+# CHECK: error: decl_of: 'nosuch' is not declared

@@ -1,11 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: 10
-# CHECK: alias-strict=true
-# CHECK: alias-branch=true
-# CHECK: chain=10
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # `:A ::- T;` — ВТОРОЕ имя существующего типа (один TypeId), в отличие от `::=` (новый тип):
 #   - значение alias-типа принимается параметром, объявленным через ИМЯ ЦЕЛИ (одна перегрузка);
@@ -28,3 +25,12 @@ f(a:MyInt):Int32 := { @return 10; };
     @print("chain={}\n", f(y));
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: second_name_main_(
+# CHECK: 10
+# CHECK: alias-strict=true
+# CHECK: alias-branch=true
+# CHECK: chain=10

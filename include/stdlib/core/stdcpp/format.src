@@ -1,0 +1,9 @@
+\\stdcpp\format;
+# Модуль имени C++-заголовка `<format>` (C++20): `std::format` (вариативная нативная функция).
+# Требование стандарта — C++20 (декларативно, проверяется на сайте вызова).
+\\stdcpp\string();
+@[include("<format>")@]
+@[cpp_std("c++20")@]
+std:: {
+    format(fmt: StrChar, ...): std::string := %std::format ...;
+};

@@ -1,0 +1,18 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD --emit-public-header $TD/pub -c -o $TD/lib.o %s
+# RUN: %run-if-full 'H=$(grep -l '\''hello()'\'' $TD/pub/*.hppt | head -1) && cp "$H" $TD/pub/pubmod.h'
+# RUN: %run-if-full 'printf '\''#include "pubmod.h"\n#include <iostream>\nint main(){ auto s=demo::hello(); std::cout << std::string(s.data(), s.size()) << std::endl; return 0; }\n'\'' > $TD/harness.cpp'
+# RUN: %run-if-full '%cxx -I$TD/pub $TD/harness.cpp $TD/lib.o $(dirname %trust_bin)/trust-runtime.a -lgmp -lpthread -o $TD/h'
+# RUN: %run-if-full '$TD/h > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# P-08/I-06: --emit-public-header собирает публичный каталог заголовков; C++-потребитель
+# компилируется одним -I<dir> (без приватного .trust layout).
+\std();
+@[export("demo::hello")@]
+hello():StrChar := { @return "hello"; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: hello

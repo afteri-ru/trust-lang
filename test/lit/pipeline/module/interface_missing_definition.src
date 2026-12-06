@@ -4,7 +4,6 @@
 #
 # Объявление в интерфейсе обязано быть определено в ЭТОМ файле (интерфейс описывает реализацию,
 # а не абстрактный контракт с внешней реализацией).
-# CHECK: 'f' is declared in the file interface but not defined in this file
 
 //--- main.src
 \lib();
@@ -14,3 +13,5 @@
 \lib {
     f():Int32 := ...;
 };
+
+# CHECK: 'f' is declared in the file interface but not defined in this file

@@ -165,9 +165,9 @@ TEST_F(UninitInferTest, ReadAfterReturnUnreachable_Ok) {
 TEST_F(UninitInferTest, TryCatchPreTryInit_Ok) {
     const std::string src = "@main() := {\n"
                             "    x := 5;\n"
-                            "    try_error {\n"
+                            "    try {\n"
                             "        a := 1;\n"
-                            "    } catch(e:OutcomeMinus) {\n"
+                            "    } catch(e:Error) {\n"
                             "        if (x) { @return; };\n"
                             "    };\n"
                             "};\n";
@@ -178,9 +178,9 @@ TEST_F(UninitInferTest, TryCatchPreTryInit_Ok) {
 TEST_F(UninitInferTest, TryCatchReadBeforeInit_Error) {
     const std::string src = "@main() := {\n"
                             "    x := _;\n"
-                            "    try_error {\n"
+                            "    try {\n"
                             "        a := 1;\n"
-                            "    } catch(e:OutcomeMinus) {\n"
+                            "    } catch(e:Error) {\n"
                             "        if (x) { @return; };\n"
                             "    };\n"
                             "};\n";

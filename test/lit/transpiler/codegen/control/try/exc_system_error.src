@@ -1,0 +1,17 @@
+\std();
+\\stdcpp\system_error();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Нативная интеграция обработки ошибок C/C++: `std::system_error` даёт `what()` (наследие
+# `std::exception`) и `code()`; `std::error_code` — `value()`/`message()`.
+
+try {
+    a := 1;
+} catch(e:std::system_error) {
+    v := e.code().value();
+    m := e.code().message();
+};
+# CHECK: catch (std::system_error&
+# CHECK: .code()
+# CHECK: .value()
+# CHECK: .message()

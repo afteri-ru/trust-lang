@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.out > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # Поэлементные операции, редукции и трансформации форм тензора (методы провайдера).
 
@@ -35,3 +36,6 @@ p :Int32[2,2] := [1,2,3,4,];
 s :Int32[1,3] := [1,2,3,];
 @print("{}\n", s.squeeze());
 # CHECK: tensor(shape=[3], data=[1, 2, 3])
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

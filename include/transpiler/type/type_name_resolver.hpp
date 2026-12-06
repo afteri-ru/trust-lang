@@ -50,15 +50,13 @@ class TypeNameResolver {
 
     CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
     CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderRange(QualType state, TypeId canonical, RefType refKind);
-    CppTypeNameResult renderArray(QualType state, TypeId canonical, RefType refKind);
     CppTypeNameResult renderTensor(QualType state, TypeId canonical, RefType refKind);
     CppTypeNameResult renderTuple(QualType state, TypeId canonical, RefType refKind);
     CppTypeNameResult renderTypeSet(QualType state, TypeId canonical, RefType refKind);
     CppTypeNameResult renderNominal(QualType state, TypeId canonical);
     CppTypeNameResult renderRecord(QualType state, TypeId canonical);
     CppTypeNameResult renderNativeTemplate(QualType state, TypeId canonical, RefType refKind);
-    /// Квалификатор ТИПА (top-level `^`/`@[readonly]`) — лидирующий `const ` (для любой категории, как
+    /// Квалификатор ТИПА (top-level `^`/`@[const]`) — лидирующий `const ` (для любой категории, как
     /// `CppTypeRenderer::render(QualType)`). НЕ путать с pointee-const (bit 26), который применяет
     /// `wrapRefKind`/`printCppName`. C++ стирает top-level const by-value параметра из типа функции
     /// ([dcl.fct]/5), поэтому эмиссия во всех случаях безвредна и единообразна.

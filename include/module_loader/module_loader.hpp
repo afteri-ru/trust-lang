@@ -80,7 +80,7 @@ class ModuleLoader : public ModuleResolver {
     /// считается builtin — его артефакты размещаются в подкаталоге сборки, а не в корне программы.
     void setStdlibRoot(std::filesystem::path root);
     /// Модуль загружен из корня stdlib (`setStdlibRoot`); false, если корень не задан.
-    [[nodiscard]] bool isStdlibModule(ModuleIndex index) const;
+    [[nodiscard]] bool isStdlibModule(ModuleIndex index) const override;
     /// Дополнительные корни поиска пакетов (`--package-path`), в порядке приоритета.
     void setPackageSearchPaths(std::vector<std::filesystem::path> dirs) { m_packagePaths = std::move(dirs); }
 

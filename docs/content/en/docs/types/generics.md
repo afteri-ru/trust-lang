@@ -117,8 +117,17 @@ b.set(42);                   # → c_Box<int32_t> c_b = c_Box<int32_t>();
 ```
 
 A template class can be inherited: `<T> :Derived ::= :Base<:T>{ ... }` → `struct Derived : public Base<T>`.
-Type arguments are mandatory (`:Box` without `<...>` is an error). Only type parameters are supported;
-value parameters and constraints — no.
+Type arguments are mandatory (`:Box` without `<...>` is an error). Both type parameters and **value
+parameters** (`<N:Int32>` — a concrete built-in value type) are supported: for a record type this emits
+`template <int32_t N> struct Box`, and the value is part of the type identity (`Box<5>` ≠ `Box<6>`):
+
+```trust
+<N:Int32> :Box ::= :Class{ get(): Int32 := { @return N; }; };
+a : Box<5> := Box();     # → template <int32_t N> struct Box { ... };
+b : Box<6> := Box();     # a different instantiation (N=6)
+```
+
+Bounds (constraints) on type parameters of a type declaration are supported (same path as generic functions).
 
 ### Struct templates (POD)
 
@@ -147,6 +156,57 @@ c : Box<Int32> := :Box<Int32>(5); # → c_Box<int32_t> c_c = c_Box<int32_t>(5);
 v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> c_v = std::vector<int32_t>{1, 2, 3};
 ```
 
+A type is always written with the `:` sigil, including a multi-parameter native template and its
+constructor: `std::map<:StrChar,:Int32>` in an annotation, `:std::map<:StrChar,:Int32>()` in a value
+position. The constructor form without a leading `:` is not supported by design (indistinguishable
+from a `<` comparison). Type arguments are written with the sigil (`:Int32`).
+
+Explicit call template arguments: when a FUNCTION name follows the `:`, the form `:f<:T>(args)` is a
+call with explicit type arguments (used instead of deduction): `:id<:Int32>(5)` → `id<int32_t>(5)`.
+
+**Non-type (value) template parameters.** A binder `<N:T>` whose annotation is a CONCRETE built-in value
+type (`Int32`/`Bool`/`Char`/…) is a function value-parameter: it is emitted as `template <int32_t N>`, and
+inside the function body `N` is a compile-time **value** of that type. An explicit value argument in a call
+is written as `:f<5>()` → `f<5>()`:
+
+```trust
+<N:Int32> getn(): Int32 := { @return N; };
+# ... :getn<5>()  ->  getn<5>()
+```
+
+The "value parameter vs bound" distinction is by annotation: a FUNDAMENTAL built-in scalar (numeric/
+logical/character, e.g. `Int32`/`Bool`/`Char`) ⇒ a value; an alias (`:Integer`/`:Byte`/`:Double`, desugared
+to a scalar), a type-set or a class (`:MyBase`) ⇒ a type parameter with a bound.
+
+**Non-type (value) argument of a NATIVE template type.** An argument of a native template may be a value:
+`Arr<:Int32, 4>` (declared `<T, N:Int32> Arr ::- %std::array<T, N>`) maps to C++ `std::array<int32_t, 4>`.
+The value is part of the type identity: `Arr<Int32,4>` and `Arr<Int32,5>` are DISTINCT types. The argument is
+an INTEGER CONSTANT: a literal or a constant expression (`(1+2)` → `3`) folded statically; an expression that
+does not reduce to an integer constant is an error.
+
+**Specialization of a template FUNCTION.** Function specialization is expressed by overloading: a concrete
+(non-generic) function next to a generic template. The C++ rule applies — at EQUAL conversion sequences a
+non-template is preferred over a template — so for an argument of an exact type the concrete function is chosen.
+
+**Full specialization of a template CLASS.** For specific type arguments you can provide a custom form of the
+class: the declaration target is written with pattern arguments (`:Box<:Int32>`), with no type parameters on the
+left. Codegen emits a `template <>` specialization, and the instantiation `Box<Int32>` selects its form:
+
+```trust
+<T> :Box ::= :Class{ value: T := _; };
+
+:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { @return 100; }; };
+# → template <> struct c_Box<int32_t> { int32_t c_value; ... };
+
+b : Box<Int32> := Box();     # selects the specialization c_Box<int32_t>
+```
+
+The identity of the specialization coincides with the instantiation `(template, arguments)` — there is a single
+class form (R1). A specialization must match the primary template by name and by the arity of its pattern
+arguments; otherwise it is an explicit error (`explicit specialization of '…': no matching primary template
+found`, or an arity diagnostic). Partial specialization (a pattern with a residual parameter, e.g. `Store<T>`)
+is not implemented yet.
+
 ## Restrictions of the `::=` operator
 
 A non-type in the RHS of `::=` (`func(...) ::= { }`, `name ::= "123"`, `term ::= term2(arg)`) is an error: `::=`
@@ -166,7 +226,9 @@ is not implemented in the current version (planned).
 
 ## What is not implemented
 
-Typical value parameters (`array<Int32, 4>`) and the model of a generalized "dispatcher function" are under
+Value template parameters of **functions** are supported (`<N:Int32>` → `template <int32_t N>`,
+call `:getn<5>()`; see the native-template section). value arguments of **native template types**
+(`array<Int32, 4>`) and the model of a generalized "dispatcher function" are under
 development. The concept is described in the [blog article](/en/blog/comparison/generics/), the current
 implementation boundaries — in [Implementation status](../status/).
 
@@ -176,8 +238,8 @@ bound expression `+` **widens** the set (union) and `-` **narrows** it (exclusio
 is checked for **membership** in the set (`X ∈ Bound`; for a single-branch bound this reduces to the upper
 bound `X <: Root`). The bound is part of the parameter's identity (`<T:Integer>` and `<T>` are different types),
 and its violation produces a dedicated diagnostic. Bounds on the type parameters of a **type declaration**
-(`<T:Integer> Box ::= ...`) still produce the explicit diagnostic “bounds on template parameters of a type
-declaration are not implemented yet”.
+(`<T:Integer> Box ::= ...`, `<Elem:Arithmetics> Range = ...`) are supported — the same path as generic
+functions.
 
 The bound **link** defines the kind of predicate:
 
@@ -202,8 +264,25 @@ Branches can be combined — `<T:(<~:View + :Int32 - :Int8)>`: membership is che
 exclusions apply inside their own branch. Head types must be incomparable only among **nominal** branches
 (a structural branch forms no chain). If the bound has more than one branch, there is no single member source,
 so accessing members through such a bound produces an explicit error
-(“cannot access members through a union bound”). `~~~` (strict identity) is not allowed in bounds: as a
+(“cannot access members through a bound …; a single branch without a union or conjunction group is
+required”). `~~~` (strict identity) is not allowed in bounds: as a
 parameter constraint it degenerates the parameter itself (it stays in expressions).
+
+**Conjunction group (AND).** The form `<T <~ (:A, :B)>` denotes a **conjunction**: `T` must provide ALL of
+the group's patterns (comma = AND). The group is sugar for a type-check OPERATOR and is available for the
+`~`, `<~`, `<~~` connectives (AND of interfaces/nominals); the order of members does not affect identity.
+Members cannot be accessed through a group bound with several members (there is no single source — like a
+union of branches). For `~~` the group is NOT used: AND of FIELDS is expressed by a SINGLE list pattern
+`~~ (a: Int32, b: Bool, )`, while more heterogeneous restrictions (including on a set of fields) are
+expressed by checks in the template BODY. In C++ the group projects to a conjunction (`A && B`) with the
+marker comment `/* trust-conjunction */`.
+
+```trust
+:IComparable2 ::= :Class{ _lt_(a: @[reftype("ref")@] $, b: @[reftype("ref")@] $): Bool := ...; };
+:IHashable   ::= :Class{ hash(): UInt64 := ...; };
+
+<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { @return 1; };  # K must support BOTH ordering AND hashing
+```
 
 **Named (duck) interface.** A set with a SINGLE structural branch is an interface:
 
@@ -218,6 +297,13 @@ mechanism as for a numeric set), so a call is checked by membership with a diagn
 member, members are available through the pattern, and C++ receives `requires(...)`. In a **value** position
 (a variable, a field, a return type) an interface is not allowed — an explicit diagnostic: storing an
 interface-typed value requires type erasure and a method table (a separate capability).
+
+**Built-in interfaces `:IComparable`/`:IEquatable`.** The language core knows them as system ones: the bound
+`<K <~ :IComparable>` accepts a type that provides the operator (`<`/`==`) — either intrinsic or declared
+(member/free). This constrains container keys: `map`/`set` etc. → `:IComparable`, `unordered_*` →
+`:IEquatable`. The check is a single type-keyed “type provides operation” relation (independent of the scope
+at the check site); in C++ each instantiation gets a `static_assert` naming the concrete argument (a
+delegated check, not the source of truth).
 
 **Second check in C++.** Wherever the constraint is **expressible**, codegen emits a C++20 constraint derived
 from the SAME bound (a projection of the fact, not a second rule): a nominal class/record bound →

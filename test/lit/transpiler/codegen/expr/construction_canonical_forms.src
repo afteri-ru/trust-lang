@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+#
+# A3/A6: канонические формы КОНСТРУКЦИИ значения (по виду типа) — имя типа ОБЯЗАНО присутствовать,
+# без placeholder-замыкания `{}`, теряющего тип.
+#  - пустая типизированная конструкция `:T()` → `T{}` (не `{}`);
+#  - контейнерный литерал `:Array(...)` → `std::array<Elem, N>{...}` (имя типа целиком);
+#  - элемент контейнера в shared-позиции — единая обёртка `..::from_value(..)` (identity, без double-wrap).
+\std();
+A ::= :Class{ v: Int32 := 1; };
+
+@main(): Int32 := {
+  empty : A := :A();
+  arr := :Array(1,2,3);
+  &* a := A();
+  v : Vector<@[reftype("shared")@] A> := [a,];
+  @return 0;
+};
+
+# пустая типизированная конструкция сохраняет имя типа:
+# CHECK: A empty = A{};
+# контейнерный литерал — с полным именем типа:
+# CHECK: std::array<int8_t, 3> arr = std::array<int8_t, 3>{1, 2, 3};
+# вектор shared-ссылок — элемент без двойной обёртки:
+# CHECK: std::vector<trust::Shared<A>, std::allocator<trust::Shared<A>>> v = std::vector<trust::Shared<A>, std::allocator<trust::Shared<A>>>{a};

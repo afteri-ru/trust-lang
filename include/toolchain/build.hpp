@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -37,6 +38,13 @@ std::string composePkgConfig(std::string_view name, const BuildRequest& spec, co
 std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
 std::string composeMesonExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs);
 
+/// ccache-launcher для generated-сборки. `bakedDefault` — путь, запечённый при сборке
+/// компилятора (`trust/default_ccache.h`; пусто — ccache не было). Приоритет: env
+/// `TRUST_USE_CCACHE` (off/0/false/no — выключить) → `TRUST_CCACHE` → `CCACHE` → baked, если
+/// он исполняем. Возврат — путь ccache или пустая строка (сборка без кэша). Отсутствие ccache
+/// НЕ ошибка: сборка остаётся работоспособной (как у cmake/ccache.cmake).
+std::string resolveCcacheLauncher(std::string_view bakedDefault);
+
 /// Генерирует build-файлы (Makefile, build.conf, _main.cppt, LICENSE) и распаковывает
 /// пакет стандартной библиотеки в `<build_dir>/stdlib`. БЕЗ компиляции/линковки.
 /// `inputs` заполняется вычисленными входами для последующей сборки.
@@ -44,7 +52,20 @@ bool writeBuildFiles(const BuildRequest& spec, BuildInputs& inputs);
 
 /// writeBuildFiles + запуск make для цели compile_mode и копирование артефакта
 /// в opts.output_file (если задан). false при ошибке компиляции/линковки.
-bool compileAndLink(const BuildRequest& spec);
+/// `outCompilerOutput` (если задан) получает объединённый stderr make/компилятора для
+/// последующего маппинга C++→`.src` (P3-3). `printRawOutput` (default true) — печатать ли
+/// сырой текст; false, когда вызывающий сам разбирает вывод (JSON-диагностики).
+bool compileAndLink(const BuildRequest& spec, std::string* outCompilerOutput = nullptr, bool printRawOutput = true);
+
+/// Поддерживает ли компилятор вывод диагностик в JSON (`-fdiagnostics-format=json`).
+/// Проба: `<compiler> -fdiagnostics-format=json -fsyntax-only -x c++ /dev/null` (успех = поддержка).
+/// Неподдерживающий компилятор (напр. clang) отвергает опцию — false.
+bool compilerSupportsJsonDiagnostics(std::string_view compiler);
+
+/// Поддерживает ли компилятор вывод диагностик в SARIF (`-fdiagnostics-format=sarif`, clang).
+/// Проба: `<compiler> -fdiagnostics-format=sarif -fsyntax-only -x c++ /dev/null` (успех = поддержка).
+/// GCC (форматы `sarif-stderr`/`sarif-file`, не `sarif`) и прочие — false.
+bool compilerSupportsSarifDiagnostics(std::string_view compiler);
 
 /// Готовит окружение запуска сгенерированной программы: каталоги toolchain-библиотек
 /// добавляются в LD_LIBRARY_PATH, чтобы запускаемый бинарник загрузил разделяемые

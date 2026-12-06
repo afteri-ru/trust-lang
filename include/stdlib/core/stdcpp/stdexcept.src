@@ -1,29 +1,48 @@
 \\stdcpp\stdexcept;
 # Модуль имени C++-заголовка `<stdexcept>`: производные классы исключений `std` как НАТИВНЫЕ классы.
 # Слой stdcpp (портирование C++-кода), а НЕ внутренние target-C++-факты (`TypeCppFacts`).
-# База `std::exception` импортируется `\exceptions()` (`StdException = %std::exception { }`);
+# База `std::exception` импортируется `\exceptions()` (`:Exception = %std::exception { }`, алиас `:std::exception`);
 # здесь — её производные. Иерархия времени выполнения задаётся самим `<stdexcept>`: C++
 # диспетчеризует catch по фактическому типу исключения, поэтому в многоуровневом `catch`
 # ветви разных типов упорядочиваются от производного к базовому.
 
 # C++-зависимость области: `<stdexcept>` нужен ЛЮБОМУ типу `std:: { ... }`.
-@[include("stdexcept")@]
+@[include("<stdexcept>")@]
+@[cpp_std("c++11")@]
 std:: {
-    logic_error ::- %std::logic_error { };
+    logic_error ::- %std::logic_error {
+        .what(): StrChar := ...;
+    };
 
-    domain_error ::- %std::domain_error { };
+    domain_error ::- %std::domain_error {
+        .what(): StrChar := ...;
+    };
 
-    invalid_argument ::- %std::invalid_argument { };
+    invalid_argument ::- %std::invalid_argument {
+        .what(): StrChar := ...;
+    };
 
-    length_error ::- %std::length_error { };
+    length_error ::- %std::length_error {
+        .what(): StrChar := ...;
+    };
 
-    out_of_range ::- %std::out_of_range { };
+    out_of_range ::- %std::out_of_range {
+        .what(): StrChar := ...;
+    };
 
-    runtime_error ::- %std::runtime_error { };
+    runtime_error ::- %std::runtime_error {
+        .what(): StrChar := ...;
+    };
 
-    range_error ::- %std::range_error { };
+    range_error ::- %std::range_error {
+        .what(): StrChar := ...;
+    };
 
-    overflow_error ::- %std::overflow_error { };
+    overflow_error ::- %std::overflow_error {
+        .what(): StrChar := ...;
+    };
 
-    underflow_error ::- %std::underflow_error { };
+    underflow_error ::- %std::underflow_error {
+        .what(): StrChar := ...;
+    };
 };

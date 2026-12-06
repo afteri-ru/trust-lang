@@ -4,7 +4,6 @@
 #
 # `__::` внутри интерфейса запрещён: интерфейс уже означает «публично»; скрытая область делает
 # намерение противоречивым.
-# CHECK: non-public block ('__::') is not allowed in the file interface
 
 //--- main.src
 \lib();
@@ -17,3 +16,5 @@
     };
 };
 f():Int32 := { @return 1; };
+
+# CHECK: non-public block ('__::') is not allowed in the file interface

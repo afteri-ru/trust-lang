@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# Явная ПОЛНАЯ специализация шаблон-класса: `:Box<:Int32> ::= …` эмитится как
+# `template <> struct c_Box<int32_t> { … };` (своя форма), а первичный шаблон —
+# `template <typename T> struct c_Box { … };`. Инстанциация `Box<Int32>` выбирает специализацию.
+\std();
+
+<T> :Box ::= :Class{
+    value: T := _;
+};
+
+:Box<:Int32> ::= :Class{
+    value: Int32 := _;
+};
+
+# CHECK: template <typename T>
+# CHECK: struct Box {
+# CHECK: template <>
+# CHECK: struct Box<int32_t> {
+# CHECK: int32_t value;

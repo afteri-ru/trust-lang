@@ -1,7 +1,7 @@
 #pragma once
 
-// ЭФФЕКТИВНЫЕ сигнатуры набора методов для конкретного типа-объекта: подстановка T→Elem
-// для Range/Array/Tensor и типовых аргументов native-template. ЕДИНЫЙ владелец этой
+// ЭФФЕКТИВНЫЕ сигнатуры набора методов для конкретного типа-объекта: подстановка элементов
+// Array/Tensor и типовых аргументов native-template (включая Range). ЕДИНЫЙ владелец этой
 // трансформации для всех форм вызова (метод, `[]`, `()`, объявленные операторы, доступ к полю).
 
 #include "types/type_system.hpp"
@@ -19,22 +19,14 @@ namespace trust {
 /// типовыми параметрами); диагностику выдаёт вызывающий (текст принадлежит форме вызова).
 [[nodiscard]] inline std::vector<TypeId> effectiveMethodSignatures(TypeSystem& reg, TypeId objectType, std::span<const TypeId> signatures) {
     const TypeId canonical = reg.read().store().desugaredTypeId(objectType);
-    const bool rangeLike = reg.read().store().isRangeType(objectType) || canonical == reg.read().getType(type_category::Range);
     const bool arrayLike =
         reg.read().store().isArrayType(objectType) || canonical == reg.read().getType(type::Array) || canonical == reg.read().getType(type::Vector);
     const bool tensorLike = reg.read().store().isTensorLike(objectType);
-    const bool stringLike = reg.read().store().isStringType(objectType) || canonical == reg.read().getType(type::Str);
     const bool nativeTemplateLike = reg.read().store().isNativeTemplateType(objectType);
     std::vector<TypeId> out;
     out.reserve(signatures.size());
     for (const TypeId raw : signatures) {
         TypeId ft = raw;
-        if (stringLike) {
-            ft = reg.interner().instantiateStringMethod(objectType, ft);
-        }
-        if (rangeLike) {
-            ft = reg.interner().instantiateRangeMethod(objectType, ft);
-        }
         if (arrayLike) {
             ft = reg.interner().instantiateArrayMethod(objectType, ft);
         }

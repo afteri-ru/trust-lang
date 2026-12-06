@@ -1,0 +1,29 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/cmathapp %s'
+# RUN: %run-if-full '$TD/cmathapp > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Модуль `\stdcpp\cmath()`: нативные свободные функции `<cmath>` без обёртки (вызов C++-символа).
+
+\std();
+\\stdcpp\cmath();
+
+@main(): Int32 := {
+    @print("sqrt={}\n", std::sqrt(9.0));
+    @print("floor={}\n", std::floor(3.7));
+    @print("pow={}\n", std::pow(2.0, 3.0));
+    @print("cbrt={}\n", std::cbrt(27.0));
+    @print("hypot={}\n", std::hypot(3.0, 4.0));
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: stdcpp_cmath_main_(
+# CHECK: sqrt=3
+# CHECK: floor=3
+# CHECK: pow=8
+# CHECK: cbrt=3
+# CHECK: hypot=5

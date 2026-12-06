@@ -52,16 +52,22 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // Строки — ЕДИНЫЙ TrustLang-шаблон `Str<Elem>`: абстрактный builtin-маркер + структурные
     // инстансы (Group::kStrings, Data = код семейства элемента). Плоские `StrChar…` — имена
     // инстансов семейств; реализации `=` живут на абстрактном `:Str` и подставляются по элементу.
-    registerBuiltinType(z, type::Str, Group::kStrings, 0, {}, false, TypeClass::kNonTrivial);
+    // Абстрактный аллокатор `std::allocator<Elem>` — целевой нативный шаблон (дефолтный аллокатор строк).
+    // Регистрируется ДО строковых инстансов (они ссылаются на `std::allocator<Elem>`).
+    const TypeId allocatorTplId = z.registrar.registerNativeTemplate(type_category::Allocator, {}, std::nullopt, /*process_pool=*/true);
+    const TypeId strTplId = registerBuiltinType(z, type::Str, Group::kStrings, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
     // API строк (c_str/data/size/length/empty и методы класса) объявляет builtin/string.src
     // (`=`-тело): .src — ЕДИНСТВЕННЫЙ источник API встроенных типов.
     // Инстансы семейств: имена принадлежат общему ядру (process pool), поэтому переживают Context.
-    const TypeId strCharId = z.interner.getOrCreateStringType(charId, type::StrChar, /*processPool=*/true);
-    z.interner.getOrCreateStringType(char8Id, type::StrChar8, /*processPool=*/true);
-    z.interner.getOrCreateStringType(char16Id, type::StrChar16, /*processPool=*/true);
-    z.interner.getOrCreateStringType(char32Id, type::StrChar32, /*processPool=*/true);
-    const TypeId strWCharId = z.interner.getOrCreateStringType(wcharId, type::StrWChar, /*processPool=*/true);
-    z.interner.getOrCreateStringType(tcharId, type::StrTChar, /*processPool=*/true);
+    // Аллокатор передаётся ЯВНО (2-й аргумент) — во время seed `builtinIdByName` ещё недоступен
+    // (ядро строится), а дефолтная ветка инстанциатора опирается на него.
+    const auto strArgs = [&](TypeId elem) { return std::vector<TypeId>{elem, z.interner.getOrCreateNativeTemplateType(allocatorTplId, {elem})}; };
+    const TypeId strCharId = z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(charId), type::StrChar, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char8Id), type::StrChar8, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char16Id), type::StrChar16, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(char32Id), type::StrChar32, /*processPool=*/true);
+    const TypeId strWCharId = z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(wcharId), type::StrWChar, /*processPool=*/true);
+    z.interner.getOrCreateNativeTemplateType(strTplId, strArgs(tcharId), type::StrTChar, /*processPool=*/true);
     // Системные типы — алиасы широких (wchar_t/std::wstring), всегда фиксированы.
     z.registrar.registerBuiltinAlias(type::SysChar, wcharId);
     z.registrar.registerBuiltinAlias(type::StrSysChar, strWCharId);
@@ -140,7 +146,9 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type_category::Delegate, Group::kCallable);
     registerBuiltinType(z, type_category::Class, Group::kClasses);
     registerBuiltinType(z, type_category::Interface, Group::kClasses);
-    registerBuiltinType(z, type_category::Range, Group::kRanges);
+    // Range: `Range<Elem>` — абстрактный native-ШАБЛОН (как `:Vector`/`:Array`). Интерфейс + именованный
+    // параметр объявляет builtin/range.src; инстансы — ЕДИНЫЙ `getOrCreateNativeTemplateType`.
+    registerBuiltinType(z, type_category::Range, Group::kRanges, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
     registerBuiltinType(z, type_category::Slice, Group::kRanges);
     registerBuiltinType(z, type_category::View, Group::kRanges);
     registerBuiltinType(z, type_category::Forward, Group::kIterators);
@@ -153,36 +161,35 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type_category::Thread, Group::kSync);
     registerBuiltinType(z, type_category::Mutex, Group::kSync);
     registerBuiltinType(z, type_category::Condition, Group::kSync);
+    // Базовый C++-класс исключений (Group kExceptions): trust-имя `Exception` — БЕЗ namespace
+    // (область имён не кодируется в имени); C++-имя и квалифицированный алиас `std::exception`
+    // задаёт `stdlib/core/exceptions.src` (`:Exception = %std::exception`, `:std::exception ::- :Exception`).
+    // Ловит ЛЮБОЕ std::exception-производное (в т.ч. ошибки конверсии std::stoll/BigInteger).
     registerBuiltinType(z, type_category::Exception, Group::kExceptions);
     registerBuiltinType(z, type_category::Error, Group::kExceptions);
-    // Outcomes: OutcomeAny - база, OutcomePlus - возврат, OutcomeMinus - ошибка. ПРЕДОБЪЯВЛЕНИЕ БЕЗ
-    // реализации: cppName/include приходят из stdlib/core/exceptions.src (заголовок outcomes.hpp).
-    registerBuiltinType(z, type::OutcomeAny, Group::kExceptions, 0);
-    registerBuiltinType(z, type::OutcomePlus, Group::kExceptions, 0);
-    registerBuiltinType(z, type::OutcomeMinus, Group::kExceptions, 0);
     // Отмена асинхронной операции: реализация (`trust::OperationCancelled`) — в async-модуле stdlib.
     registerBuiltinType(z, type::OperationCancelled, Group::kExceptions, 0);
-    // Базовый C++-класс исключений: catch(:StdException) → `catch (std::exception&)`.
-    // Обобщённый catch - ловит любое std::exception-производное (ошибки конверсии и т.п.),
-    // а не только исхода trust. Инклуд <stdexcept> обязателен (std::exception).
-    registerBuiltinType(z, type::StdException, Group::kExceptions, 0);
     // TypeInfo: значение рантайм-дескриптора типа (тип значения `:$0` = `typeid(*this)`).
     // ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации: cppName/include приходят из stdlib/core/builtin/typeinfo.src
     // (`TypeInfo = %trust::RuntimeTypeInfo { };`, заголовок `@trust/type_info.hpp`).
     // `kNativeClass` (Data=0) — конкретная группа нативных классов (как у `%cpp { }`-классов);
     // абстрактная категория `kNative` (Data=0) занята маркером `type_category::Native`.
     registerBuiltinType(z, type::TypeInfo, Group::kNativeClass, 0);
+    // MetaInfo: единое значение статической рефлексии (аналог `std::meta::info`). ПРЕДОБЪЯВЛЕНИЕ
+    // БЕЗ реализации: cppName/include приходят из stdlib/core/builtin/metainfo.src
+    // (`MetaInfo = %trust::MetaInfo { };`, заголовок `@trust/meta_info.hpp`).
+    registerBuiltinType(z, type::MetaInfo, Group::kNativeClass, 0);
     registerBuiltinType(z, type_category::Arithmetics, Group::kArithmetics);
     registerBuiltinType(z, type_category::Native, Group::kNative);
 
-    // Array: ФИКСИРОВАННЫЙ массив (C++ std::array<Elem,N>). Структурные `Array<Elem,[N]>` —
-    // getOrCreateArrayType (Group::kContainers, Data=1, SequenceContainerKind::kArray). Здесь —
-    // абстрактный `:Array` (Data=0); его API объявляет builtin/array.src.
-    registerBuiltinType(z, type::Array, Group::kContainers);
-    // Vector: ДИНАМИЧЕСКИЙ массив (C++ std::vector<Elem>). Структурные `Vector<Elem>` —
-    // getOrCreateVectorType (тот же Group::kContainers, вид в ArrayShapeTag). API (включая рост)
-    // объявляет builtin/vector.src; `:Array` роста не имеет.
-    registerBuiltinType(z, type::Vector, Group::kContainers);
+    // Array: ФИКСИРОВАННЫЙ массив (C++ std::array<Elem,N>). Абстрактный builtin-МАРКЕР нативного
+    // шаблона (как `:Str`/`:Optional`): интерфейс объявляет builtin/array.src; инстансы `Array<Elem,[N]>`
+    // создаёт ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы: элемент + value-узел размерности).
+    registerBuiltinType(z, type::Array, Group::kContainers, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
+    // Vector: ДИНАМИЧЕСКИЙ массив (C++ std::vector<Elem>) — абстрактный builtin-МАРКЕР нативного
+    // шаблона. Инстансы `Vector<Elem>` — getOrCreateNativeTemplateType(:Vector, {Elem}). API (включая рост)
+    // объявляет builtin/vector.src; `:Array` роста не имеет (разные абстрактные шаблоны).
+    const TypeId vectorId = registerBuiltinType(z, type::Vector, Group::kContainers, 0, {}, false, TypeClass::kNonTrivial, /*templateMarker=*/true);
 
     // Типовой параметр-якорь зарегистрирован заранее (структурные сигнатуры `TemplateParam`).
 
@@ -203,9 +210,20 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     // `shape^(): Vector<Int64>` — динамический builtin-контейнер `Vector<Elem>` НЕ имеет
     // поверхностного синтаксиса типа, поэтому точный return-тип нельзя объявить в `tensor.src`;
     // без него `t.shape()` в анализе кода терял бы тип. Реализация (`%shape`) — по-прежнему в `.src`.
-    const TypeId shapeVec = z.interner.getOrCreateVectorType(int64Id);
+    // КАНОНИЧЕСКАЯ форма инстанса `Vector` включает ОБЪЯВЛЕННЫЙ дефолт аллокатора
+    // (`<Elem, Alloc = :allocator<:Elem>>`) — иначе seed-инстанс (1 аргумент) разошёлся бы с
+    // пользовательским `Vector<Int64>` (дефолт-филл до 2 аргументов после загрузки `.src`).
+    const TypeId shapeAlloc = z.interner.getOrCreateNativeTemplateType(allocatorTplId, {int64Id});
+    const TypeId shapeVec = z.interner.getOrCreateNativeTemplateType(vectorId, {int64Id, shapeAlloc});
     z.methods.addMethod(tensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}));
     z.methods.addMethod(sparseTensorId, "shape^", z.interner.getOrCreateFunctionType(shapeVec, {}));
+
+    // Системные интерфейсы-core: стандартная функциональность на INTRINSIC-операторах языка —
+    // ядро знает их как встроенные маркеры. Наличие требования проверяется общим путём
+    // (intrinsic-оператор + объявленные операторы/свободные операторы), без перечисления типов.
+    // Регистрируются ПОСЛЕДНИМИ, чтобы не сдвигать registry_index ранее зарегистрированных builtin.
+    registerBuiltinType(z, type_category::IComparable, Group::kClasses);
+    registerBuiltinType(z, type_category::IEquatable, Group::kClasses);
 }
 
 } // namespace trust

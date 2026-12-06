@@ -1,0 +1,15 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2> %t.err
+# RUN: %not grep "recommendation" %t.err
+
+# Без -Wnaming анализатор именования выключен: нарушения рекомендаций не диагностируются
+# (по умолчанию — тишина).
+\std();
+
+bad_class ::= :Struct{ value:Int32 := _; };
+
+BadFunc():Int32 := { return 1; };
+
+@main():Int32 := {
+    $BadLocal := 1;
+    return BadFunc();
+}

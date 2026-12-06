@@ -107,11 +107,18 @@ Rules:
   exported, but no representation is visible at this point. A full type definition is given by a
   definition in the interface block (`:T ::= :Struct{...};`); then the client uses the type by value.
   A body definition behind an interface forward is the owner's implementation: it is not published
-  to the client, so the type stays incomplete (non-owning `ptr`/`ref` only; by value it is a compile
-  error);
+  to the client, so the type stays incomplete (`ptr`/`ref`/`weak`/`shared`/`locker` only; owning
+  `unique` and by-value use require the full type);
 - **an incomplete type for the client is a forward in the export set**, not a separate marker. A full
   type definition directly in the interface block makes the type complete. An external C/C++ type is
   described by a native class forward (`T ::- %cpp_name { };` + `@[include@]`);
+- **cross-module forward is deliberately absent:** a type's forward declaration and its definition
+  live in ONE module (interface ↔ body of the same file); "declare in module A, define in B" is not
+  supported (a declaration in the interface must be defined in that same file). Rationale —
+  safety: a single definition owner (R1), no ODR/C++-symbol divergence (R21), fail-closed
+  completeness check. Mutual recursion / interface-vs-implementation are realised within one
+  module/package (one TU per package); a reference to a foreign type uses a non-owning reference
+  (`ptr`/`ref`/`weak`/`shared`);
 - namespace blocks (`ns:: { ... }`), attributes (`@[...@]`) and **load operators with parentheses**
   (`\lib(a, b);`) are allowed inside; such an import means **re-export**: the name set filtered by
   masks joins this file's export set (name ownership does not change; the file's header gets
@@ -163,8 +170,10 @@ Rules:
 name (a program stem or `\file`) is used as is; if two DIFFERENT paths produce the same derived
 name, the compiler reports an error.
 
-The encoded name is used as the **module header name** (`<enc>.hppt`) and the base of the entry
-function name (`<enc>_main_`) — structural consistency of build artifacts. The module name does
+The encoded name is used as the base of the entry function name (`<enc>_main_`) and for the
+module-unique suffix of internal (file-private) C++ names — structural consistency of build
+artifacts. The program package header is named after the encoded root-module name (`<enc>.hppt`);
+the stdlib package header is `stdlib.hppt`. The module name does
 **not** enter the symbol ABI: an entity's C++ name comes only from its namespace path (`ns::f` →
 `ns::f`, `MyStr.count` → `MyStr::count`), so a module is fully transparent relative to C++ (like a
 translation unit). Isolation of same-named exports of different modules is the programmer's
@@ -227,20 +236,21 @@ library umbrella file.
 ### File dependency output {#module-deps}
 
 `trustc --emit-module-deps <input file>` prints the file dependency graph as make rules
-(`<target>: <deps>`): a rule for the input file's `.cppt` and a rule for each module's artifacts
-(`.hppt`, plus `.cppt` when out-of-line definitions exist). Dependencies are transitive: a module
-header includes the headers of its imports, so an artifact depends on ALL compilation sources and
-headers as well as on the used package archives (otherwise a change to a deep module's interface
-produces a stale build). Paths are relative to the current directory; the output can be included in
-a Makefile.
+(`<target>: <deps>`). Artifacts are aggregated **per package** (one TU per package): a rule for the
+program package header (`<stem>.hppt`), a rule for the program's main TU (`<stem>.cppt`) and, when
+stdlib modules are present, rules for the package header `stdlib.hppt` and the TU `stdlib.cppt`.
+Dependencies are transitive: the package header aggregates the interfaces of the package's modules
+and the TU their bodies, so an artifact depends on ALL compilation sources and headers as well as on
+the used package archives (otherwise a change to a deep module's interface produces a stale build).
+Paths are relative to the current directory; the output can be included in a Makefile.
 
 ### Compiled file form {#module-compiled}
 
 The compiled form of a file is **the same source text** (`.src`) in which declaration bodies are
 replaced by forward declarations (`f(...):Int32 := ...;`) and native imports
 (`name(...) := %sym...;`). There is no separate loading path: the loader, parser, converter and
-semantics treat it exactly like the source form. The generated module header publishes the C++
-prototypes and type definitions (see [Module header](#module-header)); the import site contains only
+semantics treat it exactly like the source form. The generated package header publishes the C++
+prototypes and type definitions (see [Package header](#module-header)); the import site contains only
 the `#include` of that header (`@[include(\...\)@]`/`@[link(\...\)@]` are collected there as well).
 
 Form limitations:
@@ -253,45 +263,51 @@ Form limitations:
 - interface names must be qualified (`ns::Type`) so that they do not depend on imports.
 
 A file without definitions (only declarations and native imports) does not get its own translation
-unit: its interface is published by the `.hppt` header, so no `.cppt` is generated for it (the header
+unit: its interface is published by the package `.hppt` header. A separate package `.cppt` is
+generated only when at least one module of the package carries out-of-line definitions (the header
 is still generated — see below).
 
-### Module header (`<enc>.hppt`) {#module-header}
+### Package header (`<enc>.hppt`) {#module-header}
 
-For every importable file the compiler generates a C++ header named `<encoded name>.hppt` (see
-"Path prefixes and the header"). Its content is the file's **export set** (no automatic module
-namespace): declarations of exported types (a forward or a full definition, as in the
-export set), function prototypes, `extern` variables; the
+The interfaces of a compilation's modules are aggregated **per package** (one TU per package): the
+package header carries the **combined export set** of all the package's modules. The compilation
+packages are `program` (the main module + user importable modules; header `<encoded root module
+name>.hppt`, e.g. `<stem>.hppt`) and `stdlib` (standard library modules; header `stdlib.hppt`). Its
+content is each module's export set (no automatic module namespace): declarations of exported types
+(a forward or a full definition, as in the export set), function prototypes, `extern` variables; the
 first line is `#pragma once`. Native declarations and the entry stay outside any wrapper (qualified
 external name / global symbol). The header is self-contained (it compiles as a separate translation
-unit); declaration positions for debugging and navigation stay in the module's `.cppt`.
+unit); declaration positions for debugging and navigation stay in the package's `.cppt`.
 
 - **The header publishes exactly the export set:** a forward in the interface stays a forward
   declaration (the client sees an incomplete type); a full definition in the interface is published
   in full. A body definition behind an interface forward does not go into the header — it is the
   owner's implementation (emitted in its `.cppt`).
-- **Incomplete type:** the client may use only non-owning references (`ptr`/`ref`; owning `unique`
-  requires a complete type). The completeness check also applies to **type inference**
+- **Incomplete type:** the client may use `ptr`/`ref`/`weak`/`shared`/`locker`; owning `unique` and
+  by-value use require a complete type. The completeness check also applies to **type inference**
   (`h := make();`): completeness is determined from the callee declaration (its return type), not
   only from an explicit variable annotation.
 - **The client includes the header:** at the import statement the generated C++ contains
-  `#include "<enc>.hppt"`; the module's own translation unit also starts with the header include and
-  does not repeat published definitions.
+  `#include "<pkg>.hppt"` (for a module from the same package the `#include` is suppressed — its
+  declarations are already in that aggregated header); the package's own translation unit also starts
+  with its package-header include and does not repeat published definitions. A cross-package
+  reference is `#include "stdlib.hppt"`.
 - **Re-export (facade):** an import inside the interface block (`\lib(a, b);`) publishes the owner's
-  names; the facade header is an umbrella: `#pragma once` + `#include "<owner enc>.hppt"`. If the
-  facade interface block has no declarations of its own, the header has no other declarations;
-  otherwise the facade's own declarations are added next to the `#include`. Name ownership does not
-  change — the definition and the C++ symbol stay with the owner. A namespace alias by area applies
-  within the declaring module and is **not exported** to importers: re-export of namespace aliases is
-  not planned — the consumer writes its own alias (`a :- ns::;`).
+  names; if the owner is in another package, an `#include` of the owner package's header is added to
+  the package header. If the facade interface block has no declarations of its own, the header has no
+  other declarations; otherwise the facade's own declarations are added next to the `#include`. Name
+  ownership does not change — the definition and the C++ symbol stay with the owner. A namespace alias
+  by area applies within the declaring module and is **not exported** to importers: re-export of
+  namespace aliases is not planned — the consumer writes its own alias (`a :- ns::;`).
 - **Generic/comptime free-function bodies go into the header:** an exported generic (`<T> f(...)`)
   and an `@[comptime@]` free function are published as definitions, so a client can instantiate/use
   them from another module; `.cppt` does not repeat those bodies. A reference from such a body to a
   `__::` helper is a Trust diagnostic (it cannot be expressed in the header).
-- **Every** importable file gets a header, including declaration-only ones (which have no `.cppt`).
-  A headerless root program has no header.
-- The dependency graph (`--emit-module-deps`) contains a rule for the header too. Dependencies are
-  **conservative**: the header rule refers to all sources, headers, and package archives of the
+- **Every** package of the compilation gets a header: the combined header carries the interface of
+  EVERY module of the package, including declaration-only ones. The program package has a
+  `<stem>.hppt` header even when it is a single main module.
+- The dependency graph (`--emit-module-deps`) contains a rule for the package header too. Dependencies
+  are **conservative**: the header rule refers to all sources, headers, and package archives of the
   compilation, not only the module's direct imports (otherwise an interface change in a deep module
   could produce a stale build).
 
@@ -430,7 +446,7 @@ trustc --package <directory> [-o <file>.trust]
 
 By default the whole directory tree is packed (sources `*.src`, C++ headers, other files, and
 `*.trust` files as ordinary files — they do not become importable nested packages); build artifacts
-(`.trust/`, `*.cppt`, `*.src_map`, `*.o`, `*.so`, `app`) are excluded.
+(`.trust/`, `*.cppt`, `*.mapt`, `*.o`, `*.so`, `app`) are excluded.
 
 If the package must not contain the whole tree (or files come from different directories), the
 layout is described **in the manifest itself** with `[[layout.layers]]` tables:

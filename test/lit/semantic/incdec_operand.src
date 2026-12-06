@@ -2,6 +2,7 @@
 #
 # Инкремент/декремент требует ЧИСЛОВОЙ операнд: строка -> явная ошибка компиляции
 # (без silent fallback).
-# CHECK: error: operator '++' requires a numeric operand
 s := "abc";
 s++;
+
+# CHECK: error: operator '++' requires a numeric operand

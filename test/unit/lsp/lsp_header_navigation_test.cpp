@@ -17,8 +17,8 @@ TEST_F(TrustLspTest, StaleHeaderMappingIsDroppedAfterReanalysis) {
     lsp->handleNotification(openReq);
     transport.capturedOutput.clear();
 
-    const std::string headerPath = testCppDir + "/lib.hppt";
-    ASSERT_TRUE(fs::exists(headerPath)) << "module header artifact must be generated";
+    const std::string headerPath = testCppDir + "/main.hppt";
+    ASSERT_TRUE(fs::exists(headerPath)) << "program package header artifact must be generated";
 
     // Импорт убран: модуль больше не входит в компиляцию, его заголовок перестаёт быть адресуемым.
     json changeReq = {
@@ -54,8 +54,8 @@ TEST_F(TrustLspTest, DefinitionFromModuleHeaderResolvesInModuleSource) {
     lsp->handleNotification(openReq);
     transport.capturedOutput.clear();
 
-    const std::string headerPath = testCppDir + "/lib.hppt";
-    ASSERT_TRUE(fs::exists(headerPath)) << "module header artifact must be generated";
+    const std::string headerPath = testCppDir + "/main.hppt";
+    ASSERT_TRUE(fs::exists(headerPath)) << "program package header artifact must be generated";
 
     // Позиция объявления типа внутри заголовка (имя `Point`).
     std::ifstream header(headerPath);

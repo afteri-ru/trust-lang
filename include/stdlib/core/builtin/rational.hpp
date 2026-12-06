@@ -7,18 +7,20 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 
 #include "big_integer.hpp"
 #include "trust/tuple.hpp"
 
 #include <cstdint>
-#include <format>
 #include <memory>
 #include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
+#if __cplusplus >= 202002L
+#include <format>
+#endif
 
 namespace trust {
 
@@ -149,7 +151,7 @@ inline Rational::Rational(std::string_view value)
     // Однострочная форма рационального литерала "num\\den": парсинг по обратной косой.
     const std::size_t sep = value.find('\\');
     if (sep == std::string_view::npos) {
-        throw trust::OutcomeMinus("Rational string must be in form 'num\\den'");
+        throw std::runtime_error("Rational string must be in form 'num\\den'");
     }
     set_(value.substr(0, sep), value.substr(sep + 1));
 }
@@ -188,7 +190,7 @@ inline int64_t Rational::GetAsBoolean() const noexcept {
 
 inline int64_t Rational::GetAsInteger() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw trust::OutcomeMinus("Denominator must be different from zero!");
+        throw std::runtime_error("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsInteger();
@@ -199,7 +201,7 @@ inline int64_t Rational::GetAsInteger() const {
 
 inline double Rational::GetAsNumber() const {
     if (m_pimpl->m_denominator.isZero()) {
-        throw trust::OutcomeMinus("Denominator must be different from zero!");
+        throw std::runtime_error("Denominator must be different from zero!");
     }
     if (m_pimpl->m_denominator.isOne()) {
         return m_pimpl->m_numerator.GetAsNumber();
@@ -231,7 +233,7 @@ inline Rational& Rational::set_(std::string_view numerator, std::string_view den
     m_pimpl->m_numerator = BigInteger(numerator);
     m_pimpl->m_denominator = BigInteger(denominator);
     if (m_pimpl->m_denominator.isZero()) {
-        throw trust::OutcomeMinus("Denominator cannot be zero");
+        throw std::runtime_error("Denominator cannot be zero");
     }
     NormalizeSign();
     reduce();
@@ -254,7 +256,7 @@ inline bool Rational::isInteger() const noexcept {
 
 inline Rational Rational::reciprocal() const {
     if (m_pimpl->m_numerator.isZero()) {
-        throw trust::OutcomeMinus("Cannot compute reciprocal of zero");
+        throw std::runtime_error("Cannot compute reciprocal of zero");
     }
     Rational result;
     result.m_pimpl->m_numerator = m_pimpl->m_denominator;
@@ -313,7 +315,7 @@ inline Rational Rational::gcd(const Rational& rhs) const {
 
 inline trust::Tuple<Rational, Rational> Rational::divmod(const Rational& rhs) const {
     if (rhs.isZero()) {
-        throw trust::OutcomeMinus("Rational::divmod: division by zero");
+        throw std::runtime_error("Rational::divmod: division by zero");
     }
     Rational ratio(*this);
     ratio /= rhs;
@@ -339,7 +341,7 @@ inline Rational& Rational::operator*=(const Rational& rhs) noexcept {
 
 inline Rational& Rational::operator/=(const Rational& rhs) {
     if (rhs.m_pimpl->m_numerator.isZero()) {
-        throw trust::OutcomeMinus("Division by zero");
+        throw std::runtime_error("Division by zero");
     }
     BigInteger new_num(m_pimpl->m_numerator);
     new_num *= rhs.m_pimpl->m_denominator;
@@ -441,6 +443,7 @@ inline Rational operator-(const Rational& r) noexcept {
 // string), but *precision* is rejected: for a ratio a precision spec has no
 // numeric meaning, and inheriting the string formatter's precision would
 // silently truncate the symbolic string (e.g. "{:.2}" → "3\").
+#if __cplusplus >= 202002L
 template <>
 struct std::formatter<trust::Rational> {
     std::formatter<std::string> str_;
@@ -466,3 +469,5 @@ struct std::formatter<trust::Rational> {
         return str_.format(r.GetAsString(), ctx);
     }
 };
+
+#endif // __cplusplus >= 202002L

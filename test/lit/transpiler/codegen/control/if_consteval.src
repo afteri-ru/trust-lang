@@ -1,0 +1,24 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Аналог C++ `if consteval`: `@[comptime]` с условием-маркером `_` (`:None`, «без условия») →
+# `if consteval { } else { }`. `@[comptime]` с УСЛОВИЕМ остаётся `if constexpr (...)`.
+# Требуется C++23 (default --cpp-standard).
+
+g(i:Int32):Int32 := {
+    if consteval {
+        @return 1;
+    } @else {
+        @return i;
+    };
+};
+# CHECK: if consteval {
+# CHECK:     return 1;
+# CHECK: } else {
+# CHECK:     return i;
+# CHECK: }
+
+# Условие есть → `if constexpr (...)` (не менялось).
+h(i:Int32):Int32 := {
+    [ true ] constexpr --> { @return 1; }, [ ... ] --> { @return i; };
+};
+# CHECK: if constexpr (true) {

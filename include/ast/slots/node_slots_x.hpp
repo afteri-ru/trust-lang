@@ -114,7 +114,8 @@
 
 #define SLOTS_DictLiteralNode(X)   \
     X(Ptr, m_type, Internal, None) \
-    X(Ptr, arrayElementAnnotation, Internal, None)
+    X(Ptr, arrayElementAnnotation, Internal, None) \
+    X(NonOwnFuncPtr, m_explicitCalleeDecl, Internal, None)
 
 #define SLOTS_RangeExpr(X) X(List, operandTypes, Internal, None)
 
@@ -170,11 +171,13 @@
 
 #define SLOTS_ClassDecl(X)                       \
     X(OptList, m_templateParams, Internal, None) \
+    X(OptList, m_specializationArgs, Internal, None) \
     X(List, m_body, Traversed, None)
 
 #define SLOTS_RecordDecl(X)                      \
     X(BaseList, m_baseTypes, Internal, None)     \
     X(OptList, m_templateParams, Internal, None) \
+    X(OptList, m_specializationArgs, Internal, None) \
     X(DefBody, m_definition, Traversed, None)
 
 #define SLOTS_DestructureDecl(X)             \

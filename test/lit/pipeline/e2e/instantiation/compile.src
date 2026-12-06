@@ -1,11 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/app %s && $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/app %s && $TD/app && echo "PASS"'
 #
 # R30 (поведенческий гейт): если анализ не выдал ошибок, сгенерированный C++ обязан собраться. Гейт —
 # поведенческий (компиляция/линковка/исполнение существующим путём toolchain) на наборе
 # инстанциаций: record-шаблон с двумя разными аргументами и generic-функция.
-# Классификация C++-ошибки по `.src_map` не используется: error-gate конвейера делает её избыточной,
+# Классификация C++-ошибки по `.mapt` не используется: error-gate конвейера делает её избыточной,
 # сырой `{% %}` маппится на trust-диапазон, при падении сборки ELF нет, точки раскрытия шаблонов 1:N.
 
 <T> :Box ::= :Class{
@@ -24,3 +24,9 @@
     r : Int32 := identity(a.get());
     if (r == 5) { @return 0; } else { @return 1; };
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: compile_main_(
+# CHECK: PASS

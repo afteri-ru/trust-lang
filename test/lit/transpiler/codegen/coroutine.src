@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 #
 # Корутины: маркер — атрибут @[coroutine]. Одна языковая конструкция возврата (@return /
-# именованный `func + value +`) эмитится как co_return в корутинной функции; `|+| ... |+|`
+# именованный `func + value +`) эмитится как co_return в корутинной функции; `%| _ |% ... %| _ |%`
 # остаётся сквозным исходом. await `|*| v |*|` — ВЫРАЖЕНИЕ (`co_await`), операнд
 # frame-типа потребляется (`std::move`); yield `|^| v |^|` -> co_yield.
 \std();

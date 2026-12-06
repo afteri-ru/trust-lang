@@ -1,0 +1,15 @@
+\\builtin\metainfo;
+# builtin/metainfo.src - implementation of the built-in MetaInfo type: the single value of static
+# reflection (an analogue of C++26 `std::meta::info`). A value is the runtime carrier
+# `trust::MetaInfo` (type identity + name, see trust/meta_info.hpp).
+# Loaded explicitly by the umbrella `\std();` (or `\\builtin\metainfo();`). Required whenever a
+# reflected type value is MATERIALIZED (stored/printed).
+@[include("@trust/meta_info.hpp")@]
+@[cpp_std("c++11")@]
+# Операторы сравнения: C++-символ (free `operator==`/`operator!=`) выводится из символа оператора
+# (контракт бэкенда), привязка `%...` не требуется — как у внешнего native-класса. Равенство — по
+# типовой ИДЕНТИЧНОСТИ.
+MetaInfo = %trust::MetaInfo {
+    _eq_(other: MetaInfo): Bool := ...;
+    _ne_(other: MetaInfo): Bool := ...;
+};

@@ -22,4 +22,12 @@ bool isSingleThreadAccessPolicy(const TypeStore& store, TypeId policy) {
     return policy != INVALID_TYPE_ID && policy == store.builtinIdByName(type::AccessSingleThread);
 }
 
+TypeId effectiveLockOf(const TypeStore& store, TypeId refType) {
+    const auto* data = store.getTypeDataAs<RefTypeData>(refType);
+    if (data == nullptr) {
+        return INVALID_TYPE_ID;
+    }
+    return data->implType != INVALID_TYPE_ID ? data->implType : data->accessPolicyType;
+}
+
 } // namespace trust

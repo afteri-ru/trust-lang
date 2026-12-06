@@ -1,7 +1,8 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: duplicate type set branch start 'Int8'
 
 # Невалидная ГРАНИЦА параметра (`<T:(...)>`) диагностируется тем же валидатором, что и набор-тип:
 # дубль старта ветки не принимается молча.
 <T:(:Int8 + :Int8)> f(x: T): T := { @return x; };
 @main() := { @return 0; }
+
+# CHECK: error: duplicate type set branch start 'Int8'

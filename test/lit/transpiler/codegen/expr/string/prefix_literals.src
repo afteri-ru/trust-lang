@@ -9,8 +9,8 @@
     w: StrWChar := L"ab";
     r := u8R"(raw)";
 }
-# CHECK: trust::StrChar8 a = u8"ab";
-# CHECK: trust::StrChar16 b = u"ab";
-# CHECK: trust::StrChar32 c = U"ab";
-# CHECK: trust::StrWChar w = L"ab";
-# CHECK: trust::StrChar8 r = u8"raw";
+# CHECK: trust::TString<char8_t, std::allocator<char8_t>> a = u8"ab";
+# CHECK: trust::TString<char16_t, std::allocator<char16_t>> b = u"ab";
+# CHECK: trust::TString<char32_t, std::allocator<char32_t>> c = U"ab";
+# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"ab";
+# CHECK: trust::TString<char8_t, std::allocator<char8_t>> r = u8"raw";

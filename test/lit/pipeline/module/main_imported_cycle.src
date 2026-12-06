@@ -4,8 +4,6 @@
 #
 # Главный файл зарегистрирован по каноническому пути: его импорт из другого модуля — это
 # диагностируемый цикл с цепочкой, а не внутренний FAULT "Cyclic file load".
-# CHECK: fatal: Cyclic module dependency detected:
-# CHECK-SAME: -> \main
 
 //--- main.src
 \main;
@@ -15,3 +13,6 @@
 //--- a.src
 \a;
 \main();
+
+# CHECK: fatal: Cyclic module dependency detected:
+# CHECK-SAME: -> \main

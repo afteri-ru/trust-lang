@@ -4,7 +4,6 @@
 # Точечный доступ к статическому члену trust-класса диагностируется `-Wstatic-member-as-field`
 # (канон адресации — `Type::name`); с `=error` это ошибка компиляции.
 #
-# CHECK: static member 'count' accessed as an instance field; use 'C::count'
 
 \std();
 C ::= :Class{ @::count: Int32 := 1; };
@@ -12,3 +11,5 @@ C ::= :Class{ @::count: Int32 := 1; };
     $v : Int32 := C.count;
     return $v;
 };
+
+# CHECK: static member 'count' accessed as an instance field; use 'C::count'

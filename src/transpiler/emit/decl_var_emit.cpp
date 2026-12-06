@@ -93,6 +93,12 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // C++-имя объявления: trust-имя в своей namespace-области (имя модуля в C++-символ не входит;
     // срез '%' у нативных имён).
     std::string var_name = utils::cppDeclName(var_node.text());
+    if (var_node.isFilePrivate()) {
+        // Внутренний символ модульного уровня: модуль-уникальный суффикс (см. decl_func_emit).
+        var_name += m_ectx.internalNameSuffix(m_ectx.m_output.currentModule);
+    } else if (var_node.visibility == AstNodeBase::Visibility::Protected) {
+        var_name += m_ectx.internalProtectedNameSuffix(m_ectx.m_output.currentModule);
+    }
     if (var_name.empty()) {
         return;
     }
@@ -223,6 +229,9 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // Экспорт (`@[export("...")]`): точное C/C++-имя; trust-манглинг и модульная изоляция не
     // применяются. C++-имя квалифицированное — открываем namespace-сегменты вокруг определения.
     const std::string nativeName{m_ectx.m_services.declCppFacts().cppNameOf(var_node.declId())};
+    // Model B(b): C-ABI-имя символа экспорта (`@[export("NAME")]` без `::`); реальное C++-имя
+    // сохраняется, символ `NAME` публикуется `asm`-меткой (без переименования).
+    const std::string cExportAlias{m_ectx.m_services.declCppFacts().cppAliasNameOf(var_node.declId())};
     std::vector<std::string> nativeNamespaces;
     if (!nativeName.empty()) {
         // Инвариант уже проверен при разборе/семантике (`@[export]` требует реального значения);
@@ -233,9 +242,17 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                                      "C-linkage export '{}' requires a C-compatible type (no C++ namespaces/templates)", var_node.text());
             return;
         }
-        // Разбор `ns::sub::name` — общий с функцией/типом (`splitCppName`).
+        // `@[export("a::b::c")]` задаёт ПОЛНОЕ C++-имя символа (R53): сегменты, уже открытые
+        // объемлющей namespace-областью (`ns:: { ... }`), повторно НЕ открываются (см. decl_func_emit).
         const CppQualifiedParts parts = splitCppName(nativeName);
-        nativeNamespaces = parts.namespaces;
+        const std::vector<std::string> open = openNamespaceSegments(m_ectx.m_output.namespaceStack);
+        const std::optional<std::vector<std::string>> remaining = namespacesToOpenForFullName(parts.namespaces, open);
+        if (!remaining.has_value()) {
+            m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen,
+                                     "export name '{}' is not reachable from the enclosing namespace '{}'", nativeName, namespacePathString(open));
+            return;
+        }
+        nativeNamespaces = *remaining;
         var_name = parts.name;
         for (const std::string& ns : nativeNamespaces) {
             m_ectx.appendTo(output_idx, cppNamespaceOpen(ns, /*inlineForm=*/false));
@@ -244,24 +261,35 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             m_ectx.appendTo(output_idx, "extern \"C\" {\n");
         }
     }
+    // Model B(b): C-ABI-экспорт переменной требует C-совместимого типа (иначе невалидный C++).
+    if (!cExportAlias.empty() && requiresCppLinkage(cpp_type)) {
+        m_ectx.m_services.report(var_node.range(), trust::transpiler::DiagId::Codegen,
+                                 "C-linkage export '{}' requires a C-compatible type (no C++ namespaces/templates)", var_node.text());
+        return;
+    }
 
     // Generic-лямбды инициализатора: closure-классы — до объявления переменной.
     if (var_node.m_initializer) {
         emitGenericLambdaFunctors(*var_node.m_initializer, output_idx);
     }
     MapperScope scope(m_ectx.m_services.source(), var_node.range(), output_idx, m_ectx.m_mode.forwardDeclOnly || m_ectx.m_output.selfHeaderInclude.empty());
-    // Константность ОБЪЯВЛЕНИЯ переменной - attr::ReadOnly на узле ('^' на имени или
-    // @[readonly@]). Became-const (`x := 42; x^ += 1;`) — flow-факт DA-прохода; декларация
+    // Константность ОБЪЯВЛЕНИЯ переменной - attr::Const на узле ('^' на имени или
+    // @[const@]). Became-const (`x := 42; x^ += 1;`) — flow-факт DA-прохода; декларация
     // остаётся не-const. Признак на узле = const «в типе» объявления.
     // Префикс влияет на смещение имени в выводе (source-map): имя идёт после "<prefix> <cpp_type> ".
-    const bool readonlyVar = var_node.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
+    const bool constVar = var_node.has_attr(m_ectx.m_services.attrs(), attr::Const);
     std::string storagePrefix;
     if (var_node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
-        // Ось времени вычисления: readonly → constexpr (immutable, usable in constant expression),
-        // без readonly → constinit (compile-time init, остаётся изменяемой). constinit применим
-        // только к переменной со static-хранением (уровень модуля/namespace).
-        storagePrefix += readonlyVar ? "constexpr " : "constinit ";
-    } else if (readonlyVar) {
+        // Ось времени вычисления: const → constexpr (immutable, usable in constant expression),
+        // без const → constinit (compile-time init, остаётся изменяемой). constinit применим
+        // только к переменной со static-хранением (уровень модуля/namespace); C++20.
+        if (constVar) {
+            storagePrefix += "constexpr ";
+        } else {
+            m_ectx.requireCppFeature(CppFeature::Constinit, var_node.range(), "constinit");
+            storagePrefix += "constinit ";
+        }
+    } else if (constVar) {
         storagePrefix += "const ";
     }
     if (var_node.has_attr(m_ectx.m_services.attrs(), attr::ThreadLocal)) {
@@ -269,15 +297,17 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     }
     // ISO/GNU-атрибуты объявления переменной — лидирующий префикс: стандартные атрибуты обязаны
     // стоять ПЕРЕД decl-specifiers (`extern [[...]]` невалиден в C++).
+    m_ectx.gateStdAttrs(var_node, var_node.range());
     const std::string attrPrefix = cppVarAttrPrefix(m_ectx.m_services.attrs(), var_node);
     // `@[export]` переменной публикует символ: default-видимость обязательна при
     // `-fvisibility=hidden`. Явный `@[visibility(...)]` не дублируется.
+    const bool publishesVar = !nativeName.empty() || !cExportAlias.empty();
     const std::string exportAttrPrefix =
-        (!nativeName.empty() && !var_node.has_attr(m_ectx.m_services.attrs(), attr::Visibility)) ? cppDefaultVisibilityAttr() : std::string();
+        (publishesVar && !var_node.has_attr(m_ectx.m_services.attrs(), attr::Visibility)) ? cppDefaultVisibilityAttr() : std::string();
     // `extern`: forward-декларация — всегда; для экспорта — только у const (у прочих типов
     // внешнее сцепление уже дефолтное). Атрибуты идут раньше `extern`.
     const bool forwardDecl = !var_node.m_initializer || m_ectx.m_mode.forwardDeclOnly;
-    const bool needsExtern = forwardDecl || (!nativeName.empty() && readonlyVar);
+    const bool needsExtern = forwardDecl || (publishesVar && constVar);
     const std::string prefix = exportAttrPrefix + attrPrefix + (needsExtern ? "extern " : "") + storagePrefix;
     // Forward-объявление `x:Type := ...;` → C++ extern-декларация переменной (объявление без
     // определения); иначе - определение с инициализатором.
@@ -285,14 +315,18 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
     // не инициализатор-значение: кодоген эмитит определение без инициализатора `T c_x;`
     // (запись до чтения гарантирует анализатор). Проверяем по kind (Ident) ДО text(), т.к.
     // text() требует source-терм, а ручные тестовые узлы (RangeExpr/CallExpr и т.п.) его не имеют.
+    if (!cExportAlias.empty() && var_name != cExportAlias) {
+        // Model B(b): публикуем C-символ `NAME` `asm`-меткой на объявлении переменной.
+        var_name += " asm(\"" + cExportAlias + "\")";
+    }
     uint32_t namePrefixLen = static_cast<uint32_t>(prefix.length()) + static_cast<uint32_t>(cpp_type.length()) + 1;
     if (forwardDecl) {
         m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + ";");
     } else {
         // Reference-wrapper (trust::Shared/Weak/Take): explicit-конструкторы, поэтому инициализируем
-        // конструкторным стилем `cpp_type name(<init>);` (покрывает и создание нового объекта
-        // `Shared<int>(5)`, и копирование из существующей ссылки). Прочие типы - обычной
-        // инициализацией.
+        // конструкторным стилем `cpp_type name(<init>);` (копирование из существующей ссылки/weak).
+        // Создание НОВОГО владеющего объекта из ЗНАЧЕНИЯ — только через named-фабрику `::from_value`
+        // (value-ctor обёртки не перегружен, A4). Прочие типы - обычной инициализацией.
         // Владеющий ресурс с deleter (@[deleter(D)]): создание через `<Wrapper>::adopt(handle, D{})`
         // (перенос владения сырым handle). Для unique D - часть типа, для shared D стирается.
         const bool adopt_init = !deleter_cpp.empty() && (ref_wrapper || ref_unique) && !noneInit;
@@ -309,6 +343,10 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
             if (addrInit) {
                 m_driver.emitExpr(var_node.m_initializer.get());
+            } else if (m_driver.needsSharedWrap(var_node.m_initializer.get(), optionalInnerRef)) {
+                // Значение → владеющая ссылка `shared`: эмиссию named-фабрики `..::from_value(..)`
+                // владеет ЕДИНЫЙ `CppTranspiler::emitValueForTarget` (A2/R1); здесь — только вызов владельца.
+                m_driver.emitValueForTarget(var_node.m_initializer.get(), optionalInnerRef);
             } else {
                 m_ectx.appendTo(output_idx, *innerCpp + "(");
                 m_driver.emitExpr(var_node.m_initializer.get());
@@ -332,6 +370,13 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
             if (addrInit) {
                 m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
                 m_driver.emitExpr(var_node.m_initializer.get());
+                m_ectx.appendTo(output_idx, ";");
+            } else if (m_driver.needsSharedWrap(var_node.m_initializer.get(), declared.getTypeId())) {
+                // Значение → владеющая ссылка `shared` — эмиссию ЕДИНОЙ named-фабрики (`..::from_value(..)`)
+                // владеет `CppTranspiler::emitValueForTarget` (A2/R1); value-ctor обёртки не перегружен (A4),
+                // поэтому конструкторный стиль и brace-init неприменимы; copy-init не подвержен most-vexing-parse.
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = ");
+                m_driver.emitValueForTarget(var_node.m_initializer.get(), declared.getTypeId());
                 m_ectx.appendTo(output_idx, ";");
             } else if (vexingInit) {
                 m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "{");
@@ -363,9 +408,12 @@ void DeclEmitter::generateVarDeclToFile(const VarDecl& var_node, MapperFile outp
                 m_driver.emitExpr(var_node.m_initializer.get());
                 m_ectx.appendTo(output_idx, ";");
             } else if (staticUnique) {
-                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "(");
+                // Braced-init: `StaticUnique<T> name{init}` (аналог `(init)` давал most-vexing-parse,
+                // когда init — временный объект класса: `StaticUnique<T> name(T())` парсился как
+                // объявление функции). Braces однозначны и для скалярного init (TL-1005).
+                m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + "{");
                 m_driver.emitExpr(var_node.m_initializer.get());
-                m_ectx.appendTo(output_idx, ");");
+                m_ectx.appendTo(output_idx, "};");
             } else {
                 m_ectx.appendTo(output_idx, prefix + cpp_type + " " + var_name + " = trust::make_unique<" + ref_pointee_cpp + ">(");
                 m_driver.emitExpr(var_node.m_initializer.get());

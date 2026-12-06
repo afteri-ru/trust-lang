@@ -20,19 +20,16 @@ namespace trust::reflect {
 
 /// Вид аргументов рефлектора (см. WHY-комментарий в reflect_builtin_x.hpp).
 enum class ReflectArgKind : std::uint8_t {
-    kTypeOrValue,
-    kType,
-    /// Тип-имя или имя объявления-типа: `:T` резолвится как символ (не инстанциируется), поэтому
-    /// достижим АБСТРАКТНЫЙ шаблон (`_templateparams_(:Box)`); значение — по статическому типу.
-    kTypeOrDecl,
+    /// Один аргумент — отражаемая сущность: значение (его тип), тип (`:T`) либо хэндл
+    /// (`member_of_(...)`/`decl_of_(...)`). Резолвится в сущность (тип/объявление/член).
+    kEntity,
+    /// Сущность + строковый литерал — имя атрибута (`annotation_of_(entity, "name")`).
+    kEntityAndString,
+    /// Один аргумент — имя объявления, разрешимое в объявление (`decl_of_(name)`).
     kDecl,
-    kDeclAndString,
-    /// Тип-объявление (`:T`) + строковый литерал — имя поля record (`fieldattributes`).
+    /// Тип-объявление (`:T`) + строковый литерал — имя члена (`member_of_(:T, "name")`).
     kTypeAndField,
-    /// Тип-объявление (`:T`) + два строковых литерала — поле record и имя атрибута
-    /// (`fieldattribute`/`hasfieldattribute`).
-    kTypeFieldAttr,
-    /// Один аргумент — литерал системного имени оператора (`funcname(`==`)`): результат —
+    /// Один аргумент — литерал системного имени оператора (`operator_name_of(`==`)`): результат —
     /// каноническое dunder-имя (`_eq_`). Не тип и не значение: аргумент не типизируется.
     kOperatorSymbol,
 };
@@ -71,11 +68,9 @@ constexpr ReflectArgKind reflectArgKind(ReflectId id) {
 /// Число аргументов рефлектора — ОДНА точка (не выводить частным случаем в expander).
 constexpr std::size_t reflectArity(ReflectArgKind kind) noexcept {
     switch (kind) {
-    case ReflectArgKind::kDeclAndString:
+    case ReflectArgKind::kEntityAndString:
     case ReflectArgKind::kTypeAndField:
         return 2u;
-    case ReflectArgKind::kTypeFieldAttr:
-        return 3u;
     default:
         return 1u;
     }
@@ -84,7 +79,7 @@ constexpr std::size_t reflectArity(ReflectId id) noexcept {
     return reflectArity(reflectArgKind(id));
 }
 
-/// Поверхностное имя без reserved-обёртки: "_fields_" → "fields".
+/// Поверхностное имя без reserved-обёртки: "_data_members_of_" → "fields".
 /// Предикат reserved-пространства - единый `utils::isCompilerReservedName` (R1).
 constexpr std::string_view reflectSurfaceName(std::string_view name) noexcept {
     if (utils::isCompilerReservedName(name)) {
@@ -93,7 +88,7 @@ constexpr std::string_view reflectSurfaceName(std::string_view name) noexcept {
     return name;
 }
 
-/// Reserved-форма (обратная проекция): "fields" → "_fields_".
+/// Reserved-форма (обратная проекция): "fields" → "_data_members_of_".
 inline std::string reflectReservedName(std::string_view surface) {
     return "_" + std::string(surface) + "_";
 }
@@ -101,7 +96,7 @@ inline std::string reflectReservedName(ReflectId id) {
     return reflectReservedName(reflectName(id));
 }
 
-/// Каноническая reserved-форма из ЛЮБОЙ равноправной записи имени: и "fields", и "_fields_" → "_fields_".
+/// Каноническая reserved-форма из ЛЮБОЙ равноправной записи имени: и "fields", и "_data_members_of_" → "_data_members_of_".
 /// Единственная точка нормализации surface→reserved (call-путь SYSTEM_NAME).
 inline std::string reflectReservedFormOf(std::string_view name) {
     return reflectReservedName(reflectSurfaceName(name));

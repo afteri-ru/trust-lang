@@ -1,10 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Границы оператора `...` (повтор всех предыдущих): повторять нечего и префикс больше размера.
-# CHECK: error: array elements: nothing to repeat with '...': no explicit elements before it
-# CHECK: error: array elements: more explicit elements (2) than positions (1)
 @main():Int32 := {
     a:Int32[4] := [...,];
     b:Int32[1] := [1, 2, ...,];
     @return 0;
 }
+
+# CHECK: error: array elements: nothing to repeat with '...': no explicit elements before it
+# CHECK: error: array elements: more explicit elements (2) than positions (1)

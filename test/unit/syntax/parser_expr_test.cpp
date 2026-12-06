@@ -102,10 +102,10 @@ TEST_F(ParserTest, Sequence) {
 
 TEST_F(ParserTest, BlockTry) {
     // `_() ::= {...}` - функция с телом через `::=` (не тип) - ОШИБКА; функция - через `:=`.
-    Parse("_()::={*1; 2; 3;*}; 4;");
+    Parse("_()::={1; 2; 3;}; 4;");
     ASSERT_GT(m_ctx.diag().errorCount(), 0);
 
-    ASSERT_TRUE(Parse("_():={- 1; 2; 3; |- 4 -|; 5; 6;-}; 100;"));
+    ASSERT_TRUE(Parse("_():={| 1; 2; 3; %| 4 |%; 5; 6; |}; 100;"));
     ASSERT_EQ(2, ast->m_sequence.size());
     ASSERT_EQ(TermID::CREATE_NAME, ast->m_sequence[0]->getTermID()) << trust::toString(ast->m_sequence[0]->getTermID());
     ASSERT_EQ(TermID::INTEGER, ast->m_sequence[1]->getTermID()) << trust::toString(ast->m_sequence[1]->getTermID());
@@ -211,63 +211,39 @@ TEST_F(ParserTest, BlockThenStmt) {
 TEST_F(ParserTest, CheckResult) {
 
     ASSERT_TRUE(Parse("{ expr }; "));
-    ASSERT_TRUE(Parse("{- expr -}"));
-    ASSERT_TRUE(Parse("{+ expr +}"));
-    ASSERT_TRUE(Parse("{* expr *}"));
+    ASSERT_TRUE(Parse("{| expr |}"));
 
-    ASSERT_TRUE(Parse("{ expr }; "));
-    ASSERT_TRUE(Parse("** {- expr -}"));
-    ASSERT_TRUE(Parse("** {+ expr +}"));
-    ASSERT_TRUE(Parse("** {* expr *}"));
-
-    ASSERT_TRUE(Parse("{ ++expr++ }; "));
-    ASSERT_TRUE(Parse("{- +-expr-+ -}"));
-    ASSERT_TRUE(Parse("{+ --expr-- +}"));
-    ASSERT_TRUE(Parse("{* --expr-- *}"));
-
-    ASSERT_TRUE(Parse("{ ++100++ }; "));
-    ASSERT_TRUE(Parse("{- --100-- -}"));
-    ASSERT_TRUE(Parse("{+ --100-- +}"));
-    ASSERT_TRUE(Parse("{* --100-- *}"));
+    ASSERT_TRUE(Parse("** { expr }"));
+    ASSERT_TRUE(Parse("** {| expr |}"));
 
     ASSERT_TRUE(Parse("{ expr } :Type; "));
-    ASSERT_TRUE(Parse("{- expr -} :Type "));
-    ASSERT_TRUE(Parse("{+ expr +} :Type "));
-    ASSERT_TRUE(Parse("{* expr *} :Type "));
-
-    //    ASSERT_FALSE(Parse("{ expr }: Type "));
-    //    ASSERT_FALSE(Parse("{- expr -}: Type "));
-    //    ASSERT_FALSE(Parse("{+ expr +}: Type "));
-    //    ASSERT_FALSE(Parse("{* expr *}: Type "));
+    ASSERT_TRUE(Parse("{| expr |} :Type "));
 
     ASSERT_TRUE(Parse("{ expr }:<:Type, :Type, > "));
-    ASSERT_TRUE(Parse("{- expr -}:<:Type, :Type, > "));
-    ASSERT_TRUE(Parse("{+ expr +}:<:Type, :Type, >; "));
-    ASSERT_TRUE(Parse("{* expr *}:<:Type, :Type, >;; "));
+    ASSERT_TRUE(Parse("{| expr |}:<:Type, :Type, > "));
 
     ASSERT_TRUE(Parse("{ expr }:<..., > "));
-    ASSERT_TRUE(Parse("{- expr -}:<..., > "));
-    ASSERT_TRUE(Parse("{+ expr +}:<..., >; "));
-    ASSERT_TRUE(Parse("{* expr *} : <  ...,  >;; "));
+    ASSERT_TRUE(Parse("{| expr |}:<..., > "));
 }
 
 TEST_F(ParserTest, WithArgs) {
     // with (a, b) { body } - аргументы собираются в m_args через общее правило args
-    ASSERT_TRUE(Parse("** (a, b) { expr }"));
+    // (базовая форма — `|&|`; DSL `with(...)` раскрывается в неё).
+    ASSERT_TRUE(Parse("|&| (a, b) { expr }"));
     ASSERT_EQ(TermID::WITH, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ(2, ast->size());
     ASSERT_EQ("a", ast->at(0).second->getText());
     ASSERT_EQ("b", ast->at(1).second->getText());
 
     // Именованный аргумент
-    ASSERT_TRUE(Parse("** (x = 1) { expr }"));
+    ASSERT_TRUE(Parse("|&| (x = 1) { expr }"));
     ASSERT_EQ(TermID::WITH, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ(1, ast->size());
     ASSERT_EQ("x", ast->at(0).first);
     ASSERT_EQ("1", ast->at(0).second->m_right->getText());
 
     // Пустые аргументы
-    ASSERT_TRUE(Parse("** () { expr }"));
+    ASSERT_TRUE(Parse("|&| () { expr }"));
     ASSERT_EQ(TermID::WITH, ast->getTermID()) << trust::toString(ast->getTermID());
     ASSERT_EQ(0, ast->size());
 }
@@ -290,13 +266,8 @@ TEST_F(ParserTest, WhenArgs) {
 
 TEST_F(ParserTest, OperInt) {
     ASSERT_TRUE(Parse("_()::={val * val}"));
-    ASSERT_TRUE(Parse("_()::={+val * val+}"));
-    ASSERT_TRUE(Parse("_():Void::={- val * val -}"));
-    ASSERT_TRUE(Parse("_():Void ::= {*val * val*}"));
+    ASSERT_TRUE(Parse("_():Void::={ val * val }"));
     ASSERT_TRUE(Parse("_()::= {val * val}"));
-    ASSERT_TRUE(Parse("_()::= {+val * val+}"));
-    ASSERT_TRUE(Parse("_()::= {-val * val-}"));
-    ASSERT_TRUE(Parse("_()::= {*val * val*}"));
 }
 
 TEST_F(ParserTest, Operators) {
@@ -319,7 +290,7 @@ TEST_F(ParserTest, Operators) {
     ASSERT_TRUE(Parse("(val - val()) + (val - val());"));
     ASSERT_TRUE(Parse("(val * val()) - (val - val());"));
     ASSERT_TRUE(Parse("_()::={val / val() + (val - val())};"));
-    ASSERT_TRUE(Parse("_()::= {* val * val() / (val - val()); *} :Void;"));
+    ASSERT_TRUE(Parse("_()::= { val * val() / (val - val()); } :Void;"));
 
     ASSERT_TRUE(Parse("val + [1,2,];"));
     ASSERT_TRUE(Parse("val * [1,]:Int8;"));
@@ -495,14 +466,14 @@ TEST_F(ParserTest, Follow7) {
         print ("Я выполняюсь в любом случае!")
 
 
-    {*   # try:
+    {|   # try:
         a = float(input("Введите число: ");
         print (100 / a);
- *} ~ {
+ |} ~ {
 
         [:ValueError] --> print ("Это не число!"),                  # except ValueError:
         [:ZeroDivisionError] --> print ("На ноль делить нельзя!"),  # except ZeroDivisionError
-        [:OutcomeMinus] --> print ("Неожиданная ошибка."),              # except:
+        [:Error] --> print ("Неожиданная ошибка."),              # except:
         [...] --> print ("Код выполнился без ошибок");                # else:
 
         print ("Я выполняюсь в любом случае!");                     # finally:

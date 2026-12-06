@@ -1,0 +1,31 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/exc_what %s'
+# RUN: %run-if-full '$TD/exc_what > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Метод `what()` перехваченного нативного исключения (`std::invalid_argument`) возвращает текст.
+
+\std();
+\\stdcpp\stdexcept();
+
+@[export("chk")@]
+chk():Void := {
+    try {
+        {% throw std::invalid_argument("bad"); %};
+    } catch(e:std::invalid_argument) {
+        print("what={}", e.what());
+    };
+};
+
+{% int exc_what_main_() {
+    chk();
+    return 0;
+}
+%}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: exc_what_main_(
+# CHECK: what=bad

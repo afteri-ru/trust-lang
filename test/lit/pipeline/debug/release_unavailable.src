@@ -5,10 +5,11 @@
 # выдаётся ИНФОРМАЦИОННОЕ предупреждение. Проверяем именно это предупреждение.
 # REQUIRES: release
 #
-# CHECK: warning: @_DEBUG_: debug output is not available in a release build
-# CHECK: warning: @_DEBUG_SCOPE_: debug output is not available in a release build
 f() : Int32 := {
     @_DEBUG_("scope");
     @_DEBUG_SCOPE_();
     return 0;
 };
+
+# CHECK: warning: @_DEBUG_: debug output is not available in a release build
+# CHECK: warning: @_DEBUG_SCOPE_: debug output is not available in a release build

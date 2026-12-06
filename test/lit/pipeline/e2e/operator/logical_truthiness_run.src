@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: n0=true n5=false nn=true s0=true s1=false d1=false dd1=true f0=true f1=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 # `!x` — логическое приведение к Bool: число — «не ноль», строка — непустота, Optional — наличие,
 # `:Any` — runtime; `!!x` — само логическое значение.
 \std();
@@ -23,3 +23,8 @@
     @return 0;
 }
 
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: logical_truthiness_run_main_(
+# CHECK: n0=true n5=false nn=true s0=true s1=false d1=false dd1=true f0=true f1=false

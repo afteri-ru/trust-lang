@@ -1,4 +1,7 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust --emit-cpp %s 2>&1 | %FileCheck %s --check-prefix=NO_WARN
+# NO_WARN-NOT: index-unchecked
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
 # Ошибочные сценарии view/курсора: проверяемый доступ `[]` вне диапазона, продвижение курсора
 # за конец и невалидный UTF-8 при конверсии ByteSpan -> StrChar выбрасывают исключение
@@ -50,6 +53,12 @@
     @print("utf8-bad={}\n", utf);
     @return 0;
 };
+
+# GEN: span_errors_main_(
+
 # CHECK: idx=98 oob=1
 # CHECK-NEXT: adv=1
 # CHECK-NEXT: utf8-bad=1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

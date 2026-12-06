@@ -1,15 +1,23 @@
 \\stdcpp\unordered_set;
+\iterator();
 # Модуль имени C++-заголовка `<unordered_set>`: интерфейс `std::unordered_set<K>` (точный алиас).
 \\builtin\string();
+\\stdcpp\functional();   # функторы-дефолты Hash/KeyEqual (`std::hash`/`std::equal_to`)
+\\stdcpp\key_constraints(); # интерфейс-ограничение ключа `:IHashable`
+@[include("<unordered_set>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("unordered_set")@]
-    <K> unordered_set ::- %std::unordered_set<K> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        count(k: K): UInt64 := ...;
-        contains(k: K): Bool := ...;
-        insert(k: K): Void := ...;
-        erase(k: K): UInt64 := ...;
+    <K <~ (:IEquatable, :IHashable), Hash = :std::hash<:K>, KeyEq = :std::equal_to<:K>, Alloc = :allocator<:K>> unordered_set ::- %std::unordered_set<K, Hash, KeyEq, Alloc> {
+        :value_type ::- :K;
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .count(k: K): UInt64 := ...;
+        .contains(k: K): Bool := ...;
+        .insert(k: K): Void := ...;
+        .erase(k: K): UInt64 := ...;
+        # Нагрузка хеш-таблицы (число бакетов и коэффициент заполнения).
+        .bucket_count(): UInt64 := ...;
+        .load_factor(): Float64 := ...;
     };
 };

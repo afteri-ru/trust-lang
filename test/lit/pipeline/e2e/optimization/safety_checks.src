@@ -1,16 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD/o2 $TD/o3
-# RUN: %trust -q --temp-dir $TD/o2 --options "-O2" -o $TD/o2/safety %s
-# RUN: $TD/o2/safety > %t.o2
-# RUN: %trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/safety %s
-# RUN: $TD/o3/safety > %t.o3
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o2 --options "-O2" -o $TD/o2/safety %s'
+# RUN: %run-if-full '$TD/o2/safety > %t.o2'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/safety %s'
+# RUN: %run-if-full '$TD/o3/safety > %t.o3'
 # RUN: mkdir -p $TD/noopt
-# RUN: %trust -q --temp-dir $TD/noopt --options "-O2" -fno-arg-type-derive -o $TD/noopt/safety %s
-# RUN: $TD/noopt/safety > %t.noopt
-# RUN: %FileCheck %s --check-prefix=CHK < %t.o2
-# RUN: %FileCheck %s --check-prefix=CHK < %t.o3
-# RUN: %FileCheck %s --check-prefix=CHK < %t.noopt
+# RUN: %run-if-full '%trust -q --temp-dir $TD/noopt --options "-O2" -fno-arg-type-derive -o $TD/noopt/safety %s'
+# RUN: %run-if-full '$TD/noopt/safety > %t.noopt'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CHK < %t.o2'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CHK < %t.o3'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=CHK < %t.noopt'
 
-# Safety-проверки TrustLang обязаны переживать оптимизацию C++ (-O2/-O3):
+# Лёгкая фаза (всегда): реальный C++ кодогена — safety-блоки видны уже на эмиссии.
+#
+# Тяжёлая фаза (%run-if-full): проверки переживают оптимизацию C++ (-O2/-O3):
 # переполнение, деление и остаток на ноль остаются наблюдаемыми и ловятся trust-блоком.
 # CHK: overflow-caught
 # CHK: divzero-caught
@@ -21,21 +24,21 @@
 check():Void := {
     a:Int32 := 2000000000;
     b:Int32 := 2000000000;
-    {-
+    {|
         s := a + b;
-    -};
+    |};
     print("overflow-caught");
 
     c:Int32 := 10;
     d:Int32 := 0;
-    {-
+    {|
         z := c // d;
-    -};
+    |};
     print("divzero-caught");
 
-    {-
+    {|
         r := c % d;
-    -};
+    |};
     print("modzero-caught");
 };
 
@@ -44,3 +47,9 @@ check():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: void check()
+# GEN: int safety_checks_main_()

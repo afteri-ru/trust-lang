@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# ЦЕПОЧКА член-ТИПОВ владельца (`Owner<...>::A::B`): квалифицированное имя члена разбирается
+# СТРУКТУРНО (компоненты из m_left-цепочки ns_part-терма), резолвер свёртывает цепочку по владельцу:
+#   my::pp<:Int32,:Int8>::element::first_type  ->  p<Int32,Int8>::first_type  ->  Int32.
+\\stdcpp\utility();
+
+my:: {
+    <A,B> p ::- %std::pair<A,B> {
+        :first_type ::- :A;
+        :second_type ::- :B;
+    };
+    <A,B> pp ::- %std::pair<A,B> {
+        :element ::- :p<:A,:B>;
+    };
+};
+
+@[export("ns::chain")@]
+chain(x: my::pp<:Int32,:Int8>::element::first_type): Int32 := { @return x; };
+
+# CHECK: int32_t chain(int32_t x)

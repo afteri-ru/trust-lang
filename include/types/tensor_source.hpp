@@ -30,7 +30,7 @@ enum class TensorSourceKind {
     if (reg.store().isTensorLike(canonical)) {
         return TensorSourceKind::Tensor;
     }
-    const Group group = typeGroupOf(canonical);
+    const Group group = reg.groupOf(sourceType);
     if (group == Group::kStrings) {
         return TensorSourceKind::Str;
     }
@@ -76,7 +76,7 @@ enum class TensorReverseKind {
     if (!reg.store().isTensorLike(reg.store().desugaredTypeId(sourceType))) {
         return TensorReverseKind::None;
     }
-    const Group targetGroup = typeGroupOf(reg.store().desugaredTypeId(targetType));
+    const Group targetGroup = reg.groupOf(targetType);
     if (targetGroup == Group::kStrings) {
         return TensorReverseKind::ToString;
     }

@@ -207,8 +207,8 @@ std::string Term::toString(bool nested, bool suppressType) {
         }
         return result;
 
-    case TermID::TRANSFER_PLUS:
-    case TermID::TRANSFER_MINUS:
+    case TermID::TRANSFER:
+    case TermID::TRANSFER_RETHROW:
     case TermID::TRANSFER_BREAK:
     case TermID::TRANSFER_CONTINUE: {
         // Роль (return/throw/break/continue) определяется по TermID, а не по тексту.
@@ -336,6 +336,12 @@ std::string Term::toString(bool nested, bool suppressType) {
         }
         return result;
     }
+
+    case TermID::RAW_SEQUENCE:
+        result = "``";
+        result += std::string(getText());
+        result += "``";
+        return result;
 
     case TermID::SYSTEM_NAME:
         result = "`";
@@ -507,8 +513,6 @@ std::string Term::toString(bool nested, bool suppressType) {
     case TermID::SEQUENCE:
     case TermID::BLOCK:
     case TermID::BLOCK_TRY:
-    case TermID::BLOCK_PLUS:
-    case TermID::BLOCK_MINUS:
         result = "";
         // Метка/namespace блока единообразно хранится в m_text (лексема '{' заменена).
         if (!std::string(getText()).empty() && std::string(getText())[0] != '{' && std::string(getText())[0] != '$') {
@@ -518,11 +522,7 @@ std::string Term::toString(bool nested, bool suppressType) {
         } else if (m_id == TermID::BLOCK) {
             result += "{";
         } else if (m_id == TermID::BLOCK_TRY) {
-            result += "{*";
-        } else if (m_id == TermID::BLOCK_PLUS) {
-            result += "{+";
-        } else if (m_id == TermID::BLOCK_MINUS) {
-            result += "{-";
+            result += "{|";
         } else {
             FAULT("Unknown block type {} ({})", trust::toString(m_id), static_cast<uint8_t>(m_id));
         }
@@ -531,11 +531,7 @@ std::string Term::toString(bool nested, bool suppressType) {
         } else if (m_id == TermID::BLOCK) {
             result += "}";
         } else if (m_id == TermID::BLOCK_TRY) {
-            result += "*}";
-        } else if (m_id == TermID::BLOCK_PLUS) {
-            result += "+}";
-        } else if (m_id == TermID::BLOCK_MINUS) {
-            result += "-}";
+            result += "|}";
         } else {
             FAULT("Unknown block type {} ({})", trust::toString(m_id), static_cast<int>(m_id));
         }

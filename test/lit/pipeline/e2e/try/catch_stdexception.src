@@ -1,17 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/catch_stdexception %s
-# RUN: $TD/catch_stdexception > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: bad=-1 ok=123
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/catch_stdexception %s'
+# RUN: %run-if-full '$TD/catch_stdexception > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Обобщённый catch(:StdException) ловит C++-исключение конверсии (std::stoll бросает
-# std::invalid_argument/out_of_range - НЕ исхода trust), а не только OutcomeAny/OutcomePlus/OutcomeMinus.
+# Обобщённый catch(:std::exception) ловит C++-исключение конверсии (std::stoll бросает
+# std::invalid_argument/out_of_range - НЕ исхода trust), а не только Error/Error/Error.
 
 \std();
 @func parse_i64(s:StrChar):Int64 {
     try {
         {% return (int64_t)std::stoll($s); %};
-    } catch(:StdException) {
+    } catch(:std::exception) {
         return -1;
     };
     return -1;
@@ -28,3 +28,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: catch_stdexception_main_(
+# CHECK: bad=-1 ok=123

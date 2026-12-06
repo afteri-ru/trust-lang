@@ -1,4 +1,7 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust --emit-cpp %s 2>&1 | %FileCheck %s --check-prefix=NO_WARN
+# NO_WARN-NOT: index-unchecked
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
 # Срез-представление (view) Array/Str: размер и элементный доступ; границы — включая
 # отрицательные (от конца). Результат НЕ владеет буфером источника.
@@ -16,8 +19,24 @@
     s: StrChar := "hello";
     u := s[1..4];
     @print("{} {}\n", u.size(), u[0]);
+
+    # проверяемый доступ среза: отрицательный индекс от конца; выход за границы — исключение.
+    oob := 0;
+    try {
+        x := v[5];
+    } catch(_) {
+        oob = 1;
+    };
+    @print("{} {}\n", v[-1], oob);
     @return 0;
 }
+
+# GEN: sequence_slice_run_main_(
+
 # CHECK: 2 20
 # CHECK-NEXT: 3
 # CHECK-NEXT: 3 e
+# CHECK-NEXT: 30 1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

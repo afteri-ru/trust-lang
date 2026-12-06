@@ -9,7 +9,7 @@ f := 0;
 # CHECK-NEXT: int8_t f = 0;
 
 c := L"w";
-# CHECK-NEXT: trust::StrWChar c = L"w";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"w";
 
 s := "hi";
-# CHECK-NEXT: trust::StrChar s = "hi";
+# CHECK-NEXT: trust::TString<char, std::allocator<char>> s = "hi";

@@ -9,7 +9,7 @@ trust_component(package
     # manifest.hpp (публичный заголовок) включает <toml++/toml.hpp> - include-путь обязан
     # распространяться на потребителей (pipeline_lib, unit_tests и др.).
     LINK_PUBLIC trust_include_dirs tomlplusplus::tomlplusplus
-    LINK_PRIVATE utils_lib
+    LINK_PRIVATE utils_lib location_lib
     # trust/version.h генерируется отдельным target'ом.
     DEPENDS generate_makefile_header
 )

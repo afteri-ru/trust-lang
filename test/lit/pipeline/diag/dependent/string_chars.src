@@ -4,7 +4,7 @@
 \std();
 @main():Int32 := {
     s: StrChar := "abc";
-    it : Iterator<Char> := s.chars();
+    it : IterRandomAccess<Char> := s.chars();
     s = "xyz";
     @return 0;
 }

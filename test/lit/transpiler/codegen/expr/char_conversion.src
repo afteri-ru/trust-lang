@@ -13,4 +13,4 @@
 # CHECK: char a = (s).at(static_cast<uint64_t>(0));
 # CHECK: int32_t code = trust::checked_cast<int32_t>(a);
 # CHECK: uint32_t ucode = trust::checked_cast<uint32_t>(a);
-# CHECK: std::vector<char> chars = std::vector<char>{a, (s).at(static_cast<uint64_t>(1))};
+# CHECK: std::vector<char, std::allocator<char>> chars = std::vector<char, std::allocator<char>>{a, (s).at(static_cast<uint64_t>(1))};

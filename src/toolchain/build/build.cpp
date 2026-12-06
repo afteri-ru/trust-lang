@@ -8,6 +8,7 @@
 
 #include "package/manifest.hpp"
 #include "package/package.hpp"
+#include "location/module_name.hpp"
 #include "trust/version.h"
 #include "utils/hash.hpp"
 #include "utils/utils.hpp"
@@ -107,6 +108,70 @@ bool ensureExtractedArchive(const fs::path& archive, const fs::path& dest, std::
     return true;
 }
 
+// Копирование дерева `from` в `to` с сохранением подкаталогов.
+bool copyTree(const fs::path& from, const fs::path& to, std::string& out_error) {
+    std::error_code ec;
+    fs::create_directories(to, ec);
+    const fs::recursive_directory_iterator end;
+    for (fs::recursive_directory_iterator it(from, fs::directory_options::skip_permission_denied, ec); it != end; it.increment(ec)) {
+        if (ec) {
+            out_error = "cannot scan stdlib C++ headers '" + from.string() + "'";
+            return false;
+        }
+        const fs::path rel = fs::relative(it->path(), from, ec);
+        const fs::path dst = to / rel;
+        if (it->is_directory(ec)) {
+            fs::create_directories(dst, ec);
+        } else if (it->is_regular_file(ec)) {
+            fs::create_directories(dst.parent_path(), ec);
+            fs::copy_file(it->path(), dst, fs::copy_options::overwrite_existing, ec);
+        }
+        if (ec) {
+            out_error = "cannot materialize stdlib C++ headers into '" + dst.string() + "'";
+            return false;
+        }
+    }
+    return true;
+}
+
+// Материализация в каталог сборки ТОЛЬКО C++-слоя stdlib (заголовки `include/**` + манифест
+// `trust.toml`) из проверенной кэш-записи. Тела модулей сведены в `stdlib.cppt`, а TrustLang-исходники
+// загрузчик читает из той же кэш-записи (`ensureStdlibCacheEntry`), поэтому `.src` в build-каталоге не
+// нужны — дерево пакета не дублируется. Маркер (имя записи = MD5 архива) пропускает повтор.
+bool materializeStdlibHeaders(const fs::path& cacheEntry, const fs::path& dest, std::string& out_error) {
+    constexpr std::string_view kMarker = ".trust-stdlib-md5";
+    const std::string marker = cacheEntry.filename().string();
+    std::error_code ec;
+    if (fs::is_directory(dest, ec)) {
+        std::ifstream existing(dest / std::string(kMarker), std::ios::binary);
+        std::string cached;
+        if (static_cast<bool>(existing) && std::getline(existing, cached) && cached == marker) {
+            return true;
+        }
+    }
+    // Прежняя раскладка (полная распаковка) могла оставить `.src` — пересоздаём каталог.
+    fs::remove_all(dest, ec);
+    fs::create_directories(dest, ec);
+    if (ec) {
+        out_error = "cannot create stdlib build directory '" + dest.string() + "'";
+        return false;
+    }
+    if (!copyTree(cacheEntry / "include", dest / "include", out_error)) {
+        return false;
+    }
+    fs::copy_file(cacheEntry / std::string(PackageManifest::kFileName), dest / std::string(PackageManifest::kFileName), fs::copy_options::overwrite_existing,
+                  ec);
+    if (ec) {
+        out_error = "cannot materialize stdlib manifest into '" + dest.string() + "'";
+        return false;
+    }
+    std::ofstream markerFile(dest / std::string(kMarker), std::ios::binary | std::ios::trunc);
+    if (markerFile) {
+        markerFile << marker << "\n";
+    }
+    return true;
+}
+
 // Рантайм-заголовок вкомпилирован в trust-runtime ELF-секцией с именем пути заголовка.
 // Извлекаем его в build-каталог (только реально использованные, не всю библиотеку).
 bool tryExtractRuntimeHeader(const std::string& headerPath, const fs::path& buildDir, RuntimeLink link, std::string& out_error) {
@@ -177,7 +242,9 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         // Системные опции `--trust:tensor-device=…` / `--trust:tensor-backend=…` обрабатываются ДО
         // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_BACKEND для рантайма); в
         // саму программу не попадают. Entry без параметров прочие аргументы не читает.
-        s += "#include \"trust/args.hpp\"\n";
+        // Справка `--trust:help` живёт в лёгком `trust/runtime_help.hpp` (без Dict/Any) — ветвь без
+        // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor (R47).
+        s += "#include \"trust/runtime_help.hpp\"\n";
         s += "#include <cstdlib>\n";
         s += "#include <cstring>\n";
         s += "#include <cstdio>\n";
@@ -293,7 +360,10 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
     out.packagesDir = buildDir / "packages";
     // Линковочный контракт и C++-заголовки stdlib материализуются в каталог сборки ВСЕГДА:
     // `--no-stdlib` отключает модули, но объявленный `@[include("@stdlib/...")]` всё равно
-    // требует доставки заголовка. Архив переносим: абсолютные пути не запекаются.
+    // требует доставки заголовка. В build-каталог выкладывается ТОЛЬКО C++-слой stdlib
+    // (заголовки + манифест) из проверенной кэш-записи: тела модулей сведены в `stdlib.cppt`,
+    // а TrustLang-исходники загрузчик читает из той же кэш-записи. Архив переносим: абсолютные
+    // пути не запекаются.
     {
         const std::optional<fs::path> archive = locateResourcePackage("stdlib");
         if (!archive) {
@@ -301,7 +371,17 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
             return false;
         }
         out.stdlibDir = buildDir / std::string(kStdlibSubdir);
-        if (!ensureExtractedArchive(*archive, out.stdlibDir, out_error)) {
+        std::string cacheError;
+        const std::optional<fs::path> cache = ensureStdlibCacheEntry(cacheError);
+        if (cache) {
+            if (!materializeStdlibHeaders(*cache, out.stdlibDir, out_error)) {
+                return false;
+            }
+        } else if (!cacheError.empty()) {
+            out_error = "cannot prepare standard library: " + cacheError;
+            return false;
+        } else if (!ensureExtractedArchive(*archive, out.stdlibDir, out_error)) {
+            // Кэш недоступен (нет XDG/HOME): запасной путь — полная распаковка архива.
             return false;
         }
     }
@@ -427,11 +507,6 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
             appendUnique(includeDirs, include);
         }
     }
-    // Артефакты stdlib-модулей (заголовки `.hppt`) лежат в подкаталоге сборки; их `#include`
-    // эмитится по базовому имени, поэтому каталог обязан быть в include-пути.
-    if (!spec.moduleArtifactSubdir.empty()) {
-        appendUnique(includeDirs, spec.moduleArtifactSubdir);
-    }
     for (const std::string& include : inputs.linkPlan.includes) {
         appendUnique(includeDirs, include);
     }
@@ -449,7 +524,9 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
         conf += "\n# Library search paths (-L<dir>)\n";
         conf += "LDFLAGS  += ";
         for (std::size_t i = 0; i < spec.linkDirs.size(); ++i) {
-            conf += (i > 0 ? " " : "") + std::string("-L") + spec.linkDirs[i];
+            // Как и -I: путь отсчитывается от каталога сборки (make исполняется там), поэтому
+            // относительный `-L` нормализуется тем же способом, что include-пути.
+            conf += (i > 0 ? " " : "") + std::string("-L") + relativeToBuildDir(spec.linkDirs[i], buildDir);
         }
         conf += "\n";
     }
@@ -518,6 +595,11 @@ std::string composePkgConfig(std::string_view name, const BuildRequest& spec, co
     }
     pc += "\n";
     pc += "Cflags:";
+    // Целевой стандарт C++ — потребитель обязан собираться под него (R37/R47): рантайм-заголовки
+    // TrustLang невыразимы ниже (`BuildRequest::cppStandard` из целевого контракта).
+    if (!spec.cppStandard.empty()) {
+        pc += " -std=" + spec.cppStandard;
+    }
     for (const std::string& inc : spec.includeDirs) {
         pc += " -I" + inc;
     }
@@ -543,6 +625,11 @@ std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, 
         cm += " " + inc;
     }
     cm += ")\n";
+    // Требование целевого стандарта C++ (c++NN -> cxx_std_NN): рантайм-заголовки TrustLang
+    // невыразимы ниже (R37/R47). Пустое значение стандарта -> строка не эмитится.
+    if (spec.cppStandard.rfind("c++", 0) == 0) {
+        cm += "target_compile_features(" + std::string(name) + " INTERFACE cxx_std_" + spec.cppStandard.substr(3) + ")\n";
+    }
     cm += "target_link_libraries(" + std::string(name) + " INTERFACE";
     for (const std::string& lib : externalLinkLibs(spec, inputs)) {
         cm += " " + lib;
@@ -557,7 +644,12 @@ std::string composeCmakeExport(std::string_view name, const BuildRequest& spec, 
 std::string composeMesonExport(std::string_view name, const BuildRequest& spec, const BuildInputs& inputs) {
     const std::string n(name);
     std::string ms;
-    ms += "project('" + n + "', 'cpp')\n";
+    // Требование целевого стандарта C++ (R37/R47): рантайм-заголовки TrustLang невыразимы ниже.
+    if (!spec.cppStandard.empty()) {
+        ms += "project('" + n + "', 'cpp', default_options: ['cpp_std=" + spec.cppStandard + "'])\n";
+    } else {
+        ms += "project('" + n + "', 'cpp')\n";
+    }
     ms += n + "_inc = include_directories('.'";
     for (const std::string& inc : spec.includeDirs) {
         ms += ", '" + inc + "'";
@@ -597,7 +689,7 @@ bool writeBuildFiles(const BuildRequest& spec, BuildInputs& inputs) {
     // Entry-файл только у многофайлового исполняемого режима: в single-file обёртка main
     // уже встроена в главный `.cppt` транспилятором (SRC_MAIN не заполняется).
     if (spec.compileMode == CompileMode::Executable && !spec.singleFile) {
-        const fs::path mainPath = buildDir / (basename.string() + "_main.cppt");
+        const fs::path mainPath = buildDir / (basename.string() + "_main" + std::string(kTranslationUnitExtension));
         std::ofstream mainOfs(mainPath);
         if (!mainOfs) {
             trust::errs() << "error: failed to create entry file: " << mainPath << "\n";

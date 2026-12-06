@@ -67,6 +67,11 @@ class Decl : public IdentName {
     /// назначения id языковая модель целевое C++-имя НЕ хранит (R1/R4). Писатель — конвертер.
     std::optional<std::string> m_pendingNativeCppName;
 
+    /// ВРЕМЕННЫЙ носитель C-ABI-имени символа экспорта (`@[export("NAME")]` без `::`, Model B(b)):
+    /// реальное C++-имя сохраняется, `NAME` публикуется `asm`-меткой. `assignDeclarationIds`
+    /// переносит его в `DeclCppFacts` (`setCppAliasName`) и очищает узел. Писатель — конвертер.
+    std::optional<std::string> m_pendingCppAliasName;
+
     /// Идентичность объявления (R23): назначает владелец (`assignDeclarationIds`) в порядке объявлений
     /// модуля-владельца; переживает клонирование. Значение по умолчанию — «id отсутствует» (синтетика).
     [[nodiscard]] DeclId declId() const noexcept { return m_declId; }
@@ -264,9 +269,11 @@ class FuncDecl : public Decl {
 
 /// База класса/структуры trust: тип-ссылка (`:Base` / `:Base<:T>`) + вариант наследования.
 /// `access` всегда выставляет владелец; дефолт — Public (private/protected — явным маркером).
+/// `isVirtual` — виртуальное наследование C++ (`@[virtual]` перед базой).
 struct TypeBase {
     AstNodePtr type;
     Visibility access{Visibility::Public};
+    bool isVirtual{false};
 };
 
 /// Нативная база генерируемого класса/структуры: готовое C++-имя (без `%`) + вариант наследования.
@@ -312,6 +319,13 @@ class ClassDecl : public Decl {
     /// параметры).
     std::optional<std::vector<std::string>> m_templateArgs;
 
+    /// Аргументы-ПАТТЕРНЫ специализации (`:Pair<:Int32> ::= …` → цель `:Pair<:Int32>`): nullopt —
+    /// НЕ специализация; engaged — специализация нативного шаблона (аналог RecordDecl::m_specializationArgs).
+    std::optional<std::vector<AstNodePtr>> m_specializationArgs;
+
+    [[nodiscard]] bool isSpecialization() const noexcept { return m_specializationArgs.has_value(); }
+    [[nodiscard]] const std::optional<std::vector<AstNodePtr>>& specializationArgs() const noexcept { return m_specializationArgs; }
+
     /// true - ОБОБЩЁННАЯ форма `<T1,T2> name ::= <T1,T2> %std::pair` (шаблон + НЕТ явных
     /// аргументов реализации) → маппинг типовых параметров 1:1; false - явная реализация
     /// `name<T1,T2>` (аргументы в m_templateArgs). ВЫВОДИТСЯ из заполненности m_template,
@@ -328,6 +342,15 @@ class ClassDecl : public Decl {
 
     /// Члены интерфейса (методы/поля/конструкторы/статич-члены): FuncDecl/VarDecl, forward (`:= ...`).
     std::vector<AstNodePtr> m_body;
+
+    /// Имя trust-шаблона RHS при ADOPTION (`TBigInteger` из `TBigInteger<:BigIntegerGmp> { extensions }`).
+    /// Пусто — НЕ adoption. Adoption: предобъявленный builtin (LHS) получает интерфейс инстанса-шаблона и
+    /// C++-проекцию аргумента-носителя; identity builtin (TypeId/Group/Data) сохраняется.
+    std::string m_adoptionTemplateName;
+    /// Тип-аргументы RHS-шаблона (узлы; резолвятся семантикой) — носители C++-представления.
+    std::vector<AstNodePtr> m_adoptionArgTypes;
+
+    [[nodiscard]] bool isTemplateAdoption() const noexcept { return !m_adoptionTemplateName.empty(); }
 };
 
 /// RecordDecl - объявление пользовательского структурного типа (`:Name ::= :Base{, :Base}{ ... };`).
@@ -368,6 +391,15 @@ class RecordDecl : public Decl {
 
     /// Типовые параметры шаблона (аналог ClassDecl::m_templateParams). nullopt - НЕ шаблон.
     std::optional<std::vector<AstNodePtr>> m_templateParams;
+
+    /// Аргументы-ПАТТЕРНЫ специализации (`:Box<:Int32> ::= …` → цель `:Box<:Int32>`): nullopt —
+    /// НЕ специализация (обычный record / первичный шаблон); engaged — специализация, элементы —
+    /// узлы-паттерны (тип `:Int32`, значение `4`, …). Отличает объявление СПЕЦИАЛИЗАЦИИ от
+    /// первичного шаблона (R1: специализация — отдельная сущность, не выводится из TypeId).
+    std::optional<std::vector<AstNodePtr>> m_specializationArgs;
+
+    [[nodiscard]] bool isSpecialization() const noexcept { return m_specializationArgs.has_value(); }
+    [[nodiscard]] const std::optional<std::vector<AstNodePtr>>& specializationArgs() const noexcept { return m_specializationArgs; }
 
     /// Члены тела: Definition::None - ПРЕДВАРИТЕЛЬНОЕ (forward) объявление (форма БЕЗ тела
     /// `:Name ::= :Base ...;` → C++ incomplete `struct c_Name;`, членов нет); engaged (возможно

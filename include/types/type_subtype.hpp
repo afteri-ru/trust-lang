@@ -7,6 +7,7 @@
 //   * одна Group: подтип только при равенстве, КРОМЕ числовых групп, где порядок задаёт ШИРИНА
 //     (Data = биты): `:Int8 <: :Int32`; абстрактный корень группы (Data=0) — широчайший.
 
+#include "types/access_policy.hpp"
 #include "types/group.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
@@ -45,23 +46,60 @@ namespace trust {
     }
     const TypeKind sk = getTypeKind(sc);
     const TypeKind rk = getTypeKind(rc);
-    if (typeGroupOf(sk) != typeGroupOf(rk)) {
+    const Group sg = typeGroupOf(sk);
+    const Group rg = typeGroupOf(rk);
+    if (sg != rg) {
+        // РАЗНЫЕ группы: корень — абстрактная КАТЕГОРИЙНАЯ умбрелла (`:Arithmetics`)? Тогда подтип =
+        // принадлежность КАТЕГОРИИ корня — сравнение НАБОРОВ категорий (`categoryMaskOf`). Умбрелла —
+        // свойство группы, вычисляемое ЕДИНОЙ классификацией `group.hpp` (`isCategoryUmbrellaGroup`).
+        return isCategoryUmbrellaGroup(rg) && (categoryMaskOf(sg) & categoryMaskOf(rg)) != 0;
+    }
+    // ОДНА группа: подтип = сравнение ЗАКОДИРОВАННЫХ свойств типа (`Data`). Какие группы трактуют
+    // `Data` как меру/код семейства — свойство кодирования типов (владелец — `group.hpp`), здесь
+    // переиспользуются готовые предикаты; имена групп в отношение НЕ вписаны.
+    const uint8_t sd = typeDataOf(sk);
+    const uint8_t rd = typeDataOf(rk);
+    if (isArithmeticGroup(sg)) {
+        return rd == 0 || (sd != 0 && sd <= rd); // мера: абстрактный корень (0) широчайший, иначе ширина
+    }
+    if (isCharStringFamilyGroup(sg)) {
+        return rd == 0; // код семейства (не мера): широчайший только абстрактный корень
+    }
+    return false; // внутригруппового отношения нет — подтип только при равенстве (обработано выше)
+}
+
+// Ковариантность ССЫЛОК — ЕДИНЫЙ владелец правила (R1/R2): `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>`
+// при `D <: B` (семантика `std::shared_ptr<D>`→`std::shared_ptr<B>`: control block сохраняется,
+// динамический тип объекта НЕ срезается; это upcast указателя, а не by-value копия).
+// Используется И рангом перегрузки (позиция аргумента), И проверкой присваивания/инициализации/
+// возврата (`checkAssignmentNarrowing`) — второго определения правила нет.
+[[nodiscard]] inline bool isCovariantRefConversion(const TypeReadModel& reg, TypeId from, TypeId to) {
+    const TypeId fc = reg.store().desugaredTypeId(from);
+    const TypeId tc = reg.store().desugaredTypeId(to);
+    const RefType fk = typeRefOf(fc);
+    const RefType tk = typeRefOf(tc);
+    if (fk != tk || (fk != RefType::kShared && fk != RefType::kPtr)) {
         return false;
     }
-    // Одна арифметическая группа: порядок задаёт ШИРИНА (Data, биты) - `:Int8` уже `:Int32`.
-    if (isArithmeticGroup(typeGroupOf(sk))) {
-        const uint8_t sd = typeDataOf(sk);
-        const uint8_t rd = typeDataOf(rk);
-        if (rd == 0) {
-            return true; // абстрактный корень группы (Data=0) - широчайший
-        }
-        if (sd == 0) {
-            return false;
-        }
-        return sd <= rd;
+    // Эффективный замок должен СОВПАДАТЬ у источника и цели: тогда ковариантный upcast сохраняет
+    // общий control block (один замок на объект, `trust::AccessShared`). Разные механизмы доступа
+    // (разные политики/impl) или политика только у одного конца — запрещено (fail-closed: нет
+    // тихого слайсинга, нет гонки на двух замках). У обычных `shared`/`ptr` замка нет (оба INVALID),
+    // поэтому ковариантность определяется подтипом pointee.
+    if (effectiveLockOf(reg.store(), fc) != effectiveLockOf(reg.store(), tc)) {
+        return false;
     }
-    // Прочие группы: подтип только при равенстве (уже проверено выше) - иначе разные типы.
-    return false;
+    const TypeId fp = reg.store().getPointeeType(fc);
+    const TypeId tp = reg.store().getPointeeType(tc);
+    if (fp == INVALID_TYPE_ID || tp == INVALID_TYPE_ID) {
+        return false;
+    }
+    // Только СТРОГИЙ подтип (pointee должны различаться): identity (`shared<A>`→`shared<A>`) — не
+    // ковариантность, иначе терялась бы каноническая identity-форма (`return a;`, `{a}`).
+    if (reg.store().desugaredTypeId(fp) == reg.store().desugaredTypeId(tp)) {
+        return false;
+    }
+    return isSubtypeOf(reg, fp, tp);
 }
 
 } // namespace trust

@@ -3,6 +3,7 @@
 // Сохранение сгенерированного .cppt, копия LICENSE, экспорт-таблица и встраивание
 // source-map + записи кеша --run в ELF-секции.
 #include "pipeline/sourcemap/source_map.hpp"
+#include "location/module_name.hpp"
 #include "session/run_services.hpp"
 #include "utils/build_record.hpp"
 #include "utils/utils.hpp"
@@ -46,7 +47,7 @@ static std::string cppStringEscape(const std::string& s) {
 }
 
 bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, const std::filesystem::path& cppt_path, bool verbose,
-                              const std::string& program_record, bool embed_source_map, const std::string& trust_options) {
+                              const std::string& program_record, bool embed_source_map, const std::string& trust_options, bool write_src_map) {
     namespace fs = std::filesystem;
     // Артефакты модулей могут лежать в подкаталоге (stdlib-модули — `builtin/`): каталог обязан
     // существовать до записи (computeBuildDir создаёт только корень сборки).
@@ -59,7 +60,7 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
         // компилятора. Кладётся в leading-префикс выходного буфера (первой строкой,
         // до инклудов), а source-map учитывает его через prepend-смещение
         // (toReader → prependSizes).
-        // ВАЖНО: в шапке только ДАТА — иначе MD5 выхода в .src_map менялся бы каждый прогон
+        // ВАЖНО: в шапке только ДАТА — иначе MD5 выхода в .mapt менялся бы каждый прогон
         // и повторные сборки неизменного кода не давали бы ccache-хитов тулчейна.
         // Текст LICENSE в выходной файл НЕ встраивается - лицензия просто копируется
         // в каталог сборки (ниже), рядом с Makefile/build.conf.
@@ -103,22 +104,26 @@ bool saveCppAndEmbedSourceMap(const RunServices& services, MapperFile cpp_idx, c
     }
 
     fs::path map_path = cppt_path;
-    map_path.replace_extension(".src_map");
-    // Байты карты остаются в памяти: тот же буфер, что записан в .src_map, уходит и в артефакт,
+    map_path.replace_extension(kSourceMapExtension);
+    // Байты карты остаются в памяти: тот же буфер, что записан в .mapt, уходит и в артефакт,
     // поэтому встроенная карта не зависит от успеха записи отдельного файла (R40).
     std::vector<unsigned char> map_bytes;
     {
         auto* reader = services.source().toReader();
         if (reader) {
             map_bytes = reader->packToMsgpack();
-            std::ofstream ofs(map_path, std::ios::binary);
-            if (ofs) {
-                ofs.write(reinterpret_cast<const char*>(map_bytes.data()), static_cast<std::streamsize>(map_bytes.size()));
-                if (verbose) {
-                    trust::errs() << "info: source map saved to " << map_path << "\n";
+            // Заголовок root-модуля (`<stem>.hppt`) делит stem с главным `.cppt` — его `.mapt`
+            // перезаписал бы карту главного модуля (маппинг заголовка подавлен, карта пуста).
+            if (write_src_map) {
+                std::ofstream ofs(map_path, std::ios::binary);
+                if (ofs) {
+                    ofs.write(reinterpret_cast<const char*>(map_bytes.data()), static_cast<std::streamsize>(map_bytes.size()));
+                    if (verbose) {
+                        trust::errs() << "info: source map saved to " << map_path << "\n";
+                    }
+                } else {
+                    trust::errs() << "warning: failed to write source map: " << map_path << "\n";
                 }
-            } else {
-                trust::errs() << "warning: failed to write source map: " << map_path << "\n";
             }
         }
     }

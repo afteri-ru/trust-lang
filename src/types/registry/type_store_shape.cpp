@@ -8,6 +8,10 @@
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <string>
 #include <string_view>
 #include <unordered_map>
 #include <utility>
@@ -24,21 +28,23 @@ TypeId TypeStore::builtinIdByName(std::string_view name) const noexcept {
 }
 
 bool TypeStore::isStringType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
-    if (td == nullptr) {
+    // Строка — ИНСТАНС нативного шаблона `Str<Elem, Alloc>` (Group::kStrings); абстрактный маркер `:Str`
+    // самим строковым типом не является (templateOf==INVALID). Единый путь нативных шаблонов.
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->templateOf == INVALID_TYPE_ID) {
         return false;
     }
     const TypeId str = builtinIdByName(type::Str);
-    return str != INVALID_TYPE_ID && desugaredTypeId(td->templateTypeId) == desugaredTypeId(str);
+    return str != INVALID_TYPE_ID && desugaredTypeId(td->templateOf) == desugaredTypeId(str);
 }
 
 TypeId TypeStore::stringElementType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
-    if (td == nullptr || td->args.empty()) {
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->templateOf == INVALID_TYPE_ID || td->args.empty()) {
         return INVALID_TYPE_ID;
     }
     const TypeId str = builtinIdByName(type::Str);
-    if (str == INVALID_TYPE_ID || desugaredTypeId(td->templateTypeId) != desugaredTypeId(str)) {
+    if (str == INVALID_TYPE_ID || desugaredTypeId(td->templateOf) != desugaredTypeId(str)) {
         return INVALID_TYPE_ID;
     }
     return td->args.front();
@@ -55,37 +61,67 @@ std::uint8_t TypeStore::stringFamilyCodeOf(TypeId charType) const noexcept {
 }
 
 bool TypeStore::isRangeType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
-    if (td == nullptr) {
+    // `Range<Elem>` — ИНСТАНС абстрактного native-шаблона `:Range` (единый template-путь, как `:Vector`).
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->templateOf == INVALID_TYPE_ID) {
         return false;
     }
     const TypeId range = builtinIdByName(type_category::Range);
-    return range != INVALID_TYPE_ID && desugaredTypeId(td->templateTypeId) == desugaredTypeId(range);
+    return range != INVALID_TYPE_ID && desugaredTypeId(td->templateOf) == desugaredTypeId(range);
 }
 
 TypeId TypeStore::rangeElementType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<TemplateTypeData>(desugaredTypeId(id));
-    return (td != nullptr && !td->args.empty()) ? td->args[0] : INVALID_TYPE_ID;
-}
-
-bool TypeStore::isArrayType(TypeId id) const noexcept {
-    return getTypeDataAs<ArrayTypeData>(desugaredTypeId(id)) != nullptr;
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    return (td != nullptr && !td->args.empty()) ? td->args.front() : INVALID_TYPE_ID;
 }
 
 bool TypeStore::isVectorType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<ArrayTypeData>(desugaredTypeId(id));
-    return td != nullptr && td->kind == SequenceContainerKind::kVector;
+    // Динамический контейнер — ИНСТАНС абстрактного native-шаблона `:Vector` (единый template-путь).
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->templateOf == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId vector = builtinIdByName(type::Vector);
+    return vector != INVALID_TYPE_ID && desugaredTypeId(td->templateOf) == desugaredTypeId(vector);
+}
+
+bool TypeStore::isArrayType(TypeId id) const noexcept {
+    // «Последовательный контейнер»: инстанс `:Array` или `:Vector` (вид различает isVectorType).
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr || td->templateOf == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId owner = desugaredTypeId(td->templateOf);
+    const TypeId array = builtinIdByName(type::Array);
+    const TypeId vector = builtinIdByName(type::Vector);
+    return (array != INVALID_TYPE_ID && owner == desugaredTypeId(array)) || (vector != INVALID_TYPE_ID && owner == desugaredTypeId(vector));
 }
 
 TypeId TypeStore::arrayElementType(TypeId id) const noexcept {
-    const auto* td = getTypeDataAs<ArrayTypeData>(desugaredTypeId(id));
-    return td != nullptr ? td->elementType : INVALID_TYPE_ID;
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    return (td != nullptr && !td->args.empty()) ? td->args.front() : INVALID_TYPE_ID;
 }
 
-const std::vector<uint64_t>& TypeStore::arrayDimensions(TypeId id) const noexcept {
-    static const std::vector<uint64_t> kEmpty;
-    const auto* td = getTypeDataAs<ArrayTypeData>(desugaredTypeId(id));
-    return td != nullptr ? td->dimensions : kEmpty;
+std::vector<uint64_t> TypeStore::arrayDimensions(TypeId id) const noexcept {
+    // Размерности фиксированного `:Array` — value-узлы аргументов после элемента (args[1..]).
+    std::vector<uint64_t> dims;
+    const auto* td = getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id));
+    if (td == nullptr) {
+        return dims;
+    }
+    for (std::size_t i = 1; i < td->args.size(); ++i) {
+        const auto* v = getTypeDataAs<TemplateValueTypeData>(desugaredTypeId(td->args[i]));
+        if (v == nullptr) {
+            continue;
+        }
+        uint64_t dim = 0;
+        const std::string_view lit = v->literal;
+        if (!lit.empty() && std::all_of(lit.begin(), lit.end(), [](unsigned char c) { return c >= '0' && c <= '9'; })) {
+            dim = static_cast<uint64_t>(std::strtoull(std::string(lit).c_str(), nullptr, 10));
+        }
+        dims.push_back(dim);
+    }
+    return dims;
 }
 
 bool TypeStore::isTensorType(TypeId id) const noexcept {
@@ -127,7 +163,10 @@ const std::vector<uint64_t>& TypeStore::tensorDimensions(TypeId id) const noexce
 }
 
 bool TypeStore::isNativeTemplateType(TypeId id) const noexcept {
-    return typeGroupOf(desugaredTypeId(id)) == Group::kNativeTemplate;
+    // Предикат независим от Group: «нативный шаблон» — это форма данных (абстрактный маркер либо
+    // инстанциация `NativeTemplateTypeData`), а не категория значения. Группа выражает категорию
+    // значения (kStrings/kContainers/…); шаблонность — ортогональный бит `kTemplateFlag`.
+    return getTypeDataAs<NativeTemplateTypeData>(desugaredTypeId(id)) != nullptr;
 }
 
 const std::vector<TypeId>& TypeStore::nativeTemplateArgs(TypeId id) const noexcept {
@@ -142,22 +181,33 @@ TypeId TypeStore::nativeTemplateOwner(TypeId id) const noexcept {
     return (td != nullptr && td->templateOf != INVALID_TYPE_ID) ? desugaredTypeId(td->templateOf) : canonical;
 }
 
+bool TypeStore::isTemplateValueType(TypeId id) const noexcept {
+    return typeGroupOf(desugaredTypeId(id)) == Group::kTemplateValue;
+}
+
+std::string_view TypeStore::templateValueLiteral(TypeId id) const noexcept {
+    const auto* td = getTypeDataAs<TemplateValueTypeData>(desugaredTypeId(id));
+    return td != nullptr ? std::string_view(td->literal) : std::string_view{};
+}
+
 bool TypeStore::isNativeClassType(TypeId id) const noexcept {
     return typeGroupOf(desugaredTypeId(id)) == Group::kNativeClass;
 }
 
 TypeId TypeStore::cppFactsKeyOf(TypeId id) const noexcept {
-    // Снять qualifier-биты и FAST-PATH биты вида ссылки: C++-имя базового типа принадлежит самому
-    // типу (`shared<Int32>` как бит на Int32 → факты Int32). Структурный ref-узел своих фактов не
-    // несёт — его имя строит рендерер.
-    TypeId base = getUnqualifiedType(id);
-    if (getTypeDataAs<RefTypeData>(base) == nullptr && typeRefOf(base) != RefType::kValue) {
-        // Bit 26 (pointee-const) — свойство УЗЛА ссылки, не C++-имени базового типа: снимается.
-        base = QualType::fromTypeId(base).withKind(clearPointeeConstFlag(withRefType(getTypeKind(base), RefType::kValue))).getTypeId();
-    }
+    // Снять qualifier-биты и FAST-PATH биты вида ссылки/pointee-const: C++-имя базового типа
+    // принадлежит самому типу (`shared<Int32>` как бит на Int32 → факты Int32). Структурный
+    // ref-узел своих фактов не несёт — его имя строит рендерер.
+    TypeId base = baseIdentityOf(id);
     // Встроенный алиас прозрачен (String→StrChar): факты живут на каноническом типе.
     // Пользовательский алиас номинален: факты берутся по самому алиасу.
-    return isBuiltinType(base) ? desugaredTypeId(base) : base;
+    base = isBuiltinType(base) ? desugaredTypeId(base) : base;
+    // Инстанс нативного шаблона (`Str<Elem,Alloc>`, `allocator<Elem>`, `Optional<T>`, …) целевых
+    // фактов не несёт: владелец факта (C++-имя/include) — абстрактный шаблон-маркер (`templateOf`).
+    if (const auto* nt = getTypeDataAs<NativeTemplateTypeData>(base); nt != nullptr && nt->templateOf != INVALID_TYPE_ID) {
+        return desugaredTypeId(nt->templateOf);
+    }
+    return base;
 }
 
 bool TypeStore::isRecordType(TypeId id) const noexcept {

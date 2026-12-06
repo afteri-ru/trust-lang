@@ -1,0 +1,20 @@
+# RUN: %trust -q --cpp-standard=c++11 --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --cpp-standard=c++11 --temp-dir %t.dir -o %t.exe %s && %t.exe'
+
+# Словарь (Dict/Any) под C++11: базовая реализация компилируется, линкуется и исполняется без
+# std::variant/std::any/string_view (носитель `trust::Any` использует C++11-владелец detail::AnyCell,
+# условия — ключ по `const std::string&`). Программа возвращает 0 ⇔ чтение элемента словаря верно.
+# Импортируем ТОЧНЫЕ модули (string, dict), а не `\std()`: агрегированный пакет stdlib тянет
+# базовые заголовки C++14+ (напр. `trust/tuple.hpp` через `builtin/bignum`), что выше floor c++11.
+\\builtin\string();
+\\builtin\dict();
+@main(): Int32 := {
+    d := (10, two=2, name="3",);
+    d []= ... (последний=8,);
+    @return d.последний - 8;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run под -std=c++11) при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: dict_cpp11_main_(

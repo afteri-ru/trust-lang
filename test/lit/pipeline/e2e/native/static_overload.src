@@ -3,7 +3,7 @@
 # Статические перегрузки native-класса: набор сигнатур сохраняется, вызов разрешается по типам,
 # C++-имя фиксировано внешней библиотекой (без trust-суффикса/манглинга).
 \std();
-@include("string")
+@include("<string>")
 MyStr ::= %std::string {
     @::pick(x:Int32):Int32 := ...;
     @::pick(x:StrChar):Int64 := ...;
@@ -13,5 +13,5 @@ MyStr ::= %std::string {
     @return 0;
 }
 # CHECK: MyStr::pick(static_cast<int32_t>(1))
-# CHECK: MyStr::pick(static_cast<trust::StrChar>("a"))
+# CHECK: MyStr::pick(static_cast<trust::TString<char, std::allocator<char>>>("a"))
 # CHECK-NOT: pick

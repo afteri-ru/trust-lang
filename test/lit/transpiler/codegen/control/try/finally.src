@@ -5,7 +5,7 @@
 # Кодогенерация — RAII scope guard, выполняющий тело при любом выходе из scope.
 try {
     a := 1;
-} catch(:OutcomeMinus) {
+} catch(:Error) {
     b := 2;
 } finally {
     c := 3;
@@ -15,6 +15,6 @@ try {
 # CHECK: try {
 # CHECK:     int8_t a = 1;
 # CHECK: }
-# CHECK-NEXT: catch (trust::OutcomeMinus&) {
+# CHECK-NEXT: catch (trust::Error&) {
 # CHECK-NEXT:     int8_t b = 2;
 # CHECK-NEXT: }

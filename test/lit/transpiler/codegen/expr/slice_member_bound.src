@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# TL-1008: срез с границами-обращениями к члену (`rest[1..rest.length()]`) обязан разрешить
+# имена границ. Ранее неразрешённый узел доходил до HIR-верификатора и компиляция падала ICE.
+# Проверяем: компиляция успешна и эмитится `trust::seq_slice`.
+\std();
+
+@main(): Int32 := {
+    v := [1, 2, 3,];
+    rest := v;
+    while (rest.length() > 0) {
+        rest = rest[1..rest.length()];
+    };
+    @return 0;
+};
+
+# CHECK: trust::seq_slice(

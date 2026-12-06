@@ -1,0 +1,28 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# T5: обычный и ВИРТУАЛЬНЫЙ деструкторы компилируются, линкуются и вызываются по цепочке
+# (производный → базовый). Виртуальный деструктор базы — обязательный идиом полиморфного удаления.
+\std();
+count : Int32 := 0;
+:Base ::= :Class{
+    @[virtual]
+    ping^():Int32 := { @return 1; };
+    @[virtual]
+    ~Base() := { count += 1; };
+};
+:Derived ::= :Base{
+    ~Derived() := { count += 10; };
+};
+@main():Int32 := {
+    {
+        d : Derived := Derived();
+    };
+    @print("{}\n", count);
+    @return 0;
+}
+# GEN: virtual ~Base()
+# CHECK: 11

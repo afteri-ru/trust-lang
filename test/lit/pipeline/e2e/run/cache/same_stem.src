@@ -1,14 +1,15 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/a $TD/b
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q -v --run --module-root $TD a/prog.src > %t.o1 2> %t.e1
-# RUN: grep -q "make executable succeeded" %t.e1
-# RUN: ! grep -q "running cached" %t.e1
-# RUN: cd $TD && %trust -q -v --run --module-root $TD b/prog.src > %t.o2 2> %t.e2; true
-# RUN: grep -q "make executable succeeded" %t.e2
-# RUN: ! grep -q "running cached" %t.e2
-# RUN: cd $TD && %trust -q -v --run --module-root $TD a/prog.src > %t.o3 2> %t.e3
-# RUN: grep -q "make executable succeeded" %t.e3
-# RUN: ! grep -q "running cached" %t.e3
+# RUN: cd $TD && %trust -q -v --emit-cpp --module-root $TD a/prog.src > %t.o1 2> %t.e1 > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --module-root $TD a/prog.src > %t.o1 2> %t.e1'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e1'
+# RUN: %run-if-full '! grep -q "running cached" %t.e1'
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --module-root $TD b/prog.src > %t.o2 2> %t.e2; true'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e2'
+# RUN: %run-if-full '! grep -q "running cached" %t.e2'
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --module-root $TD a/prog.src > %t.o3 2> %t.e3'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e3'
+# RUN: %run-if-full '! grep -q "running cached" %t.e3'
 #
 # A1: кеш --run не должен применяться к ДРУГОЙ программе с тем же именем файла (stem) из
 # другого каталога. Build-каталог по умолчанию (.trust/<stem>) общий, но запись
@@ -28,3 +29,6 @@
     return 42;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

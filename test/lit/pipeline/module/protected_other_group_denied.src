@@ -6,7 +6,6 @@
 # `_::` (protected) доступно только файлам ТОЙ ЖЕ группы/пакета. Импорт из другой группы
 # (`\\sub\lib`) защищённое имя не приносит — ни плоским именем, ни квалифицированной ссылкой
 # (единое правило видимости сайта — types/site_visibility.hpp).
-# CHECK: error: undefined name 'h'
 
 //--- main.src
 \\sub\lib();
@@ -15,3 +14,5 @@
 //--- sub/lib.src
 \\sub\lib;
 _:: { h():Int32 := { @return 1; }; };
+
+# CHECK: error: undefined name 'h'

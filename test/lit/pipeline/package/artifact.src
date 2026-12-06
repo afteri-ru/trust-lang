@@ -1,11 +1,11 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust --package pkg -o artifact_demo.trust > %t.out
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app $TD/main.src
-# RUN: grep -q -- '-lm' $TD/build.conf
-# RUN: %not grep -q -- '-ldemo' $TD/build.conf
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: cd $TD && %trust --package pkg > %t.out --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust --package pkg -o artifact_demo.trust > %t.out'
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/main.src'
+# RUN: %run-if-full 'grep -q -- '\''-lm'\'' $TD/build.conf'
+# RUN: %run-if-full '%not grep -q -- '\''-ldemo'\'' $TD/build.conf'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # [[artifact]] + [[link.headers]]: @[link("demo")] is a LOGICAL name; the package
 # artifact maps it to the system library `m` (kind="system"), so build.conf gets -lm.
@@ -48,3 +48,8 @@ demo_value:Int32 := {% pkg_demo::value() %};
 {% int main_main_() {
     return @demo_value == 42 ? 0 : 1;
 } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

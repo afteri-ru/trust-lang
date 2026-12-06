@@ -4,7 +4,7 @@
 # `noreturn` несовместим с `func_const`/`func_pure` в C++ (g++: conflicts with attribute).
 # Ошибка конфликта НЕ отключается -Wfunc-attr-mismatch: даже при понижении severity
 # обязанность валидного C++ остаётся.
-boom():Void := { |- 1 -|; };
+boom():Void := { %| 1 |%; };
 
 @[func_const@] @[noreturn@] f():Int32 := { boom(); };
 

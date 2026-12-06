@@ -104,7 +104,7 @@ URI строится как `file://<путь>#<line,col>`.
 > **Про in-memory имя:** в source map DSL всегда остаётся фиктивным источником `@stdlib/dsl`
 > (префикс `@` — `isInMemoryName`, `readFilesFromDisk` его пропускает). Это **не** путь на диске;
 > реальное место хранения — `<каталог cppt>/stdlib/dsl.src`. Менять `@stdlib/dsl` на реальный путь
-> нельзя — CLI-чтение source map (`.src_map`/ELF) полагается на `@`-префикс для пропуска in-memory
+> нельзя — CLI-чтение source map (`.mapt`/ELF) полагается на `@`-префикс для пропуска in-memory
 > источников.
 
 ---

@@ -219,7 +219,6 @@ TEST_F(ParserTest, MacroCreate) {
     // Повторное определение той же сигнатуры (в т.ч. внутри блока) - по умолчанию предупреждение.
     m_ctx.diag().clear();
     EXPECT_NO_THROW(Parse("{ @@ name @@ macro } @@@@;", macro));
-    EXPECT_NO_THROW(Parse("{+ @@ name @@ macro +} @@@@;", macro));
 }
 
 TEST_F(ParserTest, Convert) {

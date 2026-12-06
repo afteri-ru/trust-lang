@@ -5,4 +5,5 @@
 \\builtin\string();
 
 @[include("@trust/string_support.hpp")@]
+@[cpp_std("c++11")@]
 TChar = %char16_t {};

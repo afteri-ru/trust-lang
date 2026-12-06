@@ -85,7 +85,11 @@ void ContractEmitter::emitRuntimeAssert(const AstNodeBase* cond, MapperRange ran
         m_driver.emitExpr((*fmtArgs)[fmtOffset].get());
         for (size_t i = fmtOffset + 1; i < fmtArgs->size(); ++i) {
             m_ectx.append(", ");
+            // Значения понижаются единым входом печати (языковой тип → toString, нативный — std::formatter).
+            m_driver.m_includes.recordRequiredInclude("@trust/print_arg.hpp");
+            m_ectx.append("trust::printArg(");
             m_driver.emitExpr((*fmtArgs)[i].get());
+            m_ectx.append(")");
         }
         m_ectx.append(")");
     } else {

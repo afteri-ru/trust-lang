@@ -74,7 +74,12 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             if (overloadable) {
                 const TypeId lt = b.lhsType.getTypeId();
                 const TypeId rt = b.rhsType.getTypeId();
-                const bool userOperand = semantic::isUserOperatorType(types, lt) || semantic::isUserOperatorType(types, rt);
+                // Встроенная ссылочная identity (`shared == shared`): `isUserOperatorType` смотрит СКВОЗЬ
+                // ссылку (boundView) и даёт true по классу-pointee, но оператор здесь — ВСТРОЕННЫЙ
+                // (`trust::Shared::operator==`), resolvedOperator не требуется. Владелец правила — typer
+                // (binary_typer: ссылочная identity обрабатывается как встроенная).
+                const bool refIdentity = b.kind() == ParserToken::Kind::CompareOp && isReferenceType(lt) && isReferenceType(rt);
+                const bool userOperand = !refIdentity && (semantic::isUserOperatorType(types, lt) || semantic::isUserOperatorType(types, rt));
                 if (userOperand && b.resolvedOperator.form == OperatorForm::None) {
                     fail(kindFieldMessage(node, "resolvedOperator") + " is not resolved for a user-defined operator");
                     return;
@@ -89,7 +94,12 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                 // explicit-dispatch; inc/dec и `[]` имеют собственную форму — их пропускаем.
                 if (!isIncDecOp(b.m_op) && b.kind() != ParserToken::Kind::ArrayAccess) {
                     const bool unary = (b.m_left == nullptr);
-                    const std::size_t expected = b.resolvedOperator.form == OperatorForm::Member ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
+                    std::size_t expected = b.resolvedOperator.form == OperatorForm::Member ? (unary ? 0u : 1u) : (unary ? 1u : 2u);
+                    // Запись по подписке `lhs[k] = v` (`_setitem_`): параметры = N индексов + значение.
+                    if (b.kind() == ParserToken::Kind::AssignOp && b.m_left && b.m_left->kind() == ParserToken::Kind::ArrayAccess) {
+                        const auto* wfd = types.store().getTypeDataAs<FunctionTypeData>(b.resolvedOperator.signature);
+                        expected = (wfd != nullptr) ? wfd->paramTypes.size() : 0u;
+                    }
                     if (b.argCasts.size() != expected) {
                         fail(kindFieldMessage(node, "argCasts") + " size does not match the resolved operator form");
                         return;

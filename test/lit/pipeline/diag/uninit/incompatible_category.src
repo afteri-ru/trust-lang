@@ -10,4 +10,4 @@
     x = "s";
 };
 # CHECK: warning: 'x' was inferred as 'Int8' but is assigned a value of incompatible type 'StrChar'; a group change is not an allowed widening
-# CHECK: std::variant<trust::StrChar, int8_t>
+# CHECK: std::variant<trust::TString<char, std::allocator<char>>, int8_t>

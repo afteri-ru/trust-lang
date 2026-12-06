@@ -34,11 +34,25 @@ set(TRUST_MANUAL_EXAMPLE_RELPATHS
     test/lit/pipeline/e2e/native/legacy_sass.hpp
     test/lit/pipeline/e2e/native/allocator_string_import_run.src
     test/lit/pipeline/e2e/native/native_alias_import_run.src
+    test/lit/pipeline/e2e/native/legacy_checksum.hpp
+    test/lit/pipeline/e2e/native/method_replace_adapter_run.src
+    test/lit/pipeline/e2e/visitor_no_crtp_run.src
+    test/lit/pipeline/e2e/native/legacy_visitor.hpp
+    test/lit/pipeline/e2e/native/cast_native_downcast_run.src
     test/lit/pipeline/e2e/native/stdcpp_run.src
     test/lit/pipeline/e2e/native/link.src
     test/lit/pipeline/e2e/run/lambda_function_address.src
     test/lit/pipeline/e2e/reference/attribute/deleter/free.src
-    test/lit/pipeline/e2e/reference/attribute/reftype/shared.src
+    test/lit/pipeline/e2e/reference/declaration/symbolic/shared.src
+    test/lit/pipeline/e2e/native/platform_open.hpp
+    test/lit/pipeline/e2e/native/platform_select_run.src
+    test/lit/pipeline/e2e/feature_select_run.src
+    test/lit/pipeline/e2e/native/stdcpp_filesystem.src
+    test/lit/pipeline/e2e/try/exc_what.src
+    test/lit/pipeline/e2e/try/rethrow_native.src
+    test/lit/pipeline/e2e/with/with_group_capture.src
+    test/lit/pipeline/e2e/string_single_char_literal_run.src
+    test/lit/pipeline/e2e/operator/keyword_macros_run.src
 )
 
 # trust_copy_manual(<src_dir> <dest_dir>)

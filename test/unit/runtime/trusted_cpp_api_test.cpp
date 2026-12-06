@@ -12,9 +12,9 @@ using namespace trust;
 // ============================================================================
 
 TEST_F(TrustedCppTest, SharedIdentityEquality) {
-    Shared<int> a(1);
-    Shared<int> b = a; // same object
-    Shared<int> c(1);  // different object, same value
+    Shared<int> a = Shared<int>::from_value(1);
+    Shared<int> b = a;                          // same object
+    Shared<int> c = Shared<int>::from_value(1); // different object, same value
     EXPECT_TRUE(a == b);
     EXPECT_FALSE(a == c);
     EXPECT_TRUE(a != c);
@@ -29,14 +29,14 @@ TEST_F(TrustedCppTest, UniqueIdentityEquality) {
 }
 
 TEST_F(TrustedCppTest, SharedOwnerBeforeIsStrictOrder) {
-    Shared<int> a(1);
-    Shared<int> b(2);
+    Shared<int> a = Shared<int>::from_value(1);
+    Shared<int> b = Shared<int>::from_value(2);
     EXPECT_NE(a.owner_before(b), b.owner_before(a));
     EXPECT_FALSE(a.owner_before(a));
 }
 
 TEST_F(TrustedCppTest, SharedHashUsableInUnorderedSet) {
-    Shared<int> a(1);
+    Shared<int> a = Shared<int>::from_value(1);
     Shared<int> b = a;
     std::unordered_set<Shared<int>> set;
     set.insert(a);
@@ -50,7 +50,7 @@ TEST_F(TrustedCppTest, SharedHashUsableInUnorderedSet) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, CloneSharedIsDeepCopy) {
-    Shared<std::string> src("hello");
+    Shared<std::string> src = Shared<std::string>::from_value("hello");
     Shared<std::string> copy = clone(src);
     EXPECT_EQ(*copy, "hello");
     EXPECT_NE(copy.get_shared().get(), src.get_shared().get()); // distinct objects
@@ -69,14 +69,14 @@ TEST_F(TrustedCppTest, CloneUniqueIsDeepCopy) {
 }
 
 TEST_F(TrustedCppTest, DetachSoleOwnerIsNoOp) {
-    Shared<int> s(5);
+    Shared<int> s = Shared<int>::from_value(5);
     int* before = s.get_shared().get();
     detach(s);
     EXPECT_EQ(s.get_shared().get(), before);
 }
 
 TEST_F(TrustedCppTest, DetachSharedOwnerMakesPrivateCopy) {
-    Shared<int> a(1);
+    Shared<int> a = Shared<int>::from_value(1);
     Shared<int> b = a; // use_count == 2
     int* before = a.get_shared().get();
     detach(a);
@@ -91,8 +91,8 @@ TEST_F(TrustedCppTest, DetachSharedOwnerMakesPrivateCopy) {
 // C3: const-ownership (Shared<const T> / Unique<const T>) is read-only at the type level
 // ============================================================================
 
-TEST_F(TrustedCppTest, ConstSharedProvidesReadOnlyAccess) {
-    Shared<const int> s(5);
+TEST_F(TrustedCppTest, ConstSharedProvidesConstAccess) {
+    Shared<const int> s = Shared<const int>::from_value(5);
     {
         auto l = s.lock();
         static_assert(std::is_same_v<decltype(*l), const int&>);
@@ -101,7 +101,7 @@ TEST_F(TrustedCppTest, ConstSharedProvidesReadOnlyAccess) {
     EXPECT_EQ(*s.lock_const(), 5);
 }
 
-TEST_F(TrustedCppTest, ConstUniqueProvidesReadOnlyAccess) {
+TEST_F(TrustedCppTest, ConstUniqueProvidesConstAccess) {
     Unique<const int> b(7);
     static_assert(std::is_same_v<decltype(*b), const int&>);
     EXPECT_EQ(*b, 7);
@@ -194,7 +194,7 @@ struct Pair {
 TEST_F(TrustedCppTest, AliasToMemberKeepsOwnerAlive) {
     Shared<int> member;
     {
-        Shared<Pair> owner(Pair{1, 2});
+        Shared<Pair> owner = Shared<Pair>::from_value(Pair{1, 2});
         member = alias(owner, &owner->first);
         EXPECT_EQ(*member, 1);
         *member = 10;

@@ -100,7 +100,7 @@ std::optional<std::string> TypeNameResolver::emitTypeNameForNode(const AstNodeBa
     } else if (const AstNodeAttr* attrNode = type_node->as_attr(); attrNode != nullptr) {
         const AttrPool& pool = m_ectx.m_services.attrs();
         const auto reftypeId = pool.lookup(attr::Reftype);
-        if (attrNode->has_attr(pool, attr::ReadOnly) || (reftypeId.has_value() && attrNode->has_attr(*reftypeId))) {
+        if (attrNode->has_attr(pool, attr::Const) || (reftypeId.has_value() && attrNode->has_attr(*reftypeId))) {
             m_ectx.m_services.report(type_node->range(), trust::transpiler::DiagId::Codegen,
                                      "type qualifiers of '{}' were not materialized by semantic analysis", requiredText(*type_node));
             return std::nullopt;
@@ -168,6 +168,10 @@ std::optional<std::pair<std::string, std::string_view>> TypeNameResolver::resolv
         FAULT("UNKNOWN type (INVALID_TYPE_ID) reached code generation");
     }
     const TypeId canonical = m_ectx.m_services.readTypes().store().desugaredTypeId(type_id);
+    // Требование стандарта, объявленное на ТИПЕ (`@[cpp_std]` → целевые факты), — проверка ON-USE:
+    // тип зарегистрирован всегда (в т.ч. при загрузке модуля-владельца), а требование предъявляется
+    // только при реальном использовании его C++-имени. Сообщение — с trust-именем типа.
+    m_ectx.requireDeclaredTypeCppStandard(canonical, MapperRange{}, m_ectx.m_services.readTypes().printer().typeNameOf(canonical));
     const RefType refKind = typeRefOf(canonical);
     const auto& data = m_ectx.m_services.readTypes().store().getTypeData(canonical);
     if (!data) {
@@ -188,24 +192,6 @@ std::optional<std::pair<std::string, std::string_view>> TypeNameResolver::resolv
                 m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
                                          "a closure type has no C++ type name and cannot be used in this position");
                 return std::nullopt;
-            } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
-                // `Str<Elem>` — единый builtin-шаблон строк (имя — у CppTypeRenderer); `Range<Elem>` —
-                // прочие TemplateTypeData (структурное понижение — здесь, номинального имени нет).
-                if (m_ectx.m_services.readTypes().store().isStringType(canonical)) {
-                    // Имя строки строит ЕДИНЫЙ владелец (CppTypeRenderer, ветка printCppName). Здесь —
-                    // только рекурсивная запись инклудов элемента (on-use), которую pure-рендерер не делает.
-                    const TypeId elem = m_ectx.m_services.readTypes().store().stringElementType(canonical);
-                    if (elem != INVALID_TYPE_ID) {
-                        (void)resolveCppTypeId(elem);
-                    }
-                    return resolveViaPrinter(state, type_id, canonical, refKind);
-                }
-                if (m_ectx.m_services.readTypes().store().isRangeType(canonical)) {
-                    return renderRange(state, canonical, refKind);
-                }
-                return resolveViaPrinter(state, type_id, canonical, refKind);
-            } else if constexpr (std::is_same_v<D, ArrayTypeData>) {
-                return renderArray(state, canonical, refKind);
             } else if constexpr (std::is_same_v<D, TensorTypeData>) {
                 return renderTensor(state, canonical, refKind);
             } else if constexpr (std::is_same_v<D, MemberPointerTypeData>) {
@@ -236,6 +222,9 @@ std::optional<std::pair<std::string, std::string_view>> TypeNameResolver::resolv
                 return resolveViaPrinter(state, type_id, canonical, refKind);
             } else if constexpr (std::is_same_v<D, TypeSetTypeData>) {
                 return renderTypeSet(state, canonical, refKind);
+            } else if constexpr (std::is_same_v<D, TemplateValueTypeData>) {
+                // Узел-значение аргумента шаблона: C++-написание — сам литерал (значение, не тип).
+                return std::make_pair(std::string(d.literal), std::string_view{});
             } else if constexpr (std::is_same_v<D, RequirementTypeData>) {
                 // Требование к членам — не тип значения, C++-представления нет: до кодогенерации
                 // обязан дойти только constraint (генератор `requires(...)`), а не значение.
@@ -280,31 +269,12 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::resolveViaPrinter(QualType
 
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind) {
     const TypeReadModel& types = m_ectx.m_services.readTypes();
-    if (canonical == types.getType(type_category::Tuple)) {
-        m_ectx.m_services.report(
-            MapperRange{}, trust::transpiler::DiagId::Codegen,
-            "abstract type ':Tuple' has no C++ representation; use a structural annotation ':Tuple(name:Type, ...)' or a typed initializer");
-        return std::nullopt;
-    }
-    if (canonical == types.getType(type_category::Range)) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                 "abstract type ':Range' has no C++ representation; initialize it from a range literal or declare a concrete element type");
-        return std::nullopt;
-    }
-    if (canonical == types.getType(type::Array)) {
-        m_ectx.m_services.report(
-            MapperRange{}, trust::transpiler::DiagId::Codegen,
-            "abstract type ':Array' has no C++ representation; annotate the element type and dimension (e.g. ':Int32[4]') or use an initializer");
-        return std::nullopt;
-    }
-    if (canonical == types.getType(type::Vector)) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                 "abstract type ':Vector' has no C++ representation; annotate the element type (e.g. ':Vector<Int32>') or use an initializer");
-        return std::nullopt;
-    }
+    // Тензор (в т.ч. абстрактный `:Tensor`/`:SparseTensor`) — отдельная категория (LibTorch), не шаблон.
     if (canonical == types.getType(type::Tensor) || canonical == types.getType(type::SparseTensor)) {
         return renderTensor(state, canonical, refKind);
     }
+    // Абстрактные НАТИВНЫЕ шаблоны (`:Vector`/`:Array`/`:Range`/`:Str`) обрабатывает `renderNativeTemplate`;
+    // прочие абстрактные маркеры без представления — общий отказ `printCppName` (без по-имённых веток).
     return resolveViaPrinter(state, type_id, canonical, refKind);
 }
 
@@ -398,23 +368,6 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTypeSet(QualType sta
     return std::make_pair(applyValueConst(state, wrapRefKind(refKind, std::move(result), canonical)), m_ectx.cppFactsView().preprocIncludeOf(canonical));
 }
 
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderRange(QualType state, TypeId canonical, RefType refKind) {
-    const TypeId elem = m_ectx.m_services.readTypes().store().rangeElementType(canonical);
-    std::string elemCpp;
-    if (elem != INVALID_TYPE_ID) {
-        if (auto en = resolveCppTypeId(elem)) {
-            elemCpp = std::move(en->first);
-        }
-    }
-    if (elemCpp.empty()) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the C++ element type of the range");
-        return std::nullopt;
-    }
-    m_includes.recordUsedType(canonical);
-    return std::make_pair(applyValueConst(state, wrapRefKind(refKind, "trust::Range<" + elemCpp + ">", canonical)),
-                          m_ectx.cppFactsView().preprocIncludeOf(canonical));
-}
-
 TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(QualType state, TypeId canonical, RefType refKind) {
     const std::string_view cppTpl = m_ectx.cppFactsView().nativeTemplateCppName(canonical);
     const auto& args = m_ectx.m_services.readTypes().store().nativeTemplateArgs(canonical);
@@ -451,6 +404,10 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderNativeTemplate(QualT
                 return std::nullopt;
             }
             ac = std::string(pname) + "...";
+        } else if (m_ectx.m_services.readTypes().store().isTemplateValueType(a)) {
+            // Value-аргумент нативного шаблона (`array<Int32, 4>`): аргумент-значение, не тип —
+            // C++-написание есть сам литерал.
+            ac = std::string(m_ectx.m_services.readTypes().store().templateValueLiteral(a));
         } else if (auto en = resolveCppTypeId(a)) {
             ac = std::move(en->first);
         }
@@ -504,39 +461,6 @@ TypeNameResolver::CppTypeNameResult TypeNameResolver::renderTensor(QualType stat
     m_includes.recordUsedType(factsTensor);
     return std::make_pair(applyValueConst(state, wrapRefKind(refKind, "trust::Tensor<" + elemCpp + ">", canonical)),
                           m_ectx.cppFactsView().preprocIncludeOf(factsTensor));
-}
-
-TypeNameResolver::CppTypeNameResult TypeNameResolver::renderArray(QualType state, TypeId canonical, RefType refKind) {
-    const TypeId elem = m_ectx.m_services.readTypes().store().arrayElementType(canonical);
-    std::string elemCpp;
-    if (elem != INVALID_TYPE_ID) {
-        if (auto en = resolveCppTypeId(elem)) {
-            elemCpp = std::move(en->first);
-        }
-    }
-    if (elemCpp.empty()) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen, "cannot resolve the C++ element type of the array");
-        return std::nullopt;
-    }
-    // C++-представление ОДНОЗНАЧНО следует виду контейнера из типа (R1/R37):
-    //   Vector<Elem> → std::vector<Elem>   (динамический)
-    //   Array<Elem,[N]> → std::array<Elem, N> (фиксированный; N обязателен)
-    const TypeStore& store = m_ectx.m_services.readTypes().store();
-    if (store.isVectorType(canonical)) {
-        m_includes.recordUsedType(canonical);
-        m_includes.recordRequiredInclude("#include <vector>");
-        return std::make_pair(applyValueConst(state, wrapRefKind(refKind, "std::vector<" + elemCpp + ">", canonical)), std::string_view{});
-    }
-    const auto& dims = store.arrayDimensions(canonical);
-    if (dims.empty()) {
-        m_ectx.m_services.report(MapperRange{}, trust::transpiler::DiagId::Codegen,
-                                 "fixed Array requires a dimension ('Array<Elem, [N]>'); use Vector for a dynamic container");
-        return std::nullopt;
-    }
-    m_includes.recordUsedType(canonical);
-    m_includes.recordRequiredInclude("#include <array>");
-    return std::make_pair(applyValueConst(state, wrapRefKind(refKind, "std::array<" + elemCpp + ", " + std::to_string(dims.front()) + ">", canonical)),
-                          std::string_view{});
 }
 
 QualType TypeNameResolver::toRuntimeType(QualType state) const {

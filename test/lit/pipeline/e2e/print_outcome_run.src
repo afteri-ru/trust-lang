@@ -1,6 +1,7 @@
-# RUN: %trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
 
-# `@print("{}", e)` для пойманного OutcomeMinus компилируется (std::formatter) и печатает
+# `@print("{}", e)` для пойманного Error компилируется (std::formatter) и печатает
 # сообщение (TL-BUG-008/TL-DOC-006).
 \\builtin\string();
 \exceptions();
@@ -9,9 +10,15 @@
   try {
     $x := 9223372036854775807:Int64;
     $y := $x + 1;
-  } catch (e: OutcomeMinus) {
+  } catch (e: Error) {
     @print("caught: {}\n", e);
   };
   @return 0;
 };
+
+# GEN: print_outcome_run_main_(
+
 # CHECK: caught:{{.*}}integer overflow
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

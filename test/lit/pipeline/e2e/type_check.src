@@ -1,16 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/type_check %s
-# RUN: $TD/type_check > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=true
-# CHECK: b=true
-# CHECK: c=true
-# CHECK: d=false
-# CHECK: e=true
-# CHECK: f=false
-# CHECK: g=true
-# CHECK: h=true
-# CHECK: i=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/type_check %s'
+# RUN: %run-if-full '$TD/type_check > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Операторы проверки: `~`/`~~`/`~~~`/`<~`/`<~~` в рантайме (статические проверки):
 #   a - значение Int8 принадлежит группе :Integers (абстрактная группа-цель);
@@ -45,3 +37,17 @@
     @print("i={}\n", y ~~~ :Animal);       # строго: у Dog есть лишнее поле breed -> false
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: type_check_main_(
+# CHECK: a=true
+# CHECK: b=true
+# CHECK: c=true
+# CHECK: d=false
+# CHECK: e=true
+# CHECK: f=false
+# CHECK: g=true
+# CHECK: h=true
+# CHECK: i=false

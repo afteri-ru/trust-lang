@@ -1,6 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Явные диагностики optional/логических операторов (никаких fallback-приведений).
+\std();
 @main():Int32 := {
     n : Bool := !5;
     x : Bool := 1 && true;
@@ -16,4 +17,4 @@
 # CHECK: cannot infer the inner type of optional
 # CHECK: incompatible with optional
 # CHECK: cannot copy optional
-# CHECK: template 'Optional' expects exactly one type argument
+# CHECK: template 'Optional' expects 1 type argument(s), but 2 provided

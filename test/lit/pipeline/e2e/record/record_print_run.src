@@ -1,0 +1,33 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Печать ЗАПИСИ БЕЗ члена класса: кодоген рендерит значения ПУБЛИЧНЫХ полей по статической
+# рефлексии в точке печати; приватные поля -> `_` (с предупреждением, см. отдельный diag-тест).
+# Рекурсия: поле-запись печатается вложенно. Тело класса НЕ меняется.
+
+
+\std();
+:Point ::= :Class{ x:Int32 := _; y:Int32 := _; };
+:Line ::= :Class{ a:Point := _; b:Point := _; };
+<T> :Box ::= :Class{ value:T := _; };
+
+@main():Int32 := {
+  p:Point := Point(1, 2);
+  l:Line := Line(Point(3,4), Point(5,6));
+  b : Box<Int32> := Box();
+  b.value = 42;
+  @print("p={}\n", p);
+  @print("l={}\n", l);
+  @print("box={}\n", b);
+  @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: record_print_run_main_(
+# CHECK: p={x=1, y=2}
+# CHECK: l={a={x=3, y=4}, b={x=5, y=6}}
+# CHECK: box={value=42}

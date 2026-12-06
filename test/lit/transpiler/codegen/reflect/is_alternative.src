@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# is_alternative: член варианта — альтернатива значения (payload/bare), а не константа-член.
+\std();
+Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
+ca := _is_alternative_(_member_of_(:Shape, "Circle"));
+c0 := _is_alternative_(_member_of_(:Shape, "Zero"));
+# CHECK: bool ca = true;
+# CHECK: bool c0 = false;
+

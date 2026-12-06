@@ -8,6 +8,7 @@
 #include "ast/ast_nodes.hpp"
 #include "attrs/attr_args.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "target/cpp_include.hpp"
 #include "diag/diag.hpp"
 #include "utils/strings.hpp"
 
@@ -122,10 +123,31 @@ std::string NamespaceScope::namespaceFull() const {
 }
 
 std::vector<std::string> NamespaceScope::scopeIncludeDirectives() const {
+    // Окно целевого стандарта применяется PER-SCOPE: у каждой области свой `@[include]` со своим окном.
     std::vector<std::string> result;
-    for (const std::string& header : collectScopeAttributeArgs(m_symbols, m_ctx.attrs(), attr::Include)) {
-        result.push_back(includeDirective(header));
+    const auto id = m_ctx.attrs().lookup(attr::Include);
+    if (!id.has_value()) {
+        return result;
     }
+    const std::optional<CppStandard> target = m_ctx.target().cppStandardLevel();
+    m_symbols.forEachScope([&](const Scope& s) {
+        if (!s.creator || s.creator->kind() != ParserToken::Kind::ScopeBlock) {
+            return;
+        }
+        const auto& sb = static_cast<const ScopeBlock&>(*s.creator);
+        if (!sb.isNamespaceScope()) {
+            return;
+        }
+        const std::vector<std::string>* args = sb.attr_args(*id);
+        if (args == nullptr) {
+            return;
+        }
+        for (const CppIncludeEntry& entry : parseIncludeEntries(*args)) {
+            if (cppIncludeActiveAt(entry, target)) {
+                result.push_back(includeDirective(entry.header));
+            }
+        }
+    });
     return result;
 }
 

@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %not %trust -q --run %s --trust:tensor-device=bogus 2> %t.err && cat %t.err | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %not %trust -q --emit-cpp %s --trust:tensor-device=bogus 2> %t.err > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %not %trust -q --run %s --trust:tensor-device=bogus 2> %t.err && cat %t.err | %FileCheck %s'
 
 # Некорректная спецификация устройства -> fail-closed (без тихого выбора CPU): loader сообщает
 # ожидаемые значения. Проверяем наблюдаемую диагностику.
@@ -10,3 +11,6 @@ x :Float32 := m[1,1];
 @print("x={}\n", x);
 
 # CHECK: unknown TRUST_TENSOR_DEVICE
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -19,6 +19,71 @@ namespace trust {
 
 namespace {
 
+/// ЕДИНЫЙ энумератор type-полей узла AST/HIR: вызывает `fn(QualType)`/`fn(TypeId)` для каждого
+/// семантического слота типа. Единственный источник списка полей (R1) — используется и
+/// provider-гейтом (`ProviderChecker`), и сборщиком используемых типов (`TypeCollector`).
+template <typename FState, typename FType>
+void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onType) {
+    if (const auto* lit = node.is<Literal>() ? node.as<Literal>() : nullptr) {
+        onState(lit->typeState);
+    }
+    if (const auto* b = node.is<Binary>() ? node.as<Binary>() : nullptr) {
+        onState(b->lhsType);
+        onState(b->rhsType);
+        onState(b->resultType);
+        onState(b->commonType);
+        for (const TypeId t : b->argCasts) {
+            onType(t);
+        }
+    }
+    if (const auto* call = node.is<CallExpr>() ? node.as<CallExpr>() : nullptr) {
+        onState(call->resultState);
+        onType(call->resultType);
+        onType(call->resolvedSignature);
+        for (const TypeId t : call->argCasts) {
+            onType(t);
+        }
+        for (const TypeId t : call->resolvedTemplateArgs) {
+            onType(t);
+        }
+    }
+    if (const auto* var = node.is<VarDecl>() ? node.as<VarDecl>() : nullptr) {
+        onState(var->inferredType);
+    }
+    if (const auto* destr = node.is<DestructureDecl>() ? node.as<DestructureDecl>() : nullptr) {
+        onState(destr->m_sourceType);
+        for (const DestructureDecl::Target& target : destr->m_targets) {
+            onType(target.anyCastType);
+        }
+        for (const DestructureDecl::Target& target : destr->m_targets) {
+            onType(target.declaredType);
+        }
+    }
+    if (const auto* take = node.is<RefTakeExpr>() ? node.as<RefTakeExpr>() : nullptr) {
+        onState(take->m_resultType);
+    }
+    if (const auto* make = node.is<RefMakeExpr>() ? node.as<RefMakeExpr>() : nullptr) {
+        onState(make->m_resultType);
+    }
+    if (const auto* dl = node.is<DictLiteralNode>() ? node.as<DictLiteralNode>() : nullptr) {
+        onState(dl->arrayType);
+        onState(dl->tensorType);
+        onState(dl->castSourceType);
+        onState(dl->resultState);
+    }
+    if (const auto* range = node.is<RangeExpr>() ? node.as<RangeExpr>() : nullptr) {
+        onState(range->resultState);
+        onType(range->elementType.getTypeId());
+    }
+    if (const auto* name = node.is<IdentName>() ? node.as<IdentName>() : nullptr) {
+        onType(name->resolvedTypeId);
+        onState(name->valueType);
+    }
+    if (const auto* arg = node.is<ArgNode>() ? node.as<ArgNode>() : nullptr) {
+        onState(arg->resultType);
+    }
+}
+
 class ProviderChecker {
   public:
     ProviderChecker(Context& ctx, const TypeReadModel& types)
@@ -36,70 +101,7 @@ class ProviderChecker {
     }
 
     void visit(const AstNodeBase& node) {
-        if (const auto* lit = node.is<Literal>() ? node.as<Literal>() : nullptr) {
-            checkState(lit->typeState, node.range());
-        }
-        if (const auto* b = node.is<Binary>() ? node.as<Binary>() : nullptr) {
-            checkState(b->lhsType, node.range());
-            checkState(b->rhsType, node.range());
-            checkState(b->resultType, node.range());
-            checkState(b->commonType, node.range());
-            for (const TypeId t : b->argCasts) {
-                checkType(t, node.range());
-            }
-        }
-        if (const auto* call = node.is<CallExpr>() ? node.as<CallExpr>() : nullptr) {
-            checkState(call->resultState, node.range());
-            checkType(call->resultType, node.range());
-            checkType(call->resolvedSignature, node.range());
-            for (const TypeId t : call->argCasts) {
-                checkType(t, node.range());
-            }
-            for (const TypeId t : call->resolvedTemplateArgs) {
-                checkType(t, node.range());
-            }
-        }
-        if (const auto* var = node.is<VarDecl>() ? node.as<VarDecl>() : nullptr) {
-            checkState(var->inferredType, node.range());
-        }
-        if (const auto* destr = node.is<DestructureDecl>() ? node.as<DestructureDecl>() : nullptr) {
-            checkState(destr->m_sourceType, node.range());
-            for (const DestructureDecl::Target& target : destr->m_targets) {
-                checkType(target.anyCastType, node.range());
-            }
-            for (const DestructureDecl::Target& target : destr->m_targets) {
-                checkType(target.declaredType, node.range());
-            }
-        }
-        if (const auto* take = node.is<RefTakeExpr>() ? node.as<RefTakeExpr>() : nullptr) {
-            checkState(take->m_resultType, node.range());
-        }
-        if (const auto* make = node.is<RefMakeExpr>() ? node.as<RefMakeExpr>() : nullptr) {
-            checkState(make->m_resultType, node.range());
-        }
-        if (const auto* dl = node.is<DictLiteralNode>() ? node.as<DictLiteralNode>() : nullptr) {
-            checkState(dl->arrayType, node.range());
-            checkState(dl->tensorType, node.range());
-            checkState(dl->castSourceType, node.range());
-            checkState(dl->resultState, node.range());
-        }
-        if (const auto* range = node.is<RangeExpr>() ? node.as<RangeExpr>() : nullptr) {
-            checkState(range->resultState, node.range());
-            checkType(range->elementType.getTypeId(), node.range());
-        }
-        if (const auto* name = node.is<IdentName>() ? node.as<IdentName>() : nullptr) {
-            checkType(name->resolvedTypeId, node.range());
-            checkState(name->valueType, node.range());
-        }
-        if (const auto* arg = node.is<ArgNode>() ? node.as<ArgNode>() : nullptr) {
-            checkState(arg->resultType, node.range());
-        }
-        if (node.is<TryCatchStmt>()) {
-            // Вид перехвата хранится как TryKind (НЕ TypeId), поэтому codegen-injected классы
-            // исходов (OutcomeAny/OutcomePlus/OutcomeMinus) гейту по типу не видны: требуется явная
-            // проверка конструкции (реализация всех трёх — в `.src` модуля exceptions).
-            requireBuiltin(m_types.getType(type::OutcomeAny), node.range());
-        }
+        forEachNodeTypeField(node, [&](QualType state) { checkState(state, node.range()); }, [&](TypeId id) { checkType(id, node.range()); });
     }
 
   private:
@@ -170,6 +172,11 @@ class ProviderChecker {
         if (!m_ctx.target().typeCppFacts().cppNameOf(factsKey).empty()) {
             return;
         }
+        // Нативный шаблон (`Str<Elem,Alloc>`, `allocator<Elem>`, `Optional<T>`): целевое C++-имя —
+        // `cppTemplate` владельца-маркера (факты консолидированы на нём через `cppFactsKeyOf`).
+        if (const CppTypeFacts* facts = m_ctx.target().typeCppFacts().factsOf(factsKey); facts != nullptr && !facts->cppTemplate.empty()) {
+            return;
+        }
         // Метки групп/sentinel'ы (Void/None/Auto/категории) как значения не материализуются.
         if (isMarkerGroup(typeGroupOf(canonical))) {
             return;
@@ -193,6 +200,52 @@ class ProviderChecker {
     std::set<TypeId> m_visitedTypes;
 };
 
+/// Сборщик типов, реально встречающихся в типизированной AST/HIR (те же type-поля, что проверяет
+/// provider-гейт — единый `forEachNodeTypeField`, R1). Транзитивно обходит type-детей
+/// (`forEachTypeChild`) с защитой от циклов. Диагностик НЕ выдаёт: это read-model для гейта
+/// публикации (эмитируются объявления только используемых типов).
+class TypeCollector {
+  public:
+    TypeCollector(const TypeReadModel& types, std::set<TypeId>& out)
+    : m_types(types)
+    , m_out(out) {}
+
+    void walk(const AstNodePtr& node) {
+        if (!node) {
+            return;
+        }
+        forEachNodeTypeField(*node, [&](QualType state) { collectState(state); }, [&](TypeId id) { collectType(id); });
+        for (const AstNodePtr& child : node->children()) {
+            walk(child);
+        }
+    }
+
+  private:
+    void collectState(QualType state) {
+        if (state.isValid()) {
+            collectType(state.getTypeId());
+        }
+    }
+
+    void collectType(TypeId id) {
+        if (id == INVALID_TYPE_ID) {
+            return;
+        }
+        const TypeId canonical = m_types.store().desugaredTypeId(id);
+        if (canonical == INVALID_TYPE_ID || !m_seen.insert(canonical).second) {
+            return;
+        }
+        m_out.insert(canonical);
+        if (const auto data = m_types.store().getTypeData(canonical); data.has_value()) {
+            forEachTypeChild(*data, [&](TypeId child) { collectType(child); });
+        }
+    }
+
+    const TypeReadModel& m_types;
+    std::set<TypeId>& m_out;
+    std::set<TypeId> m_seen;
+};
+
 } // namespace
 
 bool verifyBuiltinProviders(Context& ctx, const TypeReadModel& types, const std::vector<AstNodePtr>& roots) {
@@ -206,6 +259,13 @@ bool verifyBuiltinProviders(Context& ctx, const TypeReadModel& types, const std:
 
 bool verifySemanticProviders(Context& ctx, const std::vector<AstNodePtr>& roots) {
     return verifyBuiltinProviders(ctx, ctx.types(), roots);
+}
+
+void collectTypesInAst(const TypeReadModel& types, const std::vector<AstNodePtr>& roots, std::set<TypeId>& out) {
+    TypeCollector collector(types, out);
+    for (const AstNodePtr& root : roots) {
+        collector.walk(root);
+    }
 }
 
 } // namespace trust

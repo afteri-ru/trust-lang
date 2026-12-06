@@ -1,9 +1,9 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust --package pkg -o mod_import_mod.trust > %t.out && test -f mod_import_mod.trust
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/imp $TD/main.src
-# RUN: $TD/imp && echo "PASS"
-# CHECK: PASS
+# RUN: cd $TD && %trust --package pkg > %t.out --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust --package pkg -o mod_import_mod.trust > %t.out && test -f mod_import_mod.trust'
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD -o $TD/imp $TD/main.src'
+# RUN: %run-if-full '$TD/imp && echo "PASS"'
 #
 # Подключение пакета (.trust) при парсинге и компиляции: главный модуль импортирует
 # \mod_import_mod(x), который лежит в пакете mod_import_mod.trust (gzip-tar архив исходников).
@@ -21,3 +21,8 @@ x:Int32 := 42;
     return @x == 42 ? 0 : 1;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

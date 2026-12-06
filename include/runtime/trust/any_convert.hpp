@@ -140,11 +140,15 @@ template <typename To>
     } else if constexpr (std::is_same_v<To, std::wstring> || std::is_base_of_v<std::wstring, To>) {
         // Целевое широкое семейство: UTF-8 → wide единым кодеком (строгая проверка).
         return To(trust::unicode::toWide(std::string_view(detail::anyUtf8Text(tv))));
-    } else if constexpr (std::is_same_v<To, std::u8string> || std::is_base_of_v<std::u8string, To>) {
+    }
+#if defined(__cpp_char8_t)
+    else if constexpr (std::is_same_v<To, std::u8string> || std::is_base_of_v<std::u8string, To>) {
         // Целевое семейство UTF-8: текст (UTF-8) валидируется единым кодеком.
         const std::string text = detail::anyUtf8Text(tv);
         return To(trust::unicode::encodeUtf8(trust::unicode::decode(std::string_view(text))));
-    } else if constexpr (std::is_same_v<To, std::u16string> || std::is_base_of_v<std::u16string, To>) {
+    }
+#endif
+    else if constexpr (std::is_same_v<To, std::u16string> || std::is_base_of_v<std::u16string, To>) {
         const std::string text = detail::anyUtf8Text(tv);
         return To(trust::unicode::encodeUtf16(trust::unicode::decode(std::string_view(text))));
     } else if constexpr (std::is_same_v<To, std::u32string> || std::is_base_of_v<std::u32string, To>) {

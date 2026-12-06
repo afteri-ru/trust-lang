@@ -2,41 +2,25 @@
 # builtin/rational.src - default implementation of arbitrary-precision built-in types
 # (Rational and BigInteger). Loaded explicitly by the umbrella `\std();` (or `\\builtin\rational();`).
 #
-# The definition uses `=` (implementation of a PRE-DECLARED type), not `::=`
-# (new type).
+# Реализация НЕ дублируется: единый интерфейс — в `builtin/bignum.src` (шаблоны `TBigInteger`/
+# `TRational`); здесь — только C++-носитель (алиас нативного класса) и adoption конкретных
+# типов (`BigInteger ::- TBigInteger<:BigIntegerGmp> { };`). Identity builtin сохраняется.
+
+\\builtin\bignum();
+
+@[include("@stdlib/builtin/big_integer.hpp")@]
+@[include("@stdlib/builtin/rational.hpp")@]
+@[link("gmp")@]
+@[cpp_std("c++17")@]
+BigIntegerGmp ::- %trust::BigInteger { };
 
 @[include("@stdlib/builtin/rational.hpp")@]
 @[link("gmp")@]
-Rational = %trust::Rational {
-    display^(len: Int64): StrChar := %display ...;
-    GetAsBoolean^(): Bool := %GetAsBoolean ...;
-    GetAsInteger^(): Int64 := %GetAsInteger ...;
-    GetAsNumber^(): Float64 := %GetAsNumber ...;
-    isInteger^(): Bool := %isInteger ...;
-    reciprocal^(): Rational := %reciprocal ...;
-    isZero^(): Bool := %isZero ...;
-    isOne^(): Bool := %isOne ...;
-    isNegative^(): Bool := %isNegative ...;
-    negate() := %negate ...;
-    divideExact^(rhs: Rational): Rational := %divideExact ...;
-    abs^(): Rational := %abs ...;
-    gcd^(rhs: Rational): Rational := %gcd ...;
-    divmod^(rhs: Rational): Tuple(:Rational, :Rational) := %divmod ...;
-};
+@[cpp_std("c++17")@]
+RationalGmp ::- %trust::Rational { };
 
-@[include("@stdlib/builtin/big_integer.hpp")@]
-@[link("gmp")@]
-BigInteger = %trust::BigInteger {
-    display^(len: Int64): StrChar := %display ...;
-    GetAsBoolean^(): Bool := %GetAsBoolean ...;
-    GetAsInteger^(): Int64 := %GetAsInteger ...;
-    GetAsNumber^(): Float64 := %GetAsNumber ...;
-    isZero^(): Bool := %isZero ...;
-    isOne^(): Bool := %isOne ...;
-    isNegative^(): Bool := %isNegative ...;
-    negate() := %negate ...;
-    divideExact^(rhs: BigInteger): BigInteger := %divideExact ...;
-    abs^(): BigInteger := %abs ...;
-    gcd^(rhs: BigInteger): BigInteger := %gcd ...;
-    divmod^(rhs: BigInteger): Tuple(:BigInteger, :BigInteger) := %divmod ...;
-};
+@[cpp_std("c++17")@]
+BigInteger ::- TBigInteger<:BigIntegerGmp> { };
+@[cpp_std("c++17")@]
+Rational ::- TRational<:RationalGmp> { };
+

@@ -1272,12 +1272,12 @@ TEST_F(MacroTest, MacroArityGrouping) {
 
     // Void vs value: шаблон как последний терм сигнатуры НЕ матчит `;`.
     // `ret;` → void-макрос (arity-1), а НЕ varargs с пустым аргументом.
-    ASSERT_NO_THROW(Parse("@@ ret @@ :: |+| @@@@;", macro)) << macro->Dump();
-    ASSERT_NO_THROW(Parse("@@ ret $... @@ :: |+ @$... +| @@@@;", macro)) << macro->Dump();
+    ASSERT_NO_THROW(Parse("@@ ret @@ :: %| _ |% @@@@;", macro)) << macro->Dump();
+    ASSERT_NO_THROW(Parse("@@ ret $... @@ :: %| @$... |% @@@@;", macro)) << macro->Dump();
     ASSERT_NO_THROW(Parse("ret;", macro)) << macro->Dump();
-    ASSERT_STREQ(":: |+| ;", LexOut().c_str());
+    ASSERT_STREQ(":: %| _ |% ;", LexOut().c_str());
     ASSERT_NO_THROW(Parse("ret 42;", macro)) << macro->Dump();
-    ASSERT_STREQ(":: |+ 42 +| ;", LexOut().c_str());
+    ASSERT_STREQ(":: %| 42 |% ;", LexOut().c_str());
 }
 
 TEST_F(MacroTest, MacroCheck) {
@@ -1309,9 +1309,9 @@ TEST_F(MacroTest, MacroCheck) {
     EXPECT_NO_THROW(Parse("@@ return() $... @@ @$... @@@@", macro)) << macro->Dump();
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 
-    ASSERT_NO_THROW(Parse("@@ return $... @@ :: |+ @$... +| @@@@", macro)) << macro->Dump();
+    ASSERT_NO_THROW(Parse("@@ return $... @@ :: %| @$... |% @@@@", macro)) << macro->Dump();
     ASSERT_NO_THROW(Parse("return (1, 2, 3,)", macro)) << macro->Dump() << " ------  " << LexOut().c_str();
-    ASSERT_STREQ(":: |+ ( 1 , 2 , 3 , ) +|", LexOut().c_str());
+    ASSERT_STREQ(":: %| ( 1 , 2 , 3 , ) |%", LexOut().c_str());
     // TEST_F(NamedTest, MacroExpand) {
     //
     //     std::string macro = "@macro 12345";
@@ -1532,6 +1532,30 @@ TEST_F(MacroTest, ToStrCharMarker) {
     ASSERT_STREQ("42", LexOut().c_str());
     ASSERT_TRUE(ast);
     EXPECT_EQ(TermID::STRCHAR, ast->getTermID()) << trust::toString(ast->getTermID());
+}
+
+// Конкатенация `@##` с предопределённым макросом в ПРАВОМ операнде: он обязан раскрыться до
+// склейки (иначе результат содержал бы сырое имя макроса).
+TEST_F(MacroTest, ConcatPredefOperandRight) {
+    MacroPtr macro = std::make_shared<Macro>(m_ctx);
+    const std::string major = std::to_string(TRUST_VERSION_MAJOR);
+
+    ASSERT_NO_THROW(Parse("@@ c($a) @@ @$a @## @_TRUST_VERSION_MAJOR_ @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@c(pre)", macro));
+    ASSERT_STREQ(("pre" + major).c_str(), LexOut().c_str());
+}
+
+// Стрингификация `@#` предопределённого макроса: значение раскрывается ДО превращения в строку
+// (иначе строка содержала бы сырое имя макроса).
+TEST_F(MacroTest, ToStrPredefOperand) {
+    MacroPtr macro = std::make_shared<Macro>(m_ctx);
+    const std::string major = std::to_string(TRUST_VERSION_MAJOR);
+
+    ASSERT_NO_THROW(Parse("@@ s @@ @# @_TRUST_VERSION_MAJOR_ @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@s", macro));
+    ASSERT_TRUE(ast);
+    ASSERT_EQ(TermID::STRCHAR, ast->getTermID()) << trust::toString(ast->getTermID());
+    ASSERT_STREQ(major.c_str(), LexOut().c_str());
 }
 
 TEST_F(MacroTest, Recursion) {

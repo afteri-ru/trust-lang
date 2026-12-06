@@ -3,7 +3,6 @@
 # RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Импорт внутри блока НЕ виден после выхода из блока: имя не введено во внешний скоуп.
-# CHECK: error:
 
 //--- main.src
 @main():Int32 := {
@@ -16,3 +15,5 @@
 //--- lib.src
 \lib;
 f():Int32 := { @return 1; };
+
+# CHECK: error:

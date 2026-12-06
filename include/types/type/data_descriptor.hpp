@@ -34,7 +34,8 @@ namespace trust {
 // семантический статус) — хранится явно на дескрипторе.
 //   kNone                  - обычный record / primary-шаблон (аналог Clang Undeclared);
 //   kImplicitInstantiation - неявная инстанциация (выставляется при создании инстанциации);
-//   kExplicitSpecialization- явная полная специализация (резерв под этап S5).
+//   kExplicitSpecialization- явная ПОЛНАЯ специализация (`:Box<:Int32> ::= …`; неявная инстанциация
+//                            не перекрывает её форму — R1).
 enum class TemplateSpecializationKind : uint8_t {
     kNone = 0,
     kImplicitInstantiation,
@@ -62,6 +63,12 @@ struct TypeDescriptor {
     // Алиасы методов: bare-имя алиаса → ключ цели (напр. "length" → {count, const, non-static}).
     // Алиас обязан повторять семантику цели (const/static) - проверяется при регистрации.
     std::map<std::string, MethodKey> methodAliases;
+    // Член-ТИПЫ интерфейса (вложенные C++ `typename Owner::name` и синтетические расширения):
+    // имя-члена → ОБЪЯВЛЕННЫЙ trust-тип. У native-ШАБЛОНА объявленный тип содержит named типовые
+    // параметры владельца и инстанцируется подстановкой (аналог `instantiateNativeTemplateMethod`);
+    // у non-template/record — сам объявленный тип. Владелец — дескриптор типа (R1): второй таблицы
+    // член-типов нет, чтение — `TypeStore::declaredMemberTypeOf`.
+    std::map<std::string, TypeId> memberTypes;
     // Базовые классы (наследование Record-типов) — НЕ путать с baseType!
     // baseType используется для обнаружения алиаса и сохранения НЕПОСРЕДСТВЕННОЙ цели
     // (`A → B → Int32`); канонический корень хранится отдельно в canonicalType.
@@ -77,6 +84,9 @@ struct TypeDescriptor {
     // вычисленные из ключа проекции.
     std::string namespacePath;
     bool filePrivate{false};
+    /// Protected (`_::`) module-level объявление: доступно файлам той же группы/пакета. Отличается
+    /// от public (экспорт) и private (`filePrivate`) — нужно для раздельного C++-суффикса имён.
+    bool protectedVisibility{false};
     /// Модуль объявления (проекция модуля ключа). `kInvalid` — плоский ключ/встроенный домен.
     /// Идентичность КОМПИЛЯТОРА (два одинаковых имени в разных модулях различимы); в C++-имя
     /// типа НЕ входит - изоляция через namespace-путь программиста.

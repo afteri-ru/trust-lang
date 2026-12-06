@@ -17,9 +17,9 @@
 | `do-while` | `repeat`: `body REPEAT post_cond` | `DOWHILE` | `do { } while (...)` + метки |
 | `while`-`else` | `repeat` + `else_body` (`,[...] -->`) | `m_right`/`m_sequence` | `if` вокруг цикла (ветка «ноль итераций») |
 | `match` | `init_cond match_op match_body` | `MATCHING` (AST-узел) | цепочка `if/else if/else`/`switch` по плану проверки |
-| `try` / `catch` / `else` / `finally` | `try_all/plus/minus`, `catch_tail`, `finally_part` | `TryCatchStmt` (`m_finally`) | `try/catch` + RAII scope guard |
+| `try` / `catch` / `else` / `finally` | `try_all`, `catch_tail`, `finally_part` | `TryCatchStmt` (`m_finally`) | `try/catch` + RAII scope guard |
 
-`match_op` — `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK`; `match_body` принимает `{...}`, `{*...*}`,`{+...+}`,`{-...-}`.
+`match_op` — `OP_COMPARE` / `TILDE` / `OPERATOR_DUCK`; `match_body` принимает `{...}` и `{|...|}`.
 `finally` отличается от `else` первым токеном: `else` — `,[...] -->`, `finally` — `-->`.
 
 **`try` как выражение:** `try_stmt` допускается и как RHS присваивания (`assign_expr: try_stmt`,
@@ -42,18 +42,19 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 
 | Вид | Терминал | Форма | Кодоген |
 |---|---|---|---|
-| return | `TRANSFER_PLUS` (`\|+\|`) | `\|+ значение +\|` / `\|+\|` | `return значение;` / `return;` |
-| throw | `TRANSFER_MINUS` (`\|-\|`) | `\|- значение -\|` | `throw значение;` |
+| return (именованный исход) | `TRANSFER` | `имя %\| значение \|%` | `return значение;` / `co_return` |
+| throw (неименованный исход) | `TRANSFER` | `%\| значение \|%` | `throw значение;` |
+| rethrow | `TRANSFER_RETHROW` (`%\|%`) | `%\|%` | `throw;` (только в ветви `catch`) |
 | break | `TRANSFER_BREAK` (`\|>\|`) | `\|>\|` | `break;` |
 | continue | `TRANSFER_CONTINUE` (`\|<\|`) | `\|<\|` | `continue;` |
 | yield | `YIELD` (`\|^\|`) | `\|^\| значение \|^\|` | `co_yield` (только `@[coroutine]` + `@[coroutine(yieldable)]`) |
 | await | `AWAIT` (`\|*\|`) | `\|*\| значение \|*\|` | `co_await` — ВЫРАЖЕНИЕ |
 
 - `exit_prefix` (`имя`/`::`/`имя::`) + передача — именованная передача: `имя |>|` / `имя |<|` /
-  `имя |+ значение +|`. Кодоген — `goto <имя>_break` / `goto <имя>_continue`; именованный return
+  `имя %\| значение \|%`. Кодоген — `goto <имя>_break` / `goto <имя>_continue`; именованный return
   из функции — обычный `return` (имя функции — метка блока всей функции).
 - Безымянные break/continue — обычные C++ `break;`/`continue;` (ближайший цикл).
-- `co_return` отдельного маркера не имеет: это тот же `|+ значение +|`, эмитится по атрибуту функции.
+- `co_return` отдельного маркера не имеет: это тот же `%\| значение \|%`, эмитится по атрибуту функции.
 
 ## 3. Роли полей терма
 
@@ -135,7 +136,7 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 только оператором разыменования в выражениях (см. 7.2). Одиночный `&` — маркер вида `dependent`
 (зависимая ссылка).
 
-Маркеры с суффиксом `^` (`&!^`/`&*^`/`&?^`) задают вид ссылки с **readonly-привязкой**:
+Маркеры с суффиксом `^` (`&!^`/`&*^`/`&?^`) задают вид ссылки с **const-привязкой**:
 `x : &*^Int32` → `const trust::Shared<int32_t>`; `&*^ x := 5` — то же (вид у переменной).
 `^` на маркере умного вида — константность ПРИВЯЗКИ: перепривязка/перемещение запрещены, запись через
 хранимую ссылку (`*x = ...`) разрешена; константность ЦЕЛИ задаётся `&^`/`*^` или `^` у pointee
@@ -149,7 +150,7 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 | Оператор | Смысл |
 |----------|-------|
 | `& expr` | Взятие ссылки/заём (borrow). Из **value** — зависимая ссылка (`dependent`, C++ `T&`); из **shared** — слабая ссылка (`weak`, только для shared); из `unique` — ошибка (монопольное владение: только move/swap). |
-| `* expr` | Доступ к ДАННЫМ ссылочного операнда (семантика `std::reference_wrapper<T>::get()` - ссылка на данные). Для shared/weak - через локер (`*(ref.lock())`, lock() бросает на истёкшей); для unique/ptr - `trust::checked_deref(c_u.get())` (БЕЗ UB на `nullptr`). `*` от value - ошибка. |
+| `* expr` | Снять ОДИН уровень ссылки операнда. Для `shared` - доступ к ДАННЫМ через локер (`*(ref.lock())`, lock() бросает на истёкшей); для `weak` - UPGRADE во владеющую `shared` (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())`, тот же объект; `**weak` даёт данные); для unique/ptr - `trust::checked_deref(c_u.get())` (БЕЗ UB на `nullptr`). `*` от value - ошибка. Прямое `weak → shared` (без `*w`) - ошибка (скрытый upgrade). |
 | `a :=: b` | Swap - интринсик обмена (`std::swap(a, b)`), возвращает `&a`; типы должны быть совместимы (не обязательно ссылки). Обмен САМИХ ссылок РАЗНЫХ видов (`a :=: b` для unique и shared) - ошибка; обмен ЗНАЧЕНИЙ между любыми ссылками - `*a :=: *b` (std::swap данных). |
 | `var :=: _` | Перемещение значения в discard (`std::move(var)`). |
 
@@ -157,7 +158,7 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 @main() := {
     &* x := 5;
     w := & x;             # слабая ссылка из shared (address-of)
-    print("{}", *w);      # доступ к данным (для weak - через lock)
+    print("{}", **w);     # данные weak: `**` = upgrade `*w` (shared) + разыменование `*`
     *x = 9;               # мутация через shared
     &* a := 1:Int32;
     &* b := 2:Int32;

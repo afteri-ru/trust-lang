@@ -44,13 +44,13 @@ The remaining positions of the array can be filled in with the operator `... exp
 the size is taken from the sized target type: `v:Int32[10] := [2, 3, ... 42 ...,];` (see
 [Creating values: filling tensors](../operators/create/)).
 
-### Compile-time data (`@[comptime]`)
+### Compile-time data (`@[comptime@]`)
 
-The `@[comptime]` attribute (the computation-time axis) together with `^`/`@[readonly]` yields a typed
+The `@[comptime@]` attribute (the computation-time axis) together with `^`/`@[const@]` yields a typed
 **data table computed at compile time** — an X-macro analogue with no loss of typing. The schema is an
 ordinary record type; the table is a fixed array of records (`:Elem[N]` also works for user types); as a
-module variable `@[comptime] ^` is emitted as C++ `constexpr std::array`, `@[comptime]` (without `^`) as
-`constinit`; an `@[comptime]` function (accessor) as `consteval`:
+module variable `@[comptime@] ^` is emitted as C++ `constexpr std::array`, `@[comptime@]` (without `^`) as
+`constinit`; an `@[comptime@]` function (accessor) as `consteval`:
 
 ```python
 :Row ::= :Class{ str:String := _; val:Int32 := _; name:String := "default"; };
@@ -67,12 +67,18 @@ get_val(n:Int32):Int32 := { @return rows[n].val; };   # -> consteval
 ```
 
 The type and arity of each row are checked against the schema at declaration; an invalid row is an error
-(no silent default). `@[comptime]` applies to a function/method and a module variable; on a local variable
-and on a field it is an error.
+(no silent default). `@[comptime@]` applies to a function/method, a module variable and a STATIC class
+member (→ C++ `static constexpr` — a type-level compile-time constant; in a template body such a
+member-condition declares a CONDITION verified at instantiation); on a non-static field and a local
+variable it is an error.
 
-Accessing a `@[comptime]` table by a **constant** index is automatically marked `@[inbounds]`: a direct
+Accessing a `@[comptime@]` table by a **constant** index is automatically marked `@[inbounds@]`: a direct
 `[]` is emitted (the index is static and in range, so the bounds check is redundant). An index computed
 at runtime keeps the checked access (`trust::seq_at`).
+
+A `@[comptime@]` **table with keys** is a `Dictionary` literal (`(name=value, ...)`): its element names
+must be **unique** (a duplicate is an error). A derived `@[comptime@]` table may reference elements of
+another `@[comptime@]` table by a constant index — recursive tables (both are `constexpr`).
 
 ## Tensors (:Tensor)
 
@@ -146,17 +152,53 @@ Iterating over the elements of an array, range or dictionary is performed by the
 destructuring of the current element (a ready example — in the
 [playground](/en/playground/?file=foreach); more — [Loops](../operators/flow/)).
 
-The standard library provides the single iterator type `Iterator<T>` — a class marked with
-`@[dependent@]`. It maps onto C++ `trust::Iterator<T>` — a single type-erased cursor available through
-the umbrella module `\std();` (which re-exports `iterator`). The cursor is created from a
-Trust object `Iterator(obj)` (through `begin()/end()`) or from a pair of standard C++ iterators
-`trust::Iterator<T>(first, last)` (used by code generation, including reverse via `rbegin()/rend()`).
-The interface is C++-unified: `*it`, `++it`, `it++`, `--it`, `it--`; completion is checked with
-`it.hasNext()` (C++ `explicit operator bool`). Any variable of the type `Iterator<T>` is
-automatically dependent on the source object: mutation of the source while the cursor is alive is
-the diagnostic `-Wdependent` at the mutation point (see [Control of derived-view invalidation](../safety/dependent/)).
-The dependency is released by `it = _;` or by binding it to another source. The attribute is
-inherited by derived types (`Iterator<Int32>` and others).
+The standard library provides a **family of iterator kinds** — distinct types over ONE type-erased
+C++ cursor `trust::TIterator<T>` (available through the umbrella module `\std();`, re-exporting `iterator`).
+A kind fixes the direction and the set of available methods (a type error instead of a runtime branch):
+
+| Kind | Methods | Sources |
+|---|---|---|
+| `IterForward<T>` | `*`, `++`, `hasNext` | forward-only (`std::forward_list`) |
+| `IterBidirectional<T>` | + `--` | `std::list`, `std::set`, … |
+| `IterRandomAccess<T>` | + `at(offset)`, `advance(offset)` | `:Vector`, `std::vector`, `std::deque` |
+| `IterReverseBidirectional<T>` | like bidirectional, `++` goes backward | `rbegin` of bidirectional containers |
+| `IterReverseRandomAccess<T>` | like random-access, `++` goes backward | `rbegin` of `:Vector`/`std::deque` |
+
+All kinds are marked `@[dependent@]`. A cursor is created by a **kind constructor** from **ONE** object:
+`IterRandomAccess(v)` (forward) or `IterReverseRandomAccess(v)` (reverse) — the `begin/end`/`rbegin/rend`
+pair is formed inside the constructor, so "an iterator from two different objects" is unrepresentable. The
+element type is deduced automatically (CTAD from the container's element); no explicit annotation is needed.
+The interface is: `*it`, `++it`, `it++`, `--it`, `it--` (where the kind permits); completion is the cursor
+condition `@while(it)` (C++ `explicit operator bool`; there is no `hasNext`). The forward and reverse
+directions and different kinds are **distinct types**: they cannot be mixed or assigned (an analyzer error).
+While the cursor is alive the source must not be changed — the diagnostic `-Wdependent` at the mutation point
+(see [Control of derived-view invalidation](../safety/dependent/)). The dependency is released by `it = _;` or
+by binding it to another source.
+
+### Traversal and algorithms over `:Vector`
+
+A dynamic `:Vector` is traversed with the same cursor: `it := IterRandomAccess(v);` (the element is deduced
+from `v`); reverse traversal is `IterReverseRandomAccess(v)` (the single `trust::TIterator` mechanism, see
+above; no second traversal mechanism is introduced).
+
+The dynamic `:Vector` is traversed by the same cursor: `it := begin(v);` — `begin(v)` returns
+`Iterator<Elem>` (the single `trust::TIterator` mechanism, see above; no second traversal is introduced).
+
+The standard library provides safe algorithms over `:Vector` (module `algorithm`, loaded by `\std();`;
+the fixed-size `:Array` has no dynamic API and is traversed by index `a[i]`):
+
+```python
+v := [3, 1, 2, 2, 1,];
+sort(v);            # stable ascending sort
+unique(v);           # removes ADJACENT duplicates (after sort → all duplicates)
+reverse(v);          # in-place reversal
+i := index_of(v, 2); # index of the first occurrence, or -1
+has := contains(v, 2);          # whether the value is present
+j := find(v, 3);     # index of the first occurrence, or -1
+sort_by(v, [](a: Int8, b: Int8): Bool { @return a > b; });  # by comparator (stable)
+```
+
+The sort is stable (`std::stable_sort`) — the order of equal elements is deterministic (R42).
 
 ## C++ Standard Library Containers
 
@@ -164,11 +206,46 @@ Modules `\\stdcpp\*();` provide exact aliases of native C++ templates (NO wrappe
 required `<header>` is included on use): `vector`, `deque`, `list`, `forward_list`, `set`, `multiset`,
 `multimap`, `unordered_set`, `unordered_map`, `unordered_multiset`, `unordered_multimap`, `stack`, `queue`,
 `priority_queue`, plus `map`, `string`, `string_view`. A type is declared as `std::name<...>` (e.g.
-`std::set<Int32>`, `std::unordered_map<StrChar, Int32>`); methods are native C++ methods.
+`std::set<Int32>`, `std::unordered_map<StrChar, Int32>`); methods are native C++ methods. For
+`map`/`unordered_map` — `insert(k, v)`/`emplace(k, v)` (insert if the key is absent) and `find(k)`
+(`Optional<V>`, empty if absent); for `set`/`unordered_set` — `insert(k)`/`emplace(k)`; access —
+`at`/`count`/`contains`/`erase`/`[]`. Traversal — a view-cursor kind `Iter*` created from ONE object;
+the element (`std::pair<K,V>` for `map`) is deduced from the container's declared `value_type`:
+`it := IterBidirectional(m);`.
 
 The `@[dependent@]` marker is placed on methods returning a **view/reference to internal data** (`data`, `c_str`):
 the resulting variable depends on the source, and mutating the source while a live view exists is diagnosed
 (`-Wdependent`).
+
+### Container template parameters (allocator, functors)
+
+Container template parameters **mirror C++** (R57). Defaults are declared in the stdlib models, and only
+**trailing** arguments may be omitted — exactly as in C++:
+
+- sequences (`std::vector`, `std::deque`, `std::list`, `std::forward_list`) — element + **allocator**
+  (`std::allocator<Elem>` by default, symmetric to strings `Str<Elem, Alloc>`); `Vector<Int32>` expands to
+  `std::vector<int32_t, std::allocator<int32_t>>`;
+- associative containers (`std::map`/`set`/`unordered_*`) — intermediate **functors** (`std::less`/`std::hash`/
+  `std::equal_to`) + allocator: `std::map<K, V>` → `std::map<K, V, std::less<K>, std::allocator<std::pair<const K, V>>>`;
+- adaptors (`std::stack`/`queue`/`priority_queue`) — the underlying container (`std::deque<T>`/`std::vector<T>`).
+
+Because the parameters are positional, to specify **only** the allocator you repeat the earlier defaults explicitly —
+`std::map<K, V, std::less<K>, MyAlloc>` (as in C++). `std::array` has no allocator (a fixed-size array with no
+dynamic storage) — `Array<Elem, [N]>` takes no allocator parameter.
+
+### Key constraints and the hashing interface
+
+The key of an associative container is checked by type-parameter bounds at the instantiation site
+(analyzer error, fail-closed):
+
+- `map`/`multimap`/`set`/`multiset` — the key is **comparable** (`:IComparable`, C++ `std::less<K>`);
+- `unordered_map`/`unordered_set`/… — the key is **hashable and equality-comparable**: the conjunction
+  `(:IEquatable, :IHashable)` (in C++ `std::unordered_map` requires BOTH `std::hash<K>` and `std::equal_to<K>`).
+
+The hashing interface `:IHashable` (requires a `hash` method) is declared in a **loadable stdlib module**
+(`\stdcpp\key_constraints()`), not in the compiler; for built-in types hashability is an intrinsic capability.
+The C++ projection of the bound is the delegated check `static_assert(trust::is_hashable<K>::value, ...)` (and
+`is_less_comparable`/`is_equality_comparable`) at instantiation.
 
 ## Links
 

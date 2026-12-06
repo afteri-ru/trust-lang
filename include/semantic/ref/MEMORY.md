@@ -2,7 +2,7 @@
 
 > scope: include/semantic/ref
 > role: persistent-memory
-> last_reviewed: 2026-12-04
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -35,7 +35,7 @@
   `@[thread]` («0 аргументов» — C++ `static_assert`). Launch-контракт (`@[thread]`) допустим у
   СТАТИЧЕСКИХ членов; у параметра экземплярного члена — ошибка.
 - **⚠ Эффекты тела (владелец правил — `semantic/verify/function_attrs`):** потокобезопасность выводится
-  по обращениям (глобалы/поля/ссылки/`$0` требуют `@[thread_safe]`/`@[readonly]`/policy/TLS) и
+  по обращениям (глобалы/поля/ссылки/`$0` требуют `@[thread_safe]`/`@[const]`/policy/TLS) и
   транзитивным callee: callee ОБЯЗАН иметь `@[thread]` (ручной или авто). Авто-`@[thread]` ставится
   `manual=false` всем доказанно-безопасным функциям/методам/лямбдам, НО не шаблонам (обобщённое тело
   не контракт инстанцирования), не `@[virtual]`/`@[override]`, не корутинам, не `main` и не
@@ -51,7 +51,8 @@
 - **⚠ Definite-assignment / became-const:** CFG по MIR + forward must-dataflow (`ref/definite_assignment`),
   места — `flow::PlaceId`, ссылки несут `IdentName::resolvedDecl`. ⚠ self-reference в инициализаторе при
   shadowing резолвится на НОВОЕ объявление, и DA считает VarDecl инициализированным ДО чтения инициализатора —
-  это поддерживает легальный shadowing-паттерн. `m :=: _` — move-discard, не сброс.
+  это поддерживает легальный shadowing-паттерн. `m :=: _` — move-discard, не сброс. Место типа `Optional<T>`
+  (по типу явной `:Optional<T>` ЛИБО по маркеру `?`) считается инициализированным — пустой optional легален.
 - **⚠ Анализ инвалидации представлений — ВСЕГДА подключён** (`DependentFlowPass`; настраиваются только уровни
   `-Wdependent-*`): CFG/dataflow пост-проход ПОСЛЕ DA, по MIR; место — узел объявления; may-живость per-path,
   освобождение на всех путях выхода, last-use для weak, escape, мутация источника не-const методом,
@@ -86,7 +87,8 @@
   (const); запись через неё — `Error`. `& expr` (неконстантная) на иммутабельном значении — `Error`
   («use '&^'»). Запись через read-only ЦЕЛЬ (`RefTakeExpr` с const-целью: `const T*`, `const T&`,
   `shared<const T>`) — `Error`; top-level const умного вида (`&*^`, константность ПРИВЯЗКИ) записи не запрещает.
-  Кодоген `*ref` для shared/weak выбирает `lock_const()` при const-цели.
+  Кодоген `*ref`: для `shared` — `lock()`/`lock_const()` (по const-цели); для `weak` — UPGRADE во
+  владеющую `shared` (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())`; данные — вторым `*`).
 - **⚠ Нельзя сделать неконстантное из константного:** присваивание/инициализация ref-цели const-view'ом
   при неконстантной цели — `Error` (`checkConstViewAssignment`, предикат `isConstView`).
 - **⚠ маркеры ссылки — НЕ «сиглы», позиция определяет смысл:** `&!`=unique, `&*`=shared, `&?`=weak. Вид

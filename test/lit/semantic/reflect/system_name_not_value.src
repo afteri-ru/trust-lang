@@ -1,4 +1,5 @@
 # RUN: %trust -q %s > %t.out 2>&1; %FileCheck %s <%t.out
-# CHECK: error: system name literal is not a value
 \std();
-x := `fields`;
+x := `data_members_of`;
+
+# CHECK: error: system name literal is not a value

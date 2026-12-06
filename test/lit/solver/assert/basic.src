@@ -5,7 +5,6 @@
 # после объявления. Проверки - единый интринсик intrinsic_assert → trust::_abort_
 # (из trust/assert.hpp); сообщение - исходный текст условия.
 
-# CHECK: #include "trust/assert.hpp"
 
 add(x:Int32):Int32 trust_pre( x > 0 ) trust_post( add >= 0 ) := {
     r := x + 1;
@@ -13,6 +12,8 @@ add(x:Int32):Int32 trust_pre( x > 0 ) trust_post( add >= 0 ) := {
     return r;
 };
 y trust_assert( y > 0 ) := add(5);
+
+# CHECK: #include "trust/assert.hpp"
 
 # CHECK: int32_t add(int32_t x) {
 # CHECK: if (!((x > 0))) trust::_abort_("{{.*}}basic.src", {{[0-9]+}}, "x > 0", 1);

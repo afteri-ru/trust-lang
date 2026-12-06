@@ -2,7 +2,7 @@
 
 > scope: include/package
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-10
 > review_period: 30
 
 ## Architecture
@@ -57,5 +57,6 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
 
 ## Relations
 
-- ← `utils`; → `pipeline` (`--package`/`--extract`, include-пути, link-plan), `module_loader` (исходники из
+- ← `utils`, `location` (расширения генерируемых артефактов — единый владелец `location/module_name.hpp`); →
+  `pipeline` (`--package`/`--extract`, include-пути, link-plan), `module_loader` (исходники из
   пакета), `stdlib/core` (сборка `stdlib.trust`).

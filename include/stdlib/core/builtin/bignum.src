@@ -1,0 +1,38 @@
+\\builtin\bignum;
+# builtin/bignum.src - ЕДИНЫЙ интерфейс встроенных типов произвольной точности
+# (BigInteger/Rational): trust-шаблоны, из которых КОНКРЕТНЫЕ типы инстанцируются
+# через adoption (`BigInteger ::- TBigInteger<:BigIntegerGmp> { };`).
+#
+# Методы объявлены ОДИН раз как форвард-декларации (`:= ...`): C++-имя члена = trust-имени,
+# конкретный C++-класс берётся из типа-носителя (алиас нативного класса в модуле-бэкенде).
+# Реализация отсутствует здесь — реализацию даёт adoption (перенос интерфейса в overlay builtin).
+#
+# Соглашение имён: шаблон-определение семейства — префикс `T` (`TBigInteger`, `TRational`);
+# конкретный тип (builtin seed) — без `T` (`BigInteger`, `Rational`).
+#
+# `display` возвращает StrChar → интерфейс зависит от реализации строк (её C++-имя).
+\\builtin\string();
+
+# Общий числовой интерфейс (базa). `T` — SELF-тип (подставляется самим builtin).
+@[cpp_std("c++17")@]
+<T> TBigInteger ::= :Class {
+    display^(len: Int64): StrChar := ...;
+    GetAsBoolean^(): Bool := ...;
+    GetAsInteger^(): Int64 := ...;
+    GetAsNumber^(): Float64 := ...;
+    isZero^(): Bool := ...;
+    isOne^(): Bool := ...;
+    isNegative^(): Bool := ...;
+    negate() := ...;
+    divideExact^(rhs: T): T := ...;
+    abs^(): T := ...;
+    gcd^(rhs: T): T := ...;
+    divmod^(rhs: T): Tuple(:T, :T) := ...;
+};
+
+# Rational-специфика: расширяет общий интерфейс.
+@[cpp_std("c++17")@]
+<T> TRational ::= :TBigInteger<:T> {
+    isInteger^(): Bool := ...;
+    reciprocal^(): T := ...;
+};

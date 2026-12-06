@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/diamond $TD/main.src
-# RUN: $TD/diamond && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/diamond $TD/main.src'
+# RUN: %run-if-full '$TD/diamond && echo "PASS"'
 #
 # Ромбовидный импорт: main импортирует a и b, ОБА импортируют c. Одна AST на модуль ⇒
 # объявления c регистрируются ОДИН раз и связываются с видимостью каждого сайта; повторная
@@ -26,3 +26,8 @@ b_f():Int32 := { @return c_f(); };
 //--- c.src
 \c;
 c_f():Int32 := { @return 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

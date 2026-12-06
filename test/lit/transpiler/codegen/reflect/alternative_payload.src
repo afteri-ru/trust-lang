@@ -1,0 +1,9 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# type_of на члене-альтернативе варианта: тип payload как значение :MetaInfo (handle member_of_).
+\std();
+Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
+p := _type_of_(_member_of_(:Shape, "Circle"));
+# CHECK: trust::MetaInfo p = trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: "Float64"
+

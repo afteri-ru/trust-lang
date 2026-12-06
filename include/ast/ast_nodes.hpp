@@ -19,7 +19,7 @@
 //           │     ├-- WithText<Sequence> - именованные области:
 //           │     │     ├-- ScopeBlock  (Block: имя namespace/метки)
 //           │     │     └-- ModuleNode  (module id, +m_moduleIndices/parts)
-//           │     ├-- TryCatchStmt (+TryKind, m_catches, m_else)
+//           │     ├-- TryCatchStmt (m_catches, m_else)
 //           │     ├-- CatchBlock, DictLiteralNode, RangeExpr, RefTakeExpr, RefMakeExpr
 //           │     └-- kinds sequence|Attr|TypeSet|Enum*|StructField|Ellipsis|Filling|RefLock*|WhenAll|WhenAny
 //           ├-- Binary      (TypeDecl|NameDecl|AssignOp|MathOp|BitwiseOp|CompareOp|

@@ -1,18 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/template_vector %s
-# RUN: $TD/template_vector > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: first=1 size=3
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/template_vector %s'
+# RUN: %run-if-full '$TD/template_vector > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Нативный шаблон-тип `@include("vector") <T> vector() := ...;` объявляет тип `vector<T>`.
-# Использование `vector<Int32>` эмитит `std::vector<int32_t>` (инстанциация объединяется с `:Array`)
+# Импорт нативного C++-шаблона `<vector>`: `vector`/`std::vector` — алиасы builtin `:Vector` (R57).
+# Использование `vector<Int32>` эмитит `std::vector<int32_t>` (единый путь нативного шаблона)
 # + on-use `#include <vector>`; реальная программа компилируется и линкуется с рантаймом.
 \std();
-@include("vector")
-<T> vector ::- %std::vector { };
+\\stdcpp\vector();
 
 @main() := {
     v: vector<Int32> := [1, 2, 3,];
     @print("first={} size={}\n", v[0], :Int64( {% $v.size() %} ));
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: template_vector_main_(
+# CHECK: first=1 size=3

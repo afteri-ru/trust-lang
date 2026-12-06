@@ -1,0 +1,11 @@
+# RUN: %trust -I %S --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `[]` на нативном типе с сырым C++ `operator[]` (непроверяемый доступ) — предупреждение по умолчанию.
+\std();
+@[include("legacy_index.hpp")@]
+ExtString ::- %ext::ExtString {
+    .size(): UInt64 := ...;
+    _getitem_(i: Int64): Char := ...;
+};
+use(s: @[reftype("ref")@] ExtString): Char := { @return s[0]; };
+# CHECK: warning: '[]' lowers to the native unchecked C++ 'operator[]'

@@ -57,17 +57,26 @@ class CppTranspiler {
     /// РЕЭКСПОРТИРУЕМЫХ модулей (umbrella) и экспорт-набор БЕЗ автоматического namespace модуля
     /// (прототипы функций, extern-переменные, определения экспортных типов).
     /// `exports` — объявления экспорт-набора; сопоставление с HIR по `DeclId` (R23, клон сохраняет id);
-    /// `moduleIncludes` — имена `.hppt` реэкспортируемых модулей.
+    /// `moduleIncludes` — имена `.hppt` пакетов-владельцев реэкспортируемых модулей.
+    /// `preamble` — первый модуль агрегированного пакетного заголовка (баннер + `#pragma once` один раз).
     /// Source-map: диапазоны ОБЪЯВЛЕНИЙ принадлежат заголовочному артефакту (R40; `.cppt` мапит
-    /// тела/инициализаторы и name-mapping) — файл и `.src_map` пишет оркестратор тем же путём,
+    /// тела/инициализаторы и name-mapping) — файл и `.mapt` пишет оркестратор тем же путём,
     /// что `.cppt`.
     void generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
-                              const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName);
+                              const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName,
+                              bool preamble = true);
 
-    /// Настройка кодогенерации единицы трансляции модуля: `#include "<enc>.hpp"` первой директивой
+    /// Настройка кодогенерации единицы трансляции модуля: `#include "<pkg>.hppt"` первой директивой
     /// и набор узлов (AST), которые заголовок уже опубликовал (их не эмитим повторно — иначе
     /// redefinition в том же TU). Вызывается из Pipeline перед `generateToFile`.
-    void configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader = {});
+    /// `prependSelfInclude=false` — не препендить `#include` (модуль дописывается в уже включающий
+    /// пакетный заголовок TU); пропуск публикуемых объявлений сохраняется.
+    void configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader = {},
+                             bool prependSelfInclude = true);
+
+    /// Классификатор заголовков ПАКЕТОВ: `fn(module)` → имя `.hppt` пакета модуля. Сайты импортов
+    /// включают заголовок ТОЛЬКО кросс-пакетный (`same-package` — без `#include`: один TU на пакет).
+    void configurePackageHeaders(std::function<std::string(ModuleIndex)> fn) { m_ectx.packageHeaderOf = std::move(fn); }
 
     /// Пути рантайм-заголовков (например "stdlib/builtin/rational.hpp"), которые реально
     /// понадобились сгенерированному коду (маркер '@' в preprocInclude типа).
@@ -110,8 +119,17 @@ class CppTranspiler {
 
     /// Значение в позиции ЦЕЛЕВОГО типа `target`: при цели `:Any` — носитель с ТОЧНЫМ trust-тегом
     /// значения; при цели-наборе (variant) — значение в СВОЁМ материализованном типе (C++ выбирает
-    /// альтернативу); иначе — обычная эмиссия.
+    /// альтернативу); при ссылочной цели `shared` — значение оборачивается ЕДИНОЙ named-фабрикой
+    /// (`trust::Shared<T>::from_value(<value>)`); иначе — обычная эмиссия.
     void emitValueForTarget(const AstNodeBase* value, TypeId target);
+
+    /// Единый предикат «значение → владеющая ссылка `shared`» (A2/R1): цель — ссылочный вид `shared`,
+    /// а тип источника НЕ является ссылкой `shared` (иначе — копия/ковариантный upcast). Единственный
+    /// владелец правила обёртки значения: используется эмиссией возврата/объявления/элемента/
+    /// optional-присваивания. Второго места вычисления этого правила нет.
+    [[nodiscard]] bool needsSharedWrap(TypeId target, TypeId sourceType) const;
+    /// То же по узлу значения (тип источника читается единым проектором материализованных слотов).
+    [[nodiscard]] bool needsSharedWrap(const AstNodeBase* value, TypeId target) const;
 
     /// Единая точка эмиссии приведения формы тензора: `(expr).reshape(d0, d1, …)`. Пустой `dims` —
     /// без reshape. Используется всеми конверсиями источник→тензор (Str/Dict/Tensor) — второго места
@@ -135,6 +153,11 @@ class CppTranspiler {
     /// Рендер выражения в строку (для default-аргументов в сигнатуре). Использует временный
     /// output, который удаляется сразу после рендера; source-map не меняется.
     [[nodiscard]] std::string renderExprToString(const AstNodeBase* node);
+
+    /// Рендер значения в позиции ЦЕЛЕВОГО типа `target` в строку (для инициализаторов статических
+    /// членов — иначе владеющая ссылка `shared`/value-обёртка не получила бы каноническую фабрику).
+    /// Тот же scratch-механизм, что у `renderExprToString`, но через ЕДИНЫЙ `emitValueForTarget` (A2/R1).
+    [[nodiscard]] std::string renderValueForTargetToString(const AstNodeBase* value, TypeId target);
 
     /// Генерация тела блока (Sequence/ScopeBlock/ModuleNode): обход m_body.
     void emitSequenceBody(const Sequence& node, MapperFile output_idx);
@@ -264,6 +287,7 @@ class CppTranspiler {
     void visit_ArgNode(const ArgNode& node);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
     void visit_ContextTypeValue(const ArgNode& node);
+    void visit_TypeInfoRef(const ArgNode& node);
     void visit_EnumDecl(const Sequence& node);
     void visit_EnumMember(const Sequence& node);
     void visit_StructDecl(const RecordDecl& node);

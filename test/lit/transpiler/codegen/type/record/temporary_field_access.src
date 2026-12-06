@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/temporary_field_access.o %s && test -f $TD/temporary_field_access.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/temporary_field_access.o %s && test -f $TD/temporary_field_access.o'
 
 # Доступ к полю значения record-типа, полученного ВЫРАЖЕНИЕМ (конструктор/вызов функции):
 # `Holder().field` → `(Holder()).c_field`. Тип результата конструктора по имени типа
@@ -13,3 +13,6 @@ mk():Holder := { return Holder(); };
 # CHECK: (Holder()).s
 # CHECK: (mk()).n
 @print("{} {}", Holder().s, mk().n);
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

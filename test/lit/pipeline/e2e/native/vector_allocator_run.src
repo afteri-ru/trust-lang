@@ -1,0 +1,21 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Vector<Elem, Alloc>: ЯВНЫЙ аллокатор во втором типовом аргументе -> целевой
+# std::vector<Elem, Alloc>; опущенный аргумент заполняется ОБЪЯВЛЕННЫМ дефолтом
+# (`Alloc = :allocator<:Elem>` в builtin/vector.src). Программа компилируется, линкуется и
+# исполняется — единый template-путь с нативным std::vector.
+\std();
+
+@main(): Int32 := {
+    v : Vector<Int32, :allocator<Int32>> := [10, 20, 30,];
+    @print("{} {}\n", v[0], v.last());
+    @return 0;
+}
+
+# GEN: std::vector<int32_t, std::allocator<int32_t>>
+# CHECK: 10 30
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

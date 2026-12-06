@@ -34,9 +34,9 @@ use_containers(a: std::set<Int32>, b: std::multiset<Int32>, c: std::multimap<Int
 # CHECK-NOT: class std::set
 # CHECK-NOT: class std::deque
 # CHECK-NOT: class std::unordered_map
-# CHECK: std::set<int32_t>
-# CHECK: std::deque<int32_t>
-# CHECK: std::unordered_map<int32_t, int32_t>
+# CHECK: std::set<int32_t, std::less<int32_t>, std::allocator<int32_t>>
+# CHECK: std::deque<int32_t, std::allocator<int32_t>>
+# CHECK: std::unordered_map<int32_t, int32_t, std::hash<int32_t>, std::equal_to<int32_t>, std::allocator<trust::MapValue<int32_t, int32_t>>>
 @[export("ns::mutate")@]
 mutate(d: @[reftype("ref")@] std::deque<Int32>, s: @[reftype("ref")@] std::set<Int32>,
        l: @[reftype("ref")@] std::list<Int32>, st: @[reftype("ref")@] std::stack<Int32>): Void := {

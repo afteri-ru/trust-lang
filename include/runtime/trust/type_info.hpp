@@ -345,7 +345,7 @@ template <class V>
 
 /// Точное `typeid`-совпадение для `std::any`-значения (builtin/nominal без подтипового дескриптора).
 /// Строковые классы хранят ОБОБЩЁННУЮ форму (std::string/std::u8string/std::u16string/std::u32string/
-/// std::wstring), поэтому производный сгенерируемый тип (`Str<Elem, Family>` и его aliases) сопоставляется
+/// std::wstring), поэтому производный сгенерируемый тип (`Str<Elem, Alloc>` и его aliases) сопоставляется
 /// со своей базовой строкой — иначе `~` на стёртом теге ложно не срабатывал бы.
 template <class T>
 [[nodiscard]] inline bool anyTypeMatches(const std::any& value) {
@@ -360,9 +360,13 @@ template <class T>
         return value.type() == typeid(std::string);
     } else if constexpr (std::is_base_of_v<std::wstring, DT>) {
         return value.type() == typeid(std::wstring);
-    } else if constexpr (std::is_base_of_v<std::u8string, DT>) {
+    }
+#if defined(__cpp_char8_t)
+    else if constexpr (std::is_base_of_v<std::u8string, DT>) {
         return value.type() == typeid(std::u8string);
-    } else if constexpr (std::is_base_of_v<std::u16string, DT>) {
+    }
+#endif
+    else if constexpr (std::is_base_of_v<std::u16string, DT>) {
         return value.type() == typeid(std::u16string);
     } else if constexpr (std::is_base_of_v<std::u32string, DT>) {
         return value.type() == typeid(std::u32string);
@@ -423,6 +427,21 @@ template <class T>
         return anyTypeMatches<T>(value.toAny());
     }
     return anyTagMatchesType(value.type.getTypeId(), target);
+}
+/// Точное (`typeid`-identity) совпадение записанного trust-тега для `~~>`/`~~>?`: равенство
+/// identity тега цели (без подтипа/ширины). Для СТЁРТОГО тега (`Group::kAny`) — точное совпадение
+/// C++-типа значения.
+template <class T>
+[[nodiscard]] inline bool anyTypeMatchesExactly(const Any& value, TypeId target) {
+    if (!value.hasValue()) {
+        return false;
+    }
+    if (value.group() == Group::kAny) {
+        return anyTypeMatches<T>(value.toAny());
+    }
+    const TypeId sub = getUnqualifiedType(value.type.getTypeId());
+    const TypeId root = getUnqualifiedType(target);
+    return sub.isValid() && root.isValid() && sub == root;
 }
 
 template <class T>

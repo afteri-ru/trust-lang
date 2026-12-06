@@ -11,6 +11,7 @@
 #include "types/type_read.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace trust {
@@ -40,6 +41,14 @@ inline constexpr std::string_view kTypeSetParamName = "__type_set";
 /// Является ли `param` скрытым типовым параметром набора (`f(x:combi)`) — для диагностик вызова:
 /// пользователь не писал такого имени, поэтому сообщение говорит о наборе, а не о параметре.
 [[nodiscard]] bool isTypeSetParam(const TypeReadModel& reg, TypeId param);
+
+/// Тип ЗНАЧЕНИЯ value-параметра шаблона (`<N:Int32>`): аннотация биндера (`m_type`) резолвится в
+/// КОНКРЕТНЫЙ встроенный значимый тип (числа/логический/символ) — параметр является compile-time
+/// ЗНАЧЕНИЕМ этого типа, а НЕ типовым параметром с границей `T:Bound`. nullopt — типовой параметр
+/// (граница-набор/класс/структура) либо аннотации нет. ЕДИНЫЙ владелец различения «value-параметр
+/// vs граница» (R2): им пользуются scope резолва, проверка использования, регистрация в скоупе и
+/// кодоген шапки шаблона.
+[[nodiscard]] std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const ArgNode& binder);
 
 } // namespace semantic
 } // namespace trust

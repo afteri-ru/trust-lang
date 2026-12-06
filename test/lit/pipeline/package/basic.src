@@ -1,12 +1,13 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust --package pkg -o out.trust > %t.out && test -f out.trust
-# RUN: tar tzf $TD/out.trust | sort > %t.list
-# RUN: %FileCheck %s --check-prefix=LIST <%t.list
-# RUN: cd $TD && %trust --extract out.trust -o extracted > %t.extract && test -f extracted/trust.toml
-# RUN: %FileCheck %s --check-prefix=MANIFEST <$TD/extracted/trust.toml
-# RUN: test -f $TD/extracted/mod_a.src
-# RUN: test -f $TD/extracted/sub/deep/mod_c.src
+# RUN: cd $TD && %trust --package pkg > %t.out --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust --package pkg -o out.trust > %t.out && test -f out.trust'
+# RUN: %run-if-full 'tar tzf $TD/out.trust | sort > %t.list'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=LIST <%t.list'
+# RUN: cd $TD && %run-if-full '%trust --extract out.trust -o extracted > %t.extract && test -f extracted/trust.toml'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=MANIFEST <$TD/extracted/trust.toml'
+# RUN: %run-if-full 'test -f $TD/extracted/mod_a.src'
+# RUN: %run-if-full 'test -f $TD/extracted/sub/deep/mod_c.src'
 #
 # --package: каталог с trust.toml упаковывается в архив .trust (tar.gz). В архив попадают
 # *.src (с относительной структурой вложенных каталогов), прочие файлы и КОПИЯ манифеста с
@@ -48,3 +49,5 @@ Some non-source file that must be included in the package.
 //--- pkg/.trust/leftover.txt
 // Build directory - must be excluded from the package.
 
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

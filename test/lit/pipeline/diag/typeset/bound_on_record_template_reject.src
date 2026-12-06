@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Аргумент вне границы типового параметра record-шаблона → ошибка АНАЛИЗАТОРА в точке
+# инстанциации (не тихий пропуск до целевого C++).
+<T:Integer> Box ::= :Class{ x: Int32 := 0; };
+b : Box<:StrChar> := _;
+
+# CHECK: error: argument does not satisfy the bound of template 'Box': type 'StrChar' is not a member of the type set bound

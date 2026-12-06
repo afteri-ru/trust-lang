@@ -13,6 +13,7 @@
 #pragma once
 
 #include "builtin/dict.hpp"
+#include "trust/runtime_help.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -20,13 +21,17 @@
 #include <string_view>
 #include <vector>
 
-extern "C" {
-/// Provided by the tensor runtime loader (libtrust_tensor). Declared WEAK so a program that does not
-/// link the tensor runtime still compiles and links (the symbol resolves to null).
-const char* trust_tensor_backends(void) __attribute__((weak));
-}
-
 namespace trust::runtime {
+
+namespace detail {
+/// C++17-совместимая замена `std::string[_view]::starts_with` (C++20).
+inline bool startsWith(std::string_view s, std::string_view prefix) noexcept {
+    return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
+}
+inline bool startsWith(const std::string& s, std::string_view prefix) noexcept {
+    return startsWith(std::string_view(s), prefix);
+}
+} // namespace detail
 
 /// Разобранные аргументы командной строки.
 struct ParsedArgs {
@@ -48,11 +53,11 @@ inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_p
             after_ddash = true;
             continue;
         }
-        if (!after_ddash && !env_prefix.empty() && arg.starts_with(env_prefix)) {
+        if (!after_ddash && !env_prefix.empty() && detail::startsWith(arg, env_prefix)) {
             out.env.push_back(arg);
             continue;
         }
-        if (!after_ddash && arg.size() > 2 && arg.starts_with("--")) {
+        if (!after_ddash && arg.size() > 2 && detail::startsWith(arg, "--")) {
             // Именованная опция `--key=value` / `--key value` / `--flag`.
             const std::string body = arg.substr(2);
             const std::size_t eq = body.find('=');
@@ -67,20 +72,6 @@ inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_p
         out.argv.push_back(std::string(), trust::Any(trust::QualType::fromTypeId(trust::TypeId::fromKind(kStrCharTag)), arg));
     }
     return out;
-}
-
-/// Печатает справку по системным опциям среды (`--trust:`) и список УСТАНОВЛЕННЫХ вариантов
-/// tensor-бэкенда (если tensor-рантайм слинкован). Для `--trust:help`.
-inline void printRuntimeHelp() {
-    std::printf("trust runtime system options:\n");
-    std::printf("  --trust:tensor-device=auto|cpu|cuda[:N]|roc[:N]\n");
-    std::printf("  --trust:tensor-backend=<variant>|auto\n");
-    std::printf("  --trust:tensor-path=<dir>[:<dir>...]   (env TRUST_TENSOR_PATH)\n");
-    std::printf("  --trust:help\n");
-    if (trust_tensor_backends != nullptr) {
-        const char* list = trust_tensor_backends();
-        std::printf("  installed tensor backend variants: %s\n", (list != nullptr && *list != '\0') ? list : "(none)");
-    }
 }
 
 /// Применяет ОБЩИЕ системные опции среды (префикс `--trust:`, собранные parseArgs в `env`) ДО
@@ -98,24 +89,24 @@ inline void applySystemOptions(const std::vector<std::string>& env) {
     constexpr std::string_view path_key = "tensor-path=";
     for (const std::string& arg : env) {
         const std::string_view opt(arg);
-        if (!opt.starts_with(prefix)) {
+        if (!detail::startsWith(opt, prefix)) {
             continue;
         }
         const std::string_view body = opt.substr(prefix.size());
         if (body == help) {
             printRuntimeHelp();
             std::exit(0);
-        } else if (body.starts_with(device_key)) {
+        } else if (detail::startsWith(body, device_key)) {
             const std::string value(body.substr(device_key.size()));
             if (!value.empty()) {
                 ::setenv("TRUST_TENSOR_DEVICE", value.c_str(), 1);
             }
-        } else if (body.starts_with(backend_key)) {
+        } else if (detail::startsWith(body, backend_key)) {
             const std::string value(body.substr(backend_key.size()));
             if (!value.empty()) {
                 ::setenv("TRUST_TENSOR_BACKEND", value.c_str(), 1);
             }
-        } else if (body.starts_with(path_key)) {
+        } else if (detail::startsWith(body, path_key)) {
             const std::string value(body.substr(path_key.size()));
             if (!value.empty()) {
                 ::setenv("TRUST_TENSOR_PATH", value.c_str(), 1);

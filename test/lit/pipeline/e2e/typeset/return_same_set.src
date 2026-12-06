@@ -1,5 +1,5 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Позиционное сопоставление набора в возврате (I2a): набор возврата ТОТ ЖЕ, что набор-параметр,
 # поэтому тип возврата — сам скрытый типовой параметр `T` (инстанциация подставляет конкретный тип
@@ -16,3 +16,6 @@ pick(x:combi):combi := { @return x; };
 
 # GEN-NOT: std::variant
 # CHECK: a=3 b=1.5
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

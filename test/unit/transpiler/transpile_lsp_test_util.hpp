@@ -80,11 +80,11 @@ inline void transpileForTest(TypeSystem& registry, Context& ctx, std::string_vie
     }
 }
 
-// -- Хелперы для проверки записи .cppt/.src_map на диск --
+// -- Хелперы для проверки записи .cppt/.mapt на диск --
 
 // Сохраняет транспилированный C++ + source map в _build/test_data/<testName>/
 // (путь по имени юнит-теста, временные имена не используются).
-// Проверяет создание .cppt и .src_map на диске и что .src_map читается
+// Проверяет создание .cppt и .mapt на диске и что .mapt читается
 // через SourceMapReader::fromMsgpack и содержит range-маппинги.
 inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string& testName) {
     namespace fs = std::filesystem;
@@ -97,8 +97,8 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
 
     ASSERT_TRUE(fs::exists(cpptPath)) << "missing .cppt: " << cpptPath;
     fs::path mapPath = cpptPath;
-    mapPath.replace_extension(".src_map");
-    ASSERT_TRUE(fs::exists(mapPath)) << "missing .src_map: " << mapPath;
+    mapPath.replace_extension(".mapt");
+    ASSERT_TRUE(fs::exists(mapPath)) << "missing .mapt: " << mapPath;
 
     // .cppt содержит сгенерированный код и встроенную карту (байтовый массив в ELF-секции).
     // Директива `#embed` запрещена: артефакт обязан собираться любым компилятором C++23 (R47).
@@ -109,7 +109,7 @@ inline void saveAndCheckDisk(Context& ctx, MapperFile cppIdx, const std::string&
     EXPECT_NE(cpp.find("__debug_trust_source_map"), std::string::npos) << cpp;
     EXPECT_NE(cpp.find("section(\".debug_trust_map\")"), std::string::npos) << cpp;
 
-    // .src_map валиден и содержит range-маппинги (mapStart/mapStop).
+    // .mapt валиден и содержит range-маппинги (mapStart/mapStop).
     // Макро-раскрытие может регистрировать несколько одноимённых источников
     // "input", поэтому считаем маппинги по всем входным файлам.
     std::ifstream mapIfs(mapPath, std::ios::binary);

@@ -1,0 +1,23 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# TL-0116: `@[export("A::B::f")]` вводит namespace `A::B`, который иначе ЗАТЕНЯЕТ одноимённый тип `B`
+# в теле. Кодоген вводит в самый внутренний namespace `using ::B;` — имя типа в теле разрешается в
+# глобальный тип (как в C++: класс и функция в разных областях).
+\std();
+
+Offset ::= :Class{ line: UInt64 := 0; };
+
+@[export("Sass::Offset::measure")@]
+measure(): UInt64 := {
+  o := :Offset();
+  o.line = 3;
+  @return o.line;
+};
+
+@main(): Int32 := {
+  @print("{}\n", measure());
+  @return 0;
+};
+# GEN: namespace Sass { namespace Offset { using ::Offset;
+# CHECK: 3

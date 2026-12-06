@@ -223,12 +223,14 @@ std::span<char*> Options::parseArgv(std::span<char*> argv) {
         std::string_view name = s.substr(2);
 
         // Команды вывода справки (стиль rustc): `-Whelp` — диагностики,
-        // `-Whelp-dsl` — макросы загруженного dsl.src, `-Whelp-predef-macros` —
-        // предопределённые макросы @_..._. Options (diag) — «лист» и не знает про DSL,
-        // поэтому здесь фиксируется только тема; печать выполняет приложение (trustc.cpp)
-        // по helpTopic().
-        if (name == "help" || name == "help-dsl" || name == "help-predef-macros" || name == "help-check-areas" || name == "help-reflect") {
+        // `-Whelp-dsl` — макросы загруженного dsl.src (первая строка дока), `-Whelp-dsl-full` — они же
+        // с ПОЛНЫМ доком, `-Whelp-predef-macros` — предопределённые макросы @_..._. Options (diag) —
+        // «лист» и не знает про DSL, поэтому здесь фиксируется только тема; печать выполняет приложение
+        // (trustc.cpp) по helpTopic().
+        if (name == "help" || name == "help-dsl" || name == "help-dsl-full" || name == "help-predef-macros" || name == "help-check-areas" ||
+            name == "help-reflect") {
             help_topic_ = (name == "help-dsl")             ? HelpTopic::DslMacros
+                          : (name == "help-dsl-full")      ? HelpTopic::DslMacrosFull
                           : (name == "help-predef-macros") ? HelpTopic::PredefMacros
                           : (name == "help-check-areas")   ? HelpTopic::CheckAreas
                           : (name == "help-reflect")       ? HelpTopic::ReflectBuiltins
@@ -403,7 +405,8 @@ void Options::printHelp(std::ostream& os) const {
     }
 
     os << "\n  -Whelp                show this list\n";
-    os << "  -Whelp-dsl            list DSL macros (from the loaded stdlib/dsl.src) with their doc comments\n";
+    os << "  -Whelp-dsl            list DSL macros (from the loaded stdlib/dsl.src) with the first line of their doc comments\n";
+    os << "  -Whelp-dsl-full       list DSL macros with their FULL doc comments\n";
     os << "  -Whelp-predef-macros  list predefined macros (@_..._) with their descriptions\n";
     os << "  -Whelp-check-areas    list syntactic areas checkable via @_CHECK_AREA_\n";
     os << "  -Whelp-reflect        list compiler builtins (static reflection, name form _<имя>_) with their descriptions\n";

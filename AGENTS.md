@@ -86,6 +86,18 @@
   - `EXPECT(expr && "description")` - description is added via `&& "..."`.
   - A bare `EXPECT(expr)` without a description is allowed for obvious checks only.
 
+- **`EXPECT`/`FAULT` (ICE) — только для недостижимого из пользовательского кода** (`ARCHITECTURE.md` R56).
+  Любое условие, **выразимое синтаксисом/пользовательским вводом** (конфликт имён, неоднозначная форма
+  объявления, невалидная комбинация), закрывается **диагностикой** слоя-владельца (R9/R32/R55); `EXPECT` для
+  него запрещён. «Пользовательски-выразимо» = достижимо репро-примером на `.src`; проверка — поведенческим
+  тестом (нет ICE на well-formed и на пользовательски-невалидном входе) и краш-регресс-набором.
+
+- **Fix-it — где есть однозначная замена** (`ARCHITECTURE.md` Decisions; `diag::FixitSuggestion`,
+  `DiagnosticEngine::fixit`). Если диагностика вызвана чисто синтаксической однозначной ошибкой формы
+  (неверная запись маркера/разделителя, пропущенный `;`, лишние/недостающие скобки), она **сопровождается
+  fix-it** с точной заменой; тест проверяет и диагностику, и fix-it. Fix-it не является источником истины и
+  не ослабляет fail-closed (R9).
+
 ### 6. No Implicit Backward Compatibility
 
 **Don't preserve history unless asked.**
@@ -124,7 +136,7 @@
 
 - The naming conventions, formatting, prohibited and required patterns, code rules must follow [CODESTYLE.md](CODESTYLE.md)
 - For compiler options and build targent in `CMakeLists.txt`.
-- Run `clang-format` (or the versioned binary `clang-format-<CLANG_VERSION>`) before committing.
+- Format with `clang-format` (or the versioned binary `clang-format-<CLANG_VERSION>`) **BEFORE the build and BEFORE running tests — never after**. Rationale: formatting rewrites code, so the build/tests must run on the formatted source that will be committed; running them on unformatted code and formatting afterwards invalidates the results.
 - Run `clang-tidy` and fix all warnings.
 
 ### 10. Tests Are Non-Negotiable
@@ -134,6 +146,10 @@
 - Write tests for additions and modifications: normal paths, edge cases, errors.
 - Never remove, skip, or disable tests without explicit permission.
 - Fix underlying code on failure -- do not silence the test.
+- **Тяжёлый тест, компилирующий реальный C++, обязан быть двухфазным:** лёгкая фаза (`--emit-cpp` +
+  `%FileCheck`, проверка сгенерированного C++) выполняется всегда; гейтится только тяжёлая фаза
+  (compile+link+run) через `%run-if-full`. Тест целиком НЕ пропускается — пропускается только тяжёлая часть
+  (`SKIP heavy part`), лёгкая всегда проверяет кодоген.
 
 #### 10.1 Large refactor with mass edits: test isolation (sanctioned exception)
 
@@ -272,7 +288,7 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
 
 ### 14. Build: options in `cmake/` zones, memory-aware parallelism
 
-Корневой `CMakeLists.txt` содержит только последовательность `include(...)`; опции сборки объявлены в зонах `cmake/`: [`cmake/project_options.cmake`](cmake/project_options.cmake) (режимы, целевая матрица `TRUST_SECOND_CXX`, трассировка, отладочная информация), `cmake/ccache.cmake` (`TRUST_USE_CCACHE`/`TRUST_CCACHE_MAXSIZE`), `cmake/parallelism.cmake` (`TRUST_BUILD_JOBS`/`TRUST_BUILD_MEMORY_*`), `cmake/build_wrapper.cmake` (`TRUST_TEST_JOBS`), `cmake/test.cmake` (per-test пределы), `cmake/testing.cmake` (`TRUST_REFACTOR_SKIP_TESTS`) и `test/**/CMakeLists.txt` (тестовые). Политика параллелизма
+Корневой `CMakeLists.txt` содержит только последовательность `include(...)`; опции сборки объявлены в зонах `cmake/`: [`cmake/project_options.cmake`](cmake/project_options.cmake) (режимы, целевая матрица `TRUST_SECOND_CXX`, трассировка, отладочная информация, `TRUST_LIT_FULL`), `cmake/ccache.cmake` (`TRUST_USE_CCACHE`/`TRUST_CCACHE_MAXSIZE`), `cmake/parallelism.cmake` (`TRUST_BUILD_JOBS`/`TRUST_BUILD_MEMORY_*`), `cmake/build_wrapper.cmake` (`TRUST_TEST_JOBS`), `cmake/test.cmake` (per-test пределы), `cmake/testing.cmake` (`TRUST_REFACTOR_SKIP_TESTS`) и `test/**/CMakeLists.txt` (тестовые). Политика параллелизма
 реализована ОДИН раз в `cmake/parallelism.cmake` (числа и формула — только там); соглашения о путях,
 манифесте компонента и публичном API проверяются автоматически (`trust_component` + `cmake/check_*.cmake`).
 
@@ -280,6 +296,16 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
   автоматически при configure — рукописного Makefile-прокси нет). `-j` вручную
   НЕ передаётся — число задач вычисляется из ДОСТУПНОЙ памяти (MemAvailable) и запаса в cgroup.
 - Тесты: `timeout 900 _build/trust-build.sh --target run_tests`.
+- Двухфазные тяжёлые lit-тесты (`TRUST_LIT_FULL`): тест, компилирующий реальный C++, обязан иметь
+  **лёгкую фазу** (`--emit-cpp` + `%FileCheck`, проверка сгенерированного C++), выполняемую **всегда**, и
+  **тяжёлую фазу** (compile+link+run), обёрнутую подстановкой `%run-if-full` (helper `test/lit/run-heavy.sh`).
+  **В dev по умолчанию опция OFF**: тяжёлая фаза пропускается (helper печатает `SKIP heavy part:
+  TRUST_LIT_FULL=OFF`, rc 0), лёгкая — нет; тест остаётся в отчёте `PASS` (не `UNSUPPORTED`).
+  **Перед завершением задачи обязателен полный прогон**: `cmake -B _build -DTRUST_LIT_FULL=ON`, затем
+  `timeout 900 _build/trust-build.sh --target run_tests`. **В release `TRUST_LIT_FULL=ON` всегда**
+  (`OFF` — `FATAL_ERROR`). Опция влияет только на lit; `ctest`/`examples`/`integration`/`vscode`/`package`
+  идут всегда. Вывод lit: полный — `Total Discovered Tests: N`, `Unsupported: 1` (штатный
+  `debug/release_unavailable`); быстрый — тяжёлые части печатают `SKIP heavy part`, сами тесты остаются `PASS`.
 - Фоновая сборка: `_build/trust-build.sh --background <name> [args...]`; ожидание — ОДИН вызов
   `_build/trust-build.sh --wait <name>` (должны быть разные временные интервалы, чтобы повторяющиеся одинаковые вызовы не были приняты за зацикливание).
 

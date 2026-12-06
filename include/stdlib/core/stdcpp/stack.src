@@ -1,13 +1,16 @@
 \\stdcpp\stack;
-# Модуль имени C++-заголовка `<stack>`: интерфейс `std::stack<T>` (адаптор, точный алиас).
+# Модуль имени C++-заголовка `<stack>`: интерфейс `std::stack<T, Container>` (адаптор, точный алиас).
 \\builtin\string();
+\\stdcpp\deque();   # дефолт Container = std::deque<T>
+@[include("<stack>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("stack")@]
-    <T> stack ::- %std::stack<T> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        top(): T := ...;
-        push(v: T): Void := ...;
-        pop(): Void := ...;
+    # Зеркало C++: `std::stack<T, Container = std::deque<T>>`.
+    <T, Container = :std::deque<:T>> stack ::- %std::stack<T, Container> {
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .top(): T := ...;
+        .push(v: T): Void := ...;
+        .pop(): Void := ...;
     };
 };

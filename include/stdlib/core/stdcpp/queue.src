@@ -1,14 +1,17 @@
 \\stdcpp\queue;
-# Модуль имени C++-заголовка `<queue>`: интерфейс `std::queue<T>` (адаптор, точный алиас).
+# Модуль имени C++-заголовка `<queue>`: интерфейс `std::queue<T, Container>` (адаптор, точный алиас).
 \\builtin\string();
+\\stdcpp\deque();   # дефолт Container = std::deque<T>
+@[include("<queue>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("queue")@]
-    <T> queue ::- %std::queue<T> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        front(): T := ...;
-        back(): T := ...;
-        push(v: T): Void := ...;
-        pop(): Void := ...;
+    # Зеркало C++: `std::queue<T, Container = std::deque<T>>`.
+    <T, Container = :std::deque<:T>> queue ::- %std::queue<T, Container> {
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .front(): T := ...;
+        .back(): T := ...;
+        .push(v: T): Void := ...;
+        .pop(): Void := ...;
     };
 };

@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
 # TChar-провайдер с проекцией char32_t: та же общая реализация Str<Elem>, другая проекция элемента.
 \std();
@@ -11,4 +12,10 @@
     @return 0;
 };
 # чар32-единиц: ё, ж, пробел, 😀 = 4
+
+# GEN: tchar_u32_run_main_(
+
 # CHECK: ёж 😀 4 ёж 😀
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

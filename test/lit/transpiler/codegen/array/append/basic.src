@@ -11,14 +11,14 @@
     # CHECK: d.push_back
     # CHECK: int16_t(999)
     d []= "x";
-    # CHECK: trust::StrChar("x")
+    # CHECK: trust::TString<char, std::allocator<char>>("x")
     s := "abc";
-    # CHECK: trust::StrChar s = "abc";
+    # CHECK: trust::TString<char, std::allocator<char>> s = "abc";
     s []= "d";
-    # CHECK: s.append("d");
+    # CHECK: (s).append("d");
     w := L"def";
-    # CHECK: trust::StrWChar w = L"def";
+    # CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"def";
     w []= L"g";
-    # CHECK: w.append(L"g");
+    # CHECK: (w).append(L"g");
     return 0;
 }

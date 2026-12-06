@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Структурная (интерфейсная) граница record-шаблона: у аргумента НЕТ метода образца →
+# отказ в точке инстанциации (ошибка анализатора, не целевого C++).
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:Other ::= :Class{ w():Int32 := { @return 4; }; };
+<T <~ :IView> Wrap ::= :Class{ x: T := _; };
+w : Wrap<:Other> := _;
+
+# CHECK: error: argument does not satisfy the bound of template 'Wrap': type 'Other' does not contain method 'v' required by structural bound 'IView'

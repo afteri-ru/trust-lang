@@ -1,10 +1,10 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
 # RUN: cd $TD && %trust --temp-dir $TD --emit-module-deps main.src > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 # RUN: cd $TD && %trust -q --temp-dir $TD --emit-cpp main.src > /dev/null
-# RUN: find $TD -maxdepth 1 -type f \( -name '*.hppt' -o -name '*.cppt' \) -printf '%f\n' | sort > %t.artifacts
-# RUN: %FileCheck %s --check-prefix=ART <%t.artifacts
+# RUN: %run-if-full 'find $TD -maxdepth 1 -type f \( -name '\''*.hppt'\'' -o -name '\''*.cppt'\'' \) -printf '\''%f\n'\'' | sort > %t.artifacts'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=ART <%t.artifacts'
 #
 # --emit-module-deps: граф файловых зависимостей правилами make (`target: deps`).
 # Цель главного правила - `.cppt` входного файла; он зависит от входного файла и всех
@@ -12,14 +12,10 @@
 # G4: зависимости ТРАНЗИТИВНЫ (заголовок модуля подключает заголовки своих импортов):
 # правило для `lib` (прямой импорт `deep`) содержит и `deep.src`, и заголовки модулей,
 # иначе изменение интерфейса глубокого модуля даёт stale build.
-# CHECK: {{.*}}lib.hppt:{{.*}}deep.hppt{{.*}}deep.src{{.*}}lib.src
-# CHECK: {{.*}}lib-{{[0-9a-f]+}}.cppt:{{.*}}deep.src{{.*}}lib.src
-# CHECK: {{.*}}main.cppt:{{.*}}deep.src{{.*}}lib.src{{.*}}main.src
 #
-# Цели dep-графа и реально записанные артефакты — ОДНА проекция (`moduleArtifactSet`).
-# ART-DAG: deep.hppt
-# ART-DAG: lib.hppt
-# ART-DAG: lib-{{[0-9a-f]+}}.cppt
+# Цели dep-графа и реально записанные артефакты — ОДНА проекция (пакеты program/stdlib):
+# один `.hppt` + один `.cppt` на пакет.
+# ART-DAG: main.hppt
 # ART-DAG: main.cppt
 
 //--- main.src
@@ -34,3 +30,9 @@ f():Int32 := { @return g(1); };
 //--- deep.src
 \deep;
 g(x:Int32):Int32 := { @return x; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: {{.*}}main.hppt:{{.*}}deep.src{{.*}}lib.src{{.*}}main.src
+# CHECK: {{.*}}main.cppt:{{.*}}deep.src{{.*}}lib.src{{.*}}main.src

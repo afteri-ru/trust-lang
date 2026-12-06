@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+\std();
+C ::= :Class{
+  @::T: StrChar := "abc";
+  dotForm(): UInt64 := {
+    @return C.T.size();
+  };
+};
+@main(): Int32 := {
+  @print("{}\n", C.T);
+  @return 0;
+};
+# CHECK: (C::T)

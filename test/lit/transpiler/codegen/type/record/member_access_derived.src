@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/member_access_derived.o %s && test -f $TD/member_access_derived.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/member_access_derived.o %s && test -f $TD/member_access_derived.o'
 
 # C++-доступ членов: protected член базового класса ДОСТУПЕН из метода наследника; собственные
 # private/protected члены доступны внутри класса. Отказ (private извне / private из наследника) —
@@ -22,3 +22,6 @@
 # CHECK: struct Der : public Base {
 
 @main():Int32 := { d:Der := Der(); @return d.call(d) - 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

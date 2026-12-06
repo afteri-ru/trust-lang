@@ -110,7 +110,7 @@ struct MirModule {
 };
 
 /// Строит CFG по телу функции/лямбды из HIR (сахар уже развёрнут lowering'ом).
-/// attrs нужен для классификации readonly-целей (finalWrite).
+/// attrs нужен для классификации const-целей (finalWrite).
 [[nodiscard]] ControlFlowGraph buildCfg(const FuncDecl& func, const AttrPool& attrs);
 
 /// Строит MIR-модуль: обходит HIR, собирает все функции/лямбды в порядке DFS и строит

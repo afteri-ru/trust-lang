@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+
+# Пустой Optional из `@return _;` / `:Optional<T> := _;` / `= _;` — легальное значение (std::nullopt).
+\std();
+maybe(c: Char): Optional<Char> := { if (c == :Char(120)) { @return c; }; @return _; };
+@main() := {
+    e : Optional<Int32> := _;
+    g : Optional<Int32> := 3;
+    g = _;
+    @print("v={} e={} g={} l={}\n", maybe(:Char(120)) ?? :Char(45), maybe(:Char(121)) ?? :Char(45), g ?? 7, e ?? 8);
+    @return 0;
+};
+
+# GEN: return_empty_run_main_(
+
+# CHECK: {{^}}v=x e=- g=7 l=8{{$}}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

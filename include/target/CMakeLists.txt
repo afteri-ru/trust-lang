@@ -6,8 +6,9 @@
 
 trust_component(target
     INTERNAL_DIRS facts
-    PUBLIC_HEADERS target.hpp target_info.hpp decl_cpp_facts.hpp type_cpp_facts.hpp method_delegates.hpp runtime_symbols.hpp
+    PUBLIC_HEADERS target.hpp target_info.hpp cpp_standard.hpp cpp_features.hpp cpp_include.hpp triple.hpp decl_cpp_facts.hpp type_cpp_facts.hpp method_delegates.hpp runtime_symbols.hpp
     SOURCES
-        facts/decl_cpp_facts.cpp facts/type_cpp_facts.cpp facts/method_delegates.cpp facts/runtime_symbols.cpp facts/cpp_name.cpp
+        facts/triple.cpp facts/cpp_standard.cpp facts/decl_cpp_facts.cpp facts/type_cpp_facts.cpp facts/method_delegates.cpp facts/runtime_symbols.cpp facts/cpp_name.cpp
     LINK_PUBLIC location_lib runtime_lib trust_include_dirs
+    LINK_PRIVATE trust_llvm_dirs LLVMTargetParser LLVMSupport
 )

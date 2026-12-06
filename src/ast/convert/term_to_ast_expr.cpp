@@ -170,14 +170,29 @@ AstNodePtr TermToAstConverter::visit_TENSOR(const trust::TermPtr& term, ConvertS
     return node;
 }
 
+AstNodePtr TermToAstConverter::visit_TAKE(const trust::TermPtr& term, ConvertServices& ctx) {
+    AstNodePtr node = convertForKind<ParserToken::Kind::RefTakeExpr>(term, ctx);
+    auto* take = node != nullptr ? node->as<RefTakeExpr>() : nullptr;
+    if (take == nullptr) {
+        return node;
+    }
+    take->m_body.clear();
+    if (term && term->m_right) {
+        if (AstNodePtr operand = convertChild(ctx, term->m_right)) {
+            take->m_body.push_back(std::move(operand));
+        }
+    }
+    return node;
+}
+
 AstNodePtr TermToAstConverter::visit_OPERATOR_PTR(const trust::TermPtr& term, ConvertServices& ctx) {
     // `&` в позиции типа: RefMakeExpr; вид smart-ссылки (`&!`/`&*`/`&?`/`&`) переносим в поле
-    // m_sigilKind (`&` -> kDependent). Необязательный `^` (`&!^`/`&*^`/`&?^`) = readonly
-    // (m_sigilReadonly; const применяет resolveRefAnnotation/applyRefAttrs).
+    // m_sigilKind (`&` -> kDependent). Необязательный `^` (`&!^`/`&*^`/`&?^`) = const
+    // (m_sigilConst; const применяет resolveRefAnnotation/applyRefAttrs).
     auto node = std::make_shared<RefMakeExpr>(ParserToken::Kind::RefMakeExpr, term, &ctx);
     const auto sig = refSigilOf(term ? std::string_view(term->getText()) : std::string_view{});
     node->m_sigilKind = sig ? sig->kind : RefType::kValue;
-    node->m_sigilReadonly = sig.has_value() && sig->readonly;
+    node->m_sigilConst = sig.has_value() && sig->isConst;
     return node;
 }
 
@@ -266,6 +281,26 @@ AstNodePtr TermToAstConverter::visit_CONTEXT_TYPE_VALUE(const trust::TermPtr& te
     return node;
 }
 
+namespace {
+
+/// Разворачивает КВАЛИФИЦИРОВАННОЕ имя (`A::B::C`) в путь компонентов СТРУКТУРНО — из
+/// `m_left`-цепочки `ns_part`-терма (граница `::` — узел TermID::NAMESPACE), без разбора текста.
+/// Владелец базы (`A<...>`) в путь не входит: его несёт отдельный t_tmpl_core-терм.
+void collectQualifiedNameParts(const trust::TermPtr& term, std::vector<std::string>& out) {
+    if (!term) {
+        return;
+    }
+    const trust::TermID id = term->getTermID();
+    if (id == trust::TermID::NAMESPACE || id == trust::TermID::MACRO_CONTEXT) {
+        collectQualifiedNameParts(term->m_left, out);
+        return;
+    }
+    collectQualifiedNameParts(term->m_left, out);
+    out.emplace_back(term->getText());
+}
+
+} // namespace
+
 AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertServices& ctx) {
     // Нативный шаблон-тип `vector<Int32>` (грамматика `type_class LT template_args GT`): признак и
     // типовые аргументы - в m_template. Строим IdentType с типовыми аргументами (каждый - узел типа:
@@ -287,6 +322,16 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
             }
         }
         tpl->setTemplateArgs(std::move(args));
+        // Член-ТИП владельца-инстанса (`Owner<...>::A::B`, grammar `t_member_core`): имя члена —
+        // единственный элемент m_memberChain; квалифицированное имя (`A::B`) несёт компоненты
+        // СТРУКТУРНО в `m_left`-цепочке `ns_part`-терма (разворачиваем в путь, без разбора текста).
+        if (!term->m_memberChain.empty()) {
+            std::vector<std::string> path;
+            collectQualifiedNameParts(term->m_memberChain.front(), path);
+            if (!path.empty()) {
+                tpl->setMemberPath(std::move(path));
+            }
+        }
         // `:vector<Int32>(1, 2, 3)` - КОНСТРУКЦИЯ значения (type_call): есть call-аргументы в m_args.
         // Строим DictLiteralNode с шаблонным типом как контейнером (как `:Array(...)`).
         if (term->m_args.has_value()) {
@@ -372,7 +417,7 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
         // ЕДИНЫЙ узел DictLiteralNode с аннотацией типа (m_type = контейнер). Анализатор по
         // СЛОТУ (тип/значение) и типу из реестра решает: в value-слоте Tuple → kind=Tuple,
         // иначе - каст/конструктор (кодогенерация); в type-слоте аннотация - resolveTypeRef.
-        // Константность `^` (`:Array^`) → attr::ReadOnly на контейнере (→ std::array).
+        // Константность `^` (`:Array^`) → attr::Const на контейнере (→ std::array).
         // Хвостовая элементная аннотация `:Type(...):Elem` (term->m_type) → arrayElementAnnotation.
         {
             auto node = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, term);

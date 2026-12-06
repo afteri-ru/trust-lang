@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --target-device=gpu --temp-dir $TD -o $TD/app %s
+# RUN: %run-if-full '%trust -q --target-device=gpu --temp-dir $TD -o $TD/app %s'
 # RUN: grep -q -- '-DTRUST_TARGET_DEVICE_GPU' $TD/build.conf
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # --target-device=gpu reflects into the generated C++ build options: a non-default device emits
 # -DTRUST_TARGET_DEVICE_<DEVICE> into build.conf (consumed by the type/provider implementation).
@@ -11,3 +11,9 @@
 {% int target_device_main_() {
     return 0;
 } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: target_device_main_(
+# CHECK: PASS

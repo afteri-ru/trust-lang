@@ -105,6 +105,12 @@ struct PipelineOpts {
     /// `--target-device=<cpu|gpu>`: целевое устройство исполнения сгенерированного кода. Значение —
     /// нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт в `TargetInfo` (R37). Пусто = default `cpu`.
     std::string target_device;
+    /// `--target=<triple>`: целевая платформа. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт
+    /// в `TargetInfo::triple` (R37/E20). Пусто = хост.
+    std::string target_triple;
+    /// `--cpp-standard=<c++NN>`: стандарт целевого C++. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт
+    /// живёт в `TargetInfo::cpp_standard` (R37/E20). Пусто = default (`kDefaultCppStandard`).
+    std::string cpp_standard;
     CompileMode compile_mode = CompileMode::Executable;
     RuntimeLink runtime_link = RuntimeLink::Static;
     /// `--solver-mode=<mode>` (assert|export|calculate); пусто = не передана. Severity-диагностика
@@ -142,6 +148,10 @@ struct PipelineOpts {
     bool package_requested = false;
     /// `--extract <archive.trust> [-o <dir>]`: распаковать архив (по умолчанию `<name>/` в cwd).
     bool extract_requested = false;
+    /// `--emit-lexer <lexer.l>`: сгенерировать TrustLang-модуль DFA-лексера по описанию лексики
+    /// (формат flex `.l`); самостоятельный режим, НЕ компиляция входного TrustLang-источника.
+    /// Выход — по `-o` или в stdout.
+    bool lexer_requested = false;
     bool run = false;
     /// Аргументы запускаемой программы при --run: позиционные ПОСЛЕ входного файла.
     std::vector<std::string> run_args;
@@ -156,6 +166,10 @@ struct PipelineOpts {
     /// `--print-link-flags` (см. выше) и генерация сборочных манифестов (P-6): непусто —
     /// значение `"pkg-config" | "cmake" | "meson"`; печатает манифест и завершается без компиляции.
     std::string emit_build_manifest;
+    /// `--emit-public-header <dir>`: скопировать публичные заголовки модуля (модульные `<enc>.hppt`
+    /// + транзитивные, включая сгенерированные builtin) и runtime-заголовки `trust/*.hpp` в `<dir>`,
+    /// чтобы C++-потребитель собирался с одним `-I<dir>` (без приватного `.trust/...` layout'а). P-08.
+    std::string emit_public_header_dir;
     /// `-fsingle-file`/`-fno-single-file`: main-обёртка в том же `.cppt`, отдельный `_main.cppt`
     /// не создаётся. Авто-дефолт при `--run` (резолв - в pipeline/cli.cpp).
     bool single_file = false;
@@ -178,7 +192,7 @@ struct PipelineOpts {
     /// не попадают; порядок нормализуется сортировкой.
     std::vector<std::string> codegen_args;
     /// `-fsourcemap`/`-fno-sourcemap`: управляет только встраиванием карты в `.cppt`
-    /// (сам `.src_map` пишется всегда).
+    /// (сам `.mapt` пишется всегда).
     bool embed_source_map = true;
 
     /// `-ferror-limit=<N>`/`--error-limit=<N>`: предел ошибок (0 = без лимита). nullopt = не передана

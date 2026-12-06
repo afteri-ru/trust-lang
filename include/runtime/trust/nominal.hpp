@@ -7,7 +7,9 @@
 // а арифметика/инициализация/печать идут через базовое значение.
 #pragma once
 
+#if __cplusplus >= 202002L
 #include <format>
+#endif
 
 namespace trust {
 
@@ -24,7 +26,8 @@ struct Nominal {
 
 } // namespace trust
 
-// Формат `{}`: печатается базовое значение (у номинала нет собственного вида).
+#if __cplusplus >= 202002L
+// Формат `{}`: печатается базовое значение (у номинала нет собственного вида). Требует C++20.
 template <class Tag, class Base, class CharT>
 struct std::formatter<trust::Nominal<Tag, Base>, CharT> : std::formatter<Base, CharT> {
     template <class FC>
@@ -32,3 +35,4 @@ struct std::formatter<trust::Nominal<Tag, Base>, CharT> : std::formatter<Base, C
         return std::formatter<Base, CharT>::format(n.value, ctx);
     }
 };
+#endif // __cplusplus >= 202002L

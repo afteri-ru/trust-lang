@@ -4,7 +4,6 @@
 #
 # Границы блока интерфейса определяет грамматика: сырой `#`/`{`/`}` внутри C++-вставки `{% %}`
 # не влияет на разбор блока.
-# CHECK: f()
 
 //--- main.src
 \lib(f);
@@ -12,5 +11,7 @@
 
 //--- lib.src
 \lib {
-    f():Int32 := {% return 1; # '}' and '#' are text of the C++ insert %};
+    f():Int32 := { {% return 1; # '}' and '#' are text of the C++ insert %} };
 };
+
+# CHECK: f()

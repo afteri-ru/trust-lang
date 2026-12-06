@@ -5,6 +5,7 @@
 #include "ast/nodes/ast_helpers.hpp"
 #include "ast/term_to_ast.hpp"
 #include "ast/convert/term_to_ast_internal.hpp"
+#include "ast/token_base.hpp"
 #include "ast/token_type.hpp"
 #include "ast/convert_services.hpp"
 #include "syntax/term/term.h"
@@ -276,8 +277,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (!captureText.empty() && captureText.front() == '$') {
-                ctx->diag().reportError(trust::ast::ErrorId::AstLambda, cterm->m_mapperRange,
-                                   captureText);
+                ctx->diag().reportError(trust::ast::ErrorId::AstLambda, cterm->m_mapperRange, captureText);
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::NAME && !cterm->m_type && !cterm->m_right && (!cterm->m_args || cterm->m_args->empty())) {
@@ -345,6 +345,16 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
         if (term->m_right) {
             std::vector<AstNodePtr> fnBody;
             convertChildren(*ctx, term->m_right, fnBody);
+            // Тело функции обязано быть БЛОКОМ `{ }`. Пустое тело допустимо только для блочного терма
+            // (`{ }` → TermID::BLOCK и try-формы `{+}/{-}/{*}`). Голое выражение `f(): T := expr;` И
+            // нативная вставка `f(): T := {% ... %}` (EMBED) не контролируются по типу возврата — отвергаем
+            // (EMBED допустим лишь ВНУТРИ блока). Иначе кодоген эмитил бы пустое тело (fall-off, UB).
+            const trust::TermID rhsKind = term->m_right->getTermID();
+            const bool isBlockBody = rhsKind == trust::TermID::BLOCK || rhsKind == trust::TermID::BLOCK_TRY;
+            if (fnBody.empty() && !isBlockBody) {
+                ctx->diag().reportError(trust::ast::ErrorId::AstFunctionBody, term->m_right->m_mapperRange);
+                return;
+            }
             m_definition = Definition::fromBody(std::move(fnBody));
         }
     } else {
@@ -532,11 +542,42 @@ static bool applyVisibilityMarker(const TermPtr& baseTerm, Visibility& access, C
     return true;
 }
 
+// Виртуальная база C++ (`@[virtual]` перед базой-типом): атрибут лежит на терме базы —
+// переносим его на узел базы (`convertAttrsToNode`: заодно диагностирует неизвестные атрибуты,
+// как в прочих позициях) и читаем признак через AttrPool. Пусто — база не виртуальная.
+static bool baseIsVirtual(const TermPtr& baseTerm, const AstNodePtr& baseNode, ConvertServices* ctx) {
+    if (ctx == nullptr || !baseTerm || !baseNode) {
+        return false;
+    }
+    AstNodePtr attrNode = baseNode;
+    detail::convertAttrsToNode(baseTerm, attrNode, *ctx);
+    const AstNodeAttr* attr = attrNode->as_attr();
+    return attr != nullptr && attr->has_attr(ctx->attrs(), attr::Virtual);
+}
+
 // Члены тела класса с трекингом маркера видимости. Standalone-терм `::`/`_::`/`__::`
 // (TermID::NAMESPACE) задаёт уровень для ВСЕХ последующих членов и в тело класса не попадает;
 // каждый реальный член конвертируется и получает текущий уровень на узле
 // (`AstNodeBase::visibility` - тот же `Visibility`, что у маркеров области имён и наследования).
 // Дефолт — Public. Иное имя-область (`foo::`) — явная ошибка (как у маркеров наследования).
+//
+// Длина ведущего маркера видимости (`__::`/`_::`/`::`), если член начинается с него; иначе 0.
+// Пропущенный `;` после standalone-маркера сливает маркер со следующим именем в квалифицированный
+// `__::name` (TermID::STATIC) и молча делает поле статическим (isStaticName видит '::'). Легитимная
+// статика — `@::name` (начинается с '@'), потому сюда не попадает.
+static std::size_t misusedVisibilityMarkerLength(std::string_view name) {
+    if (name.starts_with("__::")) {
+        return 4;
+    }
+    if (name.starts_with("_::")) {
+        return 3;
+    }
+    if (name.starts_with("::")) {
+        return 2;
+    }
+    return 0;
+}
+
 static std::vector<AstNodePtr> convertClassMembers(const std::vector<TermPtr>& members, ConvertServices& ctx) {
     std::vector<AstNodePtr> result;
     Visibility access = Visibility::Public;
@@ -553,6 +594,20 @@ static std::vector<AstNodePtr> convertClassMembers(const std::vector<TermPtr>& m
             continue;
         }
         if (AstNodePtr node = convertChild(ctx, term)) {
+            if (const HasText* withText = node->as_text(); withText != nullptr) {
+                const std::string_view spelling = withText->text();
+                const std::size_t markerLen = misusedVisibilityMarkerLength(spelling);
+                if (markerLen != 0) {
+                    const MapperRange memberRange = node->range();
+                    DiagnosticEntry* entry =
+                        ctx.diag().reportError(trust::ast::ErrorId::AstMemberVisibilitySemicolon, memberRange, std::string(spelling.substr(0, markerLen)));
+                    if (entry != nullptr && !memberRange.begin.isInvalid()) {
+                        // Вставка `;` в начале имени члена: маркер стоит ПЕРЕД именем (его диапазон узлу не
+                        // принадлежит), а `__::` + `;` + имя на следующей строке разбирается как маркер.
+                        ctx.diag().fixit(entry, MapperRange::point(memberRange.begin), ";");
+                    }
+                }
+            }
             node->visibility = access;
             result.push_back(std::move(node));
         }
@@ -580,8 +635,19 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
                 if (ctx && pterm->m_type) {
                     binder->m_type = convertChild(*ctx, pterm->m_type);
                 }
+                // ДЕФОЛТ типового параметра (`<Elem, Alloc = allocator<Elem>>`): тот же m_type,
+                // но помечен; семантика отличает дефолт от границы.
+                binder->isTemplateDefault = pterm->m_isDefault;
                 m_templateParams->push_back(std::move(binder));
             }
+        }
+    }
+    // Аргументы-ПАТТЕРНЫ специализации: цель `:Name<…>` несёт паттерн в m_left->m_template.
+    if (term->m_left && term->m_left->m_template.has_value()) {
+        m_specializationArgs.emplace();
+        for (const auto& [aname, aterm] : *term->m_left->m_template) {
+            (void)aname;
+            m_specializationArgs->push_back(aterm && ctx ? convertChild(*ctx, aterm) : nullptr);
         }
     }
     // RHS CLASS-терм (native_class_fwd): нативное имя (текст терма), параметры реализации, члены тела.
@@ -615,6 +681,19 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
         if (!rhs->getText().empty() && rhs->getText().front() == '%' && !binding.empty()) {
             m_pendingNativeCppName = std::move(binding);
             m_bindsNativeCpp = true;
+        } else if (rhs->m_template.has_value()) {
+            // RHS — TRUST-шаблон с типовыми аргументами (`BigInteger ::- TBigInteger<:BigIntegerGmp> { }`):
+            // это ADOPTION, а не импорт нативного класса. Тип-аргументы конвертируем в узлы для
+            // семантики (поле владеет ими); конкретику (builtin ли LHS) проверяет семантика.
+            m_adoptionTemplateName = std::string(utils::stripTypeSigil(rhs->getText()));
+            for (const auto& [aname, aterm] : *rhs->m_template) {
+                (void)aname;
+                if (aterm && ctx != nullptr) {
+                    m_adoptionArgTypes.push_back(convertChild(*ctx, aterm));
+                } else {
+                    m_adoptionArgTypes.push_back(nullptr);
+                }
+            }
         } else if (ctx != nullptr) {
             // Без `%` RHS — не нативное имя; форма неотличима от обычного, поэтому ошибка в точке разбора.
             ctx->diag().reportError(trust::ast::ErrorId::AstNative, rhs->m_mapperRange, text());
@@ -663,7 +742,8 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
                 }
                 baseNode->setTemplateArgs(std::move(targs));
             }
-            m_baseTypes.push_back(TypeBase{std::move(baseNode), baseAccess});
+            const bool isVirtual = baseIsVirtual(baseTerm, baseNode, ctx);
+            m_baseTypes.push_back(TypeBase{std::move(baseNode), baseAccess, isVirtual});
         }
         if (ctx) {
             // Члены тела — ТОЛЬКО m_sequence (базы в m_right выше уже прочитаны).
@@ -734,6 +814,15 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
                 }
             }
         }
+        // Аргументы-ПАТТЕРНЫ специализации: цель-`m_left` несёт `<…>` (`:Box<:Int32>`). Наличие
+        // паттерна отличает объявление СПЕЦИАЛИЗАЦИИ от первичного шаблона (R1).
+        if (term->m_left->m_template.has_value()) {
+            m_specializationArgs.emplace();
+            for (const auto& [aname, aterm] : *term->m_left->m_template) {
+                (void)aname;
+                m_specializationArgs->push_back(aterm && ctx ? convertChild(*ctx, aterm) : nullptr);
+            }
+        }
     }
 
     if (!rhs) {
@@ -765,7 +854,8 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             }
             baseNode->setTemplateArgs(std::move(targs));
         }
-        m_baseTypes.push_back(TypeBase{std::move(baseNode), baseAccess});
+        const bool isVirtual = baseIsVirtual(base, baseNode, ctx);
+        m_baseTypes.push_back(TypeBase{std::move(baseNode), baseAccess, isVirtual});
     }
 
     // Предварительное (forward) объявление - форма БЕЗ тела `:Name ::= :Base ...;`: грамматика

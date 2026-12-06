@@ -1,4 +1,5 @@
-# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Пул и асинхронный мьютекс доступны из TrustLang через объявленный интерфейс async.src:
 # `co_await pool.schedule()` (возобновление на воркере) и `co_await mutex.lock()`.
@@ -20,4 +21,9 @@ Mu : AsyncMutex := AsyncMutex();
     @return 0;
 }
 
+# GEN: pool_mutex_main_(
+
 # CHECK: 5
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

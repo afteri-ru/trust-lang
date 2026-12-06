@@ -141,7 +141,7 @@ if(DPKG_DEB_EXECUTABLE)
     # `ALL` only when dpkg tooling is present; otherwise a normal build must not
     # depend on Debian-only tools. Clean-tree pre-check — в общем helper.
     trust_artifact_target(deb ALL
-        COMMENT "Building Debian package (trust-lang_<version>_<arch>.deb)"
+        COMMENT "Building Debian package (trust-lang_${TRUST_DEB_VERSION}_${TRUST_DEB_ARCH}.deb)"
         COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
         DEPENDS ${TRUST_DIST_DEPENDS}
     )

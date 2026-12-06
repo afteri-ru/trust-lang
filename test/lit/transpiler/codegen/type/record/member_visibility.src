@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/member_visibility.o %s && test -f $TD/member_visibility.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/member_visibility.o %s && test -f $TD/member_visibility.o'
 
 # Видимость членов ТЕЛА класса: standalone-маркеры `::` (public), `_::` (protected), `__::`
 # (private) задают уровень ВСЕХ последующих методов/полей до нового маркера; дефолт — public.
@@ -56,3 +56,6 @@
 # CHECK-NEXT:     int32_t data{5};
 
 @main():Int32 := { @return 0; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

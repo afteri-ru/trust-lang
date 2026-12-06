@@ -1,15 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/class %s
-# RUN: $TD/class > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: size=5 empty=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/class %s'
+# RUN: %run-if-full '$TD/class > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Forward-объявление нативного класса `MyStr ::- %std::string { ... };`: trust-класс MyStr ↔ C++
 # std::string (инклуд из @include, on-use); конструирование через имя класса `MyStr('hello')` →
 # std::string("hello"); методы size/empty → (s).size()/(s).empty(). Реальная программа
 # компилируется и линкуется с рантаймом.
 \std();
-@include("string")
+@include("<string>")
 MyStr ::- %std::string {
     size(): UInt64  := ...;
     empty(): Bool  := ...;
@@ -20,3 +20,9 @@ MyStr ::- %std::string {
     @print("size={} empty={}\n", s.size(), s.empty());
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: class_main_(
+# CHECK: size=5 empty=false

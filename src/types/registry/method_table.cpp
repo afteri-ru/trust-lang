@@ -111,7 +111,8 @@ void MethodTable::addMethodImpl(TypeId type, MethodKey key, bool isNative, TypeI
     const TypeId canonical = m_store.desugaredTypeId(type);
     TypeDescriptor* desc = m_store.writableDescriptor(canonical);
     EXPECT(desc != nullptr && "addMethod: unknown type (methods can only be added to user-defined types)");
-    registerMethodIntoDescriptor(*desc, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, m_identity, access, decl, isVirtual);
+    registerMethodIntoDescriptor(*desc, std::move(key), isNative, funcType, std::move(aliases), std::move(params), binders, m_identity, access, decl,
+                                 isVirtual);
 }
 
 void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params) {
@@ -126,6 +127,36 @@ void MethodTable::addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, 
 
 void MethodTable::clearBuiltinMethods() noexcept {
     m_builtinMethods.clear();
+    m_typeOperators.clear();
+}
+
+void MethodTable::addTypeOperator(TypeId owner, std::string name) {
+    EXPECT(name.size() > 2 && name.front() == '_' && name.back() == '_' && "addTypeOperator: expected a system dunder name");
+    const TypeId canonical = m_store.desugaredTypeId(owner);
+    EXPECT(canonical != INVALID_TYPE_ID && "addTypeOperator: operator operand type is unresolved");
+    m_typeOperators[canonical].insert(std::move(name));
+}
+
+bool MethodTable::providesTypeOperator(TypeId owner, std::string_view name) const {
+    const TypeId canonical = m_store.desugaredTypeId(owner);
+    const auto it = m_typeOperators.find(canonical);
+    return it != m_typeOperators.end() && it->second.find(std::string(name)) != it->second.end();
+}
+
+void MethodTable::addMemberType(TypeId owner, std::string name, TypeId declaredType) {
+    EXPECT(!name.empty() && "addMemberType: empty member type name");
+    EXPECT(declaredType != INVALID_TYPE_ID && "addMemberType: declared member type is unresolved");
+    // ЕДИНЫЙ вход регистрации член-типа: пользовательский дескриптор (в т.ч. абстрактный native-шаблон)
+    // — запись в дескриптор; ВСТРОЕННЫЙ тип (дескриптор ядра иммутабелен) — в per-instance overlay
+    // (симметрично overlay методов). Член-типы builtin определяются их `.src` тем же механизмом.
+    const TypeId canonical = m_store.desugaredTypeId(owner);
+    if (m_store.isBuiltinType(canonical)) {
+        m_store.addBuiltinMemberType(canonical, std::move(name), declaredType);
+        return;
+    }
+    TypeDescriptor* desc = m_store.writableDescriptor(canonical);
+    EXPECT(desc != nullptr && "addMemberType: unknown owner type");
+    desc->memberTypes[std::move(name)] = declaredType;
 }
 
 namespace {
@@ -217,7 +248,15 @@ std::vector<TypeId> MethodTable::findStaticMethod(TypeId type, std::string_view 
 
 std::optional<MethodRef> MethodTable::findStaticMethodInfo(TypeId type, std::string_view name) const {
     const TypeId canonical = m_store.desugaredTypeId(type);
+    // Пользовательский native-ШАБЛОН-инстанс: статические члены объявлены на АБСТРАКТНОМ шаблоне
+    // (как и экземплярные — они регистрируются один раз). Сигнатуры подставляет вызывающий
+    // (`effectiveMethodSignatures`); `owner` — сам инстанс (C++-имя типа строит рендерер).
     const TypeDescriptor* desc = m_store.descriptorOf(canonical);
+    if (m_store.isNativeTemplateType(canonical)) {
+        if (const TypeDescriptor* tplDesc = m_store.descriptorOf(m_store.nativeTemplateOwner(canonical)); tplDesc != nullptr) {
+            desc = tplDesc;
+        }
+    }
     if (!desc) {
         return std::nullopt;
     }

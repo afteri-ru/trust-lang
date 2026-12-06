@@ -1,71 +1,90 @@
 \\builtin\string;
 \iterator();
-# builtin/string.src - ЕДИНАЯ реализация семейства строк: TrustLang-шаблон `<Elem> Str`.
-# C++-класс-шаблон (`trust::Str<Elem, Family>`) ГЕНЕРИРУЕТСЯ из этого файла; плоские имена
-# StrChar/StrChar8/... — seed-инстансы `Str<Char>`/`Str<Char8>`/... .
+
+# builtin/string.src - ЕДИНАЯ реализация семейства строк: ИМПОРТ C++-шаблона `trust::TString<Elem, Alloc>`
+# (как `vector.src`/`array.src`): C++-класс живёт в `@trust/string_support.hpp`, а здесь объявлен только
+# интерфейс через нативные привязки `%member`/`%trust::fn`. Сгенерированного класса строк НЕТ, EMBED-тел НЕТ.
+# Плоские имена StrChar/StrChar8/... — seed-инстансы `Str<Char>`/`Str<Char8>`/... .
 #
-# @[include("@trust/string_support.hpp")] — рантайм-примитивы: <string> для базиса,
-# Unicode-кодеки (trust::unicode: decode/encode/toNarrow/toWide/toUtf8/toUtf16/toUtf32),
-# std::formatter-специализации и C++-алиасы фиксированных семейств.
+# @[include("@trust/string_support.hpp")] — класс `String` + рантайм-примитивы: <string> для базиса,
+# Unicode-кодеки (trust::unicode), std::formatter-специализации и C++-алиасы фиксированных семейств.
+
+# Граница типового параметра «символьное семейство» — ЯЗЫКОВОЙ набор типов:
+# элемент `Str<Elem>` обязан быть одним из символьных семейств. Проверяет ОБЩИЙ `boundViolationReason`
+# в точке инстанциации (не спец-ветка компилятора). Объявлен ДО атрибутов `Str`: `@[...]`-атрибуты
+# привязываются к НЕПОСРЕДСТВЕННО следующему объявлению.
+Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
 
 @[include("@trust/string_support.hpp")@]
-<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+@[cpp_std("c++11")@]
+<Elem:Chars, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc> {
     # --- Ядровый интерфейс (предобъявлен в ядре; здесь реализация) ---
+    # Зеркало C++-интерфейса: элемент строки (String::value_type) — единый протокол источников.
+    :value_type ::- :Elem;
+    # Двухаргументный конструктор-ПОВТОРЕНИЕ `:Str(count, ch)` (== C++ `basic_string(count, ch)`):
+    # устаревший способ повторения строки; используйте оператор `*`.
+    @[deprecated("string repetition ':Str(count, ch)' is deprecated; use the '*' operator (e.g. s * n)")@]
+    Str(count: UInt64, ch: Elem): Str<:Elem, :Alloc> := ...;
     # c_str/data возвращают view в буфер строки: @[dependent] переносит контракт на переменную.
     @[dependent@]
-    c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
+    .c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
     @[dependent@]
-    data^(): @[reftype(ptr)@] Elem^ := %data ...;
-    size^(): UInt64 := %size ...;
+    .data^(): @[reftype(ptr)@] Elem^ := %data ...;
+    .size^(): UInt64 := %size ...;
     # `length` — второе имя `size` (std::basic_string): та же нативная привязка, отдельной реализации нет.
-    length^(): UInt64 := %size ...;
-    empty^(): Bool := %empty ...;
+    .length^(): UInt64 := %size ...;
+    .empty^(): Bool := %empty ...;
 
     # --- Методы класса (общий набор для всех семейств) ---
-    clear() := %clear ...;
-    at^(i: UInt64): Elem := %at ...;
+    .clear() := %clear ...;
+    .at^(i: UInt64): Elem := %at ...;
     # Единый оператор индексации `s[i]` → проверяемый доступ с отрицательным отсчётом от конца
     # (`trust::seq_at`), как у Array.
     _getitem_(i: Int64): Elem := %seq_at ...;
-    front^(): Elem := %front ...;
-    back^(): Elem := %back ...;
-    capacity^(): UInt64 := %capacity ...;
-    reserve(n: UInt64) := %reserve ...;
-    shrink_to_fit() := %shrink_to_fit ...;
-    resize(n: UInt64) := %resize ...;
-    append(s: Str<:Elem>) := %append ...;
-    push_back(c: Elem) := %push_back ...;
-    pop_back() := %pop_back ...;
-    insert(pos: UInt64, s: Str<:Elem>) := %insert ...;
-    erase(pos: UInt64, len: UInt64) := %erase ...;
-    replace(pos: UInt64, len: UInt64, s: Str<:Elem>) := %replace ...;
-    assign(s: Str<:Elem>) := %assign ...;
+    .front^(): Elem := %front ...;
+    .back^(): Elem := %back ...;
+    .capacity^(): UInt64 := %capacity ...;
+    .reserve(n: UInt64) := %reserve ...;
+    .shrink_to_fit() := %shrink_to_fit ...;
+    .resize(n: UInt64) := %resize ...;
+    .append(s: Str<:Elem, :Alloc>) := %append ...;
+    # `[]=` — НАРАЩИВАНИЕ (append): объявляемый оператор `_appenditem_` → `append`.
+    _appenditem_(s: Str<:Elem, :Alloc>) := %append ...;
+    .push_back(c: Elem) := %push_back ...;
+    .pop_back() := %pop_back ...;
+    .insert(pos: UInt64, s: Str<:Elem, :Alloc>) := %insert ...;
+    .erase(pos: UInt64, len: UInt64) := %erase ...;
+    .replace(pos: UInt64, len: UInt64, s: Str<:Elem, :Alloc>) := %replace ...;
+    .assign(s: Str<:Elem, :Alloc>) := %assign ...;
     # find/rfind — позиция или -1 (npos): осознанное отклонение от C++ size_type ради
     # эргономики (аналог Java/Go). Контракт зафиксирован в types/registry/MEMORY.md.
-    find^(s: Str<:Elem>): Int64 := %find ...;
-    rfind^(s: Str<:Elem>): Int64 := %rfind ...;
-    substr^(pos: UInt64, len: UInt64): Str<:Elem> := %substr ...;
-    compare^(s: Str<:Elem>): Int32 := %compare ...;
-    starts_with^(s: Str<:Elem>): Bool := %starts_with ...;
-    ends_with^(s: Str<:Elem>): Bool := %ends_with ...;
-    contains^(s: Str<:Elem>): Bool := %contains ...;
-    # Итератор (borrowed) и конверсии между семействами — единый кодек (decode → encode).
-    chars^(): Iterator<:Elem> := {
-        {% return trust::Iterator<Elem>(this->begin(), this->end()); %}
-    };
-    toNarrow^(): StrChar := {
-        {% return trust::StrChar(trust::unicode::toNarrow(std::basic_string_view<Elem>(*this))); %}
-    };
-    toUtf8^(): StrChar8 := {
-        {% return trust::StrChar8(trust::unicode::toUtf8(std::basic_string_view<Elem>(*this))); %}
-    };
-    toUtf16^(): StrChar16 := {
-        {% return trust::StrChar16(trust::unicode::toUtf16(std::basic_string_view<Elem>(*this))); %}
-    };
-    toUtf32^(): StrChar32 := {
-        {% return trust::StrChar32(trust::unicode::toUtf32(std::basic_string_view<Elem>(*this))); %}
-    };
-    toWide^(): StrWChar := {
-        {% return trust::StrWChar(trust::unicode::toWide(std::basic_string_view<Elem>(*this))); %}
-    };
+    .find^(s: Str<:Elem, :Alloc>): Int64 := %find ...;
+    .rfind^(s: Str<:Elem, :Alloc>): Int64 := %rfind ...;
+    .substr^(pos: UInt64, len: UInt64): Str<:Elem, :Alloc> := %substr ...;
+    .compare^(s: Str<:Elem, :Alloc>): Int32 := %compare ...;
+    .starts_with^(s: Str<:Elem, :Alloc>): Bool := %starts_with ...;
+    .ends_with^(s: Str<:Elem, :Alloc>): Bool := %ends_with ...;
+    .contains^(s: Str<:Elem, :Alloc>): Bool := %contains ...;
+    # find_first_of/last_of/not_of — прямые срез-привязки std::basic_string; substr(pos) — остаток
+    # строки от pos (перегрузка по арности с substr(pos,len)). find* возвращают позицию-или-(-1).
+    .find_first_of^(s: Str<:Elem, :Alloc>): Int64 := %find_first_of ...;
+    .find_last_of^(s: Str<:Elem, :Alloc>): Int64 := %find_last_of ...;
+    .find_first_not_of^(s: Str<:Elem, :Alloc>): Int64 := %find_first_not_of ...;
+    .substr^(pos: UInt64): Str<:Elem, :Alloc> := %substr ...;
+    # trim(): срез без ведущих/замыкающих ASCII-пробельных элементов (реализация — метод заголовка).
+    .trim^(): Str<:Elem, :Alloc> := %trim ...;
+    # Итератор (borrowed) — метод заголовка; конверсии между семействами — единый кодек (decode → encode).
+    .chars^(): IterRandomAccess<:Elem> := %chars ...;
+    .toNarrow^(): StrChar := %toNarrow ...;
+    # u8-семейство использует `char8_t` (C++20): метод доступен только под целевым стандартом >= c++20.
+    @[cpp_std("c++20")@]
+    .toUtf8^(): StrChar8 := %toUtf8 ...;
+    .toUtf16^(): StrChar16 := %toUtf16 ...;
+    .toUtf32^(): StrChar32 := %toUtf32 ...;
+    .toWide^(): StrWChar := %toWide ...;
 };
+
+# R57: `TString` — КОНКРЕТНЫЙ нативный шаблон строк (ведущая `T`), ВТОРОЕ ИМЯ абстрактного
+# маркера `Str` (тот же TypeId; C++-класс — `trust::TString<Elem, Alloc>`). Объявляется на
+# TrustLang, НЕ в компиляторе.
+:TString ::- :Str;

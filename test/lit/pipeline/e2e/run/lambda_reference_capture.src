@@ -1,4 +1,5 @@
-# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 
 # L3 e2e: ссылочный захват видит/меняет тот же объект источника.
 \std();
@@ -8,4 +9,10 @@
     add(5);
     @print("{}\n", z);
 }
+
+# GEN: lambda_reference_capture_main_(
+
 # CHECK: 6
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

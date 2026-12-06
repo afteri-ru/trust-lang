@@ -1,0 +1,10 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# methods_of: перегрузки схлопываются в ОДИН ключ (имя) — вывод без дублей.
+\std();
+:Widget ::= :Class{
+  m(x:Int32):Int32 := { @return x; };
+  m(x:Float64):Int32 := { @return 0; };
+};
+ms := _methods_of_(:Widget);
+# CHECK: std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>> ms = std::vector<trust::TString<char, std::allocator<char>>, std::allocator<trust::TString<char, std::allocator<char>>>>{"m"};

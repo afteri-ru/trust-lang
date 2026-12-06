@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ref_auto %s
-# RUN: $TD/ref_auto > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: x=5 u=10 w=5
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ref_auto %s'
+# RUN: %run-if-full '$TD/ref_auto > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Ссылочная переменная может быть объявлена БЕЗ явного типа (авто-вывод pointee из инициализатора):
 #   `&* x := 5` → trust::Shared<T> (T из литерала);
@@ -14,6 +14,12 @@
     &* x := 5;
     &! u := 10;
     &? w := & x;
-    print("x={} u={} w={}\n", *x, *u, *w);
+    print("x={} u={} w={}\n", *x, *u, **w);
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: autodetect_main_(
+# CHECK: x=5 u=10 w=5

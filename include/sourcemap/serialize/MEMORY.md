@@ -2,7 +2,7 @@
 
 > scope: include/sourcemap/serialize
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,12 @@
 - **⚠ Формат несёт версию (поля `kFieldMajor`/`kFieldMinor` = `TRUST_VERSION_MAJOR/MINOR`);** читатель
   отвергает несовместимый формат (`sourceMapFormatCompatible`: major равен, minor не выше).
 - **msgpack-типы нужны только reader-стороне:** writer объявляет reader вперёд и не включает msgpack.
+- **⚠ `readSingleFile` НЕ затирает уже загруженный текст при неудаче чтения:** имена в карте относительны
+  РАЗНЫХ баз (`.cppt` — каталог сборки, `.src` — CWD), поэтому вызывающий (builddriver) грузит файлы
+  НЕСКОЛЬКИМИ проходами `readFilesFromDisk`; провал прохода не должен стирать успех другого (иначе
+  ремап C++-диагностик теряет строки/колонки).
+- **`SourceMapReader::sourceLine(idx, line)`** — текст строки файла (без '\n'); нужен для пересчёта
+  столбца clang SARIF (кодовые точки UTF-8) в байтовый (внутренние offset'ы карты).
 
 ## Relations
 

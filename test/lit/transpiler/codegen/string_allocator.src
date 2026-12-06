@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Единый шаблон Str<Elem, Alloc>: нестандартный аллокатор -> целевой std::basic_string<Elem, Alloc>.
+
+\std();
+
+MyAlloc ::= :Class{};
+
+use(s: Str<:Char, :MyAlloc>) : Int32 := { @return 0; };
+
+# GEN: trust::TString<char, MyAlloc>

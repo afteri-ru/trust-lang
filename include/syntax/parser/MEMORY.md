@@ -2,7 +2,7 @@
 
 > scope: include/syntax/parser
 > role: persistent-memory
-> last_reviewed: 2026-11-28
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
@@ -25,6 +25,20 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
   `class_props: error` дают ПУСТУЮ `SEQUENCE` с диапазоном ошибки; накопленные операторы сохраняются.
   `yyerrok` НЕ вызывается; `sequence separator error` несовместима (S/R на `error`). Лимит ошибок — у
   `DiagnosticEngine`, `Parser` счётчик не ведёт; после лимита `YYABORT`.
+- **⚠ Синтаксическая ошибка разбирается ПО ТОКЕНАМ (bison `parse.error custom`):** bison вызывает
+  `report_syntax_error(yyctx)` → `Parser::reportSyntaxError`; диагностика выбирается по lookahead-токену
+  (`symbol_kind`) и множеству ожидаемых (`yyctx.expected_tokens`), БЕЗ разбора текста bison-сообщения
+  (старый `m.find(...)`-поиск подстрок удалён). Специфические случаи: `?` в позиции типа →
+  `OptionalInTypePosition`; `MACRO_CONTEXT` → «missing ';' после DSL-конструкции» + fixit; `LPAREN` среди
+  ожидаемых при lookahead `SEMICOLON`/`RBRACE` → `ArrayLiteralNeedsComma`; `AMP`/`PIPE`/`CARET` →
+  `NaturalBitwiseForm` + fixit, а глиф со СМЕЖНЫМ `=` (`|=`/`&=`/`^=`) → `NaturalBitwiseCompoundAssign` +
+  fixit `a = a .|. b` (текст LHS — из `m_expr_begin`, начало выражения после границы END/`;`/`(`/`,`/`=`/`:=`);
+  составных битовых в языке нет, синтаксис НЕ расширяется); `TILDE` в позиции операнда → `NaturalBitwiseNot`
+  + fixit `.~.`; `SEMICOLON` при ожидаемом `CREATE_NAME` → «incomplete member» + fixit `:= _`;
+  `MODULE` при ожидаемом `S_YYEOF` → «extra module path». Иначе generic (`buildSyntaxErrorMessage`) кладётся в
+  pending и выводится на первом реальном токене (`GetNextToken`) или в конце разбора (`ParseWithSource`);
+  специфическое recovery-правило (`digits … template_args error` → `reportTypedLiteralCompareNeedsParens`)
+  ГАСИТ pending. **Ловушка: токен `END` = symbol kind `S_YYEOF`** (в enum `symbol_kind` НЕТ `S_END`).
 - **⚠ Ловушка позиции ошибки:** брать из `Parser::m_recent`, а НЕ `tokenStartOffset()`/`m_current_pos`:
   `GetNextToken` упреждающе буферизует термины, курсор «убежал» вперёд.
 - **Унифицированная последовательность:** верхний уровень и вложенные блоки — из единого нетерминала;

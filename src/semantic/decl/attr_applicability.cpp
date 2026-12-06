@@ -9,9 +9,12 @@
 #include "ast/token_base.hpp"
 #include "diag/diag.hpp"
 #include "session/context.hpp"
+#include "target/cpp_standard.hpp"
+#include "target/cpp_include.hpp"
 
 #include <charconv>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -28,7 +31,7 @@ constexpr std::uint32_t bit(AttrCarrier carrier) noexcept {
 
 using Bits = std::uint32_t;
 
-enum class ArgKind : std::uint8_t { None, Visibility, Alignment, Section };
+enum class ArgKind : std::uint8_t { None, Visibility, Alignment, Section, CppStandard };
 
 struct Rule {
     std::string_view m_name;
@@ -58,6 +61,7 @@ constexpr Rule kRules[] = {
     {attr::Likely, bit(AttrCarrier::IfStatement), ArgKind::None},
     {attr::Unlikely, bit(AttrCarrier::IfStatement), ArgKind::None},
     // GNU vendor attributes.
+    {attr::Inline, kFunc, ArgKind::None},
     {attr::AlwaysInline, kFunc, ArgKind::None},
     {attr::NoInline, kFunc, ArgKind::None},
     {attr::Flatten, kFunc, ArgKind::None},
@@ -74,17 +78,26 @@ constexpr Rule kRules[] = {
     {attr::Section, kFunc | bit(AttrCarrier::Variable) | kMember, ArgKind::Section},
     // Языковые атрибуты с C++-проявлением: применимость — здесь (единый владелец «атрибут ×
     // носитель»); проверки тела/аргументов остаются в своих проходах (function_attrs и др.).
-    // `readonly` на type-использовании ЗНАЧИМ: `x : @[readonly] Int32` → const-переменная.
-    // На ТИПЕ ВОЗВРАТА `^`/`@[readonly]` задаёт const-возврат (`@[reftype("ptr")@] Char^` → `const char*`).
-    {attr::ReadOnly,
+    // `const` на type-использовании ЗНАЧИМ: `x : @[const] Int32` → const-переменная.
+    // На ТИПЕ ВОЗВРАТА `^`/`@[const]` задаёт const-возврат (`@[reftype("ptr")@] Char^` → `const char*`).
+    {attr::Const,
      kVar | kLocalVar | kField | kParam | bit(AttrCarrier::Method) | bit(AttrCarrier::TypeUsage) | bit(AttrCarrier::NativeMember) |
          bit(AttrCarrier::ReturnType),
      ArgKind::None},
+    // `@[mutable]` — только на ПОЛЕ (→ C++ `mutable`, запись разрешена из const-метода).
+    // Отдельной отметки для методов нет: метод — const при `^`/`@[const]`, иначе мутирующий.
+    {attr::Mutable, kField, ArgKind::None},
     {attr::ThreadLocal, kVar | kLocalVar, ArgKind::None},
-    // comptime — ось времени вычисления: функции (→ consteval) и переменные уровня модуля
-    // (→ constexpr при readonly, иначе constinit). На поле/параметре/члене сумы-типа — ошибка.
-    {attr::Comptime, kFunc | kVar, ArgKind::None},
-    {attr::Virtual, bit(AttrCarrier::Method), ArgKind::None},
+    // comptime — ось времени вычисления: функции (→ consteval), переменные уровня модуля
+    // (→ constexpr при const, иначе constinit) и СТАТИЧЕСКИЕ члены класса (→ static constexpr —
+    // компиляционная константа типа). На НЕстатическом поле — ошибка (константа обязана быть
+    // static-членом; носитель StaticMember входит в kVar). На локальной переменной — ошибка.
+    {attr::Comptime, kFunc | kVar | bit(AttrCarrier::IfStatement), ArgKind::None},
+    // `@[virtual]` — маркер виртуального метода / виртуальной базы. На члене `::-`-импорта нативного
+    // класса это ОПИСАНИЕ существующего C++-контракта (заголовок владеет объявлением; кодоген ничего
+    // не эмитит), поэтому носитель NativeMember допустим: `@[override]` в trust-наследнике проверяется
+    // против такого члена, vtable остаётся C++.
+    {attr::Virtual, bit(AttrCarrier::Method) | bit(AttrCarrier::BaseClass) | bit(AttrCarrier::NativeMember), ArgKind::None},
     {attr::Override, bit(AttrCarrier::Method), ArgKind::None},
     // `@[inbounds]` - атрибут ОПЕРАТОРА индексации (`obj @[inbounds] [i]`), а не объявления:
     // carriers=0 => применение к любому объявлению/типу диагностируется как неприменимое.
@@ -94,7 +107,15 @@ constexpr Rule kRules[] = {
     // и атрибутом не выбирается. NativeImport включён намеренно: конфликт «имя задано дважды»
     // (атрибут + RHS-цель `:= %cpp`) уже диагностирует конвертер (`AstNativeNameIs`), матрица его
     // не дублирует. Аргумент-имя валидирует конвертер (требуется непустое C/C++-имя).
-    {attr::Export, bit(AttrCarrier::Function) | bit(AttrCarrier::Variable) | bit(AttrCarrier::NativeImport), ArgKind::None},
+    {attr::Export, bit(AttrCarrier::Function) | bit(AttrCarrier::Variable) | bit(AttrCarrier::StaticMember) | bit(AttrCarrier::NativeImport), ArgKind::None},
+    // `@[cpp_std("c++NN")]` — декларативное требование минимального стандарта целевого C++ для
+    // использования объявления (функция/метод/тип/модульная переменная/нативный импорт/алиас/
+    // член нативного класса — `::-`); аргумент — уровень из `target/cpp_standard.hpp`.
+    // Проверку при использовании выполняет кодоген/semantic (R37) — значит применимо и к члену
+    // нативного класса (носитель `NativeMember`), несмотря на отсутствие отдельной C++-декларации.
+    {attr::CppStd,
+     kFunc | kType | kAlias | bit(AttrCarrier::TypeSynonym) | bit(AttrCarrier::Variable) | bit(AttrCarrier::NativeImport) | bit(AttrCarrier::NativeMember),
+     ArgKind::CppStandard},
 };
 
 /// Применим ли атрибут к носителю по таблице (используется для разрешения конфликтов).
@@ -180,6 +201,22 @@ void checkArgument(Context& ctx, const Rule& rule, const AstNodeAttr& node) {
         }
         break;
     }
+    case ArgKind::CppStandard: {
+        const std::optional<AttrId> id = ctx.attrs().lookup(rule.m_name);
+        const std::vector<std::string>* args = id.has_value() ? node.attr_args(*id) : nullptr;
+        if (args == nullptr || args->empty() || args->at(0).empty()) {
+            const std::string expected = "C++ standard argument (" + cppStandardSpellingList() + ")";
+            kReportMissing(expected);
+            break;
+        }
+        for (const std::string& value : *args) {
+            if (!value.empty() && !parseCppStandard(value).has_value()) {
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeArgument, node.range(), rule.m_name, value);
+                break;
+            }
+        }
+        break;
+    }
     case ArgKind::None:
         break;
     }
@@ -209,6 +246,8 @@ const char* attrCarrierName(AttrCarrier carrier) noexcept {
         return "a function declaration";
     case AttrCarrier::Method:
         return "a method declaration";
+    case AttrCarrier::BaseClass:
+        return "a base class in an inheritance list";
     case AttrCarrier::FunctionAlias:
         return "an alias declaration (no C++ declaration is generated)";
     case AttrCarrier::NativeImport:
@@ -310,8 +349,8 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
             }
         }
         // Синтетический узел (`$^`-capture и подобные) не является пользовательским объявлением:
-        // перенесённый на него `ReadOnly` — внутренний маркер, а не атрибут исходного текста.
-        if (carrier == AttrCarrier::LiteralElement && rule.m_name == attr::ReadOnly && carrier_node->range().isInvalid()) {
+        // перенесённый на него `Const` — внутренний маркер, а не атрибут исходного текста.
+        if (carrier == AttrCarrier::LiteralElement && rule.m_name == attr::Const && carrier_node->range().isInvalid()) {
             continue;
         }
         if ((rule.m_carriers & kAllowedForCarrier) == 0) {
@@ -334,12 +373,40 @@ void checkAttrApplicability(Context& ctx, std::initializer_list<const AstNodeBas
     };
     kConflict(attr::Likely, attr::Unlikely);
     kConflict(attr::AlwaysInline, attr::NoInline);
+    kConflict(attr::Inline, attr::NoInline);
     kConflict(attr::Packed, attr::Aligned);
     kConflict(attr::Hot, attr::Cold);
+
+    // `@[include]` не входит в kRules (интеграция, вне матрицы), но его АРГУМЕНТ валидируется здесь:
+    // единая точка для ВСЕХ носителей (функция/переменная/нативный класс/область имён). Открытый
+    // разделитель без закрывающего (`<vector`, `"foo`) - ошибка ввода, а не «голое имя».
+    if (const std::optional<AttrId> includeId = pool.lookup(attr::Include); includeId.has_value()) {
+        for (const AstNodeBase* node : nodes) {
+            const AstNodeAttr* attr_node = node != nullptr ? node->as_attr() : nullptr;
+            if (attr_node == nullptr || !attr_node->has_attr(*includeId)) {
+                continue;
+            }
+            const std::vector<std::string>* args = attr_node->attr_args(*includeId);
+            if (args == nullptr) {
+                continue;
+            }
+            for (const std::string& header : *args) {
+                if (includeArgumentIsMalformed(header)) {
+                    ctx.diag().reportError(trust::semantic::ErrorId::SemanticInclude, node->range(), header);
+                } else if (looksLikeCppStandard(header) && !parseCppStandard(header).has_value()) {
+                    // Спецификатор окна стандарта с НЕизвестным написанием (`c++99`) — ошибка, а не
+                    // молчаливое имя заголовка (`#include "c++99"`).
+                    ctx.diag().reportError(trust::semantic::ErrorId::SemanticInclude, node->range(), header);
+                }
+            }
+        }
+    }
 }
 
-bool isScopeIntegrationAttribute(std::string_view name) noexcept {
-    return name == attr::Include || name == attr::Link;
+bool isScopeLevelAttribute(std::string_view name) noexcept {
+    // Атрибуты уровня ОБЛАСТИ (применяются ко всем её объявлениям): C++-интеграция (include/link)
+    // и требование стандарта (cpp_std — распространяется на объявления области, локальный приоритет).
+    return name == attr::Include || name == attr::Link || name == attr::CppStd;
 }
 
 void checkScopeAttributes(Context& ctx, const AstNodeBase& scopeNode, bool namespaceScope) {
@@ -350,13 +417,13 @@ void checkScopeAttributes(Context& ctx, const AstNodeBase& scopeNode, bool names
     const AttrPool& pool = ctx.attrs();
     for (const AttrId id : node->attrs()) {
         const std::string_view name = pool.get_name(id);
-        if (namespaceScope && isScopeIntegrationAttribute(name)) {
+        if (namespaceScope && isScopeLevelAttribute(name)) {
             continue;
         }
-        // C++-интеграция области — только include/link; всё прочее описывает конкретное
+        // Атрибуты уровня области — include/link/cpp_std; всё прочее описывает конкретное
         // объявление. На не-namespace блоке (label `ns { ... }`) запрещены и они.
-        const char* carrier = namespaceScope ? "a namespace scope (only @[include] and @[link] apply there)"
-                                             : "a non-namespace block scope (place @[include]/@[link] before a namespace block 'ns:: { ... }')";
+        const char* carrier = namespaceScope ? "a namespace scope (only @[include], @[link] and @[cpp_std] apply there)"
+                                             : "a non-namespace block scope (place @[include]/@[link]/@[cpp_std] before a namespace block 'ns:: { ... }')";
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticAttributeDoes, scopeNode.range(), name, carrier);
     }
 }

@@ -1,16 +1,19 @@
 #include "transpiler/transpiler.hpp"
 #include "diag/flag_values.hpp"
+#include "location/module_name.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
 #include "ast/declaration_ids.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ident_name.hpp"
+#include "ast/ref_syntax.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/value_state.hpp"
 #include "ast/token_type.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/type_subtype.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
@@ -54,7 +57,7 @@ struct TranspilerDiagnosticsRegistrar {
             opts.addFlagNonw(trust::transpiler::FlagKind::Comments);
             opts.setFlagValidator(trust::transpiler::FlagKind::Comments, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
             // Overflow-check - ПОВЕДЕНЧЕСКИЙ флаг (НЕ диагностика): детекция знакового
-            // целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-OutcomeMinus.
+            // целочисленного переполнения в арифметике (+,-,* и +=,-=,*=) с runtime-std::runtime_error.
             // Управляется через -foverflow-check/-fno-overflow-check (addFlagNonw → w_diagnostic=false).
             opts.addFlagNonw(trust::transpiler::FlagKind::OverflowCheck);
             opts.setFlagValidator(trust::transpiler::FlagKind::OverflowCheck, [](std::string_view v) { return parseBoolFlagValue(v).has_value(); });
@@ -133,9 +136,14 @@ void CppTranspiler::emitTrailingDocumentation(const AstNodeBase& node, MapperFil
     }
 }
 
-void CppTranspiler::configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader) {
+void CppTranspiler::configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader,
+                                        bool prependSelfInclude) {
+    // ownHeaderInclude нужен всегда: тип из ЭТОГО модуля не должен включать собственный пакетный
+    // заголовок (self-include бессмыслен). `selfHeaderInclude` ставится ВСЕГДА (сигнал R40:
+    // диапазоны объявлений принадлежат заголовку ⇒ `recordRange=false`); препенд — по флагу.
     m_ectx.m_output.ownHeaderInclude = "#include \"" + include + "\"";
     m_ectx.m_output.selfHeaderInclude = std::move(include);
+    m_ectx.m_output.prependSelfInclude = prependSelfInclude;
     m_ectx.m_declFacts.declaredByHeader = declaredByHeader;
     m_ectx.m_declFacts.publishedByHeader.clear();
     for (const AstNodeBase* node : published) {
@@ -174,15 +182,18 @@ void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) 
     m_includes.collectTypeIncludes();
     m_includes.emitCollectedIncludes(output_idx);
     m_includes.emitStructPodAsserts(output_idx);
+    m_includes.emitNativeInterfaceAsserts(output_idx);
     // Единица трансляции модуля включает СВОЙ заголовок: типы интерфейса определены там, а в этом
-    // TU они намеренно не повторяются (`configureModuleUnit`).
-    if (!m_ectx.m_output.selfHeaderInclude.empty()) {
+    // TU они намеренно не повторяются (`configureModuleUnit`). Для модулей, дописываемых в уже
+    // включающий пакетный заголовок TU, препенд подавлен (`prependSelfInclude=false`).
+    if (m_ectx.m_output.prependSelfInclude && !m_ectx.m_output.selfHeaderInclude.empty()) {
         m_ectx.m_services.source().outputPrependLeading(output_idx, "#include \"" + m_ectx.m_output.selfHeaderInclude + "\"\n\n");
     }
 }
 
 void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output_idx, ModuleIndex module, const std::vector<AstNodePtr>& exports,
-                                         const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName) {
+                                         const std::vector<std::string>& moduleIncludes, const std::set<DeclId>& publishedDecls, std::string ownHeaderName,
+                                         bool preamble) {
     EXPECT(!m_hasEmitted && "CppTranspiler emits exactly one unit; construct a new instance for another artifact");
     m_hasEmitted = true;
     m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
@@ -204,25 +215,33 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
         // Namespace модуля открывает САМ эмиттер (группировка «вне/внутри конверта»): нативные
         // декларации и entry остаются вне него.
         m_ectx.m_mode.forwardDeclOnly = true;
+        m_ectx.m_mode.interfaceEmit = true;
         m_decl.emitModuleHeaderBody(hir.nodes(), exportTerms, output_idx);
+        m_ectx.m_mode.interfaceEmit = false;
         m_ectx.m_mode.forwardDeclOnly = false;
         m_ectx.m_declFacts.declaredByHeader.clear();
     }
     // Инклуды по использованным типам — тот же механизм, что у `.cppt` (собираются на эмиссии).
     m_includes.collectTypeIncludes();
     m_includes.emitCollectedIncludes(output_idx);
-    // `#pragma once` и umbrella-заголовки РЕЭКСПОРТИРУЕМЫХ модулей — первыми в файле
-    // (leading-буфер). Свои объявления фасада идут ниже.
-    std::string leading = utils::generatedFileBanner(TRUST_VERSION_FULL);
-    leading += "#pragma once\n";
+    m_includes.emitNativeInterfaceAsserts(output_idx);
+    // Баннер и `#pragma once` агрегированного пакетного заголовка — ОДИН раз (первый модуль
+    // пакета). `#include` заголовков пакетов-владельцев реэкспорта добавляются всегда.
+    std::string leading;
+    if (preamble) {
+        leading += utils::generatedFileBanner(TRUST_VERSION_FULL);
+        leading += "#pragma once\n";
+    }
     if (!moduleIncludes.empty()) {
         leading += "\n";
         for (const auto& include : moduleIncludes) {
             leading += "#include \"" + include + "\"\n";
         }
     }
-    leading += "\n";
-    m_ectx.m_services.source().outputPrependLeading(output_idx, leading);
+    if (!leading.empty()) {
+        leading += "\n";
+        m_ectx.m_services.source().outputPrependLeading(output_idx, leading);
+    }
 }
 
 namespace {
@@ -277,21 +296,11 @@ void CppTranspiler::emitBlockChild(const AstNodeBase& child, MapperFile output_i
     if (!is_block_kind(child.kind())) {
         m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
     }
-    if (child.isFilePrivate()) {
-        // Файл-приватное объявление внутри области имён (`ns:: { ... }`) - та же изоляция
-        // C++-имени, что и на верхнем уровне модуля (см. emitSequenceBody).
-        ++m_ectx.m_output.hiddenNamespaceDepth;
-        m_ectx.appendTo(output_idx, "namespace {\n");
-        emitLeadingDocumentation(child, output_idx);
-        generateNodeToFile(child, output_idx);
-        emitTrailingDocumentation(child, output_idx);
-        m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix() + "}\n");
-        --m_ectx.m_output.hiddenNamespaceDepth;
-    } else {
-        emitLeadingDocumentation(child, output_idx);
-        generateNodeToFile(child, output_idx);
-        emitTrailingDocumentation(child, output_idx);
-    }
+    // Внутренние (file-private) символы получают модуль-уникальное имя (internalNameSuffix) —
+    // anonymous namespace не нужен: изоляция одноимённых символов модулей обеспечена именем.
+    emitLeadingDocumentation(child, output_idx);
+    generateNodeToFile(child, output_idx);
+    emitTrailingDocumentation(child, output_idx);
     if (m_ectx.m_services.source().outputBody(output_idx).size() != before) {
         const std::string_view body = m_ectx.m_services.source().outputBody(output_idx);
         if (body.empty() || body.back() != '\n') {
@@ -323,23 +332,11 @@ void CppTranspiler::emitSequenceBody(const Sequence& node, MapperFile output_idx
         } else {
             // На верхнем уровне (indent==0) - зеркалирование строк исходника.
             emitBlockSeparator(prev, *child, output_idx);
-            if (child->isFilePrivate()) {
-                // Файл-приватное объявление (вне интерфейса файла): C++-имя не должно совпадать
-                // с одноимённым приватным объявлением другого файла (иначе duplicate symbol при
-                // линковке) ⇒ anonymous namespace, как у `__::`. Порядок объявлений сохраняется;
-                // документирующий комментарий остаётся при объявлении.
-                ++m_ectx.m_output.hiddenNamespaceDepth;
-                m_ectx.appendTo(output_idx, "namespace {\n");
-                emitLeadingDocumentation(*child, output_idx);
-                generateNodeToFile(*child, output_idx);
-                emitTrailingDocumentation(*child, output_idx);
-                m_ectx.appendTo(output_idx, "}\n");
-                --m_ectx.m_output.hiddenNamespaceDepth;
-            } else {
-                emitLeadingDocumentation(*child, output_idx);
-                generateNodeToFile(*child, output_idx);
-                emitTrailingDocumentation(*child, output_idx);
-            }
+            // Внутренние (file-private) символы получили модуль-уникальное имя (internalNameSuffix);
+            // обёртка `namespace { }` не нужна (изоляция обеспечена именем, см. decl_func_emit).
+            emitLeadingDocumentation(*child, output_idx);
+            generateNodeToFile(*child, output_idx);
+            emitTrailingDocumentation(*child, output_idx);
             prev = child.get();
         }
     }
@@ -468,7 +465,7 @@ std::string CppTranspiler::renderExprToString(const AstNodeBase* node) {
     const MapperFile savedOut = m_ectx.m_output.out;
     const int savedDepth = m_ectx.m_mode.exprDepth;
     const bool savedDefaultArg = m_ectx.m_mode.inDefaultArg;
-    const std::string name = std::format("trust_default_{}.cppt", m_exprRenderCounter++);
+    const std::string name = std::format("trust_default_{}{}", m_exprRenderCounter++, kTranslationUnitExtension);
     MapperFile tmp = m_ectx.m_services.source().addOutput(name);
     m_ectx.m_output.out = tmp;
     m_ectx.m_mode.exprDepth = 0;
@@ -493,6 +490,35 @@ std::string CppTranspiler::renderExprToString(const AstNodeBase* node) {
     emitExpr(node);
     std::string text = m_ectx.m_services.source().outputResult(tmp);
     return text;
+}
+
+std::string CppTranspiler::renderValueForTargetToString(const AstNodeBase* value, TypeId target) {
+    EXPECT(value != nullptr && "renderValueForTargetToString: null value");
+    const MapperFile savedOut = m_ectx.m_output.out;
+    const int savedDepth = m_ectx.m_mode.exprDepth;
+    const bool savedDefaultArg = m_ectx.m_mode.inDefaultArg;
+    const std::string name = std::format("trust_default_{}{}", m_exprRenderCounter++, kTranslationUnitExtension);
+    MapperFile tmp = m_ectx.m_services.source().addOutput(name);
+    m_ectx.m_output.out = tmp;
+    m_ectx.m_mode.exprDepth = 0;
+    m_ectx.m_mode.inDefaultArg = true;
+    m_ectx.m_services.source().suppressMapping();
+    struct RenderStateGuard {
+        CppTranspiler& self;
+        MapperFile savedOut;
+        MapperFile tmp;
+        int savedDepth;
+        bool savedDefaultArg;
+        ~RenderStateGuard() {
+            self.m_ectx.m_output.out = savedOut;
+            self.m_ectx.m_mode.exprDepth = savedDepth;
+            self.m_ectx.m_mode.inDefaultArg = savedDefaultArg;
+            self.m_ectx.m_services.source().resumeMapping();
+            (void)self.m_ectx.m_services.source().outputDrop(tmp);
+        }
+    } guard{*this, savedOut, tmp, savedDepth, savedDefaultArg};
+    emitValueForTarget(value, target);
+    return m_ectx.m_services.source().outputResult(tmp);
 }
 
 void CppTranspiler::emitBodyNode(const AstNodePtr& body, MapperFile output_idx, bool mapBlock, const std::string& beforeCloseLabel,
@@ -524,6 +550,20 @@ void CppTranspiler::emitTensorReshape(const std::vector<uint64_t>& dims) {
 }
 
 // Return/Throw inline; Break/Continue → goto.
+bool CppTranspiler::needsSharedWrap(TypeId target, TypeId sourceType) const {
+    if (target == INVALID_TYPE_ID || typeRefOf(target) != RefType::kShared) {
+        return false;
+    }
+    return sourceType == INVALID_TYPE_ID || typeRefOf(sourceType) != RefType::kShared;
+}
+
+bool CppTranspiler::needsSharedWrap(const AstNodeBase* value, TypeId target) const {
+    if (value == nullptr) {
+        return false;
+    }
+    return needsSharedWrap(target, ast::materializedValueType(*value).getTypeId());
+}
+
 void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     // Тензор-цель из строки/словаря: объявленная языковая конверсия -> именованный вызов фабрики
@@ -560,6 +600,64 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     if (value != nullptr && target != INVALID_TYPE_ID && isTypeSetType(target, reg)) {
         emitVariantAlternativeValue(value, target, ast::materializedValueType(*value));
         return;
+    }
+    // Результат — ССЫЛОЧНЫЙ вид `shared`: значение оборачивается ЕДИНОЙ named-фабрикой обёртки
+    // (`trust::Shared<T>::from_value(<value>)`); иначе `return <value>;` при типе-цели `Shared<T>`
+    // не компилируется, а `return {};` даёт ПУСТУЮ ссылку (TL-0101). Уже-shared источник копируется
+    // как есть (identity), поэтому двойной обёртки `Shared<A>(Shared<A>(a))` не возникает — решение
+    // принимает единственный предикат needsSharedWrap (A2/R1).
+    if (needsSharedWrap(value, target)) {
+        if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
+            // Статический тип значения (владелец факта — семантика); у КОНСТРУКТОРА объявленного
+            // возврата нет, и в теле собственного класса `resultState` пуст — тогда источником служит
+            // callee-тип конструктора. Решение о конкретном/неизвестном типе — по нему.
+            TypeId source = ast::materializedValueType(*value).getTypeId();
+            if (source == INVALID_TYPE_ID && value->kind() == ParserToken::Kind::CallExpr) {
+                const auto* call = value->as<CallExpr>();
+                if (call->m_callee != nullptr && call->m_callee->kind() == ParserToken::Kind::Ident) {
+                    source = call->m_callee->as<IdentName>()->resolvedTypeId;
+                }
+            }
+            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(target));
+            const std::optional<std::string> pointeeCpp = (pointee != INVALID_TYPE_ID) ? m_names.emitTypeName(pointee) : std::nullopt;
+            // Фактический тип нужен для ПРОИЗВОДНОГО значения (source — строгий подтип pointee) либо
+            // когда статический тип неизвестен (у конструктора нет объявленного возврата; в теле
+            // собственного класса `resultState` пуст). Иначе достаточно `from_value` (копия/приведение).
+            bool needConcrete = (source == INVALID_TYPE_ID);
+            if (!needConcrete && pointee != INVALID_TYPE_ID) {
+                needConcrete = reg.store().desugaredTypeId(source) != reg.store().desugaredTypeId(pointee) && isSubtypeOf(reg, source, pointee);
+            }
+            const bool syncWrapper = cpp->rfind("trust::AccessShared<", 0) == 0;
+            if (needConcrete && syncWrapper) {
+                // Синхронизированная обёртка: фактический тип U выводится из аргумента (кодоген U не
+                // называет); `from_value_as` сохраняет динамический тип (зеркало `shared_wrap`).
+                m_ectx.append(*cpp + "::from_value_as(");
+            } else if (needConcrete && pointeeCpp.has_value() && !pointeeCpp->empty() && cpp->compare(0, 14, "trust::Shared<") == 0) {
+                // Единый runtime-хелпер `trust::shared_wrap<V>`: фактический тип объекта выбирается
+                // в C++ (`if constexpr`) — derived конструируется своим типом, иначе приведение к V.
+                // Тип значения кодоген НЕ называет (может быть не материализован в теле класса).
+                m_ectx.append("trust::shared_wrap<" + *pointeeCpp + ">(");
+            } else {
+                m_ectx.append(*cpp + "::from_value(");
+            }
+            emitExpr(value);
+            m_ectx.append(")");
+            return;
+        }
+    }
+    // Ковариантный UPCAST ссылок (`shared<D>`→`shared<B>` при `D <: B`): копирующий конструктор
+    // обёртки — explicit, поэтому copy-init (`return d;`, `T x = d;`) c ним не сработал бы; эмитим
+    // прямую инициализацию целевым типом. Единая точка эмиссии ссылочной обёртки (R1/R2).
+    if (value != nullptr && target != INVALID_TYPE_ID && typeRefOf(reg.store().desugaredTypeId(target)) == RefType::kShared) {
+        const TypeId source = ast::materializedValueType(*value).getTypeId();
+        if (source != INVALID_TYPE_ID && isCovariantRefConversion(reg, source, target)) {
+            if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
+                m_ectx.append(*cpp + "(");
+                emitExpr(value);
+                m_ectx.append(")");
+                return;
+            }
+        }
     }
     emitExpr(value);
 }
@@ -644,16 +742,32 @@ void CppTranspiler::emitJumpValue(std::string_view keyword, const JumpStmt& n) {
         m_ectx.append(keyword);
         m_ectx.append(" ");
         // Целевой тип возврата — материализованный тип аннотации функции (`:Any` → носитель с тегом).
+        // При наличии квалификаторов (const/reftype/policy) аннотация несёт их в `resolvedState` —
+        // это ПОЛНЫЙ тип цели (напр. `Shared<A>`), иначе — pointee. Единый владелец обёртки:
+        // emitValueForTarget сам эмитит `trust::Shared<T>::from_value(<value>)` для ссылочной цели
+        // `shared`; здесь обёртка НЕ дублируется (A2/R1).
         TypeId returnType = INVALID_TYPE_ID;
         if (n.m_funcDecl != nullptr && n.m_funcDecl->m_type != nullptr && n.m_funcDecl->m_type->kind() == ParserToken::Kind::TypeName) {
             const auto* annotation = n.m_funcDecl->m_type->as<IdentType>();
             if (annotation != nullptr) {
-                returnType = annotation->resolvedTypeId;
+                returnType = annotation->resolvedState.isValid() ? annotation->resolvedState.getTypeId() : annotation->resolvedTypeId;
             }
         }
         emitValueForTarget(n.m_value.get(), returnType);
         m_ectx.append(";");
     } else {
+        // `_` в Optional-возврате — пустое значение (std::nullopt), не void-возврат.
+        TypeId returnType = INVALID_TYPE_ID;
+        if (n.m_funcDecl != nullptr && n.m_funcDecl->m_type != nullptr) {
+            if (const auto* annotation = n.m_funcDecl->m_type->as<IdentType>(); annotation != nullptr) {
+                returnType = annotation->resolvedTypeId;
+            }
+        }
+        if (isOptionalCppTarget(m_ectx.m_services.readTypes(), returnType)) {
+            m_ectx.append(keyword);
+            m_ectx.append(" std::nullopt;");
+            return;
+        }
         m_ectx.append(keyword);
         m_ectx.append(";");
     }
@@ -853,6 +967,10 @@ void CppTranspiler::visit_ArgNode(const ArgNode& n) {
 
 void CppTranspiler::visit_ContextTypeValue(const ArgNode& n) {
     m_expr.visit_ContextTypeValue(n);
+}
+
+void CppTranspiler::visit_TypeInfoRef(const ArgNode& n) {
+    m_expr.visit_TypeInfoRef(n);
 }
 
 void CppTranspiler::visit_AssignOp(const Binary& n) {

@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Группа-КОНЪЮНКЦИЯ `<T <~ (:A, :B)>`: отсутствие ОДНОГО члена группы — ранняя диагностика
+# АНАЛИЗАТОРА (ALL-pass), а не тихая подстановка/ошибка целевого C++.
+\std();
+
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+
+<T <~ (:IView, :IView2)> call(x:T):Int32 := { @return 1; };
+
+:OnlyV ::= :Class{ v():Int32 := { @return 7; }; };
+
+@main() := { @print("{}\n", call(:OnlyV())); @return 0; }
+
+# CHECK: error: argument does not satisfy the bound of function 'call': type 'OnlyV' does not contain method 'w' required by structural bound 'IView2'

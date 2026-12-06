@@ -20,6 +20,7 @@
 #include <functional>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 
@@ -63,6 +64,14 @@ struct ParserServices {
     ModuleResolver* m_moduleResolver = nullptr;
     Macro* m_macro = nullptr;
     std::optional<ModuleIndex> m_currentParseModule;
+    /// Целевой triple прогона (данные, не зависимость: заполняет точка сборки из `TargetInfo`).
+    /// Пусто = хост. Единственный потребитель — предопределённые `@_TARGET_*` в `PredefMacroResolver`.
+    std::string_view m_target_triple;
+    /// Целевая OS/архитектура разобраны ОДИН раз владельцем (`TargetContract`) и переданы как данные.
+    std::string_view m_target_os;
+    std::string_view m_target_arch;
+    /// Целевой стандарт C++ (написание уровня, напр. `c++23`) — данные для `@_TARGET_CPP_STANDARD_`.
+    std::string_view m_target_cpp_standard;
     std::function<void(std::string, MapperRange)> m_recordMacro;
     std::function<void(std::string_view, std::string_view)> m_addMacroDoc;
     std::function<bool(std::string_view, std::string_view)> m_setMacroDoc;
@@ -74,9 +83,19 @@ struct ParserServices {
 /// Sink'и адресуют владельца прогона: порт обязан жить не дольше `ctx`.
 template <class Ctx>
 [[nodiscard]] ParserServices makeParserServices(Ctx& ctx) {
-    ParserServices services{ctx.diag(), ctx.source(), ctx.opts(), ctx.strings(), ctx.moduleResolver(), ctx.macro().get(),
-                            ctx.currentParseModule()};
+    ParserServices services{ctx.diag(), ctx.source(), ctx.opts(), ctx.strings(), ctx.moduleResolver(), ctx.macro().get(), ctx.currentParseModule()};
     services.m_recordMacro = [&ctx](std::string name, MapperRange range) { ctx.recordMacro(std::move(name), range); };
+    if constexpr (requires(Ctx& c) {
+                      c.targetTriple();
+                      c.targetOs();
+                      c.targetArch();
+                      c.targetCppStandard();
+                  }) {
+        services.m_target_triple = ctx.targetTriple();
+        services.m_target_os = ctx.targetOs();
+        services.m_target_arch = ctx.targetArch();
+        services.m_target_cpp_standard = ctx.targetCppStandard();
+    }
     services.m_addMacroDoc = [&ctx](std::string_view name, std::string_view doc) { ctx.addMacroDoc(name, doc); };
     services.m_setMacroDoc = [&ctx](std::string_view name, std::string_view doc) { return ctx.setMacroDoc(name, doc); };
     return services;

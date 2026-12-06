@@ -30,7 +30,7 @@ struct LowerCtx {
     /// Цели break/continue именованных блоков: единое правило с CFG-builder
     /// (pending continue потребляет первый цикл в теле блока).
     JumpTargetsT<std::string> jumpTargets;
-    /// Контекст анализа (AttrPool для пометки синтезированных временных readonly/const).
+    /// Контекст анализа (AttrPool для пометки синтезированных временных const/const).
     /// Устанавливает `Pipeline::buildLoweredHir` (через `hir::buildHir`). nullptr - нет контекста.
     Context* ctx = nullptr;
     /// WRITER-ссылка реестра типов (E1): lowering интернирует реф-типы временных. Передаётся явно

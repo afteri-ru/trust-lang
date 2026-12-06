@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Именованные аргументы рефлекторами не поддерживаются: аргумент — позиционный тип/значение.
+\std();
+n := _name_of_(a : Int32 = 5);
+
+# CHECK: error: compiler builtin 'name_of' does not accept named arguments

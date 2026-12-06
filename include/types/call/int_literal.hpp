@@ -104,6 +104,19 @@ inline bool parseIntegerLiteral(std::string_view text, ParsedIntLiteral& out) no
     return true;
 }
 
+// ЕДИНЫЙ канонический текст целочисленного литерала — ключ value-аргумента шаблона: снимает
+// `_`-разделители, префиксы базы и ведущие нули, приводя `0x4`/`0b100`/`4` к одному "4"
+// (иначе `Arr<Int32,4>` и `Arr<Int32,0x4>` дали бы РАЗНЫЕ TypeId — нарушение детерминизма, R3).
+// Вырожденный сверх-uint64 случай (магнитуд невыразим точно) сохраняет stripped-текст.
+inline std::string canonicalIntegerLiteral(std::string_view text) {
+    ParsedIntLiteral parsed;
+    if (!parseIntegerLiteral(text, parsed) || parsed.exceedsUInt64) {
+        return stripDigitSeparators(text);
+    }
+    const std::string magnitude = std::to_string(parsed.magnitude);
+    return parsed.negative ? "-" + magnitude : magnitude;
+}
+
 // Единый хелпер: неотрицательное значение литерала в unsigned long long (размерности,
 // индексы, enum-значения). Отрицательное/переполнение → false. Делегирует единственному
 // разбору (второго парсера чисел нет, R1).

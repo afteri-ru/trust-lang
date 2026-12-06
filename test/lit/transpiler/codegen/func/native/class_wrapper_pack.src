@@ -1,12 +1,12 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/class_wrapper_pack.o %s && test -f $TD/class_wrapper_pack.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/class_wrapper_pack.o %s && test -f $TD/class_wrapper_pack.o'
 
 # Обёртка НАТИВНОГО шаблон-класса с type-pack: `<T...> Tpl ::= %std::tuple {...}` →
 # `template <typename... T> class Tpl : public std::tuple<T...>` + `using Base::Base` +
 # конвертирующий ctor. Проверяется и текст, и КОМПИЛЯЦИЯ (инстанциация через тип параметра).
 
 \std();
-@include("tuple")
+@include("<tuple>")
 <T...> Tpl ::= %std::tuple { };
 
 # CHECK: template <typename... T>
@@ -16,3 +16,6 @@
 
 f(x: Tpl<Int32>):Int32 := { @return 0; };
 @main():Int32 := { @return 0; }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

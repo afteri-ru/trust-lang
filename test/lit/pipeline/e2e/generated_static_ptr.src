@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s | %FileCheck %s
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app %s
-# RUN: nm -C $TD/app | grep 'Point::CHARACTERS'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app %s'
+# RUN: %run-if-full 'nm -C $TD/app | grep '\''Point::CHARACTERS'\'''
 #
 # Генерируемый класс: статический указатель на строковый литерал (`static const char*`) — тип-уровневый
 # член `@::name`. Инициализатор-литерал имеет статическую длительность хранения, поэтому NR2
@@ -13,3 +13,6 @@ Point ::= :Class {
 @main():Int32 := { @return 0; };
 # CHECK: static const char* CHARACTERS;
 # CHECK: const char* Point::CHARACTERS = "xyz";
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

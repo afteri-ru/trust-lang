@@ -1,0 +1,17 @@
+# RUN: %trust -q --cpp-standard=c++17 --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --cpp-standard=c++17 --temp-dir %t.dir -o %t.exe %s && %t.exe && echo PASS'
+#
+# I-009: строковое семейство (без u8/`@print`) собирается под `-std=c++17` — рантайм-заголовки
+# используют только доступные возможности (гварды по версии C++), а `.toUtf8()`/`.chars()`/`@print`
+# под низким стандартом не эмитятся/диагностируются. Лёгкая фаза — `--emit-cpp`; тяжёлая —
+# compile+link+run под c++17.
+
+\std();
+@main():Int32 := {
+    s : StrChar := "hello";
+    s.push_back("!");
+    @return :Int32(s.size()) - 6;
+};
+
+# CHECK: PASS
+# GEN: cpp_std_string_cxx17_run_main_(

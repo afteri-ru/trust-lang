@@ -19,8 +19,7 @@
 namespace trust {
 
 // Error-код компоненты module_api (единый формат: стабильный id, severity фиксирована Error, не -W).
-#define MODULE_API_ERROR_LIST(M) \
-    M(ModuleNot, 13500, "Module '{}' is not loaded")
+#define MODULE_API_ERROR_LIST(M) M(ModuleNot, 13500, "Module '{}' is not loaded")
 
 TRUST_ERROR_SET(module_api, ErrorId, MODULE_API_ERROR_LIST)
 
@@ -57,6 +56,11 @@ class ModuleResolver : public ModuleNameLookup {
 
     /// Число зарегистрированных модулей (для перебора при разрешении namespace-области).
     [[nodiscard]] virtual std::size_t moduleCount() const noexcept = 0;
+
+    /// Модуль принадлежит ПАКЕТУ stdlib (пакет компиляции `stdlib`; иначе — пакет программы).
+    /// Определяет ЗАГОЛОВОК ПАКЕТА модуля: артефакты агрегируются — один `.hppt`/`.cppt` на пакет.
+    /// ЕДИНСТВЕННЫЙ владелец признака — загрузчик (корень stdlib).
+    [[nodiscard]] virtual bool isStdlibModule(ModuleIndex index) const = 0;
 
     /// Видит ли @p importer protected-имена (`_::`) модуля @p owner: тот же файл, та же группа
     /// проекта или тот же пакет.

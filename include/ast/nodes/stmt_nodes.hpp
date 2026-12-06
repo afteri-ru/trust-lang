@@ -55,6 +55,9 @@ class JumpStmt : public AstNodeAttr {
     AstNodePtr m_label{}; ///< Optional label (IdentName) before ::
     AstNodePtr m_value{}; ///< Optional return/throw value expression (nullptr = void)
 
+    /// Пометка rethrow: `%|%` (DSL `@throw;`) — повторный бросок текущего исключения (C++ `throw;`).
+    bool m_rethrow = false;
+
     /// Определение функции, в которой находится этот return (для ReturnStmt). Заполняется
     /// семантическим анализатором (NameResolutionPass) для КАЖДОГО return: узел самодостаточен -
     /// транспилятор знает функцию (пост-условия, имя функции = возвращаемое значение) без
@@ -81,8 +84,6 @@ class ControlFlowStmt : public AstNodeAttr {
 
     ControlFlowStmt(ParserToken::Kind k, TermPtr term)
     : AstNodeAttr(k, term) {}
-
-    
 
     AstNodePtr m_cond{}; ///< Условие
     AstNodePtr m_body{}; ///< Тело
@@ -171,13 +172,13 @@ class DoWhileStmt : public ControlFlowStmt {
 /// вид по значению; исходный текст остаётся только в Term-фазе.
 /// Единый источник глифов — глифы ВЫРАЖЕНИЙ (`utils/operator_spelling.hpp`): match использует
 /// обычные операторы сравнения без стрелок (ValueDefault — дефолт без оператора, вне таблицы).
-#define TRUST_MATCH_OP_GLYPHS(O) \
-    O(Value, spell::kEq)             \
-    O(ValueExact, spell::kEqExact)   \
-    O(TypeIsA, spell::kTypeInherits) \
-    O(TypeDuck, spell::kTypeFields)  \
+#define TRUST_MATCH_OP_GLYPHS(O)            \
+    O(Value, spell::kEq)                    \
+    O(ValueExact, spell::kEqExact)          \
+    O(TypeIsA, spell::kTypeInherits)        \
+    O(TypeDuck, spell::kTypeFields)         \
     O(TypeStrict, spell::kTypeFieldsStrict) \
-    O(TypeIface, spell::kTypeIface) \
+    O(TypeIface, spell::kTypeIface)         \
     O(TypeIfaceStrict, spell::kTypeIfaceStrict)
 
 enum class MatchOp : uint8_t {
@@ -228,8 +229,8 @@ class MatchStmt : public AstNodeAttr {
     /// Паттерн ветки и его ЕДИНЫЙ план проверки (семантика — писатель, кодоген — читатель).
     /// Два независимых контейнера «паттерн/план» запрещены (R14): связь задаётся записью.
     struct MatchCasePattern {
-        AstNodePtr node;               ///< Узел шаблона
-        TypeCheckPlan check;           ///< План сравнения/проверки типа (kFolded — статический ответ)
+        AstNodePtr node;     ///< Узел шаблона
+        TypeCheckPlan check; ///< План сравнения/проверки типа (kFolded — статический ответ)
     };
     struct MatchCase {
         std::vector<MatchCasePattern> patterns; ///< Шаблоны ветки (объединяются через ||)
@@ -316,9 +317,10 @@ class WithStmt : public AstNodeAttr {
 /// m_binding - ЕДИНЫЙ узел catch-аргумента (имя+тип «в одном блоке»):
 ///   VarDecl(e, T) - `catch(e:Type)` (связывает перехваченное значение как локальную e);
 ///   IdentType(T)  - `catch(:Type)` (тип без связывания имени);
-///   nullptr       - `catch(_)`/`catch(...)` (catch-any → OutcomeAny).
+///   nullptr       - `catch(_)`/`catch(...)` (catch-any).
 /// Анализатор регистрирует имя (если VarDecl) как локальную переменную скоупа ветки;
-/// кодогенерация диспетчеризует: VarDecl → `catch (T& e)`, IdentType → `catch (T&)`, nullptr → `catch (trust::OutcomeAny&)`.
+/// кодогенерация диспетчеризует: VarDecl → `catch (T& e)`, IdentType → `catch (T&)`, nullptr → `catch (...)`
+/// (catch-any).
 class CatchBlock : public Sequence {
   public:
     AST_SLOT_METHOD(Sequence, SLOTS_CatchBlock)
@@ -327,20 +329,11 @@ class CatchBlock : public Sequence {
     AstNodePtr m_binding{}; ///< catch-аргумент: VarDecl(e,T) | IdentType(T) | nullptr (catch-any)
 };
 
-/// Вид оператора перехвата: задаётся TermID блока (`{+ A +}` → Plus, `{- A -}` → Minus,
-/// `{* A *}` → Any) и определяет ТИП дефолтного catch при отсутствии явных веток.
-/// Текст-маркер `{+`/`{-`/`{*` не хранится (Sequence текст не несёт).
-enum class TryKind : std::uint8_t {
-    Any,   ///< BLOCK_TRY `{* ... *}` - ловить OutcomeAny
-    Plus,  ///< BLOCK_PLUS `{+ ... +}` - ловить OutcomePlus
-    Minus, ///< BLOCK_MINUS `{- ... -}` - ловить OutcomeMinus
-};
-
 /// TryCatchStmt - оператор перехвата `try { A } catch(:T){B} catch(...){C} else{D};`.
 /// kind = TryCatchStmt. m_body = тело try (последовательность операторов).
-/// m_catches - ветки catch (порядок важен; catch(...)/OutcomeAny должна быть последней).
+/// m_catches - ветки catch (порядок важен; catch-any должна быть последней).
 /// m_else - тело else (выполняется, если исходов НЕ было); nullptr если нет.
-/// Текст не хранится: вид перехвата - `TryKind`, имена - в дочерних узлах.
+/// Текст не хранится: имена веток - в дочерних узлах.
 class TryCatchStmt : public Sequence {
   public:
     AST_SLOT_METHOD(Sequence, SLOTS_TryCatchStmt)
@@ -350,9 +343,6 @@ class TryCatchStmt : public Sequence {
     /// Терм-конструктор: при ctx != nullptr сам строит m_body (тело try), m_catches и m_else
     /// из BLOCK_TRY-терма (m_sequence[0] = тело, m_sequence[1..] = ветки catch, m_right = else).
     TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx);
-
-    /// Вид перехвата (из TermID блока); по нему кодоген выбирает тип дефолтного catch.
-    TryKind m_tryKind{TryKind::Any};
 
     std::vector<AstNodePtr> m_catches; ///< Ветки catch (каждая - CatchBlock; порядок важен)
     AstNodePtr m_else{};               ///< Тело else (нет исходов) или nullptr

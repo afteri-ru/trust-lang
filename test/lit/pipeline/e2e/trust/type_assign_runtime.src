@@ -1,11 +1,11 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --solver-mode=assert --temp-dir $TD -o $TD/ta %s
+# RUN: %run-if-full '%trust -q --solver-mode=assert --temp-dir $TD -o $TD/ta %s'
 # RUN: ($TD/ta 2> %t.err || true) && %FileCheck %s <%t.err
 
 # Тип-утверждение проверяется ПОСЛЕ присваивания: `x :MyInt := 5` ок, затем `x = -3` нарушает
 # `MyInt > 0` (MyInt - значение типа) → trust::_abort_ с `file:line: MyInt > 0`.
 
-# CHECK: type_assign_runtime.src:[[#]]: MyInt > 0
 
 MyInt trust_assert( MyInt > 0 ) ::= :Int32;
 @[export("chk")@]
@@ -18,3 +18,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: type_assign_runtime_main_(
+# CHECK: type_assign_runtime.src:[[#]]: MyInt > 0

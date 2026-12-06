@@ -10,6 +10,7 @@
 
 #include "utils/strings/strings_text.hpp"
 #include "utils/strings/strings_utf8.hpp"
+#include "utils/strings/strings_charliteral.hpp"
 #include "utils/strings/strings_ident.hpp"
 #include "utils/strings/strings_names.hpp"
 #include "utils/strings/strings_embed.hpp"

@@ -1,12 +1,15 @@
 # RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Повторное объявление нативного шаблона, C++-имя которого совпадает со встроенным контейнером
-# (`std::vector` от `:Array`) - мягкая диагностика (warning), без жёсткой ошибки и без повторной
-# регистрации дублирующего типа: `vector<Int32>` резолвится через встроенный `:Array`, код компилируется.
+# Унификация C++-имени `<vector>` и builtin — ТОЛЬКО через алиас `.src` (R57): `vector<Int32>`,
+# `std::vector<:Int32>` и `:Vector<Int32>` — ОДИН TypeId (присваивание между ними корректно),
+# БЕЗ спец-ветки резолвера по целевому C++-имени.
 \std();
-@include("vector")
-<T> vector ::- %std::vector { };
+\\stdcpp\vector();
 
-v: vector<:Int32> := [1, 2, 3,];
+v: vector<Int32> := :Vector<Int32>();
+w: Vector<Int32> := v;
+u: std::vector<:Int32> := v;
 
-# CHECK: std::vector<int32_t> v = std::vector<int32_t>{1, 2, 3};
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> v
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> w
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> u

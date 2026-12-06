@@ -1,0 +1,19 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Вложенные типы в ШАБЛОН-владельце (`Box<T>::Type`): определение — внутри тела владельца;
+# enum/variant/алиас/CEnum сосуществуют; out-of-class член-определения enum получают
+# `template <...>`-шапку и квалификацию `Box<T>::K::`.
+\std();
+<T> :Box ::= :Class{
+  :K ::= (A=0, B=1,):Enum;
+  :Alias ::= :Int32;
+  :C ::= (X:Int32=0,):CEnum;
+};
+@main():Int32 := { @return 0; }
+# CHECK: template <typename T>
+# CHECK-NEXT: struct Box {
+# CHECK: struct K : trust::Enum<int8_t, 2, K> {
+# CHECK: using Alias = trust::Nominal<struct Alias_tag, int32_t>;
+# CHECK: enum C : int32_t {X = 0};
+# CHECK: template <typename T>
+# CHECK: const Box<T>::K Box<T>::K::A{0, 0};

@@ -1,14 +1,14 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Динамическая интерфейсная проверка требует номинального trust-типа или `:Any`; native C++ класс
-# (`OutcomeAny`) не имеет runtime-дескриптора -> явная ошибка компиляции, не статическая свёртка.
+# (`Error`) не имеет runtime-дескриптора -> явная ошибка компиляции, не статическая свёртка.
 \std();
 \exceptions();
 
 :IV ::= :Class{ v():Int32 := { @return 1; }; };
 
 @main():Int32 := {
-  o:OutcomeAny := _;
+  o:Error := _;
   r := o <~ :IV;
   @return 0;
 }

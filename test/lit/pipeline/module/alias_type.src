@@ -1,14 +1,14 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: grep -q "Pt" $TD/build/main.cppt
-# RUN: %not grep -q "MyPt" $TD/build/main.cppt
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full 'grep -q "Pt" $TD/build/main.hppt'
+# RUN: %run-if-full 'grep -q "using MyPt = Pt;" $TD/build/main.hppt'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# `::-` - ВТОРОЕ имя существующего типа (тот же TypeId, собственного C++-типа нет): аннотация и
-# конструктор через алиас печатаются именем ЦЕЛИ. Цель алиаса вводится импортом (`\lib(Pt)`) и
-# разрешается по своему имени (`Pt`) — модуль как префикс разрешения не используется.
+# `::-` - ВТОРОЕ имя существующего типа (тот же TypeId). Эмитится C++ `using` (идентификатор совпадает
+# с trust-именем) — `using MyPt = Pt;`; при этом аннотации и конструктор через алиас печатаются именем
+# ЦЕЛИ (проекция). Цель алиаса вводится импортом (`\lib(Pt)`) и разрешается по своему имени (`Pt`).
 
 //--- main.src
 \lib(Pt, g);
@@ -21,3 +21,8 @@ f :- g;
 \lib;
 :Pt ::= :Struct{ x:Int32 := _; };
 g(x:Int32):Int32 := { @return x + 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

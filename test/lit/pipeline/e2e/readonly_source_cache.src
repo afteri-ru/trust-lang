@@ -1,0 +1,21 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/src
+# RUN: %split-file %s $TD/src
+# RUN: %run-if-full 'chmod a-w $TD/src'
+# RUN: %trust -q $TD/src/main.src > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q -c -o $TD/out.o $TD/src/main.src > %t.out 2>&1 && echo BUILD-OK >> %t.out'
+# RUN: %run-if-full 'chmod u+w $TD/src'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# I-01 (feedback trustlang-feedback): дерево исходников только для чтения. По умолчанию каталог
+# сборки — <src>/.trust; в read-only каталоге это давало необработанный filesystem_error ->
+# terminate. Теперь компилятор откатывается на записываемый кэш ($XDG_CACHE_HOME/$TMPDIR/temp)
+# и нормально собирает объект (exit 0, без terminate).
+
+//--- main.src
+\std();
+@main():Int32 := { @return 0; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: BUILD-OK

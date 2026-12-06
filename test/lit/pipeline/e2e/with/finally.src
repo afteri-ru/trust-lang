@@ -1,17 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/finally %s
-# RUN: $TD/finally > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: body=1
-# CHECK: finally=1
-# CHECK: else=1
-# CHECK: finally=2
-# CHECK: finally=3
-# CHECK: body_throw=1
-# CHECK: noelse=body
-# CHECK: noelse=finally
-# CHECK: noelsecap=finally
-# CHECK: noelsecap=caught
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/finally %s'
+# RUN: %run-if-full '$TD/finally > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Семантика `with(...) {...} else {...} finally {...}`:
 #   * успех: тело, затем finally;
@@ -20,7 +11,7 @@
 
 \std();
 MaybeThrow():Int32 := {
-    |- 1 -|;
+    %| :Error("e") |%;
     return 0;
 };
 
@@ -48,15 +39,15 @@ test_capture_fail():Void := {
 
 @[export("test_body_throw")@]
 test_body_throw():Void := {
-    {-
+    {|
         with(a = 1) {
-            |- 2 -|;
+            %| :Error("f") |%;
         } else {
             print("else=BAD");
         } finally {
             print("finally=3");
         };
-    -};
+    |};
     print("body_throw=1");
 };
 
@@ -71,13 +62,13 @@ test_no_else():Void := {
 
 @[export("test_no_else_capture_fail")@]
 test_no_else_capture_fail():Void := {
-    {-
+    {|
         with(a = MaybeThrow()) {
             print("noelsecap=BAD");
         } finally {
             print("noelsecap=finally");
         };
-    -};
+    |};
     print("noelsecap=caught");
 };
 
@@ -90,3 +81,18 @@ test_no_else_capture_fail():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: finally_main_(
+# CHECK: body=1
+# CHECK: finally=1
+# CHECK: else=1
+# CHECK: finally=2
+# CHECK: finally=3
+# CHECK: body_throw=1
+# CHECK: noelse=body
+# CHECK: noelse=finally
+# CHECK: noelsecap=finally
+# CHECK: noelsecap=caught

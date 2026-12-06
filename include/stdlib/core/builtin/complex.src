@@ -4,18 +4,20 @@
 # RHS-форма `%std::complex<float>` (см. class_item: native LT template_params GT).
 # Loaded explicitly by the umbrella `\std();` (or `\\builtin\complex();`).
 
-@[include("complex")@]
+@[include("<complex>")@]
+@[cpp_std("c++11")@]
 Complex32 = %std::complex<float> {
-    real^(): Float32 := %real ...;
-    imag^(): Float32 := %imag ...;
-    norm^(): Float32 := %norm ...;
-    conj^(): Complex32 := %conj ...;
+    .real^(): Float32 := %real ...;
+    .imag^(): Float32 := %imag ...;
+    .norm^(): Float32 := %norm ...;
+    .conj^(): Complex32 := %conj ...;
 };
 
-@[include("complex")@]
+@[include("<complex>")@]
+@[cpp_std("c++11")@]
 Complex64 = %std::complex<double> {
-    real^(): Float64 := %real ...;
-    imag^(): Float64 := %imag ...;
-    norm^(): Float64 := %norm ...;
-    conj^(): Complex64 := %conj ...;
+    .real^(): Float64 := %real ...;
+    .imag^(): Float64 := %imag ...;
+    .norm^(): Float64 := %norm ...;
+    .conj^(): Complex64 := %conj ...;
 };

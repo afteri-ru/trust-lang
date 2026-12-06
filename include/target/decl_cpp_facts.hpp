@@ -29,9 +29,16 @@ class DeclCppFacts {
     /// C/C++-имя нативной привязки; пусто — привязки нет.
     [[nodiscard]] std::string_view cppNameOf(DeclId id) const noexcept;
 
+    /// C-ABI-имя символа экспорта (`@[export("NAME")]` без `::`, Model B(b)): реальное C++-имя
+    /// объявления СОХРАНЯЕТСЯ, а `NAME` публикуется `asm`-меткой. Пусто — C-ABI-экспорта нет.
+    void setCppAliasName(DeclId id, std::string cppAlias);
+    /// C-ABI-имя символа экспорта; пусто — нет.
+    [[nodiscard]] std::string_view cppAliasNameOf(DeclId id) const noexcept;
+
   private:
     struct Facts {
-        std::string cppName; ///< C/C++-имя нативной привязки (пусто — привязки нет)
+        std::string cppName;  ///< C/C++-имя нативной привязки (пусто — привязки нет)
+        std::string cppAlias; ///< C-ABI-имя символа экспорта (пусто — C-ABI-экспорта нет)
     };
 
     struct DeclIdHash {

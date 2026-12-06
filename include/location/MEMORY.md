@@ -2,16 +2,15 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-10
 > review_period: 30
 
 ## Architecture
 
 Header-only: примитивы позиций и идентификаторов файлов, параметризованные **тегом пространства** —
 builder-space `MapperFile` vs reader-space `ReaderFile`. Используется `diag` и всеми, кто оперирует
-файлами/позициями. `module_index.hpp` — strong-type идентичности модуля (`ModuleIndex`, `kInvalid`);
-`decl_id.hpp` — strong-type идентичности объявления (`DeclId`: `ownerHash` модуля + ordinal; R23);
-`module_name.hpp` — единая формула C++-имени модуля (encoder + `ModuleNameLookup`), см. Facts.
+файлами/позициями. Зоны: strong-type идентичности модуля (`ModuleIndex`) и объявления (`DeclId`: `ownerHash`
+модуля + ordinal; R23); единая формула C++-имени модуля (encoder + `ModuleNameLookup`) — см. Facts.
 Зависит только от `utils`; нижестоящих компонентов нет.
 
 ## Facts and invariants
@@ -21,10 +20,13 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
 - **⚠ Один encoder имени модуля:** `encodeModuleNameForIdent` (+`moduleEntryIdent`,
   `moduleEncodedName`) — тип scope входит в имя (`m_` группа, `p_` пакет), `_`→`__`; повторять
   формулу в других компонентах запрещено. `moduleEncodedName` ПУСТ для неимпортируемого юнита
-  (headerless root). Имя модуля — только база имени заголовка `<enc>.hpp` и entry `<enc>_main_`;
-  в C++-СИМВОЛ оно НЕ входит (ABI прозрачен относительно C++; изоляция — области имён программиста).
-  `kBuiltinModuleArtifactSubdir` (`"builtin"`) — подкаталог сборки для артефактов stdlib-модулей;
-  include-путь на него даёт build.conf, `#include` остаётся по базовому имени.
+  (headerless root). Имя модуля — база имени entry-функции `<enc>_main_` и модуль-уникального суффикса
+  внутренних C++-имён; в C++-СИМВОЛ оно НЕ входит (ABI прозрачен относительно C++; изоляция — области имён
+  программиста). ЕДИНСТВЕННЫЙ владелец имён/расширений генерируемых артефактов — здесь:
+  `moduleHeaderFileName`/`translationUnitFileName` и константы `kModuleHeaderExtension` (`.hppt`),
+  `kTranslationUnitExtension` (`.cppt`), `kSourceMapExtension` (`.mapt`). Заголовок пакета программы —
+  `moduleHeaderFileName(<enc(модуль-корень)>)` (`<enc>.hppt`); пакет stdlib — `kStdlibPackageName` даёт
+  `stdlib.hppt`/`stdlib.cppt` общей формулой. Повторять формулу/расширения вне владельца запрещено.
 - **`ModuleNameLookup` — невладеющий провайдер** логического имени; реализация — `ModuleResolver`.
 - **⚠ `DeclNodeIndex` (`decl_node_index.hpp`) — производный индекс `DeclId → узел`:** заполняется
   владельцем `DeclId` (`assignDeclarationIds`); хранится в `Context` один прогон, ASТ не копирует (R1).
@@ -45,9 +47,11 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   содержимого** (prepend + body). `packed`-представление идентично, поэтому смешение пространств
   скрыто на битовом уровне. Компилятор запрещает неявное смешение через `Tag`-маркер (кросс-теговая
   конверсия — только `explicit`-конструктор / `static_cast`).
-- Упаковка `uint32_t`: бит 31 — флаг выходного файла; входной файл 9 бит index (1..511) + 22 бита
-  offset (~4MB); выходной 5 бит index (1..31) + 26 бит offset (~64MB). Границы зафиксированы
-  `static_assert`/`EXPECT`.
+- Упаковка `uint32_t`: бит 31 — флаг выходного файла; входной файл 10 бит index (1..1023) + 21 бита
+  offset (~2MB); выходной 7 бит index (0..127, ровно 128 файлов) + 24 бита offset (~16MB). Границы
+  зафиксированы `static_assert`/`EXPECT`. **⚠ Выходной индекс хранится НАПРЯМУЮ** (не `index+1`):
+  флаг бита 31 уже отличает валидный выходной raw от «невалидного» `raw==0`, поэтому 7 бит дают ровно
+  128 выходов; входной — по-прежнему `index+1`.
 - **⚠ Порядок `RangeType` — begin, затем end:** `operator<=>` обязан согласовываться с `operator==`
   (`(a <=> b) == 0` ⇔ `a == b`); иначе диапазоны с одинаковым началом считались бы эквивалентными при
   разных концах, и `std::sort` зависел бы от порядка входа.

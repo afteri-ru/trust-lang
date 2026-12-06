@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
-# RUN: $TD/app > %t.run.out && %FileCheck %s <%t.run.out
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app > %t.run.out && %FileCheck %s <%t.run.out'
 
 # Полиморфизм (A1): виртуальный базовый метод + переопределение в C++ собираются и работают.
 # `Shape` — абстрактный (чисто виртуальный `area`), `Rect` переопределяет его и конкретен.
@@ -22,4 +23,10 @@
     @print("{}\n", r.area());
     @return 0;
 };
+
+# GEN: virtual_override_main_(
+
 # CHECK: 4
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

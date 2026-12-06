@@ -2,7 +2,7 @@
 
 > scope: include/runtime
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
@@ -33,7 +33,7 @@
   СТАТИЧЕСКУЮ форму результата выводит компилятор (`types/tensor_broadcast.hpp`).
 - **GMP — внешняя зависимость:** её отсутствие обязано давать диагностику, а не ошибку линковки.
 - **⚠ `@[include("@trust/<h>")]` на нативном классе** → on-use; для библиотечных — `@stdlib/<h>`.
-- **Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`, `outcomes`) — в `stdlib/core`;**
+- **Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`) — в `stdlib/core`;**
   заголовки встроенных типов — рядом со своими `.src`. Раскладка/исключения — Decisions ниже.
 
 - **⚠ `trust/sequence_access.hpp` — единый ПРОВЕРЯЕМЫЙ доступ по индексу:** правило границ — ОДИН
@@ -41,11 +41,28 @@
   используют `trust::seq_at(seq, i)` и view-типы `Span` (`StrSpan`/`ByteSpan`). `seq_at`-`constexpr`
   (compile-time индексация из `@[comptime]`); кодоген `[]` для built-in Array/Str эмитит его из привязки
   `kFreeFunction` (рантайм-символ `kSeqAt`).
-- **⚠ `trust::SeqView<Elem>` + `trust::seq_slice(seq, start, stop)` — view-срез Array/Str:**
+- **⚠ `trust::TSeqView<Elem>` + `trust::seq_slice(seq, start, stop)` — view-срез Array/Str:**
   представление (указатель+длина), НЕ владеет буфером (Rust `&v[a..b]`/Go `s[a:b]`). Срез `a[i..j]`
-  даёт тип `SeqView<Elem>` (TrustLang-обёртка над `trust::SeqView`, генерируется кодогеном как
+  даёт тип `SeqView<Elem>` (TrustLang-обёртка над `trust::TSeqView`, генерируется кодогеном как
   native-шаблон `builtin/sequence_view.src`), элемент — через `[]`/`seq_at`. Время жизни view НЕ
   отслеживается `@[dependent]` (документированное ограничение: как C++ `string_view`).
+
+- **⚠ Печать языкового типа — ADL-точка `printData` (единый вход `trust::printArg`, `trust/print_arg.hpp`):**
+  `printArg` (constrained-перегрузка по концепту `HasPrintData` = наличие ADL `printData(value)`) отдаёт
+  текстовую форму языкового типа и проходит прочие типы НЕИЗМЕННО (их печатает существующий `std::formatter`).
+  Поэтому нативные типы (Str/Tensor/BigInteger/Rational/Range/Dict/Any/Nominal) НЕ должны объявлять
+  `printData` — иначе печать начнёт брать его вместо собственного форматтера. ЕДИНСТВЕННЫЕ ADL-поставщики —
+  hidden friend базисов `trust::Enum`/`trust::Variant` (находится ТОЛЬКО по ADL через базовый класс, поэтому
+  структура производного типа НЕ меняется; инстанцируется лениво): имя активного члена из состава типа
+  (`kMembers[ordinal]`/`kMemberNames[index()]`). record НЕ даёт `printData` — кодоген рендерит его ИНЛАЙН в
+  точке печати (публичные поля по статической рефлексии; приватные → `_`); контейнер записей — тем же
+  инлайн-рендером (см. `transpiler/emit/MEMORY.md`).
+  **⚠ Контейнеры (`std::array`/`std::vector`/`std::optional`) рендерятся РЕКУРСИВНО тем же входом**
+  (overload-ы `printArg`, отдают строку `[a, b]`/`_`), НЕ нативным range-форматтером (тот требует
+  `std::formatter<элемент>`, которого для языкового элемента нет). `trust::printText(v)` — единая точка
+  «значение → строка» (её зовёт запись-рендер полей и контейнерный рендер). FAIL-CLOSED:
+  непечатаемая форма (ни `printData`, ни форматтер) даёт явную диагностику компилятора в точке
+  `std::format` (единый владелец предиката печатаемости — система типов C++/формат; рукописного перечня нет).
 
 ## Decisions
 

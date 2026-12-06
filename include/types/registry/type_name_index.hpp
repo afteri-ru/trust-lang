@@ -43,9 +43,9 @@ class TypeNameIndex {
     void forEachNamedType(const std::function<void(const StorageKey& key, std::string_view displayName, bool userDefined)>& cb) const;
 
     /// Плоская привязка сайта (`:A ::- T;`, алиас импорта): конфликт плоского ключа с другим
-    /// типом снимает привязку (неоднозначность), module-qualified конфликт — нарушение
-    /// инварианта (EXPECT).
-    void aliasKey(TypeId id, const StorageKey& key);
+    /// типом снимает привязку (неоднозначность), module-qualified конфликт — пользовательская
+    /// диагностика конфликта имён (R56; не ICE). `range` — место нового объявления.
+    void aliasKey(TypeId id, const StorageKey& key, MapperRange range);
     /// Второе имя существующего типа (`:A ::- T;`): резерв + привязка. Дубль — пользовательская
     /// диагностика, INVALID_TYPE_ID.
     TypeId aliasTypeName(TypeId target, const StorageKey& key, std::string_view name, MapperRange sourceRange);

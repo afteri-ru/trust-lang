@@ -18,7 +18,7 @@
 
 #pragma once
 
-#include "outcomes.hpp"
+#include <stdexcept>
 
 #include <pthread.h>
 
@@ -46,7 +46,7 @@ struct AttributesImpl {
     AttributesImpl() {
         const int rc = ::pthread_attr_init(&attr);
         if (rc != 0) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes: pthread_attr_init failed");
+            throw std::runtime_error("trust::ThreadAttributes: pthread_attr_init failed");
         }
     }
     ~AttributesImpl() { ::pthread_attr_destroy(&attr); }
@@ -88,7 +88,7 @@ struct LaunchState {
                     std::fputs("trust::PThread: pthread_setname_np failed in a detached thread\n", stderr);
                     std::terminate();
                 }
-                setError(std::make_exception_ptr(trust::OutcomeMinus("trust::PThread: pthread_setname_np failed")));
+                setError(std::make_exception_ptr(std::runtime_error("trust::PThread: pthread_setname_np failed")));
                 return;
             }
         }
@@ -150,27 +150,27 @@ class ThreadAttributes {
     /// Размер стека в байтах (не меньше PTHREAD_STACK_MIN; меньше — явная ошибка).
     void stackSize(std::uint64_t bytes) {
         if (!m_impl) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::stackSize: attributes object is moved-from");
+            throw std::runtime_error("trust::ThreadAttributes::stackSize: attributes object is moved-from");
         }
         if (bytes < static_cast<std::uint64_t>(PTHREAD_STACK_MIN)) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::stackSize: stack size is below PTHREAD_STACK_MIN");
+            throw std::runtime_error("trust::ThreadAttributes::stackSize: stack size is below PTHREAD_STACK_MIN");
         }
         const int rc = ::pthread_attr_setstacksize(&m_impl->attr, static_cast<std::size_t>(bytes));
         if (rc != 0) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::stackSize: pthread_attr_setstacksize failed");
+            throw std::runtime_error("trust::ThreadAttributes::stackSize: pthread_attr_setstacksize failed");
         }
     }
 
     /// Имя потока (Linux task name: непустое, не длиннее 15 символов).
     void name(std::string value) {
         if (!m_impl) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::name: attributes object is moved-from");
+            throw std::runtime_error("trust::ThreadAttributes::name: attributes object is moved-from");
         }
         if (value.empty()) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::name: thread name must not be empty");
+            throw std::runtime_error("trust::ThreadAttributes::name: thread name must not be empty");
         }
         if (value.size() > 15) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::name: thread name is longer than 15 characters (Linux task name limit)");
+            throw std::runtime_error("trust::ThreadAttributes::name: thread name is longer than 15 characters (Linux task name limit)");
         }
         m_impl->name = std::move(value);
     }
@@ -178,7 +178,7 @@ class ThreadAttributes {
     /// Отсоединённый поток. Допустим только для guarded-задачи (иначе ошибка тела была бы потеряна).
     void detached() {
         if (!m_impl) {
-            throw trust::OutcomeMinus("trust::ThreadAttributes::detached: attributes object is moved-from");
+            throw std::runtime_error("trust::ThreadAttributes::detached: attributes object is moved-from");
         }
         m_impl->detached = true;
     }
@@ -280,11 +280,11 @@ class PThread {
     /// Дождаться потока и доставить сохранённую ошибку тела (или ошибку обработчика).
     void join() {
         if (!m_joinable) {
-            throw trust::OutcomeMinus("trust::PThread::join: thread is not joinable");
+            throw std::runtime_error("trust::PThread::join: thread is not joinable");
         }
         const int rc = ::pthread_join(m_handle, nullptr);
         if (rc != 0) {
-            throw trust::OutcomeMinus("trust::PThread::join: pthread_join failed");
+            throw std::runtime_error("trust::PThread::join: pthread_join failed");
         }
         m_joinable = false;
         std::shared_ptr<thread_detail::LaunchState> state = std::move(m_state);
@@ -296,15 +296,15 @@ class PThread {
     /// Отпустить поток без ожидания. Только для guarded-задачи: иначе ошибка тела была бы потеряна.
     void detach() {
         if (!m_joinable) {
-            throw trust::OutcomeMinus("trust::PThread::detach: thread is not joinable");
+            throw std::runtime_error("trust::PThread::detach: thread is not joinable");
         }
         if (!m_state || !m_state->allowsDetach()) {
-            throw trust::OutcomeMinus("trust::PThread::detach: detaching an unguarded job would lose the body error; use a guarded job");
+            throw std::runtime_error("trust::PThread::detach: detaching an unguarded job would lose the body error; use a guarded job");
         }
         m_state->detached.store(true);
         const int rc = ::pthread_detach(m_handle);
         if (rc != 0) {
-            throw trust::OutcomeMinus("trust::PThread::detach: pthread_detach failed");
+            throw std::runtime_error("trust::PThread::detach: pthread_detach failed");
         }
         m_joinable = false;
         // Поток мог завершиться и сохранить ошибку ДО установки флага `detached` (гонка с `run()`):
@@ -331,10 +331,10 @@ class PThread {
 
 inline PThread PThread::spawn(ThreadJob job, ThreadAttributes attrs) {
     if (!job.m_body) {
-        throw trust::OutcomeMinus("trust::PThread::spawn: thread job is empty");
+        throw std::runtime_error("trust::PThread::spawn: thread job is empty");
     }
     if (!attrs.m_impl) {
-        throw trust::OutcomeMinus("trust::PThread::spawn: attributes object is moved-from");
+        throw std::runtime_error("trust::PThread::spawn: attributes object is moved-from");
     }
     auto state = std::make_shared<thread_detail::LaunchState>();
     state->body = std::move(job.m_body);
@@ -344,11 +344,11 @@ inline PThread PThread::spawn(ThreadJob job, ThreadAttributes attrs) {
 
     if (attrs.m_impl->detached) {
         if (!state->handler) {
-            throw trust::OutcomeMinus("trust::PThread::spawn: a detached launch requires a guarded job (otherwise the body error would be lost)");
+            throw std::runtime_error("trust::PThread::spawn: a detached launch requires a guarded job (otherwise the body error would be lost)");
         }
         const int rc = ::pthread_attr_setdetachstate(&attrs.m_impl->attr, PTHREAD_CREATE_DETACHED);
         if (rc != 0) {
-            throw trust::OutcomeMinus("trust::PThread::spawn: pthread_attr_setdetachstate failed");
+            throw std::runtime_error("trust::PThread::spawn: pthread_attr_setdetachstate failed");
         }
     }
 
@@ -357,7 +357,7 @@ inline PThread PThread::spawn(ThreadJob job, ThreadAttributes attrs) {
     const int rc = ::pthread_create(&handle, &attrs.m_impl->attr, &thread_detail::threadEntry, holder);
     if (rc != 0) {
         delete holder;
-        throw trust::OutcomeMinus("trust::PThread::spawn: pthread_create failed");
+        throw std::runtime_error("trust::PThread::spawn: pthread_create failed");
     }
     return PThread(handle, std::move(state), !attrs.m_impl->detached);
 }

@@ -2,7 +2,7 @@
 
 > scope: include/semantic (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -27,6 +27,10 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 - **⚠ Значение-вариант `:Variant`: единственный путь создания — явный вызов альтернативы `Shape.Member(args)`** (зона `typer/variant_access`, `resolveVariantConstruction(actx, core, n)`); извлечение payload — `v.Member` (тип = payload; кодоген `std::get<I>`); `~`-match по альтернативе — сравнение ИНДЕКСА (`NominalRuntimeMode::kVariantMemberIndex`, паттерн `Shape.Member`). Неявного биндинга нет; ошибочные формы (payload без аргументов, извлечение из bare, константа как конструктор) — диагностика без fallback.
 - **⚠ Единственность фактов проверяется в точке записи:** `verifyTypedAst` видит только корневой AST
   (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель (R13).
+- **⚠ Использование `@[deprecated]` — единая точка `semantic::reportDeprecatedUse`**
+  (`semantic/core/deprecated_use.hpp`): сообщение = текст атрибута, иначе общее; дедупликация по
+  (сообщение, range.begin). Хуки — `NameResolutionPass::lookupOrError` (значения/типы) и `doCall` (вызовы);
+  кодоген не участвует.
 - **⚠ Снимок реестра в `SemanticModel` действителен только до `TypeSystem::reset()`:** модель запоминает
   `generation()`, `typeSystem()` сверяет и даёт `EXPECT` при расхождении (R7).
 - **⚠ Канон объявления — через `SemanticModel::canonicalDeclOf(node)`:** проекция факта таблицы символов
@@ -47,8 +51,36 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
   nullptr (детали — `ref`/`typer`).
 - **⚠ Разименование ССЫЛКИ — встроенный deref, приоритетнее пользовательского `*`:** `isUserOperatorType`
   разворачивает `shared<Class>` к целевому классу; поэтому `ref_typer` проверяет ref-kind
-  (shared/weak/unique/ptr/ptrptr/dependent) ДО пользовательского оператора — иначе оператор класса ложно
+  (shared/weak/unique/ptr/ptrptr/dependent/ref) ДО пользовательского оператора — иначе оператор класса ложно
   перехватывал бы `*ref`.
+- **⚠ Операторы проверки типа (`~`/`~~`/`~~~`/`<~`/`<~~`) на ССЫЛОЧНОМ LHS проверяют POINTEE, а не ref:**
+  `typeCheckBinaryResult` разыменовывает ссылочный тип операнда (`getPointeeType` при
+  `typeRefOf(lhsType) != kValue`) — иначе `b ~ :T` при `b: T&` шло бы по базовым классам pointee
+  (теряя сам pointee: `Derived& ~ :Derived` давало бы false). Единый путь для выражений и `match`.
+- **⚠ Условие управляющей конструкции (`if`/`while`/`do-while`) обязано нести логическое значение**
+  (`checkConditionHasLogicalValue` в `core/name_resolution.cpp`): скаляры/строки/`:Any`/контейнеры/
+  native-типы эмитятся как есть (свой C++-bool); от **trust-класса/записи** (`isRecordType`) требуется
+  ОБЪЯВЛЕННАЯ конверсия `_bool_()` (классификатор `hasLogicalValue`/`classifyLogicalConversion`,
+  `typer/binary_typer`, общий с `!x`). **`Optional` — НЕ неявный bool:** голое `if (opt)` → ошибка
+  `SemanticOptionalCondition`; наличие проверяется ЯВНО (`!!opt` — оператор `!` делает `Optional`→bool;
+  `opt.has_value()`; `:Bool(opt)`). Преобразование `Optional`→bool РАЗРЕШЕНО (`!`/`&&`-операнды уже
+  требуют строгий `isBoolType`), запрещено лишь НЕЯВНОЕ использование как условия. Запись без `_bool_`
+  как условие → ошибка; `if consteval` (маркер `_`) не проверяется.
+- **⚠ `*opt` — проверенное снятие значения builtin-`Optional<T>`** (`typer/ref_typer` →
+  `TakeLowering::OptionalUnwrap`, кодоген `(op).value()`; `*^opt`/const → `std::as_const(op).value()`):
+  пусто → fail-closed исключение (не UB), зеркало `.value()`. Единственный путь извлечения без sentinel;
+  flow-narrowing `if (opt)` НЕ реализуется (явный доступ обязателен).
+- **⚠ Нативный индекс-оператор `_getitem_` — единственный член нативного (`::-`) класса, которому
+  разрешена нативная привязка:** `:= %seq_at` регистрирует method-delegate (`SubscriptForm::kFreeFunction`) →
+  кодоген эмитит проверяемый `trust::seq_at` (границы/отрицательный индекс) вместо сырого `operator[]`;
+  прочие `%`-привязки на члене нативного класса — `SemanticNativeExportIs` (owner-projection).
+- **⚠ Срезающая копия (`-Wslicing`, `DiagId::Slicing`):** by-value копия значения СТРОГОГО подтипа,
+  полиморфного (есть виртуальный метод), в переменную базового типа → предупреждение (динамический тип
+  теряется); ref/ptr-направления и неполиморфные базы не диагностируются. **Ссылочная цель НЕ слайсит:**
+  `shared<Base> := Derived()` и ковариантность `shared<D>`→`shared<B>`/`ptr<D>`→`ptr<B>` (при `D <: B`)
+  разрешены во ВСЕХ позициях (аргумент/возврат/init/assign/поле/элемент) — единый владелец правила
+  `isCovariantRefConversion` (`types/type_subtype.hpp`), используемый и рангом перегрузки, и
+  `checkAssignmentNarrowing`; динамический тип сохраняется (кодоген — `trust::shared_wrap<V>`).
 - **trust-контракты:** обработка — `verify/MEMORY.md`; обход — `core/MEMORY.md`.
 
 ## Decisions

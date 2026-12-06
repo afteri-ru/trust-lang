@@ -1,12 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD/o0 --options "-O0" -o $TD/o0/prog %s && $TD/o0/prog | %FileCheck %s --check-prefix=OUT
-# RUN: %trust -q --temp-dir $TD/o2 --options "-O2" -o $TD/o2/prog %s && $TD/o2/prog | %FileCheck %s --check-prefix=OUT
-# RUN: %trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/prog %s && $TD/o3/prog | %FileCheck %s --check-prefix=OUT
-# RUN: %trust -q --temp-dir $TD/werror --options "-Werror" -o $TD/werror/prog %s && $TD/werror/prog | %FileCheck %s --check-prefix=OUT
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o0 --options "-O0" -o $TD/o0/prog %s && $TD/o0/prog | %FileCheck %s --check-prefix=OUT'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o2 --options "-O2" -o $TD/o2/prog %s && $TD/o2/prog | %FileCheck %s --check-prefix=OUT'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/o3 --options "-O3" -o $TD/o3/prog %s && $TD/o3/prog | %FileCheck %s --check-prefix=OUT'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/werror --options "-Werror" -o $TD/werror/prog %s && $TD/werror/prog | %FileCheck %s --check-prefix=OUT'
 #
 # R47 (целевая матрица): сгенерированный код собирается, линкуется и исполняется в целевой
 # матрице. Данные матрицы — список RUN-строк (не `if`):
-#   MATRIX = clang (default) × c++23 (стандарт контракта) × {-O0, -O2, -O3}
+#   MATRIX = clang (default) × c++23 (стандарт контракта) × {|O0, -O2, -O3}
 #   + проверка «нет новых предупреждений компилятора» (`-Werror` на -O0).
 # Ось «второй компилятор» — отдельный кейс `matrix/portability_gxx.src` (g++, стандарт из
 # целевого контракта): артефакт не использует `#embed` (карта встраивается байтовым массивом).
@@ -25,3 +26,8 @@ run():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: optimization_matrix_main_(

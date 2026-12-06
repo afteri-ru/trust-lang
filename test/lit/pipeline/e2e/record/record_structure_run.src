@@ -1,0 +1,31 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Ось СТРУКТУРЫ: `_structure_(:T)` — статическое описание формы типа (compile-time строковый литерал).
+# record -> Name{field: Type, ...} (вкл. ПРИВАТНЫЕ поля), enum/variant -> Name{member, ...}.
+
+
+\std();
+:Point ::= :Class{ x:Int32 := _; y:Int32 := _; };
+:Secret ::= :Class{ __::; hidden:Int32 := 7; visible:Int32 := _; };
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
+
+@main():Int32 := {
+  @print("p={}\n", _structure_(:Point));
+  @print("s={}\n", _structure_(:Secret));
+  @print("c={}\n", _structure_(:Color));
+  @print("sh={}\n", _structure_(:Shape));
+  @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: record_structure_run_main_(
+# CHECK: p=Point{x: Int32, y: Int32}
+# CHECK: s=Secret{hidden: Int32, visible: Int32}
+# CHECK: c=Color{RED, GREEN, BLUE}
+# CHECK: sh=Shape{Circle: Float64, Empty, Zero}

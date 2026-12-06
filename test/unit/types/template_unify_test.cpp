@@ -109,5 +109,19 @@ TEST_F(TemplateUnifyFixture, CollectTraversesTensorInsideSignature) {
     EXPECT_EQ(params.front(), t);
 }
 
+TEST_F(TemplateUnifyFixture, CollectTraversesMemberPointer) {
+    // Указатель на член больше не обрабатывается отдельным спецcase: обход обязан дать тот же
+    // результат через единый forEachTypeChild (класс-владелец и тип члена — type-дети).
+    TypeSystem& reg = *m_types;
+    const TypeId i32 = reg.read().getType(type::Int32);
+    const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
+    const TypeId memberPtr = reg.interner().getOrCreateMemberPointerType(t, i32);
+
+    std::vector<TypeId> params;
+    collectTemplateParams(reg, memberPtr, params);
+    ASSERT_EQ(params.size(), 1u);
+    EXPECT_EQ(params.front(), t);
+}
+
 } // namespace
 } // namespace trust

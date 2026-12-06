@@ -54,6 +54,14 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
             }
             result.insert(result.end(), seq[i + 1]->Clone());
 
+            // Оператор `@#` стрингифицирует операнд. Предопределённый/контекстный макрос
+            // (`@_MODULE_NAME_`, `@_FILE_`, ...) раскрывается ДО стринификации — иначе в строку
+            // попадёт сырое имя макроса (`"@_MODULE_NAME_"`) вместо значения.
+            if ((*result.rbegin())->getTermID() == TermID::MACRO && (*result.rbegin())->getText().find("@") == 0) {
+                (*result.rbegin())->m_mapperRange = callRange;
+                parser.predef().expandPredefMacro(*result.rbegin());
+            }
+
             if ((*result.rbegin())->getText().find("@$") == 0) {
                 auto iter = args.find(std::string((*result.rbegin())->getText()));
                 if (iter == args.end()) {
@@ -94,16 +102,23 @@ SequenceType expandMacros(const TermPtr& macro, MacroArgsType& args, Parser& par
             }
 
             std::string append_text;
-            if (seq[i + 1]->getText().find("@$") == 0) {
-                auto iter = args.find(std::string(seq[i + 1]->getText()));
+            // Правый операнд склейки: клон (тело макроса переиспользуется). Предопределённый
+            // макрос раскрывается ДО склейки — иначе склеилось бы сырое имя макроса.
+            TermPtr right = seq[i + 1]->Clone();
+            if (right->getTermID() == TermID::MACRO && right->getText().find("@") == 0) {
+                right->m_mapperRange = callRange;
+                parser.predef().expandPredefMacro(right);
+            }
+            if (right->getText().find("@$") == 0) {
+                auto iter = args.find(std::string(right->getText()));
                 if (iter == args.end()) {
-                    throw ParserError("Argument name '%s' not found!", std::string(seq[i + 1]->getText()).c_str());
+                    throw ParserError("Argument name '%s' not found!", std::string(right->getText()).c_str());
                 }
                 for (auto& elem : iter->second) {
                     append_text += std::string(elem->getText());
                 }
             } else {
-                append_text = std::string(seq[i + 1]->getText());
+                append_text = std::string(right->getText());
             }
             (*result.rbegin())->mutableText().append(append_text);
             i++;

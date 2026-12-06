@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/app $TD/main.src
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # Ключевое слово `alias` — сахар над операторами `:-` (имя) и `::-` (второе имя типа):
 # вид задаётся `:` у нового имени (`as :Имя`), поэтому вид не нужно указывать словом.
@@ -17,3 +17,8 @@ alias Pt as :MyPt;
 \lib;
 :Pt ::= :Struct{ x:Int32 := _; };
 g(x:Int32):Int32 := { @return x + 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

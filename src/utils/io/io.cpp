@@ -1,6 +1,10 @@
 #include "utils/utils.hpp"
 
+#include <fstream>
 #include <iostream>
+#include <sstream>
+#include <stdexcept>
+#include <string>
 
 namespace trust {
 
@@ -28,6 +32,40 @@ std::ostream* setErrs(std::ostream* os) {
     auto prev = s_err;
     s_err = os ? os : &std::cerr;
     return prev;
+}
+
+std::string readFile(std::string const& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) {
+        throw std::runtime_error("trust::readFile: cannot open file: " + path);
+    }
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    return buffer.str();
+}
+
+std::string readLine(std::istream& in) {
+    std::string line;
+    if (!std::getline(in, line)) {
+        throw std::runtime_error("trust::readLine: stream read failed (EOF or error)");
+    }
+    return line;
+}
+
+std::string readAll(std::istream& in) {
+    std::ostringstream buffer;
+    buffer << in.rdbuf();
+    if (in.bad()) {
+        throw std::runtime_error("trust::readAll: stream read failed");
+    }
+    return buffer.str();
+}
+
+void writeStream(std::ostream& out, std::string const& data) {
+    out.write(data.data(), static_cast<std::streamsize>(data.size()));
+    if (!out) {
+        throw std::runtime_error("trust::writeStream: stream write failed");
+    }
 }
 
 } // namespace trust

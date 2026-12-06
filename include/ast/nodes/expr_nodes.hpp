@@ -73,6 +73,11 @@ class Literal : public WithText<AstNodeAttr> {
     /// Invalid QualType - тип не выведен.
     QualType typeState{};
 
+    /// Элемент-символ, в который литерал коэрцирован в месте использования (`c : Char := " "`);
+    /// INVALID — литерал остаётся строкой (по умолчанию). Единственный владелец решения «печатать
+    /// литерал символьным C++-литералом своей семьи»: семантика пишет, кодоген читает.
+    TypeId convertedCharType{INVALID_TYPE_ID};
+
     /// Постфиксная аннотация типа литерала `literal :Type` (напр. `0 :Bool`, `5 :Rational`,
     /// `5 :BigInteger`, `256 :Int16`). Переносится из term->m_type (грамматика
     /// `digits_literal type_item`) в term_to_ast; семантика задаёт литералу аннотированный
@@ -321,10 +326,16 @@ class Binary : public AstNodeAttr {
     /// Оператор сравнения типов (`~`/`~~`/`~~~`/`<~`/`<~~`): результат проверки (статический или
     /// рантайм-план). Семантика — единственный писатель; кодоген только читает.
     TypeCheckPlan m_typeCheck;
-    /// Динамический каст `~>` (и будущий `~>?`): целевой тип и признак СТАТИЧЕСКОЙ элизии (исход
-    /// доказуем — проверка не нужна). Семантика — единственный писатель; кодоген только читает.
+    /// Динамический (`~>`/`~>?`) и точный (`~~>`/`~~>?`) каст: целевой тип и признак СТАТИЧЕСКОЙ
+    /// элизии (исход доказуем — проверка не нужна; identity). Семантика — единственный писатель;
+    /// кодоген только читает.
     TypeId m_castTarget{INVALID_TYPE_ID};
     bool m_castStatic{false};
+    /// Каст требует РАНТАЙМ-проверки downcast-возможности по ссылочному источнику (`ptr`/ref):
+    /// `~>` — подтип (`dynamic_cast`), `~~>` — ровно тип (`typeid`-identity). Результат сохраняет
+    /// вид ссылки источника (`B*` для `ptr`). Отличает downcast от `:Any`-пути (источник стёрт).
+    /// Семантика — единственный писатель; C++-примитив (`dynamic_cast`/`typeid`) по `m_op` выбирает кодоген.
+    bool m_castDowncast{false};
     /// Решённый СЕМАНТИКОЙ признак контролируемой арифметики для -foverflow-check:
     /// `nullopt` — узел вне класса (сравнение/логика/битовые/swap/append, `isOverflowCheckableOp`
     /// == false); `true` — знаковая машинная арифметика (+,-,* и +=,-=,*=) над знаковыми
@@ -624,8 +635,7 @@ class ArgNode : public WithText<AstNodeAttr> {
     , m_type(std::move(type))
     , m_value(std::move(value)) {
         const std::string_view raw = name;
-        EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") &&
-               "manual ArgNode name with '^' requires AttrPool to apply attr::ReadOnly");
+        EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual ArgNode name with '^' requires AttrPool to apply attr::Const");
         assignNameFromRaw(*this, *this, ParserToken::Kind::ArgNode, raw, pool);
     }
 
@@ -637,10 +647,25 @@ class ArgNode : public WithText<AstNodeAttr> {
     /// Объявленный узел, к которому разрешён захват лямбды (владелец внешней переменной).
     /// Невладеющая ссылка; nullptr для параметров/аргументов вызова/неразрешённых имён.
     const AstNodeBase* resolvedDecl = nullptr;
+    /// kind = TypeInfoRef: идентичность отражаемого ТИПА — значение `:TypeInfo`
+    /// (`trust::runtimeTypeInfoById`). Заполняет семантика (рефлектор типа); иначе INVALID.
+    TypeId referentTypeId{INVALID_TYPE_ID};
     /// Типовой пакет `<T...>` (template_param) или pack-параметр `xs: T...` (arg).
     /// `m_type` при этом указывает на паттерн T; pack-expansion в типах кодируется
     /// структурным TypeId PackExpansion(T) (types/type_system.hpp).
     bool isTypePack{false};
+
+    /// Value-параметр шаблона (`<N:Int32>`): `m_type` — ТИП ЗНАЧЕНИЯ параметра (числа/логический/
+    /// символ), а не граница `T:Bound`. Такой параметр входит в C++ `template <int32_t N>` (не
+    /// `typename`), а в теле функции — compile-time значение этого типа. Значим только для биндеров
+    /// `FuncDecl::m_templateParams`; ставит семантика (desugarTypeSetSignature).
+    bool isValueTemplateParam{false};
+
+    /// ДЕФОЛТ типового параметра (`<Elem, Alloc = allocator<Elem>>`): `m_type` несёт тип-паттерн
+    /// дефолта (не границу). Значим только для биндеров `m_templateParams` владельца-шаблона;
+    /// ставит конвертер из грамматического маркера. Инстанциация подставляет дефолт в хвостовые
+    /// опущенные параметры (единая точка), а не хардкодит его в коде.
+    bool isTemplateDefault{false};
 
     /// Захват лямбды ПО ССЫЛКЕ (`[&name]`): единственный владелец вида захвата. Значим только
     /// для элемента `FuncDecl::m_captures`; у параметров/аргументов всегда false. Вид захвата —
@@ -686,6 +711,11 @@ class Sequence : public AstNodeAttr {
     [[nodiscard]] const Sequence* as_sequence() const noexcept override { return this; }
 
     std::vector<AstNodePtr> m_body; ///< Тело/содержимое узла
+
+    /// ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` (терм-маркер `Term::m_isConjunctGroup`): m_body — КОНЪЮНКТЫ
+    /// одной ветки-проверки (обязан предоставить ВСЕ), а не ветки-объединения. Ставится при
+    /// конвертации TYPE_SET-терма; читает анализатор наборов/границ.
+    bool isConjunctGroup = false;
 };
 
 /// RefTakeExpr - узел оператора `*` (разыменование/доступ к данным). kind = RefTakeExpr.
@@ -711,9 +741,11 @@ class RefTakeExpr : public Sequence {
         Direct,          ///< ptr: `trust::checked_deref(op)`
         StaticUnique,    ///< unique без deleter'а (StaticUnique, inline): `(op.get())`
         UniqueDirect,    ///< unique с deleter'ом (trust::Unique<T,D>): `trust::checked_deref(op.get())`
-        SharedLocked,    ///< shared/weak: `*(op.lock())` / `*(op.lock_const())`
+        SharedLocked,    ///< shared: `*(op.lock())` / `*(op.lock_const())`
+        WeakUpgrade,     ///< weak: `trust::Shared<PoT>::from_shared_ptr(op.lock_shared())` — upgrade во владеющую ссылку
         UserOperator,    ///< record/native/native-template: `(*op)` (объявленный operator*)
         ReferenceDirect, ///< dependent ref (`T&`): данные = сам операнд (ссылка уже адресует объект), без wrapper'а
+        OptionalUnwrap,  ///< `Optional<T>`: `(op).value()` — проверенное снятие (пусто → исключение, не UB)
     };
     TakeLowering m_lowering = TakeLowering::Direct;
 
@@ -747,9 +779,9 @@ class RefMakeExpr : public Sequence {
     /// `RefTakeExpr::m_opRefKind`). Заполняет конвертер Term->AST.
     RefType m_sigilKind{RefType::kValue};
 
-    /// Маркер имел `^`-суффикс (`&!^`/`&*^`/`&?^`): READONLY-привязка — резолв типа применяет
+    /// Маркер имел `^`-суффикс (`&!^`/`&*^`/`&?^`): const-привязка — резолв типа применяет
     /// `const` к результатирующему ссылочному типу (см. resolveRefAnnotation). Только позиция типа.
-    bool m_sigilReadonly{false};
+    bool m_sigilConst{false};
 
     /// Тип результата `& expr` (weak-ссылка из shared-переменной либо указатель на функцию),
     /// вычисленный семантикой. Для позиции типа (сигл в аннотации) - INVALID.
@@ -831,6 +863,11 @@ class DictLiteralNode : public Sequence {
     /// В литерале `[1,2,3,]:Elem` элементная аннотация лежит в m_type (visit_TENSOR). Здесь -
     /// префиксная форма `:Type(...):Elem`, где m_type занят контейнером (`:Array`).
     AstNodePtr arrayElementAnnotation;
+
+    /// Явный вызов generic-ФУНКЦИИ с типовыми аргументами `:f<:T>(args)` (префиксный DictLiteralNode):
+    /// семантика (analyzeDictLiteral) ставит вызываемое объявление, кодоген эмитит `f<targs>(args)`.
+    /// nullptr - обычная конструкция/литерал.
+    const FuncDecl* m_explicitCalleeDecl = nullptr;
 
     /// Для одиночной типизированной конструкции/каста (`:T(x)` / `(x):T`): тип ОПЕРАНДА,
     /// вычисленный семантикой. Кодогенерация по нему выбирает runtime-конверсию:

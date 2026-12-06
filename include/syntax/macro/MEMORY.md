@@ -2,7 +2,7 @@
 
 > scope: include/syntax/macro
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -30,6 +30,20 @@
 - **Атрибуты `@[...]`: макро-имена внутри НЕ раскрываются** (`m_in_attr`) — иначе бесконечная рекурсия
   на keyword-макросах; явный `@`-макрос внутри атрибута — ошибка. Предохранители
   `kMacroExpansionLimit`/`kMacroNestingLimit` (самовоспроизведение идёт через границы чтений парсера).
+- **⚠ `RAW_SEQUENCE`/`@_OPTION_SWITCH_` — raw-путь ДО грамматики:** `@_OPTION_SWITCH_` и `@_OPTION_IIF_`
+  с ветками ``` ``...`` ``` обрабатываются в `GetNextToken` (`evalOption*Raw`) до `ParseTerm`
+  (грамматика `RAW_SEQUENCE` не знает). Материализация — единственный `PragmaEvaluator::expandRawSequence`
+  (`Scanner::ParseLexem` + диапазон = место прагмы). Невыбранные ветки в AST не попадают;
+  default-метка `_`, дубликат метки/нет совпадения — ошибки (R9).
+- **⚠ Стрингификация `@#` и склейка `@##` раскрывают предопределённый макрос в операнде ДО операции:**
+  `expandMacros` (`macro_expander.cpp`) прогоняет `parser.predef().expandPredefMacro(...)` над операндом
+  (ЛЕВЫМ и ПРАВЫМ у `@##`, и операндом `@#`), иначе в строку/склейку попало бы сырое имя макроса
+  (`"@_MODULE_NAME_"`). Аргументы `@$…` подставляются как прежде (ключ `@$name`).
+
+- **⚠ Литеральный терм `?` в сигнатуре макроса — НЕ-первым:** `?` (OPTIONAL) допустим как НЕ-первый
+  терм имени (напр. `@@ as ? @@ ~>? @@@@;` → keyword-макрос `as?`); в `kDenyChars` его нет,
+  `checkMacro` принимает `OPTIONAL`. Первым термом `?` быть не может (раскрытие стартует на
+  `NAME`/`MACRO` — `ExpandTermMacro`), такой случай отвергает `checkMacro` (`MacroUnexpected`).
 
 ## Relations
 

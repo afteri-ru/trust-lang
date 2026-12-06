@@ -72,19 +72,22 @@ void DeclEmitter::emitModuleBodyIsolated(const ModuleNode& n, MapperFile out) {
 }
 
 void DeclEmitter::emitModuleImportDecls(const ModuleNode& n) {
-    // Интерфейс модуля публикует его заголовок `<enc>.hpp`; сайт даёт `#include` для КАЖДОЙ части
-    // (дедуп — в m_accumulators.requiredIncludes). Имя-зависимые факты (native-адрес, защита стека)
-    // регистрируются из экспорт-набора КАЖДОЙ части: маски сайтов различаются.
+    // Интерфейс модуля публикует заголовок ПАКЕТА-владельца. Сайт даёт `#include` ТОЛЬКО при
+    // КРОСС-ПАКЕТНОМ импорте (напр. program → stdlib); внутри пакета — без `#include`: объединённый
+    // заголовок пакета уже включён (один TU на пакет). Имя-зависимые факты (native-адрес, защита
+    // стека) регистрируются из экспорт-набора КАЖДОЙ части: маски сайтов различаются.
+    EXPECT(m_ectx.packageHeaderOf && "module_emit: package header classifier is not set (one TU per package)");
     for (const auto& part : n.parts()) {
         EXPECT(part.projection && part.projection->exports && "module part must carry a site projection");
         registerImportedDeclFacts(*part.projection->exports);
-        // Имя заголовка модуля выводится из логического имени (структурная согласованность
+        // Имя заголовка пакета выводится из принадлежности модуля пакету (структурная согласованность
         // артефактов сборки); символы ABI модуль в себе не содержит.
-        const ModuleResolver* resolver = m_ectx.m_services.moduleResolver();
-        EXPECT(resolver != nullptr && "module_emit: module resolver is not set (Pipeline must inject it)");
-        const std::string headerName = moduleEncodedName(resolver->moduleLogicalName(part.index));
-        EXPECT(!headerName.empty() && "importable module must have an encoded header name");
-        m_driver.m_includes.recordRequiredInclude("#include \"" + moduleHeaderFileName(headerName) + "\"");
+        const std::string ownerPkg = m_ectx.packageHeaderOf(part.index);
+        const std::string selfPkg = m_ectx.packageHeaderOf(m_ectx.m_output.currentModule);
+        EXPECT(!ownerPkg.empty() && "imported module must resolve to a package header");
+        if (ownerPkg != selfPkg) {
+            m_driver.m_includes.recordRequiredInclude("#include \"" + ownerPkg + "\"");
+        }
     }
 }
 
@@ -108,7 +111,7 @@ void DeclEmitter::emitModuleHeaderBody(const std::vector<AstNodePtr>& roots, con
     // Три прохода: forward-декларации классов (сигнатуры членов могут ссылаться на тип,
     // определённый ниже в том же заголовке), затем определения ТИПОВ (прототипы функций/переменные
     // ссылаются на них), затем остальные объявления. Порядок внутри прохода — порядок тела.
-    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kTypes, HeaderPass::kRest}) {
+    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kModuleVars, HeaderPass::kTypes, HeaderPass::kRest}) {
         for (const auto& node : roots) {
             if (!node) {
                 continue;
@@ -157,7 +160,7 @@ void DeclEmitter::emitClassForwardDecl(const AstNodeBase& node, MapperFile out) 
         if (cls.m_templateParams.has_value()) {
             return;
         }
-        // native C++-имя (`trust::Str`) задаёт namespace forward-декларации.
+        // native C++-имя (`trust::TString`) задаёт namespace forward-декларации.
         const CppQualifiedParts parts = splitCppName(native);
         if (parts.name.empty()) {
             return;
@@ -204,6 +207,13 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             }
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
             const std::string nsName = utils::cppNamespacePath(text);
+            // Областные `@[include]`/`@[link]` — часть ИНТЕРФЕЙСА области: активируем их на время
+            // эмиссии членов И эмитим безусловно. Иначе нативные импорты (не порождающие
+            // C++-объявления) теряли бы заголовок области — `@[include]` области ОБЯЗАН применяться
+            // к каждому объявлению области (в т.ч. к нативным импортам-функциям).
+            ScopeIntegrationGuard scopeIntegration(m_ectx, sb);
+            m_driver.m_includes.collectInclude(sb);
+            m_driver.m_includes.collectLinkLib(sb);
             m_ectx.m_output.namespaceStack.push_back(nsName);
             m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
             m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "namespace " + nsName + " {\n");
@@ -211,6 +221,11 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             m_ectx.m_output.scopeStack.pop_back();
             m_ectx.appendTo(out, m_ectx.m_output.indentPrefix() + "}\n");
             m_ectx.m_output.namespaceStack.pop_back();
+            // Вышли на глобальный уровень — сбросить хвостовую секцию (см. stmt_emit): `std::formatter`
+            // для типа в `ns` обязан стоять после закрытия namespace, но ДО точек использования.
+            if (m_ectx.m_output.namespaceStack.empty()) {
+                m_ectx.m_services.source().flushPostlude(out);
+            }
             continue;
         }
 
@@ -221,13 +236,23 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             continue;
         }
         const bool is_type = node->kind() == ParserToken::Kind::TypeDecl;
-        // Проходы: forward-декларации классов -> определения типов -> остальные объявления.
-        if (pass != HeaderPass::kForwardDecls && (is_type != (pass == HeaderPass::kTypes))) {
-            continue;
-        }
+        const bool is_var = node->is<VarDecl>();
+        // Проходы: forward-декларации классов -> переменные/константы модуля
+        // (ДО типов, использующих их в инициализаторах) -> определения типов -> остальные.
         if (pass == HeaderPass::kForwardDecls) {
             emitClassForwardDecl(*node, out);
             continue;
+        }
+        if (pass == HeaderPass::kModuleVars) {
+            if (!is_var) {
+                continue;
+            }
+        } else if (pass == HeaderPass::kTypes) {
+            if (!is_type) {
+                continue;
+            }
+        } else if (is_type || is_var) {
+            continue; // kRest: типы и переменные уже эмитированы в своих проходах
         }
         m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
         if (node->is<VarDecl>()) {

@@ -1,0 +1,32 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# TL-002: атрибуты `@[virtual]`/`@[override]`/`@[const]` применимы к operator-методам. Оператор
+# `==` виртуален в базе и переопределён в наследнике; вызов через `shared`-ссылку на базу
+# диспетчеризуется в реализацию наследника (dynamic dispatch), `@[const]`-метод вызывается на const.
+\std();
+
+Base ::= :Class {
+    @[virtual@] `==`(other: @[reftype("ref")@] Base^): Bool := { @return false; };
+    @[virtual@] @[const@] kind^(): Int32 := { @return 1; };
+};
+
+Derived ::= :Base {
+    @[override@] `==`(other: @[reftype("ref")@] Base^): Bool := { @return true; };
+    @[override@] @[const@] kind^(): Int32 := { @return 2; };
+};
+
+@main(): Int32 := {
+    &* a := Derived();
+    b : @[reftype("shared")@] Base := a;
+    if ((*b) == (*a)) {
+        @print("eq {}\n", (*b).kind());
+    } else {
+        @print("ne {}\n", (*b).kind());
+    };
+    @return 0;
+};
+
+# GEN: virtual bool _eq_(const Base&
+# GEN: override
+# CHECK: eq 2

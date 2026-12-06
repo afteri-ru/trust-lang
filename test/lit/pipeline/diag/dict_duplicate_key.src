@@ -1,0 +1,9 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Уникальность ключей таблицы (P3-2): имена элементов словаря обязаны быть уникальны — иначе
+# доступ `d.name` неоднозначен. Повтор имени — ошибка (позиционные элементы имени не имеют).
+@main():Int32 := {
+    d : Dictionary := (a=1, b=2, a=3,);
+    @return d.a;
+};
+# CHECK: duplicate dictionary key 'a'

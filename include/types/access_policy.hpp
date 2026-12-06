@@ -21,4 +21,10 @@ class TypeStore;
 /// Политика ограничивает объект одним потоком (AccessSingleThread).
 [[nodiscard]] bool isSingleThreadAccessPolicy(const TypeStore& store, TypeId policy);
 
+/// Эффективный механизм замка ссылки: класс реализации (implType), иначе политика доступа
+/// (accessPolicyType). Для plain-ссылок (нет ни того, ни другого) — INVALID_TYPE_ID. ЕДИНЫЙ
+/// владелец факта «механизм замка» (R1/R2); на его совпадении основана ковариантность
+/// синхронизированных ссылок.
+[[nodiscard]] TypeId effectiveLockOf(const TypeStore& store, TypeId refType);
+
 } // namespace trust

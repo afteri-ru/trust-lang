@@ -34,5 +34,6 @@ message(STATUS "  nlohmann_json: ${nlohmann_json_VERSION}")
 message(STATUS "  tomlplusplus:  ${tomlplusplus_VERSION}")
 message(STATUS "  LLVM:         ${LLVM_VERSION}")
 message(STATUS "  Version:      ${TRUST_VERSION}")
+message(STATUS "  Deb version:  ${TRUST_DEB_VERSION}")
 
 message(STATUS "═══════════════════════════════════════════════════")

@@ -20,6 +20,7 @@
 #include "solver/smt_ast.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <set>
 #include <string>
@@ -64,6 +65,9 @@ struct HeaderArtifact {
 struct CppTarget {
     MapperFile index;           ///< обязательный output-файл в source map
     std::filesystem::path path; ///< путь назначения; пусто - артефакт только в памяти
+    /// Не сохранять главный TU по `path` (запись делает оркестратор после дописывания тел
+    /// пользовательских модулей пакета — один TU на пакет). `false` — обычное сохранение стадией.
+    bool deferSave = false;
 };
 
 /// Куда положить SMT-артефакт.
@@ -117,6 +121,13 @@ struct BackendRequest {
     /// (бэкенд использует языковой тип слота). Читатель — ТОЛЬКО C++-кодоген; solver работает
     /// на языковых типах и факт не читает (R39).
     const representation::RepresentationTable* representations = nullptr;
+    /// Интерфейсная проекция ГЛАВНОГО модуля (пакет program): его публикуемые заголовком
+    /// определения/объявления. Главный TU конфигурируется как единица пакета (`#include`
+    /// пакетного заголовка + пропуск публикуемых объявлений). `nullptr` — обычный главный TU.
+    const HeaderArtifact* mainHeader = nullptr;
+    /// Классификатор заголовков ПАКЕТОВ (`module` → `.hppt` пакета): сайты импортов включают
+    /// заголовок ТОЛЬКО кросс-пакетный. `nullptr` — нет импортов (прогон без C++-импортов).
+    const std::function<std::string(ModuleIndex)>* packageHeaderOf = nullptr;
     /// Целевой контракт стадии (R37/E20): невладеющая ссылка на per-run владельца значений
     /// (`TargetContract`). Стадия читает контракт, а не `PipelineOpts`; `nullptr` — контракт не
     /// передан (стадия, которой он нужен, сообщает внутреннюю ошибку, а не подставляет значение).
@@ -142,6 +153,15 @@ struct CodegenRequest {
     /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — факт не передан, кодоген
     /// выводит C++-тип из языкового типа слота.
     const representation::RepresentationTable* representations = nullptr;
+    /// Не сохранять артефакт в `target.path` (эмиссия в общий индекс нескольких модулей): запись
+    /// делает вызывающий один раз после всех эмиссий. `false` — обычное сохранение C++-стадией.
+    bool deferSave = false;
+    /// Препендить `#include` пакетного заголовка (модульная единица). `false` — тело модуля
+    /// дописывается в TU, чей пакетный заголовок уже включён (один TU на пакет).
+    bool prependSelfInclude = true;
+    /// Классификатор заголовков ПАКЕТОВ (`module` → `.hppt` пакета): сайты импортов включают
+    /// заголовок ТОЛЬКО кросс-пакетный. `nullptr` — не задан (нет импортов).
+    const std::function<std::string(ModuleIndex)>* packageHeaderOf = nullptr;
 };
 
 } // namespace backend

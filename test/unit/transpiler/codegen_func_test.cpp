@@ -201,7 +201,7 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::StrChar> {\n    using Base = trust::Variant<Data, int8_t, trust::StrChar>;\n    "
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>>;\n    "
                        "using Variant = Base::Storage;"),
               std::string::npos)
         << cpp;
@@ -413,8 +413,8 @@ TEST_F(TranspilerTest, GenerateBreakContinue_Codegen) {
 /// Test: return со значением (func ++ N ++) и void (func ++ _ ++) - кодогенерация.
 TEST_F(TranspilerTest, GenerateReturn_Codegen) {
     const std::string name = "ret.src";
-    const std::string src = "f():Int32 := { f |+ 42 +|; };\n"
-                            "g():Void := { g |+ _ +|; };";
+    const std::string src = "f():Int32 := { f %| 42 |%; };\n"
+                            "g():Void := { g %| _ |%; };";
 
     MapperFile input = m_ctx.source().addSource(name, src, true);
     MapperFile out = m_ctx.source().addOutput(name + ".cpp", true);
@@ -503,7 +503,7 @@ TEST_F(TranspilerTest, GenerateMatchString_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const trust::StrChar _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == \"world\") {\n    int8_t "
+    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == \"world\") {\n    int8_t "
                        "y = 2;\n} else "
                        "{\n    int8_t y = 0;\n}"),
               std::string::npos)
@@ -560,8 +560,8 @@ TEST_F(TranspilerTest, NamedBlock_NoLabelsAtTopLevel) {
 /// именованный return (func:: ++ value ++) = return value.
 TEST_F(TranspilerTest, GenerateFuncLabelBreak_ReturnsVoid) {
     const std::string name = "fr.src";
-    const std::string src = "f():Int32 := { f:: |+ 42 +|; };\n"
-                            "g():Void := { g:: |+|; };";
+    const std::string src = "f():Int32 := { f:: %| 42 |%; };\n"
+                            "g():Void := { g:: %| _ |%; };";
 
     MapperFile input = m_ctx.source().addSource(name, src, true);
     MapperFile out = m_ctx.source().addOutput(name + ".cpp", true);
@@ -720,14 +720,14 @@ TEST_F(TranspilerTest, GenerateNamespaceTypeDecl_NameMapping) {
     EXPECT_EQ(reader->textOf(cppName->rangeMap.to), "MyInt");
 }
 
-/// Test: attr::ReadOnly на переменной → префикс `const` в C++.
-TEST_F(TranspilerTest, GenerateVarDeclReadOnlyConst) {
+/// Test: attr::Const на переменной → префикс `const` в C++.
+TEST_F(TranspilerTest, GenerateVarDeclConstConst) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "x:Int32 := 42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 14));
 
     auto term = Term::Create(TermID::NAME, "x", range, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(term), std::make_shared<IdentType>("Int32"), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::Const).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -766,14 +766,14 @@ TEST_F(TranspilerTest, GenerateVarDeclThreadLocal) {
     EXPECT_TRUE(result.find("thread_local int32_t x = 42;") != std::string::npos) << result;
 }
 
-/// Test: attr::ReadOnly + attr::ThreadLocal на переменной → `const thread_local` в C++.
-TEST_F(TranspilerTest, GenerateVarDeclReadOnlyThreadLocal) {
+/// Test: attr::Const + attr::ThreadLocal на переменной → `const thread_local` в C++.
+TEST_F(TranspilerTest, GenerateVarDeclConstThreadLocal) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "x:Int32 := 42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 14));
 
     auto term = Term::Create(TermID::NAME, "x", range, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(term), std::make_shared<IdentType>("Int32"), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::Const).value());
     var->addAttr(m_ctx.attrs().lookup(attr::ThreadLocal).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
@@ -884,7 +884,7 @@ TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     EXPECT_EQ(result.find("sqrt"), std::string::npos) << result;
 }
 
-/// Test: атрибут @[include("header")@] на нативной декларации → директива `#include <header>`
+/// Test: атрибут `@[include("<header>")@]` на нативной декларации → директива `#include <header>`
 /// в сгенерированном C++. Заголовок подтягивается ТОЛЬКО для объявлений с атрибутом (не глобально).
 TEST_F(TranspilerTest, GenerateNativeIncludeEmitsHeader) {
     MapperFile input_file = m_ctx.source().addSource("test_inc.src", "f(x:Int32):Void := %f...;", true);
@@ -898,7 +898,7 @@ TEST_F(TranspilerTest, GenerateNativeIncludeEmitsHeader) {
     auto inc_id = m_ctx.attrs().lookup(attr::Include);
     ASSERT_TRUE(inc_id.has_value());
     func->addAttr(*inc_id);
-    func->setAttrArgs(*inc_id, {"cstdlib"});
+    func->setAttrArgs(*inc_id, {"<cstdlib>"});
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
@@ -954,7 +954,7 @@ TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     auto inc_id = m_ctx.attrs().lookup(attr::Include);
     ASSERT_TRUE(inc_id.has_value());
     scope->addAttr(*inc_id);
-    scope->setAttrArgs(*inc_id, {"cstdlib"});
+    scope->setAttrArgs(*inc_id, {"<cstdlib>"});
     auto link_id = m_ctx.attrs().lookup(attr::Link);
     ASSERT_TRUE(link_id.has_value());
     scope->addAttr(*link_id);
@@ -1050,9 +1050,9 @@ TEST_F(TranspilerTest, GenerateNativeDeclLinkage) {
     }
 }
 
-/// Test: read-only параметр (`x^`, attr::ReadOnly) → `const <тип>` в C++-сигнатуре
+/// Test: read-only параметр (`x^`, attr::Const) → `const <тип>` в C++-сигнатуре
 /// (та же логика, что у read-only переменных). Раньше `^` на параметре не эмитился.
-TEST_F(TranspilerTest, ReadOnlyParamEmitsConst) {
+TEST_F(TranspilerTest, ConstParamEmitsConst) {
     MapperFile input_file = m_ctx.source().addSource("test_ro.src", "f(x:Int32):Void := ;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
     auto funcTerm = Term::Create(TermID::NAME, "f", range, parser::token_type::NAME);
@@ -1061,7 +1061,7 @@ TEST_F(TranspilerTest, ReadOnlyParamEmitsConst) {
     MapperRange x_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto xTerm = Term::Create(TermID::NAME, "x", x_range, parser::token_type::NAME);
     auto px = std::make_shared<ArgNode>(std::move(xTerm), std::make_shared<IdentType>("Int32"));
-    auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
+    auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
     px->addAttr(*ro);
     func->m_params->push_back(px);
