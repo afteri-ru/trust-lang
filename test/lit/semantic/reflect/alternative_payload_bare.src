@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# bare-альтернатива (без payload) не несёт тип — явная ошибка.
+\std();
+Shape ::= (Circle:Float64, Empty,):Variant;
+p := _type_of_(_member_of_(:Shape, "Empty"));
+
+# CHECK: error: compiler builtin 'type_of' the entity has no reflectable type

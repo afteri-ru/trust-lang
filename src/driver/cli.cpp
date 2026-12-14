@@ -32,6 +32,8 @@ enum class DriverOptId {
     EmitLexemes,
     EmitMacros,
     EmitModuleDeps,
+    EmitPublicHeader,
+    EmitLexer,
     PrintLinkFlags,
     EmitPkgConfig,
     EmitCmake,
@@ -51,7 +53,9 @@ enum class DriverOptId {
     LinkRuntime,
     Compiler,
     CompilerOptions,
+    Target,
     TargetDevice,
+    CppStandard,
     NoStdlib,
     Dsl,
     NoDsl,
@@ -139,11 +143,19 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
     case DriverOptId::EmitLexemes:
         opts.emit_flags |= EmitFlags::LexemesOnly;
         break;
+    case DriverOptId::EmitLexer:
+        // Входной файл — описание лексики (.l), не TrustLang; выход — по -o/stdout.
+        opts.lexer_requested = true;
+        opts.input_file = value;
+        break;
     case DriverOptId::EmitMacros:
         opts.emit_flags |= EmitFlags::Macros;
         break;
     case DriverOptId::EmitModuleDeps:
         opts.emit_module_deps = true;
+        break;
+    case DriverOptId::EmitPublicHeader:
+        opts.emit_public_header_dir = value;
         break;
     case DriverOptId::PrintLinkFlags:
         opts.print_link_flags = true;
@@ -240,10 +252,20 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         opts.compiler_options = value;
         note("--options=" + value);
         break;
+    case DriverOptId::Target:
+        // Сырое значение; валидация - в parseCommandLine (классификация triple).
+        opts.target_triple = value;
+        note("--target=" + value);
+        break;
     case DriverOptId::TargetDevice:
         // Сырое значение; валидация - в parseCommandLine (словарь cpu|gpu).
         opts.target_device = value;
         note("--target-device=" + value);
+        break;
+    case DriverOptId::CppStandard:
+        // Сырое значение; валидация - в parseCommandLine (таблица уровней `target/cpp_standard.hpp`).
+        opts.cpp_standard = value;
+        note("--cpp-standard=" + value);
         break;
     case DriverOptId::NoStdlib:
         opts.use_stdlib = false;
@@ -405,20 +427,27 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::EmitMacros), "emit-macros", "", CliOpt::Flag, "", "Print macro definitions after parsing", CliCategory::CompileModel},
         {int(DriverOptId::EmitModuleDeps), "emit-module-deps", "", CliOpt::Flag, "", "Print the file dependency graph (make rules: <target>: <deps>)",
          CliCategory::CompileModel},
-        {int(DriverOptId::PrintLinkFlags), "print-link-flags", "", CliOpt::Flag, "", "Print the resolved link flags (libs + -L + link options) and exit without compiling",
+        {int(DriverOptId::EmitPublicHeader), "emit-public-header", "", CliOpt::Value, "dir",
+         "Copy the module's public C++ headers (module <enc>.hppt + transitive, incl. generated builtin) "
+         "and trust/*.hpp runtime headers into <dir>, so a C++ consumer compiles with a single -I<dir> "
+         "(P-08; no private .trust layout needed)",
          CliCategory::CompileModel},
+        {int(DriverOptId::EmitLexer), "emit-lexer", "", CliOpt::Value, "file",
+         "Generate a TrustLang lexer module (DFA) from a flex-format lexer description (.l); output via -o or stdout", CliCategory::CompileModel},
+        {int(DriverOptId::PrintLinkFlags), "print-link-flags", "", CliOpt::Flag, "",
+         "Print the resolved link flags (libs + -L + link options) and exit without compiling", CliCategory::CompileModel},
         {int(DriverOptId::EmitPkgConfig), "emit-pkg-config", "", CliOpt::Flag, "",
          "Print a pkg-config (.pc) manifest for the generated library and exit without compiling", CliCategory::CompileModel},
-        {int(DriverOptId::EmitCmake), "emit-cmake", "", CliOpt::Flag, "",
-         "Print a CMake INTERFACE manifest (CMakeLists.txt) and exit without compiling", CliCategory::CompileModel},
-        {int(DriverOptId::EmitMeson), "emit-meson", "", CliOpt::Flag, "",
-         "Print a Meson manifest (meson.build) and exit without compiling", CliCategory::CompileModel},
+        {int(DriverOptId::EmitCmake), "emit-cmake", "", CliOpt::Flag, "", "Print a CMake INTERFACE manifest (CMakeLists.txt) and exit without compiling",
+         CliCategory::CompileModel},
+        {int(DriverOptId::EmitMeson), "emit-meson", "", CliOpt::Flag, "", "Print a Meson manifest (meson.build) and exit without compiling",
+         CliCategory::CompileModel},
         {int(DriverOptId::Comments), "comments", "", CliOpt::Flag, "",
          "Emit documentation comments in the generated C++ (default: on). Behavioral flag, not a diagnostic: "
          "-fcomments/-fno-comments",
          CliCategory::CompileModel},
         {int(DriverOptId::OverflowCheck), "overflow-check", "", CliOpt::Flag, "",
-         "Detect signed integer overflow in arithmetic (+,-,* and +=,-=,*=) and throw trust::OutcomeMinus at "
+         "Detect signed integer overflow in arithmetic (+,-,* and +=,-=,*=) and throw std::runtime_error at "
          "runtime (default: on). Behavioral flag, not a diagnostic: -foverflow-check/-fno-overflow-check. "
          "Unsigned integers, BigInteger/Rational, '/'/'//' and bitwise ops are not checked.",
          CliCategory::CompileModel},
@@ -433,7 +462,7 @@ std::vector<DriverOption> buildTrustTable() {
          CliCategory::CompileModel},
 
         {int(DriverOptId::SourceMap), "sourcemap", "", CliOpt::Flag, "",
-         "Embed source map in the generated C++ (default: on). The .src_map file is always "
+         "Embed source map in the generated C++ (default: on). The .mapt file is always "
          "written; this flag only controls the embedded source-map byte array. Behavioral flag, not a "
          "diagnostic: -fsourcemap/-fno-sourcemap",
          CliCategory::CompileModel},
@@ -451,10 +480,19 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::LinkRuntime), "link-runtime", "", CliOpt::Value, "mode", "How to link the trust runtime: static (default) or shared",
          CliCategory::Linking},
         {int(DriverOptId::Compiler), "compiler", "", CliOpt::Value, "path", "Compiler path", CliCategory::Toolchain},
+        {int(DriverOptId::Target), "target", "", CliOpt::Value, "triple",
+         "Target platform triple (e.g. x86_64-pc-windows-msvc, x86_64-pc-linux-gnu, arm64-apple-darwin); "
+         "empty = host. Exposed to source as @_TARGET_TRIPLE_/@_TARGET_OS_/@_TARGET_ARCH_.",
+         CliCategory::CompileModel},
         {int(DriverOptId::TargetDevice), "target-device", "", CliOpt::Value, "device",
          "Target execution device for the generated code: cpu (default) | gpu. Reflects into the "
          "generated C++ build options (e.g. -DTRUST_TARGET_DEVICE_<DEVICE> in build.conf); the "
          "matching backend/plugin capability must be present in the toolchain.",
+         CliCategory::CompileModel},
+        {int(DriverOptId::CppStandard), "cpp-standard", "", CliOpt::Value, "std",
+         "Target C++ standard for the generated code (e.g. c++23). The generated C++ is emitted for this "
+         "standard; a construct that cannot be expressed under it is a compile error (fail-closed). "
+         "Emitted into build.conf as -std=<std>.",
          CliCategory::CompileModel},
         {int(DriverOptId::ArgTypeDerive), std::string(diag::flag_id::kArgTypeDerive), "", CliOpt::Flag, "",
          "Internal: derive the C++ type of untyped parameters from actual argument types at call "

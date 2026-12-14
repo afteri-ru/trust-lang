@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --cpp-standard=c++23 --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Модули Этапа 4: `std::tuple`/`std::make_tuple` (`<tuple>`), часы `<chrono>`, `std::format` (`<format>`, C++20).
+\\stdcpp\tuple();
+\\stdcpp\chrono();
+\\stdcpp\format();
+\\stdcpp\string();
+
+use(n: Int32): std::string := {
+    t := std::make_tuple(1, 2, 3);
+    now := std::chrono::steady_clock::now();
+    @return std::format("n={}", n);
+};
+# CHECK: std::make_tuple(1, 2, 3)
+# CHECK: std::chrono::steady_clock::now()
+# CHECK: std::format(

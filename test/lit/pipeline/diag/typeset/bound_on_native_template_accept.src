@@ -1,0 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# КАТЕГОРИЙНАЯ граница `<Elem:Arithmetics>` native-шаблона `:Range`: числовой аргумент ПРИНИМАЕТСЯ
+# (единый путь резолвера, fail-closed только для нечислового). Регресс-защита от срыва категорийной
+# группы: `:Arithmetics` — широчайшая над ВСЕЙ числовой категорией (`Int32`/`Float64`/`Rational`/…).
+\std();
+f(r: Range<:Int32>): Void := { };
+g(r: Range<:Float64>): Void := { };
+@main(): Int32 := {
+    @return 0;
+}
+# CHECK: trust::Range<int32_t>
+# CHECK: trust::Range<double>

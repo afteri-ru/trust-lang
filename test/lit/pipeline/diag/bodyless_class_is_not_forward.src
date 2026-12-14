@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `:Name ::= :Class;` БЕЗ тела и БЕЗ многоточия — НЕ forward-объявление: это определение/алиас
+# конкретного типа в текущем месте. Forward задаётся ТОЛЬКО формой с `...` (`:Name ::= :Class ...;`).
+# Поэтому последующее определение того же имени — повторное определение (не forward+доопределение).
+:A ::= :Class;
+:A ::= :Class{ x:Int32 := 0; };
+@main():Int32 := { @return 0; }
+# CHECK: error: previous definition of type 'A'
+# CHECK: error: duplicate type name 'A'

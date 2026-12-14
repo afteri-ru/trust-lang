@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/link %s
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/link %s'
 # RUN: grep -q -- '-lm' $TD/build.conf
-# RUN: $TD/link && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '$TD/link && echo "PASS"'
 
 # `@[link("имя")]` на нативной декларации добавляет флаг линковки `-l<имя>` (здесь `-lm`)
 # в build.conf / линковочную команду. Существование символа/библиотеки НЕ проверяется -
@@ -13,3 +13,9 @@
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: link_main_(
+# CHECK: PASS

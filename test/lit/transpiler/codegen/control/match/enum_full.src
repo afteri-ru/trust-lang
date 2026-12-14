@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Полнота match по `:Enum` без `@default`: все члены покрыты → ошибки нет, эмитится switch
+# по лежащему значению (tmp.value).
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+
+g(c:Color):Int32 := {
+    y := 0;
+    @match(c) == {
+        @case(Color.RED) { y = 1; };
+        @case(Color.GREEN) { y = 2; };
+        @case(Color.BLUE) { y = 3; };
+    };
+    @return y;
+};
+
+@main():Int32 := { @return g(Color.BLUE); };
+# CHECK: switch ({{.*}}.value) {
+# CHECK-NEXT:     case 1: {
+# CHECK:     case 2: {
+# CHECK:     case 3: {

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Арность native-шаблона — факт `.src`-декларации (`nativeTemplateParamsOf`, R1): несоответствие числа
+# типовых аргументов — явная ошибка, без silent fallback и без ICE. Единая проверка для ВСЕХ native-шаблонов.
+\std();
+
+@main():Int32 := {
+    v : Vector<Int32, Int32, Int32> := _;
+    a : Array<Int8, 3, 4> := _;
+    return 0;
+};
+
+# CHECK: error: template 'Vector' expects 2 type argument(s), but 3 provided
+# CHECK: error: template 'Array' expects 2 type argument(s), but 3 provided

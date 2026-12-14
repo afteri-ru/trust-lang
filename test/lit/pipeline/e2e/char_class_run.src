@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# R-04: locale-independent классификация `:Char` (`isAlpha`/`isDigit`/`toUpper`/`codePoint`),
+# ASCII; нет C ctype и нет UB на отрицательном `char`.
+\std();
+@main(): Int32 := {
+    s := "A7x";
+    @print("{} {} {} {} {}\n", isAlpha(s[0]), isDigit(s[1]), isAlpha(s[2]), toUpper(s[2]), codePoint(s[0]));
+    @return 0;
+}
+
+# GEN: trust::isAlpha(
+
+# CHECK: true true true X 65
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

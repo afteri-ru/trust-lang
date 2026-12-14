@@ -25,6 +25,14 @@ configure_file(
     @ONLY
 )
 
+# ccache по умолчанию для generated-сборки (путь детектит cmake/ccache.cmake;
+# сюда он приходит через dependencies → trust_ccache_setup, PARENT_SCOPE).
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/trust/default_ccache.h.in.cmake
+    ${CMAKE_BINARY_DIR}/include/trust/default_ccache.h
+    @ONLY
+)
+
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/test/lit/lit.cfg.py.in
     ${CMAKE_BINARY_DIR}/test/lit/lit.cfg.py

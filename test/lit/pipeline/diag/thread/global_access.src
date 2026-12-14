@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Доступ тела потока к ВНЕШНЕЙ переменной без маркера thread-safety — ошибка (Error);
-# thread-safe shared / @[thread_safe] / @[readonly] — можно.
+# thread-safe shared / @[thread_safe] / @[const] — можно.
 \std();
 
 counter : Int32 := 0;

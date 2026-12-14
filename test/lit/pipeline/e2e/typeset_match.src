@@ -1,6 +1,6 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q --temp-dir $TD -o $TD/tm %s && $TD/tm | %FileCheck %s --check-prefix=OUT
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/tm %s && $TD/tm | %FileCheck %s --check-prefix=OUT'
 # OUT: int
 # OUT: str
 #
@@ -10,7 +10,7 @@
 \std();
 
 # GEN: std::holds_alternative<int8_t>
-# GEN: .emplace<trust::StrChar>(
+# GEN: .emplace<trust::TString<char, std::allocator<char>>>(
 
 @main() := {
     x : (:Int8 + :StrChar) := :Int8(1);
@@ -25,3 +25,6 @@
     };
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

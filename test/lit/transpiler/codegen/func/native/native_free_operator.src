@@ -5,7 +5,7 @@
 # декларация `operator==`; вызов эмитится ИНФИКСОМ и разрешается C++-ADL.
 \std();
 
-@[include("string")@]
+@[include("<string>")@]
 NStr ::- %std::string {
     `[]`(i: UInt64): Char := ...;
     size^(): UInt64 := ...;

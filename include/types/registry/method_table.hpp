@@ -14,8 +14,10 @@
 #include "types/type_id.hpp"
 
 #include <optional>
+#include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace trust {
@@ -36,7 +38,7 @@ class MethodTable {
     void addMethod(TypeId type, std::string_view trustSpelling, TypeId funcType, std::vector<std::string_view> aliases = {}, CallableParamInfo params = {},
                    TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
 
-    /// Регистрация по готовому ключу (AST-путь: `^` уже в attr::ReadOnly).
+    /// Регистрация по готовому ключу (AST-путь: `^` уже в attr::Const).
     /// `isNative` ВЫВОДИТСЯ из дескриптора владельца (native class/template) или `isStatic`.
     void addMethod(TypeId type, MethodKey key, TypeId funcType, std::vector<MethodKey> aliases = {}, CallableParamInfo params = {},
                    TemplateBinders binders = {}, Visibility access = Visibility::Public, DeclId decl = {}, bool isVirtual = false);
@@ -45,7 +47,21 @@ class MethodTable {
     /// ядра иммутабелен, метод складывается в per-instance overlay и участвует в поиске наравне с ним.
     void addBuiltinMethod(TypeId type, MethodKey key, TypeId funcType, CallableParamInfo params = {});
 
-    /// Очистка per-instance overlay методов встроенных типов (reset() реестра).
+    /// Регистрация ЧЛЕН-ТИПА интерфейса (вложенный тип / синтетическое расширение): имя-члена →
+    /// объявленный trust-тип. Единственный писатель таблицы `TypeDescriptor::memberTypes` (R1);
+    /// чтение — `TypeStore::declaredMemberTypeOf`/`memberTypeNamesOf`.
+    void addMemberType(TypeId owner, std::string name, TypeId declaredType);
+
+    /// Регистрация того, что ТИП предоставляет оператор (системное dunder-имя `_lt_`/`_eq_`/…):
+    /// member- или СВОБОДНЫЙ оператор, объявленный на этом типе-операнде. Тип-ключевой факт
+    /// (владелец `types`), читается scope-независимо проверкой интерфейсной границы (`<~`).
+    void addTypeOperator(TypeId owner, std::string name);
+
+    /// Тип предоставляет оператор (member/free/intrinsic учитывает вызывающий). Тип-ключевой поиск
+    /// (не зависит от лексической области) — как lookup реализаций trait/инстансов.
+    [[nodiscard]] bool providesTypeOperator(TypeId owner, std::string_view name) const;
+
+    /// Очистка per-instance overlay методов/операторов встроенных типов (reset() реестра).
     void clearBuiltinMethods() noexcept;
 
     /// Поиск метода по trust-spelling (разбор на границе) или готовому ключу.
@@ -99,6 +115,9 @@ class MethodTable {
     /// Методы ВСТРОЕННЫХ типов из `.src`-реализаций (per-instance overlay; дескриптор ядра неизменяем).
     /// Ключ — канонический TypeId builtin.
     std::unordered_map<TypeId, TypeDescriptor> m_builtinMethods;
+    /// Операторы, объявленные НА типе-операнде (member и free): тип → множество dunder-имён.
+    /// Тип-ключевой факт (R58/R1): не зависит от области видимости места проверки.
+    std::unordered_map<TypeId, std::unordered_set<std::string>> m_typeOperators;
 };
 
 } // namespace trust

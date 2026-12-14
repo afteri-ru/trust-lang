@@ -1,7 +1,7 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %trust -q --temp-dir $TD --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q --temp-dir $TD -o $TD/std_attrs %s
-# RUN: $TD/std_attrs > %t.out && %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/std_attrs %s'
+# RUN: %run-if-full '$TD/std_attrs > %t.out && %FileCheck %s <%t.out'
 
 # e2e: сгенерированный C++ со стандартными и GNU-атрибутами обязан компилироваться и работать.
 \std();
@@ -61,3 +61,6 @@ main() := {
 
 # CHECK: ok=42
 # CHECK: extra=95
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

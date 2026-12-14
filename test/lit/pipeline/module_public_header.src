@@ -1,0 +1,19 @@
+# RUN: TD=%t.d && mkdir -p $TD
+# RUN: %trust -q --temp-dir $TD %s --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -c -o %t.o %s'
+# RUN: %run-if-full 'cat $TD/*.hppt > %t.h'
+# RUN: %run-if-full '%FileCheck %s < %t.h'
+#
+# Публичный заголовок модуля: `-c`/`--emit-cpp` эмитит `<enc>.hppt` для ЛЮБОГО модуля (в т.ч.
+# главного) в каталоге сборки — он нужен C++-потребителю/CI так же, как импортируемым модулям.
+# Здесь проверяется, что объявленная функция попала в заголовок главного модуля.
+
+@[export("pub_fn")@]
+pub_fn(): Int32 := {
+    @return 7;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: pub_fn

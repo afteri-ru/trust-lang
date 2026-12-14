@@ -1,0 +1,21 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Свободные функции `<filesystem>` из модуля `\stdcpp\filesystem()`: эмитятся C++-вызовы
+# `std::filesystem::<name>(…)` (namespace-блок `std::filesystem`), символ задаёт сам C++.
+
+\\stdcpp\filesystem();
+
+useFs(p: @[reftype("ref")@] std::filesystem::path^, q: @[reftype("ref")@] std::filesystem::path^): Bool := {
+    made := std::filesystem::create_directories(p);
+    std::filesystem::copy(p, q);
+    std::filesystem::rename(p, q);
+    can := std::filesystem::canonical(p);
+    weak := std::filesystem::weakly_canonical(p);
+    @return made && can.has_filename() && weak.has_filename() && std::filesystem::is_regular_file(q);
+};
+# CHECK: std::filesystem::create_directories(p)
+# CHECK: std::filesystem::copy(p, q)
+# CHECK: std::filesystem::rename(p, q)
+# CHECK: std::filesystem::canonical(p)
+# CHECK: std::filesystem::weakly_canonical(p)
+# CHECK: std::filesystem::is_regular_file(q)

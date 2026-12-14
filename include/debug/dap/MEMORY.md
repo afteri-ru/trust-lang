@@ -2,14 +2,13 @@
 
 > scope: include/debug/dap (+ src/debug/dap)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
 
-DAP-слой отладчика: `DapHandler` (обработка DAP-команд, трансляция позиций trust↔C++ через
-`trust::SourceMapReader`), `DapTransport`/`StdioTransport` (интерактивный stdin/stdout) и `TcpTransport`
-(`server[=<port>]`, default 4711).
+DAP-слой отладчика: обработка DAP-команд и трансляция позиций trust↔C++ через `trust::SourceMapReader`;
+транспорт — интерактивный stdin/stdout и TCP (`server[=<port>]`, default 4711).
 
 ## Facts and invariants
 

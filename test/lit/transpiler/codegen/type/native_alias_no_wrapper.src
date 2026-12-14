@@ -2,6 +2,6 @@
 
 # Импорт нативного класса через `::-` НЕ генерирует C++-класс-обёртку-наследник.
 \std();
-@include("string")
+@include("<string>")
 CppString ::- %std::string { size(): UInt64 := ...; };
 # CHECK-NOT: class CppString

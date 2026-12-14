@@ -1,7 +1,19 @@
-# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: bounds on template parameters of a type declaration are not implemented yet
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Граница типового параметра у ОБЪЯВЛЕНИЯ ТИПА пока не поддержана — явная диагностика, не тихий игнор
-# (граница входит в identity параметра, поэтому игнорировать её нельзя).
-<T:Integer> :Box ::= :Class{ v: Int32 := 0; };
-@main() := { @return 0; }
+# Граница типового параметра у ОБЪЯВЛЕНИЯ ТИПА (record-шаблон) ПОДДЕРЖАНА: аргумент проверяется
+# на членство (`X ∈ Bound`) в точке инстанциации — ошибка АНАЛИЗАТОРА, а не целевого C++.
+<T:Integer> Box ::= :Class{ x: Int32 := 0; };
+
+# Структурная (интерфейсная) граница (`<~`) — требования к МЕТОДАМ образца.
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+<T <~ :IView> Wrap ::= :Class{ x: T := _; };
+
+b : Box<:Int8> := _;
+w : Wrap<:IView> := _;
+
+# CHECK: template <typename T> requires ((std::integral<T>))
+# CHECK: struct Box {
+# CHECK: template <typename T> requires ((requires(T p)
+# CHECK: struct Wrap {
+# CHECK: Box<int8_t> b;
+# CHECK: Wrap<IView> w;

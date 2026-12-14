@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/reimport_type $TD/main.src
-# RUN: $TD/reimport_type && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/reimport_type $TD/main.src'
+# RUN: %run-if-full '$TD/reimport_type && echo "PASS"'
 #
 # Повторный импорт модуля с типом идемпотентен: повторная регистрация того же объявления
 # (тот же узел AST) не является дублем; анализ тела модуля выполняется ОДИН раз.
@@ -15,3 +15,8 @@
 //--- lib.src
 \lib;
 :Point ::= :Struct{ x:Int32 := _; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

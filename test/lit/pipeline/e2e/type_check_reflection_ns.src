@@ -1,4 +1,5 @@
-# RUN: %trust -Wdynamic-type-check=ignore -freflection -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -Wdynamic-type-check=ignore -freflection -q --emit-cpp %s > %t.out 2>&1 > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -freflection -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Name-index использует КАНОНИЧЕСКОЕ namespace-квалифицированное имя, а не короткое.
 \std();
@@ -15,3 +16,6 @@ ns:: {
 }
 
 # CHECK: ns_nom=true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

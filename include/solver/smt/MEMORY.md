@@ -2,13 +2,12 @@
 
 > scope: include/solver/smt (+ src/solver/smt)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
 
-Операторы SMT-LIB 2 (таблицы знаков/сортов) и печать скрипта. Публичные заголовки — корень `solver/`
-(`smt_ast.hpp`, `smt_printer.hpp`).
+Операторы SMT-LIB 2 (таблицы знаков/сортов) и печать скрипта.
 
 ## Facts and invariants
 

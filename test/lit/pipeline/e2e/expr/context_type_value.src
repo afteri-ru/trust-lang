@@ -1,11 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ctx %s
-# RUN: $TD/ctx > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: base_vs_derived=false
-# CHECK: derived_same=true
-# CHECK: base_vs_derived_ne=true
-# CHECK: derived_diff_ne=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ctx %s'
+# RUN: %run-if-full '$TD/ctx > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `:$0` — дескриптор ДИНАМИЧЕСКОГО типа текущего объекта (`typeid(*this)`): метод базового класса,
 # вызванный на объекте-наследнике, даёт дескриптор НАСЛЕДНИКА; одинаковые типы — равны.
@@ -30,3 +27,12 @@
     @print("derived_diff_ne={}\n", d1.kind() != d2.kind());
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: context_type_value_main_(
+# CHECK: base_vs_derived=false
+# CHECK: derived_same=true
+# CHECK: base_vs_derived_ne=true
+# CHECK: derived_diff_ne=false

@@ -1,0 +1,18 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && cat %t.out | %FileCheck %s
+
+# Каждое ИНСТАНЦИРОВАНИЕ native-шаблона с интерфейсной границей (`<K <~ :IComparable>`/`:IEquatable>`)
+# получает C++ static_assert (делегированная проверка, R4) с видимым типом-аргументом.
+\\stdcpp\map();
+\\stdcpp\unordered_map();
+\\stdcpp\string();
+
+a(m: std::map<:Int32,:Int32>): Void := { };
+b(m: std::map<std::string,:Int32>): Void := { };
+c(m: std::unordered_map<:Int32,:Int32>): Void := { };
+
+# CHECK: #include "trust/type_capabilities.hpp"
+# CHECK-DAG: static_assert(trust::is_less_comparable<int32_t>::value
+# CHECK-DAG: static_assert(trust::is_less_comparable<std::string>::value
+# CHECK-DAG: static_assert(trust::is_equality_comparable<int32_t>::value
+
+@main(): Int32 := { @return 0; };

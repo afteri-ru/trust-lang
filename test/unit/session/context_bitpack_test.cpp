@@ -29,13 +29,20 @@ TEST(FileIdxTest, IsOutput_OutputFile_Bit31Set) {
 }
 
 TEST(FileIdxTest, MakeInput_MaxFiles) {
-    // MAX_FILES_INPUT = 511, проверка idx+1 < 511 → idx=509 последний валидный
+    // MAX_FILES_INPUT = 1023 (10 бит), проверка idx+1 < 1023 → idx=1021 последний валидный
     EXPECT_FALSE(MapperFile::make_input(LocationPack::MAX_FILES_INPUT - 2).isInvalid());
 }
 
 TEST(FileIdxTest, MakeOutput_MaxFiles) {
-    // MAX_FILES_OUTPUT = 31, проверка idx+1 < 31 → idx=29 последний валидный
-    EXPECT_FALSE(MapperFile::make_output(LocationPack::MAX_FILES_OUTPUT - 2).isInvalid());
+    // 7 бит индекса → валидны выходные индексы 0..127 (128 файлов); индекс хранится напрямую.
+    EXPECT_FALSE(MapperFile::make_output(LocationPack::MAX_FILES_OUTPUT).isInvalid());
+}
+
+TEST(FileIdxTest, MakeOutput_Supports128Files_AndRejectsBeyond) {
+    // Целевой контракт: ровно 128 выходных файлов (индекс 127 = 128-й файл); 128 — вне диапазона.
+    EXPECT_FALSE(MapperFile::make_output(127).isInvalid());
+    EXPECT_EQ(MapperFile::make_output(127).as_index(), 127u);
+    EXPECT_THROW((void)MapperFile::make_output(128), std::runtime_error);
 }
 
 TEST(FileIdxTest, AsIndex_Input_ReturnsCorrectIndex) {
@@ -117,7 +124,7 @@ TEST(LocationPackTest, OutputLocation_MaxOffset) {
     Context ctx;
     MapperFile out = ctx.source().addOutput("out.cpp");
     (void)ctx.source().outputAppend(out, "hello");
-    // Проверяем, что максимальный offset (26 бит, 67108863) упаковывается
+    // Проверяем, что максимальный offset (23 бита, 8388607) упаковывается
     auto loc = MapperLocation::makeLoc(out, LocationPack::MAX_OFFSET_OUTPUT);
     EXPECT_TRUE(loc.isOutput());
     EXPECT_EQ(loc.offset(), LocationPack::MAX_OFFSET_OUTPUT);

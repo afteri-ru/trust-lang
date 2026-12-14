@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Downcast `~>`/`as` на НЕполиморфной базе: C++ `dynamic_cast` не собирается — поэтому ошибка
+# АНАЛИЗАТОРА в позиции каста, до кодогена (TL-0112), а не отложенная C++-ошибка.
+\std();
+Node ::= :Class{ tag: StrChar := "n"; };
+Num ::= :Node{ val: Float64 := 1.5; };
+@main(): Int32 := {
+  n0 := :Num();
+  v : Node := n0;
+  n := v as :Num;
+  @print("{}\n", n.val);
+  @return 0;
+};
+# CHECK: error: downcast '~>'/'as' to 'Num' requires a POLYMORPHIC source

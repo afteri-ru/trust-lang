@@ -129,6 +129,17 @@ std::string SourceMapWriter::prependOf(MapperFile idx, unsigned indentSize) cons
     return it->second.build(indentSize);
 }
 
+std::string SourceMapWriter::postludeOf(MapperFile idx) const {
+    if (idx.isInvalid() || !idx.isOutput()) {
+        FAULT("postludeOf: FileIdx must be a valid output file");
+    }
+    auto it = m_outputBuffers.find(idx.raw);
+    if (it == m_outputBuffers.end()) {
+        FAULT("output FileIdx has no prepend buffer");
+    }
+    return it->second.m_postlude;
+}
+
 MapperFile SourceMapWriter::addSource(std::string filename, std::string content, bool normalize) {
     if (normalize) {
         filename = normalizePath(filename);
@@ -247,13 +258,43 @@ bool SourceMapWriter::outputPrependLeading(MapperFile idx, std::string_view text
     return true;
 }
 
+bool SourceMapWriter::outputPostlude(MapperFile idx, std::string_view text) {
+    if (!idx.isOutput()) {
+        FAULT("FileIdx is an input file, not an output file");
+    }
+    auto it = m_outputBuffers.find(idx.raw);
+    if (it == m_outputBuffers.end()) {
+        FAULT("output FileIdx has no prepend buffer");
+    }
+    it->second.appendPostlude(text);
+    m_reader.reset();
+    return true;
+}
+
+bool SourceMapWriter::flushPostlude(MapperFile idx) {
+    if (!idx.isOutput()) {
+        return false;
+    }
+    auto it = m_outputBuffers.find(idx.raw);
+    if (it == m_outputBuffers.end() || it->second.m_postlude.empty()) {
+        return true;
+    }
+    // Переносим хвостовую секцию в ТЕЛО в текущей позиции (глобальный уровень после `namespace`).
+    mutableFileEntry(idx).appendSource(it->second.m_postlude);
+    it->second.m_postlude.clear();
+    m_reader.reset();
+    return true;
+}
+
 std::string SourceMapWriter::outputResult(MapperFile idx) const {
     std::string pre = prependOf(idx);
     const auto& out = fileEntryOf(idx);
+    std::string post = postludeOf(idx);
     std::string r;
-    r.reserve(pre.size() + out.size());
+    r.reserve(pre.size() + out.size() + post.size());
     r.append(pre);
     r.append(out.getSource());
+    r.append(post);
     return r;
 }
 

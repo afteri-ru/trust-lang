@@ -25,21 +25,21 @@ class AttrParserTest : public ::testing::Test {
 };
 
 TEST_F(AttrParserTest, ParseSimpleNameAttr) {
-    auto result = parseAttr(m_ctx, m_range, "readonly");
+    auto result = parseAttr(m_ctx, m_range, "const");
     ASSERT_TRUE(result.has_value());
 
-    // Should match built-in readonly (единый атрибут иммутабельности)
+    // Should match built-in const (единый атрибут иммутабельности)
     const Attr& attr = m_ctx.attrs().get(*result);
-    EXPECT_EQ(attr.m_name, "readonly");
+    EXPECT_EQ(attr.m_name, "const");
 }
 
 TEST_F(AttrParserTest, ParseAttrWithoutParamsDefaultNullopt) {
     // parseAttr(ctx, range, name) - params defaults to nullopt
-    auto result = parseAttr(m_ctx, m_range, "readonly");
+    auto result = parseAttr(m_ctx, m_range, "const");
     ASSERT_TRUE(result.has_value());
 
     const Attr& attr = m_ctx.attrs().get(*result);
-    EXPECT_EQ(attr.m_name, "readonly");
+    EXPECT_EQ(attr.m_name, "const");
 }
 
 TEST_F(AttrParserTest, ParseAttrWithStringParam) {
@@ -146,10 +146,10 @@ TEST_F(AttrParserTest, ParseTwiceWithSameNameReturnsSameId) {
 }
 
 TEST_F(AttrParserTest, BuiltinAttrsHaveBuiltinBit) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
-    EXPECT_TRUE(detail::is_builtin(readonly_id.value())) << "built-in attribute must have the builtin bit set";
-    EXPECT_FALSE(detail::is_manual(readonly_id.value())) << "registered attribute must not be manual by default";
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
+    EXPECT_TRUE(detail::is_builtin(const_id.value())) << "built-in attribute must have the builtin bit set";
+    EXPECT_FALSE(detail::is_manual(const_id.value())) << "registered attribute must not be manual by default";
 }
 
 TEST_F(AttrParserTest, UserDefinedAttrsDoNotHaveBuiltinBit) {
@@ -189,11 +189,11 @@ TEST_F(AttrParserTest, ParseAttrReturnsSameRangeAsRegistered) {
 }
 
 TEST_F(AttrParserTest, BuiltinAttrHasInvalidRange) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
-    const Attr& attr = m_ctx.attrs().get(*readonly_id);
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
+    const Attr& attr = m_ctx.attrs().get(*const_id);
     EXPECT_TRUE(attr.m_def_range.isInvalid());
-    EXPECT_TRUE(detail::is_builtin(readonly_id.value()));
+    EXPECT_TRUE(detail::is_builtin(const_id.value()));
 }
 
 TEST_F(AttrParserTest, RegisterBuiltinAttrHasInvalidRange) {
@@ -204,36 +204,36 @@ TEST_F(AttrParserTest, RegisterBuiltinAttrHasInvalidRange) {
 }
 
 TEST_F(AttrParserTest, AddAttrSetsManualBit) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->addAttr(readonly_id.value());
+    node->addAttr(const_id.value());
 
     ASSERT_EQ(node->attrs().size(), 1u);
     EXPECT_TRUE(detail::is_manual(node->attrs()[0])) << "addAttr must set the manual bit automatically";
     // The base index must match the registered id
-    EXPECT_EQ(node->attrs()[0] & detail::kAttrIndexMask, readonly_id.value() & detail::kAttrIndexMask);
+    EXPECT_EQ(node->attrs()[0] & detail::kAttrIndexMask, const_id.value() & detail::kAttrIndexMask);
 }
 
 TEST_F(AttrParserTest, AddAttrAutoDoesNotSetManualBit) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->addAttr(readonly_id.value(), false);
+    node->addAttr(const_id.value(), false);
 
     ASSERT_EQ(node->attrs().size(), 1u);
     EXPECT_FALSE(detail::is_manual(node->attrs()[0])) << "addAttr(id, false) must not set the manual bit";
 }
 
 TEST_F(AttrParserTest, PublicAttrIsManualMatchesStoredBit) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->addAttr(readonly_id.value());
-    node->addAttr(readonly_id.value(), /*manual=*/false);
+    node->addAttr(const_id.value());
+    node->addAttr(const_id.value(), /*manual=*/false);
 
     ASSERT_EQ(node->attrs().size(), 2u);
     EXPECT_TRUE(attrIsManual(node->attrs()[0])) << "source-level attribute keeps the manual bit";
@@ -241,35 +241,35 @@ TEST_F(AttrParserTest, PublicAttrIsManualMatchesStoredBit) {
 }
 
 TEST_F(AttrParserTest, HasAttrMatchesByIndexIgnoringBits) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->addAttr(readonly_id.value());
+    node->addAttr(const_id.value());
 
     // Query by the same index but with different flag bits must still match.
-    AttrId bare = readonly_id.value() & detail::kAttrIndexMask;
+    AttrId bare = const_id.value() & detail::kAttrIndexMask;
     EXPECT_TRUE(node->has_attr(bare));
     EXPECT_TRUE(node->has_attr(detail::with_manual(bare)));
     EXPECT_TRUE(node->has_attr(detail::with_builtin(bare)));
 
     // Query by name resolves through the pool.
-    EXPECT_TRUE(node->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    EXPECT_TRUE(node->has_attr(m_ctx.attrs(), attr::Const));
     EXPECT_FALSE(node->has_attr(m_ctx.attrs(), "nonexistent_attr"));
 }
 
 TEST_F(AttrParserTest, RemoveAutoAttrDropsOnlyAutomaticVariant) {
-    auto readonly_id = m_ctx.attrs().lookup(attr::ReadOnly);
-    ASSERT_TRUE(readonly_id.has_value());
+    auto const_id = m_ctx.attrs().lookup(attr::Const);
+    ASSERT_TRUE(const_id.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);
-    node->addAttr(readonly_id.value());
-    node->addAttr(readonly_id.value(), /*manual=*/false);
+    node->addAttr(const_id.value());
+    node->addAttr(const_id.value(), /*manual=*/false);
     ASSERT_EQ(node->attrs().size(), 2u);
 
     // removeAutoAttr снимает только автоматический вариант: ручной атрибут — код пользователя.
-    node->removeAutoAttr(readonly_id.value());
-    EXPECT_TRUE(node->has_attr(readonly_id.value())) << "manual attribute must survive automatic cleanup";
+    node->removeAutoAttr(const_id.value());
+    EXPECT_TRUE(node->has_attr(const_id.value())) << "manual attribute must survive automatic cleanup";
     ASSERT_EQ(node->attrs().size(), 1u);
     EXPECT_TRUE(attrIsManual(node->attrs()[0]));
 }
@@ -347,8 +347,8 @@ TEST_F(AttrParserTest, RegisterAttrWithCapabilityFlags) {
 }
 
 TEST_F(AttrParserTest, BuiltinHandlingFlags) {
-    // readonly обрабатывается и анализатором, и кодогенератором.
-    auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
+    // const обрабатывается и анализатором, и кодогенератором.
+    auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
     EXPECT_TRUE(detail::is_analyzer_supported(*ro));
     EXPECT_TRUE(detail::is_codegen_supported(*ro));
@@ -400,7 +400,7 @@ TEST_F(AttrParserTest, PinAndLifetimeRegistered) {
 }
 
 TEST_F(AttrParserTest, AddAttrKeepsCapabilityFlags) {
-    auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
+    auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
 
     auto node = std::make_shared<AstNodeAttr>(ParserToken::Kind::SemicolonStmt);

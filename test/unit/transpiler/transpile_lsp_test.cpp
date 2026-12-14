@@ -15,7 +15,7 @@ TEST(TranspileLspTest, StringVarDecl) {
 
     // Check C++ output contains the variable declaration
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::StrChar msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
 
     // Check source map exists
     auto* reader = ctx.source().toReader();
@@ -34,7 +34,7 @@ TEST(TranspileLspTest, StringVarDecl) {
     ASSERT_TRUE(roundtripBack.has_value());
     EXPECT_EQ(roundtripBack->range.begin, mappings[0].from.begin);
 
-    // Генерация .cppt + .src_map в _build/test_data/StringVarDecl/
+    // Генерация .cppt + .mapt в _build/test_data/StringVarDecl/
     saveAndCheckDisk(ctx, cppIdx, "StringVarDecl");
 }
 
@@ -52,10 +52,10 @@ TEST(TranspileLspTest, EmbedWithPrintf) {
 
     // Check C++ output contains variable declaration and printf
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::StrChar msg = \"hello world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> msg = \"hello world\";"), std::string::npos);
     EXPECT_NE(cpp.find("printf(\"msg: %s\\n\", msg);"), std::string::npos);
 
-    // Генерация .cppt + .src_map в _build/test_data/EmbedWithPrintf/
+    // Генерация .cppt + .mapt в _build/test_data/EmbedWithPrintf/
     saveAndCheckDisk(ctx, cppIdx, "EmbedWithPrintf");
 
     // Check source map has 2 mappings
@@ -99,7 +99,7 @@ TEST(TranspileLspTest, TypeAlias) {
     std::string cpp(ctx.source().outputBody(cppIdx));
     EXPECT_NE(cpp.find("using MyInt = trust::Nominal<struct MyInt_tag, int32_t>;"), std::string::npos);
 
-    // Генерация .cppt + .src_map в _build/test_data/TypeAlias/
+    // Генерация .cppt + .mapt в _build/test_data/TypeAlias/
     saveAndCheckDisk(ctx, cppIdx, "TypeAlias");
 
     auto* reader = ctx.source().toReader();
@@ -122,10 +122,10 @@ TEST(TranspileLspTest, MultipleStatements) {
     transpileForTest(types, ctx, "a := \"hello\";\nb := \"world\";\n", &cppIdx);
 
     std::string cpp(ctx.source().outputBody(cppIdx));
-    EXPECT_NE(cpp.find("trust::StrChar a = \"hello\";"), std::string::npos);
-    EXPECT_NE(cpp.find("trust::StrChar b = \"world\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> a = \"hello\";"), std::string::npos);
+    EXPECT_NE(cpp.find("trust::TString<char, std::allocator<char>> b = \"world\";"), std::string::npos);
 
-    // Генерация .cppt + .src_map в _build/test_data/MultipleStatements/
+    // Генерация .cppt + .mapt в _build/test_data/MultipleStatements/
     saveAndCheckDisk(ctx, cppIdx, "MultipleStatements");
 
     auto* reader = ctx.source().toReader();
@@ -166,7 +166,7 @@ TEST(TranspileLspTest, RoundtripFull) {
         EXPECT_EQ(toTrust->range.begin, m.from.begin);
     }
 
-    // Генерация .cppt + .src_map в _build/test_data/RoundtripFull/
+    // Генерация .cppt + .mapt в _build/test_data/RoundtripFull/
     saveAndCheckDisk(ctx, cppIdx, "RoundtripFull");
 }
 
@@ -188,7 +188,7 @@ TEST(TranspileLspTest, SkipComments) {
     auto mappings = reader->mappingsFrom(rTrustIdx);
     ASSERT_EQ(mappings.size(), 1);
 
-    // Генерация .cppt + .src_map в _build/test_data/SkipComments/
+    // Генерация .cppt + .mapt в _build/test_data/SkipComments/
     saveAndCheckDisk(ctx, cppIdx, "SkipComments");
 }
 
@@ -233,12 +233,12 @@ TEST(TranspileLspTest, VarDeclTrustRangesAreOneBasedAndPointToName) {
 }
 
 // ============================================================================
-// Макрос → транспилер → генерация .cppt/.src_map.
+// Макрос → транспилер → генерация .cppt/.mapt.
 // Полный сценарий, отсутствовавший ранее: макрос раскрывается в парсере
 // (addMacroMapping), транспилятор генерирует C++ с маппингами диапазонов
 // (mapStart/mapStop) и имён (addNameMapping), а saveCppAndEmbedSourceMap
-// записывает .cppt и .src_map в _build/test_data/. Проверяются все три вида
-// маппинга, в том числе в .src_map, восстановленном с диска через fromMsgpack.
+// записывает .cppt и .mapt в _build/test_data/. Проверяются все три вида
+// маппинга, в том числе в .mapt, восстановленном с диска через fromMsgpack.
 // ============================================================================
 TEST(TranspileLspTest, MacroThenTranspileAndSave) {
     Context ctx(".");
@@ -294,19 +294,19 @@ TEST(TranspileLspTest, MacroThenTranspileAndSave) {
     ASSERT_TRUE(cppName.has_value());
     EXPECT_EQ(cppName->toName, "y");
 
-    // Генерация .cppt + .src_map в _build/test_data/MacroThenTranspileAndSave/
+    // Генерация .cppt + .mapt в _build/test_data/MacroThenTranspileAndSave/
     saveAndCheckDisk(ctx, cppIdx, "MacroThenTranspileAndSave");
 
-    // Макро-маппинг сохраняется в .src_map на диске и восстанавливается
+    // Макро-маппинг сохраняется в .mapt на диске и восстанавливается
     namespace fs = std::filesystem;
-    fs::path mapPath = fs::path(TEST_DATA_DIR) / "MacroThenTranspileAndSave" / "MacroThenTranspileAndSave.src_map";
+    fs::path mapPath = fs::path(TEST_DATA_DIR) / "MacroThenTranspileAndSave" / "MacroThenTranspileAndSave.mapt";
     ASSERT_TRUE(fs::exists(mapPath));
     std::ifstream mapIfs(mapPath, std::ios::binary);
     std::vector<unsigned char> data((std::istreambuf_iterator<char>(mapIfs)), std::istreambuf_iterator<char>());
     ASSERT_FALSE(data.empty());
     auto diskReader = SourceMapReader::fromMsgpack(data.data(), data.size());
     ASSERT_NE(diskReader, nullptr);
-    // Макро-маппинг сохраняется в .src_map на диске; раскрытие макроса регистрирует
+    // Макро-маппинг сохраняется в .mapt на диске; раскрытие макроса регистрирует
     // несколько одноимённых источников "input", поэтому ищем по всем input-файлам.
     bool macroOnDisk = false;
     for (uint32_t i = 0; i < diskReader->inputCount() && !macroOnDisk; ++i) {

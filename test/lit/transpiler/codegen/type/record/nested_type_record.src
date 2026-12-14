@@ -1,0 +1,15 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Вложенный record/класс (`:Type ::= :Class{ … };`): истинное вложение C++; методы владельца
+# (при наличии вложенных типов) выносятся out-of-line с квалификацией `Outer::`.
+\std();
+:Outer ::= :Class{
+  :Inner ::= :Class{ x:Int32 := 0; };
+  mk():Int32 := { @return 1; };
+};
+@main():Int32 := { @return 0; }
+# CHECK: struct Outer {
+# CHECK: struct Inner {
+# CHECK: int32_t x{0};
+# CHECK: int32_t mk()
+# CHECK: int32_t Outer::mk()

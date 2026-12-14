@@ -40,17 +40,9 @@ struct StructuralTagVisitor {
             // abstract template. Abstract templates are registered by name (not through this
             // path), so they never reach this branch.
             return NativeTemplateTag{d.templateOf};
-        } else if constexpr (std::is_same_v<D, ArrayTypeData>) {
-            // Размерности и признак открытого массива (срез) - не TypeId, поэтому живут в
-            // типизированном tag: `Array<T>`, `Array<T,[4]>` и открытый `Array<T,[]>` различны.
-            return ArrayShapeTag{d.dimensions, d.isVariadic, d.kind};
         } else if constexpr (std::is_same_v<D, TensorTypeData>) {
             // Статическая форма тензора - тоже не TypeId: `Tensor<T,[2,3]>` != `Tensor<T,[3,2]>`.
             return TensorShapeTag{d.shape};
-        } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
-            // Параметризованный тип (Range<Elem>): сам шаблон-маркер входит в идентичность,
-            // а не только type-аргументы. children содержат только args.
-            return TemplateMarkerTag{d.templateTypeId};
         } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
             return ClosureTag{d.nominal};
         } else if constexpr (std::is_same_v<D, TemplateParamTypeData>) {
@@ -65,15 +57,22 @@ struct StructuralTagVisitor {
             TypeSetShapeTag shape;
             shape.branchSizes.reserve(d.branches.size());
             shape.branchRelations.reserve(d.branches.size());
+            shape.branchConjunctCounts.reserve(d.branches.size());
             for (const TypeSetBranchData& branch : d.branches) {
-                shape.branchSizes.push_back(static_cast<uint32_t>(1 + branch.excluded.size()));
+                shape.branchSizes.push_back(static_cast<uint32_t>(1 + branch.conjuncts.size() + branch.excluded.size()));
                 // Отношение ветки — часть identity: `<T ~~ V>` и `<T:V>` это РАЗНЫЕ предикаты.
                 shape.branchRelations.push_back(branch.relation);
+                // Число конъюнктов — часть identity (группа `op (X, Y, …)`).
+                shape.branchConjunctCounts.push_back(static_cast<uint32_t>(branch.conjuncts.size()));
             }
             return shape;
         } else if constexpr (std::is_same_v<D, RequirementTypeData>) {
             // Identity требования = ровно список членов (вид+имя+тип) в каноническом порядке.
             return d.shape;
+        } else if constexpr (std::is_same_v<D, TemplateValueTypeData>) {
+            // Узел-значение аргумента шаблона: не-типовой факт identity — канонический литерал
+            // (type-детей нет; `Arr<Int32,4>` != `Arr<Int32,5>`).
+            return TemplateValueTag{d.literal};
         } else if constexpr (std::is_same_v<D, SimpleTypeData> || std::is_same_v<D, MemberPointerTypeData> || std::is_same_v<D, RefTypeData> ||
                              std::is_same_v<D, PackExpansionTypeData> || std::is_same_v<D, TupleTypeData> || std::is_same_v<D, EnumTypeData> ||
                              std::is_same_v<D, VariantTypeData> || std::is_same_v<D, NativeClassTypeData> || std::is_same_v<D, RecordTypeData>) {

@@ -7,10 +7,14 @@
 #pragma once
 
 #include <cstdlib>
-#include <format>
 #include <ostream>
 #include <string>
+#if __cplusplus >= 201703L
 #include <string_view>
+#endif
+#if __cplusplus >= 202002L
+#include <format>
+#endif
 
 namespace trust {
 
@@ -22,7 +26,8 @@ namespace utils {
 std::string backtraceString(int max_frames);
 } // namespace utils
 
-/// Форматирует диагностическое сообщение с префиксом "файл:строка:".
+#if __cplusplus >= 202002L
+/// Форматирует диагностическое сообщение с префиксом "файл:строка:". Требует `std::format` (C++20).
 template <typename... Args>
 std::string formatMessage(std::string_view file, int line, std::format_string<Args...> fmt, Args&&... args) {
     std::string_view fname = file;
@@ -31,6 +36,7 @@ std::string formatMessage(std::string_view file, int line, std::format_string<Ar
     }
     return std::format("{}:{}: {}", fname, line, std::format(fmt, std::forward<Args>(args)...));
 }
+#endif // __cplusplus >= 202002L
 
 /// Проверка утверждения/завершение (единая точка abort для assert/verify и ручного abort).
 /// Вызывается ТОЛЬКО при провале условия через short-circuit `cond || _abort_(...)`
@@ -40,12 +46,14 @@ std::string formatMessage(std::string_view file, int line, std::format_string<Ar
 /// `std::format(fmt, args...)`, вычисляемый в точке вызова.
 /// `[[noreturn]]` и возврат `bool` нужны, чтобы использовать её как правый операнд `||`
 /// (при ложном cond вызов происходит, при истинном - short-circuit пропускает вызов).
-[[noreturn]] inline bool _abort_(std::string_view file, int line, std::string_view expr, bool trace = true) {
-    std::string_view fname = file;
-    if (auto pos = file.rfind('/'); pos != std::string_view::npos) {
-        fname = file.substr(pos + 1);
+[[noreturn]] inline bool _abort_(const char* file, int line, const std::string& expr, bool trace = true) {
+    const char* fname = file;
+    for (const char* p = file; *p != '\0'; ++p) {
+        if (*p == '/') {
+            fname = p + 1;
+        }
     }
-    errs() << std::format("{}:{}: {}", fname, line, expr) << "\n";
+    errs() << fname << ":" << line << ": " << expr << "\n";
     if (trace) {
         errs() << utils::backtraceString(3) << std::flush;
     }

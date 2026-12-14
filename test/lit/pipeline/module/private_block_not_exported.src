@@ -3,7 +3,6 @@
 # RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # `__::` — private: имя не экспортируется, импорт его не вводит (короткое имя не видно).
-# CHECK: error:
 
 //--- main.src
 \lib(h);
@@ -14,3 +13,5 @@
 __:: {
     h():Int32 := { @return 5; };
 };
+
+# CHECK: error:

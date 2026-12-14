@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Атрибут @[include("header")@] на нативной декларации → директива `#include <header>`
+# Атрибут @[include("<header>")@] на нативной декларации → директива `#include <header>`
 # в сгенерированном C++. Заголовок подтягивается только для объявления с атрибутом.
-@[include("cstdlib")@]
+@[include("<cstdlib>")@]
 abort(x:Int32):Void := %abort...;
 
-# Мнемонический макрос @include("name") → атрибут @[include("name")@] на следующем объявлении
+# Мнемонический макрос @include("<name>") → атрибут @[include("<name>")@] на следующем объявлении
 # (без ';', как @[export]/@forward). Голое имя → угловой инклуд `#include <vector>`.
-@include("vector")
+@include("<vector>")
 mkv(x:Int32):Void := %mkv...;
 
 # CHECK: #include <cstdlib>

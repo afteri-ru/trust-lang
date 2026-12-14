@@ -2,7 +2,7 @@
 
 # @[dependent] наследуется ПРОИЗВОДНЫМИ типами: специализация Box<Int32> dependent-шаблона
 # тоже считается зависимой от источника.
-@include("optional")
+@include("<optional>")
 @[dependent@]
 <T> Box ::- %std::optional<T> { };
 

@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# Keyword-форма битовых операций (единый префикс `bit_`) — DSL-макросы dsl.src:
+# `bit_and` → `.&.`, `bit_not` → `.~.` и т.д. (символическая пунктирная форма).
+\std();
+@main(): Int32 := {
+  a : Int32 := 6;
+  b : Int32 := 3;
+  c := a bit_and b;
+  d := a bit_or b;
+  e := a bit_xor b;
+  f := bit_not a;
+  g := a bit_shl b;
+  h := a bit_shr b;
+  @return 0;
+};
+# CHECK: & 
+# CHECK: |
+# CHECK: ^
+# CHECK: ~

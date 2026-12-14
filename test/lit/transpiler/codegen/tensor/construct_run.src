@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.out > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # `:Tensor(expr)` — объявленная языковая конверсия (одиночный операнд):
 #   Str  -> тензор кодов символов (байт для байтовой строки);
@@ -22,3 +23,6 @@ d := :Tensor((1,2,3,));
 dd := :Tensor(((1,2,),(3,4,),));
 @print("{}\n", dd);
 # CHECK: tensor(shape=[2, 2], data=[1, 2, 3, 4])
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

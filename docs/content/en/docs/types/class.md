@@ -10,8 +10,8 @@ methods of all parents. Unlike a dictionary, the set of fields of a class is det
 and can only be extended relative to the parent types.
 
 **Status:** the basic `:Struct` (strictly POD) and `:Class` (inheritance) are implemented, generated in C++ as
-`struct`; virtual methods `@[virtual]`/`@[override]`, user constructors and destructors are implemented.
-Static members at the language level and template operators are in the backlog. Of the "object-oriented" types, the enumerations
+`struct`; virtual methods `@[virtual@]`/`@[override@]`, user constructors and destructors are implemented.
+Static members (`Type::Name`, `@::`). Template operators are in the backlog. Of the "object-oriented" types, the enumerations
 `:Enum`, the variants `:Variant` and the tuples `:Tuple` are also implemented (see [Dictionaries and sets](dicts/)), as well as
 the forward declaration of native C++ classes (`String ::- %std::string { ... };` — see
 [Native types](native/)) and user **template classes** (`<T> :Box ::= :Class{...}` — see
@@ -63,6 +63,31 @@ The default without a marker is **`public` for all types**; `private`/`protected
 explicit marker. Therefore built-in type implementations state a public base explicitly
 (`StrChar = %trust::StrChar, ::, %std::string { ... }`). Any other area name in the marker position
 (`foo::`) is a compilation error.
+### Virtual inheritance {#virtual-inheritance}
+
+A base type may be prefixed with the `@[virtual@]` attribute — C++ virtual inheritance (emitted as
+`: virtual public Base`). The virtual base sub-object is single for the whole hierarchy, which
+removes the ambiguity of diamond inheritance:
+
+```python
+:A ::= :Class{ v:Int32 := 7; };
+:B ::= @[virtual@] :A{ };
+:C ::= @[virtual@] :A{ };
+:D ::= :B, :C{ };          # struct D : public B, public C;  a single A sub-object
+```
+
+If a base is reached more than once along **non-virtual** paths, the compiler reports an error.
+Two cases are distinguished:
+
+- **Diamond** (`D → B → A`, `D → C → A` without `@[virtual@]` on the edges `B→A`/`C→A`): repeated
+  inheritance requires virtual bases. For a **single** `A` sub-object, **every** edge leading into `A`
+  must be virtual (a single non-virtual edge is enough to produce an extra sub-object). `virtual` is
+  written on the edge in the derived class (as in C++, where virtualness is a property of the base
+  specifier, not of the class itself; a class cannot be declared "always virtual").
+- **Direct repetition** of a base in one list (`:A, :A`) is an error **regardless** of `@[virtual@]`:
+  in C++ the same class cannot be listed as a direct base twice, and `virtual` does not fix it.
+
+
 
 ### Member access {#member-visibility}
 
@@ -100,6 +125,36 @@ Any other area name in the marker position (`foo::;`) is a compilation error.
 class and its descendants, is a compilation error (as in C++), not a deferred C++ error. Inside the class any
 own member is accessible; a base class's `protected` member is accessible from a descendant only through an
 object of the descendant type (`o.prot()` where `o` has the descendant type).
+### Nested types {#nested-types}
+
+Inside a class body (`:Class{ … }` / `:Struct{ … }`) you can declare a **nested type** — the leading `:`
+distinguishes a type declaration from a field/method (`:Type ::= …;`). The nested type belongs to the owner class:
+
+- addressed from outside as `Class::Type`; by its short name `Type` it is visible only inside the class body;
+- the nested type is a **true nested C++ type** (`Owner::Type`), not a separate global name;
+- **all declaration kinds** are supported: `:Enum`, `:Variant`, `:CEnum`, a nested **record/class**
+  (`:Type ::= :Class{ … };` → `struct Owner { struct Type { … }; }`) and a nested **alias**
+  (`:Type ::= <T>;` — a new nominal name; `:Type ::- <T>;` — a second name, a synonym);
+- aliases are emitted as a C++ `using` inside the owner body, so the C++ identifier matches the trust name
+  (`:Type ::= :Int32;` → `using Type = trust::Nominal<struct Type_tag, int32_t>;`;
+  `:Type ::- :Int32;` → `using Type = int32_t;`); at the top level `::-` also emits a `using`;
+- enum/variant members are addressable as `Class::Type.MEMBER` / `Class::Type.Alt`; `@print` works both
+  inside the owner's methods and outside;
+- a **template owner** (`<T> Box ::= :Class{ :Type ::= …; }`) is supported: out-of-class member
+  definitions of the nested type get a `template<…>` header and the `Box<T>::Type::` qualification;
+- limitations (explicit compilation error): a nested record **with its own** template parameter list, and
+  addressing a template-owner nested type from outside (`Box<Int32>::Kind`), are not yet supported.
+
+```python
+Expression ::= :Class{
+    :Type ::= (NONE=0, BOOLEAN=1,):Enum;   # nested enum; address — Expression::Type
+    kind:Type := Type.NONE;                # short name inside the body
+};
+
+k := Expression::Type.BOOLEAN;             # qualified name from outside
+```
+
+
 
 Rules of values and declarations:
 
@@ -112,10 +167,16 @@ Rules of values and declarations:
   `struct c_Name;`. The type name is already registered and visible, therefore **later the same name can be
   defined further** (`:Name ::= :Base { ... };`); a repeated *definition* is an error. In C++ a forward declaration
   contains no members (neither fields nor methods); the type is incomplete.
-- **Self-references are allowed:** the record type name is visible inside its own body (an analog of the C++
-  injected-class-name), therefore `:Node ::= :Class{ next : @[reftype("shared")@] Node := _; }` is correct.
-  References (`shared`/`weak`/`unique`-pointer) to an incomplete type are allowed; a value field of itself is
-  an infinite-size error (see below).
+- **Self-references are allowed (injected-class-name):** the record/class type name is visible inside its own
+  body — in any `namespace` and regardless of member order (declaring a constructor `C(...)` does NOT hide the
+  type `C`), so no forward declaration is needed:
+  `:Node ::= :Class{ next : @[reftype("shared")@] Node := _; }`. References (`shared`/`weak`/`unique`-pointer)
+  to an incomplete type are allowed; a value field of itself is an infinite-size error (see below).
+- **Static members are accessible without qualification inside the type body:** `@::N` is read as `N` in a
+  method/field (codegen addresses `Type::N`); outside the body — only `Type::N`.
+- **`:=` declares a member, `=` assigns to an existing one:** a new member (field/method) is declared
+  only with `:=`; the `member = value` form in a class body — an assignment to an existing member
+  (inherited field / static member) — is not implemented yet and gives an explicit compile error.
 - `field := ...` is not allowed: in C++ a data member cannot be forward-declared (it exists only in a definition).
   The general difference between declaration forms and aliases is in the table
   [Declaration, definition and alias](../operators/create/#declaration-vs-alias).
@@ -136,14 +197,20 @@ For **`:Struct`** (strictly POD) a default field value is **forbidden** by the a
 triviality): the field is declared as `field:Type := _;`. For **`:Class`** the field value is not checked —
 both `:= <value>` (emitted as a C++ default member initializer) and `:= _` (without an initializer) are allowed.
 
-Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual]` marks a
-virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override]` overrides a
+Virtual methods (`@[virtual@]`) and overriding (`@[override@]`) are **implemented**: `@[virtual@]` marks a
+virtual method (the body is optional; without a body it is pure virtual, C++ `= 0`), `@[override@]` overrides a
 virtual method of a base class (matching name and signature are checked).
+
+Copying a value of a **polymorphic** object into a by-value variable of its base type "slices" the dynamic
+type (the base copy constructor is called): the compiler emits the `-Wslicing` warning
+(`-Wslicing=ignore|warning|error`). An upcast through a reference/pointer and a copy of a **non-polymorphic**
+base are not diagnosed; the exact dynamic cast is available via the `~~>`/`~~>?` operators.
 
 A **constructor** is a method named after the class itself (`Res(i:Int32) := { id = i; };`), a **destructor**
 is `~Name()` (`~Res() := { ... };`); both translate to a C++ constructor/destructor and are called
-automatically (structural construction `Res(args)` and destruction on scope exit). Static members are not
-implemented yet.
+automatically (structural construction `Res(args)` and destruction on scope exit). A **virtual destructor**
+is declared `@[virtual@] ~Name()` (C++ `virtual ~C`) and is required for correct polymorphic deletion of a
+derived object through a base reference.
 
 ## Operator overloading {#operators}
 

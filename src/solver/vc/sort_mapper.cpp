@@ -60,9 +60,9 @@ std::optional<SmtSort> SortMapper::sortOf(TypeId id) const {
     default: {
         // Параметризованный структурный массив Array<Elem> → (Array (BitVec 64) elem).
         if (reg.store().isArrayType(canon)) {
-            const ArrayTypeData* ad = reg.store().getTypeDataAs<ArrayTypeData>(canon);
-            if (ad) {
-                const auto elemSort = sortOf(ad->elementType);
+            const TypeId elemType = reg.store().arrayElementType(canon);
+            if (elemType != INVALID_TYPE_ID) {
+                const auto elemSort = sortOf(elemType);
                 if (!elemSort) {
                     return std::nullopt;
                 }

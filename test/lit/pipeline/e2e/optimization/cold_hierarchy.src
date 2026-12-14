@@ -1,8 +1,8 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD/opt $TD/noopt
-# RUN: %trust -q --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt
-# RUN: %trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt
-# RUN: diff %t.opt %t.noopt
+# RUN: %run-if-full '%trust -q --temp-dir $TD/opt -o $TD/opt/prog %s && $TD/opt/prog > %t.opt'
+# RUN: %run-if-full '%trust -q --temp-dir $TD/noopt -fno-arg-type-derive -o $TD/noopt/prog %s && $TD/noopt/prog > %t.noopt'
+# RUN: %run-if-full 'diff %t.opt %t.noopt'
 
 # `@[cold]` приоритетнее горячести даже в ветви иерархии записей: цикл в CFG делает функцию
 # горячей, но `@[cold]` запрещает специализацию (иначе — плата без выгоды).
@@ -31,3 +31,5 @@ pick(x, n:Int32):Int32 := {
 
 # GEN: int32_t pick(trust::Any x, int32_t n)
 # GEN-NOT: int32_t pick(Base x
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

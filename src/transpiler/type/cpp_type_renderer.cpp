@@ -1,6 +1,6 @@
 // C++-рендеринг имени типа (перенесён из types/registry, R37). См. заголовок.
 #include "transpiler/type/cpp_type_renderer.hpp"
-#include "transpiler/type/string_cpp_name.hpp"
+#include "transpiler/type/type_cpp_facts_view.hpp"
 
 #include "types/names.hpp"
 #include "types/types.hpp"
@@ -25,15 +25,57 @@ std::string cppTypeLabel(const TypeReadModel& types, TypeId id) {
 
 /// C++-имя номинального пользовательского типа: namespace-путь из ключа регистрации + display-имя.
 /// Модуль в имя НЕ входит (изоляция — через области имён программиста); имя всегда qualified.
-std::string nominalCppName(const TypeReadModel& types, TypeId id) {
+/// Файл-приватный (`__::`) тип получает модуль-уникальный суффикс (`internalTypeSuffix`) — та же
+/// формула, что у объявления (`type_decl_emit`); без него одноимённые приватные типы двух модулей
+/// столкнулись бы при их агрегации в один TU.
+std::string nominalCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id) {
     const std::string_view namespacePath = types.store().namespacePath(id);
     const std::string_view name = types.store().nameOf(id);
+    std::string base;
     if (namespacePath.empty()) {
-        return utils::cppIdent(name);
+        base = utils::cppIdent(name);
+    } else {
+        // Единые точки домена имён: сборка qualified trust-имени + C++-маппинг сегментов. Каждый
+        // сегмент namespace-пути, являющийся файл-приватным (`__::`) ТИПОМ того же модуля, получает
+        // модуль-уникальный суффикс — та же формула, что у объявления (`struct A__<enc>`): иначе
+        // ссылка `A::Type` разошлась бы с объявлением `struct A__<enc> { struct Type … };`.
+        const ModuleIndex leafModule = types.store().moduleOf(types.store().desugaredTypeId(id));
+        std::size_t pos = 0;
+        while (pos <= namespacePath.size()) {
+            const std::size_t sep = namespacePath.find("::", pos);
+            const std::string_view segment = (sep == std::string_view::npos) ? namespacePath.substr(pos) : namespacePath.substr(pos, sep - pos);
+            if (!segment.empty()) {
+                if (!base.empty()) {
+                    base += "::";
+                }
+                base += utils::cppIdent(segment);
+                if (leafModule.isValid()) {
+                    const std::string_view prefix = namespacePath.substr(0, pos == 0 ? 0 : pos - 2);
+                    std::optional<TypeId> owner = types.findType(StorageKey{VisibilityClass::FilePrivate, leafModule, prefix, segment});
+                    if (!owner.has_value()) {
+                        // Protected (`_::`) тип хранится под module-export ключом (Public не различается
+                        // ключом): признак protected несёт дескриптор.
+                        const std::optional<TypeId> candidate = types.findType(StorageKey{VisibilityClass::ModuleExport, leafModule, prefix, segment});
+                        if (candidate.has_value() && types.store().isProtected(*candidate)) {
+                            owner = candidate;
+                        }
+                    }
+                    if (owner.has_value()) {
+                        base += facts.internalTypeSuffix(*owner);
+                    }
+                }
+            }
+            if (sep == std::string_view::npos) {
+                break;
+            }
+            pos = sep + 2;
+        }
+        if (!base.empty()) {
+            base += "::";
+        }
+        base += utils::cppIdent(name);
     }
-    // Единые точки домена имён: сборка qualified trust-имени (qualifyTrustName) + C++-маппинг
-    // сегментов (qualifiedCppName) — кодек применяется РОВНО ОДИН раз.
-    return utils::qualifiedCppName(utils::qualifyTrustName(namespacePath, name));
+    return base + facts.internalTypeSuffix(id);
 }
 
 std::expected<std::string, std::string> printCppName(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, bool isConst);
@@ -170,25 +212,39 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
 
     // Базовое C++-имя pointee/значения.
     std::string base;
-    if (types.store().isStringType(id)) {
-        const TypeId elem = types.store().stringElementType(id);
-        auto elemCpp = elem != INVALID_TYPE_ID ? printCppName(types, facts, elem, false)
-                                               : std::expected<std::string, std::string>{std::unexpect, "string element type is unresolved"};
-        if (!elemCpp) {
-            return elemCpp;
-        }
+    if (types.store().isNativeTemplateType(id) && !types.store().nativeTemplateArgs(id).empty()) {
+        // Обычный инстанс нативного шаблона (`std::allocator<Elem>`, `Optional<T>`, …): C++-имя —
+        // целевой `cppTemplate` владельца-маркера + типовые аргументы (общий механизм, без кодека).
         const std::string_view tpl = facts.templateCppNameOf(id);
         if (tpl.empty()) {
-            return std::unexpected(std::format("printType: builtin string template 'Str' has no C++ template name for '{}'", cppTypeLabel(types, id)));
+            return std::unexpected(std::format("printType: native template '{}' has no C++ template name", cppTypeLabel(types, id)));
         }
-        const std::uint8_t family = types.store().stringFamilyOf(id);
-        base = transpiler::stringFamilyCppName(tpl, *elemCpp, family);
+        base.assign(tpl);
+        base += "<";
+        const auto nativeArgs = types.store().nativeTemplateArgs(id);
+        for (std::size_t i = 0; i < nativeArgs.size(); ++i) {
+            if (i != 0) {
+                base += ", ";
+            }
+            auto arg = printCppName(types, facts, nativeArgs[i], false);
+            if (!arg) {
+                return arg;
+            }
+            base += *arg;
+        }
+        base += ">";
     } else if (const auto* data = types.store().getTypeDataAs<RefTypeData>(id)) {
-        auto inner = printCppName(types, facts, data->pointeeType, false);
-        if (!inner) {
-            return std::unexpected(std::move(inner.error()));
+        if (typeGroupOf(data->pointeeType) == Group::kVoid) {
+            // `@[reftype("ptr")] Void` → `void*`: база pointee — `void`. Значение типа `Void`
+            // (не pointee ссылки) C++-имени по-прежнему не имеет (ошибка «no fallback» ниже).
+            base = "void";
+        } else {
+            auto inner = printCppName(types, facts, data->pointeeType, false);
+            if (!inner) {
+                return std::unexpected(std::move(inner.error()));
+            }
+            base = std::move(*inner);
         }
-        base = std::move(*inner);
     } else if (const auto* enumData = types.store().getTypeDataAs<EnumTypeData>(types.store().desugaredTypeId(id));
                enumData != nullptr && enumData->cAbi && !enumData->cppName.empty()) {
         // C-ABI-перечисление: имя типа = заданный C-тег (R1-владелец — EnumTypeData::cppName).
@@ -197,13 +253,16 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         base = std::string(declared);
     } else if (const auto* tp = types.store().getTypeDataAs<TemplateParamTypeData>(types.store().desugaredTypeId(id)); tp != nullptr) {
         base = tp->name;
+    } else if (const auto* val = types.store().getTypeDataAs<TemplateValueTypeData>(types.store().desugaredTypeId(id)); val != nullptr) {
+        // VALUE-аргумент шаблона (`Box<5>`, `Arr<Int32,4>`): C++-написание — сам литерал (значение, не тип).
+        base = val->literal;
     } else {
         if (!types.store().hasDescriptor(id)) {
             return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));
         }
         if (types.store().baseTypeOf(id) != INVALID_TYPE_ID) {
             if (types.store().isUserDefinedType(id)) {
-                base = nominalCppName(types, id);
+                base = nominalCppName(types, facts, id);
             } else {
                 auto canon = printCppName(types, facts, types.store().desugaredTypeId(id), false);
                 if (!canon) {
@@ -216,7 +275,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
             const auto instance = types.store().instanceOf(types.store().desugaredTypeId(id));
             if (instance.has_value()) {
                 const TypeId instanceOfTemplate = instance->templateOf;
-                base = (types.store().hasDescriptor(instanceOfTemplate) ? nominalCppName(types, instanceOfTemplate)
+                base = (types.store().hasDescriptor(instanceOfTemplate) ? nominalCppName(types, facts, instanceOfTemplate)
                                                                         : utils::cppIdent(types.printer().typeNameOf(instanceOfTemplate))) +
                        "<";
                 for (size_t i = 0; i < instance->templateArgs.size(); ++i) {
@@ -231,7 +290,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
                 }
                 base += ">";
             } else {
-                base = nominalCppName(types, id);
+                base = nominalCppName(types, facts, id);
             }
         } else {
             return std::unexpected(types.store().isBuiltinType(id)

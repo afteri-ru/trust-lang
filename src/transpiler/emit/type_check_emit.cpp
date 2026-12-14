@@ -47,7 +47,7 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
             m_ectx.m_services.report(range, trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a runtime type-check pattern");
             return;
         }
-        m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+        m_includes.recordRequiredInclude("@stdlib/type_match.hpp");
         append("trust::typeMatches<" + *cpp + ">(");
         emitScrutinee();
         append(")");

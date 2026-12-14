@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Forward-only вид `IterForward` не имеет `--`: это ошибка ТИПА (а не runtime), т.к. capability
+# задаётся видом-типом.
+\std();
+\\stdcpp\forward_list();
+@main():Int32 := {
+    c : std::forward_list<:Int32> := :std::forward_list<:Int32>();
+    f : IterForward<Int32> := IterForward(c);
+    --f;
+    @return 0;
+}
+# CHECK: no matching operator '--' for type 'IterForward<Int32>'

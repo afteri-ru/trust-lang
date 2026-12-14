@@ -109,7 +109,9 @@ std::optional<std::string> AnalysisService::transpileSource(const std::string& t
         // Клиентский TU включает заголовки импортируемых модулей (`#include "<enc>.hppt"`):
         // материализуем их рядом с `.cppt`, иначе clangd не найдёт файлы. Диагностики — в Pipeline.
         if (saveToDisk && result.isValid()) {
-            const trust::Pipeline::ModuleOutputs outputs = pipeline.generateModuleOutputs(result.mainModuleIndex, *result.semantics);
+            const trust::Pipeline::ModuleOutputs outputs =
+                pipeline.generateModuleOutputs(result.mainModuleIndex, *result.semantics, result.representations ? &*result.representations : nullptr,
+                                               result.hirNodes ? &*result.hirNodes : nullptr);
             // Заголовок модуля — артефакт карты (R40): регистрируем его для навигации из `<enc>.hppt`
             // в `.src`. Значение — документ прогона: его `Context` держит карту всей компиляции.
             if (outputs.ok) {

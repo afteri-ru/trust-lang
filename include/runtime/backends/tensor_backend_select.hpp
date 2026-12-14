@@ -19,6 +19,13 @@
 
 namespace trust::tensor {
 
+namespace {
+/// C++17-совместимая замена `std::string_view::starts_with` (C++20).
+inline bool startsWith(std::string_view s, std::string_view prefix) noexcept {
+    return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
+}
+} // namespace
+
 /// Single owner of the env-var name that points at the plugin/libtorch prefix (colon list). Used by
 /// BOTH plugin discovery and the native-library preload, so the name exists in exactly one place.
 inline constexpr const char* kTensorPathEnv = "TRUST_TENSOR_PATH";
@@ -163,7 +170,7 @@ constexpr const char* family_name(BackendFamily family) {
 /// variant that is not in the supported set (the plugin is then not a candidate).
 inline bool describe_backend(std::string_view variant, PluginDesc& out) {
     constexpr std::string_view kTorchPrefix = "torch_";
-    if (!variant.starts_with(kTorchPrefix)) {
+    if (!startsWith(variant, kTorchPrefix)) {
         return false;
     }
     const std::string_view suffix = variant.substr(kTorchPrefix.size());

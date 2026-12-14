@@ -1,0 +1,53 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# Односимвольный строковый литерал в позиции элемента-`Char` (присваивание, `:Char(...)`, аргумент,
+# `push_back`, сравнение — включая отношения `<`/`<=`/`>`/`>=`) конвертируется в элемент СВОЕЙ семьи —
+# на всех семействах, включая широкие. Строка по умолчанию остаётся строкой; символ — не число (арифметики нет).
+\std();
+\\builtin\str_tchar_wchar();
+
+fun(c: Char): Int32 := { @return :Int32(c); };
+retsp(): Char := { @return " "; };
+
+@main():Int32 := {
+    a : Char := " ";
+    b : Char := :Char("Z");
+    a8 : Char8 := u8"A";
+    a16 : Char16 := u"A";
+    a32 : Char32 := U"A";
+    aw : WChar := L"A";
+    at : TChar := 'A';
+
+    viaArg := fun("Q");
+
+    s : StrChar := "";
+    s.push_back("z");
+
+    eq := (a == " ") && (b == "Z") && (a != "x");
+
+    # Отношения с односимвольным литералом: литерал коэрцируется в `Char` (не `<`-сравнение со строкой).
+    rel := (a >= " ") && (b <= "Z") && (b > "A");
+
+    # Строки: `+`/`+=` — конкатенация того же семейства (литерал остаётся строкой, НЕ символом).
+    rs : StrChar := "a";
+    rs += "b";
+    rt : StrChar := "x" + "y";
+
+    ok := (:Int32(a) == 32) && (:Int32(b) == 90) && (a8 == u8"A") && (a16 == u"A") &&
+          (a32 == U"A") && (aw == L"A") && (at == 'A') && (viaArg == 81) &&
+          (s.size() == 1) && (s[0] == "z") && (retsp() == " ") && (rs == "ab") && (rt == "xy") && eq && rel;
+    if (!ok) {
+        @return 1;
+    };
+    @print("PASS\n");
+    @return 0;
+};
+
+# GEN: string_single_char_literal_run_main_(
+# GEN: >= ' '
+
+# CHECK: PASS
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

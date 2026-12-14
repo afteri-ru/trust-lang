@@ -1,0 +1,14 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# `@[export("Owner::MEMBER")]` на статическом данном value-типа + immutable (P2-3): символ
+# публикуется под выбранным C++-именем с дефолтной видимостью (выживает при -fvisibility=hidden).
+Point ::= :Class {
+    @[export("Point::ORIGIN")@]
+    @[const@]
+    @::ORIGIN : Int32 := 0;
+};
+
+@main():Int32 := { @return Point.ORIGIN; };
+# CHECK: static const int32_t ORIGIN;
+# CHECK: visibility("default")
+# CHECK: const int32_t Point::ORIGIN = 0;

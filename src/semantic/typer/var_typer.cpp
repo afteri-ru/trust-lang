@@ -1,8 +1,10 @@
 // Типизация объявлений переменных и лямбд (фасад - `ExprTyper`).
 #include "types/type_read.hpp"
+#include "types/type_subtype.hpp"
 #include "semantic/typer/var_typer.hpp"
 #include "semantic/typer/container_typer.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/type_predicates.hpp"
 #include "semantic/decl/type_completeness.hpp"
 #include "symbols/symbol_table.hpp"
 #include "semantic/typer/type_inference.hpp"
@@ -272,7 +274,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
             if (tstate.isInferred()) {
                 s->type = s->type.withInferred();
             }
-            if (v.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+            if (v.has_attr(m_actx.ctx().attrs(), attr::Const)) {
                 s->type = s->type.withConst();
             }
         }
@@ -296,7 +298,7 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
                 // проверяет отдельный CFG/dataflow-проход (semantic/definite_assignment).
                 if (s) {
                     s->type = QualType::fromTypeId(INVALID_TYPE_ID);
-                    if (v.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+                    if (v.has_attr(m_actx.ctx().attrs(), attr::Const)) {
                         s->type = s->type.withConst();
                     }
                     s->type = s->type.withInferred();
@@ -314,13 +316,15 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
             v.inferredType = QualType::fromTypeId(*aid);
             if (Symbol* s = m_actx.symbols().resolveMutable(v.text())) {
                 s->type = QualType::fromTypeId(*aid);
-                if (v.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+                if (v.has_attr(m_actx.ctx().attrs(), attr::Const)) {
                     s->type = s->type.withConst();
                 }
             }
         }
     }
 }
+
+// Полиморфность типа — единый предикат `typeHasVirtualMethodOf` (semantic/core/type_predicates.hpp).
 
 // Явно-типизированная переменная: проверка сужения инициализатора в целевой тип.
 void VarTyper::typeExplicitVarDecl(VarDecl& v) {
@@ -410,6 +414,28 @@ void VarTyper::typeExplicitVarDecl(VarDecl& v) {
                 targetState = ts->type;
             }
             checkConstViewAssignment(v.m_initializer.get(), m_actx.facts().exprState(*v.m_initializer), targetState, v.text());
+            // Срезающая копия — значение производного ПОЛИМОРФНОГО типа копируется by-value
+            // в базу: динамический тип теряется (вызываются copy/dtor базового). Диагностика `-Wslicing`;
+            // безопасная замена — ссылка/указатель либо точный каст `~~>`.
+            if (v.m_initializer) {
+                const TypeReadModel& read = m_actx.ctx().readTypes();
+                const TypeId initType = m_actx.facts().exprType(*v.m_initializer);
+                const TypeId initD = (initType == INVALID_TYPE_ID) ? INVALID_TYPE_ID : read.store().desugaredTypeId(initType);
+                const TypeId targetD = read.store().desugaredTypeId(targetFull);
+                const bool strictSub = initD != INVALID_TYPE_ID && initD != targetD && isSubtypeOf(read, initD, targetD);
+                if (strictSub && read.store().isRecordType(targetD) && typeRefOf(initD) == RefType::kValue && typeRefOf(targetD) == RefType::kValue &&
+                    typeHasVirtualMethodOf(read, initD)) {
+                    const Severity sev = m_actx.ctx().opts().get(semantic::DiagId::Slicing);
+                    if (sev != Severity::Ignore) {
+                        m_actx.ctx().diag().report(
+                            sev, v.range(), semantic::DiagId::Slicing,
+                            "copying a polymorphic value of '{}' into a by-value '{}' slices the dynamic type (the copy becomes a '{}'); "
+                            "use a reference/pointer or the exact dynamic cast '~~>'",
+                            m_actx.registry().printer().typeNameOf(initD), m_actx.registry().printer().typeNameOf(targetD),
+                            m_actx.registry().printer().typeNameOf(targetD));
+                    }
+                }
+            }
         }
     }
 }
@@ -423,7 +449,7 @@ void VarTyper::typeForwardVarDecl(VarDecl& v) {
         v.inferredType = QualType::fromTypeId(*aid);
         if (Symbol* s = m_actx.symbols().resolveMutable(v.text())) {
             s->type = QualType::fromTypeId(*aid);
-            if (v.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
+            if (v.has_attr(m_actx.ctx().attrs(), attr::Const)) {
                 s->type = s->type.withConst();
             }
         }

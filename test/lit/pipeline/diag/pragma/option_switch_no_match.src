@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# @_OPTION_SWITCH_: нет совпадения метки и нет default-ветки `_` — ошибка компиляции (тихого fallback нет).
+#
+
+\std();
+@_OPTION_SWITCH_("zzz", "linux", ``a1(): Int32 := { @return 0; };``);
+@main(): Int32 := { @return 0; };
+
+# CHECK: no branch matches selector 'zzz'

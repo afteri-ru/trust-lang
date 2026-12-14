@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -34,6 +34,17 @@
 - **Класс эмитит ЕДИНЫЙ `DeclEmitter::emitCppClass(CppClassSpec)`:** record, обёртка нативного типа и
   генерируемый builtin-класс лишь собирают спеку. Члены — в порядке объявления; доступ — по
   `AstNodeBase::visibility`.
+- **⚠ Значение в позиции ссылочной цели `shared` оборачивается ЕДИНЫМ предикатом `needsSharedWrap`
+  (`CppTranspiler`, A2/R1):** эмиссию фабрики владеет `CppTranspiler::emitValueForTarget`; все точки
+  (возврат/`emitJumpValue`, объявление ref-обёртки/`decl_var_emit`, элемент контейнера, optional-init/assign)
+  зовут ТОЛЬКО его. Для ТОЧНОГО типа (значение pointee) — `Wrapper::from_value(...)`; для ПРОИЗВОДНОГО типа
+  (или неизвестного статического) — единый хелпер `trust::shared_wrap<V>(...)`, который в C++
+  (`if constexpr`) конструирует ФАКТИЧЕСКИЙ тип (без слайсинга). Ковариантный upcast ссылок
+  (`shared<D>`→`shared<B>`) — прямая инициализация целевым типом (explicit-ctor).
+- **⚠ Граница нативного вызова (P1-4/TL-0106):** нативный импорт (`isNativeImport`) с объявленным возвратом
+  `@[reftype("shared")] T` оборачивается ЕДИНОЙ фабрикой `trust::Shared<T>::from_shared_ptr(...)`
+  (`visit_CallExpr`); тип читается из аннотации callee (у `CallExpr::resultType` ref-вид не выставлен).
+  `@[reftype("ptr")] Void` → `void*` (TL-0105).
 - **⚠ Объявление user-оператора — реализация + делегатор:** тело оператора эмитится как ИМЕНОВАННАЯ
   реализация под СВОИМ системным именем (dunder `_add_`); `target::cppOperatorImplName` — identity
   (единственный владелец), через `CppEmitContext::operatorImplName`. Свободная реализация изолируется
@@ -45,17 +56,32 @@
   `CppEmitContext::operatorCppName` (operator… при C++-форме, иначе `trust::<dunder>`).
 - **⚠ C++-имя нативной привязки кодоген НЕ хранит:** читается у `target::DeclCppFacts` по `DeclId`;
   предикат `@[matcher]` резолвит семантика, кодоген по тексту не резолвит (R53).
-- **⚠ Динамический каст `~>` (`ExprEmitter::emitCastOp`):** читает ТОЛЬКО `Binary::m_castTarget`/`m_castStatic`
-  (семантика — владелец). `m_castStatic` → `static_cast<T>` (элизия); иначе `:Any` →
-  `trust::anyTypeMatches<T>(v, tid)` + `v.getAs<T>()`, провал → `trust::OutcomeMinus`; для `~>?` (CastSafe)
-  результат — `std::optional<T>` (провал → пусто). Целевой C++-тип —
-  `m_names.emitTypeNameForNode(n.m_right)`; `tid` — `runtimeTypeIdLiteral(...)`. Своего решения «static/dynamic»
-  кодоген НЕ принимает (R1/R2).
-- **⚠ C++-класс контейнера — по ВИДУ типа, НЕ по константности:** `TypeNameResolver::renderArray` печатает
-  `std::vector<Elem>` для `:Vector` и `std::array<Elem, N>` для `:Array` (N обязателен, иначе диагностика).
-  Второго решения «vector/array» в кодогене нет (R1/R37); инклуды `<vector>`/`<array>` — on-use.
+- **⚠ Динамический каст `~>`/`~>?` и точный `~~>`/`~~>?` (`ExprEmitter::emitCastOp`):** читает ТОЛЬКО
+  `Binary::m_castTarget`/`m_castStatic`/`m_castDowncast`/`m_op` (семантика — владелец). `m_castStatic` →
+  `static_cast<T>` (элизия); downcast — `~>` → C++ `dynamic_cast` (подтип), `~~>` → `typeid`-identity (ровно
+  тип); иначе `:Any` — `~>` → `trust::anyTypeMatches<T>(v, tid)` (подтип), `~~>` →
+  `trust::anyTypeMatchesExactly<T>(v, tid)` (точный тег), затем `v.getAs<T>()`, провал →
+  `trust::Error`; для `?`-форм (`CastSafe`/`CastExactSafe`) результат — `std::optional<T>` (провал →
+  пусто). Целевой C++-тип — `m_names.emitTypeNameForNode(n.m_right)`; `tid` — `runtimeTypeIdLiteral(...)`.
+  Своего решения «static/dynamic/exact» кодоген НЕ принимает (R1/R2).
+- **⚠ C++-класс контейнерного инстанса — ЕДИНЫЙ рендер по целевому факту, НЕ спец-ветка по виду:**
+  `TypeNameResolver::renderNativeTemplate` печатает имя из `cppTemplate`-факта владельца (`.src` задаёт
+  `std::vector`/`std::array`) + аргументы. Отдельного рендерера vector/array нет (R1/R37); инклуды
+  `<vector>`/`<array>` — on-use.
 - **Наборы типов как ЗНАЧЕНИЕ** кодоген не эмитит — явная ошибка; копий семантических фактов нет
   (форма/тип/имя — через аксессоры `types`, R1/R14).
+- **⚠ Суффикс внутреннего ТИПА — `$<enc>` (protected `_::`) / `$$<enc>` (file-private `__::`), разделитель `$` — согласован ВО ВСЕХ формах имени:**
+  объявление (`type_decl_emit::emitRecordDecl`, верхнеуровневые enum/variant — `withInternalTypeSuffix`),
+  ссылка-имя типа (`cpp_type_renderer::nominalCppName` — суффикс на КАЖДОМ файл-приватном/protected сегменте
+  namespace-пути того же модуля) и out-of-class определения вложенных типов (`type_decl_emit::buildNestedTypes`).
+  Рассогласование любой пары даёт `undeclared identifier`. `$` выбран как коллизионно-безопасный разделитель
+  (нет в имени/`<enc>`; clang без `-pedantic` не предупреждает, gcc — тоже; флаг в build.conf не нужен).
+  Признак protected в реестре — `TypeDescriptor::protectedVisibility` (ключ Public/Protected не различает),
+  ставится `NamedTypeRegistrar::markProtected` из анализатора по `AstNodeBase::visibility`.
+- **Тестовая лента (кодоген):** кодоген проверяется **лёгкими** `--emit-cpp` + `%FileCheck` тестами
+  (`test/lit/transpiler/codegen/*`), которые идут всегда. Компиляция/линковка реального C++ — отдельная
+  **тяжёлая** фаза: лёгкая emit-часть обязательна и выполняется всегда, тяжёлая (compile+link+run)
+  гейтится `%run-if-full` (`TRUST_LIT_FULL`, helper `test/lit/run-heavy.sh`).
 
 ## Decisions
 

@@ -4,8 +4,8 @@
 \std();
 \exceptions();
 
-@classify(o:OutcomeAny):Bool := {
-  @return o ~ :OutcomeMinus;
+@classify(o:std::exception):Bool := {
+  @return o ~ :Error;
 };
 
 @main():Int32 := {

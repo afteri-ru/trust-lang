@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Импорт нативного класса с кастомным аллокатором в template-параметрах — через C++-АЛИАС
 # пользователя (`legacy_sass.hpp`: `using SassString = std::basic_string<char, ..., SassAllocator>;`).
@@ -6,11 +7,9 @@
 # без обёртки/копии; канонический `StrChar` не меняется (identity строки — R48). Тест
 # компилируется и исполняется, доказывая интероп значений.
 #
-# CHECK: size=3
-# CHECK-NEXT: helper=3
 
 \std();
-@[include("legacy_sass.hpp")@]
+@[include("<legacy_sass.hpp>")@]
 SassString ::- %legacy::SassString {
     size(): UInt64 := ...;
 };
@@ -24,3 +23,10 @@ sass_len(s: @[reftype("ref")@] SassString^): UInt64 := %legacy::sass_len ...;
     @print("helper={}\n", sass_len(s));
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: allocator_string_import_run_main_(
+# CHECK: size=3
+# CHECK-NEXT: helper=3

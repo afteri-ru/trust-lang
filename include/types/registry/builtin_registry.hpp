@@ -13,6 +13,19 @@ namespace trust {
 
 class TypeStore;
 
+/// Абстрактный builtin-тип, которому принадлежит реализация структурного контейнера
+/// (`Array<T>`→`:Array`, `Vector<T>`→`:Vector`, `Range<T>`→`:Range`, `Tensor<T,shape>`→`:Tensor`/
+/// `:SparseTensor`, `Str<E>`→`:Str`). INVALID — id не является структурным контейнером.
+/// ЕДИНСТВЕННЫЙ источник правила «где живёт реализация инстанса»: используются и поиском методов/
+/// членов (`BuiltinRegistry::abstractBuiltinOf`), и overlay член-типов (`TypeStore`-проекция). R1/R2.
+[[nodiscard]] TypeId abstractBuiltinOfType(const TypeStore& store, TypeId id) noexcept;
+
+/// ЕДИНЫЙ владелец членов (методов и член-типов) инстанса встроенного шаблона: абстрактный builtin
+/// структурного контейнера (`abstractBuiltinOfType`: Array/Vector/Range/Tensor/Str) ЛИБО маркер
+/// generic native-шаблона (`templateOf`: Optional/Pair/…). INVALID — тип не встроенный шаблон.
+/// Единственный источник правила «где живёт реализация/члены инстанса» для поиска членов (R1/R2).
+[[nodiscard]] TypeId memberOwnerBuiltinOf(const TypeStore& store, TypeId id) noexcept;
+
 class BuiltinRegistry {
   public:
     explicit BuiltinRegistry(TypeStore& store) noexcept

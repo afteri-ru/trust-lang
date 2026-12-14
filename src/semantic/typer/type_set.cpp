@@ -135,8 +135,91 @@ std::optional<TypeId> requirementTypeOfPattern(const TypeResolution& types, Diag
     return requirement;
 }
 
+namespace {
+/// Проверка ГРУППЫ-КОНЪЮНКЦИИ `op (X, Y, …)` (AND): члены — КОНЪЮНКТЫ одной ветки (кандидат обязан
+/// удовлетворить ВСЕ). ЕДИНЫЙ предпросмотр образца (R1) — через `memberRequirementsOfPattern`.
+/// Одноэлементная группа нормализуется к обычной одиночной ветке (нет conjuncts) — единая identity.
+std::optional<TypeSetModel> validateConjunctGroup(const TypeResolution& types, TypeSystem& reg, DiagnosticEngine& diag,
+                                                  const std::vector<TypeSetMember>& members, bool allowStructural) {
+    TypeSetModel model;
+    if (members.empty()) {
+        diag.reportError(trust::semantic::ErrorId::SemanticTypeSetMember, members.empty() ? MapperRange{} : members.front().member->range());
+        return std::nullopt;
+    }
+    TypeSetBranch branch;
+    bool ok = true;
+    for (std::size_t i = 0; i < members.size(); ++i) {
+        const TypeSetMember& member = members[i];
+        const MapperRange memRange = member.member != nullptr ? member.member->range() : MapperRange{};
+        const std::string_view sign = member.member ? std::string_view(requiredText(*member.member)) : std::string_view{};
+        // В группе связка ОДНА (ставит родительская продукция): `+`/`-`/`~~~` недопустимы.
+        if (member.isMinus || sign == "+" || sign == "-") {
+            diag.reportError(trust::semantic::ErrorId::SemanticInvalid, memRange, sign);
+            ok = false;
+            continue;
+        }
+        if (sign == "~~~") {
+            diag.reportError(trust::semantic::ErrorId::SemanticStrict, memRange);
+            ok = false;
+            continue;
+        }
+        if (isStructuralRelation(member.relation) && !allowStructural) {
+            diag.reportError(trust::semantic::ErrorId::SemanticStructuralBranch, memRange);
+            ok = false;
+            continue;
+        }
+        TypeId pattern = INVALID_TYPE_ID;
+        if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
+            const std::optional<TypeId> requirement = requirementTypeOfPattern(types, &diag, static_cast<DictLiteralNode&>(*member.typeNode));
+            if (!requirement.has_value()) {
+                ok = false;
+                continue;
+            }
+            pattern = *requirement;
+        } else if (member.typeNode != nullptr && member.type != INVALID_TYPE_ID) {
+            const std::string_view name = requiredText(*member.typeNode);
+            const MapperRange typeRange = member.typeNode->range();
+            const TypeId canonical = reg.read().store().desugaredTypeId(member.type);
+            const bool systemInterface = isSystemInterfaceType(canonical, reg.read());
+            if (isStructuralRelation(member.relation) && !systemInterface && !reg.read().store().isRecordType(canonical)) {
+                diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPatternMust, typeRange, name);
+                ok = false;
+                continue;
+            }
+            if (isStructuralRelation(member.relation) && !systemInterface && memberRequirementsOfPattern(reg.read(), canonical, member.relation).empty()) {
+                diag.reportError(member.relation == BoundRelation::kFields ? trust::semantic::ErrorId::SemanticStructuralBound
+                                                                           : trust::semantic::ErrorId::SemanticStructuralBoundPattern,
+                                 typeRange, name);
+                ok = false;
+                continue;
+            }
+            pattern = member.type;
+        } else {
+            diag.reportError(trust::semantic::ErrorId::SemanticTypeSetMember, memRange);
+            ok = false;
+            continue;
+        }
+        if (i == 0) {
+            branch.root = pattern;
+            branch.relation = member.relation;
+        } else {
+            branch.conjuncts.push_back(pattern);
+        }
+    }
+    if (!ok || branch.root == INVALID_TYPE_ID) {
+        return std::nullopt;
+    }
+    model.branches.push_back(std::move(branch));
+    return model;
+}
+} // namespace
+
 std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSystem& reg, DiagnosticEngine& diag, const Sequence& node, bool allowStructural) {
     const std::vector<TypeSetMember> members = parseTypeSetMembers(node, types);
+    // ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — отдельная семантика (члены = КОНЪЮНКТЫ одной ветки).
+    if (node.isConjunctGroup) {
+        return validateConjunctGroup(types, reg, diag, members, allowStructural);
+    }
     TypeSetModel model;
     bool ok = true;
     bool first = true;
@@ -188,22 +271,23 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
         }
         const std::string_view name = requiredText(*member.typeNode);
         const MapperRange typeRange = member.typeNode->range();
-        if (isStructuralRelation(member.relation) && !reg.read().store().isRecordType(reg.read().store().desugaredTypeId(member.type))) {
+        const TypeId memberCanonical = reg.read().store().desugaredTypeId(member.type);
+        const bool systemInterface = isSystemInterfaceType(memberCanonical, reg.read());
+        if (isStructuralRelation(member.relation) && !systemInterface && !reg.read().store().isRecordType(memberCanonical)) {
             diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPatternMust, typeRange, name);
             ok = false;
             continue;
         }
-        if (isStructuralRelation(member.relation)) {
+        if (isStructuralRelation(member.relation) && !systemInterface) {
             // Требования образца-ТИПА берёт ЕДИНЫЙ проектор по предмету ветки: kFields — поля,
             // kIface* — публичные методы. Пустой набор сделал бы границу вакуумной.
-            if (memberRequirementsOfPattern(reg.read(), reg.read().store().desugaredTypeId(member.type), member.relation).empty()) {
+            if (memberRequirementsOfPattern(reg.read(), memberCanonical, member.relation).empty()) {
                 // Вакуумный образец ничего не требует: граница была бы вакуумной («подходит
                 // любой тип»), а тело функции получило бы доступ к членам образца без гарантии.
                 if (member.relation == BoundRelation::kFields) {
                     diag.reportError(trust::semantic::ErrorId::SemanticStructuralBound, typeRange, name);
                 } else {
-                    diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPattern, typeRange,
-                                name);
+                    diag.reportError(trust::semantic::ErrorId::SemanticStructuralBoundPattern, typeRange, name);
                 }
                 ok = false;
                 continue;
@@ -223,8 +307,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
                 // Структурная ветка цепочки не образует — в сравнении не участвует.
                 const bool both_nominal = b.relation == BoundRelation::kNominal && member.relation == BoundRelation::kNominal;
                 if (both_nominal && (isTypeSetSubtype(reg, member.type, b.root) || isTypeSetSubtype(reg, b.root, member.type))) {
-                    diag.reportError(trust::semantic::ErrorId::SemanticTypeSetBranch, typeRange, name,
-                                reg.read().printer().typeNameOf(b.root));
+                    diag.reportError(trust::semantic::ErrorId::SemanticTypeSetBranch, typeRange, name, reg.read().printer().typeNameOf(b.root));
                     rejected = true;
                     break;
                 }
@@ -267,7 +350,7 @@ std::optional<TypeId> internTypeSet(const TypeResolution& types, TypeSystem& reg
     std::vector<TypeSetBranchData> branches;
     branches.reserve(model->branches.size());
     for (const TypeSetBranch& branch : model->branches) {
-        branches.push_back(TypeSetBranchData{branch.root, branch.excluded, branch.relation});
+        branches.push_back(TypeSetBranchData{branch.root, branch.excluded, branch.relation, branch.conjuncts});
     }
     // Интернирование по СОСТАВУ: эквивалентный inline-набор даст тот же TypeId (именованный — плюс
     // резолв имени). Пустая строка — анонимный (inline) набор.

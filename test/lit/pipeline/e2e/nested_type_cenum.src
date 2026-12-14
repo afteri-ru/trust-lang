@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Вложенный `:CEnum` в теле класса (`:Type ::= (...):CEnum;`): истинное вложение C++
+# (`struct A { enum K : int32_t { … }; }`), адрес `A::K`, члены — `A::K.MEMBER`.
+\std();
+:A ::= :Class{
+  :K ::= (X:Int32=0, Y:Int32=1,):CEnum;
+};
+@main():Int32 := {
+  k : A::K := A::K.Y;
+  @print("ok\n");
+  @return 0;
+}
+
+# GEN: nested_type_cenum_main_(
+
+# CHECK: ok
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

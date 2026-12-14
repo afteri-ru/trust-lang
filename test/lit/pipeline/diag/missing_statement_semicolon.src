@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# TL-1014: missing `;` after a DSL construct (if/else). Instead of the internal token MACRO_CONTEXT —
+# a clear user-facing diagnostic and a fix-it inserting `;`.
+@main():Int32 := {
+    x : Int32 := 5;
+    if (x > 1) { x = 1; }
+    else { x = 2; }
+    @return 0;
+};
+# CHECK: expected ';' after the previous statement
+# CHECK: fix-it
+# CHECK-NOT: MACRO_CONTEXT

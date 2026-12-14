@@ -8,6 +8,6 @@
     &* x := 5;
     &? w := & x;
     x = 42;               # shared: допустимо (не ошибка)
-    @print("{}\n", *w);
+    @print("{}\n", **w);
 }
 # CHECK: This file was generated automatically

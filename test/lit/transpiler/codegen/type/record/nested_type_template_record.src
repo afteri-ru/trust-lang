@@ -1,0 +1,17 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Вложенный record/класс в ШАБЛОН-владельце (`Box<T>::Inner`): поле зависит от `T`; методы
+# внутри C++-шаблона остаются inline (шапка `template<...>` невыносима out-of-line).
+\std();
+<T> :Box ::= :Class{
+  :Inner ::= :Class{
+    v:T := _;
+    get():T := { @return v; };
+  };
+};
+@main():Int32 := { @return 0; }
+# CHECK: template <typename T>
+# CHECK-NEXT: struct Box {
+# CHECK: struct Inner {
+# CHECK: T v;
+# CHECK: T get()

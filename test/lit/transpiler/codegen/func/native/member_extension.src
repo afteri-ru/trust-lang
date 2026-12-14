@@ -1,0 +1,29 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Этап 3: логическая конверсия `_bool_` нативного алиаса -> C++ `static_cast<bool>` (реальный
+# `operator bool`, в т.ч. explicit) вместо member-имени `_bool_`.
+# Этап 4: член-РАСШИРЕНИЕ с привязкой `%trust::fn` эмитится свободной функцией `<fn>((obj), args)`
+# (ABI нативного класса не меняется).
+\\stdcpp\string();
+\\stdcpp\utility();
+
+@[include("<string>")@]
+MyStr ::- %std::string {
+    _bool_(): Bool := ...;
+    .empty(): Bool := ...;
+};
+
+my:: {
+    <A,B> p ::- %std::pair<A,B> {
+        .raw_first(): A := %trust::pair_ext_first;
+    };
+};
+
+@[export("ns::notempty")@]
+notempty(s: MyStr): Bool := { @return !!s; };
+
+@[export("ns::use")@]
+use(x: @[reftype("ref")@] my::p<:Int32,:Int8>): Void := { a := x.raw_first(); };
+
+# CHECK: static_cast<bool>(s)
+# CHECK: (trust::pair_ext_first((x)))

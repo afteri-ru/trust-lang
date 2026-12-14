@@ -4,7 +4,6 @@
 #
 # Короткий маркер вида ссылки в аннотации (`&! Handle`) — узел-обёртка БЕЗ текста.
 # Маркер разворачивается до имени типа; владение неполным типом — ошибка.
-# CHECK: error: parameter 'h' of 'peek' holds an owning 'unique' reference to incomplete type 'Handle'
 
 //--- main.src
 \lib(Handle);
@@ -16,3 +15,5 @@ peek(h: &! Handle):Int32 := { @return 0; };
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };
+
+# CHECK: error: parameter 'h' of 'peek' holds an owning 'unique' reference to incomplete type 'Handle'

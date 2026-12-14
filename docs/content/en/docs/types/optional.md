@@ -19,7 +19,7 @@ field? : Int32 := _;      # optional field
 f(a? : Int32): Int32;     # parameter of type std::optional<int32_t>
 ```
 
-The equivalent explicit spelling is the public `@[optional@]` attribute (like `@[readonly@]` for `^`):
+The equivalent explicit spelling is the public `@[optional@]` attribute (like `@[const@]` for `^`):
 
 ```trust
 @[optional@] x : Int32 := 5;      # same as `x? : Int32 := 5`
@@ -63,6 +63,25 @@ There is no `??`/`???` sugar: the `?` marker adds exactly one level.
 - `T ← Optional<T>` is forbidden: an explicit value access is required.
 - `Optional<T> ← Optional<U>` is allowed only when `T == U`.
 
+## Value access
+
+The value is extracted **explicitly**; there is no implicit (flow) narrowing and no implicit logical use:
+
+- `*opt` — a checked extraction: empty (`_`) → exception (fail-closed, not UB); equivalent to
+  `opt.value()`. For reading from a constant `Optional` the result is `const T&`.
+- `opt.has_value()` — presence test (Bool); `opt.value()` — extraction (empty → exception);
+  `opt.value_or(def)` — the value or the replacement `def`.
+- `if (opt)` (a bare `Optional` as a condition) is an **error**: presence is tested explicitly —
+  `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))` (see [Conditions and loops](../operators/flow/)).
+
+```trust
+o : Optional<Int32> := 5;
+if (o.has_value()) {      # or if (!!o)
+    v := *o;              # checked extraction (empty would throw)
+    @print("{}\n", v);    # 5
+};
+```
+
 ## References and `_`
 
 The reference kind is applied **before** the optional wrapper:
@@ -70,6 +89,7 @@ The reference kind is applied **before** the optional wrapper:
 ```trust
 &* x? := 5;              # Optional<Shared<T>>
 x? : &*Int32 := 5;       # the same, explicitly
+Optional<&*Int32>        # the short form of the reference in a type argument (no attribute)
 ```
 
 `x = _;` on an optional target resets it to the empty value (`std::nullopt`).

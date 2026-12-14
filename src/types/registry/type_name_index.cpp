@@ -90,7 +90,7 @@ void TypeNameIndex::bind(const StorageKey& key, TypeId id, KeyPool pool) {
     EXPECT(inserted && "TypeNameIndex::bind: key is already bound to a type");
 }
 
-void TypeNameIndex::aliasKey(TypeId id, const StorageKey& key) {
+void TypeNameIndex::aliasKey(TypeId id, const StorageKey& key, MapperRange range) {
     if (key.name.empty()) {
         return;
     }
@@ -106,7 +106,13 @@ void TypeNameIndex::aliasKey(TypeId id, const StorageKey& key) {
         m_name_to_id.erase(it);
         return;
     }
-    EXPECT(false && "aliasKey: module-qualified key already belongs to another type");
+    // Квалифицированный ключ занят другим типом — пользовательски-выразимый конфликт имён:
+    // диагностика слоя владельца, НЕ ICE (R56/R9): конфликт выразим в тексте программы.
+    const MapperRange prevRange = m_store.getTypeSourceRange(it->second);
+    if (!prevRange.isInvalid()) {
+        diag::reportWithOptions(m_diag, m_opts, diag::DiagId::ParseError, prevRange, "previous declaration of type '{}'", key.name);
+    }
+    diag::reportWithOptions(m_diag, m_opts, diag::DiagId::ParseError, range, "type name '{}' conflicts with another type declared in this module", key.name);
 }
 
 TypeId TypeNameIndex::aliasTypeName(TypeId target, const StorageKey& key, std::string_view name, MapperRange sourceRange) {
@@ -117,7 +123,7 @@ TypeId TypeNameIndex::aliasTypeName(TypeId target, const StorageKey& key, std::s
     if (!reserve(key, name, sourceRange)) {
         return INVALID_TYPE_ID;
     }
-    aliasKey(target, key);
+    aliasKey(target, key, sourceRange);
     return target;
 }
 

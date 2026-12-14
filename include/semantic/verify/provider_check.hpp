@@ -8,8 +8,10 @@
 
 #include "location/location.hpp"
 #include "ast/ast_nodes.hpp"
+#include "types/type_id.hpp"
 #include "types/type_read.hpp"
 
+#include <set>
 #include <vector>
 
 namespace trust {
@@ -20,5 +22,11 @@ class AstNodeBase;
 /// Проверить provider-контракт на типизированной AST.
 /// Возвращает true, если ошибок нет; иначе диагностики уже выданы.
 [[nodiscard]] bool verifyBuiltinProviders(Context& ctx, const TypeReadModel& types, const std::vector<AstNodePtr>& roots);
+
+/// Собрать в `out` все типы, реально встречающиеся в типизированной AST/HIR (транзитивно по
+/// type-полям узлов и type-детям `TypeData`). Диагностик не выдаёт — read-model для гейта
+/// публикации объявлений (провайдер-гейт на уровне эмиссии, R1). Виден потребителям через
+/// umbrella `semantic/analysis_api.hpp`.
+void collectTypesInAst(const TypeReadModel& types, const std::vector<AstNodePtr>& roots, std::set<TypeId>& out);
 
 } // namespace trust

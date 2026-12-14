@@ -1,21 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# fromName/fromValue на промахе бросают trust::OutcomeMinus (перехватывается {- ... -});
+# fromName/fromValue на промахе бросают trust::Error (перехватывается {| ... |});
 # найденный член по значению — сравнение по значению.
 
-# CHECK: miss-caught
-# CHECK: found=true
 
 \std();
 Color ::= (RED=1, GREEN=2,):Enum;
 
 @main():Int32 := {
-  {-
+  {|
     c := Color.fromValue(999);
-  -};
+  |};
   @print("miss-caught\n");
   @print("found={}\n", Color.fromValue(2) == Color.GREEN);
   @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: enum_lookup_miss_main_(
+# CHECK: miss-caught
+# CHECK: found=true

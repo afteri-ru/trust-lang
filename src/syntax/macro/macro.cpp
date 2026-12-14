@@ -557,6 +557,13 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             return ExpandMacroResult::Break;
         }
 
+        // Квалифицированное имя `a::b` (разрешение области видимости) — НЕ макрокандидат: макрос
+        // сопоставляется только с НЕквалифицированным именем. Так `std::swap` остаётся обращением
+        // через `::` (вызов функции), а bare `swap(a, b)` раскрывается макросом `swap`.
+        if (parser.m_prev_emitted == TermID::NAMESPACE) {
+            return ExpandMacroResult::Break;
+        }
+
         // Макрос должне начинаться всегда с термина
         if (!(parser.m_macro_analisys_buff[0]->getTermID() == TermID::MACRO || parser.m_macro_analisys_buff[0]->getTermID() == TermID::NAME)) {
             return ExpandMacroResult::Break;

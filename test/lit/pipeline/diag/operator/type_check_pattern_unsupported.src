@@ -6,7 +6,7 @@
 :Dog ::= :Class{ age:Int32 := _; };
 
 d := :Dog();
-has := d ~~ (age=_,);
+hasFields := d ~~ (age=_,);
 bad := d ~~ (...,);
 
 # CHECK: error: unsupported element in a structural pattern: only field members ('name', 'name: Type') are allowed; methods are declared by a class/interface pattern ('<~ :T')

@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/emit
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -29,6 +29,28 @@
   `operator+` класса Str), `*`/`*=` → рантайм-примитив `trust::str_repeat`. Строковые ЛИТЕРАЛЫ
   оборачиваются в свой C++-тип (`emitTypeName`), иначе `"-" + "-"` — арифметика указателей, а
   `str_repeat("-", n)` — вывод `char[N]` (шаблонный примитив не принимает литерал-массив).
+- **⚠ `if constexpr` — по атрибуту `@[comptime]`:** `StmtEmitter::generateIfToFile` печатает
+  `if (` + `cppIfConstexpr(...)` + `cond` + `)`. `cppIfConstexpr` (`emit_common.hpp`) возвращает
+  `"constexpr "` при `src.has(attr::Comptime)`, иначе пусто — обычный `if (...)` НЕ меняется.
+  Keyword `constexpr` — лишь DSL-алиас атрибута `@[comptime]`; кодоген читает только атрибут.
+- **⚠ ВЕРСИИ СТАНДАРТА ХАРДКОДЯТСЯ ТОЛЬКО ДЛЯ ГЕНЕРАТОРА (его собственных генерируемых конструкций):**
+  каталог «конструкция → мин. стандарт» — `target/cpp_features.hpp` (`CppFeature`), гейт —
+  `CppEmitContext::requireCppFeature`/`gateStdAttrs` (`if consteval`/`if constexpr`/`consteval`/
+  `constinit`/`requires`-clause/`co_await`/`[[likely]]`/`[[no_unique_address]]`/`std::is_trivial_v`/
+  стандартные атрибуты). **Всё остальное — заголовки/модули/библиотеки — объявляет требуемый стандарт
+  ТОЛЬКО в `.src` соответствующих моделей** (`@[cpp_std("c++NN"[, "removed"]]`)`) и проверяется
+  ДИНАМИЧЕСКИ при загрузке/использовании имени (`requireDeclaredCppStandard`). Компилятор-side таблицы
+  «заголовок/библиотека → стандарт» НЕТ и не вводится (R1/R37).
+- **⚠ Гейт `@[cpp_std]` типа — ТОЛЬКО при использовании (не при эмиссии интерфейса):**
+  `EmitModeState::interfaceEmit` ставится в `CppTranspiler::generateHeaderToFile` (header-проход) и НЕ снимается
+  `BodyEmitInHeaderGuard`; `CppEmitContext::requireDeclaredTypeCppStandard` при `interfaceEmit` — ранний return.
+  Иначе ре-экспорт c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом.
+  `@[cpp_std]` объявления авто-выводится из окна `@[include]` (`effectiveDeclStdWindow`, R1).
+- **⚠ Логический литерал → `true`/`false`, НЕ целое `0`/`1`:** `Bool` — НЕ целочисленный тип (нет
+  widening/арифметики), хотя и представлен 0/1. `ExprEmitter::visit_IntLiteral` при типе `Bool`
+  (`true`/`false`/`yes`/`no`, `0 :Bool`/`1 :Bool`) эмитит `true`/`false` (C++-тип `bool`); голые `0`/`1`
+  (тип `int`) сломали бы перегрузку функций/операторов (компилятор предпочёл бы int-перегрузку).
+  Машинно-целые (не Bool) — десятичное значение (`IntLiteralForm`).
 - **⚠ Init-условия:** `m_init` эмитится отдельным C++-блоком с вложенным оператором:
   `{ init; if ... else { init2; if ... } }`, `{ init; flag; while ... }`, `{ init; temp; match ... }`.
   `m_init` НЕ входит в `range()` оператора (init-объявления маппятся собственными диапазонами — без
@@ -55,7 +77,7 @@
   элементным типом (`Elem = Any`) проходит через `CppTranspiler::emitValueForTarget` (как var-init/assign/arg/
   return/элемент `Dict`/`d []= v`); конкретный элемент получает точный trust-тег, элемент-носитель
   не переоборачивается (`emitAnyValue` guard). Ось унификации — «слот» (`std::vector`/`std::array`/`Dict`),
-  НЕ «имя контейнера»; абстрактный `:Array`/`renderArray` не трогаются.
+  НЕ «имя контейнера»; абстрактный `:Array` не трогается.
 - **⚠ Цель-набор (variant) — значение эмитится подходящей АЛЬТЕРНАТИВОЙ:** `emitValueForTarget` при
   целе `Group::kTypeSets` направляет в `emitVariantAlternativeValue` — значение оборачивается в
   альтернативу набора (точное совпадение identity, иначе арифметическая ветка: `Int8` → `variant<double,…>`
@@ -73,7 +95,7 @@
 - **⚠ Переполнение (`-foverflow-check`, default ON):** классификацию решает СЕМАНТИКА
   (`Binary::m_overflowCheck`), кодоген читает и комбинирует с флагом. `+ - *` → лямбда с
   `__builtin_*_overflow`; `+= -= *=` → ternary-присваивание (без временных). Диапазон — тип ПРИЁМНИКА.
-  Реакция — `throw trust::OutcomeMinus(std::string(...))` (шаблонный ctor теряет литеральное сообщение),
+  Реакция — `throw trust::Error(std::string(...))` (шаблонный ctor теряет литеральное сообщение),
   сообщение несёт `basename:line:`.
 - **⚠ trap (диапазоны раскрытия макросов):** при МНОГОСТРОЧНОМ макросе call_range — ТОЛЬКО первому и
   последнему токенам, промежуточные invalid (НЕ в source-map), включая реальные аргументы (тело может
@@ -101,7 +123,19 @@
   vs экспорт (`@[export("name")]` — trust-реализация под C/C++-именем). `@[link]` — только на импорт.
 - **⚠ `@[export]` сам публикует символ (default-видимость):** при глобальном `-fvisibility=hidden`
   кодоген добавляет `[[gnu::visibility("default")]]` (функции/переменные), если явный `@[visibility]`
-  не задан; дублирование запрещено. Для C-linkage атрибут ставится ПОСЛЕ `extern "C"`.
+  не задан; дублирование запрещено.
+- **⚠ `@[export("name")]` без `::` (Model B(b)) — C-ABI-символ через `asm`, реальное имя СОХРАНЯЕТСЯ:**
+  C++-имя (source) НЕ переименовывается (внутренняя линковка — реальное имя); внешний символ `name`
+  публикуется `asm`-меткой на ОБЪЯВЛЕНИИ (GCC/Clang запрещают `asm` на определении — кодоген эмитит
+  прототип с полным `sig.trail`, incl. `noexcept`). Факт — `DeclCppFacts::cppAliasNameOf` (отдельно от
+  `cppNameOf`); `projectModuleHeader`/`propagateForwardExportNames` прокидывают cppName/alias на
+  forward-узел (в т.ч. для одностраничного `.cppt`). Имя с `::` — прежний
+  C++-linkage (rename). Несовместимые с C ABI типы — ошибка по умолчанию.
+- **⚠ `@[export("a::b::c")]` — ПОЛНОЕ C++-имя символа, открываются только НЕоткрытые сегменты:**
+  `namespacesToOpenForFullName` (emit_common) вычитает уже открытые `OutputState::namespaceStack`
+  (охватывающий `ns:: { ... }`), поэтому имя НЕ вкладывается само в себя. Недостижимое имя
+  (открытый путь не префикс цели) — диагностика кодогена, не тихий неверный ABI. Тот же расчёт у
+  функций и переменных.
 - **Заголовки:** `@include("name")` эмитится ТОЛЬКО с объявлением. Для нативных типов-шаблонов — preprocIncludes
   (on-use); для простых алиасов `::=` этот путь НЕ работает (канонизация теряет инклуды).
 - **⚠ Член/метод значения ссылки — только через разыменование + `.`:** кодоген всегда печатает
@@ -110,8 +144,9 @@
   `->` в C++) отсутствует; `b.field`/`b.method()` на shared/weak/unique/ptr/ptrptr/locker — ДИАГНОСТИКА
   семантики (`SemanticReferenceMember`), а не `(b).field`.
   Postfix `(...).member`/`(...).m()` парсится (`factor: LPAREN logical RPAREN field`). Инициализация
-  shared/locker из `T()` — brace `name{T()}` (копирующая `name = T()` невозможна: ctor `explicit`;
-  `name(T())` — most-vexing-parse).
+  shared/locker/unique из значения — brace `name{T()}` (копирующая `name = T()` невозможна: ctor `explicit`;
+  `name(T())` — most-vexing-parse). Для `unique` без deleter'а (`trust::StaticUnique`) braced-init
+  обязателен и для скалярного init (`StaticUnique<T> u{...}`, TL-1005).
 - **⚠ Именованные блоки-метки** для break/continue — РУЧНЫМИ goto-метками в lowering, НЕ нативный C++26
   `break label` (clang++-22 не поддерживает). Имя метки печатается ЕДИНЫМ кодеком C++-имени
   (`utils::cppIdent`): небезопасное имя блока даёт валидную C++-метку (`u_`-hex / `ru_`-транслитерация;
@@ -164,6 +199,7 @@
   `MatchStmt::m_tempDecl`).
 - **⚠ untyped-`_` — конкретный тип по записям, НЕ std::any:** `x := _; x = <v>;` эмитит `int8_t c_x;`;
   `_` без записей/чтение до записи — уже Error в семантике; сброс `x = _;` НЕ эмитит запись.
+  ⚠ Для `Optional<T>`-цели `_` — значение: `x = _;` → `std::nullopt`, `@return _;` из Optional-функции → `return std::nullopt;`.
 - **Record-типы — единый `emitRecordDecl`:** Struct vs Class код НЕ различает; `static_assert` тривиальности —
   только при `isStructType`. Struct-поля — БЕЗ инициализатора (NSDMI ломает POD); Class-поля — NSDMI из
   ЛЮБОГО значения по умолчанию (один путь `renderExprToString`, как default-аргумент функции; свёртки
@@ -196,6 +232,10 @@
   `names` (НЕ `has_value`/`!empty()`: nullopt, пустой список и пустой/нулевой параметр-узел — не
   шаблон). Один критерий обязателен, иначе эмиссия шапки и out-of-line-проход расходятся (выбор
   «тело в заголовке»). Имена не манглируются (их видит `TypeNameResolver` при рендере `:T`).
+  ⚠ Value-параметр (`<N:Int32>`) печатается как `int32_t N` (не `typename`): его C++-имя типа даёт
+  резолвер `ValueTemplateTypeNameFn` (опциональный 2-й аргумент `cppTemplateParams`), передаваемый
+  из `decl_func_emit` (`emitTypeNameForNode` парам-аннотации) — единый кодек trust→C++ имени, без
+  собственной таблицы типов в helpers.
 - **Параметр/возврат:** C++-тип параметра и возврата рендерятся ЕДИНЫМИ `resolveParamCppType`/
   `resolveReturnCppType` для функций И лямбд (аннотация → Void/None/Any/const/pack) — две политики
   расходились (лямбда молча подставляла Any). Плюс ЕДИНЫЕ хелперы: `splitCppName` (`ns::name`),
@@ -223,13 +263,15 @@
   (целевой кодек `target`, R1/R37): второй таблицы trust-глиф→C++-глиф в кодогене нет. Для операторов без
   C++-аналога (`//`/`//=`) глиф пуст, а `operatorCppName` даёт dunder-имя (`trust::_floordiv_`); встроенные
   ветки `.~.`/`.>.` применяются только при `resolvedOperator.form == OperatorForm::None`.
-  **⚠ Нативный свободный оператор — ИНФИКС (`resolvedOperator.native`):** оператор над нативным типом без
-  trust-тела (C++-символ — сам оператор) эмитится `(lhs <glyph> rhs)` (`operatorCppGlyph`), НЕ `operator…(…)` —
-  C++20 переписывает `!=`/`<`/… из `==`/`<=>` и явный вызов отсутствует.
+  **⚠ Нативный оператор — ИНФИКС:** ЛЮБОЙ операнд-нативный класс/шаблон (`isNativeClassType`/
+  `isNativeTemplateType`) ЛИБО нативный свободный оператор (`resolvedOperator.native`) эмитится инфиксом
+  (`operatorCppGlyph`) — C++-операторы std-типов СВОБОДНЫЕ, `(a).operator==(b)` невыразим. Нет C++-глифа
+  (`//`, …) → диагностика (привязка `:= %fn`). `++`/`--` на нативном получателе — `++(x)`/`(x)++`.
   **⚠ `[]` — ЕДИНАЯ эмиссия `emitSubscriptAccess` по форме привязки (R37):** форма берётся из
   `MethodDelegates::subscriptFormOf` (member-method → `(obj).at(args)`, subscript → `(obj)[args]`,
   call → `(obj)(args)`); веток по виду контейнера нет. Пользовательский `operator[]` (без привязки)
   → подписочная форма по умолчанию. Встроенные Array/Str привязаны к `at` (bounds-check).
+  ⚠ Нативный тип с сырым `operator[]` (kSubscript, без `@[inbounds]`) — предупреждение `-Windex-unchecked` (default on).
   Свободные операторы ЭКСПОРТИРУЮТСЯ в интерфейс модуля.
 - **Пользовательские `*`, `++`, `--`:** при user-типе эмитятся как `++obj`/`obj++` без `+= 1` и overflow;
   postfix dummy-параметр объявляется `operator++(int)`.
@@ -253,6 +295,9 @@
   `CppTranspiler`).
 - **⚠ Подстановка имени функции значением возврата — только `ResultGuard`:** ручная запись `m_result`
   запрещена (второй путь мутации состояния эмиссии; RAII восстанавливает внешнюю привязку).
+- **⚠ `:Int32(:Enum-значение)` (явная конверсия):** `trust::Enum` НЕ имеет conversion-оператора, поэтому
+  кодоген эмитит `static_cast<T>(x.value)` (публичное поле `.value`), а не `checked_cast`; `:CEnum` (`cAbi`)
+  — обычный C++ enum, идёт через `checked_cast`. Владелец — `emitTypedConstruction` (single-value cast, TL-1015).
 - **⚠ Члены Enum/Variant:** единый `enumVariantElements` (имя члена — проекцией `enumVariantMemberName`
   из `ast/nodes/expr_nodes.hpp`: у БЕЗНАРНОГО члена `HIGH` имя лежит в значении-Ident, и значение
   обнуляется — `dictElements` для Enum/Variant непригоден), сверяется с реестром через `EXPECT`; связь
@@ -264,15 +309,28 @@
   AST-литерала (реестр хранит только тип); имя — ВСЕГДА из реестра. POD-assert — `podAssertText` (общий с
   инстанциациями Struct-шаблонов); отказ рендера C++-имени инстанциации — ДИАГНОСТИКА (не тихий пропуск
   проверки, R47).
-- **⚠ Печать enum (`@print("{}", c)`) — `std::formatter` эмитится ВНЕ тела типа (semantic trap):**
-  clang/g++ требуют ПОЛНЫЙ тип в точке определения частичной специализации `formatter<Enum, CharT>`,
-  поэтому тело `format` не обращается к членам напрямую, а вызывает helper `trustEnumNameOf_<Cpp>`
-  (объявлен заранее — тогда специализация валидна для неполного типа). Prologue — forward-объявление типа,
-  объявление helper (в namespace типа), специализация в ГЛОБАЛЬНОЙ `namespace std` — кладётся в
-  prepend-буфер (`outputPrepend`, окно «после includes, перед телом»), ибо специализация обязана быть
-  ОБЪЯВЛЕНА до первого использования (эмиссия в конце TU ломает `@print` в ранних функциях); определение
-  helper эмитится сразу ПОСЛЕ типа (там тип полный). Имя члена — по ИНДЕКСУ `v.ordinal` в `kMembers`
-  (граница `N` — из типа; поиск значения и ветка «нет совпадения» не нужны).
+- **⚠ Печать языковых типов — ADL-точка `printData`, БЕЗ per-type `std::formatter`:**
+  аргументы печати (`@print`/`@eprint` → `trust::_print_`, формат-строка `"{…}"(…)` → `std::format`,
+  контракты) понижаются на САЙТЕ вызова: кодоген оборачивает каждый ЗНАЧЕНИЕ-аргумент `trust::printArg(v)`
+  (`emitPrintArg`/`emitPrintCallArgs` для `kTrustPrint`/`kTrustPrintErr`, `emitFormatCall`, `contract_emit`;
+  форматная строка не оборачивается). `printArg` (constrained-перегрузка по концепту `HasPrintData` = ADL
+  `printData(value)`) отдаёт текстовую форму языкового типа и проходит скаляры/нативные типы (Str/Tensor/
+  BigInteger/Rational/Range/Outcome*/Dict/Any/Nominal) НЕИЗМЕННЫМИ — их печатает существующий `std::formatter`.
+  View-типы (`trust::Span<char>` — текст, `Span<uint8_t>` — hex, `SeqView<Elem>` — список) имеют свои
+  перегрузки `printArg` в том же заголовке (без `std::formatter` для view).
+  `printData` языкового типа — ADL hidden friend рантайм-базиса (`trust::Enum`/`trust::Variant`): имя по
+  `kMembers[ordinal]`/`kMemberNames[index()]`. C++-ИМЯ типа в печати НЕ участвует (снята зависимость от
+  nested-name-specifier), поэтому механизм применим и к вложенному типу; per-type `std::formatter` для
+  enum/variant не генерируется. Заголовок `@trust/print_arg.hpp` — on-use.
+- **⚠ Печать ЗАПИСИ — ИНЛАЙН в точке печати, БЕЗ члена класса:**
+  `emitPrintArg` для ЗНАЧЕНИЯ-записи (`isRecordType`) рендерит ПУБЛИЧНЫЕ поля по статической рефлексии
+  (`fieldsOf`) прямо в точке печати (`([&]{ const auto& v=(expr); return std::string("{f=...}"); }())`,
+  рекурсия по вложенным записям). ПРИВАТНЫЕ поля недоступны в рантайме → `_` + ПРЕДУПРЕЖДЕНИЕ
+  `DiagId::RecordPrivateFields`. Если у записи есть ПУБЛИЧНЫЙ метод `_data_()` (dunder, модуль reflection,
+  объявляется как `_bool_`) — используется ОН (может включать приватные). Тело класса автоматически НЕ меняется.
+  **КОНТЕЙНЕР ЗАПИСЕЙ** (`Array<Rec>`/`Vector<Rec>`/`Optional<Rec>`) рендерится тем же инлайн-рендером
+  (`emitRecordContainerPrintValue`; детекция элемента — `isArrayType`+`arrayElementType` / `Optional`+`args[0]`);
+  нативный range-форматтер неприменим (нет `std::formatter<запись>`).
 - **⚠ Вызов: `CallExpr::boundArgs` приоритетнее `m_args`;** его эмитят `emitCallArgs`/`emitCastCallArgs`.
   native-объявления C++-defaults не получают.
 - **⚠ Приведения аргументов/операндов НЕ пересчитываются из сигнатуры:** читаются `CallExpr::argCasts`/
@@ -325,6 +383,31 @@
   зарегестрированного типа (`declaredCppName(clsId)`); совпадение — алиас (клас НЕ эмитится). Решение
   «обёртка/алиас» — владелец АНАЛИЗАТОР (`semantic/decl`); втораво пересчёта в кодегене НЕТ.
 
+- **⚠ Вложенный тип в теле класса (`:Type ::= …;`): ИСТИННОЕ вложение C++.** Определение
+  типа эмитится ВНУТРЬ тела владельца (`struct Owner { … };`, hoist — ПОЛНЫЙ тип виден
+  полям/возвратам независимо от порядка), адрес — `Owner::Type` как в Truth, так и в C++;
+  out-of-class определения членов — ПОСЛЕ владельца. Поддержаны ВСЕ виды (`:Enum`/`:Variant`/`:CEnum`,
+  record/класс, алиас `::=`/`::-`). Определения `:Enum`/`:Variant`/`:CEnum` строят ЕДИНЫЕ
+  `buildEnumStruct`/`buildVariantStruct`/`buildCEnumDecl` через `CppDefName`; вложенный record/класс —
+  `buildNestedRecord` (тело собирается в буфер `beginOutputCapture(target,sink)` — захват ТОЛЬКО целевого
+  файла, временные файлы `renderExprToString` не перехватываются). Алиас — `using`
+  (`::=` → `trust::Nominal`; `::-` → второе имя). Методы вложенного record выносятся out-of-line
+  (`Owner::Inner::m`) только вне C++-шаблона (`spec.recordIsTemplate = outerIsTemplate` держит тела inline
+  внутри шаблона). Печать вложенного типа — общим механизмом `trust::printArg`.
+  **Владелец-ШАБЛОН** (`Box<T>::Type`): `name.qualified = qualifiedCppName(owner)<args>` + `::Type`;
+  out-of-class член-определения получают `template <...>`-шапку владельца (`prefixEachLine` для
+  однострочных const-определений). Конструирование альтернативы варианта эмитится `<V>::template make<I>`
+  (дизамбигуация dependent-имени). Ограничения: вложенный record со своим списком типовых параметров —
+  диагностика кодогена; адресация `Box<Int32>::Kind.B` снаружи — «undefined name» в СЕМАНТИКЕ (фронтенд).
+
+
+- **⚠ Члены-РАСШИРЕНИЯ нативного алиаса — свободная функция:** делегат со `::` (`%trust::fn`) эмитится
+  `<fn>((obj), args)` (не метод объекта) — `member_emit::freeForm`; форма выводится из spelling'а.
+  Делегаты членов native-ШАБЛОНА ищутся и на абстрактном шаблоне (`nativeTemplateOwner`).
+- **⚠ Логическая конверсия нативного типа — `static_cast<bool>`:** `LogicalConversion::UserConversion`
+  при нативном классе/шаблоне эмитит `!static_cast<bool>(x)` (реальный `operator bool`), а `._bool_()`
+  — только для trust-типов.
+
 ## Decisions
 
 - **`auto` у служебных временных — ОСОЗНАННО, не fallback:** он буквально повторяет C++-дедукцию (снимает
@@ -347,13 +430,17 @@
   определении члена `:Enum`/`:Variant`. **⚠ `[[noreturn]]` — часть `cppFuncAttrPrefix`** (стандартный
   атрибут стоит ДО decl-specifiers: `[[noreturn]] virtual …`; `virtual [[noreturn]]` отвергается clang/g++).
   **⚠ `func_const` сильнее `func_pure`: печатается только один GNU-атрибут** (пара
-  `const`+`pure` конфликтует в g++/clang под `-Werror`). **⚠ `^`/`readonly` на методе — завершающий
+  `const`+`pure` конфликтует в g++/clang под `-Werror`). **⚠ `^`/`const` на методе — завершающий
   C++ `const`** (перед `noexcept`/`override`; ctor/dtor отвергает семантика). **Атрибуты типа ставятся ПОСЛЕ ключевого слова**
   (`struct [[nodiscard]] Name`): префиксная форма `[[nodiscard]] struct` отвергается clang;
   `cppClassFrame` принимает готовый префикс. Атрибуты номинального `::=`-алиаса — `using Name
   [[deprecated]] = ...`. **Атрибуты переменной — ПЕРЕД decl-specifiers** (`[[...]] extern const T`
   валиден; `extern [[...]]` — нет). Неприменимый к носителю атрибут отвергает семантика
   (`semantic/decl/attr_applicability`), кодоген лишь EXPECT-ит аргументы.
+
+- **Виртуальная база** — `CppBase::isVirtual` (источник — `BaseClass::isVirtual`/`TypeBase::isVirtual`):
+  `cppClassFrame` печатает `virtual public Base` (перед спецификатором доступа).
+
 
 ## Relations
 

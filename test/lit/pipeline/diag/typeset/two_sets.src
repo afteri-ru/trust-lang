@@ -1,7 +1,8 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: int16_t v = 5;
 
 # Объявление именованного набора допустимо (набор регистрируется как тип).
 v : Int16 := 5;
 a ::= :Int16 + :Float64;
 @main() := { @return 0; }
+
+# CHECK: int16_t v = 5;

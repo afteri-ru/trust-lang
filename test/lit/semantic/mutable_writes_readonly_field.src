@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Const-метод (`^`) может писать только `@[mutable]`-поля: запись НЕпомеченного поля → ошибка.
+:A ::= :Class{
+    cache : Int32 := 0;
+    bump^() : Int32 := { cache = cache + 1; @return cache; };
+};
+
+@main():Int32 := {
+    a : A := A();
+    @return a.bump^();
+}
+# CHECK: error: const method 'bump' writes field 'cache', which is not marked '@[mutable]'

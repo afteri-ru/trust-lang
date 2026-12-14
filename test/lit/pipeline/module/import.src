@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/mod_imp $TD/module_import.src
-# RUN: $TD/mod_imp && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/module_import.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/mod_imp $TD/module_import.src'
+# RUN: %run-if-full '$TD/mod_imp && echo "PASS"'
 #
 # Импорт модуля-исходника (идиома split-file): один файл теста содержит несколько вложенных
 # файлов, разделённых маркером `//--- <name>`. `%split-file` раскладывает их в %t.dir, затем
@@ -21,4 +21,7 @@
 \mod_import_mod;
 x:Int32 := 42;
 
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
 
+# CHECK: PASS

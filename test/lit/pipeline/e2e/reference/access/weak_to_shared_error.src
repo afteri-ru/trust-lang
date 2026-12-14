@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Прямое `weak -> shared` (без разыменования) запрещено: это скрытый upgrade, который может
+# отказать на истёкшей ссылке. Явная форма — разыменование `*w`.
+\std();
+Node ::= :Class{ k: Int32 := 0; };
+@main():Int32 := {
+    &* n := Node();
+    &? w := & n;
+    s : @[reftype("shared")@] Node := w;
+    return 0;
+};
+# CHECK: error: cannot assign a weak reference 'weak<Node>' to a shared reference 'shared<Node>'; weak -> shared is an upgrade

@@ -1,10 +1,10 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
 # SysChar/StrSysChar — builtin-алиасы WChar/StrWChar: канонический тип и его C++-имя
-# (wchar_t/trust::StrWChar), отдельного представления нет.
+# (wchar_t/trust::TString<wchar_t, std::allocator<wchar_t>>), отдельного представления нет.
 \std();
 w: StrWChar := L"x";
 c: SysChar := w.at(0);
 s: StrSysChar := w;
 # CHECK: wchar_t c = (w).at(static_cast<uint64_t>(0));
-# CHECK: trust::StrWChar s = w;
+# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> s = w;

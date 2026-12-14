@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# I-015: ключ-объект в `:Dictionary` даёт ЖЁСТКУЮ TrustLang-диагностику (локация в .src),
+# а не сырой вывод компилятора по сгенерированному `dict.at(k)`.
+\std();
+
+K ::= :Class { id: Int32 := 0; K(i: Int32) := { id = i; }; };
+
+@main(): Int32 := {
+    d := (,);
+    k : K := K(1);
+    d[k] = 10;
+    @return 0;
+};
+# CHECK: error: dictionary key type 'K' is not supported

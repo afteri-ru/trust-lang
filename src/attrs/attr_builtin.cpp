@@ -18,7 +18,8 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     pool.registerBuiltinAttr(attr::Sync);
     pool.registerBuiltinAttr(attr::Thread, {}, /*analyzer=*/true);
     pool.registerBuiltinAttr(attr::ThreadSafe, {}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::ReadOnly, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Const, {}, /*analyzer=*/true, /*codegen=*/true);
+    pool.registerBuiltinAttr(attr::Mutable, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Optional, {}, /*analyzer=*/true, /*codegen=*/true);
     // @[inbounds] на индексном операторе: применимость проверяет анализатор, эмиссию (прямой `[]`
     // вместо trust::seq_at) выполняет кодогенератор.
@@ -35,9 +36,17 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     // кодоген эмитит C++-квалификаторы.
     pool.registerBuiltinAttr(attr::FuncConst, {}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::FuncPure, {}, /*analyzer=*/true, /*codegen=*/true);
+    // inline: C++-ключевое слово-спецификатор (не атрибут) — кодоген эмитит `inline` на функции.
+    pool.registerBuiltinAttr(attr::Inline, {}, /*analyzer=*/true, /*codegen=*/true);
     // comptime: ось времени вычисления. Применимость (carrier) — `semantic/decl/attr_applicability`;
-    // C++-квалификатор (consteval/constexpr/constinit) выводит кодоген из carrier×comptime×readonly.
+    // C++-квалификатор (consteval/constexpr/constinit) выводит кодоген из carrier×comptime×const.
     pool.registerBuiltinAttr(attr::Comptime, {}, /*analyzer=*/true, /*codegen=*/true);
+    // cpp_std: декларативное требование стандарта целевого C++ для объявления. Аргументы:
+    //   @[cpp_std("c++NN")]             — минимальный стандарт;
+    //   @[cpp_std("c++NN", "c++MM")]    — плюс стандарт, в котором объявление deprecated/удалено.
+    // Аргументы валидирует семантика; распространение по области и приоритет локального —
+    // конвертер (termToAst); проверку при использовании выполняет кодоген.
+    pool.registerBuiltinAttr(attr::CppStd, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::ThreadLocal, {}, /*analyzer=*/true, /*codegen=*/true);
     // noreturn: анализатор выводит/проверяет «тело не возвращает управление», кодоген эмитит [[noreturn]].
     pool.registerBuiltinAttr(attr::NoReturn, {}, /*analyzer=*/true, /*codegen=*/true);
@@ -47,7 +56,10 @@ void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
     pool.registerBuiltinAttr(attr::Coroutine, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Awaitable, {}, /*analyzer=*/true, /*codegen=*/false);
     pool.registerBuiltinAttr(attr::Link, {std::string_view{}}, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Include, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    // include: заголовок + опциональные окна целевого стандарта `[min, removed)` (полная аналогия с
+    // `@[cpp_std]`): @[include("hdr")], @[include("hdr","c++20")], @[include("hdr","c++20","c++26")].
+    // Три wildcard-параметра → допустимо 1..3 аргумента (аргументы валидирует семантика).
+    pool.registerBuiltinAttr(attr::Include, {std::string_view{}, std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Export, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Matcher, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
     pool.registerBuiltinAttr(attr::Reftype, {std::string_view{}, std::string_view{}, std::string_view{}},

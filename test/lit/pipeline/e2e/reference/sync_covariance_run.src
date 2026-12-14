@@ -1,0 +1,34 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+
+# Ковариантность СИНХРОНИЗИРОВАННОЙ ссылки: AccessShared<Derived,P> -> AccessShared<Base,P>
+# (совпадает эффективный Lock) работает во ВСЕХ позициях целевого типа: инициализация,
+# присваивание, аргумент, возврат. Общий control block -> ОДИН замок на объект, динамический
+# тип объекта не срезается.
+\std();
+Base ::= :Class{ @[virtual@] k(): Int32 := { @return 0; }; };
+Der  ::= :Base{ @[override@] k(): Int32 := { @return 9; }; };
+mk(): @[reftype("shared", AccessMutex)@] Base := { @return Der(); };
+take(b: @[reftype("shared", AccessMutex)@] Base): Int32 := { @return (*b).k(); };
+@main(): Int32 := {
+    d : @[reftype("shared", "AccessMutex")@] Der := Der();
+    b : @[reftype("shared", "AccessMutex")@] Base := d;      # init-upcast
+    @print("init={}\n", (*b).k());
+    b = d;                                                    # assign-upcast
+    @print("assign={}\n", (*b).k());
+    @print("arg={}\n", take(d));                             # arg-upcast
+    r := mk();                                                # return-upcast (значение -> shared<Base>)
+    @print("ret={}\n", (*r).k());
+    @return 0;
+};
+
+# эмиссия ковариантного upcast — прямая инициализация целевым типом обёртки:
+# GEN: trust::AccessShared<Base, trust::AccessMutex> b(d);
+# динамический тип сохранён во всех позициях:
+# CHECK: {{^}}init=9{{$}}
+# CHECK: {{^}}assign=9{{$}}
+# CHECK: {{^}}arg=9{{$}}
+# CHECK: {{^}}ret=9{{$}}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

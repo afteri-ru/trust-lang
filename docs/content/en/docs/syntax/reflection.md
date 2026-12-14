@@ -1,135 +1,150 @@
 ---
 title: Compiler builtins (static reflection)
 tags: [syntax, reflection, types]
-description: Reserved names _name_(...) — compile-time static reflection of types and declarations
+description: Reserved names _name_(...) — compile-time static reflection of entities (type/declaration/member)
 weight: 35
 ---
 
 **Static reflection** in TrustLang is a set of **compiler** built-in functions that return information
-about types and declarations at compile time. Their names use the `_name_` form (one underscore
-before and after the name), like Python "dunder" names; in capabilities they are closer to C++ type
-traits and static reflection. The `_name_` spelling is a **family notation**: `name`
-is a placeholder for a concrete reflector (`_typename_`, `_fields_`, …), not a reflector itself.
+about language entities (types, declarations, members) at compile time. Their names use the `_name_`
+form (one underscore before and after the name), like Python "dunder" names; in capabilities they are
+closer to C++ type traits and static reflection. The `_name_` spelling is a **family notation**: `name`
+is a placeholder for a concrete reflector (`_name_of_`, `_data_members_of_`, …), not a reflector itself.
+
+The model is an **entity handle** (an analogue of C++26 `std::meta::info`): reflection addresses an
+ENTITY, not a string. An entity is given by a **handle expression** — `_type_of_(x | :T)`,
+`_decl_of_(name)`, `_member_of_(:T, "name")` — and the reflector **queries** (`_name_of_`,
+`_annotations_of_`, `_access_of_`, …) apply uniformly to an entity. A handle exists only at compile
+time: it **must** be an argument to a query.
 
 They are **not** program identifiers: `_name_` cannot be declared, used as a value, or overridden.
-The compiler recognises them by a closed registry: an unknown `_name_` in call position is an
-error (`-Wreflect-unknown`) with a hint for the closest name. System operator dunder names (`_eq_`,
-`_getitem_`, `_call_`, …) are a separate, also closed namespace: they may be **declared** as
-operator functions, but cannot be called as reflectors; an equivalent spelling is the symbol (`==`,
-`` `[]` ``, `` `()` ``) or a system-name literal.
+The compiler recognises them by a closed registry: an unknown `_name_` in call position is an error
+(`-Wreflect-unknown`) with a hint for the closest name. System operator dunder names (`_eq_`,
+`_getitem_`, `_call_`, …) are a separate, also closed namespace: they may be **declared** as operator
+functions, but cannot be called as reflectors; an equivalent spelling is the symbol (`==`, `` `[]` ``,
+`` `()` ``) or a system-name literal.
 
 ## Rules
 
-- A reflector is called like a function: `_typename_(:Point)`, `_fields_(x)`. Both name forms —
-  the surface `` `typename` `` and the reserved `_typename_` — are **full equivalents**; the tables
-  below use the reserved form for brevity, while new code should prefer the surface form.
-- A **type argument** is written **only** with the `:` sigil — `:Point`. A bare name is a value; if a
-  reflector needs a type, the compiler reports `-Wreflect-arg`.
-- The result is an ordinary language value (`:StrChar`, `:Bool`, `:Array<StrChar>`,
-  `:Dict<StrChar,StrChar>`) fully computed at compile time; the generated C++ already contains the
-  computed values.
+- Both name forms — the surface `` `name_of` `` and the reserved `_name_of_` — are **full equivalents**;
+  the tables below use the reserved form for brevity, while new code should prefer the surface form.
+- A **type argument** is written **only** with the `:` sigil — `:T` (in `_member_of_(:T, "field")` and
+  type reflectors). A bare name in value position is a value (its type).
+- Handle expressions (`_decl_of_`/`_member_of_`) are valid **only** as a query argument.
+- The result is an ordinary language value (`:StrChar`, `:Bool`, `:Int64`, `:Array<StrChar>`,
+  `:MetaInfo`, `:Dict<StrChar, MetaInfo>`) fully computed at compile time.
 - A wrong entity kind, unknown name or wrong arity is **always an error**; no "empty default" is
   substituted (`-Wreflect-*`).
-- There is no dynamic field/method reflection: structural checks `~~`/`~~~` are compile-time only.
-  The opt-in `-freflection` enables **only** a type name from a string variable for the check operators
-  (`~`/`<~`/`<~~`); identity remains `TypeId`, the name is only a lookup key (canonical
-  namespace-qualified; a duplicate name is an explicit error). See [Operators](../operators/operators/).
+- There is no dynamic reflection: all queries fold at compile time. The opt-in `-freflection` enables
+  **only** a type name from a string variable for the check operators (`~`/`<~`/`<~~`); identity remains
+  `TypeId`, the name is only a lookup key. See [Operators](../operators/operators/).
 
 > Reflectors returning `:Array`/`:Dict` require those types to be available: import `\std();`
 > (the language does not auto-load the standard library).
 
-## Type name
+## Entity handles
+
+| Handle | Meaning |
+|---|---|
+| `_type_of_(x \| :T)` | a TYPE entity: the type of value `x` or of type `T` |
+| `_decl_of_(name)` | a DECLARATION entity by a variable/function/type name |
+| `_member_of_(:T, "name")` | a MEMBER entity of type `T` by name (field/method/enumerator/alternative) |
+
+## Entity queries
 
 | Call | Result | Meaning |
 |---|---|---|
-| `_typename_(x)` | `:StrChar` | name of the static type of `x` |
-| `_typename_(:T)` | `:StrChar` | name of type `T` |
+| `_name_of_(entity)` | `:StrChar` | name of the entity (type/declaration/member name) |
+| `_type_of_(entity)` | `:MetaInfo` | type of the entity as a value (for an alternative — the payload type) |
+| `_structure_(entity)` | `:StrChar` | static structure of the type (see below) |
+| `_annotations_of_(entity)` | `:Array<StrChar>` | attribute names (declaration or record field; attachment order) |
+| `_has_annotation_(entity, "n")` | `:Bool` | whether the entity has attribute `n` |
+| `_annotation_of_(entity, "n")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
+| `_access_of_(entity)` | `:StrChar` | record field visibility: `"public"`/`"protected"`/`"private"` |
+| `_is_alternative_(entity)` | `:Bool` | whether a member is a variant value alternative, not a constant member |
+| `_value_of_(entity)` | `:Int64` | enumerator value of an enum or of a variant constant member |
+| `_parent_of_(entity)` | `:MetaInfo` | owning type of a member (a type/declaration entity is an error) |
+
+`_annotations_of_`/`_has_annotation_`/`_annotation_of_` work for a **declaration** (`_decl_of_`) and a
+**record field** (`_member_of_`); other members do not reflect attributes.
+
+**Function signature** (the entity is a function declaration via `_decl_of_`):
+
+| Call | Result | Meaning |
+|---|---|---|
+| `_return_type_of_(entity)` | `:MetaInfo` | declared return type of a function (a non-function is an error) |
+| `_parameters_of_(entity)` | `:Array<MetaInfo>` | declared **types** of the function parameters (names are not reflected) |
+
+
+An `x:MetaInfo` value is the single value of static reflection (an analogue of C++26 `std::meta::info`):
+it compares by type **identity** (`==`/`!=`) and prints its canonical name (`@print("{}\n", t)`).
+
+
+
+## Structure of a type
+
+`_structure_(entity)` — a static description of the type's shape (a compile-time string literal):
+
+- record — `Name{field: Type, …}` in declaration order (including **private** fields);
+- variant — `Name{member[: Type], …}` (an alternative with payload shows its type; a bare alternative and
+  a constant member show the name only);
+- enum — `Name{member, …}`;
+- any other type — just the type name.
+
+This is the "STRUCTURE" axis of printing (the type's shape), the counterpart of the "DATA" axis (values
+in `@print`).
+
+## Type kind and composition
+
+| Call | Result | Meaning |
+|---|---|---|
+| `_is_record_(entity)` | `:Bool` | the entity's type is a record (struct/class) |
+| `_is_enum_(entity)` | `:Bool` | the type is an enumeration |
+| `_is_variant_(entity)` | `:Bool` | the type is a variant |
+| `_is_template_(entity)` | `:Bool` | the type is a template (has template parameters) |
+| `_is_scoped_enum_(entity)` | `:Bool` | the type is a scoped enum (`:Enum`, not the C-ABI `:CEnum`) |
+| `_is_complete_type_(entity)` | `:Bool` | the entity's type is complete (record shape materialized, not a forward declaration) |
+| `_is_field_(entity)` | `:Bool` | the member is a record data field |
+| `_is_method_(entity)` | `:Bool` | the member is a record method |
+| `_is_enumerator_(entity)` | `:Bool` | the member is an enum enumerator |
+| `_is_constant_member_(entity)` | `:Bool` | the variant member is a constant (has a value), not an alternative |
+| `_data_members_of_(entity)` | `:Dict<StrChar, MetaInfo>` | own fields: name → type identity (declaration order) |
+| `_data_member_names_of_(entity)` | `:Array<StrChar>` | own field names (declaration order) |
+| `_all_data_members_of_(entity)` | `:Dict<StrChar, MetaInfo>` | fields including bases: own, then direct bases, then their bases |
+| `_bases_of_(entity)` | `:Array<MetaInfo>` | direct base types (declaration order) |
+| `_methods_of_(entity)` | `:Array<StrChar>` | names of type members, lexicographically (overloads collapse into one key) |
+| `_enumerators_of_(entity)` | `:Array<StrChar>` | enumerator names (declaration order) |
+| `_alternatives_of_(entity)` | `:Array<StrChar>` | alternative (payload/bare) member names of a variant (declaration order) |
+| `_template_parameters_of_(entity)` | `:Array<StrChar>` | template parameter names; empty for a non-template |
+| `_static_data_members_of_(entity)` | `:Dict<StrChar, MetaInfo>` | STATIC data members of a record declaration: member name → type identity (declaration order) |
+
+A wrong entity kind (e.g. fields of a non-record type, enumerators of a non-enum, a forward declaration)
+is an **explicit error**.
+
+## Operators
+
+| Call | Result | Meaning |
+|---|---|---|
+| `operator_name_of(`operator`)` | `:StrChar` | system (dunder) name of an operator by its literal: `operator_name_of(`==`)` → `"_eq_"`; an unknown operator is an error |
+
+The argument is an operator system-name literal (a symbol), not a type or a value.
+
+## Example
 
 ```python
 \std();
-:Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
-p:Point := _;
-tn := _typename_(p);        # "Point"
-tt := _typename_(:Point);   # "Point"
-```
+:Animal ::= :Class{ age:Int32 := 0; };
+:Dog ::= :Animal{ @[maybe_unused@] breed:StrChar := ""; };
 
-A type alias (`:A ::- T`) binds a **name**, not a new type (the same `TypeId`); reflection returns
-the canonical name of the target.
-
-## Record fields
-
-| Call | Result | Meaning |
-|---|---|---|
-| `_fields_(T \| x)` | `:Dict<StrChar, StrChar>` | own fields: name → type name (declaration order) |
-| `_fieldnames_(T \| x)` | `:Array<StrChar>` | own field names (declaration order) |
-| `_allfields_(T \| x)` | `:Dict<StrChar, StrChar>` | fields including bases: own, then direct bases, then their bases |
-
-`:Dict` keys cannot be enumerated by language means, so field names are obtained through
-`_fieldnames_` (or `_allfields_` with inheritance). A non-record type, or a forward declaration
-(shape not materialized), is an error.
-
-```python
-\std();
-:Animal ::= :Class{ age:Int32 := _; };
-:Dog ::= :Animal{ breed:Int32 := _; };
-d:Dog := _;
-names := _fieldnames_(d);   # ["breed"]
-all   := _allfields_(:Dog); # breed -> "Int32", age -> "Int32"
-```
-
-## Bases and methods
-
-| Call | Result | Meaning |
-|---|---|---|
-| `_bases_(:T)` | `:Array<StrChar>` | direct base types (declaration order) |
-| `_methods_(:T)` | `:Array<StrChar>` | names of type members, lexicographically |
-
-`_methods_` reflects member **keys**: overloads of one name collapse into a single entry. The order
-is lexicographic (not declaration order).
-
-## Enumerations and templates
-
-| Call | Result | Meaning |
-|---|---|---|
-| `_enumeratornames_(:E)` | `:Array<StrChar>` | enumerator names (declaration order) |
-| `_templateparams_(:T)` | `:Array<StrChar>` | template parameter names; empty for a non-template |
-
-An abstract template type cannot be spelled as a regular type (instantiation is required), so
-`_templateparams_(:Box)` resolves the template name through its declaration without instantiating it.
-
-## Declaration attributes
-
-| Call | Result | Meaning |
-|---|---|---|
-| `_attributes_(decl)` | `:Array<StrChar>` | attribute names of the declaration (attachment order) |
-| `_hasattribute_(decl, "name")` | `:Bool` | whether the declaration has attribute `name` |
-| `_attribute_(decl, "name")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
-| `funcname(`operator`)` | `:StrChar` | system (dunder) name of an operator by its literal: `funcname(`==`)` → `"_eq_"`; an unknown operator is an error |
-
-`decl` is a variable, function or type name resolvable to a declaration. `:T` denotes the type
-declaration as spelled. If the name is an overload set, attributes are reflected only when all
-overloads carry the same attribute set (otherwise an ambiguity error).
-
-**Attributes of record fields** are addressed by the pair "type declaration + field name" (the owner
-of a field's attributes is the member declaration):
-
-| Call | Result | Meaning |
-|---|---|---|
-| `_fieldattributes_(:T, "field")` | `:Array<StrChar>` | field attribute names (attachment order); an unknown field is an error |
-| `_hasfieldattribute_(:T, "field", "name")` | `:Bool` | whether the field has attribute `name` |
-| `_fieldattribute_(:T, "field", "name")` | `:Array<StrChar>` | attribute arguments; an absent attribute is an error |
-
-```python
-\std();
-@[dependent@]
-Widget ::= :Class{ id:Int32 := _; };
-names := _attributes_(:Widget);              # ["dependent"]
-has   := _hasattribute_(:Widget, "dependent"); # true
-args  := _attribute_(:Widget, "dependent");    # [] (attribute without arguments)
-
-:Point ::= :Struct{ x:Int32 := _; @[maybe_unused@] y:Int32 := _; };
-fnames := _fieldattributes_(:Point, "y");              # ["maybe_unused"]
-fhas   := _hasfieldattribute_(:Point, "y", "maybe_unused"); # true
+@main():Int32 := {
+    tn  := _name_of_(:Dog);                              # "Dog"
+    ti  := _type_of_(:Dog);                              # :MetaInfo — type identity
+    names := _data_member_names_of_(:Dog);               # ["breed"]
+    acc := _access_of_(_member_of_(:Dog, "breed"));      # "public"
+    ann := _annotations_of_(_member_of_(:Dog, "breed")); # ["maybe_unused"]
+    @print("{} {} {} {}\n", tn, names[0], acc, ann[0]);
+    @return 0;
+}
 ```
 
 ## Help and tooling

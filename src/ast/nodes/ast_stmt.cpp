@@ -113,22 +113,12 @@ JumpStmt::JumpStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 
     const auto id = term->getTermID();
     // Роль задаётся терминалом-маркером (после унификации передач управления):
-    //   TRANSFER_PLUS (|+|)      → return
-    //   TRANSFER_MINUS (|-|)     → throw
-    //   TRANSFER_BREAK (|>|)     → break
-    //   TRANSFER_CONTINUE (|<|)  → continue
-    if (id == trust::TermID::TRANSFER_PLUS || id == trust::TermID::TRANSFER_MINUS || id == trust::TermID::TRANSFER_BREAK ||
+    //   TRANSFER (`%| value |%`)  → с меткой return, без метки throw
+    //   TRANSFER_RETHROW (`%|%`)  → повторный бросок текущего исключения (C++ `throw;`)
+    //   TRANSFER_BREAK (|>|)      → break
+    //   TRANSFER_CONTINUE (|<|)   → continue
+    if (id == trust::TermID::TRANSFER || id == trust::TermID::TRANSFER_RETHROW || id == trust::TermID::TRANSFER_BREAK ||
         id == trust::TermID::TRANSFER_CONTINUE) {
-        if (id == trust::TermID::TRANSFER_MINUS) {
-            setKind(ParserToken::Kind::ThrowStmt);
-        } else if (id == trust::TermID::TRANSFER_BREAK) {
-            setKind(ParserToken::Kind::BreakStmt);
-        } else if (id == trust::TermID::TRANSFER_CONTINUE) {
-            setKind(ParserToken::Kind::ContinueStmt);
-        } else { // TRANSFER_PLUS
-            setKind(ParserToken::Kind::ReturnStmt);
-        }
-
         // Метка/namespace берётся из текста терма; собственного текста у JumpStmt нет.
         std::string_view ns = term->getText();
         const char* op = jumpMarkerGlyph(id);
@@ -138,6 +128,16 @@ JumpStmt::JumpStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
             // (Ident → IdentName). Иначе `is<IdentName>()`/`as<IdentName>()` дают UB на объекте
             // AstNodeAttr (нарушение инварианта «kind→класс — канонический реестр»).
             m_label = std::make_shared<IdentName>(std::move(labelTerm));
+        }
+        if (id == trust::TermID::TRANSFER_RETHROW) {
+            setKind(ParserToken::Kind::ThrowStmt);
+            m_rethrow = true;
+        } else if (id == trust::TermID::TRANSFER_BREAK) {
+            setKind(ParserToken::Kind::BreakStmt);
+        } else if (id == trust::TermID::TRANSFER_CONTINUE) {
+            setKind(ParserToken::Kind::ContinueStmt);
+        } else { // TRANSFER: наличие метки различает return и throw
+            setKind(m_label ? ParserToken::Kind::ReturnStmt : ParserToken::Kind::ThrowStmt);
         }
     }
 
@@ -286,8 +286,7 @@ WithStmt::WithStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
                     auto& bindingDecl = static_cast<VarDecl&>(*binding);
                     bindingDecl.m_inWith = true;
                     if (!bindingDecl.text().empty() && bindingDecl.text().front() == '%') {
-                        ctx->diag().reportError(trust::ast::ErrorId::AstWith, bindingDecl.range(),
-                                           bindingDecl.text());
+                        ctx->diag().reportError(trust::ast::ErrorId::AstWith, bindingDecl.range(), bindingDecl.text());
                     }
                 }
             }
@@ -366,17 +365,6 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
 TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term)
 : Sequence(k, term) {
     EXPECT(term && "TryCatchStmt term-constructor requires a source Term");
-    switch (term->getTermID()) {
-    case trust::TermID::BLOCK_PLUS:
-        m_tryKind = TryKind::Plus;
-        break;
-    case trust::TermID::BLOCK_MINUS:
-        m_tryKind = TryKind::Minus;
-        break;
-    default:
-        m_tryKind = TryKind::Any;
-        break;
-    }
 }
 
 TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
@@ -409,16 +397,15 @@ TryCatchStmt::TryCatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* c
                 ctx->diag().reportError(trust::ast::ErrorId::AstOptional, marker->m_mapperRange);
             }
             if (arg->getTermID() == trust::TermID::ELLIPSIS) {
-                cb->m_binding = nullptr; // catch(...) → OutcomeAny (любые не перечисленные)
+                cb->m_binding = nullptr; // catch(...) → catch-any
             } else if (arg->getTermID() == trust::TermID::NONE) {
-                cb->m_binding = nullptr; // catch(_) / catch(none) → catch-any (OutcomeAny); «_» — лексема NONE, распознана парсером
+                cb->m_binding = nullptr; // catch(_) / catch(none) → catch-any; «_» — лексема NONE, распознана парсером
             } else if (arg->m_type) {
                 // catch(e:Type) → единый узел VarDecl(e, Type): имя+тип «в одном блоке».
                 // Значение задаёт конструкция, поэтому это Bound, а не Forward (см. initKind).
                 auto binding = std::make_shared<VarDecl>(std::string(arg->getText()), convertChild(*ctx, arg->m_type));
                 if (!binding->text().empty() && binding->text().front() == '%') {
-                    ctx->diag().reportError(trust::ast::ErrorId::AstCatch, binding->range(),
-                                       binding->text());
+                    ctx->diag().reportError(trust::ast::ErrorId::AstCatch, binding->range(), binding->text());
                 }
                 binding->m_isCatchBinding = true;
                 cb->m_binding = std::move(binding);

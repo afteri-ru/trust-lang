@@ -1,24 +1,126 @@
 \iterator;
-# iterator.src - trust-описание единственного универсального класса-итератора Iterator<:T>.
+# Импорт ОБОБЩЁННЫХ контейнеров ДО своих деклараций: их `.src`-реализации задают целевые C++-факты
+# (`cppTemplate` `std::vector`/`std::array`), нужные рендеру `Vector<:T>` в сигнатурах алгоритмов ниже.
+# Обратный импорт `builtin/vector -> \iterator` не нужен и удалён (иначе цикл модулей запрещён).
+\\builtin\vector();
+\\builtin\array();
+# iterator.src - виды итераторов TrustLang: конечный каталог СВОИХ типов-интерфейсов над ОДНОЙ
+# C++-реализацией `trust::TIterator<T>` (type-erased курсор, см. include/iterator.hpp).
 #
-# Класс отображён на C++-реализацию trust::Iterator<T> (type-erased cursor, см.
-# include/stdlib/iterator.hpp). C++-реализация имеет два конструктора: из диапазона/Trust-объекта
-# (begin()/end()) и из пары стандартных C++-итераторов (first, last).
+# Зачем отдельные виды, а не один `Iterator<T>`:
+#   * направление (прямой/обратный) — РАЗНЫЕ типы: перепутать `IterForward` и `IterReverse*`
+#     нельзя (ошибка типа, не runtime);
+#   * способность (какие методы доступны) задаётся типом: `IterForward` не имеет `--`,
+#     `IterRandomAccess` дополнительно даёт `at`/`advance` (тип-гейт вместо runtime-веток).
+#   C++-методы std-итераторов НЕ импортируются: все виды печатаются как `trust::TIterator<T>`,
+#   внутренности std-итератора скрыты внутри курсора (никакой арифметики указателей наружу).
 #
-# @[dependent] задан НА КЛАССЕ и наследуется всеми производными типами (специализации Iterator<:T>,
-# алиасы): любая переменная такого типа автоматически зависима от своего источника, а анализатор
-# запрещает мутацию источника при живом курсоре (-Wdependent в точке мутации). Отдельная пометка методов не
-# требуется.
+# Пару всегда формирует ОДНА функция от ОДНОГО объекта (`begin(c)`/`rbegin(c)`), поэтому
+# «итератор из двух разных объектов» невыразим.
 #
-# Загружается ЯВНО зонтичным `\std();` (реэкспорт интерфейса); --no-stdlib убирает корень поиска stdlib.
+# @[dependent] задаётся НА КАЖДОМ виде и наследуется инстансами: переменная такого типа зависима
+# от источника, анализатор запрещает мутацию источника при живом курсоре (-Wdependent).
+# Загружается зонтичным `\std();` (реэкспорт интерфейса); --no-stdlib убирает корень поиска stdlib.
 
-@[include("@stdlib/iterator.hpp")@]
+# --- Прямое направление -------------------------------------------------------------------------
+
+# Только вперёд (`std::forward_list`, forward-only источники): `*`, `++`; условие `@while(it)`.
+@[include("@stdlib/iterator.hpp", "c++11")@]
+@[cpp_std("c++11")@]
 @[dependent@]
-<T> Iterator ::- %trust::Iterator<T> {
+<T> IterForward ::- %trust::TIterator<T> {
+    # Зеркало C++-интерфейса курсора: `using value_type = T`.
+    :value_type ::- :T;
     _deref_(): T := ...;
-    _inc_(): Iterator<:T> := ...;
-    _inc_(dummy: Int32): Iterator<:T> := ...;
-    _dec_(): Iterator<:T> := ...;
-    _dec_(dummy: Int32): Iterator<:T> := ...;
-    hasNext(): Bool := ...;
+    _inc_(): IterForward<:T> := ...;
+    _inc_(dummy: Int32): IterForward<:T> := ...;
 };
+
+# Двунаправленный (`std::list`, `std::set`, ...): + `--`.
+@[include("@stdlib/iterator.hpp", "c++11")@]
+@[cpp_std("c++11")@]
+@[dependent@]
+<T> IterBidirectional ::- %trust::TIterator<T> {
+    :value_type ::- :T;
+    _deref_(): T := ...;
+    _inc_(): IterBidirectional<:T> := ...;
+    _inc_(dummy: Int32): IterBidirectional<:T> := ...;
+    _dec_(): IterBidirectional<:T> := ...;
+    _dec_(dummy: Int32): IterBidirectional<:T> := ...;
+};
+
+# Произвольный доступ (`std::vector`, `std::deque`): + `at(offset)`/`advance(offset)`.
+@[include("@stdlib/iterator.hpp", "c++11")@]
+@[cpp_std("c++11")@]
+@[dependent@]
+<T> IterRandomAccess ::- %trust::TIterator<T> {
+    :value_type ::- :T;
+    _deref_(): T := ...;
+    _inc_(): IterRandomAccess<:T> := ...;
+    _inc_(dummy: Int32): IterRandomAccess<:T> := ...;
+    _dec_(): IterRandomAccess<:T> := ...;
+    _dec_(dummy: Int32): IterRandomAccess<:T> := ...;
+    # `at(offset)` — значение на шаге `offset` от текущей позиции (bounds-check, std::runtime_error).
+    .at^(offset: Int64): T := ...;
+    # `advance(offset)` — сдвинуть курсор на `offset` шагов (past-end/past-begin — std::runtime_error).
+    .advance(offset: Int64): Void := ...;
+};
+
+# --- Обратное направление (направление задаётся конструкцией rbegin()/rend()) --------------------
+# Методы те же; `++` идёт НАЗАД (к rend); условие `@while(it)` сравнивается с rend.
+
+# Обратный двунаправленный.
+@[include("@stdlib/iterator.hpp", "c++11")@]
+@[cpp_std("c++11")@]
+@[dependent@]
+<T> IterReverseBidirectional ::- %trust::TReverseIterator<T> {
+    :value_type ::- :T;
+    _deref_(): T := ...;
+    _inc_(): IterReverseBidirectional<:T> := ...;
+    _inc_(dummy: Int32): IterReverseBidirectional<:T> := ...;
+    _dec_(): IterReverseBidirectional<:T> := ...;
+    _dec_(dummy: Int32): IterReverseBidirectional<:T> := ...;
+};
+
+# Обратный произвольного доступа.
+@[include("@stdlib/iterator.hpp", "c++11")@]
+@[cpp_std("c++11")@]
+@[dependent@]
+<T> IterReverseRandomAccess ::- %trust::TReverseIterator<T> {
+    :value_type ::- :T;
+    _deref_(): T := ...;
+    _inc_(): IterReverseRandomAccess<:T> := ...;
+    _inc_(dummy: Int32): IterReverseRandomAccess<:T> := ...;
+    _dec_(): IterReverseRandomAccess<:T> := ...;
+    _dec_(dummy: Int32): IterReverseRandomAccess<:T> := ...;
+    .at^(offset: Int64): T := ...;
+    .advance(offset: Int64): Void := ...;
+};
+
+# --- Алгоритмы над доверенным `:Vector` (P-004) -------------------------------------------------
+# Тот же модуль, что и итератор (без нового выходного файла): обход/индексация — проверяемые;
+# тела — EMBED на `std::stable_sort`/`std::reverse`/`std::unique` над владеющим `:Vector`.
+# Фиксированный `:Array` динамического API не имеет — обходится индексом `a[i]` (см. MEMORY).
+@[include("<algorithm>")@]
+@[cpp_std("c++11")@]
+
+# Сортировка по возрастанию (operator< на элементе). Стабильная (`std::stable_sort`) — детерминизм (R42).
+<T> sort(c: @[reftype("ref")@] Vector<:T>): Void := { {% std::stable_sort(c.begin(), c.end()); %} };
+
+# Сортировка по компаратору `cmp(a, b): Bool` (стабильная).
+<T, Cmp> sort_by(c: @[reftype("ref")@] Vector<:T>, cmp: Cmp): Void := { {% std::stable_sort(c.begin(), c.end(), cmp); %} };
+
+# Разворот последовательности на месте.
+<T> reverse(c: @[reftype("ref")@] Vector<:T>): Void := { {% std::reverse(c.begin(), c.end()); %} };
+
+# Удаление СОСЕДНИХ дубликатов (контракт `std::unique`: применяется ПОСЛЕ сортировки).
+<T> unique(c: @[reftype("ref")@] Vector<:T>): Void := { {% c.erase(std::unique(c.begin(), c.end()), c.end()); %} };
+
+# Индекс первого вхождения `value` или -1 (нет).
+<T> index_of(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return static_cast<std::int64_t>(i); } } return -1; %} };
+
+# Есть ли `value` в последовательности.
+<T> contains(c: @[reftype("ref")@] Vector<:T>, value: T): Bool := { {% for (std::size_t i = 0; i < c.size(); ++i) { if (c[i] == value) { return true; } } return false; %} };
+
+# Индекс первого вхождения `value` (тот же контракт «найти позицию»), -1 если нет.
+<T> find(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% const auto it = std::find(c.begin(), c.end(), value); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };

@@ -88,6 +88,7 @@ inline constexpr RuntimeMetadataNeed& operator|=(RuntimeMetadataNeed& a, Runtime
     if (node.kind() == ParserToken::Kind::ContextTypeValue) {
         need |= RuntimeMetadataNeed::kDescriptor;
     }
+    // Отражаемый тип (`:MetaInfo`) несёт имя как compile-time строку — рантайм-метаданные не нужны.
     if (node.is<MatchStmt>()) {
         for (const MatchStmt::MatchCase& matchCase : static_cast<const MatchStmt&>(node).m_cases) {
             for (const MatchStmt::MatchCasePattern& pattern : matchCase.patterns) {

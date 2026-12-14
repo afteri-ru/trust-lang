@@ -1,0 +1,33 @@
+\\builtin\char_class;
+# builtin/char_class.src — locale-independent классификация элемента `:Char` (байт).
+# Заменяет C ctype: нет зависимости от локали и нет UB на отрицательном `char` (расширение через
+# unsigned char). Только ASCII: не-ASCII байты (>= 0x80) классифицируются как false / возвращаются
+# без изменения. Реализация — @trust/char_class.hpp (inline constexpr, header-only).
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+isAlpha(c: Char): Bool := %trust::isAlpha ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+isDigit(c: Char): Bool := %trust::isDigit ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+isAlnum(c: Char): Bool := %trust::isAlnum ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+isSpace(c: Char): Bool := %trust::isSpace ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+toLower(c: Char): Char := %trust::toLower ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+toUpper(c: Char): Char := %trust::toUpper ...;
+
+@[include("@trust/char_class.hpp")@]
+@[cpp_std("c++11")@]
+codePoint(c: Char): Int32 := %trust::codePoint ...;

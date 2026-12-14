@@ -1,0 +1,41 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# `~~>`/`~~>?` — ТОЧНЫЙ динамический каст (ровно тип-цель, не подтип). Ветви кодогена:
+#   - identity (S==T) → static_cast;
+#   - ref-источник downcast → runtime `typeid(__cv)` + значение `T` (копия);
+#   - ptr-источник downcast → runtime `typeid(*__cv)` + `T*`;
+#   - `:Any` → runtime exact-tag `anyTypeMatchesExactly`, провал → trust::Error;
+#   - `?`-формы (`CastExactSafe`) → std::optional<T>.
+\std();
+:Animal ::= :Class{ age:Int32 := _; };
+:Dog ::= :Animal{ breed:Int32 := _; };
+
+id(x:Dog):Dog := {
+    @return x ~~> :Dog;
+};
+# CHECK: static_cast<Dog>(x)
+
+downref(b: @[reftype("ref")@] Animal): Dog := {
+    @return b ~~> :Dog;
+};
+# CHECK: typeid(__cv) == typeid(Dog)
+# CHECK: return Dog(__cv)
+
+@main():Int32 := {
+    a:Any := 5;
+    n := a ~~> :Int32;
+    o := a ~~>? :Int32;
+    b := Dog();
+    p : @[reftype("ptr")@] Animal := {% (Animal*)&b %};
+    q := p ~~> :Dog;
+    ps := p ~~>? :Dog;
+    @return n;
+}
+# CHECK: trust::anyTypeMatchesExactly<int32_t>
+# CHECK: trust::Error("exact cast failed")
+# CHECK: .getAs<int32_t>()
+# CHECK: std::optional<int32_t>
+# CHECK: return std::optional<int32_t>()
+# CHECK: typeid(*__cv) == typeid(Dog)
+# CHECK: static_cast<Dog*>(__cv)
+# CHECK: std::optional<Dog*>

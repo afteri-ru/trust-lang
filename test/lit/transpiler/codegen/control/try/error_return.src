@@ -1,32 +1,32 @@
 \exceptions();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# try_error/try_return (классический синтаксис): try_error { } → {- ... -} (OutcomeMinus),
-# try_return { } → {+ ... +} (OutcomePlus). Класс блока задаёт try-ключевое слово; ветки — общий catch.
-try_error {
+# try/try (классический синтаксис): try { } → {| ... |} (Error),
+# try { } → {| ... |} (Error). Класс блока задаёт try-ключевое слово; ветки — общий catch.
+try {
     a := 1;
-} catch(:OutcomeMinus) {
+} catch(:Error) {
     b := 2;
 } else {
     c := 3;
 };
-try_return {
+try {
     d := 4;
-} catch(:OutcomePlus) {
+} catch(:Error) {
     e := 5;
 };
-# CHECK: #include "stdlib/outcomes.hpp"
+# CHECK: #include "stdlib/error.hpp"
 # CHECK: try {
 # CHECK:     int8_t a = 1;
 # CHECK:     // else
 # CHECK:     int8_t c = 3;
 # CHECK: }
-# CHECK-NEXT: catch (trust::OutcomeMinus&) {
+# CHECK-NEXT: catch (trust::Error&) {
 # CHECK-NEXT:     int8_t b = 2;
 # CHECK-NEXT: }
 # CHECK: try {
 # CHECK:     int8_t d = 4;
 # CHECK: }
-# CHECK-NEXT: catch (trust::OutcomePlus&) {
+# CHECK-NEXT: catch (trust::Error&) {
 # CHECK-NEXT:     int8_t e = 5;
 # CHECK-NEXT: }

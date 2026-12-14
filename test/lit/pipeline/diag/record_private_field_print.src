@@ -1,0 +1,12 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+
+# Запись с НЕПУБЛИЧНЫМ полем печатается только по публичным полям (приватные -> `_`) и выдаёт
+# ПРЕДУПРЕЖДЕНИЕ: чтобы печатать приватные данные, добавьте в класс метод `_data_()` (модуль reflection).
+\std();
+:Secret ::= :Class{ __::; hidden:Int32 := 7; };
+@main():Int32 := {
+  s:Secret := Secret();
+  @print("s={}\n", s);
+  @return 0;
+}
+# CHECK: warning: record 'Secret' has private fields; printing public fields only ('_' for private).

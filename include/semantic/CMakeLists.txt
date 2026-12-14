@@ -10,6 +10,7 @@ trust_component(semantic
         core/pass_runner.cpp core/capture_last_result.cpp core/chained_comparison.cpp core/name_resolution.cpp
         core/name_resolution_nodes.cpp core/name_res_check.cpp core/type_check_planner.cpp core/local_name.cpp
         core/macro_expander.cpp core/symbol_collector.cpp core/reflect_expander.cpp
+        core/reflect/reflect_value.cpp core/reflect/reflect_diag.cpp core/reflect/reflect_member.cpp
         decl/decl_analyzer.cpp decl/var_decl_analyzer.cpp decl/func_decl_analyzer.cpp
         decl/exported_signature_check.cpp decl/type_completeness.cpp decl/func_signature_check.cpp
         decl/attr_applicability.cpp
@@ -23,6 +24,7 @@ trust_component(semantic
         typer/variant_access.cpp
         typer/operator_check.cpp typer/operator_resolve.cpp
         verify/verify_typed_ast.cpp verify/provider_check.cpp verify/trust_analyzer.cpp verify/lint.cpp verify/format_check.cpp
+        verify/naming.cpp
         verify/function_attrs.cpp
     LINK_PUBLIC ast_lib types_lib symbols_lib ir_lib analysis_lib session_lib target_lib trust_include_dirs
     LINK_PRIVATE module_api_lib gmp_interface

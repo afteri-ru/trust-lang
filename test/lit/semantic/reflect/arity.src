@@ -1,5 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Арность фиксирована реестром: неверное число аргументов — ошибка.
-# CHECK: error: compiler builtin 'typename' expects 1 argument(s), got 0
-tn := _typename_();
+tn := _name_of_();
+
+# CHECK: error: compiler builtin 'name_of' expects 1 argument(s), got 0

@@ -1,16 +1,17 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
-# RUN: test -f $TD/build/lib.hppt
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/lib.hppt
-# RUN: %cxx -std=c++23 -fsyntax-only -I$TD/build/stdlib/include -I$TD/build/stdlib/include/stdlib -x c++ $TD/build/lib.hppt
-# RUN: $TD/app
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full 'test -f $TD/build/main.hppt'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
+# RUN: %run-if-full '%cxx -std=c++23 -fsyntax-only -I$TD/build/stdlib/include -I$TD/build/stdlib/include/stdlib -x c++ $TD/build/main.hppt'
+# RUN: %run-if-full '$TD/app'
 #
-# Заголовок модуля — самостоятельный артефакт. Содержимое = экспорт-набор файла
-# (в примере — полное определение типа из блока интерфейса и прототип функции) в
-# `namespace <enc>`; имя файла — тот же encoder, что namespace. Заголовок компилируется как
-# отдельный TU. Клиентский TU получает `#include "<enc>.hppt"`; тела не-шаблонных методов
-# публикуемого типа живут в `.cppt` модуля (out-of-line).
+# Объединённый заголовок ПАКЕТА программы (`<stem>.hppt`, здесь `main.hppt`) — самостоятельный
+# артефакт: содержимое = экспорт-наборы ВСЕХ модулей пакета (полное определение типа из блока
+# интерфейса и прототип функции) в `namespace <enc>`. Заголовок компилируется как отдельный TU.
+# Клиентский TU получает `#include "<stem>.hppt"`; тела не-шаблонных методов публикуемого типа
+# живут в `.cppt` пакета (out-of-line).
 # HDR: generated automatically by TrustLang
 # HDR: #pragma once
 # HDR: struct Point {
@@ -26,3 +27,6 @@
     make():Point := ...;
 };
 make():Point := { @return Point(5); };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

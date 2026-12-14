@@ -9,7 +9,7 @@
 
 #include "stdlib/core/async/thread_pool.hpp"
 
-#include "stdlib/core/outcomes.hpp"
+#include "stdlib/core/type_match.hpp"
 
 #include <exec/start_detached.hpp>
 #include <exec/static_thread_pool.hpp>
@@ -39,7 +39,7 @@ struct AsyncPoolEngine {
     /// Подставить возобновление корутины в очередь планировщика stdexec (fire-and-forget).
     void launch(std::coroutine_handle<> handle) {
         if (m_stopping.load(std::memory_order_acquire)) {
-            throw trust::OutcomeMinus("trust::AsyncPool: cannot schedule work after shutdown");
+            throw std::runtime_error("trust::AsyncPool: cannot schedule work after shutdown");
         }
         // resume-функтор НЕ бросает: исключение из await_suspend уходит внутрь корутины (его
         // перехватывает promise), а fire-and-forget-операция нарушать контракт start_detached
@@ -64,7 +64,7 @@ std::size_t AsyncPool::defaultThreadCount() noexcept {
 
 std::uint32_t AsyncPool::checkedThreadCount(std::size_t thread_count) {
     if (thread_count == 0) {
-        throw trust::OutcomeMinus("trust::AsyncPool: thread count must be greater than zero");
+        throw std::runtime_error("trust::AsyncPool: thread count must be greater than zero");
     }
     return static_cast<std::uint32_t>(thread_count);
 }

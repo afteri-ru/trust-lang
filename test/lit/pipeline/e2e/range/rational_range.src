@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # Рациональный диапазон-ЛИТЕРАЛ `0..1..1\3` → Range<Rational>: полуоткрытый [0, 1) шаг 1/3
 # даёт 3 элемента (0, 1/3, 2/3); элемент печатается как рациональ `n\d`.
@@ -8,4 +9,10 @@
     @print("{} {}\n", r.count(), r.at(1));
     @return 0;
 }
+
+# GEN: rational_range_main_(
+
 # CHECK: 3 1\3
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

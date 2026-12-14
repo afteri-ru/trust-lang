@@ -1,0 +1,29 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Операторы нативного алиаса: для НАТИВНОГО получателя эмитится ИНФИКСНАЯ форма (C++-операторы
+# std-типов — свободные; `(a).operator==(b)` невыразим). `_bool_` — `static_cast<bool>`.
+
+\\stdcpp\string();
+
+MyStr ::- %std::string {
+    .size(): UInt64 := ...;
+    `==`(o: @[reftype("ref")@] MyStr): Bool := ...;
+    `+`(o: @[reftype("ref")@] MyStr): MyStr := ...;
+    _bool_(): Bool := ...;
+};
+
+@main(): Int32 := {
+    a: MyStr := MyStr("ab");
+    b: MyStr := MyStr("cd");
+    c: MyStr := a + b;
+    @print("eq={} ne={} len={}\n", a == a, a == b, c.size());
+    @return 0;
+};
+
+# GEN-DAG: a + b
+# GEN-DAG: a == a
+# CHECK: eq=true ne=false len=4

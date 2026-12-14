@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
 # Runtime Any для строковых семейств UTF-8/16/32: значение сохраняется в быстрой ветке variant
 # (обобщение по семейству), извлекается через единый кодек, `~` идёт по trust-тегу.
@@ -25,8 +26,14 @@
     @print("{} {}\n", t, t ~ :StrTChar);
     @return 0;
 };
+
+# GEN: any_families_run_main_(
+
 # CHECK: ёж 2
 # CHECK: tag ok
 # CHECK: 😀 true
 # CHECK: ёж true
 # CHECK: abc true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -51,14 +51,14 @@ class StructuralInterner {
     /// Фиксированный массив `Array<Elem,[N]>`: размерности обязательны (для диагностируемого
     /// «незавершённого» случая допускается пустой вектор — кодоген откажет явно).
     TypeId getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions);
-    /// `Vector<Elem>` — динамический контейнер (C++ `std::vector<Elem>`), L1 различает его
-    /// от фиксированного `Array<Elem,N>` по `SequenceContainerKind` в identity.
+    /// `Vector<Elem>` — динамический контейнер (C++ `std::vector<Elem>`): инстанс абстрактного
+    /// native-шаблона `:Vector`; от фиксированного `:Array` отличается АБСТРАКТНЫМ шаблоном (класс `:Array`).
     TypeId getOrCreateVectorType(TypeId elementType);
     TypeId getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape = {}, bool sparse = false);
-    /// `Str<Elem>` — структурный инстанс абстрактного builtin `:Str`; Data TypeKind = код семейства
-    /// элемента. Для элементного `TemplateParam` (сигнатура шаблонной реализации) Data=0: код
-    /// появляется после подстановки конкретного символа. `name`/`processPool` — только seed ядра.
-    TypeId getOrCreateStringType(TypeId elementType, std::string_view name = {}, bool processPool = false);
+    /// ЕДИНЫЙ вход инстанциации ВСТРОЕННОГО структурного шаблона (`:Str`, `:Vector`, `:Range`, …):
+    /// диспетчеризация по IDENTITY абстрактного builtin-маркера (`templateId`), НЕ по строковому
+    /// имени. Строковый шаблон несёт код семейства в `Data` (проекция элемента). `name`/`processPool`
+    /// — только seed ядра (плоские имена инстансов `StrChar…`).
     /// @param pointeeConst низкоуровневый const pointee (bit 26 TypeKind): часть identity типа.
     TypeId getOrCreateRefType(RefType kind, TypeId pointee, TypeId deleter = INVALID_TYPE_ID, TypeId accessPolicy = INVALID_TYPE_ID,
                               TypeId impl = INVALID_TYPE_ID, bool pointeeConst = false);
@@ -75,9 +75,16 @@ class StructuralInterner {
     TypeId getOrCreateTemplateParamType(std::string_view name, TypeId owner = INVALID_TYPE_ID, uint32_t depth = 0, uint32_t index = 0,
                                         TypeId bound = INVALID_TYPE_ID);
     TypeId getOrCreateRecordTemplateInstance(TypeId templateId, std::vector<TypeId> args);
+    /// Явная ПОЛНАЯ специализация record-шаблона (`:Box<:Int32> ::= …`): тип с идентичностью
+    /// инстанциации `(templateId, args)`, помеченный `kExplicitSpecialization`. Форму (поля/базы)
+    /// доопределяет вызывающий (semantic). Инстанциатор выбирает её вместо неявной инстанциации.
+    TypeId getOrCreateRecordSpecialization(TypeId templateId, std::vector<TypeId> args);
+    /// УЗЕЛ-ЗНАЧЕНИЕ аргумента шаблона (`array<Int32, 4>`): compile-time значение. Идентичность —
+    /// канонический текст значения (`literal` готов к C++-рендеру). ЕДИНЫЙ путь для value-аргументов.
+    TypeId getOrCreateTemplateValueType(std::string_view literal);
     /// Инстанциация абстрактного нативного шаблона (языковая идентичность: `templateOf` + args).
     /// C++-имя шаблона читается из целевых фактов абстрактного шаблона (не передаётся).
-    TypeId getOrCreateNativeTemplateType(TypeId templateOf, std::vector<TypeId> args);
+    TypeId getOrCreateNativeTemplateType(TypeId templateOf, std::vector<TypeId> args, std::string_view name = {}, bool processPool = false);
 
     TypeId applyRefType(TypeId base, RefType kind, bool pointeeConst = false);
     QualType applyRefType(QualType base, RefType kind, bool pointeeConst = false);
@@ -86,11 +93,15 @@ class StructuralInterner {
     QualType applyRefType(QualType base, RefType kind, TypeId deleter, TypeId accessPolicy = INVALID_TYPE_ID, TypeId impl = INVALID_TYPE_ID,
                           bool pointeeConst = false);
 
-    TypeId instantiateRangeMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateArrayMethod(TypeId objType, TypeId templateFuncType);
-    TypeId instantiateStringMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateTensorMethod(TypeId objType, TypeId templateFuncType);
     TypeId instantiateNativeTemplateMethod(TypeId objType, TypeId templateFuncType);
+
+    /// Инстанциация ЧЛЕН-ТИПА native-шаблона: подстановка типовых аргументов объекта в объявленный
+    /// тип-член (аналог `instantiateNativeTemplateMethod` для не-функционального типа). objType не
+    /// native-template / объявленный тип без типовых параметров → declaredType без изменений;
+    /// невозможно подставить (число аргументов не совпало) — INVALID_TYPE_ID.
+    TypeId instantiateNativeTemplateMemberType(TypeId objType, TypeId declaredType);
 
     /// Стартовая таблица интернирования из BuiltinTypeCore (seed-структурные типы). Вызывается
     /// композиционным корнем (ctor/reset), не потребителями.
@@ -136,6 +147,13 @@ class StructuralInterner {
 
     TypeId internStructural(TypeKey key, std::optional<TypeData> data, std::string_view name, bool processPool = false);
     TypeId substituteElementParam(TypeId elem, TypeId templateFuncType);
+
+    /// Подстановка типовых аргументов native-шаблона в тип-цель (метод/оператор ЛИБО член-тип):
+    /// named-параметры владельца — по ИНДЕКСУ, абстрактный sentinel `TemplateParam` (встроенные
+    /// шаблоны) — единственный аргумент; тип-цель без типовых параметров возвращается как есть;
+    /// невозможно подставить (число аргументов не совпало) — INVALID. ЕДИНАЯ логика для
+    /// `instantiateNativeTemplateMethod` и `instantiateNativeTemplateMemberType` (R1/R2).
+    TypeId substituteNativeTemplateArgs(TypeId canonical, const std::vector<TypeId>& args, TypeId target);
 
     const TypeReadModel& m_read;
     TypeStore& m_store;

@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Const-метод объявляется хвостовым '^' в ИМЕНИ; AST нормализует его в attr::ReadOnly.
+# Const-метод объявляется хвостовым '^' в ИМЕНИ; AST нормализует его в attr::Const.
 # Регистрация члена обязана перенести константность в MethodKey::isConst.
 \std();
 :Point ::= :Struct{

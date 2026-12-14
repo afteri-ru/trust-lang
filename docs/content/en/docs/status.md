@@ -11,8 +11,11 @@ tags: [overview, development, verification]
 - [x] Documentation comments of declarations and record fields (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Comments](/en/docs/syntax/comments/)
 - [x] Logical operators `!`, `&&`, `||` with `Bool` operands
 - [x] Dynamic cast `~>` (nominal): a statically known subtype — `static_cast` (check elided);
-  `:Any` — runtime subtype check + typed extraction, failure — `OutcomeMinus`; `~>?`
+  `:Any` — runtime subtype check + typed extraction, failure — `Error`; `~>?`
   (safe) — `Optional<T>` (value or `_`)
+- [x] Exact cast `~~>` (the exact type, not a subtype): identity — `static_cast`, downcast via `ptr`/ref —
+  runtime `typeid`-identity, `:Any` — exact trust-tag; failure — `Error`; `~~>?` (safe) — `Optional<T>`.
+  Keyword forms `as_exact`/`as_exact?`; not a `match` operator (an action, not a predicate)
 - [x] Optional values: `x? : T`, `x? := expr`, `x? := _`, optional fields/parameters; the equivalent
   explicit `@[optional@]` form; explicit `:Optional<T>` type (mapped to `std::optional<T>`; nesting only
   explicitly); other positions of the attribute are an error
@@ -30,19 +33,47 @@ tags: [overview, development, verification]
 - [ ] System name `$$` (the parent object) — reserved, not implemented
 - [x] A second name of an existing type (`:A ::- T;`): a semantic synonym (one `TypeId`), unlike `::=` (a new nominal type)
 - [x] Static reflection (compiler builtins `_name_`): a type name, record fields/bases/methods, enum members,
-  template parameters, declaration and field attributes — [Compiler builtins](/en/docs/syntax/reflection/)
+  template parameters, static data members, declaration and field attributes, member kind/visibility, function
+  signatures (`_return_type_of_`/`_parameters_of_`), navigation to the owning type (`_parent_of_`) — [Compiler builtins](/en/docs/syntax/reflection/)
 - [x] Coroutines (`@[coroutine@]`, explicit frame type `AsyncTask<T>`/`AsyncGenerator<T>`/`SyncGenerator<T>`,
   `co_await` as an expression, `when_all`/`when_any`) and awaitable types (`@[awaitable@]`, the builtin
   `Awaitable`); task cancellation — `OperationCancelled` — [Multithreading and asynchrony](/en/docs/safety/concurrency/)
 
+## Target C++
+
+- [x] `--cpp-standard=<c++NN>` option (`c++11`…`c++26`, default `c++23`): the target C++ standard for
+  the generated code. A construct/declaration not expressible under it is an **error** (fail-closed):
+  the feature catalog (`target/cpp_features.hpp`) covers `if constexpr`/`consteval`/`constinit`/
+  `requires`-clause/`co_await`/`if consteval`/`std::format`/`[[likely]]`/`[[no_unique_address]]`/
+  `std::is_trivial_v` and standard attributes; the declarative requirement
+  `@[cpp_std("<min>"[, "<removed>"])@]` (propagates over a namespace scope; a local attribute takes
+  priority). Standard versions are hardcoded only for generated constructs; header/module requirements
+  are declared in `.src` and checked dynamically.
+- [x] Compile-time-context branch `if consteval` (`@[comptime@]` + "no condition" marker `_`; C++23) —
+  [Conditions and loops](/en/docs/operators/flow/).
+- [x] stdlib C++-interop modules (`\stdcpp\...`): containers (`string`, `string_view`, `vector`, `map`,
+  `set`, `deque`, …), utilities (`cmath` + `lerp` C++20, `algorithm`, `utility` — `pair`/`make_pair`/`swap`,
+  `tuple`, `chrono`, `format` C++20, `filesystem` — `std::filesystem::path` operations and free
+  `<filesystem>` functions, `fstream`, `stdexcept`); the `string` module carries `std::string::npos`,
+  `std::string::size_type` and all instance members of native classes in dot form (`.size()`, `.data^()`,
+  `.first` — name protection from the keyword macro; called as `a.size()`; operator members `_eq_`/`_getitem_`
+  have no dot); EVERY header module and builtin implementation declares a minimum `@[cpp_std@]` (on the `std::`
+  scope / on the type declaration); variability by target OS/standard via
+  `@_TARGET_OS_`/`@_OPTION_SWITCH_` and `@[cpp_std@]` (applies to a function/type/native import/native-class
+  member; the check is performed on USE — for a function/method at the call site, for a type when its C++ name
+  is materialized); built-in `eprint` (stderr, symmetric to `print`).
+
 ## References and memory management
 
-- [x] Reference kinds: `value`, `shared`, `weak`, `unique` (including `@[deleter]`), `dependent`; native
+
+## References and memory management
+
+- [x] Reference kinds: `value`, `shared`, `weak`, `unique` (including `@[deleter@]`), `dependent`; native
   `ptr`/`ref`/`rref`/`ptrptr`/`mptr` — only via an explicit `@[reftype(...)@]`.
 - [x] Symbolic markers `&`/`&!`/`&*`/`&?` (and their `^` binding-constness variants), automatic kind
   inference when the type is omitted; the rule "the kind is given in exactly one position".
 - [x] Operators `*`/`*^`/`&`/`&^`/`:=:`; access policies `AccessMutex`/`AccessRwMutex`/`AccessSingleThread`;
-  `with(...)`; `@[pin]`; the `@[lifetime]` contract; `@[dependent]` and `-Wdependent-*`; recursive
+  `with(...)`; `@[pin@]`; the `@[lifetime@]` contract; `@[dependent@]` and `-Wdependent-*`; recursive
   reference diagnostics `-Wrecursive-*`.
 - [x] C++ runtime (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
   `alias()`, `EnableSharedFromThis` (`shared_from_this`), `use_count`/`owner_before`, demotion when
@@ -50,7 +81,7 @@ tags: [overview, development, verification]
   are not expressible in TrustLang syntax.
 - [ ] Not implemented at the language level: promote (`unique`→`shared`), the atomic/intrusive backend
   (`@[reftype(shared, AtomicPolicy)@]`), containers of references, interprocedural borrows and returning
-  a view from a function, `obj.*ref`, COW/clone, the `not_null` wrapper, `try_lock` syntax. `@[lifetime]`
+  a view from a function, `obj.*ref`, COW/clone, the `not_null` wrapper, `try_lock` syntax. `@[lifetime@]`
   is validated as a contract; static region analysis and return escape rules are under development.
 
 ## Files, groups and packages
@@ -76,9 +107,9 @@ tags: [overview, development, verification]
 - [x] Bodies of exported **generic** functions and `@[comptime@]` free functions are published in
   the header: a client instantiates/uses them from another module; `.cppt` does not repeat them;
   a reference to `__::` from such a body is a Trust diagnostic
-- [x] Standard C++ attributes and the GNU set: `@[nodiscard]`/`@[deprecated]`/`@[maybe_unused]`/
-  `@[no_unique_address]`/`@[likely]`/`@[unlikely]` are emitted as `[[...]]`; `@[always_inline]`/`@[noinline]`/
-  `@[flatten]`/`@[used]`/`@[unused]`/`@[visibility]`/`@[aligned]`/`@[packed]`/`@[section]`/`@[hot]`/`@[cold]` —
+- [x] Standard C++ attributes and the GNU set: `@[nodiscard@]`/`@[deprecated@]`/`@[maybe_unused@]`/
+  `@[no_unique_address@]`/`@[likely@]`/`@[unlikely@]` are emitted as `[[...]]`; `@[always_inline@]`/`@[noinline@]`/
+  `@[flatten@]`/`@[used@]`/`@[unused@]`/`@[visibility@]`/`@[aligned@]`/`@[packed@]`/`@[section@]`/`@[hot@]`/`@[cold@]` —
   as `[[gnu::...]]`; applicability and arguments are checked by semantics, see [Attributes](syntax/attributes/).
   `:Enum`/`:Variant` members accept `deprecated`/`maybe_unused`/`unused`/`used`/`visibility`/`aligned`/`section`
   (emitted on the static member; `used` on the out-of-class definition).
@@ -115,4 +146,4 @@ tags: [overview, development, verification]
   exclusion is expressed by an explicit name list or by the owner's export set
 - [x] Extended name lookup (`... = ns, ns::sub;`): scope-bound, overload sets
   merge, no cancellation statement (`... = _;` is an error)
-- [~] Full-fledged OOP: virtual methods `@[virtual]`/`@[override]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)
+- [~] Full-fledged OOP: virtual methods `@[virtual@]`/`@[override@]`, user constructors/destructors and static members (methods and data, `Type::Name`) are implemented; basic `:Struct`/`:Class` are implemented, see [Classes](types/class/)

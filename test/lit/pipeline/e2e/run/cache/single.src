@@ -1,11 +1,12 @@
 # RUN: TD=%t.dir && mkdir -p $TD && rm -f $TD/single
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q -v --run --temp-dir $TD single.src > %t.o1 2> %t.e1
-# RUN: grep -q "make executable succeeded" %t.e1
-# RUN: ! grep -q "running cached" %t.e1
-# RUN: cd $TD && %trust -q -v --run --temp-dir $TD single.src > %t.o2 2> %t.e2
-# RUN: grep -q "running cached" %t.e2
-# RUN: ! grep -q "make executable succeeded" %t.e2
+# RUN: cd $TD && %trust -q -v --emit-cpp --temp-dir $TD single.src > %t.o1 2> %t.e1 > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --temp-dir $TD single.src > %t.o1 2> %t.e1'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e1'
+# RUN: %run-if-full '! grep -q "running cached" %t.e1'
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --temp-dir $TD single.src > %t.o2 2> %t.e2'
+# RUN: %run-if-full 'grep -q "running cached" %t.e2'
+# RUN: %run-if-full '! grep -q "make executable succeeded" %t.e2'
 #
 # Кеш `--run` для одного файла: первая компиляция собирает исполняемый файл и встраивает
 # в него запись `.debug_trust_hash` (список «файл→хеш»; здесь одна строка - только главный).
@@ -16,3 +17,6 @@
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

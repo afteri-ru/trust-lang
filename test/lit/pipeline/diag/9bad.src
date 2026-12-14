@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Ведущая цифра в имени headerless-программы недопустима: stem проецируется в C++-идентификатор
+# entry-функции (`<stem>_main_`), который не может начинаться с цифры. Ожидается диагностика
+# TrustLang, а не невалидный C++ (`9bad_main_`). Этот файл намеренно назван `9bad.src`.
+@main():Int32 := { @return 0; };
+# CHECK: error: invalid module name '9bad': must start with a lowercase latin letter

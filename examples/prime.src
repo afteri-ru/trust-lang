@@ -11,14 +11,14 @@
 
 # Native function for measuring execution speed
 \std();
-@[include("time.h")@]
+@[include("<time.h>")@]
 clock():Int64 := %clock ...;
 
 # Helper functions
 @func parse_i64(s:StrChar):Int64 {
     try {
         {% return (int64_t)std::stoll($s); %};
-    } catch(:StdException) {
+    } catch(:std::exception) {
         return -1;
     };
     return -1;
@@ -27,7 +27,7 @@ clock():Int64 := %clock ...;
 @func parse_bigint(s:StrChar):BigInteger {
     try {
         {% return trust::BigInteger($s); %};
-    } catch(:StdException) {
+    } catch(:std::exception) {
         return :BigInteger(-1);
     };
     return :BigInteger(-1);
@@ -97,7 +97,7 @@ callCount:Int64 := 0;
     maxDepth = 0;
     currentDepth = 0;
     $t0 := clock();
-    try_error {
+    try {
         
         $n := $start;
         $found := 0;

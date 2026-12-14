@@ -4,10 +4,10 @@
 # двойную кавычку (экранируется в C++). Апостроф в L"…" экранировать не нужно.
 \std();
 a := "it's";
-# CHECK: trust::StrChar a = "it's";
+# CHECK: trust::TString<char, std::allocator<char>> a = "it's";
 
 b := L"say \"hi\" raw";
-# CHECK-NEXT: trust::StrWChar b = L"say \"hi\" raw";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> b = L"say \"hi\" raw";
 
 c := L"it's";
-# CHECK-NEXT: trust::StrWChar c = L"it's";
+# CHECK-NEXT: trust::TString<wchar_t, std::allocator<wchar_t>> c = L"it's";

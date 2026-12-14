@@ -21,6 +21,7 @@
 #include "types/type_id.hpp"
 #include "types/names.hpp"
 #include "types/tensor_source.hpp"
+#include "types/types.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
@@ -155,6 +156,15 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
             delegate = delegates.findByOwner(owner, op::indexFunctionName());
         }
     }
+    if (delegate == nullptr && reg.store().isNativeTemplateType(canonical)) {
+        // Нативный ШАБЛОН (`::- %Cpp<T>`): привязка `_getitem_` объявлена на
+        // шаблоне-владельце, а запрос идёт по инстансу — ищем на владельце.
+        const TypeId tmpl = reg.store().nativeTemplateOwner(canonical);
+        if (tmpl != INVALID_TYPE_ID) {
+            owner = tmpl;
+            delegate = delegates.findByOwner(owner, op::indexFunctionName());
+        }
+    }
     // Индексы: мульти-индекс `m_indices` (первый дублируется в `m_right`) либо одиночный `m_right`.
     std::vector<const AstNodeBase*> indices;
     if (!n.m_indices.empty()) {
@@ -186,6 +196,13 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
     // @[inbounds] на индексаторе - opt-out проверяемой формы: вместо `trust::seq_at((obj), idx)`
     // эмитится прямой непроверяемый доступ `(obj)[idx]` (см. ветку kFreeFunction ниже).
     const bool inboundsIndex = n.has_attr(m_ectx.m_services.attrs(), attr::Inbounds);
+    // На нативном типе `[]` с сырым `operator[]` (kSubscript) не проверяет границы; `@[inbounds]` — явный opt-out.
+    const bool nativeOwnerType = reg.store().isNativeClassType(owner) || reg.store().isNativeTemplateType(owner);
+    if (nativeOwnerType && form == SubscriptForm::kSubscript && !inboundsIndex) {
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::IndexUnchecked,
+                                 "'[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor (e.g. '%at ...' or "
+                                 "'%seq_at ...') or acknowledge it with '@[inbounds]'");
+    }
     if (form == SubscriptForm::kFreeFunction && !inboundsIndex) {
         // Свободная рантайм-функция индексации (проверяемая, отрицательный отсчёт от конца):
         // `trust::seq_at((obj), idx...)`. Заголовок символа — целевой факт рантайма (R37).
@@ -229,6 +246,70 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
         m_ectx.append("]");
         break;
     }
+}
+// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write): member-вызов по привязке
+// объявления (R37), как `[]`→`_getitem_`. Приведения индексов берём из анализа подписки
+// (`sub.argCasts`); значение — без приведения (тип согласован семантикой).
+void ExprEmitter::emitDeclaredSetItem(const Binary& n) {
+    const auto& sub = static_cast<const Binary&>(*n.m_left);
+    const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    const TypeId canonical = reg.store().desugaredTypeId(sub.lhsType.getTypeId());
+    const MethodDelegates& delegates = m_ectx.m_services.target().methodDelegates();
+    TypeId owner = canonical;
+    const std::string* member = delegates.findByOwner(owner, op::setItemFunctionName());
+    if (member == nullptr) {
+        const TypeId abstractId = reg.builtins().abstractBuiltinOf(canonical);
+        if (abstractId != INVALID_TYPE_ID) {
+            owner = abstractId;
+            member = delegates.findByOwner(owner, op::setItemFunctionName());
+        }
+    }
+    if (member == nullptr && reg.store().isNativeTemplateType(canonical)) {
+        const TypeId tmpl = reg.store().nativeTemplateOwner(canonical);
+        if (tmpl != INVALID_TYPE_ID) {
+            owner = tmpl;
+            member = delegates.findByOwner(owner, op::setItemFunctionName());
+        }
+    }
+    EXPECT(member != nullptr && "assignment by subscript: declared operator '_setitem_' must carry a C++ binding");
+    std::vector<const AstNodeBase*> indices;
+    if (!sub.m_indices.empty()) {
+        for (const auto& idx : sub.m_indices) {
+            if (idx) {
+                indices.push_back(idx.get());
+            }
+        }
+    }
+    if (indices.empty() && sub.m_right) {
+        indices.push_back(sub.m_right.get());
+    }
+    m_ectx.append("(");
+    if (sub.m_left) {
+        m_driver.emitExpr(sub.m_left.get());
+    }
+    m_ectx.append(")." + *member + "(");
+    bool first = true;
+    for (size_t i = 0; i < indices.size(); ++i) {
+        if (!first) {
+            m_ectx.append(", ");
+        }
+        first = false;
+        if (i < n.argCasts.size() && n.argCasts[i] != INVALID_TYPE_ID) {
+            emitCastOperand(indices[i], n.argCasts[i]);
+        } else {
+            m_driver.emitExpr(indices[i]);
+        }
+    }
+    if (!first) {
+        m_ectx.append(", ");
+    }
+    const size_t valueCastIndex = indices.size();
+    if (valueCastIndex < n.argCasts.size() && n.argCasts[valueCastIndex] != INVALID_TYPE_ID) {
+        emitCastOperand(n.m_right.get(), n.argCasts[valueCastIndex]);
+    } else {
+        m_driver.emitExpr(n.m_right.get());
+    }
+    m_ectx.append(")");
 }
 
 // Кортеж: `t.name` / `t.0` / `t[idx]` → `trust::get<index>(obj)`. Индекс резолвит семантика
@@ -425,17 +506,19 @@ void ExprEmitter::visit_RangeExpr(const RangeExpr& node) {
     m_driver.m_includes.recordRequiredInclude("@stdlib/builtin/range.hpp");
     m_driver.m_includes.recordRequiredInclude("@stdlib/builtin/dict.hpp");
     m_driver.m_includes.recordRequiredInclude("@stdlib/builtin/rational.hpp");
-    // Элементный C++-тип - из семантики (упорядоченная арифметика start/stop/step). Невалидный
-    // элементный тип — внутренняя ошибка: семантика обязана была отклонить диапазон (fail-closed).
-    const TypeId elemTid = node.elementType.getTypeId();
-    EXPECT(elemTid != INVALID_TYPE_ID && "visit_RangeExpr: range element type must be resolved by the analyzer");
-    std::string elemCpp;
-    if (auto n = m_driver.m_names.emitTypeName(elemTid)) {
-        elemCpp = std::move(*n);
+    // C++-имя `trust::Range<T>` — из ОБЪЯВЛЕННОГО cppTemplate маркера `:Range` (`range.src`) через
+    // единый `emitTypeName` (как `Vector`/`Array`/`Str`): хардкода имени C++-шаблона в кодогене нет.
+    // Тип ВСЕГО выражения `Range<Elem>` материализует семантика (`resultState`); невалиден — внутренняя
+    // ошибка (семантика обязана была отклонить диапазон, fail-closed).
+    const TypeId rangeTid = node.resultState.getTypeId();
+    EXPECT(rangeTid != INVALID_TYPE_ID && "visit_RangeExpr: range type must be resolved by the analyzer");
+    std::string rangeCpp;
+    if (auto n = m_driver.m_names.emitTypeName(rangeTid)) {
+        rangeCpp = std::move(*n);
     } else {
-        elemCpp = m_driver.m_names.anyTypeName();
+        rangeCpp = m_driver.m_names.anyTypeName();
     }
-    m_ectx.append("trust::Range<" + elemCpp + ">(");
+    m_ectx.append(rangeCpp + "(");
     m_driver.emitExpr(node.start().get());
     m_ectx.append(", ");
     m_driver.emitExpr(node.stop().get());
@@ -540,6 +623,54 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             return;
         }
     }
+    // Операнды (значения элементов) в порядке m_body.
+    std::vector<const AstNodeBase*> values;
+    for (const auto& el : dictElements(n)) {
+        if (el.value) {
+            values.push_back(el.value);
+        }
+    }
+    // Явный вызов generic-функции с типовыми аргументами `:f<:T>(args)`: семантика пометила
+    // вызываемую функцию (`m_explicitCalleeDecl`). Эмитим `f<targs>(args)` (имя + угловые аргументы).
+    // ВАЖНО: до резолва m_type как ТИПА (ниже), иначе `id` рендерится как C++-тип и падает.
+    if (n.m_explicitCalleeDecl != nullptr) {
+        const auto* typeIdent2 = typeNode->as<IdentType>();
+        if (typeIdent2 != nullptr && typeIdent2->isTemplate()) {
+            const FuncDecl& callee = *n.m_explicitCalleeDecl;
+            const std::vector<AstNodePtr>* binders = callee.m_templateParams.has_value() ? &*callee.m_templateParams : nullptr;
+            m_ectx.append(std::string(requiredText(*typeNode)));
+            m_ectx.append("<");
+            bool firstArg = true;
+            std::size_t argPos = 0;
+            for (const TemplateArg& ta : *typeIdent2->templateArgs()) {
+                if (!ta.node) {
+                    continue;
+                }
+                const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<ArgNode>() &&
+                                      (*binders)[argPos]->as<ArgNode>()->isValueTemplateParam;
+                ++argPos;
+                if (!firstArg) {
+                    m_ectx.append(", ");
+                }
+                firstArg = false;
+                if (valueArg) {
+                    // value-аргумент (`getn<5>`): эмитится КАК ВЫРАЖЕНИЕ, а не как C++-имя типа.
+                    m_driver.emitExpr(ta.node.get());
+                    continue;
+                }
+                const std::optional<std::string> argCpp = m_driver.m_names.emitTypeNameForNode(ta.node.get());
+                if (!argCpp) {
+                    m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
+                    return;
+                }
+                m_ectx.append(*argCpp);
+            }
+            m_ectx.append(">(");
+            emitCommaSeparatedExprs(values);
+            m_ectx.append(")");
+            return;
+        }
+    }
     // Тип-цель → C++ имя (и запись инклудов типа через emitTypeNameForNode). None/Void → "void".
     std::string typeCpp;
     const std::string_view tt = requiredText(*typeNode);
@@ -553,13 +684,6 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         }
         typeCpp = *resolved;
     }
-    // Операнды (значения элементов) в порядке m_body.
-    std::vector<const AstNodeBase*> values;
-    for (const auto& el : dictElements(n)) {
-        if (el.value) {
-            values.push_back(el.value);
-        }
-    }
     // Явная конструкция record-шаблона `:Box<Int32>(...)`: эмитим `typeCpp(args...)` напрямую -
     // в т.ч. ПУСТОЙ список (default-инициализация), а не каст/placeholder.
     if (m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
@@ -569,7 +693,10 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
         return;
     }
     if (values.empty()) {
-        m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
+        // Пустая типизированная конструкция значения `:T()` → `T{}` (value-init): конкретный тип
+        // нужен в позиции аргумента/возврата обёртки (`Shared<T>::from_value(T{})`, `return T{}`) —
+        // placeholder `{}` там неоднозначен (`Shared<T>({})`) либо теряет тип (TL-0101/TL-0103).
+        m_ectx.append(typeCpp + "{}");
         return;
     }
     if (values.size() == 1) {
@@ -593,6 +720,20 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                     m_ectx.append(")");
                     return;
                 }
+            }
+        }
+        // Enum (`:Enum` → trust::Enum) в числовую цель: у trust::Enum нет conversion-оператора,
+        // поэтому `checked_cast<int32_t>(k)` несобираем; значение члена — публичное поле `.value`.
+        // `:CEnum` (cAbi) — обычный C++ enum: static_cast работает, ветку не применяем (R47).
+        if (annotationId != INVALID_TYPE_ID && operand != nullptr && n.castSourceType.getTypeId() != INVALID_TYPE_ID) {
+            const TypeId srcEnumD = reg.store().desugaredTypeId(n.castSourceType.getTypeId());
+            const TypeId tgtEnumD = reg.store().desugaredTypeId(annotationId);
+            const auto* srcEnumData = reg.store().getTypeDataAs<EnumTypeData>(srcEnumD);
+            if (srcEnumData != nullptr && !srcEnumData->cAbi && isNumericGroup(reg.groupOf(tgtEnumD))) {
+                m_ectx.append("static_cast<" + typeCpp + ">(");
+                m_driver.emitExpr(operand);
+                m_ectx.append(".value)");
+                return;
             }
         }
         bool operandIsAny = false;

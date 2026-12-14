@@ -1,13 +1,13 @@
 #include "syntax/macro/pragma_evaluator.hpp"
 #include "syntax/util/diag.hpp"
 
-
 #include "syntax/predef_macro.hpp"
 #include "syntax/parser.h"
 #include "syntax/term/term.h"
 
 #include "syntax/check_area.hpp"
 #include "syntax/parser_services.hpp"
+#include "syntax/lexer.h"
 #include "diag/severity.hpp"
 
 #include "syntax/util/warning_push.h"
@@ -18,6 +18,24 @@
 
 namespace trust {
 namespace syntax {
+
+/// Материализация сырой последовательности ``...``: ЕДИНЫЙ путь «текст→токены» (Scanner::ParseLexem).
+/// Диапазоны ре-лексем — место директивы (как у @@ @@@@-тела), чтобы source-map/диагностика
+/// указывали на вызов прагмы, а не в синтетический источник «parselexem».
+SequenceType PragmaEvaluator::expandRawSequence(const TermPtr& raw, const MapperRange& site) {
+    SequenceType seq = Scanner::ParseLexem(m_ctx, std::string(raw->getText()));
+    // Диапазон сайта — только первому и последнему токену; промежуточные — invalid (не
+    // регистрируются в source-map). Как у раскрытия многострочных макросов: иначе повторное
+    // отображение одного диапазона на разные span'ы даёт ICE (mapStop already mapped).
+    const size_t n = seq.size();
+    for (size_t i = 0; i < n; ++i) {
+        if (!seq[i]) {
+            continue;
+        }
+        seq[i]->m_mapperRange = (n == 1 || i == 0 || i == n - 1) ? site : MapperRange{};
+    }
+    return seq;
+}
 
 bool PragmaEvaluator::pragmaCheck(const TermPtr& term) const {
     if (term && looksLikePredefMacro(term->getText())) {
@@ -147,7 +165,13 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
             block.reserve(static_cast<size_t>(term->size() - 1));
             for (int i = 1; i < term->size(); i++) {
                 TermPtr t = term->at(i).second;
-                if (t) {
+                if (!t) {
+                    continue;
+                }
+                if (t->getTermID() == TermID::RAW_SEQUENCE) {
+                    SequenceType expanded = expandRawSequence(t, term->m_mapperRange);
+                    block.insert(block.end(), expanded.begin(), expanded.end());
+                } else {
                     t->m_mapperRange = term->m_mapperRange;
                     block.push_back(t);
                 }
@@ -170,12 +194,20 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         const bool enabled = m_ctx.opts().isEnabledByName(flag);
         const int idx = enabled ? 1 : 2;
         TermPtr t = term->at(idx).second;
-        if (t) {
+        if (t && t->getTermID() == TermID::RAW_SEQUENCE) {
+            SequenceType expanded = expandRawSequence(t, term->m_mapperRange);
+            buffer.insert(buffer.begin(), expanded.begin(), expanded.end());
+        } else if (t) {
             t->m_mapperRange = term->m_mapperRange;
             buffer.insert(buffer.begin(), t);
         }
         return true;
     }
+
+    case PragmaMacroId::OptionSwitch:
+        // Прагма распознана (не «unknown»); ветки-``...`` материализует evalOptionSwitchRaw
+        // в GetNextToken до ParseTerm — здесь (форма без ``...``) вставки нет.
+        return true;
 
     case PragmaMacroId::PragmaMessage:
     case PragmaMacroId::PragmaWarning:
@@ -207,25 +239,19 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
         return true;
 
     case PragmaMacroId::TryClose:
-        // @_PRAGMA_TRY_CLOSE_("*}") / ("-}") / ("+}") — финальная '}' текущего try-блока станет этим
-        // закрывающим (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END). Используется макросами try/try_error/
-        // try_return, чтобы дать классический синтаксис try { ... }.
+        // @_PRAGMA_TRY_CLOSE_("|}") — финальная '}' текущего try-блока станет закрывающим `|}`
+        // (TRY_ALL_END). Используется макросом try, чтобы дать классический синтаксис try { ... }.
         if (term->size() != 1) {
             m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaTry, term->m_mapperRange);
             return false;
         }
-        // Резолвим закрывающий в parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END) здесь.
+        // Резолвим закрывающий в parser::token_type (TRY_ALL_END) здесь.
         {
             const std::string closer = std::string(term->at(0).second->getText());
-            if (closer == "*}") {
+            if (closer == "|}") {
                 m_tryClose = parser::token_type::TRY_ALL_END;
-            } else if (closer == "-}") {
-                m_tryClose = parser::token_type::TRY_MINUS_END;
-            } else if (closer == "+}") {
-                m_tryClose = parser::token_type::TRY_PLUS_END;
             } else {
-                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaTryClose, term->m_mapperRange,
-                                    closer);
+                m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaTryClose, term->m_mapperRange, closer);
 
                 return false;
             }

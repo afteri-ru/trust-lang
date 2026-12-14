@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# A4/A6: канонические формы значения в типизированной позиции (единый владелец обёртки значения).
+#  - значение → владеющая ссылка `shared`: ЕДИНАЯ named-фабрика `..::from_value(..)` (обёртка
+#    и в объявлении, и в возврате функции);
+#  - уже-shared источник → identity (копия, без двойной обёртки `Shared<A>(Shared<A>(a))`);
+#  - пустая типизированная конструкция `:T()` → `T{}` (имя типа обязано присутствовать).
+\mem();
+A ::= :Class{ v: Int32 := 1; };
+
+mk(): @[reftype("shared")] A := { @return :A(); };
+copy(a: @[reftype("shared")] A): @[reftype("shared")] A := { @return a; };
+
+@main():Int32 := {
+  &* x := :A();
+  y := copy(x);
+  @return 0;
+};
+
+# возврат shared-функции из значения — named-фабрика:
+# CHECK: return trust::Shared<A>::from_value(A{});
+# копия уже-shared источника — identity (без повторной обёртки):
+# CHECK: return a;
+# объявление ref-обёртки из значения — та же фабрика:
+# CHECK: trust::Shared<A> x = trust::Shared<A>::from_value(A{});

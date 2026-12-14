@@ -1,4 +1,5 @@
-# RUN: %trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # `~` на полиморфном статическом типе в ВЫРАЖЕНИИ проверяется в рантайме (RTTI), как в `match`.
 # Catch-привязка `e` — ссылка на фактический объект (без срезания динамического типа).
@@ -6,12 +7,17 @@
 \exceptions();
 
 @main():Int32 := {
-  try_error {
-    |- 1 -|;
-  } catch(e:OutcomeAny) {
-    @print("runtime={}\n", e ~ :OutcomeMinus);
+  try {
+    %| :Error("e") |%;
+  } catch(e:Error) {
+    @print("runtime={}\n", e ~ :Error);
   };
   @return 0;
 }
 
+# GEN: type_check_runtime_expr_main_(
+
 # CHECK: runtime=true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

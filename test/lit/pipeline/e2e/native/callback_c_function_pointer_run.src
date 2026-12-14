@@ -1,14 +1,14 @@
-# RUN: %trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # C-колбэк без C++-прослойки: параметр-указатель на функцию задаётся типом
 # `@[reftype("ptr")] Function<...>` (C++ `int32_t(*)(int32_t)`); адрес trust-функции берётся `&`,
 # а сама функция публикуется с C-цеплением через `@[export("...")]` (имя без '::').
 #
-# CHECK: 42
 
 \std();
 
-@[include("legacy_callback.h")@]
+@[include("<legacy_callback.h>")@]
 apply_cb(cb: @[reftype("ptr")] Function<:Int32, :Int32>, v: Int32): Int32 := %apply_cb ...;
 
 @[export("cb_double")@]
@@ -18,3 +18,9 @@ cb_double(x: Int32): Int32 := { @return x * 2; };
     @print("{}\n", apply_cb(&cb_double, 21));
     @return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: callback_c_function_pointer_run_main_(
+# CHECK: 42

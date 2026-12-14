@@ -38,12 +38,9 @@
 namespace trust {
 namespace {
 
-// Первая непустая строка документа макроса. Док-комментарий может быть многострочным — в
-// справку выводится только первая строка (см. задачу «первая строка документирующего
-// комментария»). С начала строки снимается маркер комментария (## / ##< / # / // / ///),
-// чтобы в описании не было служебных символов. Пустая строка, если док отсутствует/пуст.
-std::string firstDocLine(std::string_view doc) {
-    std::string_view line = doc.substr(0, doc.find('\n'));
+// Снимает с строки док-комментария служебный маркер (## / ##< / # / // / /// / ///<) и крайние
+// пробелы, чтобы в справке не было служебных символов. Пустая строка, если после снятия пусто.
+std::string stripDocMarker(std::string_view line) {
     auto isSpace = [](unsigned char c) { return std::isspace(c) != 0; };
     std::size_t b = 0, e = line.size();
     while (b < e && isSpace(static_cast<unsigned char>(line[b]))) {
@@ -56,9 +53,15 @@ std::string firstDocLine(std::string_view doc) {
         while (b < e && line[b] == '#') {
             ++b;
         }
-    } else if (e - b >= 2 && line.substr(b, 2) == "//") { // //, ///
+        if (b < e && line[b] == '<') { // хвостовая форма `##<`
+            ++b;
+        }
+    } else if (e - b >= 2 && line.substr(b, 2) == "//") { // //, ///, ///<
         b += 2;
         if (b < e && line[b] == '/') {
+            ++b;
+        }
+        if (b < e && line[b] == '<') { // хвостовая форма `///<`
             ++b;
         }
     }
@@ -66,6 +69,36 @@ std::string firstDocLine(std::string_view doc) {
         ++b;
     }
     return std::string(line.substr(b, e - b));
+}
+
+// Первая непустая строка документа макроса. Док-комментарий может быть многострочным — в
+// справку `-Whelp-dsl` выводится только первая строка (см. задачу «первая строка документирующего
+// комментария»).
+std::string firstDocLine(std::string_view doc) {
+    return stripDocMarker(doc.substr(0, doc.find('\n')));
+}
+
+// Полный текст дока (для `-Whelp-dsl-full`): маркер снимается с КАЖДОЙ строки, пустые строки
+// отбрасываются, строки соединяются '\n'.
+std::string fullDoc(std::string_view doc) {
+    std::string out;
+    std::size_t pos = 0;
+    while (pos <= doc.size()) {
+        const std::size_t nl = doc.find('\n', pos);
+        const std::string_view line = (nl == std::string_view::npos) ? doc.substr(pos) : doc.substr(pos, nl - pos);
+        const std::string stripped = stripDocMarker(line);
+        if (!stripped.empty()) {
+            if (!out.empty()) {
+                out += "\n";
+            }
+            out += stripped;
+        }
+        if (nl == std::string_view::npos) {
+            break;
+        }
+        pos = nl + 1;
+    }
+    return out;
 }
 
 // Предопределённые макросы вида @_..._ (value + context + pragma). Таблицы генерируются
@@ -131,9 +164,9 @@ std::vector<std::pair<std::string, std::string>> predefMacroHelpEntries() {
 
 // Печать списка макросов загруженного DSL (stdlib/dsl.src или --dsl): имена и доки берём из
 // реестра Context::macroDefs() (заполняется recordMacro при разборе DSL) — «из списка
-// зарегистрированных макросов». В справку выводится первая строка документирующего
-// комментария (## / ##<), если она есть.
-int printDslMacroHelp(trust::Context& ctx, const trust::PipelineOpts& opts) {
+// зарегистрированных макросов». В `-Whelp-dsl` выводится первая строка документирующего
+// комментария (## / ##<), в `-Whelp-dsl-full` — весь док.
+int printDslMacroHelp(trust::Context& ctx, const trust::PipelineOpts& opts, bool full) {
     trust::Pipeline pipeline(ctx, opts);
     // effectiveKeywords() — публичный метод, который первым делом вызывает приватный
     // loadDslMacros() (уважает --dsl <file> / --no-dsl). Используем его как способ
@@ -144,25 +177,37 @@ int printDslMacroHelp(trust::Context& ctx, const trust::PipelineOpts& opts) {
         os << "No DSL loaded (--no-dsl).\n";
         return 0;
     }
-    // Имя -> первая строка дока (имя уникально; предпочитаем непустой док при дублях сигнатур).
+    // Имя -> док (имя уникально; предпочитаем непустой док при дублях сигнатур).
     std::map<std::string, std::string, std::less<>> macros;
     for (const auto& md : ctx.macroDefs()) {
-        std::string_view name = md.name;
-        auto& doc = macros[std::string(name)];
+        auto& doc = macros[std::string(md.name)];
         if (doc.empty()) {
-            const std::string line = firstDocLine(md.documentation);
-            if (!line.empty()) {
-                doc = line;
+            std::string text = full ? fullDoc(md.documentation) : firstDocLine(md.documentation);
+            if (!text.empty()) {
+                doc = std::move(text);
             }
         }
     }
-    os << "DSL macros (names from the loaded DSL with the first line of their doc comments):\n";
-    for (const auto& [name, line] : macros) {
+    os << (full ? "DSL macros (names from the loaded DSL with their full doc comments):\n"
+                : "DSL macros (names from the loaded DSL with the first line of their doc comments):\n");
+    for (const auto& [name, doc] : macros) {
         os << "  " << name;
-        if (!line.empty()) {
-            os << "  " << line;
+        if (doc.empty()) {
+            os << "\n";
+            continue;
         }
-        os << "\n";
+        const std::size_t nl = doc.find('\n');
+        os << "  " << doc.substr(0, nl) << "\n";
+        // Продолжение многострочного дока — с отступом под описанием.
+        std::size_t pos = (nl == std::string::npos) ? doc.size() : nl + 1;
+        while (pos < doc.size()) {
+            const std::size_t next = doc.find('\n', pos);
+            os << "      " << doc.substr(pos, (next == std::string::npos ? doc.size() : next) - pos) << "\n";
+            if (next == std::string::npos) {
+                break;
+            }
+            pos = next + 1;
+        }
     }
     return 0;
 }
@@ -178,7 +223,7 @@ int printPredefMacroHelp() {
 }
 
 // Печать встроенных рефлекторов компилятора с описанием (реестр types/reflect; поверхностная форма и
-// reserved-дублер — полные аналоги). `__<имя>__` — обозначение семейства, а не имя рефлектора.
+// reserved-дублер — полные аналоги). `_<имя>_` — обозначение семейства, а не имя рефлектора.
 int printReflectBuiltinHelp() {
     std::ostream& os = trust::outs();
     os << "Compiler builtins (static reflection) with their descriptions:\n";
@@ -275,7 +320,9 @@ int main(int argc, char* argv[], char* envp[]) {
                 ctx.opts().printHelp(trust::outs());
                 return 0;
             case trust::Options::HelpTopic::DslMacros:
-                return trust::printDslMacroHelp(ctx, result.opts);
+                return trust::printDslMacroHelp(ctx, result.opts, /*full=*/false);
+            case trust::Options::HelpTopic::DslMacrosFull:
+                return trust::printDslMacroHelp(ctx, result.opts, /*full=*/true);
             case trust::Options::HelpTopic::PredefMacros:
                 return trust::printPredefMacroHelp();
             case trust::Options::HelpTopic::CheckAreas:
@@ -333,6 +380,10 @@ int main(int argc, char* argv[], char* envp[]) {
     if (!std::filesystem::exists(opts.input_file)) {
         trust::errs() << "error: input file not found: " << opts.input_file << "\n";
         return 1;
+    }
+    // `--emit-lexer`: вход — описание лексики (.l), а не TrustLang-источник; отдельный режим до loadFile.
+    if (opts.lexer_requested) {
+        return trust::runEmitLexerCommand(opts);
     }
     trust::MapperFile inputFile = ctx.source().loadFile(opts.input_file);
     if (opts.verbose) {

@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# `$^` после try с ЯВНОЙ, но пустой ветвью catch (:OutcomePlus) { }: ветвь не даёт значения -> явная
+# `$^` после try с ЯВНОЙ, но пустой ветвью catch (:Error) { }: ветвь не даёт значения -> явная
 # диагностика (в отличие от try без ветвей, где авто-catch синтезирует значение).
 \std();
 # CHECK: error: pseudo-variable '$^' (result of the last operation): every path of the preceding composite statement must end with a value expression
 f(a:Int32):Int32 := {
-    {+ a + 1; +} catch(:OutcomePlus) { };
+    {| a + 1; |} catch(:Error) { };
     r := $^;
     return r;
 };

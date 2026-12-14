@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/struct_class.o %s && test -f $TD/struct_class.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/struct_class.o %s && test -f $TD/struct_class.o'
 
 # Struct (строго POD) и Class (наследование) - единый C++ `struct`. Различаются только базой:
 # `:Struct` → POD + static_assert, поля БЕЗ значений (`:= _`); `:Class`/пользовательская база →
@@ -42,5 +42,8 @@ d:Dog := Dog();
 # CHECK: Dog d = Dog();
 
 @print("{} {} {}", p.x, d.name, d.speak());
-# CHECK: _print_("{} {} {}", (p).x, (d).name, (d).speak());
+# Значения-аргументы печати понижаются единым входом `trust::printArg` (нативный тип проходит неизменным).
+# CHECK: trust::_print_("{} {} {}", trust::printArg((p).x), trust::printArg((d).name), trust::printArg((d).speak()));
 
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

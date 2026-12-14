@@ -4,7 +4,6 @@
 #
 # `alias <цель> as <имя>` раскрывается в оператор `:-`: для типа нужен вид с `:` у нового имени
 # (`as :T`), иначе это ошибка алиаса имени.
-# CHECK: error: name alias supports functions and values only
 
 //--- main.src
 \lib(Pt);
@@ -14,3 +13,5 @@ alias Pt as kk;
 //--- lib.src
 \lib;
 :Pt ::= :Struct{ x:Int32 := _; };
+
+# CHECK: error: name alias supports functions and values only

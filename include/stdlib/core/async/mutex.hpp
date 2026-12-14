@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 
 #include <coroutine>
 #include <cstdio>
@@ -142,7 +142,7 @@ inline void AsyncMutex::unlock() {
     {
         std::lock_guard<std::mutex> lock(m_mutex);
         if (!m_locked) {
-            throw trust::OutcomeMinus("trust::AsyncMutex: unlock of an unlocked mutex");
+            throw std::runtime_error("trust::AsyncMutex: unlock of an unlocked mutex");
         }
         bool transferred = false;
         while (!m_waiters.empty()) {

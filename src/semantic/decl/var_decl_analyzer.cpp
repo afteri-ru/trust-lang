@@ -63,7 +63,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
     // переменная, поле, статический член). Тип-использование — не объявление: атрибут на нём отвергается.
     {
         const bool inTypeBody = m_actx.namespaces().insideTypeBody();
-        const bool staticMember = inTypeBody && var_name.find("::") != std::string::npos;
+        const bool staticMember = inTypeBody && utils::isStaticName(var_name);
         const bool localVariable = !inTypeBody && m_actx.namespaces().currentFunc() != nullptr;
         const semantic::AttrCarrier carrier =
             var_node.isNativeImport()
@@ -170,7 +170,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
 
     Symbol sym;
     sym.name = stableSymbolName(var_name);
-    // Константность ('^' → attr::ReadOnly) и вид ссылки (@[reftype(...)]) - ортогональные
+    // Константность ('^' → attr::Const) и вид ссылки (@[reftype(...)]) - ортогональные
     // квалификаторы, применяемые единым хелпером (applyRefAttrs). Константность в типе даёт
     // `const T` в C++ (CppTypeRenderer) и попадает в прототипы функций. Для нетипизированной
     // переменной (var_type == INVALID) бит const выставляется позже, в typeExpr, когда тип
@@ -222,7 +222,7 @@ void VarDeclAnalyzer::analyzeVarDecl(VarDecl& var_node) {
         // сохраняется — иначе кодоген терял `const` для ref-переменных (D2/D3).
         var_node.inferredType = var_state.withoutInferred();
     }
-    // `^` на переменной и `@[readonly]` на типе уже применены applyRefAttrs к var_type;
+    // `^` на переменной и `@[const]` на типе уже применены applyRefAttrs к var_type;
     // QualType несёт const как type-state (identity — getTypeId()).
     // Признак «тип выведен» (inferred) закодирован битом в TypeId (withInferred) и
     // выставляется в typeExpr, когда тип выводится из инициализатора. Явная аннотация

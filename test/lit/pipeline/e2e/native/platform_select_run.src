@@ -1,0 +1,29 @@
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
+# RUN: %trust -q --emit-cpp -I%S --target=x86_64-pc-windows-msvc %s | %FileCheck %s --check-prefix=WIN
+#
+# Пример порта с условной компиляцией для разных систем БЕЗ C-препроцессора:
+# селектор — предопределённый value-макрос @_TARGET_OS_ (проекция TargetInfo.triple),
+# ветки — сырые последовательности ``...`` (одна ветка = много токенов).
+# На хосте (linux) выбирается default-ветка `_` (POSIX); под --target=…-windows —
+# ветка "windows". Невыбранная ветка в AST не попадает.
+#
+# WIN: legacy::win_open
+# WIN-NOT: legacy::posix_open
+
+\std();
+@[include("<platform_open.hpp>")@]
+
+open_file(code: Int64): Int64 :=
+    @_OPTION_SWITCH_(@_TARGET_OS_,
+        "windows", ``%legacy::win_open ...``,
+        _,         ``%legacy::posix_open ...``);
+
+@main(): Int32 := {
+    @print("open={}\n", open_file(7));
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: open=7

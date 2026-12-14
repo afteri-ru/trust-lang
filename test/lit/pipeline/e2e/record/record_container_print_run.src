@@ -1,0 +1,33 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Печать КОНТЕЙНЕРОВ, чей элемент — record: кодоген рендерит элементы тем же ИНЛАЙН-входом, что и
+# прямой аргумент-запись (статическая рефлексия, публичные поля), НЕ полагаясь на нативный
+# range-форматтер (он требует std::formatter<запись>, которого нет). Покрыты Array/Vector/Optional.
+
+
+\std();
+:Point ::= :Class{ x:Int32 := _; y:Int32 := _; };
+
+@main():Int32 := {
+  arr := :Array(Point(1,2), Point(3,4));
+  vec := :Vector(Point(5,6));
+  one? : Point := Point(9,10);
+  empty? : Point := _;
+  @print("arr={}\n", arr);
+  @print("vec={}\n", vec);
+  @print("one={}\n", one);
+  @print("empty={}\n", empty);
+  @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: record_container_print_run_main_(
+# CHECK: arr=[{x=1, y=2}, {x=3, y=4}]
+# CHECK: vec=[{x=5, y=6}]
+# CHECK: one={x=9, y=10}
+# CHECK: empty=_

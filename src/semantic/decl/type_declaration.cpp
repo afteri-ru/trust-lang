@@ -6,6 +6,7 @@
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
+#include "semantic/typer/operator_check.hpp"
 #include "session/context.hpp"
 #include "ast/token.hpp"
 #include "types/types.hpp"
@@ -151,6 +152,13 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
     return signature;
 }
 
+bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders, bool isVirtual) {
+    if (!validateOperatorDecl(actx.ctx(), f, /*isMember=*/true)) {
+        return false;
+    }
+    return registerMethodSignature(actx, owner, key, f, binders, "operator", op::symbolOfFunction(f.text()), isVirtual).has_value();
+}
+
 TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName) {
     baseName = std::string(requiredText(typeNode));
     if (!baseName.empty() && baseName.front() == ':') {
@@ -177,8 +185,7 @@ void addSumTypeCountMethod(TypeSystem& reg, TypeId typeId) {
     reg.methods().addMethod(typeId, "count", reg.interner().getOrCreateFunctionType(reg.read().getType(type::Int64), {}));
 }
 
-TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind,
-                                      std::string_view containerName) {
+TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& annotation, std::string_view containerKind, std::string_view containerName) {
     const std::optional<TypeId> resolved = actx.types().resolveTypeRef(annotation);
     if (!resolved.has_value()) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownMember, annotation.range(), containerKind, containerName);
@@ -187,9 +194,9 @@ TypeId resolveSumMemberAnnotationType(AnalysisContext& actx, const AstNodeBase& 
     return actx.registry().read().store().desugaredTypeId(*resolved);
 }
 
-bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys,
-                         AstNodeBase& declNode, MapperRange declRange, std::string_view name) {
-    actx.types().aliasTypeKeys(sumTypeId, storageKeys);
+bool finalizeSumTypeName(AnalysisContext& actx, NameResolutionPass& core, TypeId sumTypeId, const std::vector<StorageKey>& storageKeys, AstNodeBase& declNode,
+                         MapperRange declRange, std::string_view name) {
+    actx.types().aliasTypeKeys(sumTypeId, storageKeys, declRange);
     if (!bindTypeName(actx, core, name, sumTypeId, &declNode, declRange)) {
         return false;
     }

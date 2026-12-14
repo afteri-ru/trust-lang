@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# T4: CTAD-конструктор шаблона с НЕСОВПАДАЮЩЕЙ арностью (`pair(1)` при `<T1,T2>`) — явная диагностика
+# (fail-closed R9/R55): нужен тип-цель, без молчаливого вывода и без «element type/value_type».
+\std();
+\\stdcpp\utility();
+@main():Int32 := {
+    p := pair(1);
+    @return 0;
+}
+# CHECK: error: constructor of native template 'pair' requires an explicit target type

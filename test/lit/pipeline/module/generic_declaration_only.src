@@ -4,7 +4,6 @@
 #
 # Declaration-only форма не выражает шаблоны: exported generic-функция без тела и без
 # определения где-либо в компиляции - ошибка компиляции Trust (а не отложенная ошибка C++).
-# CHECK: error: module declares generic function 'id' without a body
 
 //--- main.src
 \gen(id);
@@ -13,3 +12,5 @@
 //--- gen.src
 \gen;
 <T> id(x:T):T := ...;
+
+# CHECK: error: module declares generic function 'id' without a body

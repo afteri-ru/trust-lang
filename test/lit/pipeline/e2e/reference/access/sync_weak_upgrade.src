@@ -1,0 +1,28 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: mkdir -p %t.dir
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.bin %s'
+# RUN: %t.bin > %t.out
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Синхронизированная ссылка + upgrade слабой ссылки: `*w` для weak с политикой даёт владеющую
+# `trust::AccessShared<T,P>` (та же политика, тот же control block) — не копию значения.
+\std();
+@main():Int32 := {
+    x : @[reftype("shared", "AccessMutex")@] Int32 := 5;
+    w : @[reftype("weak", "AccessMutex")@] Int32 := x;
+    *x = 7;
+    a := *x;
+    b := **w;
+    print("sync={}\n", a + b);
+
+    s : @[reftype("shared", "AccessMutex")@] Int32 := *w;   # upgrade → AccessShared (тот же объект)
+    print("up.shared={}\n", *s);
+    return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: sync_weak_upgrade_main_(
+# CHECK: sync=14
+# CHECK: up.shared=7

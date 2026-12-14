@@ -93,8 +93,6 @@ class Term : public std::enable_shared_from_this<Term> {
         case TermID::SEQUENCE:
         case TermID::BLOCK:
         case TermID::BLOCK_TRY:
-        case TermID::BLOCK_PLUS:
-        case TermID::BLOCK_MINUS:
             return true;
         default:
             break;
@@ -150,6 +148,12 @@ class Term : public std::enable_shared_from_this<Term> {
     /// `:Type(...)` в visit_TYPE и помечает тип-конструктор в visit_CREATE_NAME.
     std::optional<ArgsList> m_template;
 
+    /// Член-ТИП владельца-инстанса (`Owner<...>::member`): единственный элемент — имя члена
+    /// (`name_no_attr`, может быть КВАЛИФИЦИРОВАННЫМ `A::B`). Владелец базы несёт `m_template`
+    /// (типовые аргументы). В статик-вызове значение-позиции (`Owner<...>::st(args)`) элемент
+    /// изымается как имя метода. Пусто — обычный тип (не member-type ref).
+    std::vector<TermPtr> m_memberChain;
+
     std::optional<ArgsList> m_args;
 
     SequenceType m_attr;
@@ -163,11 +167,21 @@ class Term : public std::enable_shared_from_this<Term> {
     /// PackExpansion(T) / FunctionTypeData::paramPackType.
     bool m_isPack = false;
 
+    /// Дефолт типового параметра шаблона (`<Elem, Alloc = allocator<Elem>>`): тип-паттерн лежит
+    /// в `m_type` (как у границы), но это ДЕФОЛТ, а не граница. Семантика регистрирует его у
+    /// владельца и подставляет при инстанциации, если аргумент опущен.
+    bool m_isDefault = false;
+
     /// Выражение было взято в ЯВНЫЕ скобки `( logical )` (ставит правило `factor`). Нужен, чтобы
     /// отличить тернарный диапазон `a..b..c` (шаг) от `(a..b)..c` — диапазона, где начальный
     /// операнд сам является диапазоном (недопустимо, диагностируется семантикой). Вне RANGE-слияния
     /// маркер игнорируется.
     bool m_parenthesized = false;
+
+    /// ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — сахар ОПЕРАТОРА проверки типа: члены терма-набора
+    /// (`TYPE_SET`) суть КОНЪЮНКТЫ одной ветки (обязан предоставить ВСЕ), а не ветки-объединения.
+    /// Ставит парсер при разборе `conjoin_group`; читает семантика (набор/граница).
+    bool m_isConjunctGroup = false;
 
     /// Индексы загруженных модулей для MODULE-терма `\module(...)` (ставит загрузчик при
     /// импорте). Пусто — терм не является сайтом загруженного модуля. Для обычного импорта

@@ -1,0 +1,19 @@
+\\stdcpp\functional;
+# Модуль имени C++-заголовка <functional>: нативные шаблоны-ФУНКТОРЫ сравнения/хеша/равенства и
+# хелпер-тип значения узла `std::map`/`std::unordered_map`, используемые как дефолты типовых
+# параметров ассоциативных контейнеров (Compare/Hash/KeyEqual/Allocator). Объявлены в области
+# `std::` (trust-имя == квалифицированное C++-имя → обёртка не генерируется). ЕДИНЫЙ владелец
+# этих имён (импортируется всеми ассоциативными моделями — второе объявление недопустимо).
+\\builtin\string();
+@[include("@trust/container_support.hpp")@]
+@[cpp_std("c++11")@]
+std:: {
+    <T> less ::- %std::less<T> { };
+    <T> hash ::- %std::hash<T> { };
+    <T> equal_to ::- %std::equal_to<T> { };
+    # Node value type `std::map`/`std::unordered_map` — `std::pair<const K, V>` (константный ключ).
+    # Хелпер-алиас нужен как value_type ДЕФОЛТНОГО аллокатора (`std::allocator<std::pair<const K,V>>`):
+    # у TrustLang нет const-квалифицированного типового аргумента.
+    <K, V> MapValue ::- %trust::MapValue<K, V> { };
+};
+

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Условие управляющей конструкции обязано быть настоящим :Bool (механического/автоматического
+# приведения к bool нет; конверсию выполняет сам оператор, а не место использования результата).
+# `x ~> :T` даёт значение типа T — не Bool, поэтому условие недопустимо: прежде это генерировало
+# невалидный C++.
+\std();
+:T ::= :Class{ x:Int32 := 1; };
+@main():Int32 := {
+  a:Any := T();
+  if (a ~> :T) { @print("ok\n"); } else { @print("no\n"); };
+  @return 0;
+}
+# CHECK: error: condition of 'if' must have a logical value (Bool or a boolean-convertible operand), got 'T'

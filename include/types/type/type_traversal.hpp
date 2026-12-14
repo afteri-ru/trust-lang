@@ -48,19 +48,6 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
             } else if constexpr (std::is_same_v<D, ClosureTypeData>) {
                 // Тип замыкания ОПАКЕН для внешнего type-графа: его call-оператор и его биндеры —
                 // внутренние детали closure-класса (как в C++), не свободные переменные вывода.
-            } else if constexpr (std::is_same_v<D, TemplateTypeData>) {
-                if (d.templateTypeId != INVALID_TYPE_ID) {
-                    fn(d.templateTypeId);
-                }
-                for (const TypeId a : d.args) {
-                    if (a != INVALID_TYPE_ID) {
-                        fn(a);
-                    }
-                }
-            } else if constexpr (std::is_same_v<D, ArrayTypeData>) {
-                if (d.elementType != INVALID_TYPE_ID) {
-                    fn(d.elementType);
-                }
             } else if constexpr (std::is_same_v<D, TensorTypeData>) {
                 if (d.elementType != INVALID_TYPE_ID) {
                     fn(d.elementType);
@@ -136,6 +123,12 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
                     if (branch.root != INVALID_TYPE_ID) {
                         fn(branch.root);
                     }
+                    // Конъюнкты группы (`op (X, Y, …)`) — типовые дети (подстановка/обход обязаны видеть).
+                    for (const TypeId conjunct : branch.conjuncts) {
+                        if (conjunct != INVALID_TYPE_ID) {
+                            fn(conjunct);
+                        }
+                    }
                     for (const TypeId excluded : branch.excluded) {
                         if (excluded != INVALID_TYPE_ID) {
                             fn(excluded);
@@ -146,6 +139,8 @@ void forEachTypeChild(const TypeData& data, F&& fn) {
                 // Требование к членам: типы членов живут в ТЕГЕ идентичности (как
                 // `TemplateParamTag::bound`), а не в children — образец не подставляется
                 // generic-контекстом, поэтому обхода детей нет.
+            } else if constexpr (std::is_same_v<D, TemplateValueTypeData>) {
+                // Узел-значение аргумента шаблона: type-детей нет (значение — не тип).
             } else {
                 static_assert(detail::kUnhandledTypeData<D>, "forEachTypeChild: unhandled TypeData variant - add its type fields");
             }

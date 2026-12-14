@@ -4,7 +4,6 @@
 #
 # Повторный сайт импорта (bindImportedModule) связывает только реальные имена модуля:
 # у `ns::f` нет плоской записи `f`, поэтому маска `f` не делает голое имя видимым.
-# CHECK: error: undefined name 'f'
 
 //--- main.src
 \lib();
@@ -16,3 +15,5 @@
 ns:: {
     f():Int32 := { @return 7; };
 };
+
+# CHECK: error: undefined name 'f'

@@ -46,6 +46,9 @@ std::vector<AstNodePtr> convertTemplateBinders(const TermPtr& term, ConvertServi
         if (pterm->m_type) {
             binder->m_type = convertChild(ctx, pterm->m_type);
         }
+        // ДЕФОЛТ типового параметра `<T = Default>`: тот же m_type, но помечен флагом; семантика
+        // отличает дефолт от границы и регистрирует его у владельца (подстановка при инстанциации).
+        binder->isTemplateDefault = pterm->m_isDefault;
         params.push_back(std::move(binder));
     }
     return params;
@@ -117,6 +120,8 @@ AstNodePtr TermToAstConverter::visit_CREATE_TYPE(const trust::TermPtr& term, Con
     // `Pair ::= %std::pair<T1,T2> { ... };` / `String ::= %std::string { };` - RHS CLASS-терм с
     // m_left = имя (native/голое) → right = ClassDecl (trust-имя слева, C++-имя из RHS,
     // типовые параметры, члены-интерфейс). Иначе - generic (алиас/enum/variant/польз. класс).
+    // Цель со шаблон-аргументами (`<T> :Box<:Int32> ::= …`) — объявление СПЕЦИАЛИЗАЦИИ: паттерн
+    // несёт сам узел (RecordDecl/ClassDecl::m_specializationArgs); семантика сверяет с первичным.
     if (isNativeClassFwdTerm(term->m_right)) {
         auto ncd = std::make_shared<ClassDecl>(ParserToken::Kind::ClassDecl, term, &ctx);
         // Атрибуты (@[include]) нативной декларации класса - на терме-имени `::=` (m_left),
@@ -172,6 +177,8 @@ AstNodePtr TermToAstConverter::visit_TYPE_DEFINE(const trust::TermPtr& term, Con
     // `=` - ОПРЕДЕЛЕНИЕ ранее объявленного типа. Форма RHS та же, что у `::=`, но узел
     // помечается TermID::TYPE_DEFINE: семантика различает объявление (создать тип) и
     // определение (привязать реализацию к существующему предобъявлению).
+    // Цель со шаблон-аргументами (`:Box<:Int32> = …`) — определение СПЕЦИАЛИЗАЦИИ (паттерн —
+    // в узле, см. visit_CREATE_TYPE).
     if (isNativeClassFwdTerm(term->m_right)) {
         auto ncd = std::make_shared<ClassDecl>(ParserToken::Kind::ClassDecl, term, &ctx);
         if (term->m_left) {
@@ -242,7 +249,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
     // В visit_ASSIGN (`*x = 7`) - это разыменование-мутация, НЕ сигл (обрабатывается отдельно).
     if (term->m_left && (term->m_left->getTermID() == trust::TermID::OPERATOR_PTR || term->m_left->getTermID() == trust::TermID::TAKE) &&
         term->m_left->m_right) {
-        // Вид из сигла (refSigilOf: вид + необязательный `^`-readonly). Константность `^` у маркера
+        // Вид из сигла (refSigilOf: вид + необязательный `^`-const). Константность `^` у маркера
         // умного вида — КОНСТАНТНОСТЬ ПРИВЯЗКИ (top-level const ссылки), а не цели: два канона
         // не смешивать (REFType.md §15.3).
         const auto sig = refSigilOf(term->m_left->getText());
@@ -256,8 +263,8 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
                 // Флаг используется правилом «короткие маркеры запрещены на границе API» (decl_analyzer).
                 vd->addAttr(*rid, /*manual=*/false);
                 vd->setAttrArgs(*rid, {std::string(refTypeName(sig->kind))});
-                if (sig->readonly) {
-                    if (const auto ro = ap.lookup(attr::ReadOnly); ro.has_value()) {
+                if (sig->isConst) {
+                    if (const auto ro = ap.lookup(attr::Const); ro.has_value()) {
                         vd->addAttr(*ro, /*manual=*/false);
                     }
                 }

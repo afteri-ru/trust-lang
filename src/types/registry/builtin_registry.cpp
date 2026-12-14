@@ -3,24 +3,45 @@
 
 #include "types/names/type_names.hpp"
 #include "types/registry/type_store.hpp"
+#include "types/type_data.hpp"
 
 namespace trust {
 
-TypeId BuiltinRegistry::abstractBuiltinOf(TypeId id) const noexcept {
-    const TypeId canonical = m_store.desugaredTypeId(id);
-    if (m_store.isArrayType(canonical)) {
-        return m_store.builtinIdByName(m_store.isVectorType(canonical) ? type::Vector : type::Array);
+TypeId abstractBuiltinOfType(const TypeStore& store, TypeId id) noexcept {
+    const TypeId canonical = store.desugaredTypeId(id);
+    if (store.isArrayType(canonical)) {
+        return store.builtinIdByName(store.isVectorType(canonical) ? type::Vector : type::Array);
     }
-    if (m_store.isRangeType(canonical)) {
-        return m_store.builtinIdByName(type_category::Range);
+    if (store.isRangeType(canonical)) {
+        return store.builtinIdByName(type_category::Range);
     }
-    if (m_store.isTensorType(canonical)) {
-        return m_store.abstractTensorOf(canonical);
+    if (store.isTensorType(canonical)) {
+        return store.abstractTensorOf(canonical);
     }
-    if (m_store.isStringType(canonical)) {
-        return m_store.builtinIdByName(type::Str);
+    if (store.isStringType(canonical)) {
+        return store.builtinIdByName(type::Str);
     }
     return INVALID_TYPE_ID;
+}
+
+TypeId memberOwnerBuiltinOf(const TypeStore& store, TypeId id) noexcept {
+    const TypeId canonical = store.desugaredTypeId(id);
+    const TypeId abstractOwner = abstractBuiltinOfType(store, canonical);
+    if (abstractOwner != INVALID_TYPE_ID) {
+        return abstractOwner;
+    }
+    // Generic native-шаблон (Optional/Pair/…): члены объявлены на маркере шаблона (`templateOf`).
+    if (store.isNativeTemplateType(canonical)) {
+        const auto* tpl = store.getTypeDataAs<NativeTemplateTypeData>(canonical);
+        if (tpl != nullptr && tpl->templateOf != INVALID_TYPE_ID) {
+            return tpl->templateOf;
+        }
+    }
+    return INVALID_TYPE_ID;
+}
+
+TypeId BuiltinRegistry::abstractBuiltinOf(TypeId id) const noexcept {
+    return abstractBuiltinOfType(m_store, id);
 }
 
 } // namespace trust

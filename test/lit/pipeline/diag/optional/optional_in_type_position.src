@@ -1,0 +1,6 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `?` в позиции типа (возвращаемый тип) — точная диагностика вместо сырого bison-сообщения.
+\std();
+maybe(c: Char): Char? := { @return c; };
+# CHECK: error: optional marker '?' is only allowed on a variable/field/parameter declaration

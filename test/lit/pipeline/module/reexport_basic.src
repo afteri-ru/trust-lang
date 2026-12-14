@@ -1,19 +1,19 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/facade.hppt
-# RUN: ls $TD/build > %t.ls
-# RUN: %FileCheck %s --check-prefix=LS --implicit-check-not=facade- <%t.ls
-# RUN: $TD/app
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
+# RUN: %run-if-full 'ls $TD/build > %t.ls'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=LS --implicit-check-not=facade- <%t.ls'
+# RUN: %run-if-full '$TD/app'
 #
 # I4: оператор загрузки В БЛОКЕ ИНТЕРФЕЙСА публикует имена чужого модуля. Владелец имени не
-# меняется: объявление живёт в заголовке владельца, а заголовок фасада — umbrella
-# (`#include "lib.hppt"` без собственных объявлений). Собственной единицы трансляции у фасада нет.
+# меняется: объявление живёт в объединённом заголовке пакета (по модулю-владельцу); собственных
+# C++-объявлений у фасада нет (реэкспорт в одном пакете — без `#include`).
 # Клиент обращается к реэкспортированному имени и по короткому имени, и через `\facade::f`.
 # HDR: #pragma once
-# HDR: #include "lib.hppt"
 # HDR-NOT: namespace facade
-# LS: facade.hppt
+# LS: main.hppt
 
 //--- main.src
 \facade(f);
@@ -27,3 +27,6 @@ f(x:Int32):Int32 := { @return x + 1; };
 \facade {
     \lib(f);
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

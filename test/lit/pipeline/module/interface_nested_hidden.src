@@ -4,7 +4,6 @@
 #
 # Скрытая область `__::` запрещена в блоке интерфейса на ЛЮБОЙ глубине (в т.ч. внутри
 # namespace-области), а не только прямым ребёнком блока.
-# CHECK: error: non-public block ('__::') is not allowed in the file interface
 
 //--- main.src
 \facade(f);
@@ -18,3 +17,5 @@
         };
     };
 };
+
+# CHECK: error: non-public block ('__::') is not allowed in the file interface

@@ -10,7 +10,7 @@
     p := s.c_str();
     q := s.c_str();
 }
-# CHECK: trust::StrChar s = "abc";
+# CHECK: trust::TString<char, std::allocator<char>> s = "abc";
 # CHECK: const char* p = (s).c_str();
 # CHECK: const char* q = (s).c_str();
 

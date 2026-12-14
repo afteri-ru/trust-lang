@@ -1,0 +1,43 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# `~~>`/`~~>?` — точный динамический каст (ровно тип-цель), keyword `as_exact`/`as_exact?`.
+#   id=2 (identity, static); any=2 (:Any exact); ptr=2 (ptr downcast, runtime typeid);
+#   kw=2 (keyword as_exact); safe=2 (Optional as_exact?).
+\std();
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ @[override@] f():Int32 := { @return 2; }; };
+@main():Int32 := {
+  d := Derived();
+  q := d ~~> :Derived;
+  @print("id={}\n", q.f());          # identity → 2
+  a:Any := Derived();
+  r := a ~~> :Derived;
+  @print("any={}\n", r.f());         # :Any exact → 2
+  b := Derived();
+  p : @[reftype("ptr")@] Base := {% (Base*)&b %};
+  qq := p ~~> :Derived;
+  @print("ptr={}\n", (*qq).f());     # ptr downcast exact → 2
+  k := d as_exact :Derived;
+  @print("kw={}\n", k.f());          # keyword → 2
+  o : Optional<Derived> := a as_exact? :Derived;
+  ov := o ?? d;
+  @print("safe={}\n", ov.f());       # Optional exact → 2
+  so : Optional<Derived> := d ~~>? :Derived;   # static identity (safe)
+  sov := so ?? d;
+  @print("idsafe={}\n", sov.f());    # 2
+  @return 0;
+}
+
+# GEN: cast_exact_run_main_(
+
+# CHECK: id=2
+# CHECK: any=2
+# CHECK: ptr=2
+# CHECK: kw=2
+# CHECK: safe=2
+# CHECK: idsafe=2
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

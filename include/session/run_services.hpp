@@ -14,11 +14,13 @@
 #include "diag/options.hpp"
 #include "diag/report.hpp"
 #include "location/location.hpp"
+#include "location/decl_node_index.hpp"
 #include "module_api/module_resolver.hpp"
 #include "sourcemap/mapper.hpp"
 #include "target/decl_cpp_facts.hpp"
 #include "target/target.hpp"
 #include "types/type_read.hpp"
+#include "utils/error.hpp"
 
 #include <format>
 #include <type_traits>
@@ -30,7 +32,8 @@ namespace trust {
 /// (R12). `TypeReadModel` хранится ПО ЗНАЧЕНИЮ — view, не владеющий хранилищем (R1).
 struct RunServices {
     RunServices(TypeReadModel types, DiagnosticEngine& diag, SourceMapWriter& map, const AttrPool& attrs, const Options& opts,
-                const DeclCppFacts& declCppFacts, const TargetContract& target, const ModuleResolver* moduleResolver) noexcept
+                const DeclCppFacts& declCppFacts, const TargetContract& target, const ModuleResolver* moduleResolver,
+                const DeclNodeIndex* declNodes = nullptr) noexcept
     : m_types(std::move(types))
     , m_diag(diag)
     , m_map(map)
@@ -38,7 +41,8 @@ struct RunServices {
     , m_opts(opts)
     , m_declCppFacts(declCppFacts)
     , m_target(target)
-    , m_moduleResolver(moduleResolver) {}
+    , m_moduleResolver(moduleResolver)
+    , m_declNodes(declNodes) {}
 
     [[nodiscard]] const TypeReadModel& readTypes() const noexcept { return m_types; }
     [[nodiscard]] DiagnosticEngine& diag() const noexcept { return m_diag; }
@@ -48,6 +52,13 @@ struct RunServices {
     [[nodiscard]] const DeclCppFacts& declCppFacts() const noexcept { return m_declCppFacts; }
     [[nodiscard]] const TargetContract& target() const noexcept { return m_target; }
     [[nodiscard]] const ModuleResolver* moduleResolver() const noexcept { return m_moduleResolver; }
+    /// Индекс `DeclId → узел-объявление` прогона (нужен кодогену для чтения метаданных объявления,
+    /// напр. декларативного `@[cpp_std]` метода, у которого есть только `DeclId`). Не задан — ошибка
+    /// вызывающего (единственная точка конструирования — `Context::runServices`).
+    [[nodiscard]] const DeclNodeIndex& declNodes() const noexcept {
+        EXPECT(m_declNodes != nullptr && "RunServices: declNodes index is not wired");
+        return *m_declNodes;
+    }
 
     /// Как `Context::report`: severity берётся из `Options` владельца (единый путь диагностики).
     template <typename T, typename... Args>
@@ -65,6 +76,7 @@ struct RunServices {
     const DeclCppFacts& m_declCppFacts;
     const TargetContract& m_target;
     const ModuleResolver* m_moduleResolver = nullptr;
+    const DeclNodeIndex* m_declNodes = nullptr;
 };
 
 } // namespace trust

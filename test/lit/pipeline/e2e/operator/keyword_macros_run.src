@@ -1,0 +1,41 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: mkdir -p %t.dir
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.bin %s'
+# RUN: %t.bin > %t.out
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Keyword-операторы (DSL-макросы к символьной `~`-форме):
+#   is(~), as(~>), as?(~>?), as_exact(~~>), as_exact?(~~>?), has(~~), has_only(~~~), implements(<~), implements_only(<~~).
+\std();
+IView ::= :Class{ draw(): Int32 := { @return 1; }; };
+Base ::= :Class{ };
+Dog ::= :Base{ name: StrChar := "rex"; draw(): Int32 := { @return 2; }; };
+@main():Int32 := {
+    d := Dog();
+    print("is={}\n", d is :Base);
+    print("has={}\n", d has (name=_,));
+    print("has_only={}\n", d has_only (name=_,));
+    b := d as :Base;
+    print("as={}\n", b is :Base);
+    print("implements={}\n", d implements :IView);
+    print("implements_only={}\n", d implements_only :IView);
+    o : Optional<Base> := d as? :Base;
+    ke := d as_exact :Dog;
+    print("as_exact={}\n", ke is :Dog);
+    oe : Optional<Dog> := d as_exact? :Dog;
+    print("as_exact_safe={}\n", (oe ?? d) is :Dog);
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: keyword_macros_run_main_(
+# CHECK: is=true
+# CHECK: has=true
+# CHECK: has_only=true
+# CHECK: as=true
+# CHECK: implements=true
+# CHECK: implements_only=true
+# CHECK: as_exact=true
+# CHECK: as_exact_safe=true

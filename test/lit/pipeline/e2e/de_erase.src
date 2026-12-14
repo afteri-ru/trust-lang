@@ -1,5 +1,5 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Де-эрейз нетипизированного параметра (I3b/I3d, межпроцедурный + cost-model горячести): если тип
 # параметра НИ РАЗУ не наблюдается (не читается в теле), а все вызовы дают конкретный ЗАМКНУТЫЙ набор типов:
@@ -34,3 +34,6 @@ coldpath(x):Int32 := { @return 4; };         # @[cold] → без специал
 # CHECK: 2 3
 # CHECK: 4
 # CHECK: 4
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

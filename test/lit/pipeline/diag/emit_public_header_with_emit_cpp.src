@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp --emit-public-header %t.dir %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# TL-010: `--emit-public-header` не применим к `--emit-cpp` — fail-closed ошибка вместо тихого no-op
+# (раньше флаг молча игнорировался и создавал пустой каталог). Требуется сборка библиотеки (`-a`/`-c`).
+
+x := 1;
+
+# CHECK: error: --emit-public-header is not applicable to --emit-cpp

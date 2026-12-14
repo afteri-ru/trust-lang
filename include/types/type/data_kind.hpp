@@ -23,16 +23,14 @@
 
 namespace trust {
 
-using TypeData = std::variant<SimpleTypeData, FunctionTypeData, ClosureTypeData, TemplateTypeData, ArrayTypeData, TensorTypeData, MemberPointerTypeData,
-                              RefTypeData, PackExpansionTypeData, TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData,
-                              RecordTypeData, TemplateParamTypeData, TypeSetTypeData, RequirementTypeData>;
+using TypeData = std::variant<SimpleTypeData, FunctionTypeData, ClosureTypeData, TensorTypeData, MemberPointerTypeData, RefTypeData, PackExpansionTypeData,
+                              TupleTypeData, EnumTypeData, VariantTypeData, NativeTemplateTypeData, NativeClassTypeData, RecordTypeData, TemplateParamTypeData,
+                              TypeSetTypeData, RequirementTypeData, TemplateValueTypeData>;
 
 enum class TypeDataKind : uint8_t {
     kSimple,
     kFunction,
     kClosure,
-    kTemplate,
-    kArray,
     kTensor,
     kMemberPointer,
     kRefType,
@@ -46,6 +44,7 @@ enum class TypeDataKind : uint8_t {
     kTemplateParam,
     kTypeSet,
     kRequirement,
+    kTemplateValue,
 };
 
 /// Slot layout of a function signature: parameter count, C-variadic slot, pack position.
@@ -67,29 +66,11 @@ struct NativeTemplateTag {
     friend bool operator==(const NativeTemplateTag&, const NativeTemplateTag&) = default;
 };
 
-/// Fixed/open array shape: dimensions + slice marker. `ArrayTypeData` fields are NOT TypeIds, so
-/// they cannot travel in `TypeKey::children`; they are part of identity and live in this typed tag
-/// (a string encoding in `TypeKeyChild::name` would be a second, serialized representation).
-struct ArrayShapeTag {
-    std::vector<uint64_t> dimensions;
-    bool isVariadic{false};
-    SequenceContainerKind kind{SequenceContainerKind::kArray};
-
-    friend bool operator==(const ArrayShapeTag&, const ArrayShapeTag&) = default;
-};
-
-/// Static tensor shape (`empty` = dynamic/unknown). Same reasoning as `ArrayShapeTag`.
+/// Static tensor shape (`empty` = dynamic/unknown). Same reasoning as `TemplateValueTag`.
 struct TensorShapeTag {
     std::vector<uint64_t> shape;
 
     friend bool operator==(const TensorShapeTag&, const TensorShapeTag&) = default;
-};
-
-/// Template marker of a parameterized type (`Range<Elem>` vs another template with the same args).
-struct TemplateMarkerTag {
-    TypeId templateTypeId{INVALID_TYPE_ID};
-
-    friend bool operator==(const TemplateMarkerTag&, const TemplateMarkerTag&) = default;
 };
 
 /// Структура НАБОРА допустимых типов: разбиение упорядоченного списка членов по веткам (число членов
@@ -99,8 +80,11 @@ struct TemplateMarkerTag {
 /// отношение — не-типовые факты identity, поэтому они здесь (типизированный тег), а НЕ в
 /// `TypeKeyChild::name` (строковое кодирование было бы second serialized representation).
 struct TypeSetShapeTag {
-    std::vector<uint32_t> branchSizes;
-    std::vector<BoundRelation> branchRelations;
+    std::vector<uint32_t> branchSizes;          // число членов ветки (root + conjuncts + exclusions)
+    std::vector<BoundRelation> branchRelations; // предикат каждой ветки
+    /// Число КОНЪЮНКТОВ ветки (группа `op (X, Y, …)` после root); 0 — обычная ветка. В identity
+    /// обязательно: иначе `<~(:A,:B)>` и `<~(:A)>` совпали бы (R1/R3).
+    std::vector<uint32_t> branchConjunctCounts;
 
     friend bool operator==(const TypeSetShapeTag&, const TypeSetShapeTag&) = default;
 };
@@ -129,9 +113,18 @@ struct ClosureTag {
     friend bool operator==(const ClosureTag&, const ClosureTag&) = default;
 };
 
+/// Идентичность УЗЛА-ЗНАЧЕНИЯ аргумента шаблона (`TemplateValueTypeData`): не-типовой факт identity —
+/// канонический текст значения. type-детей у узла нет, поэтому литерал живёт в теге (как
+/// `TensorShapeTag::shape`), а не в `TypeKeyChild::name`.
+struct TemplateValueTag {
+    std::string literal;
+
+    friend bool operator==(const TemplateValueTag&, const TemplateValueTag&) = default;
+};
+
 /// Typed identity discriminator DERIVED from TypeData (never a caller responsibility).
 /// `std::monostate` - identity is fully expressed by kind/children.
-using StructuralTag = std::variant<std::monostate, SlotLayoutTag, NativeTemplateTag, ArrayShapeTag, TensorShapeTag, TemplateMarkerTag, TemplateParamTag,
-                                   TypeSetShapeTag, RequirementShapeTag, ClosureTag>;
+using StructuralTag = std::variant<std::monostate, SlotLayoutTag, NativeTemplateTag, TensorShapeTag, TemplateParamTag, TypeSetShapeTag, RequirementShapeTag,
+                                   ClosureTag, TemplateValueTag>;
 
 } // namespace trust

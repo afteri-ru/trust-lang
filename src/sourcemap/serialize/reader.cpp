@@ -172,7 +172,6 @@ bool SourceMapReader::verifyHash(ReaderFile idx) const {
 bool SourceMapReader::readSingleFile(FileEntry& entry, const std::filesystem::path& basePath) {
     const std::string& fname = entry.getFilename();
     if (fname.empty()) {
-        entry.setSource("");
         return false;
     }
 
@@ -184,7 +183,9 @@ bool SourceMapReader::readSingleFile(FileEntry& entry, const std::filesystem::pa
 
     auto content = utils::FileIO::read<std::vector<char>>(fullPath.generic_string());
     if (!content) {
-        entry.setSource("");
+        // Файл не найден по этому base — НЕ затираем уже загруженный текст: имена в карте могут быть
+        // относительны РАЗНЫХ баз (`.cppt` — каталога сборки, `.src` — CWD), поэтому вызывающий
+        // грузит файлы несколькими проходами; неудача одного прохода не должна стирать успех другого.
         return false;
     }
 

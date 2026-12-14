@@ -4,7 +4,6 @@
 #
 # Модульная изоляция: свободный оператор объявляется в модуле ОДНОГО из типов своих параметров
 # (здесь T принадлежит `api`, а `_eq_` объявлен в `user` — ошибка).
-# CHECK: error: free operator '_eq_' must be declared in the module of one of its parameter types (module isolation)
 
 //--- user.src
 \user;
@@ -15,3 +14,5 @@ _eq_(a: T, b: T): Bool := { return true; };
 //--- api.src
 \api;
 :T ::= :Struct{ v: Int32 := _; };
+
+# CHECK: error: free operator '_eq_' must be declared in the module of one of its parameter types (module isolation)

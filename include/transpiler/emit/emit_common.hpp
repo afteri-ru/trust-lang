@@ -24,6 +24,7 @@
 #include "utils/strings.hpp"
 
 #include <format>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -291,6 +292,50 @@ inline CppQualifiedParts splitCppName(std::string_view cppName) {
     return out;
 }
 
+/// Плоские C++-namespace-сегменты уже открытых областей: `OutputState::namespaceStack` хранит готовые
+/// пути (`utils::cppNamespacePath`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
+/// на сегменты. Порядок — от внешней области к внутренней.
+[[nodiscard]] inline std::vector<std::string> openNamespaceSegments(const std::vector<std::string>& namespaceStack) {
+    std::vector<std::string> segments;
+    for (const std::string& path : namespaceStack) {
+        const CppQualifiedParts parts = splitCppName(path);
+        segments.insert(segments.end(), parts.namespaces.begin(), parts.namespaces.end());
+        // `splitCppName` отдаёт последний сегмент в `name` (путь-область без хвостового имени) —
+        // для namespace-пути он тоже сегмент namespace.
+        if (!parts.name.empty()) {
+            segments.push_back(parts.name);
+        }
+    }
+    return segments;
+}
+
+/// Строковая форма namespace-пути из сегментов (`a` + `b` → `a::b`) — для диагностик.
+[[nodiscard]] inline std::string namespacePathString(const std::vector<std::string>& segments) {
+    std::string path;
+    for (const std::string& ns : segments) {
+        path += (path.empty() ? "" : "::");
+        path += ns;
+    }
+    return path;
+}
+
+/// namespace-сегменты, которые ещё нужно открыть, чтобы полное C++-имя `target` было достижимо из
+/// уже открытых `openStack` (символ в `@[export("a::b::c")]` — ПОЛНОЕ C++-имя, R53): совпавший
+/// префикс уже открыт областью (`ns:: { ... }`) и повторно не открывается. `nullopt` — `openStack`
+/// не является префиксом `target`: символ недостижим из текущей области (не «глубже», а вне неё).
+[[nodiscard]] inline std::optional<std::vector<std::string>> namespacesToOpenForFullName(
+    const std::vector<std::string>& target, const std::vector<std::string>& openStack) {
+    if (openStack.size() > target.size()) {
+        return std::nullopt;
+    }
+    for (std::size_t i = 0; i < openStack.size(); ++i) {
+        if (openStack[i] != target[i]) {
+            return std::nullopt;
+        }
+    }
+    return std::vector<std::string>(target.begin() + static_cast<std::ptrdiff_t>(openStack.size()), target.end());
+}
+
 /// Квалифицированное C++-имя trust-сущности: namespace-сегменты через `nameToCpp`
 /// (`ns::sub` → `ns::sub`). ЕДИНАЯ точка маппинга сегментов - utils::cppNamespacePath
 /// (общая с печатью типов).
@@ -532,6 +577,16 @@ inline std::string cppGnuAttrAligned(const CppAttrSource& src) {
     return {};
 }
 
+/// Ветвь `if`: `if constexpr (cond)` — присутствие `@[comptime]` помечает compile-time ветвь
+/// (невыбранная ветвь отбрасывается до типовой проверки и кодогена, как в C++ `if constexpr`).
+[[nodiscard]] inline std::string cppIfConstexpr(const AttrPool& pool, const AstNodeAttr& node) {
+    const CppAttrSource src{&pool, &node};
+    if (src.has(attr::Comptime)) {
+        return "constexpr ";
+    }
+    return {};
+}
+
 /// Атрибуты номинального тип-алиаса (`::=`, эмитится как `using`): deprecated/maybe_unused.
 /// Размещение — после имени алиаса, перед `=`.
 [[nodiscard]] inline std::string cppTypeAliasAttrPrefix(const AttrPool& pool, const AstNodeAttr& node, const AstNodeAttr* secondary = nullptr) {
@@ -548,6 +603,8 @@ struct CppBase {
     /// true — имя базиса печатается БЕЗ спецификатора доступа (рантайм-базис `trust::Enum<...>`:
     /// наследование всегда публичное, `public` избыточен).
     bool omitAccessKeyword = false;
+    /// true — виртуальное наследование C++ (`@[virtual]` перед базой): печатается `virtual public Base`.
+    bool isVirtual = false;
 };
 
 /// Каркас C++-класса — ЕДИНЫЙ для пользовательского Record и обёртки/generated builtin-класса:
@@ -580,6 +637,9 @@ struct CppClassFrame {
         for (std::size_t i = 0; i < bases.size(); ++i) {
             if (i != 0) {
                 frame.open += ", ";
+            }
+            if (bases[i].isVirtual && !bases[i].omitAccessKeyword) {
+                frame.open += "virtual ";
             }
             if (!bases[i].omitAccessKeyword) {
                 frame.open += visibilityKeyword(bases[i].access);
@@ -629,10 +689,13 @@ inline std::string cppName(std::string_view trustName, CppEntityKind kind) {
     if (kind == CppEntityKind::kEntry) {
         return std::string(trustName);
     }
+    // Dot-сигил экземплярного члена (`.name`) — маркер ОБЪЯВЛЕНИЯ, в C++-имя не входит (C++-идентификатор
+    // не начинается с '.'): единый срез здесь покрывает и член класса, и поле.
+    const std::string_view bare = utils::stripMemberDotSigil(trustName);
     if (kind == CppEntityKind::kField) {
-        return utils::cppIdent(trustName);
+        return utils::cppIdent(bare);
     }
-    return utils::qualifiedCppName(trustName);
+    return utils::qualifiedCppName(bare);
 }
 
 /// ЕДИНЫЙ кодек C++-имени аксессора default-аргумента: детерминирован от `(DeclId, slot)`.

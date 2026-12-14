@@ -27,7 +27,7 @@ void reportNoMatch(AnalysisContext& actx, TypeSystem& reg, std::string_view symb
         return;
     }
     actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatching, range, symbol, reg.read().printer().typeNameOf(operands[0]),
-                             reg.read().printer().typeNameOf(operands[1]));
+                                  reg.read().printer().typeNameOf(operands[1]));
 }
 
 // Несравнимые лучшие кандидаты: конфликт ФОРМ (member и free одновременно) - особая
@@ -46,8 +46,7 @@ void reportAmbiguous(AnalysisContext& actx, TypeSystem& reg, std::string_view sy
         (cand.objectOwner != INVALID_TYPE_ID ? memberAmbiguous : freeAmbiguous) = true;
     }
     if (memberAmbiguous && freeAmbiguous) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIs, range, symbol,
-                                 reg.read().printer().typeNameOf(receiver));
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIs, range, symbol, reg.read().printer().typeNameOf(receiver));
         return;
     }
     EXPECT(operands.size() <= 2 && "resolveUserOperator: ambiguous diagnostic supports one or two operands");
@@ -56,7 +55,7 @@ void reportAmbiguous(AnalysisContext& actx, TypeSystem& reg, std::string_view sy
         return;
     }
     actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorIsAmbiguousFor, range, symbol, reg.read().printer().typeNameOf(operands[0]),
-                             reg.read().printer().typeNameOf(operands[1]));
+                                  reg.read().printer().typeNameOf(operands[1]));
 }
 
 } // namespace
@@ -67,13 +66,15 @@ bool isUserOperatorType(const TypeReadModel& reg, TypeId type) {
     }
     // Типовой параметр с границей-классом: операторы ищутся от имени границы (как члены в теле).
     const TypeId canonical = reg.store().desugaredTypeId(boundViewOf(reg, type));
-    return canonical != INVALID_TYPE_ID &&
-           (reg.store().isRecordType(canonical) || reg.store().isNativeClassType(canonical) || reg.store().isNativeTemplateType(canonical));
+    // Пользовательский операторный тип — record / нативный класс / нативный ШАБЛОН, объявленный
+    // пользователем. Встроенные ПРОИЗВОДНЫЕ типы (строки `Str<Elem>`, контейнеры) сюда НЕ входят:
+    // их операторы/рантайм-дескриптор — ЯЗЫКОВЫЕ (встроенный примитив), а не объявление пользователя.
+    return canonical != INVALID_TYPE_ID && (reg.store().isRecordType(canonical) || reg.store().isNativeClassType(canonical) ||
+                                            (reg.store().isNativeTemplateType(canonical) && !isBuiltinDerivedType(canonical, reg)));
 }
 
-std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity,
-                                                        std::span<const TypeId> operands, bool postfix, MapperRange range,
-                                                        const CallFailureText* failure, std::string_view what) {
+std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, std::string_view symbol, op::Arity arity, std::span<const TypeId> operands,
+                                                        bool postfix, MapperRange range, const CallFailureText* failure, std::string_view what) {
     EXPECT(!operands.empty() && "resolveUserOperator: at least one operand is required");
     TypeSystem& reg = actx.registry();
     // Системное имя по СИМВОЛУ И АРНОСТИ: различает совпадающие по глифу операторы (`*` mul/deref,
@@ -134,8 +135,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
             if (failure != nullptr) {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError9, range, failure->uninstantiable);
             } else {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range,
-                                         symbol, reg.read().printer().typeNameOf(receiver));
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOfNative, range, symbol, reg.read().printer().typeNameOf(receiver));
             }
             return std::nullopt;
         }

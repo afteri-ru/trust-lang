@@ -57,23 +57,9 @@ struct ClosureTypeData {
     friend bool operator==(const ClosureTypeData&, const ClosureTypeData&) = default;
 };
 
-// 3. Параметризованный тип / Template: сам шаблон + аргументы
-struct TemplateTypeData {
-    TypeId templateTypeId;
-    std::vector<TypeId> args;
-};
-
-// 4. Массив/вектор: тип элемента + размерности. ВИД (`ArrayTypeData::kind`) различает
-// фиксированный Array (C++ std::array, N обязателен) и динамический Vector (C++ std::vector);
-// это часть identity (ArrayShapeTag). Константность (`:Array^`) — qualifier QualType, не здесь.
-enum class SequenceContainerKind : uint8_t { kArray = 0, kVector = 1 };
-
-struct ArrayTypeData {
-    TypeId elementType;
-    std::vector<uint64_t> dimensions; // Array: [n] обязательно; Vector: пусто
-    bool isVariadic{false};           // срез/открытый массив
-    SequenceContainerKind kind{SequenceContainerKind::kArray};
-};
+// 3. Контейнеры Array/Vector/Range — абстрактные native-шаблоны `:Array`/`:Vector`/`:Range`
+//    (NativeTemplateTypeData); инстансы — ЕДИНЫЙ getOrCreateNativeTemplateType
+//    (аргументы: элемент [+ value-узел размерности]).
 
 // 4a. Тензор: тип элемента + статическая форма (пусто = динамическая/неизвестная).
 // Вид хранения (dense/sparse) закодирован в Data TypeKind (1 = dense, 2 = sparse), поэтому
@@ -142,11 +128,10 @@ struct TupleTypeData {
     std::vector<TupleElementData> elements;
 };
 
-// 8b. Параметризованный диапазон Range<Elem>: структурный тип, интернируемый по элементному
-// типу Elem (TypeKey children = [Elem]), данные - TemplateTypeData{templateTypeId=:Range,
-// args=[Elem]}. Элементный тип читается из args[0] (единый механизм параметризованных типов).
-// Методы Range объявлены ОДИН раз на абстрактном `:Range` (структурный ключ метода, напр. {count, const, native}) и
-// подставляются (T→Elem) при резолве для конкретного Range<Elem> (C++-модель шаблонов).
+// 8b. Диапазон `Range<Elem>` — ИНСТАНС абстрактного native-шаблона `:Range` (NativeTemplateTypeData),
+// интернируемый по (templateOf=:Range, args=[Elem]); элемент читается из args[0] (единый механизм
+// нативных шаблонов, как Vector/Array). Методы Range объявлены ОДИН раз на абстрактном `:Range`
+// (именованный параметр `Elem`) и подставляются при резолве для конкретного `Range<Elem>`.
 
 // 9. Типобезопасное перечисление (enum): единый тип значений + упорядоченный список членов.
 //    valueType - тип значений членов (может быть нечисловым, напр. StrChar); члены хранятся в
@@ -223,16 +208,30 @@ struct VariantTypeData {
 
 // 11. Пользовательский нативный шаблон-тип (объявление `<T> %std::vector() := ...;` и его
 //     инстанциация `vector<Int32>`). Идентичность — языковая: абстрактный шаблон (`templateOf`) +
-//     типовые аргументы. C++-имя шаблона ("std::vector") — целевой факт (`CppTypeFacts`), в identity
-//     НЕ входит (R37). Значение-аргументы (`array<Int32, 4>`) — в Этапе B2. Абстрактный шаблон
-//     (объявление) — `templateOf == INVALID` и `args` пуст; конкретная инстанциация — валидный
-//     `templateOf` и непустой `args`.
+//     аргументы (в порядке объявления). C++-имя шаблона ("std::vector") — целевой факт
+//     (`CppTypeFacts`), в identity НЕ входит (R37). `args` — единый упорядоченный контейнер:
+//     типовой аргумент — `TypeId` типа, value-аргумент (`array<Int32, 4>`) — `TypeId`
+//     узла-значения (`TemplateValueTypeData`). Абстрактный шаблон (объявление) —
+//     `templateOf == INVALID` и `args` пуст; конкретная инстанциация — валидный `templateOf`.
 struct NativeTemplateTypeData {
-    // Идентичность нативного шаблона — ЯЗЫКОВОЙ ключ: абстрактный шаблон (`templateOf`) + типовые
-    // аргументы. C++-имя шаблона (`cppTemplate`) — целевой факт (`CppTypeFacts`), в identity НЕ входит
+    // Идентичность нативного шаблона — ЯЗЫКОВОЙ ключ: абстрактный шаблон (`templateOf`) + аргументы.
+    // C++-имя шаблона (`cppTemplate`) — целевой факт (`CppTypeFacts`), в identity НЕ входит
     // (R37, §4 ARCHITECTURE.md). `INVALID_TYPE_ID` — сам абстрактный шаблон (маркер `args.empty()`).
     TypeId templateOf{INVALID_TYPE_ID}; // абстрактный нативный шаблон; INVALID — этот узел и есть шаблон
-    std::vector<TypeId> args;           // типовые аргументы (TypeId); пусто = абстрактный шаблон
+    // Аргументы в ПОРЯДКЕ объявления (единый container, R14): типовой аргумент — TypeId самого типа;
+    // value-аргумент (`array<Int32, 4>`) — TypeId УЗЛА-ЗНАЧЕНИЯ (`TemplateValueTypeData`). Пусто =
+    // абстрактный шаблон.
+    std::vector<TypeId> args;
+};
+
+// 11b. УЗЕЛ-ЗНАЧЕНИЕ аргумента шаблона: compile-time VALUE (аналог `std::integral_constant<T,V>`).
+//     Используется там, где аргумент нативного шаблона — значение, а не тип (`%std::array<T, N>`,
+//     инстанс `Arr<Int32, 4>`). Идентичность — КАНОНИЧЕСКИЙ текст значения (`literal`, готовый к
+//     C++-рендеру): разные значения → разные инстансы (`Arr<Int32,4> != Arr<Int32,5>`). Тип значения
+//     параметра известен из объявления шаблона и в identity аргумента не входит (аргумент — значение,
+//     а не типизированный факт; ср. `EnumMemberData::value`). Собственных type-детей нет.
+struct TemplateValueTypeData {
+    std::string literal; // канонический C++-текст значения (напр. "4", "true", "'x'")
 };
 
 // 12. Forward-объявление НАТИВНОГО класса (`String ::= %std::string { ... };`) - тип, отображаемый
@@ -278,10 +277,11 @@ struct RecordTypeData {
 //     Различает параметры по (владелец-шаблон, имя, позиция): поля/методы абстрактного шаблона несут
 //     эти типы, при инстанциации они подставляются конкретными аргументами (getOrCreateRecordTemplateInstance).
 //     `owner` — TypeId владельца-шаблона (record/класс; INVALID = не-scoped, напр. generic-функция);
-//     `depth`/`index` — позиция по C++-модели TemplateTypeParmDecl. Имя — ТОЛЬКО для диагностик;
-//     identity = kind + child(anchor) + name(TypeKeyChild::name) + TemplateParamTag{owner, depth, index}.
+//     `depth`/`index` — позиция по C++-модели TemplateTypeParmDecl. Имя ВХОДИТ в identity (кладётся в
+//     `TypeKeyChild::name`) — для generic-функций (owner=INVALID) оно ЕДИНСТВЕННЫЙ дифференциатор;
+//     identity = kind + child(anchor) + name(TypeKeyChild::name) + TemplateParamTag{owner, depth, index, bound}.
 struct TemplateParamTypeData {
-    std::string name;              // имя типового параметра (T/U/…) — только для диагностик
+    std::string name;              // имя типового параметра (T/U/…): ВХОДИТ в identity через TypeKeyChild::name
     TypeId owner{INVALID_TYPE_ID}; // владелец-шаблон; INVALID = не-scoped (интернируется по имени)
     uint32_t depth{0};             // глубина вложенных шаблонов (C++-модель)
     uint32_t index{0};             // позиция в списке параметров своего шаблона (C++-модель)
@@ -311,6 +311,16 @@ enum class BoundRelation : std::uint8_t {
     kIfaceStrict = 3,
 };
 
+/// ДЕКЛАРАТИВНОЕ УСЛОВИЕ ТЕЛА record-шаблона (R59): `@[comptime] <name> := <операнд-параметр> <op> <образец>`.
+/// Кандидат (`candidate` — типовой параметр шаблона) обязан удовлетворять отношению `relation` с
+/// образцом `pattern`; проверяется при ИНСТАНЦИРОВАНИИ единым вычислителем отношений (тело шаблона
+/// анализируется ОДИН раз с абстрактным параметром, поэтому условие хранится и пересчитывается).
+struct TemplateCondition {
+    BoundRelation relation{BoundRelation::kNominal};
+    TypeId candidate{INVALID_TYPE_ID}; ///< типовой параметр шаблона (заменяется аргументом)
+    TypeId pattern{INVALID_TYPE_ID};   ///< образец требования
+};
+
 /// Структурное (не номинальное) отношение ветки: поля или интерфейс (методы).
 constexpr bool isStructuralRelation(BoundRelation r) noexcept {
     return r != BoundRelation::kNominal;
@@ -321,6 +331,10 @@ struct TypeSetBranchData {
     std::vector<TypeId> excluded; // исключённые (через '-') типы ветки
     /// Предикат членства ветки. По умолчанию — номинальный (`X <: root`).
     BoundRelation relation{BoundRelation::kNominal};
+    /// КОНЪЮНКЦИЯ проверок (группа `op (X, Y, …)`): кандидат обязан удовлетворить `root` И все
+    /// `conjuncts` ТЕМ ЖЕ `relation`. Пусто — обычная (одиночная) ветка. Входит в identity
+    /// (`TypeSetShapeTag::branchConjunctCounts`): `<~(:A,:B)>` и `<~(:A)>` — разные параметры (R1/R3).
+    std::vector<TypeId> conjuncts;
 
     friend bool operator==(const TypeSetBranchData&, const TypeSetBranchData&) = default;
 };

@@ -46,8 +46,8 @@ members is performed **by value**, not by position.
 
 Access to a member — through the type name: `Status.OK`. Classic methods (through the type name):
 `count()` (the number of members), `fromName(name)` (a member by name), `fromValue(value)` (a member by value).
-`fromName`/`fromValue` raise a **negative outcome** (`trust::OutcomeMinus`) when no member matches — catchable
-by a `{- ... -}` block; there is no default value on a miss (the value set of an enumeration is closed over
+`fromName`/`fromValue` raise an **exception** (`trust::Error`) when no member matches — catchable
+by a `{| ... |}` block; there is no default value on a miss (the value set of an enumeration is closed over
 its members).
 
 Access to a member (`Status.OK`, `Data.i`) and the methods `count()`/`fromName()`/`fromValue()` are **implemented**

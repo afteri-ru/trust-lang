@@ -1,4 +1,5 @@
-# RUN: %trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -Wdynamic-type-check=ignore -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
 # Runtime-интерфейсные проверки `<~`/`<~~>` на стёртом `Any`: method-таблицы, сгенерированные
 # для номинальных типов, и runtime-подтип для сигнатур.
@@ -31,6 +32,8 @@
   @return 0;
 }
 
+# GEN: type_check_iface_runtime_main_(
+
 # CHECK: iface=true
 # CHECK: strict=true
 # CHECK: extra_loose=true
@@ -39,3 +42,6 @@
 # CHECK: sig_strict=false
 # CHECK: match_iface=1
 # CHECK: match_strict=0
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

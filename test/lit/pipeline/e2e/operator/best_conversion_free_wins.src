@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Member и свободная форма сравниваются ОДНОЙ шкалой конверсий (C++ [over.match.best]):
 # member-параметр Base требует derived→base (widening), свободная форма точна - побеждает free.
@@ -19,4 +20,10 @@ _eq_(a: D, b: D): Bool := { return true; };
     @print("result={}\n", a == b);
     @return 0;
 }
+
+# GEN: best_conversion_free_wins_main_(
+
 # CHECK: result=true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

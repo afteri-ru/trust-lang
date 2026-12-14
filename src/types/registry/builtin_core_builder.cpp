@@ -18,6 +18,7 @@
 #include "types/registry/type_name_index.hpp"
 #include "types/registry/type_printer.hpp"
 #include "types/registry/type_store.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type_read.hpp"
 #include "utils/error.hpp"
 
@@ -30,7 +31,7 @@
 namespace trust {
 
 TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_view name, Group group, uint8_t data, std::string_view cpp_name, bool markAttrs,
-                                               std::optional<TypeClass> typeClass) {
+                                               std::optional<TypeClass> typeClass, bool templateMarker) {
     if (isAbstractGroup(group)) {
         EXPECT(data == 0 && "abstract group must have data=0");
     } else if (data == 0) {
@@ -48,13 +49,17 @@ TypeId BuiltinCoreBuilder::registerBuiltinType(BuiltinSeedZones& z, std::string_
     if (markAttrs) {
         kind = setAttrsFlag(kind); // признак «тип несёт атрибуты» (напр. политики sync)
     }
-    TypeDescriptor desc{
-        std::string(name), // name - владеющая копия (не висячий string_view)
-        {},                // attrs (builtin have no attrs)
-        {},                // sourceRange (builtin have no source)
-        INVALID_TYPE_ID,   // baseType - builtin types are not aliases
-        SimpleTypeData{}   // data - builtin types are simple
-    };
+    // Маркер БАЗОВОГО шаблона (напр. `:Str`): шаблонность — ортогональный бит; данные —
+    // `NativeTemplateTypeData` без аргументов (форма «абстрактный шаблон»), инстансы — через
+    // ЕДИНЫЙ `getOrCreateNativeTemplateType` (как `Optional`/`map`).
+    if (templateMarker) {
+        kind = setTemplateFlag(kind);
+    }
+    TypeDescriptor desc{std::string(name), // name - владеющая копия (не висячий string_view)
+                        {},                // attrs (builtin have no attrs)
+                        {},                // sourceRange (builtin have no source)
+                        INVALID_TYPE_ID,   // baseType - builtin types are not aliases
+                        templateMarker ? TypeData{NativeTemplateTypeData{INVALID_TYPE_ID, {}}} : TypeData{SimpleTypeData{}}};
     const TypeId id = z.store.push(kind, std::move(desc), exportedKeyOf(name));
     z.names.bind(exportedKeyOf(name), id, TypeNameIndex::KeyPool::kProcess);
     if (!cpp_name.empty()) {

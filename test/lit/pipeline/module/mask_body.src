@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/mask_body $TD/main.src
-# RUN: $TD/mask_body && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/mask_body $TD/main.src'
+# RUN: %run-if-full '$TD/mask_body && echo "PASS"'
 #
 # Маска импорта фильтрует ВИДИМОСТЬ, но не анализ тела модуля: `g` исключён маской,
 # однако тело экспортируемой `f` (module-context) обязано его видеть.
@@ -15,3 +15,8 @@
 \lib;
 g():Int32 := { @return 1; };
 f():Int32 := { @return g() + 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

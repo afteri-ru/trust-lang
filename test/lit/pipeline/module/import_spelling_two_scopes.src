@@ -6,7 +6,6 @@
 # Spelling импорта резолвится В SCOPE импортёра: `lib` (scope ext) находит ext/dep, а главный
 # файл с roots project+ext видит ДВА dep и обязан сообщить неоднозначность. Результат не зависит
 # от порядка импортов (глобального кэша spelling нет).
-# CHECK: fatal: Module '\dep' not found: module is ambiguous
 
 //--- main_lib_first.src
 \lib();
@@ -30,3 +29,5 @@ lib_f():Int32 := { @return g(); };
 //--- ext/dep.src
 \dep;
 g():Int32 := { @return 2; };
+
+# CHECK: fatal: Module '\dep' not found: module is ambiguous

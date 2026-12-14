@@ -49,11 +49,11 @@ TypeId optionalInnerRefOf(const TypeReadModel& types, TypeId id) {
 } // namespace
 
 void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign) {
-    // Целочисленное деление/остаток: проверка нулевого делителя и `INT_MIN / -1` (UB) -> OutcomeMinus.
+    // Целочисленное деление/остаток: проверка нулевого делителя и `INT_MIN / -1` (UB) -> std::runtime_error.
     // Проверка безусловна (не зависит от -foverflow-check): деление на ноль не «wrap-арифметика».
     const bool remainder = binary_node.m_op == BinaryOp::Mod || binary_node.m_op == BinaryOp::ModAssign;
     const std::string langOp(binaryOpSpelling(binary_node.m_op));
-    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
     m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
     if (compoundAssign) {
         m_driver.emitExpr(binary_node.m_left.get());
@@ -70,17 +70,24 @@ void ExprEmitter::emitCheckedDiv(const Binary& binary_node, bool compoundAssign)
                                       : std::string("std::string(");
     const std::string zeroMsg = msgPrefix + (remainder ? "\"integer remainder by zero\")" : "\"integer division by zero\")");
     const std::string ovMsg = msgPrefix + "\"integer overflow in '" + langOp + "'\")";
-    m_ectx.append("); if (__r == 0) throw trust::OutcomeMinus(" + zeroMsg +
+    m_ectx.append("); if (__r == 0) throw trust::Error(" + zeroMsg +
                   "); "
                   "if (__r == -1) { int64_t __q = 0; if (" +
                   std::string(TargetContract::cppOverflowBuiltin(ArithOverflowOp::kSub)) +
                   "(static_cast<int64_t>(0), __l, &__q)) throw "
-                  "trust::OutcomeMinus(" +
+                  "trust::Error(" +
                   ovMsg + "); return " + (remainder ? std::string("static_cast<int64_t>(0)") : std::string("__q")) + "; } return __l " +
                   (remainder ? "%" : "/") + " __r; }())");
 }
 
 void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
+    // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
+    // семантика выбрала оператор — эмитим member-вызов по привязке (R37), как `[]` → `_getitem_`.
+    if (binary_node.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(binary_node.m_op) && binary_node.resolvedOperator.form != OperatorForm::None &&
+        binary_node.m_left && binary_node.m_right && binary_node.m_left->kind() == ParserToken::Kind::ArrayAccess) {
+        emitDeclaredSetItem(binary_node);
+        return;
+    }
     // Инкремент/декремент (`++`/`--`): собственная эмиссия (в т.ч. пользовательский operator++/--).
     if (isIncDecOp(binary_node.m_op)) {
         emitIncDec(binary_node);
@@ -154,6 +161,18 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
             return;
         }
         case LogicalConversion::UserConversion: {
+            // Нативный класс/шаблон: логическая конверсия — реальный C++ `operator bool` (в т.ч.
+            // `explicit`), поэтому эмитим contextual-конверсию `static_cast<bool>`, а НЕ member-имя
+            // `_bool_` (у C++-класса его нет).
+            const TypeId convType = binary_node.rhsType.getTypeId();
+            const TypeReadModel& convReg = m_ectx.m_services.readTypes();
+            const TypeId convCanon = convType != INVALID_TYPE_ID ? convReg.store().desugaredTypeId(convType) : INVALID_TYPE_ID;
+            if (convCanon != INVALID_TYPE_ID && (convReg.store().isNativeClassType(convCanon) || convReg.store().isNativeTemplateType(convCanon))) {
+                m_ectx.append("!static_cast<bool>(");
+                m_driver.emitExpr(operand);
+                m_ectx.append(")");
+                return;
+            }
             m_ectx.append("!((");
             m_driver.emitExpr(operand);
             m_ectx.append(")." + std::string(op::boolConversionFunctionName()) + "())");
@@ -218,9 +237,15 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
                                              "unable to generate C++ type for optional reference assignment");
                     return;
                 }
-                m_ectx.append(*innerCpp + "(");
-                m_driver.emitExpr(binary_node.m_right.get());
-                m_ectx.append(")");
+                if (m_driver.needsSharedWrap(inner, binary_node.rhsType.getTypeId())) {
+                    // Значение → владеющая ссылка `shared`: эмиссию named-фабрики `..::from_value(..)`
+                    // владеет ЕДИНЫЙ `CppTranspiler::emitValueForTarget` (A2/R1).
+                    m_driver.emitValueForTarget(binary_node.m_right.get(), inner);
+                } else {
+                    m_ectx.append(*innerCpp + "(");
+                    m_driver.emitExpr(binary_node.m_right.get());
+                    m_ectx.append(")");
+                }
             }
             return;
         }
@@ -250,7 +275,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         emitTypeCheckOp(binary_node);
         return;
     }
-    // Динамический номинальный каст `~>`: static-элизия или runtime `:Any`-каст (провал → OutcomeMinus).
+    // Динамический номинальный каст `~>`: static-элизия или runtime `:Any`-каст (провал → std::runtime_error).
     if (isCastOp(binary_node.m_op)) {
         emitCastOp(binary_node);
         return;
@@ -291,7 +316,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     }
     // Детекция целочисленного переполнения (опция -foverflow-check, default on): признак
     // контролируемой арифметики решён семантикой (Binary::m_overflowCheck). На переполнение -
-    // runtime trust::OutcomeMinus (ловится try/{-...-}).
+    // runtime std::runtime_error (ловится try/{|...|}).
     if (overflowCheckArith(binary_node)) {
         emitCheckedArith(binary_node);
         return;
@@ -431,12 +456,27 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
     const std::string_view symbol = binaryOpSpelling(binary_node.m_op);
     const OperatorForm form = binary_node.resolvedOperator.form;
     const std::string_view ns = binary_node.resolvedOperator.namespacePath;
+    // НАТИВНЫЙ получатель (класс/шаблон): C++-оператор типа может быть СВОБОДНЫМ (обычно для std),
+    // поэтому member-форма `(a).operator<sym>(b)` невыразима. Инфиксная форма корректна И для
+    // member-, И для free-оператора C++ — единый путь с нативными свободными операторами (R37).
+    const TypeReadModel& opReg = m_ectx.m_services.readTypes();
+    const auto isNativeOperand = [&](TypeId t) {
+        const TypeId c = (t != INVALID_TYPE_ID) ? opReg.store().desugaredTypeId(t) : INVALID_TYPE_ID;
+        return c != INVALID_TYPE_ID && (opReg.store().isNativeClassType(c) || opReg.store().isNativeTemplateType(c));
+    };
+    const bool nativeOperand = isNativeOperand(binary_node.lhsType.getTypeId()) || isNativeOperand(binary_node.rhsType.getTypeId());
     // НАТИВНЫЙ свободный оператор (C++-символ — сам оператор C++): эмитится ИНФИКСОМ. Явный вызов
     // `operator…(…)` невыразим для операторов, переписываемых C++20 (`!=`/`<`/… из `==`/`<=>`), и
     // лишён ADL-контекста. Приведение операндов — то же, что у free-формы.
-    if (form == OperatorForm::Free && binary_node.resolvedOperator.native) {
+    if ((form == OperatorForm::Free && binary_node.resolvedOperator.native) || nativeOperand) {
         const std::string_view glyph = m_ectx.operatorCppGlyph(symbol);
-        EXPECT(!glyph.empty() && "native operator: no C++ infix glyph");
+        if (glyph.empty()) {
+            // Нативный оператор без C++-формы (`//`, `===`,…): реализация не выразима инфиксом —
+            // требуется привязка к свободной функции (`:= %fn`); молчаливый member-вызов запрещён.
+            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
+                                     "native operator '{}' has no C++ infix form; bind the member to a free function with ':= %fn'", symbol);
+            return;
+        }
         const auto emitOperand = [&](const AstNodeBase* node, TypeId cast) {
             if (cast != INVALID_TYPE_ID) {
                 emitCastOperand(node, cast);
@@ -522,22 +562,140 @@ void ExprEmitter::emitSingleEval(const AstNodeBase* left, std::string_view tmp, 
 }
 
 // Динамический номинальный каст `~>` (см. semantic typeCastBinaryResult): статический подтип — элизия
-// в `static_cast<T>`; `:Any` — runtime-проверка подтипа + getAs, провал → trust::OutcomeMinus.
+// в `static_cast<T>`; `:Any` — runtime-проверка подтипа + getAs, провал → std::runtime_error.
 void ExprEmitter::emitCastOp(const Binary& n) {
     const std::optional<std::string> cpp = m_driver.m_names.emitTypeNameForNode(n.m_right.get());
     if (!cpp.has_value()) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a dynamic cast target");
         return;
     }
-    const bool safe = (n.m_op == BinaryOp::CastSafe);
-    if (n.m_castStatic) {
+    const bool safe = (n.m_op == BinaryOp::CastSafe || n.m_op == BinaryOp::CastExactSafe);
+    const bool exact = (n.m_op == BinaryOp::CastExact || n.m_op == BinaryOp::CastExactSafe);
+    const RefType castSrcRef = typeRefOf(n.lhsType.getTypeId());
+    if (n.m_castDowncast && castSrcRef == RefType::kShared) {
+        // `shared<Base> ~>`/`~>?` :Der` -> `shared<Der>`: `dynamic_pointer_cast` сохраняет control
+        // block (без среза); `~~>` — точное совпадение динамического типа (typeid).
+        const std::string sh = "trust::Shared<" + *cpp + ">";
+        m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_driver.m_includes.recordRequiredInclude("#include <memory>");
+        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        if (exact) {
+            m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
+        }
         if (safe) {
             m_driver.m_includes.recordRequiredInclude("#include <optional>");
-            m_ectx.append("std::optional<" + *cpp + ">(static_cast<" + *cpp + ">(");
+            const std::string opt = "std::optional<" + sh + ">";
+            emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
+                if (exact) {
+                    m_ectx.append("if (!(typeid(*__cv.get_shared()) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" + sh +
+                                  "::from_shared_ptr(std::static_pointer_cast<" + *cpp + ">(__cv.get_shared())));");
+                } else {
+                    m_ectx.append("auto __r = std::dynamic_pointer_cast<" + *cpp + ">(__cv.get_shared()); if (!__r) return " + opt + "(); return " + opt + "(" +
+                                  sh + "::from_shared_ptr(__r));");
+                }
+            });
+            return;
+        }
+        emitSingleEval(n.m_left.get(), "__cv", sh, [&] {
+            if (exact) {
+                m_ectx.append("if (!(typeid(*__cv.get_shared()) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return " + sh +
+                              "::from_shared_ptr(std::static_pointer_cast<" + *cpp + ">(__cv.get_shared()));");
+            } else {
+                m_ectx.append("auto __r = std::dynamic_pointer_cast<" + *cpp +
+                              ">(__cv.get_shared()); if (!__r) throw trust::Error(\"dynamic cast failed\"); return " + sh + "::from_shared_ptr(__r);");
+            }
+        });
+        return;
+    }
+    if (n.m_castDowncast) {
+        if (exact) {
+            // Точный каст: runtime равенство динамического типа цели (`typeid`-identity), НЕ подтип.
+            // `~>` использует `dynamic_cast` (подтип); здесь нужна точная проверка. Для `ptr`-источника
+            // — `T*` (`typeid(*p) == typeid(T)`); для ref-источника — ЗНАЧЕНИЕ `T` (копия).
+            m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+            m_driver.m_includes.recordRequiredInclude("#include <typeinfo>");
+            if (typeRefOf(n.lhsType.getTypeId()) == RefType::kPtr) {
+                const std::string ptr = *cpp + "*";
+                if (safe) {
+                    m_driver.m_includes.recordRequiredInclude("#include <optional>");
+                    const std::string opt = "std::optional<" + ptr + ">";
+                    emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
+                        m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(static_cast<" + ptr +
+                                      ">(__cv));");
+                    });
+                    return;
+                }
+                emitSingleEval(n.m_left.get(), "__cv", ptr, [&] {
+                    m_ectx.append("if (!(typeid(*__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return static_cast<" + ptr +
+                                  ">(__cv);");
+                });
+                return;
+            }
+            if (safe) {
+                m_driver.m_includes.recordRequiredInclude("#include <optional>");
+                const std::string opt = "std::optional<" + *cpp + ">";
+                emitSingleEval(n.m_left.get(), "__cv", opt, [&] {
+                    m_ectx.append("if (!(typeid(__cv) == typeid(" + *cpp + "))) return " + opt + "(); return " + opt + "(" + *cpp + "(__cv));");
+                });
+                return;
+            }
+            emitSingleEval(n.m_left.get(), "__cv", *cpp, [&] {
+                m_ectx.append("if (!(typeid(__cv) == typeid(" + *cpp + "))) throw trust::Error(\"exact cast failed\"); return " + *cpp + "(__cv);");
+            });
+            return;
+        }
+        // Downcast. Для `ptr`-источника результат — `T*` (`dynamic_cast<T*>`); для ссылочного/
+        // значение-источника — ЗНАЧЕНИЕ `T` (`dynamic_cast<T&>`; провал → std::bad_cast).
+        if (typeRefOf(n.lhsType.getTypeId()) == RefType::kPtr) {
+            m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+            const std::string ptr = *cpp + "*";
+            if (safe) {
+                m_driver.m_includes.recordRequiredInclude("#include <optional>");
+                emitSingleEval(n.m_left.get(), "__cv", "std::optional<" + ptr + ">",
+                               [&] { m_ectx.append("return std::optional<" + ptr + ">(dynamic_cast<" + ptr + ">(__cv));"); });
+                return;
+            }
+            emitSingleEval(n.m_left.get(), "__cv", ptr, [&] {
+                m_ectx.append("auto* __r = dynamic_cast<" + ptr + ">(__cv); if (__r == nullptr) throw trust::Error(\"dynamic cast failed\"); return __r;");
+            });
+            return;
+        }
+        m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+        // `dynamic_cast` на ссылке сохраняет константность источника (`const Base&` → `const Derived&`),
+        // иначе получится снятие const (ошибка компиляции C++). Результат — значение `T` (копия).
+        const std::string ref = (isConstView(n.lhsType) ? std::string("const ") : std::string()) + *cpp + "&";
+        if (safe) {
+            m_driver.m_includes.recordRequiredInclude("#include <optional>");
+            const std::string opt = "std::optional<" + *cpp + ">";
+            emitSingleEval(n.m_left.get(), "__cv", opt,
+                           [&] { m_ectx.append("try { return " + opt + "(dynamic_cast<" + ref + ">(__cv)); } catch (...) { return " + opt + "(); }"); });
+            return;
+        }
+        emitSingleEval(n.m_left.get(), "__cv", *cpp, [&] {
+            m_ectx.append("try { return " + *cpp + "(dynamic_cast<" + ref + ">(__cv)); } catch (...) { throw trust::Error(\"dynamic cast failed\"); }");
+        });
+        return;
+    }
+    if (n.m_castStatic) {
+        // Статически доказанный каст: результат — `T*` для `ptr`-источника, `shared<T>` для
+        // `shared`-источника (ковариантный ctor сохраняет control block), иначе ЗНАЧЕНИЕ `T`.
+        // `~>?` оборачивает результат в `std::optional<T>`.
+        std::string cppTarget;
+        if (castSrcRef == RefType::kPtr) {
+            cppTarget = *cpp + "*";
+        } else if (castSrcRef == RefType::kShared) {
+            cppTarget = "trust::Shared<" + *cpp + ">";
+            m_driver.m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        } else {
+            cppTarget = *cpp;
+        }
+        if (safe) {
+            m_driver.m_includes.recordRequiredInclude("#include <optional>");
+            m_ectx.append("std::optional<" + cppTarget + ">(static_cast<" + cppTarget + ">(");
             m_driver.emitExpr(n.m_left.get());
             m_ectx.append("))");
         } else {
-            m_ectx.append("static_cast<" + *cpp + ">(");
+            m_ectx.append("static_cast<" + cppTarget + ">(");
             m_driver.emitExpr(n.m_left.get());
             m_ectx.append(")");
         }
@@ -546,7 +704,9 @@ void ExprEmitter::emitCastOp(const Binary& n) {
     // Источник — `:Any`: проверка подтипа по trust-тегу + типизированное извлечение (однократное
     // вычисление источника во временной `__cv`).
     const TypeId runtimeTarget = m_driver.m_names.toRuntimeType(QualType::fromTypeId(n.m_castTarget)).getTypeId();
-    const std::string match = "trust::anyTypeMatches<" + *cpp + ">(__cv, " + runtimeTypeIdLiteral(runtimeTarget) + ")";
+    // Для `~~>` — точное совпадение trust-тега (identity), для `~>` — подтип.
+    const std::string match = exact ? ("trust::anyTypeMatchesExactly<" + *cpp + ">(__cv, " + runtimeTypeIdLiteral(runtimeTarget) + ")")
+                                    : ("trust::anyTypeMatches<" + *cpp + ">(__cv, " + runtimeTypeIdLiteral(runtimeTarget) + ")");
     m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
     if (safe) {
         // `~>?`: значение или пусто — `std::optional<T>` (провал → `std::optional<T>()`).
@@ -556,9 +716,10 @@ void ExprEmitter::emitCastOp(const Binary& n) {
                        [&] { m_ectx.append("if (!" + match + ") return " + opt + "(); return " + opt + "(__cv.getAs<" + *cpp + ">());"); });
         return;
     }
-    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    m_driver.m_includes.recordRequiredInclude("@stdlib/error.hpp");
+    const std::string failMsg = exact ? "exact cast failed" : "dynamic cast failed";
     emitSingleEval(n.m_left.get(), "__cv", *cpp,
-                   [&] { m_ectx.append("if (!" + match + ") throw trust::OutcomeMinus(\"dynamic cast failed\"); return __cv.getAs<" + *cpp + ">();"); });
+                   [&] { m_ectx.append("if (!" + match + ") throw trust::Error(\"" + failMsg + "\"); return __cv.getAs<" + *cpp + ">();"); });
 }
 
 // Coalescing `a ?? b` (`Optional<T>`): значение левого (если есть) либо правый операнд. Левый
@@ -591,6 +752,8 @@ void ExprEmitter::visit_AwaitExpr(const AwaitExpr& n) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "coroutine await has no operand");
         return;
     }
+    // `co_await` — корутины, C++20; гейт целевого стандарта (fail-closed).
+    m_ectx.requireCppFeature(CppFeature::Coroutines, n.range(), "co_await");
     m_ectx.append("co_await ");
     if (n.m_moveOperand) {
         m_driver.m_includes.recordRequiredInclude("#include <utility>");
@@ -625,6 +788,15 @@ void ExprEmitter::visit_ContextTypeValue(const ArgNode& node) {
     EXPECT(!m_ectx.m_output.selfExpr.empty() && "`:$0` (runtime type of the current object) is only valid inside a method");
     m_driver.m_includes.recordRequiredInclude("@trust/type_info.hpp");
     m_driver.emitExprText("trust::runtimeTypeInfoOf(typeid(" + m_ectx.m_output.selfExpr + "))");
+}
+
+void ExprEmitter::visit_TypeInfoRef(const ArgNode& node) {
+    // Значение `:MetaInfo` отражаемого типа: identity и каноническое имя известны на компиляции —
+    // рантайм-дескриптор не нужен (имя — строковый литерал узла).
+    EXPECT(node.referentTypeId != INVALID_TYPE_ID && "TypeInfoRef: reflected type identity must be resolved");
+    m_driver.m_includes.recordRequiredInclude("@trust/meta_info.hpp");
+    const std::string name = utils::escapeCppString(std::string(node.text()));
+    m_driver.emitExprText("trust::MetaInfo{trust::TypeId::fromRaw(" + std::to_string(node.referentTypeId.raw()) + "ULL), \"" + name + "\"}");
 }
 
 } // namespace trust

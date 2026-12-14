@@ -1,0 +1,31 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %trust --emit-cpp %s 2>&1 | %FileCheck %s --check-prefix=NO_WARN
+# NO_WARN-NOT: index-unchecked
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# Печать view-типов: StrSpan -> текст, ByteSpan -> hex, SeqView -> список элементов.
+# Невладеющие view печатаются единым входом `trust::printArg` (не C++-ошибка formatter).
+\std();
+
+@main(): Int32 := {
+    s: StrChar := "hi";
+    sp := strSpanOf(s);
+    @print("str={}\n", sp);
+
+    bs := byteSpanOf(s.data(), s.size());
+    @print("byte={}\n", bs);
+
+    a := [10, 20, 30, 40,];
+    v := a[1..3];
+    @print("seq={}\n", v);
+    @return 0;
+}
+
+# GEN: span_view_print_run_main_(
+
+# CHECK: str=hi
+# CHECK-NEXT: byte=0x6869
+# CHECK-NEXT: seq=[20, 30]
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

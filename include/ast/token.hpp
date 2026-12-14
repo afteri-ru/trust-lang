@@ -183,6 +183,8 @@ enum class KindCategory { Any, StmtOnly, ExprOnly };
     T(ArgNode, ArgNode, ExprOnly)                                                       \
     /* `:$0` — значение рантайм-дескриптора текущего объекта (аналог typeid(*this)). */ \
     T(ContextTypeValue, ArgNode, ExprOnly)                                              \
+    /* Значение `:TypeInfo` отражаемого типа (статика типового рефлектора). */           \
+    T(TypeInfoRef, ArgNode, ExprOnly)                                                   \
     T(EnumDecl, Sequence, StmtOnly)                                                     \
     T(EnumMember, Sequence, StmtOnly)                                                   \
     T(StructDecl, RecordDecl, StmtOnly)                                                 \

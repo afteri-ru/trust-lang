@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Квалификатор ТИПА (`^`, `@[readonly]` на типе) → лидирующий `const ` для ЛЮБОЙ категории —
+# Квалификатор ТИПА (`^`, `@[const]` на типе) → лидирующий `const ` для ЛЮБОЙ категории —
 # единообразно с `CppTypeRenderer::render(QualType)`: и номинальные, и структурные конструкции.
 # C++ стирает top-level const by-value параметра из типа функции ([dcl.fct]/5), поэтому эмиссия `const `
 # во всех случаях безвредна и единообразна (не путать с pointee-const, бит 26 — он в типе/мангале).
@@ -10,4 +10,4 @@ take_i(i: Int32^): UInt64 := { @return 0; };
 take_v(v: std::vector<Int32>^): UInt64 := { @return 0; };
 
 # CHECK: take_i(const int32_t i)
-# CHECK: take_v(const std::vector<int32_t> v)
+# CHECK: take_v(const std::vector<int32_t, std::allocator<int32_t>> v)

@@ -1,6 +1,6 @@
 // test/unit/types/type_intern_key_test.cpp
 // Исчерпывающий TypeKey::tag (structuralKeyTag): поля идентичности, которые не являются
-// type-детьми (ArrayTypeData::isVariadic, TemplateTypeData::templateTypeId), входят в ключ.
+// type-детьми (NativeTemplateTag::templateOf, TemplateValueTag::literal), входят в ключ.
 #include "type_registry_fixture.hpp"
 #include "types/group.hpp"
 #include "types/names.hpp"
@@ -20,18 +20,20 @@ TEST_F(TypeInternKeyTest, NonTypeIdentityFieldsArePartOfKey) {
     TypeSystem& reg = types();
     const TypeId i32 = reg.read().getType(type::Int32);
 
-    // Флаг вариадичности массива — поле идентичности, а не type-ребёнок.
-    const TypeKind arrayKind = makeTypeKind(Group::kContainers, 1);
-    const TypeId fixed = reg.interner().getOrCreateStructuralType("", arrayKind, {TypeKeyChild{i32}}, ArrayTypeData{i32, {}, false});
-    const TypeId variadic = reg.interner().getOrCreateStructuralType("", arrayKind, {TypeKeyChild{i32}}, ArrayTypeData{i32, {}, true});
-    EXPECT_NE(fixed, variadic);
-    EXPECT_EQ(fixed, reg.interner().getOrCreateStructuralType("", arrayKind, {TypeKeyChild{i32}}, ArrayTypeData{i32, {}, false}));
+    // Абстрактный шаблон (NativeTemplateTag.templateOf) — поле идентичности, а не type-ребёнок:
+    // `Optional<Int32>` != `Vector<Int32>` при одинаковых аргументах.
+    const TypeId optTpl = reg.read().getType(type_category::Optional);
+    const TypeId vecTpl = reg.read().getType(type::Vector);
+    const TypeId optI = reg.interner().getOrCreateNativeTemplateType(optTpl, {i32});
+    const TypeId vecI = reg.interner().getOrCreateNativeTemplateType(vecTpl, {i32});
+    EXPECT_NE(optI, vecI);
+    EXPECT_EQ(optI, reg.interner().getOrCreateNativeTemplateType(optTpl, {i32}));
 
-    // Маркер шаблона (templateTypeId) — тоже поле идентичности.
-    const TypeKind templateKind = makeTypeKind(Group::kRanges, 1);
-    const TypeId range = reg.interner().getOrCreateStructuralType("", templateKind, {TypeKeyChild{i32}}, TemplateTypeData{reg.read().getType(type_category::Range), {i32}});
-    const TypeId other = reg.interner().getOrCreateStructuralType("", templateKind, {TypeKeyChild{i32}}, TemplateTypeData{reg.read().getType(type::Array), {i32}});
-    EXPECT_NE(range, other);
+    // VALUE-аргумент шаблона (TemplateValueTag::literal) входит в ключ: `Array<Int32, 3>` != `Array<Int32, 4>`.
+    const TypeId a3 = reg.interner().getOrCreateArrayType(i32, {3});
+    const TypeId a4 = reg.interner().getOrCreateArrayType(i32, {4});
+    EXPECT_NE(a3, a4);
+    EXPECT_EQ(a3, reg.interner().getOrCreateArrayType(i32, {3}));
 }
 
 } // namespace

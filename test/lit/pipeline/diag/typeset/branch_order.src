@@ -1,6 +1,4 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK-NOT: error:
-# CHECK: int32_t v = 1;
 
 # Порядок веток не входит в тип: `:Int8 + :Float64` и `:Float64 + :Int8` — один набор (типы из разных
 # групп не покрывают друг друга), диагностик нет.
@@ -8,3 +6,6 @@ v : Int32 := 1;
 a ::= :Int8 + :Float64;
 b ::= :Float64 + :Int8;
 @main() := { @return 0; }
+
+# CHECK-NOT: error:
+# CHECK: int32_t v = 1;

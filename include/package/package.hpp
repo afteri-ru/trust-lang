@@ -36,7 +36,7 @@ bool readPackageEntry(const std::filesystem::path& archive, std::string_view rel
 /// (formatVersion/toolchain/created) и `[files]` (MD5 каждого файла — контроль целостности);
 /// исходный `trust.toml` НЕ изменяется. Собираются все файлы каталога (включая `*.src`,
 /// C++-заголовки пакета и вложенные `*.trust`); исключаются build-артефакты
-/// (`.trust/`, `*.cppt`, `*.src_map`, `*.o`, `*.so`, `app`).
+/// (`.trust/`, `*.cppt`, `*.mapt`, `*.o`, `*.so`, `app`).
 int createTrustPackage(const std::filesystem::path& package_dir, const std::filesystem::path& output_file);
 
 /// Распаковка пакета `.trust` в каталог назначения.

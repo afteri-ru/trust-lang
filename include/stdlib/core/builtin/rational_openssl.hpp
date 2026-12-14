@@ -1,6 +1,6 @@
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 #include "trust/tuple.hpp"
 // builtin/rational_openssl.hpp - example ALTERNATIVE implementation for built-in
 // Rational/BigInteger, implemented with OpenSSL BIGNUM (libcrypto). Delivered as
@@ -13,7 +13,9 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#if __cplusplus >= 202002L
 #include <format>
+#endif
 #include <limits>
 #include <new>
 #include <stdexcept>
@@ -35,7 +37,7 @@ class BigInteger {
     : BigInteger() {
         const uint64_t mag = value < 0 ? static_cast<uint64_t>(-(value + 1)) + 1 : static_cast<uint64_t>(value);
         if (BN_set_word(m_bn, mag) != 1) {
-            throw trust::OutcomeMinus("openssl BigInteger: BN_set_word failed");
+            throw std::runtime_error("openssl BigInteger: BN_set_word failed");
         }
         BN_set_negative(m_bn, value < 0);
     }
@@ -44,7 +46,7 @@ class BigInteger {
         const std::string s(value);
         const int used = BN_dec2bn(&m_bn, s.c_str());
         if (used == 0 || static_cast<std::size_t>(used) != s.size()) {
-            throw trust::OutcomeMinus("openssl BigInteger: invalid decimal string");
+            throw std::runtime_error("openssl BigInteger: invalid decimal string");
         }
     }
     BigInteger(const BigInteger& other)
@@ -64,7 +66,7 @@ class BigInteger {
     std::string GetAsString() const {
         char* p = BN_bn2dec(m_bn);
         if (!p) {
-            throw trust::OutcomeMinus("openssl BigInteger: BN_bn2dec failed");
+            throw std::runtime_error("openssl BigInteger: BN_bn2dec failed");
         }
         std::string s(p);
         OPENSSL_free(p);
@@ -76,7 +78,7 @@ class BigInteger {
         try {
             return std::stoll(GetAsString());
         } catch (const std::out_of_range&) {
-            throw trust::OutcomeMinus("openssl BigInteger: value does not fit int64_t");
+            throw std::runtime_error("openssl BigInteger: value does not fit int64_t");
         }
     }
     double GetAsNumber() const noexcept {
@@ -88,7 +90,7 @@ class BigInteger {
     }
     std::string display(int64_t head_tail) const {
         if (head_tail < 1) {
-            throw trust::OutcomeMinus("openssl BigInteger::display: head_tail must be >= 1");
+            throw std::runtime_error("openssl BigInteger::display: head_tail must be >= 1");
         }
         std::string s = GetAsString();
         const bool neg = !s.empty() && s.front() == '-';
@@ -108,13 +110,13 @@ class BigInteger {
 
     BigInteger& operator+=(const BigInteger& rhs) {
         if (BN_add(m_bn, m_bn, rhs.m_bn) != 1) {
-            throw trust::OutcomeMinus("openssl BigInteger: BN_add failed");
+            throw std::runtime_error("openssl BigInteger: BN_add failed");
         }
         return *this;
     }
     BigInteger& operator-=(const BigInteger& rhs) {
         if (BN_sub(m_bn, m_bn, rhs.m_bn) != 1) {
-            throw trust::OutcomeMinus("openssl BigInteger: BN_sub failed");
+            throw std::runtime_error("openssl BigInteger: BN_sub failed");
         }
         return *this;
     }
@@ -122,14 +124,14 @@ class BigInteger {
         BN_CTX* ctx = BN_CTX_new();
         if (!ctx || BN_mul(m_bn, m_bn, rhs.m_bn, ctx) != 1) {
             BN_CTX_free(ctx);
-            throw trust::OutcomeMinus("openssl BigInteger: BN_mul failed");
+            throw std::runtime_error("openssl BigInteger: BN_mul failed");
         }
         BN_CTX_free(ctx);
         return *this;
     }
     BigInteger& operator/=(const BigInteger& rhs) {
         if (rhs.isZero()) {
-            throw trust::OutcomeMinus("openssl BigInteger: division by zero");
+            throw std::runtime_error("openssl BigInteger: division by zero");
         }
         if (this == &rhs) {
             *this = BigInteger(1);
@@ -140,7 +142,7 @@ class BigInteger {
         if (!ctx || !q || BN_div(q, nullptr, m_bn, rhs.m_bn, ctx) != 1) {
             BN_free(q);
             BN_CTX_free(ctx);
-            throw trust::OutcomeMinus("openssl BigInteger: BN_div failed");
+            throw std::runtime_error("openssl BigInteger: BN_div failed");
         }
         BN_free(m_bn);
         m_bn = q;
@@ -151,7 +153,7 @@ class BigInteger {
 
     trust::Tuple<BigInteger, BigInteger> divmod(const BigInteger& rhs) const {
         if (rhs.isZero()) {
-            throw trust::OutcomeMinus("openssl BigInteger: division by zero");
+            throw std::runtime_error("openssl BigInteger: division by zero");
         }
         if (this == &rhs) {
             return trust::Tuple<BigInteger, BigInteger>{BigInteger(1), BigInteger(0)};
@@ -163,7 +165,7 @@ class BigInteger {
             BN_free(q);
             BN_free(r);
             BN_CTX_free(ctx);
-            throw trust::OutcomeMinus("openssl BigInteger: BN_div failed");
+            throw std::runtime_error("openssl BigInteger: BN_div failed");
         }
         BigInteger outQ;
         BigInteger outR;
@@ -182,7 +184,7 @@ class BigInteger {
     BigInteger divideExact(const BigInteger& rhs) const {
         auto [q, r] = divmod(rhs);
         if (!r.isZero()) {
-            throw trust::OutcomeMinus("openssl BigInteger: not divisible");
+            throw std::runtime_error("openssl BigInteger: not divisible");
         }
         return q;
     }
@@ -191,7 +193,7 @@ class BigInteger {
         BN_CTX* ctx = BN_CTX_new();
         if (!ctx || BN_gcd(out.m_bn, a.m_bn, b.m_bn, ctx) != 1) {
             BN_CTX_free(ctx);
-            throw trust::OutcomeMinus("openssl BigInteger: BN_gcd failed");
+            throw std::runtime_error("openssl BigInteger: BN_gcd failed");
         }
         BN_CTX_free(ctx);
         return out;
@@ -238,10 +240,28 @@ inline BigInteger operator-(const BigInteger& r) {
 inline bool operator==(const BigInteger& lhs, const BigInteger& rhs) noexcept {
     return lhs.op_equal(rhs);
 }
+#if __cplusplus >= 202002L
 inline std::strong_ordering operator<=>(const BigInteger& lhs, const BigInteger& rhs) noexcept {
     const int c = lhs.op_compare(rhs);
     return c < 0 ? std::strong_ordering::less : (c > 0 ? std::strong_ordering::greater : std::strong_ordering::equal);
 }
+#else
+inline bool operator!=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return !(lhs == rhs);
+}
+inline bool operator<(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) < 0;
+}
+inline bool operator>(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) > 0;
+}
+inline bool operator<=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) <= 0;
+}
+inline bool operator>=(const BigInteger& lhs, const BigInteger& rhs) noexcept {
+    return lhs.op_compare(rhs) >= 0;
+}
+#endif
 inline BigInteger abs(const BigInteger& v) {
     BigInteger out = v;
     if (out.isNegative()) {
@@ -273,7 +293,7 @@ class Rational {
     explicit Rational(std::string_view value) {
         const auto sep = value.find('\\');
         if (sep == std::string_view::npos) {
-            throw trust::OutcomeMinus("openssl Rational: string must be in form 'num\\den'");
+            throw std::runtime_error("openssl Rational: string must be in form 'num\\den'");
         }
         m_num = BigInteger(value.substr(0, sep));
         m_den = BigInteger(value.substr(sep + 1));
@@ -298,7 +318,7 @@ class Rational {
     bool isInteger() const noexcept { return m_den.isOne(); }
     Rational reciprocal() const {
         if (m_num.isZero()) {
-            throw trust::OutcomeMinus("openssl Rational: reciprocal of zero");
+            throw std::runtime_error("openssl Rational: reciprocal of zero");
         }
         return Rational(m_den, m_num);
     }
@@ -330,7 +350,7 @@ class Rational {
     // floor-деление: q = floor(this/rhs), r = this - q*rhs (0 <= r < |rhs|).
     trust::Tuple<Rational, Rational> divmod(const Rational& rhs) const {
         if (rhs.isZero()) {
-            throw trust::OutcomeMinus("openssl Rational::divmod: division by zero");
+            throw std::runtime_error("openssl Rational::divmod: division by zero");
         }
         Rational ratio(*this);
         ratio /= rhs;
@@ -351,7 +371,7 @@ class Rational {
     }
     Rational& operator/=(const Rational& rhs) {
         if (rhs.m_num.isZero()) {
-            throw trust::OutcomeMinus("openssl Rational: division by zero");
+            throw std::runtime_error("openssl Rational: division by zero");
         }
         // Locals make the operation self-assignment safe (`r /= r`).
         BigInteger num = m_num * rhs.m_den;
@@ -383,7 +403,7 @@ class Rational {
 
     void normalize() {
         if (m_den.isZero()) {
-            throw trust::OutcomeMinus("openssl Rational: zero denominator");
+            throw std::runtime_error("openssl Rational: zero denominator");
         }
         if (m_den.isNegative()) {
             m_den.negate();
@@ -422,15 +442,34 @@ inline Rational operator-(const Rational& r) {
 inline bool operator==(const Rational& lhs, const Rational& rhs) noexcept {
     return lhs.op_equal(rhs);
 }
+#if __cplusplus >= 202002L
 inline std::strong_ordering operator<=>(const Rational& lhs, const Rational& rhs) {
     const int c = lhs.op_compare(rhs);
     return c < 0 ? std::strong_ordering::less : (c > 0 ? std::strong_ordering::greater : std::strong_ordering::equal);
 }
+#else
+inline bool operator!=(const Rational& lhs, const Rational& rhs) noexcept {
+    return !(lhs == rhs);
+}
+inline bool operator<(const Rational& lhs, const Rational& rhs) {
+    return lhs.op_compare(rhs) < 0;
+}
+inline bool operator>(const Rational& lhs, const Rational& rhs) {
+    return lhs.op_compare(rhs) > 0;
+}
+inline bool operator<=(const Rational& lhs, const Rational& rhs) {
+    return lhs.op_compare(rhs) <= 0;
+}
+inline bool operator>=(const Rational& lhs, const Rational& rhs) {
+    return lhs.op_compare(rhs) >= 0;
+}
+#endif
 
 } // namespace openssl
 
 namespace openssl::detail {
 
+#if __cplusplus >= 202002L
 // The runtime formatters reject precision for arbitrary-precision values: a
 // precision spec would silently truncate the decimal/symbolic string.
 template <typename T>
@@ -460,3 +499,4 @@ struct std::formatter<openssl::BigInteger> : openssl::detail::StringFormatter<op
 
 template <>
 struct std::formatter<openssl::Rational> : openssl::detail::StringFormatter<openssl::Rational> {};
+#endif // __cplusplus >= 202002L

@@ -1,13 +1,13 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --no-stdlib --temp-dir $TD -o $TD/impl_openssl -Wbuiltin-override=ignore %s
-# RUN: $TD/impl_openssl && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '%trust -q --no-stdlib --temp-dir $TD -o $TD/impl_openssl -Wbuiltin-override=ignore %s'
+# RUN: %run-if-full '$TD/impl_openssl && echo "PASS"'
 
 # Альтернативная реализация Rational/BigInteger (OpenSSL BIGNUM, libcrypto).
 # `--no-stdlib` отключает дефолтные модули; нужные реализации подключаются явно.
 # ОДНА реализация на builtin-TypeId: здесь она одна (openssl).
 @[include("@trust/string_support.hpp")@]
-<Elem> Str = %trust::Str<Elem>, ::, %std::basic_string<Elem> {
+<Elem, Alloc> Str = %trust::TString<Elem, Alloc> {
     @[dependent@]
     c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
     @[dependent@]
@@ -41,3 +41,9 @@ BigInteger = %openssl::BigInteger {
     if (shown.size() != 3) { return 3; }; # "1\\2"
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: impl_openssl_main_(
+# CHECK: PASS

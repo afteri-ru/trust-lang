@@ -1,13 +1,13 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Native C++-классы (классы исходов) полиморфны за пределами MethodTable: `~` проверяется В РАНТАЙМЕ
-# (trust::typeMatches<T>), иначе `~ :OutcomeMinus` для статического OutcomeAny дал бы ложь.
+# Native C++-классы (классы исключений) полиморфны за пределами MethodTable: `~` проверяется В РАНТАЙМЕ
+# (trust::typeMatches<T>), иначе `~ :Error` для статического std::exception дал бы ложь.
 \std();
 \exceptions();
 
-@classify(o:OutcomeAny):Int32 := {
+@classify(o:std::exception):Int32 := {
     @match(o) ~ {
-        @case(:OutcomeMinus) { y := 1; };
+        @case(:Error) { y := 1; };
         @default { y := 0; };
     };
     @return 0;
@@ -15,6 +15,6 @@
 
 @main():Int32 := { @return 0; };
 
-# CHECK: #include "stdlib/outcomes.hpp"
-# CHECK: const trust::OutcomeAny _match1 = o;
-# CHECK-NEXT: if (trust::typeMatches<trust::OutcomeMinus>(_match1)) {
+# CHECK: #include "stdlib/type_match.hpp"
+# CHECK: const std::exception _match1 = o;
+# CHECK-NEXT: if (trust::typeMatches<trust::Error>(_match1)) {

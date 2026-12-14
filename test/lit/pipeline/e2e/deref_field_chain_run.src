@@ -1,0 +1,24 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# I-007-B: `(*h.x).m()` — постфиксная цепочка «доступ к полю + разыменование + метод».
+# RefTakeExpr/RefMakeExpr несут ОПЕРАНД в m_body (не список операторов); вычисление — `*(h.x.lock())`.
+# Слабый указатель требует ДВОЙНОГО разыменования: `(*w)` даёт владеющую shared, `(**w)` — сам объект.
+\std();
+Inner ::= :Class { get(): Int32 := { @return 7; }; };
+Holder ::= :Class { x : @[reftype("shared")@] Inner := _; Holder(i: @[reftype("shared")@] Inner) := { x = i; }; };
+Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared")@] Inner) := { w = i; }; };
+@main(): Int32 := {
+    i : Inner := Inner();
+    si : @[reftype("shared")@] Inner := i;
+    h : Holder := Holder(si);
+    v := (*h.x).get();
+    @print("{}\n", v);
+
+    wk : Weak := Weak(si);
+    d := (**wk.w).get();
+    @print("{}\n", d);
+    @return 0;
+};
+# GEN: .lock())
+# CHECK: 7

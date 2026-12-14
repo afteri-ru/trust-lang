@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 # Экземплярные члены (без `%`): `.method()` / `.field`.
 # Доступ: s.method(), s.field → (s).name (C++-имя члена = проекция владельца).
-@include("string")
+@include("<string>")
 MyStr ::- %std::string {
     .size(): UInt64 := ...;
     .data: @[reftype(ptr)@] Char^ := ...;

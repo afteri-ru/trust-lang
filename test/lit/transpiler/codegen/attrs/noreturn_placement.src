@@ -2,9 +2,10 @@
 
 # `[[noreturn]]` — стандартный атрибут объявления: обязан стоять ПЕРЕД decl-specifiers
 # (`virtual`), иначе C++ невалиден (clang: cannot be applied to types; g++: middle of decl-specifiers).
-:Base ::= :Class{ @[virtual@] @[noreturn@] hook():Int32 := { |- 1 -|; }; };
+\std();
+:Base ::= :Class{ @[virtual@] @[noreturn@] hook():Int32 := { %| :Error("e") |%; }; };
 
-@[noreturn@] freeThrow():Int32 := { |- 2 -|; };
+@[noreturn@] freeThrow():Int32 := { %| :Error("f") |%; };
 
 @main():Int32 := { @return 0; };
 

@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/int_literal_bases %s
-# RUN: $TD/int_literal_bases > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: a=255 b=10 c=511 d=10
-# CHECK: big=18446744073709551616
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/int_literal_bases %s'
+# RUN: %run-if-full '$TD/int_literal_bases > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Сквозная проверка C++-форм целочисленных литералов: hex 0x, binary 0b, octal 0o,
 # bare-0 (десятичное). Сверхразрядный hex (>64 бит) типизируется BigInteger и эмитится
@@ -25,3 +24,10 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: int_literal_bases_main_(
+# CHECK: a=255 b=10 c=511 d=10
+# CHECK: big=18446744073709551616

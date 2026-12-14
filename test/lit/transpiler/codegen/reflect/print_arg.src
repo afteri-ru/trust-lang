@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Единый вход понижения аргумента печати: значение-аргумент `@print` оборачивается `trust::printArg(...)`
+# (языковой тип отдаёт toString() без per-type std::formatter; нативный проходит неизменным). Форматная
+# строка НЕ оборачивается (остаётся std::format_string). Заголовок механизма подтягивается on-use.
+\std();
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+@main():Int32 := {
+  c:Color := Color.GREEN;
+  @print("c={}\n", c);
+  @print("n={}\n", 5);
+  @return 0;
+}
+# CHECK: #include "trust/print_arg.hpp"
+# CHECK: trust::_print_("c={}\n", trust::printArg(c));
+# CHECK: trust::_print_("n={}\n", trust::printArg(5));

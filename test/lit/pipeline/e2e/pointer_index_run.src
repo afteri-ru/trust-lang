@@ -1,4 +1,5 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
 # Raw-pointer element access p[i] (Char^/Int64^): C-style direct indexing, not .at(i).
 \std();
@@ -21,4 +22,10 @@ ptr_sum(s: StrChar): Int64 := {
     @print("PASS\n");
     @return 0;
 };
+
+# GEN: pointer_index_run_main_(
+
 # CHECK: PASS
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

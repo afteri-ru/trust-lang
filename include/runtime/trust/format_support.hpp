@@ -1,4 +1,7 @@
 #pragma once
+
+// std::format — C++20: весь заголовок включается только при доступности стандарта.
+#if __cplusplus >= 202002L
 // std::format-поддержка ГЕНЕРИРУЕМЫХ trust-классов строк — РАНТАЙМ-ПРИМИТИВ.
 //
 // Специализация `std::formatter<...>` невыразима в TrustLang, поэтому живёт в примитиве: классы
@@ -12,6 +15,7 @@
 
 #include <cstdint>
 #include <format>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -20,8 +24,9 @@
 #include "trust/unicode.hpp"
 
 namespace trust {
-template <class Elem, std::uint8_t Family>
-class Str;
+// Форвард-объявление класса `trust::TString` (полное определение — в `string_support.hpp`).
+template <class Elem, class Alloc>
+class TString;
 
 namespace detail {
 
@@ -66,7 +71,8 @@ struct StringFormatter : std::formatter<std::basic_string<CharT>, CharT> {
 
 namespace std {
 
-template <class Elem, std::uint8_t Family, class CharT>
-struct formatter<trust::Str<Elem, Family>, CharT> : trust::detail::StringFormatter<trust::Str<Elem, Family>, CharT> {};
+template <class Elem, class Alloc, class CharT>
+struct formatter<trust::TString<Elem, Alloc>, CharT> : trust::detail::StringFormatter<trust::TString<Elem, Alloc>, CharT> {};
 
 } // namespace std
+#endif // __cplusplus >= 202002L

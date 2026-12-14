@@ -1,0 +1,26 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/value_template_param %s'
+# RUN: %run-if-full '$TD/value_template_param > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# issue 04: non-type template parameters (NTTP). `<N:Int32>` — КОНКРЕТНЫЙ встроенный значимый тип =>
+# VALUE-параметр: C++ `template <int32_t N>`, тело возвращает значение. Вызов `:getn<5>()` => `getn<5>()`.
+# Программа компилируется, линкуется и выполняется (значение N=5 доходит до рантайма).
+\std();
+
+<N:Int32> getn(): Int32 := {
+    @return N;
+};
+
+@main(): Int32 := {
+    n : Int32 := :getn<5>();
+    @print("n={}\n", n);
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: value_template_param_main_(
+# CHECK: n=5

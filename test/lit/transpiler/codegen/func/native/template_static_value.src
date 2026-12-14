@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Статический член шаблон-инстанса в ПОЗИЦИИ ЗНАЧЕНИЯ (без инстанс-алиаса):
+# `:p<...>.st(...)` (`.`-форма) и `:p<...>::st(...)` (`::`-форма) -> `std::pair<...>::st(...)`.
+\\stdcpp\utility();
+
+my:: {
+    <A,B> p ::- %std::pair<A,B> {
+        @::make(n: UInt64):UInt64 := ...;
+    };
+};
+
+@[export("ns::dot")@]
+dot(): UInt64 := { @return :my::p<:Int32,:Int8>.make(3); };
+
+@[export("ns::scope")@]
+scope(): UInt64 := { @return :my::p<:Int32,:Int8>::make(4); };
+
+# CHECK: std::pair<int32_t, int8_t>::make
+# CHECK: std::pair<int32_t, int8_t>::make

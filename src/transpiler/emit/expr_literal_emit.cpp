@@ -84,6 +84,15 @@ void ExprEmitter::visit_IntLiteral(const Literal& n) {
     ParsedIntLiteral parsed;
     const bool isInt = parseIntegerLiteral(n.text(), parsed);
     const IntLiteralForm form = intLiteralForm(n.text());
+    // Логический литерал (`true`/`false`/`yes`/`no`, `0 :Bool`/`1 :Bool`): `Bool` — НЕ целочисленный
+    // тип (без widening/арифметики), поэтому голые `0`/`1` в C++ имеют тип `int` и ломают перегрузку
+    // функций/операторов (компилятор предпочтёт int-перегрузку). Эмитим булев литерал `true`/`false`
+    // (тип `bool`); значение гарантированно 0/1 (проверка `annotatedLiteralType`).
+    if (tid == reg.store().desugaredTypeId(reg.getType(type::Bool))) {
+        EXPECT(isInt && !parsed.negative && parsed.magnitude <= 1 && "boolean literal must be 0 or 1");
+        m_ectx.append(parsed.magnitude == 1 ? "true" : "false");
+        return;
+    }
     // Машинно-целые (в пределах uint64) эмитим ДЕСЯТИЧНЫМ значением: устраняет `0o` (нет в C++)
     // и C++-octal-интерпретацию ведущих нулей (Trust: `010` = 10). Значение от базы не зависит.
     if (tid != bi && tid != rat) {
@@ -156,6 +165,12 @@ void ExprEmitter::visit_RationalLiteral(const Literal& n) {
 }
 
 void ExprEmitter::emitStringLiteral(std::string_view prefix, const Literal& n) {
+    // Коэрцированный односимвольный литерал (место использования ожидало элемент-`Char`) печатается
+    // C++-символьным литералом своей семьи; иначе — обычным строковым (по умолчанию строка).
+    if (n.convertedCharType != INVALID_TYPE_ID) {
+        m_ectx.append(std::format("{}\'{}\'", prefix, escapeCppCharBody(n.text())));
+        return;
+    }
     // C++-литерал семейства: тело копируется с экранированием `\` и `"` (escape-последовательности
     // trust валидны в C++ как есть). Префикс семейства — у вызывающего (StrChar — пустой).
     m_ectx.append(std::format("{}\"{}\"", prefix, escapeCppStringBody(n.text())));
@@ -275,8 +290,15 @@ void ExprEmitter::visit_Ident(const IdentName& n) {
         return;
     }
     // Идентификатор в выражении: единый C++-манглинг (значение/статический член TRUST-класса,
-    // `ns::x` → `ns::x`; короткое имя → `x`). Модуль в имя не входит.
-    m_driver.emitExprText(m_ectx.cppName(declEntityName(n), CppEntityKind::kValue));
+    // `ns::x` → `ns::x`; короткое имя → `x`). Внутренний (file-private) символ получает
+    // модуль-уникальный суффикс — та же формула, что и у объявления (decl_func_emit/decl_var_emit).
+    std::string cpp = m_ectx.cppName(declEntityName(n), CppEntityKind::kValue);
+    if (n.resolvedDecl != nullptr && n.resolvedDecl->isFilePrivate()) {
+        cpp += m_ectx.internalNameSuffix(n.resolvedDecl->module);
+    } else if (n.resolvedDecl != nullptr && n.resolvedDecl->visibility == AstNodeBase::Visibility::Protected) {
+        cpp += m_ectx.internalProtectedNameSuffix(n.resolvedDecl->module);
+    }
+    m_driver.emitExprText(cpp);
 }
 
 void ExprEmitter::visit_TypeName(const IdentType& n) {

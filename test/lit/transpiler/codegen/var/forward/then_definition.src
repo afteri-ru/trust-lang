@@ -1,10 +1,10 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c -o $TD/then_definition.o %s && test -f $TD/then_definition.o && file $TD/then_definition.o | grep ELF
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c -o $TD/then_definition.o %s && test -f $TD/then_definition.o && file $TD/then_definition.o | grep ELF'
 
 # Forward-объявление функции `add(...):Int32 := ...;` завершается определением в том же модуле:
 # в C++ - декларация без тела, затем определение с телом.
 add(a:Int32, b:Int32):Int32 := ...;
-add(a:Int32, b:Int32):Int32 := { add |+ b +|; };
+add(a:Int32, b:Int32):Int32 := { add %| b |%; };
 # CHECK: int32_t add(int32_t a, int32_t b){{( noexcept)?}};
 # CHECK: int32_t add(int32_t a, int32_t b){{( noexcept)?}} {
 
@@ -14,3 +14,6 @@ x:Int32 := ...;
 x:Int32 := 5;
 # CHECK: extern int32_t x;
 # CHECK-NEXT: int32_t x = 5;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

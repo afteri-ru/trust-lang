@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# TL-1015: `:Int32(k)` для члена `:Enum` (trust::Enum без conversion-оператора) → `static_cast<int32_t>(k.value)`.
+# `:CEnum` (cAbi) — обычный C++ enum, идёт через checked_cast (не затрагивается).
+\std();
+
+Kind ::= (A=0, B=1,):Enum;
+
+@main():Int32 := {
+    k : Kind := Kind.B;
+    @print("{}\n", :Int32(k));
+    @return 0;
+};
+
+# GEN: static_cast<int32_t>(k.value)
+
+# CHECK: 1

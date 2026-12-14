@@ -25,7 +25,7 @@
 # CHECK-NEXT: int64_t a = 0;
 # CHECK-NEXT: int64_t b = 0;
 # CHECK-NEXT: trust::Dict trust_dst_0 = d;
-# CHECK-NEXT: if (trust_dst_0.size() < 2) trust::_abort_("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
+# CHECK-NEXT: if (trust_dst_0.size() < 2) trust::_abort_("{{[^"]+}}", {{[0-9]+}}, "destructuring: not enough elements in source");
 # CHECK-NEXT: a = (trust_dst_0.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: b = (trust_dst_0.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: trust::Tuple<int8_t, int8_t> t = trust::makeTuple(30, 40);
@@ -37,7 +37,7 @@
 # CHECK-NEXT: int64_t f = 0;
 # CHECK-NEXT: int64_t h = 0;
 # CHECK-NEXT: trust::Dict trust_dst_1 = g;
-# CHECK-NEXT: if (trust_dst_1.size() < 3) trust::_abort_("{{[^"]*}}", {{[0-9]+}}, "destructuring: not enough elements in source");
+# CHECK-NEXT: if (trust_dst_1.size() < 3) trust::_abort_("{{[^"]+}}", {{[0-9]+}}, "destructuring: not enough elements in source");
 # CHECK-NEXT: f = (trust_dst_1.pop_front()).getAs<int64_t>();
 # CHECK-NEXT: trust_dst_1.pop_front();
 # CHECK-NEXT: h = (trust_dst_1.pop_front()).getAs<int64_t>();

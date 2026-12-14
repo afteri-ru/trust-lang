@@ -1,6 +1,6 @@
 // Test file: runtime-шаблон trust::Enum (include/runtime/trust/enum.hpp).
 // Контракт: сравнение ПО ЗНАЧЕНИЮ (не по позиции), count(), fromName()/fromValue() по таблице
-// kMembers (порядок = ordinal); неизвестное имя/значение → trust::OutcomeMinus (перехватываемый).
+// kMembers (порядок = ordinal); неизвестное имя/значение → std::runtime_error (перехватываемый).
 #include "trust/enum.hpp"
 #include <cstdint>
 #include <gtest/gtest.h>
@@ -44,14 +44,14 @@ TEST(EnumTest, FromValueFindsMember) {
     EXPECT_TRUE(Color::fromValue(3) == Color::BLUE);
 }
 
-TEST(EnumTest, UnknownNameThrowsOutcomeMinus) {
-    // Таблица не содержит имени "NOPE" -> отрицательный исход (перехватываемый {- ... -}).
-    EXPECT_THROW(Color::fromName("NOPE"), trust::OutcomeMinus);
+TEST(EnumTest, UnknownNameThrows) {
+    // Таблица не содержит имени "NOPE" -> ошибка (перехватываемая {| ... |}).
+    EXPECT_THROW(Color::fromName("NOPE"), std::runtime_error);
 }
 
-TEST(EnumTest, UnknownValueThrowsOutcomeMinus) {
-    // Таблица не содержит значения 99 -> отрицательный исход (перехватываемый {- ... -}).
-    EXPECT_THROW(Color::fromValue(99), trust::OutcomeMinus);
+TEST(EnumTest, UnknownValueThrows) {
+    // Таблица не содержит значения 99 -> ошибка (перехватываемая {| ... |}).
+    EXPECT_THROW(Color::fromValue(99), std::runtime_error);
 }
 
 } // namespace

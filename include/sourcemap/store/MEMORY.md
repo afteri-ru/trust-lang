@@ -2,13 +2,14 @@
 
 > scope: include/sourcemap/store
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
 
-Хранение исходников/вывода: `FileEntry`, карта и prepend-буфер вывода (`Context::outputPrepend`).
-Позиционные пространства и 1-based/0-based правило — `sourcemap/MEMORY.md`.
+Хранение исходников/вывода: `FileEntry`, карта, prepend-буфер вывода (`Context::outputPrepend`) и
+postlude-буфер (`Context::outputPostlude`/`flushPostlude`). Позиционные пространства и 1-based/0-based
+правило — `sourcemap/MEMORY.md`.
 
 ## Facts and invariants
 
@@ -18,7 +19,9 @@
 - **`SourceMap<FileIdx>`:** `fileEntryOf` — единственный внешний (const) доступ к записи файла; контейнеры
   файлов/маппингов protected, запись — только writer/reader; счётчики — `inputCount`/`outputCount`
   (одно имя на факт). Маппинги читаются через `mappingAt`/`rangesAtLine`.
-- **`OutputBuffer`:** префиксы группируются по namespace, дубли подавляются.
+- **`OutputBuffer`:** `m_prefixes` (prepend, группируются по namespace, дубли подавляются) и `m_postlude`
+  (хвостовая секция: код, обязанный стоять ВНЕ пользовательских `namespace` — `std::formatter<T>` для типа в
+  `ns`). `flushPostlude` переносит хвост в ТЕЛО в текущей позиции (вызывается при выходе на глобальный уровень).
 
 ## Relations
 

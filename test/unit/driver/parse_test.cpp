@@ -193,7 +193,9 @@ TEST(Parser, CompilerEqualsForm) {
 
 TEST(Parser, CompilerDefault) {
     auto r = do_parse({"trust", "input.src"});
-    EXPECT_EQ(r.opts.compiler, TRUST_DEFAULT_COMPILER);
+    // I-02/P-09: без `--compiler` компилятор выбирается АВТОВЫБОРОМ ($CXX/PATH/версии), а не
+    // жёстко зашитым путём версии. Требование: путь не пуст (автовыбор нашёл исполняемый).
+    EXPECT_FALSE(r.opts.compiler.empty());
 }
 
 TEST(Parser, CompileOpts) {

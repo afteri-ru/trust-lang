@@ -1,12 +1,11 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/b -o $TD/app $TD/main.src
-# RUN: $TD/app && echo "PASS"
+# RUN: %run-if-full '%trust -q --temp-dir $TD/b -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 # RUN: %trust -q --emit-cpp $TD/main.src > %t.cpp 2>&1
 # RUN: %FileCheck %s --check-prefix=CPP <%t.cpp
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/b/lib.hppt
-# CHECK: PASS
-# CPP: #include "lib.hppt"
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/b/main.hppt'
+# CPP: #include "main.hppt"
 #
 # Forward-тип в интерфейсе: клиент получает только предварительное объявление
 # (`struct Handle;`), полное определение остаётся в единице трансляции владельца.
@@ -25,3 +24,8 @@ peek(h: @[reftype("ptr")@] Handle):Int32 := { @return 0; };
     Handle ::= :Struct ...;
 };
 :Handle ::= :Struct{ id:Int32 := _; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

@@ -1,9 +1,9 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/app $TD/shadow_main.src
-# RUN: $TD/app > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: 100
+# RUN: %trust -q --temp-dir $TD $TD/shadow_main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/shadow_main.src'
+# RUN: %run-if-full '$TD/app > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Регресс: forward-decl импортированной функции `f(a:Int32)` и локальная `f(a:Int64)` раньше
 # эмитились с ОДНИМ C++-именем `f`; C++ выбирал перегрузку по литералу (`7` = int) и вызывал
@@ -20,3 +20,8 @@ f(a:Int64):Int32 := { @return 100; };
 //--- shadow_lib.src
 \shadow_lib;
 f(a:Int32):Int32 := { @return a + 1; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: 100

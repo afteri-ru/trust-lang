@@ -4,9 +4,11 @@
 // будущий LLVM-бэкенд вводит СВОЙ контракт с тем же портом и не наследует C++-факты (E20/R37).
 #pragma once
 
+#include "target/cpp_features.hpp"
 #include "target/decl_cpp_facts.hpp"
 #include "target/method_delegates.hpp"
 #include "target/target_info.hpp"
+#include "target/triple.hpp"
 #include "target/type_cpp_facts.hpp"
 
 #include <cstdint>
@@ -39,12 +41,31 @@ enum class ArithOverflowOp : std::uint8_t {
 /// (`TargetInfo`). Владелец — per-run, создаёт `Pipeline`.
 class TargetContract {
   public:
-    TargetContract() = default;
-    explicit TargetContract(TargetInfo info) noexcept
-    : m_targetInfo(std::move(info)) {}
+    TargetContract()
+    : m_parsed(parseTriple(hostTriple())) {}
+    explicit TargetContract(TargetInfo info)
+    : m_targetInfo(std::move(info))
+    , m_parsed(parseTriple(m_targetInfo.triple.empty() ? hostTriple() : m_targetInfo.triple)) {}
 
     /// Единственный аксессор целевой платформы (R37/E20): стадии читают его, а не опции драйвера.
     [[nodiscard]] const TargetInfo& targetInfo() const noexcept { return m_targetInfo; }
+
+    /// Эффективный triple (host уже разрешён при пустом `TargetInfo::triple`).
+    [[nodiscard]] std::string_view effectiveTriple() const noexcept { return m_parsed.raw; }
+    /// Уровень целевого стандарта C++ (разбор хранимого написания `TargetInfo::cpp_standard`).
+    /// `nullopt` — написания нет в таблице уровней (написание валидируется драйвером; здесь — предикат).
+    [[nodiscard]] std::optional<CppStandard> cppStandardLevel() const noexcept { return parseCppStandard(m_targetInfo.cpp_standard); }
+    /// Поддерживает ли целевой стандарт уровень не ниже `need` (предикат над `TargetInfo::cpp_standard`).
+    [[nodiscard]] bool supportsCppStandard(CppStandard need) const noexcept {
+        const std::optional<CppStandard> have = cppStandardLevel();
+        return have.has_value() && cppStandardAtLeast(*have, need);
+    }
+    /// Каноническое имя целевой OS (`windows`/`linux`/`darwin`/...).
+    [[nodiscard]] std::string_view osName() const noexcept { return m_parsed.os; }
+    /// Каноническое имя целевой архитектуры.
+    [[nodiscard]] std::string_view archName() const noexcept { return m_parsed.arch; }
+    /// Ширина `wchar_t` целевой OS (16 Windows / 32 прочие) — единственный источник для кодогена.
+    [[nodiscard]] std::uint32_t osWcharWidth() const noexcept { return m_parsed.wcharWidth; }
 
     [[nodiscard]] const DeclCppFacts& declCppFacts() const noexcept { return m_declCpp; }
     [[nodiscard]] DeclCppFacts& declCppFacts() noexcept { return m_declCpp; }
@@ -94,15 +115,12 @@ class TargetContract {
     /// trust-глиф → C++-глиф (R1/R37): второй таблицы в кодогене быть не должно.
     [[nodiscard]] static std::string_view cppOperatorGlyph(std::string_view symbol) noexcept;
 
-    /// C++-шаблон контейнера, который унифицируется с языковым `:Array` (проекция, не обёртка):
-    /// `std::vector` (mutable) и `std::array` (const). Целевой факт бэкенда (R37).
-    [[nodiscard]] static bool isArrayUnifiedTemplate(std::string_view cppName) noexcept;
-
     [[nodiscard]] const MethodDelegates& methodDelegates() const noexcept { return m_methodDelegates; }
     [[nodiscard]] MethodDelegates& methodDelegates() noexcept { return m_methodDelegates; }
 
   private:
     TargetInfo m_targetInfo;
+    ParsedTriple m_parsed;
     DeclCppFacts m_declCpp;
     TypeCppFacts m_typeCpp;
     MethodDelegates m_methodDelegates;

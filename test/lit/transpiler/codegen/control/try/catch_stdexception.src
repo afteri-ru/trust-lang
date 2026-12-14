@@ -1,18 +1,17 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Обобщённый catch: catch(:StdException) → `catch (std::exception&)` — перехватывает ЛЮБОЕ
+# Обобщённый catch: catch(:std::exception) → `catch (std::exception&)` — перехватывает ЛЮБОЕ
 # std::exception-производное (ошибки конверсии std::stoll/BigInteger и т.п.), а не только
-# исхода trust (OutcomeAny/OutcomePlus/OutcomeMinus). Аргумент catch - это тип для перехвата, не хардкод.
+# исхода trust (исхода trust: Error/подтипы). Аргумент catch - это тип для перехвата, не хардкод.
 
 \std();
 try {
     a := 1;
-} catch(:StdException) {
+} catch(:std::exception) {
     b := 2;
 } else {
     c := 3;
 };
-# CHECK: #include "stdlib/outcomes.hpp"
 # CHECK: #include <stdexcept>
 # CHECK: try {
 # CHECK-NEXT:     int8_t a = 1;

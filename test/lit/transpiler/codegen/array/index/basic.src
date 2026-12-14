@@ -5,7 +5,7 @@
 
 \std();
 a := [10,20,30,];
-# CHECK: std::vector<int8_t> a = std::vector<int8_t>{10, 20, 30};
+# CHECK: std::vector<int8_t, std::allocator<int8_t>> a = std::vector<int8_t, std::allocator<int8_t>>{10, 20, 30};
 
 b := a[1];
 # CHECK: int8_t b = trust::seq_at(a, static_cast<int64_t>(1));

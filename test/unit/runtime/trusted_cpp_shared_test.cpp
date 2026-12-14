@@ -17,7 +17,7 @@ TEST_F(TrustedCppTest, SharedDefaultConstructor) {
 }
 
 TEST_F(TrustedCppTest, SharedFromValue) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     EXPECT_TRUE(static_cast<bool>(s));
     EXPECT_TRUE(s.has_value());
     {
@@ -27,7 +27,7 @@ TEST_F(TrustedCppTest, SharedFromValue) {
 }
 
 TEST_F(TrustedCppTest, SharedLockAndModify) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     {
         auto locked = s.lock();
         *locked = 100;
@@ -36,13 +36,13 @@ TEST_F(TrustedCppTest, SharedLockAndModify) {
 }
 
 TEST_F(TrustedCppTest, SharedSetMethod) {
-    Shared<int> s(0);
+    Shared<int> s = Shared<int>::from_value(0);
     s.set(42);
     EXPECT_EQ(*s.lock_const(), 42);
 }
 
 TEST_F(TrustedCppTest, SharedCopyAssignment) {
-    Shared<int> s1(42);
+    Shared<int> s1 = Shared<int>::from_value(42);
     Shared<int> s2;
     s2 = s1;
     EXPECT_TRUE(s2.has_value());
@@ -50,7 +50,7 @@ TEST_F(TrustedCppTest, SharedCopyAssignment) {
 }
 
 TEST_F(TrustedCppTest, SharedMoveSemantics) {
-    Shared<int> s1(42);
+    Shared<int> s1 = Shared<int>::from_value(42);
     Shared<int> s2 = std::move(s1);
     EXPECT_FALSE(s1.has_value());
     EXPECT_TRUE(s2.has_value());
@@ -58,7 +58,7 @@ TEST_F(TrustedCppTest, SharedMoveSemantics) {
 }
 
 TEST_F(TrustedCppTest, SharedSetLvalueRvalue) {
-    Shared<int> s(0);
+    Shared<int> s = Shared<int>::from_value(0);
     int value = 42;
     s.set(value);
     EXPECT_EQ(*s, 42);
@@ -73,7 +73,7 @@ TEST_F(TrustedCppTest, SharedTryLockEmpty) {
 }
 
 TEST_F(TrustedCppTest, SharedTryLockSuccess) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto opt = s.try_lock();
     ASSERT_TRUE(opt.has_value());
     EXPECT_EQ(**opt, 42);
@@ -84,13 +84,13 @@ TEST_F(TrustedCppTest, SharedTryLockSuccess) {
 
 TEST_F(TrustedCppTest, SharedMoveConstructValue) {
     std::string str = "hello";
-    Shared<std::string> s(std::move(str));
+    Shared<std::string> s = Shared<std::string>::from_value(std::move(str));
     EXPECT_EQ(*s.lock_const(), "hello");
     EXPECT_TRUE(str.empty()); // moved from
 }
 
 TEST_F(TrustedCppTest, SharedReset) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     EXPECT_TRUE(s.has_value());
     s.reset();
     EXPECT_FALSE(s.has_value());
@@ -103,7 +103,7 @@ TEST_F(TrustedCppTest, SharedReset) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SharedWithString) {
-    Shared<std::string> s("hello");
+    Shared<std::string> s = Shared<std::string>::from_value("hello");
     {
         auto locked = s.lock();
         *locked += " world";
@@ -112,7 +112,7 @@ TEST_F(TrustedCppTest, SharedWithString) {
 }
 
 TEST_F(TrustedCppTest, SharedWithVector) {
-    Shared<std::vector<int>> s({1, 2, 3});
+    Shared<std::vector<int>> s = Shared<std::vector<int>>::from_value({1, 2, 3});
     {
         auto locked = s.lock();
         (*locked).push_back(4);
@@ -123,7 +123,7 @@ TEST_F(TrustedCppTest, SharedWithVector) {
 }
 
 TEST_F(TrustedCppTest, SharedWithDouble) {
-    Shared<double> s(3.14);
+    Shared<double> s = Shared<double>::from_value(3.14);
     {
         auto locked = s.lock();
         *locked *= 2.0;
@@ -132,7 +132,7 @@ TEST_F(TrustedCppTest, SharedWithDouble) {
 }
 
 TEST_F(TrustedCppTest, SharedWithBool) {
-    Shared<bool> s(true);
+    Shared<bool> s = Shared<bool>::from_value(true);
     {
         auto locked = s.lock();
         *locked = false;
@@ -145,13 +145,13 @@ TEST_F(TrustedCppTest, SharedWithBool) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SyncSharedFromValue) {
-    AccessShared<int> s(42);
+    AccessShared<int> s = AccessShared<int>::from_value(42);
     EXPECT_TRUE(s.has_value());
     EXPECT_EQ(*s.lock_const(), 42);
 }
 
 TEST_F(TrustedCppTest, SyncSharedCopyMove) {
-    AccessShared<int> s1(42);
+    AccessShared<int> s1 = AccessShared<int>::from_value(42);
     AccessShared<int> s2 = s1;
     EXPECT_TRUE(s2.has_value());
     EXPECT_EQ(*s2.lock_const(), 42);
@@ -161,20 +161,20 @@ TEST_F(TrustedCppTest, SyncSharedCopyMove) {
 }
 
 TEST_F(TrustedCppTest, SyncSharedSet) {
-    AccessShared<int> s(0);
+    AccessShared<int> s = AccessShared<int>::from_value(0);
     s.set(42);
     EXPECT_EQ(*s.lock_const(), 42);
 }
 
 TEST_F(TrustedCppTest, SyncSharedReset) {
-    AccessShared<int> s(42);
+    AccessShared<int> s = AccessShared<int>::from_value(42);
     s.reset();
     EXPECT_FALSE(s.has_value());
     EXPECT_FALSE(s.try_lock().has_value());
 }
 
 TEST_F(TrustedCppTest, SyncSharedWithString) {
-    AccessShared<std::string> s("hello");
+    AccessShared<std::string> s = AccessShared<std::string>::from_value("hello");
     {
         auto locked = s.lock();
         *locked += " world";

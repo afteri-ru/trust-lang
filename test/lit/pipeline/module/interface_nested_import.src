@@ -5,7 +5,6 @@
 # Импорт-реэкспорт допустим только на ВЕРХНЕМ уровне блока интерфейса: во вложенной
 # namespace-области семантика qualified-реэкспорта не определена, поэтому это явная ошибка,
 # а не молчаливое отсутствие имён.
-# CHECK: error: re-export import is allowed only at the top level of the file interface
 
 //--- main.src
 \facade(f);
@@ -21,3 +20,5 @@ f():Int32 := { @return 1; };
         \lib(f);
     };
 };
+
+# CHECK: error: re-export import is allowed only at the top level of the file interface

@@ -63,6 +63,41 @@ fi
 [[ -z "$(tr -d '[:space:]' < "${out}")" ]] || fail "launcher must be empty when ccache is disabled"
 echo "PASS: disabled ccache -> no detection, no warning"
 
+# -- Debian package version (cmake/version.cmake, via cmake/version_probe.cmake): --
+#   * release -> clean release number (no build marker) — the release file name stays version-only;
+#   * dev     -> "X.Y.Z~git<date>.<hash>", distinct AND sorting BELOW the release (Debian '~').
+PROBE_VERSION="${SOURCE_DIR}/cmake/version_probe.cmake"
+[[ -f "${PROBE_VERSION}" ]] || fail "version probe not found: ${PROBE_VERSION}"
+SHORT="$(tr -d '[:space:]' < "${SOURCE_DIR}/VERSION")"
+[[ -n "${SHORT}" ]] || fail "could not read the release number from ${SOURCE_DIR}/VERSION"
+
+rel_out="${tmp}/debver-release.txt"
+"${CMAKE_BIN}" -DOUT="${rel_out}" -DPROBE_SOURCE_DIR="${SOURCE_DIR}" -DCMAKE_BUILD_TYPE=Release \
+    -P "${PROBE_VERSION}" >"${tmp}/debver-release.log" 2>&1 \
+    || fail "release probe failed: $(cat "${tmp}/debver-release.log")"
+rel="$(tr -d '[:space:]' < "${rel_out}")"
+[[ "${rel}" == "${SHORT}" ]] || fail "release TRUST_DEB_VERSION must be the clean release number, got '${rel}'"
+echo "PASS: release deb version is clean (${rel})"
+
+dev_out="${tmp}/debver-dev.txt"
+"${CMAKE_BIN}" -DOUT="${dev_out}" -DPROBE_SOURCE_DIR="${SOURCE_DIR}" -DCMAKE_BUILD_TYPE=Debug \
+    -P "${PROBE_VERSION}" >"${tmp}/debver-dev.log" 2>&1 \
+    || fail "dev probe failed: $(cat "${tmp}/debver-dev.log")"
+dev="$(tr -d '[:space:]' < "${dev_out}")"
+[[ "${dev}" != "${SHORT}" ]] || fail "dev TRUST_DEB_VERSION must differ from the clean release number"
+# <X.Y.Z>~git<YYYYMMDD>.<hash>
+[[ "${dev}" =~ ^[0-9]+\.[0-9]+\.[0-9]+~git[0-9]{8}\.[A-Za-z0-9]+$ ]] \
+    || fail "dev TRUST_DEB_VERSION has an unexpected form: '${dev}'"
+echo "PASS: dev deb version is distinct (${dev})"
+# Debian ordering: the '~' form sorts BELOW the plain release (only on hosts with dpkg).
+if command -v dpkg >/dev/null 2>&1; then
+    dpkg --compare-versions "${dev}" lt "${SHORT}" \
+        || fail "dev deb version '${dev}' must sort below the release '${SHORT}' (Debian '~')"
+    echo "PASS: dev deb version sorts below the release"
+else
+    echo "SKIP: 'dpkg' not available, ordering check skipped"
+fi
+
 # -- Per-test guard: жёсткие лимиты времени и памяти --
 [[ -x "${GUARD}" ]] || fail "test guard not found or not executable: ${GUARD}"
 command -v python3 >/dev/null 2>&1 || fail "python3 is required to exercise the guard memory limit"
@@ -83,5 +118,25 @@ elapsed=$(( $(date +%s) - start ))
 [[ ${rc} -eq 124 ]] || fail "expected timeout rc 124, got ${rc}"
 [[ ${elapsed} -le 10 ]] || fail "time limit did not kill the command promptly (${elapsed}s)"
 echo "PASS: time limit kills a hanging command"
+
+# -- Heavy-phase gate: подстановка `%run-if-full` (forms mirror test/lit/lit.cfg.py.in) --
+# ON = `eval` (выполняет команду в ТЕКУЩЕЙ оболочке, видит shell-переменные вроде TD);
+# OFF = notice + `:` (no-op, rc 0). RUN-строки lit идут одной оболочкой, поэтому это критично.
+ON_FORM='eval'
+OFF_FORM='echo "SKIP heavy part: TRUST_LIT_FULL=OFF" >&2; :'
+if ! on_out="$(TD=see sh -c "{ $ON_FORM 'echo TD=\$TD'; }" 2>/dev/null)"; then
+    fail "heavy gate ON form (eval) failed"
+fi
+echo "${on_out}" | grep -q 'TD=see' || fail "heavy gate ON must run in the current shell (see shell var TD)"
+echo "PASS: heavy gate ON executes in the current shell (shell vars visible)"
+
+if ! off_out="$(TD=see sh -c "{ $OFF_FORM 'echo TD=\$TD'; }" 2>&1 >/dev/null)"; then
+    fail "heavy gate OFF form must return success"
+fi
+echo "${off_out}" | grep -q 'SKIP heavy part' || fail "heavy gate OFF must print the skip notice"
+if echo "${off_out}" | grep -q 'TD=see'; then
+    fail "heavy gate OFF must NOT run the command"
+fi
+echo "PASS: heavy gate OFF skips the command (notice, rc 0)"
 
 echo "build_config_tests: OK"

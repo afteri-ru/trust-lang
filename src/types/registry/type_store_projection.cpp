@@ -1,11 +1,15 @@
 // Зона хранения: ПРОЕКЦИИ дескриптора — source range, record-поля/базы, namespace/module,
 // routing-предикаты и identity-сравнение. Читают дескрипторы, состояния не меняют.
 #include "types/registry/type_store.hpp"
+#include "types/registry/builtin_registry.hpp"
 #include "types/type/data_record_access.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
 
 #include "types/type_system.hpp" // TypeIdentityScope (единственное определение отношения)
+#include "types/names/type_names.hpp"
+
+#include <algorithm>
 
 namespace trust {
 
@@ -29,6 +33,67 @@ const std::map<MethodKey, MethodInfo>* TypeStore::methodsOf(TypeId id) const noe
 const std::map<std::string, MethodKey>* TypeStore::methodAliasesOf(TypeId id) const noexcept {
     const TypeDescriptor* desc = descriptorOf(id);
     return desc != nullptr ? &desc->methodAliases : nullptr;
+}
+
+TypeId TypeStore::declaredMemberTypeOf(TypeId owner, std::string_view name) const noexcept {
+    const TypeId canonical = desugaredTypeId(owner);
+    if (const TypeDescriptor* desc = descriptorOf(canonical)) {
+        const auto it = desc->memberTypes.find(std::string(name));
+        if (it != desc->memberTypes.end()) {
+            return it->second;
+        }
+    }
+    // Член-типы ВСТРОЕННЫХ типов живут в overlay (дескриптор ядра иммутабелен) — читаются тем же
+    // аксессором, что и член-типы пользовательских типов (единый путь, R1/R2).
+    const auto overlayLookup = [this, name](TypeId ownerId) -> TypeId {
+        const auto overlay = m_builtinMemberTypes.find(ownerId);
+        if (overlay == m_builtinMemberTypes.end()) {
+            return INVALID_TYPE_ID;
+        }
+        const auto it = overlay->second.find(std::string(name));
+        return it != overlay->second.end() ? it->second : INVALID_TYPE_ID;
+    };
+    if (const TypeId found = overlayLookup(canonical); found != INVALID_TYPE_ID) {
+        return found;
+    }
+    // Встроенный шаблон-инстанс: член-типы объявлены на ЕДИНОМ владельце членов (абстрактный builtin
+    // структурного контейнера ЛИБО маркер generic native-шаблона, напр. `Optional.value_type`).
+    const TypeId memberOwner = memberOwnerBuiltinOf(*this, canonical);
+    if (memberOwner != INVALID_TYPE_ID && memberOwner != canonical) {
+        return overlayLookup(memberOwner);
+    }
+    return INVALID_TYPE_ID;
+}
+
+std::vector<std::string> TypeStore::memberTypeNamesOf(TypeId owner) const {
+    std::vector<std::string> names;
+    const TypeId canonical = desugaredTypeId(owner);
+    const auto pushUnique = [&names](const std::string& name) {
+        if (std::find(names.begin(), names.end(), name) == names.end()) {
+            names.push_back(name);
+        }
+    };
+    if (const TypeDescriptor* desc = descriptorOf(canonical)) {
+        names.reserve(desc->memberTypes.size());
+        for (const auto& [name, type] : desc->memberTypes) {
+            names.push_back(name);
+        }
+    }
+    if (const auto overlay = m_builtinMemberTypes.find(canonical); overlay != m_builtinMemberTypes.end()) {
+        for (const auto& [name, type] : overlay->second) {
+            pushUnique(name);
+        }
+    }
+    // Встроенный шаблон-инстанс: имена член-типов — с ЕДИНОГО владельца членов (см. declaredMemberTypeOf).
+    const TypeId memberOwner = memberOwnerBuiltinOf(*this, canonical);
+    if (memberOwner != INVALID_TYPE_ID && memberOwner != canonical) {
+        if (const auto overlay = m_builtinMemberTypes.find(memberOwner); overlay != m_builtinMemberTypes.end()) {
+            for (const auto& [name, type] : overlay->second) {
+                pushUnique(name);
+            }
+        }
+    }
+    return names;
 }
 
 TypeId TypeStore::baseTypeOf(TypeId id) const noexcept {
@@ -67,7 +132,7 @@ std::optional<TypeStore::FieldAccessInfo> TypeStore::findFieldAccess(TypeId type
     if (const std::vector<TupleElementData>* fields = fieldsOf(canonical)) {
         for (const auto& f : *fields) {
             if (f.name == name) {
-                return FieldAccessInfo{canonical, f.type, f.access};
+                return FieldAccessInfo{canonical, f.type, f.access, f.declId};
             }
         }
     }
@@ -97,6 +162,11 @@ ModuleIndex TypeStore::moduleOf(TypeId id) const {
 bool TypeStore::isFilePrivate(TypeId id) const {
     const TypeDescriptor* desc = descriptorOf(id);
     return desc != nullptr && desc->filePrivate;
+}
+
+bool TypeStore::isProtected(TypeId id) const {
+    const TypeDescriptor* desc = descriptorOf(id);
+    return desc != nullptr && desc->protectedVisibility;
 }
 
 bool TypeStore::isUserDefinedType(TypeId id) const noexcept {
@@ -152,6 +222,17 @@ QualType TypeStore::getPointeeType(QualType state) const noexcept {
         pointee = pointee.withConst();
     }
     return pointee;
+}
+
+std::optional<QualType> TypeStore::pointeeOf(QualType state) const noexcept {
+    if (!state.isValid()) {
+        return std::nullopt;
+    }
+    const RefType kind = typeRefOf(state.getTypeId());
+    if (kind == RefType::kValue || kind == RefType::kMptr) {
+        return std::nullopt; // не ссылка / указатель на член — pointee-цели нет
+    }
+    return getPointeeType(state);
 }
 
 } // namespace trust

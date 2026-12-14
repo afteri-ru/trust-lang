@@ -30,6 +30,8 @@ set(TEST_SOURCES
     sourcemap/save_and_read_test.cpp
     sourcemap/mapping_completeness_test.cpp
     sourcemap/range_order_test.cpp
+    builddriver/cpp_diagnostics_test.cpp
+    toolchain/ccache_launcher_test.cpp
     transpiler/src_map_cli_test.cpp
     attrs/parse_test.cpp
     attrs/attr_args_test.cpp
@@ -52,6 +54,7 @@ set(TEST_SOURCES
     pipeline/module_path_test.cpp
     pipeline/module_export_test.cpp
     #  parser/token_gen_test.cpp
+    genlexer/genlexer_test.cpp
     pipeline/pipeline_test.cpp
     pipeline/pipeline_symbol_test.cpp
     pipeline/uninit_inference_test.cpp
@@ -63,6 +66,10 @@ set(TEST_SOURCES
     pipeline/target_info_test.cpp
     target/target_contract_test.cpp
     target/cpp_name_test.cpp
+    target/cpp_standard_test.cpp
+    target/cpp_features_test.cpp
+    target/cpp_include_test.cpp
+    target/triple_test.cpp
     verify/report_test.cpp
     verify/certificate_test.cpp
     driver/parse_test.cpp
@@ -115,7 +122,6 @@ set(TEST_SOURCES
     transpiler/codegen_modes_test.cpp
     transpiler/codegen_failclosed_test.cpp
     transpiler/type_name_render_test.cpp
-    transpiler/string_cpp_name_test.cpp
     transpiler/cpp_name_test.cpp
     transpiler/cpp_template_params_test.cpp
     transpiler/runtime_type_tag_test.cpp
@@ -159,6 +165,7 @@ set(TEST_SOURCES
     types/stack_check_test.cpp
     types/operator_registry_test.cpp
     types/async_type_marks_test.cpp
+    types/reflect_registry_test.cpp
     stdlib/iterator_test.cpp
     stdlib/generator_test.cpp
     stdlib/async_task_test.cpp
@@ -181,6 +188,7 @@ set(TEST_SOURCES
     runtime/trusted_cpp_test.cpp
     runtime/trusted_cpp_shared_test.cpp
     runtime/trusted_cpp_shared_weak_test.cpp
+    runtime/trusted_cpp_sync_covariance_test.cpp
     runtime/trusted_cpp_correctness_test.cpp
     runtime/trusted_cpp_unique_test.cpp
     runtime/trusted_cpp_concepts_test.cpp
@@ -206,6 +214,7 @@ set(TEST_SOURCES
     utils/cache_test.cpp
     utils/file_io_test.cpp
     utils/strings_test.cpp
+    utils/strings_charliteral_test.cpp
     utils/time_test.cpp
     utils/transport_test.cpp
     utils/error_test.cpp
@@ -283,6 +292,7 @@ target_link_libraries(unit_tests PRIVATE
     types_lib
     pipeline_lib
     builddriver_lib
+    toolchain_lib
     module_loader_lib
     debug_lib
     lsp_lib
@@ -322,6 +332,7 @@ target_compile_definitions(unit_tests PRIVATE
     TRUST_RUNTIME_STATIC_PATH="${CMAKE_BINARY_DIR}/trust-runtime.a"
     TRUST_RUNTIME_SHARED_PATH="${CMAKE_BINARY_DIR}/trust-runtime.so"
     TRUST_RATIONAL_HPP_PATH="${PROJECT_INCLUDE_DIR}/stdlib/core/builtin/rational.hpp"
+    LEXGEN_REAL_LEXER="${CMAKE_SOURCE_DIR}/include/syntax/lexer/lexer.l"
 )
 
 # Unit tests link/run against the built trust-runtime libraries.

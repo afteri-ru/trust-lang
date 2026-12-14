@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# issue 13: downcast базового указателя в производный (`p: ptr A; p ~> :B`, B ⊆ A) —
+# runtime-проверка (C++ `dynamic_cast`), результат — указатель на цель (`B*`).
+
+\std();
+:A ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:B ::= :A{ @[override@] f():Int32 := { @return 2; }; };
+@main():Int32 := {
+    b := B();
+    p : @[reftype("ptr")@] A := {% (A*)&b %};
+    q := p ~> :B;
+    @print("{}\n", (*q).f());
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: downcast_ptr_main_(
+# CHECK: 2

@@ -3,6 +3,7 @@
 // (types/subst/template_subst.hpp) и рендеринг C++-имени (types/registry/type_printer.hpp).
 
 #include "support/cpp_facts_test_util.hpp"
+#include "support/builtin_src_methods_test_util.hpp"
 #include "session/context.hpp"
 #include "types/registry/type_printer.hpp"
 #include "transpiler/type/cpp_type_renderer.hpp"
@@ -30,6 +31,8 @@ class TypesAlgorithmsFixture : public ::testing::Test {
         m_types = std::make_unique<TypeSystem>(m_ctx.diag(), m_ctx.opts());
         m_ctx.setTypes(m_types.get());
         test::installTargetFacts(m_ctx, m_target);
+        // Зеркало `.src`-объявлений встроенных шаблонов (в т.ч. `<Elem, Alloc = allocator<Elem>>` строки).
+        test::installBuiltinSrcMethods(*m_types);
     }
 };
 
@@ -85,7 +88,7 @@ TEST_F(TypesAlgorithmsFixture, InstantiateCallSignatureSubstitutesParam) {
 TEST_F(TypesAlgorithmsFixture, StringElementParamSubstitutesToFamilyInstance) {
     TypeSystem& reg = *m_types;
     const TypeId param = reg.interner().getOrCreateTemplateParamType("T");
-    const TypeId generic = reg.interner().getOrCreateStringType(param);
+    const TypeId generic = reg.interner().getOrCreateNativeTemplateType(reg.read().getType("Str"), {param});
     ASSERT_NE(generic, INVALID_TYPE_ID);
     // Незамещённый элемент — типовой параметр: Data=0 (сигнатура шаблона, не семейство).
     EXPECT_EQ(reg.read().store().stringFamilyOf(generic), 0u);
@@ -101,7 +104,18 @@ TEST_F(TypesAlgorithmsFixture, StringFamilyIdentityIgnoresElementAlias) {
     // (R2), иначе `Str<Alias>` и `Str<Char>` имели бы один код семейства, но разные TypeId.
     const TypeId alias = reg.registrar().registerType("MyChar", reg.read().getType("Char"));
     ASSERT_NE(alias, INVALID_TYPE_ID);
-    EXPECT_EQ(reg.interner().getOrCreateStringType(alias), reg.read().getType("StrChar"));
+    EXPECT_EQ(reg.interner().getOrCreateNativeTemplateType(reg.read().getType("Str"), {alias}), reg.read().getType("StrChar"));
+}
+
+TEST_F(TypesAlgorithmsFixture, SubstituteIntoMemberPointerIsFailClosed) {
+    // Указатель на член не имеет реконструктора подстановки: затронутый параметр даёт явный
+    // INVALID (fail-closed, R9), а не тихий пропуск подстановки в значение.
+    TypeSystem& reg = *m_types;
+    const TypeId i32 = reg.read().getType("Int32");
+    const TypeId t = reg.interner().getOrCreateTemplateParamType("T");
+    const TypeId memberPtr = reg.interner().getOrCreateMemberPointerType(t, t);
+    const TemplateBindings bindings{{t, false, {i32}}};
+    EXPECT_EQ(substituteTemplateParams({reg.read(), reg.interner()}, bindings, memberPtr), INVALID_TYPE_ID);
 }
 
 TEST_F(TypesAlgorithmsFixture, RenderBuiltinCppName) {

@@ -2,7 +2,7 @@
 
 > scope: include/types/subst
 > role: persistent-memory
-> last_reviewed: 2026-11-13
+> last_reviewed: 2026-12-07
 > review_period: 30
 
 ## Architecture
@@ -20,9 +20,10 @@
   pack = набор). Подстановка — `substituteTemplateParams` (pack в одиночной позиции → INVALID), списковый
   splice — `substituteTemplateArgList`. `paramPackType/paramPackPosition` — отдельные слоты, НЕ элементы
   `paramTypes`.
-- **⚠ Идентичность типового параметра = (owner, depth, index) через `TemplateParamTag`; имя — только
-  диагностика.** `owner==INVALID` → не-scoped (generic-функции), интернируется по имени. Record-шаблоны
-  объявляют параметры с owner = TypeId записи (`declareRecord` → params →
+- **⚠ Идентичность типового параметра = `TypeKeyChild::name` (имя) + `TemplateParamTag{owner, depth, index, bound}`.**
+  Имя ВХОДИТ в ключ (не только диагностика): для `owner==INVALID` (generic-функции) оно ЕДИНСТВЕННЫЙ
+  дифференциатор — параметры интернируются ПО ИМЕНИ. `bound` тоже входит в identity: `<T:Integer>` и `<T>` —
+  РАЗНЫЕ типы. Record-шаблоны объявляют параметры с owner = TypeId записи (`declareRecord` → params →
   `setRecordTemplateParams`): одинаковые имена в РАЗНЫХ шаблонах — разные TypeId (owner-scoping,
   C++-модель TemplateTypeParmDecl); подстановка/унификация работают по равенству TypeId внутри шаблона.
 - **⚠ подстановка ветки FunctionTypeData ОБЯЗАНА сохранять pack-слот/позицию и `kTrustFlag`.**

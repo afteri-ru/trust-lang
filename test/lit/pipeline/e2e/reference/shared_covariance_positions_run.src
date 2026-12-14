@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+
+# BUG-07: ковариантность `shared<Derived>`→`shared<Base>` работает во ВСЕХ позициях целевого типа
+# (инициализация переменной, возврат функции, аргумент), а не только в позиции аргумента.
+# Единый владелец правила — `isCovariantRefConversion` (types/type_subtype.hpp): control block
+# сохраняется, динамический тип объекта не срезается.
+\std();
+Base ::= :Class{ @[virtual@] k(): Int32 := { @return 0; }; };
+Der  ::= :Base{ @[override@] k(): Int32 := { @return 9; }; };
+mk(): @[reftype("shared")@] Base := { @return Der(); };
+@main(): Int32 := {
+    d : @[reftype("shared")@] Der := Der();
+    b : @[reftype("shared")@] Base := d;
+    @print("assign={}\n", (*b).k());
+    r := mk();
+    @print("ret={}\n", (*r).k());
+    @return 0;
+};
+
+# возврат значения-наследника в shared<Base> — единая фабрика с фактическим типом:
+# GEN: trust::shared_wrap<Base>(Der(
+# CHECK: {{^}}assign=9{{$}}
+# CHECK: {{^}}ret=9{{$}}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

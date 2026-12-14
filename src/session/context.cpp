@@ -78,12 +78,19 @@ std::string trailingInlineDoc(const SourceMapWriter& src, MapperLocation defEnd)
     }
     const size_t nl = text.find('\n', off);
     const std::string_view rest = (nl == std::string_view::npos) ? text.substr(off) : text.substr(off, nl - off);
-    size_t i = 0;
-    while (i < rest.size() && (rest[i] == ' ' || rest[i] == '\t')) {
-        ++i;
+    // Макроопределение завершается ';' (`... @@@@;`), хвостовой док идёт ПОСЛЕ него на ТОЙ ЖЕ
+    // строке. Конец диапазона определения может указывать на/до завершающего ';', поэтому маркер
+    // (`##<`/`///<`) ищем в остатке строки, а не строго в позиции defEnd.
+    const size_t hash = rest.find("##<");
+    const size_t slash = rest.find("///<");
+    size_t marker = std::string_view::npos;
+    if (hash != std::string_view::npos && (slash == std::string_view::npos || hash < slash)) {
+        marker = hash;
+    } else if (slash != std::string_view::npos) {
+        marker = slash;
     }
-    if (rest.substr(i).starts_with("##<")) {
-        return std::string(rest.substr(i));
+    if (marker != std::string_view::npos) {
+        return std::string(rest.substr(marker));
     }
     return "";
 }
@@ -127,6 +134,22 @@ Context::Context(std::string_view basePath, std::string_view tempPath)
     // Пер-компонентная регистрация диагностик/флагов (см. diag/registry.hpp).
     applyRegisteredDiagnostics(*m_opts);
     m_strings->reserve(512);
+}
+
+std::string_view Context::targetTriple() const {
+    return m_target ? m_target->effectiveTriple() : std::string_view{};
+}
+
+std::string_view Context::targetOs() const {
+    return m_target ? m_target->osName() : std::string_view{};
+}
+
+std::string_view Context::targetArch() const {
+    return m_target ? m_target->archName() : std::string_view{};
+}
+
+std::string_view Context::targetCppStandard() const {
+    return m_target ? std::string_view(m_target->targetInfo().cpp_standard) : std::string_view(kDefaultCppStandard);
 }
 
 SourceMapWriter& Context::source() {
@@ -207,7 +230,7 @@ TypeReadModel Context::readTypes() const {
 }
 
 RunServices Context::runServices() {
-    return RunServices{readTypes(), diag(), source(), attrs(), opts(), declCppFacts(), target(), moduleResolver()};
+    return RunServices{readTypes(), diag(), source(), attrs(), opts(), declCppFacts(), target(), moduleResolver(), &declNodes()};
 }
 
 const AttrPool& Context::attrs() const {

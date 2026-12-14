@@ -2,21 +2,16 @@
 
 > scope: include/verify (public API)
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
 
 Слой доказательств — владелец модели обязательств и отчёта:
-- `verify/model/obligation.hpp` — `ObligationKind`, `Obligation{kind, site, assumptions, goal, envelope}`,
-  `ProofStatus{Proved, Failed, Unknown, Envelope}`, `ProofResult`, `ProofReport`;
-- `verify/proof_backend.hpp` — контракт сменного доказательного бэкенда + `makeProofReport`;
+- `verify/model/` — модель обязательства/статуса/результата и её диагностики (детали — `obligation.hpp`/`diag.hpp`);
+- `verify/proof_backend.hpp` — контракт сменного доказательного бэкенда (`makeProofReport`);
 - `verify/certificate.hpp` — детерминированный JSON `*.trustcert` (`composeCertificate`);
-- `verify/verify.hpp` — режим гейта `--verify=all` (`verifyModeFromOptions`), `verify/model/diag.hpp` —
-  список флагов (владелец флага — `verify`).
-
-Детали модели — `obligation.hpp`/`diag.hpp` в `verify/model/`; `proof_backend.hpp`, `certificate.hpp`,
-`verify.hpp` — публичный API корня.
+- `verify/verify.hpp` — режим гейта `--verify=all` (владелец флага — `verify`).
 
 ## Facts and invariants
 

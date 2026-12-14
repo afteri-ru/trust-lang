@@ -52,16 +52,6 @@ TypeId makeFunction(TypeSystem& reg, TargetContract& target) {
     return reg.interner().getOrCreateFunctionType(reg.read().getType(type::Int32), {reg.read().getType(type::Float64)});
 }
 
-TypeId makeRange(TypeSystem& reg, TargetContract& target) {
-    (void)target;
-    return reg.interner().getOrCreateRangeType(reg.read().getType(type::Int64));
-}
-
-TypeId makeArray(TypeSystem& reg, TargetContract& target) {
-    (void)target;
-    return reg.interner().getOrCreateArrayType(reg.read().getType(type::Int32), {3});
-}
-
 TypeId makeTensor(TypeSystem& reg, TargetContract& target) {
     (void)target;
     return reg.interner().getOrCreateTensorType(reg.read().getType(type::Int32), {2, 2});
@@ -148,6 +138,12 @@ TypeId makeRequirement(TypeSystem& reg, TargetContract& target) {
         {MemberRequirementTag{MemberRequirementKind::kField, "n", i32}, MemberRequirementTag{MemberRequirementKind::kMethod, "f", sig}});
 }
 
+TypeId makeTemplateValue(TypeSystem& reg, TargetContract& target) {
+    (void)target;
+    // Узел-значение аргумента шаблона (`array<Int32, 4>`): compile-time значение.
+    return reg.interner().getOrCreateTemplateValueType("4");
+}
+
 /// Ожидания для одного TypeDataKind. nullopt в renderer/resolver - ЯВНАЯ
 /// неподдерживаемость слоя (ошибка рендера / отказ резолвера), а не «нет данных».
 struct Expected {
@@ -181,9 +177,6 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     // Closure-тип (generic-лямбда): C++-имени нет ни в одном слое (именованный closure-класс
     // строит кодоген по DeclId, вне общего рендера типа).
     {TypeDataKind::kClosure, "kClosure", makeClosure, {std::nullopt, std::nullopt, "", {}, false}},
-    // Range<Elem>: конкретное C++-имя есть только у кодоген-слоя (номинального имени у типа нет).
-    {TypeDataKind::kTemplate, "kTemplate (Range<Elem>)", makeRange, {std::nullopt, "trust::Range<int64_t>", "@stdlib/builtin/range.hpp", {}, true}},
-    {TypeDataKind::kArray, "kArray", makeArray, {std::nullopt, "std::array<int32_t, 3>", "", {"#include <array>"}, true}},
     {TypeDataKind::kTensor, "kTensor", makeTensor, {std::nullopt, "trust::Tensor<int32_t>", "@stdlib/tensor.hpp", {}, true}},
     // Указатель на член (`T C::*`): структурный узел; создаётся единственным конструктором
     // (getOrCreateMemberPointerType), оба слоя рендерят `MemberType Class::*`.
@@ -193,7 +186,12 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     {TypeDataKind::kTuple, "kTuple", makeTuple, {std::nullopt, "trust::Tuple<int32_t, double>", "", {}, true, {"trust/tuple.hpp"}}},
     {TypeDataKind::kEnum, "kEnum", makeEnum, {"RenderColor", "RenderColor", "", {}, true}},
     {TypeDataKind::kVariant, "kVariant", makeVariant, {"RenderValue", "RenderValue", "", {}, true}},
-    {TypeDataKind::kNativeTemplate, "kNativeTemplate", makeNativeTemplate, {std::nullopt, "std::pair<int32_t, double>", "#include <utility>", {}, true}},
+    // Инстанс нативного шаблона: с унификацией шаблонного пути C++-имя строит ОБЩИЙ рендерер
+    // (`cppTemplate` владельца-маркера + типовые аргументы), как и кодоген-слой (R15).
+    {TypeDataKind::kNativeTemplate,
+     "kNativeTemplate",
+     makeNativeTemplate,
+     {"std::pair<int32_t, double>", "std::pair<int32_t, double>", "#include <utility>", {}, true}},
     {TypeDataKind::kNativeClass, "kNativeClass", makeNativeClass, {"std::string", "std::string", "#include <string>", {}, true}},
     {TypeDataKind::kRecord, "kRecord", makeRecord, {"RenderStruct", "RenderStruct", "", {}, true}},
     {TypeDataKind::kTemplateParam, "kTemplateParam", makeTemplateParam, {"T", "T", "", {}, true}},
@@ -204,6 +202,9 @@ const std::array<Row, std::variant_size_v<TypeData>> kRows{{
     // Требование к членам (литеральный структурный образец): C++-представления нет ни в одном слое
     // (в C++ уходит только `requires(...)`, а не имя типа).
     {TypeDataKind::kRequirement, "kRequirement", makeRequirement, {std::nullopt, std::nullopt, "", {}, false}},
+    // Узел-значение аргумента шаблона (`array<Int32, 4>`): НЕ тип-значение, номинального C++-имени нет
+    // (рендерится ТОЛЬКО инлайн как аргумент шаблона); кодоген-слой для аргумента даёт сам литерал.
+    {TypeDataKind::kTemplateValue, "kTemplateValue", makeTemplateValue, {"4", "4", "", {}, false}},
 }};
 
 struct ResolveOutcome {
@@ -313,9 +314,13 @@ TEST_F(TypeNameRenderTest, AbstractContainersHaveNoCppName) {
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(array).value_or(""), "std::array");
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(tensor).value_or(""), "trust::Tensor");
 
-    for (const TypeId id : {tuple, range, array, tensor}) {
+    for (const TypeId id : {tuple, tensor}) {
         EXPECT_FALSE(resolve(*m_types, m_ctx, id).cpp.has_value());
     }
+    // `:Array`/`:Range` — абстрактные native-ШАБЛОН-маркеры (как `:Optional`/`:Str`): кодоген-слой
+    // рендерит их имя без аргументов; для конкретного типа маркер не эмитится (нужна инстанциация).
+    EXPECT_TRUE(resolve(*m_types, m_ctx, array).cpp.has_value());
+    EXPECT_TRUE(resolve(*m_types, m_ctx, range).cpp.has_value());
 }
 
 // Единый принтер: политика kTrust даёт номинальную форму языка, kDiagnostic - её же с опциональным

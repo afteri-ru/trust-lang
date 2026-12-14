@@ -2,7 +2,7 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-12-02
+> last_reviewed: 2026-12-12
 > review_period: 30
 
 ## Architecture
@@ -102,6 +102,17 @@ include-цели), `project_options` (опции/режимы/целевая м�
   и в deb (`usr/lib/`, `usr/share/trust/tensor-backends/`); `make_package`/`make_deb` при отсутствии —
   FATAL (не тихий пропуск), а `check_package`/`check_deb` пиннят ТОЧНЫЙ набор вариантов
   (`TRUST_PKG_EXPECTED_PLUGINS` из `TRUST_TORCH_VARIANTS`) + `stdlib.trust` (единственный пакет stdlib).
+- **⚠ Версия deb-пакета — отдельный факт `TRUST_DEB_VERSION`** (`cmake/version.cmake`): release -> чистое
+  `TRUST_VERSION_SHORT` (имя/поле `Version` релиза неизменны), dev -> `X.Y.Z~git<YYYYMMDD>.<hash>` (`~`
+  сортирует НИЖЕ релиза; дата из `TRUST_DATE_BUILD` без дефисов, чтобы `-` не вводил Debian-revision).
+  Потребители — `make_deb`/`check_deb` (имя файла и `Version:`); tarball/vsix не затрагиваются. Корректность
+  dev-формы требует, чтобы `VERSION` называл разрабатываемую (ещё не выпущенную) версию — после релиза её
+  поднимают к следующей. Тест контракта — `cmake/version_probe.cmake` + `test/build_config`.
+- **⚠ `TRUST_LIT_FULL` (project_options) гейтит тяжёлый lit-хвост:** объявлена в `project_options.cmake`
+  (не в `test/lit/CMakeLists.txt`), т.к. `lit.cfg.py` генерируется в `generate_files.cmake` ДО тестовых
+  подкаталогов. Фича `full-lit-run` выдаётся при `ON`; dev default OFF (тяжёлые `UNSUPPORTED`), release
+  default ON (`OFF` → `FATAL_ERROR`). Script-проба `cmake/lit_cfg_probe.cmake` рендерит шаблон для
+  поведенческого теста `test/build_config`.
 
 ## Decisions
 

@@ -1,0 +1,13 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# return_type_of / parameters_of: сигнатура ОБЪЯВЛЕННОЙ функции как значения :MetaInfo.
+\std();
+plus2(a:Int32, b:Int32):Int32 := { @return a + b; };
+noop():Int32 := { @return 0; };
+r := _return_type_of_(_decl_of_(plus2));
+ps := _parameters_of_(_decl_of_(plus2));
+p0 := _parameters_of_(_decl_of_(noop));
+# CHECK: trust::MetaInfo r = trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: "Int32"
+# CHECK: std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>> ps = std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>>{trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>> p0 = std::vector<trust::MetaInfo, std::allocator<trust::MetaInfo>>{};

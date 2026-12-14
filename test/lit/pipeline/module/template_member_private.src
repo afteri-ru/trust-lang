@@ -5,7 +5,6 @@
 # Член ШАБЛОННОГО record обязан быть определён в заголовке, а `__::`-хелпер в заголовок не попадает:
 # вызов модульного символа из шаблонного тела невыразим в C++ → явная Trust-диагностика вместо
 # ошибки C++ у клиента.
-# CHECK: error: member 'Box::dbl' references a module-level entity that the module header does not publish
 
 //--- main.src
 \lib(apply);
@@ -21,3 +20,5 @@ __:: {
     dbl():Int32 := { return helper(1); };
 };
 apply(x:Int32):Int32 := { return helper(x); };
+
+# CHECK: error: member 'Box::dbl' references a module-level entity that the module header does not publish

@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+
+# Единое зеркалирование нативных C++-шаблонов — как у строк: `std::vector`/`vector` — алиасы builtin
+# `:Vector`, `std::pair`/`pair` — алиасы `:std::pair` (`.src`, R57). Все написания дают ОДНУ identity,
+# интерфейс и эмиссия — единый шаблонный путь.
+\std();
+\\stdcpp\vector();
+\\stdcpp\utility();
+
+@main():Int32 := {
+    a : Vector<Int32> := :Vector<Int32>();
+    a.push_back(1);
+    b : std::vector<:Int32> := :std::vector<:Int32>();
+    b.push_back(2);
+    c : vector<Int32> := a;
+    x := b[0];
+    n := c.count();
+
+    p : std::pair<:Int32,:Int32> := :std::pair<:Int32,:Int32>();
+    q : pair<:Int32,:Int32> := p;
+    eq := p == q;
+
+    @print("{} {} {} {}\n", x, n, eq, q.first);
+    @return 0;
+}
+# GEN: std::vector<int32_t, std::allocator<int32_t>>
+# GEN: std::pair<int32_t, int32_t>

@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Декларативное требование стандарта: `@[cpp_std("c++20")]` на объявлении функции отвергает её
+# ВЫЗОВ под целевым стандартом ниже заявленного (fail-closed).
+
+@[cpp_std("c++20")@]
+needs20(x:Int32):Int32 := { @return x; };
+
+g():Int32 := {
+    @return needs20(3);
+};
+# CHECK: error: needs20 requires c++20 or newer, but the target C++ standard is c++17

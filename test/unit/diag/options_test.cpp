@@ -256,6 +256,15 @@ TEST(Options, HelpTopicDsl) {
     EXPECT_TRUE(opts.helpRequested());
     EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::DslMacros);
 }
+TEST(Options, HelpTopicDslFull) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    // -Whelp-dsl-full — те же макросы, но с ПОЛНЫМ текстом доков (не только первая строка).
+    char* argv[] = {const_cast<char*>("-Whelp-dsl-full")};
+    opts.parseArgv(argv);
+    EXPECT_TRUE(opts.helpRequested());
+    EXPECT_EQ(opts.helpTopic(), Options::HelpTopic::DslMacrosFull);
+}
 
 TEST(Options, HelpTopicPredefMacros) {
     DiagnosticEngine diag;

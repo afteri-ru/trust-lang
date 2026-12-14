@@ -18,8 +18,7 @@ inline constexpr std::string_view kStdlibSubdir = "stdlib";
 /// в prepareBuildInputs/composeBuildConf/writeBuildFiles/compileAndLink.
 struct BuildRequest {
     std::filesystem::path cpptPath;                     ///< главный `.cppt`; build_dir = parent_path()
-    std::vector<std::filesystem::path> moduleCpptPaths; ///< `.cppt` импортированных модулей
-    std::string moduleArtifactSubdir;                   ///< подкаталог артефактов stdlib-модулей (пусто — нет)
+    std::vector<std::filesystem::path> moduleCpptPaths; ///< дополнительные `.cppt` пакетов (напр. `stdlib.cppt`)
     std::vector<std::string> runtimeHeaders;            ///< заголовки, реально использованные кодом
     std::vector<std::string> linkLibs;                  ///< логические имена `@[link("...")]`
     std::string entryFunctionName;                      ///< entry-функция (`<модуль>_main_`)

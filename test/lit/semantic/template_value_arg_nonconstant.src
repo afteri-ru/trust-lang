@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# value-аргумент шаблона-типа обязан быть ЦЕЛОЧИСЛЕННОЙ КОНСТАНТОЙ: целочисленный литерал или
+# константное выражение (`(1+2)`), сворачиваемое статически. Непостоянное выражение (`y`) и
+# деление на ноль (`(1/0)`) дают явную ошибку (никакого тихого пропуска).
+\std();
+
+@[include("<array>")@]
+<T, N:Int32> Arr ::- %std::array<T, N> { };
+
+f(a: Arr<:Int32, (y)>): Int32 := {
+    @return 0;
+};
+
+@main(): Int32 := {
+    @return 0;
+}
+# CHECK: error: template value argument must be an integer constant expression

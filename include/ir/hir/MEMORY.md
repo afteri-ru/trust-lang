@@ -2,7 +2,7 @@
 
 > scope: include/ir/hir
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-12-10
 > review_period: 30
 
 ## Architecture
@@ -33,6 +33,11 @@ lowering, верификатор и диагностики (`ir/hir/diag.hpp`).
   дерева остаются ссылками на исходную AST.
 - **⚠ `origin`** — единственное хранимое соответствие AST↔HIR (nullptr у синтетических): им пользуются
   диагностика и сопоставление фактов в кодогене.
+- **⚠ Sequence делятся на «операндные» и «телесные» (`isOperandSequenceKind`):** у операндных
+  (`DictLiteral`/`Tuple`/`RangeExpr`/`Filling`/`Ellipsis`/`When*`/`RefTakeExpr`/`RefMakeExpr`) `m_body` —
+  ОПЕРАНДЫ, понижаются без `SemicolonStmt`; у телесных — список операторов (`lowerBody`). Ошибка классификации
+  (операнд как тело) оборачивает выражение в `SemicolonStmt` → ICE в кодогене (`take`/`ref` ожидают выражение,
+  напр. `*h.x`). Новый операндный Sequence обязан попасть в предикат.
 
 ## Decisions
 

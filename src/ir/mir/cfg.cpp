@@ -177,10 +177,10 @@ class Builder {
         }
     }
 
-    /// readonly-цель записи (attr::ReadOnly на lvalue).
+    /// const-цель записи (attr::Const на lvalue).
     [[nodiscard]] bool isFinalWrite(const AstNodeBase* node) const {
         const AstNodeAttr* attrNode = node ? node->as_attr() : nullptr;
-        return attrNode && attrNode->has_attr(m_attrs, attr::ReadOnly);
+        return attrNode && attrNode->has_attr(m_attrs, attr::Const);
     }
 
     void appendNode(const AstNodeBase& node);

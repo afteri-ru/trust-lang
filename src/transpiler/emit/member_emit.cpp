@@ -94,11 +94,13 @@ void ExprEmitter::emitNativeStaticMember(TypeId owner, std::string_view trustNam
 void ExprEmitter::visit_MemberAccess(const Binary& n) {
     // Тип, обозначенный левым операндом-именем (enum/variant/native class), материализован
     // семантикой в `IdentName::resolvedTypeId`; кодоген НЕ резолвит имя типа в реестре.
-    const auto* leftIdent = (n.m_left && n.m_left->kind() == ParserToken::Kind::Ident) ? n.m_left->as<IdentName>() : nullptr;
+    // Левый-имя типа — обычное имя (`C`) ИЛИ узел-типа в value-позиции (`:Type<...>`, Kind TypeName).
+    const bool leftIsNameNode = n.m_left && (n.m_left->kind() == ParserToken::Kind::Ident || n.m_left->kind() == ParserToken::Kind::TypeName);
+    const auto* leftIdent = leftIsNameNode ? n.m_left->as<IdentName>() : nullptr;
     const TypeId typeNameId = (leftIdent != nullptr && leftIdent->isTypeName()) ? leftIdent->resolvedTypeId : INVALID_TYPE_ID;
     // Доступ к enum через имя типа: Color.RED → c_Color::RED; Color.count()/fromName(...) →
     // c_Color::count()/... (тип-уровневые методы; члены и методы - статические члены структуры).
-    if (n.m_left && n.m_left->kind() == ParserToken::Kind::Ident) {
+    if (leftIsNameNode) {
         if (typeNameId != INVALID_TYPE_ID) {
             if (isEnumType(typeNameId, m_ectx.m_services.readTypes())) {
                 auto enumCpp = m_driver.m_names.emitTypeName(typeNameId);
@@ -128,7 +130,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                     const std::optional<int64_t> idx = vd ? vd->alternativeIndexOf(mname) : std::nullopt;
                     if (idx) {
                         m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
-                        m_ectx.append(*varCpp + "::make<" + std::to_string(*idx) + ">(");
+                        m_ectx.append(*varCpp + "::template make<" + std::to_string(*idx) + ">(");
                         emitCallArgsWithCasts(call, *varCpp);
                         return;
                     }
@@ -141,7 +143,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                     const std::optional<int64_t> idx = (n.m_right && vd) ? vd->alternativeIndexOf(requiredText(*n.m_right)) : std::nullopt;
                     if (idx) {
                         m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
-                        m_ectx.append(*varCpp + "::make<" + std::to_string(*idx) + ">()");
+                        m_ectx.append(*varCpp + "::template make<" + std::to_string(*idx) + ">()");
                         return;
                     }
                 }
@@ -174,7 +176,9 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
         // ИМЯ ТИПА (нативный класс) → эмитим `<C++-имя типа>::<name>` (инклуд on-use) тем же
         // принтером типа, что и остальные тип-уровневые доступы.
         // Инстанс-член через имя типа семантика отклоняет до кодогена, поэтому здесь только статика.
-        if (typeNameId != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeClassType(typeNameId)) {
+        // Нативный класс ИЛИ нативный ШАБЛОН-инстанс (`my::P.make()` при `:P ::- :p<Int32,Int8>`).
+        if (typeNameId != INVALID_TYPE_ID &&
+            (m_ectx.m_services.readTypes().store().isNativeClassType(typeNameId) || m_ectx.m_services.readTypes().store().isNativeTemplateType(typeNameId))) {
             const CallExpr* call = nullptr;
             std::string mname;
             if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
@@ -214,7 +218,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
         if (call.m_callee) {
             // Метод на объекте: (объект).<нативный_член>(args). Нативность/константность метода -
             // из полного ключа (findMethodInfo: '%' нативный, '^' константный); нативное имя - из
-            // ключа (срез '%'/'^'). const-вызов `obj.method^()` - attr::ReadOnly на ВЫЗОВЕ
+            // ключа (срез '%'/'^'). const-вызов `obj.method^()` - attr::Const на ВЫЗОВЕ
             // (convertAttrsToNode/CallExpr) → const_cast<const T&>(obj) (гарантированно const-перегрузка).
             // const_cast-тип T - из TypeId объекта (n.lhsType.getTypeId(), сохранён семантикой; кодген не может
             // восстановить его для локальной переменной - скоуп-стек сброшен).
@@ -227,8 +231,19 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             // builtin (`length`) — отдельная запись с собственной привязкой `.src`.
             std::string mname(requiredText(*call.m_callee));
             std::string native;
+            // Форма целевого вызова: квалифицированное имя делегата (`trust::...`) — свободная функция
+            // расширения `<fn>((obj), args)`; иначе — C++-МЕТОД объекта `(obj).<name>(args)`.
+            bool freeForm = false;
             if (objType != INVALID_TYPE_ID) {
                 const auto mi = m_ectx.m_services.readTypes().methods().findMethodInfo(objType, mname);
+                // Декларативное требование стандарта `@[cpp_std]` на вызываемом МЕТОДЕ (в т.ч. члена
+                // нативного класса `::-`): проверяем на сайте вызова — как у свободных функций.
+                if (mi.has_value() && !mi->entries.empty()) {
+                    const AstNodeBase* declNode = m_ectx.m_services.declNodes().find(mi->entries.front().decl);
+                    if (declNode != nullptr && declNode->is<FuncDecl>()) {
+                        m_ectx.requireDeclaredCppStandard(*declNode->as<FuncDecl>(), n.range(), mname);
+                    }
+                }
                 // Делегат реализации builtin: сам тип, иначе — абстрактный builtin структурного
                 // контейнера (`Array<T>`→`:Array` и т.п.). Целевые привязки живут в `target` (R37).
                 const std::string* del = nullptr;
@@ -241,15 +256,44 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                             del = delegates.findByOwner(abstractId, mi->key.name);
                         }
                     }
+                    if (del == nullptr && m_ectx.m_services.readTypes().store().isNativeTemplateType(objType)) {
+                        // Делегаты членов нативного ШАБЛОНА хранятся на АБСТРАКТНОМ шаблоне (члены
+                        // регистрируются один раз): ищем привязку по владельцу инстанса.
+                        del = delegates.findByOwner(m_ectx.m_services.readTypes().store().nativeTemplateOwner(objType), mi->key.name);
+                    }
                 }
                 if (del != nullptr) {
                     native = *del;
+                    // Квалифицированный делегат (`trust::fn`) — свободная функция расширения.
+                    freeForm = del->find("::") != std::string::npos;
                 } else if (mi) {
                     native = mi->key.name; // структурный ключ → C++-имя члена (size/front/...)
                 }
             }
             if (native.empty()) {
                 native = mname;
+            }
+            // Свободная функция РАСШИРЕНИЯ: делегат `%trust::fn` — эмитим `<fn>((obj), args...)`
+            // (не C++-метод объекта). Единая форма для добавленных членов без изменения ABI класса.
+            if (freeForm) {
+                m_ectx.append("(" + native + "(");
+                m_ectx.append("(");
+                m_driver.emitExpr(n.m_left.get());
+                m_ectx.append(")");
+                const std::size_t argCount = call.boundArgs ? call.boundArgs->size() : (call.m_args ? call.m_args->size() : 0);
+                if (argCount > 0) {
+                    m_ectx.append(", ");
+                }
+                std::string defaultScope;
+                if (objType != INVALID_TYPE_ID) {
+                    if (auto cpp = m_driver.m_names.emitTypeName(objType)) {
+                        defaultScope = std::move(*cpp);
+                    }
+                }
+                // `emitCallArgsWithCasts` ВСЕГДА закрывает `)` вызова — не добавляем своё.
+                emitCallArgsWithCasts(call, defaultScope);
+                m_ectx.append(")");
+                return;
             }
             // Пользовательский Record-тип (Struct/Class): метод эмитится как обычный член struct
             // с единым C++-кодеком имени (как при эмиссии метода в emitRecordDecl). Системные
@@ -260,8 +304,8 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             } else if (objType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(objType) && !native.empty()) {
                 native = utils::nameToCpp(native);
             }
-            // const-вызов `obj.method^()` - attr::ReadOnly на вызове.
-            const bool constCall = call.as_attr() && call.as_attr()->has_attr(m_ectx.m_services.attrs(), attr::ReadOnly);
+            // const-вызов `obj.method^()` - attr::Const на вызове.
+            const bool constCall = call.as_attr() && call.as_attr()->has_attr(m_ectx.m_services.attrs(), attr::Const);
             if (constCall) {
                 m_ectx.append("const_cast<const ");
                 if (auto ct = m_driver.m_names.resolveCppTypeId(objType)) {
@@ -300,7 +344,8 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
     if (n.m_right && n.m_right->kind() == ParserToken::Kind::Ident) {
         TypeId objType =
             (n.lhsType.getTypeId() != INVALID_TYPE_ID) ? m_ectx.m_services.readTypes().store().desugaredTypeId(n.lhsType.getTypeId()) : INVALID_TYPE_ID;
-        if (objType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeClassType(objType)) {
+        if (objType != INVALID_TYPE_ID &&
+            (m_ectx.m_services.readTypes().store().isNativeClassType(objType) || m_ectx.m_services.readTypes().store().isNativeTemplateType(objType))) {
             std::string fname(requiredText(*n.m_right));
             m_ectx.append("(");
             m_driver.emitExpr(n.m_left.get());

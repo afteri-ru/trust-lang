@@ -1125,9 +1125,9 @@ TEST_F(SemanticTest, CheckAreaMissingAttributeError) {
     auto marker = std::make_shared<CheckAreaStmt>(ParserToken::Kind::CheckAreaStmt, "@_CHECK_AREA_");
     marker->area = AreaKind::Function;
     marker->behavior = Severity::Error;
-    const auto ro = m_ctx.attrs().lookup(attr::ReadOnly);
+    const auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
-    marker->addAttr(*ro); // требование: у текущей области должен быть @[readonly]; у g его нет
+    marker->addAttr(*ro); // требование: у текущей области должен быть @[const]; у g его нет
     fn->m_definition = Definition::fromBody({std::move(marker)});
 
     std::vector<AstNodePtr> seq;
@@ -1275,13 +1275,13 @@ TEST_F(SemanticTest, ExplicitTypeNotWidened) {
     EXPECT_EQ(sym->type.getTypeId(), int32); // явный тип - структурный, без бита inferred
 }
 
-// -- Константность (kConstFlag) на переменных ('^' → attr::ReadOnly) --
+// -- Константность (kConstFlag) на переменных ('^' → attr::Const) --
 
-TEST_F(SemanticTest, ReadOnlyVarSetsConstBitTyped) {
+TEST_F(SemanticTest, ConstVarSetsConstBitTyped) {
     // x^: Int32 := 1 → тип несёт бит kConstFlag («константность в типе»); структурный базис - Int32.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), std::make_shared<IdentType>("Int32"), std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
-    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::Const).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -1296,11 +1296,11 @@ TEST_F(SemanticTest, ReadOnlyVarSetsConstBitTyped) {
     EXPECT_FALSE(sym->type.isInferred()); // явный тип - без бита inferred
 }
 
-TEST_F(SemanticTest, ReadOnlyVarSetsConstBitUntyped) {
+TEST_F(SemanticTest, ConstVarSetsConstBitUntyped) {
     // x^ := 42 → выведенный минимальный Int8 несёт биты inferred и const.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value());
+    var->addAttr(m_ctx.attrs().lookup(attr::Const).value());
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 
@@ -1319,9 +1319,9 @@ TEST_F(SemanticTest, ReadOnlyVarSetsConstBitUntyped) {
 
 // -- Become-const (`x^ = ...`) и защита от записи в константу --
 namespace {
-AttrId ReadOnlyAttr(Context& ctx) {
-    auto id = ctx.attrs().lookup(attr::ReadOnly);
-    EXPECT_TRUE(id.has_value()) << "attr::ReadOnly must be registered";
+AttrId ConstAttr(Context& ctx) {
+    auto id = ctx.attrs().lookup(attr::Const);
+    EXPECT_TRUE(id.has_value()) << "attr::Const must be registered";
     return id.value();
 }
 } // namespace
@@ -1331,11 +1331,11 @@ TEST_F(SemanticTest, BecomeConstViaCaretAssignment) {
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
 
-    // x^ += 1 - LHS IdentName с attr::ReadOnly (как после парсинга каретки на имени).
+    // x^ += 1 - LHS IdentName с attr::Const (как после парсинга каретки на имени).
     auto opTerm = Term::Create(TermID::ASSIGN, "+=", {}, parser::token_type::END);
     auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
     auto lhs = std::make_shared<IdentName>("x");
-    lhs->addAttr(ReadOnlyAttr(m_ctx));
+    lhs->addAttr(ConstAttr(m_ctx));
     assign->m_left = std::move(lhs);
     assign->m_right = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1");
 
@@ -1357,7 +1357,7 @@ TEST_F(SemanticTest, WriteToConstDeclarationIsError) {
     // x^ := 42; x = 5 → ошибка записи в константную переменную.
     auto t = Term::Create(TermID::NAME, "x", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(t), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->addAttr(ReadOnlyAttr(m_ctx));
+    var->addAttr(ConstAttr(m_ctx));
 
     auto opTerm = Term::Create(TermID::ASSIGN, "=", {}, parser::token_type::END);
     auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
@@ -1382,7 +1382,7 @@ TEST_F(SemanticTest, WriteToBecomeConstIsError) {
         auto opTerm = Term::Create(TermID::ASSIGN, "+=", {}, parser::token_type::END);
         auto assign = std::make_shared<Binary>(ParserToken::Kind::AssignOp, std::move(opTerm));
         auto lhs = std::make_shared<IdentName>("x");
-        lhs->addAttr(ReadOnlyAttr(m_ctx));
+        lhs->addAttr(ConstAttr(m_ctx));
         assign->m_left = std::move(lhs);
         assign->m_right = std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1");
         return assign;
@@ -1729,7 +1729,7 @@ TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
     // `@[include]`/`@[link]` перед namespace-блоком — единый факт области. Анализатор
     // нативного класса материализует его в CppTypeFacts (on-use), а не хранит у себя.
     Parser parser(m_ctx);
-    TermPtr term = parser.ParseText("@[include(\"stdexcept\")@] @[link(\"srcm\")@] std:: { logic_error ::- %std::logic_error { }; };");
+    TermPtr term = parser.ParseText("@[include(\"<stdexcept>\")@] @[link(\"srcm\")@] std:: { logic_error ::- %std::logic_error { }; };");
     ASSERT_TRUE(term);
     std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
 
@@ -1755,7 +1755,7 @@ TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
 TEST_F(SemanticTest, NamespaceScopeIntegrationDepsInheritOuterScopes) {
     // Зависимости наследуются по ВСЕМ объемлющим namespace-областям (внутренняя + внешняя).
     Parser parser(m_ctx);
-    TermPtr term = parser.ParseText("@[include(\"outer\")@] a:: { @[include(\"inner\")@] b:: { x ::- %std::string { }; }; };");
+    TermPtr term = parser.ParseText("@[include(\"<outer>\")@] a:: { @[include(\"<inner>\")@] b:: { x ::- %std::string { }; }; };");
     ASSERT_TRUE(term);
     std::vector<AstNodePtr> ast = TermToAstConverter::termToAst(term, m_ctx);
     assignDeclarationIds(ast, "\\scope_attr_nested", &m_ctx.declCppFacts(), &m_ctx.declNodes());

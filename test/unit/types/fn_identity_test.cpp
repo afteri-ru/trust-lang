@@ -180,16 +180,14 @@ TEST_F(FnIdentityFixture, OverloadIdentityIsPositionalForPermutedBinders) {
 }
 
 TEST_F(FnIdentityFixture, ParameterizedTypeIdentityIncludesTemplateMarker) {
-    // TemplateTypeData identity = (template marker, ALL args). Interning knows the marker
-    // (structuralKeyTag); the C++ code must know it too.
+    // NativeTemplateTypeData identity = (template marker, ALL args). Different template OWNERS
+    // (`:Range` vs `:Array`) with the same element → different identity.
     TypeSystem& reg = *m_types;
     const TypeId i32 = reg.read().getType(type::Int32);
     const TypeId range = reg.interner().getOrCreateRangeType(i32);
-    const TypeId other = reg.interner().getOrCreateStructuralType("", makeTypeKind(Group::kRanges, 1), {TypeKeyChild{i32}},
-                                                                  TypeData{TemplateTypeData{reg.read().getType(type_category::TemplateParam), {i32}}});
-    ASSERT_NE(other, INVALID_TYPE_ID);
+    const TypeId array = reg.interner().getOrCreateArrayType(i32, {3});
     const FunctionIdentity& identity = reg.identity();
-    EXPECT_FALSE(identity.sameSemanticType(range, other));
+    EXPECT_FALSE(identity.sameSemanticType(range, array));
 }
 
 TEST_F(FnIdentityFixture, PackPositionRequiresPackSlot) {

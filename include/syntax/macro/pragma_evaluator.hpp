@@ -8,7 +8,7 @@
 #include "syntax/term/term_types.h"
 #include "syntax/pragma_macro_x.hpp"
 #include "syntax/parser_services.hpp"
-#include "parser.yy.h" // parser::token_type (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END)
+#include "parser.yy.h" // parser::token_type (TRY_ALL_END)
 
 #include <map>
 #include <optional>
@@ -63,11 +63,11 @@ inline std::optional<PragmaMacroId> pragmaMacroId(std::string_view name) {
 /// вместе с гигиеническим состоянием (m_hygienic_*) и m_expected.
 class PragmaEvaluator {
   public:
-    PragmaEvaluator(trust::ParserServices ctx, const syntax::PredefMacroResolver& predef);
+    PragmaEvaluator(trust::ParserServices ctx, syntax::PredefMacroResolver& predef);
 
     template <class Ctx>
         requires(!std::is_same_v<std::remove_cvref_t<Ctx>, trust::ParserServices>)
-    PragmaEvaluator(Ctx& ctx, const syntax::PredefMacroResolver& predef)
+    PragmaEvaluator(Ctx& ctx, syntax::PredefMacroResolver& predef)
     : PragmaEvaluator(trust::makeParserServices(ctx), predef) {}
 
     /// Проверяет, является ли терм прагмой (препроцессорной командой) с учётом того,
@@ -80,6 +80,13 @@ class PragmaEvaluator {
     /// без разбивки по запятым и без ParseTerm-пре-парсинга. При срабатывании флага
     /// токены вставляются как есть. Возвращает true, если прагма распознана и обработана.
     bool evalOptionTrueFalseRaw(SequenceType& macroBuf);
+    /// Сырая обработка `@_OPTION_SWITCH_(<selector>, <label>, <branch>, ..., _, <default>)` прямо в
+    /// GetNextToken (ДО ParseTerm/грамматики): ветки могут быть сырыми последовательностями ``...``,
+    /// которых грамматика не знает. Возвращает true, если прагма распознана и обработана.
+    bool evalOptionSwitchRaw(SequenceType& macroBuf);
+    /// Сырая обработка `@_OPTION_IIF_` ТОЛЬКО когда ветка — сырая последовательность ``...``
+    /// (иначе форма решается штатным ParseTerm/pragmaEval без изменений). Возвращает true при обработке.
+    bool evalOptionIIfRaw(SequenceType& macroBuf);
 
     /// Захват встроенного контекст-макроса `@_CHECK_AREA_(<area> [, <behavior>] [, <attr>...])`
     /// прямо в GetNextToken (ДО expandPredefMacro/прагм): вызов стирается из буфера и заменяется
@@ -110,9 +117,8 @@ class PragmaEvaluator {
     /// Очистка списка ожидаемых токенов (после одноразовой проверки в GetNextToken).
     void clearExpected() { m_expected.clear(); }
 
-    /// Закрывающий try-блока из @_PRAGMA_TRY_CLOSE_ (parser::token_type::TRY_ALL_END/
-    /// TRY_MINUS_END/TRY_PLUS_END). END = нет ожидания. GetNextToken конвертирует финальную
-    /// '}' в этот токен TRY_*_END.
+    /// Закрывающий try-блока из @_PRAGMA_TRY_CLOSE_ (parser::token_type::TRY_ALL_END).
+    /// END = нет ожидания. GetNextToken конвертирует финальную '}' в этот токен TRY_ALL_END.
     parser::token_type tryClose() const { return m_tryClose; }
     /// Очистка (после того как закрывающая '}' была конвертирована).
     void clearTryClose() { m_tryClose = parser::token_type::END; }
@@ -133,8 +139,12 @@ class PragmaEvaluator {
     };
     BuiltinCall parseBuiltinCall(const SequenceType& buf, std::initializer_list<std::string_view> names) const;
 
+    /// Материализация сырой последовательности ``...`` через Scanner::ParseLexem (единый путь
+    /// «текст→токены»); диапазоны ре-лексем — место директивы.
+    SequenceType expandRawSequence(const TermPtr& raw, const MapperRange& site);
+
     trust::ParserServices m_ctx;
-    const syntax::PredefMacroResolver& m_predef;
+    syntax::PredefMacroResolver& m_predef;
     std::map<std::string, std::string> m_hygienic_names;
     int m_hygienic_counter = 0;
     std::vector<std::string> m_expected;

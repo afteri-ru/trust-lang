@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Граница-ГРУППА `<T <~ (:A, :B)>`: единого источника членов нет → доступ к членам через такую границу
+# запрещён (как у union-bound), а не «нет метода» у параметра.
+:IView ::= :Class{ v():Int32 := { @return 3; }; };
+:IView2 ::= :Class{ w():Int32 := { @return 4; }; };
+
+<T <~ (:IView, :IView2)> g(x:T):Int32 := { @return x.v(); };
+@main() := { @return 0; }
+
+# CHECK: error: cannot access members through a bound of type parameter

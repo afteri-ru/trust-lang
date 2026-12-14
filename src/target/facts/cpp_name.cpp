@@ -24,18 +24,20 @@ namespace {
 // это ОДИН `operator>>`. Чтобы `.>.` и `.>>.` могли сосуществовать на одном типе (в C++ два
 // одинаковых `operator>>` — redefinition), `.>.` реализуется именованной реализацией `trust::_lshr_`
 // (как `//`/`===`); инфиксный глиф `>>` сохранён (встроенная эмиссия сдвига машинных целых).
-#define TRUST_CPP_OPERATOR_TABLE(O)                  \
-    O(spell::kBitAnd, "", "&", "&")                  \
-    O(spell::kBitOr, "", "|", "|")                   \
-    O(spell::kBitXor, "", "^", "^")                  \
-    O(spell::kBitNot, "", "~", "~")                  \
-    O(spell::kShl, "", "<<", "<<")                   \
-    O(spell::kShr, "", ">>", ">>")                   \
+#define TRUST_CPP_OPERATOR_TABLE(O)                \
+    O(spell::kBitAnd, "", "&", "&")                \
+    O(spell::kBitOr, "", "|", "|")                 \
+    O(spell::kBitXor, "", "^", "^")                \
+    O(spell::kBitNot, "", "~", "~")                \
+    O(spell::kShl, "", "<<", "<<")                 \
+    O(spell::kShr, "", ">>", ">>")                 \
     O(spell::kShrAlt, "_lshr_", "", ">>")          \
     O(spell::kIntDiv, "_floordiv_", "", "")        \
     O(spell::kIntDivAssign, "_ifloordiv_", "", "") \
     O(spell::kEqExact, "_eqexact_", "", "==")      \
-    O(spell::kNeExact, "_neexact_", "", "!=")
+    O(spell::kNeExact, "_neexact_", "", "!=")      \
+    O(spell::kAppend, "_appenditem_", "", "")      \
+    O(spell::kSetItem, "_setitem_", "", "")
 
 struct CppOpRow {
     std::string_view symbol;
@@ -116,10 +118,6 @@ std::string TargetContract::cppOperatorImplName(std::string_view functionName) {
     EXPECT(functionName.size() > 2 && functionName.front() == '_' && functionName.back() == '_' &&
            "cppOperatorImplName: operator implementation name must be a dunder");
     return std::string(functionName);
-}
-
-bool TargetContract::isArrayUnifiedTemplate(std::string_view cppName) noexcept {
-    return cppName == "std::vector" || cppName == "std::array";
 }
 
 } // namespace trust

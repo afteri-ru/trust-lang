@@ -1,0 +1,32 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# parent_of: тип-владелец члена; is_field/is_method/is_enumerator/is_constant_member —
+# род члена; is_scoped_enum (:Enum vs C-ABI :CEnum); is_complete_type.
+\std();
+:Widget ::= :Class{
+  id:Int32 := _;
+  tag():Int32 := { @return 0; };
+};
+Status ::= (OK=0, BAD=1,):Enum;
+CStatus ::= (COK:Int32=0,):CEnum;
+Shape ::= (Circle:Float64, Empty, Zero=0,):Variant;
+
+p := _parent_of_(_member_of_(:Widget, "id"));
+f := _is_field_(_member_of_(:Widget, "id"));
+m := _is_method_(_member_of_(:Widget, "tag"));
+en := _is_enumerator_(_member_of_(:Status, "BAD"));
+cm := _is_constant_member_(_member_of_(:Shape, "Zero"));
+alt := _is_constant_member_(_member_of_(:Shape, "Circle"));
+se := _is_scoped_enum_(:Status);
+ce := _is_scoped_enum_(:CStatus);
+ct := _is_complete_type_(:Widget);
+# CHECK: trust::MetaInfo p = trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: "Widget"
+# CHECK: bool f = true;
+# CHECK: bool m = true;
+# CHECK: bool en = true;
+# CHECK: bool cm = true;
+# CHECK: bool alt = false;
+# CHECK: bool se = true;
+# CHECK: bool ce = false;
+# CHECK: bool ct = true;

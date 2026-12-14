@@ -40,6 +40,11 @@ disabled: true
 
 **Do not call `attempt_completion` until all verifications pass.**
 
+**Перед сборкой и тестами — форматирование.** Выполните `clang-format` (или `clang-format-<CLANG_VERSION>`)
+по изменённым файлам **ДО** сборки и запуска тестов (а не после): форматирование меняет код, поэтому
+сборка/тесты должны проверять именно отформатированный код, который уйдёт в репозиторий; форматирование
+после прогона обесценивает его результат.
+
 After ANY change that removes types/fields/tokens, run:
 1. `grep -rn` for the removed/changed name across the entire project - fix all remaining references. 
 2. Do NOT skip test files - tests must also use the new code.

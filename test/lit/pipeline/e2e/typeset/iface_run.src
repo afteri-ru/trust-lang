@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/iface_run %s
-# RUN: $TD/iface_run > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/iface_run %s'
+# RUN: %run-if-full '$TD/iface_run > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # ИМЕНОВАННЫЙ ИНТЕРФЕЙС = набор с ОДНОЙ структурной ветвью: параметр `ICount` разворачивается в
 # скрытый типовой параметр с этой границей, членство — «есть все публичные члены образца»,
@@ -21,4 +22,9 @@ use(x: ICount): Int32 := { @return x.f(); };
   @return 0;
 }
 
+# GEN: iface_run_main_(
+
 # CHECK: v=42
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

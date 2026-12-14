@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: x=7 y=false
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # ПРЯМОЙ вызов свободного оператора по системному имени и вызов оператора-МЕТОДА по dunder:
 # `_add_(p, q)` — обычный вызов системной оператор-функции (C++-имя `operator+`, не `_add_`);
@@ -22,3 +22,9 @@ _add_(a: V, b: V): Int32 := { return a.v + b.v; };
     @print("x={} y={}\n", x, y);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: direct_dunder_call_run_main_(
+# CHECK: x=7 y=false

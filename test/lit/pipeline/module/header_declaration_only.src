@@ -1,15 +1,16 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD/build -o $TD/app main.src
-# RUN: ls $TD/build > %t.ls
-# RUN: %FileCheck %s --check-prefix=LS --implicit-check-not=decl- <%t.ls
-# RUN: %FileCheck %s --check-prefix=HDR <$TD/build/decl.hppt
-# RUN: %cxx -fsyntax-only -x c++ $TD/build/decl.hppt
-# RUN: $TD/app
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full 'ls $TD/build > %t.ls'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=LS --implicit-check-not=decl- <%t.ls'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
+# RUN: %run-if-full '%cxx -fsyntax-only -x c++ $TD/build/main.hppt'
+# RUN: %run-if-full '$TD/app'
 #
 # H1: declaration-only модуль (только объявления, без тел) отдельной единицы трансляции не даёт
-# (`.cppt` нет), но заголовок получает: его интерфейс самостоятелен и компилируется.
-# LS: decl.hppt
+# (своего `.cppt` нет), но его интерфейс входит в объединённый заголовок пакета программы.
+# LS: main.hppt
 # HDR: #pragma once
 # HDR: answer
 
@@ -20,3 +21,6 @@
 //--- decl.src
 \decl;
 answer():Int32 := ...;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

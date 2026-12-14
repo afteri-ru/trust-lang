@@ -2,19 +2,34 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
 
 Единый конвейер выбора вызова и сигнатур: `overload_resolve.hpp` (`resolveCall`), `method_signatures.hpp`,
 `binders.hpp`, `callable_info.hpp`, `template_unify.hpp`, `promotion.hpp`, `operator_registry.hpp`,
-`int_literal.hpp`; публичный доступ — `types/call.hpp`. ВЫБОР — `selectCallCandidate(const TypeReadModel&,
+`int_literal.hpp`, `comparison_match.hpp` (совместимость операндов встроенного сравнения — языковое
+отношение над типами); публичный доступ — `types/call.hpp`. ВЫБОР — `selectCallCandidate(const TypeReadModel&,
 span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall(TypeWriteContext)` = селект +
 инстанцирование `effectiveSig` template-aware кандидата. Селект без подстановки: шаблонная позиция
 (унификация прошла) → `kExact`, конкретная → `overloadConversionRank`.
 
 ## Facts and invariants
+
+- **⚠ Границы типового параметра (R59):** проверка члена-ВОЗМОЖНОСТИ (`_lt_`/`_eq_`/`hash`) идёт через
+  ЕДИНЫЙ capability-предикат `bound_detail::candidateSupportsCapabilityMember` (`template_bound.hpp`):
+  встроенные типы классифицируются по группе (`comparison_match.hpp::typeIsBuiltinHashable`,
+  `typeSatisfiesIntrinsicOperator` — допустимое R58 сравнение), объявленные — по `MethodTable`
+  (`candidateSatisfiesOperator`). Второго правила нет. `kHashCapabilityMember = "hash"` — имя
+  члена-возможности хешируемости. В C++ constraint (`structuralRequirementExpression`) члены-возможности
+  НЕ переносятся (их наличие строит целевой контракт `std::hash`/`operator<`) — проекция не сужает trust.
+- **⚠ ГРУППА-КОНЪЮНКЦИЯ в границе (`<T op (X, Y, …)>`, R59):** ветка-набор несёт `conjuncts`
+  (`TypeSetBranchData.conjuncts`) — кандидат обязан удовлетворить `root` И все `conjuncts` (ALL-pass,
+  тем же `relation`), `boundViolationReason` проверяет их в одном проходе. Единого источника членов нет →
+  `isUnionBoundParam`/`boundViewOf` трактуют ветку с конъюнктами как «нет доступа к членам» (как union).
+  Одноэлементная группа нормализуется к обычной ветке (нет conjuncts). C++-проекция — AND внутри ветки с
+  обязательным комментарием `/* trust-conjunction */`.
 
 - **⚠ Один алгоритм выбора:** формы free/method/operator/`[]`/`()` отличаются только заполнением `arguments` и
   флагом `templateAware`.
@@ -77,6 +92,9 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
 - **Продвижение арифметики — TypeId-aware, канонизирует алиасы:** `commonArithmeticType` всегда даёт знаковый
   Int32/Int64 для машинной арифметики (`isArithmeticGroup`); не-числовые операнды (символы/строки и пр.) →
   `INVALID_TYPE_ID`. Беззнаковый результат — только в `promoteSingleNumeric`.
+- **⚠ Вывод инстанса нативного шаблона из конструктора — ЕДИНЫЙ вход `deduceNativeTemplateCtorInstance`**
+  (`types/call/template_instance.hpp`, `Iter*(c)`/view-конструкторы): элемент источника — объявленный
+  член-тип `value_type` (`iterableElementTypeOf`); второй путь вывода инстанса нативного шаблона ЗАПРЕЩЁН (R1/R2).
 - **Доступ к членам/индексации:** операторный тип — record | native class | native template instance;
   отсутствие — явная диагностика; словарный/`Any`/`Bool` fallback ЗАПРЕЩЁН.
 - **⚠ Глиф оператора — ОДИН источник:** строки-символы заданы в `utils/operator_spelling.hpp`
@@ -148,6 +166,16 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
   Выражения и `match` вызывают его, а не пересчитывают предикат. `typeRelationOfGlyph` — единственное
   отображение глифа в `TypeRelation` (оба enum передают spelling через `utils/operator_spelling.hpp`).
   `~~`/`~~~` — только compile-time (динамическая форма = Error); `<~`/`<~~` динамически требуют method-таблицы.
+
+- **⚠ ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА ШАБЛОНА (R59):** тело шаблона анализируется ОДИН раз с абстрактным
+  параметром, поэтому `@[comptime@] ok := T <op> :P;` в теле record-шаблона — это УСЛОВИЕ на типовой
+  параметр, а не разовое значение: при анализе тела его folds результат неверен для инстанциации.
+  Факт хранится у владельца `types` (`TypeSystem::addTemplateCondition`, ключ — TypeId абстрактного
+  шаблона, сброс в `reset()`), а проверяется в единой точке инстанцирования (`semantic/core/type_resolver`)
+  единым вычислителем `evaluateTypeRelation`; нарушение → `SemanticArgumentDoesNotSatisfy` (fail-closed,
+  не EXPECT, R56). `@[comptime@]`-КОНСТАНТА объявляется СТАТИЧЕСКИМ членом (`@::name`) — C++ `static
+  constexpr` (компиляционная константа ТИПА); на НЕстатическом поле `@[comptime]` — ошибка (матрица:
+  `kVar` включает `StaticMember`, `kField` НЕ добавлен). Второго хранилища условий нет (R1).
 
 ## Relations
 

@@ -3,7 +3,6 @@
 // Заголовки модулей и emit-вывод (tokens/ast/macros).
 #include "pipeline/pipeline.hpp"
 #include "pipeline/backend/emit.hpp"
-#include "pipeline/paths/paths.hpp"
 #include "ast/declaration_ids.hpp"
 #include "module_loader/module_export.hpp"
 #include "module_loader/module_loader.hpp"
@@ -29,38 +28,75 @@ void publishDeclId(std::set<DeclId>& published, const AstNodeBase& node) {
 
 } // namespace
 // Заголовок модуля, объявления которого публикует umbrella-`#include` (реэкспорт, алиас цели).
-// Имя строит та же формула, что имя самого заголовка; дубликаты не добавляются.
-void addModuleInclude(std::vector<std::string>& includes, const std::filesystem::path& buildDir, const ModuleLoader& loader, ModuleIndex owner) {
-    const std::string include = moduleHeaderPath(buildDir, loader.moduleLogicalName(owner)).filename().string();
+// В агрегации по пакетам include остаётся ТОЛЬКО кросс-пакетным; имя заголовка пакета-владельца
+// возвращает `packageIncludeOf` ("" — владелец в пакете самого модуля, include подавляется).
+void addPackageInclude(std::vector<std::string>& includes, const std::string& include) {
+    if (include.empty()) {
+        return;
+    }
     if (std::find(includes.begin(), includes.end(), include) == includes.end()) {
         includes.push_back(include);
     }
 }
 
-std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModule& hir, ModuleIndex moduleIdx, const std::filesystem::path& path,
-                                                                  const SemanticModel& semantics) {
-    m_current_module = moduleIdx; // ICE-контекст: модуль, чей заголовок эмитится
-    MapperFile output_idx = m_ctx.source().addOutput(path.filename().string());
-    if (output_idx.isInvalid()) {
-        trust::errs() << "error: failed to create output file entry: " << path.filename().string() << "\n";
-        return std::nullopt;
-    }
-    // Экспорт-набор и определения модуля — единые факты интерфейса, посчитанные загрузчиком.
+void Pipeline::propagateForwardExportNames(ModuleIndex moduleIdx, const SemanticModel& semantics) {
     const ModuleInterfaceFacts& interfaceFacts = loader().interfaceFacts(moduleIdx);
-    std::vector<AstNodePtr> headerNodes;                   // узлы, эмитируемые в заголовок
-    std::vector<const AstNodeBase*> publishedDeclarations; // определения, которые `.cppt` не повторяет
-    std::set<DeclId> headerPublishedDecls;                 // всё, что заголовок объявляет (для проверки тела)
     const auto sameOverload = [&semantics](const FuncDecl& a, const FuncDecl& b) { return semantics.canonicalDeclOf(a) == semantics.canonicalDeclOf(b); };
-    // forward + определение одной перегрузки — ОДНА запись: проекция владельца фактов интерфейса.
+    for (const ExportEntry& entry : interfaceFacts.entries) {
+        if (!entry.node || !entry.node->is<FuncDecl>()) {
+            continue;
+        }
+        const FuncDecl& fn = *entry.node->as<FuncDecl>();
+        if (fn.hasBody()) {
+            continue; // определение (или нативный импорт) — экспортное имя уже на нём самом
+        }
+        const AstNodePtr definition = interfaceFacts.findFunctionDefinition(entry.qualifiedName, fn, sameOverload);
+        if (!definition) {
+            continue;
+        }
+        const DeclId forwardId = declarationIdOf(*entry.node);
+        const DeclId definitionId = declarationIdOf(*definition);
+        if (!forwardId.isValid()) {
+            continue;
+        }
+        const std::string_view defCpp = m_ctx.declCppFacts().cppNameOf(definitionId);
+        if (!defCpp.empty() && m_ctx.declCppFacts().cppNameOf(forwardId).empty()) {
+            m_ctx.declCppFacts().setCppName(forwardId, std::string(defCpp));
+        }
+        // Model B(b): C-ABI-имя символа (asm-метка) — тоже на forward, иначе заголовок/вызов разойдутся.
+        const std::string_view defAlias = m_ctx.declCppFacts().cppAliasNameOf(definitionId);
+        if (!defAlias.empty() && m_ctx.declCppFacts().cppAliasNameOf(forwardId).empty()) {
+            m_ctx.declCppFacts().setCppAliasName(forwardId, std::string(defAlias));
+        }
+    }
+}
+
+Pipeline::ModuleHeaderProjection Pipeline::projectModuleHeader(ModuleIndex moduleIdx, const SemanticModel& semantics,
+                                                               const std::function<std::string(ModuleIndex)>& packageIncludeOf,
+                                                               const std::set<DeclId>& suppressedDecls) {
+    m_current_module = moduleIdx; // ICE-контекст: модуль, чей заголовок эмитится
+    const ModuleInterfaceFacts& interfaceFacts = loader().interfaceFacts(moduleIdx);
+    // Прокидываем экспортные C++-имена определений на их forward-объявления ДО эмиссии любой проекции
+    // (в т.ч. одностраничного `.cppt`, для которого эта функция не вызывается).
+    propagateForwardExportNames(moduleIdx, semantics);
+    ModuleHeaderProjection projection;
+    const auto sameOverload = [&semantics](const FuncDecl& a, const FuncDecl& b) { return semantics.canonicalDeclOf(a) == semantics.canonicalDeclOf(b); };
     const std::vector<const ExportEntry*> headerEntries = interfaceFacts.headerDeclarations(sameOverload);
-    // Umbrella: заголовки РЕЭКСПОРТИРУЕМЫХ модулей и модулей-владельцев АЛИАСОВ интерфейса
-    // (их объявления живут в собственных заголовках и здесь не дублируются). Владельцы берутся
-    // из самого экспорт-набора: чужая запись несёт `node->module` модуля-владельца.
-    std::vector<std::string> moduleIncludes;
+    // Владелец в СВОЁМ пакете не даёт `#include` (его объявления — в том же агрегированном
+    // заголовке); владелец чужого пакета — `#include` заголовка пакета-владельца.
+    const std::string selfPackage = packageIncludeOf(moduleIdx);
+    const auto addOwnerInclude = [&](ModuleIndex owner) {
+        const std::string ownerPackage = packageIncludeOf(owner);
+        if (ownerPackage != selfPackage) {
+            addPackageInclude(projection.packageIncludes, ownerPackage);
+        }
+    };
+    // Umbrella: заголовки РЕЭКСПОРТИРУЕМЫХ модулей и модулей-владельцев АЛИАСОВ интерфейса. В
+    // агрегации по пакетам include остаётся ТОЛЬКО кросс-пакетным (свой пакет — "").
     for (const ExportEntry* entryPtr : headerEntries) {
         const ExportEntry& entry = *entryPtr;
         if (entry.node && entry.node->module.isValid() && entry.node->module != moduleIdx) {
-            addModuleInclude(moduleIncludes, path.parent_path(), loader(), entry.node->module);
+            addOwnerInclude(entry.node->module);
         }
     }
     for (const ExportEntry* entryPtr : headerEntries) {
@@ -74,13 +110,14 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
             continue;
         }
         // Алиас имени — не объявление: собственной C++-декларации нет, но цель должна быть
-        // объявлена у клиента — включаем заголовок модуля-владельца цели.
+        // объявлена у клиента — включаем заголовок пакета-владельца цели.
         if (entry.node->is<FuncDecl>() && entry.node->as<FuncDecl>()->aliasKind() != AliasKind::None) {
             const FuncDecl& fn = *entry.node->as<FuncDecl>();
             EXPECT(fn.aliasKind() == AliasKind::Name && "export set must not contain namespace/module alias");
             const AstNodeBase* target = fn.aliasTarget().get();
-            if (target != nullptr && target->is<IdentName>() && target->as<IdentName>()->moduleRef.has_value()) {
-                addModuleInclude(moduleIncludes, path.parent_path(), loader(), *target->as<IdentName>()->moduleRef);
+            if (target != nullptr && target->is<IdentName>() && target->as<IdentName>()->moduleRef.has_value() &&
+                *target->as<IdentName>()->moduleRef != moduleIdx) {
+                addOwnerInclude(*target->as<IdentName>()->moduleRef);
             }
             continue;
         }
@@ -92,6 +129,25 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
             } else {
                 definition = interfaceFacts.findFunctionDefinition(entry.qualifiedName, fn, sameOverload);
             }
+            // A2: `@[export("NAME")]` задаёт C/C++-имя символа на ОПРЕДЕЛЕНИИ. Интерфейсное
+            // forward-объявление публикуется заголовком под trust-производным именем — заголовок и
+            // символ расходились (сгенерированный C++ не компилировался). Прокидываем экспортное имя
+            // на forward-узел: заголовок объявляет фактический ABI-символ. Используется forward-узел
+            // (а не определение), чтобы сохранить default-аргументы API-объявления.
+            if (definition) {
+                const DeclId forwardId = declarationIdOf(*entry.node);
+                const DeclId definitionId = declarationIdOf(*definition);
+                const std::string_view defCpp = m_ctx.declCppFacts().cppNameOf(definitionId);
+                if (!defCpp.empty() && forwardId.isValid() && m_ctx.declCppFacts().cppNameOf(forwardId).empty()) {
+                    m_ctx.declCppFacts().setCppName(forwardId, std::string(defCpp));
+                }
+                // Model B(b): C-ABI-имя символа — тоже публикуется forward-узлом (asm-метка), иначе
+                // заголовок и определение разошлись бы по символу.
+                const std::string_view defAlias = m_ctx.declCppFacts().cppAliasNameOf(definitionId);
+                if (!defAlias.empty() && forwardId.isValid() && m_ctx.declCppFacts().cppAliasNameOf(forwardId).empty()) {
+                    m_ctx.declCppFacts().setCppAliasName(forwardId, std::string(defAlias));
+                }
+            }
             const FuncDecl& definitionFn = definition ? *definition->as<FuncDecl>() : fn;
             const bool bodyInHeader = bodyMustBeInModuleHeader(fn, m_ctx.attrs()) || bodyMustBeInModuleHeader(definitionFn, m_ctx.attrs());
             if (bodyInHeader) {
@@ -100,58 +156,67 @@ std::optional<backend::HeaderArtifact> Pipeline::emitModuleHeader(const HirModul
                     const bool generic = fn.m_templateParams.has_value() && !fn.m_templateParams->empty();
                     const bool native = fn.isNativeImport();
                     if (!generic && !native) {
-                        m_ctx.diag().reportError(pipeline::ErrorId::ExportedComptime, fn.range(),
-                                                 entry.qualifiedName);
+                        m_ctx.diag().reportError(pipeline::ErrorId::ExportedComptime, fn.range(), entry.qualifiedName);
                     }
                     continue;
                 }
-                headerNodes.push_back(definition);
-                publishDeclId(headerPublishedDecls, *entry.node);
-                publishDeclId(headerPublishedDecls, *definition);
-                publishedDeclarations.push_back(definition.get());
+                projection.headerNodes.push_back(definition);
+                publishDeclId(projection.headerDeclIds, *entry.node);
+                publishDeclId(projection.headerDeclIds, *definition);
+                projection.publishedDeclarations.push_back(definition.get());
                 continue;
             }
-            headerNodes.push_back(entry.node);
-            publishDeclId(headerPublishedDecls, *entry.node);
+            projection.headerNodes.push_back(entry.node);
+            publishDeclId(projection.headerDeclIds, *entry.node);
             if (definition) {
-                publishDeclId(headerPublishedDecls, *definition);
+                publishDeclId(projection.headerDeclIds, *definition);
             }
             continue;
         }
         const bool is_type = entry.node->kind() == ParserToken::Kind::TypeDecl;
         if (is_type) {
-            publishedDeclarations.push_back(entry.node.get());
+            projection.publishedDeclarations.push_back(entry.node.get());
+            // Провайдер-гейт на уровне ВКЛЮЧЕНИЯ: тип, не используемый программой (заявлен в
+            // `suppressedDecls`, вычисляется пайплайном), НЕ объявляется заголовком — его
+            // `@[include]`/C++-класс не эмитятся. При этом `.cppt` его тоже НЕ повторяет:
+            // объявление осталось в публикуемом наборе (публикация подавляет повторную эмиссию,
+            // `isPublishedByHeader`). Так c++17-зависимые builtin-носители не просачиваются в
+            // агрегированный заголовок, пока их тип не использован (R37/R47).
+            if (suppressedDecls.count(declarationIdOf(*entry.node)) != 0) {
+                continue;
+            }
         }
-        headerNodes.push_back(entry.node);
-        publishDeclId(headerPublishedDecls, *entry.node);
+        projection.headerNodes.push_back(entry.node);
+        publishDeclId(projection.headerDeclIds, *entry.node);
     }
-    // Umbrella уже собран (реэкспорт + владельцы алиасов).
+    return projection;
+}
+
+Pipeline::HeaderEmission Pipeline::emitModuleHeaderInto(const HirModule& hir, ModuleIndex moduleIdx, const ModuleHeaderProjection& projection,
+                                                        MapperFile headerIdx, const std::filesystem::path& headerPath, bool preamble,
+                                                        const representation::RepresentationTable* representations, bool suppressMapping) {
+    m_current_module = moduleIdx; // ICE-контекст: модуль, чей заголовок эмитится
     CodegenServices codegen = m_ctx.runServices();
-    CppTranspiler transpiler(codegen, codegenBehavioralModes(m_ctx.opts()));
-    transpiler.generateHeaderToFile(hir, output_idx, moduleIdx, headerNodes, moduleIncludes, headerPublishedDecls, path.filename().string());
+    // Таблица представлений — ТА ЖЕ, что у `.cppt` пакета (иначе сигнатуры заголовка и `.cppt`
+    // разойдутся по C++-типу параметра: `trust::Any` vs конкретный вариант → ambiguous overload).
+    CppTranspiler transpiler(codegen, codegenBehavioralModes(m_ctx.opts()), representations);
+    // Заголовок main при ОДНО-модульном пакете делит объявления с самодостаточным `.cppt`
+    // (там они мапятся) → маппинг заголовка подавляется (иначе двойной маппинг trustKey — ICE).
+    if (suppressMapping) {
+        m_ctx.source().suppressMapping();
+    }
+    transpiler.generateHeaderToFile(hir, headerIdx, moduleIdx, projection.headerNodes, projection.packageIncludes, projection.headerDeclIds,
+                                    headerPath.filename().string(), preamble);
+    if (suppressMapping) {
+        m_ctx.source().resumeMapping();
+    }
     if (m_ctx.diag().errorCount() > 0) {
-        return std::nullopt; // диагностика уже выдана
+        return HeaderEmission{}; // диагностика уже выдана
     }
-    backend::HeaderArtifact artifact;
-    artifact.index = output_idx;
-    artifact.path = path;
-    artifact.packageHeaders.assign(transpiler.packageHeaders().begin(), transpiler.packageHeaders().end());
-    artifact.linkLibs.assign(transpiler.linkLibs().begin(), transpiler.linkLibs().end());
-    artifact.headerDeclIds = std::move(headerPublishedDecls);
-    artifact.publishedDeclarations = std::move(publishedDeclarations);
-    // Заголовок — артефакт ТОЙ ЖЕ карты, что `.cppt` (R40): сохраняется единственным путём
-    // `saveCppAndEmbedSourceMap` (карта + `.src_map`), без встраивания байтов карты в заголовок
-    // (его включают клиентские TU).
-    if (!saveCppAndEmbedSourceMap(m_ctx.runServices(), output_idx, path, m_opts.verbose, /*program_record=*/{},
-                                  /*embed_source_map=*/false)) {
-        trust::errs() << "error: failed to write header file: " << path << "\n";
-        return std::nullopt;
-    }
-    artifact.saved = true;
-    if (m_opts.verbose) {
-        trust::errs() << "info: generated " << path << "\n";
-    }
-    return artifact;
+    HeaderEmission emission;
+    emission.packageHeaders.assign(transpiler.packageHeaders().begin(), transpiler.packageHeaders().end());
+    emission.linkLibs.assign(transpiler.linkLibs().begin(), transpiler.linkLibs().end());
+    return emission;
 }
 
 int printEmitOutput(const PipelineOpts& opts, Context& ctx, const PipelineResult& result) {

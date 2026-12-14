@@ -184,7 +184,7 @@ TEST_F(ParserTest, AttributeOnAnonymousBlockRejected) {
     Parse("@[include(\"x\")@] { x := 1; };");
     EXPECT_GT(m_ctx.diag().errorCount(), 0) << "attribute before an anonymous block is a syntax error";
 }
-// termToAst должен выдать ошибку и НЕ проставить attr::ReadOnly.
+// termToAst должен выдать ошибку и НЕ проставить attr::Const.
 TEST_F(ParserTest, NamespaceImmutableError) {
     ASSERT_TRUE(Parse("ns^ { x := 1; };"));
 
@@ -196,11 +196,11 @@ TEST_F(ParserTest, NamespaceImmutableError) {
     auto* sb = dynamic_cast<ScopeBlock*>(nodes[0].get());
     ASSERT_TRUE(sb);
     ASSERT_EQ("ns^", sb->name()) << "block labels are not identifiers: text stays raw";
-    ASSERT_FALSE(sb->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_FALSE(sb->has_attr(m_ctx.attrs(), attr::Const));
 }
 
 // take(*^) при конвертации в AstNode: текст ref-маркера остаётся raw ("*^"),
-// признак иммутабельности уходит в attr::ReadOnly.
+// признак иммутабельности уходит в attr::Const.
 TEST_F(ParserTest, TakeConstToAst) {
     ASSERT_TRUE(Parse("term(*^arg^);"));
 
@@ -217,17 +217,17 @@ TEST_F(ParserTest, TakeConstToAst) {
     ASSERT_TRUE(take);
     ASSERT_EQ(ParserToken::Kind::RefTakeExpr, take->kind());
     EXPECT_EQ(take->as_text(), nullptr) << "operator/type marker carries no text";
-    ASSERT_TRUE(take->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_TRUE(take->has_attr(m_ctx.attrs(), attr::Const));
 
-    // arg^ - имя с иммутабельностью: срезается '^', проставляется attr::ReadOnly.
+    // arg^ - имя с иммутабельностью: срезается '^', проставляется attr::Const.
     auto* arg = dynamic_cast<AstNodeAttr*>(take->m_body[0].get());
     ASSERT_TRUE(arg);
     ASSERT_EQ("arg", requiredText(*arg));
-    ASSERT_TRUE(arg->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_TRUE(arg->has_attr(m_ctx.attrs(), attr::Const));
 }
 
 // ptr(&) при конвертации в AstNode: узел-оператор становится RefMakeExpr,
-// операнд - его телом; иммутабельность &^ → attr::ReadOnly.
+// операнд - его телом; иммутабельность &^ → attr::Const.
 TEST_F(ParserTest, RefMakeToAst) {
     ASSERT_TRUE(Parse("term(&arg);"));
 
@@ -243,14 +243,14 @@ TEST_F(ParserTest, RefMakeToAst) {
     ASSERT_TRUE(refMake);
     ASSERT_EQ(ParserToken::Kind::RefMakeExpr, refMake->kind());
     EXPECT_EQ(refMake->as_text(), nullptr) << "operator/type marker carries no text";
-    ASSERT_FALSE(refMake->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_FALSE(refMake->has_attr(m_ctx.attrs(), attr::Const));
 
     auto* arg = dynamic_cast<AstNodeAttr*>(refMake->m_body[0].get());
     ASSERT_TRUE(arg);
     ASSERT_EQ("arg", requiredText(*arg));
-    ASSERT_FALSE(arg->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_FALSE(arg->has_attr(m_ctx.attrs(), attr::Const));
 
-    // &^ - иммутабельность оператора → attr::ReadOnly на RefMakeExpr.
+    // &^ - иммутабельность оператора → attr::Const на RefMakeExpr.
     ASSERT_TRUE(Parse("term(&^arg);"));
     nodes = TermToAstConverter::termToAst(ast, m_ctx);
     ASSERT_EQ(1, nodes.size());
@@ -260,9 +260,9 @@ TEST_F(ParserTest, RefMakeToAst) {
     ASSERT_TRUE(refMake);
     ASSERT_EQ(ParserToken::Kind::RefMakeExpr, refMake->kind());
     EXPECT_EQ(refMake->as_text(), nullptr) << "operator/type marker carries no text";
-    ASSERT_TRUE(refMake->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_TRUE(refMake->has_attr(m_ctx.attrs(), attr::Const));
 
-    // &arg^ - иммутабельность операнда → attr::ReadOnly на arg, не на операторе.
+    // &arg^ - иммутабельность операнда → attr::Const на arg, не на операторе.
     ASSERT_TRUE(Parse("term(&arg^);"));
     nodes = TermToAstConverter::termToAst(ast, m_ctx);
     ASSERT_EQ(1, nodes.size());
@@ -272,11 +272,11 @@ TEST_F(ParserTest, RefMakeToAst) {
     ASSERT_TRUE(refMake);
     ASSERT_EQ(ParserToken::Kind::RefMakeExpr, refMake->kind());
     EXPECT_EQ(refMake->as_text(), nullptr) << "operator/type marker carries no text";
-    ASSERT_FALSE(refMake->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_FALSE(refMake->has_attr(m_ctx.attrs(), attr::Const));
     arg = dynamic_cast<AstNodeAttr*>(refMake->m_body[0].get());
     ASSERT_TRUE(arg);
     ASSERT_EQ("arg", requiredText(*arg));
-    ASSERT_TRUE(arg->has_attr(m_ctx.attrs(), attr::ReadOnly));
+    ASSERT_TRUE(arg->has_attr(m_ctx.attrs(), attr::Const));
 }
 // ELLIPSIS ("...") - синтаксис, распознанный лексером/грамматикой в аргументах,
 // конвертируется в AST-узел (kind=Ellipsis, Sequence).
@@ -500,7 +500,7 @@ TEST_F(ParserTest, VarDeclTypedToAst) {
 // -- Функции через CREATE_NAME (`:=`) → FuncDecl-конструктор --
 // CREATE_NAME - единый узел функции И переменной; класс-селекция по m_left->isCall().
 TEST_F(ParserTest, FuncDeclViaAssignToAst) {
-    ASSERT_TRUE(Parse("add(a:Int, b:Int):Int := { |+ a +|; };"));
+    ASSERT_TRUE(Parse("add(a:Int, b:Int):Int := { add %| a |%; };"));
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
     ASSERT_EQ(1, nodes.size());
     auto* fd = dynamic_cast<FuncDecl*>(nodes[0].get());
@@ -520,7 +520,7 @@ TEST_F(ParserTest, FuncDeclViaAssignToAst) {
 // Native-функция - тоже обычная функция через `:=` (m_left - native-идентификатор с сигнатурой).
 // NATIVE отдельно не выделяется.
 TEST_F(ParserTest, FuncDeclToAst) {
-    ASSERT_TRUE(Parse("add(a:Int, b:Int):Int := { |+ a +|; };"));
+    ASSERT_TRUE(Parse("add(a:Int, b:Int):Int := { add %| a |%; };"));
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
     ASSERT_EQ(1, nodes.size());
     auto* fd = dynamic_cast<FuncDecl*>(nodes[0].get());

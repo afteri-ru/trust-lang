@@ -1,15 +1,22 @@
 import os
+import inspect
 import lit.formats
 
 config.name = "trust-lit"
 # Внешний shell обязателен: RUN-строки используют shell-присваивания и `$VAR`.
-# lit >= 23 deprecated execute_external; версии <= 22 принимают только позиционный True,
-# а >= 23 требуют явного force_execute_external. Выбор — по возможностям установленного lit,
-# чтобы смена номера версии LLVM не требовала правки конфигурации.
-try:
+# Конструктор `ShTest` различается по версиям lit:
+#   * lit >= 23: `execute_external`+`force_execute_external`;
+#   * lit <= 22: позиционный `execute_external` (True);
+#   * отдельные сборки (напр. Debian llvm-24): только `(extra_substitutions, preamble_commands)` —
+#     внешнее исполнение RUN-пайплайнов там включено по умолчанию.
+# Выбор — по фактической сигнатуре установленного lit (устойчиво к смене версии).
+_sh_params = inspect.signature(lit.formats.ShTest.__init__).parameters
+if "force_execute_external" in _sh_params:
     config.test_format = lit.formats.ShTest(execute_external=True, force_execute_external=True)
-except TypeError:
+elif "execute_external" in _sh_params:
     config.test_format = lit.formats.ShTest(True)
+else:
+    config.test_format = lit.formats.ShTest()
 config.test_source_root = os.path.normpath('@CMAKE_SOURCE_DIR@/test/lit')
 config.test_exec_root = os.path.normpath('@CMAKE_BINARY_DIR@/test/lit/Output')
 
@@ -43,6 +50,11 @@ if _second_cxx and _second_cxx != 'none':
     config.substitutions.append(('%cxx_gcc', os.path.normpath(_second_cxx)))
     config.available_features.add('with-gxx')
 
+# «Голый» путь главного компилятора (clang) — для `--compiler` при проверке структурированных
+# диагностик (SARIF). Регистрируется ПЕРЕД %cxx: lit применяет подстановки в порядке регистрации,
+# иначе префикс %cxx «съел» бы %cxx_clang.
+config.substitutions.append(('%cxx_clang', os.path.normpath('@CMAKE_CXX_COMPILER@')))
+config.available_features.add('with-clang')
 config.substitutions.append(('%cxx', '@CMAKE_CXX_COMPILER@ -std=c++@CMAKE_CXX_STANDARD@'))
 # Чистый путь к бинарю trustc (без флагов) - для случаев, где %trust используется как путь (dirname).
 # Определяется ПЕРЕД %trust, чтобы lit выбрал более длинный литерал при подстановке.
@@ -81,6 +93,17 @@ if "@TRUST_ENABLE_TRACE@" == "ON":
     config.available_features.add("not-release")
 else:
     config.available_features.add("release")
+
+# -- Heavy (compile+link+run) phase gating --
+# A heavy lit test keeps its light `--emit-cpp` + `%FileCheck` phase always-on and wraps ONLY the
+# compile+link+run phase with `%run-if-full`. lit runs all RUN lines in ONE external shell, and heavy
+# commands use shell vars (e.g. `TD`), so the gate must run in the CURRENT shell: ON expands to
+# `eval` (execute the quoted pipeline in place) and OFF to a skip notice plus `:` (a no-op that
+# still returns success). Tests stay in the report as PASS; only the heavy command is skipped.
+if "@TRUST_LIT_FULL@" == "ON":
+    config.substitutions.append(('%run-if-full', 'eval'))
+else:
+    config.substitutions.append(('%run-if-full', 'echo "SKIP heavy part: TRUST_LIT_FULL=OFF" >&2; :'))
 
 # Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
 # (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.

@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `:Class{}` — ПОЛНОЕ определение ПУСТОГО класса, а НЕ forward-объявление: последующее определение
+# того же имени — `previous definition` + `duplicate type name`. Forward задаётся формой БЕЗ тела
+# `:Name ::= :Base ...;` (см. e2e/forward_then_define.src).
+:A ::= :Class{};
+:A ::= :Class{ x:Int32 := 0; };
+@main():Int32 := { @return 0; }
+# CHECK: error: previous definition of type 'A'
+# CHECK: error: duplicate type name 'A'

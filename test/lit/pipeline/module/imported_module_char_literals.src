@@ -1,0 +1,39 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: cat $TD/build/main.cppt | %FileCheck %s --check-prefix=IMPL
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
+# IMPL: push_back(static_cast<char>('\n'))
+# IMPL: seq_at({{.*}} = '-'
+#
+# I-003: неявные преобразования односимвольного строкового литерала в `Char` в теле
+# ИМПОРТИРУЕМОГО модуля применяются так же, как в главном юните — `push_back("\n")` и
+# `out[0] = "-"` печатаются C++-символьными литералами (не сырыми строковыми).
+# Лёгкая фаза проверяет сгенерированный C++ ОБОИХ юнитов (main из stdout + модуль `.cppt`);
+# `%run-if-full` — тяжёлая фаза (compile+link+run).
+
+//--- main.src
+\std();
+\m();
+@main():Int32 := {
+    @print("[{}][{}]\n", f(), g("x"));
+    @return 0;
+};
+
+//--- m.src
+\m;
+\std();
+f(): StrChar := {
+    result : StrChar := "";
+    result.push_back("\n");
+    @return result;
+};
+g(s: StrChar): StrChar := {
+    out : StrChar := s;
+    out[0] = "-";
+    @return out;
+};
+
+# CHECK: PASS
+# GEN: g({{.*}}"x"

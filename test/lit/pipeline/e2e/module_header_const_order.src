@@ -1,0 +1,26 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --temp-dir $TD/build main.src --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app main.src'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=HDR <$TD/build/main.hppt'
+# RUN: %run-if-full '%cxx -std=c++23 -fsyntax-only -I$TD/build/stdlib/include -I$TD/build/stdlib/include/stdlib -x c++ $TD/build/main.hppt'
+# RUN: %run-if-full '$TD/app'
+#
+# Экспортируемые константы модуля объявляются в объединённом заголовке пакета программы ДО типов,
+# использующих их в инициализаторах полей (`LIMIT` до `struct C { x{LIMIT} }`). Заголовок
+# компилируется как TU.
+# HDR: extern uint64_t LIMIT;
+# HDR: struct C {
+
+//--- main.src
+\std();
+\mod();
+@main():Int32 := { c := C(); @print("{}\n", c.x); @return :Int32(c.x) - 7; };
+
+//--- mod.src
+\mod;
+LIMIT : UInt64 := 7;
+C ::= :Class { x: UInt64 := LIMIT; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

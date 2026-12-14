@@ -1,0 +1,30 @@
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust -Wthrow-not-exception=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "is not an exception" %t.ign
+#
+# Строгая модель: неименованная передача `%| x |%` НЕ оборачивает значение автоматически —
+# тип операнда ОБЯЗАН быть исключением (`:Error`/`:std::exception`). Для класса БЕЗ exception-базы —
+# диагностика-ОШИБКА (-Wthrow-not-exception), отключаемая.
+\std();
+
+MyErr ::= :Class {
+    code: Int32 := 0;
+    MyErr(c: Int32) := { code = c; };
+};
+
+f(): Int32 := {
+    %| MyErr(42) |%;
+    @return 0;
+};
+
+@main(): Int32 := {
+    try {
+        @print("{}\n", f());
+    } catch(e: MyErr) {
+        @print("caught {}\n", e.code);
+    };
+    @return 0;
+};
+
+# CHECK: error: thrown value of type 'MyErr' is not an exception
+

@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: shr=3 lshr=12 fshr=3 flshr=12
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `.>>.` (`_shr_`, C++ operator>>) и `.>.` (`_lshr_`, именованная `trust::_lshr_`) объявлены на
 # ОДНОМ типе. В C++ у обоих общий `operator>>` (redefinition недопустим), поэтому `.>.` реализуется
@@ -24,3 +24,9 @@ _lshr_(a: W, b: W): Int32 := { return a.y * b.y; };
     @print("shr={} lshr={} fshr={} flshr={}\n", a .>>. b, a .>. b, p .>>. q, p .>. q);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: both_shifts_run_main_(
+# CHECK: shr=3 lshr=12 fshr=3 flshr=12

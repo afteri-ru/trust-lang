@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# @[comptime]-СТАТИЧЕСКИЙ член класса — КОМПИЛЯЦИОННАЯ КОНСТАНТА типа (C++ `static constexpr`),
+# НЕ данные экземпляра: объявляется статическим (`@::`); доступ — `Type::name`.
+
+\std();
+:Config ::= :Class{
+    @[comptime@] @::kVersion : Int32 := 7;
+    @[comptime@] @::kFlag : Bool := true;
+    name:String := _;
+};
+
+@main():Int32 := { @return Config::kVersion; };
+
+# CHECK: static constexpr int32_t kVersion = 7;
+# CHECK: static constexpr bool kFlag = true;

@@ -4,7 +4,6 @@
 #
 # Алиас имени вне блока интерфейса файл-приватен: в экспорт-набор он не входит и импортёру
 # не виден (как и прочие объявления вне блока интерфейса).
-# CHECK: error: undefined name 'f'
 
 //--- main.src
 \facade(f);
@@ -21,3 +20,5 @@ g(x:Int32):Int32 := { @return x + 1; };
 \lib(g);
 api():Int32 := { @return g(1); };
 f :- g;
+
+# CHECK: error: undefined name 'f'

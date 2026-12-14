@@ -1,0 +1,12 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 ; cat %t.out | %FileCheck %s
+# `@[deprecated]` на конструкторе встроенного типа (объявлен в `string.src`): построение
+# `:Str(count, ch)` — устаревший способ повторения строки — выдаёт TrustLang-предупреждение.
+\std();
+
+probe(c: Char): StrChar := {
+    a : StrChar := :StrChar(3, c);
+    @return a;
+};
+
+@main(): Int32 := { @return 0; };
+# CHECK: warning: string repetition ':Str(count, ch)' is deprecated

@@ -1,0 +1,24 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+
+# T5: обычный деструктор `~Имя` и ВИРТУАЛЬНЫЙ `@[virtual] ~Имя` эмитятся как C++ ctor/dtor.
+# Виртуальный деструктор базового класса — стандартный идиом полиморфного удаления.
+
+:Base ::= :Class{
+    @[virtual]
+    ping^():Int32 := { @return 1; };
+    @[virtual]
+    ~Base() := { };
+};
+
+:Derived ::= :Base{
+    ~Derived() := { };
+};
+
+@main():Int32 := {
+    @return 0;
+};
+
+# CHECK: struct Base {
+# CHECK: virtual ~Base(){{( noexcept)?}}
+# CHECK: struct Derived : public Base {
+# CHECK: ~Derived(){{( noexcept)?}}

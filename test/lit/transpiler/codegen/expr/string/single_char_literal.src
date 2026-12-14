@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s <%t.cpp
+
+# Односимвольный строковый литерал в позиции элемента-`Char` печатается C++-символьным литералом
+# своей семьи (Char/Char8/Char16/Char32/WChar), а не строковым. `:Char("…")` и `@return "…"` — та же коэрция.
+\std();
+
+retf(): Char := { @return " "; };
+
+@main():Int32 := {
+    a : Char := " ";
+    b : Char8 := u8"x";
+    c : Char16 := u"y";
+    d : Char32 := U"z";
+    e : WChar := L"w";
+    f : Char := :Char("\t");
+    g : Char := retf();
+    @return 0;
+};
+# CHECK: char retf() {
+# CHECK: return ' ';
+# CHECK: char a = ' ';
+# CHECK: char8_t b = u8'x';
+# CHECK: char16_t c = u'y';
+# CHECK: char32_t d = U'z';
+# CHECK: wchar_t e = L'w';
+# CHECK: char f = trust::checked_cast<char>('\t');
+# CHECK: char g = retf();

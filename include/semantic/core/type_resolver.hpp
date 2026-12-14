@@ -46,7 +46,7 @@ class TypeResolution {
     /// Квалифицированное trust-имя в ТЕКУЩЕЙ области имён (`namespacePath` + локальное имя) — ЕДИНЫЙ
     /// кодек с `typeStorageKeys`; отдельного построения квалификации нет.
     [[nodiscard]] std::string qualifiedTypeName(std::string_view name) const;
-    void aliasTypeKeys(TypeId id, const std::vector<StorageKey>& keys) const;
+    void aliasTypeKeys(TypeId id, const std::vector<StorageKey>& keys, MapperRange range) const;
 
     /// Резолвит аннотацию и МАТЕРИАЛИЗУЕТ результат в узле (`IdentName::resolvedTypeId`).
     [[nodiscard]] std::optional<TypeId> resolveTypeRef(const AstNodeBase& type_node, TypeId* deleterOutsideType = nullptr) const;
@@ -82,6 +82,12 @@ class TypeResolution {
 
   private:
     [[nodiscard]] std::optional<TypeId> resolveTypeRefImpl(const AstNodeBase& type_node) const;
+    /// Резолв член-ТИПА владельца-инстанса (`Owner<...>::A::B::…`): цепочка имён свёртывается по
+    /// владельцу (с подстановкой типовых аргументов для native-шаблона). Диагностика — при отсутствии.
+    [[nodiscard]] std::optional<TypeId> resolveMemberTypeOf(TypeId owner, const IdentType& it) const;
+    /// Один шаг цепочки член-ТИПОВ: объявленный член-тип у `owner`. `INVALID_TYPE_ID` + диагностика,
+    /// если член-тип не найден (в т.ч. на промежуточном уровне).
+    [[nodiscard]] TypeId memberTypeStep(TypeId owner, const std::string& memberName, const MapperRange& range) const;
     /// Единственная точка применения ортогональных квалификаторов аннотации (const + reftype).
     /// `deleterOutsideType` (необязательный выход) — тип deleter'а, который НЕ входит в тип
     /// (`shared`); у `unique` deleter — часть identity (`RefTypeData`), выход не заполняется.

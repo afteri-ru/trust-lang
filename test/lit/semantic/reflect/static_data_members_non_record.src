@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# static_data_members_of применим только к объявлению record: встроенный тип — явная ошибка.
+\std();
+s := _static_data_members_of_(:Int32);
+
+# CHECK: error: 'static_data_members_of' applies only to a record (struct/class) declaration

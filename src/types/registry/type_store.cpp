@@ -131,20 +131,26 @@ TypeId TypeStore::getBaseType(TypeId id) const noexcept {
     return INVALID_TYPE_ID;
 }
 
-TypeId TypeStore::getPointeeType(TypeId id) const noexcept {
+TypeId TypeStore::baseIdentityOf(TypeId id) const noexcept {
     const TypeId structural = getUnqualifiedType(id);
-    // Структурный ссылочный узел (ссылку на уже ссылочный тип): pointee — ребёнок узла.
-    if (const auto* rd = getTypeDataAs<RefTypeData>(structural)) {
-        return rd->pointeeType;
-    }
-    // Fast-path бит ссылки: pointee — тот же identity-тип со снятыми битами RefType.
-    if (typeRefOf(structural) != RefType::kValue) {
-        // Низкоуровневый const pointee — часть identity САМОГО узла ссылки; в pointee-identity
-        // не переносится (иначе бит «утечёт» на не-ссылочный тип).
+    // Составной RefTypeData-узел — своя identity (его pointee — отдельный ребёнок), биты не снимаем.
+    if (getTypeDataAs<RefTypeData>(structural) == nullptr && typeRefOf(structural) != RefType::kValue) {
+        // Низкоуровневый const pointee — часть identity САМОГО узла ссылки; в базовую identity
+        // не переносится (иначе бит «утёк» бы на не-ссылочный тип).
         const TypeKind kind = clearPointeeConstFlag(withRefType(getTypeKind(structural), RefType::kValue));
         return QualType::fromTypeId(structural).withKind(kind).getTypeId();
     }
     return structural;
+}
+
+TypeId TypeStore::getPointeeType(TypeId id) const noexcept {
+    const TypeId structural = getUnqualifiedType(id);
+    // Структурный ссылочный узел: pointee — ребёнок узла.
+    if (const auto* rd = getTypeDataAs<RefTypeData>(structural)) {
+        return rd->pointeeType;
+    }
+    // Fast-path бит ссылки: pointee — identity без ref-битов; прочее (не ссылка) — сам тип.
+    return baseIdentityOf(structural);
 }
 
 const std::vector<TypeId>* TypeStore::declaredRecordParams(TypeId id) const noexcept {
@@ -171,6 +177,26 @@ std::optional<std::vector<TypeId>> TypeStore::takeDeclaredRecord(TypeId id) {
     return params;
 }
 
+void TypeStore::setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults) {
+    // Overlay объявленных параметров native-шаблона (ядро builtin иммутабельно; для пользовательского
+    // шаблона — тоже overlay, чтобы не расширять NativeTemplateTypeData). Ключ — канонический TypeId.
+    const TypeId key = desugaredTypeId(id);
+    m_nativeTemplateParams[key] = std::move(params);
+    m_nativeTemplateDefaults[key] = std::move(defaults);
+}
+
+const std::vector<TypeId>& TypeStore::nativeTemplateParamsOf(TypeId id) const noexcept {
+    static const std::vector<TypeId> kEmpty;
+    const auto it = m_nativeTemplateParams.find(desugaredTypeId(id));
+    return it == m_nativeTemplateParams.end() ? kEmpty : it->second;
+}
+
+const std::vector<TypeId>& TypeStore::nativeTemplateDefaultsOf(TypeId id) const noexcept {
+    static const std::vector<TypeId> kEmpty;
+    const auto it = m_nativeTemplateDefaults.find(desugaredTypeId(id));
+    return it == m_nativeTemplateDefaults.end() ? kEmpty : it->second;
+}
+
 std::deque<TypeDescriptor> TypeStore::takeDescriptors() {
     std::deque<TypeDescriptor> out = std::move(m_descriptors);
     m_descriptors.clear();
@@ -186,6 +212,19 @@ void TypeStore::resetToBuiltin(const BuiltinTypeCore& core) {
     m_builtin = &core;
     m_descriptors.clear();
     m_declaredRecords.clear();
+    m_builtinMemberTypes.clear();
+    m_nativeTemplateParams.clear();
+    m_nativeTemplateDefaults.clear();
+}
+
+void TypeStore::addBuiltinMemberType(TypeId owner, std::string name, TypeId declaredType) {
+    // Член-тип ВСТРОЕННОГО типа: дескриптор ядра иммутабелен, поэтому хранилище — per-instance overlay
+    // (симметрично overlay методов builtin). ЕДИНСТВЕННЫЙ писатель overlay.
+    const TypeId canonical = desugaredTypeId(owner);
+    EXPECT(isBuiltinType(canonical) && "addBuiltinMemberType: owner must be a built-in type");
+    EXPECT(!name.empty() && "addBuiltinMemberType: empty member type name");
+    EXPECT(declaredType != INVALID_TYPE_ID && "addBuiltinMemberType: declared member type is unresolved");
+    m_builtinMemberTypes[canonical][std::move(name)] = declaredType;
 }
 
 } // namespace trust

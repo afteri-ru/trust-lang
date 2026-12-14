@@ -212,6 +212,9 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     }
     const TypeId enum_id = reg.registrar().registerEnumType(enum_name, valueType, std::move(md), decl_range, !binary_node.m_trust.empty(), enum_keys.front(),
                                                             cAbi, std::move(cppName));
+    if (enum_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
+        reg.registrar().markProtected(enum_id);
+    }
 
     if (enum_id == INVALID_TYPE_ID) {
         return;

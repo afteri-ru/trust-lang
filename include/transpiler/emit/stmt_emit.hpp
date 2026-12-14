@@ -49,8 +49,7 @@ class StmtEmitter {
     /// Эмиссия if/else-if/else веток (значение уже посчитано в `tmp`).
     /// `matcherCpp` - C++-символ переопределённой функции сравнения @[matcher(...)] (непусто -
     /// в каждой ветке эмитится matcher(tmp, pattern) вместо (tmp == pattern)).
-    void emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp,
-                         MapperFile output_idx);
+    void emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp, MapperFile output_idx);
     /// Эмитит объявление синтетической временной VarDecl (созданной LOWERING): `<const?> <CppType>
     /// <c_name> = <initializer>;` + перевод строки. Без собственного source-map (у синтетического узла
     /// невалидный range, mapStart это запрещает; вызывающий мапит общим MapperScope). Возвращает
@@ -100,6 +99,9 @@ class StmtEmitter {
     CppEmitContext& m_ectx;
     CppTranspiler& m_driver;
     std::size_t m_finallySeq{0};
+    /// Глубина вложенности ветвей `catch` во время эмиссии: `%|%` (rethrow → C++ `throw;`)
+    /// допустим только внутри `catch` (активное исключение).
+    std::size_t m_catchDepth{0};
 };
 
 } // namespace trust

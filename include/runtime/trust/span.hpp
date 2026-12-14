@@ -9,10 +9,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-#include <string_view>
 
 #include "trust/sequence_access.hpp"
+// UTF-8-валидация ByteSpan->StrChar зовёт единый кодек (C++17 string_view); под низким стандартом
+// span-ядро (size/data/[]/slice/sub/trim/find) доступно БЕЗ конверсии из байтов.
+#if __cplusplus >= 201703L
+#include <string_view>
 #include "trust/unicode.hpp"
+#endif
 
 namespace trust {
 
@@ -51,7 +55,7 @@ class Span {
 
     /// Полуоткрытый срез `[start, stop)`; отрицательные границы — от конца (логика `seq_slice`).
     [[nodiscard]] Span slice(std::int64_t start, std::int64_t stop) const noexcept {
-        const SeqView<Elem> view = seq_slice(*this, start, stop);
+        const TSeqView<Elem> view = seq_slice(*this, start, stop);
         return Span(view.data(), view.size());
     }
 
@@ -141,13 +145,19 @@ class StrCursor {
 
 // --- Конверсии (объявляются в stdlib `span.src` привязками `%trust::<name>`; без EMBED) ---
 
-[[nodiscard]] inline StrCursor cursorOfSpan(StrSpan span) noexcept { return StrCursor(span.data(), span.data() + span.size()); }
+[[nodiscard]] inline StrCursor cursorOfSpan(StrSpan span) noexcept {
+    return StrCursor(span.data(), span.data() + span.size());
+}
 
 /// StrChar (базис `std::basic_string<char>`) -> StrSpan: view без копии.
-[[nodiscard]] inline StrSpan strSpanFromString(const std::basic_string<char>& s) noexcept { return StrSpan(s.data(), s.size()); }
+[[nodiscard]] inline StrSpan strSpanFromString(const std::basic_string<char>& s) noexcept {
+    return StrSpan(s.data(), s.size());
+}
 
 /// (const char*, len) -> StrSpan.
-[[nodiscard]] inline StrSpan strSpanOfPtr(const char* data, std::uint64_t len) noexcept { return StrSpan(data, static_cast<std::size_t>(len)); }
+[[nodiscard]] inline StrSpan strSpanOfPtr(const char* data, std::uint64_t len) noexcept {
+    return StrSpan(data, static_cast<std::size_t>(len));
+}
 
 /// (const char*, len) -> ByteSpan: тот же буфер как байты (NUL/невалидный UTF-8 допустимы).
 [[nodiscard]] inline ByteSpan byteSpanOfPtr(const char* data, std::uint64_t len) noexcept {
@@ -156,10 +166,12 @@ class StrCursor {
 
 /// ByteSpan -> байты с ЯВНОЙ валидацией UTF-8 (строгий кодек). Возвращает std::string;
 /// в StrChar конвертирует штатный converting-constructor базиса. NUL сохраняется, невалидный — исключение.
+#if __cplusplus >= 201703L
 [[nodiscard]] inline std::string strFromBytes(ByteSpan bytes) {
     const std::string_view view(reinterpret_cast<const char*>(bytes.data()), bytes.size());
     (void)unicode::decode<char>(view);
     return std::string(view.data(), view.size());
 }
+#endif
 
 } // namespace trust

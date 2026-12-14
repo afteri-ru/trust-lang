@@ -8,9 +8,13 @@ namespace attr {
 
 // ЕДИНСТВЕННЫЙ атрибут иммутабельности данных ('^' в имени); FuncConst/FuncPure относятся к
 // эффектам/чистоте функций (другой смысл). Comptime — ось ВРЕМЕНИ вычисления (ортогональна
-// ReadOnly): C++-квалификатор выводится из carrier × Comptime × ReadOnly
-// (функция → consteval; объект+ReadOnly → constexpr; объект без ReadOnly → constinit).
-inline constexpr std::string_view ReadOnly = "readonly";
+// Const): C++-квалификатор выводится из carrier × Comptime × Const
+// (функция → consteval; объект+Const → constexpr; объект без Const → constinit).
+inline constexpr std::string_view Const = "const";
+// `@[mutable]` на ПОЛЕ: поле эмитится C++ `mutable` — его можно писать из const-метода
+// (`^`/`@[const]`). Запись НЕпомеченного поля из const-метода — ошибка (классический C++).
+// Отдельной отметки `@[mutable]` для МЕТОДОВ нет: метод const при `^`/`@[const]`, иначе мутирующий.
+inline constexpr std::string_view Mutable = "mutable";
 inline constexpr std::string_view Pure = "pure";
 inline constexpr std::string_view Send = "send";
 inline constexpr std::string_view Sync = "sync";
@@ -99,9 +103,18 @@ inline constexpr std::string_view Lifetime = "lifetime";
 // Function qualifiers / storage class: consumed by the C++ code generator.
 inline constexpr std::string_view FuncConst = "func_const";
 inline constexpr std::string_view FuncPure = "func_pure";
+// Обычный C++ `inline` (ключевое слово-спецификатор): разрешает множественные определения и
+// подсказывает встраивание. `@[always_inline]`/`@[noinline]` — GNU-подсказки (`[[gnu::…]]`).
+inline constexpr std::string_view Inline = "inline";
 // Ось времени вычисления: значение/функция вычисляются на компиляции. C++-квалификатор —
-// из carrier × Comptime × ReadOnly (см. комментарий вверху файла).
+// из carrier × Comptime × Const (см. комментарий вверху файла).
 inline constexpr std::string_view Comptime = "comptime";
+
+// `@[cpp_std("c++NN")]` — ДЕКЛАРАТИВНОЕ требование минимального стандарта ЦЕЛЕВОГО C++ для
+// использования объявления (функции/типа/переменной): напр. `@[cpp_std("c++17")]` на
+// `std::filesystem::path`. Кодоген отвергает использование под более низким `--cpp-standard`
+// (fail-closed, диагностика CppStandardTooLow). Значение — уровень из `target/cpp_standard.hpp`.
+inline constexpr std::string_view CppStd = "cpp_std";
 inline constexpr std::string_view ThreadLocal = "thread_local";
 
 // Корутина; на ФУНКЦИИ — тело корутины, на ТИПЕ/ШАБЛОНЕ — экземпляры являются frame-типами.

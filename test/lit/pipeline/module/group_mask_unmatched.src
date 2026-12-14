@@ -5,7 +5,6 @@
 # Маска, не совпавшая НИ В ОДНОМ файле группы, остаётся несовпавшей: пересечение непопаданий
 # по частям сайта не должно «съедать» диагностику.
 
-# CHECK: error: import mask 'zzz' does not match any exported declaration
 
 //--- main.src
 \\grp(zzz);
@@ -18,3 +17,5 @@ a_c():Int32 := { @return 1; };
 //--- grp/b.src
 \\grp\b;
 h():Int32 := { @return 2; };
+
+# CHECK: error: import mask 'zzz' does not match any exported declaration

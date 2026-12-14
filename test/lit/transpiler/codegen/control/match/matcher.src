@@ -12,7 +12,7 @@ s:StrChar := "hello";
     @case("a", "b") { y := 2; };
     @default { y := 0; };
 };
-# CHECK: const trust::StrChar _match1 = s;
+# CHECK: const trust::TString<char, std::allocator<char>> _match1 = s;
 # CHECK-NEXT: if (has_suffix(_match1, "lo")) {
 # CHECK: } else if (has_suffix(_match1, "a") || has_suffix(_match1, "b")) {
 # CHECK: } else {

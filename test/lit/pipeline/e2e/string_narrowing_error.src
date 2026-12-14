@@ -3,4 +3,4 @@
 # Семейство строки — часть идентичности: разные семейства не смешиваются неявно (StrWChar → StrChar
 # и т.п.). Явная конверсия — методы семейства (toWide/toNarrow).
 x: StrChar := L"wide";
-# CHECK: error: character/string family mismatch: cannot assign 'StrWChar' to 'StrChar'
+# CHECK: error: cannot assign 'StrWChar' to 'StrChar': native template types are not identical

@@ -5,6 +5,9 @@
     \async();
     \thread();
     \\builtin\span();
+    \\builtin\char_class();
+
+    \\builtin\ordered_map();
 };
 
 # Built-in type implementations (one per type): loading a module registers its C++ type, headers and link.
@@ -15,6 +18,11 @@
 \\builtin\vector();
 \\builtin\range();
 \\builtin\sequence_view();
+\\builtin\optional();
+
+# `Float16` (`%float16_t`, <stdfloat>) существует только в C++23+. Модуль грузится ВСЕГДА (тип
+# регистрируется, include эмитится on-use); требование `@[cpp_std("c++23")]` проверяется при
+# РЕАЛЬНОМ использовании типа (не при загрузке модуля) — под младший стандарт `\std();` чист.
 \\builtin\float16();
 \\builtin\complex();
 
@@ -25,3 +33,4 @@
 \mem();
 \\builtin\any();
 \\builtin\typeinfo();
+\\builtin\metainfo();

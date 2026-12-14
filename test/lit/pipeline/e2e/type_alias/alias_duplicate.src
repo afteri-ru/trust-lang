@@ -2,8 +2,9 @@
 #
 # Имя синонима резервируется как обычное имя типа: повторное второе имя (и коллизия с уже
 # существующим типом) — диагностика реестра, а не assert.
-# CHECK: error: duplicate type name 'MyIntAlias'
 
 :MyInt ::= :Int32;
 :MyIntAlias ::- :MyInt;
 :MyIntAlias ::- :MyInt;
+
+# CHECK: error: duplicate type name 'MyIntAlias'

@@ -52,7 +52,7 @@ Of the "object-oriented" capabilities, the basic `:Struct`/`:Class` (fields, met
 inheritance), the types `Enum`/`Variant`/`Tuple` and the forward declaration of native classes
 are implemented (see [Classes](class/)). Complex numbers (`:Complex16/32/64`), multidimensional tensors (full-fledged
 `:Tensor`), virtual methods/`@[override@]` (full-fledged OOP) are implemented; automatic purity
-checking (`@[func_const]`/`@[func_pure]`) is implemented — see
+checking (`@[func_const@]`/`@[func_pure@]`) is implemented — see
 [Functions](../types/funcs/#pure) and [Implementation status and limitations](../status/). Coroutines and awaitable types
 are implemented (see [Functions](../types/funcs/#coro) and [Multithreading and asynchrony](../safety/concurrency/)).
 

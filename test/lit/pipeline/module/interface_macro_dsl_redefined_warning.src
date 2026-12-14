@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -Wdsl-macro-redefined=warning --temp-dir $TD -o $TD/app $TD/main.src 2>&1 | %FileCheck %s --check-prefix=WARN
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -Wdsl-macro-redefined=warning --temp-dir $TD --emit-cpp $TD/main.src 2>&1 | %FileCheck %s --check-prefix=WARN
+# RUN: %run-if-full '%trust -Wdsl-macro-redefined=warning --temp-dir $TD -o $TD/app $TD/main.src 2>&1 | %FileCheck %s --check-prefix=WARN'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # Даже при понижении severity до warning переопределение базового макроса НЕ применяется:
 # `true` в интерфейсе раскрывается БАЗОВЫМ телом (DSL: 1), поэтому интерфейс независим от
@@ -18,3 +18,8 @@
 \lib {
     flag:Bool := true;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

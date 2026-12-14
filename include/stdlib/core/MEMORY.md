@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -18,32 +18,85 @@
 - **Stdlib — НЕ категория типов:** реализации предобъявленных builtin (`stdlib/builtin/*.src`) используют
   `=` (НЕ создают тип; `::=` создаёт новый); критерий встроенности — `types`. Одна реализация на
   `TypeId`; повтор — `-Wbuiltin-override`. Provider-gate — `pipeline` до HIR.
+- **⚠ C++ floor стандартной библиотеки — c++17:** агрегированный пакет `\std();` безусловно тянет
+  базовые рантайм-заголовки (`trust/tuple.hpp` через `builtin/rational`, `big_integer.hpp`), требующие
+  c++17; поэтому типы `BigInteger`/`Rational` объявляют `@[cpp_std("c++17")]` (их C++-носители
+  невыразимы ниже — проверка ON-USE кодогеном, fail-closed `CppStandardTooLow` вместо сырого `make`).
+  Минимальная программа БЕЗ `\std()` (без Dict/Any/args) собирается под c++11 — её floor определяется
+  фактически включёнными заголовками (`trust/runtime_help.hpp`), а не объявлением.
 - **⚠ Реализации builtin и библиотечные классы подключаются ЯВНО:** `\std();`; `--stdlib` = корень stdlib
   в путях ПОИСКА модулей, `--no-stdlib` его убирает. Prelude-загрузки реализаций нет.
 - **⚠ Префиксы НЕ смешиваются:** `@trust/…` — рантайм-примитивы; `@stdlib/…` — стандартная библиотека;
   оба — из `stdlib.trust` через `-Istdlib/include`.
-- **⚠ Типы-обёртки `trusted-cpp`/`trusted-cpp-sync`/`resource`/`outcomes` живут ЗДЕСЬ**
+- **⚠ Типы-обёртки `trusted-cpp`/`trusted-cpp-sync`/`resource` живут ЗДЕСЬ**
   (`include/stdlib/core/*.hpp`), публикуются `@stdlib/<h>.hpp`.
+- **⚠ Владеющая/синхронизированная ссылка создаётся из ЗНАЧЕНИЯ единой named-фабрикой `from_value`**
+  (`trust::Shared<V>::from_value` / `trust::AccessShared<V,Policy>::from_value`): публичные value-ctor
+  `(const V&)`/`(V&&)` УБРАНЫ — перегруженный конструктор был «ловушкой» (TL-0101..0103/0106: ambiguity с
+  копией и `Shared<T>({})`). Кодоген эмитит ТОЛЬКО `::from_value(...)`; копия/ковариантный upcast/weak —
+  обычными конструкторами. Таймаут-конструктор `AccessShared(value, timeout)` сохранён.
+- **⚠ Синхронизированная ссылка — ОДИН замок на объект (ковариантность):** `trust::AccessShared<V,Policy,Impl>`
+  хранит `shared_ptr<detail::AccessCell<Lock>>` (общий control, НЕ зависит от `V`) + типизированный view на
+  значение внутри `detail::AccessBox` (значение и замок — в ОДНОЙ аллокации, один refcount). Ковариантный
+  upcast `AccessShared<D,..>`→`AccessShared<B,..>` сохраняет control block ⇒ ОДИН замок при СОВПАДЕНИИ
+  эффективного `Lock` (`Impl` иначе `Policy`); механизм задаёт 3-й параметр `Impl`, политика — семантический тег (R1).
 - **⚠ Рантайм-типы реализуются корневыми модулями `mem`/`exceptions`:** `\mem();` —
-  Access*/AccessShared/StaticUnique/FreeDeleter/FileDeleter; `\exceptions();` — StdException +
-  OutcomeAny/OutcomePlus/OutcomeMinus (оба грузит `\std();`). Кодоген-инъектируемые типы (ref-виды,
-  `try`) требуют их явной загрузки.
+  Access*/AccessShared/StaticUnique/FreeDeleter/FileDeleter; `\exceptions();` — база исключений
+  (`Exception`, C++-алиас `std::exception`) + `Error` (типизированная база ошибок; оба грузит `\std();`).
+  Кодоген-инъектируемые типы (ref-виды, `try`) требуют их явной загрузки.
 - **⚠ Импорт нативного класса — оператор алиаса `::-`:** `Name ::- %std::name { ... }` регистрирует
   нативный класс с сохранением C++ ABI; `Name ::= %... { }` создаёт НОВЫЙ номинальный класс и даёт
   предупреждение `-Wnative-import-alias` («use '::- ' …»). Все stdcpp-модули и stdlib
   (`thread`/`async`/`iterator`/`sequence_view`) используют `::-` для нативных объявлений.
+- **⚠ Нативные ШАБЛОНЫ C++ (`stdcpp/*`) — единый template-путь:** `<K <~ :IComparable, V> map ::- %std::map<K,V,Compare,Alloc>`
+  (C++-имя/include и типовые параметры — из `.src`, R37); вывод аргументов и кодоген — общие с builtin
+  native-шаблонами (`getOrCreateNativeTemplateType`/`renderNativeTemplate`).
+  **⚠ Параметры контейнеров зеркалят C++ (R57):** у `vector`/`deque`/`list`/`forward_list` — `Alloc = :allocator<...>`;
+  у `map`/`set`/`unordered_*` — промежуточные функторы (`Compare`/`Hash`/`KeyEq`) с дефолтами из
+  `stdcpp/functional.src` (`std::less`/`std::hash`/`std::equal_to`) + `Alloc`; адаптеры (`stack`/`queue`/`priority_queue`) —
+  параметр контейнера. Дефолты заполняет ЕДИНАЯ точка инстанциации (опускаются только ХВОСТОВЫЕ — как в C++).
+  Значение узла `std::map`/`unordered_map` (`std::pair<const K,V>`) даёт helper-alias `std::MapValue` (`%trust::MapValue`).
+  **⚠ Ограничения КЛЮЧА контейнеров:** `map`/`multimap`/`set`/`multiset` → `:IComparable` (C++ `std::less<K>`);
+  `unordered_*` → конъюнкция `(:IEquatable, :IHashable)` (C++ требует И `==`, И `std::hash<K>`); `:IComparable`/
+  `:IEquatable` — системные интерфейсы-core, `:IHashable` — владелец `stdcpp/key_constraints.src` (метод `hash`,
+  capability-член R59). Проверяются `boundViolationReason` в точке инстанциации (fail-closed; не-хешируемый/
+  несравнимый ключ — ошибка АНАЛИЗАТОРА, не невалидный C++). C++-проекция — `static_assert(trust::is_hashable<...>` /
+  `is_less_comparable`/`is_equality_comparable`) в `type_include_collector`.
+- **⚠ `OrderedMap<K,V>` (`builtin/ordered_map`):** владеющий контейнер с СОХРАНЕНИЕМ порядка вставки
+  (`trust::OrderedMap<K,V>`: `std::vector<pair<K,V>>` + индекс `std::unordered_map<K,size_t>`);
+  доступ `k` (O(1)), `at` при промахе — `trust::Error`; `m[k]` — объявленный оператор
+  индексации `_getitem_(k: K): V := %at ...;` → проверяемое чтение `(m).at(k)` ПО ЗНАЧЕНИЮ,
+  `m[k] = v` — объявляемый оператор ЗАПИСИ `_setitem_(k: K, v: V): Void := %put ...;` →
+  insert-on-write `(m).put(k, v)` (БЕЗ возврата ссылки во внутреннее хранилище); `keys()`/`values()`/`sort_keys()`
+  возвращают `Vector`. Контейнер РЕЭКСПОРТИРУЕТСЯ из зонтичного блока `\std { … }` (а не из
+  top-level `std.src`) — нативные generic-классы становятся видимы импортёру только оттуда.
+  Ключ использует `std::hash`/`operator==` (строки/целые); ключ-ЗАПИСЬ требует специализации
+  `std::hash`. Модуль грузится `\std();`.
 - **⚠ Производные C++ исключения импортируются слоем stdcpp, не target-фактами:** `stdcpp/stdexcept.src`
   (`\\stdcpp\\stdexcept()`, namespace `std::`) объявляет `runtime_error`/`logic_error`/`invalid_argument`/
-  `out_of_range`/... как НАТИВНЫЕ классы (`%std::...`); база `std::exception` — `StdException` из
-  `exceptions.src`. `TypeCppFacts` остаётся только внутренними сид-фактами. Многоуровневый `catch`
-  диспетчеризуется самим C++ (`<stdexcept>`) по фактическому типу: ветви производных — раньше базовой.
-- **⚠ Собственные ошибки C++-реализаций stdlib — `trust::OutcomeMinus`** (`: OutcomeAny`,
-  `std::runtime_error`): ловится и TrustLang, и C++; std-протокольные `std::bad_alloc`/`bad_any_cast`/
-  `format_error` остаются std.
+  `out_of_range`/... как НАТИВНЫЕ классы (`%std::...`) с методом `.what()`; база `std::exception` —
+  `Exception` (trust-имя БЕЗ namespace, C++-алиас `:std::exception`) из `exceptions.src` (тоже `.what()`); обработка ошибок C/C++ — `stdcpp/system_error.src`
+  (модуль `stdcpp/system_error`: `system_error` даёт `what()`/`code()`, `error_code` — `value()`/`message()`).
+  `TypeCppFacts` остаётся только внутренними сид-фактами. Многоуровневый `catch`
+  диспетчеризуется самим C++ (`<stdexcept>`/`<system_error>`) по фактическому типу: ветви производных — раньше базовой.
+- **⚠ Re-throw нативного исключения — `%|%` (DSL `@throw;`):** внутри ветви `catch` эмитит C++ `throw;`
+  (повторный бросок ТЕКУЩЕГО исключения как есть), чтобы внешний `catch(<base>&)` поймал его в исходном типе;
+  вне `catch` — ошибка кодогена (нет активного исключения). Владелец — `transpiler/emit` (`visit_ThrowStmt`,
+  `m_catchDepth`, `JumpStmt::m_rethrow`).
+- **⚠ `Error` — встроенный базовый тип ошибки (Group `kExceptions`), `= %trust::Error` (`exceptions.src`):**
+  `trust::Error : std::runtime_error` (методы `message()`/`code()`; C++-тело — `@stdlib/error.hpp`). DSL
+  `@throw(e)` ≡ `%| e |%`. Оператор `visit_ThrowStmt` эмитит `throw x`: тип операнда ОБЯЗАН быть исключением
+  (`:Error`/`:std::exception` или наследник), бросается КАК ЕСТЬ (fail-closed иначе, `ThrowNotException`);
+  пустая неименованная передача `%| _ |%` — ошибка `EmptyThrow` (нет C++-аналога; проброс — `%|%`).
+  Поэтому `catch(e:Error)` даёт `.message()`/`.code()`, а `catch(:std::exception)` ловит `Error` по подтипу
+  (C++-inheritance). `@assert` — фатально (не ловится), `@throw` — ловимо.
+- **⚠ Собственные ошибки C++-реализаций stdlib — `trust::Error`** (`: std::runtime_error`): ловится
+  и TrustLang, и C++ (`catch(e:Error)`/`catch(:std::exception)`); std-протокольные `std::bad_alloc`/
+  `bad_any_cast`/`format_error` остаются std.
 - **Заменяемые реализации:** дефолт — `\std();` (`builtin/rational.src`); альтернатива —
   `stdlib/builtin/rational_openssl.src` явным модулем ВМЕСТО `\std();`.
 - **⚠ `:Tensor` — Core-тип:** предобъявлен в `types`, реализация — модуль `tensor` ЭТОГО пакета
-  (`\std();`; отдельного пакета `tensor` больше нет). Элементный доступ `t[i]`/`t[i,j,…]` — через
+  (`\std();`). Элементный доступ `t[i]`/`t[i,j,…]` — через
   ОБЪЯВЛЕННЫЙ `_getitem_(i:Int64, ...):TemplateParam` (bounds-check, единый оператор); срез `t[a..b]` — полуоткрытый `[a,b)`,
   расширенный индекс `t[..., i]`/`t[_, i]` (`...` — остальные оси, `_` — новая ось) — всё через ЕДИНЫЙ `[]`-вход
   (`AccessResolver::resolveSubscriptOperatorAccess`; разбор осей — общий `expandTensorIndex`, кэшем `select`/`unsqueeze`).
@@ -58,11 +111,37 @@
   (`tensorSourceKindOf`/`tensorReverseKindOf`): Str→коды символов, Dict→форма (recursive), Range→последовательность (`fromRange`), обратно rank-1→Str
   и shape→Dict; статическая проверка формы/литерала — `semantic/typer/tensor_source_check.hpp`; заполнение
   `...` — общий `ellipsis.cpp`. Выбор устройства/бэкенда (`auto`) — владелец loader (см. `runtime/MEMORY.md`).
-- **⚠ `@[dependent]` на КЛАССЕ наследуется производными типами** (`Iterator<T>`, `Box<Int32>`) — методы
-  не помечать.
-- **⚠ Итераторы:** `Iterator<T>` ↔ `trust::Iterator<T>`; корутинные источники — `SyncGenerator`/
-  `AsyncGenerator` (`async/MEMORY.md`). Async-слой (`trust::async`): `#include`/`-pthread` ON-USE по
-  `[[link.headers]]`.
+- **⚠ `@[dependent]` на КЛАССЕ наследуется производными типами** (виды итераторов `IterForward<Int32>`,
+  `Box<Int32>`) — методы не помечать.
+- **⚠ Виды итераторов — семейство типов над ОДНИМ C++-курсором:** прямые `IterForward<T>`/`IterBidirectional<T>`/
+  `IterRandomAccess<T>` = `::- %trust::TIterator<T>`; обратные `IterReverseBidirectional<T>`/`IterReverseRandomAccess<T>`
+  = `::- %trust::TReverseIterator<T>` (C++ `IteratorCore<T,true>`). Модуль `iterator`, `\std();`, `@[dependent]`
+  на каждом. C++-методы std-итераторов НЕ импортируются (всё печатается как `trust::TIterator<T>`/
+  `trust::TReverseIterator<T>`; внутренности скрыты). Вид = НАПРАВЛЕНИЕ (прямой/обратный — разные типы, смешение
+  отклоняется) + СПОСОБНОСТЬ (`IterForward` без `--`; `IterRandomAccess` + `at(offset)`/`advance(offset)`,
+  bounds-check). **Создание — ТОЛЬКО конструктор вида от ОДНОГО объекта** (`IterRandomAccess(v)`,
+  `IterReverseRandomAccess(v)`); парный `(first,last)`-конструктор приватный (недостижим из TrustLang) →
+  «итератор из двух объектов» невыразим. **CTAD:** `IterX(c)` без аннотации выводит единственный типовой
+  параметр из ЭЛЕМЕНТА аргумента (`call_typer`: :Vector/:Array/Str/Range либо нативный шаблон с одним типовым
+  аргументом). Завершённость — `@while(it)` через C++ `explicit operator bool` (метода `hasNext` НЕТ;
+  `!it`/`!!it` требуют `_bool_`, для нативных видов не заведено). База C++11: `std::begin/end`/`rbegin/rend`,
+  `iterator_traits`, tag-dispatch. Корутины — `SyncGenerator`/`AsyncGenerator` (`async/MEMORY.md`).
+  Async-слой (`trust::async`): `#include`/`-pthread` ON-USE по `[[link.headers]]`.
+- **⚠ Нативные шаблоны копируются только при ТОЧНОЙ идентичности:** `checkAssignmentNarrowing` для
+  value-типов нативных шаблонов требует `sc == dc` (разные шаблоны/аргументы — `SemanticCannotAssignNative`).
+  Поэтому `IterForward = IterReverseBidirectional` и `std::vector = std::list` — ошибка анализатора, а не
+  отложенный сбой C++ (иначе виды-итераторы смешивались бы).
+- **⚠ Алгоритмы над `:Vector` (модуль `algorithm`, грузится `\std();`):** свободные generic-функции
+  `sort`/`sort_by`/`reverse`/`unique`/`contains`/`index_of`/`find` (тела — EMBED на
+  `std::stable_sort`/`std::reverse`/`std::unique` над владеющим `:Vector`; поиск — проверяемый доступ);
+  обход — конструктор вида `IterRandomAccess(v)` / `IterReverseRandomAccess(v)` (единый
+  `trust::TIterator`, без второго механизма — R1/§4). Стабильная
+  сортировка — детерминизм (R42).
+- **⚠ `:Array` — абстрактный native-ШАБЛОН `<Elem,N> Array = %std::array<Elem,N>`** (как `:Vector`;
+  `ArrayTypeData`/`SequenceContainerKind` удалены): инстанс `Array<:Elem,N>` — ЕДИНЫЙ
+  `getOrCreateNativeTemplateType`, identity — `NativeTemplateTag`+args (размерность — value-узел). Роста/итератора
+  `:Array` НЕ имеет: обход — только индексом `a[i]` (проверяемый `trust::seq_at`); `begin`/алгоритмы над
+  `:Array` не предоставляются.
 - **⚠ ПОТОКИ POSIX:** модуль `thread.src` (`ThreadJob`, `ThreadAttributes`, `PThread`) + заголовок
   `thread.hpp`; контракт `@[thread]`/`@[thread_safe]` и эффекты тела — владелец
   `semantic/ref/thread_check`; `-pthread` приходит с загруженным stdlib.

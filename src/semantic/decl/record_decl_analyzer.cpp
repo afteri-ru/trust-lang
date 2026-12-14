@@ -12,10 +12,12 @@
 #include "symbols/symbol_table.hpp"
 #include "semantic/diag.hpp"
 #include "semantic/typer/operator_check.hpp"
+#include "semantic/typer/template_param.hpp"
 #include "semantic/decl/func_signature_check.hpp"
 #include "semantic/ref/thread_check.hpp"
 #include "diag/diag.hpp"
 #include "ast/token.hpp"
+#include "ast/binary_op.hpp"
 #include "ast/token_base.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "types/group.hpp"
@@ -26,6 +28,8 @@
 #include "utils/strings.hpp"
 #include "utils/utils.hpp"
 #include <map>
+#include <set>
+#include <functional>
 #include <string>
 #include <tuple>
 #include <vector>
@@ -46,14 +50,12 @@ void validateOverrideAttrs(AnalysisContext& actx, const std::vector<BaseClass>& 
         return;
     }
     if (isStruct) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIs, f.range(),
-                                 over ? attr::Override : attr::Virtual);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIs, f.range(), over ? attr::Override : attr::Virtual);
         return;
     }
-    if (f.m_isOperator) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeIsNotSupported, f.range(), over ? attr::Override : attr::Virtual);
-        return;
-    }
+    // TL-002: `@[virtual]`/`@[override]` применимы и к operator-методам (C++ `virtual operator==`).
+    // Семантическая проверка далее (для `@[override]`) сверяет форму/сигнатуру базового оператора —
+    // она общая для именованных и операторных методов.
     if (!over) {
         return; // @[virtual] — валидный маркер (в т.ч. чисто виртуальный слот без тела)
     }
@@ -89,7 +91,77 @@ void validateOverrideAttrs(AnalysisContext& actx, const std::vector<BaseClass>& 
     }
 }
 
+// Прямой повтор базы в списке (`:A, :A`): C++ отвергает один и тот же класс как прямую базу
+// дважды — НЕЗАВИСИМО от `@[virtual]` (`struct D : virtual A, virtual A {}` тоже ошибка:
+// «base class 'A' specified more than once as a direct base class»). Возвращает true, если повтор найден.
+bool reportDuplicateDirectBases(AnalysisContext& actx, const std::vector<BaseClass>& bases, const RecordDecl& rec) {
+    const auto& read = actx.ctx().readTypes();
+    std::map<TypeId, int> seen;
+    bool found = false;
+    for (const BaseClass& b : bases) {
+        const TypeId bt = read.store().desugaredTypeId(b.type);
+        if (++seen[bt] == 2) { // ровно на втором вхождении — один отчёт на тип
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDuplicateDirectBase, rec.range(), read.printer().typeNameOf(bt));
+            found = true;
+        }
+    }
+    return found;
+}
+
+// Ромбовидное наследование: база, достигаемая более одного раза по НЕ-виртуальным путям, даёт
+// дубликат под-объекта (в C++ — неоднозначность). Виртуальная база (`@[virtual]`) учитывается
+// ОДИН раз на весь обход (под-объект общий на всю иерархию). Диагностика — для каждой базы
+// с multiplicity > 1. Цикл (диагностируется отдельно) не должен зациклить обход — глубина ограничена.
+void reportRepeatedBases(AnalysisContext& actx, const std::vector<BaseClass>& bases, const RecordDecl& rec, std::string_view recName) {
+    const auto& read = actx.ctx().readTypes();
+    std::map<TypeId, int> counts;
+    std::set<TypeId> virtualSeen;
+    std::function<void(TypeId, int)> visit = [&](TypeId t, int depth) {
+        constexpr int kMaxDepth = 512;
+        if (depth > kMaxDepth) {
+            return; // защита от цикла наследования (цикл диагностируется отдельно)
+        }
+        counts[t] += 1;
+        for (const BaseClass& b : read.store().basesOf(t)) {
+            const TypeId bt = read.store().desugaredTypeId(b.type);
+            if (b.isVirtual && !virtualSeen.insert(bt).second) {
+                continue; // виртуальный под-объект уже учтён
+            }
+            visit(bt, depth + 1);
+        }
+    };
+    for (const BaseClass& b : bases) {
+        const TypeId bt = read.store().desugaredTypeId(b.type);
+        if (b.isVirtual && !virtualSeen.insert(bt).second) {
+            continue;
+        }
+        visit(bt, 0);
+    }
+    for (const auto& [t, c] : counts) {
+        if (c > 1) {
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticRepeatedBaseClass, rec.range(), read.printer().typeNameOf(t), recName);
+        }
+    }
+}
+
 } // namespace
+
+/// Отношение условия тела шаблона по оператору проверки типа (`~`/`~~`/`<~`/`<~~`); строгая полевая
+/// форма (`~~~`) границей не является (R59) — как условие тела не регистрируется.
+inline BoundRelation boundRelationOfTypeCheckOp(BinaryOp op) {
+    switch (op) {
+    case BinaryOp::TypeInherits:
+        return BoundRelation::kNominal;
+    case BinaryOp::TypeFields:
+        return BoundRelation::kFields;
+    case BinaryOp::TypeIface:
+        return BoundRelation::kIfaceLoose;
+    case BinaryOp::TypeIfaceStrict:
+        return BoundRelation::kIfaceStrict;
+    default:
+        FAULT("body condition: '{}' is not a bound-relation operator", static_cast<int>(op));
+    }
+}
 
 void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     auto* right = binary_node.m_right.get();
@@ -170,12 +242,53 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
     // `:Node ::= :Class{ next : shared<Node> }`) и служит точкой доопределения для forward'ов.
     // Тип неполон (complete=false) до defineRecord ниже.
     const bool hasTrust = !binary_node.m_trust.empty();
-    const TypeId rec_id = reg.registrar().declareRecord(rec_name, group, isTemplate, decl_range, hasTrust, rec_storage_key);
-    if (rec_id == INVALID_TYPE_ID) {
-        m_core.exitScope();
-        return; // дубликат/конфликт имени - диагностику сформировал реестр
+    // Явная ПОЛНАЯ специализация шаблона (`:Box<:Int32> ::= …`): номинальный тип, чья идентичность
+    // совпадает с инстанциацией `(первичный шаблон, аргументы-паттерны)`; имя НЕ регистрируется
+    // (номинал выражается шаблоном+аргументами). Перекрытие/порядок (частичная) — вне этой ветки.
+    const bool isSpecialization = rec.isSpecialization();
+    TypeId rec_id = INVALID_TYPE_ID;
+    if (isSpecialization) {
+        const std::optional<TypeId> primaryOpt = m_actx.types().lookupTypeName(rec_name);
+        if (!primaryOpt.has_value() || !reg.read().store().isRecordTemplate(*primaryOpt)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSpecializationNoPrimary, decl_range, rec_name);
+            m_core.exitScope();
+            return;
+        }
+        const TypeId primary = *primaryOpt;
+        const std::size_t expected = reg.read().store().templateParamsOf(primary).size();
+        std::vector<TypeId> patternArgs;
+        patternArgs.reserve(rec.specializationArgs()->size());
+        bool argsOk = true;
+        for (const auto& p : *rec.specializationArgs()) {
+            if (!p) {
+                argsOk = false;
+                continue;
+            }
+            const std::optional<TypeId> a = m_actx.types().resolveTypeRef(*p);
+            if (!a.has_value() || *a == INVALID_TYPE_ID) {
+                argsOk = false;
+                patternArgs.push_back(INVALID_TYPE_ID);
+                continue;
+            }
+            patternArgs.push_back(getUnqualifiedType(*a));
+        }
+        if (!argsOk || patternArgs.size() != expected) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateExpects, decl_range, rec_name, expected, patternArgs.size());
+            m_core.exitScope();
+            return;
+        }
+        rec_id = reg.interner().getOrCreateRecordSpecialization(primary, std::move(patternArgs));
+    } else {
+        rec_id = reg.registrar().declareRecord(rec_name, group, isTemplate, decl_range, hasTrust, rec_storage_key);
+        if (rec_id != INVALID_TYPE_ID && binary_node.visibility == AstNodeBase::Visibility::Protected) {
+            reg.registrar().markProtected(rec_id);
+        }
+        if (rec_id == INVALID_TYPE_ID) {
+            m_core.exitScope();
+            return; // дубликат/конфликт имени - диагностику сформировал реестр
+        }
+        m_actx.types().aliasTypeKeys(rec_id, rec_storage_keys, decl_range);
     }
-    m_actx.types().aliasTypeKeys(rec_id, rec_storage_keys);
     // Идентичность типа на УЗЛЕ-объявлении (RecordDecl) — для проверки доступа к членам из
     // контекста тела класса (`NamespaceScope::currentTypeBodyId`).
     rec.resolvedTypeId = rec_id;
@@ -191,16 +304,29 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             if (!p) {
                 continue;
             }
-            // Ограничение `T:Bound` у record/class-шаблонов пока не поддержано: явная ошибка
-            // (молчаливое игнорирование недопустимо - граница меняла бы identity параметра).
+            // VALUE-параметр (`<N:Int32>`) — НЕ граница: значение своего типа (NTTP, как у функций).
+            // Ограничение `T:Bound` у record/class-шаблонов — ГРАНИЦА (входит в identity параметра),
+            // интернируется ЕДИНЫМ путём `templateParamTypeId`; проверяется при инстанциации.
+            std::optional<TypeId> valueType;
             if (p->is<ArgNode>() && p->as<ArgNode>()->m_type) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBounds, p->range());
+                valueType = semantic::valueTemplateParamType(m_actx.types(), *p->as<ArgNode>());
+                if (valueType.has_value()) {
+                    // Признак value-параметра для кодогена (шапка `int32_t N`, без `requires`) —
+                    // тот же флаг, что у функций (semantic/decl/func_signature_check).
+                    p->as<ArgNode>()->isValueTemplateParam = true;
+                }
             }
-            const TypeId pt = reg.interner().getOrCreateTemplateParamType(requiredText(*p), /*owner=*/rec_id, /*depth=*/0, /*index=*/paramIndex);
+            // В список параметров шаблона параметр входит маркером (участвует в арности/идентичности
+            // инстансации: `Box<5>` ≠ `Box<6>`); в скоупе тела — символ ЗНАЧЕНИЯ для value-параметра.
+            // Параметр с границей (`<T:Integer>`) отличается по identity — тот же путь, что у функций.
+            const bool genericParam = p->is<ArgNode>() && !valueType.has_value();
+            const TypeId pt = genericParam ? semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *p->as<ArgNode>(), /*owner=*/rec_id, /*depth=*/0,
+                                                                           /*index=*/paramIndex)
+                                           : reg.interner().getOrCreateTemplateParamType(requiredText(*p), /*owner=*/rec_id, /*depth=*/0, /*index=*/paramIndex);
             templateParams.push_back(pt);
             Symbol ps;
             ps.name = stableSymbolName(std::string(requiredText(*p)));
-            ps.type = QualType::fromTypeId(pt);
+            ps.type = QualType::fromTypeId(valueType.value_or(pt));
             ps.decl = p.get();
             ps.storage = Storage::Local;
             m_actx.symbols().declare(ps);
@@ -225,11 +351,20 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             m_core.exitScope();
             return;
         }
+        // Единая матрица применимости: база — носитель BaseClass (допускает `@[virtual]`,
+        // прочие атрибуты на базе — ошибка, не тихий игнор).
+        semantic::checkAttrApplicability(m_actx.ctx(), {b.type.get()}, semantic::AttrCarrier::BaseClass);
         // База — пользовательский целочисленный record-класс ИЛИ нативный класс/шаблон-класс
-        // (последнее позволяет расширять нативный базовый класс, напр. абстрактную задачу потока).
+        // (последнее позволяет расширять нативный базовый класс, напр. абстрактную задачу потока),
+        // ЛИБО явно объявленный класс-исключение (`:Error`/`:std::exception`, Group kExceptions).
+        // Последнее — ЯВНОЕ объявление иерархии из статической типизации: класс-ошибка
+        // указывает своего родителя, компилятор не выводит родство сам (зеркало C++-базы
+        // `struct MyErr : trust::Error`). Тогда `throw MyErr` бросается КАК ЕСТЬ и типизированный
+        // `catch(e:MyErr)`/`catch(e:Error)` срабатывает.
         const bool recordBase = reg.read().store().isRecordType(tid);
         const bool nativeBase = reg.read().store().isNativeClassType(tid) || reg.read().store().isNativeTemplateType(tid);
-        if (!recordBase && !nativeBase) {
+        const bool exceptionBase = reg.read().groupOf(tid) == Group::kExceptions;
+        if (!recordBase && !nativeBase && !exceptionBase) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBase, b.type->range(), base_name);
             m_core.exitScope();
             return;
@@ -239,7 +374,13 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             m_core.exitScope();
             return;
         }
-        bases.push_back(BaseClass{tid, b.access});
+        bases.push_back(BaseClass{tid, b.access, b.isVirtual});
+    }
+
+    // Прямой повтор базы (`:A, :A`) — недопустим в C++ независимо от `@[virtual]`.
+    // Если найден — ромб-проверка не запускается (класс уже недействителен), чтобы не дублировать диагностику.
+    if (!reportDuplicateDirectBases(m_actx, bases, rec)) {
+        reportRepeatedBases(m_actx, bases, rec, rec_name);
     }
 
     // Определение record-типа: forward (`:Name ::= :Base ...;` → C++ incomplete `struct c_Name;`,
@@ -253,6 +394,30 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         if (member && member->kind() == ParserToken::Kind::FuncDecl) {
             validateOverrideAttrs(m_actx, bases, group == Group::kStructs, static_cast<const FuncDecl&>(*member));
         }
+    }
+
+    // Вложенные объявления ТИПОВ в теле класса (`:Type ::= (...):Enum;` / `:Type ::= :Base{...};`):
+    // ведущее `:` — маркер ВЛОЖЕННОГО типа (отличает от полей/методов; в имя не входит). Тип
+    // регистрируется в области владельца: короткое имя `Type` внутри тела и `Class::Type` снаружи.
+    for (auto& member : members) {
+        if (!member || member->kind() != ParserToken::Kind::TypeDecl) {
+            continue;
+        }
+        m_core.analyzeNode(member);
+        // Внешняя адресация `Class::Type` / `Class::Type.MEMBER`: символ вложенного типа объявляется
+        // в КОРНЕ под квалифицированным именем — символы класс-скоупа не переживают выход из тела
+        // (как статический член, `declareGlobal`).
+        Binary* def = member->as<Binary>();
+        AstNodeBase* left = (def != nullptr) ? def->m_left.get() : nullptr;
+        const auto* ident = (left != nullptr) ? left->as<IdentName>() : nullptr;
+        if (ident == nullptr || ident->resolvedTypeId == INVALID_TYPE_ID) {
+            continue;
+        }
+        Symbol qualified;
+        qualified.name = stableSymbolName(m_actx.types().qualifiedTypeName(requiredText(*left)));
+        qualified.type = QualType::fromTypeId(ident->resolvedTypeId);
+        qualified.decl = member.get();
+        m_actx.symbols().declareGlobal(qualified);
     }
 
     // Значения по умолчанию полей.
@@ -270,12 +435,51 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         // Статический член `@::name` (маркер содержит '::'): не поле формы, а статический член типа.
         // `analyzeNode` раскрывает `@::` → `ns::Type::name`, материализует тип/символ. Тип берём из
         // символа (как у полей), но в `fields` НЕ кладём (иначе ICE emitCppClass).
-        if (std::string(vd.text()).find("::") != std::string::npos) {
+        if (utils::isStaticName(vd.text())) {
             m_core.analyzeNode(member);
             const Symbol* s = m_actx.symbols().lookupCurrent(vd.text());
             const QualType memberType = (s != nullptr) ? s->type : QualType{};
             if (!memberType.isValid()) {
                 continue; // диагностика выдана анализатором переменной
+            }
+            // `@[comptime]`-СТАТИЧЕСКИЙ член: компиляционная константа → C++ `static constexpr`
+            // (значение inline в теле типа; отдельного out-of-class определения нет). Обязан иметь
+            // значение. Условие на типовой параметр регистрируется как факт объявления шаблона (R59):
+            // тело анализируется ОДИН раз, поэтому проверка пересчитывается при инстанцировании.
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Comptime)) {
+                if (vd.initKind() != VarInitKind::Initialized || !vd.m_initializer) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConstantField, vd.range(), vd.text());
+                    continue;
+                }
+                if (const auto* tc = vd.m_initializer->is<Binary>() ? vd.m_initializer->as<Binary>() : nullptr;
+                    tc != nullptr && isTypeCheckOp(tc->m_op) && tc->m_right) {
+                    const TypeId candRaw = tc->lhsType.getTypeId();
+                    const TypeId candD = (candRaw == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.read().store().desugaredTypeId(candRaw);
+                    const auto* tp = (candD == INVALID_TYPE_ID) ? nullptr : reg.read().store().getTypeDataAs<TemplateParamTypeData>(candD);
+                    if (tp != nullptr && tp->owner == rec_id) {
+                        if (auto pat = m_actx.types().resolveTypeRef(*tc->m_right)) {
+                            reg.addTemplateCondition(rec_id, TemplateCondition{boundRelationOfTypeCheckOp(tc->m_op), candD, *pat});
+                        }
+                    }
+                }
+            }
+            // `@[export]` статического данного (P2-3): публикуем C++-символ владельца под выбранным
+            // именем. Допустимы ТОЛЬКО value-типы (ссылка утекла бы за время жизни объекта) и
+            // immutable (const) данные — иначе дефект адресуемости/мутабельности ABI.
+            if (vd.has_attr(m_actx.ctx().attrs(), attr::Export)) {
+                // Допустимы value-типы и ВЛАДЕЮЩИЕ ссылки (shared/unique — живут по RAII, их
+                // static-хранение безопасно). НЕвладеющие ссылки (ptr/ref/rref/mptr/ptrptr/weak/
+                // locker/dependent) утекали бы за время жизни объекта — запрет остаётся (P2-3).
+                const RefType exportRefKind = typeRefOf(memberType.getTypeId());
+                const bool owningRef = exportRefKind == RefType::kValue || exportRefKind == RefType::kShared || exportRefKind == RefType::kUnique;
+                if (!owningRef) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticExportRef, vd.range(), vd.text());
+                    continue;
+                }
+                if (!memberType.isConst()) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStaticExportMut, vd.range(), vd.text());
+                    continue;
+                }
             }
             // Адресация `Type::name` (канон): символ статического члена обязан быть виден по
             // квалифицированному имени вне тела типа — как у нативного класса (`declareGlobal`).
@@ -300,20 +504,17 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             const bool exportOnField = vd.has_attr(m_actx.ctx().attrs(), attr::Export);
             semantic::checkAttrApplicability(m_actx.ctx(), {&vd}, semantic::AttrCarrier::Field);
             if (!exportOnField) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNot, vd.range(),
-                                           vd.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNot, vd.range(), vd.text());
             }
             continue;
         }
         if (vd.initKind() == VarInitKind::Forward) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticField, vd.range(), vd.text(),
-                                       vd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticField, vd.range(), vd.text(), vd.text());
             continue;
         }
         const bool noDefault = vd.initKind() != VarInitKind::Initialized;
         if (isStruct && !noDefault) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructFieldMust, vd.range(),
-                                       vd.text(), vd.text());
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructFieldMust, vd.range(), vd.text(), vd.text());
             continue;
         }
         m_core.analyzeNode(member);
@@ -326,9 +527,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         }
         // Зависимая ссылка (`&`) не может быть полем: поле переживает владельца -> эскейп.
         if (typeRefOf(ft) == RefType::kDependent) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDependent, vd.range()
-                ,
-                vd.text(), rec_name);
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDependent, vd.range(), vd.text(), rec_name);
             continue;
         }
         // Константность ОБЪЯВЛЕННОГО поля сохраняется в QualType (TupleElementData::type) и
@@ -357,19 +556,40 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStructField, vd.range(), vd.text());
             continue;
         }
-        fields.push_back(TupleElementData{std::string(vd.text()), fstate, vd.visibility, vd.declId()});
+        // Ведущая '.' у экземплярного члена (`.a`) — СИНТАКСИЧЕСКИЙ маркер, не часть имени:
+        // хранимое/C++-имя поля — bare (срез единым `stripMemberDotSigil`). Иначе имя манглируется
+        // (`u_2e61`), а доступ `x.a` не находит поле (TL-0114).
+        fields.push_back(TupleElementData{std::string(utils::stripMemberDotSigil(vd.text())), fstate, vd.visibility, vd.declId()});
     }
 
-    // defineRecord: forward (`struct c_Name;`), доопределяемое более поздним телом. Обычный путь
-    // без forward - declareRecord выше создал неполный тип, здесь он становится определённым.
+    // `member = value` в теле класса — ПРИСВАИВАНИЕ существующему члену, а не объявление (концепция
+    // языка: `:=` объявляет, `=` присваивает). Конвертер кладёт такой член узлом AssignOp; циклы
+    // объявлений выше его не обрабатывают, и без диагностики член МОЛЧА терялся (R9: fallback запрещён).
+    // Присваивание/override существующего (наследованного поля / статического члена) пока не
+    // реализовано — явная ошибка с подсказкой на `:=`.
+    for (const auto& member : members) {
+        if (!member || member->kind() != ParserToken::Kind::AssignOp) {
+            continue;
+        }
+        const auto* assign = member->as<Binary>();
+        const AstNodeBase* target = (assign != nullptr) ? assign->m_left.get() : nullptr;
+        const std::string name = (target != nullptr) ? std::string(requiredText(*target)) : std::string();
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMemberEquals, member->range(), name);
+    }
+
+    // Форма типа: forward (`struct c_Name;`) доопределяется телом; специализация — форма на уже
+    // созданном (интернированном по `(шаблон, аргументы)`) типе, имя при этом не регистрируется.
     if (rec.hasBody()) {
-        if (reg.registrar().defineRecord(rec_name, group, std::move(fields), std::move(bases), decl_range, hasTrust, rec_storage_key) == INVALID_TYPE_ID) {
+        if (isSpecialization) {
+            reg.registrar().defineRecordInstance(rec_id, std::move(fields), std::move(bases));
+        } else if (reg.registrar().defineRecord(rec_name, group, std::move(fields), std::move(bases), decl_range, hasTrust, rec_storage_key) ==
+                   INVALID_TYPE_ID) {
             m_core.exitScope();
             return; // дубликат/расхождение - диагностику сформировал реестр
         }
     }
 
-    if (exported) {
+    if (exported && !isSpecialization) {
         semantic::checkDeclarationExportVisibility(m_actx, rec_id, decl_range, "record type '" + rec_name + "'");
     }
 
@@ -393,7 +613,7 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
         auto& f = static_cast<FuncDecl&>(*member);
         // Статический метод (`@::name` → `C::name`): символ обязан быть виден по квалифицированному
         // имени вне тела типа — адресация `Type::name` (как у нативного класса).
-        if (std::string(f.text()).find("::") != std::string::npos) {
+        if (utils::isStaticName(f.text())) {
             if (const Symbol* ms = m_actx.symbols().lookupCurrent(f.text()); ms != nullptr) {
                 m_actx.symbols().declareGlobal(*ms);
             }
@@ -404,15 +624,14 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             // дублируем. Нативный импорт (`:= %cpp`) на методе — собственное правило.
             const bool exportOnMethod = f.has_attr(m_actx.ctx().attrs(), attr::Export);
             if (!exportOnMethod) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNotApplicable, f.range(),
-                                           f.text());
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeExportIsNotApplicable, f.range(), f.text());
             }
             continue;
         }
         TypeId ft = INVALID_TYPE_ID;
         MethodKey methodKey = methodKeyFromSpelling(f.text());
-        // '^' в имени нормализуется AST в attr::ReadOnly (spelling уже без '^') — читаем атрибут.
-        methodKey.isConst = f.has_attr(m_actx.ctx().attrs(), attr::ReadOnly);
+        // '^' в имени нормализуется AST в attr::Const (spelling уже без '^') — читаем атрибут.
+        methodKey.isConst = f.has_attr(m_actx.ctx().attrs(), attr::Const);
         const std::string bare = methodKey.name;
         // Конструктор (член с именем КЛАССА) и деструктор (`~Имя`): не обычные вызываемые члены —
         // в таблицу методов не попадают; C++-ctor/dtor эмитит кодоген по имени владельца.
@@ -423,8 +642,8 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             if (bare == "~" + rec_name && f.m_params && !f.m_params->empty()) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDestructor, f.range(), rec_name);
             }
-            if (f.has_attr(m_actx.ctx().attrs(), attr::ReadOnly)) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeReadonly, f.range());
+            if (f.has_attr(m_actx.ctx().attrs(), attr::Const)) {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeConst, f.range());
             }
             continue;
         }
@@ -439,19 +658,15 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
             semantic::registerMethodSignature(m_actx, rec_id, methodKey, f, classBinders, "method", bare, boolVirtual);
             continue;
         }
-        if (op::isSystemName(bare) && !op::isOperatorFunctionName(bare)) {
+        if (op::isSystemName(bare) && !op::isOperatorFunctionName(bare) && bare != op::printDataFunctionName()) {
             continue; // диагностику уже выдал analyzeFuncDecl (системное имя зарезервировано)
         }
         const AttrPool& polyAttrs = m_actx.ctx().attrs();
         const bool methodIsVirtual = f.has_attr(polyAttrs, attr::Virtual) || f.has_attr(polyAttrs, attr::Override);
         if (f.m_isOperator) {
-            // Оператор-МЕТОД: в таблицу символов не попадает (см. analyzeFuncDecl) - валидация и
-            // регистрация здесь. Перегрузка - обычный НАБОР сигнатур; дубль определяется по
-            // ЭФФЕКТИВНОЙ сигнатуре (prefix/postfix + типы параметров), а не по символу.
-            if (!semantic::validateOperatorDecl(m_actx.ctx(), f, /*isMember=*/true)) {
-                continue;
-            }
-            semantic::registerMethodSignature(m_actx, rec_id, methodKey, f, classBinders, "operator", op::symbolOfFunction(f.text()), methodIsVirtual);
+            // Оператор-МЕТОД: валидация формы + запись в MethodTable — общей точкой (как у нативного
+            // класса). В таблицу символов не попадает (см. analyzeFuncDecl): значением не адресуем.
+            semantic::registerMemberOperator(m_actx, rec_id, methodKey, f, classBinders, methodIsVirtual);
             continue;
         }
         // Обычный метод: сигнатура строится НАПРЯМУЮ из объявления. `lookup().type` здесь
@@ -464,6 +679,11 @@ void DeclAnalyzer::analyzeRecordDecl(Binary& binary_node) {
 
     // Регистрация имени record-типа в текущем скоупе: тот же TypeId — завершение forward'а,
     // имя, занятое ДРУГИМ символом, — дубликат (единая точка `completeForwardTypeName`).
+    // Специализация имени НЕ регистрирует — её тип материализован на самом объявлении
+    // (`RecordDecl::resolvedTypeId`, единственный владелец факта для кодогена).
+    if (isSpecialization) {
+        return;
+    }
     semantic::completeForwardTypeName(m_actx, m_core, rec_name, rec_id, &binary_node, decl_range, rec_storage_key);
 }
 

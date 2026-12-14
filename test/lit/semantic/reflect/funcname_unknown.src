@@ -1,4 +1,5 @@
 # RUN: %trust -q %s > %t.out 2>&1; %FileCheck %s <%t.out
-# CHECK: error: compiler builtin 'funcname': unknown operator symbol 'frob'
 \std();
-fn := `funcname`(`frob`);
+fn := `operator_name_of`(`frob`);
+
+# CHECK: error: compiler builtin 'operator_name_of': unknown operator symbol 'frob'

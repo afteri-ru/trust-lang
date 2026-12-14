@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# TL-1001: `@[export("ns::f")]` внутри блока `ns:: { ... }` даёт РОВНО ОДИН `namespace ns`
+# и символ `ns::f`. Полное C++-имя в `@[export]` НЕ дополняется текущим `ns::` (иначе
+# получилось бы `namespace ns { namespace ns { ... } }` и символ `ns::ns::f`).
+
+Sass:: {
+    Ctx ::= :Class{ id: Int32 := 0; };
+    @[export("Sass::make_ctx")@]
+    make_ctx(i: Int32): Ctx := { @return Ctx(i); };
+};
+
+# CHECK: namespace Sass {
+# CHECK-NOT: namespace Sass {
+# CHECK: Sass::Ctx make_ctx(int32_t i)

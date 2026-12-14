@@ -16,11 +16,14 @@
 #include "solver/solver.hpp"
 #include "syntax/parser.h"
 #include "syntax/term/term.h"
+#include "syntax/genlexer.hpp"
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 
 #include <algorithm>
+#include <exception>
 #include <filesystem>
+#include <fstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -37,6 +40,28 @@ int runLexemesCommand(Context& ctx, const PipelineOpts& opts, MapperFile inputFi
     if (ctx.diag().errorCount() > 0) {
         return 1;
     }
+    return 0;
+}
+
+int runEmitLexerCommand(const PipelineOpts& opts) {
+    // Вход — описание лексики в формате flex (.l), не TrustLang-источник: генератор читает сам.
+    std::string module;
+    try {
+        module = trust::emitLexerModuleFromFlexFile(opts.input_file);
+    } catch (const std::exception& e) {
+        trust::errs() << "error: " << e.what() << "\n";
+        return 1;
+    }
+    if (!opts.output_file.empty()) {
+        std::ofstream out(opts.output_file, std::ios::binary);
+        if (!out) {
+            trust::errs() << "error: cannot write '" << opts.output_file << "'\n";
+            return 1;
+        }
+        out << module;
+        return out ? 0 : 1;
+    }
+    trust::outs() << module;
     return 0;
 }
 
@@ -158,17 +183,37 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
 }
 
 int Pipeline::emitCppToStdout(MapperFile inputFile) {
+    // TL-010: `--emit-public-header` относится к сборке библиотеки (`-a`/`-c`) и НЕ применим к
+    // `--emit-cpp` (который печатает одну TU). Раньше флаг здесь молча игнорировался (тихий no-op,
+    // нарушение fail-closed R9) — теперь это явная ошибка.
+    if (!m_opts.emit_public_header_dir.empty()) {
+        trust::errs() << "error: --emit-public-header is not applicable to --emit-cpp; "
+                         "build a library (-a/-c) to emit public headers\n";
+        return 1;
+    }
     auto result = runCppToFile(inputFile);
     if (!result.has_value()) {
         return 1;
     }
-    // Текст TU ссылается на заголовки импортируемых модулей (`#include "<enc>.hpp"`):
+    // Текст TU ссылается на заголовки импортируемых модулей (`#include "<enc>.hppt"`):
     // материализуем их в build-каталог, чтобы вывод `--emit-cpp` был компилируемым.
-    ModuleOutputs modules = generateModuleOutputs(result->mainModuleIndex, *result->semantics);
+    ModuleOutputs modules = generateModuleOutputs(result->mainModuleIndex, *result->semantics, result->representations ? &*result->representations : nullptr,
+                                                  result->hirNodes ? &*result->hirNodes : nullptr);
     if (!modules.ok) {
         return 1;
     }
-    trust::outs() << m_ctx.source().outputResult(result->cpp->index);
+    const std::string unit = m_ctx.source().outputResult(result->cpp->index);
+    // `-o <file>` задан → пишем единицу трансляции в файл; иначе — в stdout (default).
+    if (!m_opts.output_file.empty()) {
+        std::ofstream out(m_opts.output_file, std::ios::binary);
+        if (!out) {
+            trust::errs() << "error: cannot open output file: " << m_opts.output_file << "\n";
+            return 1;
+        }
+        out << unit;
+        return out ? 0 : 1;
+    }
+    trust::outs() << unit;
     return 0;
 }
 
@@ -212,47 +257,49 @@ int Pipeline::emitModuleDepsToStdout(MapperFile inputFile) {
     // грубая модель, что у главного `.cppt`) — иначе изменение интерфейса глубокого модуля даёт
     // stale build.
     const std::vector<ModuleArtifact> artifacts = moduleArtifactSet(loader(), m_opts, mainIdx);
+    const std::filesystem::path buildDir = computeBuildDir(m_opts);
+    const std::filesystem::path programHeader = rootModuleHeaderPath(buildDir, loader().moduleLogicalName(mainIdx));
+    const std::filesystem::path stdlibHeader = computeStdlibHpptPath(m_opts);
+    const std::filesystem::path programCppt = computeCpptPath(m_opts);
+    const std::filesystem::path stdlibCppt = computeStdlibCpptPath(m_opts);
     std::vector<std::string> allSources;
-    std::vector<std::string> allHeaders;
     allSources.reserve(artifacts.size());
-    allHeaders.reserve(artifacts.size());
+    bool anyStdlib = false;
+    bool anyStdlibOutOfLine = false;
     for (const ModuleArtifact& artifact : artifacts) {
         allSources.push_back(depPath(artifact.sourcePath));
-        allHeaders.push_back(depPath(artifact.headerPath));
+        // Главный модуль тоже в пакете program (его `.cppt` — основной TU).
+        if (artifact.isStdlib) {
+            anyStdlib = true;
+            anyStdlibOutOfLine = anyStdlibOutOfLine || artifact.hasOutOfLine;
+        }
     }
     std::vector<std::string> packageDeps;
     for (const auto& archive : programDependencyArchives(loader(), m_opts)) {
         packageDeps.push_back(depPath(archive));
     }
-    // Общая часть зависимостей: все источники + архивы пакетов.
-    std::vector<std::string> baseDeps = allSources;
+    // Общая часть зависимостей пакетов: источники модулей + архивы пакетов (+ входной файл).
+    std::vector<std::string> baseDeps{depPath(m_opts.input_file)};
+    baseDeps.insert(baseDeps.end(), allSources.begin(), allSources.end());
     baseDeps.insert(baseDeps.end(), packageDeps.begin(), packageDeps.end());
 
-    for (const ModuleArtifact& artifact : artifacts) {
-        const std::string ownHeader = depPath(artifact.headerPath);
-        // Заголовки транзитивных импортов: собственный заголовок целью самого себя быть не может.
-        std::vector<std::string> headerDeps = baseDeps;
-        for (const std::string& header : allHeaders) {
-            if (header != ownHeader) {
-                headerDeps.push_back(header);
-            }
-        }
-        printMakeRule(ownHeader, std::move(headerDeps));
-        if (artifact.cppPath.empty()) {
-            continue;
-        }
-        // `.cppt` модуля начинается с `#include` собственного заголовка.
-        std::vector<std::string> cppDeps = baseDeps;
-        cppDeps.insert(cppDeps.end(), allHeaders.begin(), allHeaders.end());
-        printMakeRule(depPath(artifact.cppPath), std::move(cppDeps));
+    // Заголовок пакета program зависит от всех источников/пакетов.
+    printMakeRule(depPath(programHeader), baseDeps);
+    // Главный TU программы (main + тела пользовательских модулей) зависит от своего заголовка.
+    {
+        std::vector<std::string> deps = baseDeps;
+        deps.push_back(depPath(programHeader));
+        printMakeRule(depPath(programCppt), std::move(deps));
     }
-
-    // Главный `.cppt` зависит от входного файла, всех загруженных модулей (исходники + заголовки)
-    // и пакетов.
-    std::vector<std::string> mainDeps{depPath(m_opts.input_file)};
-    mainDeps.insert(mainDeps.end(), baseDeps.begin(), baseDeps.end());
-    mainDeps.insert(mainDeps.end(), allHeaders.begin(), allHeaders.end());
-    printMakeRule(depPath(computeCpptPath(m_opts)), std::move(mainDeps));
+    // Пакет stdlib (при наличии модулей): заголовок + отдельный `.cppt`.
+    if (anyStdlib) {
+        printMakeRule(depPath(stdlibHeader), baseDeps);
+        if (anyStdlibOutOfLine) {
+            std::vector<std::string> deps = baseDeps;
+            deps.push_back(depPath(stdlibHeader));
+            printMakeRule(depPath(stdlibCppt), std::move(deps));
+        }
+    }
     return 0;
 }
 

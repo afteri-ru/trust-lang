@@ -2,5 +2,6 @@
 #
 # FILLING в аргументах вызова: сигнатура вызываемого неизвестна (встроенная variadic-функция) -
 # число позиций определить нельзя.
-# CHECK: error: call arguments: number of parameters of the called function is unknown
 @print(1, ... 2 ...);
+
+# CHECK: error: call arguments: number of parameters of the called function is unknown

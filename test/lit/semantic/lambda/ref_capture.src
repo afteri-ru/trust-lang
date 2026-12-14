@@ -3,6 +3,6 @@
 # Умный handle по ссылке `[&*z]` не поддерживается: владелец захватывается по значению `[z]`.
 @main() := {
     z := 10;
-    g := [&*z](x : Int32) : Int32 { |+ x +| };
+    g := [&*z](x : Int32) : Int32 { %| x |% };
 }
 # CHECK: error: reference capture marker '&*' is not supported

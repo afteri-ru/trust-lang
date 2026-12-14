@@ -39,7 +39,7 @@ fib(n:BigInteger):Tuple(sum:BigInteger, fib:BigInteger) := {
 };
 
 @main(argv^:Dict, args^:Dict) := {
-    try_error {
+    try {
         fib(1000000);
     } catch(_) {
         @print("STACK OVERFLOW caught\\n");

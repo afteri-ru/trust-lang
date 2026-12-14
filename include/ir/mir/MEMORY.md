@@ -2,18 +2,15 @@
 
 > scope: include/ir/mir
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
 
 MIR — analysis/verification IR (CFG-over-places): структура тела функции в семантическом порядке; не
-вход кодогенерации (C++-бэкенд читает HIR), её потребители — flow-анализы и верификатор. `mir.hpp` (`MirOp`/`MirInstruction`:
-`Declare`/`Read`/`Write`/`Move`/`Call`/`ScopeExit`/`Assert`/`Invariant`; `place` — ключ `PlaceTable`,
-`site` — источник, `scope` — скоуп объявления/выхода, `projection` — lvalue поля/элемента).
-`cfg.hpp` — CFG над MIR (`BasicBlockT`/`CfgT`, `buildCfg(FuncDecl, AttrPool)`, `buildMir(roots, AttrPool)`);
-`mir/cfg.cpp` — построение, `mir/cfg_verify.cpp` — `verifyFlowModule`. Публичные заголовки — в корне
-`ir/` (`cfg.hpp`, `places.hpp`, `place_root.hpp`, `dataflow.hpp`, `analysis_manager.hpp`).
+вход кодогенерации (C++-бэкенд читает HIR), её потребители — flow-анализы и верификатор. Два заголовка:
+`mir.hpp` (инструкции MIR/`MirOp`, ключ места — `PlaceTable`) и `cfg.hpp` (CFG над MIR: `buildCfg`/
+`buildMir`; `cfg.cpp` — построение, `cfg_verify.cpp` — `verifyFlowModule`). Публичные заголовки — в корне `ir/`.
 
 ## Facts and invariants
 
@@ -36,4 +33,4 @@ MIR — analysis/verification IR (CFG-over-places): структура тела 
 ## Relations
 
 - `ir/hir` (вход), `ir` (движок и публичные заголовки), `attrs` (`buildCfg` классифицирует
-  readonly-цели), `semantic` (DA/dependent), `solver` (CFG/элементы/места).
+  const-цели), `semantic` (DA/dependent), `solver` (CFG/элементы/места).

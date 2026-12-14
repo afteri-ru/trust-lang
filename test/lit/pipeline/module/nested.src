@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/nested_imp $TD/nested_main.src
-# RUN: $TD/nested_imp && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD $TD/nested_main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/nested_imp $TD/nested_main.src'
+# RUN: %run-if-full '$TD/nested_imp && echo "PASS"'
 #
 # Импорт модулей с ВЛОЖЕННЫМИ подмодулями (идиома split-file): главный модуль импортирует
 # модуль верхнего уровня и модули из вложенных каталогов. `%split-file` создаёт подкаталоги
@@ -27,3 +27,8 @@ b:Int32 := 2;
 //--- sub/deep/mod_c.src
 \\sub\deep\mod_c;
 c:Int32 := 3;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

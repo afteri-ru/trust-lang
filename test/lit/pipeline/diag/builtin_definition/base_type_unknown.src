@@ -4,7 +4,7 @@
 # тип-класс (`:Base`). Неизвестное обычное имя — явная Trust-диагностика семантики.
 # `--no-stdlib`: иначе `\std();` уже реализует Str (это было бы переопределением).
 
-Str = %trust::Str, :NoSuchBase {
+Str = %trust::TString, :NoSuchBase {
     @[dependent@]
     c_str^(): @[reftype(ptr)@] Char^ := %c_str ...;
     @[dependent@]

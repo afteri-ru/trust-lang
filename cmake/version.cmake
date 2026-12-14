@@ -9,6 +9,10 @@
 # The effective TRUST_VERSION is what product code, caches and artifact names embed
 # (see version.h.in.cmake). TRUST_BUILD_MODE is computed here from CMAKE_BUILD_TYPE.
 #
+# Related, reconciled here as well:
+#   TRUST_DEB_VERSION   = Debian package version: release -> TRUST_VERSION_SHORT (clean),
+#                         dev -> "X.Y.Z~git<date>.<hash>". See the definition below.
+#
 # NOTE: this module also defines TRUST_BUILD_MODE (release|dev) - the SINGLE source of truth;
 # it is included in the root CMakeLists.txt BEFORE the option defaults that depend on it.
 # The release-build git-state gate (branch/tag == VERSION) lives in cmake/release_checks.cmake
@@ -59,6 +63,19 @@ else()
 endif()
 
 string(TIMESTAMP TRUST_DATE_BUILD "%Y-%m-%d")
+
+# -- Debian package version (deb) --
+# Debian version is [epoch:]upstream[-revision] over [A-Za-z0-9.+~-:], starting with a digit; '~'
+# sorts BEFORE everything, so a suffix after it never shadows the plain release number.
+#   release -> "X.Y.Z"                 (the release file name stays version-only)
+#   dev     -> "X.Y.Z~git<date>.<hash>" (distinct per build, sorted below the upcoming X.Y.Z)
+# '-' is stripped from the date so it does not open a Debian revision boundary.
+if(TRUST_BUILD_MODE STREQUAL "release")
+    set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}")
+else()
+    string(REPLACE "-" "" _trust_deb_date "${TRUST_DATE_BUILD}")
+    set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}~git${_trust_deb_date}.${TRUST_GIT_HASH}")
+endif()
 
 # -- Tensor backend plugin ABI major --
 # Interface version of runtime/backends/tensor_backend.hpp (function table + metadata contract

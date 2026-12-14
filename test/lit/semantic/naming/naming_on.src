@@ -1,0 +1,21 @@
+# RUN: %trust -Wnaming --temp-dir %t.dir --emit-cpp %s > %t.out 2> %t.err
+# RUN: %FileCheck %s --input-file=%t.err
+
+# -Wnaming включает анализатор: все категории сообщаются на уровне warning (default).
+\std();
+
+bad_class ::= :Struct{ value:Int32 := _; };
+
+BadFunc():Int32 := { return 1; };
+
+<T> bad_tmpl ::= :Class{ item:T := _; };
+
+@main():Int32 := {
+    $BadLocal := 1;
+    return BadFunc();
+}
+
+# CHECK-DAG: warning: type/class name 'bad_class' should be PascalCase
+# CHECK-DAG: warning: function/method name 'BadFunc' should be camelCase
+# CHECK-DAG: warning: template name 'bad_tmpl' should have a 'T' prefix
+# CHECK-DAG: warning: local variable name 'BadLocal' should be snake_case

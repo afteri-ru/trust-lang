@@ -10,12 +10,15 @@
 #include "toolchain/cache.hpp"
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
+#include "builddriver/build/cpp_diagnostics.hpp"
+#include "sourcemap/mapper.hpp"
 
 #include <algorithm>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -29,6 +32,31 @@ namespace trust {
 namespace {
 
 namespace fs = std::filesystem;
+
+/// Формат структурированных диагностик C++-компилятора, выбранный для пробы поддержки.
+enum class CppDiagnosticFormat { Raw, GccJson, ClangSarif };
+
+/// Дополнить строку опций компилятора ещё одной (с пробелом-разделителем, без leading-пробела).
+std::string appendCompilerOption(const std::string& base, std::string_view option) {
+    return base.empty() ? std::string(option) : base + " " + std::string(option);
+}
+
+/// Пересчёт 1-based столбца в кодовых точках UTF-8 (clang SARIF) в 1-based байтовый столбец.
+/// Пустая строка — исходное значение.
+std::uint32_t codepointColumnToByte(std::string_view line, std::uint32_t codepointColumn) {
+    if (codepointColumn <= 1) {
+        return 1;
+    }
+    std::uint32_t bytes = 0;
+    std::uint32_t codePoint = 1;
+    for (std::size_t i = 0; i < line.size() && codePoint < codepointColumn; ++i) {
+        ++bytes;
+        if ((static_cast<unsigned char>(line[i]) & 0xC0) != 0x80) {
+            ++codePoint;
+        }
+    }
+    return bytes + 1;
+}
 
 /// Путь исполняемого файла при `--run`: `-o`, иначе `<build_dir>/<stem>`.
 fs::path runExecutablePath(const PipelineOpts& opts, const fs::path& cpptPath) {
@@ -78,6 +106,42 @@ bool containsHeader(const std::vector<std::string>& headers, std::string_view he
     return std::find(headers.begin(), headers.end(), header) != headers.end();
 }
 
+/// P-08: копирует публичные заголовки модуля (модульные `<enc>.hppt`, включая сгенерированные
+/// builtin) и runtime-заголовки `trust/*.hpp` в `<dir>`, чтобы C++-потребитель собрался одним
+/// `-I<dir>` без знания приватного `.trust/<stem>/builtin` layout'а и без `-I` в stdlib/include.
+bool emitPublicHeaders(const PipelineOpts& opts, const Pipeline::ModuleOutputs& modules) {
+    namespace fs = std::filesystem;
+    const fs::path pub(opts.emit_public_header_dir);
+    std::error_code ec;
+    fs::create_directories(pub, ec);
+    if (ec) {
+        trust::errs() << "error: cannot create public header dir '" << pub.string() << "': " << ec.message() << "\n";
+        return false;
+    }
+    for (const fs::path& header : modules.headerPaths) {
+        std::error_code c;
+        fs::copy_file(header, pub / header.filename(), fs::copy_options::overwrite_existing, c);
+        if (c) {
+            trust::errs() << "error: cannot copy public header '" << header.string() << "': " << c.message() << "\n";
+            return false;
+        }
+    }
+    // Сгенерированные заголовки тянут и `trust/*.hpp`, и `stdlib/*.hpp` (напр. stdlib/async/generator.hpp):
+    // копируем СОДЕРЖИМОЕ каталога материализованного stdlib-include в pub, сохраняя подкаталоги
+    // (`trust/`, `stdlib/`), чтобы они резолвились одним `-I<pub>`.
+    const fs::path stdlibInclude = computeBuildDir(opts) / "stdlib" / "include";
+    if (fs::is_directory(stdlibInclude, ec)) {
+        for (const fs::directory_entry& entry : fs::directory_iterator(stdlibInclude, ec)) {
+            fs::copy(entry.path(), pub / entry.path().filename(), fs::copy_options::recursive | fs::copy_options::overwrite_existing, ec);
+            if (ec) {
+                trust::errs() << "error: cannot copy runtime headers: " << ec.message() << "\n";
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 /// Однофайловый режим: main-обёртка дописывается в тот же `.cppt` (отдельного `_main.cppt` нет).
 /// Entry обязан присутствовать в сгенерированном тексте — иначе build дал бы `undefined main`;
 /// отсутствие entry — ошибка языка (библиотека без entry не собирается как executable).
@@ -104,18 +168,118 @@ bool appendSingleFileMain(const toolchain::BuildRequest& spec, const PipelineOpt
     return static_cast<bool>(output);
 }
 
+/// Признак того, что ошибка относится к инстанцированию шаблона (цепочка «instantiation»),
+/// включая вложенные note-кадры.
+bool mentionsInstantiation(const CppDiagnostic& diag) {
+    if (diag.message.find("instantiation") != std::string::npos) {
+        return true;
+    }
+    for (const CppDiagnostic& child : diag.children) {
+        if (mentionsInstantiation(child)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/// Напечатать переданный текст как есть (сырой вывод компилятора/линкера без парсинга).
+void printRawOutput(const std::string& text) {
+    if (text.empty()) {
+        return;
+    }
+    trust::errs() << text;
+    if (text.back() != '\n') {
+        trust::errs() << '\n';
+    }
+}
+
+/// Маппинг JSON-диагностик C++-компилятора на `.src` (P3-3): позиция в сгенерированном `.cppt`
+/// переводится в позицию TrustLang-исходника через `sourcemap` (владелец cpp↔src). Вывод
+/// компилятора запрашивается в JSON; НЕ-JSON вывод (ошибки линковки, шум make) печатается сырым
+/// текстом без парсинга.
+void reportMappedCppDiagnostics(const fs::path& cpptPath, const std::string& compilerOutput, CppDiagnosticFormat format) {
+    std::vector<CppDiagnostic> diagnostics;
+    if (format == CppDiagnosticFormat::GccJson) {
+        diagnostics = parseCppDiagnosticsJson(compilerOutput);
+    } else if (format == CppDiagnosticFormat::ClangSarif) {
+        diagnostics = parseCppDiagnosticsSarif(compilerOutput);
+    }
+    if (diagnostics.empty()) {
+        printRawOutput(compilerOutput);
+        return;
+    }
+    fs::path mapPath = cpptPath;
+    mapPath.replace_extension(".mapt");
+    std::error_code ec;
+    std::unique_ptr<SourceMapReader> reader;
+    if (fs::exists(mapPath, ec)) {
+        std::ifstream mapFile(mapPath, std::ios::binary);
+        if (mapFile) {
+            const std::vector<unsigned char> bytes{std::istreambuf_iterator<char>(mapFile), std::istreambuf_iterator<char>()};
+            reader = SourceMapReader::fromMsgpack(bytes.data(), bytes.size());
+        }
+    }
+    if (reader) {
+        // Карта хранит только имена и маппинги: тексты файлов нужны для пересчёта строк/колонок
+        // (`calc_line_offset`/`calc_column`). Имена в карте относительны РАЗНЫХ баз: `.cppt` —
+        // каталога сборки, `.src` — рабочего каталога процесса; грузим двумя проходами (неудача
+        // одного прохода не затирает уже загруженный текст — см. readSingleFile).
+        reader->readFilesFromDisk(cpptPath.parent_path().string());
+        reader->readFilesFromDisk(fs::current_path().string());
+    }
+    const std::string cpptName = cpptPath.filename().string();
+    const ReaderFile cppIdx = reader ? reader->findFileIdxByBasename(cpptName) : ReaderFile{};
+    bool templateHint = false;
+    for (const CppDiagnostic& diag : diagnostics) {
+        templateHint = templateHint || mentionsInstantiation(diag);
+        if (!reader || cppIdx.isInvalid() || fs::path(diag.file).filename().string() != cpptName) {
+            continue;
+        }
+        const SourceMapReader::Location lineStart = reader->locFromLine(cppIdx, diag.line);
+        if (lineStart.isInvalid()) {
+            continue;
+        }
+        std::uint32_t column = diag.column;
+        if (diag.column_in_code_points && column > 0) {
+            column = codepointColumnToByte(reader->sourceLine(cppIdx, diag.line), column);
+        }
+        const std::uint32_t offset = lineStart.offset() + (column > 0 ? column - 1 : 0);
+        const SourceMapReader::Location cppLoc = reader->makeLoc(cppIdx, offset);
+        const std::optional<SourceMapReader::MappingHit> hit = reader->mappingAt(cppLoc);
+        if (!hit.has_value()) {
+            continue;
+        }
+        const SourceMapReader::Location srcBegin = hit->range.begin;
+        const std::string_view srcFile = reader->filename(srcBegin.fileIdx());
+        const FileEntry::LineColumn srcPos = reader->lineColumn(srcBegin);
+        trust::errs() << diag.severity << ": " << srcFile << ":" << srcPos.line << ":" << srcPos.column << ": " << diag.message << "\n";
+    }
+    if (templateHint) {
+        trust::errs() << "note: the error is inside a template instantiation; consider strengthening the template's "
+                         "type constraints in the .src (bounds `<T:Base>` or a static_assert)\n";
+    }
+}
+
 } // namespace
 
 int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inputFile) {
     if (auto cached = tryRunCached(opts)) {
         return *cached;
     }
+    // I-02/P-09: реальная сборка без компилятора запрещена — иначе make стартует по заведомо
+    // отсутствующему пути и падает невнятно. Кеш-путь выше и эмиссия build-каталога/флагов
+    // линковки компилятора не требуют.
+    if (opts.compiler.empty() && !opts.emit_build_dir_only && !opts.print_link_flags) {
+        trust::errs() << "error: no C++ compiler found; set CXX or pass --compiler <path>\n";
+        return 1;
+    }
     std::optional<PipelineResult> out = pipeline.runCppToFile(inputFile);
     if (!out || !out->cpp) {
         return 1;
     }
     EXPECT(out->semantics.has_value() && "C++ run must carry the semantic model for module units");
-    Pipeline::ModuleOutputs modules = pipeline.generateModuleOutputs(out->mainModuleIndex, *out->semantics);
+    Pipeline::ModuleOutputs modules = pipeline.generateModuleOutputs(
+        out->mainModuleIndex, *out->semantics, out->representations ? &*out->representations : nullptr, out->hirNodes ? &*out->hirNodes : nullptr);
     if (!modules.ok) {
         return 1;
     }
@@ -123,10 +287,6 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     toolchain::BuildRequest spec;
     spec.cpptPath = out->cpp->path;
     spec.moduleCpptPaths = modules.cpptPaths;
-    // Артефакты stdlib-модулей лежат в подкаталоге сборки; include-путь на него добавляет build.conf.
-    if (opts.use_stdlib) {
-        spec.moduleArtifactSubdir = std::string(kBuiltinModuleArtifactSubdir);
-    }
     // Рантайм-заголовки и @[link]-библиотеки главного файла + модулей — только реально использованные.
     spec.runtimeHeaders = out->cpp->packageHeaders;
     spec.runtimeHeaders.insert(spec.runtimeHeaders.end(), modules.packageHeaders.begin(), modules.packageHeaders.end());
@@ -202,7 +362,30 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
         toolchain::BuildInputs inputs;
         return toolchain::writeBuildFiles(spec, inputs) ? 0 : 1;
     }
-    if (!toolchain::compileAndLink(spec)) {
+    std::string compilerOutput;
+    // Потоковая компиляция: диагностики запрашиваются в структурированном формате (GCC — JSON,
+    // clang — SARIF). Компилятор без обоих форматов — вывод печатается сырым текстом без парсинга.
+    CppDiagnosticFormat diagFormat = CppDiagnosticFormat::Raw;
+    if (!spec.compiler.empty()) {
+        if (toolchain::compilerSupportsJsonDiagnostics(spec.compiler)) {
+            diagFormat = CppDiagnosticFormat::GccJson;
+        } else if (toolchain::compilerSupportsSarifDiagnostics(spec.compiler)) {
+            diagFormat = CppDiagnosticFormat::ClangSarif;
+        }
+    }
+    toolchain::BuildRequest linkSpec = spec;
+    if (diagFormat == CppDiagnosticFormat::GccJson) {
+        linkSpec.compilerOptions = appendCompilerOption(spec.compilerOptions, "-fdiagnostics-format=json");
+    } else if (diagFormat == CppDiagnosticFormat::ClangSarif) {
+        linkSpec.compilerOptions = appendCompilerOption(appendCompilerOption(spec.compilerOptions, "-fdiagnostics-format=sarif"), "-Wno-sarif-format-unstable");
+    }
+    if (!toolchain::compileAndLink(linkSpec, &compilerOutput, /*printRawOutput=*/diagFormat == CppDiagnosticFormat::Raw)) {
+        reportMappedCppDiagnostics(spec.cpptPath, compilerOutput, diagFormat);
+        return 1;
+    }
+    // P-08: публичные заголовки для C++-потребителя. Сборка материализовала stdlib-include,
+    // поэтому каталог `trust/`+`stdlib/` уже доступен для копирования.
+    if (!opts.emit_public_header_dir.empty() && !emitPublicHeaders(opts, modules)) {
         return 1;
     }
     if (opts.run && opts.compile_mode == CompileMode::Executable) {

@@ -2,7 +2,7 @@
 
 > scope: include/semantic/verify
 > role: persistent-memory
-> last_reviewed: 2026-11-29
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -14,6 +14,17 @@
 `function_attrs` — отдельный пост-проход `SemanticPassRunner` после `core.finalize()`.
 
 ## Facts and invariants
+
+- **⚠ `NamingHook` — opt-in анализатор рекомендаций именования, НЕ включён по умолчанию:** гейт —
+  feature-флаг `semantic::FlagKind::Naming` (`-Wnaming`); при выключенном флаге хук не входит в активный
+  список (`isEnabled()`), накладных расходов нет. Находки — severity-диагностики
+  `naming-class/-template/-function/-local` (default `Warning`; `-Wnaming-<кат>=error` повышает). Вид
+  объявления: тип `::=` приходит как узел `Binary` с kind `TypeDecl` (НЕ сам `RecordDecl`; см.
+  `completeForwardTypeName`) — категория/шаблонность по RHS; `ClassDecl`/`RecordDecl` — напрямую;
+  `FuncDecl` — функция/шаблон (dunder-операторы camelCase не проверяются); `VarDecl` с `$` — локальная.
+  **Пропускаются** библиотечные файлы (`stdlib`/`builtin` в пути) и макро-порождённые объявления
+  (непустой `expansionChain` — иначе синтетическая entry `<модуль>_main_` ложно срабатывала бы).
+  `as<Binary>()` — проверяемый каст (ICE при несовпадении kind) → вызывается ТОЛЬКО под `kind()==TypeDecl`.
 
 - **⚠ `verifyTypedAst` — гейт полноты типизированной AST:** вызывается только на УСПЕШНОЙ семантике;
   нарушение — ICE-политика `reportInternalError` (Fatal в CLI, Error в LSP), не Warning. Проверяет и
@@ -46,14 +57,22 @@
   возврата не относится; launch-контракт (Void/параметры) проверяется в точке запуска
   (`semantic/ref/thread_check`; ошибка точки запуска — `-Wthread-unsafe-launch`). Тела импортированных модулей/методы вне основного AST — opaque
   (авто-атрибуты не выводятся); ручные атрибуты импорта — доверенный контракт.
+- **⚠ Const-корректность (`function_attrs`, классический C++):** метод C++-`const` — ровно `^`/`@[const]`.
+  Такой метод пишет поле приёмника ТОЛЬКО если поле помечено `@[mutable]` (→ C++ `mutable`), и вызывает
+  на приёмнике (`$0`/неявно) — только const-методы СВОЕГО класса. Проверка опирается на ПРЯМЫЕ факты тела
+  (`Summary::writtenReceiverFields` — VarDecl-поля; `nonConstReceiverCalls`), а НЕ на транзитивный
+  `writesReceiver` (иначе ложная ошибка на «const-метод вызывает const-метод, пишущий mutable-поле»);
+  транзитивность замкнута рекурсивно. `@[mutable]` применим ТОЛЬКО к полю. Диагностики: 12524 (вызов
+  мутирующего метода на const-приёмнике, в т.ч. неявном `this`), 12525 (запись непомеченного поля).
+  На const-ОБЪЕКТЕ — только const-методы (владелец — `semantic/typer/method_call_typer`, код 12524).
 - **⚠ Единственный SCC, мемоизированный в графе:** `AstCallGraph::components()` считает Tarjan ОДИН раз
   (`m_components`) и отдаёт const-ref; обе решётки (`solve`/`analyzeThreadSafety`) и признак рекурсии
   (`recursiveFlags`, потребитель `stack_check_infer`) используют один результат — повторного Tarjan нет.
 - **⚠ Эффекты тела дают контракты по памяти, throw и путям выхода:** `func_const`/`func_pure` (память),
   `noexcept` (не бросает), `noreturn` (`[[noreturn]]`), `willreturn` (analyzer-only, без эмиссии).
   Пути выхода — структурный анализ (`exitsOfNode`): `try` имеет обработчик (пойманный бросок продолжает
-  выполнение ПОСЛЕ блока — иначе ложный noreturn), а НЕИМЕНОВАННЫЙ `|+ value +|` (`ReturnStmt` без label)
-  кодоген эмитит как `throw trust::OutcomePlus` — анализ считает его броском, не возвратом. Владелец
+  выполнение ПОСЛЕ блока — иначе ложный noreturn); именованный исход `%| value |%` (`ReturnStmt`) —
+  возврат, неименованный (`ThrowStmt`) — бросок. Владелец
   метода (`MethodOwner`) — поле `FunctionRecord` (R14: нет второго контейнера по тому же `FuncDecl*`).
 - **⚠ Эффекты «внешних» данных разделены по ПРОИСХОЖДЕНИЮ (C++-контракт `func_const`):**
   `Target::Receiver` — приёмник (`$0`/поля this), `Target::RefArg` — pointer-like значение

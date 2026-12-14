@@ -97,7 +97,7 @@ TEST_F(TranspilerTest, GenerateToFileDictLiteral) {
     // `1`→Bool→int8_t(1); `2`→Int8→int8_t(2); `"3"`→StrChar→std::string("3").
     EXPECT_NE(result.find("int8_t(1)"), std::string::npos) << result;
     EXPECT_NE(result.find("int8_t(2)"), std::string::npos) << result;
-    EXPECT_NE(result.find("trust::StrChar(\"3\")"), std::string::npos) << result;
+    EXPECT_NE(result.find("trust::TString<char, std::allocator<char>>(\"3\")"), std::string::npos) << result;
 }
 
 /// Test: generateToFile для литерала диапазона `1..10` (RangeExpr, 2 операнда без шага)
@@ -180,7 +180,7 @@ TEST_F(TranspilerTest, EnumCompositeMemberValueNotImplemented) {
     EXPECT_EQ(result.find("EnumMember"), std::string::npos); // сломанный код не эмитится
 }
 
-/// Test: generateToFile для const-вызова `$r.size^()` (attr::ReadOnly на callee) → семантика
+/// Test: generateToFile для const-вызова `$r.size^()` (attr::Const на callee) → семантика
 /// помечает methodConstCall, кодогенерация эмитит `const_cast<const T&>(r).size()`.
 TEST_F(TranspilerTest, GenerateToFileRangeConstCall) {
     MapperFile input_file = m_ctx.source().addSource("rc.src", "r := 1..10;\nx := 0;\n", true);
@@ -196,11 +196,11 @@ TEST_F(TranspilerTest, GenerateToFileRangeConstCall) {
     auto nameTerm = Term::Create(TermID::NAME, "r", nameRange, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(nameTerm), nullptr, std::move(rng));
 
-    // $r.size^() - const-вызов: attr::ReadOnly на ВЫЗОВЕ (CallExpr; в реальном потоке ставит
+    // $r.size^() - const-вызов: attr::Const на ВЫЗОВЕ (CallExpr; в реальном потоке ставит
     // convertAttrsToNode, т.к. canHaveImmutableQualifier(CallExpr)=true). Инициализатор переменной.
     auto callee = std::make_shared<IdentName>("size");
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::move(callee));
-    if (auto rid = m_ctx.attrs().lookup(attr::ReadOnly); rid) {
+    if (auto rid = m_ctx.attrs().lookup(attr::Const); rid) {
         call->addAttr(*rid);
     }
     auto lhs = std::make_shared<IdentName>("r");
@@ -434,7 +434,7 @@ TEST_F(TranspilerTest, GenerateToFileStringVar) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("trust::StrChar s = \"hello\";") != std::string::npos);
+    EXPECT_TRUE(result.find("trust::TString<char, std::allocator<char>> s = \"hello\";") != std::string::npos);
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);

@@ -1,8 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Не-поведение во 2-й позиции -> строгая ошибка разбора (маркер не строится).
-# CHECK: error: @_CHECK_AREA_: second argument must be one of 'default|ignore|warning|error', got 'bogus'
 @f() : Int32 := {
     @_CHECK_AREA_(function, bogus);
     return 0;
 };
+
+# CHECK: error: @_CHECK_AREA_: second argument must be one of 'default|ignore|warning|error', got 'bogus'

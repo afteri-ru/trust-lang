@@ -47,9 +47,29 @@ void StmtEmitter::generateIfToFile(const IfStmt& node, MapperFile output_idx, bo
     if (wrapInit) {
         m_ectx.appendTo(output_idx, m_ectx.m_output.indentPrefix());
     }
-    m_ectx.appendTo(output_idx, "if (");
-    m_driver.emitExpr(node.m_cond.get());
-    m_ectx.appendTo(output_idx, ")");
+    // Ветвь `if consteval` — `@[comptime]` с условием-маркером `_` (`:None`, «без условия»):
+    // вычисляется, если текущий контекст — компиляционный (C++ `if consteval`, C++23).
+    // Иначе — `if constexpr` (`@[comptime]` с условием) либо обычный `if (cond)`.
+    const bool isConsteval = node.has_attr(m_ectx.m_services.attrs(), attr::Comptime) && isNoneMarker(node.m_cond.get());
+    if (isConsteval) {
+        // Гейт целевого стандарта: `if consteval` требует C++23 (fail-closed; при недостатке — ошибка).
+        m_ectx.requireCppFeature(CppFeature::IfConsteval, node.range(), "if consteval");
+        m_ectx.appendTo(output_idx, "if consteval");
+    } else {
+        // `@[comptime]` с условием → `if constexpr` (C++17); гейт целевого стандарта (fail-closed).
+        if (node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
+            m_ectx.requireCppFeature(CppFeature::IfConstexpr, node.range(), "if constexpr");
+        }
+        m_ectx.appendTo(output_idx, "if ");
+        m_ectx.appendTo(output_idx, cppIfConstexpr(m_ectx.m_services.attrs(), node));
+        m_ectx.appendTo(output_idx, "(");
+        m_driver.emitExpr(node.m_cond.get());
+        m_ectx.appendTo(output_idx, ")");
+    }
+    // `@[likely]`/`@[unlikely]` → `[[likely]]`/`[[unlikely]]` (C++20); гейт целевого стандарта.
+    if (node.has_attr(m_ectx.m_services.attrs(), attr::Likely) || node.has_attr(m_ectx.m_services.attrs(), attr::Unlikely)) {
+        m_ectx.requireCppFeature(CppFeature::BranchHintAttr, node.range(), "[[likely]]/[[unlikely]]");
+    }
     m_ectx.appendTo(output_idx, cppIfBranchAttr(m_ectx.m_services.attrs(), node));
     m_driver.emitBodyNode(node.m_body, output_idx);
 

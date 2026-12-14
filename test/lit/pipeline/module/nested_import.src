@@ -1,7 +1,7 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
 # RUN: cd $TD && %trust -c main.src > %t.out 2>&1
-# RUN: cd $TD && test -f .trust/main/m_lib_a.hppt
+# RUN: cd $TD && test -f .trust/main/main.hppt
 # RUN: cd $TD && %not %trust -c bad.src > %t.bad 2>&1
 # RUN: %FileCheck %s --input-file %t.bad --check-prefix=BAD
 #

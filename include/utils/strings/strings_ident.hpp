@@ -173,6 +173,16 @@ inline std::string_view stripTypeSigil(std::string_view name) noexcept {
     return name;
 }
 
+/// Срезает ведущий '.' (dot-сигил ЭКЗЕМПЛЯРНОГО члена класса, `.name`) у trust-имени члена.
+/// Единый источник среза: КЛЮЧ метода — без сигила (`.size`/`.data^` → `size`/`data`), как для
+/// статики/операторов (сигил необязателен). Имя без ведущей точки возвращается как есть.
+inline std::string_view stripMemberDotSigil(std::string_view name) noexcept {
+    if (!name.empty() && name.front() == '.') {
+        name.remove_prefix(1);
+    }
+    return name;
+}
+
 /// Полный ключ метода кодирует нативность (ведущий '%') и константность (хвостовой '^'),
 /// напр. "%count^". bare-имя - ключ без '%'/'^' (идентичность метода при поиске и проверке
 /// дубликатов). '%' срезается единым источником stripNativePrefix; '^' - хвостовой
@@ -254,7 +264,7 @@ inline bool isLocalAnyName(std::string_view name) noexcept {
 }
 
 /// Имя в ЗАРЕЗЕРВИРОВАННОМ компилятором пространстве `_..._` (одиночные подчёркивания):
-/// `_eq_`, `_fields_`, `_main_`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы
+/// `_eq_`, `_name_of_`, `_main_`. ЕДИНСТВЕННЫЙ предикат этого пространства: операторы
 /// (`types/call`) и встроенные рефлекторы (`types/reflect`) проверяют его только здесь
 /// (R1 — один владелец факта).
 inline constexpr bool isCompilerReservedName(std::string_view name) noexcept {

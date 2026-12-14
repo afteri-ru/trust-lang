@@ -45,6 +45,38 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 - '**:**' — the colon at the beginning of a term denotes the name of a data [type](/en/docs/types/) or a constructor of a [class](/en/docs/types/class/), which is always *static*
 - '**%**' — the *percent sign* marks the **RHS target** of a native binding in a declaration (`name := %cpp...;`); the left-hand name is always a trust identifier (see [Native types](/en/docs/types/native/))
 
+### Naming conventions (recommendations) {#conventions}
+
+Recommended name style. It is not syntactically required and is checked by the optional analyzer
+`-Wnaming` (off by default; when enabled, all categories are reported at `warning` level).
+
+- **Classes, structs, type declarations** — `PascalCase`: `TokenStream`, `Point`.
+- **Namespaces and modules** — lowercase: `trust::parser`, `ns::sub` (a module name — lowercase Latin
+  letters, digits and `_`).
+- **Template definitions** (instantiated into concrete types) — prefix `T`: `TBigInteger`, `TRational`;
+  the concrete instantiated type — without `T`: `BigInteger`, `Rational`.
+- **Functions and methods** — `camelCase`, the name contains a verb: `parseToken`, `getAsInteger`.
+- **Local variables** — `$` sigil (temporary name) and `snake_case`: `$token_count`.
+- **Class fields** — `snake_case` (`token_list`).
+- **Constants** — `kPascalCase` (`kMaxTokens`).
+- **Enum values** — `PascalCase` (`Integer`, `Circle`).
+- **Predicates and boolean values** — `is`/`has` prefix: `isZero`, `hasField`.
+- **Macros** — `@` sigil, except keyword-macros from the `keywords` list, which are written without
+  `@`; a macro name is `camelCase` (`@myMacro`), constant macros are `@ALL_CAPS` (`@BUFFER_SIZE`).
+- **Operators** are declared with a backtick literal — `` `==` ``, `` `[]` ``, `` `()` `` — and not
+  with a reserved dunder name (`_eq_`, `_getitem_`, `_call_`); dunder is only for forced forms
+  (the second arity `_mul_`/`_neg_`, free forms).
+- **Algorithmic constructs** are written with DSL keywords (`if`, `while`, `match`, …), not with the
+  raw symbolic form.
+- **Smart pointers (ownership)** are denoted by markers: `shared` — `&*`, `weak` — `&?`, `unique` — `&!`
+  (on the type: `x : &*Int32 := 5;` or on the variable with an omitted type: `&* x := 5;`). The attribute
+  `@[reftype("ptr"/"ref"/"rref"/"ptrptr")@]` applies only to native raw kinds.
+- **Units of measure** — as a suffix (`timeout_ms`); acronyms — in a single case (`utf8`, not `UTF8`).
+- Do not mix Latin and Cyrillic letters inside one identifier.
+
+A name must be self-documenting: convey meaning, units and ownership. A comment explains *why*
+(invariant, constraint, non-obvious decision), not *what* the code does.
+
 ### Name lookup {#name-lookup}
 If an object name contains no [qualifier](/en/docs/syntax/naming/#sigil), it is *simple*.
 
@@ -182,10 +214,9 @@ The immutable virtual compiler variable "**$^**" contains the result of the last
 > branch (`[...]`), and a pre-condition loop requires an `else` branch (the zero-iteration path);
 > a post-condition loop needs no such branch. `with` produces no value — `$^` after it is an error.
 > The type of the synthetic temporary for a composite source is inferred by the general `x := _`
-> rule — from the assignments in the branches; for a `try` without explicit `catch` a catching branch
-> is synthesized (by the class of the block: `{+}`→`OutcomePlus`, `{-}`→`OutcomeMinus`, `{*}`→`OutcomeAny`) and the
-> shared temporary has type `Any` — the tail value of the body or the caught outcome (previously
-> the outcome path silently had no value).
+> rule — from the assignments in the branches; for a `try` without explicit `catch` a `catch (std::exception&)`
+> branch is synthesized and the shared temporary has type `Any` — the tail value of the body or the caught
+> exception (previously the outcome path silently had no value).
 
 
 ### Immutable objects {#immutable}

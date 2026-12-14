@@ -1,9 +1,9 @@
 # RUN: TD=%t.dir && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/app $TD/overload_main.src
-# RUN: $TD/app > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: 11 20
+# RUN: %trust -q --temp-dir $TD $TD/overload_main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/app $TD/overload_main.src'
+# RUN: %run-if-full '$TD/app > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # Две экспортные перегрузки одного имени в модуле: заголовок публикует ОБЕ (дедупликация
 # forward+definition идёт по языковой identity, без C++-суффикса/манглинга).
@@ -19,3 +19,8 @@
 \overload_lib;
 f(a:Int32):Int32 := { @return a + 10; };
 f(a:Int64):Int64 := { @return 20; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: 11 20

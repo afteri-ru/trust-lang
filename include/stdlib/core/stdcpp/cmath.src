@@ -1,0 +1,65 @@
+\\stdcpp\cmath;
+# Модуль имени C++-заголовка `<cmath>`: математические функции двойной точности.
+# `@[include]`/`@[cpp_std]` на области `std::` применяются ко всем её объявлениям.
+@[include("<cmath>")@]
+@[cpp_std("c++11")@]
+std:: {
+    # Степени/корни/логарифмы.
+    sqrt(x: Float64): Float64 := %std::sqrt ...;
+    cbrt(x: Float64): Float64 := %std::cbrt ...;
+    pow(base: Float64, exponent: Float64): Float64 := %std::pow ...;
+    exp(x: Float64): Float64 := %std::exp ...;
+    exp2(x: Float64): Float64 := %std::exp2 ...;
+    log(x: Float64): Float64 := %std::log ...;
+    log2(x: Float64): Float64 := %std::log2 ...;
+    log10(x: Float64): Float64 := %std::log10 ...;
+    # Тригонометрия.
+    sin(x: Float64): Float64 := %std::sin ...;
+    cos(x: Float64): Float64 := %std::cos ...;
+    tan(x: Float64): Float64 := %std::tan ...;
+    asin(x: Float64): Float64 := %std::asin ...;
+    acos(x: Float64): Float64 := %std::acos ...;
+    atan(x: Float64): Float64 := %std::atan ...;
+    atan2(y: Float64, x: Float64): Float64 := %std::atan2 ...;
+    # Гиперболические функции.
+    sinh(x: Float64): Float64 := %std::sinh ...;
+    cosh(x: Float64): Float64 := %std::cosh ...;
+    tanh(x: Float64): Float64 := %std::tanh ...;
+    asinh(x: Float64): Float64 := %std::asinh ...;
+    acosh(x: Float64): Float64 := %std::acosh ...;
+    atanh(x: Float64): Float64 := %std::atanh ...;
+    # Остаток/масштаб/округление.
+    fmod(x: Float64, y: Float64): Float64 := %std::fmod ...;
+    remainder(x: Float64, y: Float64): Float64 := %std::remainder ...;
+    hypot(x: Float64, y: Float64): Float64 := %std::hypot ...;
+    copysign(magnitude: Float64, sign: Float64): Float64 := %std::copysign ...;
+    nextafter(from: Float64, to: Float64): Float64 := %std::nextafter ...;
+    fdim(x: Float64, y: Float64): Float64 := %std::fdim ...;
+    fmax(x: Float64, y: Float64): Float64 := %std::fmax ...;
+    fmin(x: Float64, y: Float64): Float64 := %std::fmin ...;
+    fma(x: Float64, y: Float64, z: Float64): Float64 := %std::fma ...;
+    ldexp(x: Float64, exp: Int32): Float64 := %std::ldexp ...;
+    # Ближайшее целое: значение остаётся Float64 (в отличие от trust-перевода в целое).
+    floor(x: Float64): Float64 := %std::floor ...;
+    ceil(x: Float64): Float64 := %std::ceil ...;
+    round(x: Float64): Float64 := %std::round ...;
+    trunc(x: Float64): Float64 := %std::trunc ...;
+    nearbyint(x: Float64): Float64 := %std::nearbyint ...;
+    rint(x: Float64): Float64 := %std::rint ...;
+    fabs(x: Float64): Float64 := %std::fabs ...;
+    logb(x: Float64): Float64 := %std::logb ...;
+    # Специальные функции.
+    tgamma(x: Float64): Float64 := %std::tgamma ...;
+    lgamma(x: Float64): Float64 := %std::lgamma ...;
+    erf(x: Float64): Float64 := %std::erf ...;
+    erfc(x: Float64): Float64 := %std::erfc ...;
+};
+
+# Вариативность по целевому СТАНДАРТУ: `std::lerp` появился только в C++20 — локальный `@[cpp_std]`
+# на объявлении (нативный импорт допускает требование стандарта). Проверка — динамическая при
+# использовании имени, fail-closed под `--cpp-standard` ниже C++20.
+@[include("<cmath>")@]
+std:: {
+    @[cpp_std("c++20")@]
+    lerp(a: Float64, b: Float64, t: Float64): Float64 := %std::lerp ...;
+};

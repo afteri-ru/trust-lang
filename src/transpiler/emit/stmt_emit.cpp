@@ -110,7 +110,7 @@ std::string StmtEmitter::emitSyntheticVar(const VarDecl& vd, MapperFile output_i
         // C++-имя типа строит единый принтер из реестра (display-имя типа, не переменной).
         auto cppType = m_driver.m_names.emitTypeName(vt);
         EXPECT(cppType.has_value() && !cppType->empty() && "synthetic temporary type must render to a C++ name");
-        if (vd.has_attr(m_ectx.m_services.attrs(), attr::ReadOnly)) {
+        if (vd.has_attr(m_ectx.m_services.attrs(), attr::Const)) {
             m_ectx.appendTo(output_idx, "const ");
         }
         typePart = *cppType + " ";
@@ -205,43 +205,26 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
     }
 
     // Protected (`_::`) — плоское module-level пространство: C++-имя совпадает с public-формой,
-    // видимость ограничивает Trust-семантика. Private (`__::`) — anonymous namespace.
-    if (n.is_protected()) {
+    // видимость ограничивает Trust-семантика. Private (`__::`) — внутренние символы получают
+    // модуль-уникальное имя (internalNameSuffix), обёртка `namespace { }` не нужна.
+    if (n.is_protected() || n.is_private()) {
         m_driver.emitSequenceBody(n, m_ectx.m_output.out);
         return;
     }
-    const bool hidden = n.is_private();
-    const std::string nsName = hidden ? "" : utils::cppNamespacePath(text);
-    if (hidden) {
-        ++m_ectx.m_output.hiddenNamespaceDepth;
-    } else {
-        m_ectx.m_output.namespaceStack.push_back(nsName);
-    }
+    const std::string nsName = utils::cppNamespacePath(text);
+    m_ectx.m_output.namespaceStack.push_back(nsName);
     emitNamespaceScope(n, nsName);
-    if (hidden) {
-        --m_ectx.m_output.hiddenNamespaceDepth;
-    } else {
-        m_ectx.m_output.namespaceStack.pop_back();
+    m_ectx.m_output.namespaceStack.pop_back();
+    // Вышли на ГЛОБАЛЬНЫЙ уровень: сбросить хвостовую секцию (postlude) — `std::formatter<T>` для типа
+    // в `ns` и out-of-line тела обязаны стоять после закрытия namespace, но ДО точек использования в теле.
+    if (m_ectx.m_output.namespaceStack.empty()) {
+        m_ectx.m_services.source().flushPostlude(m_ectx.m_output.out);
     }
 }
 
 void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
-    // НЕИМЕНОВАННОЕ `++ value ++` - ВСЕГДА «положительный исход» (сквозной возврат через
-    // вызовы функций), НЕ зависит от наличия/глубины обработчиков перехвата: throw trust::OutcomePlus.
-    // ИМЕНОВАННОЕ `func ++ value ++` - обычный return из функции.
-    if (!n.m_label) {
-        m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
-        MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
-        if (n.m_value) {
-            m_ectx.append("throw trust::OutcomePlus(");
-            m_driver.emitExpr(n.m_value.get());
-            m_ectx.append(");");
-        } else {
-            // `++ _ ++` - void-исход (`_` - пустое значение).
-            m_ectx.append("throw trust::OutcomePlus();");
-        }
-        return;
-    }
+    // Именованный исход `name %| value |%` = возврат из функции/метода (неименованный исход -
+    // ThrowStmt, см. visit_ThrowStmt).
     // Пост-условия (--solver-mode=assert): проверка перед `return <value>` со связыванием имени функции
     // к возвращаемому значению (hoist в temp, чтобы выражение вычислялось один раз). Для void-return
     // (без значения) пост-условия не проверяются (нет возвращаемого значения). Функция известна из
@@ -291,17 +274,30 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
 }
 
 void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
-    // Отрицательный исход (-- err -- / -- --) - ошибка: бросаем trust::OutcomeMinus
-    // (переносимое значение - в value(); классификация по классу исхода, см. errors.md).
-    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    // Неименованная передача `%| err |%` — возбуждение нативного исключения; операнд бросается КАК
+    // ЕСТЬ (тип сохраняется: ловится `catch(e:Error)`/`catch(:std::exception)` по иерархии C++).
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
-    if (n.m_value) {
-        m_ectx.append("throw trust::OutcomeMinus(");
-        m_driver.emitExpr(n.m_value.get());
-        m_ectx.append(");");
-    } else {
-        m_ectx.append("throw trust::OutcomeMinus();");
+    // `%|%` (DSL `@throw;`) — RE-THROW: повторный бросок ТЕКУЩЕГО исключения (C++ `throw;`).
+    // Допустим только внутри ветви `catch` (иначе в C++ нет активного исключения) — fail-closed.
+    if (n.m_rethrow) {
+        if (m_catchDepth == 0) {
+            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                     "rethrow (`%|%`) is only allowed inside a catch block (no active exception to rethrow)");
+            return;
+        }
+        m_ectx.append("throw;");
+        return;
     }
+    if (!n.m_value || isNoneMarker(n.m_value.get())) {
+        // Пустая неименованная передача диагностируется семантикой (-Wempty-throw); защита от
+        // достижения кодогена без операнда (fail-closed, без тихого fallback).
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                 "empty throw carries no value; use `%|%` to rethrow or provide an exception value");
+        return;
+    }
+    m_ectx.append("throw ");
+    m_driver.emitExpr(n.m_value.get());
+    m_ectx.append(";");
 }
 
 void StmtEmitter::visit_CoroutineYield(const JumpStmt& n) {
@@ -315,6 +311,8 @@ void StmtEmitter::visit_When(const Sequence& n) {
     m_driver.m_includes.recordRequiredInclude("@stdlib/async/when.hpp");
     m_driver.m_includes.recordRequiredInclude("#include <utility>");
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
+    // `co_await` — корутины, C++20; гейт целевого стандарта (fail-closed).
+    m_ectx.requireCppFeature(CppFeature::Coroutines, n.range(), "co_await");
     m_ectx.append(all ? "co_await trust::when_all(" : "co_await trust::when_any(");
     bool first = true;
     for (const auto& arg : n.m_body) {
@@ -585,9 +583,8 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
     // Оператор перехвата `try { A } catch(:T){B} catch(...){C} else{D};` (Вариант A, нативный C++ catch).
     // Диспетчеризация - самим C++ по типу исключения (учёт подтипов); else сворачивается последним
     // оператором try (Python-семантика: выполняется, если исходов НЕ было).
-    // catch(_)/(...)/(без привязки) → `catch (...)` - любое исключение (включая нативные C++),
-    // должен быть последним. Синтезированный авто-catch `$^` остаётся типизированным по TryKind.
-    m_driver.m_includes.recordRequiredInclude("@stdlib/outcomes.hpp");
+    // catch(_)/(...)/(без привязки) → `catch (...)` - любое нативное исключение,
+    // должен быть последним. Синтезированный авто-catch `$^` тоже catch-all.
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     auto& out = m_ectx.m_output.out;
     // finally: RAII scope guard. Тело finally выполняется деструктором при любом выходе
@@ -615,29 +612,9 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
     m_ectx.m_output.scopeStack.pop_back();
     m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
     m_ectx.appendTo(out, "}");
-    // Дефолтный тип перехвата по классу блока (TryKind): BLOCK_PLUS→OutcomePlus, BLOCK_MINUS→OutcomeMinus,
-    // иначе OutcomeAny. Имя из реестра (type::-константы + emitTypeName). Единый источник для авто-catch
-    // без явных ветвей и для синтезированной `$^`-ветви, тип которой в AST не задан.
-    auto defaultCatchCppName = [&]() -> std::string {
-        TypeId tid;
-        switch (n.m_tryKind) {
-        case TryKind::Plus:
-            tid = m_ectx.m_services.readTypes().getType(type::OutcomePlus);
-            break;
-        case TryKind::Minus:
-            tid = m_ectx.m_services.readTypes().getType(type::OutcomeMinus);
-            break;
-        case TryKind::Any:
-            tid = m_ectx.m_services.readTypes().getType(type::OutcomeAny);
-            break;
-        }
-        auto cpp = m_driver.m_names.emitTypeName(tid);
-        EXPECT(cpp.has_value() && !cpp->empty() && "outcome type must have a registered C++ name before codegen");
-        return *cpp;
-    };
     if (n.m_catches.empty()) {
-        // Без веток (напр. `try { A };` = {* A *}, `{- A -}`, `{+ A +}`) - дефолтный catch по классу блока.
-        m_ectx.appendTo(out, " catch (" + defaultCatchCppName() + "&) {}");
+        // Без веток (напр. `try { A };` = `{| A |}`) - catch-all (swallow).
+        m_ectx.appendTo(out, " catch (...) {}");
         return;
     }
     for (const auto& cbPtr : n.m_catches) {
@@ -657,19 +634,19 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
                 varName = std::string(vd.text());
             }
             if (typeNode) {
-                // Явная ветка catch(:T) - C++-имя из реестра (OutcomeMinus/OutcomePlus/OutcomeAny и пользовательские
-                // типы зарегистрированы). Пустой результат — нарушение контракта анализа, не fallback.
+                // Явная ветка catch(:T) - C++-имя из реестра (пользовательские типы исключений
+                // и нативная база). Пустой результат — нарушение контракта анализа, не fallback.
                 const std::optional<std::string> resolved = m_driver.m_names.emitTypeNameForNode(typeNode.get());
                 EXPECT(resolved.has_value() && "catch type must render to a C++ name; semantic analysis must resolve it");
                 ctype = *resolved;
             } else {
-                // Синтезированная ветвь авто-catch `$^`: тип в AST не задан - дефолтный по TryKind.
-                ctype = defaultCatchCppName();
+                // Синтезированная ветвь авто-catch `$^`: тип в AST не задан — ловим базовый
+                // std::exception (все trust-исключения наследуют std::exception), сохраняя привязку.
+                m_driver.m_includes.recordRequiredInclude("#include <stdexcept>");
+                ctype = "std::exception";
             }
         } else {
-            // catch-any (_ / none / ...) → `catch (...)`: ловит ЛЮБОЕ исключение, включая нативные
-            // C++ (`std::runtime_error`), а не только `trust::OutcomeAny`. Иначе исключение легаси-
-            // кода завершает процесс — небезопасно для постепенной миграции C++.
+            // catch-any (_ / none / ...) → `catch (...)`: ловит ЛЮБОЕ нативное исключение.
             catchAll = true;
         }
         if (catchAll) {
@@ -685,7 +662,9 @@ void StmtEmitter::visit_TryCatchStmt(const TryCatchStmt& n) {
         m_ectx.appendTo(out, ") {");
         m_ectx.m_output.scopeStack.push_back({m_ectx.m_output.indentLevel() + 1});
         m_ectx.appendTo(out, "\n");
+        ++m_catchDepth; // внутри ветви catch активно исключение → rethrow (`%|%`) допустим
         m_driver.emitSequenceBody(cb, out);
+        --m_catchDepth;
         m_ectx.m_output.scopeStack.pop_back();
         m_ectx.appendTo(out, m_ectx.m_output.indentPrefix());
         m_ectx.appendTo(out, "}");

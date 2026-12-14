@@ -1,11 +1,14 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Iterator<T> из Trust-объекта: range-конструктор trust::Iterator<T>, без Iterator.
+# Iterator<T> из Trust-объекта: range-конструктор trust::TIterator<T>, без Iterator.
 \std();
 @main():Int32 := {
-    a := [1, 2, 3,];
-    it : Iterator<Int32> := Iterator(a);
+    a : Vector<Int32> := :Vector<Int32>();
+    a.push_back(1);
+    a.push_back(2);
+    a.push_back(3);
+    it := IterRandomAccess(a);
     @return 0;
 }
 # CHECK: #include "stdlib/iterator.hpp"
-# CHECK: trust::Iterator<int32_t> it = trust::Iterator<int32_t>(a);
+# CHECK: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(a);

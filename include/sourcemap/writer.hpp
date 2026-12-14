@@ -49,6 +49,13 @@ class SourceMapWriter : public SourceMap<MapperFile> {
     bool outputDrop(MapperFile idx);
     bool outputPrepend(MapperFile idx, std::string_view text, std::string_view ns = "");
     bool outputPrependLeading(MapperFile idx, std::string_view text);
+    /// Хвостовая секция выходного файла: дописывается ПОСЛЕ тела (после всех `namespace`-областей).
+    /// Нужна для `std::formatter<T>`/out-of-line кода для типа, объявленного в `namespace`.
+    bool outputPostlude(MapperFile idx, std::string_view text);
+    /// Перенести накопленный postlude в ТЕЛО в текущей позиции (глобальный уровень, сразу после
+    /// закрытия пользовательского `namespace`). Postlude обязан быть виден точкам использования В ТЕЛЕ
+    /// (напр. `main`), поэтому он не может ждать конца файла — flush'ится при выходе на глобальный уровень.
+    bool flushPostlude(MapperFile idx);
     [[nodiscard]] std::string outputResult(MapperFile idx) const;
     [[nodiscard]] std::string_view outputBody(MapperFile idx) const;
     [[nodiscard]] bool saveOutput(std::string_view outputDir);
@@ -122,6 +129,8 @@ class SourceMapWriter : public SourceMap<MapperFile> {
     std::string normalizePath(std::string_view path) const;
 
     std::string prependOf(MapperFile idx, unsigned indentSize = 4) const;
+    /// Хвостовая (postlude) секция выходного файла (см. `outputPostlude`).
+    [[nodiscard]] std::string postludeOf(MapperFile idx) const;
 
     // Буферы prepend-данных, ключ = FileIdx.raw
     std::unordered_map<uint32_t, OutputBuffer> m_outputBuffers;

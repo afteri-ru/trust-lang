@@ -1,0 +1,15 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 ; cat %t.out | %FileCheck %s
+# Диагностика ИСПОЛЬЗОВАНИЯ объявления с @[deprecated]: выводит текст атрибута как сообщение.
+\std();
+
+@[deprecated("old(): use fresh() instead")@]
+old(x: Int32): Int32 := { @return x; };
+
+@[deprecated@]
+gone(x: Int32): Int32 := { @return x; };
+
+@main(): Int32 := {
+    a := old(1);   # CHECK: warning: old(): use fresh() instead
+    b := gone(2);  # CHECK: warning: use of a deprecated feature
+    @return a + b;
+};

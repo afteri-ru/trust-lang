@@ -5,7 +5,7 @@
 # транслируются в trust::Shared<std::string> / trust::Weak<trust::Shared<std::string>>
 # (а не в голый std::string).
 
-@include("string")
+@include("<string>")
 MyStr ::= %std::string { };
 
 @main():Int32 := {

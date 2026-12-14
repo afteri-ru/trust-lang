@@ -1,4 +1,4 @@
-// Test file: trust::Iterator - the single universal type-erased iterator.
+// Test file: trust::TIterator/trust::TReverseIterator - type-erased cursors (range-ctor only).
 #include "stdlib/core/iterator.hpp"
 
 #include <concepts>
@@ -13,58 +13,46 @@
 
 #include <gtest/gtest.h>
 
-using trust::Iterator;
-using trust::makeIterator;
+using trust::TIterator;
+using trust::TReverseIterator;
 
 namespace {
 
-TEST(IteratorTest, FromNativeIterators) {
-    std::vector<int> values{1, 2, 3, 4};
-    Iterator<int> it{values.begin(), values.end()};
-    int sum = 0;
-    while (it) {
-        sum += *it;
-        ++it;
-    }
-    EXPECT_EQ(sum, 10);
-    EXPECT_FALSE(static_cast<bool>(it));
-}
-
 TEST(IteratorTest, FromContainer) {
     std::vector<int> values{1, 2, 3};
-    Iterator<int> it{values};
+    TIterator<int> it{values};
     EXPECT_EQ(*it, 1);
     EXPECT_EQ(*it++, 1);
     EXPECT_EQ(*it, 2);
     EXPECT_EQ(*++it, 3);
-    EXPECT_TRUE(it.hasNext());
+    EXPECT_TRUE(static_cast<bool>(it));
     ++it;
-    EXPECT_FALSE(it.hasNext());
+    EXPECT_FALSE(static_cast<bool>(it));
 }
 
 TEST(IteratorTest, CopyIsIndependent) {
     std::vector<int> values{1, 2, 3};
-    Iterator<int> it{values};
-    Iterator<int> copy = it;
+    TIterator<int> it{values};
+    TIterator<int> copy = it;
     ++copy;
     EXPECT_EQ(*it, 1);
     EXPECT_EQ(*copy, 2);
 }
 
-TEST(IteratorTest, ReverseWithExplicitIterators) {
+TEST(IteratorTest, ReverseFromSameObject) {
     std::vector<int> values{1, 2, 3};
-    Iterator<int> it{values.rbegin(), values.rend()};
+    TReverseIterator<int> it{values};
     int sum = 0;
     while (it) {
         sum += *it;
         ++it;
     }
-    EXPECT_EQ(sum, 6);
+    EXPECT_EQ(sum, 6); // 3 + 2 + 1
 }
 
 TEST(IteratorTest, DecrementBidirectional) {
     std::list<int> values{1, 2, 3};
-    Iterator<int> it{values.begin(), values.end()};
+    TIterator<int> it{values};
     ++it;
     ++it;
     EXPECT_EQ(*it, 3);
@@ -74,34 +62,43 @@ TEST(IteratorTest, DecrementBidirectional) {
 }
 
 TEST(IteratorTest, DecrementForwardOnlyThrows) {
-    // input_iterator без bidirectional: std::istream_iterator-like поведение моделируем
-    // через forward-итератор-подобный тип нельзя; проверяем на std::forward_list.
     std::forward_list<int> values{1, 2};
-    Iterator<int> it{values.begin(), values.end()};
-    EXPECT_THROW(--it, trust::OutcomeMinus);
+    TIterator<int> it{values};
+    EXPECT_THROW(--it, std::runtime_error);
+}
+
+TEST(IteratorTest, OffsetAtAndAdvance) {
+    std::vector<int> values{10, 20, 30};
+    TIterator<int> it{values};
+    EXPECT_EQ(it.at(2), 30);
+    it.advance(1);
+    EXPECT_EQ(*it, 20);
+    it.advance(-1);
+    EXPECT_EQ(*it, 10);
+    EXPECT_THROW(it.at(5), std::runtime_error); // past end: no silent clamp
 }
 
 TEST(IteratorTest, EmptyIteratorThrows) {
-    Iterator<int> it;
-    EXPECT_FALSE(it.hasNext());
-    EXPECT_THROW(*it, trust::OutcomeMinus);
-    EXPECT_THROW(++it, trust::OutcomeMinus);
-    EXPECT_THROW(--it, trust::OutcomeMinus);
+    TIterator<int> it;
+    EXPECT_FALSE(static_cast<bool>(it));
+    EXPECT_THROW(*it, std::runtime_error);
+    EXPECT_THROW(++it, std::runtime_error);
+    EXPECT_THROW(--it, std::runtime_error);
 }
 
 TEST(IteratorTest, ExhaustedThrows) {
     std::vector<int> values{1};
-    Iterator<int> it{values};
+    TIterator<int> it{values};
     EXPECT_EQ(*it, 1);
     ++it;
-    EXPECT_FALSE(it.hasNext());
-    EXPECT_THROW(*it, trust::OutcomeMinus);
-    EXPECT_THROW(++it, trust::OutcomeMinus);
+    EXPECT_FALSE(static_cast<bool>(it));
+    EXPECT_THROW(*it, std::runtime_error);
+    EXPECT_THROW(++it, std::runtime_error);
 }
 
-TEST(IteratorTest, MapValues) {
+TEST(IteratorTest, MapValuesRangeCtor) {
     std::map<std::string, int> values{{"a", 1}, {"b", 2}};
-    Iterator<std::pair<const std::string, int>> it{values};
+    TIterator<std::pair<const std::string, int>> it{values};
     int sum = 0;
     while (it) {
         sum += (*it).second;
@@ -110,18 +107,9 @@ TEST(IteratorTest, MapValues) {
     EXPECT_EQ(sum, 3);
 }
 
-TEST(IteratorTest, Factories) {
-    std::vector<int> values{1, 2, 3};
-    auto from_iterators = makeIterator<int>(values.begin(), values.end());
-    auto from_range = makeIterator<int>(values);
-    static_assert(std::is_same_v<decltype(from_iterators), decltype(from_range)>);
-    EXPECT_EQ(*from_iterators, 1);
-    EXPECT_EQ(*from_range, 1);
-}
-
 TEST(IteratorTest, RejectsTemporaryContainer) {
-    static_assert(!std::constructible_from<Iterator<int>, std::vector<int>>);
-    static_assert(std::constructible_from<Iterator<int>, std::vector<int>&>);
+    static_assert(!std::constructible_from<TIterator<int>, std::vector<int>>);
+    static_assert(std::constructible_from<TIterator<int>, std::vector<int>&>);
 }
 
 } // namespace

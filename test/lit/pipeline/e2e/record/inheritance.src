@@ -1,6 +1,7 @@
 # RUN: TD=%t.dir/rec && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp --temp-dir $TD %s > %t.out 2>&1 > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Реальный пример ООП: Struct (POD) + Class-иерархия (Shape → Rect → Square) с наследованием,
 # переопределением метода (без virtual - статический резолв по типу), доступом к унаследованным
@@ -9,10 +10,6 @@
 # Point - POD-Struct: поля без значений, значения - агрегатной инициализацией `Point(2, 3)`.
 # Class-поля могут иметь default (эмитится C++ NSDMI).
 
-# CHECK: p=(2,3)
-# CHECK: desc=107
-# CHECK: area=50
-# CHECK: square_desc=107 area=50 side=4
 
 \std();
 :Point ::= :Struct{ x:Int32 := _; y:Int32 := _; };
@@ -38,3 +35,11 @@ s:Square := Square();
 @print("desc={}\n", r.describe());
 @print("area={}\n", r.area());
 @print("square_desc={} area={} side={}\n", s.describe(), s.area(), s.side);
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: p=(2,3)
+# CHECK: desc=107
+# CHECK: area=50
+# CHECK: square_desc=107 area=50 side=4

@@ -65,12 +65,6 @@ struct TypeKeyHash {
                     return std::hash<uint64_t>{}(packed);
                 } else if constexpr (std::is_same_v<T, NativeTemplateTag>) {
                     return std::hash<TypeId>{}(t.templateOf);
-                } else if constexpr (std::is_same_v<T, ArrayShapeTag>) {
-                    size_t shapeHash = std::hash<bool>{}(t.isVariadic);
-                    for (uint64_t d : t.dimensions) {
-                        shapeHash ^= std::hash<uint64_t>{}(d) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
-                    }
-                    return shapeHash;
                 } else if constexpr (std::is_same_v<T, TensorShapeTag>) {
                     size_t shapeHash = 0;
                     for (uint64_t d : t.shape) {
@@ -85,9 +79,10 @@ struct TypeKeyHash {
                     for (BoundRelation relation : t.branchRelations) {
                         shapeHash ^= std::hash<uint32_t>{}(static_cast<uint32_t>(relation)) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
                     }
+                    for (uint32_t conjunctCount : t.branchConjunctCounts) {
+                        shapeHash ^= std::hash<uint32_t>{}(conjunctCount) + 0x9e3779b9 + (shapeHash << 6) + (shapeHash >> 2);
+                    }
                     return shapeHash;
-                } else if constexpr (std::is_same_v<T, TemplateMarkerTag>) {
-                    return std::hash<TypeId>{}(t.templateTypeId);
                 } else if constexpr (std::is_same_v<T, RequirementShapeTag>) {
                     size_t h = 0;
                     for (const MemberRequirementTag& member : t.members) {
@@ -100,6 +95,8 @@ struct TypeKeyHash {
                     return h;
                 } else if constexpr (std::is_same_v<T, ClosureTag>) {
                     return std::hash<uint64_t>{}(t.nominal);
+                } else if constexpr (std::is_same_v<T, TemplateValueTag>) {
+                    return std::hash<std::string>{}(t.literal);
                 } else if constexpr (std::is_same_v<T, TemplateParamTag>) {
                     size_t h = std::hash<TypeId>{}(t.owner);
                     h ^= std::hash<uint32_t>{}(t.depth) + 0x9e3779b9 + (h << 6) + (h >> 2);

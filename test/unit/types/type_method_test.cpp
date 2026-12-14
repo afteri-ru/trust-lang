@@ -285,7 +285,7 @@ TEST_F(TypeMethodFixture, AddMethodConstNonConstOverloads) {
 
 // Параметризованный Range<Elem> (C++-модель шаблонов): структурный тип, интернируемый по
 // элементному типу; методы объявлены на абстрактном :Range с типовым параметром T и
-// подставляются (T→Elem) в instantiateRangeMethod → точные сигнатуры.
+// подставляются (T→Elem) в instantiateNativeTemplateMethod → точные сигнатуры.
 TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
     TypeSystem& reg = *m_types;
     const TypeId int64 = reg.read().getType("Int64");
@@ -301,10 +301,10 @@ TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
     EXPECT_EQ(reg.interner().getOrCreateRangeType(int64), ri); // интернирование по elementType
 
     // `at(UInt64) → T`: индекс — C++ size_t; findMethodInfo(Range<Int64>) находит метод на :Range,
-    // instantiateRangeMethod подставляет T→Int64.
+    // instantiateNativeTemplateMethod подставляет T→Int64.
     const auto at = reg.read().methods().findMethodInfo(ri, "at");
     ASSERT_TRUE(at.has_value());
-    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, at->entries.front().signature));
+    const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateNativeTemplateMethod(ri, at->entries.front().signature));
     ASSERT_NE(fd, nullptr);
     EXPECT_EQ(fd->returnType, int64); // at(i) → T (элемент), не индекс
     ASSERT_EQ(fd->paramTypes.size(), 1u);
@@ -313,14 +313,15 @@ TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
     // start() → T → Int64.
     const auto start = reg.read().methods().findMethodInfo(ri, "start");
     ASSERT_TRUE(start.has_value());
-    const auto* sfd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, start->entries.front().signature));
+    const auto* sfd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateNativeTemplateMethod(ri, start->entries.front().signature));
     ASSERT_NE(sfd, nullptr);
     EXPECT_EQ(sfd->returnType, int64);
 
     // contains(T) → Bool: параметр T→Int64.
     const auto contains = reg.read().methods().findMethodInfo(ri, "contains");
     ASSERT_TRUE(contains.has_value());
-    const auto* cfd = reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateRangeMethod(ri, contains->entries.front().signature));
+    const auto* cfd =
+        reg.read().store().getTypeDataAs<FunctionTypeData>(reg.interner().instantiateNativeTemplateMethod(ri, contains->entries.front().signature));
     ASSERT_NE(cfd, nullptr);
     EXPECT_EQ(cfd->returnType, reg.read().getType("Bool"));
     ASSERT_EQ(cfd->paramTypes.size(), 1u);
@@ -329,7 +330,7 @@ TEST_F(TypeMethodFixture, RangeParametricSubstitution) {
     // count() не зависит от элемента → подстановка не меняет сигнатуру (UInt64).
     const auto count = reg.read().methods().findMethodInfo(ri, "count");
     ASSERT_TRUE(count.has_value());
-    EXPECT_EQ(reg.interner().instantiateRangeMethod(ri, count->entries.front().signature), count->entries.front().signature);
+    EXPECT_EQ(reg.interner().instantiateNativeTemplateMethod(ri, count->entries.front().signature), count->entries.front().signature);
 }
 
 TEST_F(TypeMethodFixture, BigIntegerHasDisplayMethod) {

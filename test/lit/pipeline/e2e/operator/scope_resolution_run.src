@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: same=true free=true
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Регистрация/резолв операторов (единый источник на форму): member-оператор виден из метода СВОЕГО
 # класса (ложного «ambiguous» нет); свободный оператор резолвится из ТАБЛИЦЫ СИМВОЛОВ даже из метода
@@ -28,3 +28,9 @@ _eq_(a: V, b: V): Bool := { return true; };
     @print("same={} free={}\n", p.same(q), w.eq(a) == w.eq(b));
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: scope_resolution_run_main_(
+# CHECK: same=true free=true

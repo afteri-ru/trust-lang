@@ -30,7 +30,7 @@
 #include <utility>
 #include <vector>
 
-#include "outcomes.hpp" // OutcomeMinus: переполнение стека - встроенная ошибка языка, ловится {- ... -}
+#include <stdexcept> // std::runtime_error: переполнение стека - встроенная ошибка языка, ловится `{| ... |}`
 
 #ifndef STACK_RESERVE
 inline constexpr std::size_t kDefaultStackReserve = 8192;
@@ -43,14 +43,14 @@ namespace trust {
 struct stack_check;
 
 // Исключение переполнения стека - программное (перехватываемое) вместо segmentation fault.
-// Встроенная в язык ошибка: подкласс OutcomeMinus (отрицательный исход), поэтому перехватывается
-// trust-блоком {- ... -} (catch OutcomeMinus&) и одновременно является std::runtime_error (OutcomeMinus наследует
-// его), т.е. ловится и C++-кодом через catch(std::runtime_error&). Несёт диагностику (size/info/frame).
-struct stack_overflow : public OutcomeMinus {
+// Встроенная в язык ошибка: подкласс std::runtime_error, поэтому перехватывается trust-блоком
+// `{| ... |}` (catch std::runtime_error&) и ловится C++-кодом через catch(std::runtime_error&).
+// Несёт диагностику (size/info/frame).
+struct stack_overflow : public std::runtime_error {
     size_t size;             ///< требуемый размер свободного места, по которому сработала проверка
     const stack_check* info; ///< информация о стеке потока (границы/кадр)
     stack_overflow(size_t size, const stack_check* stack)
-    : OutcomeMinus(std::string("Stack overflow"))
+    : std::runtime_error(std::string("Stack overflow"))
     , size(size)
     , info(stack) {}
 };
@@ -187,7 +187,7 @@ struct stack_check {
 #include <fcntl.h>
 #include <link.h>
 #include <pthread.h>
-#include <string_view>
+#include <cstring>
 #include <sys/mman.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -289,7 +289,7 @@ struct MappedELF {
         return result;
     }
 
-    bool GetSection(std::string_view view, const uint8_t*& data, size_t& size) const {
+    bool GetSection(const char* want, const uint8_t*& data, size_t& size) const {
         Elf64_Ehdr* ehdr = (Elf64_Ehdr*)mapped;
         Elf64_Shdr* shdr = (Elf64_Shdr*)((char*)mapped + ehdr->e_shoff);
         Elf64_Shdr* shstrtab = &shdr[ehdr->e_shstrndx];
@@ -297,7 +297,7 @@ struct MappedELF {
 
         for (int i = 0; i < ehdr->e_shnum; i++) {
             const char* name = shstrtab_data + shdr[i].sh_name;
-            if (!view.empty() && view.compare(name) == 0) {
+            if (want[0] != '\0' && std::strcmp(name, want) == 0) {
                 data = (const uint8_t*)mapped + shdr[i].sh_offset;
                 size = shdr[i].sh_size;
                 return true;
@@ -364,4 +364,3 @@ inline size_t trust::stack_check::get_stack_limit() {
 #else
 #error "trust/stack_check.hpp: unsupported platform (Linux required)"
 #endif // __linux__
-

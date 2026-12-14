@@ -13,10 +13,12 @@
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
+#include "types/type_data.hpp"
 #include "types/call.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
+#include "types/visibility.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
 
@@ -180,7 +182,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     }
     // Конструктор НАТИВНОГО шаблона-типа (`Iterator<T>(...)`): callee - абстрактный native-шаблон,
     // а n.resultType - конкретная инстанциация (Iterator<Int32>). Эмитим C++-имя инстанциации
-    // (trust::Iterator<int32_t>) + on-use инклуд; без манглинга `c_Iterator`.
+    // (trust::TIterator<int32_t>) + on-use инклуд; без манглинга `c_Iterator`.
     TypeId calleeType = INVALID_TYPE_ID;
     if (n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident) {
         calleeType = n.m_callee->as<IdentName>()->resolvedTypeId;
@@ -191,24 +193,14 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
                                  requiredText(*n.m_callee), requiredText(*n.m_callee));
         return;
     }
-    if (calleeType != INVALID_TYPE_ID && n.resultType != INVALID_TYPE_ID) {
-        if (m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
-            !m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
-            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                     "constructor of native template '{}' must produce a native template instance, got '{}'", requiredText(*n.m_callee),
-                                     m_ectx.m_services.readTypes().printer().typeNameOf(n.resultType));
-            return;
-        }
-        if (m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
-            m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
-            auto cpp = m_driver.m_names.emitTypeName(getUnqualifiedType(n.resultType));
-            if (cpp && !cpp->empty()) {
-                m_driver.m_includes.recordUsedType(n.resultType);
-                emitGuardedCall(guard, *cpp, n);
-                return;
-            }
-        }
+    if (calleeType != INVALID_TYPE_ID && n.resultType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
+        !m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
+        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
+                                 "constructor of native template '{}' must produce a native template instance, got '{}'", requiredText(*n.m_callee),
+                                 m_ectx.m_services.readTypes().printer().typeNameOf(n.resultType));
+        return;
     }
+
     // Конструктор НАТИВНОГО класса: `MyStr(...)` - callee - имя класса, зарегистрированного как
     // нативный класс (ClassDecl, Group::kNativeClass). Эмитим нативное C++-имя `std::string(...)`
     // (без мэнглинга `c_MyStr`, т.к. C++-struct НЕ генерируется) + инклуд класса on-use.
@@ -268,6 +260,11 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     const bool nativeStaticCallee = calleeIdentName != nullptr && nativeStaticOwner(*calleeIdentName) != INVALID_TYPE_ID;
     const bool nativeAlias = calleeIdentName != nullptr && !m_ectx.nativeCppNameOf(calleeIdentName->resolvedDecl).empty();
     const bool nativeCall = calleeIsIdent && (nativeStaticCallee || nativeAlias);
+    // Декларативное требование стандарта на вызываемом объявлении (`@[cpp_std("c++NN")]`):
+    // проверяем при каждом вызове (в т.ч. нативного импорта — оно не эмитит C++-декларацию в модуле-владельце).
+    if (calleeIdentName != nullptr && calleeIdentName->resolvedDecl != nullptr && calleeIdentName->resolvedDecl->is<FuncDecl>()) {
+        m_ectx.requireDeclaredCppStandard(*calleeIdentName->resolvedDecl->as<FuncDecl>(), n.range(), requiredText(*n.m_callee));
+    }
     // Подстановленный default вызывается как `<scope>::<accessor>()`: область берётся из
     // КВАЛИФИЦИРОВАННОГО spelling вызываемой функции (аксессор определён в области объявления).
     std::string defaultScope;
@@ -289,11 +286,41 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
             }
         }
     }
+    // Граница нативного вызова (P1-4 / TL-0106): нативный импорт, объявленный возвращающим владеющую
+    // ссылку `shared` (`@[reftype("shared")]`), соответствует C++-функции, возвращающей `std::shared_ptr<T>`
+    // (TrustLang не выражает `std::shared_ptr` напрямую). Адаптер — ЕДИНАЯ named-фабрика
+    // `trust::Shared<T>::from_shared_ptr(expr)` (refcount сохраняется, dynamic type не срезается).
+    bool wrapSharedNative = false;
+    const FuncDecl* nativeCallee =
+        (nativeCall && calleeIdentName != nullptr && calleeIdentName->resolvedDecl != nullptr && calleeIdentName->resolvedDecl->is<FuncDecl>())
+            ? calleeIdentName->resolvedDecl->as<FuncDecl>()
+            : nullptr;
+    if (nativeCallee != nullptr && nativeCallee->isNativeImport() && nativeCallee->m_type != nullptr &&
+        nativeCallee->m_type->kind() == ParserToken::Kind::TypeName) {
+        const auto* returnAnn = nativeCallee->m_type->as<IdentType>();
+        const TypeId returnType =
+            (returnAnn != nullptr) ? (returnAnn->resolvedState.isValid() ? returnAnn->resolvedState.getTypeId() : returnAnn->resolvedTypeId) : INVALID_TYPE_ID;
+        if (returnType != INVALID_TYPE_ID && typeRefOf(returnType) == RefType::kShared) {
+            if (auto cpp = m_driver.m_names.emitTypeName(returnType)) {
+                m_ectx.append(*cpp + "::from_shared_ptr(");
+                wrapSharedNative = true;
+            }
+        }
+    }
     // Имя callee: базовое C++-имя (emitExpr); нативные имена (символ фиксирован внешней
     // библиотекой) не манглируются. Trust-имя, квалифицированное namespace-контейнером (`ns::f`),
     // эмитится через `cppName` (`ns::f`), а не nameToCpp по всему тексту (иначе `::` попал бы в один сегмент).
     if (calleeIsIdent && !nativeCall && !nativeAlias && calleeType == INVALID_TYPE_ID && utils::isQualifiedName(requiredText(*n.m_callee))) {
-        m_ectx.append(m_ectx.cppName(requiredText(*n.m_callee), CppEntityKind::kFunction));
+        std::string calleeCpp = m_ectx.cppName(requiredText(*n.m_callee), CppEntityKind::kFunction);
+        // Внутренний (file-private) вызываемый в области имён: модуль-уникальный суффикс —
+        // единая формула с объявлением (decl_func_emit) и обычной ссылкой (visit_Ident).
+        if (calleeIdentName != nullptr && calleeIdentName->resolvedDecl != nullptr && calleeIdentName->resolvedDecl->isFilePrivate()) {
+            calleeCpp += m_ectx.internalNameSuffix(calleeIdentName->resolvedDecl->module);
+        } else if (calleeIdentName != nullptr && calleeIdentName->resolvedDecl != nullptr &&
+                   calleeIdentName->resolvedDecl->visibility == AstNodeBase::Visibility::Protected) {
+            calleeCpp += m_ectx.internalProtectedNameSuffix(calleeIdentName->resolvedDecl->module);
+        }
+        m_ectx.append(calleeCpp);
     } else if (runtimeSymbol) {
         // C++-имя рантайм-символа — из единого реестра; суффикс/манглинг не применяются.
         m_ectx.append(runtimeSymbolName(*runtimeSymbol));
@@ -327,6 +354,16 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         m_ectx.append(">");
     }
     m_ectx.append("(");
+    // Печать (`_print_`/`_eprint_`): значения понижаются единым входом печати (языковой тип → toString,
+    // нативный — своим std::formatter); форматная строка остаётся нативным std::format_string.
+    if (runtimeSymbol && (*runtimeSymbol == RuntimeSymbolId::kTrustPrint || *runtimeSymbol == RuntimeSymbolId::kTrustPrintErr)) {
+        // `@print`/`@eprint` (их рантайм `@trust/io.hpp`) печатают через `std::format`/`std::format_string`
+        // (C++20): под низким целевым стандартом — декларативная диагностика версии C++ (fail-closed),
+        // а не падение в g++ на заголовке io.hpp.
+        m_ectx.requireCppFeature(CppFeature::StdFormat, n.range(), "@print");
+        emitPrintCallArgs(n);
+        return;
+    }
     // Нативный generic-import оставлен на C++ deduction (приведения не эмитятся); у прочих вызовов
     // выбор перегрузки фиксируют приведения аргументов к объявленным типам (C++-имена не манглируются).
     if (nativeCall && !(n.resolvedNativeOverload && n.resolvedSignature != INVALID_TYPE_ID)) {
@@ -334,19 +371,196 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     } else {
         emitCallArgsWithCasts(n, defaultScope);
     }
+    if (wrapSharedNative) {
+        m_ectx.append(")");
+    }
 }
 
 // Строка-формат `"{}"(args)` / `'{}'(args)` → `std::format(fmt, args...)`. Ширина строки
 // задаётся Kind callee: StrWChar → L"…" (std::format<wchar_t>), StrChar → "…". Требуется
 // #include <format> в генерируемом C++ (записываем через recordRequiredInclude).
 void ExprEmitter::emitFormatCall(const CallExpr& n) {
+    // Гейт целевого стандарта: `std::format` требует C++20 (fail-closed; при недостатке — ошибка).
+    m_ectx.requireCppFeature(CppFeature::StdFormat, n.range(), "std::format");
     m_driver.m_includes.recordRequiredInclude("#include <format>");
     m_ectx.append("std::format(");
     m_driver.emitExpr(n.m_callee.get());
     if (n.m_args) {
         for (const auto& arg : *n.m_args) {
             m_ectx.append(", ");
-            m_driver.emitExpr(arg.get());
+            // Значения понижаются единым входом печати (форматная строка — callee, не аргумент).
+            emitPrintArg(arg.get());
+        }
+    }
+    m_ectx.append(")");
+}
+
+// Запись определяет opt-in метод `data()` (нестатический метод с таким именем)? Тогда печать записи
+// использует ЕГО (разработчик кладёт в класс метод из модуля reflection, чтобы печатать приватные поля).
+static bool recordHasPrintDataMethod(const TypeStore& store, TypeId recId) {
+    const auto* methods = store.methodsOf(recId);
+    if (methods == nullptr) {
+        return false;
+    }
+    for (const auto& [key, info] : *methods) {
+        (void)info;
+        if (!key.isStatic && std::string_view(key.name) == op::printDataFunctionName()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Элемент-запись контейнера печати: `Array<Rec>`/`Vector<Rec>`/`Optional<Rec>` → TypeId записи;
+// иначе INVALID_TYPE_ID. `isOptional` — контейнер `Optional<T>` (элемент через `*`).
+static TypeId recordContainerElement(const TypeReadModel& types, TypeId tid, bool& isOptional) {
+    isOptional = false;
+    const TypeStore& store = types.store();
+    if (store.isArrayType(tid)) {
+        const TypeId elem = store.arrayElementType(tid);
+        return (elem != INVALID_TYPE_ID && typeRefOf(elem) == RefType::kValue && store.isRecordType(elem)) ? elem : INVALID_TYPE_ID;
+    }
+    if (isOptionalCppTarget(types, tid)) {
+        const auto* nt = store.getTypeDataAs<NativeTemplateTypeData>(store.desugaredTypeId(tid));
+        if (nt != nullptr && !nt->args.empty()) {
+            const TypeId elem = nt->args[0];
+            if (elem != INVALID_TYPE_ID && typeRefOf(elem) == RefType::kValue && store.isRecordType(elem)) {
+                isOptional = true;
+                return elem;
+            }
+        }
+    }
+    return INVALID_TYPE_ID;
+}
+
+// Понижение аргумента печати: языковой тип (enum/variant) отдаёт текстовую форму через ADL-точку
+// `printData` (`trust::printArg`); ЗАПИСЬ рендерится ИНЛАЙН в точке печати по статической рефлексии
+// (публичные поля; приватные → `_`). КОНТЕЙНЕР ЗАПИСЕЙ (`Array<Rec>`/`Vector<Rec>`/`Optional<Rec>`)
+// рендерится тем же входом (элементы — рендером записи); прочие типы проходят неизменными (свой
+// std::formatter). Заголовок подтягивается on-use.
+void ExprEmitter::emitPrintArg(const AstNodeBase* value) {
+    const QualType qt = ast::materializedValueType(*value);
+    const TypeId tid = qt.getTypeId();
+    const TypeReadModel& types = m_ectx.m_services.readTypes();
+    const TypeStore& store = types.store();
+    if (tid != INVALID_TYPE_ID && typeRefOf(qt) == RefType::kValue) {
+        if (store.isRecordType(tid)) {
+            // Opt-in printable form: разработчик определил в классе метод `_data_` (модуль reflection) —
+            // используется ОН (может включать приватные поля). Иначе — публичные поля по рефлексии.
+            if (recordHasPrintDataMethod(store, tid)) {
+                m_ectx.append("(");
+                m_driver.emitExpr(value);
+                m_ectx.append(")." + utils::cppDeclName(op::printDataFunctionName()) + "()");
+                return;
+            }
+            emitRecordPrintValue(value, tid);
+            return;
+        }
+        bool isOptional = false;
+        const TypeId elem = recordContainerElement(types, tid, isOptional);
+        if (elem != INVALID_TYPE_ID) {
+            emitRecordContainerPrintValue(value, elem, isOptional);
+            return;
+        }
+    }
+    m_driver.m_includes.recordRequiredInclude("@trust/print_arg.hpp");
+    m_ectx.append("trust::printArg(");
+    m_driver.emitExpr(value);
+    m_ectx.append(")");
+}
+
+// Печать ЗНАЧЕНИЯ контейнера записей: инлайн-рендер элементов ТЕМ ЖЕ входом, что и прямой
+// аргумент-запись (публичные поля по рефлексии, приватные → `_`). НЕ полагается на нативный
+// range-форматтер (он требует `std::formatter<запись>`, которого нет). Тело класса НЕ меняется.
+void ExprEmitter::emitRecordContainerPrintValue(const AstNodeBase* value, TypeId elemType, bool isOptional) {
+    m_driver.m_includes.recordRequiredInclude("@trust/print_arg.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <string>");
+    m_ectx.append("([&]{ const auto& __trust_c = (");
+    m_driver.emitExpr(value);
+    m_ectx.append("); ");
+    bool anyPrivate = false;
+    if (isOptional) {
+        m_ectx.append("if (!__trust_c.has_value()) { return std::string(\"_\"); } return ");
+        anyPrivate = emitRecordStringExpr(elemType, "(*__trust_c)", 0);
+        m_ectx.append("; }())");
+    } else {
+        m_ectx.append("std::string __trust_s = \"[\"; for (std::size_t __trust_i = 0; __trust_i < __trust_c.size(); ++__trust_i) { if (__trust_i != 0) { "
+                      "__trust_s += \", \"; } __trust_s += ");
+        anyPrivate = emitRecordStringExpr(elemType, "__trust_c[__trust_i]", 0);
+        m_ectx.append("; } __trust_s += \"]\"; return __trust_s; }())");
+    }
+    if (anyPrivate) {
+        reportPrivateFieldsWarning(value->range(), elemType);
+    }
+}
+
+// Печать ЗНАЧЕНИЯ записи единым входом без члена класса: кодоген рендерит значения ПУБЛИЧНЫХ полей по
+// статической рефлексии в точке печати; приватные поля недоступны в рантайме → `_` + предупреждение.
+void ExprEmitter::emitRecordPrintValue(const AstNodeBase* value, TypeId recId) {
+    m_driver.m_includes.recordRequiredInclude("@trust/print_arg.hpp");
+    m_driver.m_includes.recordRequiredInclude("#include <string>");
+    m_ectx.append("([&]{ const auto& __trust_r0 = (");
+    m_driver.emitExpr(value);
+    m_ectx.append("); return ");
+    const bool anyPrivate = emitRecordStringExpr(recId, "__trust_r0", 0);
+    m_ectx.append("; }())");
+    if (anyPrivate) {
+        reportPrivateFieldsWarning(value->range(), recId);
+    }
+}
+
+// Предупреждение о приватных полях печатаемой записи (публичные → значения, приватные → `_`).
+void ExprEmitter::reportPrivateFieldsWarning(MapperRange range, TypeId recId) {
+    const TypeStore& store = m_ectx.m_services.readTypes().store();
+    m_ectx.m_services.report(range, trust::transpiler::DiagId::RecordPrivateFields,
+                             "record '{}' has private fields; printing public fields only ('_' for private). "
+                             "Add a reflection-module _data_() method to print private fields",
+                             std::string(store.nameOf(recId)));
+}
+
+bool ExprEmitter::emitRecordStringExpr(TypeId recId, const std::string& var, int depth) {
+    const TypeStore& store = m_ectx.m_services.readTypes().store();
+    const std::vector<TupleElementData>* fields = store.fieldsOf(recId);
+    EXPECT(fields != nullptr && "record print: form must be materialized by semantic");
+    m_ectx.append("(std::string(\"{\")");
+    bool anyPrivate = false;
+    for (std::size_t i = 0; i < fields->size(); ++i) {
+        const TupleElementData& f = (*fields)[i];
+        m_ectx.append(std::string(i == 0 ? " + \"" : " + \", ") + f.name + "=\"");
+        if (f.access != Visibility::Public) {
+            anyPrivate = true;
+            m_ectx.append(" + \"_\"");
+            continue;
+        }
+        const std::string cname = utils::cppDeclName(f.name);
+        const TypeId ft = f.type.getTypeId();
+        if (ft != INVALID_TYPE_ID && typeRefOf(f.type) == RefType::kValue && store.isRecordType(ft)) {
+            const std::string sub = "__trust_r" + std::to_string(depth + 1);
+            m_ectx.append(" + ([&]{ const auto& " + sub + " = (" + var + "." + cname + "); return ");
+            emitRecordStringExpr(ft, sub, depth + 1);
+            m_ectx.append("; }())");
+        } else {
+            m_ectx.append(" + trust::printText(" + var + "." + cname + ")");
+        }
+    }
+    m_ectx.append(" + \"}\")");
+    return anyPrivate;
+}
+
+// Аргументы вызова печати (`_print_`/`_eprint_`): первый аргумент — форматная строка std::format
+// (без понижения), остальные — через `emitPrintArg`. Включает закрывающую ')'.
+void ExprEmitter::emitPrintCallArgs(const CallExpr& call) {
+    const std::size_t n = ast::argumentCount(call);
+    for (std::size_t i = 0; i < n; ++i) {
+        if (i > 0) {
+            m_ectx.append(", ");
+        }
+        const AstNodeBase* value = ast::argumentValueAt(call, i);
+        EXPECT(value != nullptr && "print call argument wrapper has no value");
+        if (i == 0) {
+            m_driver.emitExpr(value);
+        } else {
+            emitPrintArg(value);
         }
     }
     m_ectx.append(")");

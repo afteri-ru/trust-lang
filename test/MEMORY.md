@@ -2,7 +2,7 @@
 
 > scope: test
 > role: persistent-memory
-> last_reviewed: 2026-11-23
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -42,6 +42,11 @@
   stdout и печатает его только по завершении, поэтому lit запускается напрямую (живой вывод
   `PASS: ... (N of M)`). `run_tests` = ctest-суиты, затем цель `lit_tests`. Число воркеров —
   встроенный параллелизм lit (по умолчанию число ядер; env `LIT_MAX_WORKERS` переопределяет, CMake его не выставляет).
+- **⚠ Тяжёлые lit-тесты — двухфазные:** лёгкая фаза (`--emit-cpp` + `%FileCheck`) выполняется ВСЕГДА;
+  тяжёлая (compile+link+run) обёрнута `%run-if-full` (helper `test/lit/run-heavy.sh`) и гейтится `TRUST_LIT_FULL`
+  (dev default OFF: helper печатает `SKIP heavy part`, тест остаётся `PASS`; release default ON, `OFF` →
+  `FATAL_ERROR`). Тест целиком НЕ пропускается. Scope — только lit, `ctest`/`examples`/`integration`/
+  `vscode`/`package` идут всегда.
 - **Формат RUN-строки:** вывод всегда во временный файл (`> %t.out`), FileCheck читает его
   (`<%t.out`); без `2>/dev/null` (вместо этого `-q`), без пайпов и абсолютных путей; данные для Trust —
   непосредственно в файле.

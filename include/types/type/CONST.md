@@ -88,10 +88,10 @@ Trust разделяет **тип-квалификатор**, **констант
 
 | Признак | Где хранится | Влияет на |
 |---|---|---|
-| «Константность в типе» (`:Array^`, `@[readonly]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
-| «Константность объявления» (`x^ := 42`, `@[readonly]` на переменной/параметре) | `attr::ReadOnly` на узле объявления; запись запрещает semantic | `const ` в C++-объявлении (`generateVarDeclToFile`) |
+| «Константность в типе» (`:Array^`, `@[const]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
+| «Константность объявления» (`x^ := 42`, `@[const]` на переменной/параметре) | `attr::Const` на узле объявления; запись запрещает semantic | `const ` в C++-объявлении (`generateVarDeclToFile`) |
 | «Became-const» (`x := 42; x^ = ...`) | flow-факт DA-прохода (`semantic/definite_assignment`) | запрет последующих записей; C++-декларация остаётся не-const |
-| «Явный const-вызов» (`obj.method^()`) | `attr::ReadOnly` на `CallExpr` + `Binary::lhsType` | `const_cast<const T&>(obj)` для выбора const-перегрузки |
+| «Явный const-вызов» (`obj.method^()`) | `attr::Const` на `CallExpr` + `Binary::lhsType` | `const_cast<const T&>(obj)` для выбора const-перегрузки |
 
 Пер-переменная константность (объявление/became-const) **не входит** в тип, интернирование и сигнатуры.
 
@@ -102,7 +102,7 @@ Trust разделяет **тип-квалификатор**, **констант
 `runtime/trust/type_state.hpp`); `TypeId` — identity-view и этот бит игнорирует.
 
 **⚠ Два разных бита константности (не смешивать):**
-- `kConstFlag` (бит 30 qualifier-байта raw) — top-level/декларационная константность (`x^`, `@[readonly]`);
+- `kConstFlag` (бит 30 qualifier-байта raw) — top-level/декларационная константность (`x^`, `@[const]`);
   в identity НЕ входит;
 - `kTypeKindPointeeConstFlag` (bit 26 `TypeKind`) — **низкоуровневый const pointee** (`const T*`,
   `const T&`); **ЧАСТЬ identity** (`TypeId`/`TypeKey`/интернирование), как в C++ (`const int*` ≠ `int*`).
@@ -118,8 +118,8 @@ Trust разделяет **тип-квалификатор**, **констант
 
 ### 3.2. Установка признаков
 
-- **«Константность в типе»** — `kConstFlag` в `QualType` при объявлении типа/поля с `^`/`attr::ReadOnly` (identity — `QualType::getTypeId()`).
-- **«Константность объявления»** — `attr::ReadOnly` на `VarDecl`/`ArgNode` (семантика запрещает запись;
+- **«Константность в типе»** — `kConstFlag` в `QualType` при объявлении типа/поля с `^`/`attr::Const` (identity — `QualType::getTypeId()`).
+- **«Константность объявления»** — `attr::Const` на `VarDecl`/`ArgNode` (семантика запрещает запись;
   кодоген ставит `const ` в объявлении).
 - **«Became-const»** — flow-факт DA: `x^ = ...` помечает место как const на всех путях; последующие
   записи диагностируются. `QualType` хранит только identity + const/inferred (type-level).
@@ -127,12 +127,12 @@ Trust разделяет **тип-квалификатор**, **констант
 ### 3.3. Кодогенерация
 
 - **Объявление переменной** (`transpiler/emit/decl_var_emit.cpp::generateVarDeclToFile`): `const ` ставится
-  по `attr::ReadOnly` на узле объявления. `x^ := 42` → `const int8_t c_x = 42;`,
+  по `attr::Const` на узле объявления. `x^ := 42` → `const int8_t c_x = 42;`,
   `obj^: C` → `const C c_obj = ...;`. Became-const декларацию не меняет.
 - **Прототипы функций**: константность определяется **только константностью типа**; пер-переменный
   признак в сигнатуру не попадает (при построении структурного типа сигнатуры снимается `getUnqualifiedType`).
 - **`const_cast`** используется ТОЛЬКО для явного const-вызова `obj.method^()`: тип объекта берётся из
-  `Binary::lhsType` (QualType, type-level const уже снят каноникой), маркер — `attr::ReadOnly` на вызове.
+  `Binary::lhsType` (QualType, type-level const уже снят каноникой), маркер — `attr::Const` на вызове.
   Это выбор const-перегрузки, а не эмуляция became-const.
 
 ---
@@ -148,18 +148,18 @@ Trust разделяет **тип-квалификатор**, **констант
   `getDesugaredTypeId` снимает qualifier-байт; `getOrCreateStructuralType` запрещает флаги в детях (`types/registry/structural_interner.cpp`).
 - `resolveCppTypeId` учитывает const-бит (добавляет `const ` к базовому имени и к trust-имени алиаса)
   (`transpiler.cpp`).
-- semantic ставит `QualType::isConst` при `^`/`attr::ReadOnly` на объявлении (типизированные и
+- semantic ставит `QualType::isConst` при `^`/`attr::Const` на объявлении (типизированные и
   нетипизированные переменные) — это запрет записи; `getTypeId()` снимает qualifier-биты, поэтому в
   type-level/сигнатуры признак не попадает.
 - **Become-const и защита от записи:** LHS с `^` (`x^ += 1`) отслеживается CFG/dataflow-проходом
   `semantic/definite_assignment` (flow-факт); обычная запись в такую переменную — диагностика
-  «cannot assign to constant variable». Статическая const объявления — `attr::ReadOnly`.
+  «cannot assign to constant variable». Статическая const объявления — `attr::Const`.
 - **Поля записей:** `RecordTypeData::fields` хранит `QualType` объявленного поля. `const`-поле
   печатается как `const T` в C++-структуре, а запись в него (`obj.field +=/++`) диагностируется
   semantic («cannot assign to constant field»). `Struct` (POD) не допускает const-поле; `Class`
   требует для const-поля значение по умолчанию; const-массив-поле пока не поддерживается (явные
   диагностики вместо некорректного C++).
-- `generateVarDeclToFile` берёт `const` объявления из `attr::ReadOnly` на узле.
+- `generateVarDeclToFile` берёт `const` объявления из `attr::Const` на узле.
 
 Проверка: `trustc --emit-cpp` для `x^ := 42; y^: Int32 := 7; z: Int32 := 5;` даёт
 `const int8_t c_x = 42; const int32_t c_y = 7; int32_t c_z = 5;`.
@@ -185,7 +185,7 @@ Trust разделяет **тип-квалификатор**, **констант
 
 Trust различает три независимых механизма:
 - **тип-квалификатор** `kConstFlag` в `QualType` (identity — `TypeId`) — влияет на `CppTypeRenderer::render`/прототипы;
-- **константность объявления** (`attr::ReadOnly`) — `const ` в C++-объявлении + запрет записи;
+- **константность объявления** (`attr::Const`) — `const ` в C++-объявлении + запрет записи;
 - **became-const** — flow-факт DA, запрет последующих записей без изменения C++-типа/декларации.
 
 `const_cast<const T&>(obj)` в кодогене относится только к явному const-вызову `obj.method^()` и не

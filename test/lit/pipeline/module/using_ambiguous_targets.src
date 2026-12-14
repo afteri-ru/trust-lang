@@ -4,7 +4,6 @@
 #
 # Две `using`-цели ОДНОГО скоупа с ОДИНАКОВОЙ сигнатурой: слияние наборов даёт два равных
 # кандидата → явная неоднозначность вызова.
-# CHECK: error: call to overloaded function 'f' is ambiguous
 
 //--- main.src
 nsA:: {
@@ -16,3 +15,5 @@ nsB:: {
 ... = nsA;
 ... = nsB;
 @main():Int32 := { @return f(1); };
+
+# CHECK: error: call to overloaded function 'f' is ambiguous

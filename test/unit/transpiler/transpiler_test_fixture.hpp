@@ -10,7 +10,7 @@
 #include "transpiler/builtin_dict_impl_test_util.hpp"
 #include "transpiler/builtin_container_impl_test_util.hpp"
 #include "transpiler/builtin_mem_impl_test_util.hpp"
-#include "transpiler/builtin_outcome_impl_test_util.hpp"
+#include "transpiler/builtin_exception_impl_test_util.hpp"
 #include "transpiler/builtin_any_impl_test_util.hpp"
 #include "semantic/core/pass_runner.hpp"
 #include "ir/hir_module.hpp"
@@ -59,7 +59,7 @@ class TranspilerTest : public ::testing::Test {
         seedArrayRuntimeImpl(m_ctx);
         seedRangeRuntimeImpl(m_ctx);
         seedMemRuntimeImpl(m_ctx);
-        seedOutcomeRuntimeImpl(m_ctx);
+        seedExceptionRuntimeImpl(m_ctx);
         seedAnyRuntimeImpl(m_ctx);
     }
 
@@ -76,7 +76,7 @@ class TranspilerTest : public ::testing::Test {
         seedArrayRuntimeImpl(m_ctx);
         seedRangeRuntimeImpl(m_ctx);
         seedMemRuntimeImpl(m_ctx);
-        seedOutcomeRuntimeImpl(m_ctx);
+        seedExceptionRuntimeImpl(m_ctx);
         seedAnyRuntimeImpl(m_ctx);
         // `reset()` семантики чистит per-instance overlay — восстанавливаем `.src`-API.
         m_types->methods().clearBuiltinMethods();

@@ -10,8 +10,8 @@
     w: StrWChar := L"abc";
     m := w.length();
 }
-# CHECK: trust::StrChar s = "abc";
+# CHECK: trust::TString<char, std::allocator<char>> s = "abc";
 # CHECK: (s).size();
-# CHECK: trust::StrWChar w = L"abc";
+# CHECK: trust::TString<wchar_t, std::allocator<wchar_t>> w = L"abc";
 # CHECK: (w).size();
 # CHECK-NOT: (s).length();

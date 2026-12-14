@@ -1,0 +1,19 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# `Bool` — НЕ целочисленный тип (нет widening/арифметики), хотя и представлен 0/1. Поэтому логический
+# литерал (`true`/`false`/`yes`/`no`, `0 :Bool`/`1 :Bool`) эмитится БУЛЕВЫМ литералом `true`/`false`:
+# голые `0`/`1` в C++ имеют тип `int` и ломают перегрузку функций/операторов (компилятор предпочёл бы
+# int-перегрузку вместо bool).
+\std();
+
+@main(): Int32 := {
+    a : Bool := true;
+    b : Bool := false;
+    c : Bool := 1 :Bool;
+    d : Int32 := 5;
+    @return 0;
+};
+# CHECK: bool a = true;
+# CHECK: bool b = false;
+# CHECK: bool c = true;
+# CHECK: int32_t d = 5;

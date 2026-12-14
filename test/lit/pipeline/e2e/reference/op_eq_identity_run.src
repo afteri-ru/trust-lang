@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# TL-1006: identity `==`/`!=` для `shared` ОДНОГО типа (REFType.md §8 I1) — операция над владением
+# (control block), не над значением. Кодоген эмитит `a == b` (trust::Shared::operator==), без
+# разыменования; контент-сравнение остаётся явным (`*a == *b`).
+\std();
+
+:Num ::= :Class{ v: Int32 := 1; };
+
+@main():Int32 := {
+    a : &*Num := Num();
+    b : &*Num := a;
+    c : &*Num := Num();
+    @print("{} {} {}\n", a == b, a != c, a == c);
+    @return 0;
+};
+
+# GEN: (a == b)
+# CHECK: true true false

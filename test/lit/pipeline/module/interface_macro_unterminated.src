@@ -5,9 +5,6 @@
 # Незакрытый блок интерфейса: интерфейса нет — нет и запрета макросов. Диагностика запрета
 # отложена до успешного разбора блока, поэтому макрос в ТЕЛЕ файла не получает ложной ошибки
 # «cannot be used in the file interface» (каскад); остаются только настоящие ошибки.
-# CHECK-NOT: cannot be used in the file interface
-# CHECK: syntax error, unexpected END
-# CHECK: file interface block was not parsed
 
 //--- main.src
 @@ twice($x) @@ @$x + @$x @@@@;
@@ -18,3 +15,7 @@
 \lib {
     f():Int32 := 1;
 f2():Int32 := twice(2);
+
+# CHECK-NOT: cannot be used in the file interface
+# CHECK: syntax error, unexpected END
+# CHECK: file interface block was not parsed

@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# TL-0024: a missing ';' after a class-body visibility marker ('::'/'_::'/'__::') must be a located
+# error with a fix-it instead of silently merging the marker into the next member name and turning
+# the field into static data.
+Api ::= :Class{
+    a: Int32 := 1;
+    __::
+    b: Int32 := 2;
+};
+# CHECK: error: expected ';' after the class-body visibility marker '__::'
+# CHECK: fix-it
+# CHECK-NOT: static int32_t b

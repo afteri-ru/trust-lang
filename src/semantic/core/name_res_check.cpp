@@ -158,7 +158,8 @@ void NameResolutionPass::analyzeCheckAreaStmt(AstNodePtr& self) {
     if (!attrsOk) {
         m_actx.ctx().diag().report(sev, rng, semantic::DiagId::CheckArea, "@_CHECK_AREA_: current area '{}' lacks required attribute(s)", curList);
     } else {
-        m_actx.ctx().diag().report(sev, rng, semantic::DiagId::CheckArea, "@_CHECK_AREA_: macro allowed only inside area '{}', but current area is '{}'", areaKindName(required), curList);
+        m_actx.ctx().diag().report(sev, rng, semantic::DiagId::CheckArea, "@_CHECK_AREA_: macro allowed only inside area '{}', but current area is '{}'",
+                                   areaKindName(required), curList);
     }
 }
 
@@ -243,8 +244,7 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
     // Matcher переопределяет сравнение ПО ЗНАЧЕНИЮ; сопоставление по типу несовместимо.
     const bool typeMatch = isTypeMatchOp(match.m_op);
     if (typeMatch) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherIsNot, rng, name,
-                                   matchOpSpelling(match.m_op));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherIsNot, rng, name, matchOpSpelling(match.m_op));
         return;
     }
     // matcher-предикат резолвится по trust-имени; нативных имён в выражениях нет.
@@ -262,15 +262,14 @@ void NameResolutionPass::analyzeMatchMatcher(MatchStmt& match) {
         return; // сигнатура неизвестна (обобщённая/шаблон) - кодоген эмитит вызов как есть
     }
     if (fd->paramTypes.size() != 2) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherPredicateMust, rng, name,
-                                   fd->paramTypes.size());
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherPredicateMust, rng, name, fd->paramTypes.size());
         return;
     }
     const TypeId rt = fd->returnType == INVALID_TYPE_ID ? INVALID_TYPE_ID : reg.store().desugaredTypeId(fd->returnType);
     const bool returnsBool = rt != INVALID_TYPE_ID && typeGroupOf(rt) == Group::kLogical;
     if (!returnsBool) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMatcherPredicate, rng, name,
-                                   fd->returnType == INVALID_TYPE_ID ? "void" : std::string(reg.printer().typeNameOf(fd->returnType)));
+                                        fd->returnType == INVALID_TYPE_ID ? "void" : std::string(reg.printer().typeNameOf(fd->returnType)));
     }
 }
 
@@ -376,6 +375,64 @@ void NameResolutionPass::analyzeMatchPatterns(MatchStmt& match) {
             comparison.setRange(p->range());
             m_typer.typeExpr(&comparison);
         }
+    }
+    checkEnumMatchExhaustive(match);
+}
+
+void NameResolutionPass::checkEnumMatchExhaustive(MatchStmt& match) {
+    // `@default` делает match полным — проверять нечего.
+    if (match.m_default || !match.m_tempDecl || !match.m_value) {
+        return;
+    }
+    const TypeId scrutinee = m_actx.facts().exprType(*match.m_tempDecl);
+    if (scrutinee == INVALID_TYPE_ID) {
+        return;
+    }
+    const TypeReadModel reg = m_actx.ctx().readTypes();
+    const TypeId canon = reg.store().desugaredTypeId(scrutinee);
+    if (!isEnumType(canon, reg)) {
+        return;
+    }
+    const auto* ed = reg.store().getTypeDataAs<EnumTypeData>(canon);
+    if (ed == nullptr) {
+        return;
+    }
+    // Покрытие определяем ТОЛЬКО по паттернам-членам этого же enum. Любой иной паттерн
+    // (выражение/литерал/член другого типа) делает полноту недоказуемой — пропускаем проверку
+    // (без ложных срабатываний).
+    std::vector<bool> covered(ed->members.size(), false);
+    for (const auto& c : match.m_cases) {
+        for (const auto& pattern : c.patterns) {
+            const AstNodeBase* p = pattern.node.get();
+            if (p == nullptr || p->kind() != ParserToken::Kind::MemberAccess) {
+                return;
+            }
+            const auto& ma = static_cast<const Binary&>(*p);
+            const auto* leftIdent = (ma.m_left && ma.m_left->kind() == ParserToken::Kind::Ident) ? ma.m_left->as<IdentName>() : nullptr;
+            const TypeId lhsType = (leftIdent != nullptr && leftIdent->isTypeName()) ? leftIdent->resolvedTypeId : INVALID_TYPE_ID;
+            if (lhsType == INVALID_TYPE_ID || reg.store().desugaredTypeId(lhsType) != canon || !ma.m_right) {
+                return;
+            }
+            const EnumMemberData* member = ed->findMember(requiredText(*ma.m_right));
+            if (member == nullptr) {
+                return; // член неизвестен/чужой — не наша диагностика
+            }
+            covered[static_cast<std::size_t>(member - ed->members.data())] = true;
+        }
+    }
+    std::string missing;
+    for (std::size_t i = 0; i < ed->members.size(); ++i) {
+        if (!covered[i]) {
+            if (!missing.empty()) {
+                missing += ", ";
+            }
+            missing += ed->members[i].name;
+        }
+    }
+    if (!missing.empty()) {
+        m_actx.ctx().report(match.range(), semantic::DiagId::EnumMatchNot,
+                            "match on enum '{}' is not exhaustive: member(s) {} are not covered and no @default branch is present",
+                            reg.printer().typeNameOf(canon), missing);
     }
 }
 

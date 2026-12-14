@@ -3,6 +3,6 @@
 # Справка по встроенным рефлекторам компилятора: проекция реестра
 # `types/reflect` (единый источник имён/описаний). `__<имя>__` — обозначение семейства.
 # CHECK: Compiler builtins (static reflection) with their descriptions:
-# CHECK: typename (alias _typename_)  Static type name of a value or a type
-# CHECK: fields (alias _fields_)  Own fields of a record type
-# CHECK: fieldnames (alias _fieldnames_)  Own field names of a record type
+# CHECK: name_of (alias _name_of_)  Name of a reflected entity
+# CHECK: data_members_of (alias _data_members_of_)  Own data members of a record type
+# CHECK: data_member_names_of (alias _data_member_names_of_)  Own data member names of a record type

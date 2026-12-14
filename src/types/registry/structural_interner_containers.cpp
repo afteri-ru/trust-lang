@@ -14,6 +14,7 @@
 #include "types/subst/template_subst.hpp"
 #include "types/type/data_payload.hpp"
 #include "types/type/data_record_access.hpp"
+#include "types/typekind.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_read.hpp"
 #include "utils/error.hpp"
@@ -29,12 +30,10 @@ namespace trust {
 
 TypeId StructuralInterner::getOrCreateRangeType(TypeId elementType) {
     EXPECT(isUnqualifiedType(elementType) && "getOrCreateRangeType: element type must not carry type-state flags");
-    // Data=1 в Group::kRanges - конкретный структурный диапазон (абстрактный `:Range` - Data=0).
-    TypeKind rangeKind = makeTypeKind(Group::kRanges, 1);
-    TemplateTypeData data{m_read.getType(type_category::Range), {elementType}};
-    // Заголовок диапазона принадлежит реализации абстрактного `:Range` (range.src); include
-    // подтягивается fallback'ом preprocIncludesOf, структурный узел своих include не несёт.
-    return getOrCreateStructuralType("", rangeKind, {TypeKeyChild{elementType}}, std::move(data));
+    // ЕДИНЫЙ template-путь: `Range<Elem>` — инстанс абстрактного native-шаблона `:Range` (как `Vector`).
+    const TypeId rangeTpl = m_read.store().builtinIdByName(type_category::Range);
+    EXPECT(rangeTpl != INVALID_TYPE_ID && "getOrCreateRangeType: the :Range builtin marker must be registered");
+    return getOrCreateNativeTemplateType(rangeTpl, {elementType});
 }
 
 TypeId StructuralInterner::substituteElementParam(TypeId elem, TypeId templateFuncType) {
@@ -43,63 +42,25 @@ TypeId StructuralInterner::substituteElementParam(TypeId elem, TypeId templateFu
     return trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, templateFuncType);
 }
 
-TypeId StructuralInterner::instantiateRangeMethod(TypeId objType, TypeId templateFuncType) {
-    // Элементный тип: конкретный Range<Elem> → Elem; абстрактный :Range → Any (нет Elem).
-    TypeId elem = m_read.store().rangeElementType(objType);
-    if (elem == INVALID_TYPE_ID) {
-        // Абстрактный :Range → элементный тип не выведен (внутренний sentinel Auto).
-        elem = m_read.getType(type_generic::Auto);
-    }
-    return substituteElementParam(elem, templateFuncType);
-}
-
-TypeId StructuralInterner::getOrCreateStringType(TypeId elementType, std::string_view name, bool processPool) {
-    EXPECT(isUnqualifiedType(elementType) && "getOrCreateStringType: element type must not carry type-state flags");
-    const TypeId strId = m_read.getType(type::Str);
-    EXPECT(strId != INVALID_TYPE_ID && "getOrCreateStringType: abstract builtin :Str must be registered");
-    // Владелец факта «семейство» канонизирует элемент САМ: identity (Str, Elem) не должна зависеть от
-    // того, пришёл ли элемент алиасом (синтаксический резолв десургает, но подстановка типов — нет).
-    const TypeId canonicalElement = getUnqualifiedType(m_read.store().desugaredTypeId(elementType));
-    const Group elementGroup = typeGroupOf(canonicalElement);
-    TypeKind kind = makeTypeKind(Group::kStrings, 0);
-    if (elementGroup == Group::kChars) {
-        kind = makeBuiltinTypeKind(Group::kStrings, m_read.store().stringFamilyCodeOf(canonicalElement), TypeClass::kNonTrivial);
-    } else if (elementGroup != Group::kTemplateParam) {
-        FAULT("getOrCreateStringType: element must be a character family or a template parameter, got '{}'", m_read.printer().typeNameOf(canonicalElement));
-    }
-    TemplateTypeData data{strId, {canonicalElement}};
-    return getOrCreateStructuralType(name, kind, {TypeKeyChild{canonicalElement}}, std::move(data), processPool);
-}
-
-TypeId StructuralInterner::instantiateStringMethod(TypeId objType, TypeId templateFuncType) {
-    TypeId elem = m_read.store().stringElementType(objType);
-    if (elem == INVALID_TYPE_ID) {
-        elem = m_read.getType(type_generic::Auto);
-    }
-    const TypeId elemParam = getOrCreateTemplateParamType("Elem", m_read.getType(type::Str), /*depth=*/0, /*index=*/0);
-    const std::vector<std::pair<TypeId, TypeId>> mapping{{elemParam, elem}};
-    return trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, templateFuncType);
-}
-
 TypeId StructuralInterner::getOrCreateArrayType(TypeId elementType, std::vector<uint64_t> dimensions) {
     EXPECT(isUnqualifiedType(elementType) && "getOrCreateArrayType: element type must not carry type-state flags");
-    // Размерности - часть identity, но НЕ TypeId: они попадают в типизированный
-    // ArrayShapeTag (structuralKeyTag), а не в имя записи TypeKeyChild.
-    // Data=1 в Group::kContainers - конкретный структурный массив (абстрактный `:Array` - Data=0).
-    TypeKind arrayKind = makeTypeKind(Group::kContainers, 1);
-    ArrayTypeData data{elementType, dimensions, false, SequenceContainerKind::kArray};
-    TypeId id = getOrCreateStructuralType("", arrayKind, {TypeKeyChild{elementType}}, std::move(data));
-    // Инклуды контейнера (std::vector/std::array) не зависят от элемента; добавляются при
-    // кодогенерации по константности TypeId (resolveCppTypeId), поэтому здесь заголовки не задаём.
-    return id;
+    // ЕДИНЫЙ template-путь: инстанс абстрактного маркера `:Array` (элемент + value-узел(ы) размерности).
+    // Размерность входит в identity через узел-значение (`TemplateValueTypeData`), не через спец-тег.
+    const TypeId arrayTpl = m_read.store().builtinIdByName(type::Array);
+    EXPECT(arrayTpl != INVALID_TYPE_ID && "getOrCreateArrayType: the :Array builtin marker must be registered");
+    std::vector<TypeId> args{elementType};
+    for (const uint64_t dim : dimensions) {
+        args.push_back(getOrCreateTemplateValueType(std::to_string(dim)));
+    }
+    return getOrCreateNativeTemplateType(arrayTpl, std::move(args));
 }
 
 TypeId StructuralInterner::getOrCreateVectorType(TypeId elementType) {
     EXPECT(isUnqualifiedType(elementType) && "getOrCreateVectorType: element type must not carry type-state flags");
-    // Тот же Group::kContainers/Data=1; вид различает ArrayShapeTag (R1: один владелец вида — данные типа).
-    TypeKind vectorKind = makeTypeKind(Group::kContainers, 1);
-    ArrayTypeData data{elementType, {}, false, SequenceContainerKind::kVector};
-    return getOrCreateStructuralType("", vectorKind, {TypeKeyChild{elementType}}, std::move(data));
+    // ЕДИНЫЙ template-путь: инстанс абстрактного маркера `:Vector` (единственный типовой аргумент).
+    const TypeId vectorTpl = m_read.store().builtinIdByName(type::Vector);
+    EXPECT(vectorTpl != INVALID_TYPE_ID && "getOrCreateVectorType: the :Vector builtin marker must be registered");
+    return getOrCreateNativeTemplateType(vectorTpl, {elementType});
 }
 
 TypeId StructuralInterner::getOrCreateTensorType(TypeId elementType, std::vector<uint64_t> shape, bool sparse) {
@@ -118,26 +79,85 @@ TypeId StructuralInterner::instantiateTensorMethod(TypeId objType, TypeId templa
     if (elem == INVALID_TYPE_ID) {
         elem = m_read.getType(type_generic::Auto);
     }
-    return substituteElementParam(elem, templateFuncType);
+    // `:Tensor`/`:SparseTensor` объявлены в `.src` как нативные шаблоны с именованным `Elem`
+    // (единый template-путь, R57): подстановка — по именованному параметру владельца, без
+    // абстрактного sentinel `TemplateParam`.
+    return substituteNativeTemplateArgs(m_read.store().desugaredTypeId(objType), {elem}, templateFuncType);
 }
 
-TypeId StructuralInterner::getOrCreateNativeTemplateType(TypeId templateOf, std::vector<TypeId> args) {
+TypeId StructuralInterner::getOrCreateTemplateValueType(std::string_view literal) {
+    EXPECT(!literal.empty() && "getOrCreateTemplateValueType: a template value argument must have a canonical literal");
+    // Data=1 — конкретный узел-значение (Data=0 зарезервирован за группой). Идентичность — тег-литерал.
+    const TypeKind kind = makeTypeKind(Group::kTemplateValue, 1);
+    return getOrCreateStructuralType("", kind, {}, TemplateValueTypeData{std::string(literal)});
+}
+
+TypeId StructuralInterner::getOrCreateNativeTemplateType(TypeId templateOf, std::vector<TypeId> args, std::string_view name, bool processPool) {
     EXPECT(templateOf != INVALID_TYPE_ID && "getOrCreateNativeTemplateType: abstract native template id is required");
     EXPECT(m_read.store().isNativeTemplateType(m_read.store().desugaredTypeId(templateOf)) &&
            "getOrCreateNativeTemplateType: templateOf must be an abstract native template");
+    const TypeId canonicalTpl = m_read.store().desugaredTypeId(templateOf);
+    // Репрезентация ИНСТАНСА — производная от ОБЪЯВЛЕННОГО kind маркера (внутренний факт реализации,
+    // единая точка): группа инстанса = группа маркера; `Data` и канонизация ЭЛЕМЕНТА — по объявленному
+    // контракту кодирования группы (`isCharStringFamilyGroup`: Data = код семейства, элемент
+    // канонизируется; иначе Data = 1, алиас элемента номинален — R21).
+    const Group markerGroup = typeGroupOf(canonicalTpl);
+    const bool familyInstance = isCharStringFamilyGroup(markerGroup);
     for (const TypeId c : args) {
         EXPECT(isUnqualifiedType(c) && "getOrCreateNativeTemplateType: template arg must not carry type-state flags");
     }
-    // Конкретная инстанциация: Data=1, children = типовые аргументы. Идентичность — ЯЗЫКОВОЙ ключ
-    // (абстрактный шаблон + аргументы), НЕ C++-имя (R37, NativeTemplateTag{templateOf}).
-    TypeKind kind = makeTypeKind(Group::kNativeTemplate, 1);
+    if (familyInstance && !args.empty()) {
+        args[0] = getUnqualifiedType(m_read.store().desugaredTypeId(args.front()));
+    }
+    // Хвостовые ОПУЩЕННЫЕ типовые аргументы заполняются ОБЪЯВЛЕННЫМИ дефолтами (`.src`-декларация,
+    // напр. `<Elem, Alloc = allocator<Elem>>` в `string.src`): ЕДИНАЯ точка заполнения (R1/R2);
+    // дефолт — тип-паттерн, зависящий от более ранних параметров, поэтому подставляем выбранные.
+    {
+        const std::vector<TypeId>& params = m_read.store().nativeTemplateParamsOf(canonicalTpl);
+        const std::vector<TypeId>& defaults = m_read.store().nativeTemplateDefaultsOf(canonicalTpl);
+        if (args.size() < params.size() && args.size() < defaults.size()) {
+            std::vector<std::pair<TypeId, TypeId>> mapping;
+            mapping.reserve(args.size());
+            for (std::size_t i = 0; i < args.size(); ++i) {
+                mapping.emplace_back(params[i], args[i]);
+            }
+            while (args.size() < params.size()) {
+                const std::size_t i = args.size();
+                if (defaults[i] == INVALID_TYPE_ID) {
+                    break;
+                }
+                const TypeId filled = trust::substituteTypeParams(TypeWriteContext{m_read, *this}, mapping, defaults[i]);
+                if (filled == INVALID_TYPE_ID) {
+                    break;
+                }
+                args.push_back(filled);
+                mapping.emplace_back(params[i], filled);
+            }
+        }
+    }
+    // Kind инстанса: семейная группа кодирует `Data` = код семейства (identity семейства, как
+    // `kStrCharTypeKind` — builtin+NonTrivial); прочие — конкретный инстанс в СВОЕЙ группе (Data=1).
+    // Элемент семейного инстанса — символьное семейство либо незамещённый типовой параметр
+    // (generic-контекст); неверный пользовательский элемент отсекает ОБЩИЙ `boundViolationReason`
+    // (граница `:Chars`) в резолвере, а не эта функция.
+    TypeKind instanceKind;
+    if (familyInstance) {
+        const Group elementGroup = args.empty() ? Group::kVoid : typeGroupOf(args.front());
+        EXPECT((elementGroup == Group::kChars || elementGroup == Group::kTemplateParam) &&
+               "getOrCreateNativeTemplateType: string element must be a character family or a template parameter");
+        const uint8_t elementFamilyCode = elementGroup == Group::kChars ? m_read.store().stringFamilyCodeOf(args.front()) : 0;
+        instanceKind = makeBuiltinTypeKind(markerGroup, elementFamilyCode, TypeClass::kNonTrivial);
+    } else {
+        instanceKind = makeTypeKind(markerGroup, 1);
+    }
+    const TypeKind kind = setTemplateFlag(instanceKind);
     std::vector<TypeKeyChild> children;
     children.reserve(args.size());
     for (const TypeId arg : args) {
         children.push_back(TypeKeyChild{arg});
     }
     NativeTemplateTypeData data{templateOf, std::move(args)};
-    return getOrCreateStructuralType("", kind, std::move(children), std::move(data));
+    return getOrCreateStructuralType(name, kind, std::move(children), std::move(data), processPool);
 }
 
 TypeId StructuralInterner::instantiateArrayMethod(TypeId objType, TypeId templateFuncType) {
@@ -146,20 +166,33 @@ TypeId StructuralInterner::instantiateArrayMethod(TypeId objType, TypeId templat
     if (elem == INVALID_TYPE_ID) {
         elem = m_read.getType(type_generic::Auto);
     }
-    // Единая подстановка типового параметра T→Elem (как instantiateRangeMethod).
+    // Единая подстановка типового параметра T→Elem (общий путь native-шаблона).
     return substituteElementParam(elem, templateFuncType);
 }
 
-TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeId templateFuncType) {
-    const TypeId canonical = m_read.store().desugaredTypeId(objType);
-    if (!m_read.store().isNativeTemplateType(canonical)) {
-        return templateFuncType;
-    }
-    const std::vector<TypeId>& args = m_read.store().nativeTemplateArgs(canonical);
-    // Собственные (named) типовые параметры шаблона в сигнатуре метода/оператора: подстановка по
-    // ИНДЕКСУ (`::-`-шаблоны; K→args[0], V→args[1]). Признак named-параметра — заданный `owner`.
+TypeId StructuralInterner::substituteNativeTemplateArgs(TypeId canonical, const std::vector<TypeId>& args, TypeId target) {
+    // Собственные (named) типовые параметры шаблона в сигнатуре метода/оператора/член-типа:
+    // подстановка по ИНДЕКСУ (`::-`-шаблоны; K→args[0], V→args[1]). Признак named-параметра — заданный `owner`.
     std::vector<TypeId> params;
-    collectTemplateParams(m_read, templateFuncType, params);
+    collectTemplateParams(m_read, target, params);
+    // Тип НЕ зависит от типовых аргументов (напр. `size()`/`:size_type ::- :UInt64`): подстановка не нужна.
+    // Иначе при ≥2 типовых аргументах такой тип ошибочно отвергался бы веткой «абстрактный sentinel» ниже.
+    if (params.empty()) {
+        return target;
+    }
+    // Абстрактный МАРКЕР обобщённого шаблона (`:Vector`/`:Array`/…, args пусты, R57): типовые
+    // аргументы не выведены — подставляем ВСЕ типовые параметры sentinel'ом `Auto` (методы
+    // обобщённого типа резолвятся без специализации; элемент неизвестен). Иначе инстанциация
+    // метода на голом маркере возвращала бы INVALID («cannot be instantiated»).
+    if (args.empty()) {
+        const TypeId unknown = m_read.getType(type_generic::Auto);
+        TemplateBindings bindings;
+        bindings.reserve(params.size());
+        for (const TypeId p : params) {
+            bindings.push_back(TemplateBinding{p, false, {unknown}});
+        }
+        return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, target);
+    }
     bool anyNamed = false;
     for (const TypeId p : params) {
         const auto* pd = m_read.store().getTypeDataAs<TemplateParamTypeData>(p);
@@ -178,7 +211,7 @@ TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeI
             }
             bindings.push_back(TemplateBinding{p, false, {args[pd->index]}});
         }
-        return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, templateFuncType);
+        return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, target);
     }
     // Абстрактный единичный `TemplateParam` — встроенные контейнеры (Vector/Array/Str/Range/Tensor),
     // чьи `.src`-сигнатуры используют sentinel `TemplateParam`: вид ↔ единственный аргумент.
@@ -187,7 +220,28 @@ TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeI
     }
     const TypeId tmplParam = m_read.getType(type_category::TemplateParam);
     TemplateBindings bindings{{tmplParam, false, {args.front()}}};
-    return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, templateFuncType);
+    return trust::substituteTemplateParams(TypeWriteContext{m_read, *this}, bindings, target);
+}
+
+TypeId StructuralInterner::instantiateNativeTemplateMethod(TypeId objType, TypeId templateFuncType) {
+    const TypeId canonical = m_read.store().desugaredTypeId(objType);
+    if (!m_read.store().isNativeTemplateType(canonical)) {
+        return templateFuncType;
+    }
+    return substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), templateFuncType);
+}
+
+TypeId StructuralInterner::instantiateNativeTemplateMemberType(TypeId objType, TypeId declaredType) {
+    if (declaredType == INVALID_TYPE_ID) {
+        return INVALID_TYPE_ID;
+    }
+    const TypeId canonical = m_read.store().desugaredTypeId(objType);
+    if (!m_read.store().isNativeTemplateType(canonical)) {
+        // Не native-шаблон (record/класс/значение): объявленный член-тип уже конкретен — подстановки
+        // не требует. Встроенные контейнеры (Array/Vector/Str/Range) — native-шаблоны (ветка ниже).
+        return declaredType;
+    }
+    return substituteNativeTemplateArgs(canonical, m_read.store().nativeTemplateArgs(canonical), declaredType);
 }
 
 TypeId StructuralInterner::getOrCreateTemplateParamType(std::string_view name, TypeId owner, uint32_t depth, uint32_t index, TypeId bound) {
@@ -215,16 +269,37 @@ TypeId StructuralInterner::getOrCreatePackExpansionType(TypeId pattern) {
 
 TypeId StructuralInterner::getOrCreateTypeSetType(std::string_view name, const std::vector<TypeSetBranchData>& branches) {
     EXPECT(!branches.empty() && "getOrCreateTypeSetType: a type set must have at least one branch");
+    // Образец СТРУКТУРНОЙ проверки (root ветки ИЛИ конъюнкт группы) обязан быть записью-КЛАССОМ
+    // (методы как требования), литеральным требованием (`RequirementTypeData`) либо системным
+    // интерфейсом-core. ЕДИНЫЙ предикат для root и конъюнктов (R1).
+    const auto structuralPatternOk = [&](TypeId type) {
+        const TypeId canon = m_read.store().desugaredTypeId(type);
+        if (m_read.store().getTypeDataAs<RequirementTypeData>(canon) != nullptr) {
+            return true;
+        }
+        const TypeId icmpMarker = m_read.store().builtinIdByName(type_category::IComparable);
+        const TypeId ieqMarker = m_read.store().builtinIdByName(type_category::IEquatable);
+        if (icmpMarker != INVALID_TYPE_ID && canon == m_read.store().desugaredTypeId(icmpMarker)) {
+            return true;
+        }
+        if (ieqMarker != INVALID_TYPE_ID && canon == m_read.store().desugaredTypeId(ieqMarker)) {
+            return true;
+        }
+        return m_read.store().isRecordType(canon);
+    };
     for (const TypeSetBranchData& branch : branches) {
         EXPECT(branch.root != INVALID_TYPE_ID && "getOrCreateTypeSetType: branch start must be resolved to a type");
         EXPECT(isUnqualifiedType(branch.root) && "getOrCreateTypeSetType: branch start must not carry type-state flags");
         if (isStructuralRelation(branch.relation)) {
-            // Структурная ветка: образец — запись-КЛАСС (методы как требования) ЛИБО литеральный
-            // образец-ТРЕБОВАНИЕ (`RequirementTypeData`, поля/методы в identity).
-            const TypeId root = m_read.store().desugaredTypeId(branch.root);
-            const bool isRequirement = m_read.store().getTypeDataAs<RequirementTypeData>(root) != nullptr;
-            EXPECT((isRequirement || m_read.store().isRecordType(root)) &&
-                   "getOrCreateTypeSetType: structural bound pattern must be a record type or a member requirement");
+            EXPECT(structuralPatternOk(branch.root) && "getOrCreateTypeSetType: structural bound pattern must be a record type or a member requirement");
+        }
+        // Конъюнкты группы `op (X, Y, …)` — те же требования, что и root (та же `relation`).
+        for (const TypeId conjunct : branch.conjuncts) {
+            EXPECT(conjunct != INVALID_TYPE_ID && "getOrCreateTypeSetType: conjunct must be resolved to a type");
+            EXPECT(isUnqualifiedType(conjunct) && "getOrCreateTypeSetType: conjunct must not carry type-state flags");
+            if (isStructuralRelation(branch.relation)) {
+                EXPECT(structuralPatternOk(conjunct) && "getOrCreateTypeSetType: structural conjunct must be a record type or a member requirement");
+            }
         }
         for (const TypeId excluded : branch.excluded) {
             EXPECT(excluded != INVALID_TYPE_ID && "getOrCreateTypeSetType: excluded type must be resolved");
@@ -259,6 +334,19 @@ TypeId StructuralInterner::getOrCreateTypeSetType(std::string_view name, const s
     for (TypeSetBranchData& branch : canonical) {
         std::sort(branch.excluded.begin(), branch.excluded.end(), [&](TypeId a, TypeId b) { return codeOf(a) < codeOf(b); });
         branch.excluded.erase(std::unique(branch.excluded.begin(), branch.excluded.end()), branch.excluded.end());
+        // Группа-КОНЪЮНКЦИЯ: члены коммутативны (AND) → порядок записи в identity НЕ входит
+        // (`(:A,:B)` == `(:B,:A)`); root выбирается канонически (минимальный identity-код), остальные —
+        // конъюнкты. Дубли схлопываются. (Одиночная ветка без conjuncts сохраняет root как записан.)
+        if (!branch.conjuncts.empty()) {
+            std::vector<TypeId> group;
+            group.reserve(1 + branch.conjuncts.size());
+            group.push_back(branch.root);
+            group.insert(group.end(), branch.conjuncts.begin(), branch.conjuncts.end());
+            std::sort(group.begin(), group.end(), [&](TypeId a, TypeId b) { return codeOf(a) < codeOf(b); });
+            group.erase(std::unique(group.begin(), group.end()), group.end());
+            branch.root = group.front();
+            branch.conjuncts.assign(group.begin() + 1, group.end());
+        }
     }
     std::sort(canonical.begin(), canonical.end(), [&](const TypeSetBranchData& a, const TypeSetBranchData& b) {
         // Ключ сортировки — (код головного типа, отношение): коды материализуются в строку,
@@ -273,6 +361,11 @@ TypeId StructuralInterner::getOrCreateTypeSetType(std::string_view name, const s
     std::vector<TypeKeyChild> children;
     for (const TypeSetBranchData& branch : canonical) {
         children.push_back(TypeKeyChild{branch.root});
+        // Конъюнкты (группа `op (X, Y, …)`) — ПОСЛЕ root и ДО исключений; их число закодировано
+        // в `TypeSetShapeTag::branchConjunctCounts` (иначе `root+conj+excl` неразличимы).
+        for (const TypeId conjunct : branch.conjuncts) {
+            children.push_back(TypeKeyChild{conjunct});
+        }
         for (const TypeId excluded : branch.excluded) {
             children.push_back(TypeKeyChild{excluded});
         }
@@ -326,6 +419,27 @@ TypeId StructuralInterner::getOrCreateRequirementType(std::vector<MemberRequirem
     // Нет типовых детей: требования содержат TypeId в теге идентичности (не подставляются).
     const TypeKind kind = makeTypeKind(Group::kRequirements, 1);
     return getOrCreateStructuralType("", kind, {}, RequirementTypeData{RequirementShapeTag{std::move(members)}});
+}
+
+TypeId StructuralInterner::getOrCreateRecordSpecialization(TypeId templateId, std::vector<TypeId> args) {
+    const TypeId tmpl = m_read.store().desugaredTypeId(templateId);
+    for (TypeId& a : args) {
+        a = getUnqualifiedType(a);
+    }
+    std::vector<TypeKeyChild> children;
+    children.reserve(args.size() + 1);
+    children.push_back(TypeKeyChild{tmpl});
+    for (const TypeId arg : args) {
+        children.push_back(TypeKeyChild{arg});
+    }
+    // Идентичность совпадает с неявной инстанциацией `(template, args)`: интернирование даёт ОДИН
+    // TypeId на обе формы (R1 — специализация не второй владелец факта, а его явное определение).
+    const TypeKind kind = makeTypeKind(typeGroupOf(tmpl), 1);
+    const TypeId id = getOrCreateStructuralType("", kind, std::move(children), RecordTypeData{{}, {}, tmpl, args});
+    if (TypeDescriptor* desc = m_store.writableDescriptor(id); desc != nullptr) {
+        desc->specializationKind = TemplateSpecializationKind::kExplicitSpecialization;
+    }
+    return id;
 }
 
 TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, std::vector<TypeId> args) {
@@ -415,11 +529,15 @@ TypeId StructuralInterner::getOrCreateRecordTemplateInstance(TypeId templateId, 
     if (desc == nullptr) {
         return id; // инстанциация - пользовательский структурный тип; сюда попасть не должны
     }
+    if (desc->specializationKind == TemplateSpecializationKind::kExplicitSpecialization) {
+        // Явная специализация объявлена: её поля/члены — единственный владелец формы (R1);
+        // неявная инстанциация не перекрывает их.
+        return id;
+    }
     // desc НЕ держим через вызовы реестра - заполняем локальными копиями (реестр уже не мутируем).
     desc->name = tmplName; // имя для диагностик (в TypeNameIndex не регистрируется)
     desc->baseClasses = std::move(bases);
-    // Каноническая record-специализация (templateId, args): неявная инстанциация
-    // (TemplateSpecializationKind); явная специализация будет выставляться здесь на этапе S5.
+    // Этот путь всегда создаёт НЕЯВНУЮ инстанциацию record-шаблона (templateId, args).
     desc->specializationKind = TemplateSpecializationKind::kImplicitInstantiation;
     // Методы/алиасы специализации НЕ копируются энергично (C++-модель неявной инстанциации):
     // они материализуются по требованию при первом доступе и мемоизируются в `desc->methods`

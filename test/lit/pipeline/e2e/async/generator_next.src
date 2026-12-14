@@ -1,4 +1,5 @@
-# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # AsyncGenerator<T> потребляется из TrustLang через объявленный в async.src `next()`:
 # `|*| g.next() |*|` даёт Optional<T> (результат frame-типа). Здесь значения не распаковываются —
@@ -24,4 +25,9 @@
     @return 0;
 }
 
+# GEN: generator_next_main_(
+
 # CHECK: 7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

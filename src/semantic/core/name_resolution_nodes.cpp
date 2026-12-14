@@ -498,7 +498,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
             if (vt != INVALID_TYPE_ID) {
                 tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();
             }
-            if (const auto ro = m_actx.ctx().attrs().lookup(attr::ReadOnly); ro.has_value()) {
+            if (const auto ro = m_actx.ctx().attrs().lookup(attr::Const); ro.has_value()) {
                 tmp->addAttr(*ro); // const-временная (как '^' на имени)
             }
             match.m_tempDecl = tmp;
@@ -531,7 +531,7 @@ void NameResolutionPass::analyzeNodeTail(AstNodePtr& self) {
                 if (vt != INVALID_TYPE_ID) {
                     tmp->inferredType = QualType::fromTypeId(vt).withoutInferred();
                 }
-                if (const auto ro = m_actx.ctx().attrs().lookup(attr::ReadOnly); ro.has_value()) {
+                if (const auto ro = m_actx.ctx().attrs().lookup(attr::Const); ro.has_value()) {
                     tmp->addAttr(*ro); // const-временная (как '^' на имени)
                 }
                 js.m_tempDecl = tmp;

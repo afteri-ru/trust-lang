@@ -70,10 +70,12 @@ void appendLabel(AstNodePtr& bodyNode, const std::string& label) {
 }
 
 bool isOperandSequenceKind(ParserToken::Kind k) noexcept {
-    // Dict/Tuple/Range/Filling/Ellipsis/When* - Sequence структурно, но m_body - ОПЕРАНДЫ, а не
-    // список операторов: SemicolonStmt им не ставится.
+    // Dict/Tuple/Range/Filling/Ellipsis/When*/RefTake/RefMake - Sequence структурно, но m_body -
+    // ОПЕРАНДЫ (не список операторов): SemicolonStmt им не ставится. Для `*h.x`/`&h.x` операнд -
+    // MemberAccess; обёртка в SemicolonStmt ломала кодоген (take/ref ожидает выражение).
     return k == ParserToken::Kind::DictLiteral || k == ParserToken::Kind::Tuple || k == ParserToken::Kind::RangeExpr || k == ParserToken::Kind::Filling ||
-           k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::WhenAll || k == ParserToken::Kind::WhenAny;
+           k == ParserToken::Kind::Ellipsis || k == ParserToken::Kind::WhenAll || k == ParserToken::Kind::WhenAny || k == ParserToken::Kind::RefTakeExpr ||
+           k == ParserToken::Kind::RefMakeExpr;
 }
 
 void lowerSequenceBody(Sequence& seq, LowerCtx& ctx) {
@@ -407,12 +409,12 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
         if (take.m_body.empty()) {
             continue;
         }
-        const bool immutable = ctx.ctx && take.has_attr(ctx.ctx->attrs(), attr::ReadOnly);
+        const bool immutable = ctx.ctx && take.has_attr(ctx.ctx->attrs(), attr::Const);
         AstNodePtr operand = std::move(take.m_body[0]);
         auto lock_expr = std::make_shared<Sequence>(ParserToken::Kind::RefLockExpr);
         if (immutable) {
-            if (auto readonly_id = ctx.ctx->attrs().lookup(attr::ReadOnly); readonly_id) {
-                lock_expr->addAttr(readonly_id.value());
+            if (auto const_id = ctx.ctx->attrs().lookup(attr::Const); const_id) {
+                lock_expr->addAttr(const_id.value());
             }
         }
         lock_expr->m_body.push_back(std::move(operand));

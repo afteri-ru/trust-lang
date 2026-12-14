@@ -1,15 +1,12 @@
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp --temp-dir $TD %s > %t.out 2>&1 > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Пользовательские шаблон-классы: инстанциация, поля/методы с типовым параметром и
 # наследование шаблон-классов (`<T> :Derived ::= :Base<:T>{...}`). Программа собирается
 # и запускается (--run); проверяем вывод.
 
-# CHECK: box=42
-# CHECK: base=7 extra=0
-# CHECK: pt=3 4
-# CHECK: explicit=9
 
 \std();
 <T> :Box ::= :Class{
@@ -45,3 +42,11 @@ pt : Point<Int32> := Point(3, 4);
 # Явная конструкция `:Box<Int32>(...)` (RHS-форма).
 be : Box<Int32> := :Box<Int32>(9);
 @print("explicit={}\n", be.get());
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: box=42
+# CHECK: base=7 extra=0
+# CHECK: pt=3 4
+# CHECK: explicit=9

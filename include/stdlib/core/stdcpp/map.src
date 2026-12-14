@@ -1,25 +1,52 @@
 \\stdcpp\map;
-# Модуль имени C++-заголовка `<map>`: полный интерфейс `std::map<K,V>`.
-# Точный алиас: trust-имя в блоке `std::` совпадает с квалифицированным C++-именем (обёртки нет).
+# Модуль имени C++-заголовка `<map>`: полный интерфейс `std::map<K,V,Compare,Alloc>`.
 \\builtin\string();
 \\builtin\dict();
+\\stdcpp\utility();   # определение `std::pair` (элемент-член `value_type`)
+\\stdcpp\functional(); # функторы-дефолты Compare (`std::less`) для типового параметра
+@[include("@trust/container_support.hpp")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("map")@]
-    <K,V> map ::- %std::map<K,V> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        at(k: K): V := ...;
-        count(k: K): UInt64 := ...;
-        contains(k: K): Bool := ...;
-        erase(k: K): UInt64 := ...;
-        # Оператор индексации `m[k]` (C++ член `operator[]`).
+    # Параметры зеркалят C++: `std::map<Key, T, Compare = std::less<Key>, Allocator =
+    # std::allocator<std::pair<const Key, T>>>` (R57; опускаются только ХВОСТОВЫЕ — как в C++).
+    # `std::MapValue`/`std::less` — из модуля `\stdcpp\functional()` (единый владелец).
+    <K <~ :IComparable, V, Compare = :std::less<:K>, Alloc = :allocator<:std::MapValue<:K, :V>>> map ::- %std::map<K, V, Compare, Alloc> {
+        # Элемент итерации/`value_type` C++-класса — из определения импортированного шаблона.
+        :value_type ::- :std::pair<:K,:V>;
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .at(k: K): V := ...;
+        .count(k: K): UInt64 := ...;
+        .contains(k: K): Bool := ...;
+        .erase(k: K): UInt64 := ...;
+        # Вставка пары (k, v): `std::map::insert` берёт `value_type`, адаптер `trust::mapInsert`.
+        .insert(k: K, v: V): Void := %trust::mapInsert ...;
+        # Вставка, если ключа нет (прямой C++11-член).
+        .emplace(k: K, v: V): Void := ...;
+        # C++17: `insert_or_assign` (вставить/перезаписать) и `try_emplace` (вставить, если нет).
+        @[cpp_std("c++17")@]
+        .insert_or_assign(k: K, v: V): Void := ...;
+        @[cpp_std("c++17")@]
+        .try_emplace(k: K, v: V): Void := ...;
+        # Поиск: `Optional<:V>` (пусто, если ключа нет) — без iterator-типов.
+        .find(k: K): Optional<:V> := %trust::mapFind ...;
+        # Оператор индексации `m[k]` (C++ член `operator[]`; insert-on-write).
         `[]`(k: K): V := ...;
     };
 };
 
 # Сравнение `std::map` — свободные операторы БЕЗ тела (C++ свободные функции; ADL).
-<K,V> _eq_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
-<K,V> _ne_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
-<K,V> _lt_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
-<K,V> _le_(a: @[reftype("ref")@] std::map<K,V>, b: @[reftype("ref")@] std::map<K,V>): Bool := ...;
+@[cpp_std("c++11")@]
+<K,V> _eq_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+@[cpp_std("c++11")@]
+<K,V> _ne_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+@[cpp_std("c++11")@]
+<K,V> _lt_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+@[cpp_std("c++11")@]
+<K,V> _le_(a: @[reftype("ref")@] std::map<:K,:V>, b: @[reftype("ref")@] std::map<:K,:V>): Bool := ...;
+
+
+# R57: `TMap` (конкретный) и `map` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::map`.
+:TMap ::- :std::map;
+:map ::- :std::map;

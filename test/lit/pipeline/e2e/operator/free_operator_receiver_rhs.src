@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s > %t.out 2>&1
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Пользовательским может быть ЛЮБОЙ операнд, а не только получатель: свободный оператор
 # объявлен для (Int32, P), вызов `5 == p` разрешается в него.
@@ -14,4 +15,10 @@ _eq_(i: Int32, p: P): Bool := { return true; };
     @print("result={}\n", 5 == p);
     @return 0;
 }
+
+# GEN: free_operator_receiver_rhs_main_(
+
 # CHECK: result=true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

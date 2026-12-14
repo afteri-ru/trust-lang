@@ -1,6 +1,6 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %trust -q -Wwiden-variant=warning --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: %trust -q -Wwiden-variant=warning --temp-dir $TD -o $TD/wv %s && $TD/wv | %FileCheck %s --check-prefix=OUT
+# RUN: %run-if-full '%trust -q -Wwiden-variant=warning --temp-dir $TD -o $TD/wv %s && $TD/wv | %FileCheck %s --check-prefix=OUT'
 # OUT: x-s
 # OUT: y-s
 #
@@ -11,13 +11,13 @@
 # значение Int8 входит в числовую ветку double.
 \std();
 
-# GEN: std::variant<trust::StrChar, int8_t> x = int8_t(1);
+# GEN: std::variant<trust::TString<char, std::allocator<char>>, int8_t> x = int8_t(1);
 # GEN: x.emplace<int8_t>(2);
-# GEN: x.emplace<trust::StrChar>("s");
-# GEN: std::variant<trust::StrChar, double> y = double(1);
+# GEN: x.emplace<trust::TString<char, std::allocator<char>>>("s");
+# GEN: std::variant<trust::TString<char, std::allocator<char>>, double> y = double(1);
 # GEN: y.emplace<double>(2.5);
-# GEN: y.emplace<trust::StrChar>("s");
-# GEN: std::holds_alternative<trust::StrChar>(
+# GEN: y.emplace<trust::TString<char, std::allocator<char>>>("s");
+# GEN: std::holds_alternative<trust::TString<char, std::allocator<char>>>(
 
 @main() := {
     x := 1;
@@ -36,3 +36,6 @@
     };
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

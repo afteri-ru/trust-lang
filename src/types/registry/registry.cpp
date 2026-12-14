@@ -125,10 +125,21 @@ void TypeSystem::reset() {
     m_annotations.reset();
     m_coroutineFrameTypes.clear();
     m_awaitableTypes.clear();
+    m_templateConditions.clear();
     m_methods.clearBuiltinMethods();
     // Единственная точка инвалидации производных снимков (SemanticModel): снимок, снятый до
     // reset(), при следующем обращении обнаружит расхождение поколения (R7).
     ++m_generation;
+}
+
+void TypeSystem::addTemplateCondition(TypeId templateId, TemplateCondition condition) {
+    m_templateConditions[m_store.desugaredTypeId(templateId)].push_back(condition);
+}
+
+const std::vector<TemplateCondition>& TypeSystem::templateConditionsOf(TypeId templateId) const {
+    static const std::vector<TemplateCondition> kEmpty;
+    const auto it = m_templateConditions.find(m_store.desugaredTypeId(templateId));
+    return it == m_templateConditions.end() ? kEmpty : it->second;
 }
 
 } // namespace trust

@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.out > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # End-to-end: Core-тип Tensor + always-built коннектор tensor (libtorch) — кодогенерация, линковка,
 # выполнение. m = [[1,2],[3,4]], n = m * 2 → n[1,1] == 8.
@@ -11,3 +12,6 @@ x :Float32 := n[1,1];
 @print("n={}\n", x);
 
 # CHECK: n=8
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

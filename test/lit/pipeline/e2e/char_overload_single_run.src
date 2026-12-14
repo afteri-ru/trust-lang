@@ -1,0 +1,16 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+
+# I-004: при ЕДИНСТВЕННОЙ перегрузке неоднозначности нет — односимвольный литерал неявно
+# конвертируется в `Char` (`f("Z")`), а строковый литерал — в `StrChar` (`g("Z")`).
+\std();
+
+f(c: Char): Int32 := { return 1; };
+g(s: StrChar): Int32 := { return 2; };
+
+@main(): Int32 := {
+    @print("{} {}\n", f("Z"), g("Z"));
+    @return 0;
+};
+# GEN: static_cast<char>
+# CHECK: 1 2

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# `@[inline]` и `@[noinline]` взаимоисключающи на одном объявлении — на free-функции И на методе класса.
+@[inline@]
+@[noinline@]
+f(x:Int32):Int32 := { @return x; };
+
+: C ::= :Class{
+    @[always_inline@] @[noinline@] m(x:Int32):Int32 := { @return x; };
+};
+
+@main():Int32 := { @return 0; };
+# CHECK: error: attributes '@[inline]' and '@[noinline]' are mutually exclusive on the same declaration
+# CHECK: error: attributes '@[always_inline]' and '@[noinline]' are mutually exclusive on the same declaration

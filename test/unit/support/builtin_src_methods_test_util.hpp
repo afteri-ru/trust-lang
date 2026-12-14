@@ -32,6 +32,12 @@ inline void installBuiltinSrcMethods(TypeSystem& reg) {
     // :Str — string.src: публичный API (для тестов достаточно ядровых членов).
     const TypeId strId = reg.read().getType(type::Str);
     const TypeId strElem = interner.getOrCreateTemplateParamType("Elem", strId, /*depth=*/0, /*index=*/0);
+    // Зеркало ОБЪЯВЛЕНИЯ `string.src`: `<Elem, Alloc = allocator<Elem>>` — арность и дефолт
+    // аллокатора (заполняет единая точка в `getOrCreateNativeTemplateType`, не хардкод).
+    const TypeId strAlloc = interner.getOrCreateTemplateParamType("Alloc", strId, /*depth=*/0, /*index=*/1);
+    const TypeId allocTpl = reg.read().getType(type_category::Allocator);
+    const TypeId allocElem = interner.getOrCreateNativeTemplateType(allocTpl, {strElem});
+    reg.registrar().setNativeTemplateParams(strId, {strElem, strAlloc}, {INVALID_TYPE_ID, allocElem});
     const TypeId strPtr = interner.applyRefType(strElem, RefType::kPtr, /*pointeeConst=*/true);
     add(strId, "c_str^", ft(strPtr));
     add(strId, "data^", ft(strPtr));
@@ -79,11 +85,13 @@ inline void installBuiltinSrcMethods(TypeSystem& reg) {
     addSequence(reg.read().getType(type::Vector), /*growable=*/true);
 
     // :Tensor / :SparseTensor — tensor.src (shape^ объявляется ядром: Vector<Int64>).
+    // Элемент — именованный параметр `Elem` владельца (как `<Elem> Tensor = %trust::Tensor<Elem>`).
     const auto addTensor = [&](TypeId owner) {
+        const TypeId elem = interner.getOrCreateTemplateParamType("Elem", owner, /*depth=*/0, /*index=*/0);
         add(owner, "rank^", ft(i64));
         add(owner, "size^", ft(i64));
-        add(owner, "at^", ft(tp, {i64}));
-        add(owner, "_getitem_", ft(tp, {i64}));
+        add(owner, "at^", ft(elem, {i64}));
+        add(owner, "_getitem_", ft(elem, {i64}));
     };
     addTensor(reg.read().getType(type::Tensor));
     addTensor(reg.read().getType(type::SparseTensor));

@@ -3,8 +3,11 @@
 # Унифицированный C++-интерфейс Iterator<T>: *, ++ (prefix/postfix), -- (prefix/postfix).
 \std();
 @main():Int32 := {
-    a := [1, 2, 3,];
-    it : Iterator<Int32> := Iterator(a);
+    a : Vector<Int32> := :Vector<Int32>();
+    a.push_back(1);
+    a.push_back(2);
+    a.push_back(3);
+    it := IterRandomAccess(a);
     x := *it;
     ++it;
     y := it++;
@@ -15,8 +18,8 @@
     @return 0;
 }
 # CHECK: int32_t x = ((it).operator*());
-# CHECK: ((it).operator++());
-# CHECK: Iterator<int32_t> y = (((it).operator++(0)));
+# CHECK: (++(it));
+# CHECK: Iterator<int32_t> y = (((it)++));
 # CHECK: int32_t z = ((it).operator*());
-# CHECK: ((it).operator--());
-# CHECK: Iterator<int32_t> w = (((it).operator--(0)));
+# CHECK: (--(it));
+# CHECK: Iterator<int32_t> w = (((it)--));

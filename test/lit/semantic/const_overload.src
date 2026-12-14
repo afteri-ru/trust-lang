@@ -1,0 +1,16 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# Const/non-const перегрузка одного метода (различие по `^`): объявление не отвергается ложным
+# «duplicate declaration», C++ получает ОБА варианта.
+:A ::= :Class{
+    v : Int32 := 1;
+    get^() : Int32 := { @return v; };
+    get() : Int32 := { @return v + 1; };
+};
+
+@main():Int32 := {
+    a : A := A();
+    @return a.get^();
+}
+# CHECK: get() const
+# CHECK: get(){{( noexcept)?}} {

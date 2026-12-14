@@ -1,0 +1,32 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: mkdir -p %t.dir
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.bin %s'
+# RUN: %t.bin > %t.out
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Контроль типов при разыменовании разных уровней (единый оператор `*` снимает ОДИН уровень):
+#   `*shared` -> значение; `*unique` -> значение; `*weak` -> владеющая `shared` (upgrade);
+#   `**weak` -> значение (upgrade + разыменование). Идентичность объекта при upgrade сохраняется.
+\std();
+@main():Int32 := {
+    &* s := 5;          # shared
+    &? w := & s;        # weak
+    &! u := 7;          # unique
+
+    a := *s;            # значение через shared
+    b := **w;           # значение через weak (upgrade + разыменование)
+    c := *u;            # значение через unique
+    print("a={} b={} c={}\n", a, b, c);
+
+    &* sw := *w;        # upgrade -> shared на ТОТ ЖЕ объект
+    *sw = 42;
+    print("sw={} s={}\n", *sw, *s);
+    return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: deref_levels_main_(
+# CHECK: a=5 b=5 c=7
+# CHECK: sw=42 s=42

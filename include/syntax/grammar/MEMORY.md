@@ -2,7 +2,7 @@
 
 > scope: include/syntax/grammar
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-13
 > review_period: 30
 
 ## Architecture
@@ -20,22 +20,29 @@
 - **⚠ Dot-сигил — ОДИН слитный токен `DOTNAME`:** `.name`/`.name^` приходит из лексера одним термином,
   поэтому макрос имя после `.` не раскрывает. Грамматика интерпретирует его по позиции: `dot_arg_name`
   (метка в `()`), `dot_member_name` (член класса; сигил сохраняется в тексте — маркер экземплярного
-  члена), `field` (доступ: `DOTNAME`, `DOTNAME call[ types]`, `DOT INTEGER`, `DOT take take_field_name`;
+  члена; ведущий `@[...]`-атрибут принимает `dot_name: DOTNAME | attr DOTNAME` — как `name_attr` для
+  обычного имени, поэтому `@[dependent@] .data^(): …` выводимо), `field` (доступ: `DOTNAME`, `DOTNAME call[ types]`, `DOT INTEGER`, `DOT take take_field_name`;
   `DOTNAME`-формы собирает `dot_field_name`).
   Метки/поле-имя нормализуются `dotNameAsName` (текст и диапазон без `.`); корень FIELD получает текст
-  `.` (Binary-op), иначе AST-оператор не распознаётся. `%expect` от dot-форм не меняется (9 S/R).
+  `.` (Binary-op), иначе AST-оператор не распознаётся. `%expect` от dot-форм не меняется (8 S/R).
 - **⚠ Хвостовой `^` — часть NAME-токена, КРОМЕ шаблонного типа:** лексер клеит `^` к
   `{name}`/`.{name}`/`@{name}`/`${name}` (шаблон `^?`), поэтому плоский `TypeName^` приходит ОДНИМ
   термином. После `TemplatedType<...>` (`std::map<K,V>^`) `^` идёт ОТДЕЛЬНЫМ `CARET` → правило
-  `type_name_tmpl: type_class LT template_args GT CARET` приклеивает `^` к ТЕКСТУ терма (срез и
-  `attr::ReadOnly` — дальше `applyReadonlyFromCaret`). `%expect` не меняется (9 S/R).
+  `type_name_tmpl: t_tmpl_core CARET` приклеивает `^` к ТЕКСТУ терма (срез и
+  `attr::Const` — дальше `applyConstFromCaret`). `%expect` не меняется (8 S/R).
+- **⚠ Шаблон-форма — во ВСЕХ сценариях, включая value-путь:** единый `t_tmpl_core`
+  (`type_class LT template_args GT`) используется аннотацией (`type_name_tmpl`), конструкцией
+  (`tmpl_ctor` = `t_tmpl_core call`, в т.ч. база-вызов в `class_item`) и VALUE-путём (`type_item`).
+  Следствие: `:Type<` в операндной позиции ОТКРЫВАЕТ шаблон → сравнение типизированного литерала
+  пишется со скобками `(1:Bool) < 5`; голое `1:Bool < 5` ловится recovery-правилом
+  `digits: digits_literal type_class LT template_args error` (Error + fixit `(1:Bool) < 5`). `%expect` = 8.
 - **⚠ Постфиксный член/метод после скобок:** `factor: LPAREN logical RPAREN field` — `(*ref).field`,
-  `(expr).m()`. `%expect` НЕ меняется (9 S/R): после `)` на `DOTNAME` срабатывает shift в `field`, а
+  `(expr).m()`. `%expect` НЕ меняется (8 S/R): после `)` на `DOTNAME` срабатывает shift в `field`, а
   сворачивание в голый `LPAREN logical RPAREN` происходит на иных lookahead'ах.
 - **⚠ Присваивание через постфиксный член после скобок — `assign_seq: LPAREN logical RPAREN field EQ assign_expr`:**
   `(*ref).field = v`. Живёт в `assign_seq` (statement/присваивание), НЕ в `assign_lval` (последний —
   только через `rval` для атрибутов/многоточий). `=` не входит в FOLLOW(`factor`), поэтому сокращение
-  rvalue-формы `(...).field` на `=` не происходит; новых S/R нет (`%expect` = 9).
+  rvalue-формы `(...).field` на `=` не происходит; новых S/R нет (`%expect` = 8).
 - **⚠ Диапазон `..` — ОПЕРАТОР, а не `rval_var`:** `%left RANGE` с НИЗШИМ приоритетом, правило
   `logical RANGE logical`. Тернар `a..b..c` получается левоассоциативным слиянием `(a..b)..c`:
   если левый терм — `TermID::RANGE` с двумя детьми, действие переносит `[start,stop]` и дописывает
@@ -51,15 +58,16 @@
   `NamespaceScope`/`TypeIncludeCollector`. Продукция принимает и label-блок (`ns { }` без `::`);
   его отвергает СЕМАНТИКА (областные интеграционные атрибуты допустимы только на namespace-блоке), а
   `@[include] { … }` (голый блок) остаётся синтаксической ошибкой.
-  Областные атрибуты не вводят новых S/R (`%expect` = 9).
+  Областные атрибуты не вводят новых S/R (`%expect` = 8).
 - **`%expect` — намеренный контракт грамматики.** Единственный источник перечня конфликтов —
   шапка `parser.y.in`; карта лексики/грамматики — `grammar/GRAMMAR.md`. Число конфликтов не должно
   молча увеличиваться; уменьшение допустимо (обновляются значение `%expect` и шапка). Увеличение —
   только осознанное решение с объяснением.
-- **⚠ `~>`/`~>?` — альтернативы `operator:` (номинал-каст, собственный Kind `CastOp`):** токены
-  `OP_CAST`/`OP_CAST_SAFE` сохраняют свой TermID (Kind `CastOp`, класс `Binary`) — как `OP_COALESCE`
-  (`CoalesceOp`); конкретный опкод — из текста через `parseBinaryOp`: `~>`→`CastDynamic`, `~>?`→`CastSafe`.
-  Альтернативы входят в `%left`-группу `operator` (без precedence — они лишь часть группы). `%expect` = 9.
+- **⚠ `~>`/`~>?` и точный `~~>`/`~~>?` — альтернативы `operator:` (номинал-каст, собственный Kind `CastOp`):**
+  токены `OP_CAST`/`OP_CAST_SAFE`/`OP_CAST_EXACT`/`OP_CAST_EXACT_SAFE` сохраняют свой TermID (Kind `CastOp`,
+  класс `Binary`) — как `OP_COALESCE` (`CoalesceOp`); конкретный опкод — из текста через `parseBinaryOp`:
+  `~>`→`CastDynamic`, `~>?`→`CastSafe`, `~~>`→`CastExact`, `~~>?`→`CastExactSafe`.
+  Альтернативы входят в `%left`-группу `operator` (без precedence — они лишь часть группы). `%expect` = 8.
 - **⚠ Walrus `(name := expr)` — `factor: LPAREN assign_name CREATE_NAME assign_expr RPAREN`
   (+1 S/R, конфликт 9):** правило переиспользует существующие нетерминалы (`assign_name`/`CREATE_NAME`/
   `assign_expr`), отдельного нетерминала нет; AST-носитель — TermID `WALRUS` (kind `WalrusExpr`, класс
@@ -71,9 +79,9 @@
   Две независимые опциональные продукции неоднозначны после блока else (пустой finally vs сдвиг FOLLOW).
   Одна продукция выбирает ветвь по следующему токену (COMMA → else, FOLLOW → finally). Терм-хвост:
   `m_sequence[0]` = else (BLOCK), `m_left` = finally.
-- **⚠ Уровни бинарных операторов + атрибут оператора (`%expect 9`):** правило `logical`
+- **⚠ Уровни бинарных операторов + атрибут оператора (`%expect 8`):** правило `logical`
   (`logical <binop> logical | factor`) задаёт НЕСКОЛЬКО уровней bison-декларациями (`%left`), общепринятая
-  модель (C++/Python/Rust/Go): `..` (RANGE, ниже всех) < `||` < `&&` < (сравнения/касты `~>`/`~>?`/
+  модель (C++/Python/Rust/Go): `..` (RANGE, ниже всех) < `||` < `&&` < (сравнения/касты `~>`/`~>?`/`~~>`/`~~>?`/
   coalescing `??`/составное присваивание — NT `operator`, `%prec OP_COMPARE`) < битовые `OP_BITWISE`
   (`.&. .|. .^. .<. .>. .>>.`, включая сдвиги) < `+ -` (группа `plus_minus_op`, `%prec PLUS`) <
   `* / // %` (группа `mul_div_op`/`SLASH`, `%prec STAR`). `%precedence ATTRIBUTE` — низший.
@@ -89,7 +97,7 @@
 - **⚠ `?` — маркер ОБЪЯВЛЕНИЯ, не тип:** `name?` (до `:`/`:=`) нормализуется парсером
   (`Parser::appendOptionalMarker`) в builtin-атрибут `optional` на терме объявления (диапазон — токен `?`);
   тип `Optional<T>` материализует семантика. Вложенность — только явно
-  `:Optional<Optional<T>>`. Публичная равнозначная форма — `@[optional]` (как `@[readonly]` для `^`);
+  `:Optional<Optional<T>>`. Публичная равнозначная форма — `@[optional]` (как `@[const]` для `^`);
   применимость проверяется в семантике (вид узла) и при конвертации (роль/спец-позиции).
 - **⚠ Префиксный тип:** `type_name = type_plain | COLON type_ref_op type_ref_core`; `type_ref_core`
   (`NAME [dims]`) не создаёт `:` сам — ведущий токен добавляет `type_name` (сохранение range).
@@ -101,9 +109,13 @@
   ошибка (семантика). `:$` (тип) и `:$0` (значение) — разные сущности.
 - **⚠ `!` — унарное логическое отрицание:** `factor: NOT factor` даёт `OP_LOGICAL` с
   текстом `"!"` и операндом в `m_right`.
+- **⚠ Атрибут перед базой-типом — продукция `class_type_base: attr type_name_tmpl`** (напр.
+  `@[virtual] :Base` — виртуальное наследование): атрибут привязывается к терму базы (`mergeAttrs`),
+  читается AST-конвертером (`baseIsVirtual`). Число S/R-конфликтов не меняется (`%expect` = 8) —
+  `ATTRIBUTE` в позиции начала базы однозначен.
 - **⚠ Маркеры наследования (`::`/`_::`/`__::`) НЕ добавляют S/R-конфликтов:** `::` — `ns_start`;
   `_::`/`__::` — ОДНА продукция `class_type_base: ns_part NAMESPACE` (текст = `<ns_part> + "::"`).
-- **⚠ Голый `::` как ИМЯ удалён из `name_no_attr`:** иначе `class_type_base: ns_start` (маркер `::`)
+- **⚠ Голый `::` — маркер, а не имя в `name_no_attr`:** иначе `class_type_base: ns_start` (маркер `::`)
   давал R/R на lookahead LBRACE (`native_class_fwd: name LBRACE` vs `class_type_def: ... LBRACE`).
   Маркер читается по ТЕКСТУ терма (`::`/`_::`/`__::`), а не по TermID: `class_type_def` перезаписывает
   `m_id` головного терма на CLASS.
@@ -113,10 +125,13 @@
   S/R-конфликтов не меняется. Текст нормализуется к полному маркеру; уровень читает
   AST-конвертер (`visibilityOf`).
 
+- **⚠ `template_param: NAME EQ template_arg` — дефолт типового параметра** (`<Elem, Alloc = allocator<Elem>>`):
+  тип-паттерн кладётся в `m_type` с флагом `m_isDefault`; конвертер переносит в `ArgNode::isTemplateDefault`
+  (граница `<T:Bound>` — тот же `m_type` без флага). Дополнительных S/R нет (`%expect` = 8).
 - **⚠ Литеральный образец в позиции НАБОРА/границы — БЕЗ новых конфликтов:** `type_set_expr` и
   `template_param` принимают `OPERATOR_DUCK dictionary` (ветка/граница `~~ ( n: Int32, )`), а также
   `OP_COMPARE types` (`<~`/`<~~`) и `TILDE types` (`~`). Разбор
-  однозначен: после `~~` тип начинается с `:` (`types`), образец — с `(` (`dictionary`); `%expect` = 9.
+  однозначен: после `~~` тип начинается с `:` (`types`), образец — с `(` (`dictionary`); `%expect` = 8.
   **Метод-элемент в литерале (`( v(): Int32, )`) НЕ реализуется** (грамматика остаётся): правило `arg`
   общее для ВСЕХ списков (вызов/словарь/массив), вставка сигнатуры дала бы S/R и R/R с
   `member_name: name call member_type_opt`. Методы выражаются образцом-классом (`~~ :T`), поля — литералом.
@@ -124,7 +139,7 @@
   `match_op`; продукция `init_cond match_op match_body` (+ `attr`-форма). `<~`/`<~~` приходят как `OP_COMPARE`; `matches`
   принимает тип-образец и словарь (`~~ ( n: Int32, )`). `TermID::MATCHING` — только AST-узел.
   Значение всегда в `[...]`; безскобочная форма конфликтует с бинарным оператором
-  (`TILDE`/`OPERATOR_DUCK`), поэтому её нет. `%expect` = 9 (добавление `dictionary` в `matches`
+  (`TILDE`/`OPERATOR_DUCK`), поэтому её нет. `%expect` = 8 (добавление `dictionary` в `matches`
   конфликтов не увеличило).
 
 - **⚠ Init-условия `[...]`: две формы одного условия:** `init_cond` (`[ объявления ; условие ]`)
@@ -135,6 +150,12 @@
   `%expect` сверх объявленного. Терм с объявлениями — `INIT_COND` (`Kind=InitCond`; объявления в `m_sequence`,
   условие в `m_left`), без объявлений — тот же терм условия. Конвертер распаковывает `INIT_COND`
   в `m_init` + условие оператора; в AST носитель не материализуется.
+
+- **⚠ ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — сахар ОПЕРАТОРА проверки типа (не шаблона): доступна для
+  `~`/`<~`/`<~~`, но НЕ для `~~`** — иначе LALR reduce/reduce с литеральным словарём-образцом `~~ ( … )`;
+  AND ПОЛЕЙ выражается одним списком-словарём. Отличие группы от словаря — ОТСУТСТВИЕ завершающей
+  запятой перед `)`; маркер `m_isConjunctGroup` (Term → `Sequence::isConjunctGroup`) отличает конъюнкцию
+  от веток-объединений; связку-оператор проставляет родительская продукция (`setConjunctSign`). `%expect` = 8.
 
 ## Relations
 

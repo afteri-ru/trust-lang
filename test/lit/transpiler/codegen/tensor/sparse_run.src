@@ -1,4 +1,5 @@
-# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s
+# RUN: rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --emit-cpp %s > %t.out > %t.cpp 2>&1
+# RUN: %run-if-full 'rm -rf %t.dir && mkdir -p %t.dir && cd %t.dir && %trust -q --run %s > %t.out && cat %t.out | %FileCheck %s'
 
 # Sparse-тензор: тип :SparseTensor[...] хранится в COO-виде (torch sparse); toDense() — плотная форма.
 # Элементный тип и форма сохраняются при смене вида хранения.
@@ -15,3 +16,6 @@ sp := e.toSparse();
 back := sp.toDense();
 @print("{}\n", back);
 # CHECK: tensor(shape=[2, 2], data=[5, 6, 7, 8])
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

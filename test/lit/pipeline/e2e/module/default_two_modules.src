@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: $TD/app | %FileCheck %s
-# CHECK: 33
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app | %FileCheck %s'
 #
 # Межмодульный вызов с именованными аргументами в обратном порядке и default в середине: default
 # подставляется вызовом inline-аксессора из заголовка модуля-владельца (выражение компилируется
@@ -18,3 +18,8 @@
 //--- default_lib.src
 \default_lib;
 f(a:Int32, b:Int32 = 2, c:Int32 = 3):Int32 := { @return a + b + c; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: 33

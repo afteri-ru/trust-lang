@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Целевой стандарт ниже требуемого конструкцией: `if consteval` требует C++23. Ошибка по умолчанию
+# (fail-closed), при `--cpp-standard=c++17` — диагностика.
+
+g(i:Int32):Int32 := {
+    if consteval {
+        @return 1;
+    } @else {
+        @return i;
+    };
+};
+# CHECK: error: if consteval requires c++23 or newer, but the target C++ standard is c++17

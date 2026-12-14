@@ -4,12 +4,15 @@
 // «std::any / enum / variant / многомерный массив» для семантики и кодогенерации.
 
 #include "types/type_read.hpp"
+#include "types/registry/builtin_registry.hpp"
 #include "types/type_subtype.hpp"
 #include "types/registry/structural_interner.hpp"
 #include "types/type/data_kind.hpp"
+#include "types/names/type_names.hpp"
 
 #include <algorithm>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -27,6 +30,15 @@ inline bool isAutoType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kAuto;
 }
 
+// Истина, если TypeId после канонизации — встроенный Bool. Единый источник предиката «это Bool»
+// (сравнение с каноническим Bool, а не с группой: группа kLogical — это именно Bool). INVALID → false.
+inline bool isBoolType(TypeId id, const TypeReadModel& reg) noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const std::optional<TypeId> boolId = reg.findType(type::Bool);
+    return boolId.has_value() && reg.store().desugaredTypeId(id) == reg.store().desugaredTypeId(*boolId);
+}
 // Истина, если TypeId после канонизации относится к Group::kEnums (типобезопасное
 // перечисление, EnumTypeData). Единый источник для семантики (резолв Color.RED / Color[k],
 // типизация CompareOp) и кодогенерации (эмиссия enum-структуры и операторов). INVALID → false.
@@ -39,6 +51,18 @@ inline bool isEnumType(TypeId id, const TypeReadModel& reg) noexcept {
 // тип члена) и кодогенерации (эмиссия std::variant<...>). INVALID → false.
 inline bool isVariantType(TypeId id, const TypeReadModel& reg) noexcept {
     return id != INVALID_TYPE_ID && reg.groupOf(id) == Group::kVariants;
+}
+
+// Встроенный ПРОИЗВОДНЫЙ тип: сам builtin (index <= builtinCount) ЛИБО структурный/нативный
+// ИНСТАНС встроенного шаблона (`Str<Elem, Alloc>`→`:Str`, `Vector/Array/Range/Tensor`). Операторы и
+// рантайм-дескриптор таких типов — ЯЗЫКОВЫЕ (примитив / Group+Data), а НЕ пользовательские объявления.
+// Механизм-предикат (НЕ по конкретному семейству/строке). INVALID → false.
+inline bool isBuiltinDerivedType(TypeId id, const TypeReadModel& reg) noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canonical = reg.store().desugaredTypeId(id);
+    return reg.store().isBuiltinType(canonical) || reg.builtins().abstractBuiltinOf(canonical) != INVALID_TYPE_ID;
 }
 
 // Истина, если TypeId после канонизации — СТРУКТУРНЫЙ кортеж (`TupleTypeData`). Единый источник

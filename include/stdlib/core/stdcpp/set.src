@@ -1,15 +1,26 @@
 \\stdcpp\set;
+\iterator();
 # Модуль имени C++-заголовка `<set>`: интерфейс `std::set<K>` (точный алиас, обёртки нет).
 \\builtin\string();
+\\stdcpp\functional();   # функтор-дефолт Compare (`std::less`)
+@[include("<set>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("set")@]
-    <K> set ::- %std::set<K> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        count(k: K): UInt64 := ...;
-        contains(k: K): Bool := ...;
-        insert(k: K): Void := ...;
-        erase(k: K): UInt64 := ...;
+    <K <~ :IComparable, Compare = :std::less<:K>, Alloc = :allocator<:K>> set ::- %std::set<K, Compare, Alloc> {
+        # Элемент итерации: ключ (протокол `value_type`, как C++ `std::set::value_type`).
+        :value_type ::- :K;
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .count(k: K): UInt64 := ...;
+        .contains(k: K): Bool := ...;
+        .insert(k: K): Void := ...;
+        .emplace(k: K): Void := ...;
+        .erase(k: K): UInt64 := ...;
     };
 };
+
+
+# R57: `TSet` (конкретный) и `set` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::set`.
+:TSet ::- :std::set;
+:set ::- :std::set;

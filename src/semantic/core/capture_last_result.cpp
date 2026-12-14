@@ -129,11 +129,11 @@ AstNodePtr captureTempAssignment(std::string_view tempName, AstNodePtr value) {
 
 /// Синтезированная ветвь catch для `try` без явных `catch`: связывает перехваченный исход и
 /// пишет его во временную `$^` (иначе неявный пустой `catch {}` молча глотал бы исход, оставляя
-/// путь без значения). Тип связки НЕ задан - кодоген берёт дефолтный тип перехвата по `TryKind`.
+/// путь без значения). Тип связки НЕ задан — кодоген подставляет базовый `std::exception`.
 AstNodePtr captureSynthCatch(const std::string& tempName) {
     const std::string excName = tempName + "_exc";
     auto catchBlock = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock);
-    auto binding = std::make_shared<VarDecl>(excName); // тип не задан (см. stmt_emit: дефолт по TryKind)
+    auto binding = std::make_shared<VarDecl>(excName); // тип не задан (см. stmt_emit: catch(std::exception&))
     binding->m_isCatchBinding = true;
     catchBlock->m_binding = binding;
     catchBlock->m_body.push_back(captureTempAssignment(tempName, std::make_shared<IdentName>(excName)));

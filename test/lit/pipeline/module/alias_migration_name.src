@@ -3,7 +3,6 @@
 # RUN: %not %trust -q --temp-dir $TD/b --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Миграция: `=` больше НЕ создаёт алиас имени — для алиаса используется оператор `:-`.
-# CHECK: error:
 
 //--- main.src
 \lib(g);
@@ -13,3 +12,5 @@ f = g;
 //--- lib.src
 \lib;
 g(x:Int32):Int32 := { @return x + 1; };
+
+# CHECK: error:

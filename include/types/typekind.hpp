@@ -26,7 +26,8 @@ namespace trust {
 // представления
 // (`runtime/trust/type_state.hpp`); здесь повторных определений нет.
 //   [0-7] Group | [8-15] Data | [16-19] RefType | [20-21] TypeClass | [22] SizeUnit |
-//   [23] BuiltinFlag | [24] TrustFlag | [25] HasAttrsFlag | [26-31] reserved
+//   [23] BuiltinFlag | [24] TrustFlag | [25] HasAttrsFlag | [26] PointeeConstFlag |
+//   [27] TemplateFlag | [28-31] reserved
 // HasAttrsFlag: признак «тип несёт атрибуты» (привязка к типу в реестре). Используется как
 // fast-path-сигнал при сравнении типов: если у ОБОИХ типов флага нет, сравнение по TypeId
 // (без реестра); если флаг есть хоть у одного - требуется доступ к TypeSystem
@@ -166,23 +167,23 @@ enum class RefType : uint8_t {
 
 /// Маркер вида ссылки с необязательным суффиксом `^` (иммутабельность = КОНСТАНТНОСТЬ ЦЕЛИ).
 /// `&!`→unique, `&*`→shared, `&?`→weak, `&`→dependent (REFType.md §15.3); `^`-форма
-/// (`&*^`, `&!^`, `&?^`) даёт `readonly=true` (pointee получает const). Единственный разборщик
+/// (`&*^`, `&!^`, `&?^`) даёт `const=true` (pointee получает const). Единственный разборщик
 /// `^`-суффиксных маркеров (второй перечень запрещён).
 struct RefSigil {
     RefType kind;
-    bool readonly;
+    bool isConst;
 };
 [[nodiscard]] inline std::optional<RefSigil> refSigilOf(std::string_view sigil) noexcept {
-    bool readonly = false;
+    bool isConst = false;
     if (!sigil.empty() && sigil.back() == '^') {
-        readonly = true;
+        isConst = true;
         sigil.remove_suffix(1);
     }
     const auto kind = refTypeFromTypeSigil(sigil);
     if (!kind.has_value()) {
         return std::nullopt;
     }
-    return RefSigil{*kind, readonly};
+    return RefSigil{*kind, isConst};
 }
 /// true для НАТИВНЫХ (сырых C++) видов: `ptr`/`ref`/`rref`/`ptrptr`.
 /// `dependent` — безопасный символический заём (`&`), НЕ сырой вид: он не входит в Native-контракт

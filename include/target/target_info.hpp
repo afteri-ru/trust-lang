@@ -4,6 +4,8 @@
 // инструментарию целевого бэкенда.
 #pragma once
 
+#include "target/cpp_standard.hpp"
+
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,8 +13,10 @@
 namespace trust {
 
 /// Стандарт целевого C++ по умолчанию — единственный источник значения в компиляторе: оно входит в
-/// контракт и попадает в `build.conf` через `toolchain::BuildRequest`.
-inline constexpr std::string_view kDefaultCppStandard = "c++23";
+/// контракт и попадает в `build.conf` через `toolchain::BuildRequest`. Написание берётся из единой
+/// таблицы уровней (`target/cpp_standard.hpp`), а не дублируется строкой.
+inline constexpr CppStandard kDefaultCppStandardLevel = CppStandard::Cpp23;
+inline constexpr std::string_view kDefaultCppStandard = cppStandardSpelling(kDefaultCppStandardLevel);
 
 /// Целевая платформа и её контракт для бэкендов. Значение считается один раз при создании контракта.
 struct TargetInfo {

@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-ast %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Пустой литерал массива — `[,]` (обязательная завершающая запятая, как у непустого `[x,]`).
+# `[]` без запятой — синтаксическая ошибка by design (как `[x]` — не литерал-массив).
+\std();
+v : Vector<:Int32> := [];
+# CHECK: error: array literal requires a trailing comma before ']': write '[,]' (empty) or '[x,]' — a bare '[]'/'[x]' is a lambda capture list, not an array literal

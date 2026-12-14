@@ -73,9 +73,9 @@ TEST_F(TypeHelpersFixture, LiteralType) {
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "100_000"), reg), reg.read().getType("Int32"));
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "999_999_999_999"), reg), reg.read().getType("Int64"));
     // Префиксные формы базы: значение определяет тип независимо от записи (0x/0b/0o).
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0xFF"), reg), reg.read().getType("Int16"));   // 255
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0b1010"), reg), reg.read().getType("Int8")); // 10
-    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0o777"), reg), reg.read().getType("Int16"));  // 511
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0xFF"), reg), reg.read().getType("Int16"));     // 255
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0b1010"), reg), reg.read().getType("Int8"));    // 10
+    EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0o777"), reg), reg.read().getType("Int16"));    // 511
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "0o100000"), reg), reg.read().getType("Int32")); // 32768
     // Bare-0 — десятичное, НЕ octal (`010` = 10; восьмеричное — явный `0o`).
     EXPECT_EQ(literalType(Literal(ParserToken::Kind::IntLiteral, "010"), reg), reg.read().getType("Int8")); // 10
@@ -293,6 +293,22 @@ TEST(TypeHelperTest, ParseIntegerLiteralUnified) {
     // Не-литерал.
     EXPECT_FALSE(parseIntegerLiteral("", v));
     EXPECT_FALSE(parseIntegerLiteral("12a", v));
+}
+
+TEST(TypeHelperTest, CanonicalIntegerLiteralNormalizesBaseAndSeparators) {
+    // Единый канонический ключ value-аргумента шаблона: база/разделители/ведущие нули снимаются,
+    // поэтому `0x4`/`0b100`/`4` дают один и тот же ключ (детерминизм identity значения, R3).
+    EXPECT_EQ(canonicalIntegerLiteral("4"), "4");
+    EXPECT_EQ(canonicalIntegerLiteral("0x4"), "4");
+    EXPECT_EQ(canonicalIntegerLiteral("0X10"), "16");
+    EXPECT_EQ(canonicalIntegerLiteral("0b100"), "4");
+    EXPECT_EQ(canonicalIntegerLiteral("0o17"), "15");
+    EXPECT_EQ(canonicalIntegerLiteral("1_000"), "1000");
+    EXPECT_EQ(canonicalIntegerLiteral("0xFF_FF"), "65535");
+    EXPECT_EQ(canonicalIntegerLiteral("010"), "10"); // bare-0 — десятичное
+    EXPECT_EQ(canonicalIntegerLiteral("-5"), "-5");
+    // Сверх-UINT64: магнитуд невыразим точно, но разделители всё равно снимаются.
+    EXPECT_EQ(canonicalIntegerLiteral("18_446_744_073_709_551_616"), "18446744073709551616");
 }
 
 TEST(TypeHelperTest, FitsSignedIntMagnitude) {

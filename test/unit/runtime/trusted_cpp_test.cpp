@@ -10,7 +10,7 @@ using namespace trust;
 // ============================================================================
 
 TEST_F(TrustedCppTest, LockerDereference) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked = s.lock();
     EXPECT_EQ(*locked, 42);
     *locked = 100;
@@ -18,7 +18,7 @@ TEST_F(TrustedCppTest, LockerDereference) {
 }
 
 TEST_F(TrustedCppTest, LockerDereferenceConst) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked = s.lock_const();
     // Read-only: type is const V& (cannot mutate).
     static_assert(std::is_same_v<decltype(*locked), const int&>);
@@ -26,7 +26,7 @@ TEST_F(TrustedCppTest, LockerDereferenceConst) {
 }
 
 TEST_F(TrustedCppTest, LockerGet) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked = s.lock();
     locked.get() = 7;
     EXPECT_EQ(s.lock_const().get(), 7);
@@ -34,7 +34,7 @@ TEST_F(TrustedCppTest, LockerGet) {
 }
 
 TEST_F(TrustedCppTest, LockerMoveConstructor) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked1 = s.lock();
     EXPECT_EQ(*locked1, 42);
     auto locked2 = std::move(locked1);
@@ -44,7 +44,7 @@ TEST_F(TrustedCppTest, LockerMoveConstructor) {
 }
 
 TEST_F(TrustedCppTest, LockerMoveAssignment) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked1 = s.lock();
     auto locked2 = s.lock();
     locked2 = std::move(locked1);
@@ -54,7 +54,7 @@ TEST_F(TrustedCppTest, LockerMoveAssignment) {
 }
 
 TEST_F(TrustedCppTest, LockerOperatorBool) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto locked = s.lock();
     EXPECT_TRUE(static_cast<bool>(locked));
     auto moved = std::move(locked);
@@ -67,7 +67,7 @@ TEST_F(TrustedCppTest, LockerOperatorBool) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, LockDoesNotEmptyShared) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     {
         auto l = s.lock();
         EXPECT_EQ(*l, 42);
@@ -86,7 +86,7 @@ TEST_F(TrustedCppTest, LockNullThrows) {
 }
 
 TEST_F(TrustedCppTest, LockConstDoesNotEmptyShared) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     {
         auto l = s.lock_const();
         EXPECT_EQ(*l, 42);
@@ -100,7 +100,7 @@ TEST_F(TrustedCppTest, LockConstDoesNotEmptyShared) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, PlainDirectAccess) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     EXPECT_EQ(*s, 42);
     *s = 100;
     EXPECT_EQ(s.get(), 100);
@@ -108,7 +108,7 @@ TEST_F(TrustedCppTest, PlainDirectAccess) {
 }
 
 TEST_F(TrustedCppTest, PlainDirectAccessConst) {
-    const Shared<int> s(42);
+    const Shared<int> s = Shared<int>::from_value(42);
     static_assert(std::is_same_v<decltype(*s), const int&>);
     EXPECT_EQ(*s, 42);
 }
@@ -120,7 +120,7 @@ TEST_F(TrustedCppTest, PlainDirectAccessNullThrows) {
 }
 
 TEST_F(TrustedCppTest, PlainSet) {
-    Shared<int> s(0);
+    Shared<int> s = Shared<int>::from_value(0);
     s.set(42);
     EXPECT_EQ(*s, 42);
 }
@@ -135,7 +135,7 @@ TEST_F(TrustedCppTest, PlainSetNullThrows) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SyncSharedBasicLock) {
-    AccessShared<int> s(42);
+    AccessShared<int> s = AccessShared<int>::from_value(42);
     {
         auto locked = s.lock();
         *locked = 100;
@@ -153,7 +153,7 @@ TEST_F(TrustedCppTest, SyncSharedNullThrows) {
 }
 
 TEST_F(TrustedCppTest, SyncSharedThreadSafety) {
-    AccessShared<int> s(0);
+    AccessShared<int> s = AccessShared<int>::from_value(0);
     const int num_threads = 4;
     const int increments = 1000;
 
@@ -179,7 +179,7 @@ TEST_F(TrustedCppTest, SyncSharedThreadSafety) {
 using SyncSharedRead = AccessShared<int, AccessRwMutex>;
 
 TEST_F(TrustedCppTest, SyncSharedSharedMutexConstLock) {
-    SyncSharedRead s(42);
+    SyncSharedRead s = SyncSharedRead::from_value(42);
     {
         auto locked = s.lock();
         *locked = 100;
@@ -191,7 +191,7 @@ TEST_F(TrustedCppTest, SyncSharedSharedMutexConstLock) {
 }
 
 TEST_F(TrustedCppTest, SyncSharedSharedMutexConcurrentReads) {
-    SyncSharedRead s(42);
+    SyncSharedRead s = SyncSharedRead::from_value(42);
     std::atomic<int> read_count{0};
     std::atomic<bool> stop{false};
     const int num_readers = 4;
@@ -225,7 +225,7 @@ TEST_F(TrustedCppTest, TryLockPlainEmpty) {
 }
 
 TEST_F(TrustedCppTest, TryLockPlainSuccess) {
-    Shared<int> s(42);
+    Shared<int> s = Shared<int>::from_value(42);
     auto opt = s.try_lock();
     ASSERT_TRUE(opt.has_value());
     EXPECT_EQ(**opt, 42);
@@ -235,11 +235,11 @@ TEST_F(TrustedCppTest, TryLockPlainSuccess) {
 }
 
 TEST_F(TrustedCppTest, TryLockSyncSuccess) {
-    AccessShared<int> s(42);
+    AccessShared<int> s = AccessShared<int>::from_value(42);
     auto opt = s.try_lock();
     ASSERT_TRUE(opt.has_value());
     EXPECT_EQ(**opt, 42);
-    SyncSharedRead sr(42);
+    SyncSharedRead sr = SyncSharedRead::from_value(42);
     auto opt_c = sr.try_lock_const();
     ASSERT_TRUE(opt_c.has_value());
     EXPECT_EQ(**opt_c, 42);
@@ -262,7 +262,7 @@ TEST_F(TrustedCppTest, LockerValueConstructor) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, SingleThreadPolicySameThread) {
-    AccessShared<int, AccessSingleThread> s(42);
+    AccessShared<int, AccessSingleThread> s = AccessShared<int, AccessSingleThread>::from_value(42);
     auto locked = s.lock();
     EXPECT_EQ(*locked, 42);
     auto locked_c = s.lock_const();
@@ -270,7 +270,7 @@ TEST_F(TrustedCppTest, SingleThreadPolicySameThread) {
 }
 
 TEST_F(TrustedCppTest, SingleThreadPolicyCrossThreadThrows) {
-    AccessShared<int, AccessSingleThread> s(42);
+    AccessShared<int, AccessSingleThread> s = AccessShared<int, AccessSingleThread>::from_value(42);
     std::atomic<bool> threw{false};
     std::thread t([&]() {
         try {
@@ -289,7 +289,7 @@ TEST_F(TrustedCppTest, SingleThreadPolicyCrossThreadThrows) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, DeadlockDetectorThrowsOnTimeout) {
-    AccessShared<int> s(42);
+    AccessShared<int> s = AccessShared<int>::from_value(42);
     auto held = s.lock(); // удерживаем блокировку в main
     const auto saved_timeout = trust::runtime::syncDeadlockTimeout();
     trust::runtime::setSyncDeadlockTimeout(std::chrono::milliseconds(50));
@@ -367,8 +367,8 @@ TEST_F(TrustedCppTest, ApplySystemEnvSyncDeadlock) {
 // ============================================================================
 
 TEST_F(TrustedCppTest, LockAllAcquiresBothInOrder) {
-    AccessShared<int> a(1);
-    AccessShared<int> b(2);
+    AccessShared<int> a = AccessShared<int>::from_value(1);
+    AccessShared<int> b = AccessShared<int>::from_value(2);
     {
         auto guards = lock_all(a, b);
         auto& ga = std::get<0>(guards);
@@ -383,8 +383,8 @@ TEST_F(TrustedCppTest, LockAllAcquiresBothInOrder) {
 }
 
 TEST_F(TrustedCppTest, LockAllIsDeadlockFreeUnderOppositeOrder) {
-    AccessShared<int> a(0);
-    AccessShared<int> b(0);
+    AccessShared<int> a = AccessShared<int>::from_value(0);
+    AccessShared<int> b = AccessShared<int>::from_value(0);
     std::atomic<bool> ok{true};
     auto worker = [&](bool ab) {
         for (int i = 0; i < 200; ++i) {
@@ -425,7 +425,7 @@ TEST_F(TrustedCppTest, CheckedDerefReturnsData) {
 
 TEST_F(TrustedCppTest, CheckedDerefNullThrows) {
     int* nullp = nullptr;
-    EXPECT_THROW(checked_deref(nullp), OutcomeMinus);
+    EXPECT_THROW(checked_deref(nullp), std::runtime_error);
 }
 
 TEST_F(TrustedCppTest, CheckedDerefPointerToPointerStripsOneLevel) {
@@ -438,11 +438,11 @@ TEST_F(TrustedCppTest, CheckedDerefPointerToPointerStripsOneLevel) {
 
 TEST_F(TrustedCppTest, CheckedDerefPointerToPointerNullOuterThrows) {
     int** nullouter = nullptr;
-    EXPECT_THROW(checked_deref(nullouter), OutcomeMinus);
+    EXPECT_THROW(checked_deref(nullouter), std::runtime_error);
 }
 
 TEST_F(TrustedCppTest, CheckedDerefPointerToPointerNullInnerThrows) {
     int* nullinner = nullptr;
     int** pp = &nullinner;
-    EXPECT_THROW(checked_deref(pp), OutcomeMinus);
+    EXPECT_THROW(checked_deref(pp), std::runtime_error);
 }

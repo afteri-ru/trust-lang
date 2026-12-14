@@ -16,7 +16,7 @@ inline void seedStringRuntimeImpl(Context& ctx) {
     if (!test::builtinImplemented(read, ctx.target(), type::Str)) {
         const TypeId strId = read.getType(type::Str);
         CppTypeFacts facts;
-        facts.cppTemplate = "trust::Str";
+        facts.cppTemplate = "trust::TString";
         facts.preprocIncludes.emplace_back("#include \"trust/string_support.hpp\"");
         ctx.target().typeCppFacts().set(read.store().cppFactsKeyOf(read.store().desugaredTypeId(strId)), std::move(facts));
     }

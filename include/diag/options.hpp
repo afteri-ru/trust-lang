@@ -152,6 +152,7 @@ class Options {
         None = 0,        ///< справка не запрашивалась
         Diagnostics,     ///< `-Whelp` — список диагностик (printHelp)
         DslMacros,       ///< `-Whelp-dsl` — список макросов из загруженного dsl.src
+        DslMacrosFull,   ///< `-Whelp-dsl-full` — то же, но с ПОЛНЫМ текстом док-комментария (не только первая строка)
         PredefMacros,    ///< `-Whelp-predef-macros` — список предопределённых макросов @_..._
         CheckAreas,      ///< `-Whelp-check-areas` — список синтаксических областей @_CHECK_AREA_
         ReflectBuiltins, ///< `-Whelp-reflect` — список встроенных рефлекторов компилятора `_name_`

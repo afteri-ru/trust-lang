@@ -48,6 +48,12 @@ i.e. **`@@ lexeme1 lexeme2 @@`**) or an ordinary text string (which must be spec
 In the macro name, after the first term, there may be one or several patterns.
 A *pattern* is a term that, when matching a sequence of lexemes with the macro identifier,
 can be replaced by any other single term (i.e. in fact this is matching by a given template pattern).
+Besides patterns and plain names, a **literal marker term `?`** is allowed after the first term
+(e.g. `@@ as ? @@ ~>? @@@@;` — the keyword macro `as?`). The first term of a name must be a name
+(`NAME` or `@macro`): expansion starts exactly on it, so `?` in the first position is not allowed.
+The calls `x as? :T` and `x as ? :T` are equivalent — the same sequence of lexemes (`as` + `?`).
+
+
 
 To create a pattern term, you must put a dollar sign at the beginning of its identifier (which corresponds to the qualifier of a local variable),
 i.e. the macro name `@@ FUNC $name @@` will match both the sequence of lexemes `FUNC my_func_name` and `FUNC other_name_func`.
@@ -144,7 +150,7 @@ For example, the same logic "loop up to 5" — in two forms:
 };</code></pre></td><td><pre><code>count := 1;
 [ 1 ] &lt;-&gt; {
     [ count &gt; 5 ] --&gt; {
-        |+ 42 +|;
+        %| 42 |%;
     };
     count += 1;
 };
@@ -261,4 +267,25 @@ while the computations inside `@verify` are performed, but their result is ignor
 During the operation of the *TrustLang* parser, several reserved macros are automatically formed,
 some of which correspond to the C/C++ preprocessor macros.
 These predefined macros can be used as ordinary constants.
+
+## Platform macros and conditional compilation
+
+For different target systems without a C preprocessor, predefined platform value macros are provided
+(the value is set by `--target=<triple>`; empty means host):
+
+- `@_TARGET_TRIPLE_` — the target triple;
+- `@_TARGET_OS_` — `windows | linux | darwin`;
+- `@_TARGET_ARCH_` — the architecture (first component of the triple).
+
+Selecting one of N branches is the pragma `@_OPTION_SWITCH_(@_TARGET_OS_, <label>, <branch>, ..., _, <default>)`.
+Branches are raw token sequences in double backticks (`` ``...`` ``); the `_` label is the default
+branch, and unselected branches never enter the program. Boolean features are checked with
+`@_OPTION_TRUE_`/`@_OPTION_FALSE_`/`@_OPTION_IIF_`. Low-level platform code (`dlopen`/`LoadLibraryW`,
+encodings, allocators) is kept in native C++ behind a stable header.
+
+Conditional-compilation pragmas (branches are raw token sequences `` ``...`` ``): `@_OPTION_TRUE_("flag", …)`
+inserts the branch when the feature flag is enabled; `@_OPTION_FALSE_("flag", …)` when disabled;
+`@_OPTION_IIF_("flag", a, b)` chooses one of two; `@_OPTION_SWITCH_(selector, label, …)` is an N-way
+selection (the `_` label is the default; no match without a default is an error). Flags are enabled with
+`-f<flag>`/`-fno-<flag>` or `-W<flag>`/`-Wno-<flag>`.
 

@@ -21,4 +21,4 @@ Pool ::= %trust::AsyncPool {
 
 @main():Int32 := { @return 0; };
 
-# CHECK: co_await (p).gather(static_cast<trust::Task<int32_t>>(fi()), static_cast<trust::Task<trust::StrChar>>(fs()))
+# CHECK: co_await (p).gather(static_cast<trust::Task<int32_t>>(fi()), static_cast<trust::Task<trust::TString<char, std::allocator<char>>>>(fs()))

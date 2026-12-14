@@ -27,9 +27,9 @@ namespace trust {
     const AttrPool& attrs = ctx.attrs();
     auto reftype_id = attrs.lookup(attr::Reftype);
     const bool hasReftype = reftype_id.has_value() && node.has_attr(*reftype_id);
-    const bool readonly = node.has_attr(attrs, attr::ReadOnly);
-    if (readonly && !hasReftype) {
-        // `^`/`@[readonly]` без вида ссылки — константность ОБЪЯВЛЕНИЯ/типа (bit B, qualifier-байт).
+    const bool isConst = node.has_attr(attrs, attr::Const);
+    if (isConst && !hasReftype) {
+        // `^`/`@[const]` без вида ссылки — константность ОБЪЯВЛЕНИЯ/типа (bit B, qualifier-байт).
         base = base.withConst();
     }
     if (hasReftype) {
@@ -50,11 +50,11 @@ namespace trust {
                 }
                 const TypeId accessPolicy = resolveAccessPolicy(ctx, rargs, *refkind, range);
                 const TypeId impl = resolveImpl(ctx, rargs, *refkind, accessPolicy, range);
-                // `^`/`@[readonly]` на УЗЛЕ ТИПА вместе с видом ссылки — низкоуровневый const ЦЕЛИ
+                // `^`/`@[const]` на УЗЛЕ ТИПА вместе с видом ссылки — низкоуровневый const ЦЕЛИ
                 // (bit 26 identity, как `const T*` в C++). Позиция ОБЪЯВЛЕНИЯ/маркера (`&*^ x`) — это
                 // константность ПРИВЯЗКИ (term_to_ast_decl): два канона не смешивать (REFType.md §15.3).
                 base = applyDeclaredRefKind(types.registry(), ctx, base, *refkind, range, /*subjectName=*/{}, /*actualLabel=*/"type", RefNameStyle::Mnemonic,
-                                            accessPolicy, impl, /*pointeeConst=*/readonly);
+                                            accessPolicy, impl, /*pointeeConst=*/isConst);
             }
         }
     }

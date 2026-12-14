@@ -4,7 +4,7 @@
 # Нативные импорты не эмитят C++-функцию и выходят ранним return - сбор @include/@link
 # перенесён В НАЧАЛО generateFuncDeclToFile (иначе заголовок молча терялся).
 
-@include("cstdio")
+@include("<cstdio>")
 getpid_v():Int32 := %getpid...;
 
 @main():Int32 := {

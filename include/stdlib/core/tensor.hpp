@@ -20,7 +20,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#if __cplusplus >= 202002L
 #include <format>
+#endif
 #include <initializer_list>
 #include <limits>
 #include <memory>
@@ -411,27 +413,23 @@ class Tensor {
     [[nodiscard]] Elem operator[](int64_t index) const { return TensorElementRef<Elem>(m_handle, {index}); }
 
     /// Multi-index element access `t(i, j, ...)`; negative indices are supported.
-    template <typename... Idx>
-        requires(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cvref_t<Idx>> && ...))
+    template <typename... Idx, std::enable_if_t<(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Idx>>> && ...)), int> = 0>
     TensorElementRef<Elem> operator()(Idx... idx) {
         return TensorElementRef<Elem>(m_handle, {static_cast<int64_t>(idx)...});
     }
 
     /// Bounds-checked alias of operator() (used by the Trust method `at`).
-    template <typename... Idx>
-        requires(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cvref_t<Idx>> && ...))
+    template <typename... Idx, std::enable_if_t<(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Idx>>> && ...)), int> = 0>
     TensorElementRef<Elem> at(Idx... idx) {
         return TensorElementRef<Elem>(m_handle, {static_cast<int64_t>(idx)...});
     }
 
-    template <typename... Idx>
-        requires(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cvref_t<Idx>> && ...))
+    template <typename... Idx, std::enable_if_t<(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Idx>>> && ...)), int> = 0>
     [[nodiscard]] Elem at(Idx... idx) const {
         return TensorElementRef<Elem>(m_handle, {static_cast<int64_t>(idx)...});
     }
 
-    template <typename... Idx>
-        requires(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cvref_t<Idx>> && ...))
+    template <typename... Idx, std::enable_if_t<(sizeof...(Idx) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Idx>>> && ...)), int> = 0>
     [[nodiscard]] Elem operator()(Idx... idx) const {
         return TensorElementRef<Elem>(m_handle, {static_cast<int64_t>(idx)...});
     }
@@ -502,8 +500,7 @@ class Tensor {
     }
 
     /// Variadic form used by generated code: `t.reshape(2, 3)`.
-    template <typename... Dims>
-        requires(sizeof...(Dims) > 0 && (std::is_integral_v<std::remove_cvref_t<Dims>> && ...))
+    template <typename... Dims, std::enable_if_t<(sizeof...(Dims) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Dims>>> && ...)), int> = 0>
     [[nodiscard]] Tensor reshape(Dims... dims) const {
         const std::array<int64_t, sizeof...(Dims)> shape{static_cast<int64_t>(dims)...};
         return reshape_impl(shape.data(), static_cast<int64_t>(shape.size()));
@@ -819,6 +816,8 @@ std::string tensorToString(const Tensor<Elem>& t) {
 
 // std::formatter specialization for trust::Tensor: console output of a whole tensor. Lives in the
 // provider header (a formatter is not expressible in TrustLang), mirroring Dict/Range formatters.
+// `std::format` — C++20.
+#if __cplusplus >= 202002L
 namespace std {
 
 template <typename Elem>
@@ -830,3 +829,4 @@ struct formatter<::trust::Tensor<Elem>> : formatter<string> {
 };
 
 } // namespace std
+#endif // __cplusplus >= 202002L

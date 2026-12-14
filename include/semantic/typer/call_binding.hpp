@@ -13,6 +13,7 @@
 #include "symbols/symbol_table.hpp"
 #include "ast/ast_nodes.hpp"
 #include "semantic/core/pass.hpp"
+#include "semantic/typer/overload_call.hpp"
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 
@@ -293,6 +294,10 @@ template <typename InfoFor>
                 argumentTypes.push_back(arg.type);
             }
             out.candidates.push_back(OverloadCandidate{sig, std::move(argumentTypes), fixed, false, true});
+            OverloadCandidate& positional = out.candidates.back();
+            for (std::size_t i = 0; i < bound.args.size() && i < positional.arguments.size(); ++i) {
+                positional.arguments[i].charLiteralElement = singleCharLiteralElementOfArg(actx, bound.args[i].node);
+            }
             out.bound.push_back(std::move(bound));
             continue;
         }
@@ -312,7 +317,7 @@ template <typename InfoFor>
             const TypeId target = slot < fd->paramTypes.size() ? fd->paramTypes[slot] : fd->variadicType;
             // Ранжируются ТОЛЬКО явно переданные аргументы (C++: default не входит в сигнатуру);
             // default остаётся в bound для эмиссии полного вызова в правильных позициях.
-            candidate.arguments.push_back(OverloadArgument{arg.type, target, !arg.defaultDecl.isValid()});
+            candidate.arguments.push_back(OverloadArgument{arg.type, target, !arg.defaultDecl.isValid(), singleCharLiteralElementOfArg(actx, arg.node)});
         }
         out.bound.push_back(std::move(*bound));
     }
@@ -321,8 +326,7 @@ template <typename InfoFor>
 
 /// ЕДИНАЯ диагностика неуспеха binding-пути (аргументы не разложены по слотам).
 inline void reportBoundCandidatesFailure(AnalysisContext& actx, MapperRange range, const BoundCandidateSet& gathered, std::string_view what) {
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, range, what,
-                             gathered.firstError.empty() ? "" : gathered.firstError);
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, range, what, gathered.firstError.empty() ? "" : gathered.firstError);
 }
 
 /// ЕДИНАЯ диагностика неуспеха ранжирования после binding (ambiguous / no match).

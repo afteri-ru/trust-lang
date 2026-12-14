@@ -1,20 +1,34 @@
 \\stdcpp\deque;
+\iterator();
 # Модуль имени C++-заголовка `<deque>`: интерфейс `std::deque<T>` (точный алиас).
 \\builtin\string();
+@[include("<deque>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("deque")@]
-    <T> deque ::- %std::deque<T> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        at(i: UInt64): T := ...;
-        _getitem_(i: Int64): T := ...;
-        front(): T := ...;
-        back(): T := ...;
-        push_back(v: T): Void := ...;
-        pop_back(): Void := ...;
-        push_front(v: T): Void := ...;
-        pop_front(): Void := ...;
-        resize(n: UInt64): Void := ...;
+    <T, Alloc = :allocator<:T>> deque ::- %std::deque<T, Alloc> {
+        :value_type ::- :T;
+        .size(): UInt64 := ...;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .at(i: UInt64): T := ...;
+        `[]`(i: Int64): T := ...;
+        .front(): T := ...;
+        .back(): T := ...;
+        .push_back(v: T): Void := ...;
+        .pop_back(): Void := ...;
+        .push_front(v: T): Void := ...;
+        .pop_front(): Void := ...;
+        .resize(n: UInt64): Void := ...;
+        # Зеркало C++ `std::deque` (не-итераторные формы): emplace-концы, assign и shrink_to_fit
+        # (позиционные insert/erase в C++ итераторные — спроецированное исключение).
+        .emplace_back(v: T): Void := ...;
+        .emplace_front(v: T): Void := ...;
+        .assign(n: UInt64, v: T): Void := ...;
+        .shrink_to_fit(): Void := ...;
     };
 };
+
+
+# R57: `TDeque` (конкретный) и `deque` (строчный C++-стилевой) — ВТОРЫЕ ИМЕНА нативного шаблона `std::deque`.
+:TDeque ::- :std::deque;
+:deque ::- :std::deque;

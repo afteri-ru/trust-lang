@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -23,34 +23,58 @@
 
 ## Facts and invariants
 
+- **⚠ «Поле record по имени» — единый аксессор `TypeStore::findFieldAccess` (обходит базы):** возвращает `{владелец, QualType, видимость, DeclId поля}`. И проверка доступа к члену, и рефлексия атрибутов поля идут этим путём; узла AST по полю — через `Context::declNodes()` по `DeclId`. Второго поиска поля (линейный скан тела record) нет (R1/R2/R14).
+
 - **⚠ Значение `:Variant` — полноценный тип:** `VariantTypeData` (единственный владелец членов) хранит `VariantMemberData{name,type,alternative,value}`. Альтернатива значения — член БЕЗ `=value` (`type` = payload, bare → INVALID); член СО значением — константа-член, её ВЫЧИСЛЕННОЕ значение хранится в `value` (реестр — единственный владелец значения; AST-узел `ArgNode::m_value` — исходная проекция, читается кодеком `memberValueCpp`). Список альтернатив `std::variant` = типы ВСЕХ членов (тип константы-члена / payload / bare). Второго хранилища членов/значений нет (R1).
 - **⚠ Член сумы-типа (`:Enum`/`:Variant`/`:Tuple`/record-поля) — ЕДИНЫЙ состав у владельца:** члены хранятся в дескрипторе типа (`EnumTypeData::members`/`VariantTypeData::members`/`TupleTypeData::elements`/форма record). Значение константы-члена (`EnumMemberData::value`/`VariantMemberData::value`) — ТОЛЬКО реестр; AST-значение — проекция. Статическая рефлексия (`enumeratornames`/`alternativenames`/`fields`) и LSP-каталог читают состав через аксессор владельца (`findMember`/`fieldsOf`/единый `sumMemberNamesOf`), а не из собственного перечня (R1/R49).
 - **⚠ Отношение ПОДТИПА — единственный владелец `types/type_subtype.hpp` (`isSubtypeOf`):** его
   делегируют проверка наборов типов и граница типового параметра; вторая реализация подтипа запрещена (R1).
+  **⚠ Внутригрупповое отношение — сравнение ЗАКОДИРОВАННЫХ свойств типа (`Data`) через готовые
+  предикаты кодирования (`group.hpp`, владелец классификации; имена групп в `isSubtypeOf` НЕ вписаны):**
+  `isArithmeticGroup` — `Data` УПОРЯДОЧЕННАЯ МЕРА (ширина): `Int8 <: Int32`, абстрактный корень (0)
+  широчайший; `isCharStringFamilyGroup` — `Data` код СЕМЕЙСТВА (символы/строки): широчайший только
+  абстрактный корень (`StrChar <: :Str`/`:Strings`); иначе подтип лишь при равенстве. **Разные группы:**
+  корень — абстрактная КАТЕГОРИЙНАЯ умбрелла (`group.hpp::isCategoryUmbrellaGroup`, напр. `:Arithmetics`)
+  → подтип = принадлежность КАТЕГОРИИ корня (сравнение масок `categoryMaskOf`). Класс-подобные умбреллы
+  (`:Classes`/`:Native`) — НЕ подтип значений (метатип).
 - **⚠ Capability политик доступа принадлежит `types`:** `types/access_policy.hpp` — единственный путь
   чтения (`isThreadSafeAccessPolicy`/`isSingleThreadAccessPolicy`); `semantic` имена политик не хардкодит.
 - **⚠ Три уровня видимости — ЕДИНЫЙ источник `types/visibility.hpp`** (`TRUST_VISIBILITY_LEVELS`):
   enum, C++-ключевое слово и имя области; тот же тип — вариант наследования базы и доступ члена класса.
-- **⚠ `:Array` vs `:Vector` — ВИД последовательностного контейнера в ТИПЕ (`SequenceContainerKind`):**
-  `ArrayTypeData.kind` и `ArrayShapeTag.kind` входят в identity (`Array<T,[N]>` ≠ `Vector<T>`). `Array` —
-  фиксированный C++ `std::array<Elem,N>` (N обязателен), `Vector` — динамический `std::vector<Elem>`.
-  `isArrayType` = «последовательный контейнер» (оба), вид различает `isVectorType`; `abstractBuiltinOf`
-  проецирует на `:Vector`/`:Array`. Кодоген печатает класс по ВИДУ, НЕ по `isConst()`. Литерал без типа
-  (неконст) → Vector; `:Elem[N]`/`:Array(...)`/`:Array^` → Array; `std::vector<T>` → Vector. Рост
-  (`push_back`/`resize`) объявлен только на `:Vector`, `:Array` — доступ/размер. `getOrCreateArrayType`
-  требует размерность (пустой вектор — лишь для диагностируемого «незавершённого» случая); динамический
-  контейнер создаётся ТОЛЬКО `getOrCreateVectorType`.
+- **⚠ `:Array`/`:Vector`/`:Range` — абстрактные native-ШАБЛОНЫ (как `:Str`/`:Optional`):** `:Array` = `<Elem, N> Array = %std::array<Elem, N>` (`builtin/array.src`), `:Vector` =
+  `<Elem> Vector = %std::vector<Elem>` (`builtin/vector.src`). C++-имя шаблона (`cppTemplate` `std::array`/
+  `std::vector`) и include задаёт `.src` (R37). Инстансы — ЕДИНЫЙ `getOrCreateNativeTemplateType` (аргументы:
+  элемент [+ value-узел размерности]); доступ — `isArrayType` (оба)/`isVectorType`/`arrayElementType`/
+  `arrayDimensions` (проекции над `NativeTemplateTypeData`). Различие Array/Vector — АБСТРАКТНЫЙ шаблон
+  (`templateOf`), не спец-поле вида; размерность — `TemplateValueTypeData`-узел в аргументах (identity).
+  `abstractBuiltinOf` проецирует на `:Vector`/`:Array`. Рост (`push_back`/`resize`) объявлен только на `:Vector`.
+  **R57-имена** (`TVector`/`TArray`/`TString`/`TOptional`, строчные `vector`/`array`/`optional`/`pair`/…)
+  объявляются `.src`-алиасами `:T ::- :Marker;` (второе имя, тот же `TypeId`), НЕ в компиляторе.
 - **⚠ Явная форма `Vector<:Elem>`** (тип-аннотация в коде) резолвится в структурный `Vector<Elem>`
-  через `getOrCreateVectorType` — особый случай в `semantic/type_resolver` (как `Str<:Elem>`), а не
-  «not a template». Абстрактный `:Vector` без аргументов остаётся валидным (реализацию даёт builtin/vector.src).
+  ОБЩИМ путём native-шаблона: `std::vector`/`vector` — `.src`-алиасы `:Vector` (`:std::vector ::- :Vector;`),
+  резолв имени даёт тот же `TypeId`; арность — факт `.src`-декларации `<Elem> Vector`. НЕ спец-веткой
+  резолвера и НЕ сравнением по целевому C++-имени. Абстрактный `:Vector` без аргументов
+  остаётся валидным (реализацию даёт builtin/vector.src).
   Фиксированный массив задаётся `:Elem[N]`/`:Array(...)`, а не `Array<:Elem>`.
+- **⚠ Арность+границы типовых аргументов — ЕДИНЫЙ вход `validateTemplateArgs` (`types/call/template_bound.hpp`):**
+  record- и native-шаблоны проверяются ОДНОЙ процедурой (R2); абстрактный аргумент (сам типовой параметр) и
+  value-NTTP границе не проверяются — граница разрешается при инстанциации.
+- **⚠ CTAD шаблона-типа — ЕДИНЫЙ вход `deduceNativeTemplateCtorInstance` (`types/call/template_instance.hpp`):**
+  две формы по объявленной арности — элемент источника по объявленному `value_type` (итераторы/курсоры) ИЛИ
+  позиционно из типов фактических аргументов (`pair(k,v)`); единое предусловие арности — `isPositionalCtorDeduction`
+  (N типовых параметров = N аргументов).
+- **⚠ Цель алиаса — абстрактный маркер нативного ШАБЛОНА (R57):** `:T ::- :Marker;` (builtin `:Vector`/`:Array`/
+  `:Str`/`:Optional` ЛИБО `std::pair`/`std::map`/…) разрешена даже там, где bare-шаблон как тип-ЗНАЧЕНИЕ
+  требует аргументов. `resolveAliasTargetType` резолвит такую цель по имени (`lookupTypeName`) и МАТЕРИАЛИЗУЕТ
+  факт на узле (`recordTypeName`) — иначе HIR-verify падает. Привязка — `aliasTypeName` возвращает САМ target
+  (один `TypeId`). Компилятор конкретных имён (`TVector`/…) не знает — только предикат `isNativeTemplateType`.
 - **⚠ Встроенный тип — предобъявление + отдельная реализация:** предрегистрация в реестре (`registry`),
   реализация — ОПРЕДЕЛЕНИЕ `=` (`::=` для встроенного имени запрещён), одна реализация на `TypeId`
   (`stdlib/core/builtin`). Provider-gate — в `pipeline` до HIR.
 - **⚠ Встроенные рефлекторы (`name`/`_name_`) — реестр `types/reflect/reflect_builtin_x.hpp`:**
   единственный источник имён/вида аргументов/описаний (enum, LSP-каталог, `-Whelp-reflect`); рефлектор
-  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`.
-- **⚠ Три константности не смешивать:** type-level `kConstFlag`, declaration `attr::ReadOnly` (→ `const`
+  фактов не хранит — это проекция владельцев. Публичный umbrella — `types/reflect.hpp`. Единое значение рефлексии — `:MetaInfo` (builtin-native `Group::kNativeClass`, C++-носитель `trust::MetaInfo` из `stdlib/core/builtin/metainfo.src`); типовой рефлектор `_type_of_` даёт типовую ИДЕНТИЧНОСТЬ (`:MetaInfo`), а не строку. `is_scoped_enum` читает `EnumTypeData::cAbi`; синоним `structure` — без суффикса `_of`.
+- **⚠ Три константности не смешивать:** type-level `kConstFlag`, declaration `attr::Const` (→ `const`
   + запрет записи), became-const (flow-факт DA).
 - **⚠ Низкоуровневый const pointee — отдельный identity-бит `kTypeKindPointeeConstFlag` (bit 26 TypeKind):**
   `const T*`/`const T&` входит в `TypeId`/`TypeKey` (как в C++), в отличие от top-level `kConstFlag`
@@ -81,8 +105,15 @@
   ломать сборку, а не молча получать «нет категории»). Трейты — независимые оси, не сливаются в один предикат.
 - **⚠ `TypeReadModel::groupOf` — единственный путь «каноническая группа типа»:** снимает алиасы;
   потребители не собирают `typeGroupOf(store().desugaredTypeId(...))` вручную (R2).
-- **⚠ Ковариантность умных/сырых ссылок в ранге перегрузки:** `overloadConversionRank` для
-  `shared<D>`→`shared<B>` и `ptr<D>`→`ptr<B>` при `isSubtypeOf(D,B)` даёт exact (единая проверка подтипа).
+- **⚠ Ковариантность ссылок — ЕДИНЫЙ владелец `isCovariantRefConversion` (`types/type_subtype.hpp`):**
+  `shared<D>`→`shared<B>`, `ptr<D>`→`ptr<B>` при `isSubtypeOf(D,B)` (control block сохраняется, динамический
+  тип не срезается). Предикат используют И `overloadConversionRank` (позиция аргумента), И `semantic`
+  `checkAssignmentNarrowing` (init/assign/return/поле/элемент) — второго определения правила нет (R1).
+- **⚠ Эффективный замок ссылки — ЕДИНЫЙ предикат `effectiveLockOf` (`types/access_policy.hpp`):** класс
+  реализации `implType`, иначе политика `accessPolicyType` (INVALID — замка нет). Ковариантность
+  синхронизированных ссылок разрешена по критерию «ЭФФЕКТИВНЫЙ ЗАМОК СОВПАДАЕТ» (не «политики равны»):
+  тогда общий control block ⇒ ОДИН замок на объект (`trust::AccessShared`). Разные механизмы/политика
+  только у одного конца — запрет (fail-closed: нет тихого слайсинга/двух замков).
 - **⚠ «Открытость» члена представления — ОДИН предикат `isOpenRepresentationMember` (`INVALID/Any/Auto`):**
   его берут и `closedUnionOf`, и классификатор уровня `optimize`; второе определение правила запрещено.
 - **⚠ Целевые C++-факты (C++-имя/include/libs/шаблон, делегаты методов) — в компоненте `target`:**
@@ -105,11 +136,11 @@
   pointeeConst=true)`, отдельного зарегистрированного типа нет (R1). Элементы строк — самостоятельные
   базовые типы `Char`/`Char8`/`Char16`/`Char32`/`WChar` (C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`),
   не алиасы Int8/Int32. Все символьные типы — ОДНА группа `kChars`, все строковые — ОДНА группа
-  `kStrings` (`Str<Elem>`: структурный инстанс абстрактного builtin `:Str`; `Data` — код семейства
+  `kStrings` (`Str<Elem, Alloc>`: инстанс нативного шаблона `NativeTemplateTypeData` абстрактного builtin `:Str`; `Data` — код семейства
   элемента; у незамещённого `Str<T>` в сигнатуре шаблона `Data = 0` — не семейство);
   `StrChar`…`StrTChar` — seed-имена инстансов, `TChar`/`StrTChar` — предобъявление (C++-проекцию
   задаёт программа); `SysChar`/`StrSysChar` — builtin-алиасы `WChar`/`StrWChar`. Категория обеих групп — `Strings` (символ — не число, арифметика только через явное
-  преобразование), `Data` — код семейства (1=Char, 2=Char8, 3=Char16, 4=Char32, 5=WChar, 6=TChar), а НЕ
+  преобразование), `Data` — код семейства (нумерация — контракт представления `runtime/trust/type_state.hpp`), а НЕ
   ширина. Ширина символа — целевой факт `TargetContract::charWidthOf`
   (в `types` не хранится; `wchar_t` — по целевому triple). `c_str()/data()` — const
   `@[dependent]`-методы (view в буфер строки). **⚠ `length` — ВТОРОЕ ИМЯ `size` у ВСЕХ строковых

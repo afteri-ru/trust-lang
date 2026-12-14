@@ -2,122 +2,138 @@
 @_OPTION_PUSH_;
 @_OPTION_("macro-redefined", "ignore");
 
-## Мнемонический маркер определения макроса (вместо @@)
-## Сокращения и шаблоны для исорпльзования в макросе:
-##  $name -> @$name имя/шаблон (один токен)
-##  (...) -> @$... скобочные аргументы через запятую
-##  @$* - все аргументы в скобках с завершающей запятой
-##  $...  -> @$1... групповые элементы (@$G - G-ая шгруппа)
-##  @$G...   все элементы группы G (G - целое число)
-##  @$G.N    элемент N в группе G (N - целое число)
-##  @$G.#    количество элементов группы G
+## Mnemonic marker that starts a macro definition (instead of @@).
+## Abbreviations and templates usable inside a macro:
+##  $name -> @$name  name/pattern (a single token)
+##  (...) -> @$...  parenthesized arguments, comma-separated
+##  @$* - all arguments in parentheses with a trailing comma
+##  $...  -> @$1...  group elements (@$G - the G-th group)
+##  @$G...   all elements of group G (G is an integer)
+##  @$G.N    element N of group G (N is an integer)
+##  @$G.#    number of elements in group G
 @@ macro @@ @\@@ @@@@;
-## Тело макроса - последовательсность лексем (вместо @@)
+## Macro body - a sequence of lexemes (instead of @@).
 @@ macro_body @@ @\@@ @@@@;
-## Тело макроса - текстовая строка (вместо @@@)
+## Macro body - a textual string (instead of @@@).
 @@ macro_text @@ @\@@@ @@@@;
-## Завершение макроса (вместо @@@@).
+## End of a macro definition (instead of @@@@).
 @@ macro_end @@ @\@4 @@@@;
-## Удаление макроса (исопльуется @\@4 - чтобы не ломать подсветку)
+## Macro deletion (uses @\@4 to avoid breaking syntax highlighting).
 @@ macro_del (...) @@ @\@4 @$... @\@4 @@@@;
 
 
-## Мнемоническая команда установки атрубита
+## Porting C++ → TrustLang (essentials). A type is written with ':' (x : Int32); a bare name is a value
+## (instantiation/cast without ':': Int32(x)). ':=' DECLARES a new object, '=' assigns an existing one.
+## Bitwise operators are dotted (.&. .|. .^. .~. .<. .>>.). Access a reference value as '*r', then '.';
+## navigate an Optional as 'x?.field'. Branch by value with an 'if/else' expression. Import modules with
+## '\path()' and C++ headers with '@[include("h")]'. Overflow, indices and stack are checked; pointers are
+## '@[reftype("ptr")]' with no pointer arithmetic.
+@@ portingGuide @@ @@@@;
+
+
+## Mnemonic command to apply an attribute.
 @@ attr(...) @@ @[ @$... @] @@@@;
 
-## Проверка утверждений: `assert(cond)` / `assert(cond, fmt, args...)` / `verify(...)`.
-## Второй аргумент (если задан) - форматная строка std::format, третий и далее - её значения;
-## при наличии форматной строки вместо текста условия по умолчанию выводится отформатированное
-## сообщение. Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
-## При -Wno-assert: assert → no-op
+## Assertions: `assert(cond)` / `assert(cond, fmt, args...)` / `verify(...)`.
+## The second argument (if given) is a std::format string, the rest are its values; when a format string is
+## present the formatted message is printed instead of the default condition text.
+## Control: -Wassert / -Wno-assert (enable/disable the check), -Wbacktrace / -Wno-backtrace (trace).
+## With -Wno-assert: assert → no-op.
 @@ assert( $cond, ... ) @@
 @_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
 @_OPTION_FALSE_("assert")
 @@@@;
 
-## Проверка утверждений: `verify(cond)` / `verify(cond, fmt, args...)` (см. комментарий к assert).
-## Управление: -Wassert / -Wno-assert (вкл/выкл проверку), -Wbacktrace / -Wno-backtrace (trace).
-## При -Wno-assert: verify → `(cond)` (условие вычисляется, без проверки).
+## Assertions: `verify(cond)` / `verify(cond, fmt, args...)` (see the comment on assert).
+## Control: -Wassert / -Wno-assert (enable/disable the check), -Wbacktrace / -Wno-backtrace (trace).
+## With -Wno-assert: verify → `(cond)` (the condition is evaluated, without the check).
 @@ verify( $cond, ... ) @@
 @_OPTION_TRUE_("assert" trust::intrinsic_assert( @$cond, @# @$cond, @$... ))
 @_OPTION_FALSE_("assert" ( @$cond ))
 @@@@;
 
-## Контроль переполнения стека - ОТДЕЛЬНЫЕ ФУНКЦИИ (реальные C++-функции рантайма):
-##   trust_stack_check(N)              - свободно >= N + reserve         (check_overflow(N))
-##   trust_stack_check()               - свободно >= m_stack_limit + reserve (check_stack_limit())
-##   trust_stack_check_set_reserve(N)  - установить минимальный резерв reserve (set_reserve(N))
-##   trust_stack_check_get_reserve()   - текущий резерв (get_reserve())
-##   trust_stack_check_get_limit()     - текущий m_stack_limit (get_limit())
-##   trust_stack_check_set_limit(f1,..)- ограничить m_stack_limit перечисленными функциями (set_limit)
-## Атрибуты функции `@[stack_check@]`/`@[stack_check(N)@]` вставляют проверку автоматически перед
-## каждым вызовом помеченной функции. Управление: --stack-check=<off|explicit|recursion|auto>.
+## Stack-overflow control - SEPARATE FUNCTIONS (real runtime C++ functions):
+##   trust_stack_check(N)              - free >= N + reserve            (check_overflow(N))
+##   trust_stack_check()               - free >= m_stack_limit + reserve (check_stack_limit())
+##   trust_stack_check_set_reserve(N)  - set the minimal reserve        (set_reserve(N))
+##   trust_stack_check_get_reserve()   - current reserve                (get_reserve())
+##   trust_stack_check_get_limit()     - current m_stack_limit          (get_limit())
+##   trust_stack_check_set_limit(f1,..)- limit m_stack_limit to the listed functions (set_limit)
+## The function attributes `@[stack_check@]`/`@[stack_check(N)@]` insert the check automatically before
+## each call of the marked function. Control: --stack-check=<off|explicit|recursion|auto>.
 ## 
-## Trust-контракты - мнемонические имена для единого маркера 
-## `@{ kind --> expr @}`, где kind — одиночное имя после `@{`, отделённое стрелкой `-->` (FOLLOW).
-## Голой формы `@{ expr @}` НЕТ (kind всегда явный). `-->` — «стрелка-отношение» (как в catch/if).
-##   trust_contract( <kind>, <expr> ) -> @{ <kind> --> <expr> @}   - универсальный (kind параметром)
-##   trust_pre( <expr> )    -> @{ pre --> <expr> @}                - предусловие
-##   trust_post( <expr> )   -> @{ post --> <expr> @}               - постусловие
-##   trust_assert( <expr> ) -> @{ check --> <expr> @}              - утверждение
-##   trust_invariant( <expr> ) -> @{ invariant --> <expr> @}       - инвариант (цикла/типа/...)
-## Обработка условий определяется severity-опцией `-Wsolver=[ignore|warning|error]` (presence-
-## диагностика) и поведенческим флагом `--solver-mode=[assert|export|calculate]`.
+## Trust contracts - mnemonic names for the single marker
+## `@{ kind --> expr @}`, where kind is a single name after `@{`, separated by the arrow `-->` (FOLLOW).
+## A bare form `@{ expr @}` does NOT exist (kind is always explicit). `-->` is the "relation arrow" (as in
+## catch/if).
+##   trust_contract( <kind>, <expr> ) -> @{ <kind> --> <expr> @}   - generic (kind as parameter)
+##   trust_pre( <expr> )    -> @{ pre --> <expr> @}                - precondition
+##   trust_post( <expr> )   -> @{ post --> <expr> @}               - postcondition
+##   trust_assert( <expr> ) -> @{ check --> <expr> @}              - assertion
+##   trust_invariant( <expr> ) -> @{ invariant --> <expr> @}       - invariant (loop/type/...)
+## Condition handling is driven by the severity option `-Wsolver=[ignore|warning|error]` (presence check)
+## and the behavioral flag `--solver-mode=[assert|export|calculate]`.
 @@ trust_contract( $kind, $expr ) @@ @{ @$kind --> @$expr @} @@@@;
-## Предусловие
+## Precondition.
 @@ trust_pre( $expr ) @@ trust_contract(pre, @$expr) @@@@;
-## Постусловие (возвращаемый результат функции - имя самой функции)
+## Postcondition (the returned result is the name of the function itself).
 @@ trust_post( $expr ) @@ trust_contract(post, @$expr) @@@@;
-## Упроверка утверждения
+## Assertion.
 @@ trust_assert( $expr ) @@ trust_contract(check, @$expr) @@@@;
-## Инвариант (например для циклов)
+## Invariant (e.g. of a loop).
 @@ trust_invariant( $expr ) @@ trust_contract(invariant, @$expr) @@@@;
 
-# Термины КОНКРЕТНОГО решателя (SMT/Z3) внутри контрактов
-# мнемоники над маркером @( term, args... ). 
-# У другого решателя набор может отличаться.
-## Предыдущее значение переменной
+# Terms of a SPECIFIC solver (SMT/Z3) inside contracts -
+# mnemonics over the marker @( term, args... ).
+# Another solver may have a different set.
+## Previous value of a variable.
 @macro z3_old( $x )      @@ @( old, @$x @) @@@@;
-## Для всех значений (для всего типа)
+## For all values (over the whole type).
 @macro z3_forall( $i, $P ) @@ @( forall, @$i, @$P @) @@@@;
-## Создание нового значения (новые данные в куче)
+## Create a new value (new data on the heap).
 @macro z3_fresh( $x )    @@ @( fresh, @$x @) @@@@;
-## Размер (словаря/массива)
+## Size (of a dictionary/array).
 @macro z3_length( $x )   @@ @( length, @$x @) @@@@;
-## Возврат функции
+## The function result.
 @macro z3_result         @@ @( result @) @@@@;
+## Unroll a loop for `n` iterations for the solver (SMT term `unroll`).
 @macro z3_unroll( $n )   @@ @( unroll, @$n @) @@@@;
+## Exists a value satisfying P.
 @macro z3_exists( $i, $P ) @@ @( exists, @$i, @$P @) @@@@;
 
 
-## Мнемоническая команда определения функции без оператора `:=`
+## Mnemonic function definition without the `:=` operator.
 @@ func $... { @@ @$... := { @@@@;
 
-## Функции с предустановленным встроенным атрибутом: обёртки над @attr(...) + паттерном @func.
-## Атрибут задаётся хелпером @attr(...) (→ @[ ... @]), функция - по образцу тела @func
-## (`@$... := {`); `func` ПОСЛЕ атрибута не раскрывается (атрибут предваряет объявление с `:=`),
-## поэтому тело собирается как @attr(<attr>) + голова `$...` + `:= {`.
+## Functions with a predefined built-in attribute: wrappers over @attr(...) + the @func pattern.
+## The attribute is set by the @attr(...) helper (→ @[ ... @]); the function uses the @func body shape
+## (`@$... := {`); `func` is NOT expanded after an attribute (the attribute precedes a `:=` declaration),
+## so the body is assembled as @attr(<attr>) + the head `$...` + `:= {`.
 ##   @func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
 ##   @func_pure    foo(...) { body }          ->  @[func_pure@] foo(...) := { body }
-##   @func_comptime foo(...) { body }       ->  @[comptime@] foo(...) := { body }
+##   @func_comptime foo(...) { body }         ->  @[comptime@] foo(...) := { body }
 ##   @func_sync    foo(...) { body }          ->  @[sync@] foo(...) := { body }
 ##   @func_thread  foo(...) { body }          ->  @[thread@] foo(...) := { body }
 @@ func_const $... { @@ @attr(func_const) @$... := { @@@@;
+## Like @func_const but `@[func_pure@]` (no side effects; reading globals is allowed).
 @@ func_pure $... { @@ @attr(func_pure) @$... := { @@@@;
+## Like @func_const but `@[comptime@]` (compile-time function → C++ `consteval`).
 @@ func_comptime $... { @@ @attr(comptime) @$... := { @@@@;
+## Like @func_const but `@[sync@]` (synchronous function).
 @@ func_sync $... { @@ @attr(sync) @$... := { @@@@;
+## Like @func_const but `@[thread@]` (thread-safe function/method).
 @@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
 
-## Предварительное объявление (forward-declaration):
+## Forward declaration:
 ##   @forward open(path:StrChar, flags:Int32):Int32  →  open(path:StrChar, flags:Int32):Int32 := ...
 ##   @forward x :Int32                               →  x :Int32 := ...
-## Имя указывается ПЕРВЫМ, тип/сигнатура - после него; тело - многоточие.
+## The name comes FIRST, the type/signature after it; the body is an ellipsis.
 @macro forward $name $... @macro_body @$name @$... := ... @macro_end;
-## Зависимый C++-заголовок (атрибут @[include(...)@]) для следующего объявления:
-##   @include("cstdlib")  abort(x:Int32):Void := %abort...;   →  @[include("cstdlib")@] abort(...) := %abort...;
-##   @include("vector")   <T> vector ::- %std::vector { };    →  @[include("vector")@] <T> vector ::- %std::vector { };
-## БЕЗ завершающей ';' - атрибут привязывается к следующему объявлению нативного типа/функции.
-## Заголовок эмитится в C++-код только вместе с этим объявлением.
+## Dependent C++ header (attribute @[include(...)@]) for the NEXT declaration:
+##   @include("<cstdlib>")  abort(x:Int32):Void := %abort...;   →  @[include("<cstdlib>")@] abort(...) := %abort...;
+##   @include("<vector>")   <T> vector ::- %std::vector { };    →  @[include("<vector>")@] <T> vector ::- %std::vector { };
+## WITHOUT a trailing ';' - the attribute binds to the next native type/function declaration.
+## The header is emitted into the C++ code only together with that declaration.
 @macro include( $name ) @macro_body @[ include( @$name ) @] @macro_end;
 
 
@@ -125,14 +141,16 @@
 
 
 
-
-@@ true @@ 1:Bool @@@@;
-@@ yes @@ 1:Bool @@@@;
-@@ false @@ 0:Bool @@@@;
-@@ no @@ 0:Bool @@@@;
+@@ true @@ (1:Bool) @@@@;
+@@ yes @@ (1:Bool) @@@@;
+@@ false @@ (0:Bool) @@@@;
+@@ no @@ (0:Bool) @@@@;
 
 @@ none @@ _ @@@@;
 
+## Conditional branch - if/elif/else: `if (cond) {...} elif (cond) {...} else {...};`
+## (base form `[ cond ] --> { ... }`). Compile-time branch (C++ `if consteval`, C++23):
+## `if consteval { fast } else { slow };` - no condition, the "no condition" marker is `_`.
 @@ if( ... ) @@ [ @$... ] --> @@@@;
 @@ elif( ... ) @@ ,[ @$... ] --> @@@@;
 @@ else @@ ,[...] --> @@@@;
@@ -141,85 +159,143 @@
 @@ dowhile( ... ) @@ <-> [ @$... ] @@@@;
 @@ loop @@ [ 1 ] <-> @@@@;
 
-## RAII-менеджер контекста `with(a=expr, b=expr){...} [else {...}]` (ключевое слово без '@').
-## Расширяется в оператор `**(...)`: `with(x=1){...}` → `**(x=1){...}` (это тот же оператор `**`).
-@@ with( ... ) @@ ** ( @$... ) @@@@;
+## RAII context manager `with(a=expr, b=expr){...} [else {...}]` (keyword, no '@').
+## Expands to the operator `|&|(...)`: `with(x=1){...}` → `|&|(x=1){...}` (group reference capture).
+@@ with( ... ) @@ |&| ( @$... ) @@@@;
 
-@@ module @@ @_MODULE_NAME_ @@@@; ##< Имя текущего модуля (без расширения, относительно главного файла)
-@@ main @@ @_MODULE_NAME_ @## _main_ @@@@; ##< Точка входа в модуль
+@@ module @@ @_MODULE_NAME_ @@@@; ##< Name of the current module (no extension, relative to the main file)
+@@ main @@ @_MODULE_NAME_ @## _main_ @@@@; ##< Module entry point
 
-@@ return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;            ##<  return; → void (|+|)
-@@ return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@; ##<  return <значение|кортеж (a,b,)>;
+@@ return @@ @_CHECK_AREA_(function); @_FUNCTION_ %| _ |% @@@@;            ##<  return; → void (named return)
+@@ return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ %| @$... |% @@@@; ##<  return <value|tuple (a,b,)>;
+@@ throw @@ @_CHECK_AREA_(catch, error); %|% @@@@;   ##<  throw; → rethrow the caught exception, only inside a catch branch (C++ `throw;`)
+@@ throw $... @@ %| @$... |% @@@@;           ##<  throw e; → raise an exception (any location; value must be an exception type)
 @@ break @@ @_CHECK_AREA_(loop); |>| @@@@;                           ##<  break; (|>|)
-@@ break $label @@ @_CHECK_AREA_(loop); @$label |>| @@@@;            ##<  break <метка>;
+@@ break $label @@ @_CHECK_AREA_(loop); @$label |>| @@@@;            ##<  break <label>;
 @@ continue @@ @_CHECK_AREA_(loop); |<| @@@@;                        ##<  continue; (|<|)
-@@ continue $label @@ @_CHECK_AREA_(loop); @$label |<| @@@@;         ##<  continue <метка>;
+@@ continue $label @@ @_CHECK_AREA_(loop); @$label |<| @@@@;         ##<  continue <label>;
 
 
+## Matching (analogous to C++ `switch`): `match (value) OP { @case(...) {...} @default {...} };`.
+## OP selects what is tested: `==`/`===` (equality), `~` (nominal/inheritance), `~~`/`~~~` (fields),
+## `<~`/`<~~` (interface). Keyword forms (no `@`): is/as/has/has_only/implements/implements_only.
 @@ match( ... ) @@ [ @$... ] @_PRAGMA_EXPECTED_( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
-# @case(...) { ... } / @default { ... } - ветки match ОБЯЗАНЫ иметь тело в фигурных скобках.
-# Макрос потребляет открывающую '{' тела и пере-излучает её + маркер @_CHECK_AREA_(match, error)
-# первым оператором блока ветки. Т.о. ветки допустимы ТОЛЬКО внутри match: вне match маркер даёт
-# диагностику области (а '[...] -->' вне match - parse-ошибка).
+# @case(...) { ... } / @default { ... } - match branches MUST have a body in braces.
+# The macro consumes the opening '{' of the body and re-emits it plus the @_CHECK_AREA_(match, error)
+# marker as the first statement of the branch block. Thus branches are allowed ONLY inside match: outside
+# match the marker reports an area diagnostic (and '[...] -->' outside match is a parse error).
+## match branch with a value pattern (consumes the opening '{' of the branch body).
 @@ case( ... ) { @@ [ @$... ] --> { @_CHECK_AREA_(match, error); @@@@;
+## default match branch (no pattern); allowed only inside match.
 @@ default { @@ [...] --> { @_CHECK_AREA_(match, error); @@@@;
 
+## Type/member check operators in keyword style (no '@'); on the right is their base symbolic form.
+## Type/inheritance check: `x is :T`  ↔  `x ~ :T`.
+@@ is @@ ~ @@@@;
+## Dynamic nominal cast (the source on failure): `x as :T`  ↔  `x ~> :T`.
+@@ as @@ ~> @@@@;
+## Safe cast (value or empty): `x as? :T`  ↔  `x ~>? :T` (keyword signature `as ?` - a literal `?` token).
+@@ as ? @@ ~>? @@@@;
+## Exact cast (exactly type T; the source on failure): `x as_exact :T`  ↔  `x ~~> :T`.
+@@ as_exact @@ ~~> @@@@;
+## Safe exact cast (value or empty): `x as_exact? :T`  ↔  `x ~~>? :T` (signature `as_exact ?`).
+@@ as_exact ? @@ ~~>? @@@@;
+## Sample-fields presence: `x has (f=_,)`  ↔  `x ~~ (f=_,)`.
+@@ has @@ ~~ @@@@;
+## Exactly the sample fields (no extras): `x has_only (f=_,)`  ↔  `x ~~~ (f=_,)`.
+@@ has_only @@ ~~~ @@@@;
+## Interface-methods presence: `x implements :I`  ↔  `x <~ :I`.
+@@ implements @@ <~ @@@@;
+## Exactly the interface methods (exact signatures): `x implements_only :I`  ↔  `x <~~ :I`.
+@@ implements_only @@ <~~ @@@@;
 
-## Перехват исходов (классический синтаксис). try/try_error/try_return открывают {* / {- / {+,
-## а прагма @_PRAGMA_TRY_CLOSE_ превращает финальную '}' тела в закрывающий (*} / -} / +}).
-##   try { A } catch(:OutcomeMinus){ B } catch(_){ C } else { D };
-## catch(ARG) → [ ARG ] --> (match-item); ARG = :Тип | имя:Тип | _ | none (catch-any → OutcomeAny).
-@@ try { @@ {* @_PRAGMA_TRY_CLOSE_("*}") @@@@;
-@@ try_error { @@ {- @_PRAGMA_TRY_CLOSE_("-}") @@@@;
-@@ try_return { @@ {+ @_PRAGMA_TRY_CLOSE_("+}") @@@@;
+## Bitwise operations in keyword style (single `bit_` prefix); on the right is the symbolic (dotted) form.
+## Bitwise AND: `a bit_and b` ↔ `a .&. b`.
+@@ bit_and @@ .&. @@@@;
+## Bitwise OR: `a bit_or b` ↔ `a .|. b`.
+@@ bit_or @@ .|. @@@@;
+## Bitwise XOR: `a bit_xor b` ↔ `a .^. b`.
+@@ bit_xor @@ .^. @@@@;
+## Bitwise NOT (unary, prefix): `bit_not a` ↔ `.~. a`.
+@@ bit_not @@ .~. @@@@;
+## Shift left: `a bit_shl b` ↔ `a .<. b`.
+@@ bit_shl @@ .<. @@@@;
+## Shift right BY THE SIGN of the type (arithmetic for signed, logical for unsigned): `a bit_shr b` ↔ `a .>>. b`.
+@@ bit_shr @@ .>>. @@@@;
+## Logical (unsigned) shift right: `a bit_ushr b` ↔ `a .>. b`.
+@@ bit_ushr @@ .>. @@@@;
+
+
+## Exception catching (native C++ exceptions). `try {` opens `{|` and the pragma
+## @_PRAGMA_TRY_CLOSE_ turns the final '}' of the body into the closer `|}`.
+##   try { A } catch(:Error){ B } catch(_){ C } else { D };
+## catch(ARG) → [ ARG ] --> (match-item); ARG = :Type | name:Type | _ | none (catch-any).
+@@ try { @@ {| @_PRAGMA_TRY_CLOSE_("|}") @@@@;
+## try handler branch: `catch(ARG) { ... }`; ARG = :Type | name:Type | _ | none (catch-any).
 @@ catch( ... ) @@ [ @$... ] --> @_PRAGMA_EXPECTED_("{") @@@@;
+## Cleanup branch (RAII): runs on any exit; return/break/continue/throw are forbidden.
 @@ finally @@ --> @_PRAGMA_EXPECTED_("{") @@@@;
 
 
-## Мнемонические макросы для зарезервированных ключевых слов.
-## Имена using/alias/static/this/self/super/latter зарегистрированы в @_OPTION_("keywords", ...)
-## (см. внизу файла) - допустимы без сигила '@'.
-@@ alias $... as : $name @@ : @$name ::- @$... @@@@; ##< Второе имя типа: `alias <цель> as :<Имя>`
-@@ alias $... as $name @@ @$name :- @$... @@@@;    ##< Имя идентификатора/функции: `alias <цель> as <имя>`
-@@ using namespace $... @@ ... = @$... @@@@;       ##< Расширенный поиск: `using namespace <область>[, ...]`
-@@ static @@ @:: @@@@;            ##< Статический член класса/функции
+## Mnemonic macros for reserved keywords.
+## The names using/alias/static/this/self/super/latter are registered in @_OPTION_("keywords", ...)
+## (see the bottom of the file) - they are allowed without the '@' sigil.
+@@ alias $... as : $name @@ : @$name ::- @$... @@@@; ##< Second name of a type: `alias <target> as :<Name>`
+@@ alias $... as $name @@ @$name :- @$... @@@@;    ##< Name of an identifier/function: `alias <target> as <name>`
+@@ using namespace $... @@ ... = @$... @@@@;       ##< Extended lookup: `using namespace <area>[, ...]`
+@@ static @@ @:: @@@@;            ##< Static member of a class/function
 @@ this @@ $0 @@@@;               ##< This object (self);
 @@ self @@ $0 @@@@;               ##< This object (self);
 @@ super @@ $$ @@@@;              ##< Super (parent) class or function;
 @@ latter @@ $^ @@@@;             ##< Result of the last operation;
-@@ class_name @@ @_CLASS_ @@@@; ##< Имя текущего класса
+@@ class_name @@ @_CLASS_ @@@@; ##< Name of the current class
 
-## Вариант наследования в списке баз (аналог указания области видимости в C++).
-## Маркер действует на ВСЕ последующие родительские классы до нового переключения;
-## первый базис — дефолт владельца (record → public, генерируемый/нативный класс → private).
-@@ public    @@ ::   @@@@;   ##< публичное наследование
-@@ protected @@ _::  @@@@;   ##< защищённое наследование
-@@ private   @@ __:: @@@@;   ##< приватное наследование
+## Inheritance variant in the base list (analogous to a C++ access specifier).
+## The marker applies to ALL following base classes until the next switch;
+## the first base uses the owner default (record → public, generated/native class → private).
+@@ public    @@ ::   @@@@;   ##< public inheritance
+@@ protected @@ _::  @@@@;   ##< protected inheritance
+@@ private   @@ __:: @@@@;   ##< private inheritance
 
-## Обмен/перемещение значений (оператор :=: - обмен двух ссылок/переменных).
+## Value swap/move (the :=: operator - swap of two references/variables).
 @@ swap( $arg1, $arg2 ) @@ @$arg1 :=: @$arg2 @@@@;
 @@ move( $arg ) @@ @$arg :=: _ @@@@;
 
 
-## Корутины. Маркер — атрибут `@[coroutine]` (в TrustLang корутину делает атрибут функции,
-## а НЕ наличие `co_*`-операции, как в C++). `@co_return` — та же конструкция, что `@return`
-## (в корутинной функции кодоген эмитит `co_return`). `@co_yield`/`@co_await` разворачиваются
-## в операторы `|^| v |^|` / `|*| v |*|`; вне `@[coroutine]` функция-анализатор выдаёт ошибку.
+## Coroutines. The marker is the attribute `@[coroutine]` (in TrustLang a coroutine is made by a function
+## attribute, NOT by the presence of a `co_*` operation as in C++). `@co_return` is the same construct as
+## `@return` (in a coroutine function the codegen emits `co_return`). `@co_yield`/`@co_await` expand into
+## the operators `|^| v |^|` / `|*| v |*|`; outside `@[coroutine]` the analyzer reports an error.
 @@ coroutine @@ @[coroutine@] @@@@;
-@@ co_return @@ @_CHECK_AREA_(function); @_FUNCTION_ |+| @@@@;
-@@ co_return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ |+ @$... +| @@@@;
+
+## The `@[comptime]` attribute in the keyword form `constexpr` (for a familiar spelling).
+## `[cond] constexpr --> { ... };` expands to `[cond] @[comptime@] --> { ... };`.
+@@ constexpr @@ @[comptime@] @@@@;
+## Compile branch by TIME OF EVALUATION (C++ `if consteval`): no condition - the branch runs when the
+## current context is compile-time. The "no condition" marker is `_` (`:None`).
+## `if consteval { A } @else { B };` → `@_CHECK_AREA_(function); [ _ ] @[comptime@] --> { A }, [...] --> { B };` (C++23).
+## `@_CHECK_AREA_(function)` - the construct is allowed only inside a function (like C++ `if consteval`).
+@@ if consteval @@ @_CHECK_AREA_(function); [ _ ] @[comptime@] --> @@@@;
+## Return from a coroutine function (`@[coroutine]`); the codegen emits C++ `co_return`.
+@@ co_return @@ @_CHECK_AREA_(function); @_FUNCTION_ %| _ |% @@@@;
+## Return a value from a coroutine function (`@[coroutine]`).
+@@ co_return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ %| @$... |% @@@@;
+## Yield a value from a generator (`@[coroutine]`); the codegen emits C++ `co_yield`.
 @@ co_yield $... @@ |^| @$... |^| @@@@;
+## Await an awaitable value (`@[coroutine]`); the codegen emits C++ `co_await`.
 @@ co_await $... @@ |*| @$... |*| @@@@;
 
 
-## Вывод в stdout (trust::outs) в стиле std::format: `print(fmt, args...)`.
-## Форматная строка должна быть строковым литералом (компиляционная проверка std::format).
+## Output to stdout (trust::outs) in std::format style: `print(fmt, args...)`.
+## The format string must be a string literal (compile-time std::format check).
 @@ print( ... ) @@ ( _print_( @$... ) ) @@@@;
+## Output to stderr (trust::errs) in std::format style: `eprint(fmt, args...)` (symmetric to `print`).
+@@ eprint( ... ) @@ ( _eprint_( @$... ) ) @@@@;
 
 
 @_OPTION_POP_;
 
-## Дефолтный список макросов, допустимых без сигила '@' (keywords). Ставим ПОСЛЕ @_OPTION_POP_,
-## чтобы значение пережило PUSH/POP (иначе сбросилось бы). Переопределяется .trust-format
-## `Keywords:` и CLI `--keywords=` (приоритет: CLI > .trust-format > этот дефолт).
-@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,break,continue,match,case,default,try,catch,try_error,try_return,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally");
+## Default list of macros allowed without the '@' sigil (keywords). Placed AFTER @_OPTION_POP_ so the value
+## survives PUSH/POP (otherwise it would be reset). Overridden by .trust-format `Keywords:` and CLI
+## `--keywords=` (priority: CLI > .trust-format > this default).
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,throw,break,continue,match,case,default,try,catch,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,constexpr,consteval,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally,eprint,is,as,has,has_only,implements,implements_only,as_exact,bit_and,bit_or,bit_xor,bit_not,bit_shl,bit_shr,bit_ushr");

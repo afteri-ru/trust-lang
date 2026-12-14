@@ -1,6 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir/sf && mkdir -p $TD
-# RUN: %trust -q --run --temp-dir $TD %s 7 > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s 7 > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 # RUN: test -x $TD/main
 # RUN: ! test -e $TD/main_main.cppt
 # RUN: ! grep -q "main_main" $TD/build.conf
@@ -12,7 +13,6 @@
 # Аргументы командной строки (после входного файла) доходят до @main через argv.
 # Отключение однофайлового режима - `-fno-single-file` (многофайловый путь с _main.cppt).
 
-# CHECK: got 7
 
 \std();
 @main(argv^: Dict, args^: Dict) := {
@@ -20,3 +20,9 @@
     @print("got {}\n", $a0);
     return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: main_main_(
+# CHECK: got 7

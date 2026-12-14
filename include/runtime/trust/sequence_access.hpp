@@ -10,10 +10,17 @@
 
 namespace trust {
 
+// C++11 требует single-return constexpr; C++14+ допускает multi-statement (нужно для @[comptime]).
+#if __cplusplus >= 201402L
+#define TRUST_SEQ_CONSTEXPR constexpr
+#else
+#define TRUST_SEQ_CONSTEXPR inline
+#endif
+
 /// Единая проверка индекса: отрицательный — от конца, выход за диапазон — `std::out_of_range`.
 /// Возвращает неотрицательный индекс в `[0, size)`. Единственный владелец правила границ
 /// (используется `seq_at` и view-типами `Span`).
-[[nodiscard]] constexpr std::int64_t checkedIndex(std::int64_t index, std::int64_t size) {
+[[nodiscard]] TRUST_SEQ_CONSTEXPR std::int64_t checkedIndex(std::int64_t index, std::int64_t size) {
     const std::int64_t adjusted = index < 0 ? index + size : index;
     if (adjusted < 0 || adjusted >= size) {
         throw std::out_of_range("trust: index out of range");
@@ -24,9 +31,9 @@ namespace trust {
 /// Единый проверяемый доступ по индексу для `Seq[i]`: отрицательный индекс считается от конца,
 /// диапазон проверяется, результат — ссылка/значение элемента (`Seq::operator[]` уже безопасен
 /// после проверки). Работает для std::vector/std::array/std::basic_string (built-in Array/Str)
-/// и для `trust::SeqView` (view-срез).
+/// и для `trust::TSeqView` (view-срез).
 template <class Seq>
-[[nodiscard]] constexpr decltype(auto) seq_at(Seq&& seq, std::int64_t index) {
+[[nodiscard]] TRUST_SEQ_CONSTEXPR auto seq_at(Seq&& seq, std::int64_t index) -> decltype(seq[std::size_t()]) {
     const std::int64_t adjusted = checkedIndex(index, static_cast<std::int64_t>(seq.size()));
     return seq[static_cast<std::size_t>(adjusted)];
 }
@@ -34,12 +41,12 @@ template <class Seq>
 /// View-срез над непрерывной последовательностью (Rust `&v[a..b]`/Go `s[a:b]`): представление
 /// (указатель на начало + длина), НЕ владеющее буфером. C++-представление `Array`/`Str`-среза.
 template <class Elem>
-class SeqView {
+class TSeqView {
   public:
     using value_type = Elem;
 
-    SeqView() = default;
-    SeqView(const Elem* data, std::size_t size) noexcept
+    TSeqView() = default;
+    TSeqView(const Elem* data, std::size_t size) noexcept
     : m_data(data)
     , m_size(size) {}
 
@@ -61,7 +68,7 @@ class SeqView {
 /// Срез-представление `seq[start..stop)` (stop — исключающий): отрицательные границы считаются
 /// от конца, диапазон зажимается в `[0, size]`. Результат НЕ владеет буфером `seq`.
 template <class Seq>
-[[nodiscard]] SeqView<typename Seq::value_type> seq_slice(const Seq& seq, std::int64_t start, std::int64_t stop) {
+[[nodiscard]] TSeqView<typename Seq::value_type> seq_slice(const Seq& seq, std::int64_t start, std::int64_t stop) {
     const auto n = static_cast<std::int64_t>(seq.size());
     if (start < 0) {
         start += n;
@@ -78,7 +85,9 @@ template <class Seq>
     if (stop < start) {
         stop = start;
     }
-    return SeqView<typename Seq::value_type>(seq.data() + start, static_cast<std::size_t>(stop - start));
+    return TSeqView<typename Seq::value_type>(seq.data() + start, static_cast<std::size_t>(stop - start));
 }
 
 } // namespace trust
+
+#undef TRUST_SEQ_CONSTEXPR

@@ -5,7 +5,6 @@
 #
 # Модуль без экспортов: импорт приносит пустой набор имён — отдельная диагностика
 # (причина иная, чем у несовпавшей маски: путь/группа выбраны неверно).
-# CHECK: warning: import of module '\lib' brings no declarations into scope
 
 //--- main.src
 \lib();
@@ -16,3 +15,5 @@
 __:: {
     helper():Int32 := { @return 1; };
 };
+
+# CHECK: warning: import of module '\lib' brings no declarations into scope

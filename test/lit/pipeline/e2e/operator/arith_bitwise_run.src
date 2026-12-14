@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: sub=1 div=1 mod=1 or=3 xor=1 shl=12 shr=0 inv=-4
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Пользовательские АРИФМЕТИЧЕСКИЕ/БИТОВЫЕ/УНАРНЫЕ операторы — единый механизм (реестр +
 # resolveUserOperator): `_sub_`, `_div_`, `_mod_`, `_or_`, `_xor_`, `_shl_`,
@@ -25,3 +25,9 @@ _invert_(a: V): Int32 := { return .~.a.x; };
         a - b, a / b, a % b, a .|. b, a .^. b, a .<. b, a .>>. b, .~.a);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: arith_bitwise_run_main_(
+# CHECK: sub=1 div=1 mod=1 or=3 xor=1 shl=12 shr=0 inv=-4

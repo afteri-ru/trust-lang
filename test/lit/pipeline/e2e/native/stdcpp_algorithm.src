@@ -1,0 +1,36 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/algorithmapp %s'
+# RUN: %run-if-full '$TD/algorithmapp > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Модуль `\stdcpp\algorithm()`: `std::min`/`std::max`/`std::clamp`/`std::swap` (нативные
+# generic-функции, типовой аргумент выводит C++). `std::swap` — отдельная сущность от
+# неквалифицированного keyword-макроса `swap(a, b)` (обмен `:=:`).
+
+\std();
+\\stdcpp\algorithm();
+\\stdcpp\utility();
+
+@main(): Int32 := {
+    a := 3;
+    b := 5;
+    c := 4;
+    @print("min={}\n", std::min(a, b));
+    @print("max={}\n", std::max(a, b));
+    @print("clamp={}\n", std::clamp(b, a, c));
+    x := 1;
+    y := 2;
+    std::swap(x, y);
+    @print("swap={}\n", x);
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: stdcpp_algorithm_main_(
+# CHECK: min=3
+# CHECK: max=5
+# CHECK: clamp=4
+# CHECK: swap=2

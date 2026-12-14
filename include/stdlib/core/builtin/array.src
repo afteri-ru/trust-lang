@@ -1,32 +1,38 @@
 \\builtin\array;
 # builtin/array.src - implementation module of the built-in Array container.
-# Array<Elem, [N]> is FIXED-SIZE: its C++ representation is std::array<Elem, N>. The dynamic container
-# is `:Vector` (std::vector, builtin/vector.src); the two are DISTINCT types (SequenceContainerKind).
-# The module owns the C++ header <array> directly. Growth methods (push_back/resize) are NOT
-# declared here: std::array cannot grow — they belong to :Vector.
-#
-# Bindings `name(...) := %member ...;` attach interface methods to std::array members; the element
-# slot is spelled with the interface type parameter `TemplateParam`.
+# Array<Elem, [N]> is FIXED-SIZE, C++ representation std::array<Elem, N>. Dynamic container is
+# `:Vector` (std::vector, builtin/vector.src); the two are DISTINCT abstract native templates.
+# Объявлен как ЕДИНЫЙ native-шаблон (`<Elem, N> Array = %std::array<Elem, N>`), как string.src —
+# C++-имя шаблона (cppTemplate `std::array`) и include задаёт `.src` (R37). Рост/`push_back`
+# (resize) НЕ объявляются: std::array не растёт — они принадлежат `:Vector`.
 
-@[include("array")@]
-Array = %std::array {
-    count^(): UInt64 := %size ...;
+@[include("<array>")@]
+@[cpp_std("c++11")@]
+<Elem, N> Array = %std::array<Elem, N> {
+    # Зеркало C++-интерфейса: элемент контейнера (std::array::value_type) — единый протокол источников.
+    :value_type ::- :Elem;
+    .count^(): UInt64 := %size ...;
     # `length` — второе имя `count` (та же нативная привязка).
-    length^(): UInt64 := %size ...;
-    size^(): UInt64 := %size ...;
-    empty^(): Bool := %empty ...;
-    at^(i: UInt64): TemplateParam := %at ...;
+    .length^(): UInt64 := %size ...;
+    .size^(): UInt64 := %size ...;
+    .empty^(): Bool := %empty ...;
+    .at^(i: UInt64): Elem := %at ...;
     # Единый оператор индексации `a[i]` → проверяемый доступ с отрицательным отсчётом от конца
     # (`trust::seq_at`; форма задаётся native-привязкой, R37).
-    _getitem_(i: Int64): TemplateParam := %seq_at ...;
-    first^(): TemplateParam := %front ...;
+    _getitem_(i: Int64): Elem := %seq_at ...;
+    .first^(): Elem := %front ...;
     # `front`/`back` — вторые имена `first`/`last` (та же нативная привязка).
-    front^(): TemplateParam := %front ...;
-    last^(): TemplateParam := %back ...;
-    back^(): TemplateParam := %back ...;
+    .front^(): Elem := %front ...;
+    .last^(): Elem := %back ...;
+    .back^(): Elem := %back ...;
     # view в буфер массива (std::array::data) — dependent.
     @[dependent@]
-    data^(): @[reftype(ptr)@] TemplateParam^ := %data ...;
+    .data^(): @[reftype(ptr)@] Elem^ := %data ...;
     # Заполнение всех элементов одним значением (std::array::fill).
-    fill(v: TemplateParam) := %fill ...;
+    .fill(v: Elem) := %fill ...;
 };
+
+# R57: `TArray` — конкретный нативный шаблон (ведущая `T`), второе имя абстрактного маркера
+# `Array`; `array` — строчный C++-стилевой алиас (модель `std::array`).
+:TArray ::- :Array;
+:array ::- :Array;

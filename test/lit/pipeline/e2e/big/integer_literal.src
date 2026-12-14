@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/integer_literal %s
-# RUN: $TD/integer_literal > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: x=9223372036854775808
-# CHECK: y=9223372036854775810
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/integer_literal %s'
+# RUN: %run-if-full '$TD/integer_literal > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Сверхразрядный целочисленный литерал (вне Int64) валиден ТОЛЬКО в BigInteger-контексте:
 #   - типизированное присваивание `x:BigInteger := <huge>`;
@@ -18,3 +17,10 @@ chk():Void := {
     print("x={} y={}", x, y);
 };
 {% int integer_literal_main_() { chk(); return 0; } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: integer_literal_main_(
+# CHECK: x=9223372036854775808
+# CHECK: y=9223372036854775810

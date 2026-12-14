@@ -1,0 +1,28 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Forward-объявление типа — форма БЕЗ тела `:Name ::= :Base ...;`: даёт НЕПОЛНЫЙ тип, а последующее
+# определение ДОБАВЛЯЕТ члены. `List` объявляет поле `shared<Node>` ДО определения `Node` (неполный
+# тип допустим во владеющей ссылке), затем `Node` доопределяется членами и используется.
+# Пустое тело `:Class{}` — это ПОЛНОЕ определение пустого класса (не forward): доопределение дало бы
+# `previous definition`/`duplicate type name` (негативный тест — diag/forward_empty_body_redefine.src).
+\std();
+
+:Node ::= :Class ...;
+:List ::= :Class{ head: @[reftype("shared")@] Node := _; };
+:Node ::= :Class{ v: Int32 := 0; };
+
+@main():Int32 := {
+  n := Node();
+  n.v = 7;
+  @print("{}\n", n.v);
+  @return 0;
+}
+
+# GEN: forward_then_define_main_(
+
+# CHECK: 7
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

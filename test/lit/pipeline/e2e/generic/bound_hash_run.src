@@ -1,0 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+
+# ИНТЕРФЕЙСНАЯ граница `<T <~ :IHashable>`: интерфейс-образец требует метод `hash()` — это
+# capability-член (R59). ВСТРОЕННЫЕ типы (Int32/StrChar/...) предоставляют хешируемость
+# intrinsic-возможностью (групповая классификация), а не методом MethodTable; пользовательский
+# тип — объявленным методом. Проверка — ранняя, в точке инстанциации (fail-closed).
+\std();
+
+:IHashable ::= :Class{ hash(): UInt64 := { @return 0; }; };
+:Good ::= :Class{ hash(): UInt64 := { @return 7; }; };
+
+<T <~ :IHashable> accept(x:T):Int32 := { @return 1; };
+
+@main():Int32 := {
+    @print("i={} g={}\n", accept(:Int32(0)), accept(:Good()));
+    @return 0;
+}
+
+# GEN: bound_hash_run_main_(
+
+# CHECK: i=1 g=1
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

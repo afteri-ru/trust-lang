@@ -8,13 +8,13 @@ namespace trust {
 
 inline void seedArrayRuntimeImpl(Context& ctx) {
     if (!test::builtinImplemented(ctx.readTypes(), ctx.target(), "Array")) {
-        test::defineBuiltinImpl(ctx.readTypes(), ctx.target(), "Array", "std::vector", {"array"}, {});
+        test::defineBuiltinTemplateImpl(ctx.readTypes(), ctx.target(), "Array", "std::array", {"array"}, {});
     }
 }
 
 inline void seedRangeRuntimeImpl(Context& ctx) {
     if (!test::builtinImplemented(ctx.readTypes(), ctx.target(), "Range")) {
-        test::defineBuiltinImpl(ctx.readTypes(), ctx.target(), "Range", "trust::Range", {"@stdlib/builtin/range.hpp"}, {});
+        test::defineBuiltinTemplateImpl(ctx.readTypes(), ctx.target(), "Range", "trust::Range", {"@stdlib/builtin/range.hpp"}, {});
     }
 }
 

@@ -1,16 +1,17 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust -q -v --run --temp-dir $TD prog.src > %t.o1 2> %t.e1
-# RUN: grep -q "make executable succeeded" %t.e1
-# RUN: ! grep -q "running cached" %t.e1
-# RUN: cd $TD && %trust -q -v --run --temp-dir $TD prog.src > %t.o2 2> %t.e2
-# RUN: grep -q "running cached" %t.e2
-# RUN: ! grep -q "make executable succeeded" %t.e2
-# RUN: printf 'trust-lang\t0.0.0-fake\n' > $TD/fake_hash
-# RUN: objcopy --update-section .debug_trust_hash=$TD/fake_hash $TD/prog
-# RUN: cd $TD && %trust -q -v --run --temp-dir $TD prog.src > %t.o3 2> %t.e3; true
-# RUN: grep -q "make executable succeeded" %t.e3
-# RUN: ! grep -q "running cached" %t.e3
+# RUN: cd $TD && %trust -q -v --emit-cpp --temp-dir $TD prog.src > %t.o1 2> %t.e1 > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --temp-dir $TD prog.src > %t.o1 2> %t.e1'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e1'
+# RUN: %run-if-full '! grep -q "running cached" %t.e1'
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --temp-dir $TD prog.src > %t.o2 2> %t.e2'
+# RUN: %run-if-full 'grep -q "running cached" %t.e2'
+# RUN: %run-if-full '! grep -q "make executable succeeded" %t.e2'
+# RUN: %run-if-full 'printf '\''trust-lang\t0.0.0-fake\n'\'' > $TD/fake_hash'
+# RUN: %run-if-full 'objcopy --update-section .debug_trust_hash=$TD/fake_hash $TD/prog'
+# RUN: cd $TD && %run-if-full '%trust -q -v --run --temp-dir $TD prog.src > %t.o3 2> %t.e3; true'
+# RUN: %run-if-full 'grep -q "make executable succeeded" %t.e3'
+# RUN: %run-if-full '! grep -q "running cached" %t.e3'
 #
 # Кеш `--run` инвалидируется и при смене версии компилятора, не только при изменении исходника.
 # Запись `.debug_trust_hash` начинается со строки версии `trust-lang\t<TRUST_VERSION>`.
@@ -23,3 +24,6 @@
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

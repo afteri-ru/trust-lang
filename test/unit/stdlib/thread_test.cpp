@@ -112,7 +112,7 @@ TEST(PThreadJobTest, TypedArgumentsArePassedInOrder) {
 TEST(PThreadJobTest, SharedHandleKeepsObjectAlive) {
     trust::PThread thread;
     {
-        trust::AccessShared<int, trust::AccessMutex> value(0);
+        trust::AccessShared<int, trust::AccessMutex> value = trust::AccessShared<int, trust::AccessMutex>::from_value(0);
         thread = trust::PThread::spawn(trust::ThreadJob::create([](trust::AccessShared<int, trust::AccessMutex> v) { *v.lock() = 9; }, value));
         // value выходит из области видимости до join: копия handle в задаче удерживает объект.
     }
@@ -165,7 +165,7 @@ TEST(PThreadJobTest, ThrowingHandlerIsDeliveredAtJoin) {
 TEST(PThreadHandleTest, DetachUnguardedJobThrows) {
     g_counter.store(0);
     trust::PThread thread = trust::PThread::spawn(trust::ThreadJob::create(&bumpBy, 5));
-    EXPECT_THROW(thread.detach(), trust::OutcomeMinus);
+    EXPECT_THROW(thread.detach(), std::runtime_error);
     thread.join();
     EXPECT_EQ(g_counter.load(), 5);
 }
@@ -217,18 +217,18 @@ TEST(PThreadHandleTest, MoveAssignToJoinableThreadTerminates) {
 }
 
 TEST(PThreadHandleTest, EmptyJobIsRejected) {
-    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob{}), trust::OutcomeMinus);
+    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob{}), std::runtime_error);
 }
 
 TEST(PThreadAttributesTest, InvalidStackSizeIsRejected) {
     trust::ThreadAttributes attrs;
-    EXPECT_THROW(attrs.stackSize(1), trust::OutcomeMinus);
+    EXPECT_THROW(attrs.stackSize(1), std::runtime_error);
 }
 
 TEST(PThreadAttributesTest, InvalidNameIsRejected) {
     trust::ThreadAttributes attrs;
-    EXPECT_THROW(attrs.name(""), trust::OutcomeMinus);
-    EXPECT_THROW(attrs.name("0123456789abcdef"), trust::OutcomeMinus);
+    EXPECT_THROW(attrs.name(""), std::runtime_error);
+    EXPECT_THROW(attrs.name("0123456789abcdef"), std::runtime_error);
 }
 
 TEST(PThreadAttributesTest, StackSizeIsApplied) {
@@ -253,7 +253,7 @@ TEST(PThreadAttributesTest, NameIsApplied) {
 TEST(PThreadAttributesTest, DetachedAttrRequiresGuardedJob) {
     trust::ThreadAttributes attrs;
     attrs.detached();
-    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob::create(&succeed), attrs), trust::OutcomeMinus);
+    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob::create(&succeed), attrs), std::runtime_error);
 }
 
 // Moved-from `ThreadAttributes` — невалидное состояние публичного API: явная ошибка, не UB.
@@ -261,10 +261,10 @@ TEST(PThreadAttributesTest, MovedFromAttributesIsRejected) {
     trust::ThreadAttributes attrs;
     trust::ThreadAttributes moved(std::move(attrs));
     (void)moved;
-    EXPECT_THROW(attrs.stackSize(2 * 1024 * 1024), trust::OutcomeMinus);
-    EXPECT_THROW(attrs.name("worker"), trust::OutcomeMinus);
-    EXPECT_THROW(attrs.detached(), trust::OutcomeMinus);
-    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob::create(&succeed), attrs), trust::OutcomeMinus);
+    EXPECT_THROW(attrs.stackSize(2 * 1024 * 1024), std::runtime_error);
+    EXPECT_THROW(attrs.name("worker"), std::runtime_error);
+    EXPECT_THROW(attrs.detached(), std::runtime_error);
+    EXPECT_THROW(trust::PThread::spawn(trust::ThreadJob::create(&succeed), attrs), std::runtime_error);
 }
 
 TEST(PThreadAttributesTest, DetachedGuardedJobStarts) {

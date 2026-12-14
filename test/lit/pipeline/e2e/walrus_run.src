@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/walrus %s
-# RUN: $TD/walrus > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/walrus %s'
+# RUN: %run-if-full '$TD/walrus > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Walrus `(name := expr)` — объявление в позиции выражения: значение = значение `name`;
 # объявление поднимается в начало блока (видно далее по тексту).
@@ -12,4 +13,10 @@
     @print("r={} n={}", r, n);
     @return 0;
 }
+
+# GEN: walrus_run_main_(
+
 # CHECK: r=12 n=6
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

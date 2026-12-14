@@ -8,10 +8,10 @@
 
 #include <gtest/gtest.h>
 
+using trust::BigInteger;
 using trust::Dict;
 using trust::Range;
 using trust::Rational;
-using trust::BigInteger;
 
 namespace {
 
@@ -26,7 +26,7 @@ TEST(RangeTest, DefaultStepAscending) {
     EXPECT_FALSE(r.empty());
     EXPECT_EQ(r.at(0), 1);
     EXPECT_EQ(r.at(8), 9);
-    EXPECT_THROW(r.at(9), trust::OutcomeMinus);
+    EXPECT_THROW(r.at(9), std::runtime_error);
 }
 
 TEST(RangeTest, DefaultStepOnlyAscending) {
@@ -81,7 +81,7 @@ TEST(RangeTest, ContainsIntegral) {
 }
 
 TEST(RangeTest, StepZeroThrows) {
-    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), trust::OutcomeMinus);
+    EXPECT_THROW(Range<std::int64_t>(0, 10, 0), std::runtime_error);
 }
 
 TEST(RangeTest, LazyIteratorForward) {
@@ -103,8 +103,8 @@ TEST(RangeTest, LazyIteratorForward) {
 TEST(RangeTest, ReversedLazy) {
     const Range<std::int64_t> r(1, 5);
     const auto rev = r.reversed();
-    EXPECT_EQ(rev.start(), 4);   // последний элемент [1,5)
-    EXPECT_EQ(rev.stop(), 0);    // start - step
+    EXPECT_EQ(rev.start(), 4); // последний элемент [1,5)
+    EXPECT_EQ(rev.stop(), 0);  // start - step
     EXPECT_EQ(rev.step(), -1);
     EXPECT_EQ(rev.count(), 4u);
     EXPECT_EQ(rev.at(0), 4);
@@ -177,7 +177,6 @@ TEST(RangeTest, RationalFractionalStep) {
     EXPECT_EQ(r.at(1).GetAsString(), "1\\3");
     EXPECT_TRUE(r.contains(Rational("2\\3")));
 }
-
 
 TEST(RangeTest, BigIntegerRange) {
     const Range<BigInteger> r(BigInteger(0), BigInteger(10)); // [0,10) -> 0..9

@@ -58,6 +58,14 @@ class IdentType : public IdentName {
     /// Устанавливает типовые аргументы нативного шаблона (visit_TYPE для `vector<Int32>`).
     void setTemplateArgs(std::vector<TemplateArg> args) { m_templateArgs = std::move(args); }
 
+    /// Член-ТИП владельца-инстанса (`Map<K,V>::value_type`, в т.ч. цепочка `Owner<...>::A::B`):
+    /// ЦЕПОЧКА имён членов слева-направо (внутренний `::` → внешний); владелец — сам узел
+    /// (имя + типовые аргументы). Пусто — обычное имя типа. Единое представление member-type ref
+    /// (без разбора текста: грамматика `t_member_core` кладёт имена в отдельный контейнер).
+    void setMemberPath(std::vector<std::string> path) { m_memberPath = std::move(path); }
+    [[nodiscard]] bool isMemberType() const noexcept { return !m_memberPath.empty(); }
+    [[nodiscard]] const std::vector<std::string>& memberPath() const noexcept { return m_memberPath; }
+
     /// Материализованный семантикой тип аннотации с квалификаторами (const/reftype/policy/impl).
     /// Невалиден, если аннотация без квалификаторов. Кодоген рендерит его без повторного применения.
     mutable QualType resolvedState{};
@@ -69,6 +77,8 @@ class IdentType : public IdentName {
     std::optional<std::vector<AstNodePtr>> m_params; ///< Из (...) в `:TypeName[...](...)`
     /// Типовые аргументы нативного шаблона `Name<Arg...>` (наличие = шаблон-тип).
     std::optional<std::vector<TemplateArg>> m_templateArgs;
+    /// Член-ТИП владельца-инстанса (`Owner<...>::A::B`); пусто — обычное имя типа.
+    std::vector<std::string> m_memberPath;
 };
 
 } // namespace trust

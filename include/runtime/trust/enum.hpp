@@ -24,10 +24,13 @@
 #pragma once
 
 #include <cstddef>
+#include <cstring>
 #include <string>
+#if __cplusplus >= 201703L
 #include <string_view>
+#endif
 
-#include "outcomes.hpp" // trust::OutcomeMinus: промах поиска члена — перехватываемый исход {- ... -}
+#include <stdexcept> // std::runtime_error: промах поиска члена — перехватываемый исход {| ... |}
 
 namespace trust {
 
@@ -60,6 +63,8 @@ struct Enum {
     // доступны (C++20 requires): `==`/`!=` - если тип значений поддерживает `==`;
     // `<,>,<=,>=` - если поддерживает `<`. Для несравнимого типа значений соответствующие
     // операторы не участвуют в перегрузке → чистая ошибка «нет подходящего оператора».
+#if __cplusplus >= 202002L
+    // C++20: операторы условно доступны (requires) по сравнимости типа значений.
     constexpr bool operator==(const Enum& o) const
         requires requires { value == o.value; }
     {
@@ -90,30 +95,50 @@ struct Enum {
     {
         return value >= o.value;
     }
+#else
+    // Низкий стандарт: без `requires` — безусловные операторы по значению (несравнимый тип
+    // значений даст обычную C++-ошибку, что для fallback-режима приемлемо).
+    constexpr bool operator==(const Enum& o) const { return value == o.value; }
+    constexpr bool operator!=(const Enum& o) const { return value != o.value; }
+    constexpr bool operator<(const Enum& o) const { return value < o.value; }
+    constexpr bool operator>(const Enum& o) const { return value > o.value; }
+    constexpr bool operator<=(const Enum& o) const { return value <= o.value; }
+    constexpr bool operator>=(const Enum& o) const { return value >= o.value; }
+#endif
 
     static constexpr std::size_t count() { return N; } // число членов
 
-    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
-    // (перехватываемый {- ... -}). Не constexpr: Self::kMembers может содержать не-литеральные типы
+    // Печать значения (ось ДАННЫХ) — ADL-точка `printData` (единый механизм печати языковых типов,
+    // trust/print_arg.hpp): имя активного члена из таблицы Self::kMembers. Строка НЕ зависит от
+    // C++-имени типа → работает и для вложенного типа шаблон-владельца. Hidden friend находится ТОЛЬКО
+    // по ADL (через базовый класс), поэтому структура производного типа НЕ меняется; инстанцируется
+    // лениво — лишь при реальной печати.
+    friend std::string printData(const Enum& e) { return std::string(Self::kMembers[e.ordinal].name); }
+
+    // Поиск члена ПО ИМЕНИ (из таблицы Self::kMembers) → член (Self). Не найден → std::runtime_error
+    // (перехватываемый {| ... |}). Не constexpr: Self::kMembers может содержать не-литеральные типы
     // (Rational), инициализируемые в рантайме; поэтому поиск выполняется во время выполнения.
-    static Self fromName(std::string_view name) {
+    static Self fromName(const char* name) {
         for (std::size_t i = 0; i < N; ++i) {
-            if (Self::kMembers[i].name == name) {
+            if (std::strcmp(Self::kMembers[i].name, name) == 0) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        throw trust::OutcomeMinus(std::string("trust::Enum: no member named '") + std::string(name) + "'");
+        throw std::runtime_error(std::string("trust::Enum: no member named '") + name + "'");
     }
+#if __cplusplus >= 201703L
+    static Self fromName(std::string_view name) { return fromName(std::string(name).c_str()); }
+#endif
 
-    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → trust::OutcomeMinus
-    // (перехватываемый {- ... -}; тихого default нет - множество значений замкнуто на члены).
+    // Поиск члена ПО ЗНАЧЕНИЮ (из таблицы Self::kMembers) → член (Self). Не найден → std::runtime_error
+    // (перехватываемый {| ... |}; тихого default нет - множество значений замкнуто на члены).
     static Self fromValue(Value v) {
         for (std::size_t i = 0; i < N; ++i) {
             if (Self::kMembers[i].value == v) {
                 return Self{Self::kMembers[i].value, i};
             }
         }
-        throw trust::OutcomeMinus("trust::Enum: no member with the given value");
+        throw std::runtime_error("trust::Enum: no member with the given value");
     }
 };
 

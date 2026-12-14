@@ -1,25 +1,25 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/through_functions %s
-# RUN: $TD/through_functions > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: after
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/through_functions %s'
+# RUN: %run-if-full '$TD/through_functions > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Сквозной положительный возврат: неименованный `|+ 'x' +|` в Level2 бросает trust::OutcomePlus,
-# пробрасывается через Level1 (нет перехватчика OutcomePlus) и ловится блоком {+ ... +} в Test.
+# Сквозной бросок исключения: неименованный `%| :Error(...) |%` в Level2 бросает исключение,
+# оно пробрасывается через Level1 (нет перехватчика) и ловится блоком {| ... |} в Test.
 # Значение перехваченного исхода на текущем этапе поглощается; выполнение продолжается.
 
 \std();
 Level2():Void := {
-    |+ "from-L2" +|;
+    %| :Error("from-L2") |%;
 };
 Level1():Void := {
     Level2();
 };
 @[export("Test")@]
 Test():Void := {
-    {+ 
+    {| 
         Level1();
-    +};
+    |};
     print("after");
 };
 {% int through_functions_main_() {
@@ -27,3 +27,9 @@ Test():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: through_functions_main_(
+# CHECK: after

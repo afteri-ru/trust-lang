@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# НАБОР-ограничение аргумента шаблона (декларативно, `+`/`-`): тип-аргумент проверяется при
+# инстанцировании на членство в наборе. `-:StrChar` ИСКЛЮЧАЕТ семейство из набора, в который оно
+# иначе входило бы (`:Strings`) → StrChar отвергается.
+\std();
+<Q:(:Arithmetics + :Strings - :StrChar)> Box ::= :Struct{ x: Q := _; };
+b : Box<:StrChar> := _;
+@main(): Int32 := { @return 0; };
+# CHECK: error: argument does not satisfy the bound of template 'Box'

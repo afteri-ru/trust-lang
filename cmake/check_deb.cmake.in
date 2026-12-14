@@ -3,7 +3,7 @@
 #
 # Проект здесь НЕ пересобирается: `deb` входит в обычную сборку (ALL) при наличии dpkg-инструментов.
 
-set(_stem "trust-lang_@TRUST_VERSION_SHORT@_@TRUST_DEB_ARCH@")
+set(_stem "trust-lang_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
 set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
 # Every declared tensor backend variant ships its plugin (single owner: tensor_backend_variants.def).
 set(_expected_plugins "@TRUST_PKG_EXPECTED_PLUGINS@")
@@ -20,8 +20,8 @@ execute_process(
     OUTPUT_VARIABLE _ver OUTPUT_STRIP_TRAILING_WHITESPACE
     RESULT_VARIABLE _ver_res
 )
-if(NOT _ver_res EQUAL 0 OR NOT _ver STREQUAL "@TRUST_VERSION_SHORT@")
-    message(FATAL_ERROR "bad deb Version: '${_ver}' (expected @TRUST_VERSION_SHORT@)")
+if(NOT _ver_res EQUAL 0 OR NOT _ver STREQUAL "@TRUST_DEB_VERSION@")
+    message(FATAL_ERROR "bad deb Version: '${_ver}' (expected @TRUST_DEB_VERSION@)")
 endif()
 
 execute_process(

@@ -14,6 +14,7 @@
 
 #include "target/type_cpp_facts.hpp"
 #include "target/target.hpp"
+#include "location/module_name.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 
@@ -25,9 +26,10 @@ namespace trust {
 
 class TypeCppFactsView {
   public:
-    TypeCppFactsView(const TypeReadModel& types, const TypeCppFacts& facts) noexcept
+    TypeCppFactsView(const TypeReadModel& types, const TypeCppFacts& facts, const ModuleNameLookup* moduleNames = nullptr) noexcept
     : m_types(types)
-    , m_facts(facts) {}
+    , m_facts(facts)
+    , m_moduleNames(moduleNames) {}
 
     /// C++-имя из фактов по каноническому ключу (пусто — рендерер решает номинально/структурно).
     [[nodiscard]] std::string_view declaredCppName(TypeId id) const noexcept;
@@ -49,9 +51,15 @@ class TypeCppFactsView {
     /// (provider-gate обязан отработать до кодогена; fallback-имени нет).
     [[nodiscard]] std::string_view anyCppName() const;
 
+    /// Модуль-уникальный СУФФИКС C++-имени файл-приватного (`__::`) ТИПА (`__<enc>`; пусто —
+    /// тип не файл-приватен/нет резолвера модулей). Та же формула, что у объявления типа
+    /// (`type_decl_emit`) и у внутренних имён значений (`CppEmitContext::internalNameSuffix`).
+    [[nodiscard]] std::string internalTypeSuffix(TypeId id) const;
+
   private:
     TypeReadModel m_types;
     const TypeCppFacts& m_facts;
+    const ModuleNameLookup* m_moduleNames = nullptr;
 };
 
 } // namespace trust

@@ -1,0 +1,20 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# static_data_members_of: СТАТИЧЕСКИЕ данные-члены record-объявления (единый view состава,
+# признак «статический» — utils::isStaticName). Поля данных в состав НЕ входят.
+\std();
+Point ::= :Class{
+    @::ORIGIN : Int32 := 0;
+    @::SCALE : Float64 := 1.0;
+    x:Int32 := _;
+};
+Plain ::= :Struct{
+    a:Int32 := _;
+};
+sm := _static_data_members_of_(:Point);
+se := _static_data_members_of_(:Plain);
+# CHECK: trust::Dict sm = trust::Dict
+# CHECK-DAG: "ORIGIN",
+# CHECK-DAG: "SCALE",
+# CHECK: trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: trust::Dict se = trust::Dict{};

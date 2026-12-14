@@ -1,6 +1,7 @@
 // SourceMapReader/FileEntry: location/range/name lookup queries
 
 #include "location/location.hpp"
+#include "location/module_name.hpp"
 #include "sourcemap/mapper.hpp"
 #include "sourcemap/store/macro_lookup.hpp"
 #include "sourcemap/store/word_at.hpp"
@@ -69,6 +70,33 @@ SourceMapReader::Location SourceMapReader::lspToLocation(ReaderFile idx, int lin
     return loc;
 }
 
+std::string_view SourceMapReader::sourceLine(ReaderFile idx, uint32_t line) const {
+    if (idx.isInvalid() || line == 0) {
+        return {};
+    }
+    const Location start = locFromLine(idx, line);
+    if (start.isInvalid()) {
+        return {};
+    }
+    const std::string& src = fileEntryOf(idx).getSource();
+    const std::size_t begin = static_cast<std::size_t>(start.offset()) - 1;
+    if (begin >= src.size()) {
+        return {};
+    }
+    std::size_t end = src.size();
+    const Location next = locFromLine(idx, line + 1u);
+    if (!next.isInvalid() && next.offset() > 0 && static_cast<std::size_t>(next.offset()) - 1 <= src.size()) {
+        end = static_cast<std::size_t>(next.offset()) - 1;
+    }
+    if (end > begin && src[end - 1] == '\n') {
+        --end;
+    }
+    if (end < begin) {
+        return {};
+    }
+    return std::string_view(src).substr(begin, end - begin);
+}
+
 std::string SourceMapReader::rangeToFragmentString(Range range) const {
     auto start = lineColumn(range.begin);
     auto end = lineColumn(range.end);
@@ -80,7 +108,7 @@ bool SourceMapReader::isTrustFileExt(const std::string& path) noexcept {
 }
 
 bool SourceMapReader::isCppFileExt(const std::string& path) noexcept {
-    return path.size() >= 5 && (path.rfind(".cppt") == path.size() - 5 || path.rfind(".hppt") == path.size() - 5);
+    return path.ends_with(kTranslationUnitExtension) || path.ends_with(kModuleHeaderExtension);
 }
 
 bool SourceMapReader::isInMemoryName(std::string_view name) noexcept {

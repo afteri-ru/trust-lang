@@ -19,6 +19,24 @@ option(TRUST_BUILD_VSIX "Build trust-lang VSIX package (requires Node.js)" ${TRU
 option(TRUST_BUILD_DAP "Build trust-dap debug adapter (requires GDB)" OFF)
 option(TRUST_BUILD_PACKAGE "Build distribution archive and Debian package (and run their tests)" ${TRUST_IS_RELEASE})
 
+# -- Heavy lit phase (compile+link+run) --
+# A heavy lit test keeps its light `--emit-cpp` + `%FileCheck` phase always-on; only the compile+link+run
+# phase is wrapped with the `%run-if-full` substitution, which executes it only in a full run. TRUST_LIT_FULL
+# drives that helper via the environment (lit.cfg.py sets TRUST_LIT_FULL=1/0). Default: dev fast (heavy
+# phase skipped), release full (heavy phase ALWAYS runs; disabling is a configuration error — AGENTS §5).
+# Declared HERE, not in test/lit/CMakeLists.txt: lit.cfg.py is configured in cmake/generate_files.cmake,
+# which runs BEFORE the test subdirectories are added, so the value must exist at that point.
+if(TRUST_IS_RELEASE)
+    set(_trust_lit_full_default ON)
+else()
+    set(_trust_lit_full_default OFF)
+endif()
+option(TRUST_LIT_FULL "Run the heavy lit tail (native-build tests) in full" ${_trust_lit_full_default})
+if(TRUST_IS_RELEASE AND NOT TRUST_LIT_FULL)
+    message(FATAL_ERROR
+        "TRUST_LIT_FULL=OFF недопустим в release-сборке: тяжёлые lit-тесты обязательны (полный прогон)")
+endif()
+
 # -- Второй компилятор целевой матрицы (R47) --
 # Целевая матрица — основной компилятор (clang) + второй (g++), стандарт берётся из целевого
 # контракта. Отсутствие компилятора — ОШИБКА конфигурации, а не тихий пропуск lit-кейса

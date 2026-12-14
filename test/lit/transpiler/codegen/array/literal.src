@@ -6,16 +6,16 @@
 \std();
 a := [1,2,3,];
 # CHECK: #include <vector>
-# CHECK: std::vector<int8_t> a = std::vector<int8_t>{1, 2, 3};
+# CHECK: std::vector<int8_t, std::allocator<int8_t>> a = std::vector<int8_t, std::allocator<int8_t>>{1, 2, 3};
 
 # Явный тип элемента `]:Int32` → std::vector<int32_t>
 b := [10,20,30,]:Int32;
-# CHECK: std::vector<int32_t> b = std::vector<int32_t>{10, 20, 30};
+# CHECK: std::vector<int32_t, std::allocator<int32_t>> b = std::vector<int32_t, std::allocator<int32_t>>{10, 20, 30};
 
 # Тип элемента из аннотации элемента `2:Int8`
 c := [1, 2:Int8, 3,];
-# CHECK: std::vector<int8_t> c = std::vector<int8_t>{1, 2, 3};
+# CHECK: std::vector<int8_t, std::allocator<int8_t>> c = std::vector<int8_t, std::allocator<int8_t>>{1, 2, 3};
 
 # Большие значения расширяют разрядность: `[100,300,]` → std::vector<int16_t>
 d := [100,300,];
-# CHECK: std::vector<int16_t> d = std::vector<int16_t>{100, 300};
+# CHECK: std::vector<int16_t, std::allocator<int16_t>> d = std::vector<int16_t, std::allocator<int16_t>>{100, 300};

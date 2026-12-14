@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `@[export("Owner::MEMBER")]` статического данного допустим для value-типов и ВЛАДЕЮЩИХ ссылок
+# (shared/unique). НЕвладеющая ссылка запрещена — утекла бы за время жизни (P2-3).
+Point ::= :Class {
+    @[export("Point::R")@]
+    @[const@]
+    @::R : @[reftype("ref")@] Int32 := 0;
+};
+@main():Int32 := { @return 0; };
+# CHECK: non-owning reference would escape its lifetime
+

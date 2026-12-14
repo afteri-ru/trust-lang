@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# TL-B005: вызов функции, объявленной через `@forward` ДО определения, использует экспортное
+# C++-имя определения (`@[export]`), а не trust-имя (иначе — undefined symbol при линковке).
+\std();
+@forward compute(x: Int32): Int32;
+
+@[export("legacy::caller")@]
+caller(x: Int32): Int32 := { @return compute(x); };
+
+@[export("legacy::compute")@]
+compute(x: Int32): Int32 := { @return x + 1; };
+
+@main(): Int32 := { @return 0; };
+# CHECK: int32_t compute(int32_t x);
+# CHECK: return legacy::compute(x);

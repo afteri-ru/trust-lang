@@ -4,7 +4,6 @@
 #
 # Несовпадение маски импорта — именованная диагностика с настраиваемой severity:
 # при -Wunmatched-mask=error сайт импорта становится ошибкой компиляции.
-# CHECK: error: import mask 'zzz' does not match any exported declaration of module '\lib'
 
 //--- main.src
 \lib(zzz);
@@ -13,3 +12,5 @@
 //--- lib.src
 \lib;
 f():Int32 := { @return 1; };
+
+# CHECK: error: import mask 'zzz' does not match any exported declaration of module '\lib'

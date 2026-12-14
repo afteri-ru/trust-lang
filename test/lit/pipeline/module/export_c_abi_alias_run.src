@@ -1,0 +1,24 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --module-root $TD --emit-cpp $TD/main.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --module-root $TD --temp-dir $TD/b -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app > %t.out; test $? -eq 2 && echo PASS >> %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Model B(b): `@[export("NAME")]` без `::` — C-ABI-символ `NAME`. Реальное trust/C++-имя (source)
+# СОХРАНЯЕТСЯ (заголовок/интерфейс согласованы, внутренняя линковка использует реальное имя);
+# символ `NAME` публикуется `asm`-меткой (без обёртки). Здесь `pub_exp` остаётся реальным именем,
+# символ — `pub_cpp`; программа возвращает `pub_exp(1) = 2`.
+# GEN: int32_t pub_exp(int32_t x) asm("pub_cpp");
+# CHECK: PASS
+
+//--- main.src
+\lib();
+@main():Int32 := { @return pub_exp(1); };
+
+//--- lib.src
+\lib {
+    pub_exp(x:Int32):Int32 := ...;
+};
+@[export("pub_cpp")@]
+pub_exp(x:Int32):Int32 := { @return x + 1; };

@@ -1,14 +1,16 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %trust --temp-dir $TD --emit-cpp %s > /dev/null 2>&1
-# RUN: test -f $TD/builtin/iterator.hppt
-# RUN: %not test -f $TD/iterator.hppt
+# RUN: test -f $TD/stdlib.hppt
+# RUN: test -f $TD/stdlib.cppt
 # RUN: %FileCheck %s <$TD/builtin_subdir.cppt
 #
-# Артефакты stdlib-модулей (builtin) лежат в подкаталоге сборки `builtin/`, а не в корне программы;
-# их `#include` в главном TU — по БАЗОВОМУ имени (доступность даёт `-Ibuiltin` в build.conf).
-# CHECK: #include "iterator.hppt"
+# Артефакты stdlib-модулей (builtin) агрегируются в ОДИН пакет: `stdlib.hppt` + `stdlib.cppt`
+# в корне сборки (один TU на пакет), а не по файлу на модуль. `#include` в главном TU — заголовок
+# пакета `stdlib.hppt`.
 
 \iterator();
 @f() : Int32 := {
     @return 0;
 };
+
+# CHECK: #include "stdlib.hppt"

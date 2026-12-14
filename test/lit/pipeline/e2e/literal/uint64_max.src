@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# I-011: сверхразрядный литерал UINT64_MAX в позиции :UInt64 принимает тип цели (сырое десятичное
+# значение, без BigInteger) и реально вычисляется.
+\std();
+MAX : UInt64 := 18446744073709551615;
+@main(): Int32 := { @print("MAX={}\n", MAX); @return 0; }
+
+# GEN: uint64_max_main_(
+
+# CHECK: MAX=18446744073709551615

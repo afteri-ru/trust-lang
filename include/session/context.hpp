@@ -97,6 +97,13 @@ class Context : public SourceTextProvider {
     /// Владелец — `Pipeline` (per-run `TargetContract`); `Context` хранит невладеющий указатель.
     [[nodiscard]] TargetContract& target();
     [[nodiscard]] const TargetContract& target() const;
+    /// Целевой triple прогона (пусто = хост): данные для предопределённых `@_TARGET_*`.
+    [[nodiscard]] std::string_view targetTriple() const;
+    /// Целевая OS/архитектура (канонические имена из `TargetContract`, разобраны один раз).
+    [[nodiscard]] std::string_view targetOs() const;
+    [[nodiscard]] std::string_view targetArch() const;
+    /// Целевой стандарт C++ (написание уровня, напр. `c++23`); пустой контракт → дефолт.
+    [[nodiscard]] std::string_view targetCppStandard() const;
     void setTarget(TargetContract* target) noexcept { m_target = target; }
     /// Удобный аксессор целевых decl-фактов (`target().declCppFacts()`), без include `target.hpp`.
     [[nodiscard]] DeclCppFacts& declCppFacts();

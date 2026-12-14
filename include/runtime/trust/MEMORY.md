@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -10,27 +10,64 @@
 Публикуемый каталог контракта представления компонента `runtime`: рантайм-МЕХАНИЗМЫ (носитель универсального значения `Any`,
 конвертации, `args`, `assert`, `checked_cast`, `enum`, `io`, `stack_check`, типы контракта). В пакете
 доставляются как `trust/*.hpp` и включаются СГЕНЕРИРОВАННЫМ кодом, а не другими компонентами
-компилятора. Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`, `outcomes`) в этот каталог
+компилятора. Типы-обёртки (`trusted-cpp`, `trusted-cpp-sync`, `resource`) в этот каталог
 НЕ входят: они лежат в `include/stdlib/core/*.hpp` и публикуются `@stdlib/*.hpp`. Заголовки встроенных
 типов и тензора в этот каталог НЕ входят: они лежат рядом со своими `.src` (`stdlib/core/builtin/*.hpp`,
 `stdlib/core/*.hpp`).
 
 ## Facts and invariants
 
+- **⚠ `kTemplateFlag` (TypeKind, бит 27) — часть контракта представления:** ортогональный `Group` признак
+  «тип является объявлением/инстансом шаблона» (`templateOf`/`templateArgs`). Строковый `TypeKind`
+  (`kStrCharTypeKind`) и нативные шаблоны несут этот бит; компилятор и рантайм обязаны видеть один бит,
+  иначе `~ :StrChar` на `:Any` не сходится (эмитируемый тег ≠ runtime-константа).
+
 - **⚠ `variant.hpp`: `trust::Variant<Self, Alts...>` — носитель значения-варианта `:Variant`** (CRTP как
   `trust::Enum`): `Storage value` (std::variant), `make<I>(args...)` — единственный путь создания
   альтернативы, `index()` — активная альтернатива (для `~`/match без RTTI). Bare-альтернативы → `trust::None`.
 
 - **⚠ `enum.hpp`: множество значений `:Enum` ЗАМКНУТО на члены:** `fromName`/`fromValue` при промахе бросают
-  `trust::OutcomeMinus` (перехват `{- ... -}`), тихого default нет. `ordinal` — позиция члена (граница `N`
+  `trust::Error` (перехват `{| ... |}`), тихого default нет. `ordinal` — позиция члена (граница `N`
   из типа); имя члена при печати адресуется ПО ПОЗИЦИИ (`kMembers[ordinal].name`): при равных значениях
   членов-алиасов имя — по идентичности члена, а не по первому совпадению значения.
 
-- **⚠ `string_support.hpp` — только primitives/aliases:** класс-шаблон `Str<Elem, Family>` ГЕНЕРИРУЕТСЯ
-  из `string.src`; заголовок даёт forward-объявление, using-алиасы фиксированных семейств, `<string>`,
-  кодеки и форматтер. Второго определения класса нет. Алиасы и C++-spelling кодогена строятся из ЕДИНОГО
+- **⚠ `string_support.hpp` — КЛАСС-ШАБЛОН `String<Elem, Alloc>` + primitives/aliases:** класс
+  определён ЗДЕСЬ (как у прочих встроенных типов — реализация ИМПОРТИРУЕТСЯ `string.src` формой
+  `= %trust::TString`, НЕ генерируется); заголовок задаёт полное определение (дефолт `Alloc` — единожды),
+  using-алиасы фиксированных семейств (`String<char>`/…), `<string>`, кодеки и форматтер. `chars()` —
+  метод заголовка (forward-объявленный `IteratorCore`, инстанс — при вызове). Алиасы и C++-spelling кодогена строятся из ЕДИНОГО
   X-macro перечня `TRUST_STRING_FAMILY_TABLE` (`type_state.hpp`); второй таблицы «семейство → имя» нет.
-- **⚠ `any.hpp` — ЕДИНСТВЕННЫЙ владелец носителя универсального значения** (`trust::Any`): именно им
+  **⚠ `string_support.hpp` даёт `std::hash<trust::TString<Elem, Alloc>>`** (FNV-подобный, только чтение) —
+  именно это делает `std::unordered_map`/`std::unordered_set` со строчным ключом (`StrChar` и прочие
+  семейства) компилируемыми; `std::equal_to` работает через унаследованный `operator==` `basic_string`.
+- **⚠ Целевой C++ floor рантайм-заголовков — C++11 там, где это возможно (R47):** `compat.hpp` даёт
+  C++11-совместимые метапрограммные алиасы (`trust::enable_if_t`/`conditional_t`/`decay_t`/`remove_*_t`/
+  `void_t` через `typename ...::type`); пользоваться ими вместо `std::*_t` (C++14). Двойной путь
+  `#if __cplusplus` — для мест, где старшая форма даёт более простой код (concepts/SFINAE); старшие
+  возможности — ОТДЕЛЬНЫМИ перегрузками под гейтом, не в базовом пути. Понижены до c++11 (двойной путь):
+  `type_state.hpp`, `unicode.hpp`, `assert.hpp`, `enum.hpp`, `stack_check.hpp`, `tuple.hpp`,
+  `string_support.hpp`, `runtime_help.hpp`, а также **`any.hpp`/`dict.hpp`** (базовый словарь `Dict` и
+  носитель `:Any` компилируются под c++11 без std::variant/std::any/string_view). Под c++11 доступны
+  только встроенные типы, стандартные для этой версии (числа/bool/строки/Complex/вложенный Dict);
+  `Rational`/`BigInteger` (`rational.hpp`/`big_integer.hpp` — string_view/`make_unique`), `format_support.hpp`/
+  `print_arg.hpp` (std::format), `any_convert.hpp`/`type_info.hpp`/`meta_info.hpp` (string_view/`if constexpr`),
+  `tensor.hpp`/`thread.hpp`/`trusted-cpp*.hpp` — C++17+. Требование стандарта объявляется ПО-ТИПУ в `.src`
+  (`@[cpp_std]`), а не глобально драйвером.
+
+- **⚠ Носитель `Any` — двойное представление по стандарту (R1/R47):** под c++17 `Any::storage` —
+  `std::variant<...,std::any>` (быстрая ветка + стёртая); под c++11 — `std::unique_ptr<detail::AnyCell>`
+  (type-erased ячейка `detail::AnyCellOf<T>` с виртуальными clone()/type(); копия `Any` — глубокая).
+  Единый доступ — `Any::getIf<T>()` (c++17 std::get_if, c++11 typeid) и `Any::isUnset()`; `store()`
+  категоризует значение (`detail::ValCatOf<T>` + `storeByCat`) с тем же обобщением, что и c++17 `if constexpr`.
+  `toAny()`/`anyTextOf`/`anyToX(const std::any&)` — только c++17 (нет std::any в c++11). Оба представления
+  дают ИДЕНТИЧНЫЙ наблюдаемый контракт (проверено: c++11 и c++17 Dict-программа печатает одинаково;
+  lit-тесты `e2e/minimal_cpp11.src`, `e2e/dict_cpp11.src`).
+
+- **⚠ `runtime_help.hpp` вынесен из `args.hpp` (R47):** `printRuntimeHelp()` (справка `--trust:`) НЕ
+  зависит от Dict/Any/string_view, поэтому живёт в лёгком заголовке; main-обёртка БЕЗ аргументов включает
+  его и НЕ тянет `args.hpp`→`dict.hpp`→`any.hpp` (std::any/std::variant, C++17). Программа без разбора
+  аргументов компилируется под c++11 (тест `test/lit/pipeline/e2e/minimal_cpp11.src`). `args.hpp` включает
+  `runtime_help.hpp` и держит `parseArgs`/`applySystemOptions`/`ParsedArgs` (Dict — C++17).
   МАТЕРИАЛИЗУЕТСЯ языковой `:Any` (`builtin/any.src` → `%trust::Any`); `dict.hpp` его НЕ определяет, а
   включает `trust/any.hpp`; `any.hpp` зависит от `stdlib/builtin/rational.hpp` (Rational/BigInteger —
   ветки быстрого пути variant). `std::any` — лишь ВЕТКА ХРАНЕНИЯ носителя, не идентичность `:Any`.
@@ -71,13 +108,21 @@
   строковых значений внутри `std::any` — ЕДИНЫЙ `detail::anyTextOf`. Непредставимое/пустое значение в
   `typedToInt64`/`typedToDouble`/`typedToStr`/`typedValueToString` — `std::runtime_error` (не 0/0.0/"").
 - **⚠ Unicode-кодеки — ЕДИНСТВЕННЫЙ рантайм-примитив (`unicode.hpp`):** любая конверсия строк идёт через
-  кодовые точки (`decode` → `encode`); функции — шаблоны по `basic_string_view<CharT>`, self-конверсия —
-  копия без перекодировки. Второго (прямого) разбора нет. Контракт СТРОГИЙ: невалидная
+  кодовые точки (`decode` → `encode`); БАЗОВЫЙ API — по `(const CharT*, size_t)` (C++11; диспетчеризация
+  ПЕРЕГРУЗКОЙ по типу элемента), `std::basic_string`/C-строка — форвардеры; `std::basic_string_view<CharT>`
+  — ОТДЕЛЬНЫЕ перегрузки под `#if __cplusplus >= 201703L`; self-конверсия — копия без перекодировки. Второго
+  (прямого) разбора нет. Контракт СТРОГИЙ: невалидная
   последовательность (обрыв/overlong/суррогат/> U+10FFFF) → `std::runtime_error`, без подмены U+FFFD.
   Кодеки вызываются ТОЛЬКО в точке явной конверсии/вывода: хранение значения (в т.ч. в `Any`) ничего не
   перекодирует. Кодек компилятора (`utils/strings/strings_utf8.hpp`) — другая граница поставки (не дубль).
   `io.hpp` добавляет перегрузку `trust__print__` для `std::wformat_string`: широкий результат
   перекодируется в UTF-8 кодеком перед выводом в char-поток.
+- **⚠ `io.hpp::readFile(path)` — чтение файла целиком:** бинарно, без перекодировки; недоступный/
+  нечитаемый файл — `std::runtime_error` (тихого fallback на пустую строку нет). Символ `trust::readFile`
+  предоставляет trust-runtime (`src/utils/io/io.cpp`); потребитель — сгенерированный DFA-лексер.
+  **Стримовые I/O-примитивы (P-04):** `readLine(std::istream&)` (строка до '\n'), `readAll(std::istream&)`
+  (остаток потока), `writeStream(std::ostream&, std::string const&)` — все при ошибке/EOF бросают
+  `std::runtime_error` (без тихого «пусто»); бэкенды свободных функций `fstream.getline/readAll/write`.
 - **⚠ Name-index:** регистрация дескриптора с повторяющимся непустым именем — явная ошибка
   (`duplicate runtime type name`); имя — каноническое namespace-qualified, не короткое.
 - **⚠ `runtimeTypeInfoOf(typeid)` — дескриптор ДИНАМИЧЕСКОГО типа, отсутствие — явная ошибка**
@@ -87,8 +132,9 @@
 
 - **⚠ `span.hpp` — невладеющие view/курсор над `(ptr,size)`: единый шаблон `Span<Elem>`** с алиасами
   `StrSpan`(`char`)/`ByteSpan`(`uint8_t`) и `StrCursor`. Проверка индекса — общий `trust::checkedIndex`
-  (тот же, что `seq_at`), срез — `trust::seq_slice` (логика границ не дублируется); `_getitem_` типа —
-  `operator[]` (`checkedIndex`, отрицательный индекс от конца). Заменяет запрещённую арифметику указателей
+  (тот же, что `seq_at`), срез — `trust::seq_slice` (логика границ не дублируется); `_getitem_` типа
+  привязан к проверяемому `%seq_at` (`span.src`) — доступ `sp[i]` эмитится как `trust::seq_at(sp, i)`
+  (отрицательный индекс от конца, выход — `std::out_of_range`), без ложного «index-unchecked».
   (`ptr+n` → `sub(n)`/`advance(n)`). Конверсии — свободные функции, объявляются в `span.src` привязками
   `%trust::<name>` (без EMBED); байт→строка — с явной валидацией UTF-8 (`trust::unicode`).
 

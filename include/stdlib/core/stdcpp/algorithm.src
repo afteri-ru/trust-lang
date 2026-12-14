@@ -1,0 +1,13 @@
+\\stdcpp\algorithm;
+# Модуль имени C++-заголовка `<algorithm>`: не-итераторные операции над значениями.
+# Функции `min`/`max`/`clamp` — нативные СВОБОДНЫЕ generic-функции; trust-имя в блоке `std::`
+# совпадает с C++-именем (обёртки нет), типовой аргумент выводится C++.
+# Итераторные алгоритмы (`sort`/`find`/...) требуют type-erased итератора TrustLang и здесь
+# не объявляются (см. stdlib/MEMORY.md).
+@[include("<algorithm>")@]
+@[cpp_std("c++11")@]
+std:: {
+    <T> min(a: @[reftype("ref")@] T^, b: @[reftype("ref")@] T^): T := %std::min ...;
+    <T> max(a: @[reftype("ref")@] T^, b: @[reftype("ref")@] T^): T := %std::max ...;
+    <T> clamp(value: @[reftype("ref")@] T^, low: @[reftype("ref")@] T^, high: @[reftype("ref")@] T^): T := %std::clamp ...;
+};

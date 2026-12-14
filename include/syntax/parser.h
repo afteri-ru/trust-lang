@@ -93,6 +93,16 @@ class Parser {
      * e.g. to a dialog box. */
     void error(const std::string& m);
 
+    /// Структурный отчёт о синтаксической ошибке (bison `parse.error custom` — `report_syntax_error`).
+    /// Единая точка выбора диагностики по ТОКЕНАМ (lookahead + множество ожидаемых), без разбора
+    /// текста сообщения bison.
+    void reportSyntaxError(const trust::parser::context& yyctx);
+
+    /// Диагностика сравнения типизированного литерала без скобок (`1:Bool < 5`): в value-пути
+    /// `:Type<` открывает шаблон (t_tmpl_core), поэтому сравнение требует скобок `(1:Bool) < 5`.
+    /// Эмитит Error с fixit, оборачивающим литерал в скобки. Вызывается из recovery-правила.
+    void reportTypedLiteralCompareNeedsParens(const TermPtr& literal, const TermPtr& type);
+
     /** Pointer to the current lexer instance, this is used to connect the
      * parser to the scanner. It is used in the yylex macro. */
     class Scanner* lexer;
@@ -162,6 +172,14 @@ class Parser {
     TermPtr createTypeSet(TermPtr sign, TermPtr type);
     /// Добавить члена набора типов (`+`/`-`/`~~`/`<~` тип): член = ARGUMENT{ m_left=знак, m_type=тип }.
     TermPtr appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type);
+    /// ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — терм-набор с маркером `m_isConjunctGroup`: члены суть
+    /// КОНЪЮНКТЫ одной ветки (обязан предоставить ВСЕ). Создать по первому элементу.
+    TermPtr createConjunctGroup(TermPtr firstElem);
+    /// Добавить элемент-конъюнкт в группу (`conjoin_elems COMMA conjoin_elem`).
+    TermPtr appendConjunct(TermPtr group, TermPtr elem);
+    /// Проставить связку-ОПЕРАТОР (`~`/`~~`/`<~`/`<~~`) всем конъюнктам группы (родительская
+    /// продукция знает связку; группа строится до неё). m_left каждого члена = связка.
+    void setConjunctSign(TermPtr group, TermPtr sign);
 
     /// Оператор match: `[value] OP { ... }`. `OP` — обычный оператор сравнения/проверки
     /// (`==`, `===`, `~`, `~~`, `~~~`, см. utils/operator_spelling.hpp); иные глифы получают
@@ -201,6 +219,11 @@ class Parser {
     /// синтаксической ошибки (flex-курсор при упреждающей буферизации GetNextToken
     /// «убегает» вперёд и для позиции ошибки непригоден).
     RecentTokens m_recent;
+
+    /// Начало текущего выражения/операнда — первый токен после границы (`;`/`{`/`}`/`(`/`,`/`=`/`:=`).
+    /// Нужно для корректного fix-it составного битового присваивания (`a |= b` → `a = a .|. b`):
+    /// текст LHS берётся из источника между этим началом и оператором.
+    MapperLocation m_expr_begin{};
 
     bool m_no_macro;
     bool m_enable_pragma;
@@ -274,8 +297,8 @@ class Parser {
     //        TermPtr MacroEval(const TermPtr &term);
 
     /// Кадр ожидаемого закрывающего try-блока (из @_PRAGMA_TRY_CLOSE_): endToken - в какой
-    /// токен превращается финальная '}' (TRY_ALL_END/TRY_MINUS_END/TRY_PLUS_END), depth - сколько
-    /// вложенных '{'/'{+'/'{*'/'{-' открыто внутри тела (не считая сам try-begin этого кадра).
+    /// токен превращается финальная '}' (TRY_ALL_END), depth - сколько
+    /// вложенных '{'/'{|' открыто внутри тела (не считая сам try-begin этого кадра).
     struct PendingTryClose {
         parser::token_type endToken = parser::token_type::END;
         int depth = 0;
@@ -339,6 +362,29 @@ class Parser {
     /// Диапазон одновременно служит ключом дедупликации подряд идущих одинаковых ошибок.
     std::optional<MapperRange> m_lastSyntaxErrorRange;
 
+    /// Отложенный generic-разбор синтаксической ошибки. Выводится ТОЛЬКО если специфическое
+    /// recovery-правило не заменит его (см. `error()` и `reportTypedLiteralCompareNeedsParens`):
+    /// для `1:Bool < 5` recovery-правило `digits` эмитит TypedLiteralParen+fixit, и generic
+    /// `syntax error … expecting COMMA or GT` был бы шумом. Flush — на следующем реальном токене
+    /// (`GetNextToken`) или в конце разбора.
+    struct PendingSyntaxError {
+        MapperRange range;
+        std::string message;
+    };
+    std::optional<PendingSyntaxError> m_pendingSyntaxError;
+    /// Вывести отложенную generic-ошибку (если специфический заменитель её не погасил).
+    void flushPendingSyntaxError();
+
+    /// Сообщение generic-ошибки в формате bison (`syntax error, unexpected X[, expecting …]`),
+    /// собранное из структурного контекста токенов (lookahead + ожидаемые), а не разбором строки.
+    std::string buildSyntaxErrorMessage(const trust::parser::context& yyctx) const;
+    /// Есть ли токен `want` среди ожидаемых в контексте синтаксической ошибки.
+    static bool expectedContains(const trust::parser::context& yyctx, trust::parser::symbol_kind_type want);
+
+    /// Текст LHS составного присваивания из источника между началом выражения (`m_expr_begin`) и
+    /// оператором `op`. Пусто, если диапазон непригоден. Используется fix-it `a op= b` → `a = a .op. b`.
+    std::string compoundAssignLhsText(const MapperRange& op) const;
+
     /// Терм — объявление (для привязки ведущего/хвостового дока к самому терму).
     static bool isDeclTerm(const Term& t);
     /// Распаковка doc_list (док + его m_sequence) с сохранением порядка.
@@ -354,4 +400,3 @@ class Parser {
 };
 
 } // namespace trust
-

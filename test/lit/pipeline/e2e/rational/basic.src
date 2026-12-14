@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/basic --link-runtime shared %s
-# RUN: LD_LIBRARY_PATH=$(dirname %trust_bin) $TD/basic && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/basic --link-runtime shared %s'
+# RUN: %run-if-full 'LD_LIBRARY_PATH=$(dirname %trust_bin) $TD/basic > %t.prog 2>&1 && echo PASS > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Rational runtime-backed type linked dynamically (--link-runtime shared): the
 # executable depends on trust-runtime.so, resolved at run time via LD_LIBRARY_PATH.
@@ -33,3 +34,9 @@ x : Rational := 0;
     }
     return 0;
 } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: basic_main_(
+# CHECK: PASS

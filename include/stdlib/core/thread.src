@@ -14,14 +14,14 @@
 # Error delivery is orthogonal to access synchronization: a body exception is captured in the thread
 # and rethrown by `join()`; a guarded job calls `on_error()` instead.
 
-@[include("@stdlib/thread.hpp")@]
+@[include("@stdlib/thread.hpp", "c++17")@]
 ThreadAttributes ::- %trust::ThreadAttributes {
     .stackSize(bytes: UInt64): Void := ...;
     .name(n: StrChar): Void := ...;
     .detached(): Void := ...;
 };
 
-@[include("@stdlib/thread.hpp")@]
+@[include("@stdlib/thread.hpp", "c++17")@]
 ThreadJob ::- %trust::ThreadJob {
     # Задача потока собирается СТАТИЧЕСКИМИ member-шаблонами (generic-методы): тип тела `F` выводится
     # из ссылки на функцию/лямбды, пакет `T...` — из аргументов. Реализация — в C++-заголовке;
@@ -34,7 +34,7 @@ ThreadJob ::- %trust::ThreadJob {
     <F, H, T...> @::createGuarded(fn: @[thread@] F, on_error: @[thread@] H, args: T...): ThreadJob := ...;
 };
 
-@[include("@stdlib/thread.hpp")@]
+@[include("@stdlib/thread.hpp", "c++17")@]
 PThread ::- %trust::PThread {
     .join(): Void := ...;
     .detach(): Void := ...;

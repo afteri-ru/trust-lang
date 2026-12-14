@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/std23 %s'
+# RUN: %run-if-full '$TD/std23 > %t.out'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=DEF <%t.out'
+# RUN: %run-if-full '%trust -q --cpp-standard=c++20 --temp-dir $TD -o $TD/std20 %s'
+# RUN: %run-if-full '$TD/std20 > %t.out'
+# RUN: %run-if-full '%FileCheck %s --check-prefix=STD20 <%t.out'
+#
+# Значение-макрос `@_TARGET_CPP_STANDARD_` отражает целевой стандарт (--cpp-standard); default c++23.
+# DEF: std=c++23
+# STD20: std=c++20
+
+\std();
+
+@main(): Int32 := {
+    @print("std={}\n", @_TARGET_CPP_STANDARD_);
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: target_cpp_standard_macro_main_(

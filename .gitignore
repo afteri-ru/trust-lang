@@ -28,7 +28,7 @@ _build-nopch/
 >>>>>>> release/0.7.x
 examples/trust/
 examples/LICENSE
-*.src_map
+*.mapt
 
 
 # Compiler generated files
@@ -38,7 +38,7 @@ examples/LICENSE
 **/*.s
 *.o
 *.d
-*.src_map
+*.mapt
 *.cppt
 build.conf
 

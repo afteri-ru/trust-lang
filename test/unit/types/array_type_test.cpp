@@ -128,7 +128,7 @@ TEST_F(ArrayTypeFixture, MultiDimArrayDetection) {
     EXPECT_FALSE(isMultiDimArray(int32, reg));
 }
 
-// Identity массива включает размерности (ArrayShapeTag), а не строковое кодирование:
+// Identity массива включает аргументы шаблона `:Array` (элемент + value-узлы размерностей), а не строковое кодирование:
 // повтор -> тот же TypeId, другой порядок/набор/динамический -> другой TypeId.
 TEST_F(ArrayTypeFixture, DimensionsArePartOfIdentity) {
     TypeSystem& reg = *m_types;
@@ -137,7 +137,7 @@ TEST_F(ArrayTypeFixture, DimensionsArePartOfIdentity) {
     EXPECT_EQ(reg.interner().getOrCreateArrayType(int32, {3, 4}), fixed);
     EXPECT_NE(reg.interner().getOrCreateArrayType(int32, {4, 3}), fixed);
     EXPECT_NE(reg.interner().getOrCreateArrayType(int32, {3}), fixed);
-    // Динамический Vector<Elem> — ДРУГОЙ вид контейнера (SequenceContainerKind в identity).
+    // Динамический Vector<Elem> — ДРУГОЙ абстрактный шаблон (`:Vector`), не `:Array` (различие в identity).
     EXPECT_NE(reg.interner().getOrCreateVectorType(int32), fixed);
     EXPECT_TRUE(reg.read().store().isVectorType(reg.interner().getOrCreateVectorType(int32)));
 }

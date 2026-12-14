@@ -2,7 +2,7 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-08
 > review_period: 30
 
 ## Architecture
@@ -54,21 +54,28 @@
 - **⚠ Wildcard-параметры builtin-атрибута принимают ЛЮБУЮ строку** (`matches_params` проверяет только
   число/значения дефолтов), поэтому токены валидирует семантика-потребитель: `@[coroutine(awaitable|yieldable)]`
   разбирает анализатор объявления типа (неизвестный/повторный токен — Error). `@[coroutine]` без скобок
-  параметровой проверки не проходит вообще (использование на функции не ломается).
+  параметровой проверки не проходит вообще (использование на функции не ломается). `@[include]` — 3
+  wildcard-параметра (заголовок + `min` + опц. `removed`); стандарт-подобный аргумент с неизвестным написанием
+  (`c++99`) отвергает `attr_applicability` (SemanticInclude), иначе он молча стал бы именем заголовка.
 - **⚠ `optional` — публичный builtin (analyzer+codegen):** сахар `?` нормализуется парсером в
   атрибут; допустим только на переменной/поле/параметре функции. Применимость проверяется в
   семантике (вид узла) и при конвертации (роль/спец-позиции), поэтому атрибут не «молчаливый no-op».
 - Дескриптор хранит параметры как `string_view` в SourceMapper: владение текстом не копируется.
 - **⚠ Аргументы читаются ТОЛЬКО через `attr_args.hpp`:** `firstAttrArg` (`nullptr` при отсутствии
   атрибута/аргументов/пустом первом) и `includeDirective` — единственное место формы `#include`
-  (пустой заголовок — `EXPECT`, молчаливой пустой директивы нет). Функции шаблонны по узлу, поэтому
-  `attrs` не зависит от `ast`.
+  (пустой заголовок — `EXPECT`, молчаливой пустой директивы нет). **Форма:** `@`-префикс → как есть
+  (пакетный заголовок); ПОЛНОЕ обрамление `<...>`/`"..."` → директива целиком; **голое имя → КАВЫЧНЫЙ
+  инклуд** (`vector` → `#include "vector"`). Форма решается по ОБОИМ разделителям (не только ведущему);
+  незакрытый разделитель (`<`/`"` без закрывающего) — ошибка ввода (`includeArgumentIsMalformed`),
+  диагностирует семантика (`ErrorId::SemanticInclude`), а не тихий кавычный инклуд. Функции шаблонны по узлу, поэтому `attrs` не зависит от `ast`.
 
 - **⚠ Стандартные C++/GNU-атрибуты объявлений (analyzer+codegen):** `nodiscard`/`deprecated`
   (необязательный reason-параметр), `maybe_unused`, `no_unique_address`, `likely`/`unlikely` — ISO,
   эмитятся как `[[...]]`; `always_inline`/`noinline`/`flatten`/`used`/`unused`/`visibility`/`aligned`/
   `packed`/`section` — GNU, эмитятся как `[[gnu::...]]`. `hot`/`cold` — подсказки `Optimize` И
-  C++-атрибуты `[[gnu::hot]]`/`[[gnu::cold]]`. Применимость и аргументы проверяет
+  C++-атрибуты `[[gnu::hot]]`/`[[gnu::cold]]`. `inline` — C++-ключевое слово-спецификатор (НЕ `[[...]]`):
+  кодоген эмитит `inline` в спецификаторах функции/метода; конфликты `inline`×`noinline` и
+  `always_inline`×`noinline` (в т.ч. на методе). Применимость и аргументы проверяет
   `semantic/decl/attr_applicability` (единая матрица), поэтому сам пул только регистрирует флаги.
 - **⚠ Носитель различает область переменной:** `Variable` — только модульная, `LocalVariable` —
   автоматическая. На локальной выразимы `deprecated`/`maybe_unused`/`aligned`; `used`/`section`
@@ -79,15 +86,29 @@
   `unused`/`visibility`/`aligned`/`section` (атрибуты на `static const` объявлении члена) и `used` —
   ТОЛЬКО на out-of-class определении (clang игнорирует его на не-определяющей декларации).
   Атрибуты элемента переносятся в AST при конверсии словаря (`appendDictElementsFromArgs`).
+- **⚠ `comptime` на ветви `if` → C++ `if constexpr`:** `@[comptime]` (и его keyword-алиас `constexpr`)
+  применим к носителю `IfStatement` (матрица `semantic/decl/attr_applicability`); кодоген печатает
+  `if constexpr (...)` (`cppIfConstexpr`, `emit_common.hpp`). Keyword `constexpr` — DSL-макрос-алиас
+  `@[comptime]` (`stdlib/core/dsl.src`), второго атрибута/имени нет.
+- **⚠ `comptime` на ветви `if` БЕЗ условия (cond-маркер `_`) → C++ `if consteval`:** тот же атрибут
+  `comptime`; `isNoneMarker(m_cond)` отличает consteval от constexpr (`StmtEmitter::generateIfToFile`,
+  `stmt_control_emit.cpp`). DSL-макрос `@@ if consteval @@ @_CHECK_AREA_(function); [ _ ] @[comptime@] -->`
+  («только внутри функции» через `@_CHECK_AREA_`). Требует C++23 (гейт `requireCppFeature(IfConsteval)`).
+- **⚠ `@[cpp_std("<min>"[, "<removed>"])]` — декларативное требование стандарта:** регистрируется
+  (analyzer+codegen), два аргумента (min обязателен; removed — стандарт deprecated/удаления); применимость —
+  `semantic/decl/attr_applicability` (AttrKind::CppStandard, значения — `parseCppStandard`). Распространение
+  по ОБЛАСТИ имён (локальный приоритет) — конвертер (`termToAst::propagateScopeCppStd`, материализует требование
+  на объявления). Проверка при использовании под меньшим/устаревшим `--cpp-standard` — ошибка
+  `CppStandardTooLow` (`CppEmitContext::requireDeclaredCppStandard`: сайт вызова + эмиссия типа).
 - **⚠ Носители без C++-декларации отвергают стандартные атрибуты явно:** `FunctionAlias` (`:-`),
   `NativeImport` (`:= %cpp ...`), `NativeMember`, `TypeSynonym`, `TypeUsage`, `LiteralElement`,
   `DestructureNonDeclarationTarget` — никакого тихого игнора.
-- **⚠ Единая матрица покрывает и языковые C++-квалификаторы:** `readonly` (переменная/поле/параметр,
+- **⚠ Единая матрица покрывает и языковые C++-квалификаторы:** `const` (переменная/поле/параметр,
   **TypeUsage**, член нативного интерфейса `^`, метод — C++ `const`; на ctor/dtor запрещён),
   `thread_local` (модульная/локальная переменная), `comptime` (функция → `consteval`; модульная
-  переменная → `constexpr` при `readonly`, иначе `constinit`), `virtual`/`override`
+  переменная → `constexpr` при `const`, иначе `constinit`), `virtual`/`override`
   (только метод). Тихий игнор на прочих носителях запрещён; захват лямбды — отдельный носитель
-  `LambdaCapture` (атрибуты отвергаются). Синтетический элемент литерала (invalid range) с `ReadOnly`
+  `LambdaCapture` (атрибуты отвергаются). Синтетический элемент литерала (invalid range) с `Const`
   — внутренний маркер `$^`-capture, а не пользовательский атрибут; матрица его пропускает.
 - **⚠ `inbounds` — атрибут ОПЕРАТОРА, а не объявления (analyzer+codegen):** `obj @[inbounds] [i]`
   (продукция `lval_obj`, `syntax/grammar`) — opt-out проверки границ индексного доступа (прямой

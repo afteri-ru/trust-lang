@@ -1,0 +1,14 @@
+\std();
+\\stdcpp\stdexcept();
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+
+# Полный интерфейс импортированных нативных классов исключений: у перехваченного
+# `std::invalid_argument` доступен `what()` (импорт нативным методом → `(e).what()`).
+
+try {
+    a := 1;
+} catch(e:std::invalid_argument) {
+    w := e.what();
+};
+# CHECK: catch (std::invalid_argument&
+# CHECK: .what()

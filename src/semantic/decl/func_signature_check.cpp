@@ -38,7 +38,8 @@ bool validateReservedFuncName(Context& ctx, const FuncDecl& func_node) {
         ctx.report(func_node.range(), semantic::DiagId::ReservedIdentifier,
                    "function identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", name);
     }
-    if (!op::isSystemName(name) || name == moduleEntrySuffix() || name == op::boolConversionFunctionName() || op::isOperatorFunctionName(name)) {
+    if (!op::isSystemName(name) || name == moduleEntrySuffix() || name == op::boolConversionFunctionName() || name == op::printDataFunctionName() ||
+        op::isOperatorFunctionName(name)) {
         return true;
     }
     ctx.diag().reportError(trust::semantic::ErrorId::SemanticSystemName, func_node.range(), name);
@@ -66,7 +67,19 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
     // валидатором, что и набор-тип. Невалидная граница делает объявление невалидным (не игнорируется).
     bool bound_valid = true;
     if (func_node.m_templateParams.has_value()) {
+        // Различение «value-параметр vs граница» — ДО проверки границ: аннотация value-параметра
+        // (`<N:Int32>`) задаёт ТИП ЗНАЧЕНИЯ, а не границу-набор, поэтому проверка границы к ней
+        // неприменима. Флаг несёт этот факт потребителям (scope/проверка использования/кодоген).
+        for (auto& p : *func_node.m_templateParams) {
+            if (p && p->is<ArgNode>()) {
+                ArgNode& binder = *p->as<ArgNode>();
+                binder.isValueTemplateParam = semantic::valueTemplateParamType(actx.types(), binder).has_value();
+            }
+        }
         forEachArgParam(func_node.m_templateParams, [&](const ArgNode& binder, std::size_t) {
+            if (binder.isValueTemplateParam) {
+                return; // тип значения, не граница
+            }
             if (!binder.m_type) {
                 return;
             }
@@ -191,8 +204,7 @@ bool validateNativeForwardDecl(Context& ctx, const FuncDecl& func_node) {
     if (!func_node.isNativeImport() || func_node.hasBody() || func_node.m_type) {
         return true;
     }
-    ctx.diag().reportError(trust::semantic::ErrorId::SemanticNativeImport, func_node.range(),
-                      func_node.text());
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticNativeImport, func_node.range(), func_node.text());
     return false;
 }
 
@@ -205,8 +217,7 @@ bool validateDelegationTarget(Context& ctx, const FuncDecl& func_node) {
     if (utils::bareName(*target) != self) {
         return true;
     }
-    ctx.diag().reportError(trust::semantic::ErrorId::SemanticDeclaration, func_node.range(),
-                      func_node.text(), self);
+    ctx.diag().reportError(trust::semantic::ErrorId::SemanticDeclaration, func_node.range(), func_node.text(), self);
     return false;
 }
 
@@ -320,6 +331,11 @@ bool validateTemplateParamsUsed(const TypeResolution& types, TypeSystem& reg, Co
         if (!ok) {
             return;
         }
+        // Value-параметр (`<N:Int32>`) не участвует в сигнатуре (он значение, а не тип) — проверка
+        // «параметр использован в сигнатуре» к нему неприменима.
+        if (binder.isValueTemplateParam) {
+            return;
+        }
         // Единый путь: TypeId параметра с границей `T:Bound` (как в сигнатуре/scope).
         const TypeId param_id = templateParamTypeId(types, reg, binder, INVALID_TYPE_ID, 0, 0);
         if (std::find(used_params.begin(), used_params.end(), param_id) != used_params.end()) {
@@ -336,8 +352,7 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
         return true;
     }
     if (!operatorHasUserOperand(ctx.types(), func_type)) {
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperatorMust, func_node.range(),
-                          std::string_view{func_node.text()});
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperatorMust, func_node.range(), std::string_view{func_node.text()});
         return false;
     }
     // Модуль входит в идентичность, поэтому один и тот же operator для одного типа мог бы быть
@@ -368,8 +383,7 @@ bool validateFreeOperatorOperand(Context& ctx, const FuncDecl& func_node, TypeId
             }
         }
         if (!same_module) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperator, func_node.range(),
-                              std::string_view{func_node.text()});
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeOperator, func_node.range(), std::string_view{func_node.text()});
             return false;
         }
     }
@@ -454,8 +468,7 @@ bool validatePackSlotShape(Context& ctx, const FuncDecl& func_node, const PackPa
     }
     if (pack_info.count == 1 && pack_slots == 0) {
         const std::string pack_name = *pack_info.names.begin();
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackMustBe, func_node.range(),
-                          pack_name, pack_name);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPackMustBe, func_node.range(), pack_name, pack_name);
         return false;
     }
     return true;
@@ -534,8 +547,7 @@ bool PackUsageChecker::visit(TypeId raw, bool list_context) {
             return false;
         }
         if (!list_context) {
-            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterPackCannotBe, m_range, name,
-                          name);
+            m_diag.reportError(trust::semantic::ErrorId::SemanticTypeParameterPackCannotBe, m_range, name, name);
             return false;
         }
         return true;
@@ -581,12 +593,11 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
     bool pattern_ok = pattern_params.size() == 1;
     if (pattern_ok) {
         const TypeId pattern_param = types.store().desugaredTypeId(pattern_params.front());
-        pattern_ok = types.store().isTemplateParamType(pattern_param) &&
-                     pack_info.names.count(std::string(types.store().templateParamName(pattern_param))) != 0;
+        pattern_ok =
+            types.store().isTemplateParamType(pattern_param) && pack_info.names.count(std::string(types.store().templateParamName(pattern_param))) != 0;
     }
     if (!pattern_ok) {
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTheType, pack_slot->range(),
-                          pack_slot->text());
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticTheType, pack_slot->range(), pack_slot->text());
         return false;
     }
     // Обычные параметры: pack-параметр недопустим (nested pack-паттерны не поддержаны).
@@ -622,9 +633,7 @@ bool validateCoroutineReturn(AnalysisContext& actx, const FuncDecl& func_node, T
     if (returnType != INVALID_TYPE_ID && actx.registry().isCoroutineFrameType(returnType)) {
         return true;
     }
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFunction, func_node.range()
-                             ,
-                             func_node.text());
+    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCoroutineFunction, func_node.range(), func_node.text());
     return false;
 }
 

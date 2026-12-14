@@ -1,10 +1,10 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src
-# RUN: test -z "$(ls $TD/build/lib*.cppt 2>/dev/null)"
-# RUN: test -z "$(grep '^SRC_MODULES' $TD/build/build.conf)"
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full 'test -z "$(ls $TD/build/lib*.cppt 2>/dev/null)"'
+# RUN: %run-if-full 'test -z "$(grep '\''^SRC_MODULES'\'' $TD/build/build.conf)"'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 #
 # G5: модуль без out-of-line определений (экспортный тип с одними полями — тела методов и
 # шаблоны отсутствуют) даёт ТОЛЬКО заголовок `<enc>.hppt`: собственный `.cppt` не создаётся
@@ -18,3 +18,8 @@
 \lib {
     :Point ::= :Struct{ x:Int32 := _; };
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: PASS

@@ -1,8 +1,8 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: cd $TD && %trust --package pkg -o dep_demo.trust > %t.out
-# RUN: cd $TD && %not %trust -q --temp-dir $TD -o $TD/app $TD/main.src > %t.err 2>&1 && %FileCheck %s <%t.err
-# CHECK: requires package 'missing_dep'
+# RUN: cd $TD && %trust --package pkg > %t.out --emit-cpp > %t.cpp 2>&1
+# RUN: cd $TD && %run-if-full '%trust --package pkg -o dep_demo.trust > %t.out'
+# RUN: cd $TD && %run-if-full '%not %trust -q --temp-dir $TD -o $TD/app $TD/main.src > %t.err 2>&1 && %FileCheck %s <%t.err'
 #
 # `dependencies` объявляет пакеты, требуемые ДЛЯ ЗАГРУЗКИ. Отсутствие зависимости на путях поиска —
 # понятная диагностика вместо позднего `module not found`. Разрешение версий и подпись — вне
@@ -25,3 +25,8 @@ val:Int32 := 1;
 {% int main_main_() {
     return @val == 1 ? 0 : 1;
 } %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: requires package 'missing_dep'

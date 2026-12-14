@@ -1,0 +1,12 @@
+# RUN: %trust --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1; %FileCheck %s <%t.out
+
+# Печать КОНТЕЙНЕРА записей с НЕПУБЛИЧНЫМ полем: элементы рендерятся тем же входом, что и прямой
+# аргумент-запись, а потому выдаётся ТОТ ЖЕ предупреждение (приватные поля → `_`).
+\std();
+:Secret ::= :Class{ __::; hidden:Int32 := 7; };
+@main():Int32 := {
+  xs := :Vector(Secret());
+  @print("xs={}\n", xs);
+  @return 0;
+}
+# CHECK: warning: record 'Secret' has private fields; printing public fields only ('_' for private).

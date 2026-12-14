@@ -59,11 +59,24 @@ class NamedTypeRegistrar {
     TypeId defineRecord(std::string_view name, Group group, std::vector<TupleElementData> fields, std::vector<BaseClass> baseClasses = {},
                         MapperRange sourceRange = {}, bool hasTrust = false, std::optional<StorageKey> storageKey = std::nullopt);
 
+    /// Форма ЯВНОЙ специализации record-типа, созданного интернером (безымянного; идентичность =
+    /// `(templateOf, args)`): заполняет поля/базы, СОХРАНЯЯ `templateOf`/`templateArgs`. Имя не
+    /// регистрируется — номинал специализации выражается шаблоном+аргументами.
+    TypeId defineRecordInstance(TypeId id, std::vector<TupleElementData> fields, std::vector<BaseClass> baseClasses = {});
+
     /// `process_pool=true` — builtin-ядро: ключ имени интернируется в ПРОЦЕССНЫЙ пул (ключ обязан
     /// пережить компиляцию, иначе имя встроенного типа становится висячим после первого Context).
     TypeId registerNativeTemplate(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt,
                                   bool process_pool = false);
     TypeId registerNativeClass(std::string_view name, MapperRange sourceRange, std::optional<StorageKey> storageKey = std::nullopt);
+
+    /// Объявленные типовые параметры native-шаблона (арность) из `.src`-декларации / `=`-реализации
+    /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона (R1).
+    void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
+
+    /// Protected (`_::`) module-level тип: пометить признак `protectedVisibility` (проекция ключа
+    /// Public/Protected не различает — ставится из анализатора по `AstNodeBase::visibility`).
+    void markProtected(TypeId id);
 
   private:
     /// Единая транзакция алиаса: reserve выполнен вызывающим, key уже зарезервирован.

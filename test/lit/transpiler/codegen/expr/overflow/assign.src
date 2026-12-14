@@ -7,7 +7,7 @@ x:Int32 := 100;
 # CHECK: int32_t x = 100;
 
 x += 5;
-# CHECK: (__builtin_add_overflow(x, 5, &x) ? throw trust::OutcomeMinus(trust::formatMessage("{{[^\"]*}}", 9, "integer overflow in '+='")) : x);
+# CHECK: (__builtin_add_overflow(x, 5, &x) ? throw trust::Error(trust::formatMessage("{{[^\"]+}}", 9, "integer overflow in '+='")) : x);
 
 x -= 2;
 # CHECK: __builtin_sub_overflow(x, 2, &x)

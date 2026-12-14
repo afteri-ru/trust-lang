@@ -24,12 +24,16 @@ namespace trust {
 namespace {
 
 /// Атрибуты цели деструктуризации ПРИ ОБЪЯВЛЕНИИ (`:=`); присваивание (`=`) — не объявление.
-std::string targetDeclAttrs(const CodegenServices& services, const DestructureDecl& node, const DestructureDecl::Target& target) {
+std::string targetDeclAttrs(CppEmitContext& ectx, const DestructureDecl& node, const DestructureDecl::Target& target) {
     if (node.m_isAssign || target.name == nullptr) {
         return {};
     }
     const AstNodeAttr* attr = target.name->as_attr();
-    return attr != nullptr ? cppVarAttrPrefix(services.attrs(), *attr) : std::string();
+    if (attr == nullptr) {
+        return {};
+    }
+    ectx.gateStdAttrs(*attr, attr->range());
+    return cppVarAttrPrefix(ectx.m_services.attrs(), *attr);
 }
 
 } // namespace
@@ -70,7 +74,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         auto* t = target.name.get();
         if (target.isRest && t && t->kind() == ParserToken::Kind::Ident && requiredText(*t) != "_") {
             restCpp = utils::cppDeclName(requiredText(*t));
-            restDeclAttrs = targetDeclAttrs(m_ectx.m_services, n, target);
+            restDeclAttrs = targetDeclAttrs(m_ectx, n, target);
         }
     }
     // Мутация источника на месте: rest-цель == источнику (идиома `item, dict... := ... dict`).
@@ -110,8 +114,8 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         // Префикс '@' означает «quoted include из пакета»: заголовок берётся из
         // `include/trust/` распакованного `stdlib.trust`, доступного через -Istdlib/include.
         m_driver.m_includes.recordRequiredInclude("@trust/assert.hpp");
-        m_ectx.append(ind + "if (" + srcRef + ".size() < " + std::to_string(needPops) + ") trust::_abort_(\"" + utils::escapeCppString(nloc.file) +
-                      "\", " + std::to_string(nloc.line) + ", \"destructuring: not enough elements in source\");\n");
+        m_ectx.append(ind + "if (" + srcRef + ".size() < " + std::to_string(needPops) + ") trust::_abort_(\"" + utils::escapeCppString(nloc.file) + "\", " +
+                      std::to_string(nloc.line) + ", \"destructuring: not enough elements in source\");\n");
     }
     // Цели-элементы (НЕ rest): pop_front. Вне цикла - per-element тип элемента (any_cast<T>, где T -
     // runtime-тип: Int8..Int64 → int64_t, Float → double, Bool, StrChar...). ВНУТРИ цикла тип расширен
@@ -135,7 +139,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
             continue;
         }
         const std::string cppName = utils::cppDeclName(requiredText(*t));
-        const std::string declAttrs = targetDeclAttrs(m_ectx.m_services, n, target);
+        const std::string declAttrs = targetDeclAttrs(m_ectx, n, target);
         const TypeId et = target.anyCastType;
         const TypeId etC = (et != INVALID_TYPE_ID) ? reg.store().desugaredTypeId(et) : INVALID_TYPE_ID;
         if (etC == INVALID_TYPE_ID) {
@@ -220,7 +224,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
         // Префикс объявления: присваивание (`a = ...`) - без типа; иначе - конкретный тип цели
         // (явная аннотация или тип элемента кортежа, выведенный семантикой). Тип ОБЯЗАН быть
         // известен: `auto` здесь был бы silent fallback (AGENTS п.5).
-        const std::string declAttrs = targetDeclAttrs(m_ectx.m_services, n, target);
+        const std::string declAttrs = targetDeclAttrs(m_ectx, n, target);
         std::string prefix;
         if (n.m_isAssign) {
             prefix.clear();
@@ -257,7 +261,7 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             m_ectx.append(ind);
         }
         first = false;
-        const std::string declAttrs = targetDeclAttrs(m_ectx.m_services, n, target);
+        const std::string declAttrs = targetDeclAttrs(m_ectx, n, target);
         std::string restPrefix;
         if (!n.m_isAssign) {
             // Конкретный тип rest-кортежа выведен семантикой (trust::Tuple<Elem...>); `auto` здесь

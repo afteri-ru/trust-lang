@@ -122,6 +122,11 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
                 declFacts->setCppName(decl->m_declId, std::move(*decl->m_pendingNativeCppName));
                 decl->m_pendingNativeCppName.reset();
             }
+            // C-ABI-имя символа экспорта (Model B(b)) — отдельный факт (реальное C++-имя сохраняется).
+            if (declFacts != nullptr && decl->m_pendingCppAliasName.has_value()) {
+                declFacts->setCppAliasName(decl->m_declId, std::move(*decl->m_pendingCppAliasName));
+                decl->m_pendingCppAliasName.reset();
+            }
         } else if (node->kind() == ParserToken::Kind::TypeDecl && declarationIn(*node) == nullptr) {
             // `TypeDecl` без объявления-ребёнка (alias/`::= <RHS без тела>`) — это САМО объявление
             // (R23): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,

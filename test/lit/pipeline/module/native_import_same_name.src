@@ -1,17 +1,15 @@
 # RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
 # RUN: %split-file %s $TD
-# RUN: %trust -q --temp-dir $TD/build -o $TD/app $TD/main.src > %t.out 2>&1
-# RUN: $TD/app >> %t.out && echo "PASS" >> %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src > %t.out 2>&1'
+# RUN: %run-if-full '$TD/app >> %t.out && echo "PASS" >> %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 #
 # F2: имя-зависимые факты кодогена (native-адрес) привязаны к ОБЪЯВЛЕНИЮ, а не к тексту
 # trust-имени. Два модуля объявляют одноимённый native-import (`f`) в РАЗНЫХ областях имён
 # (модуль в C++-имя не входит) с РАЗНЫМИ нативными именами (`sqrt`/`cbrt`); клиент вызывает оба
 # квалифицированно. Заголовок модуля публикует только C++-декларации, поэтому адрес нативной
 # функции клиент получает из экспорт-набора импортированного модуля.
-# CHECK: 4
-# CHECK: PASS
-# CHECK-NOT: error:
 
 //--- main.src
 \std();
@@ -32,3 +30,10 @@ nb:: {
     @[include("<cmath>")@]
     f(x:Float64):Float64 := %cbrt...;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: 4
+# CHECK: PASS
+# CHECK-NOT: error:

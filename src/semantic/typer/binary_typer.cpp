@@ -5,7 +5,9 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/type_check_planner.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "semantic/typer/char_literal.hpp"
 #include "semantic/typer/operator_resolve.hpp"
+#include "utils/operator_spelling.hpp"
 #include "semantic/diag.hpp"
 #include "ast/binary_op.hpp"
 #include "ast/token.hpp"
@@ -75,43 +77,62 @@ bool isSignedMachineInt(const TypeReadModel& reg, TypeId t) {
 }
 
 /// Операнд логического оператора обязан быть Bool (никакой truthiness-конверсии).
-bool isBoolType(const TypeReadModel& reg, TypeId t) {
-    if (t == INVALID_TYPE_ID) {
-        return false;
+
+/// ЕДИНАЯ классификация логического приведения значения к bool (общая для `!x` и условий
+/// управляющих конструкций): форма приведения либо `std::nullopt` — у типа НЕТ логического
+/// значения (ни `:Bool`, ни определённой конверсии). Механического приведения к несуществующему
+/// логическому значению нет: потребитель обязан выдать диагностику.
+std::optional<LogicalConversion> classifyLogicalConversion(AnalysisContext& actx, TypeId rt) {
+    if (rt == INVALID_TYPE_ID) {
+        return std::nullopt;
     }
-    const TypeId canon = reg.store().desugaredTypeId(t);
-    return canon == reg.store().desugaredTypeId(reg.getType(type::Bool));
+    const TypeReadModel& reg = actx.registry();
+    const TypeId boolT = reg.getType(type::Bool);
+    if (isBoolType(rt, reg)) {
+        return LogicalConversion::Identity;
+    }
+    if (isAnyType(rt, reg)) {
+        return LogicalConversion::RuntimeAny;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(rt);
+    const Group g = typeGroupOf(canon);
+    if (isNumericGroup(g) || g == Group::kChars) {
+        return LogicalConversion::NotZero;
+    }
+    if (g == Group::kStrings) {
+        return LogicalConversion::NonEmpty;
+    }
+    if (isOptionalTypeId(reg, rt)) {
+        return LogicalConversion::HasValue;
+    }
+    // Пользовательский тип: логическое значение задаёт объявленная конверсия `_bool_(): Bool`.
+    if (semantic::isUserOperatorType(reg, rt)) {
+        if (const std::optional<::trust::MethodRef> member = reg.methods().findMethodInfo(canon, op::boolConversionFunctionName()); member.has_value()) {
+            const std::vector<TypeId> sigs = effectiveMethodSignatures(actx.registry(), canon, *member);
+            if (sigs.size() == 1) {
+                const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
+                if (fd != nullptr && fd->paramTypes.empty() && reg.store().desugaredTypeId(fd->returnType) == reg.store().desugaredTypeId(boolT)) {
+                    return LogicalConversion::UserConversion;
+                }
+            }
+        }
+    }
+    return std::nullopt;
 }
 
 /// Тип принадлежит строковой группе (`kStrings`) — предмет встроенных строковых операторов.
 bool isStringType(const TypeReadModel& reg, TypeId t) {
-    return t != INVALID_TYPE_ID && typeGroupOf(reg.store().desugaredTypeId(t)) == Group::kStrings;
-}
-
-/// Операнды ВСТРОЕННОГО сравнения совместимы (иначе конструкция невыразима в C++ и доходила до
-/// компилятора C++): оба числовые/Bool (обычные преобразования) либо один и тот же тип. Судим
-/// только скалярные операнды — иначе ложные ошибки на промежуточных состояниях типизации.
-bool comparisonOperandsCompatible(const TypeReadModel& reg, TypeId lt, TypeId rt) {
-    if (lt == INVALID_TYPE_ID || rt == INVALID_TYPE_ID) {
-        return true; // операнд уже ошибочен - без каскада
-    }
-    if (isAnyType(lt, reg) || isAnyType(rt, reg)) {
-        return true;
-    }
-    const TypeId lc = reg.store().desugaredTypeId(lt);
-    const TypeId rc = reg.store().desugaredTypeId(rt);
-    const Group lg = typeGroupOf(lc);
-    const Group rg = typeGroupOf(rc);
-    if (!isComparableScalarGroup(lg) || !isComparableScalarGroup(rg)) {
-        return true; // не скалярная группа - не наш случай
-    }
-    if (isNumericGroup(lg) && isNumericGroup(rg)) {
-        return true;
-    }
-    return lc == rc;
+    return t != INVALID_TYPE_ID && reg.groupOf(t) == Group::kStrings;
 }
 
 } // namespace
+
+/// Есть ли у типа логическое значение (Bool либо определённая конверсия к bool). Единая
+/// классификация — `classifyLogicalConversion`; потребители (условия `if`/`while`/`do-while`)
+/// при `false` обязаны выдать ошибку, а не приводить значение «механически».
+bool hasLogicalValue(AnalysisContext& actx, TypeId type) {
+    return classifyLogicalConversion(actx, type).has_value();
+}
 
 void BinaryTyper::checkDoubleCapture(const Binary& b) {
     // Один и тот же объект захвачен `*ref` несколько раз в ОДНОМ выражении. Для синхронизированных
@@ -180,6 +201,36 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     const TypeId rt = m_actx.facts().exprType(*b.m_right);
     const TypeReadModel& reg = m_actx.registry();
 
+    // Запись по подписке `lhs[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_` (insert-on-write):
+    // контейнер, объявивший `_setitem_`, обслуживается им (БЕЗ возврата ссылки через `_getitem_`).
+    // Кодоген затем эмитит member-вызов по привязке (R37) вместо ссылочной записи `_getitem_`.
+    if (b.kind() == ParserToken::Kind::AssignOp && isPlainAssignOp(b.m_op) && b.m_left && b.m_left->kind() == ParserToken::Kind::ArrayAccess && b.m_right &&
+        rt != INVALID_TYPE_ID) {
+        const Binary& sub = static_cast<const Binary&>(*b.m_left);
+        const TypeId container = sub.lhsType.getTypeId();
+        const TypeId containerCanon = container == INVALID_TYPE_ID ? INVALID_TYPE_ID : reg.store().desugaredTypeId(container);
+        if (containerCanon != INVALID_TYPE_ID && reg.methods().findMethodInfo(containerCanon, op::setItemFunctionName()).has_value()) {
+            std::vector<TypeId> operands{container};
+            for (const auto& idx : sub.m_indices) {
+                if (idx) {
+                    operands.push_back(m_actx.facts().exprType(*idx));
+                }
+            }
+            if (sub.m_indices.empty() && sub.m_right) {
+                operands.push_back(m_actx.facts().exprType(*sub.m_right));
+            }
+            operands.push_back(rt);
+            if (auto resolved = semantic::resolveUserOperator(m_actx, spell::kSetItem, op::Arity::kIndexWrite, operands, /*postfix=*/false, b.range())) {
+                semantic::applyResolvedOperator(b, *resolved);
+                b.lhsType = QualType::fromTypeId(container);
+                b.rhsType = QualType::fromTypeId(rt);
+                b.resultType = b.commonType = QualType::fromTypeId(rt);
+                m_actx.facts().setExprType(&b, rt);
+                return rt;
+            }
+        }
+    }
+
     // Coalescing `a ?? b` — отдельная семантика (не арифметика/сравнение): левый — Optional<T>,
     // результат — значение T, правый — значение-по-умолчанию.
     if (isCoalesceOp(b.m_op)) {
@@ -227,6 +278,23 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         return typeSwap(b, lt, rt, reg);
     }
 
+    // Ссылочная ИДЕНТИЧНОСТЬ (REFType.md §8 I1): `==`/`!=` между `shared` ОДНОГО типа — операция над
+    // владением (control block), не над значением. Runtime `trust::Shared` имеет identity `operator==`;
+    // кодоген эмитит `a == b` без разыменования. Обрабатывается ДО пользовательских операторов (иначе
+    // `shared<UserClass>` попадает в `typeUserOperator` и отвергается). Контент-сравнение — `*a == *b`.
+    if (b.kind() == ParserToken::Kind::CompareOp && (b.m_op == BinaryOp::Eq || b.m_op == BinaryOp::Ne) && isReferenceType(lt) && isReferenceType(rt)) {
+        const TypeId ld = reg.store().desugaredTypeId(lt);
+        const TypeId rd = reg.store().desugaredTypeId(rt);
+        if (ld == rd && typeRefOf(ld) == RefType::kShared) {
+            const TypeId boolT = reg.store().desugaredTypeId(reg.getType(type::Bool));
+            b.lhsType = QualType::fromTypeId(lt);
+            b.rhsType = QualType::fromTypeId(rt);
+            b.resultType = b.commonType = QualType::fromTypeId(boolT);
+            m_actx.facts().setExprType(&b, boolT);
+            return boolT;
+        }
+    }
+
     // Операторы над ПОЛЬЗОВАТЕЛЬСКИМИ типами (record/native class): требуется ОБЪЯВЛЕННЫЙ оператор.
     // Сравнение/арифметика/битовые/составное присваивание (`==`, `+`, `.&.`, `+=`, …); тип результата =
     // возврат оператора. Без этой проверки такие формы молча типизировались бы (Bool/numeric) и падали
@@ -243,8 +311,8 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
     // ссылки в выражении как значения - нарушение контракта: ошибка + fixit `*<name>` (локер).
     if (b.kind() == ParserToken::Kind::MathOp || b.kind() == ParserToken::Kind::CompareOp) {
         checkDoubleCapture(b);
-        const bool lRef = isRefTypeId(lt);
-        const bool rRef = isRefTypeId(rt);
+        const bool lRef = isReferenceType(lt);
+        const bool rRef = isReferenceType(rt);
         if (lRef || rRef) {
             const AstNodeBase* bad = lRef ? b.m_left.get() : b.m_right.get();
             const char* opname = (b.kind() == ParserToken::Kind::MathOp) ? "arithmetic" : "comparison";
@@ -322,10 +390,10 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             return INVALID_TYPE_ID;
         };
         const auto offendingOperand = [&](Group forbidden) -> const AstNodeBase* {
-            if (lt != INVALID_TYPE_ID && typeGroupOf(lt) == forbidden) {
+            if (lt != INVALID_TYPE_ID && reg.groupOf(lt) == forbidden) {
                 return b.m_left.get();
             }
-            if (rt != INVALID_TYPE_ID && typeGroupOf(rt) == forbidden) {
+            if (rt != INVALID_TYPE_ID && reg.groupOf(rt) == forbidden) {
                 return b.m_right.get();
             }
             return nullptr;
@@ -358,14 +426,12 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
         }
     }
 
-    // Простое присвоение "=" → тип RHS; составное/арифметика → тип результата (lhs op rhs).
-    // Битовые операторы (`.&. .|. .^. .<. .>>. .>.`) и целочисленное деление `//`/`//=` — ТОЛЬКО
-    // для целых операндов (kIntegers/kUnsigned). Если операнд — float-подобный (kNumbers/BFloat/Complex),
-    // C++ получил бы `double & double` / `double // double` и падал бы уже в C++ (тихий fallback
-    // запрещён, AGENTS §5). Bool/AP/символы/строки/`:Any`/тензор обрабатываются СВОИМИ ветками выше.
+    // Битовые операторы (`.&. .|. .^. .<. .>>. .>.`) и `//`/`//=` — ТОЛЬКО для целых
+    // (kIntegers/kUnsigned): float-подобный операнд дал бы `double & double` в C++ (тихий
+    // fallback запрещён, AGENTS §5). Bool/AP/символы/строки/`:Any`/тензор — своими ветками выше.
     if (lt != INVALID_TYPE_ID && rt != INVALID_TYPE_ID) {
         const auto floatish = [&](TypeId t) {
-            const Group g = typeGroupOf(reg.store().desugaredTypeId(t));
+            const Group g = reg.groupOf(t);
             return g == Group::kNumbers || g == Group::kBFloat || g == Group::kComplex;
         };
         const bool needInt = (b.kind() == ParserToken::Kind::BitwiseOp) || isIntDivOp(b.m_op);
@@ -394,9 +460,44 @@ TypeId BinaryTyper::typeBinaryResult(Binary& b) {
             return INVALID_TYPE_ID;
         }
     }
+    // Встроенное сравнение совместимостью операндов (`==`/`!=`/`<`/`<=`/`>`/`>=`): односимвольный
+    // строковый литерал коэрцируется в элемент-символ СВОЕЙ семьи, если другой операнд — символ той же
+    // семьи (`c == " "`, `c >= "A"`). Иначе несовместимость (в т.ч. размер>1/чужая семья) диагностируется
+    // ниже единым путём (`comparisonOperandsCompatible` → SemanticOperatorCannot): без молчаливого битого C++.
+    TypeId cmpLt = lt;
+    TypeId cmpRt = rt;
+    if (b.kind() == ParserToken::Kind::CompareOp) {
+        const auto groupOfType = [&](TypeId t) { return t == INVALID_TYPE_ID ? Group::kAuto : reg.groupOf(t); };
+        const auto coerceSide = [&](AstNodePtr& side, TypeId charType) {
+            if (!side || !is_string_literal_kind(side->kind())) {
+                return false;
+            }
+            // Только символ-ЗНАЧЕНИЕ (не C-строка `ptr<Char>`/view): указатель сравнивается обычным путём.
+            const TypeId charCanon = reg.store().desugaredTypeId(charType);
+            if (typeRefOf(getTypeKind(charCanon)) != RefType::kValue) {
+                return false;
+            }
+            const auto& lit = static_cast<const Literal&>(*side);
+            const std::optional<StringLiteralChar> cls = classifyStringLiteral(lit, reg, m_actx.ctx().target());
+            if (!cls.has_value() || reg.store().stringFamilyCodeOf(cls->element) != reg.store().stringFamilyCodeOf(charCanon) || cls->count != 1) {
+                return false; // не односимвольный литерал этой семьи — оставляем как есть (диагностика ниже)
+            }
+            const_cast<Literal&>(lit).convertedCharType = charCanon;
+            return true;
+        };
+        if (groupOfType(lt) == Group::kChars && groupOfType(rt) == Group::kStrings) {
+            if (coerceSide(b.m_right, lt)) {
+                cmpRt = lt;
+            }
+        } else if (groupOfType(lt) == Group::kStrings && groupOfType(rt) == Group::kChars) {
+            if (coerceSide(b.m_left, rt)) {
+                cmpLt = rt;
+            }
+        }
+    }
     // Встроенное сравнение несовместимых операндов (напр. Int32 == StrChar) невыразимо в C++:
     // диагностируем здесь (единый источник; value-шаблоны match проверяются тем же путём).
-    if (b.kind() == ParserToken::Kind::CompareOp && !comparisonOperandsCompatible(reg, lt, rt)) {
+    if (b.kind() == ParserToken::Kind::CompareOp && !comparisonOperandsCompatible(reg, cmpLt, cmpRt)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorCannot, b.range(), binaryOpSpelling(b.m_op), reg.printer().typeNameOf(lt),
                                         reg.printer().typeNameOf(rt));
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};
@@ -604,7 +705,7 @@ TypeId BinaryTyper::typeStringBinary(Binary& b, TypeId lt, TypeId rt) {
         // RHS — целое. Bool/float/символ/строка как счётчик — ошибка.
         const bool strOk = (b.m_op == BinaryOp::MulAssign) ? lStr : (lStr || rStr);
         const TypeId count = (b.m_op == BinaryOp::MulAssign) ? rt : (lStr ? rt : lt);
-        const Group cg = (count == INVALID_TYPE_ID) ? Group::kAuto : typeGroupOf(reg.store().desugaredTypeId(count));
+        const Group cg = (count == INVALID_TYPE_ID) ? Group::kAuto : reg.groupOf(count);
         if (!strOk || (lStr && rStr) || (cg != Group::kIntegers && cg != Group::kUnsigned)) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticStringRepetition, b.range(), binaryOpSpelling(b.m_op));
             return fail();
@@ -636,6 +737,14 @@ TypeId BinaryTyper::typeCheckBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     if (b.m_left && b.m_left->kind() == ParserToken::Kind::TypeName) {
         if (auto r = m_actx.types().resolveTypeRef(*b.m_left)) {
             lhsType = *r;
+        }
+    } else if (lhsType != INVALID_TYPE_ID && typeRefOf(lhsType) != RefType::kValue) {
+        // LHS — ССЫЛКА (ptr/shared/ref/...): членство определяется ЗНАЧЕНИЕМ, на которое ссылка
+        // указывает (pointee), а не ref-обёрткой. Иначе `b ~ :T` при `b: T&` давал бы ложную
+        // проверку по базовым классам pointee (см. `isSubtypeOf`), а не по самому T.
+        const TypeId pointee = reg.store().getPointeeType(lhsType);
+        if (pointee != INVALID_TYPE_ID) {
+            lhsType = pointee;
         }
     }
     b.lhsType = QualType::fromTypeId(lhsType);
@@ -731,14 +840,9 @@ TypeId BinaryTyper::typeCoalesce(Binary& b, TypeId lt, TypeId rt) {
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
     }
-    // Optional ссылочного значения (`Optional<Shared<T>>`): fallback-значение ссылочного типа с
-    // неявным временем жизни не поддержано — явная ошибка (без тихого fallback, AGENTS §5).
-    if (typeRefOf(reg.store().desugaredTypeId(inner)) != RefType::kValue) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorOn, b.range(), reg.printer().typeNameOf(reg.store().desugaredTypeId(lt)));
-        b.resultType = b.commonType = QualType{};
-        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
-        return INVALID_TYPE_ID;
-    }
+    // Optional ссылочного значения (`Optional<Shared<T>>`): результат — сам ССЫЛОЧНЫЙ тип `inner`
+    // (`??` даёт ссылку или fallback-ссылку; кодоген — `has_value() ? *opt : fallback`, копия
+    // владения без разыменования). Владение/время жизни остаются явными (R48).
     b.resultType = b.commonType = QualType::fromTypeId(inner);
     m_actx.facts().setExprType(&b, inner);
     return inner;
@@ -748,7 +852,8 @@ TypeId BinaryTyper::typeCoalesce(Binary& b, TypeId lt, TypeId rt) {
 // статический подтип элидируется (`m_castStatic`), `:Any` даёт runtime-проверку (кодоген).
 TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const TypeReadModel& reg = m_actx.registry();
-    const bool isSafe = (b.m_op == BinaryOp::CastSafe);
+    const bool isSafe = (b.m_op == BinaryOp::CastSafe || b.m_op == BinaryOp::CastExactSafe);
+    const bool isExact = (b.m_op == BinaryOp::CastExact || b.m_op == BinaryOp::CastExactSafe);
     TypeId target = INVALID_TYPE_ID;
     const AstNodeBase* rhs = b.m_right.get();
     if (rhs != nullptr && rhs->kind() == ParserToken::Kind::TypeName) {
@@ -770,17 +875,111 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
     const TypeId anyD = reg.store().desugaredTypeId(reg.getType(type_generic::Any));
     const bool ltAny = ltD != INVALID_TYPE_ID && ltD == anyD;
     const bool staticSub = ltD != INVALID_TYPE_ID && isSubtypeOf(reg, ltD, targetD);
-    if (!staticSub && !ltAny) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDynamically, b.range());
-        b.resultType = QualType{};
-        b.commonType = QualType{};
-        m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
-        return INVALID_TYPE_ID;
+    // Источник — ССЫЛОЧНЫЙ тип (ptr/shared/ref/...): цель каста — POINTEE источника; upcast/downcast
+    // сравниваем с pointee, а результат СОХРАНЯЕТ вид ссылки источника (`p: ptr A; p ~> :B` → `B*`).
+    RefType srcRefKind = RefType::kValue;
+    TypeId srcPointee = INVALID_TYPE_ID;
+    if (ltD != INVALID_TYPE_ID) {
+        const RefType declaredRef = typeRefOf(ltD);
+        if (declaredRef != RefType::kValue) {
+            // Источник — ЛЮБОЙ ссылочный вид (ptr/ref/rref/shared/unique/...): подтипы сравниваем по POINTEE
+            // (`const Derived& ~> :Derived`/`:Base` — валидный upcast/identity).
+            srcPointee = reg.store().desugaredTypeId(reg.store().getPointeeType(QualType::fromTypeId(ltD)).getTypeId());
+        }
+        // Вид ссылки РЕЗУЛЬТАТА сохраняют `ptr` (`p: ptr A; p ~> :B` → `B*`) и `shared`
+        // (`s: shared A; s ~> :B` → `shared B`, control block сохраняется); прочие источники
+        // дают ЗНАЧЕНИЕ `T` (как value-источник) — `b: const Derived&; b ~> :Derived` → `Derived`.
+        srcRefKind = (declaredRef == RefType::kPtr || declaredRef == RefType::kShared) ? declaredRef : RefType::kValue;
     }
-    // `~>?` — результат `Optional<T>`; `~>` — сам тип-цель.
-    TypeId result = target;
+    const bool refUp = srcPointee != INVALID_TYPE_ID && isSubtypeOf(reg, srcPointee, targetD);
+    const bool refDown = srcPointee != INVALID_TYPE_ID && isSubtypeOf(reg, targetD, srcPointee);
+    // Источник — ЗНАЧЕНИЕ (без ссылки): downcast — цель является подтипом источника (`Base ~> :Derived`).
+    const bool valueDown = srcPointee == INVALID_TYPE_ID && ltD != INVALID_TYPE_ID && isSubtypeOf(reg, targetD, ltD);
+
+    bool castStatic = false;
+    bool castDowncast = false;
+    if (isExact) {
+        // Точный каст: результат ТОЛЬКО при равенстве динамического типа цели (не подтип).
+        // Статически identity (S==T) → static_cast; downcast-возможен (ptr/ref к подтипу) → runtime
+        // typeid-identity; :Any → runtime exact-tag. Upcast-только / несвязаны / value-downcast
+        // (значение срезано и никогда не = T) → ошибка (fail-closed).
+        const bool staticIdentity = (srcPointee != INVALID_TYPE_ID) ? (srcPointee == targetD) : (ltD == targetD);
+        const bool runtimeDowncast = (srcPointee != INVALID_TYPE_ID) && refDown;
+        if (!ltAny && !staticIdentity && !runtimeDowncast) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticExactCastImpossible, b.range());
+            b.resultType = QualType{};
+            b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return INVALID_TYPE_ID;
+        }
+        castStatic = staticIdentity;
+        castDowncast = runtimeDowncast && !staticIdentity;
+    } else {
+        if (!staticSub && !ltAny && !refUp && !refDown && !valueDown) {
+            // Иерархия родителей не доказана. Взгляд компилятора на неё НЕПОЛОН (нативный `::-`-импорт
+            // либо нерешённый типовой параметр) → runtime-каст осмыслен: предупреждаем и уходим на
+            // downcast-путь. Для ЗАМКНУТОЙ trust-иерархии «недоказуемо» = «заведомо несвязаны» — ошибка.
+            const auto hierarchyUnproven = [&](TypeId t) {
+                if (t == INVALID_TYPE_ID) {
+                    return false;
+                }
+                const TypeId c = reg.store().desugaredTypeId(t);
+                return reg.store().isNativeClassType(c) || reg.store().isNativeTemplateType(c) || reg.store().isTemplateParamType(c);
+            };
+            const TypeId srcType = (srcPointee != INVALID_TYPE_ID) ? srcPointee : ltD;
+            if (hierarchyUnproven(srcType) || hierarchyUnproven(targetD)) {
+                m_actx.ctx().report(b.range(), trust::semantic::DiagId::UnprovenDowncast,
+                                    "dynamic cast '{}' from '{}' to '{}' cannot be proven at compile time: the parent hierarchy is not visible, so a "
+                                    "runtime check (C++ dynamic_cast/RTTI) is generated; declare the parent hierarchy (for a native '::-' import, add "
+                                    "its base classes to the import); silence with -Wunproven-downcast=ignore",
+                                    isSafe ? "~>?" : "~>", m_actx.registry().printer().typeNameOf(srcType), m_actx.registry().printer().typeNameOf(targetD));
+                castStatic = false;
+                castDowncast = true;
+            } else {
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDynamically, b.range());
+                b.resultType = QualType{};
+                b.commonType = QualType{};
+                m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+                return INVALID_TYPE_ID;
+            }
+        } else {
+            castStatic = staticSub || refUp;
+            // Downcast — только когда это НЕ upcast/identity: `refUp && refDown` одновременно истинны для
+            // identity (`Derived& : Derived`), и тогда нужен static-путь, а не `dynamic_cast`.
+            castDowncast = (refDown || valueDown) && !castStatic;
+        }
+    }
+    // Downcast `~>` (не `~~>` — тот идёт через typeid) использует C++ `dynamic_cast`, который требует
+    // ПОЛИМОРФНЫЙ источник (виртуальный метод); иначе сгенерированный код не собирается (TL-0112).
+    // Диагностика — в анализаторе, в позиции каста, до кодогена.
+    if (!isExact && castDowncast) {
+        const TypeId polySource = (srcPointee != INVALID_TYPE_ID) ? srcPointee : ltD;
+        if (!typeHasVirtualMethodOf(reg, polySource)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDowncastNonPolymorphic, b.range(),
+                                            m_actx.registry().printer().typeNameOf(targetD), m_actx.registry().printer().typeNameOf(polySource));
+            b.resultType = QualType{};
+            b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return INVALID_TYPE_ID;
+        }
+    }
+    // Итоговый тип результата: для ссылочного источника — цель с сохранением вида ссылки (`B*`),
+    // иначе — сам тип-цель (значение).
+    TypeId outcome = target;
+    if (srcPointee != INVALID_TYPE_ID) {
+        outcome = m_actx.registry().interner().applyRefType(target, srcRefKind);
+        if (outcome == INVALID_TYPE_ID) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnable, b.range());
+            b.resultType = QualType{};
+            b.commonType = QualType{};
+            m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
+            return INVALID_TYPE_ID;
+        }
+    }
+    // `~>?`/`~~>?` — результат `Optional<T>`; `~>`/`~~>` — сам тип-цель.
+    TypeId result = outcome;
     if (isSafe) {
-        result = makeOptionalType(m_actx.registry(), target);
+        result = makeOptionalType(m_actx.registry(), outcome);
         if (result == INVALID_TYPE_ID) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnable, b.range());
             b.resultType = QualType{};
@@ -790,7 +989,8 @@ TypeId BinaryTyper::typeCastBinaryResult(Binary& b, TypeId lt, TypeId rt) {
         }
     }
     b.m_castTarget = target;
-    b.m_castStatic = staticSub;
+    b.m_castStatic = castStatic;
+    b.m_castDowncast = castDowncast;
     b.resultType = QualType::fromTypeId(result);
     b.commonType = QualType{};
     m_actx.facts().setExprType(&b, result);
@@ -830,6 +1030,15 @@ void BinaryTyper::typeAppendStmt(Binary& b) {
 
     if (ltC != INVALID_TYPE_ID && rtC != INVALID_TYPE_ID && typeGroupOf(ltC) == Group::kStrings && ltC != rtC) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAppend, b.range());
+    } else if (lt != INVALID_TYPE_ID && rt != INVALID_TYPE_ID) {
+        // Объявленный оператор наращивания `_appenditem_` (`[]=`): ЕДИНАЯ точка разрешения
+        // (как `[]`→`_getitem_`); форма и C++-имя — из привязки объявления (R37), не по виду
+        // контейнера. Встроенные типы без объявленного оператора → nullopt без диагностики
+        // (обрабатывает кодоген: Dict/spread). Второго места выбора «что есть append» нет.
+        const std::vector<TypeId> operands{lt, rt};
+        if (auto resolved = semantic::resolveUserOperator(m_actx, spell::kAppend, op::Arity::kBinary, operands, /*postfix=*/false, b.range())) {
+            semantic::applyResolvedOperator(b, *resolved);
+        }
     }
     // Вложенный LHS (`d['x'] []= v`, `d[0] []= v`, `d.field []= v`) - отложено.
     if (b.m_left && (b.m_left->kind() == ParserToken::Kind::ArrayAccess || b.m_left->kind() == ParserToken::Kind::MemberAccess)) {
@@ -891,14 +1100,23 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
             }
         }
     }
+    // Запись в ЭЛЕМЕНТ/ПОЛЕ (LHS — `ArrayAccess`/`MemberAccess`): неявная коэрция односимвольного
+    // строкового литерала в элемент-`Char` применяется ТЕМ ЖЕ правилом, что и для Ident-цели
+    // (`s[i] = "-"`, `obj.c = "-"`); без неё кодоген печатал бы `char = "..."`. Цель правила —
+    // тип lvalue (элемент/поле), берётся из `lt` (exprType не-Ident LHS).
+    if (isPlainAssignOp(b.m_op) && isAssignOp && target != nullptr && b.m_right != nullptr &&
+        (target->kind() == ParserToken::Kind::ArrayAccess || target->kind() == ParserToken::Kind::MemberAccess)) {
+        const TypeId lvalueType = b.m_left ? m_actx.facts().exprType(*b.m_left) : INVALID_TYPE_ID;
+        coerceStringLiteralToChar(b.m_right.get(), b.rhsType.getTypeId(), lvalueType);
+    }
     // Константность (kConstFlag): запись в константную переменную - ошибка; LHS с `^`
-    // (attr::ReadOnly на узле Ident) - финальная запись, делающая переменную константой
+    // (attr::Const на узле Ident) - финальная запись, делающая переменную константой
     // (became-const: `x := 42; x^ += 1;` → x неизменяема со значением 44).
     if (target != nullptr && target->kind() == ParserToken::Kind::Ident && writes) {
         if (Symbol* s = m_actx.symbols().resolveMutable(requiredText(*target))) {
-            const bool makeConst = target->as_attr() && target->as_attr()->has_attr(m_actx.ctx().attrs(), attr::ReadOnly);
+            const bool makeConst = target->as_attr() && target->as_attr()->has_attr(m_actx.ctx().attrs(), attr::Const);
             if (s->type.isConst() && !makeConst) {
-                // Статическая const-переменная (объявлена с '^'/readonly). Became-const
+                // Статическая const-переменная (объявлена с '^'/const). Became-const
                 // (`x^ = ...`) отслеживает CFG/dataflow-проход definite_assignment.
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotAssignToConstantVariable, b.range(), s->name);
             }
@@ -925,7 +1143,7 @@ void BinaryTyper::typeBinaryNode(Binary& b) {
     }
     // Запись в ЭЛЕМЕНТ через индекс (`s[i] = ...`, `a[i] += ...`, `a[i]++`): для НЕКОНСТАНТНОГО
     // контейнера это законная мутация буфера (`trust::seq_at((s), i)` → ссылка). Для КОНСТАНТНОГО
-    // контейнера (`s^`, `@[readonly]`) — ошибка на уровне Trust, а не только в C++ (константность
+    // контейнера (`s^`, `@[const]`) — ошибка на уровне Trust, а не только в C++ (константность
     // получателя `[]` читается у его выражения).
     if (target != nullptr && writes && target->kind() == ParserToken::Kind::ArrayAccess) {
         const auto* acc = target->as<Binary>();
@@ -964,42 +1182,19 @@ TypeId BinaryTyper::typeLogicalNot(Binary& b) {
     b.resultType = b.commonType = QualType::fromTypeId(boolT);
     b.commonType = QualType{};
     b.m_overflowCheck = std::nullopt;
-    // Форма логического приведения операнда `!x` (единственный писатель факта — семантика; кодоген
-    // читает): Bool / число-символ / строка / Optional / `:Any` / пользовательская конверсия `_bool_`.
-    if (isBoolType(reg, rt)) {
-        return succeed(LogicalConversion::Identity);
+    // Форма логического приведения операнда `!x` — ЕДИНАЯ классификация (см. classifyLogicalConversion),
+    // общая с проверкой условий `if`/`while`/`do-while`.
+    if (const std::optional<LogicalConversion> form = classifyLogicalConversion(m_actx, rt)) {
+        return succeed(*form);
     }
-    if (isAnyType(rt, reg)) {
-        return succeed(LogicalConversion::RuntimeAny);
-    }
+    // Диагностика: пользовательский тип без валидной `_bool_()` — своя (подсказка про конверсию);
+    // прочие типы без логического значения — общая «требуется Bool-совместимый операнд».
     const TypeId canon = reg.store().desugaredTypeId(rt);
-    const Group g = typeGroupOf(canon);
-    if (isNumericGroup(g) || g == Group::kChars) {
-        return succeed(LogicalConversion::NotZero);
-    }
-    if (g == Group::kStrings) {
-        return succeed(LogicalConversion::NonEmpty);
-    }
-    if (isOptionalTypeId(reg, rt)) {
-        return succeed(LogicalConversion::HasValue);
-    }
-    // Пользовательский тип: требуется объявленная конверсия `_bool_(): Bool` (member, без параметров).
     if (semantic::isUserOperatorType(reg, rt)) {
-        bool ok = false;
-        if (const std::optional<::trust::MethodRef> member = reg.methods().findMethodInfo(canon, op::boolConversionFunctionName()); member.has_value()) {
-            const std::vector<TypeId> sigs = effectiveMethodSignatures(m_actx.registry(), canon, *member);
-            if (sigs.size() == 1) {
-                const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
-                ok = fd != nullptr && fd->paramTypes.empty() && reg.store().desugaredTypeId(fd->returnType) == reg.store().desugaredTypeId(boolT);
-            }
-        }
-        if (ok) {
-            return succeed(LogicalConversion::UserConversion);
-        }
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogical, b.m_right->range(), reg.printer().typeNameOf(canon));
-        return fail();
+    } else {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogicalRequires, b.m_right->range(), reg.printer().typeNameOf(canon));
     }
-    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogicalRequires, b.m_right->range(), reg.printer().typeNameOf(canon));
     return fail();
 }
 
@@ -1035,9 +1230,9 @@ TypeId BinaryTyper::typeLogicalBinary(Binary& b, TypeId lt, TypeId rt) {
         m_actx.facts().setExprType(&b, INVALID_TYPE_ID);
         return INVALID_TYPE_ID;
     }
-    if (!isBoolType(reg, lt) || !isBoolType(reg, rt)) {
-        const AstNodeBase* bad = !isBoolType(reg, lt) ? b.m_left.get() : b.m_right.get();
-        const TypeId badType = !isBoolType(reg, lt) ? lt : rt;
+    if (!isBoolType(lt, reg) || !isBoolType(rt, reg)) {
+        const AstNodeBase* bad = !isBoolType(lt, reg) ? b.m_left.get() : b.m_right.get();
+        const TypeId badType = !isBoolType(lt, reg) ? lt : rt;
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticLogicalOperator, bad ? bad->range() : b.range(), binaryOpSpelling(b.m_op),
                                         reg.printer().typeNameOf(reg.store().desugaredTypeId(badType)));
         b.lhsType = b.rhsType = b.resultType = b.commonType = QualType{};

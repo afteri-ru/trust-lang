@@ -1,0 +1,18 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+
+# Нарушение ДЕКЛАРАТИВНОГО УСЛОВИЯ ТЕЛА шаблона (R59): `Unrelated` не подтип `Base` — условие ложно
+# для инстанцированного типа → ранняя диагностика анализатора (fail-closed, не ошибка C++).
+\std();
+
+:Base ::= :Class{ a(): Int32 := { @return 1; }; };
+:Unrelated ::= :Class{ b(): Int32 := { @return 2; }; };
+
+<T> :Box ::= :Class{
+    @[comptime@] @::satisfiesBool := T ~ :Base;
+    val:T := _;
+};
+
+@main() := { b : Box<Unrelated> := Box(); @return 0; }
+
+# CHECK: error: argument does not satisfy the bound of a body condition of template 'Box'

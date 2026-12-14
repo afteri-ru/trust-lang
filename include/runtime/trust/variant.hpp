@@ -17,6 +17,7 @@
 #pragma once
 
 #include <cstddef>
+#include <string>
 #include <utility>
 #include <variant>
 
@@ -43,6 +44,12 @@ struct Variant {
 
     // Индекс активной альтернативы (языковое `~`/match работают по нему, без RTTI).
     [[nodiscard]] std::size_t index() const noexcept { return value.index(); }
+
+    // Печать значения (ось ДАННЫХ) — ADL-точка `printData` (единый механизм печати языковых типов,
+    // trust/print_arg.hpp): имя активной альтернативы. Строка НЕ зависит от C++-имени типа → работает и
+    // для вложенного типа шаблон-владельца. Hidden friend находится ТОЛЬКО по ADL (через базовый класс),
+    // поэтому структура производного типа НЕ меняется; инстанцируется лениво — лишь при реальной печати.
+    friend std::string printData(const Variant& v) { return std::string(Self::kMemberNames[v.value.index()]); }
 };
 
 } // namespace trust

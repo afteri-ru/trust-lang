@@ -81,4 +81,26 @@ std::string_view TypeCppFactsView::anyCppName() const {
     return name;
 }
 
+std::string TypeCppFactsView::internalTypeSuffix(TypeId id) const {
+    if (m_moduleNames == nullptr) {
+        return {};
+    }
+    const TypeId canonical = m_types.store().desugaredTypeId(id);
+    const bool isProtected = m_types.store().isProtected(canonical);
+    const bool isPrivate = m_types.store().isFilePrivate(canonical);
+    if (!isProtected && !isPrivate) {
+        return {};
+    }
+    const ModuleIndex module = m_types.store().moduleOf(canonical);
+    if (!module.isValid()) {
+        return {};
+    }
+    const std::string enc = encodeModuleNameForIdent(m_moduleNames->moduleLogicalName(module));
+    if (enc.empty()) {
+        return {};
+    }
+    // Protected (`_::`) — один `$`; file-private (`__::`) — два `$$`.
+    return (isProtected ? "$" : "$$") + enc;
+}
+
 } // namespace trust

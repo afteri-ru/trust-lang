@@ -42,6 +42,7 @@ constexpr CategoryMask categoryMaskOf(Group g) noexcept {
     case Group::kPackExpansion:
     case Group::kTypeSets:
     case Group::kRequirements:
+    case Group::kTemplateValue:
         return 0;
     case Group::kVoid:
         return 1u << static_cast<uint8_t>(ValueCategory::kVoid);
@@ -61,7 +62,6 @@ constexpr CategoryMask categoryMaskOf(Group g) noexcept {
         return 1u << static_cast<uint8_t>(ValueCategory::kStrings);
     case Group::kDicts:
     case Group::kContainers:
-    case Group::kNativeTemplate:
         return 1u << static_cast<uint8_t>(ValueCategory::kContainers);
     case Group::kTensors:
         return 1u << static_cast<uint8_t>(ValueCategory::kTensors);
@@ -155,11 +155,11 @@ constexpr GroupTraits traitsOf(Group g) noexcept {
     case Group::kDateTime:
     case Group::kArithmetics:
     case Group::kTemplateParam:
+    case Group::kTemplateValue:
         return static_cast<GroupTraits>(GroupTrait::kAbstract) | static_cast<GroupTraits>(GroupTrait::kMarker);
     case Group::kStructs:
     case Group::kClassDefs:
         return static_cast<GroupTraits>(GroupTrait::kClassLike);
-    case Group::kNativeTemplate:
     case Group::kNativeClass:
         return static_cast<GroupTraits>(GroupTrait::kClassLike) | static_cast<GroupTraits>(GroupTrait::kRuntimePolymorphic);
     case Group::kExceptions:
@@ -202,6 +202,14 @@ constexpr bool isRuntimePolymorphicGroup(Group g) noexcept {
 // обычная несовместимость типов.
 constexpr bool isArithmeticGroup(Group g) noexcept {
     return g == Group::kIntegers || g == Group::kUnsigned || g == Group::kNumbers;
+}
+
+// Абстрактная КАТЕГОРИЙНАЯ группа-умбрелла — широчайшая над ВСЕЙ своей категорией значения
+// (`:Arithmetics`): `X <: :Arithmetics` для любого X числовой категории. Требует ненулевой категории
+// (`categoryMaskOf != 0`), т.е. группа обозначает КАТЕГОРИЮ, а не отдельный вид. Класс-подобные
+// умбреллы (`:Classes`/`:Native`) сюда НЕ входят — это метатип, не подтип значений.
+[[nodiscard]] constexpr bool isCategoryUmbrellaGroup(Group g) noexcept {
+    return isAbstractGroup(g) && isMarkerGroup(g) && !isClassLikeGroup(g) && categoryMaskOf(g) != 0;
 }
 
 // Числовая категория целиком (все `ValueCategory::kArithmetics`): машинная арифметика, Bool,

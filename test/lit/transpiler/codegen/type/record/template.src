@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/template.o %s && test -f $TD/template.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/template.o %s && test -f $TD/template.o'
 
 # Пользовательские шаблон-классы: `<T> :Box ::= :Class{...}` → C++ `template <typename T> struct Box`
 # с полями/методами, типизированными типовым параметром. Инстанциация `Box<Int32>` → `Box<int32_t>`
@@ -35,3 +35,6 @@ b2 = Box(7);
 # CHECK: b2 = Box<int32_t>(7);
 p : Pair<Int32, Int64> := Pair(1, 2);
 # CHECK: Pair<int32_t, int64_t> p = Pair<int32_t, int64_t>(1, 2);
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

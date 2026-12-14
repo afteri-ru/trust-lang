@@ -171,6 +171,17 @@ TEST_F(MacroTest, MainMacroConcat) {
     ASSERT_STREQ("main_main_", LexOut().c_str());
 }
 
+// Конкатенация с предопределённым макросом в ПРАВОМ операнде (симметрично левому): имя модуля
+// раскрывается до склейки → "<prefix><mod>".
+TEST_F(MacroTest, ConcatPredefOperandRightModule) {
+    m_ctx.source().setMainModuleFile(m_ctx.source().addSource("main.src", ""));
+    MacroPtr macro = std::make_shared<Macro>(m_ctx);
+
+    ASSERT_NO_THROW(Parse("@@ wrap @@ pre_ @## @_MODULE_NAME_ @@@@;", macro));
+    ASSERT_NO_THROW(Parse("@wrap", macro, "sub/mod.src"));
+    ASSERT_STREQ("pre_sub_mod", LexOut().c_str());
+}
+
 // Мнемонические макросы DSL: `func` для определения функций.
 // `func $... { ... }` захватывает вариативной группой `$...` ВСЮ «голову» объявления
 // (имя + аргументы + необязательный `: тип`) до терминатора `{` (граница тела), а тело
@@ -223,7 +234,7 @@ TEST_F(MacroTest, BareAttributeClosingKeepsFollowingMacrosExpandable) {
     MacroPtr macro = std::make_shared<Macro>(m_ctx);
     ASSERT_NO_THROW(Parse("@@ foo @@ 42 @@@@;", macro));
     m_ctx.diag().clear();
-    ASSERT_NO_THROW(Parse("@[readonly] x := @foo;", macro));
+    ASSERT_NO_THROW(Parse("@[const] x := @foo;", macro));
     EXPECT_EQ(0, m_ctx.diag().errorCount()) << LexOut();
     EXPECT_EQ(std::string(LexOut()).find("not allowed inside an attribute"), std::string::npos) << LexOut();
     EXPECT_NE(std::string(LexOut()).find("42"), std::string::npos) << "macro after a bare-closed attribute must expand";

@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+#
+# V4: `std::array<T,N>` — ВТОРОЕ ИМЯ builtin-маркера `:Array` (алиас `:std::array ::- :Array` в
+# `stdcpp/array.src`), тот же TypeId; интерфейс — `builtin/array.src`. C++-имя — `std::array`.
+\\stdcpp\array();
+@main():Int32 := {
+    b : std::array<:Int32, 3> := :std::array<:Int32, 3>();
+    n := b.size();
+    x := b[0];
+    @return 0;
+}
+# GEN: #include <array>
+# GEN: std::array<int32_t, 3>
+# GEN: (b).size()

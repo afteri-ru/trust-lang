@@ -1,20 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/nested_macro %s
-# RUN: $TD/nested_macro > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: inner=1
-# CHECK: after-inner
-# CHECK: outer_else=1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/nested_macro %s'
+# RUN: %run-if-full '$TD/nested_macro > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Вложенный try через МАКРОСЫ (стек кадров @_PRAGMA_TRY_CLOSE_). Внутренний try_error
-# перехватывает OutcomeMinus; внешний try_error завершается нормально → срабатывает его else.
+# Вложенный try через МАКРОСЫ (стек кадров @_PRAGMA_TRY_CLOSE_). Внутренний try
+# перехватывает Error; внешний try завершается нормально → срабатывает его else.
 
 \std();
 @[export("chk")@]
 chk():Void := {
-    try_error {
-        try_error {
-            |- 1 -|;
+    try {
+        try {
+            %| :Error("e") |%;
         } catch(_) {
             print("inner=1");
         } else {
@@ -32,3 +30,11 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: nested_macro_main_(
+# CHECK: inner=1
+# CHECK: after-inner
+# CHECK: outer_else=1

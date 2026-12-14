@@ -1,5 +1,4 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
-# CHECK: error: argument does not satisfy the bound of function 'pick': type 'Int8' is excluded from the type set bound
 
 # Исключение цепочки (`:Int32 - :Int8`): Int8 — подтип головного типа Int32, но исключён из набора,
 # поэтому вызов отклоняется (разворот по головным типам ЗА ВЫЧЕТОМ исключённых).
@@ -7,3 +6,5 @@ pos ::= :Int32 - :Int8;
 pick(x:pos):Int32 := { @return :Int32(x); };
 bad : Int32 := pick(:Int8(3));
 @main() := { @return 0; }
+
+# CHECK: error: argument does not satisfy the bound of function 'pick': type 'Int8' is excluded from the type set bound

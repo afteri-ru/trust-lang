@@ -48,7 +48,8 @@ TEST(StdlibPackage, PreludeFilesAreReadableWithoutExtraction) {
 
     const auto strings = readResourcePackageEntry("stdlib", "builtin/string.src");
     ASSERT_TRUE(strings.has_value());
-    EXPECT_NE(strings->find("<Elem> Str = %trust::Str<Elem>"), std::string::npos);
+    EXPECT_NE(strings->find("<Elem:Chars, Alloc = :allocator<:Elem>> Str = %trust::TString<Elem, Alloc>"), std::string::npos);
+    EXPECT_NE(strings->find("Chars ::= :Char + :Char8"), std::string::npos);
 }
 
 TEST(StdlibPackage, MissingEntryIsAnError) {

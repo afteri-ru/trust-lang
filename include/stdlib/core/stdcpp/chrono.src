@@ -1,0 +1,14 @@
+\\stdcpp\chrono;
+# Модуль имени C++-заголовка `<chrono>` (C++11): часы и их точки времени.
+@[include("<chrono>")@]
+@[cpp_std("c++11")@]
+std::chrono:: {
+    steady_clock_time_point ::- %std::chrono::steady_clock::time_point { };
+    steady_clock ::- %std::chrono::steady_clock {
+        @::now(): std::chrono::steady_clock_time_point := ...;
+    };
+    system_clock_time_point ::- %std::chrono::system_clock::time_point { };
+    system_clock ::- %std::chrono::system_clock {
+        @::now(): std::chrono::system_clock_time_point := ...;
+    };
+};

@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp -Wassert %s | %FileCheck %s --check-prefix=CHECKED
+# RUN: %trust -q --emit-cpp -Wno-assert %s | %FileCheck %s --check-prefix=FAST
+#
+# Пример порта: выбор реализации по FEATURE-флагу (не по платформе) через
+# @_OPTION_TRUE_/@_OPTION_FALSE_ с сырыми последовательностями ``...`` (одна ветка = много токенов).
+# Флаг `assert` включается `-Wassert` / выключается `-Wno-assert`; невыбранная ветка в AST не попадает.
+#
+# CHECKED: checked_impl
+# FAST: fast_impl
+# FAST-NOT: checked_impl
+
+@_OPTION_TRUE_("assert", ``checked_impl(): Int32 := { @return 1; };``);
+@_OPTION_FALSE_("assert", ``fast_impl(): Int32 := { @return 0; };``);
+
+@main(): Int32 := { @return 0; };
+
+# CHECK-NOT: fast_impl

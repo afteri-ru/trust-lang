@@ -1,18 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/classic %s
-# RUN: $TD/classic > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: caught=1
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/classic %s'
+# RUN: %run-if-full '$TD/classic > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Классический синтаксис try/catch через МАКРОСЫ (НЕ нативные {- ... -}): try_error { ... }
-# открывает {- @_PRAGMA_TRY_CLOSE_ ... , catch(_) → [ _ ] --> (OutcomeAny), else → если исходов
+# Классический синтаксис try/catch через МАКРОСЫ (НЕ нативные {| ... |}): try { ... }
+# открывает {| @_PRAGMA_TRY_CLOSE_ ... , catch(_) → [ _ ] --> (Error), else → если исходов
 # не было. При исполнении это покрывает путь прагмы @_PRAGMA_TRY_CLOSE_ end-to-end.
 
 \std();
 @[export("chk")@]
 chk():Void := {
-    try_error {
-        |- 1 -|;
+    try {
+        %| :Error("e") |%;
     } catch(_) {
         print("caught=1");
     } else {
@@ -24,3 +24,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: classic_main_(
+# CHECK: caught=1

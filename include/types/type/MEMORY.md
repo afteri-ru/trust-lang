@@ -2,7 +2,7 @@
 
 > scope: include/types/type
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -23,7 +23,9 @@
 - **⚠ C++-представление вида ссылки — ОДИН источник (`ref_type.hpp`):** `CppTypeRenderer` и
   `TypeNameResolver::wrapRefKind` строят обёртку/суффикс только там.
 - **⚠ Обход type-полей `TypeData` исчерпывающий:** `type_traversal.hpp` — `std::visit`; новый вариант не
-  компилируется без type-полей; не-типовые поля в обход не входят.
+  компилируется без type-полей; не-типовые поля в обход не входят. Это — ЕДИНСТВЕННЫЙ исчерпывающий обход
+  существующего `TypeData`; потребители не пишут собственных «ручных» traversals. Сборка типа заново
+  (подстановка, `substituteTypeParamsImpl`) следует тому же принципу `std::visit`+`static_assert`.
 - **⚠ RefType — X-macro единый источник** (enum + имена/сиглы/строки): `&!`=unique, `&*`=shared, `&?`=weak,
   `&`=dependent; ось `ptr`/`ref`/`rref`/`ptrptr` — только явный `@[reftype]`. Над АЛИАСОМ ref-вид — составной узел `getOrCreateRefType`;
   C++-имя pointee «как написано».
@@ -42,7 +44,13 @@
   Чтение формы — `RecordTypeAccess` внутри `types` и аксессоры `TypeStore` снаружи.
 - **⚠ Проекции TypeKind — ОДИН путь (`typeGroupOf`/`typeDataOf`/`typeRefOf`/`typeClassOf`/
   `typeSizeUnitOf`, `refAxisOf`):** overload-ы принимают `TypeKind`, `TypeId`, `QualType`; двухшаговое
-  `typeGroupOf(getTypeKind(x))` запрещено. Канонизация — отдельно (`desugaredTypeId`).
+  `typeGroupOf(getTypeKind(x))` запрещено. Канонизация — отдельно (`desugaredTypeId`). Потребитель с
+  read-model берёт группу `groupOf`, а не `typeGroupOf(store().desugaredTypeId(...))` (R2).
+- **⚠ Ref-фасад — единые именованные операции (R2):** `isReferenceType(TypeId)` (вид ссылки из TypeKind,
+  покрывает fast-path и составной узел), `pointeeOf(QualType)→optional` (nullopt для не-ссылки/kMptr;
+  const проецируется), `baseIdentityOf(TypeId)` (identity без ref-битов/pointee-const — общий для
+  `getPointeeType` и `cppFactsKeyOf`). `getPointeeType` — низкоуровневая проекция (возвращает сам тип
+  для не-ссылки), не предикат. `isBoolType` — единый предикат Bool. Вторых написаний нет.
 - **⚠ Представление `TypeId` (byte-aligned):** `registry_index` — биты 0–23, qualifier-байт — 24–31.
   `setFlag/clearFlag/testFlag(TypeId)` — ТОЛЬКО тесты; production мутирует состояние ЧЕРЕЗ `QualType`.
 - **⚠ `TypeId`/`QualType` физически определены в `runtime/trust/type_state.hpp`** — единственное определение
@@ -56,6 +64,11 @@
   (`kMethod`) — разные сущности утиного сравнения; CV/static-флаги метода тоже входят в identity. Типы
   членов лежат в ТЕГЕ identity, а НЕ в `TypeKey::children`; `forEachTypeChild` для требования пуст.
   C++-имени у требования нет (в C++ уходит только `requires(...)`).
+
+- **⚠ Набор типов (`TypeSetTypeData`): `conjuncts` ветки — ФАКТ identity** (`TypeSetShapeTag.branchConjunctCounts`):
+  группа-конъюнкция `op (X, Y, …)` даёт ОДНУ ветку с `conjuncts`; порядок членов группы КАНОНИЗИРУЕТСЯ
+  (AND коммутативна) — `(:A,:B)` == `(:B,:A)`, а `<~(:A,:B)>` ≠ `<~(:A)>`. Члены-конъюнкты входят в
+  `TypeKey::children` (после root, до exclusions) и обходятся `type_traversal`.
 
 ## Relations
 

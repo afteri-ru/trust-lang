@@ -1,4 +1,5 @@
-# RUN: %trust -q --run %s > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # Асинхронное переключение между задачами на корутинах (DSL-макросы, без native-вставок).
 # Пока дочерняя корутина приостановлена на `@co_await Pool.schedule()`, родительская тоже
@@ -32,6 +33,8 @@ Pool : AsyncPool := AsyncPool(1);
     @return 0;
 };
 
+# GEN: switch_main_(
+
 # CHECK: [main] start
 # CHECK-NEXT: [parent] start
 # CHECK-NEXT: [child] step 1
@@ -39,3 +42,6 @@ Pool : AsyncPool := AsyncPool(1);
 # CHECK-NEXT: [child] step 3
 # CHECK-NEXT: [parent] child=3
 # CHECK-NEXT: [main] result=4
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

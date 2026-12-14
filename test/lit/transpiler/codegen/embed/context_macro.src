@@ -5,7 +5,7 @@
 #   @_FUNCTION_                          → краткое имя функции
 #   @_FUNCSIG_                           → сигнатура (сразу строковый литерал)
 #   @_FUNCDNAME_                         → C++-имя по единой проекции (qualifiedCppName/operator)
-#   @_FUNCTION_ как метка |+|/|-|      → имя функции (break → return)
+#   @_FUNCTION_ как метка %| _ |%/%| _ |%      → имя функции (break → return)
 #   @:: foo (квалификатор)                 → полное имя следующего идентификатора
 \std();
 ns:: {
@@ -14,17 +14,17 @@ ns:: {
         fn := @# @_FUNCTION_;
         sig := @_FUNCSIG_;
         d := @# @_FUNCDNAME_;
-        @_FUNCTION_ :: |+|;
+        @_FUNCTION_ :: %| _ |%;
     };
     @:: st := 1;
     ref := @:: st;
 };
 # CHECK: namespace ns {
 # CHECK-NEXT:     void foo() {
-# CHECK-NEXT:         trust::StrChar x = "::ns::";
-# CHECK-NEXT:         trust::StrChar fn = "foo";
-# CHECK-NEXT:         trust::StrChar sig = "ns::foo():Void";
-# CHECK-NEXT:         trust::StrChar d = "ns::foo";
+# CHECK-NEXT:         trust::TString<char, std::allocator<char>> x = "::ns::";
+# CHECK-NEXT:         trust::TString<char, std::allocator<char>> fn = "foo";
+# CHECK-NEXT:         trust::TString<char, std::allocator<char>> sig = "ns::foo():Void";
+# CHECK-NEXT:         trust::TString<char, std::allocator<char>> d = "ns::foo";
 # CHECK-NEXT:         return;
 # CHECK-NEXT:     }
 # CHECK-NEXT:     int8_t st = 1;

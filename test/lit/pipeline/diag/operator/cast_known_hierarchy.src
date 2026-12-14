@@ -1,0 +1,16 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Известная иерархия (trust-классы): upcast -> static_cast; провабельный downcast -> dynamic_cast.
+# Предупреждения -Wunproven-downcast НЕТ (иерархия доказана/объявлена).
+\std();
+:Animal ::= :Class{ @[virtual@] f(): Int32 := { @return 1; }; };
+:Dog ::= :Animal{ @[override@] f(): Int32 := { @return 2; }; };
+
+@up(x: Dog): Int32 := { $a := x ~> :Animal; @return 0; };
+@down(p: @[reftype("ptr")@] Animal): Int32 := { $d := p ~> :Dog; @return 0; };
+
+@main(): Int32 := { @return 0; }
+
+# CHECK: static_cast<Animal>(x)
+# CHECK: dynamic_cast<Dog*>
+# NOWARN-NOT: cannot be proven at compile time

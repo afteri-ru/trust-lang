@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# ГРАНИЦА типового параметра native-шаблона `:Range` (`<Elem:Arithmetics>`, builtin/range.src):
+# нечисловой элемент — ошибка АНАЛИЗАТОРА в точке инстанциации (не тихий пропуск до целевого C++).
+\std();
+f(r: Range<:StrChar>): Void := { };
+
+@main(): Int32 := {
+    @return 0;
+};
+# CHECK: error: argument does not satisfy the bound of template 'Range'

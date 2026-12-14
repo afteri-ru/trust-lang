@@ -2,7 +2,7 @@
 
 > scope: include/ast/nodes
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -82,6 +82,11 @@
 - **⚠ `IdentName::resolvedTypeId` — материализованный тип-имя:** пишет семантика, кодоген рендерит без
   резолва; `INVALID` = не тип. `IdentType::resolvedState` — ПОЛНЫЙ тип аннотации, материализуется один раз
   `resolveTypeRef`; кодоген НЕ переприменяет квалификаторы.
+- **⚠ `IdentType::m_memberPath` — ссылка на ЦЕПОЧКУ член-ТИПОВ владельца-инстанса** (`Owner<...>::A::B`,
+  grammar `t_member_core`): имена членов — структурированный путь (не строка), владелец — сам узел
+  (имя + типовые аргументы). Квалифицированное имя члена (`A::B`, единый `ns_part`) разворачивается в
+  компоненты СТРУКТУРНО из `m_left`-цепочки терма; НЕ разбирается из текста. Резолв — семантика
+  (`resolveMemberTypeOf`, свёртка по владельцу); `resolvedTypeId` — КОНЕЧНЫЙ член-тип.
 - **⚠ MemberAccess: тип vs значение:** `lhsType` одинаков у `s.field` и `MyStr.field`; тип-операнд
   определяется `IdentName::resolvedTypeId`, иначе кодоген эмитит `(obj).field`.
 - **⚠ Единое определение `Definition` (`FuncDecl::m_definition`, `RecordDecl::m_definition`):** payload'ы
@@ -109,6 +114,12 @@
   SMT-оператор — единственная таблица в `solver`. Имя терма — тот же X-macro источник (round-trip).
 - **`dump()` trust-контрактов — единый формат `dumpContractList` (`nodes/ast_helpers.hpp`):** копии
   цикла в базовом узле и объявлении запрещены.
+
+- **⚠ Виртуальная база (`@[virtual]` перед базой-типом) — `TypeBase::isVirtual`:** атрибут привязан к
+  терму базы (грамматика `attr type_name_tmpl`), конвертер читает его в `RecordDecl`/`ClassDecl`
+  (`baseIsVirtual`). Факт далее живёт в каноне `BaseClass::isVirtual` (реестр типов) → кодоген
+  (`: virtual public Base`). Применимость атрибута на базе проверяет матрица по носителю `BaseClass`.
+
 
 ## Relations
 

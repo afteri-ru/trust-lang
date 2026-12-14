@@ -38,7 +38,7 @@ class ExprEmitter {
     void emitBinaryStmtOrExpr(const Binary& binary_node);
     /// Оператор сравнения типов (<~ / ~~ / ~~~): статическая свёртка → true/false.
     void emitTypeCheckOp(const Binary& n);
-    /// Динамический номинальный каст `~>`: static (элизия) или runtime `:Any` (провал → OutcomeMinus).
+    /// Динамический номинальный каст `~>`: static (элизия) или runtime `:Any` (провал → std::runtime_error).
     void emitCastOp(const Binary& n);
     /// `a ?? b` — coalescing `Optional<T>`: вычисление левого один раз, значение либо правый операнд.
     void emitCoalesce(const Binary& n);
@@ -52,6 +52,8 @@ class ExprEmitter {
     void visit_ArgNode(const ArgNode&);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
     void visit_ContextTypeValue(const ArgNode&);
+    /// Значение `:MetaInfo` отражаемого типа (`trust::MetaInfo{ TypeId, "Name" }`).
+    void visit_TypeInfoRef(const ArgNode&);
     void visit_AssignOp(const Binary& n);
     void visit_AppendStmt(const Binary& n);
     void visit_MathOp(const Binary& n);
@@ -96,6 +98,27 @@ class ExprEmitter {
     void visit_TypeName(const IdentType& n);
     void visit_CallExpr(const CallExpr& n);
     void emitFormatCall(const CallExpr& n);
+    /// Единый вход понижения аргумента печати: языковой тип (enum/variant/record) отдаёт текстовую
+    /// форму через `trust::printArg` (член `toString()` по статической рефлексии); прочие типы —
+    /// без изменений (свой std::formatter). Зависит только от статического типа аргумента, поэтому
+    /// применим и к вложенному типу шаблон-владельца (без C++-имени).
+    void emitPrintArg(const AstNodeBase* value);
+    /// Печать ЗНАЧЕНИЯ записи единым входом БЕЗ члена класса: публичные поля рендерятся по
+    /// статической рефлексии в точке печати (доступ к публичным полям на сайте печати разрешён);
+    /// приватные — `_` (недоступны в рантайме) + предупреждение. Тело класса НЕ меняется.
+    void emitRecordPrintValue(const AstNodeBase* value, TypeId recId);
+    /// Печать ЗНАЧЕНИЯ контейнера записей (`Array<Rec>`/`Vector<Rec>`/`Optional<Rec>`): элементы
+    /// рендерятся тем же инлайн-входом, что и прямой аргумент-запись, по статической рефлексии
+    /// (нативный range-форматтер невозможен — нет `std::formatter<запись>`).
+    void emitRecordContainerPrintValue(const AstNodeBase* value, TypeId elemType, bool isOptional);
+    /// Единое предупреждение: запись печатается только по публичным полям (приватные → `_`).
+    void reportPrivateFieldsWarning(MapperRange range, TypeId recId);
+    /// Выражение `std::string` `{f=value, ...}` для значения `var` типа `recId` (рекурсия по вложенным
+    /// записям); `depth` — уникальность имён временных замыканий. true — есть приватные поля.
+    bool emitRecordStringExpr(TypeId recId, const std::string& var, int depth);
+    /// Аргументы вызова печати (`_print_`/`_eprint_`): первый аргумент — форматная строка (без понижения),
+    /// остальные — через `emitPrintArg`. Включает закрывающую ')'.
+    void emitPrintCallArgs(const CallExpr& call);
     void visit_VarRef(const AstNodeAttr&);
     void visit_ArrayInit(const DictLiteralNode& n);
     void emitArrayLiteral(const DictLiteralNode& n, QualType arrayType);
@@ -139,6 +162,14 @@ class ExprEmitter {
     /// целей операндов (единственный владелец — материализованные `argCasts`, не сигнатура).
     /// Используется бинарным/унарным дисплейчем (`Binary`) и дисплейчем `*` (`RefTakeExpr`).
     void emitUserOperatorCall(std::string_view symbol, OperatorForm form, std::string_view namespacePath, std::span<const OperatorCallOperand> args);
+
+    /// `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: member-вызов `X.<binding>(v)` по привязке
+    /// объявления (R37) — без выбора по виду контейнера.
+    void emitDeclaredAppend(const Binary& n);
+
+    /// `X[k] = v` с ОБЪЯВЛЕННЫМ оператором `_setitem_`: member-вызов `(X).<binding>(k…, v)` по
+    /// привязке объявления (R37) — insert-on-write без возврата ссылки во внутреннее хранилище.
+    void emitDeclaredSetItem(const Binary& n);
     void emitCastOperand(const AstNodeBase* operand, TypeId paramType);
     /// Печатает аргументы вызова с приведениями, материализованными СЕМАНТИКОЙ
     /// (`CallExpr::argCasts`); сигнатура здесь не читается.
@@ -162,7 +193,7 @@ class ExprEmitter {
     /// Эмитит проверяемую арифметику (+,-,*,+=,-=,*=) с детекцией переполнения через
     /// встроенный __builtin_*_overflow: value-позиция (+,-,*) - лямбда-IIFE с локальной
     /// T __r; составное присваивание (приёмник-адрес = lhs) - __builtin_*_overflow(lhs,rhs,&lhs)
-    /// ? throw : lhs (без лямбды/временных). На переполнение - throw trust::OutcomeMinus.
+    /// ? throw : lhs (без лямбды/временных). На переполнение - throw std::runtime_error.
     void emitCheckedArith(const Binary& binary_node);
 
     /// Защищённое целочисленное деление (`//` / `//=`): проверки деления на ноль и INT64_MIN/-1.

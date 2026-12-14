@@ -37,7 +37,15 @@ std::filesystem::path computeBuildDir(const PipelineOpts& opts) {
     } else {
         base = src_path.parent_path().empty() ? "." : src_path.parent_path().string();
     }
-    fs::path dir = utils::resolveTempDir(base, /*create=*/true) / stem;
+    fs::path dir;
+    try {
+        dir = utils::resolveTempDir(base, /*create=*/true) / stem;
+    } catch (const fs::filesystem_error&) {
+        // I-01: дерево исходников только для чтения — писать `<src>/.trust` нельзя. Берём
+        // записываемый кэш-каталог (ключ — хеш базы, чтобы разные исходники не смешивались).
+        // Отсутствие доступа кэша диагностируется на записи выходного файла, без terminate.
+        dir = utils::resolveCacheDir() / utils::md5Hex(base).substr(0, 12) / stem;
+    }
     std::error_code ec;
     fs::create_directories(dir, ec);
     return dir;
@@ -47,27 +55,23 @@ std::filesystem::path computeCpptPath(const PipelineOpts& opts) {
     namespace fs = std::filesystem;
     fs::path src_path(opts.input_file);
     fs::path stem = src_path.stem();
-    return computeBuildDir(opts) / (stem.string() + ".cppt");
+    return computeBuildDir(opts) / translationUnitFileName(stem.string());
 }
 
-std::filesystem::path moduleCppPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin) {
-    namespace fs = std::filesystem;
-    // Имя артефакта — хеш пути модуля: детерминировано (не зависит от порядка загрузки) и
-    // различает одноимённые файлы из разных каталогов.
-    const fs::path stem = fs::path(std::string(modulePath)).stem();
-    const std::string hash = utils::md5Hex(modulePath).substr(0, 12);
-    const fs::path dir = builtin ? buildDir / std::string(kBuiltinModuleArtifactSubdir) : buildDir;
-    return dir / (stem.string() + "-" + hash + ".cppt");
+std::filesystem::path computeStdlibCpptPath(const PipelineOpts& opts) {
+    return computeBuildDir(opts) / translationUnitFileName(kStdlibPackageName);
 }
 
-std::filesystem::path moduleHeaderPath(const std::filesystem::path& buildDir, std::string_view modulePath, bool builtin) {
-    namespace fs = std::filesystem;
-    // Имя заголовка — кодированное имя модуля (не namespace; модуль вне ABI): структурная
-    // согласованность артефактов сборки (одна формула на всё).
-    const std::string encoded = moduleEncodedName(modulePath);
-    EXPECT(!encoded.empty() && "moduleHeaderPath requires an importable module path (with '\\' prefix)");
-    const fs::path dir = builtin ? buildDir / std::string(kBuiltinModuleArtifactSubdir) : buildDir;
-    return dir / moduleHeaderFileName(encoded);
+std::filesystem::path computeStdlibHpptPath(const PipelineOpts& opts) {
+    return computeBuildDir(opts) / moduleHeaderFileName(kStdlibPackageName);
+}
+
+std::filesystem::path rootModuleHeaderPath(const std::filesystem::path& buildDir, std::string_view logicalName) {
+    // Публичный заголовок headerless root (`<stem>`): та же формула `<enc>.hppt`, но root
+    // допускается без префикса `\` (в отличие от импортируемых модулей).
+    const std::string encoded = encodeModuleNameForIdent(logicalName);
+    EXPECT(!encoded.empty() && "rootModuleHeaderPath requires a non-empty module name");
+    return buildDir / moduleHeaderFileName(encoded);
 }
 
 } // namespace trust

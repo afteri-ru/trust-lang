@@ -1,0 +1,25 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --emit-cpp --temp-dir $TD %s > %t.out 2>&1 > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# VALUE-параметр на объявлении record-типа: `<N:Int32>` — compile-time значение своего типа;
+# инстанциация `Box<5>` эмитится как `template <int32_t N> struct Box` и несёт N=5 в рантайм.
+
+\std();
+
+<N:Int32> :Box ::= :Class{
+    get(): Int32 := { @return N; };
+};
+
+a : Box<5> := Box();
+@print("five={}\n", a.get());
+
+b : Box<6> := Box();
+@print("six={}\n", b.get());
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# CHECK: five=5
+# CHECK: six=6

@@ -1,0 +1,33 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %not grep -q "is not an exception" %t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Типизированный путь: класс-ошибка ЯВНО объявляет родителя `:Error` (статическая
+# типизация по объявленной иерархии, без вывода) → `throw` бросает его КАК ЕСТЬ (dynamic type
+# сохраняется), `catch(e:MyErr)` ловит конкретный тип; диагностики -Wthrow-not-exception НЕТ.
+\std();
+
+MyErr ::= :Error {
+    code: Int32 := 0;
+    MyErr(c: Int32) := { code = c; };
+};
+
+f(): Int32 := {
+    %| MyErr(42) |%;
+    @return 0;
+};
+
+@main(): Int32 := {
+    try {
+        @print("{}\n", f());
+    } catch(e: MyErr) {
+        @print("caught {}\n", e.code);
+    };
+    @return 0;
+};
+
+# GEN: struct MyErr : public trust::Error
+# GEN: throw MyErr(
+# CHECK: caught 42
+
+

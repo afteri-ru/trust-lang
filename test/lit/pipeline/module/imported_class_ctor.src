@@ -1,0 +1,29 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --temp-dir $TD/build $TD/main.src --emit-cpp > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/app $TD/main.src'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
+#
+# I-001: класс с конструктором в импортируемом модуле компилируется — конструктор в out-of-line
+# определении квалифицируется именем класса (`C::C`), а не печатается как `C(...)`.
+
+//--- main.src
+\std();
+\m();
+@main():Int32 := {
+    c := make(3);
+    @print("{}\n", c.get());
+    @return 0;
+};
+
+//--- m.src
+\m;
+C ::= :Class {
+    v : Int32 := 0;
+    C(x: Int32) := { v = x; };
+    get(): Int32 := { @return v; };
+};
+make(x: Int32): C := { @return C(x); };
+
+# CHECK: PASS
+# GEN: {{.*}}C{{.*}}make(

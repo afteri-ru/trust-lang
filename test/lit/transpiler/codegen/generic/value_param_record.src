@@ -1,0 +1,18 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# VALUE-параметр на объявлении ПОЛЬЗОВАТЕЛЬСКОГО record-типа (`<N:Int32> :Box ::= …`):
+# шапка `template <int32_t N> struct Box`, а инстанциации `Box<5>`/`Box<6>` — разные типы
+# (значение входит в идентичность).
+\std();
+
+<N:Int32> :Box ::= :Class{
+    get(): Int32 := { @return N; };
+};
+
+a : Box<5> := Box();
+b : Box<6> := Box();
+
+# CHECK: template <int32_t N>
+# CHECK: struct Box {
+# CHECK: Box<5>
+# CHECK: Box<6>

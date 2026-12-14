@@ -1,0 +1,25 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/virtual_base.o %s && test -f $TD/virtual_base.o'
+
+# Виртуальная база (`@[virtual]` перед базой-типом) — C++ `: virtual public Base`.
+# Ромб (B и C виртуально наследуют A) допустим: под-объект A один, без ошибки.
+
+\std();
+:A ::= :Class{ a:Int32 := _; };
+:B ::= @[virtual] :A{ b:Int32 := _; };
+:C ::= @[virtual] :A{ c:Int32 := _; };
+# CHECK: struct B : virtual public A {
+# CHECK: struct C : virtual public A {
+
+# Обычная база — без `virtual`.
+:E ::= :A{ e:Int32 := _; };
+# CHECK: struct E : public A {
+
+# Ромб с виртуальными базами — тоже без `virtual` в самом D (наследует B, C публично).
+:D ::= :B, :C{ d:Int32 := _; };
+# CHECK: struct D : public B, public C {
+
+@main(): Int32 := { @return 0; };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

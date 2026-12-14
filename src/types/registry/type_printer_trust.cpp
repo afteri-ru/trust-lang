@@ -7,6 +7,7 @@
 #include "types/registry/builtin_registry.hpp"
 #include "types/registry/type_printer_detail.hpp"
 #include "types/registry/type_store.hpp"
+#include "types/type/data_payload.hpp"
 #include "types/type/ref_type.hpp"
 #include "types/typekind.hpp"
 #include "utils/strings.hpp"
@@ -17,6 +18,37 @@
 #include <utility>
 
 namespace trust {
+
+namespace {
+
+/// ЕДИНЫЙ синтез имени инстанса шаблона: `Owner<arg0, arg1, …>` из владельца и типовых
+/// аргументов. Используется и для строк (`Str<Elem[, Alloc]>`), и для нативных шаблонов
+/// (`std::map<…>`): второго механизма построения имени инстанса нет (R1/R2).
+std::expected<std::string, std::string> printTemplateInstanceName(const TypePrinter& reg, TypeId ownerId, const std::vector<TypeId>& args,
+                                                                  TypePrintScope scope) {
+    auto owner = printTrustName(reg, ownerId, scope);
+    if (!owner) {
+        return owner;
+    }
+    std::string result = *owner;
+    result += "<";
+    bool first = true;
+    for (const TypeId arg : args) {
+        if (!first) {
+            result += ", ";
+        }
+        first = false;
+        auto rendered = printTrustName(reg, arg, scope);
+        if (!rendered) {
+            return rendered;
+        }
+        result += *rendered;
+    }
+    result += ">";
+    return result;
+}
+
+} // namespace
 
 /// Номинальное имя в терминах Trust (`shared<Int32>`, `unique<Int32, FreeDeleter>`, `Range<Elem>`,
 /// `Array<Elem>`): ВИД ссылки показывается, а не только базовый тип. Структурные типы без
@@ -85,18 +117,29 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         }
         return std::string(reg.store().isVectorType(id) ? "Vector<" : "Array<") + *elem + ">";
     }
-    if (reg.store().isStringType(id) && reg.store().nameOf(id).empty()) {
-        auto elem = printTrustName(reg, reg.store().stringElementType(id), scope);
-        if (!elem) {
-            return elem;
-        }
-        return "Str<" + *elem + ">";
-    }
     const std::string_view name = reg.store().nameOf(id);
     if (name.empty()) {
+        // Инстанс нативного шаблона (`std::map<StrChar, Int32>`): номинального имени у инстанса нет
+        // (оно на абстрактном шаблоне-владельце), поэтому имя строится из владельца и типовых аргументов
+        // — вместо метки `<unnamed type #…>`. Абстрактный шаблон (пустые args) — ниже, по имени владельца.
+        if (reg.store().isNativeTemplateType(id)) {
+            const auto& args = reg.store().nativeTemplateArgs(id);
+            if (!args.empty()) {
+                return printTemplateInstanceName(reg, reg.store().nativeTemplateOwner(id), args, scope);
+            }
+        }
         // Тип замыкания — НОМИНАЛЬНЫЙ, но безымянный (анонимный class в C++): печатаем явную метку.
         if (const auto* closure = reg.store().getTypeDataAs<ClosureTypeData>(id); closure != nullptr) {
             return std::format("lambda#{}", closure->nominal);
+        }
+        // Узел-значение аргумента шаблона (`array<Int32, 4>`): номинальное имя — сам литерал.
+        if (reg.store().isTemplateValueType(id)) {
+            return std::string(reg.store().templateValueLiteral(id));
+        }
+        // Типовой параметр (`<T,D>`): номинального имени нет, но есть имя параметра (`templateParamName`),
+        // которое и несёт идентичность — печатаем его вместо метки `<unnamed type #…>`.
+        if (const auto* tp = reg.store().getTypeDataAs<TemplateParamTypeData>(id); tp != nullptr) {
+            return tp->name;
         }
         // Структурные типы (кортеж, сигнатура функции) НОМИНАЛЬНОГО имени не имеют: в
         // диагностике такое имя было бы пустой строкой. Печатаем явную метку отсутствия

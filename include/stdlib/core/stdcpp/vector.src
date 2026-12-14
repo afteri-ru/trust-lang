@@ -1,24 +1,12 @@
 \\stdcpp\vector;
-# Модуль имени C++-заголовка `<vector>`: полный интерфейс `std::vector<T>`.
-# Точный алиас: C++-имя представления built-in `:Vector` (унификация по идентичности; обёртки нет).
+# Модуль имени C++-заголовка `<vector>`: `std::vector<T>` — ВТОРОЕ ИМЯ builtin-маркера `:Vector`
+# (тот же TypeId). Интерфейс/рост/`:value_type` — ЕДИНСТВЕННЫЙ владелец `builtin/vector.src`
+# (`<Elem> Vector = %std::vector<Elem>`); C++-имя (`std::vector`) и include задаёт `.src` (R37).
+# Унификация `std::vector<T>` ≡ `:Vector<T>` идёт по идентичности алиаса, БЕЗ спец-ветки резолвера.
 \\builtin\string();
 \\builtin\vector();
-std:: {
-    @[include("vector")@]
-    <T> vector ::- %std::vector<T> {
-        size(): UInt64 := ...;
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        resize(n: UInt64): Void := ...;
-        reserve(n: UInt64): Void := ...;
-        shrink_to_fit(): Void := ...;
-        capacity(): UInt64 := ...;
-        @[dependent@]
-        data(): @[reftype(ptr)@] T^ := ...;
-        front(): T := ...;
-        back(): T := ...;
-        at(i: UInt64): T := ...;
-        push_back(v: T): Void := ...;
-        pop_back(): Void := ...;
-    };
-};
+
+# R57: `std::vector` — квалифицированный алиас builtin-маркера `:Vector` (C++-имя; тот же TypeId).
+:std::vector ::- :Vector;
+# R57: строчный C++-стилевой алиас `vector` — также второе имя `:Vector`.
+:vector ::- :Vector;

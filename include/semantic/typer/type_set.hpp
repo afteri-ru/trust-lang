@@ -32,11 +32,12 @@ class TypeSystem;
 
 namespace semantic {
 
-/// Ветка набора: начальный тип + исключаемые (через '-') подтипы.
+/// Ветка набора: начальный тип + исключаемые (через '-') подтипы + КОНЪЮНКТЫ группы `op (X, Y, …)`.
 struct TypeSetBranch {
     TypeId root{INVALID_TYPE_ID};
     std::vector<TypeId> excluded;
     BoundRelation relation{BoundRelation::kNominal};
+    std::vector<TypeId> conjuncts; // группа-конъюнкция: кандидат обязан предоставить root И все conjuncts
 };
 
 /// Разобранный набор типов.

@@ -2,7 +2,7 @@
 #
 # funcname: литерал системного имени оператора -> каноническое dunder-имя.
 \std();
-fn := `funcname`(`==`);
-fni := `funcname`(`[]`);
-# CHECK: trust::StrChar fn = "_eq_";
-# CHECK: trust::StrChar fni = "_getitem_";
+fn := `operator_name_of`(`==`);
+fni := `operator_name_of`(`[]`);
+# CHECK: trust::TString<char, std::allocator<char>> fn = "_eq_";
+# CHECK: trust::TString<char, std::allocator<char>> fni = "_getitem_";

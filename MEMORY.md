@@ -2,7 +2,7 @@
 
 > scope: . (root, project-level)
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-14
 > review_period: 30
 
 ## Architecture
@@ -38,23 +38,42 @@ TrustLang — транспилятор высокоуровневого язык
   `analysis/runtime_checks.hpp`; проверка типов `~`/`~~`/`<~` — `types/call` + `semantic/typer`;
   встроенный тип — `types` (предобъявление) и `stdlib/core/builtin` (реализация); потоки — launch/применимость
   `semantic/ref/thread_check` + эффекты/авто-атрибуты `semantic/verify/function_attrs`; HIR/MIR, фазы и
-  бэкенды — `ir`/`pipeline`.
+  бэкенды — `ir`/`pipeline`; признак «СТАТИЧЕСКИЙ член» (запись `@::name` → `ns::Class::name`) —
+  `utils::isStaticName` (единый предикат для семантики членов, кодогена и рефлексии).
+- **⚠ Замена члена внешнего класса (member-level export):** член `::-`-ИМПОРТА нативного класса С ТЕЛОМ =
+  «реализацию даём мы»; кодоген эмитит OUT-OF-CLASS определение члена в `.cppt` (`DeclEmitter::emitNativeClassMemberImplementations`);
+  тело проходит ОБЩИЙ конвейер анализа (ClassDecl пропускается семантическим проходом). Владелец семантики —
+  `semantic/decl` (`class_decl_analyzer`), кодогена — `transpiler/type`.
 - **⚠ Модуль вне C++-ABI:** C++-символ модуль не содержит; C++-имя — единый обратимый кодек
   `utils::encodeIdent`/`decodeIdent`; префиксы путей — тип первого компонента (см. `location/MEMORY.md`,
   `module_loader/path/MEMORY.md`).
 - **⚠ Строковые типы: семейство — идентичность, кодек — единый:** группы `kChars`/`kStrings`, где `Data` —
-  код семейства (1..6); предикат `types/group.hpp::isCharStringFamilyGroup` — единственный для проверок
+  код семейства; предикат `types/group.hpp::isCharStringFamilyGroup` — единственный для проверок
   семейства (присваивание/аргумент/литерал коллекции). C++-spelling семейств и runtime-aliases строятся из
   ОДНОГО X-macro перечня `runtime/trust/type_state.hpp::TRUST_STRING_FAMILY_TABLE`. Любая перекодировка — рантайм-примитив
   `@trust/unicode.hpp` (через кодовые точки; строгий контракт: невалидная последовательность — ошибка, без
   U+FFFD). `:Any` хранит все семейства (обобщение по семейству в быстрой ветке `variant`; код 6 (`StrTChar`) — любая из трёх широких форм).
 - **⚠ Строковые операторы `+`/`*`/`+=`/`*=` — встроенный примитив строкового ТИПА** (не пользовательский
   `_add_`/`_mul_): `+`/`+=` — конкатенация одного семейства, `*`/`*=` — повторение (строка × целое, порядок
-  любой). Семантика — `BinaryTyper::typeStringBinary`; кодоген — `emitStringBinary` (`trust::str_repeat`).
+  любой); владелец семантики/кодогена — `stdlib/core/builtin/MEMORY.md` (`BinaryTyper::typeStringBinary` / `emitStringBinary`).
 - **⚠ Default-аргументы:** владелец выражения — объявление (`ArgNode::m_value`); метаданные вызова несут
   только `CallableParamInfo::defaultsDecl` (DeclId). Вызов подставляет default в правильный слот
   (`CallExpr::boundArgs` записи `BoundArgument`), кодоген эмитит вызов аксессора в области объявления
   (C++-default = `<accessor>()`); AST в `types` не хранится.
+- **⚠ Роль/вид типа — внутренний факт `TypeId`, а не `.src` (R58):** классификация по группе/виду
+  (роль контейнера, 1D/ND, символьное семейство) кодируется в `TypeId` (`Group`/`Data`) и НЕ объявляется в
+  `.src`. Сравнение с `TypeId` группы допустимо для жёстко привязанных сценариев (авто-каст односимвольной
+  строки в `char`, 1D контейнера, N-D тензора) — только через именованный предикат владельца `types`,
+  без ad-hoc диспетчеризации по имени/типу в потребителях.
+- **⚠ Целевой стандарт C++ (R37):** уровни — `target/cpp_standard.hpp` (c++11..c++26, единый X-macro),
+  stored-значение `TargetInfo::cpp_standard`, нейтральная опция `--cpp-standard`. Каталог фич кодогена —
+  `target/cpp_features.hpp` (`requireCppFeature`); декларативное требование объявления — `@[cpp_std("c++NN")]`
+  (`requireDeclaredCppStandard`). Конструкция/объявление, невыразимое под целевым стандартом → ошибка
+  `CppStandardTooLow` (fail-closed). Аналог `if consteval`: `@[comptime]` + cond-маркер `_` (C++23);
+  `@[comptime]` с условием — `if constexpr`. **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (его
+  генерируемых конструкций — каталог фич); требования заголовков/модулей/библиотек — ТОЛЬКО в `.src`
+  моделей (`@[cpp_std]`), проверка ДИНАМИЧЕСКИ при загрузке/использовании имени; компилятор-side таблицы
+  «заголовок/библиотека → стандарт» нет.**
 
 - **⚠ C-enum (`:CEnum`):** отдельный ABI-тип: эмитится `enum <tag> : <integral> { MEMBER = value, ... }` (unscoped, фиксированный underlying), а не `struct : trust::Enum`. `@[export("TAG")]` на объявлении типа задаёт C-тег ТОЛЬКО для `:CEnum` (на прочих типах — прежняя ошибка «does not apply to a type»); владелец тега — `EnumTypeData::cppName`, признак — `EnumTypeData::cAbi`. `:Enum` остаётся C++-обёрткой `trust::Enum` (count/fromName/fromValue), у C-enum хелперов нет.
 
@@ -67,7 +86,8 @@ TrustLang — транспилятор высокоуровневого язык
   внешний `trust-pm`; компилятор не гейтит пользовательские пакеты. ABI — только C++/C; числовая
   раскладка типов — контракт представления, версионируемый вместе с компилятором (R48; кеши и артефакты
   действительны только для создавшего их компилятора).
-- **Версия по режиму сборки:** `TRUST_VERSION` = SHORT (release) / FULL (dev).
+- **Версия по режиму сборки:** `TRUST_VERSION` = SHORT (release) / FULL (dev); для deb — отдельный
+  `TRUST_DEB_VERSION` (release = SHORT; dev = `X.Y.Z~git<date>.<hash>`, ниже релиза) — детали в `cmake/MEMORY.md`.
 - **Граница оптимизации — приоритет, не запрет (Оси A/B):** машинный middle-end отсутствует; языковой
   уровень (T1 → T2 `std::variant` → T3 `:Any`/`trust::Any`) — часть модели (`optimize`, `types`).
 - **Целевая модель включает LLVM-бэкенд:** ABI/layout/mangling делегируются целевому контракту;

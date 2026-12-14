@@ -1,9 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/reference_shared %s
-# RUN: $TD/reference_shared > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: weak=5
-# CHECK: shared=7
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/reference_shared %s'
+# RUN: %run-if-full '$TD/reference_shared > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # Reference-переменные @[reftype("shared"/"weak")@] транслируются в trust::Shared/trust::Weak
 # (заголовок trust/trusted-cpp.hpp извлекается pipeline). Оператор take `*ref` захватывает
@@ -14,8 +13,15 @@
 @main():Int32 := {
     x : @[reftype("shared")@] Int32 := 5;
     w : @[reftype("weak")@] Int32 := x;
-    print("weak={}\n", *w);
+    print("weak={}\n", **w);
     *x = 7;
     print("shared={}\n", *x);
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: shared_main_(
+# CHECK: weak=5
+# CHECK: shared=7

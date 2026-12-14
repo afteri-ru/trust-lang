@@ -3,7 +3,6 @@
 # RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # protected-имя (`_::`) недоступно файлу из другой группы: импорт его не вводит.
-# CHECK: error:
 
 //--- main.src
 \\grp\lib(h);
@@ -14,3 +13,5 @@
 _:: {
     h():Int32 := { @return 5; };
 };
+
+# CHECK: error:

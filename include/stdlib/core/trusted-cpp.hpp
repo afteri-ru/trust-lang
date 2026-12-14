@@ -12,7 +12,7 @@
 // only provides guarded scoped access (const-correctness) and, in the sync variant, an opaque
 // release handle. Raw references/pointers and unique_ptr do NOT use Locker - that is a different
 // ideology (direct access, no guard).
-// Errors are reported with standard exceptions (trust::OutcomeMinus, inherits std::runtime_error),
+// Errors are reported with standard exceptions (std::runtime_error, inherits std::runtime_error),
 // like stdlib/builtin/dict.hpp - the header does not depend on the compiler-internal FAULT/EXPECT mechanism.
 
 #pragma once
@@ -25,7 +25,7 @@
 #include <type_traits>
 #include <utility>
 
-#include "outcomes.hpp" // OutcomeMinus: сбой захвата - встроенная ошибка языка (ловится {- ... -} / catch(OutcomeMinus&))
+#include <stdexcept> // std::runtime_error: сбой захвата - встроенная ошибка языка (ловится {| ... |} / catch(std::runtime_error&))
 
 namespace trust {
 
@@ -35,12 +35,12 @@ namespace trust {
 // (`AccessMutex`/`AccessRwMutex`/`AccessSingleThread`, defined in trust/trusted-cpp-sync.hpp).
 
 namespace detail {
-// Unified error diagnostic. Self-contained: throws trust::OutcomeMinus (inherits std::runtime_error),
-// so a capture failure is a BUILT-IN language error - caught by trust block {- ... -} and by C++
-// (catch(std::runtime_error&) / catch(OutcomeMinus&)). Dereferencing a null reference (lock/take of
+// Unified error diagnostic. Self-contained: throws std::runtime_error (inherits std::runtime_error),
+// so a capture failure is a BUILT-IN language error - caught by trust block {| ... |} and by C++
+// (catch(std::runtime_error&) / catch(std::runtime_error&)). Dereferencing a null reference (lock/take of
 // nullptr) is a contract violation -> this exception.
 [[noreturn]] inline void trusted_cpp_error(const std::string& msg) {
-    throw trust::OutcomeMinus(msg);
+    throw std::runtime_error(msg);
 }
 
 /**
@@ -59,14 +59,14 @@ class LockRelease {
  * CRTP base providing the COMMON public interface of access guards (Locker): operator*,
  * operator->, get(), operator bool. The derived guard must provide
  * `V* data() noexcept` and `const V* data() const noexcept`. Non-copyable, movable.
- * ReadOnly is a compile-time access flag: mutable access (false) vs const access (true).
+ * Const is a compile-time access flag: mutable access (false) vs const access (true).
  */
-template <typename V, bool ReadOnly, typename Derived>
+template <typename V, bool Const, typename Derived>
 class GuardBase {
   public:
     using ValueType = V;
-    using DataAccess = std::conditional_t<ReadOnly, const V&, V&>;
-    using PointerAccess = std::conditional_t<ReadOnly, const V*, V*>;
+    using DataAccess = std::conditional_t<Const, const V&, V&>;
+    using PointerAccess = std::conditional_t<Const, const V*, V*>;
 
     GuardBase() = default;
     GuardBase(const GuardBase&) = delete;
@@ -92,7 +92,7 @@ class GuardBase {
 /**
  * Безопасное разыменование не-владеющего указателя: возвращает ССЫЛКУ НА ДАННЫЕ
  * (семантика std::reference_wrapper<T>::get() - доступ к данным через ссылку) БЕЗ UB на nullptr:
- * нулевой указатель - contract violation → бросается trust::OutcomeMinus (как lock()/lock_const()
+ * нулевой указатель - contract violation → бросается std::runtime_error (как lock()/lock_const()
  * при истёкшей ссылке). Используется оператором `*` для unique/ptr (прямой доступ к данным).
  */
 template <typename T>
@@ -106,7 +106,7 @@ inline T& checked_deref(T* ptr) {
 /**
  * Перегрузка для двойного указателя (`T**`, вид `ptrptr`): снимает ОДИН уровень и возвращает
  * УКАЗАТЕЛЬ (`T*`), а не ссылку на данные. Нулевой внешний либо внутренний указатель - contract
- * violation → trust::OutcomeMinus. Отдельная перегрузка (не специализация `T&`) выбрана частичной
+ * violation → std::runtime_error. Отдельная перегрузка (не специализация `T&`) выбрана частичной
  * упорядоченностью шаблонов: `T**` специфичнее `T*`.
  */
 template <typename T>
@@ -126,10 +126,10 @@ class StaticUnique;
 template <typename V>
 class Shared;
 
-template <typename V, bool ReadOnly>
+template <typename V, bool Const>
 class SharedBorrowedRef;
 
-template <typename V, bool ReadOnly>
+template <typename V, bool Const>
 class Locker;
 
 // Self-reference mixin (K1): forward declarations so Shared can attach the control block.
@@ -145,12 +145,12 @@ void attach_weak_this(const std::shared_ptr<V>& p);
  * ESCAPABLE observer borrowed reference over a `Shared` (refcounted) object (result of
  * Shared::borrow()/borrow_const()). Escapable/copyable; does NOT extend the object lifetime (it
  * holds a std::weak_ptr - an observer, not a strong owner). Once the last strong owner is gone the
- * reference expires (valid() == false, access() reports trust::OutcomeMinus).
+ * reference expires (valid() == false, access() reports std::runtime_error).
  *
  * Access is provided ONLY through `auto g = ref.access();`, which locks the weak pointer into a
  * local Locker (a shared capture pinning the object for the duration of the access).
  */
-template <typename V, bool ReadOnly = false>
+template <typename V, bool Const = false>
 class SharedBorrowedRef {
   public:
     using ValueType = V;
@@ -166,12 +166,12 @@ class SharedBorrowedRef {
     [[nodiscard]] bool has_value() const noexcept { return valid(); }
 
     /// Access through a local Locker guard; throws if the reference has expired.
-    [[nodiscard]] Locker<V, ReadOnly> access() const {
+    [[nodiscard]] Locker<V, Const> access() const {
         std::shared_ptr<V> shared = weak_.lock();
         if (!shared) {
             detail::trusted_cpp_error("borrowed reference expired (shared object destroyed)");
         }
-        return Locker<V, ReadOnly>(std::move(shared));
+        return Locker<V, Const>(std::move(shared));
     }
 
   private:
@@ -189,7 +189,7 @@ class SharedBorrowedRef {
  * reference). Holds a shared (aliasing) access to the value and does NOT transfer/empty the
  * source reference - it is a shared capture.
  *
- * ReadOnly is a COMPILE-TIME access flag:
+ * Const is a COMPILE-TIME access flag:
  *   Locker<V,false> - mutable access; operator* / operator-> / get() return V& / V* / V&;
  *   Locker<V,true>  - read-only access; return const V& / const V* / const V&.
  * A read-only lock cannot mutate the data at the type level (const-correctness).
@@ -199,8 +199,8 @@ class SharedBorrowedRef {
  * release handle whose unlock() is invoked on destruction. Non-copyable, movable (move transfers
  * the release handle, so the lock is not released early).
  */
-template <typename V, bool ReadOnly = false>
-class Locker : public detail::GuardBase<V, ReadOnly, Locker<V, ReadOnly>> {
+template <typename V, bool Const = false>
+class Locker : public detail::GuardBase<V, Const, Locker<V, Const>> {
   public:
     using ValueType = V;
 
@@ -246,7 +246,7 @@ class Locker : public detail::GuardBase<V, ReadOnly, Locker<V, ReadOnly>> {
  *
  * Provides direct access (operator* / operator-> / get()) and guarded capture
  * (lock()/lock_const() -> Locker). lock()/lock_const() are a SHARED capture - they do NOT empty
- * the reference and do NOT transfer ownership; a null reference throws trust::OutcomeMinus on any
+ * the reference and do NOT transfer ownership; a null reference throws std::runtime_error on any
  * dereference (contract: dereferencing nullptr is an error, never a silent fallback).
  */
 template <typename V>
@@ -262,14 +262,26 @@ class Shared {
     Shared()
     : ptr_(nullptr) {}
 
-    explicit Shared(const V& val)
-    : ptr_(std::make_shared<V>(val)) {
-        detail::attach_weak_this(ptr_);
+    /// Named factory: construct the object from a value (value-init), replacing the removed public
+    /// value constructor. Codegen routes ALL value-init through this single explicit factory, which
+    /// removes the `Shared<T>({})`/copy ambiguity class (TL-0101..0103/0106): the copy/covariant
+    /// constructors are no longer in conflict with a `const V&`/`V&&` value overload.
+    [[nodiscard]] static Shared from_value(V val) {
+        Shared result;
+        result.ptr_ = std::make_shared<V>(std::move(val));
+        detail::attach_weak_this(result.ptr_);
+        return result;
     }
 
-    explicit Shared(V&& val)
-    : ptr_(std::make_shared<V>(std::move(val))) {
-        detail::attach_weak_this(ptr_);
+    /// Covariant value-init: construct the object with its ACTUAL static type `U` (a subtype of `V`)
+    /// and upcast the pointer to `V` — the control block is preserved and the dynamic type is not
+    /// sliced (`std::shared_ptr<Base>(new Derived)` semantics).
+    template <typename U, typename = std::enable_if_t<std::is_convertible_v<U*, V*>>>
+    [[nodiscard]] static Shared from_value_as(U val) {
+        Shared result;
+        result.ptr_ = std::static_pointer_cast<V>(std::make_shared<U>(std::move(val)));
+        detail::attach_weak_this(result.ptr_);
+        return result;
     }
 
     /// ADOPT an external resource with a custom deleter (e.g. FILE*/fd/handle): shares ownership
@@ -473,10 +485,23 @@ class Shared {
     SharedType ptr_;
 };
 
+/// Covariant value-wrap factory: construct the owning reference with the value's ACTUAL static type
+/// when it is a subtype of `V` (control block preserved, dynamic type not sliced); otherwise coerce
+/// the value to `V` and wrap it (numeric widening etc.). The concrete type is chosen at C++ compile
+/// time (`if constexpr`), so codegen needs no static type of the value.
+template <typename V, typename U>
+[[nodiscard]] inline Shared<V> shared_wrap(U val) {
+    if constexpr (std::is_base_of_v<V, U>) {
+        return Shared<V>::template from_value_as<U>(std::move(val));
+    } else {
+        return Shared<V>::from_value(V(std::move(val)));
+    }
+}
+
 /**
  * Weak (non-owning) reference to a strong reference (Shared / AccessShared).
  * Does not extend the object lifetime; lock()/lock_const() return a Locker if the object is alive,
- * otherwise (expired) they throw trust::OutcomeMinus. try_lock* return nullopt on expiry.
+ * otherwise (expired) they throw std::runtime_error. try_lock* return nullopt on expiry.
  * Works with any T exposing the reference-wrapper contract: ValueType, WeakType, SharedType,
  * get_shared(), static make_auto/make_auto_const.
  */
@@ -603,7 +628,7 @@ class Weak {
  * Self-reference mixin (K1 in types/type/REFType.md §8): lets an object hand out `Shared`/`Weak`
  * references to ITSELF. The unique type `V` must derive from `EnableSharedFromThis<V>`;
  * `Shared<V>` attaches the control block when it creates/adopts such an object. `shared_from_this()`
- * throws `trust::OutcomeMinus` if the object is not currently unique by a `Shared` (or the reference
+ * throws `std::runtime_error` if the object is not currently unique by a `Shared` (or the reference
  * expired). Copying the object does NOT copy the internal weak reference (like
  * `std::enable_shared_from_this`).
  */
@@ -801,7 +826,7 @@ inline void swap(StaticUnique<V>& a, StaticUnique<V>& b) noexcept {
 /// Deep copy of a shared reference (allocates a new control block).
 template <typename V>
 [[nodiscard]] Shared<V> clone(const Shared<V>& source) {
-    return Shared<V>(*source);
+    return Shared<V>::from_value(*source);
 }
 
 /// Deep copy of an exclusive reference (any deleter; requires copyable V).
@@ -816,7 +841,7 @@ template <typename V, typename D>
 template <typename V>
 void detach(Shared<V>& ref) {
     if (ref.use_count() != 1) {
-        ref = Shared<V>(*ref);
+        ref = Shared<V>::from_value(*ref);
     }
 }
 

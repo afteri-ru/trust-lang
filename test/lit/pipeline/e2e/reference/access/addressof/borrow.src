@@ -1,8 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/ref_borrow %s
-# RUN: $TD/ref_borrow > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: r=5
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/ref_borrow %s'
+# RUN: %run-if-full '$TD/ref_borrow > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # `& value` — ЗАВИСИМЫЙ заём (borrow): r : &Int32 := & v кодируется C++-ссылкой `int32_t& r = v;`
 # (а НЕ weak — weak получается только из shared). Зависимость отслеживает -Wdependent/-Wdependent-*.
@@ -14,3 +14,9 @@
     print("r={}\n", *r);
     return 0;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: borrow_main_(
+# CHECK: r=5

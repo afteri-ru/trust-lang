@@ -1,6 +1,7 @@
-# RUN: %trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 #
-# Строки: C++-классы trust::StrChar/StrWChar ГЕНЕРИРУЮТСЯ из stdlib/builtin/string.src при
+# Строки: C++-классы trust::TString<char, std::allocator<char>>/StrWChar ГЕНЕРИРУЮТСЯ из stdlib/builtin/string.src при
 # компиляции модуля (внешнего string.hpp нет). Проверяются базовый API, UTF-8-конверсии
 # (toWide/toNarrow, рантайм-примитив @trust/unicode.hpp), `chars()`-итератор и std::format.
 
@@ -10,8 +11,15 @@
     w := s.toWide();
     n := w.toNarrow();
     it := s.chars();
-    has := it.hasNext();
-    @print("{} {} {} {}", s, n, s.size(), has);
+    b := false;
+    @if (it) { b = true; };
+    @print("{} {} {} {}", s, n, s.size(), b);
     @return 0;
 };
+
+# GEN: string_generated_run_main_(
+
 # CHECK: hi hi 2 true
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

@@ -1,0 +1,12 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# Модуль `\stdcpp\fstream()`: файловые потоки `std::ifstream`/`std::ofstream`/`std::fstream` (портативно).
+\\stdcpp\fstream();
+\\stdcpp\string();
+
+use(f: @[reftype("ref")@] std::ifstream^, o: @[reftype("ref")@] std::ofstream^): Bool := {
+    o.flush();
+    @return f.is_open();
+};
+# CHECK: (o).flush()
+# CHECK: (f).is_open()

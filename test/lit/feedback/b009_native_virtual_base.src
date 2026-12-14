@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# B009: `@[virtual]` на члене `::-`-импорта нативного класса описывает существующий C++-контракт
+# (кодоген ничего не эмитит для самого импорта); `@[override]` в trust-наследнике проверяется против
+# этого члена и эмитит `override`. Без `@[virtual]` override обязан падать (нужен явный контракт).
+\std();
+@[include("base_min.hpp")@]
+Base ::- %Base {
+    @[virtual@]
+    f(): Int32 := ...;
+};
+Derived ::= :Base {
+    @[override@]
+    f(): Int32 := { @return 2; };
+};
+@main(): Int32 := { @return 0; };
+# CHECK: struct Derived : public Base
+# CHECK: override

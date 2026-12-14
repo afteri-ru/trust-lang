@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# TL-003: встроенный `Optional<T>` имеет checked-доступ — `has_value()`, `value()`, `value_or(def)`.
+# `value()` на пустом — проверяемый исход (исключение), не UB; `value_or` даёт замену без sentinel-объекта.
+
+\std();
+
+@main(): Int32 := {
+    b : Optional<Int32> := 5;
+    if (b.has_value()) {
+        @print("v={}\n", b.value());
+    };
+    e : Optional<Int32> := _;
+    @print("e={} d={}\n", e.has_value(), e.value_or(9));
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: optional_accessors_run_main_(
+# CHECK: v=5
+# CHECK-NEXT: e=false d=9

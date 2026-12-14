@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# `member = value` в теле класса — ПРИСВАИВАНИЕ существующему члену, а не объявление (концепция:
+# `:=` объявляет, `=` присваивает). Поле НЕ создаётся; анализатор обязан выдать явную ошибку
+# (раньше член молча терялся, а обращение к нему падало как 'undefined name'/'has no field').
+\std();
+C ::= :Class{
+  v: UInt64 = 7;
+};
+# CHECK: error: class member 'v' is assigned with '=' but is not declared

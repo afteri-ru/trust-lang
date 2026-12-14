@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Форматная строка (`std::format`) требует C++20; при понижении стандарта — ошибка по умолчанию
+# (fail-closed). Тот же механизм, что и для `if consteval`.
+
+\std();
+p(x:Int32):StrChar := {
+    @return "v={}"(x);
+};
+# CHECK: error: std::format requires c++20 or newer, but the target C++ standard is c++17

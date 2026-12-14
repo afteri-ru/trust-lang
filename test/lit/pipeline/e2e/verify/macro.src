@@ -1,7 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q -Wassert --temp-dir $TD -o $TD/vm %s
+# RUN: %run-if-full '%trust -q -Wassert --temp-dir $TD -o $TD/vm %s'
 # RUN: ($TD/vm 2> %t.err || true) && %FileCheck %s <%t.err
-# CHECK: macro.src:[[#]]: 1==0
 
 # verify(cond) при -Wassert: провал печатает `file:line: <выражение>` и завершает процесс.
 
@@ -15,3 +15,9 @@ chk():Void := {
     return 0;
 }
 %}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: macro_main_(
+# CHECK: macro.src:[[#]]: 1==0

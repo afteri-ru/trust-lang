@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# TL-1002: неразрешённый тип в сигнатуре ЧЛЕНА нативного класса — обычная диагностика, а НЕ
+# внутренняя ошибка компилятора. Член нативного интерфейса не проходит `declareFuncParams`
+# (свободно-функциональный путь), поэтому аннотации резолвит анализатор класса.
+@[include("<iostream>")@]
+CppOstream ::- %std::ostream {
+    f(s: Undef1): Int32 := ...;
+};
+
+# CHECK: error: type 'Undef1' not found
+# CHECK-NOT: internal compiler error

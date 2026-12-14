@@ -7,7 +7,10 @@
 // `TemplateParamTypeData::bound` (владелец факта — тип-параметр, R1) как тип-набор (`TypeSetTypeData`);
 // отношение подтипа — единый `isSubtypeOf` (types/type_subtype.hpp).
 
+#include "types/call/comparison_match.hpp"
+#include "types/call/operator_registry.hpp"
 #include "types/group.hpp"
+#include "types/names/type_names.hpp"
 #include "types/type_subtype.hpp"
 #include "types/type_data.hpp"
 #include "types/type_read.hpp"
@@ -135,6 +138,51 @@ namespace bound_detail {
     return bound_detail::memberRequirementsOfClass(reg, pat);
 }
 
+namespace bound_detail {
+
+/// Системный интерфейс-core: маркер зарегистрирован ядром `types` (R58 — сравнение по TypeId
+/// встроенного маркера допустимо). Пользовательские интерфейсы приходят из `.src` и сюда не попадают.
+[[nodiscard]] inline bool isSystemInterface(const TypeReadModel& reg, TypeId pattern, std::string_view name) {
+    const TypeId marker = reg.store().builtinIdByName(name);
+    return marker != INVALID_TYPE_ID && reg.store().desugaredTypeId(pattern) == reg.store().desugaredTypeId(marker);
+}
+
+/// Кандидат предоставляет системный оператор: объявленный ЧЛЕН-оператор, INTRINSIC оператор языка
+/// (владелец — `comparison_match.hpp`) либо объявленный (member/free) оператор из ТИП-КЛЮЧЕВОГО
+/// индекса `MethodTable::providesTypeOperator` (scope-независимо, как lookup реализаций trait).
+[[nodiscard]] inline bool candidateSatisfiesOperator(const TypeReadModel& reg, TypeId candidate, std::string_view dunder) {
+    if (candidate == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId cand = reg.store().desugaredTypeId(candidate);
+    const std::string name{dunder};
+    const bool declared = reg.methods().findMethodInfo(cand, MethodKey{name, false, false}).has_value() ||
+                          reg.methods().findMethodInfo(cand, MethodKey{name, true, false}).has_value();
+    return declared || typeSatisfiesIntrinsicOperator(reg, cand, dunder) || reg.methods().providesTypeOperator(cand, dunder);
+}
+
+/// Имя члена — ВОЗМОЖНОСТЬ языка (оператор `_lt_`/`_eq_`, хеш `hash`): у встроенных типов её
+/// предоставляет intrinsic-возможность, а не метод `MethodTable` (R59). ЕДИНЫЙ предикат имени.
+[[nodiscard]] inline bool isCapabilityMemberName(std::string_view name) noexcept {
+    return op::isOperatorFunctionName(name) || name == kHashCapabilityMember;
+}
+
+/// Кандидат предоставляет член-возможность: групповая классификация встроенных (R58-допустимо,
+/// напр. хешируемость) ИЛИ объявленный member/free/intrinsic оператор языка. ЕДИНЫЙ
+/// capability-предикат (R59); второго правила нет.
+[[nodiscard]] inline bool candidateSupportsCapabilityMember(const TypeReadModel& reg, TypeId candidate, std::string_view name) {
+    if (candidate == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId cand = reg.store().desugaredTypeId(candidate);
+    if (name == kHashCapabilityMember && typeIsBuiltinHashable(reg, cand)) {
+        return true;
+    }
+    return candidateSatisfiesOperator(reg, cand, name);
+}
+
+} // namespace bound_detail
+
 /// ПРИЧИНА несоответствия набору ТРЕБОВАНИЙ (`nullopt` — совместим, иначе первое невыполненное).
 /// ЕДИНСТВЕННАЯ реализация предиката `~~`. ВИД члена СТРОГИЙ: поле не удовлетворяется одноимённым
 /// методом и наоборот — диагностика называет вид и причину.
@@ -163,6 +211,12 @@ namespace bound_detail {
             continue;
         }
         const MethodKey want{member.name, member.isConst, member.isStatic};
+        // ЧЛЕН-возможность (оператор `_lt_`/`_eq_`, хеш `hash`): у встроенных типов её даёт
+        // intrinsic/групповая классификация (не метод `MethodTable`) — проверяем единым
+        // capability-предикатом владельца (R59). Объявленный метод/оператор — общий путь ниже.
+        if (bound_detail::isCapabilityMemberName(member.name) && bound_detail::candidateSupportsCapabilityMember(reg, cand, member.name)) {
+            continue;
+        }
         const std::optional<MethodRef> candidateMethod = reg.methods().findMethodInfo(cand, want);
         // `findMethodInfo` может вернуть одноимённый метод с ДРУГОЙ cv/static-формой (fallback).
         // Для ТРЕБОВАНИЯ вид члена строгий: флаги обязаны совпасть точно, иначе член не найден.
@@ -200,6 +254,22 @@ namespace bound_detail {
     const TypeId pat = reg.store().desugaredTypeId(pattern);
     if (pat == INVALID_TYPE_ID || candidate == INVALID_TYPE_ID) {
         return std::string("invalid type in a structural bound check");
+    }
+    // СИСТЕМНЫЙ интерфейс-core: требование — наличие intrinsic/объявленного оператора (ядро знает
+    // стандартные интерфейсы как встроенные); сравнение — тем же общим путём, без перечисления типов.
+    if (isSystemInterface(reg, pat, type_category::IComparable)) {
+        if (candidateSatisfiesOperator(reg, candidate, "_lt_")) {
+            return std::nullopt;
+        }
+        return "type '" + std::string(reg.printer().typeNameOf(reg.store().desugaredTypeId(candidate))) +
+               "' does not support comparison required by interface 'IComparable'";
+    }
+    if (isSystemInterface(reg, pat, type_category::IEquatable)) {
+        if (candidateSatisfiesOperator(reg, candidate, "_eq_")) {
+            return std::nullopt;
+        }
+        return "type '" + std::string(reg.printer().typeNameOf(reg.store().desugaredTypeId(candidate))) +
+               "' does not support equality required by interface 'IEquatable'";
     }
     const std::string patName{reg.printer().typeNameOf(pat)};
     const std::vector<MemberRequirementTag> members = memberRequirementsOfPattern(reg, pat, relation);
@@ -304,7 +374,7 @@ struct TypeRelationCheck {
         return false;
     }
     const TypeId canon = reg.store().desugaredTypeId(type);
-    if (isRuntimePolymorphicGroup(typeGroupOf(canon))) {
+    if (isRuntimePolymorphicGroup(typeGroupOf(canon)) || reg.store().isNativeTemplateType(canon)) {
         return true;
     }
     for (const MethodKey& key : reg.methods().methodKeysOf(canon)) {
@@ -447,21 +517,32 @@ struct TypeRelationCheck {
     std::optional<std::string> firstReason;
     for (const TypeSetBranchData& branch : set->branches) {
         // Ветка проверяется по СВОЕМУ отношению: номинал — подтип головного типа,
-        // структурная — наличие всех публичных членов образца.
-        if (isStructuralRelation(branch.relation)) {
-            // Интерфейсная НЕСТРОГАЯ ветка принимает совместимые (приводимые) сигнатуры; прочие — точные.
-            const auto mode =
-                (branch.relation == BoundRelation::kIfaceLoose) ? bound_detail::SignatureMatchMode::kCompatible : bound_detail::SignatureMatchMode::kExact;
-            if (std::optional<std::string> reason = bound_detail::structuralMismatch(reg, a, branch.root, branch.relation, mode)) {
-                if (!firstReason.has_value()) {
-                    firstReason = std::move(reason);
+        // структурная — наличие всех публичных членов образца. ГРУППА `op (X, Y, …)` — конъюнкция:
+        // кандидат обязан удовлетворить `root` И все `conjuncts` (тем же отношением) — ALL-pass.
+        // Интерфейсная НЕСТРОГАЯ ветка принимает совместимые (приводимые) сигнатуры; прочие — точные.
+        const auto mode =
+            (branch.relation == BoundRelation::kIfaceLoose) ? bound_detail::SignatureMatchMode::kCompatible : bound_detail::SignatureMatchMode::kExact;
+        bool branchSatisfied = true;
+        const auto checkPattern = [&](TypeId pattern) {
+            if (isStructuralRelation(branch.relation)) {
+                if (std::optional<std::string> reason = bound_detail::structuralMismatch(reg, a, pattern, branch.relation, mode)) {
+                    if (!firstReason.has_value()) {
+                        firstReason = std::move(reason);
+                    }
+                    branchSatisfied = false;
                 }
-                continue;
+            } else if (!isSubtypeOf(reg, a, pattern)) {
+                if (!firstReason.has_value()) {
+                    firstReason = "type '" + std::string(reg.printer().typeNameOf(a)) + "' is not a member of the type set bound";
+                }
+                branchSatisfied = false;
             }
-        } else if (!isSubtypeOf(reg, a, branch.root)) {
-            if (!firstReason.has_value()) {
-                firstReason = "type '" + std::string(reg.printer().typeNameOf(a)) + "' is not a member of the type set bound";
-            }
+        };
+        checkPattern(branch.root);
+        for (const TypeId conjunct : branch.conjuncts) {
+            checkPattern(conjunct);
+        }
+        if (!branchSatisfied) {
             continue;
         }
         bool excluded = false;
@@ -487,8 +568,61 @@ struct TypeRelationCheck {
     return !boundViolationReason(reg, param, arg).has_value();
 }
 
-/// Типовой параметр с границей-ОБЪЕДИНЕНИЕМ (несколько веток): единственного источника членов нет,
-/// поэтому доступ к членам через такую границу запрещён (для диагностик доступа).
+/// Итог валидации типовых аргументов объявления шаблона (ЕДИНЫЙ вход для record- и native-шаблонов, R2).
+struct TemplateArgValidation {
+    enum class Kind : std::uint8_t { kOk, kArity, kBound };
+    Kind kind = Kind::kOk;
+    /// Для kArity — ожидаемое число аргументов (диагностика `SemanticTemplateExpects`).
+    std::size_t expected = 0;
+    /// Для kBound — причина нарушения границы (диагностика `SemanticArgumentDoesNotSatisfy`).
+    std::string detail;
+    [[nodiscard]] bool ok() const noexcept { return kind == Kind::kOk; }
+};
+
+/// ЕДИНЫЙ вход проверки типовых аргументов в точке инстанциации (R1/R2): арность (с учётом объявленных
+/// дефолтов — непрерывный хвост) и границы (`<T:Bound>`). `params` — объявленные типовые параметры;
+/// `defaults` — выровненные дефолты (пусто → дефолтов нет); `hasPackArg` — присутствует pack-аргумент
+/// (фиксированная арность не проверяется). Абстрактный аргумент (сам типовой параметр, generic-тело) и
+/// НЕ-типовой параметр (value-NTTP) границе не проверяются: граница разрешается при конкретной инстанциации,
+/// а value-NTTP границы не несёт. Второй процедуры «арность+границы» быть не должно (R2).
+[[nodiscard]] inline TemplateArgValidation validateTemplateArgs(const TypeReadModel& reg, std::span<const TypeId> params,
+                                                               std::span<const TypeId> defaults, std::span<const TypeId> args, bool hasPackArg) {
+    TemplateArgValidation result;
+    // Обязательны только ВЕДУЩИЕ параметры (до первого дефолта); дефолты — непрерывный хвост.
+    std::size_t requiredArgs = params.size();
+    for (std::size_t i = 0; i < params.size(); ++i) {
+        if (i < defaults.size() && defaults[i] != INVALID_TYPE_ID) {
+            requiredArgs = i;
+            break;
+        }
+    }
+    if (!params.empty() && !hasPackArg && (args.size() < requiredArgs || args.size() > params.size())) {
+        result.kind = TemplateArgValidation::Kind::kArity;
+        result.expected = args.size() > params.size() ? params.size() : requiredArgs;
+        return result;
+    }
+    if (params.empty() || hasPackArg) {
+        return result;
+    }
+    for (std::size_t i = 0; i < args.size() && i < params.size(); ++i) {
+        if (!reg.store().isTemplateParamType(reg.store().desugaredTypeId(params[i]))) {
+            continue; // value-NTTP (`<N:Int32>`) границы не несёт
+        }
+        if (reg.store().isTemplateParamType(reg.store().desugaredTypeId(args[i]))) {
+            continue; // абстрактный аргумент внутри generic-тела: граница проверяется при инстанциации
+        }
+        if (std::optional<std::string> reason = boundViolationReason(reg, params[i], args[i])) {
+            result.kind = TemplateArgValidation::Kind::kBound;
+            result.detail = std::move(*reason);
+            return result;
+        }
+    }
+    return result;
+}
+
+/// Типовой параметр, члены которого недоступны напрямую: несколько веток-ОБЪЕДИНЕНИЙ либо
+/// единственная ветка с конъюнкцией (группа `op (X, Y, …)`) — единого источника членов нет, поэтому
+/// доступ к членам через такую границу запрещён (для диагностик доступа).
 [[nodiscard]] inline bool isUnionBoundParam(const TypeReadModel& reg, TypeId type) {
     if (type == INVALID_TYPE_ID) {
         return false;
@@ -498,7 +632,10 @@ struct TypeRelationCheck {
         return false;
     }
     const auto* set = reg.store().getTypeDataAs<TypeSetTypeData>(reg.store().desugaredTypeId(tp->bound));
-    return set != nullptr && set->branches.size() > 1;
+    if (set == nullptr) {
+        return false;
+    }
+    return set->branches.size() > 1 || (set->branches.size() == 1 && !set->branches.front().conjuncts.empty());
 }
 
 /// Тип, от имени которого доступны ЧЛЕНЫ типового параметра (`<T:Base> x.v()`): для параметра с
@@ -518,6 +655,9 @@ struct TypeRelationCheck {
         return type; // несколько цепочек: единого класса-границы для поиска членов нет
     }
     const TypeSetBranchData& branch = set->branches.front();
+    if (!branch.conjuncts.empty()) {
+        return type; // группа-конъюнкция: единого источника членов нет (ALL-pass по нескольким образцам)
+    }
     if (isStructuralRelation(branch.relation)) {
         // Литеральный образец-ТРЕБОВАНИЕ (`<T ~~ ( n: Int32, )>`): вид — само требование (поиск ПОЛЕЙ).
         if (reg.store().getTypeDataAs<RequirementTypeData>(reg.store().desugaredTypeId(branch.root)) != nullptr) {

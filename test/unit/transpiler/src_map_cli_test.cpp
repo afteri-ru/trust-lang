@@ -2,8 +2,8 @@
 // End-to-end regression test for the "trust + trust-lsp" source map flow.
 //
 //   trustc CLI --emit-cpp --temp-dir <dir> <file.src>
-//     -> generates <dir>/<file>.cppt  and  <dir>/<file>.src_map (side by side)
-//   SourceMapReader::fromMsgpack reads the .src_map back
+//     -> generates <dir>/<file>.cppt  and  <dir>/<file>.mapt (side by side)
+//   SourceMapReader::fromMsgpack reads the .mapt back
 //     -> filenames resolve to the real .src / .cppt, hashes verify,
 //        serialize -> deserialize round-trip preserves mappings.
 //
@@ -47,9 +47,9 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
     ASSERT_EQ(rc, 0) << "trustc exited with code " << rc;
 
     fs::path cpptPath = dir / "prog.cppt";
-    fs::path mapPath = dir / "prog.src_map";
-    ASSERT_TRUE(fs::exists(cpptPath)) << "missing .cppt next to .src_map";
-    ASSERT_TRUE(fs::exists(mapPath)) << "missing .src_map";
+    fs::path mapPath = dir / "prog.mapt";
+    ASSERT_TRUE(fs::exists(cpptPath)) << "missing .cppt next to .mapt";
+    ASSERT_TRUE(fs::exists(mapPath)) << "missing .mapt";
 
     // 2. Read the saved source map back.
     std::ifstream ifs(mapPath, std::ios::binary);
@@ -58,8 +58,9 @@ TEST(SrcMapCliReadback, EmitCppProducesReadableMap) {
     auto reader = SourceMapReader::fromMsgpack(data.data(), data.size());
     ASSERT_NE(reader, nullptr) << "src_map does not deserialize";
 
-    // 3. Output filename must be the real .cppt basename (not the old "out").
-    ASSERT_EQ(reader->outputCount(), 1u);
+    // 3. Output filenames must be the real PACKAGE artifact basenames: главный `.cppt` пакета
+    //    программы и объединённый заголовок пакета (оба — артефакты той же карты).
+    ASSERT_EQ(reader->outputCount(), 2u);
     std::string outName(reader->filename(ReaderFile::make_output(0)));
     EXPECT_EQ(outName, "prog.cppt") << "output filename in src_map = '" << outName << "'";
 
@@ -145,7 +146,7 @@ TEST(SrcMapCliReadback, ModuleHeaderOwnsDeclarationMapping) {
 
     bool headerMapped = false;
     for (const auto& entry : fs::directory_iterator(dir)) {
-        if (!entry.is_regular_file() || entry.path().extension() != ".src_map") {
+        if (!entry.is_regular_file() || entry.path().extension() != ".mapt") {
             continue;
         }
         std::ifstream ifs(entry.path(), std::ios::binary);

@@ -1,0 +1,39 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %trust --emit-cpp -Wunproven-downcast=ignore %s > %t.ignore 2>&1 && %FileCheck %s --check-prefix=IGNORED <%t.ignore
+# RUN: %not %trust --emit-cpp -Wunproven-downcast=error %s > %t.error 2>&1 && %FileCheck %s --check-prefix=AS-ERROR <%t.error
+#
+# Нативный `::-`-импорт: иерархия родителей компилятору НЕ видна, поэтому `~>` не может быть доказан
+# статически и генерирует runtime-каст (`dynamic_cast`) -> отключаемое предупреждение
+# -Wunproven-downcast (с подсказкой добавить базы в `::-`-импорт). Покрыты: нативный КЛАСС, нативный
+# ШАБЛОН и keyword-форма `as`.
+\std();
+@include("<memory>")
+CppBase ::- %demo::CppBase {
+    @[virtual@] f(): Int32 := ...;
+};
+CppOther ::- %demo::CppOther { };
+<T> CppBox ::- %demo::CppBox<T> {
+    @[virtual@] g(): Int32 := ...;
+};
+
+@conv(p: @[reftype("ptr")@] CppBase): @[reftype("ptr")@] CppOther := {
+    @return p ~> :CppOther;
+};
+
+# Keyword-форма `as` (`~>`) даёт то же предупреждение.
+@convAs(p: @[reftype("ptr")@] CppBase): @[reftype("ptr")@] CppOther := {
+    @return p as :CppOther;
+};
+
+# Нативный ШАБЛОН с любой стороны также даёт предупреждение.
+@convBox(p: @[reftype("ptr")@] CppBox<Int32>): @[reftype("ptr")@] CppOther := {
+    @return p ~> :CppOther;
+};
+
+@main(): Int32 := { @return 0; }
+
+# CHECK: warning: dynamic cast '~>' from 'CppBase' to 'CppOther' cannot be proven at compile time{{.*}}add its base classes to the import{{.*}}silence with -Wunproven-downcast=ignore
+# CHECK: warning: dynamic cast '~>' from 'CppBase' to 'CppOther' cannot be proven at compile time
+# CHECK: warning: dynamic cast '~>' from 'CppBox<Int32>' to 'CppOther' cannot be proven at compile time
+# IGNORED-NOT: cannot be proven at compile time
+# AS-ERROR: error: dynamic cast '~>' from 'CppBase' to 'CppOther' cannot be proven at compile time

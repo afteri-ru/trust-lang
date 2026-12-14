@@ -1,0 +1,25 @@
+\\stdcpp\system_error;
+# Модуль имени C++-заголовка `<system_error>`: нативная интеграция обработки ошибок C/C++
+# (`std::error_code`/`std::system_error`) как НАТИВНЫЕ классы в namespace `std::`.
+# Слой stdcpp (портирование C++-кода), НЕ внутренние target-C++-факты.
+# `std::system_error` наследует `std::runtime_error` → `what()` доступен; `code()` даёт
+# переносимый код ошибки с текстом (`std::error_code::message`).
+
+# C++-зависимость области: `<system_error>` нужен ЛЮБОМУ типу `std:: { ... }`.
+@[include("<system_error>")@]
+@[cpp_std("c++11")@]
+std:: {
+    error_code ::- %std::error_code {
+        # Числовой код ошибки.
+        .value(): Int32 := ...;
+        # Текст ошибки (`std::error_code::message`).
+        .message(): StrChar := ...;
+    };
+
+    system_error ::- %std::system_error {
+        # Текст исключения (`std::exception::what`).
+        .what(): StrChar := ...;
+        # Код ошибки.
+        .code(): error_code := ...;
+    };
+};

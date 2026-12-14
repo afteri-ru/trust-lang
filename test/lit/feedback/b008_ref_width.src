@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# TL-B008: привязка lvalue другой ширины к нативному `ref`-параметру — ошибка TrustLang (а не
+# невалидный `static_cast<int32_t&>(int8_t)` в сгенерированном C++).
+\std();
+@[export("legacy_increment")@]
+increment(x: @[reftype(ref)@] Int32): Void := { x += 1; };
+@main(): Int32 := {
+    value := 0;
+    increment(value);
+    @return 0;
+};
+# CHECK: error: no matching overload for function 'increment'

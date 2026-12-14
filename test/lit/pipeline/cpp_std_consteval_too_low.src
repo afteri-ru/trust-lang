@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --cpp-standard=c++17 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Гейт целевого стандарта для `consteval`: `@[comptime]` на функции эмитит C++ `consteval` (C++20).
+# Под целевым стандартом ниже C++20 — ошибка (fail-closed).
+
+@[comptime@]
+f(i: Int32): Int32 := { @return i; };
+
+mainFn(): Int32 := {
+    @return f(1);
+};
+# CHECK: error: consteval requires c++20 or newer, but the target C++ standard is c++17

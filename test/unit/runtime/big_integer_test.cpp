@@ -88,7 +88,7 @@ TEST(BigIntegerTest, Conversions) {
     EXPECT_EQ(b.GetAsInteger(), 42);
     EXPECT_DOUBLE_EQ(BigInteger(7).GetAsNumber(), 7.0);
     // Переполнение при приведении к int64.
-    EXPECT_THROW(BigInteger("9223372036854775808").GetAsInteger(), trust::OutcomeMinus);
+    EXPECT_THROW(BigInteger("9223372036854775808").GetAsInteger(), std::runtime_error);
     EXPECT_EQ(std::string(BigInteger(42)), "42");
 }
 
@@ -126,8 +126,8 @@ TEST(BigIntegerTest, DisplayKeepsShortNumbersWhole) {
 }
 
 TEST(BigIntegerTest, DisplayRejectsNonPositiveL) {
-    EXPECT_THROW(BigInteger(1).display(0), trust::OutcomeMinus);
-    EXPECT_THROW(BigInteger(1).display(-3), trust::OutcomeMinus);
+    EXPECT_THROW(BigInteger(1).display(0), std::runtime_error);
+    EXPECT_THROW(BigInteger(1).display(-3), std::runtime_error);
 }
 
 TEST(BigIntegerTest, InstanceAbsGcd) {

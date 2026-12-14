@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/p %s'
+# RUN: %run-if-full '$TD/p > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Forward-only вид `IterForward` (std::forward_list): только `*`/`++`; условие — `@while(it)` (bool).
+\std();
+\\stdcpp\forward_list();
+@main():Int32 := {
+    c : std::forward_list<:Int32> := :std::forward_list<:Int32>();
+    c.push_front(1);
+    c.push_front(2);
+    it : IterForward<Int32> := IterForward(c);
+    n := 0;
+    @while( it ) {
+        n += *it;
+        ++it;
+    };
+    @print("n={}\n", n);
+    @return 0;
+}
+# GEN: #include "stdlib/iterator.hpp"
+# GEN: trust::TIterator<int32_t> it = trust::TIterator<int32_t>(c);
+# CHECK: n=3
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая фаза.

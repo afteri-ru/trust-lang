@@ -9,6 +9,7 @@
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/core/pass.hpp"
+#include "semantic/typer/char_literal.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "types/call.hpp"
 
@@ -42,17 +43,63 @@ inline std::vector<TypeId> callArgTypes(AnalysisContext& actx, const CallExpr& c
     return argTypes;
 }
 
+/// Элемент-тип односимвольного строкового литерала в позиции аргумента (INVALID — не такой литерал).
+/// Единый владелец факта для tie-break'а Char/StrChar в ранжировании перегрузки; узел `ArgNode`
+/// разворачивается в значение (как `callArgTypes`).
+inline TypeId singleCharLiteralElementOfArg(AnalysisContext& actx, const AstNodeBase* node) {
+    if (node == nullptr) {
+        return INVALID_TYPE_ID;
+    }
+    const AstNodeBase* value = node;
+    if (value->kind() == ParserToken::Kind::ArgNode) {
+        value = static_cast<const ArgNode&>(*value).m_value.get();
+        if (value == nullptr) {
+            return INVALID_TYPE_ID;
+        }
+    }
+    if (!is_string_literal_kind(value->kind())) {
+        return INVALID_TYPE_ID;
+    }
+    const std::optional<StringLiteralChar> cls = classifyStringLiteral(static_cast<const Literal&>(*value), actx.registry().read(), actx.ctx().target());
+    if (cls.has_value() && cls->count == 1) {
+        return cls->element;
+    }
+    return INVALID_TYPE_ID;
+}
+
+/// Параллельно `callArgTypes`: элемент-тип односимвольного строкового литерала на позицию.
+inline std::vector<TypeId> callArgCharLiterals(AnalysisContext& actx, const CallExpr& call) {
+    std::vector<TypeId> out;
+    if (!call.m_args) {
+        return out;
+    }
+    out.reserve(call.m_args->size());
+    for (const auto& a : *call.m_args) {
+        out.push_back(singleCharLiteralElementOfArg(actx, a.get()));
+    }
+    return out;
+}
+
+/// Записать флаг односимвольного литерала в аргументы кандидата (по позиции).
+inline void applyCharLiteralFlags(OverloadCandidate& candidate, std::span<const TypeId> charLiterals) {
+    const std::size_t n = std::min(charLiterals.size(), candidate.arguments.size());
+    for (std::size_t i = 0; i < n; ++i) {
+        candidate.arguments[i].charLiteralElement = charLiterals[i];
+    }
+}
+
 /// Разрешить перегрузку набора `sigs` по `argTypes`. При неуспехе - ЯВНАЯ диагностика
 /// (`what` - человекочитаемое описание вызываемого, напр. "function 'f'", "method 'f' of type 'T'").
 /// Возвращает выбранную сигнатуру либо INVALID_TYPE_ID (диагностика уже выдана).
 /// `what` - по значению: вызывающий обычно передаёт `std::format(...)` (временный объект).
 inline OverloadResolution resolveCallOverload(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes, MapperRange range,
-                                              std::string what) {
+                                              std::string what, std::span<const TypeId> charLiterals = {}) {
     TypeSystem& reg = actx.registry();
     std::vector<OverloadCandidate> candidates;
     candidates.reserve(sigs.size());
     for (const TypeId sig : sigs) {
         candidates.push_back(OverloadCandidate{sig, std::vector<TypeId>(argTypes.begin(), argTypes.end()), 0, false, false});
+        applyCharLiteralFlags(candidates.back(), charLiterals);
     }
     OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
     if (r.chosen != INVALID_TYPE_ID) {
@@ -71,12 +118,13 @@ inline OverloadResolution resolveCallOverload(AnalysisContext& actx, std::span<c
 /// Расширенный вариант: разрешение с унификацией типовых параметров.
 /// Возвращает объявленную сигнатуру, инстанцированный return и привязки (для кодогена).
 inline OverloadResolution resolveCallOverloadWithTemplates(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes,
-                                                           MapperRange range, std::string what) {
+                                                           MapperRange range, std::string what, std::span<const TypeId> charLiterals = {}) {
     TypeSystem& reg = actx.registry();
     std::vector<OverloadCandidate> candidates;
     candidates.reserve(sigs.size());
     for (const TypeId sig : sigs) {
         candidates.push_back(OverloadCandidate{sig, std::vector<TypeId>(argTypes.begin(), argTypes.end()), 0, true, false});
+        applyCharLiteralFlags(candidates.back(), charLiterals);
     }
     OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
     if (r.chosen != INVALID_TYPE_ID && r.effectiveSig != INVALID_TYPE_ID) {
@@ -110,8 +158,7 @@ inline OverloadResolution resolveCallOverloadWithTemplates(AnalysisContext& actx
             actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTemplateArgument, range, what);
         }
     } else if (r.failure == OverloadResolution::Failure::ReturnPack) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range,
-                                 what);
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotInstantiate, range, what);
     } else if (r.failure == OverloadResolution::Failure::PackWithoutTemplate) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallToRequires, range, what);
     } else {
@@ -135,8 +182,8 @@ struct CallFailureText {
 /// `templateAware` — включена унификация типовых параметров (generic `[]`/`()`); `what` — описание
 /// вызываемого для диагностик вывода. ЕДИНЫЙ репортёр для `resolveCallablePositional` и операторного
 /// `resolveUserOperator`.
-inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, const CallFailureText& text,
-                                    bool templateAware, std::string_view what) {
+inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, const CallFailureText& text, bool templateAware,
+                                    std::string_view what) {
     TypeSystem& reg = actx.registry();
     if (!r.ambiguous.empty()) {
         if (text.ambiguousCount) {
@@ -171,9 +218,9 @@ inline void reportPositionalFailure(AnalysisContext& actx, MapperRange range, co
 /// ПОЗИЦИОННОЕ разрешение набора сигнатур (без binding) с ЭФФЕКТИВНОЙ сигнатурой результата
 /// (для не-generic совпадает с объявленной); nullopt — выбора нет (диагностика выдана).
 /// `templateAware` — унификация типовых параметров; `what` — описание для диагностик вывода.
-inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes,
-                                                       MapperRange range, const CallFailureText& text, bool templateAware = false,
-                                                       std::string what = {}) {
+inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, std::span<const TypeId> sigs, std::span<const TypeId> argTypes, MapperRange range,
+                                                       const CallFailureText& text, bool templateAware = false, std::string what = {},
+                                                       std::span<const TypeId> charLiterals = {}) {
     TypeSystem& reg = actx.registry();
     if (std::find(sigs.begin(), sigs.end(), INVALID_TYPE_ID) != sigs.end()) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticError3, range, text.uninstantiable);
@@ -183,6 +230,7 @@ inline std::optional<TypeId> resolveCallablePositional(AnalysisContext& actx, st
     candidates.reserve(sigs.size());
     for (const TypeId sig : sigs) {
         candidates.push_back(OverloadCandidate{sig, std::vector<TypeId>(argTypes.begin(), argTypes.end()), 0, templateAware, false});
+        applyCharLiteralFlags(candidates.back(), charLiterals);
     }
     const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
     if (r.chosen == INVALID_TYPE_ID) {

@@ -26,7 +26,7 @@ class SortMapperTest : public ::testing::Test {
 
     [[nodiscard]] RunServices services() {
         return RunServices{m_ctx.readTypes(), m_ctx.diag(),         m_ctx.source(), m_ctx.attrs(),
-                           m_ctx.opts(),      m_ctx.declCppFacts(), m_ctx.target(), m_ctx.moduleResolver()};
+                           m_ctx.opts(),      m_ctx.declCppFacts(), m_ctx.target(), m_ctx.moduleResolver(), &m_ctx.declNodes()};
     }
 
     Context m_ctx;

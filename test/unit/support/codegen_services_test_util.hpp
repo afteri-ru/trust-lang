@@ -8,7 +8,7 @@
 namespace trust {
 
 [[nodiscard]] inline CodegenServices codegenServices(Context& ctx) {
-    return CodegenServices{ctx.readTypes(), ctx.diag(), ctx.source(), ctx.attrs(), ctx.opts(), ctx.declCppFacts(), ctx.target(), ctx.moduleResolver()};
+    return CodegenServices{ctx.readTypes(), ctx.diag(), ctx.source(), ctx.attrs(), ctx.opts(), ctx.declCppFacts(), ctx.target(), ctx.moduleResolver(), &ctx.declNodes()};
 }
 
 } // namespace trust

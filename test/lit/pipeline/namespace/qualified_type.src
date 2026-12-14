@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -o $TD/qualified_type %s && $TD/qualified_type
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -o $TD/qualified_type %s && $TD/qualified_type'
 #
 # C++-имя namespace-типа квалифицировано на use-site (`ns::Point`), включая
 # параметры/возврат/локали; alias в namespace - `ns::MyInt`.
@@ -19,3 +19,6 @@ widen(x:ns::MyInt):Int32 := { @return x; };
     p:ns::Point := ns::Point(1);
     @return take(p) + widen(1) - 2;
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

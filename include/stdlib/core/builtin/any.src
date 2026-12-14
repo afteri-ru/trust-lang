@@ -6,4 +6,5 @@
 # MATERIALIZED (a value/parameter/field actually has type Any); the compiler-internal inference
 # sentinel is `Auto` (Group::kAuto) and never requires this module.
 @[include("@trust/any.hpp")@]
+@[cpp_std("c++11")@]
 Any = %trust::Any { };

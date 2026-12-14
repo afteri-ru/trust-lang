@@ -1,0 +1,9 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+#
+# type_of на ЗНАЧЕНИИ: отражается статический тип значения (не строка).
+\std();
+:Point ::= :Struct{ x:Int32 := _; };
+p:Point := _;
+t := _type_of_(p);
+# CHECK: trust::MetaInfo t = trust::MetaInfo{trust::TypeId::fromRaw(
+# CHECK: "Point"

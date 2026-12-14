@@ -12,6 +12,6 @@
     return y;
 }
 # CHECK: #include "stdlib/trusted-cpp.hpp"
-# CHECK: trust::Shared<int32_t> x(5);
+# CHECK: trust::Shared<int32_t> x = trust::shared_wrap<int32_t>(5);
 # CHECK: int32_t y = *(x.lock());
 # CHECK: int32_t z = *(x.lock_const());

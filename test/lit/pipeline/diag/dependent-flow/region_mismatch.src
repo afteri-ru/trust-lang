@@ -5,6 +5,6 @@
 @main() := {
     &* x := 5:Int32;
     @[thread_local@] w : &?Int32 := & x;
-    @print("{}\n", *w);
+    @print("{}\n", **w);
 }
 # CHECK: error: derived view 'w' (region 'thread') outlives its source 'x' (region 'scope')

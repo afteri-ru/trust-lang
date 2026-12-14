@@ -1,0 +1,12 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %trust --emit-lexer %srcroot/include/syntax/lexer/lexer.l -o $TD/lexer.src
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build -o $TD/lexer $TD/lexer.src'
+# RUN: %run-if-full '$TD/lexer %srcroot/test/lit/pipeline/e2e/genlexer/real.in > $TD/out.txt'
+# RUN: %run-if-full 'printf '\''abc\tNAME\n:=\tCREATE_NAME\n123\tINTEGER\n;\tSEMICOLON\n'\'' > $TD/expected.txt'
+# RUN: %run-if-full 'diff $TD/expected.txt $TD/out.txt'
+#
+# Реальная лексика TrustLang (include/syntax/lexer/lexer.l): сгенерированный DFA-лексер собран в
+# приложение и прогнан на реальном входе; поток лексем в ЛЕКСИЧЕСКОМ порядке сверен байт-в-байт.
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

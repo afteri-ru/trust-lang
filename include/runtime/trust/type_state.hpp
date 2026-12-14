@@ -15,11 +15,13 @@
 // диагностика), НЕ значение для сравнения типов.
 
 #include <cassert>
-#include <compare>
-#include <concepts>
 #include <cstdint>
 #include <functional>
 #include <type_traits>
+#if __cplusplus >= 202002L
+#include <compare>
+#include <concepts>
+#endif
 
 namespace trust {
 
@@ -65,18 +67,18 @@ using TypeKind = std::uint32_t;
     X(kReftype, 27)                                                                      \
     X(kEnums, 28)                                                                        \
     X(kVariants, 29)                                                                     \
-    X(kNativeTemplate, 30)                                                               \
     X(kAccessPolicy, 31)                                                                 \
     X(kNativeClass, 32)   /* forward-объявление нативного класса */                      \
     X(kDeleterPolicy, 33) /* встроенные deleter-типы ресурсов */                         \
     X(kStructs, 34)       /* пользовательские Struct-типы */                             \
     X(kClassDefs, 35)     /* пользовательские Class-типы */                              \
     X(kPackExpansion, 36)                                                                \
-    X(kAny, 37)          /* верхний тип (std::any), Data=0 */                            \
-    X(kTypeSets, 38)     /* набор допустимых типов, Data=1 */                            \
-    X(kRequirements, 39) /* ТРЕБОВАНИЕ к членам, Data=1: не тип значения */              \
-    X(kChars, 42)        /* все символьные типы; Data = код семейства, НЕ ширина */      \
-    X(kStrings, 43)      /* все строковые типы; Data = код семейства */
+    X(kAny, 37)           /* верхний тип (std::any), Data=0 */                           \
+    X(kTypeSets, 38)      /* набор допустимых типов, Data=1 */                           \
+    X(kRequirements, 39)  /* ТРЕБОВАНИЕ к членам, Data=1: не тип значения */             \
+    X(kChars, 42)         /* все символьные типы; Data = код семейства, НЕ ширина */     \
+    X(kStrings, 43)       /* все строковые типы; Data = код семейства */                 \
+    X(kTemplateValue, 44) /* УЗЕЛ-ЗНАЧЕНИЕ аргумента шаблона (не тип значения), Data=1 */
 
 enum class Group : std::uint8_t {
 #define TRUST_GROUP_ENUM(name, value) name = value,
@@ -88,6 +90,7 @@ enum class Group : std::uint8_t {
 
 /// Последнее значение группы: перечень только дополняется В КОНЕЦ (новые коды > 41).
 static_assert(static_cast<std::uint8_t>(Group::kStrings) == 43, "Group codes changed: a representation change requires a compiler version bump");
+static_assert(static_cast<std::uint8_t>(Group::kTemplateValue) == 44, "Group codes changed: a representation change requires a compiler version bump");
 
 constexpr std::uint32_t kTypeKindGroupShift = 0;
 constexpr std::uint32_t kTypeKindGroupMask = 0x000000FFu;
@@ -110,6 +113,21 @@ constexpr std::uint32_t kTypeKindAttrsFlagMask = 0x02000000u;
 // «pointee этой ссылки низкоуровнево const». Участвует в operator==/TypeKey/интернировании.
 constexpr std::uint32_t kTypeKindPointeeConstFlagShift = 26;
 constexpr std::uint32_t kTypeKindPointeeConstFlagMask = 0x04000000u;
+// kTemplateFlag (bit 27) — ОРТОГОНАЛЬНЫЙ признак «тип является объявлением/инстансом шаблона»
+// (несёт `templateOf`/`templateArgs`), НЕЗАВИСИМЫЙ от `Group` (категории значения). Позволяет
+// совмещать «шаблонность» с категорией значения: напр. `Str<Elem>` — одновременно `Group::kStrings`
+// (fast-path `:Any`, семейство, литералы) И инстанс шаблона (единый шаблонный маршрут резолва/
+// кодогена). Ставится на абстрактный шаблон и на его инстанциации.
+constexpr std::uint32_t kTypeKindTemplateFlagShift = 27;
+constexpr std::uint32_t kTypeKindTemplateFlagMask = 0x08000000u;
+// Хелперы ортогонального признака «шаблонность» — часть контракта представления (компилятор и
+// рантайм читают один бит).
+constexpr bool hasTemplateFlag(TypeKind k) noexcept {
+    return (k & kTypeKindTemplateFlagMask) != 0;
+}
+constexpr TypeKind setTemplateFlag(TypeKind k) noexcept {
+    return static_cast<TypeKind>(k | kTypeKindTemplateFlagMask);
+}
 
 /// Класс жизненного цикла C++-представления (биты 20-21 TypeKind). Часть общего контракта
 /// представления: компилятор и рантайм обязаны видеть одни значения.
@@ -132,7 +150,7 @@ static_assert(kStringFamilyTChar == 6, "string family codes changed: a represent
 
 /// ЕДИНСТВЕННЫЙ перечень ФИКСИРОВАННЫХ семейств: C++-элемент, код семейства, C++-алиас.
 /// Из него строятся C++-алиасы рантайма (`string_support.hpp`) и C++-spelling кодогена
-/// (`transpiler/type/string_cpp_name.hpp`) — второго списка семейств нет (R1).
+/// (`transpiler/type/cpp_type_renderer.hpp`) — второго списка семейств нет (R1).
 /// TChar (код 6) сюда не входит: его C++-элемент задаёт provider-модуль программы.
 #define TRUST_STRING_FAMILY_TABLE(X)            \
     X(char, kStringFamilyChar, StrChar)         \
@@ -161,7 +179,7 @@ constexpr TypeKind makeBuiltinTypeKind(Group group, std::uint8_t data, TypeClass
 
 /// Канонические kind для встроенных типов, которые создаёт сам рантайм.
 inline constexpr TypeKind kAnyTypeKind = makeBuiltinTypeKind(Group::kAny, 0, TypeClass::kNonTrivial);
-inline constexpr TypeKind kStrCharTypeKind = makeBuiltinTypeKind(Group::kStrings, kStringFamilyChar, TypeClass::kNonTrivial);
+inline constexpr TypeKind kStrCharTypeKind = setTemplateFlag(makeBuiltinTypeKind(Group::kStrings, kStringFamilyChar, TypeClass::kNonTrivial));
 
 /// registry_index занимает lower bits 0..23 (24 бита); байт 24–31 — qualifier-байт (const/inferred) QualType.
 constexpr std::uint32_t kTypeIndexBits = 24;
@@ -172,7 +190,7 @@ constexpr std::uint32_t kMaxTypeIndex = kTypeIndexMask;
 /// квалификатор QualType, НЕ часть ключа интернирования. Интерпретация принадлежит QualType.
 constexpr std::uint64_t kInferredFlag = 0x80000000ULL; // bit 31 нижней (registry_index) половины
 
-/// Флаг «константность» type-level (`@[readonly]`, `:Array^`): квалификатор QualType,
+/// Флаг «константность» type-level (`@[const]`, `:Array^`): квалификатор QualType,
 /// identity-view (TypeId) его игнорирует.
 constexpr std::uint64_t kConstFlag = 0x40000000ULL; // bit 30 нижней половины raw
 
@@ -213,7 +231,16 @@ class TypeId {
     [[nodiscard]] constexpr bool isValid() const noexcept { return (m_raw & ~kQualifierMask) != 0; }
 
     friend constexpr bool operator==(TypeId a, TypeId b) noexcept { return (a.m_raw & ~kQualifierMask) == (b.m_raw & ~kQualifierMask); }
+#if __cplusplus >= 202002L
     friend constexpr std::strong_ordering operator<=>(TypeId a, TypeId b) noexcept { return (a.m_raw & ~kQualifierMask) <=> (b.m_raw & ~kQualifierMask); }
+#else
+    // C++17-совместимая замена `<=>` (порядок по identity-битам).
+    friend constexpr bool operator!=(TypeId a, TypeId b) noexcept { return !(a == b); }
+    friend constexpr bool operator<(TypeId a, TypeId b) noexcept { return (a.m_raw & ~kQualifierMask) < (b.m_raw & ~kQualifierMask); }
+    friend constexpr bool operator>(TypeId a, TypeId b) noexcept { return b < a; }
+    friend constexpr bool operator<=(TypeId a, TypeId b) noexcept { return !(b < a); }
+    friend constexpr bool operator>=(TypeId a, TypeId b) noexcept { return !(a < b); }
+#endif
 
   private:
     explicit constexpr TypeId(std::uint64_t raw) noexcept
@@ -290,16 +317,18 @@ constexpr TypeKind kindOf(QualType state) noexcept {
 
 static_assert(sizeof(trust::TypeId) == 8, "TypeId must stay an 8-byte value");
 static_assert(alignof(trust::TypeId) == 8, "TypeId must stay 8-byte aligned");
-static_assert(std::is_trivially_copyable_v<trust::TypeId>, "TypeId must be trivially copyable");
-static_assert(std::is_standard_layout_v<trust::TypeId>, "TypeId must be standard layout");
+static_assert(std::is_trivially_copyable<trust::TypeId>::value, "TypeId must be trivially copyable");
+static_assert(std::is_standard_layout<trust::TypeId>::value, "TypeId must be standard layout");
 static_assert(sizeof(trust::QualType) == 8, "QualType must stay an 8-byte value");
 static_assert(alignof(trust::QualType) == 8, "QualType must stay 8-byte aligned");
-static_assert(std::is_trivially_copyable_v<trust::QualType>, "QualType must be trivially copyable");
-static_assert(std::is_standard_layout_v<trust::QualType>, "QualType must be standard layout");
+static_assert(std::is_trivially_copyable<trust::QualType>::value, "QualType must be trivially copyable");
+static_assert(std::is_standard_layout<trust::QualType>::value, "QualType must be standard layout");
 // Контракт модели: state НЕ является identity-ключом, а два view не смешиваются неявно.
+#if __cplusplus >= 202002L
 static_assert(!std::equality_comparable<trust::QualType>, "QualType must not be an equality key; compare getTypeId()");
-static_assert(!std::is_convertible_v<trust::TypeId, trust::QualType>, "TypeId->QualType conversion must be explicit (QualType::fromTypeId)");
-static_assert(!std::is_convertible_v<trust::QualType, trust::TypeId>, "QualType->TypeId conversion must be explicit (getTypeId())");
+#endif
+static_assert(!std::is_convertible<trust::TypeId, trust::QualType>::value, "TypeId->QualType conversion must be explicit (QualType::fromTypeId)");
+static_assert(!std::is_convertible<trust::QualType, trust::TypeId>::value, "QualType->TypeId conversion must be explicit (getTypeId())");
 
 template <>
 struct std::hash<trust::TypeId> {

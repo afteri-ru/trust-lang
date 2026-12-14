@@ -1,0 +1,26 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
+#
+# issue 03: нативный шаблон с ДВУМЯ типовыми параметрами `<T,U> MyPair ::- %std::pair<T,U>`.
+# Метод, упоминающий типовой параметр (`first():T`, `second():U`), подставляется по индексу;
+# метод, НЕ упоминающий типовые параметры (`noparam()`), подстановки не требует и не должен
+# отвергаться (раньше — "method ... cannot be instantiated: multiple type parameters are not supported").
+\std();
+
+@[include("<utility>")@]
+<T,U> MyPair ::- %std::pair<T,U> {
+    first(): T := ...;
+    second(): U := ...;
+    noparam(): Int32 := ...;
+};
+
+@main(): Int32 := {
+    p : MyPair<:Int32,:Int32> := :MyPair<:Int32,:Int32>();
+    a : Int32 := p.first();
+    b : Int32 := p.second();
+    c : Int32 := p.noparam();
+    @return 0;
+}
+# CHECK: std::pair<int32_t, int32_t> p = std::pair<int32_t, int32_t>{};
+# CHECK: int32_t a = (p).first();
+# CHECK: int32_t b = (p).second();
+# CHECK: int32_t c = (p).noparam();

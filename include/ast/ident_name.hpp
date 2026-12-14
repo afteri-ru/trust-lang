@@ -18,7 +18,7 @@ namespace trust {
 class AttrPool; // forward declaration
 
 /// Единственная точка правила имени: срез ведущего ':' (TypeName) и хвостового '^'
-/// (кроме специального имени "$^"), интернирование итогового spelling и attr::ReadOnly.
+/// (кроме специального имени "$^"), интернирование итогового spelling и attr::Const.
 /// Текст хранится в mixin HasText узла (text()); сам raw здесь не хранится.
 void assignNameFromRaw(AstNodeAttr& node, HasText& text, ParserToken::Kind kind, std::string_view raw, AttrPool* pool);
 
@@ -36,7 +36,7 @@ class IdentName : public WithText<AstNodeAttr> {
     explicit IdentName(std::string name, AttrPool* pool = nullptr);
 
     /// Терм-конструктор: имя читается из Term и нормализуется ровно в одном месте
-    /// (assignNameFromRaw): срез '^' (кроме "$^") + attr::ReadOnly. Объявлен здесь, определён в .cpp.
+    /// (assignNameFromRaw): срез '^' (кроме "$^") + attr::Const. Объявлен здесь, определён в .cpp.
     IdentName(TermPtr term, AttrPool* pool = nullptr);
     /// Uniform терм-конструктор генерируемой фабрики (kind всегда Ident).
     /// Дети не строятся (Ident→CallExpr решается в override visit_NAME).

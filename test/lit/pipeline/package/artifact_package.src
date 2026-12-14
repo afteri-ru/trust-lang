@@ -7,7 +7,6 @@
 # RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app $TD/main.src
 # RUN: grep -Eq 'packages/pkg_demo-[0-9a-f]+/lib/libdemo.a' $TD/build.conf
 # RUN: $TD/app && echo "PASS"
-# CHECK: PASS
 #
 # [[artifact]] kind="package": the library file is INSIDE the package archive; the resolver
 # validates its existence and emits a build-relative path (no -L/-l for the logical name).
@@ -57,3 +56,5 @@ demo_val:Int32 := {% demo_value() %};
 {% int main_main_() {
     return @demo_val == 7 ? 0 : 1;
 } %}
+
+# CHECK: PASS

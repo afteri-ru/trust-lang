@@ -101,7 +101,7 @@ void applyAttrsFromSource(AstNodeAttr& attrNode, const trust::TermPtr& src, Conv
             }
         }
     }
-    applyReadonlyFromCaret(attrNode, src->getText(), &ctx.attrs());
+    applyConstFromCaret(attrNode, src->getText(), &ctx.attrs());
 }
 
 } // namespace
@@ -199,8 +199,15 @@ void applyExportBinding(const AstNodePtr& node, ConvertServices& ctx) {
         ctx.diag().reportError(trust::ast::ErrorId::AstNativeExportOf, node->range());
         return;
     }
-    decl.m_pendingNativeCppName = name;
-    decl.m_bindsNativeCpp = true;
+    if (name.find("::") == std::string::npos) {
+        // Model B(b): C-ABI-экспорт — реальное C++-имя объявления СОХРАНЯЕТСЯ; `NAME` публикуется
+        // отдельным C-символом (asm-метка). Языковая привязка native НЕ включается (не переименование).
+        decl.m_pendingCppAliasName = name;
+    } else {
+        // C++-linkage экспорт: символ публикуется под полным C++-именем (переименование).
+        decl.m_pendingNativeCppName = name;
+        decl.m_bindsNativeCpp = true;
+    }
 }
 
 /// Объявления создают trust-идентификатор; `%` допустим только как маркер RHS-цели.
@@ -214,8 +221,7 @@ void rejectNativeDeclaredName(const AstNodePtr& node, ConvertServices& ctx) {
         const AstNodeBase* left = binary != nullptr ? binary->m_left.get() : nullptr;
         const HasText* leftText = left != nullptr ? left->as_text() : nullptr;
         if (leftText != nullptr && !leftText->text().empty() && leftText->text().front() == '%') {
-            ctx.diag().reportError(trust::ast::ErrorId::AstNativeNameCannot, left->range(),
-                              leftText->text());
+            ctx.diag().reportError(trust::ast::ErrorId::AstNativeNameCannot, left->range(), leftText->text());
         }
         return;
     }
@@ -251,8 +257,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         // TermID с Kind=NotApplicable (например COMMA_LEXEME) НИКОГДА не должен доходить
         // до конвертации в AstNode. Если он сюда попал - это ошибка логики (в отличие от
         // TermID без Kind, где конструкция лишь не реализована). Диагностируем как фатальную.
-        ctx.diag().reportFatal(term->m_mapperRange, "construct '{}' is not applicable (must not appear in AST)",
-                          trust::toString(term->getTermID()));
+        ctx.diag().reportFatal(term->m_mapperRange, "construct '{}' is not applicable (must not appear in AST)", trust::toString(term->getTermID()));
         return nullptr;
     } else if constexpr (K == ParserToken::Kind::Ident) {
         // Класс-селекция Ident→CallExpr vs IdentName: структурный предикат
@@ -262,9 +267,7 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
         // по trust-именам. Объявление-источник имени проверяется отдельно
         // (rejectNativeDeclaredName), сюда его терм не попадает.
         if (!term->getText().empty() && term->getText().front() == '%') {
-            ctx.diag().reportError(trust::ast::ErrorId::AstNativeReference, term->m_mapperRange
-                              ,
-                              term->getText());
+            ctx.diag().reportError(trust::ast::ErrorId::AstNativeReference, term->m_mapperRange, term->getText());
             return nullptr;
         }
         if (detail::hasConvertibleChildren(term)) {
@@ -308,12 +311,9 @@ AstNodePtr TermVisitorDefault::convertForKind(const trust::TermPtr& term, Conver
 // Явные инстанциации convertForKind<K>: шаблон определён только в этой единице
 // трансляции, но вызывается напрямую из term_to_ast_decl.cpp / term_to_ast_expr.cpp.
 // Без out-of-line инстанциации эти вызовы оставляют неразрешённые символы при компоновке.
-template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::TypeDecl>(
-    const trust::TermPtr& term, ConvertServices& ctx);
-template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::MathOp>(
-    const trust::TermPtr& term, ConvertServices& ctx);
-template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::AssignOp>(
-    const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::TypeDecl>(const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::MathOp>(const trust::TermPtr& term, ConvertServices& ctx);
+template AstNodePtr TermVisitorDefault::convertForKind<ParserToken::Kind::AssignOp>(const trust::TermPtr& term, ConvertServices& ctx);
 
 #define TRUST_TVD_DEF_NOCASE(name)
 #define TRUST_TVD_DEF_GENCASE(name, kind)                                                           \
@@ -439,7 +439,7 @@ AstNodePtr TermToAstConverter::convert(const trust::TermPtr& term) {
     // объявления без поддержки квалификатора. Литералы ('"abc^"'), операторы и прочие
     // носители текста НЕ диагностируются: их '^' - часть spelling.
     const auto termId = term->getTermID();
-    const bool jumpLabel = termId == trust::TermID::TRANSFER_PLUS || termId == trust::TermID::TRANSFER_MINUS || termId == trust::TermID::TRANSFER_BREAK ||
+    const bool jumpLabel = termId == trust::TermID::TRANSFER || termId == trust::TermID::TRANSFER_RETHROW || termId == trust::TermID::TRANSFER_BREAK ||
                            termId == trust::TermID::TRANSFER_CONTINUE;
     const bool immutableContext = node && ((node->kind() == ParserToken::Kind::ScopeBlock || node->kind() == ParserToken::Kind::ModuleDecl) || jumpLabel ||
                                            (isNameCarrierKind(node->kind()) && !canHaveImmutableQualifier(node->kind())));
@@ -510,7 +510,7 @@ void TermToAstConverter::convertSeq(const trust::TermPtr& term, std::vector<AstN
         }
     }
 
-    // Для jump-термов (TRANSFER_PLUS/TRANSFER_MINUS/TRANSFER_BREAK/TRANSFER_CONTINUE) m_left всегда null: значение живёт
+    // Для jump-термов (TRANSFER/TRANSFER_RETHROW/TRANSFER_BREAK/TRANSFER_CONTINUE) m_left всегда null: значение живёт
     // в m_right, label/namespace - в тексте терма (переносится в JumpStmt::m_label конструктором).
     // Поэтому спец-исключение не требуется - jump-терм обходится единообразно.
     if (term->m_left) {
@@ -552,6 +552,50 @@ void TermToAstConverter::flattenInto(const trust::TermPtr& term, std::vector<Ast
     }
 }
 
+namespace {
+
+/// kind — объявление, которому может принадлежать `@[cpp_std]` (функция/тип/переменная).
+[[nodiscard]] bool isCppStdCarrierKind(ParserToken::Kind k) {
+    return isDeclKindForDocs(k) || isTypeDeclKind(k);
+}
+
+// Распространение `@[cpp_std(...)]` ОБЛАСТИ на объявления БЕЗ собственного атрибута (локальный
+// приоритет: собственный атрибут не перезаписывается). Вложенные области наследуют требование
+// и переопределяют своим. Единая точка (R1/R2): кодоген читает требование с самого объявления.
+void propagateScopeCppStd(AttrId cppStdId, const std::vector<AstNodePtr>& body, const std::vector<std::string>* inherited) {
+    for (const AstNodePtr& node : body) {
+        if (!node) {
+            continue;
+        }
+        AstNodeAttr* attr_node = node->as_attr();
+        if (attr_node == nullptr) {
+            continue;
+        }
+        if (node->kind() == ParserToken::Kind::ScopeBlock) {
+            const auto& scope = static_cast<const ScopeBlock&>(*node);
+            const std::vector<std::string>* own = attr_node->has_attr(cppStdId) ? attr_node->attr_args(cppStdId) : nullptr;
+            propagateScopeCppStd(cppStdId, scope.m_body, own != nullptr ? own : inherited);
+            continue;
+        }
+        if (inherited != nullptr && !attr_node->has_attr(cppStdId) && isCppStdCarrierKind(node->kind())) {
+            attr_node->addAttr(cppStdId, /*manual=*/false);
+            attr_node->setAttrArgs(cppStdId, *inherited);
+        }
+    }
+}
+
+} // namespace
+
+// Распространение scope-атрибута `@[cpp_std]` на объявления тела (локальный приоритет: собственный
+// атрибут не перезаписывается). Публичная точка: конверсия Term→AST идёт ДВУМЯ путями — `termToAst`
+// (здесь) и `convertModuleBody` напрямую из module_loader; ОБА обязаны применить распространение,
+// иначе scope-level `@[cpp_std]` перед областью имён не действует на её объявления.
+void propagateScopeStdAttributes(ConvertServices& ctx, std::vector<AstNodePtr>& body) {
+    if (const std::optional<AttrId> cppStdId = ctx.attrs().lookup(attr::CppStd); cppStdId.has_value()) {
+        propagateScopeCppStd(*cppStdId, body, nullptr);
+    }
+}
+
 std::vector<AstNodePtr> TermToAstConverter::termToAst(const trust::TermPtr& term, ConvertServices& ctx) {
     // Тексты AST интернируются в пул компиляции (Context), а не в процессный interner.
     StringInternerScope stringsScope(ctx.strings());
@@ -563,6 +607,9 @@ std::vector<AstNodePtr> TermToAstConverter::termToAst(const trust::TermPtr& term
     // (иначе верхнеуровневые операторы оборачиваются в ScopeBlock-обёртку, которую
     // транспайлер ошибочно принимает за безымянный блок кода вне функции).
     convertModuleBody(ctx, term, result);
+    // Распространение `@[cpp_std]` области на объявления (локальный приоритет) — до семантики,
+    // чтобы требование читалось с объявления и в чужих модулях (сайт вызова/эмиссия типа).
+    propagateScopeStdAttributes(ctx, result);
     return result;
 }
 
@@ -623,11 +670,17 @@ bool argIsTypeForm(const trust::TermPtr& argTerm) {
         return false;
     }
     if (argTerm->getTermID() == trust::TermID::TYPE) {
-        return true;
+        // `:Type` без call-аргументов - типовая форма; `:Type(args)` (type_call) - КОНСТРУКЦИЯ
+        // значения (каст/вызов), не тип-аргумент: иначе `:A(:B(x))` ложно трактовался бы как
+        // параметризованная аннотация, и внешний узел не стал бы значением.
+        return !(argTerm->m_args.has_value() && !argTerm->m_args->empty());
     }
     if (argTerm->getTermID() == trust::TermID::ARGUMENT) {
         const trust::TermPtr inner = argTerm->m_type ? argTerm->m_type : argTerm->m_right;
-        return inner && inner->getTermID() == trust::TermID::TYPE;
+        if (!inner || inner->getTermID() != trust::TermID::TYPE) {
+            return false;
+        }
+        return !(inner->m_args.has_value() && !inner->m_args->empty());
     }
     return argTerm->m_type != nullptr; // name:Type - имя с типом (не значение)
 }
@@ -693,18 +746,9 @@ void convertModuleBody(ConvertServices& ctx, const trust::TermPtr& term, std::ve
     }
 }
 
-// Блоки перехвата исходов {+}/{ -}/{*} → TryCatchStmt. Обычный { ... } (BLOCK)
-// конвертируется как ScopeBlock; эти три вида - как try/catch-блок. Синтетических веток НЕ добавляем:
-// при отсутствии явных catch кодогенерация берёт тип по TryKind (Plus→OutcomePlus, Minus→OutcomeMinus,
-// Any→OutcomeAny) как пустой catch-перехват (swallow). {*} (try/catch/else из макросов) - visit_BLOCK_TRY.
-AstNodePtr TermToAstConverter::visit_BLOCK_PLUS(const trust::TermPtr& term, ConvertServices& ctx) {
-    return std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, term, &ctx);
-}
-
-AstNodePtr TermToAstConverter::visit_BLOCK_MINUS(const trust::TermPtr& term, ConvertServices& ctx) {
-    return std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, term, &ctx);
-}
-
+// Блок перехвата `{| ... |}` → TryCatchStmt. Обычный { ... } (BLOCK) конвертируется как
+// ScopeBlock; BLOCK_TRY - как try/catch-блок. При отсутствии явных catch кодогенерация
+// ставит catch-all (swallow).
 AstNodePtr TermToAstConverter::visit_BLOCK_TRY(const trust::TermPtr& term, ConvertServices& ctx) {
     return std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, term, &ctx);
 }

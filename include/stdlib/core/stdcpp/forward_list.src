@@ -1,17 +1,24 @@
 \\stdcpp\forward_list;
+\iterator();
 # Модуль имени C++-заголовка `<forward_list>`: интерфейс `std::forward_list<T>` (точный алиас).
 \\builtin\string();
+@[include("<forward_list>")@]
+@[cpp_std("c++11")@]
 std:: {
-    @[include("forward_list")@]
-    <T> forward_list ::- %std::forward_list<T> {
-        empty(): Bool := ...;
-        clear(): Void := ...;
-        front(): T := ...;
-        push_front(v: T): Void := ...;
-        pop_front(): Void := ...;
-        resize(n: UInt64): Void := ...;
-        reverse(): Void := ...;
-        sort(): Void := ...;
-        unique(): Void := ...;
+    <T, Alloc = :allocator<:T>> forward_list ::- %std::forward_list<T, Alloc> {
+        :value_type ::- :T;
+        .empty(): Bool := ...;
+        .clear(): Void := ...;
+        .front(): T := ...;
+        .push_front(v: T): Void := ...;
+        .pop_front(): Void := ...;
+        .resize(n: UInt64): Void := ...;
+        .reverse(): Void := ...;
+        .sort(): Void := ...;
+        .unique(): Void := ...;
+        # Зеркало C++ `std::forward_list`: emplace-перед, assign, remove по значению.
+        .emplace_front(v: T): Void := ...;
+        .assign(n: UInt64, v: T): Void := ...;
+        .remove(v: T): Void := ...;
     };
 };

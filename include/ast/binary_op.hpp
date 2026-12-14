@@ -64,8 +64,10 @@ enum class BinaryOp : uint8_t {
     Shl,              // .<.  : сдвиг влево
     Shr,              // .>>. : сдвиг К ЗНАКУ типа (signed -> bvashr, unsigned -> bvlshr)
     ShrAlt,           // .>.  : всегда логический сдвиг (беззнаковый -> bvlshr)
-    CastDynamic,      // ~>   : динамический номинальный каст (провал -> исход OutcomeMinus)
+    CastDynamic,      // ~>   : динамический номинальный каст (провал -> исход std::runtime_error)
     CastSafe,         // ~>?  : безопасный номинальный каст (значение или Optional<T> пусто)
+    CastExact,        // ~~>  : точный номинальный каст (ровно тип-цель; провал -> исход std::runtime_error)
+    CastExactSafe,    // ~~>? : точный безопасный каст (значение или Optional<T> пусто)
     Coalesce,         // ??   : a ?? b — значение Optional<T> (левый), иначе правый операнд
 };
 
@@ -101,7 +103,7 @@ constexpr bool isTypeCheckOp(BinaryOp op) noexcept {
 }
 // Динамический номинальный каст (`~>`/`~>?`): результат — тип-цель (не Bool), спец-семантика/кодоген.
 constexpr bool isCastOp(BinaryOp op) noexcept {
-    return op == BinaryOp::CastDynamic || op == BinaryOp::CastSafe;
+    return op == BinaryOp::CastDynamic || op == BinaryOp::CastSafe || op == BinaryOp::CastExact || op == BinaryOp::CastExactSafe;
 }
 // Coalescing `??`: результат — значение левого Optional<T> либо правый операнд (значение T).
 constexpr bool isCoalesceOp(BinaryOp op) noexcept {
@@ -170,6 +172,8 @@ constexpr bool isPostfixIncDecOp(BinaryOp op) noexcept {
     O(ShrAlt, spell::kShrAlt)                     \
     O(CastDynamic, spell::kCast)                  \
     O(CastSafe, spell::kCastSafe)                 \
+    O(CastExact, spell::kCastExact)               \
+    O(CastExactSafe, spell::kCastExactSafe)       \
     O(Coalesce, spell::kCoalesce)
 
 // Позиционные формы `++`/`--`: глиф ОДИН на пару (префикс/постфикс различает СЛОТ операнда), поэтому

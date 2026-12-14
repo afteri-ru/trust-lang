@@ -29,6 +29,7 @@ enum class AttrCarrier {
     ReturnType,                      ///< тип возврата функции
     Function,                        ///< свободная функция
     Method,                          ///< метод типа
+    BaseClass,                       ///< база класса в списке наследования (носитель `@[virtual]`)
     FunctionAlias,                   ///< алиас имени (`:-`); C++-декларации не порождает
     NativeImport,                    ///< нативный импорт функции (`:= %cpp ...`); C++-декларация из заголовка
     Type,                            ///< record/enum/variant/нативный класс (есть C++-декларация)
@@ -44,12 +45,12 @@ enum class AttrCarrier {
     Statement,                       ///< прочие операторы (likely/unlikely неприменимы)
 };
 
-/// Атрибут C++-интеграции, допустимый на ОБЛАСТИ имён (`@[include]`/`@[link]`):
-/// единственный перечень групповых внешних зависимостей. Прочие атрибуты описывают
-/// конкретное объявление и на области запрещены.
-[[nodiscard]] bool isScopeIntegrationAttribute(std::string_view name) noexcept;
+/// Атрибут, допустимый на ОБЛАСТИ имён и применяемый ко всем её объявлениям: C++-интеграция
+/// (`@[include]`/`@[link]`) и требование стандарта (`@[cpp_std]`, распространяется на объявления).
+/// Прочие атрибуты описывают конкретное объявление и на области запрещены.
+[[nodiscard]] bool isScopeLevelAttribute(std::string_view name) noexcept;
 
-/// Проверка атрибутов namespace-области: допускаются только `isScopeIntegrationAttribute`;
+/// Проверка атрибутов namespace-области: допускаются только `isScopeLevelAttribute`;
 /// на не-namespace блоке (`label { ... }`) запрещены и они — указывать зависимости нужно перед
 /// `ns:: { ... }`. Прочие атрибуты на области — ошибка (не тихий игнор), один раз на атрибут.
 void checkScopeAttributes(Context& ctx, const AstNodeBase& scopeNode, bool namespaceScope);

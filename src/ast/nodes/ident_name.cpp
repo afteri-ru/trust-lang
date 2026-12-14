@@ -34,14 +34,14 @@ std::string_view nameSpellingFromRaw(ParserToken::Kind kind, std::string_view ra
 void assignNameFromRaw(AstNodeAttr& node, HasText& text, ParserToken::Kind kind, std::string_view raw, AttrPool* pool) {
     EXPECT(isNameCarrierKind(kind) && "assignNameFromRaw is only for name-node kinds");
     // pool == nullptr допустим только для term-backed узлов без собственного контекста
-    // (callee-имя CallExpr, метка jump): spelling нормализуется, а ReadOnly применяет
+    // (callee-имя CallExpr, метка jump): spelling нормализуется, а Const применяет
     // конвертер (convertAttrsToNode). Manual-конструкторы с '^' требуют pool (EXPECT выше
     // в IdentName/ArgNode): молча терять квалификатор нельзя.
     text.setTextInterned(nameSpellingFromRaw(kind, raw));
     if (raw == "$^" || pool == nullptr) {
         return;
     }
-    applyReadonlyFromCaret(node, raw, pool);
+    applyConstFromCaret(node, raw, pool);
 }
 
 IdentName::IdentName(std::string name, AttrPool* pool)
@@ -51,7 +51,7 @@ IdentName::IdentName(std::string name, AttrPool* pool)
 IdentName::IdentName(ParserToken::Kind k, std::string_view name, AttrPool* pool)
 : WithText<AstNodeAttr>(k) {
     // Manual-имя финальное: '^' в нём - квалификатор, который нельзя молча потерять.
-    EXPECT((pool != nullptr || name.empty() || name.back() != '^' || name == "$^") && "manual IdentName with '^' requires AttrPool to apply attr::ReadOnly");
+    EXPECT((pool != nullptr || name.empty() || name.back() != '^' || name == "$^") && "manual IdentName with '^' requires AttrPool to apply attr::Const");
     assignNameFromRaw(*this, *this, k, name, pool);
 }
 
@@ -417,23 +417,23 @@ bool IdentName::expandQualified(std::string_view namespace_path) {
     return true;
 }
 
-/// Единый хелпер иммутабельности ('^' → attr::ReadOnly): объявлен в token_base.hpp.
+/// Единый хелпер иммутабельности ('^' → attr::Const): объявлен в token_base.hpp.
 /// Используется конвертером Term→AST и manual-конструктором IdentName; name-node применяет
-/// ReadOnly в assignNameFromRaw, повторный вызов идемпотентен.
-bool applyReadonlyFromCaret(AstNodeAttr& node, std::string_view raw, AttrPool* pool) {
+/// Const в assignNameFromRaw, повторный вызов идемпотентен.
+bool applyConstFromCaret(AstNodeAttr& node, std::string_view raw, AttrPool* pool) {
     if (raw.empty() || raw.back() != '^') {
         return false;
     }
     if (!canHaveImmutableQualifier(node.kind())) {
         return false; // '^' неприменим к этому kind - диагностика выполняется отдельно (в convert)
     }
-    EXPECT(pool && "applyReadonlyFromCaret requires AttrPool");
-    auto readonly_id = pool->lookup(attr::ReadOnly);
-    EXPECT(readonly_id.has_value() && "Predefined attr::ReadOnly not registered!");
-    if (node.has_attr(readonly_id.value())) {
+    EXPECT(pool && "applyConstFromCaret requires AttrPool");
+    auto const_id = pool->lookup(attr::Const);
+    EXPECT(const_id.has_value() && "Predefined attr::Const not registered!");
+    if (node.has_attr(const_id.value())) {
         return true;
     }
-    node.addAttr(readonly_id.value());
+    node.addAttr(const_id.value());
     return true;
 }
 

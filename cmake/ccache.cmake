@@ -41,6 +41,9 @@ function(trust_ccache_setup)
     endif()
 
     set(TRUST_CCACHE_EXECUTABLE "${_exe}")
+    # Путь ccache нужен не только launcher'у сборки компилятора, но и запеканию в компилятор
+    # (trust/default_ccache.h → generated-build). Детекция остаётся единственной — здесь.
+    set(TRUST_CCACHE_EXECUTABLE "${_exe}" PARENT_SCOPE)
     set(TRUST_CCACHE_DIR "${CMAKE_SOURCE_DIR}/.cache/ccache")
     file(MAKE_DIRECTORY "${TRUST_CCACHE_DIR}")
     configure_file(

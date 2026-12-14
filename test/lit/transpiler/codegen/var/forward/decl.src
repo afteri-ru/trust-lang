@@ -1,7 +1,7 @@
 \std();
 
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c -o $TD/decl.o %s && test -f $TD/decl.o && file $TD/decl.o | grep ELF
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -c -o $TD/decl.o %s && test -f $TD/decl.o && file $TD/decl.o | grep ELF'
 
 # Forward-объявление переменной `<name>:Type := ...;` → C++ extern-декларация без определения.
 x:Int32 := ...;
@@ -14,3 +14,6 @@ y := ...;
 # Forward-объявленную переменную можно использовать до её определения в другом модуле.
 z:Int32 := x;
 # CHECK: int32_t z = x;
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

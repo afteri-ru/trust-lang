@@ -1,5 +1,5 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/app %s && $TD/app | %FileCheck %s
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --temp-dir $TD -o $TD/app %s && $TD/app | %FileCheck %s'
 
 # Generic-функция: binding по именам/default выполняется ДО унификации шаблонов; default-выражение
 # подставляется в правильную позицию (аксессор объявления), включая пропуск в СЕРЕДИНЕ.
@@ -15,3 +15,6 @@
 # GEN: int32_t b = trust_default_
 # CHECK: 1
 # CHECK-NEXT: 32
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

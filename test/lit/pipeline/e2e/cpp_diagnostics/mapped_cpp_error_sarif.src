@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full %not %trust -q --compiler %cxx_clang --run %s 2> %t.err
+# RUN: %run-if-full %FileCheck %s --check-prefix=DIAG <%t.err
+#
+# REQUIRES: with-clang
+#
+# Потоковая компиляция (clang/SARIF): trustc запрашивает `-fdiagnostics-format=sarif` и маппит
+# позицию `.cppt`→`.src` через `.mapt`. Столбцы clang — кодовые точки UTF-8 (конвертируются в
+# байтовый). Ошибка C++ из `{% %}`-вставки показывается с позицией в `.src`.
+\std();
+@main():Int32 := {
+    {% static_assert(false, "boom"); %};
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая фаза (`--emit-cpp` + %FileCheck) всегда; тяжёлая (compile+run) — %run-if-full.
+
+# GEN: static_assert(false, "boom")
+# DIAG: .src:{{1[23]}}:{{[0-9]+}}: static assertion failed

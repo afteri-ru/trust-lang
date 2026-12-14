@@ -492,12 +492,12 @@ TEST_F(TranspilerTest, GenerateForwardVarDecl) {
     ASSERT_NE(reader, nullptr);
 }
 
-/// Test: throw statement (-- expr -- → throw expr;)
+/// Test: throw statement (%| expr |% → throw expr;)
 TEST_F(TranspilerTest, GenerateThrowStmt) {
-    MapperFile input_file = m_ctx.source().addSource("test.src", "-- value --;", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "%| value |%;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 14));
 
-    auto opTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", range, parser::token_type::END);
+    auto opTerm = Term::Create(TermID::TRANSFER, "%|", range, parser::token_type::END);
     auto stmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(opTerm));
     stmt->m_value = std::make_shared<IdentName>("value");
     std::vector<AstNodePtr> seq;
@@ -515,15 +515,15 @@ TEST_F(TranspilerTest, GenerateThrowStmt) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("throw trust::OutcomeMinus(value);") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("throw value;") != std::string::npos) << "result: " << result;
 }
 
-/// Test: throw void (-- -- → throw;)
-TEST_F(TranspilerTest, GenerateThrowVoid) {
-    MapperFile input_file = m_ctx.source().addSource("test.src", "-- --;", true);
+/// Test: empty unnamed transfer (%| _ |%) is rejected — no throw is emitted.
+TEST_F(TranspilerTest, GenerateThrowEmptyRejected) {
+    MapperFile input_file = m_ctx.source().addSource("test.src", "%| _ |%;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 7));
 
-    auto opTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", range, parser::token_type::END);
+    auto opTerm = Term::Create(TermID::TRANSFER, "%|", range, parser::token_type::END);
     auto stmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(opTerm));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(stmt));
@@ -533,32 +533,33 @@ TEST_F(TranspilerTest, GenerateThrowVoid) {
         runner.run(seq);
     }
 
-    MapperFile out_idx = m_ctx.source().addOutput("test_throw_void.cpp", true);
+    MapperFile out_idx = m_ctx.source().addOutput("test_throw_empty.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
 
     CppTranspiler gen(codegenServices(m_ctx));
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("throw trust::OutcomeMinus();") != std::string::npos) << "result: " << result;
+    // Возбуждение без операнда невыразимо: код не эмитится (fail-closed).
+    EXPECT_TRUE(result.find("throw") == std::string::npos) << "result: " << result;
 }
 
-/// Test: try/catch-блок перехвата исходов ({- ... -} → try{...}catch(trust::OutcomeMinus&){}).
+/// Test: try/catch-блок (`{| ... |}` → `try{...}catch(type&){}`).
 TEST_F(TranspilerTest, GenerateTryCatchStmt) {
-    MapperFile input_file = m_ctx.source().addSource("test.src", "{- -- err --; -};", true);
+    MapperFile input_file = m_ctx.source().addSource("test.src", "{| %| err |%; |};", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 15));
 
-    auto blockTerm = Term::Create(TermID::BLOCK_MINUS, "{-", MapperRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 16)),
+    auto blockTerm = Term::Create(TermID::BLOCK_TRY, "{|", MapperRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 16)),
                                   parser::token_type::END);
     auto block = std::make_shared<TryCatchStmt>(ParserToken::Kind::TryCatchStmt, std::move(blockTerm));
-    auto throwTerm = Term::Create(TermID::TRANSFER_MINUS, "|-|", MapperRange(m_ctx.source().makeLoc(input_file, 5), m_ctx.source().makeLoc(input_file, 13)),
+    auto throwTerm = Term::Create(TermID::TRANSFER, "%|", MapperRange(m_ctx.source().makeLoc(input_file, 5), m_ctx.source().makeLoc(input_file, 13)),
                                   parser::token_type::END);
     auto throwStmt = std::make_shared<JumpStmt>(ParserToken::Kind::ThrowStmt, std::move(throwTerm));
     throwStmt->m_value = std::make_shared<IdentName>("err");
     block->m_body.push_back(std::move(throwStmt));
-    // синтетическая ветка catch для OutcomeMinus (как строит visit_BLOCK_MINUS)
+    // синтетическая ветка catch по базовому типу исключения `Exception`
     auto cb = std::make_shared<CatchBlock>(ParserToken::Kind::CatchBlock);
-    cb->m_binding = std::make_shared<IdentType>(std::string("OutcomeMinus"));
+    cb->m_binding = std::make_shared<IdentType>(std::string("Exception"));
     block->m_catches.push_back(std::move(cb));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(block));
@@ -576,9 +577,9 @@ TEST_F(TranspilerTest, GenerateTryCatchStmt) {
 
     std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_TRUE(result.find("try {") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("catch (trust::OutcomeMinus&)") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("throw trust::OutcomeMinus(err);") != std::string::npos) << "result: " << result;
-    EXPECT_TRUE(result.find("#include \"stdlib/outcomes.hpp\"") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("catch (std::exception&)") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("throw err;") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("#include <stdexcept>") != std::string::npos) << "result: " << result;
 }
 
 /// Test: standalone literal in sequence (42 → 42;)
@@ -704,18 +705,18 @@ TEST_F(TranspilerTest, GenerateStringWithEscapedQuote) {
     gen.generateToFile(hirOf(seq), out_idx);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_TRUE(result.find("trust::StrChar s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
+    EXPECT_TRUE(result.find("trust::TString<char, std::allocator<char>> s = \"a\\\"b\";") != std::string::npos) << "result: " << result;
 }
 
-/// Test: атрибут иммутабельности (attr::ReadOnly) не меняет генерируемый код (current behaviour).
-TEST_F(TranspilerTest, GenerateReadOnlyAttrUnchanged) {
+/// Test: атрибут иммутабельности (attr::Const) не меняет генерируемый код (current behaviour).
+TEST_F(TranspilerTest, GenerateConstAttrUnchanged) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "x := 42;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 13));
 
     std::string name = "x";
     auto term = Term::Create(TermID::NAME, name, range, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(term), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "42"));
-    var->addAttr(m_ctx.attrs().lookup(attr::ReadOnly).value()); // иммутабельная переменная (атрибут)
+    var->addAttr(m_ctx.attrs().lookup(attr::Const).value()); // иммутабельная переменная (атрибут)
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(var));
 

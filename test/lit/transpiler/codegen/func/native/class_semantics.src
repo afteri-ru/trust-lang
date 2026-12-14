@@ -1,5 +1,5 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
-# RUN: TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/class_semantics.o %s && test -f $TD/class_semantics.o
+# RUN: %run-if-full 'TD=%t.dir && mkdir -p $TD && %trust -q --single-file --temp-dir $TD -c -o $TD/class_semantics.o %s && test -f $TD/class_semantics.o'
 
 # Класс-обёртка нативного класса — рабочий C++ (компилируется), а не только текст:
 #   * наследует базовый C++-тип и его конструкторы (`using Base::Base`),
@@ -7,7 +7,7 @@
 # Проверяется компилятором: static_assert на `is_constructible`/`is_convertible` из embed-вставки.
 
 \std();
-@include("string")
+@include("<string>")
 MyStr ::= %std::string {
     size(): UInt64  := ...;
 };
@@ -22,3 +22,6 @@ s : MyStr := "hi";
 n : UInt64 := s.size();
 
 @main():Int32 := { @return 0; }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

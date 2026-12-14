@@ -1,0 +1,18 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Этап 2: статический член нативного ШАБЛОН-алиаса. Объявляется один раз на абстрактном шаблоне,
+# доступен через инстанс-алиас (`my::P.make()`) -> `<C++-имя инстанса>::make(...)`.
+\\stdcpp\utility();
+
+my:: {
+    <A,B> p ::- %std::pair<A,B> {
+        @::make(n: UInt64):UInt64 := ...;
+        .first(): A := ...;
+    };
+    :P ::- :p<:Int32,:Int8>;
+};
+
+@[export("ns::use")@]
+use(): Void := { n := my::P.make(3); };
+
+# CHECK: std::pair<int32_t, int8_t>::make

@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Видимость имён позиционна: функция, объявленная ниже, не видна; диагностика дополнена note.
+\std();
+@main(): Int32 := { @print("{}\n", later(1)); @return 0; };
+later(x: Int32): Int32 := { @return x + 5; };
+# CHECK: error: undefined name 'later'
+# CHECK: note: names are resolved positionally ('later' must be declared before use)

@@ -1,10 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/prog %s
-# RUN: $TD/prog > %t.out
-# RUN: %FileCheck %s <%t.out
-# CHECK: eq=true ne=false
-# CHECK: lt=true gt=false le=true ge=true
-# CHECK: call=42 index=7
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # РЕАЛЬНОЕ использование ВСЕХ реализованных операторов-методов в TrustLang-выражениях:
 # сравнения в @print, вызов значения `a(42)` и индексация `a[7]` — программа компилируется,
@@ -29,3 +27,11 @@
     @print("call={} index={}\n", a(42), a[7]);
     @return 0;
 }
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: usage_run_main_(
+# CHECK: eq=true ne=false
+# CHECK: lt=true gt=false le=true ge=true
+# CHECK: call=42 index=7

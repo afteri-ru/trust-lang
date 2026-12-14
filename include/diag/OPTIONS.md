@@ -88,7 +88,7 @@ CLI-суффикс, отображаемое имя, битовый индекс
 | `-Whelp` | справка по диагностикам (группы + принадлежность) |
 | `-Whelp-dsl` | справка по макросам загруженного DSL (имена + первая строка документирующего комментария) |
 | `-Whelp-predef-macros` | справка по предопределённым макросам `@__...__` (имя + описание) |
-| `-Whelp-reflect` | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`; имя + описание) |
+| `-Whelp-reflect` | справка по встроенным рефлекторам компилятора (форма имени `_<имя>_`; имя + описание) |
 
 Группа обрабатывается **только без `=value`** (иначе `-Wdeprecated=ignore` — это установка
 severity диагностики, а не включение группы; `"deprecated"` — и группа, и диагностика).
@@ -222,7 +222,7 @@ DSL/макросы. `Options` лишь фиксирует тему запрос�
 | `-Whelp` | команда справки | справка по диагностикам анализа кода | `Options::help_topic_` (в `Options::parseArgv`; `-Whelp` → `HelpTopic::Diagnostics`) | `Options::printHelp()` |
 | `-Whelp-dsl` | команда справки | справка по макросам загруженного DSL | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::DslMacros`) | печать в `trustc.cpp` (`printDslMacroHelp`) |
 | `-Whelp-predef-macros` | команда справки | справка по предопределённым макросам `@__...__` | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::PredefMacros`) | печать в `trustc.cpp` (`printPredefMacroHelp`) |
-| `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `__<имя>__`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trustc.cpp` (`printReflectBuiltinHelp`) |
+| `-Whelp-reflect` | команда справки | справка по встроенным рефлекторам компилятора (форма имени `_<имя>_`) | `Options::help_topic_` (в `Options::parseArgv`; → `HelpTopic::ReflectBuiltins`) | печать в `trustc.cpp` (`printReflectBuiltinHelp`) |
 | `-Werror`/`-Wno-error` | диагностики | глобальный переключатель warning→error | `Options::m_werror` | — |
 
 **`--help` и `-Whelp`-команды — разные флаги в разных слоях, никогда не смешиваются.** У них даже

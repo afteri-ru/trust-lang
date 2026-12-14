@@ -64,6 +64,9 @@ struct SymbolOverload {
     /// Материализуется таблицей из ключа регистрации: кодоген обязан печатать C++-имя
     /// ВЫБРАННОЙ перегрузки, а не spelling ссылки (слияние `using` из разных областей).
     std::string_view namespacePath;
+    /// Константность члена (`@[const]`/`^`): отличает const/non-const перегрузки одного метода
+    /// (сигнатура функции константность не несёт). Для свободных функций/переменных — false.
+    bool isConst = false;
 };
 
 /// Symbol entry stored in the symbol table.

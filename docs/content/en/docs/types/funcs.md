@@ -164,12 +164,12 @@ with an ellipsis `...`.
 
 A pure function has no side effects: it returns a result only from its arguments and does not
 change the state of the program. Purity is expressed by declaration **attributes**: `@[func_pure@]` →
-C++ `__attribute__((pure))` (reading global variables is allowed), `@[func_const@]` →
-`__attribute__((const))` (reading global variables is forbidden), `@[comptime@]` — compile-time
+C++ `__annotation_of__((pure))` (reading global variables is allowed), `@[func_const@]` →
+`__annotation_of__((const))` (reading global variables is forbidden), `@[comptime@]` — compile-time
 evaluation. The compiler **automatically infers** the strongest proven attribute (`func_const` or
 `func_pure`) from the body analysis, including transitive calls; an automatically set attribute
 carries the "set automatically" flag (`manual=false`). Automatic inference is limited to C++-safe
-cases: scalar parameters/return, not a template, not `@[virtual]`/`@[override]`, the body cannot
+cases: scalar parameters/return, not a template, not `@[virtual@]`/`@[override@]`, the body cannot
 throw (checked arithmetic, `throw`, index-bounds checks and native calls block inference), and the body has no non-scalar
 values/copies (`String`, containers, `:Any`, records) — their construction/copy in C++ may throw.
 Calling a virtual method or a method through a generic/structural receiver is opaque: the body of
@@ -188,13 +188,13 @@ requirement of immutability of arguments by reference (see [Naming of objects](.
 The `:-` operator is a name alias and `::-` is a type alias (see
 [Module hierarchy](../syntax/hierarchy/#func-alias)).
 
-Manual `@[func_const]`/`@[func_pure]` require an **explicit non-void** return and do not apply to a
-constructor/destructor: C++ rejects `__attribute__((const/pure))` on `void`. `func_const` also forbids
+Manual `@[func_const@]`/`@[func_pure@]` require an **explicit non-void** return and do not apply to a
+constructor/destructor: C++ rejects `__annotation_of__((const/pure))` on `void`. `func_const` also forbids
 reading **through a reference parameter** (C++ `const` does not allow examining pointed-to data — the
 compiler may optimize such a read away); reading receiver fields (`$0`) is allowed and inference then
-yields `pure`, not `const`. `func_const`/`func_pure` are **incompatible** with `@[noreturn]` (g++
+yields `pure`, not `const`. `func_const`/`func_pure` are **incompatible** with `@[noreturn@]` (g++
 rejects the pair); when both `func_const` and `func_pure` are present, only the stronger
-`__attribute__((const))` is emitted.
+`__annotation_of__((const))` is emitted.
 
 ### Effect attributes inferred from the body {#effect-attrs}
 
@@ -210,7 +210,7 @@ effect and exit-path analysis; an automatically set attribute carries the `manua
   it is an analysis fact for diagnostics and a future LLVM backend; inference is conservative (no
   loops, no uncaught throws, no calls).
 
-An unnamed `|+ value +|` is a "positive outcome": codegen emits `throw trust::OutcomePlus(...)`, so
+An unnamed `%| value |%` raises an exception: codegen emits `throw ...`, so
 the analysis treats such a path as a **throw**, not a return. Manual `@[noexcept@]`/`@[noreturn@]`/
 `@[willreturn@]` are checked for contradiction with the body (`-Wfunc-attr-mismatch`, error by
 default, disableable) and are not removed; these attributes apply only to a named function/method and

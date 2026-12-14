@@ -26,6 +26,8 @@ class TypeIncludeCollector {
     void collectTypeIncludes();
     /// POD-проверка конкретной инстанциации Struct-шаблона (при первом использовании типа).
     void emitStructPodAsserts(MapperFile output_idx) const;
+    /// static_assert-проверки интерфейсных границ native-шаблонов (эмиссия после POD-проверок).
+    void emitNativeInterfaceAsserts(MapperFile output_idx) const;
     void recordRuntimeSymbolHeaders(RuntimeSymbolId id);
     void recordRuntimeSymbolsInText(std::string_view text);
     void emitCollectedIncludes(MapperFile output_idx);
@@ -33,6 +35,8 @@ class TypeIncludeCollector {
   private:
     /// Регистрация POD-проверки при первом использовании типа (R42: порядок объявлений).
     void recordStructPodAssert(TypeId id);
+    /// Регистрация static_assert интерфейсных границ инстанцированного native-шаблона.
+    void recordNativeInterfaceAsserts(TypeId id);
 
     CppEmitContext& m_ectx;
 };

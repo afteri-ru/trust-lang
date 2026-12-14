@@ -3,6 +3,7 @@
 
 #include "types/registry/type_store.hpp"
 #include "types/subst/template_subst.hpp"
+#include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "utils/error.hpp"
 
@@ -61,7 +62,12 @@ TypeId StructuralInterner::applyRefType(TypeId base, RefType kind, bool pointeeC
     // и вложенность - составной узел RefTypeData с pointee = base как написан.
     const bool alreadyRef = typeRefOf(base) != RefType::kValue;
     const bool isAlias = m_read.store().getBaseType(base) != INVALID_TYPE_ID;
-    if (!alreadyRef && !isAlias) {
+    // Pointee `Void` (`@[reftype("ptr")] Void` → `void*`): fast-path бит не несёт структурного
+    // pointee, из-за чего рендер `void*` (ветка RefTypeData в `cpp_type_renderer`) не срабатывает
+    // (TL-0105). `Void` не алиас, поэтому безопасно перевести в СОСТРУКТУРНЫЙ узел RefTypeData
+    // с pointee=`Void` — вид ссылки сохраняется и C++-имя `void*` рендерится.
+    const bool voidPointee = typeGroupOf(base) == Group::kVoid;
+    if (!alreadyRef && !isAlias && !voidPointee) {
         // withRefType работает с TypeKind (uint32), поэтому пересобираем identity-TypeId через
         // единый QualType::withKind (state здесь нулевой: вход structural).
         const TypeKind refKind = pointeeConst ? setPointeeConstFlag(withRefType(getTypeKind(base), kind)) : withRefType(getTypeKind(base), kind);

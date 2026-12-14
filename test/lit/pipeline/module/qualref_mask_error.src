@@ -4,7 +4,6 @@
 #
 # M1: маски импорта — контракт видимости. `\lib(f)` скрывает `g`, поэтому неквалифицированное
 # `g()` не разрешается (второго источника «что видно» нет).
-# CHECK: error: undefined name 'g'
 
 //--- main.src
 \lib(f);
@@ -14,3 +13,5 @@
 \lib;
 f():Int32 := { @return 1; };
 g():Int32 := { @return 2; };
+
+# CHECK: error: undefined name 'g'

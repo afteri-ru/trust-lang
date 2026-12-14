@@ -363,7 +363,7 @@ TEST_F(OverloadResolveFixture, MemberCandidatesWithEqualRanksAreAmbiguous) {
     EXPECT_EQ(r.ambiguous.size(), 2u);
 }
 
-TEST_F(OverloadResolveFixture, SelectCallCandidateIsReadOnly) {
+TEST_F(OverloadResolveFixture, SelectCallCandidateIsConst) {
     // DoD-тест: read-only селектор БЕЗ StructuralInterner и БЕЗ интернирования — число
     // пользовательских дескрипторов не растёт за время `selectCallCandidate`.
     TypeSystem& reg = *m_types;

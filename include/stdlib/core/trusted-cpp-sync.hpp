@@ -16,7 +16,7 @@
 // (default SyncTimeoutDeadlock = 5s, trust::runtime::syncDeadlockTimeout / -fsync-deadlock=... /
 // --trust:fsync-deadlock=...). Timeout semantics (single value, no boolean flag): >0 - wait up to
 // that and report a deadlock on expiry; 0 - no wait (non-blocking); <0 - block forever (detector
-// off, classic mutex). On a positive timeout the blocking lock() throws trust::OutcomeMinus (deadlock).
+// off, classic mutex). On a positive timeout the blocking lock() throws std::runtime_error (deadlock).
 // Delivery: package file `include/stdlib/trusted-cpp-sync.hpp` inside share/trust/stdlib.trust (available via -Istdlib/include/stdlib).
 // RE-ENTRANCY: shared_timed_mutex is NOT recursive. Taking a lock_const() (shared) while already
 // holding lock() (exclusive) on the SAME object within one thread is a user error -> self-deadlock
@@ -141,13 +141,17 @@ inline bool setSyncDeadlockFromString(std::string_view s) {
 ///   --trust:fsync-deadlock=<ms|s|nano>  - перекрыть таймаут детектора (= -fsync-deadlock=...);
 ///   --trust:fno-sync-deadlock           - детектор выключен, блокировка до конца (= -fno-sync-deadlock).
 inline void applySystemEnv(const std::vector<std::string>& env) {
+    // C++17-совместимая замена `std::string_view::starts_with` (C++20).
+    const auto startsWith = [](std::string_view s, std::string_view prefix) noexcept {
+        return s.size() >= prefix.size() && s.compare(0, prefix.size(), prefix) == 0;
+    };
     for (const std::string& arg : env) {
         const std::string_view v(arg);
-        if (!v.starts_with("--trust:")) {
+        if (!startsWith(v, "--trust:")) {
             continue;
         }
         const std::string_view body = v.substr(std::string_view("--trust:").size());
-        if (body.starts_with("fsync-deadlock=")) {
+        if (startsWith(body, "fsync-deadlock=")) {
             SyncTimeoutType t;
             if (parseSyncDuration(body.substr(std::string_view("fsync-deadlock=").size()), t)) {
                 syncDeadlockTimeoutRef() = t;
@@ -162,44 +166,89 @@ inline void applySystemEnv(const std::vector<std::string>& env) {
 
 namespace detail {
 
-// Shared synchronized storage: the value plus the access lock that guards it. The lock mechanism is
-// the policy by default (Impl = void) or the requested implementation class (3rd reftype argument)
-// when Impl is given; the policy then remains a semantic tag (naming / read-vs-write mode).
-// default_timeout - пер-объектный таймаут детектора задаётся аргументом конструктора
-// AccessShared(value, timeout) (в атрибуте reftype таймаут НЕ указывается) либо nullopt = глобальный.
-template <typename V, typename Policy, typename Impl = void>
-struct AccessData {
-    using Lock = std::conditional_t<std::is_void_v<Impl>, Policy, Impl>;
-    V value;
+// Общий носитель замка - НЕ зависит от типа значения V (только от эффективного Lock). Вместе со
+// значением размещается в ОДНОЙ аллокации (AccessBox ниже): замок неотделим от объекта и сохраняется
+// при ковариантном upcast (control block общий). Именно независимость от V даёт ковариантность:
+// shared<Derived> и shared<Base> делят ОДИН замок (R1/R49).
+// default_timeout - пер-объектный таймаут детектора (nullopt = глобальный).
+template <typename Lock>
+struct AccessCell {
     mutable Lock lock;
     std::optional<SyncTimeoutType> default_timeout;
-    explicit AccessData(V v)
-    : value(std::move(v)) {}
-    AccessData(V v, SyncTimeoutType t)
-    : value(std::move(v))
-    , default_timeout(t) {}
+    AccessCell() = default;
+    explicit AccessCell(SyncTimeoutType t)
+    : default_timeout(t) {}
+};
+
+// Значение + носитель замка в ОДНОЙ аллокации (одна на объект). Тип значения - конкретный: при
+// ковариантном upcast box остаётся тем же, меняется только типизированный view.
+template <typename V, typename Lock>
+struct AccessBox : AccessCell<Lock> {
+    V value;
+    explicit AccessBox(V v)
+    : AccessCell<Lock>()
+    , value(std::move(v)) {}
+    AccessBox(const V& v, SyncTimeoutType t)
+    : AccessCell<Lock>(t)
+    , value(v) {}
+    AccessBox(V&& v, SyncTimeoutType t)
+    : AccessCell<Lock>(t)
+    , value(std::move(v)) {}
+};
+
+// Типизированный view на объект: общий control (cell) + указатель на значение внутри box.
+// Копируется дёшево; владение - через cell (view не продлевает отдельно).
+template <typename V, typename Lock>
+struct AccessHandle {
+    std::shared_ptr<AccessCell<Lock>> cell;
+    V* value = nullptr;
+    [[nodiscard]] explicit operator bool() const noexcept { return cell != nullptr; }
+};
+
+// Слабая (невладеющая) форма AccessHandle. Контракт для generic `Weak<T>`:
+// lock()/expired()/reset() и присваивание/конструирование из SharedType.
+template <typename V, typename Lock>
+struct AccessWeakHandle {
+    std::weak_ptr<AccessCell<Lock>> cell;
+    V* value = nullptr;
+
+    AccessWeakHandle() = default;
+    AccessWeakHandle(const AccessHandle<V, Lock>& h)
+    : cell(h.cell)
+    , value(h.value) {}
+    AccessWeakHandle& operator=(const AccessHandle<V, Lock>& h) {
+        cell = h.cell;
+        value = h.value;
+        return *this;
+    }
+    [[nodiscard]] AccessHandle<V, Lock> lock() const { return AccessHandle<V, Lock>{cell.lock(), value}; }
+    [[nodiscard]] bool expired() const noexcept { return cell.expired(); }
+    void reset() noexcept {
+        cell.reset();
+        value = nullptr;
+    }
 };
 
 // Opaque release handle handed to Locker. Locker does NOT know the policy: it only calls
 // unlock() on destruction. This handle knows whether the lock was shared or exclusive and
-// forwards the release to the owning lock (policy or implementation class).
-template <typename V, typename Policy, typename Impl = void>
+// forwards the release to the owning lock (effective Lock).
+template <typename Lock>
 class SyncRelease : public detail::LockRelease {
   public:
-    explicit SyncRelease(std::shared_ptr<AccessData<V, Policy, Impl>> data, bool shared_mode)
-    : data_(std::move(data))
+    explicit SyncRelease(std::shared_ptr<AccessCell<Lock>> cell, bool shared_mode)
+    : cell_(std::move(cell))
     , shared_mode_(shared_mode) {}
 
     void unlock() noexcept override {
         if (shared_mode_) {
-            data_->lock.unlock_shared();
+            cell_->lock.unlock_shared();
         } else {
-            data_->lock.unlock();
+            cell_->lock.unlock();
         }
     }
 
   private:
-    std::shared_ptr<AccessData<V, Policy, Impl>> data_;
+    std::shared_ptr<AccessCell<Lock>> cell_;
     bool shared_mode_;
 };
 } // namespace detail
@@ -265,42 +314,73 @@ class AccessRwMutex {
 
 /**
  * Strong (owning) reference WITH multi-threaded access control - the "sync" variant.
- * Default Policy = MutexPolicy (simple exclusive synchronization); pass RwMutexPolicy for a
- * shared read-only lock_const() and AccessSingleThread for per-thread confinement.
+ * `Policy` is a semantic tag; the actual lock (the EFFECTIVE `Lock`) is the implementation class
+ * `Impl` when given, otherwise `Policy`. Default `AccessMutex` (exclusive); `AccessRwMutex` adds a
+ * shared read-only `lock_const()`; `AccessSingleThread` confines the object to one thread.
+ *
+ * The value and its lock share ONE allocation, so a covariant upcast `AccessShared<D>` -> `AccessShared<B>`
+ * (same effective Lock) keeps a single control block and therefore ONE lock per object.
  *
  * Access is ONLY through lock()/lock_const()/try_lock* (which return a Locker). There is no direct
  * raw access: a synchronized reference must be locked to read or write safely.
- * lock()/lock_const() throw trust::OutcomeMinus on a null reference and on deadlock (lock timeout);
+ * lock()/lock_const() throw std::runtime_error on a null reference and on deadlock (lock timeout);
  * try_lock* return std::nullopt on an empty reference or lock failure.
  */
 template <typename V, typename Policy = AccessMutex, typename Impl = void>
 class AccessShared {
+    /// Эффективный механизм замка: класс реализации (Impl), иначе политика-тег.
+    using Lock = typename std::conditional<std::is_void<Impl>::value, Policy, Impl>::type;
+
   public:
     using ValueType = V;
-    using WeakType = std::weak_ptr<detail::AccessData<V, Policy, Impl>>;
-    using SharedType = std::shared_ptr<detail::AccessData<V, Policy, Impl>>;
+    using CellType = detail::AccessCell<Lock>;
+    using SharedType = detail::AccessHandle<V, Lock>;
+    using WeakType = detail::AccessWeakHandle<V, Lock>;
 
-    AccessShared()
-    : data_(nullptr) {}
+    AccessShared() = default;
 
-    explicit AccessShared(const V& val)
-    : data_(std::make_shared<detail::AccessData<V, Policy, Impl>>(val)) {}
+    /// Named value-init factory: a single explicit path for value construction, distinct from the
+    /// copy and covariant-converting constructors.
+    [[nodiscard]] static AccessShared from_value(V val) {
+        AccessShared result;
+        result.attachBox(std::make_shared<detail::AccessBox<V, Lock>>(std::move(val)));
+        return result;
+    }
 
-    explicit AccessShared(V&& val)
-    : data_(std::make_shared<detail::AccessData<V, Policy, Impl>>(std::move(val))) {}
+    /// Covariant value-init: the object is built with its ACTUAL static type `U` (a subtype of V)
+    /// and the view is upcast to V — the dynamic type is not sliced (mirrors `shared_wrap`). Handles
+    /// both a subtype box (`is_base_of<V,U>`) and a value coercion (numeric widening).
+    template <typename U>
+    [[nodiscard]] static AccessShared from_value_as(U val) {
+        AccessShared result;
+        if constexpr (std::is_base_of<V, U>::value) {
+            result.attachBoxTyped<U>(std::make_shared<detail::AccessBox<U, Lock>>(std::move(val)));
+        } else {
+            result.attachBox(std::make_shared<detail::AccessBox<V, Lock>>(V(std::move(val))));
+        }
+        return result;
+    }
 
     /// Конструктор с пер-объектным таймаутом детектора (перекрывает глобальный).
-    AccessShared(const V& val, SyncTimeoutType default_timeout)
-    : data_(std::make_shared<detail::AccessData<V, Policy, Impl>>(val, default_timeout)) {}
+    AccessShared(const V& val, SyncTimeoutType default_timeout) { attachBox(std::make_shared<detail::AccessBox<V, Lock>>(val, default_timeout)); }
 
-    AccessShared(V&& val, SyncTimeoutType default_timeout)
-    : data_(std::make_shared<detail::AccessData<V, Policy, Impl>>(std::move(val), default_timeout)) {}
+    AccessShared(V&& val, SyncTimeoutType default_timeout) { attachBox(std::make_shared<detail::AccessBox<V, Lock>>(std::move(val), default_timeout)); }
 
     AccessShared(const AccessShared&) = default;
     AccessShared& operator=(const AccessShared&) = default;
 
     AccessShared(AccessShared&&) noexcept = default;
     AccessShared& operator=(AccessShared&&) noexcept = default;
+
+    /// Ковариантный upcast: `AccessShared<U,..>` -> `AccessShared<V,..>` при `U <: V` и СОВПАДЕНИИ
+    /// эффективного Lock. Общий control block (замок один), view значения upcast'ится (dynamic type
+    /// не срезается). Несовпадение Lock / не-подтип — ctor не найден (fail-closed C++).
+    template <typename U, typename UPolicy, typename UImpl,
+              typename = typename std::enable_if<!std::is_same<U, V>::value && std::is_convertible<U*, V*>::value &&
+                                                 std::is_same<Lock, typename AccessShared<U, UPolicy, UImpl>::Lock>::value>::type>
+    explicit AccessShared(const AccessShared<U, UPolicy, UImpl>& other) noexcept
+    : cell_(other.cell_)
+    , value_(static_cast<V*>(other.value_)) {}
 
     /// Эффективный таймаут значения (0/-1/+ семантика): <0 -> блокировать до конца (max).
     [[nodiscard]] static SyncTimeoutType effective_timeout(SyncTimeoutType t) { return (t < SyncTimeoutType::zero()) ? SyncTimeoutType::max() : t; }
@@ -310,29 +390,29 @@ class AccessShared {
 
     /// Эффективный таймаут для блокирующих lock()/lock_const(): пер-объектный default_timeout
     /// перекрывает глобальный. Отрицательное значение = ждать до конца (детектор выкл).
-    [[nodiscard]] static SyncTimeoutType block_timeout_for(const SharedType& shared) {
-        if (shared && shared->default_timeout.has_value()) {
-            return effective_timeout(*shared->default_timeout);
+    [[nodiscard]] static SyncTimeoutType block_timeout_for(const std::shared_ptr<CellType>& cell) {
+        if (cell && cell->default_timeout.has_value()) {
+            return effective_timeout(*cell->default_timeout);
         }
         return effective_timeout(runtime::syncDeadlockTimeout());
     }
 
     // make_auto / make_auto_const - guarded-capture factory used by Weak<T> (contract).
     static Locker<V, false> make_auto(const SharedType& shared, const SyncTimeoutType& timeout = block_timeout()) {
-        if (!shared) {
+        if (!shared.cell) {
             detail::trusted_cpp_error("lock: null sync shared reference");
         }
-        if (!shared->lock.try_lock(timeout)) {
+        if (!shared.cell->lock.try_lock(timeout)) {
             detail::trusted_cpp_error("deadlock detected: lock timeout");
         }
         return make_guard(shared, /*shared_mode=*/false);
     }
 
     static Locker<V, true> make_auto_const(const SharedType& shared, const SyncTimeoutType& timeout = block_timeout()) {
-        if (!shared) {
+        if (!shared.cell) {
             detail::trusted_cpp_error("lock: null sync shared reference");
         }
-        if (!shared->lock.try_lock_shared(timeout)) {
+        if (!shared.cell->lock.try_lock_shared(timeout)) {
             detail::trusted_cpp_error("deadlock detected: lock timeout");
         }
         return make_guard_const(shared, /*shared_mode=*/true);
@@ -342,20 +422,20 @@ class AccessShared {
     // nullopt ONLY on empty reference or lock failure (never swallows a programming error - there
     // is none here besides a null reference, which is handled).
     static std::optional<Locker<V, false>> try_make_auto(const SharedType& shared, const SyncTimeoutType& timeout = SyncTimeoutNoWait) {
-        if (!shared) {
+        if (!shared.cell) {
             return std::nullopt;
         }
-        if (!shared->lock.try_lock(timeout)) {
+        if (!shared.cell->lock.try_lock(timeout)) {
             return std::nullopt;
         }
         return make_guard(shared, /*shared_mode=*/false);
     }
 
     static std::optional<Locker<V, true>> try_make_auto_const(const SharedType& shared, const SyncTimeoutType& timeout = SyncTimeoutNoWait) {
-        if (!shared) {
+        if (!shared.cell) {
             return std::nullopt;
         }
-        if (!shared->lock.try_lock_shared(timeout)) {
+        if (!shared.cell->lock.try_lock_shared(timeout)) {
             return std::nullopt;
         }
         return make_guard_const(shared, /*shared_mode=*/true);
@@ -363,33 +443,33 @@ class AccessShared {
 
     /// Guarded exclusive capture (Locker<V,false>). Throws on null / deadlock. Без аргумента
     /// используется эффективный таймаут (пер-объектный default_timeout или глобальный).
-    [[nodiscard]] Locker<V, false> lock() const { return make_auto(data_, block_timeout_for(data_)); }
-    [[nodiscard]] Locker<V, false> lock(const SyncTimeoutType& timeout) const { return make_auto(data_, timeout); }
+    [[nodiscard]] Locker<V, false> lock() const { return make_auto(get_shared(), block_timeout_for(cell_)); }
+    [[nodiscard]] Locker<V, false> lock(const SyncTimeoutType& timeout) const { return make_auto(get_shared(), timeout); }
 
     /// Guarded read-only capture (Locker<V,true> -> const V&). Throws on null / deadlock.
-    [[nodiscard]] Locker<V, true> lock_const() const { return make_auto_const(data_, block_timeout_for(data_)); }
-    [[nodiscard]] Locker<V, true> lock_const(const SyncTimeoutType& timeout) const { return make_auto_const(data_, timeout); }
+    [[nodiscard]] Locker<V, true> lock_const() const { return make_auto_const(get_shared(), block_timeout_for(cell_)); }
+    [[nodiscard]] Locker<V, true> lock_const(const SyncTimeoutType& timeout) const { return make_auto_const(get_shared(), timeout); }
 
     /// Non-blocking exclusive capture; nullopt if the object is empty or the lock failed.
     [[nodiscard]] std::optional<Locker<V, false>> try_lock(const SyncTimeoutType& timeout = SyncTimeoutNoWait) const {
-        if (!data_) {
+        if (!cell_) {
             return std::nullopt;
         }
-        if (!data_->lock.try_lock(timeout)) {
+        if (!cell_->lock.try_lock(timeout)) {
             return std::nullopt;
         }
-        return make_guard(data_, /*shared_mode=*/false);
+        return make_guard(get_shared(), /*shared_mode=*/false);
     }
 
     /// Non-blocking read-only capture; nullopt if the object is empty or the lock failed.
     [[nodiscard]] std::optional<Locker<V, true>> try_lock_const(const SyncTimeoutType& timeout = SyncTimeoutNoWait) const {
-        if (!data_) {
+        if (!cell_) {
             return std::nullopt;
         }
-        if (!data_->lock.try_lock_shared(timeout)) {
+        if (!cell_->lock.try_lock_shared(timeout)) {
             return std::nullopt;
         }
-        return make_guard_const(data_, /*shared_mode=*/true);
+        return make_guard_const(get_shared(), /*shared_mode=*/true);
     }
 
     AccessShared& set(const V& value) {
@@ -415,31 +495,61 @@ class AccessShared {
     }
 
     /// Releases the strong reference (the object may be destroyed if no weak refs remain).
-    void reset() noexcept { data_.reset(); }
+    void reset() noexcept {
+        cell_.reset();
+        value_ = nullptr;
+    }
 
     [[nodiscard]] Weak<AccessShared> weak() const { return Weak<AccessShared>(*this); }
 
-    [[nodiscard]] explicit operator bool() const noexcept { return data_ != nullptr; }
+    /// Static factory: wrap an EXISTING control block (upgrade of a synchronized `weak`; no
+    /// re-allocation, shared ownership preserved). Mirrors `Shared::from_shared_ptr`.
+    [[nodiscard]] static AccessShared from_shared_ptr(SharedType handle) noexcept {
+        AccessShared r;
+        r.cell_ = std::move(handle.cell);
+        r.value_ = handle.value;
+        return r;
+    }
 
-    [[nodiscard]] bool has_value() const noexcept { return data_ != nullptr; }
+    [[nodiscard]] explicit operator bool() const noexcept { return cell_ != nullptr; }
 
-    [[nodiscard]] SharedType get_shared() const { return data_; }
+    [[nodiscard]] bool has_value() const noexcept { return cell_ != nullptr; }
+
+    [[nodiscard]] SharedType get_shared() const { return SharedType{cell_, value_}; }
+
+    template <typename, typename, typename>
+    friend class AccessShared;
 
   private:
-    // Build a Locker aliasing the value inside `shared`; the policy lock is already held.
-    static Locker<V, false> make_guard(const SharedType& shared, bool shared_mode) {
-        auto value_ptr = std::shared_ptr<V>(shared, &shared->value);
-        auto release = std::make_shared<detail::SyncRelease<V, Policy, Impl>>(shared, shared_mode);
+    // Привязка box к общему control block (cell — base-подобъект box): значение и замок остаются
+    // в ОДНОЙ аллокации, refcount общий.
+    void attachBox(const std::shared_ptr<detail::AccessBox<V, Lock>>& box) {
+        cell_ = std::static_pointer_cast<CellType>(box);
+        value_ = &box->value;
+    }
+
+    // Привязка ковариантного value-init: box ДРУГОГО типа U (U <: V), view upcast'ится к V.
+    template <typename U>
+    void attachBoxTyped(const std::shared_ptr<detail::AccessBox<U, Lock>>& box) {
+        cell_ = std::static_pointer_cast<CellType>(box);
+        value_ = static_cast<V*>(&box->value);
+    }
+
+    // Build a Locker aliasing the value inside `handle`; the lock is already held.
+    static Locker<V, false> make_guard(const SharedType& handle, bool shared_mode) {
+        auto value_ptr = std::shared_ptr<V>(handle.cell, handle.value);
+        auto release = std::make_shared<detail::SyncRelease<Lock>>(handle.cell, shared_mode);
         return Locker<V, false>(std::move(value_ptr), std::move(release));
     }
 
-    static Locker<V, true> make_guard_const(const SharedType& shared, bool shared_mode) {
-        auto value_ptr = std::shared_ptr<V>(shared, &shared->value);
-        auto release = std::make_shared<detail::SyncRelease<V, Policy, Impl>>(shared, shared_mode);
+    static Locker<V, true> make_guard_const(const SharedType& handle, bool shared_mode) {
+        auto value_ptr = std::shared_ptr<V>(handle.cell, handle.value);
+        auto release = std::make_shared<detail::SyncRelease<Lock>>(handle.cell, shared_mode);
         return Locker<V, true>(std::move(value_ptr), std::move(release));
     }
 
-    SharedType data_;
+    std::shared_ptr<CellType> cell_;
+    V* value_ = nullptr;
 };
 
 // Locks two synchronized references in a DETERMINISTIC order (by control-block address), so that
@@ -447,7 +557,7 @@ class AccessShared {
 // the returned tuple's destructor. Heterogeneous value types / policies are allowed.
 template <typename VA, typename PA, typename IA, typename VB, typename PB, typename IB>
 [[nodiscard]] std::tuple<Locker<VA, false>, Locker<VB, false>> lock_all(const AccessShared<VA, PA, IA>& a, const AccessShared<VB, PB, IB>& b) {
-    if (std::less<const void*>{}(a.get_shared().get(), b.get_shared().get())) {
+    if (std::less<const void*>{}(a.get_shared().cell.get(), b.get_shared().cell.get())) {
         auto ga = a.lock();
         auto gb = b.lock();
         return std::tuple<Locker<VA, false>, Locker<VB, false>>(std::move(ga), std::move(gb));
@@ -458,4 +568,3 @@ template <typename VA, typename PA, typename IA, typename VB, typename PB, typen
 }
 
 } // namespace trust
-

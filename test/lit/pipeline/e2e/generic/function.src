@@ -1,7 +1,7 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: cd $TD && %trust -q --temp-dir $TD -o $TD/app %s
-# RUN: $TD/app && echo "PASS"
-# CHECK: PASS
+# RUN: %run-if-full 'cd $TD && %trust -q --temp-dir $TD -o $TD/app %s'
+# RUN: %run-if-full '$TD/app && echo "PASS"'
 
 <T> identity(x: T): T := { @return x; };
 
@@ -9,3 +9,9 @@
     r : Int32 := identity(41:Int32);
     if (r == 41) { @return 0; } else { @return 1; };
 };
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: function_main_(
+# CHECK: PASS

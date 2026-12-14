@@ -22,13 +22,15 @@
 
 #pragma once
 
-#include "../outcomes.hpp"
+#include <stdexcept>
 #include "trust/tuple.hpp"
 
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#if __cplusplus >= 202002L
 #include <format>
+#endif
 #include <iterator>
 #include <stdexcept>
 #include <string>
@@ -95,7 +97,7 @@ class Range {
     , m_stop(std::move(stop))
     , m_step(std::move(step)) {
         if (detail::rangeEqual(m_step, T(0))) {
-            throw trust::OutcomeMinus("trust::Range: step must not be zero");
+            throw std::runtime_error("trust::Range: step must not be zero");
         }
     }
 
@@ -139,7 +141,7 @@ class Range {
     /// Элемент по индексу (0-базовый; вне [0, count) - std::out_of_range).
     [[nodiscard]] T at(std::size_t index) const {
         if (index >= count()) {
-            throw trust::OutcomeMinus("trust::Range::at: index out of range");
+            throw std::runtime_error("trust::Range::at: index out of range");
         }
         return element_(index);
     }
@@ -313,8 +315,8 @@ class Range {
             return 0;
         }
         const trust::Rational span = m_stop - m_start;
-        const trust::Rational n = span / m_step; // > 0 для полуоткрытого диапазона
-        const long long k = n.GetAsInteger();    // truncate к нулю == floor для n > 0
+        const trust::Rational n = span / m_step;           // > 0 для полуоткрытого диапазона
+        const long long k = n.GetAsInteger();              // truncate к нулю == floor для n > 0
         const long long count = n.isInteger() ? k : k + 1; // ceil(span/step)
         return count > 0 ? static_cast<std::size_t>(count) : 0;
     }
@@ -389,7 +391,8 @@ class Range {
 
 } // namespace trust
 
-// std::format support: Range formats as `start..stop[..step]`.
+// std::format support: Range formats as `start..stop[..step]`. `std::format` — C++20.
+#if __cplusplus >= 202002L
 template <typename T>
 struct std::formatter<trust::Range<T>> : std::formatter<std::string> {
     auto format(const trust::Range<T>& r, std::format_context& ctx) const {
@@ -402,3 +405,4 @@ struct std::formatter<trust::Range<T>> : std::formatter<std::string> {
         return std::formatter<std::string>::format(s, ctx);
     }
 };
+#endif // __cplusplus >= 202002L

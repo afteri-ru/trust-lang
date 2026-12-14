@@ -1,0 +1,14 @@
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %trust -q --emit-cpp --temp-dir $TD %srcroot/examples/reflection.src > %t.out 2>&1 > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --run --temp-dir $TD %srcroot/examples/reflection.src > %t.out 2>&1'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Прямая проверка ВЫВОДА примера `examples/reflection.src` (не только exit-кода):
+# record (имя типа/поля/методы/атрибуты), enum (итерация + печать), поле-атрибуты, identity :MetaInfo.
+# CHECK: type=Dog field0=breed method0=bark
+# CHECK: type_of=Dog (id=true)
+# CHECK: enum=LOW MID HIGH print=MID
+# CHECK: attr0=dependent field_attr0=maybe_unused
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

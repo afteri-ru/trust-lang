@@ -66,7 +66,7 @@ int readUnique(Owner& o) {
 TEST_F(TrustedCppTest, ConceptsAccessGuardRuntime) {
     Unique<int> b(11);
     EXPECT_EQ(*b, 11); // monopolistic owner: direct access, no guard
-    Shared<int> s(22);
+    Shared<int> s = Shared<int>::from_value(22);
     {
         auto g = s.lock();
         EXPECT_EQ(readViaGuard(g), 22);
@@ -80,6 +80,6 @@ TEST_F(TrustedCppTest, ConceptsAccessGuardRuntime) {
 TEST_F(TrustedCppTest, ConceptsUniqueRefRuntime) {
     Unique<int> b(5);
     EXPECT_EQ(readUnique(b), 5);
-    Shared<int> s(7);
+    Shared<int> s = Shared<int>::from_value(7);
     EXPECT_EQ(readUnique(s), 7);
 }

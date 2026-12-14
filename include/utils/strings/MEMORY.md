@@ -2,7 +2,7 @@
 
 > scope: include/utils/strings
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-09
 > review_period: 30
 
 ## Architecture
@@ -11,6 +11,11 @@
 идентификатор, языковые C++-вставки `{% ... %}`, escape/unescape, JSON-экранирование и UTF-8.
 Публичный зонтик — `utils/strings.hpp`.
 
+- **⚠ Разбор escape-последовательностей тела литерала — ОДИН `parseCppStringEscape`** (`strings_escape.hpp`,
+  `CppStringEscape{kSimple/kNumeric/kCodePoint}`): и `unescapeCppString` (сборка байтов, `\u`/`\U`→UTF-8),
+  и width-aware подсчёт единиц `stringLiteralUnitCount` (для правила «односимвольный литерал → `Char`»)
+  читают этот решатель; своих копий switch-таблицы быть не должно. Различие `\xNN`/`\ooo` (числовая
+  единица, narrow=байт) и `\u`/`\U` (кодовая точка, в narrow→UTF-8) важно для широких семейств.
 ## Facts and invariants
 
 - **⚠ UTF-16 ↔ UTF-8 смещения — ЕДИНСТВЕННЫЙ кодек (`strings_utf8.hpp`):** `utf16ToByteOffset`/

@@ -1,0 +1,29 @@
+# RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Член-ТИП нативного алиаса и внешняя адресация `Owner<...>::member`:
+#   MyStr ::- %std::string { :size_type ::- :UInt64; }  -> MyStr::size_type == uint64_t;
+#   my::map<K,V>::value_type (член-тип native-ШАБЛОНА) подставляется по типовым аргументам инстанса.
+\\stdcpp\string();
+\\stdcpp\map();
+\\stdcpp\utility();
+
+@[include("<string>")@]
+MyStr ::- %std::string {
+    :size_type ::- :UInt64;
+    .size(): UInt64 := ...;
+};
+
+@[include("<map>")@]
+my:: {
+    <K,V> map ::- %std::map<K,V> {
+        :value_type ::- :std::pair<:K,:V>;
+    };
+};
+
+@[export("ns::use")@]
+use(s: @[reftype("ref")@] MyStr, n: MyStr::size_type, m: @[reftype("ref")@] my::map<:Int32,:StrChar>, v: my::map<:Int32,:StrChar>::value_type): Void := { };
+
+# CHECK-DAG: #include <string>
+# CHECK-DAG: #include <map>
+# CHECK-DAG: #include <utility>
+# CHECK: void use(std::string& s, uint64_t n, std::map<int32_t, trust::TString<char, std::allocator<char>>>& m, std::pair<int32_t, trust::TString<char, std::allocator<char>>> v)

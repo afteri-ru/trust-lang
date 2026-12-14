@@ -1,7 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: TD=%t.dir && mkdir -p $TD
-# RUN: %trust -q --temp-dir $TD -o $TD/filling %s
-# RUN: $TD/filling > %t.out
-# RUN: %FileCheck %s <%t.out
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/filling %s'
+# RUN: %run-if-full '$TD/filling > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
 
 # FILLING `... expr ...`: заполнение массива до размера из типа-цели и добивание аргументов
 # вызова до числа параметров. Операнд перевычисляется на каждую позицию (счётчик next()).
@@ -33,7 +34,13 @@ n := 0;
     print("m={} {}\n", a.add(1, ... 2 ...), a.add(... 3 ...));
     return 0;
 }
+
+# GEN: filling_main_(
+
 # CHECK: v=1 2 7 7 7
 # CHECK: b=10 1 2 3
 # CHECK: f=9
 # CHECK: m=103 106
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

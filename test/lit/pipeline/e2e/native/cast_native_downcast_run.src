@@ -1,0 +1,34 @@
+# RUN: %trust --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q -Wunproven-downcast=ignore --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Нативная полиморфная иерархия без объявленных баз (`::-`-импорт, см. `legacy_visitor.hpp`):
+# компилятор не может доказать `Circle : Shape`, поэтому `p ~> :Circle` даёт runtime-проверку
+# (`dynamic_cast`) и сопровождается предупреждением -Wunproven-downcast с подсказкой добавить
+# базовые классы в `::-`-импорт. Каст всё равно работает за счёт C++ RTTI; при желании
+# статического приведения объявите иерархию явно (`Circle ::= :Shape { ... }`).
+
+\std();
+
+@[include("<legacy_visitor.hpp>")@]
+Shape ::- %legacy::Shape {
+    @[virtual@] area(): Int32 := ...;
+};
+Circle ::- %legacy::Circle {
+    @[virtual@] area(): Int32 := ...;
+};
+
+make_circle(): @[reftype("ptr")@] Shape := %legacy::make_circle ...;
+
+@main(): Int32 := {
+    p := make_circle();
+    c := p ~> :Circle;
+    @print("area={}\n", (*c).area());
+    @return 0;
+};
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
+# фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.
+
+# GEN: warning: dynamic cast '~>' from 'Shape' to 'Circle' cannot be proven at compile time
+# GEN: dynamic_cast<legacy::Circle*>
+# CHECK: area=42
