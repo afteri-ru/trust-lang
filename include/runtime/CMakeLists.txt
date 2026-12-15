@@ -9,7 +9,7 @@
 # Реализация tensor собирается в always-built плагин tensor (libtrust_tensor.so); её TU помечается явно.
 trust_component(runtime
     INTERFACE
-    INTERNAL_DIRS torch backends
+    INTERNAL_DIRS torch backends llvm
     PUBLIC_DIRS trust
     LINK_PUBLIC trust_include_dirs
 )
@@ -19,6 +19,11 @@ trust_claim_sources(runtime/tensor.cpp)
 trust_claim_sources(runtime/backends/torch.cpp)
 # Coroutine executor engine (trust::AsyncPool on std::execution/stdexec), compiled into trust-runtime.
 trust_claim_sources(runtime/thread_pool_engine.cpp)
+# LLVM-backend runtime ABI shims (C++ ABI archive linked into programs emitted by the LLVM backend).
+trust_claim_sources(runtime/llvm/runtime_print.cpp)
+add_library(trust_llvm_rt STATIC ${TRUST_SRC_DIR}/runtime/llvm/runtime_print.cpp)
+set_target_properties(trust_llvm_rt PROPERTIES ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
+add_dependencies(trustc trust_llvm_rt)
 
 # Сборочные цели trust-runtime (две формы) и плагина tensor — в cmake/runtime_targets.cmake:
 # манифест компонента остаётся декларативным (trust_component + claim sources).

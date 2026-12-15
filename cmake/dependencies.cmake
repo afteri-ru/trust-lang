@@ -52,6 +52,10 @@ set_target_properties(msgpack-c-static PROPERTIES
 # -- LLVM (for MD5/ArrayRef utilities) --
 list(APPEND CMAKE_PREFIX_PATH "/usr/lib/llvm-${CLANG_VERSION}/lib/cmake")
 find_package(LLVM REQUIRED CONFIG)
+# Clang libraries are used by the LLVM backend facade (name mangling via MangleContext).
+find_package(Clang REQUIRED CONFIG)
+# C driver used as the linker for LLVM-backend objects (stages: EmitObject -> Link).
+find_program(TRUST_LLVM_LINKER NAMES clang-${CLANG_VERSION} clang cc gcc REQUIRED)
 
 # -- GMP interface target --
 add_library(gmp_interface INTERFACE)

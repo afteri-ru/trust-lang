@@ -273,6 +273,13 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
+    // Валидация значения --backend (выбор бэкенда кодогенерации).
+    if (!result.opts.backend.empty() && result.opts.backend != "cpp" && result.opts.backend != "llvm") {
+        trust::errs() << "error: invalid value for --backend: '" << result.opts.backend << "' (expected: cpp|llvm)\n";
+        result.exit_code = 1;
+        return result;
+    }
+
     // Валидация --target: triple должен классифицироваться в поддерживаемую OS (нет тихого fallback).
     if (!result.opts.target_triple.empty() && trust::parseTriple(result.opts.target_triple).osKind == trust::TargetOs::Unknown) {
         trust::errs() << "error: unsupported --target triple '" << result.opts.target_triple << "' (expected windows|linux|darwin)\n";
