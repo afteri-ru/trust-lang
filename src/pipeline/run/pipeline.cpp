@@ -133,6 +133,7 @@ PipelineResult Pipeline::run(const RunRequest& req, MapperFile inputFile) {
     // Бэкенды кодируют уже разрешённые имена/типы: без семантики они бессмысленны.
     EXPECT((!req.smt || hasStep(req.steps, FrontendSteps::Semantic)) && "SMT backend requires the Semantic step");
     EXPECT((!req.cpp || hasStep(req.steps, FrontendSteps::Semantic)) && "C++ backend requires the Semantic step");
+    EXPECT((!req.llvm || hasStep(req.steps, FrontendSteps::Semantic)) && "LLVM backend requires the Semantic step");
     EXPECT((!verify::verifyModeFromOptions(m_ctx.opts()).has_value() || hasStep(req.steps, FrontendSteps::Semantic)) &&
            "verify gate requires the Semantic step");
     EXPECT((!m_opts.noop_backend || hasStep(req.steps, FrontendSteps::Semantic)) && "noop backend requires the Semantic step");

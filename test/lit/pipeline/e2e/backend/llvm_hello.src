@@ -1,0 +1,16 @@
+# RUN: %trust -q --backend=llvm --emit-llvm %s > %t.ll 2>&1 && %FileCheck %s --check-prefix=IR <%t.ll
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %run-if-full 'cd $TD && %trust -q --backend=llvm --temp-dir $TD --run %s | %FileCheck %s --check-prefix=OUT'
+#
+# LLVM backend: HIR -> LLVM IR (light FileCheck phase) and object + link + run (heavy phase).
+# The runtime print call is bound to the C++-ABI shim by its Clang-mangled name.
+# IR: define {{.*}} @llvm_hello_main_(
+# IR: call void @_ZN5trust16_llvm_print_cstrEPKc
+# IR: define {{.*}} @main(
+# OUT: Hello, world!
+
+\std();
+@main() : Int32 := {
+    @print("Hello, world!\n");
+    return 0;
+};

@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --backend=llvm --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+#
+# Scalar classification is by TypeId; a type outside the supported scalar subset is fail-closed.
+# ERR: error: LLVM backend does not support type 'Float64'
+
+@main() : Float64 := {
+    return 0;
+};

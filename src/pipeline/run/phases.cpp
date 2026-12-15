@@ -361,7 +361,7 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
 backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     const bool verify_requested = verify::verifyModeFromOptions(m_ctx.opts()).has_value();
     // Присутствие target-слота = запрос стадии (единая конвенция для всех бэкендов).
-    if (!run.req.cpp && !run.req.smt && !verify_requested && !m_opts.noop_backend) {
+    if (!run.req.cpp && !run.req.llvm && !run.req.smt && !verify_requested && !m_opts.noop_backend) {
         return backend::StageOutcome::NoWork;
     }
     // Режимы разрешаются ОДИН раз (единственная точка) и передаются стадиям данными.
@@ -371,6 +371,7 @@ backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile
                                      .modes = modes,
                                      .mainModuleIndex = run.result.mainModuleIndex,
                                      .cpp = run.req.cpp,
+                                     .llvm = run.req.llvm,
                                      .smt = run.req.smt};
     // Целевой контракт — данные стадии (R37/E20): невладеющая ссылка на per-run владельца значений.
     back_req.target = &m_ctx.target();
@@ -438,6 +439,7 @@ backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile
     }
     // Артефакты стадий публикует оркестратор: стадии не знают про агрегат прогона (R12/R39).
     run.result.cpp = std::move(outputs.cpp);
+    run.result.llvm = std::move(outputs.llvm);
     run.result.smt = std::move(outputs.smt);
     return backend::StageOutcome::Done;
 }

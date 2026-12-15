@@ -63,6 +63,7 @@ set(TEST_SOURCES
     pipeline/stdlib_package_test.cpp
     pipeline/compile_test.cpp
     pipeline/backend_stage_test.cpp
+    llvmgen/mangle_test.cpp
     pipeline/target_info_test.cpp
     target/target_contract_test.cpp
     target/cpp_name_test.cpp
@@ -289,6 +290,7 @@ target_link_libraries(unit_tests PRIVATE
     optimize_lib
     representation_lib
     transpiler_lib
+    trust_llvm
     types_lib
     pipeline_lib
     builddriver_lib

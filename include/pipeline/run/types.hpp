@@ -25,11 +25,12 @@
 namespace trust {
 
 /// Описание прогона: что считать (steps), в каком режиме (mode) и какие бэкенды нужны.
-/// Присутствие `cpp`/`smt` и есть запрос соответствующего бэкенда.
+/// Присутствие `cpp`/`llvm`/`smt` и есть запрос соответствующего бэкенда.
 struct RunRequest {
     FrontendSteps steps = FrontendSteps::ParseAST | FrontendSteps::Semantic;
     RunMode mode = RunMode::kProgram;
     std::optional<backend::CppTarget> cpp;
+    std::optional<backend::LlvmTarget> llvm;
     std::optional<backend::SmtTarget> smt;
 
     /// Аналитический прогон без программной обвязки (emit-режимы, анализ/символы).
@@ -53,6 +54,8 @@ struct RunRequest {
 struct PipelineResult {
     /// Артефакты стадий, публикуемые оркестратором из `backend::StageOutputs` после конвейера.
     std::optional<backend::CppArtifact> cpp;
+    /// Артефакт LLVM-стадии (текстовый IR и объектный файл).
+    std::optional<backend::LlvmArtifact> llvm;
     /// SMT-скрипт (заполнен, если запрошен `RunRequest::smt`); печатает/исполняет оркестратор.
     std::optional<backend::SmtArtifact> smt;
     std::optional<std::vector<AstNodePtr>> astNodes;

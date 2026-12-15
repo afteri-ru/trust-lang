@@ -33,6 +33,14 @@ configure_file(
     @ONLY
 )
 
+# LLVM runtime archive (C++ ABI shim linked into programs produced by the LLVM backend).
+set(TRUST_LLVM_RUNTIME_ARCHIVE_PATH "${CMAKE_BINARY_DIR}/libtrust_llvm_rt.a")
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/include/trust/llvm_runtime.h.in.cmake
+    ${CMAKE_BINARY_DIR}/include/trust/llvm_runtime.h
+    @ONLY
+)
+
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/test/lit/lit.cfg.py.in
     ${CMAKE_BINARY_DIR}/test/lit/lit.cfg.py

@@ -2,15 +2,16 @@
 
 > scope: include/trust
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-15
 > review_period: 30
 
 ## Architecture
 
 Компонент `include/trust` — ДЕКЛАРАЦИЯ пространства имён компилятора: библиотечной цели нет
-(`trust_component(trust NO_LIB)`), каталог даёт генерируемый заголовок версии `trust/version.h`
-(подключается как `<build>/include/trust/version.h`) и README. Рантайм-заголовки ВСТРОЕННЫХ типов — в
-`include/runtime/trust/`; исходники и заголовки СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
+(`trust_component(trust NO_LIB)`), каталог даёт генерируемые заголовки пакета: `trust/version.h`
+(версия), `trust/llvm_runtime.h` (пути рантайм-архива и линкера LLVM-бэкенда) и README.
+Рантайм-заголовки ВСТРОЕННЫХ типов — в `include/runtime/trust/`; исходники и заголовки
+СТАНДАРТНОЙ БИБЛИОТЕКИ — в `include/stdlib/`.
 
 ## Facts and invariants
 
