@@ -273,6 +273,30 @@ ParseResult parseCommandLine(std::span<char*> argv) {
         return result;
     }
 
+    // Валидация значения --backend (выбор бэкенда кодогенерации).
+    if (!result.opts.backend.empty() && result.opts.backend != "cpp" && result.opts.backend != "llvm") {
+        trust::errs() << "error: invalid value for --backend: '" << result.opts.backend << "' (expected: cpp|llvm)\n";
+        result.exit_code = 1;
+        return result;
+    }
+
+#ifndef TRUST_HAS_LLVM_BACKEND
+    // Native LLVM backend absent (TRUST_BUILD_LLVM_BACKEND=OFF): reject the backend selection and
+    // --emit-llvm fail-closed, not silently (AGENTS §5). The backend's stage stub is defensive only.
+    if (result.opts.backend == "llvm") {
+        trust::errs() << "error: this build was configured without the LLVM backend "
+                         "(rebuild with -DTRUST_BUILD_LLVM_BACKEND=ON)\n";
+        result.exit_code = 1;
+        return result;
+    }
+    if (hasEmitFlag(result.opts.emit_flags, EmitFlags::Llvm)) {
+        trust::errs() << "error: this build was configured without the LLVM backend "
+                         "(--emit-llvm unavailable; rebuild with -DTRUST_BUILD_LLVM_BACKEND=ON)\n";
+        result.exit_code = 1;
+        return result;
+    }
+#endif
+
     // Валидация --target: triple должен классифицироваться в поддерживаемую OS (нет тихого fallback).
     if (!result.opts.target_triple.empty() && trust::parseTriple(result.opts.target_triple).osKind == trust::TargetOs::Unknown) {
         trust::errs() << "error: unsupported --target triple '" << result.opts.target_triple << "' (expected windows|linux|darwin)\n";

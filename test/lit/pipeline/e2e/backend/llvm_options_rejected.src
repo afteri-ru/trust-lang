@@ -1,0 +1,11 @@
+# REQUIRES: llvm-backend
+# RUN: %not %trust -q --backend=llvm -c %s 2>&1 | %FileCheck %s --check-prefix=OBJ
+# RUN: %not %trust -q --backend=llvm --print-link-flags %s 2>&1 | %FileCheck %s --check-prefix=FLAGS
+#
+# Build options outside the LLVM-backend path are rejected explicitly (no silent ignore).
+# OBJ: error: LLVM backend supports only executable output
+# FLAGS: error: selected build option is not supported with --backend=llvm
+
+@main() : Int32 := {
+    return 0;
+};

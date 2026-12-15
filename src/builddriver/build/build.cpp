@@ -12,6 +12,7 @@
 #include "utils/utils.hpp"
 #include "builddriver/build/cpp_diagnostics.hpp"
 #include "sourcemap/mapper.hpp"
+#include "trust/llvm_runtime.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -66,15 +67,25 @@ fs::path runExecutablePath(const PipelineOpts& opts, const fs::path& cpptPath) {
     return cpptPath.parent_path() / cpptPath.stem();
 }
 
+/// Оболочковое экранирование одного аргумента командной строки (одинарные кавычки).
+std::string shellQuoteArg(const std::string& value) {
+    std::string quoted = "'";
+    for (const char c : value) {
+        if (c == '\'') {
+            quoted += "'\\''";
+        } else {
+            quoted += c;
+        }
+    }
+    quoted += "'";
+    return quoted;
+}
+
 int runExecutable(const fs::path& exe, const std::vector<std::string>& args) {
     toolchain::prepareRunEnvironment();
-    std::string command = "'" + exe.string() + "'";
+    std::string command = shellQuoteArg(exe.string());
     for (const std::string& arg : args) {
-        command += " '";
-        for (const char c : arg) {
-            command += (c == '\'') ? std::string("'\\''") : std::string(1, c);
-        }
-        command += "'";
+        command += " " + shellQuoteArg(arg);
     }
     const int status = std::system(command.c_str());
 #ifndef _WIN32
@@ -262,7 +273,60 @@ void reportMappedCppDiagnostics(const fs::path& cpptPath, const std::string& com
 
 } // namespace
 
+/// LLVM-backend path: pipeline emits `<stem>.o`, then the build layer links it with the
+/// C++-ABI runtime archive into an executable (EmitObject -> CollectLinkInputs -> Link).
+int compileLlvmProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inputFile) {
+    if (opts.compile_mode != CompileMode::Executable) {
+        trust::errs() << "error: LLVM backend supports only executable output\n";
+        return 1;
+    }
+    if (opts.runtime_link == RuntimeLink::Shared) {
+        trust::errs() << "error: LLVM backend supports static runtime linking only\n";
+        return 1;
+    }
+    if (opts.print_link_flags || opts.emit_build_dir_only || !opts.emit_build_manifest.empty() || !opts.emit_public_header_dir.empty()) {
+        trust::errs() << "error: selected build option is not supported with --backend=llvm\n";
+        return 1;
+    }
+    if (!opts.link_libs_cli.empty() || !opts.link_dirs.empty()) {
+        trust::errs() << "error: --link/-L are not supported with --backend=llvm\n";
+        return 1;
+    }
+    if (!opts.compiler_options.empty()) {
+        trust::errs() << "error: --options is not supported with --backend=llvm\n";
+        return 1;
+    }
+    std::optional<PipelineResult> out = pipeline.runLlvmToFile(inputFile);
+    if (!out || !out->llvm || out->llvm->objectPath.empty()) {
+        return 1;
+    }
+    const fs::path objectPath = out->llvm->objectPath;
+    const fs::path exe = opts.output_file.empty() ? (objectPath.parent_path() / fs::path(opts.input_file).stem()) : fs::path(opts.output_file);
+    const std::string runtimeArchive = TRUST_DEFAULT_LLVM_RUNTIME_ARCHIVE;
+    const std::string command = shellQuoteArg(TRUST_DEFAULT_LLVM_LINKER) + " -o " + shellQuoteArg(exe.string()) + " " + shellQuoteArg(objectPath.string()) +
+                                " " + shellQuoteArg(runtimeArchive);
+    if (opts.verbose) {
+        trust::errs() << "info: running: " << command << "\n";
+    }
+    const int status = std::system(command.c_str());
+#ifndef _WIN32
+    if (status == -1 || !WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+#else
+    if (status != 0) {
+#endif
+        trust::errs() << "error: LLVM link failed\n";
+        return 1;
+    }
+    if (opts.run) {
+        return runExecutable(exe, opts.run_args);
+    }
+    return 0;
+}
+
 int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inputFile) {
+    if (opts.backend == "llvm") {
+        return compileLlvmProgram(pipeline, opts, inputFile);
+    }
     if (auto cached = tryRunCached(opts)) {
         return *cached;
     }

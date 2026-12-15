@@ -1,0 +1,11 @@
+# REQUIRES: no-llvm-backend
+# RUN: %not %trust -q --backend=llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+# RUN: %not %trust -q --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+#
+# Without the native LLVM backend (TRUST_BUILD_LLVM_BACKEND=OFF) the CLI rejects the backend
+# selection and --emit-llvm fail-closed - no silent no-op. The stage stub is defensive only.
+# ERR: error: this build was configured without the LLVM backend
+
+@main() : Int32 := {
+    return 0;
+};

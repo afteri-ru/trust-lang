@@ -14,6 +14,7 @@ enum class EmitFlags {
     Cpp = 1 << 2,
     LexemesOnly = 1 << 3,
     Macros = 1 << 4,
+    Llvm = 1 << 5,
 };
 
 inline constexpr EmitFlags operator|(EmitFlags a, EmitFlags b) {
@@ -34,7 +35,7 @@ inline constexpr bool hasEmitFlag(EmitFlags flags, EmitFlags flag) {
     return (static_cast<int>(flags) & static_cast<int>(flag)) != 0;
 }
 
-/// Бэкенды (C++/SMT) шагами не являются: они запрашиваются через `RunRequest::cpp`/`smt`
+/// Бэкенды (C++/LLVM/SMT) шагами не являются: они запрашиваются через `RunRequest::cpp`/`llvm`/`smt`
 /// (присутствие optional = запрос).
 enum class FrontendSteps {
     None = 0,
@@ -108,6 +109,9 @@ struct PipelineOpts {
     /// `--target=<triple>`: целевая платформа. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт живёт
     /// в `TargetInfo::triple` (R37/E20). Пусто = хост.
     std::string target_triple;
+    /// `--backend=cpp|llvm`: выбор бэкенда кодогенерации (нейтральная опция драйвера).
+    /// Пусто/`cpp` — C++-бэкенд (default); `llvm` — нативный LLVM-бэкенд.
+    std::string backend = "cpp";
     /// `--cpp-standard=<c++NN>`: стандарт целевого C++. Нейтральная опция драйвера; ЦЕЛЕВОЙ факт
     /// живёт в `TargetInfo::cpp_standard` (R37/E20). Пусто = default (`kDefaultCppStandard`).
     std::string cpp_standard;

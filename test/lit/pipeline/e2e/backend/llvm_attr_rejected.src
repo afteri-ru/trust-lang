@@ -1,0 +1,9 @@
+# REQUIRES: llvm-backend
+# RUN: %not %trust -q --backend=llvm --emit-llvm %s 2>&1 | %FileCheck %s --check-prefix=ERR
+#
+# Source-level attributes are not lowered by the LLVM backend: fail-closed diagnostic.
+# ERR: error: LLVM backend does not support source-level attribute
+
+@[noinline] @main() : Int32 := {
+    return 0;
+};

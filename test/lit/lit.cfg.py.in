@@ -105,6 +105,15 @@ if "@TRUST_LIT_FULL@" == "ON":
 else:
     config.substitutions.append(('%run-if-full', 'echo "SKIP heavy part: TRUST_LIT_FULL=OFF" >&2; :'))
 
+# -- Native LLVM backend availability --
+# TRUST_BUILD_LLVM_BACKEND gates the `llvmgen` component, libtrust-llvm.so and the `Llvm` stage.
+# Backend tests declare `# REQUIRES: llvm-backend`; the fail-closed CLI test declares
+# `# REQUIRES: no-llvm-backend`.
+if "@TRUST_BUILD_LLVM_BACKEND@" == "ON":
+    config.available_features.add("llvm-backend")
+else:
+    config.available_features.add("no-llvm-backend")
+
 # Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
 # (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.
 

@@ -260,6 +260,11 @@ list(APPEND TEST_SOURCES runtime/tensor_test.cpp)
 # Backend selection core (ranking/discovery): pure header, no compute library or driver needed.
 list(APPEND TEST_SOURCES runtime/tensor_backend_select_test.cpp)
 
+# Native LLVM backend unit test (mangling lives in libtrust-llvm.so) - only when the backend is built.
+if(TRUST_BUILD_LLVM_BACKEND)
+    list(APPEND TEST_SOURCES llvmgen/mangle_test.cpp)
+endif()
+
 add_executable(unit_tests ${TEST_SOURCES})
 
 # std::execution (NVIDIA/stdexec reference implementation) probe: proves the vendored headers are
@@ -311,6 +316,11 @@ target_link_libraries(unit_tests PRIVATE
     ${CMAKE_DL_LIBS}
     GTest::gtest
 )
+
+# The mangling unit test links libtrust-llvm.so (LLVM backend implementation) - only when built.
+if(TRUST_BUILD_LLVM_BACKEND)
+    target_link_libraries(unit_tests PRIVATE trust_llvm)
+endif()
 
 # -- Test data directory --
 # TEST_DATA_DIR определён как CACHE-переменная в корневом CMakeLists.txt.

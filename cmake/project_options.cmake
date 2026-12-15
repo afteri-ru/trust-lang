@@ -19,6 +19,15 @@ option(TRUST_BUILD_VSIX "Build trust-lang VSIX package (requires Node.js)" ${TRU
 option(TRUST_BUILD_DAP "Build trust-dap debug adapter (requires GDB)" OFF)
 option(TRUST_BUILD_PACKAGE "Build distribution archive and Debian package (and run their tests)" ${TRUST_IS_RELEASE})
 
+# -- Native LLVM backend (llvmgen component + libtrust-llvm.so) --
+# The native LLVM backend is optional and OFF by default: it pulls the LLVM/Clang facades and a heavy
+# shared library. When OFF, the component `llvmgen` (llvmgen_lib + libtrust-llvm.so), the runtime ABI
+# shim `trust_llvm_rt`, the `find_package(Clang)` lookup and the backend's unit/lit tests are excluded
+# from the build; `--backend=llvm` / `--emit-llvm` are rejected fail-closed (see the `Llvm` stage stub).
+# The LLVM *library* itself stays a build dependency regardless: it is used outside the backend
+# (MD5/ArrayRef/target parser in utils/sourcemap/target).
+option(TRUST_BUILD_LLVM_BACKEND "Build the native LLVM backend (llvmgen + libtrust-llvm.so) and its tests" OFF)
+
 # -- Heavy lit phase (compile+link+run) --
 # A heavy lit test keeps its light `--emit-cpp` + `%FileCheck` phase always-on; only the compile+link+run
 # phase is wrapped with the `%run-if-full` substitution, which executes it only in a full run. TRUST_LIT_FULL

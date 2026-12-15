@@ -32,6 +32,23 @@ trust_component(pipeline
     DEPENDS generate_makefile_header gen_syntax_parsers
 )
 
+# LLVM backend stage TU: claimed unconditionally (verify_sources), built only with
+# TRUST_BUILD_LLVM_BACKEND. The `Llvm` row of BACKEND_STAGE_LIST stays part of the contract (data);
+# its implementation is either the real lowering (ON) or a fail-closed stub (OFF). The stub is a
+# separate TU without any `llvmgen` include, so the include-graph stays clean when the backend is off.
+trust_claim_sources(
+    pipeline/backend/backend_llvm.cpp
+    pipeline/backend/backend_llvm_stub.cpp
+)
+if(TRUST_BUILD_LLVM_BACKEND)
+    target_sources(pipeline_lib PRIVATE ${TRUST_SRC_DIR}/pipeline/backend/backend_llvm.cpp)
+    target_link_libraries(pipeline_lib PRIVATE llvmgen_lib)
+    # cli.cpp rejects --backend=llvm / --emit-llvm fail-closed when the macro is absent.
+    target_compile_definitions(pipeline_lib PUBLIC TRUST_HAS_LLVM_BACKEND=1)
+else()
+    target_sources(pipeline_lib PRIVATE ${TRUST_SRC_DIR}/pipeline/backend/backend_llvm_stub.cpp)
+endif()
+
 # LICENSE встраивается байтовым массивом (cmake/embed_assets.cmake): стандартный C++, поэтому
 # source_map.cpp собирается любым компилятором C++23.
 trust_embed_asset("${CMAKE_BINARY_DIR}/generated/pipeline/license_bytes.inc" FILE "${CMAKE_SOURCE_DIR}/LICENSE")

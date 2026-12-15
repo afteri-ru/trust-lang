@@ -2,7 +2,7 @@
 
 > scope: cmake
 > role: persistent-memory
-> last_reviewed: 2026-12-12
+> last_reviewed: 2026-12-15
 > review_period: 30
 
 ## Architecture
@@ -113,6 +113,17 @@ include-цели), `project_options` (опции/режимы/целевая м�
   подкаталогов. Фича `full-lit-run` выдаётся при `ON`; dev default OFF (тяжёлые `UNSUPPORTED`), release
   default ON (`OFF` → `FATAL_ERROR`). Script-проба `cmake/lit_cfg_probe.cmake` рендерит шаблон для
   поведенческого теста `test/build_config`.
+- **⚠ `TRUST_BUILD_LLVM_BACKEND` (project_options, default OFF) гейтит нативный LLVM-бэкенд:** манифест
+  `llvmgen` объявлен ВСЕГДА (`component_kind_guard`: `KIND library` требует непустой `SOURCES`;
+  `verify_sources` требует заявки TU). При OFF не строятся `trust_llvm` (LLVM/Clang) и `trust_llvm_rt`,
+  пропускается `find_package(Clang)`, а `llvmgen_lib` линкует `trust_llvm` и `codegen.cpp` компилируется как
+  ПУСТОЙ TU (`#ifdef TRUST_HAS_LLVM_BACKEND`) — только при ON. Стадия `Llvm` (`BACKEND_STAGE_LIST`)
+  остаётся в контракте и подменяется fail-closed stub-TU (`src/pipeline/backend/backend_llvm_stub.cpp`,
+  БЕЗ `llvmgen`-include — иначе `component_deps_guard` видит фантомное ребро pipeline→llvmgen из-за
+  текстового сканирования). CLI (`src/pipeline/cli/cli.cpp`, `#ifndef TRUST_HAS_LLVM_BACKEND`) отвергает
+  `--backend=llvm`/`--emit-llvm`. Парсер манифеста читает до ПЕРВОГО `\n)`, поэтому `trust_claim_sources`
+  не должен предшествовать `trust_component(...)`. LLVM-библиотека остаётся dependency (MD5/ArrayRef/target
+  parser вне бэкенда).
 
 ## Decisions
 

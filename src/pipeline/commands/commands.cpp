@@ -217,6 +217,27 @@ int Pipeline::emitCppToStdout(MapperFile inputFile) {
     return 0;
 }
 
+int Pipeline::emitLlvmToStdout(MapperFile inputFile) {
+    RunRequest req;
+    req.llvm = backend::LlvmTarget{};
+    PipelineResult result = run(req, inputFile);
+    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.llvm) {
+        return 1;
+    }
+    const std::string& ir = result.llvm->ir;
+    if (!m_opts.output_file.empty()) {
+        std::ofstream out(m_opts.output_file, std::ios::binary);
+        if (!out) {
+            trust::errs() << "error: cannot open output file: " << m_opts.output_file << "\n";
+            return 1;
+        }
+        out << ir;
+        return out ? 0 : 1;
+    }
+    trust::outs() << ir;
+    return 0;
+}
+
 namespace {
 
 /// Путь для вывода правил: относительный от cwd (стабильный и переносимый вид).

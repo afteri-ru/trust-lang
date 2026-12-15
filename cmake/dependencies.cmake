@@ -52,6 +52,17 @@ set_target_properties(msgpack-c-static PROPERTIES
 # -- LLVM (for MD5/ArrayRef utilities) --
 list(APPEND CMAKE_PREFIX_PATH "/usr/lib/llvm-${CLANG_VERSION}/lib/cmake")
 find_package(LLVM REQUIRED CONFIG)
+# Clang libraries and the object linker are needed ONLY by the native LLVM backend facade
+# (name mangling via MangleContext; EmitObject -> Link). Enabled with TRUST_BUILD_LLVM_BACKEND;
+# LLVM itself stays a build dependency (MD5/ArrayRef/target parser used outside the backend).
+if(TRUST_BUILD_LLVM_BACKEND)
+    find_package(Clang REQUIRED CONFIG)
+    # C driver used as the linker for LLVM-backend objects (stages: EmitObject -> Link).
+    find_program(TRUST_LLVM_LINKER NAMES clang-${CLANG_VERSION} clang cc gcc REQUIRED)
+else()
+    # Left empty: the generated trust/llvm_runtime.h is unused when the backend is not built.
+    set(TRUST_LLVM_LINKER "")
+endif()
 
 # -- GMP interface target --
 add_library(gmp_interface INTERFACE)

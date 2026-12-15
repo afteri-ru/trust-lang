@@ -11,7 +11,8 @@
 #                 файлы сеанса — <build>/.trust-build/<name>.{pid,status,log}
 #  параллелизм:   политика в cmake/parallelism.cmake; -j вручную НЕ передаётся
 #  компоненты:    include/<component>/CMakeLists.txt = trust_component(...) (манифест)
-#  опции:         project_options — WITH_SOLVER, TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
+#  опции:         project_options — WITH_SOLVER, TRUST_BUILD_LLVM_BACKEND (native LLVM backend,
+#                 default OFF), TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
 #                 TRUST_BUILD_PACKAGE, TRUST_SECOND_CXX (g++|none), TRUST_ENABLE_TRACE,
 #                 TRUST_BUILD_DEBUG_INFO (fine|gmlt|none);
 #                 ccache — TRUST_USE_CCACHE, TRUST_CCACHE_MAXSIZE;

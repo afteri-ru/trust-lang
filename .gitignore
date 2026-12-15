@@ -12,11 +12,20 @@
 cmake_install.cmake
 
 # Build abd contrib artifacts
+<<<<<<< HEAD
+output/
+_output/
+contrib/
+build/
+_build/
+_build-nopch/
+=======
 /output*/
 /_output*/
 /contrib/
 /build*/
 /_build*/
+>>>>>>> release/0.7.x
 examples/trust/
 examples/LICENSE
 *.mapt
