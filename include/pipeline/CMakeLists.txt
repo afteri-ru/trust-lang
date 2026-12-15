@@ -10,6 +10,7 @@ trust_component(pipeline
     SOURCES
         run/pipeline.cpp commands/commands.cpp cli/cli.cpp
         backend/backend_stage.cpp backend/backend_solver.cpp backend/backend_cpp.cpp
+        backend/backend_llvm.cpp
         backend/backend_verify.cpp backend/backend_noop.cpp backend/checks.cpp backend/emit.cpp
         dsl/dsl.cpp modules/modules.cpp modules/artifacts.cpp paths/paths.cpp run/run.cpp run/phases.cpp sourcemap/source_map.cpp
     LINK_PUBLIC
@@ -23,6 +24,7 @@ trust_component(pipeline
         # (src/pipeline/**), в публичных заголовках pipeline их нет -> PRIVATE.
         package_lib
         verify_lib transpiler_lib syntax_lib module_loader_lib
+        llvmgen_lib
         trust_llvm_dirs
     # build/include (для trust/version.h) приходит транзитивно через trust_include_dirs.
     # generated/ — байтовый .inc текста LICENSE (cmake/embed_assets.cmake).

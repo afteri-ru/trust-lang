@@ -29,6 +29,7 @@ enum class DriverOptId {
     EmitTokens,
     EmitAst,
     EmitCpp,
+    EmitLlvm,
     EmitLexemes,
     EmitMacros,
     EmitModuleDeps,
@@ -54,6 +55,7 @@ enum class DriverOptId {
     Compiler,
     CompilerOptions,
     Target,
+    Backend,
     TargetDevice,
     CppStandard,
     NoStdlib,
@@ -139,6 +141,9 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         break;
     case DriverOptId::EmitCpp:
         opts.emit_flags |= EmitFlags::Cpp;
+        break;
+    case DriverOptId::EmitLlvm:
+        opts.emit_flags |= EmitFlags::Llvm;
         break;
     case DriverOptId::EmitLexemes:
         opts.emit_flags |= EmitFlags::LexemesOnly;
@@ -256,6 +261,11 @@ bool applyOption(DriverOptId id, const std::string& value, PipelineOpts& opts) {
         // Сырое значение; валидация - в parseCommandLine (классификация triple).
         opts.target_triple = value;
         note("--target=" + value);
+        break;
+    case DriverOptId::Backend:
+        // Сырое значение; валидация - в parseCommandLine (cpp|llvm).
+        opts.backend = value;
+        note("--backend=" + value);
         break;
     case DriverOptId::TargetDevice:
         // Сырое значение; валидация - в parseCommandLine (словарь cpu|gpu).
@@ -423,6 +433,7 @@ std::vector<DriverOption> buildTrustTable() {
         {int(DriverOptId::EmitTokens), "emit-tokens", "", CliOpt::Flag, "", "Print tokens after lexing", CliCategory::CompileModel},
         {int(DriverOptId::EmitAst), "emit-ast", "", CliOpt::Flag, "", "Print AST after parsing", CliCategory::CompileModel},
         {int(DriverOptId::EmitCpp), "emit-cpp", "", CliOpt::Flag, "", "Emit C++ source file", CliCategory::CompileModel},
+        {int(DriverOptId::EmitLlvm), "emit-llvm", "", CliOpt::Flag, "", "Emit textual LLVM IR (LLVM backend)", CliCategory::CompileModel},
         {int(DriverOptId::EmitLexemes), "emit-lexemes", "", CliOpt::Flag, "", "Stop after lexing, output lexemes only", CliCategory::CompileModel},
         {int(DriverOptId::EmitMacros), "emit-macros", "", CliOpt::Flag, "", "Print macro definitions after parsing", CliCategory::CompileModel},
         {int(DriverOptId::EmitModuleDeps), "emit-module-deps", "", CliOpt::Flag, "", "Print the file dependency graph (make rules: <target>: <deps>)",
@@ -484,6 +495,7 @@ std::vector<DriverOption> buildTrustTable() {
          "Target platform triple (e.g. x86_64-pc-windows-msvc, x86_64-pc-linux-gnu, arm64-apple-darwin); "
          "empty = host. Exposed to source as @_TARGET_TRIPLE_/@_TARGET_OS_/@_TARGET_ARCH_.",
          CliCategory::CompileModel},
+        {int(DriverOptId::Backend), "backend", "", CliOpt::Value, "name", "Code generation backend: cpp (default) | llvm", CliCategory::CompileModel},
         {int(DriverOptId::TargetDevice), "target-device", "", CliOpt::Value, "device",
          "Target execution device for the generated code: cpu (default) | gpu. Reflects into the "
          "generated C++ build options (e.g. -DTRUST_TARGET_DEVICE_<DEVICE> in build.conf); the "

@@ -4,8 +4,8 @@
 // Инварианты:
 //   * контракт не знает про оркестратор (`Pipeline`) и агрегат прогона (`PipelineResult`);
 //     стадия получает `BackendRequest` и пишет результат в `StageOutputs`;
-//   * реализации стадий живут у владельцев (C++ — `pipeline`, SMT — `solver`, LLVM — новый
-//     компонент), поэтому LLVM-бэкенд добавляется реализацией контракта без правок `Pipeline`;
+//   * реализации стадий живут у владельцев (C++ — `pipeline` + `transpiler`, LLVM — `pipeline` +
+//     `llvmgen`, SMT — `solver`), поэтому LLVM-бэкенд добавляется реализацией контракта без правок `Pipeline`;
 //   * `StageOutcome::NoWork` («контрактов нет») не останавливает конвейер, `Error` останавливает
 //     только при `stopOnFailure`.
 
@@ -90,6 +90,17 @@ struct VerifyTarget {
 /// Запрос стаб-стадии (R37): присутствие = стадия запускается.
 struct NoopTarget {};
 
+/// Вход LLVM-бэкенда: путь объектного файла (пусто — только IR в памяти).
+struct LlvmTarget {
+    std::filesystem::path objectPath;
+};
+
+/// Артефакт LLVM-стадии: текстовый IR (для `--emit-llvm`) и путь записанного объекта.
+struct LlvmArtifact {
+    std::string ir;                   ///< текстовый LLVM IR
+    std::filesystem::path objectPath; ///< записанный объектный файл (пусто — не эмитился)
+};
+
 enum class StageOutcome {
     Done,   ///< стадия выполнила работу (артефакт произведён/записан)
     NoWork, ///< стадии нечего делать (например, контрактов нет); другие стадии продолжаются
@@ -114,6 +125,7 @@ struct BackendRequest {
     const analysis::BehavioralModes& modes;
     ModuleIndex mainModuleIndex{};
     std::optional<CppTarget> cpp;       ///< запрос C++/codegen-стадии
+    std::optional<LlvmTarget> llvm;     ///< запрос LLVM-стадии
     std::optional<SmtTarget> smt;       ///< запрос SMT-стадии
     std::optional<VerifyTarget> verify; ///< запрос гейта доказательств
     std::optional<NoopTarget> noop;     ///< запрос стаб-стадии (--noop-backend)
@@ -137,8 +149,9 @@ struct BackendRequest {
 /// Результаты стадий, которые описывает сам контракт. Оркестратор переносит их в свой агрегат
 /// после конвейера: стадия не знает про `PipelineResult` (R12/R39).
 struct StageOutputs {
-    std::optional<CppArtifact> cpp; ///< основная кодогенерация (C++/LLVM)
-    std::optional<SmtArtifact> smt; ///< артефакт SMT-стадии
+    std::optional<CppArtifact> cpp;   ///< основная кодогенерация (C++/LLVM)
+    std::optional<LlvmArtifact> llvm; ///< нативная LLVM-кодогенерация
+    std::optional<SmtArtifact> smt;   ///< артефакт SMT-стадии
 };
 
 /// Запрос C++-кодогенерации юнита (используется C++-стадией и генерацией артефактов модулей).

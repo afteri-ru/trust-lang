@@ -265,6 +265,25 @@ std::optional<PipelineResult> Pipeline::runCppToFile(MapperFile inputFile) {
     return result;
 }
 
+std::optional<PipelineResult> Pipeline::runLlvmToFile(MapperFile inputFile) {
+    const std::filesystem::path buildDir = computeBuildDir(m_opts);
+    const std::filesystem::path stem = std::filesystem::path(m_opts.input_file).stem();
+    const std::filesystem::path objectPath = buildDir / (stem.string() + ".o");
+    std::error_code ec;
+    std::filesystem::create_directories(objectPath.parent_path(), ec);
+    if (ec) {
+        m_ctx.diag().reportError(pipeline::ErrorId::OutputFile, MapperRange{}, objectPath.parent_path().string());
+        return std::nullopt;
+    }
+    RunRequest req;
+    req.llvm = backend::LlvmTarget{objectPath};
+    PipelineResult result = run(req, inputFile);
+    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.llvm) {
+        return std::nullopt;
+    }
+    return result;
+}
+
 std::string Pipeline::moduleLogicalName(ModuleIndex idx) const {
     return std::string(loader().moduleLogicalName(idx));
 }

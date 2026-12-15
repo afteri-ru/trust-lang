@@ -2,7 +2,7 @@
 
 // Backend-конвейер: упорядоченная таблица стадий, которые читают HIR/MIR после семантики.
 // Инварианты:
-//   * порядок стадий = порядок в BACKEND_STAGE_LIST (Solver → Cpp);
+//   * порядок стадий = порядок в BACKEND_STAGE_LIST (Solver → Cpp → Llvm → Verify → Noop);
 //   * имена стадий производятся из того же списка (не хранятся в таблице);
 //   * StageOutcome::NoWork («нечего делать») НЕ останавливает конвейер;
 //   * StageOutcome::Error останавливает конвейер, если у стадии stopOnFailure == true.
@@ -22,6 +22,7 @@ namespace trust::backend {
 #define BACKEND_STAGE_LIST(M)                                                                                               \
     M(Solver, "solver", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, solverStageRequested, runSolverStage) \
     M(Cpp, "cpp", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, cppStageRequested, runCppStage)            \
+    M(Llvm, "llvm", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, llvmStageRequested, runLlvmStage)        \
     M(Verify, "verify", /*needsHir=*/true, /*needsMir=*/true, /*stopOnFailure=*/true, verifyStageRequested, runVerifyStage) \
     M(Noop, "noop", /*needsHir=*/true, /*needsMir=*/false, /*stopOnFailure=*/true, noopStageRequested, runNoopStage)
 
@@ -30,7 +31,7 @@ enum class BackendKind {
 #define BACKEND_STAGE_ENUM(Name, ...) Name,
     BACKEND_STAGE_LIST(BACKEND_STAGE_ENUM)
 #undef BACKEND_STAGE_ENUM
-    kCount
+        kCount
 };
 
 struct BackendStage {
@@ -45,6 +46,8 @@ bool solverStageRequested(const BackendRequest& req) noexcept;
 bool cppStageRequested(const BackendRequest& req) noexcept;
 StageOutcome runSolverStage(BackendServices& services, const BackendRequest& req, StageOutputs& out);
 StageOutcome runCppStage(BackendServices& services, const BackendRequest& req, StageOutputs& out);
+bool llvmStageRequested(const BackendRequest& req) noexcept;
+StageOutcome runLlvmStage(BackendServices& services, const BackendRequest& req, StageOutputs& out);
 bool verifyStageRequested(const BackendRequest& req) noexcept;
 StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req, StageOutputs& out);
 /// Стаб-стадия бэкенда (R37): подключается строкой таблицы, потребляет `BackendRequest` данными.

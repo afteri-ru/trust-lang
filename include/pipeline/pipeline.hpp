@@ -82,6 +82,12 @@ class Pipeline {
     /// Вход драйвера сборки (`builddriver`): артефакты производит конвейер, сборку вызывает нижестоящий слой.
     std::optional<PipelineResult> runCppToFile(MapperFile inputFile);
 
+    /// Прогон с LLVM-бэкендом в build-каталог: объектный файл (`<stem>.o`) + IR в результате.
+    std::optional<PipelineResult> runLlvmToFile(MapperFile inputFile);
+
+    /// Печать текстового LLVM IR в stdout (или `-o`): лёгкая фаза `--emit-llvm`.
+    int emitLlvmToStdout(MapperFile inputFile);
+
     /// Логическое имя модуля (read-model): нужно драйверу для entry-идентификатора
     /// (`moduleEntryIdent`) и заголовков модулей — без раскрытия загрузчика.
     [[nodiscard]] std::string moduleLogicalName(ModuleIndex idx) const;

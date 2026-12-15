@@ -407,6 +407,9 @@ int main(int argc, char* argv[], char* envp[]) {
             }
             return trust::compileProgram(pipeline, opts, inputFile);
         }
+        if (trust::hasEmitFlag(opts.emit_flags, trust::EmitFlags::Llvm)) {
+            return pipeline.emitLlvmToStdout(inputFile);
+        }
         if (trust::hasEmitFlag(opts.emit_flags, trust::EmitFlags::Cpp)) {
             return pipeline.emitCppToStdout(inputFile);
         }

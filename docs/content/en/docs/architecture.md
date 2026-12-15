@@ -107,7 +107,9 @@ mapping is part of code generation, not a second type model (R1/R39).
 10. Formal verification (AoRTE) is implemented as a separate transpiler of contracts into the SMT-LIB 2 format
    for an external SMT solver.
 11. A backend to any other programming language or directly to LLVM is provided for by the architecture: the
-   LLVM backend is a mandatory capability of the target model. In that case the ability to insert C++ code is
+   LLVM backend is a mandatory capability of the target model. The native LLVM backend is implemented as the
+   `llvmgen` component (scalar subset, no embedded C++); full support is a further extension of this capability.
+   In that case the ability to insert C++ code is
    lost (but fragments of another language can be inserted), while ABI/layout/mangling become facts of that
    backend's own target contract rather than C++ delegation; greater versatility appears through the use of
    different backends.

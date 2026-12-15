@@ -14,6 +14,11 @@
 
 ## Facts and invariants
 
+- **⚠ LLVM-бэкенд-шим — `src/runtime/llvm/runtime_print.cpp` (`trust::_llvm_print_cstr`)**: собирается
+  Clang при сборке компилятора в статический `libtrust_llvm_rt.a` (C++-ABI, символ берётся через
+  Clang-манглинг `llvmgen`); путь запечён в `trust/llvm_runtime.h`. Шим — отдельная цель
+  `trust_llvm_rt`, не входит в `trust-runtime`.
+
 - **⚠ `TypeId`/`QualType` — контракт представления:** единственное определение — `runtime/trust/type_state.hpp`;
   его идентичность — версия компилятора (межверсионной совместимости нет; см. `runtime/trust/MEMORY.md`).
 - **⚠ `Group` — числовые значения контракта представления из единого перечня в `type_state.hpp`:** перечень (значения явные) —
