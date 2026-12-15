@@ -9,7 +9,7 @@
 //   Z4  type-set в типе параметра                       fatal
 //   Z5  форма оператора (member/free)                    fatal, вычисляет isMemberOperator
 //   Z6  нативный forward без типа возврата               fatal
-//   Z7  аргумент @[stack_check]                          report-only
+//   Z7  аргумент @[stack_check@]                          report-only
 //   Z8  deleter/lifetime/pin на типе возврата             report-only (порядок = порядок атрибутов)
 //   Z9  короткие ref-маркеры на возврате                  report-only
 //   Z10 member-оператор: выход без регистрации            control
@@ -19,7 +19,7 @@
 //   Z14 свободный оператор: пользовательский операнд     fatal
 //   Z15 использование pack в типах сигнатуры             fatal
 //   Z16 символ/declareOrComplete/onDeclare                регистрация
-//   Z17 потоковые атрибуты @[thread]/@[thread_safe]     report-only (пост-тело, validateThreadAttrs)
+//   Z17 потоковые атрибуты @[thread@]/@[thread_safe@]     report-only (пост-тело, validateThreadAttrs)
 // Порядок закреплён lit-кейсами test/lit/pipeline/diag/funcdecl/order_*.src.
 #include "semantic/decl/func_decl_analyzer.hpp"
 #include "semantic/decl/attr_applicability.hpp"
@@ -232,7 +232,7 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         analyzeNamespaceAlias(func_node);
         return;
     }
-    // `@[dependent]` на функции-методе помечает метод (см. dependent_flow). Метка регистрируется в
+    // `@[dependent@]` на функции-методе помечает метод (см. dependent_flow). Метка регистрируется в
     // TypeSystem, чтобы borrow-анализ видел методы, пришедшие ИМПОРТОМ.
     if (func_node.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
         m_actx.registry().annotations().markDependentMethod(std::string(func_node.text()));
@@ -258,32 +258,55 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
     // Применимость атрибутов хранения/полиморфизма и параметров — единая матрица.
     if (func_node.m_params) {
         for (const auto& pnode : *func_node.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
             const auto& param = *pnode;
             semantic::checkAttrApplicability(m_actx.ctx(), {&param}, semantic::AttrCarrier::Parameter);
-            semantic::checkAttrApplicability(m_actx.ctx(), {pnode->as<ArgNode>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
+            semantic::checkAttrApplicability(m_actx.ctx(), {pnode->as<Parameter>()->m_type.get()}, semantic::AttrCarrier::TypeUsage);
         }
     }
 
+    // Ошибка сигнатуры: объявление помечается невалидным (recovery-факт прогона) — тело не
+    // анализируется, имя свободной функции остаётся занятым (без каскада `undefined name`).
+    const auto markInvalidSignature = [&]() {
+        m_actx.state().markInvalidSignature(&func_node);
+        if (in_type_body || func_node.m_isOperator) {
+            return;
+        }
+        const std::string fname{func_node.text()};
+        if (fname.empty() || m_actx.symbols().resolve(fname) != nullptr) {
+            return;
+        }
+        Symbol invalidSym;
+        invalidSym.name = stableSymbolName(fname);
+        invalidSym.decl = &func_node;
+        invalidSym.declaredInvalid = true;
+        (void)m_actx.symbols().declare(invalidSym);
+    };
+
     if (!semantic::validateReservedFuncName(m_actx.ctx(), func_node)) {
+        markInvalidSignature();
         return;
     }
     if (!semantic::desugarTypeSetSignature(m_actx, func_node)) {
+        markInvalidSignature();
         return;
     }
 
     // Перегружаемый оператор (системное dunder-имя: `_eq_`, `_getitem_`, ...).
     const bool isMemberOperator = func_node.m_isOperator && in_type_body;
     if (!semantic::validateOperatorForm(m_actx.ctx(), func_node, in_type_body, m_actx.namespaces().currentFunc() != nullptr)) {
+        markInvalidSignature();
         return;
     }
 
     if (!semantic::validateNativeForwardDecl(m_actx.ctx(), func_node)) {
+        markInvalidSignature();
         return;
     }
     if (!semantic::validateDelegationTarget(m_actx.ctx(), func_node)) {
+        markInvalidSignature();
         return;
     }
 
@@ -302,17 +325,21 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
 
     const semantic::PackParamInfo pack_info = semantic::collectPackParams(func_node);
     if (!semantic::validatePackDeclCount(m_actx.ctx(), func_node, pack_info)) {
+        markInvalidSignature();
         return;
     }
     if (!semantic::validatePackSlotShape(m_actx.ctx(), func_node, pack_info)) {
+        markInvalidSignature();
         return;
     }
     const TypeId func_type = m_actx.types().buildFuncType(func_node);
     EXPECT(func_type != INVALID_TYPE_ID && "buildFuncType must always produce a function type");
     if (!semantic::validateTemplateParamsUsed(m_actx.types(), m_actx.registry(), m_actx.ctx(), func_node, func_type)) {
+        markInvalidSignature();
         return;
     }
     if (!semantic::validateFreeOperatorOperand(m_actx.ctx(), func_node, func_type)) {
+        markInvalidSignature();
         return;
     }
     // Свободный оператор над НАТИВНЫМ типом (напр. `==` для `std::string`): trust-тела нет, его
@@ -322,9 +349,11 @@ void FuncDeclAnalyzer::analyzeFuncDecl(FuncDecl& func_node) {
         func_node.m_bindsNativeCpp = true;
     }
     if (!semantic::validateCoroutineReturn(m_actx, func_node, func_type)) {
+        markInvalidSignature();
         return;
     }
     if (!semantic::validatePackUsage(m_actx.ctx(), func_node, func_type, pack_info)) {
+        markInvalidSignature();
         return;
     }
     // S1: file-private тип в сигнатуре экспортируемой функции недопустим (в TU импортёра
@@ -369,7 +398,7 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     sym.type = QualType::fromTypeId(func_type);
     sym.decl = &func_node;
     sym.overloads.push_back(SymbolOverload{func_type, callableParamInfo(func_node), &func_node});
-    // Константность члена (`@[const]`/`^`) — часть идентичности перегрузки символа:
+    // Константность члена (`@[const@]`/`^`) — часть идентичности перегрузки символа:
     // const/non-const варианты одного метода различаются только ею (сигнатура её не несёт).
     sym.overloads.back().isConst = func_node.has_attr(m_actx.ctx().attrs(), attr::Const);
 
@@ -392,7 +421,7 @@ void FuncDeclAnalyzer::registerFuncSymbol(FuncDecl& func_node, TypeId func_type)
     }
 }
 
-// `@[thread]` на функции/методе — признак потокобезопасности (анализ тела — semantic/verify/
+// `@[thread@]` на функции/методе — признак потокобезопасности (анализ тела — semantic/verify/
 // function_attrs); здесь проверяется только применимость атрибутов объявления.
 void FuncDeclAnalyzer::validateThreadAttrs(const FuncDecl& func_node) {
     checkThreadAttrApplicability(m_actx, func_node);
@@ -405,13 +434,13 @@ void FuncDeclAnalyzer::validateFuncDefaults(const FuncDecl& func_node) {
         return;
     }
     std::vector<std::string> param_names;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t) {
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t) {
         if (!isVariadicParamMarker(&arg)) {
             param_names.emplace_back(arg.text());
         }
     });
     bool sawDefault = false;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& pd, std::size_t) {
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& pd, std::size_t) {
         if (isVariadicParamMarker(&pd) || pd.isTypePack) {
             return;
         }
@@ -450,10 +479,10 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
         return;
     }
     for (const auto& p : *func_node.m_params) {
-        if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+        if (!p || !p->is<Parameter>()) {
             continue;
         }
-        auto& pd = static_cast<ArgNode&>(*p);
+        auto& pd = static_cast<Parameter&>(*p);
         if (!pd.text().empty() && pd.text().front() == '%') {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticParameter, p->range(), pd.text());
             continue;
@@ -467,7 +496,7 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
             // Продолжаем объявление, чтобы не давать каскад «undefined name» в теле функции.
         }
         // Граница API: короткие (символьные) маркеры в типе параметра запрещены - сигнатура
-        // функции является контрактом API; используйте явный @[reftype(...)]. Правило относится ко
+        // функции является контрактом API; используйте явный @[reftype(...)@]. Правило относится ко
         // ВСЕМ видам, имеющим короткий маркер (`&`/`&!`/`&*`/`&?`).
         if (const auto pk = refKindOfTypeNode(pd.m_type.get()); pk.has_value() && hasShortRefMarker(*pk)) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticShort, pd.m_type->range());
@@ -525,10 +554,10 @@ void FuncDeclAnalyzer::declareFuncParams(FuncDecl& func_node) {
     // значение. В C++-шапке такой параметр эмитится `template <int32_t N>` (decl_emit_common).
     if (func_node.m_templateParams.has_value()) {
         for (const auto& p : *func_node.m_templateParams) {
-            if (!p || !p->is<ArgNode>()) {
+            if (!p || !p->is<TemplateParam>()) {
                 continue;
             }
-            const ArgNode& binder = *p->as<ArgNode>();
+            const TemplateParam& binder = *p->as<TemplateParam>();
             if (!binder.isValueTemplateParam) {
                 continue;
             }
@@ -563,7 +592,7 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
     std::unordered_set<std::string> paramNames;
     if (func_node.m_params) {
         for (const auto& p : *func_node.m_params) {
-            if (p && p->kind() == ParserToken::Kind::ArgNode) {
+            if (p && p->is<Parameter>()) {
                 std::string pn(requiredText(*p));
                 if (!pn.empty() && pn.front() == '$') {
                     pn.erase(0, 1);
@@ -581,16 +610,12 @@ void FuncDeclAnalyzer::analyzeLambdaCaptures(FuncDecl& func_node) {
         return name;
     };
     for (const auto& cap : *func_node.m_captures) {
-        if (!cap || cap->kind() != ParserToken::Kind::ArgNode) {
+        if (!cap || !cap->is<Capture>()) {
             continue;
         }
-        auto& c = static_cast<ArgNode&>(*cap);
+        auto& c = static_cast<Capture&>(*cap);
         const std::string name(c.text());
         if (name.empty()) {
-            continue;
-        }
-        if (name == "$0") {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCapturing, c.range());
             continue;
         }
         // Локальные имена нормализованы в '$name' - резолвим оба варианта.

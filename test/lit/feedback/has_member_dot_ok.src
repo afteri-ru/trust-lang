@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+#
+# Обратная связь (порт LibSass): имя метода совпадает с DSL-макросом `has`.
+# Для экземплярного члена класса dot-сигил — маркер экземплярного члена и защита от макроса:
+# `.has(...)` объявляется и вызывается как обычный метод.
+\std();
+
+C ::= :Class {
+    .has(k: StrChar): Bool := { @return k == "a"; };
+};
+
+@main(): Int32 := {
+    c : C := C();
+    @print("{}\n", c.has("a"));
+    @return 0;
+};
+# CHECK-NOT: error

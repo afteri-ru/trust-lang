@@ -1,0 +1,19 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_fb.hpp $TD/legacy_macro_fb.hpp
+# RUN: %trust -q --emit-cpp -I$TD %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_fb.hpp $TD/legacy_macro_fb.hpp && %trust -q --temp-dir $TD -I$TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_macro_fb.hpp $TD/legacy_macro_fb.hpp && %trust -q --temp-dir $TD -I$TD -o $TD/r15 %s && $TD/r15 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R15): макрос из `@[include]`-заголовка не подменяет имя константы TrustLang-модуля
+# (кодоген эмитит `#undef` для top-level имён после инклюдов).
+\std();
+@[include("legacy_macro_fb.hpp")@]
+LegacyThing ::- %legacy::Thing { };
+@[include("legacy_macro_fb.hpp")@]
+get_value(): Int32 := %legacy::get_value ...;
+MY_CONST^ : Int32 := 7;
+@main(): Int32 := {
+    @print("{}\n", get_value() + MY_CONST);
+    @return 0;
+};
+# GEN: #undef MY_CONST
+# CHECK: 49

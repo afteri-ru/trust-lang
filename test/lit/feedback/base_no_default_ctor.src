@@ -1,0 +1,15 @@
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# DEF-2: база без default-конструктора диагностируется в семантике (до C++); присваивание
+# `Base.field = v` в конструкторе — Warning с fix-it `self.field`.
+\std();
+A ::= :Class {
+    a: Int32 := 0;
+    A(v: Int32) := { self.a = v; };
+};
+B ::= :A {
+    b: Int32 := 0;
+    B(v: Int32) := { A.a = v; self.b = v; };
+};
+# CHECK-DAG: warning: base-qualified assignment 'A.a' assigns a field of the already-constructed base subobject
+# CHECK-DAG: note: fix-it: replace with 'self.a'
+# CHECK-DAG: error: base class 'A' has no default constructor; TrustLang has no base-initializer syntax: add a default constructor or default field values to 'A' and assign inherited fields via 'self.<field>'

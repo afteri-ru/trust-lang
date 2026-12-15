@@ -14,6 +14,6 @@ g(c:Color):Int32 := {
 };
 
 @main():Int32 := { @return g(Color.BLUE); };
-# CHECK: warning: match on enum 'Color' is not exhaustive
+# CHECK: error: match on enum 'Color' is not exhaustive
 # CHECK: BLUE
 

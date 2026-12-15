@@ -1,0 +1,27 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
+#
+# Языковой shared_from_this/weak_from_this: класс с `@[enable_shared_from_this@]` наследует
+# trust::EnableSharedFromThis<C>; методы возвращают владеющую/слабую ссылку на себя.
+\std();
+
+@[enable_shared_from_this@]
+Node ::= :Class {
+    v: Int32 := 0;
+    Node(x: Int32) := { self.v = x; };
+    get_self(): @[reftype("shared")@] Node := { @return shared_from_this(); };
+    get_weak(): @[reftype("weak")@] Node := { @return weak_from_this(); };
+};
+
+@main(): Int32 := {
+    &* n := :Node(7);
+    &* s := (*n).get_self();
+    $w : @[reftype("weak")@] Node := (*n).get_weak();
+    @print("{} {} {}\n", (*s).v, w.has_value(), w.expired());
+    @return 0;
+};
+# GEN: struct Node : public trust::EnableSharedFromThis<Node>
+# GEN: this->shared_from_this()
+# GEN: this->weak_from_this()
+# OUT: 7 true false

@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# mptr (указатель на член, `T C::*`): задаётся `@[reftype("mptr")]` с аннотацией `<Class>::<MemberType>`.
+# mptr (указатель на член, `T C::*`): задаётся `@[reftype("mptr")@]` с аннотацией `<Class>::<MemberType>`.
 \std();
 
 :Mp ::= :Class{ f : Int32 := 0; };

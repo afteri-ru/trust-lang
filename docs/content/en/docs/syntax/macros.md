@@ -42,6 +42,14 @@ which order; a custom surface is provided via `--dsl`/configuration. The same ru
 [file interface block](/en/docs/syntax/hierarchy/#file-interface) independent of the importer: only
 base-scope and predefined macros are allowed there.
 
+**Reserved names of base DSL macros.** A macro name is expanded before the grammar, so a declaration
+identifier cannot coincide with it. Besides the keywords, the names of the base `@stdlib/dsl` macros are
+reserved: `class_name`, `print`, `eprint`, `swap`, `move`, `co_return`, `co_yield`, `co_await`,
+`catch`, `finally`, `true`/`false`/`yes`/`no`, `is`, `as`, `has`, `has_only`, `implements`,
+`implements_only`, `as_exact`. A bare coincidence is a `reserved DSL keyword` error; a class
+member/field may use the dot sigil (`.class_name`), while a free function/local variable must be
+renamed (`css_class_name`).
+
 The body of a macro can be a valid language expression, a sequence of lexemes (which is enclosed in double at-signs "**@@**",
 i.e. **`@@ lexeme1 lexeme2 @@`**) or an ordinary text string (which must be specified between triple at-signs "**@@@**", i.e. **`@@@ text string @@@@`**).
 
@@ -128,11 +136,11 @@ Examples of using macros:
  
     # Writing a conditional statement using
     # the macros defined above
-    @if( condition ){
+    if( condition ){
         ...
-    } @elif( condition2 ) {
+    } elif( condition2 ) {
         ...
-    } @else {
+    } else {
         ...
     };
 ```
@@ -142,9 +150,9 @@ For example, the same logic "loop up to 5" — in two forms:
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
 <tr><td><pre><code>count := 1;
-@while( true ) {
-    @if( count &gt; 5 ) {
-        @return 42;
+while( true ) {
+    if( count &gt; 5 ) {
+        return 42;
     };
     count += 1;
 };</code></pre></td><td><pre><code>count := 1;
@@ -205,50 +213,55 @@ with a set of predefined keywords, as in classic programming languages,
 which can be adapted or supplemented for your own domain.
 
 
-## Mnemonic commands (`@func`)
+## Mnemonic commands (`func`)
 
 To avoid having to remember grammar rules and special characters, some DSL macros are designed as
 **mnemonic commands** — macro commands with a convenient name instead of combinations of special characters.
 
-The `@func` command — defining a function without needing to remember the operator `:=`:
+The `func` command — defining a function without needing to remember the operator `:=`:
 
 ```trust
-@func myfn ( a:Int32 ) { @print("{}", a); };
-@func add ( a:Int32, b:Int32 ): Int32 { @return a + b; };
+func myfn ( a:Int32 ) { @print("{}", a); };
+func add ( a:Int32, b:Int32 ): Int32 { return a + b; };
 # → void myfn(int32_t a);  int32_t add(int32_t a, int32_t b);
 ```
 
-- `@func <name> ( <arguments> ) { <body> }` — a function definition (Void). It expands into
+- `func <name> ( <arguments> ) { <body> }` — a function definition (Void). It expands into
   `<name>( <arguments> ) := { <body> }`.
-- `@func <name> ( <arguments> ): <type> { <body> }` — a function definition with a return type.
+- `func <name> ( <arguments> ): <type> { <body> }` — a function definition with a return type.
   It expands into `<name>( <arguments> ): <type> := { <body> }`. `<type>` can be composite
   (for example `Tuple(Int32, Int32)`).
 
 > **Note:** the name `func` is reserved by DSL (like `main`, `module`, `return`, `if`, etc.),
 > therefore do not use it as the name of a function/variable.
+>
+> Any macro name — a DSL keyword or a **user-defined** macro — cannot be used as an identifier
+> without protection: when the names collide, use the dot sigil for a member/field/access
+> (`.has(...)`, `obj.has(...)`) or rename the identifier. A bare macro name in a declaration-name
+> position is diagnosed with the macro name.
 
 ### Constants
-- *@true* — 1:Bool
+- *true* — 1:Bool
 - *@yes* — 1:Bool
-- *@false* — 0:Bool
+- *false* — 0:Bool
 - *@no* — 0:Bool
 
 ### Operators
-- *@if(...)* — The first conditional operator
-- *@elif(...)* — The second and all subsequent conditional operators
-- *@else* — The *otherwise* operator
+- *if(...)* — The first conditional operator
+- *elif(...)* — The second and all subsequent conditional operators
+- *else* — The *otherwise* operator
 
-- *@while(...)* — The precondition loop operator
-- *@dowhile(...)* — The postcondition loop operator
-- *@loop* — The infinite loop operator
+- *while(...)* — The precondition loop operator
+- *dowhile(...)* — The postcondition loop operator
+- *loop* — The infinite loop operator
 
-- *@break [label]* — Exit from the nearest loop or from the named block `label` (one identifier, without `::`). Without a label: `@break;`
-- *@continue [label]* — Jump to the beginning of the nearest loop or the named block `label` (one identifier, without `::`). Without a label: `@continue;`
-- *@return [value]* — Exit from the current function (an analog of break by the function name `@_FUNCTION_`). Void form: `@return;`. With a value: `@return <value>;` (one rvalue: a name, literal, string, call or dictionary `(a, b,)` in parentheses)
+- *break [label]* — Exit from the nearest loop or from the named block `label` (one identifier, without `::`). Without a label: `break;`
+- *continue [label]* — Jump to the beginning of the nearest loop or the named block `label` (one identifier, without `::`). Without a label: `continue;`
+- *return [value]* — Exit from the current function (an analog of break by the function name `@_FUNCTION_`). Void form: `return;`. With a value: `return <value>;` (one rvalue: a name, literal, string, call or dictionary `(a, b,)` in parentheses)
 
-- *@match( ... )* — The expression evaluation operator
-- *@case( ... )* — The pattern comparison operator
-- *@default* — The default selection operator
+- *match( ... )* — The expression evaluation operator
+- *case( ... )* — The pattern comparison operator
+- *default* — The default selection operator
 
 ## Built-in functions and checks
 
@@ -288,4 +301,18 @@ inserts the branch when the feature flag is enabled; `@_OPTION_FALSE_("flag", �
 `@_OPTION_IIF_("flag", a, b)` chooses one of two; `@_OPTION_SWITCH_(selector, label, …)` is an N-way
 selection (the `_` label is the default; no match without a default is an error). Flags are enabled with
 `-f<flag>`/`-fno-<flag>` or `-W<flag>`/`-Wno-<flag>`.
+
+### Compiler diagnostic options from source
+
+Besides CLI flags, diagnostic severities and feature flags can be changed from source with pragmas
+(the scope is **positional**, as with Clang/GCC pragmas):
+
+- `@_OPTION_("name", "error|warning|note|ignore");` — set the severity of a diagnostic option from this
+  point in the current file (e.g. `@_OPTION_("recursive-shared", "ignore");`);
+- `@_OPTION_PUSH_;` / `@_OPTION_POP_;` — save/restore the current state (severities and feature flags);
+  `@_OPTION_POP_;` without `@_OPTION_PUSH_;` is a compilation error.
+
+A pragma applies to diagnostics whose primary location falls into its region, **including late checks**
+(e.g. `-Wrecursive-shared` from the `RefCycleHook` analyzer); different files are independent. A diagnostic
+with an explicit per-site severity is not downgraded by an option — it can only be suppressed or escalated.
 

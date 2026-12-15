@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Const-метод: запись в непомеченное поле через ЯВНЫЙ приёмник `self.x`/`$0.x`
+# диагностируется семантикой Trust (не C++-бэкендом).
+C ::= :Class {
+    x : Int32 := 0;
+    @[const@] bump(): Int32 := {
+        self.x = self.x + 1;
+        self.x += 1;
+        $0.x = 5;
+        @return self.x;
+    };
+};
+
+@main(): Int32 := {
+    c : C := C();
+    @return c.bump();
+};
+# CHECK: error: const method 'bump' writes field 'x', which is not marked '@[mutable@]'
+# CHECK-NOT: make executable failed

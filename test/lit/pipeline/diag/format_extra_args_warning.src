@@ -1,0 +1,16 @@
+# RUN: %trust -Wembed=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Избыточные аргументы формат-строки — предупреждение (не ошибка): код легален, но
+# вероятно формат-строка неполная (как GCC -Wformat-extra-args).
+
+\std();
+
+@main(): Int32 := {
+    a := "{}"(1, 2);
+    b := @[format("printf")@] "%d"(1, 2);
+    c := @[format@] "hello"(1);
+    @return 0;
+};
+# CHECK: warning: format string '{}' has 1 unused argument(s): argument 2 is not used (too many arguments for format string)
+# CHECK: warning: format string '%d' has 1 conversion(s) but 2 argument(s) provided: argument 2 is not used (too many arguments for format string)
+# CHECK: warning: format string 'hello' has 1 unused argument(s): argument 1 is not used (too many arguments for format string)

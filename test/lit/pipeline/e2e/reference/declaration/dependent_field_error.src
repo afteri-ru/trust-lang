@@ -6,7 +6,7 @@
 \std();
 
 :Holder ::= :Class{
-    r : @[reftype("dependent")] Int32 := _;
+    r : @[reftype("dependent")@] Int32 := _;
 };
 
 @main():Int32 := {

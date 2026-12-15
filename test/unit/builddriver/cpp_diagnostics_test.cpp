@@ -20,7 +20,7 @@ TEST(CppDiagnostics, ParsesJsonErrorWithLocation) {
     EXPECT_EQ(diags[0].file, "/tmp/build/prog.cppt");
     EXPECT_EQ(diags[0].line, 12u);
     EXPECT_EQ(diags[0].column, 34u);
-    EXPECT_EQ(diags[0].severity, "error");
+    EXPECT_EQ(diags[0].severity, Severity::Error);
     EXPECT_EQ(diags[0].message, "no matching constructor for 'Shared<Node>'");
     EXPECT_EQ(diags[0].option, "-fpermissive");
 }
@@ -32,8 +32,8 @@ TEST(CppDiagnostics, ParsesJsonErrorAndNote) {
         "locations": [{"caret": {"file": "src/prog.cppt", "line": 9, "byte-column": 1}}]}])";
     const auto diags = parseCppDiagnosticsJson(out);
     ASSERT_EQ(diags.size(), 2u);
-    EXPECT_EQ(diags[0].severity, "error");
-    EXPECT_EQ(diags[1].severity, "note");
+    EXPECT_EQ(diags[0].severity, Severity::Error);
+    EXPECT_EQ(diags[1].severity, Severity::Note);
     EXPECT_EQ(diags[1].line, 9u);
 }
 
@@ -44,7 +44,7 @@ TEST(CppDiagnostics, SkipsNonJsonNoiseAroundArray) {
                             "\nmake: *** [Makefile:12: executable] Error 1\n";
     const auto diags = parseCppDiagnosticsJson(out);
     ASSERT_EQ(diags.size(), 1u);
-    EXPECT_EQ(diags[0].severity, "warning");
+    EXPECT_EQ(diags[0].severity, Severity::Warning);
     EXPECT_EQ(diags[0].file, "b.cpp");
     EXPECT_EQ(diags[0].column, 3u);
 }
@@ -57,7 +57,7 @@ TEST(CppDiagnostics, ParsesNestedChildren) {
     const auto diags = parseCppDiagnosticsJson(out);
     ASSERT_EQ(diags.size(), 1u);
     ASSERT_EQ(diags[0].children.size(), 1u);
-    EXPECT_EQ(diags[0].children[0].severity, "note");
+    EXPECT_EQ(diags[0].children[0].severity, Severity::Note);
     EXPECT_EQ(diags[0].children[0].line, 3u);
 }
 
@@ -84,7 +84,7 @@ TEST(CppDiagnostics, ParsesSarifErrorWithLocation) {
     EXPECT_EQ(diags[0].line, 12u);
     EXPECT_EQ(diags[0].column, 34u);
     EXPECT_TRUE(diags[0].column_in_code_points);
-    EXPECT_EQ(diags[0].severity, "error");
+    EXPECT_EQ(diags[0].severity, Severity::Error);
     EXPECT_EQ(diags[0].message, "no matching constructor");
     EXPECT_EQ(diags[0].option, "err_x");
 }
@@ -96,7 +96,7 @@ TEST(CppDiagnostics, ParsesSarifNoteAndDecodesUri) {
                             R"("region":{"startLine":3,"startColumn":1}}}]}]}]})";
     const auto diags = parseCppDiagnosticsSarif(out);
     ASSERT_EQ(diags.size(), 1u);
-    EXPECT_EQ(diags[0].severity, "note");
+    EXPECT_EQ(diags[0].severity, Severity::Note);
     EXPECT_EQ(diags[0].file, "/tmp/a b/x.cppt");
 }
 

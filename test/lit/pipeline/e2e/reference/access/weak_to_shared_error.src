@@ -6,7 +6,7 @@
 Node ::= :Class{ k: Int32 := 0; };
 @main():Int32 := {
     &* n := Node();
-    &? w := & n;
+    &? w := &? n;
     s : @[reftype("shared")@] Node := w;
     return 0;
 };

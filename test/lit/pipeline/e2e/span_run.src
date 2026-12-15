@@ -13,8 +13,10 @@
     lead: StrChar := "  ";
     sp := strSpanOf(s);
 
-    # len, find по view (без копии строки).
+    # len, find по view (без копии строки); не найдено — StrSpan::npos.
+    missing : StrChar := "zzz";
     @print("{} {}\n", sp.size(), sp.find(strSpanOf(w)));
+    @print("find-npos={}\n", sp.find(strSpanOf(missing)) == StrSpan::npos);
 
     # trim + checked-доступ + префикс.
     t := sp.trim();
@@ -40,20 +42,23 @@
     # Байтовый view над char-буфером, конверсия обратно в строку с валидацией UTF-8.
     b := byteSpanOf(sp.data(), 5);
     b2 := toStrCharFrom(b);
-    @print("bytes {} {}\n", b.size(), b2.size());
+    bMiss := byteSpanOf(missing.data(), 3);
+    bHit := byteSpanOf(sp.data(), 2);
+    @print("bytes {} {} {}\n", b.size(), b2.size(), b.find(bHit) == 0 && b.find(bMiss) == ByteSpan::npos);
     @return 0;
 };
 
 # GEN: span_run_main_(
 
 # CHECK: 15 8
+# CHECK-NEXT: find-npos=true
 # CHECK-NEXT: 11 104 true
 # CHECK-NEXT: 13
 # CHECK-NEXT: 5
 # CHECK-NEXT: 32 false
 # CHECK-NEXT: ate 13
 # CHECK-NEXT: ptr 3
-# CHECK-NEXT: bytes 5 5
+# CHECK-NEXT: bytes 5 5 true
 
 # Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run): при TRUST_LIT_FULL=OFF печатает «SKIP heavy part» и не компилирует.

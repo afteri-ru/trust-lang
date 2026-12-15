@@ -2,7 +2,7 @@
 
 > scope: include/types
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -12,23 +12,33 @@
 же raw (определение и представление — `types/type/MEMORY.md`). Наружу — `TypeReadModel` (read-only) и
 зоны записи; разрешение вызова — из `types/call`.
 
-| internal-подкаталог | ответственность |
-|---|---|
-| `types/call/` | `resolveCall`, сигнатуры методов, binder'ы, унификация шаблонов, операторы, отношение проверки типов |
-| `types/func/` | `FunctionIdentity`: каноническая идентичность сигнатур/перегрузок |
-| `types/names/` | `StorageKey`, видимость на сайте импорта |
-| `types/registry/` | реестр/зоны, интернирование, структурные виды, builtin-ядро |
-| `types/subst/` | подстановка типовых параметров, унификация |
-| `types/type/` | модель `TypeData`, `RefType`, представление `TypeId`, `MethodKey` |
+Детали зон — в `MEMORY.md` internal-подкаталогов `types/*/`.
 
 ## Facts and invariants
+- **⚠ Контракт операций ссылочного вида — ЕДИНАЯ таблица `types/type/ref_operation.hpp` (R64):**
+  X-macro `TRUST_REF_OPERATION_TABLE` (`allowed, diagnostic, lowering`) на пару `RefType × RefOperation`;
+  доступ — `refOperationRule`/`refOpAllowed` (отсутствие ячейки — FAULT, полнота проверяется unit-тестом).
+  Диагностические ключи НЕЙТРАЛЬНЫ (types не зависит от semantic), единственный маппинг ключ → `ErrorId` —
+  `semantic/typer/ref_op_diag.hpp` (полный switch без fallback). Запрещённая ячейка обязана иметь ключ
+  (кроме `kNotApplicable` — операция не относится к виду). Единый вход разрешения ref-конверсии в
+  позиции (init/assign/return/поле/элемент и viability аргумента в `overloadConversionRank`) —
+  `types/type/ref_conversion.hpp::refConversionRule`; потребители не переписывают правила по виду ссылки
+  (R1/R2/R64). `kExpiredCatch` — extension point без текущей языковой поверхности.
+- **⚠ Handle-API ref-kind — builtin-маркеры `SharedHandle`/`WeakHandle`:** `memberOwnerBuiltinOf`
+  отображает `typeRefOf == kShared` → `SharedHandle`, `kWeak` → `WeakHandle` (политика/deleter/impl —
+  параметры `RefTypeData`, не отдельные владельцы). `MethodTable::findMethodInfo` для ref-kind handle
+  ищет методы ТОЛЬКО у маркера (не у pointee); сами типы `shared`/`weak` остаются `RefType`-осью, не
+  `NativeTemplateTypeData` (R1/R53 сохраняются).
 
 - **⚠ «Поле record по имени» — единый аксессор `TypeStore::findFieldAccess` (обходит базы):** возвращает `{владелец, QualType, видимость, DeclId поля}`. И проверка доступа к члену, и рефлексия атрибутов поля идут этим путём; узла AST по полю — через `Context::declNodes()` по `DeclId`. Второго поиска поля (линейный скан тела record) нет (R1/R2/R14).
 
-- **⚠ Значение `:Variant` — полноценный тип:** `VariantTypeData` (единственный владелец членов) хранит `VariantMemberData{name,type,alternative,value}`. Альтернатива значения — член БЕЗ `=value` (`type` = payload, bare → INVALID); член СО значением — константа-член, её ВЫЧИСЛЕННОЕ значение хранится в `value` (реестр — единственный владелец значения; AST-узел `ArgNode::m_value` — исходная проекция, читается кодеком `memberValueCpp`). Список альтернатив `std::variant` = типы ВСЕХ членов (тип константы-члена / payload / bare). Второго хранилища членов/значений нет (R1).
+- **⚠ Значение `:Variant` — полноценный тип:** `VariantTypeData` (единственный владелец членов) хранит `VariantMemberData{name,type,alternative,value}`. Альтернатива значения — член БЕЗ `=value` (`type` = payload, bare → INVALID); член СО значением — константа-член, её ВЫЧИСЛЕННОЕ значение хранится в `value` (реестр — единственный владелец значения; AST-узел `ElementMember::m_value` — исходная проекция, читается кодеком `memberValueCpp`). Список альтернатив `std::variant` = типы ВСЕХ членов (тип константы-члена / payload / bare). Второго хранилища членов/значений нет (R1).
 - **⚠ Член сумы-типа (`:Enum`/`:Variant`/`:Tuple`/record-поля) — ЕДИНЫЙ состав у владельца:** члены хранятся в дескрипторе типа (`EnumTypeData::members`/`VariantTypeData::members`/`TupleTypeData::elements`/форма record). Значение константы-члена (`EnumMemberData::value`/`VariantMemberData::value`) — ТОЛЬКО реестр; AST-значение — проекция. Статическая рефлексия (`enumeratornames`/`alternativenames`/`fields`) и LSP-каталог читают состав через аксессор владельца (`findMember`/`fieldsOf`/единый `sumMemberNamesOf`), а не из собственного перечня (R1/R49).
 - **⚠ Отношение ПОДТИПА — единственный владелец `types/type_subtype.hpp` (`isSubtypeOf`):** его
   делегируют проверка наборов типов и граница типового параметра; вторая реализация подтипа запрещена (R1).
+  Там же — единственный владелец «замкнутость и потомки» (`closedSubtypesOf`): `nullopt` = иерархия открыта
+  (native-база/неполный тип/типовой параметр), иначе полный набор возможных динамических типов root
+  (включая сам root) по именованному реестру; потребитель (полнота `match`) не перечисляет типы сам (R1/R2).
   **⚠ Внутригрупповое отношение — сравнение ЗАКОДИРОВАННЫХ свойств типа (`Data`) через готовые
   предикаты кодирования (`group.hpp`, владелец классификации; имена групп в `isSubtypeOf` НЕ вписаны):**
   `isArithmeticGroup` — `Data` УПОРЯДОЧЕННАЯ МЕРА (ширина): `Int8 <: Int32`, абстрактный корень (0)
@@ -131,7 +141,7 @@
 - **⚠ Зависимая ссылка (`RefType::kDependent`, маркер `&`) — нативный вид (Native-ось):** кодоген `T&`
   (общий с `kRef`); зависимость — analysis-only (не в identity типа); локальная/неэскейпящая
   (поле запрещено, параметр разрешён); короткий маркер `&` — только локальная зона (граница API —
-  `@[reftype("dependent")]`).
+  `@[reftype("dependent")@]`).
 - **⚠ C-строка — ПРОИЗВОДНЫЙ указатель `ptr<const Char>` / `ptr<const WChar>`:** `applyRefType(element, kPtr,
   pointeeConst=true)`, отдельного зарегистрированного типа нет (R1). Элементы строк — самостоятельные
   базовые типы `Char`/`Char8`/`Char16`/`Char32`/`WChar` (C++ `char`/`char8_t`/`char16_t`/`char32_t`/`wchar_t`),
@@ -143,7 +153,7 @@
   преобразование), `Data` — код семейства (нумерация — контракт представления `runtime/trust/type_state.hpp`), а НЕ
   ширина. Ширина символа — целевой факт `TargetContract::charWidthOf`
   (в `types` не хранится; `wchar_t` — по целевому triple). `c_str()/data()` — const
-  `@[dependent]`-методы (view в буфер строки). **⚠ `length` — ВТОРОЕ ИМЯ `size` у ВСЕХ строковых
+  `@[dependent@]`-методы (view в буфер строки). **⚠ `length` — ВТОРОЕ ИМЯ `size` у ВСЕХ строковых
   семейств** (`.src`-реализация объявляет его с той же нативной привязкой `%size`; отдельного C++-вызова нет). **⚠ `TypeClass` — явный факт жизненного цикла:** строки
   (и Rational/BigInteger/Dict) — `kNonTrivial`, а НЕ `kTrivial`; класс НЕ выводится из `Data`
   (`type_state.hpp::makeBuiltinTypeKind` — единый канонический kind builtin, включая `BuiltinFlag`/class).
@@ -155,8 +165,15 @@
 - **Единая точка C++-идентичности сигнатур — `FunctionIdentity`** (AST-независима, `types/func`).
 - **Native-контракт:** C++-делегация — только native free C-linkage single-signature; имена не манглируются.
 
+- **⚠ Единая конверсия ссылок:** `isCovariantRefConversion` разрешает weak-ковариантность (`weak<D>`→`weak<B>`)
+  наряду с shared/ptr; `refConversionRule` запрещает `shared→weak` без `&?` и смену эффективного замка
+  (`kLockMismatch`); `Optional<shared<Base>>` принимает `shared<Derived>` через `optionalInnerCompatible`
+  (тот же `refConversionRule`). `x :=: _` (move-discard) — законный перенос unique.
+
 ## Relations
 
 - `semantic` (писатель зон), `transpiler` (C++-рендеринг и порт целевых фактов), `runtime`
   (`type_state.hpp` — единственное определение `TypeId`/`QualType`), `symbols` (binder-контекст),
   `target` (C++-факты), `analysis` (режимы/классификация проверок).
+
+- **⚠ Capability `static_view` — НЕ бит TypeKind:** `TypeStore::isStaticViewType` (overlay на канонический TypeId; ключ — `TypeStore::m_staticViewTypes`). Вычисляется семантикой по структуре нативного импорта автоматически; ручной `@[static_view@]` проверяется тем же предикатом. Проверки конверсии литерала и fix-it используют capability, а не имя типа.

@@ -1,20 +1,20 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Повторное наследование — две РАЗНЫЕ диагностики (соответствие C++):
-#  - РОМБ (база достижима ≥2 путями через промежуточные классы БЕЗ `@[virtual]`);
-#  - ПРЯМОЙ повтор базы в одном списке (`:A, :A`) — недопустим в C++ НЕЗАВИСИМО от `@[virtual]`.
+#  - РОМБ (база достижима ≥2 путями через промежуточные классы БЕЗ `@[virtual@]`);
+#  - ПРЯМОЙ повтор базы в одном списке (`:A, :A`) — недопустим в C++ НЕЗАВИСИМО от `@[virtual@]`.
 
 :A ::= :Class{ a:Int32 := _; };
 :B ::= :A{ };
 :C ::= :A{ };
 :D ::= :B, :C{ };
-# CHECK: error: base 'A' appears more than once in the inheritance of 'D' without '@[virtual]'; repeated (diamond) inheritance requires virtual bases
+# CHECK: error: base 'A' appears more than once in the inheritance of 'D' without '@[virtual@]'; repeated (diamond) inheritance requires virtual bases
 
 # Прямой повтор базы (`:A, :A`) — «specified more than once as a direct base class».
 :DD ::= :A, :A{ };
 # CHECK: error: base class 'A' specified more than once as a direct base class
 
-# Прямой повтор даже с `@[virtual]` — та же ошибка (в C++ virtual не «лечит» дубликат прямой базы).
-:DE ::= @[virtual] :A, @[virtual] :A{ };
+# Прямой повтор даже с `@[virtual@]` — та же ошибка (в C++ virtual не «лечит» дубликат прямой базы).
+:DE ::= @[virtual@] :A, @[virtual@] :A{ };
 # CHECK: error: base class 'A' specified more than once as a direct base class
 

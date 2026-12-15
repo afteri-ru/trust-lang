@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s < %t.out
 #
-# Классический C++: `@[mutable]` — только на ПОЛЕ (→ C++ `mutable`). Const-метод (`^`) может писать
-# ТОЛЬКО `@[mutable]`-поля; запись остальных — ошибка. Отдельной отметки для методов нет.
+# Классический C++: `@[mutable@]` — только на ПОЛЕ (→ C++ `mutable`). Const-метод (`^`) может писать
+# ТОЛЬКО `@[mutable@]`-поля; запись остальных — ошибка. Отдельной отметки для методов нет.
 :A ::= :Class{
     @[mutable@] cache : Int32 := 0;
     bump^() : Int32 := { cache = cache + 1; @return cache; };

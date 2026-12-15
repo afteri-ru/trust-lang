@@ -2,8 +2,9 @@
 # RUN: %split-file %s $TD
 # RUN: %not %trust -q --temp-dir $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Голое имя ТИПА после импорта двух модулей с одноимённым типом неоднозначно: выбор — только
-# квалификацией `\lib_a::Point`. Диагностика — на сайте использования.
+# Голое имя ТИПА после импорта двух модулей с одноимённым типом неоднозначно: экспорты
+# разводят областями имён (`ns:: { ... }`) или уникальными именами; диагностика — на сайте
+# использования (модуль — НЕ префикс разрешения: `\module::name` запрещён).
 
 //--- main.src
 \lib_a(Point);
@@ -20,4 +21,4 @@ take(p:Point):Int32 := { @return 0; };
 :Point ::= :Struct{ x:Int32 := _; };
 
 # CHECK: error: ambiguous type name 'Point'
-# CHECK-SAME: \lib_a::Point
+# CHECK-SAME: put declarations into distinct namespaces

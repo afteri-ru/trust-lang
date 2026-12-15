@@ -7,7 +7,7 @@
 # RUN: %run-if-full '%not grep -q -- '\''-ldemo'\'' $TD/build.conf'
 # RUN: %run-if-full '$TD/app && echo "PASS"'
 #
-# [[artifact]] + [[link.headers]]: @[link("demo")] is a LOGICAL name; the package
+# [[artifact]] + [[link.headers]]: @[link("demo")@] is a LOGICAL name; the package
 # artifact maps it to the system library `m` (kind="system"), so build.conf gets -lm.
 # The package include dir is added automatically through the extracted package.
 

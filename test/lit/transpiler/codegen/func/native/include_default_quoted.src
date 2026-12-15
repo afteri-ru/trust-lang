@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# TL-1003: голое имя в `@[include(...)]` даёт КАВЫЧНЫЙ инклуд (проектный заголовок); угловая форма
+# TL-1003: голое имя в `@[include(...)@]` даёт КАВЫЧНЫЙ инклуд (проектный заголовок); угловая форма
 # задаётся явным ведущим '<' (см. template_include_form.src).
 @[include("legacy_project.hpp")@]
 ProjString ::- %legacy::ProjString { size(): UInt64 := ...; };

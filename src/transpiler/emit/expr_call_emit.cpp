@@ -58,6 +58,33 @@ class StackGuardScope {
     bool m_open;
 };
 
+/// Тип параметра нативного импорта, объявленного как `@[reftype("shared")]`: на границе C++
+/// такой параметр имеет вид `std::shared_ptr<T>` (симметрично возврату, оборачиваемому
+/// `from_shared_ptr`). INVALID — не shared-параметр нативного импорта.
+TypeId nativeSharedParamType(const CallExpr& call, std::size_t index) {
+    if (!call.m_callee || call.m_callee->kind() != ParserToken::Kind::Ident) {
+        return INVALID_TYPE_ID;
+    }
+    const IdentName* ident = call.m_callee->as<IdentName>();
+    if (ident == nullptr || ident->resolvedDecl == nullptr || !ident->resolvedDecl->is<FuncDecl>()) {
+        return INVALID_TYPE_ID;
+    }
+    const FuncDecl& fdecl = *ident->resolvedDecl->as<FuncDecl>();
+    if (!fdecl.isNativeImport()) {
+        return INVALID_TYPE_ID;
+    }
+    const Parameter* param = ast::parameterAt(fdecl, index);
+    if (param == nullptr || !param->m_type) {
+        return INVALID_TYPE_ID;
+    }
+    TypeId pt = INVALID_TYPE_ID;
+    if (param->m_type->kind() == ParserToken::Kind::TypeName) {
+        const auto& annotation = static_cast<const IdentType&>(*param->m_type);
+        pt = annotation.resolvedState.isValid() ? annotation.resolvedState.getTypeId() : annotation.resolvedTypeId;
+    }
+    return (pt != INVALID_TYPE_ID && typeRefOf(pt) == RefType::kShared) ? pt : INVALID_TYPE_ID;
+}
+
 } // namespace
 
 /// Вызов `callee(args)` с опциональной защитой стека: `(guard(), callee(args))`.
@@ -66,7 +93,11 @@ void ExprEmitter::emitGuardedCall(const std::optional<std::string>& guard, std::
     StackGuardScope guardScope(m_ectx, guard);
     m_ectx.append(callee);
     m_ectx.append("(");
-    emitCallArgValues(n);
+    if (n.argCasts.size() == ast::argumentCount(n)) {
+        emitCastCallArgs(n);
+    } else {
+        emitCallArgValues(n);
+    }
     m_ectx.append(")");
 }
 
@@ -108,7 +139,7 @@ void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaul
                 }
             }
             if (callee != nullptr) {
-                if (const ArgNode* parameter = ast::parameterAt(*callee, i)) {
+                if (const Parameter* parameter = ast::parameterAt(*callee, i)) {
                     target = m_ectx.representationOf(parameter);
                 }
             }
@@ -124,6 +155,14 @@ void ExprEmitter::emitCastCallArgs(const CallExpr& call, std::string_view defaul
             // Представление-набор (T2, `std::variant`): значение эмитится своей альтернативой
             // (единый эмиттер выбора альтернативы), а не `static_cast` к варианту.
             m_driver.emitValueForTarget(arg, castTarget);
+        } else if (nativeSharedParamType(call, i) != INVALID_TYPE_ID) {
+            m_ectx.append("(");
+            if (castTarget == INVALID_TYPE_ID) {
+                m_driver.emitExpr(arg);
+            } else {
+                emitCastOperand(arg, castTarget);
+            }
+            m_ectx.append(").get_shared()");
         } else {
             emitCastOperand(arg, castTarget);
         }
@@ -147,6 +186,15 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         emitFormatCall(n);
         return;
     }
+    // Строковое значение-формат (runtime-строка): `fmt(args...)` → trust::formatDynamic.
+    if (n.m_callee && n.m_callee->kind() == ParserToken::Kind::Ident) {
+        const AttrPool& attrs = m_ectx.m_services.attrs();
+        const auto fmtAttr = attrs.lookup(attr::Format);
+        if (fmtAttr.has_value() && n.has_attr(*fmtAttr)) {
+            emitRuntimeFormatCall(n);
+            return;
+        }
+    }
     // Рантайм-функции (print/assert): заголовки и C++-имя по callee (источник-имя или C++-имя).
     // C++-имя печатается из реестра (`runtimeSymbolName`), trust-имя не манглируется.
     std::optional<RuntimeSymbolId> runtimeSymbol;
@@ -156,7 +204,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
             m_driver.m_includes.recordRuntimeSymbolHeaders(*runtimeSymbol);
         }
     }
-    // Контроль переполнения стека: если callee - защищаемая функция (@[stack_check]*), оборачиваем
+    // Контроль переполнения стека: если callee - защищаемая функция (@[stack_check@]*), оборачиваем
     // вызов в comma-выражение `(check(), call)`, чтобы вставка работала и в выражении, и в statement.
     const std::optional<std::string> guard = stackCheckExpr(n);
     if (guard) {
@@ -188,16 +236,15 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         calleeType = n.m_callee->as<IdentName>()->resolvedTypeId;
     }
     if (calleeType != INVALID_TYPE_ID && n.resultType == INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType)) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                 "constructor of native template '{}' requires an explicit target type (e.g. 'it : Iterator<Int32> := {}(...);')",
-                                 requiredText(*n.m_callee), requiredText(*n.m_callee));
+        FAULT("constructor of native template '{}' requires the generic template form: write ':<Template><...>(...)' "
+              "(the instance-alias name '{}' is not a constructor), or annotate the target with an explicit type",
+              requiredText(*n.m_callee), requiredText(*n.m_callee));
         return;
     }
     if (calleeType != INVALID_TYPE_ID && n.resultType != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isNativeTemplateType(calleeType) &&
         !m_ectx.m_services.readTypes().store().isNativeTemplateType(n.resultType)) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                 "constructor of native template '{}' must produce a native template instance, got '{}'", requiredText(*n.m_callee),
-                                 m_ectx.m_services.readTypes().printer().typeNameOf(n.resultType));
+        FAULT("constructor of native template '{}' must produce a native template instance, got '{}'", requiredText(*n.m_callee),
+              m_ectx.m_services.readTypes().printer().typeNameOf(n.resultType));
         return;
     }
 
@@ -208,7 +255,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         if (m_ectx.m_services.readTypes().store().isNativeClassType(calleeType)) {
             const std::string_view cpp = m_ectx.cppFactsView().declaredCppName(calleeType);
             if (!cpp.empty()) {
-                m_driver.m_includes.recordUsedType(calleeType); // инклуд @[include] on-use
+                m_driver.m_includes.recordUsedType(calleeType); // инклуд @[include@] on-use
                 emitGuardedCall(guard, cpp, n);
                 return;
             }
@@ -260,10 +307,9 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     const bool nativeStaticCallee = calleeIdentName != nullptr && nativeStaticOwner(*calleeIdentName) != INVALID_TYPE_ID;
     const bool nativeAlias = calleeIdentName != nullptr && !m_ectx.nativeCppNameOf(calleeIdentName->resolvedDecl).empty();
     const bool nativeCall = calleeIsIdent && (nativeStaticCallee || nativeAlias);
-    // Декларативное требование стандарта на вызываемом объявлении (`@[cpp_std("c++NN")]`):
+    // Декларативное требование стандарта на вызываемом объявлении (`@[cpp_std("c++NN")@]`):
     // проверяем при каждом вызове (в т.ч. нативного импорта — оно не эмитит C++-декларацию в модуле-владельце).
     if (calleeIdentName != nullptr && calleeIdentName->resolvedDecl != nullptr && calleeIdentName->resolvedDecl->is<FuncDecl>()) {
-        m_ectx.requireDeclaredCppStandard(*calleeIdentName->resolvedDecl->as<FuncDecl>(), n.range(), requiredText(*n.m_callee));
     }
     // Подстановленный default вызывается как `<scope>::<accessor>()`: область берётся из
     // КВАЛИФИЦИРОВАННОГО spelling вызываемой функции (аксессор определён в области объявления).
@@ -287,7 +333,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         }
     }
     // Граница нативного вызова (P1-4 / TL-0106): нативный импорт, объявленный возвращающим владеющую
-    // ссылку `shared` (`@[reftype("shared")]`), соответствует C++-функции, возвращающей `std::shared_ptr<T>`
+    // ссылку `shared` (`@[reftype("shared")@]`), соответствует C++-функции, возвращающей `std::shared_ptr<T>`
     // (TrustLang не выражает `std::shared_ptr` напрямую). Адаптер — ЕДИНАЯ named-фабрика
     // `trust::Shared<T>::from_shared_ptr(expr)` (refcount сохраняется, dynamic type не срезается).
     bool wrapSharedNative = false;
@@ -346,7 +392,7 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
             const TypeId tid = n.resolvedTemplateArgs[i];
             auto cpp = m_driver.m_names.emitTypeName(tid);
             if (!cpp) {
-                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for template argument");
+                FAULT("unable to generate C++ type for template argument");
                 return;
             }
             m_ectx.append(*cpp);
@@ -360,7 +406,6 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
         // `@print`/`@eprint` (их рантайм `@trust/io.hpp`) печатают через `std::format`/`std::format_string`
         // (C++20): под низким целевым стандартом — декларативная диагностика версии C++ (fail-closed),
         // а не падение в g++ на заголовке io.hpp.
-        m_ectx.requireCppFeature(CppFeature::StdFormat, n.range(), "@print");
         emitPrintCallArgs(n);
         return;
     }
@@ -376,20 +421,80 @@ void ExprEmitter::visit_CallExpr(const CallExpr& n) {
     }
 }
 
-// Строка-формат `"{}"(args)` / `'{}'(args)` → `std::format(fmt, args...)`. Ширина строки
-// задаётся Kind callee: StrWChar → L"…" (std::format<wchar_t>), StrChar → "…". Требуется
-// #include <format> в генерируемом C++ (записываем через recordRequiredInclude).
+// Строка-формат `"{}"(args)` / `'{}'(args)` → `std::format(fmt, args...)`; способ
+// форматирования — атрибут `attr::Format` на узле вызова (семантика). printf-стиль →
+// рантайм-примитив `trust::formatPrintf`. Форматная строка — материализованный семантикой
+// `CallExpr::formatString` (пересчёт именованных плейсхолдеров), иначе литерал callee.
 void ExprEmitter::emitFormatCall(const CallExpr& n) {
+    const AttrPool& attrs = m_ectx.m_services.attrs();
+    const auto fmtAttr = attrs.lookup(attr::Format);
+    const std::vector<std::string>* fmtArgs = (fmtAttr.has_value() && n.has_attr(*fmtAttr)) ? n.attr_args(*fmtAttr) : nullptr;
+    const bool isPrintf = fmtArgs != nullptr && !fmtArgs->empty() && fmtArgs->at(0) == attr::FormatPrintf;
+    const bool wide = n.m_callee && n.m_callee->kind() == ParserToken::Kind::StrWChar;
+    if (isPrintf) {
+        if (wide) {
+            FAULT("printf-style formatting of a wide string literal is not supported; use a narrow literal or std::format style");
+            return;
+        }
+        m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kFormatPrintf);
+        m_ectx.append(std::format("{}(", runtimeSymbolName(RuntimeSymbolId::kFormatPrintf)));
+        if (n.formatString.has_value()) {
+            m_ectx.append("\"" + utils::escapeCppString(*n.formatString) + "\"");
+        } else if (n.m_callee) {
+            m_driver.emitExpr(n.m_callee.get());
+        }
+        if (n.m_args) {
+            for (std::size_t i = 0; i < n.m_args->size(); ++i) {
+                const AstNodeBase* value = ast::argumentValueAt(n, i);
+                if (value == nullptr) {
+                    continue;
+                }
+                m_ectx.append(", ");
+                m_driver.emitExpr(value);
+            }
+        }
+        m_ectx.append(")");
+        return;
+    }
     // Гейт целевого стандарта: `std::format` требует C++20 (fail-closed; при недостатке — ошибка).
-    m_ectx.requireCppFeature(CppFeature::StdFormat, n.range(), "std::format");
     m_driver.m_includes.recordRequiredInclude("#include <format>");
     m_ectx.append("std::format(");
-    m_driver.emitExpr(n.m_callee.get());
+    if (n.formatString.has_value()) {
+        m_ectx.append(wide ? "L\"" : "\"");
+        m_ectx.append(utils::escapeCppString(*n.formatString));
+        m_ectx.append("\"");
+    } else if (n.m_callee) {
+        m_driver.emitExpr(n.m_callee.get());
+    }
     if (n.m_args) {
-        for (const auto& arg : *n.m_args) {
+        for (std::size_t i = 0; i < n.m_args->size(); ++i) {
+            const AstNodeBase* value = ast::argumentValueAt(n, i);
+            if (value == nullptr) {
+                continue;
+            }
             m_ectx.append(", ");
-            // Значения понижаются единым входом печати (форматная строка — callee, не аргумент).
-            emitPrintArg(arg.get());
+            emitPrintArg(value);
+        }
+    }
+    m_ectx.append(")");
+}
+
+// Динамический format-вызов по runtime-строке: `fmt(args...)` → `trust::formatDynamic(fmt, ...)`.
+// Примитив проверяет индексы/синтаксис/типы в рантайме (fail-closed исключение trust::Error).
+void ExprEmitter::emitRuntimeFormatCall(const CallExpr& n) {
+    m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kFormatDynamic);
+    m_ectx.append(std::format("{}(", runtimeSymbolName(RuntimeSymbolId::kFormatDynamic)));
+    if (n.m_callee) {
+        m_driver.emitExpr(n.m_callee.get());
+    }
+    if (n.m_args) {
+        for (std::size_t i = 0; i < n.m_args->size(); ++i) {
+            const AstNodeBase* value = ast::argumentValueAt(n, i);
+            if (value == nullptr) {
+                continue;
+            }
+            m_ectx.append(", ");
+            emitPrintArg(value);
         }
     }
     m_ectx.append(")");
@@ -609,7 +714,15 @@ void ExprEmitter::emitCallArgValues(const CallExpr& call, std::string_view defau
             m_ectx.append(", ");
         }
         first = false;
-        m_driver.emitExpr(value);
+        if (nativeSharedParamType(call, i) != INVALID_TYPE_ID) {
+            // Граница нативного вызова: `trust::Shared<T>` → `std::shared_ptr<T>` тем же
+            // control block (`get_shared()`), без создания второго владельца.
+            m_ectx.append("(");
+            m_driver.emitExpr(value);
+            m_ectx.append(").get_shared()");
+        } else {
+            m_driver.emitExpr(value);
+        }
     }
 }
 
@@ -677,6 +790,60 @@ void ExprEmitter::emitIntrinsic(IntrinsicId id, const CallExpr& call) {
             m_ectx.append(")");
         }
         return;
+    case IntrinsicId::kIif: {
+        const AstNodeBase* cond = ast::argumentValueAt(call, 0);
+        const AstNodeBase* thenNode = ast::argumentValueAt(call, 1);
+        const AstNodeBase* elseNode = ast::argumentValueAt(call, 2);
+        EXPECT(cond != nullptr && thenNode != nullptr && elseNode != nullptr && "iif intrinsic requires three arguments");
+        const TypeReadModel& reg = m_ectx.m_services.readTypes();
+        const auto emitBranch = [&](const AstNodeBase* node, TypeId castTarget) {
+            if (castTarget == INVALID_TYPE_ID) {
+                m_driver.emitExpr(node);
+            } else if (isAnyType(castTarget, reg)) {
+                m_driver.emitValueForTarget(node, castTarget);
+            } else if (isTypeSetType(castTarget, reg)) {
+                m_driver.emitValueForTarget(node, castTarget);
+            } else {
+                emitCastOperand(node, castTarget);
+            }
+        };
+        const TypeId castThen = call.argCasts.size() > 1 ? call.argCasts[1] : INVALID_TYPE_ID;
+        const TypeId castElse = call.argCasts.size() > 2 ? call.argCasts[2] : INVALID_TYPE_ID;
+        m_ectx.append("(");
+        m_driver.emitExpr(cond);
+        m_ectx.append(" ? ");
+        emitBranch(thenNode, castThen);
+        m_ectx.append(" : ");
+        emitBranch(elseNode, castElse);
+        m_ectx.append(")");
+        return;
+    }
+    case IntrinsicId::kSizeof:
+    case IntrinsicId::kAlignof: {
+        const bool align = id == IntrinsicId::kAlignof;
+        m_ectx.append(align ? "alignof(" : "sizeof(");
+        const AstNodeBase* value = ast::argumentValueAt(call, 0);
+        if (value != nullptr) {
+            const auto* ident = value->kind() == ParserToken::Kind::Ident ? value->as<IdentName>() : nullptr;
+            const bool typeOperand = value->kind() == ParserToken::Kind::TypeName || (ident != nullptr && ident->isTypeName());
+            if (typeOperand) {
+                TypeId tid = INVALID_TYPE_ID;
+                if (value->kind() == ParserToken::Kind::TypeName) {
+                    const auto& it = static_cast<const IdentType&>(*value);
+                    tid = it.resolvedState.isValid() ? it.resolvedState.getTypeId() : it.resolvedTypeId;
+                } else {
+                    tid = ident->resolvedTypeId;
+                }
+                if (auto cpp = m_driver.m_names.emitTypeName(tid)) {
+                    m_ectx.append(*cpp);
+                }
+            } else {
+                m_driver.emitExpr(value);
+            }
+        }
+        m_ectx.append(")");
+        return;
+    }
     case IntrinsicId::kStackCheckCall:
     case IntrinsicId::kStackCheckSetReserve:
     case IntrinsicId::kStackCheckGetReserve:
@@ -684,6 +851,12 @@ void ExprEmitter::emitIntrinsic(IntrinsicId id, const CallExpr& call) {
     case IntrinsicId::kStackCheckSetLimit:
         // Явные функции контроля стека: раскрытие — в handleStackCheckNative (единый список имён).
         handleStackCheckNative(call);
+        return;
+    case IntrinsicId::kSharedFromThis:
+        m_ectx.append("this->shared_from_this()");
+        return;
+    case IntrinsicId::kWeakFromThis:
+        m_ectx.append("this->weak_from_this()");
         return;
     case IntrinsicId::kCount:
         break;

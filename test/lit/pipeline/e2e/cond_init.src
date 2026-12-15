@@ -22,8 +22,8 @@
     return 0;
 };
 # GEN: loc
-# GEN: if ((loc > 0))
-# GEN: while ((a < b))
+# GEN: if (loc > 0)
+# GEN: while (a < b)
 # GEN: v
 # GEN: else {
 # GEN: y > 0

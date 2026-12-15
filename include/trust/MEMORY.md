@@ -2,7 +2,7 @@
 
 > scope: include/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-15
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -20,9 +20,8 @@
   `include/runtime` НЕ входит в общие include-пути компилятора: переопределяемые runtime-заголовки
   доступны только самой runtime-библиотеке (и `utils/error.hpp` от них не зависит).
 
-## Decisions
-
 ## Relations
 
 - Встроенные типы, рантайм-заголовки и критерий встроенности — `include/runtime/MEMORY.md`.
-- Стандартная библиотека — `include/stdlib/MEMORY.md` (контейнер), ядро — `core/MEMORY.md`.
+- Стандартная библиотека — `include/stdlib/MEMORY.md` (контейнер),
+  ядро — `include/stdlib/core/MEMORY.md`.

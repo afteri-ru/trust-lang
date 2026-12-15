@@ -1,0 +1,33 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --emit-cpp main.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: cd $TD && %compile-only 'rm -rf $TD/c && mkdir -p $TD/c && %trust -q --temp-dir $TD/c -c main.src -o $TD/c/app.o > $TD/c/compile.log 2>&1'
+# RUN: cd $TD && %run-if-full '%trust -q --temp-dir $TD -o $TD/app main.src && $TD/app'
+#
+# Обратная связь (порт LibSass): `match` в теле функции МОДУЛЯ не должен влиять на эмиссию
+# ПОСЛЕДУЮЩИХ объявлений этого модуля: повторное назначение DeclId после семантики сдвигало бы
+# ординалы и расходилось с таблицей экспортных C++-имён `DeclCppFacts`. Здесь: `f1` (с `match`),
+# затем `f2`, `f3` — все три присутствуют по одному разу; тяжёлая фаза линкует и исполняет
+# программу (потерянный `f2` и дубль `f3` дали бы ошибку линковки/`redefinition`).
+
+//--- util/t.src
+\\util\t;
+f1(c: Char): Char := {
+    match (c) == {
+        case (:Char(41)) { @return :Char(40); };
+        default { @return :Char(0); };
+    };
+};
+@[export("N::f2")@]
+f2(c: Char): Char := { @return c; };
+@[export("N::f3")@]
+f3(c: Char): Char := { @return c; };
+
+//--- main.src
+\std();
+\\util\t();
+@main(): Int32 := { @return :Int32(f1(:Char(41))) - 40; };
+
+# GEN: char f1(char c) {
+# GEN: namespace N {{.*}}char f2(char c) {
+# GEN: namespace N {{.*}}char f3(char c) {

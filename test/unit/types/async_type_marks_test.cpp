@@ -1,5 +1,5 @@
 // test/unit/types/async_type_marks_test.cpp
-// Метки «асинхронного вида» объявлений типов: `@[coroutine]` (frame-тип) и `@[awaitable]`.
+// Метки «асинхронного вида» объявлений типов: `@[coroutine@]` (frame-тип) и `@[awaitable@]`.
 // Единственный владелец — TypeSystem; производные (ожидаемость, тип результата) читаются только
 // через awaitedTypeOf, поэтому тесты фиксируют и lookup с инстанциации/алиаса, и reset().
 
@@ -33,7 +33,7 @@ class AsyncTypeMarksFixture : public ::testing::Test {
 };
 
 // Frame-тип: метка стоит на абстрактном шаблоне, а запрос приходит с инстанциации. Ожидаемость —
-// отдельный факт (capability `awaitable`): `AsyncTask` = `@[coroutine(awaitable)]`.
+// отдельный факт (capability `awaitable`): `AsyncTask` = `@[coroutine(awaitable)@]`.
 TEST_F(AsyncTypeMarksFixture, FrameTemplateInstance) {
     TypeSystem& reg = *m_types;
     const TypeId taskTemplate = test::registerNativeTemplateFacts(reg, m_target, "AsyncTask", "trust::Task", {}, "@stdlib/async/task.hpp");
@@ -70,7 +70,7 @@ TEST_F(AsyncTypeMarksFixture, FrameWithoutCapabilities) {
     EXPECT_EQ(reg.awaitedTypeOf(frame), INVALID_TYPE_ID);
 }
 
-// Frame с протоколом потока (`@[coroutine(yieldable)]`): yield разрешён, await — нет.
+// Frame с протоколом потока (`@[coroutine(yieldable)@]`): yield разрешён, await — нет.
 TEST_F(AsyncTypeMarksFixture, YieldableFrameIsNotAwaitable) {
     TypeSystem& reg = *m_types;
     const TypeId generatorTemplate = test::registerNativeTemplateFacts(reg, m_target, "AsyncGenerator", "trust::AsyncGenerator");
@@ -148,7 +148,7 @@ TEST_F(AsyncTypeMarksFixture, UnmarkedTypeIsNeither) {
     EXPECT_EQ(reg.awaitedTypeOf(int32Type()), INVALID_TYPE_ID);
 }
 
-// Метки — состояние прогона: reset() очищает ВСЕ три факта (как @[dependent]-метки).
+// Метки — состояние прогона: reset() очищает ВСЕ три факта (как @[dependent@]-метки).
 TEST_F(AsyncTypeMarksFixture, ResetClearsMarks) {
     TypeSystem& reg = *m_types;
     const TypeId awaitable = test::registerNativeClassFacts(reg, m_target, "Locker", "trust::Locker");

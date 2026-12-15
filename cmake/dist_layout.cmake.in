@@ -1,0 +1,134 @@
+# cmake/dist_layout.cmake.in -> <build>/cmake/dist_layout.cmake
+# SINGLE OWNER of the distribution LAYOUT (LLVM style): the real files live in ONE versioned
+# directory, and the files in predefined locations (executables, bash completion, documentation) are
+# symlinks into it. This lets several release series be installed side by side and keeps the payload
+# compact. Shared by the tarball and the .deb (make_package / make_deb).
+#
+#   <prefix>/lib/trust-lang-<major>/bin/    trustc, trust-lsp, trust-playground, trust-import,
+#                                           backend plugins (libtrust-<label>-<major>.so + versionless symlink),
+#                                           tensor provider plugins
+#                                             (libtrust-tensor-torch-<variant>-<major>.so + symlink)
+#   <prefix>/lib/trust-lang-<major>/lib/    trust-runtime.so{,.major,.full}, trust-runtime.a,
+#                                           libtrust_tensor.so{,.major,.full}
+#   <prefix>/lib/trust-lang-<major>/share/  trust/stdlib.trust,
+#                                           bash-completion/completions/trustc,
+#                                           doc/trust-lang-<major>/manual
+#   <prefix>/lib/trust-lang-<major>/        VERSION, LICENSE, manifest.txt
+#   <prefix>/bin/<exe>-<series>              -> ../lib/trust-lang-<major>/bin/<exe>   (Debian/LLVM: имя с серией)
+#   <prefix>/share/bash-completion/completions/trustc-<series> -> <into the versioned dir>
+#   <prefix>/share/doc/trust-lang-<major>/   РЕАЛЬНЫЙ каталог пакета (Debian policy §12.5):
+#                                            copyright -> LICENSE, manual -> <into the versioned dir>
+#
+# Unversioned entry points (/usr/bin/trustc) НЕ поставляются файлами: их создаёт система пакетов
+# (update-alternatives) — иначе две серии конфликтуют за один путь. Ресурсные пакеты (*.trust)
+# находятся по логическому имени ОТ exe (<versioned>/share/trust), симлинка в share/ нет (как
+# resource-dir LLVM).
+#
+# The executable is resolved through the symlink by /proc/self/exe, so the compiler finds its
+# resources (<versioned>/share/trust) and its plugins next to the REAL executable.
+
+set(TRUST_DIST_VERSIONED_NAME "trust-lang-@TRUST_VERSION_MAJOR@")
+set(TRUST_DIST_VERSIONED_DIR "lib/${TRUST_DIST_VERSIONED_NAME}")
+set(TRUST_DIST_SERIES "@TRUST_VERSION_MAJOR@")
+set(TRUST_DIST_FULL "@TRUST_VERSION_SHORT@")
+# Provider variants (single owner: cmake/vendor_deps.cmake via tensor_provider_variants.def).
+set(TRUST_DIST_VARIANTS "@TRUST_TORCH_VARIANTS@")
+
+include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+
+# trust_stage_dist_tree(<build_dir> <prefix_root>)
+# Stages the versioned payload tree and the standard-location symlinks under <prefix_root> (a prefix,
+# e.g. an install root or a tarball staging dir). Fail-closed: a required artifact that is missing is
+# a packaging error (never a silently incomplete distribution).
+function(trust_stage_dist_tree _build_dir _prefix)
+    set(_v "${_prefix}/${TRUST_DIST_VERSIONED_DIR}")
+    file(MAKE_DIRECTORY
+        "${_v}/bin" "${_v}/lib" "${_v}/share/trust"
+        "${_v}/share/bash-completion/completions"
+        "${_v}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
+        "${_prefix}/bin" "${_prefix}/share/bash-completion/completions" "${_prefix}/share/doc")
+
+    # -- Executables (real files inside the versioned bin) --
+    foreach(_exe trustc trust-lsp trust-playground trust-import)
+        if(NOT EXISTS "${_build_dir}/${_exe}")
+            message(FATAL_ERROR "distribution: executable '${_exe}' missing in ${_build_dir}")
+        endif()
+        file(COPY "${_build_dir}/${_exe}" DESTINATION "${_v}/bin")
+    endforeach()
+
+    # -- Runtime libraries (shared + static) --
+    # The shared library is versioned: the real file carries the full version, the SONAME / link name
+    # the release series. Copy the EXACT current set (never a glob — a stale file of another version
+    # must not ship).
+    set(_runtime_real "trust-runtime.so.${TRUST_DIST_FULL}")
+    if(NOT EXISTS "${_build_dir}/${_runtime_real}")
+        message(FATAL_ERROR "distribution: ${_runtime_real} missing in ${_build_dir}")
+    endif()
+    file(COPY "${_build_dir}/${_runtime_real}" "${_build_dir}/trust-runtime.a" DESTINATION "${_v}/lib")
+    file(CREATE_LINK "${_runtime_real}" "${_v}/lib/trust-runtime.so.${TRUST_DIST_SERIES}" SYMBOLIC)
+    file(CREATE_LINK "${_runtime_real}" "${_v}/lib/trust-runtime.so" SYMBOLIC)
+
+    # -- Tensor runtime loader (torch-agnostic; ALWAYS built) --
+    set(_tensor_real "libtrust_tensor.so.${TRUST_DIST_FULL}")
+    if(NOT EXISTS "${_build_dir}/${_tensor_real}")
+        message(FATAL_ERROR "distribution: ${_tensor_real} missing in ${_build_dir}")
+    endif()
+    file(COPY "${_build_dir}/${_tensor_real}" DESTINATION "${_v}/lib")
+    file(CREATE_LINK "${_tensor_real}" "${_v}/lib/libtrust_tensor.so.${TRUST_DIST_SERIES}" SYMBOLIC)
+    file(CREATE_LINK "${_tensor_real}" "${_v}/lib/libtrust_tensor.so" SYMBOLIC)
+
+    # -- Backend plugins (next to the executables) --
+    if(NOT EXISTS "${_build_dir}/backends/libtrust-cpp.so")
+        message(FATAL_ERROR "distribution: the C++ backend plugin (backends/libtrust-cpp.so) is required")
+    endif()
+    file(GLOB _backend_files "${_build_dir}/backends/libtrust-*.so")
+    foreach(_f IN LISTS _backend_files)
+        file(COPY "${_f}" DESTINATION "${_v}/bin")
+    endforeach()
+
+    # -- Tensor provider plugins (next to the executables — no separate provider subdirectory) --
+    foreach(_entry IN LISTS TRUST_DIST_VARIANTS)
+        string(REPLACE "|" ";" _parts "${_entry}")
+        list(GET _parts 0 _suffix)
+        set(_provider "libtrust-tensor-torch-${_suffix}-${TRUST_DIST_SERIES}.so")
+        if(NOT EXISTS "${_build_dir}/${_provider}")
+            message(FATAL_ERROR "distribution: tensor provider plugin ${_provider} missing in ${_build_dir}")
+        endif()
+        file(COPY "${_build_dir}/${_provider}" DESTINATION "${_v}/bin")
+        file(CREATE_LINK "${_provider}" "${_v}/bin/libtrust-tensor-torch-${_suffix}.so" SYMBOLIC)
+    endforeach()
+
+    # -- Toolchain resource packages (share/trust/<name>.trust) --
+    file(COPY "${_build_dir}/share/trust" DESTINATION "${_v}/share")
+
+    # -- Metadata of the payload (inside the versioned directory) --
+    # VERSION/LICENSE ride with the payload, so the documentation directory's `copyright` symlink
+    # (Debian policy §12.5) resolves in EVERY artifact.
+    file(COPY "@CMAKE_SOURCE_DIR@/VERSION" "@CMAKE_SOURCE_DIR@/LICENSE" DESTINATION "${_v}")
+
+    # -- Bash completion (real file inside the versioned tree) --
+    file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trustc-completion.bash"
+         DESTINATION "${_v}/share/bash-completion/completions")
+    file(RENAME "${_v}/share/bash-completion/completions/trustc-completion.bash"
+                "${_v}/share/bash-completion/completions/trustc")
+
+    # -- Manual (post-install documentation; single source: cmake/manual.cmake) --
+    trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_v}/share/doc/${TRUST_DIST_VERSIONED_NAME}")
+
+    # -- Symlinks in the predefined locations (Debian/LLVM convention: the name carries the SERIES;
+    #    unversioned entry points are created by the packaging system (update-alternatives), not
+    #    shipped as files) --
+    foreach(_exe trustc trust-lsp trust-playground trust-import)
+        file(CREATE_LINK "../${TRUST_DIST_VERSIONED_DIR}/bin/${_exe}"
+             "${_prefix}/bin/${_exe}-${TRUST_DIST_SERIES}" SYMBOLIC)
+    endforeach()
+    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/bash-completion/completions/trustc"
+         "${_prefix}/share/bash-completion/completions/trustc-${TRUST_DIST_SERIES}" SYMBOLIC)
+    # Documentation directory of the PACKAGE (Debian policy §12.5: a REAL directory, not a symlink);
+    # the payload is reached through symlinks.
+    file(MAKE_DIRECTORY "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}")
+    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/LICENSE"
+         "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/copyright" SYMBOLIC)
+    file(CREATE_LINK "../../../${TRUST_DIST_VERSIONED_DIR}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual"
+         "${_prefix}/share/doc/${TRUST_DIST_VERSIONED_NAME}/manual" SYMBOLIC)
+endfunction()

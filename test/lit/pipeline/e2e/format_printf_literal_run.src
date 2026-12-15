@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# printf-стиль callable-литерала (`@[format("printf")@] "%d %s"(...)`) и необязательные
+# параметры атрибута на функции (`@[format("printf")@]` = индексы 1 и 2 по умолчанию).
+
+\std();
+
+@[format("printf")@] myp(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+@[format("printf", 1, 2)@] myp2(fmt: @[reftype(ptr)@] Char^, ...):Int32 := %printf...;
+
+@main(): Int32 := {
+    s := @[format("printf")@] "%d %s"(42, "hi");
+    @print("{}|{}\n", s, 1);
+    myp("n=%d\n", 5);
+    myp2("p=%d\n", 6);
+    @return 0;
+};
+# GEN: trust::formatPrintf("%d %s", 42, "hi")
+# GEN: printf("n=%d\n", 5)
+# GEN: printf("p=%d\n", 6)
+# CHECK: 42 hi|1
+# CHECK: n=5
+# CHECK: p=6

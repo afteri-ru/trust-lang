@@ -208,7 +208,7 @@ Forms:
       v:Int32[10] := [2, 3, ... 42 ...,];   # [2, 3, 42, 42, 42, 42, 42, 42, 42, 42]
       b:Int32[8]  := [1, ... next() ...,];  # next() is called for each position
 
-      @func sum(a:Int32, b:Int32, c:Int32):Int32 { @return a + b + c; };
+      func sum(a:Int32, b:Int32, c:Int32):Int32 { return a + b + c; };
       sum(5, ... 7 ...);                    # sum(5, 7, 7) = 19
   ```
 - `...` (without an operand) — cyclically repeat **all previous** values up to the known number of

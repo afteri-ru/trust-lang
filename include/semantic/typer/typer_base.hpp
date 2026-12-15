@@ -38,9 +38,15 @@ class TyperBase {
     /// (`s[i] = "-"`, `obj.c = "-"`). Возвращает true, если цель — символьное значение (литерал
     /// материализован либо выдана диагностика); false — форма не про строку→символ.
     bool coerceStringLiteralToChar(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType);
+    /// Диагностика неявного понижения `shared` → `weak` с fix-it `&?<expr>` — единый владелец
+    /// текста/подсказки; используется присваиванием/возвратом и маркерным объявлением `&? w := n`.
+    void reportWeakFromShared(const AstNodeBase* valueNode, std::string_view sourceTypeName);
     /// Константную цель/ссылку нельзя превратить в неконстантную: `r : &Int32 := &^ v` (и присваивание
     /// `r = &^ v` при неконстантном `r`) — ошибка. Проверяются только ссылочные типы; предикат — `isConstView`.
     void checkConstViewAssignment(const AstNodeBase* valueNode, QualType sourceState, QualType targetState, std::string_view targetName);
+    /// Диагностика statement-only узла в позиции значения (например `x := { ... }`): возвращает true,
+    /// если узел запрещён и диагностика уже выдана (кодоген не должен получить такой узел).
+    bool rejectStatementInValuePosition(const AstNodeBase* valueNode);
 
     /// Запомнить сайт ПРОСТОГО присваивания выводимой цели (узел `Binary` «=»). Нужен для
     /// отложенной материализации (R47): тип выводимой переменной расширяется МОНОТОННО по ходу

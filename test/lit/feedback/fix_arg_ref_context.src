@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# Ссылка `$N` вне поддерживаемой контекстной роли — явная диагностика семантики, не тихий пропуск.
+\std();
+@main(): Int32 := {
+    x := $1;
+    return 0;
+};
+# CHECK: error: positional argument reference '$1' is not available in this context

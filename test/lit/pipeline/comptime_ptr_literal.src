@@ -1,0 +1,9 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: grep -qF 'constinit const char* P = "abc";' %t.out
+#
+# Явная ptr-опция для C-ABI: `@[comptime@]`-строка как сырой `ptr<const Char>` (`const char*`).
+# Литерал имеет static storage duration, поэтому `constinit const char*` — константная
+# инициализация. Внимание: указатель теряет длину; для comptime-таблиц предпочтителен `StrSpan`.
+\std();
+@[comptime@] P : @[reftype("ptr")@] @[const@] Char := "abc";
+@main(): Int32 := { @return 0; };

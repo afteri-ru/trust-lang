@@ -9,12 +9,12 @@
 \std();
 
 :Shape ::= :Class{
-    @[virtual]
+    @[virtual@]
     area():Int32 := ...;
 };
 
 :Rect ::= :Shape{
-    @[override]
+    @[override@]
     area():Int32 := { return 4; };
 };
 

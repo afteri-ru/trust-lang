@@ -31,16 +31,16 @@ void DeclAnalyzer::analyzeVariantDecl(Binary& binary_node) {
     auto& dict = static_cast<DictLiteralNode&>(*right);
 
     std::vector<VariantMemberData> members;
-    // Единый сбор из m_body (ArgNode). Член СО значением (`name[=value]`) — константа-член (тип из
+    // Единый сбор из m_body (ElementMember). Член СО значением (`name[=value]`) — константа-член (тип из
     // аннотации/значения/ординала). Член БЕЗ значения — АЛЬТЕРНАТИВА значения (payload = аннотированный
     // тип, INVALID — альтернатива без payload).
     size_t ordinal = 0;
     for (const auto& el : dict.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const EnumVariantMember m = enumVariantMember(static_cast<const ArgNode&>(*el));
-        // Атрибуты члена: единая матрица применимости (объявление — ArgNode; тип-аннотация — TypeUsage).
+        const EnumVariantMember m = enumVariantMember(static_cast<const ElementMember&>(*el));
+        // Атрибуты члена: единая матрица применимости (объявление — ElementMember; тип-аннотация — TypeUsage).
         semantic::checkSumMemberAttributes(m_actx, el);
         // Разрешённый тип аннотации члена (payload для альтернативы / тип значения константы-члена).
         TypeId annType = INVALID_TYPE_ID;

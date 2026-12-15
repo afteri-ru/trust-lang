@@ -32,9 +32,9 @@ and without its overhead:
 ```python
 x : (:Int32 + :StrChar) := 1;   # std::variant<int32_t, StrChar> x
 x = "s";                        # x.emplace<StrChar>("s")
-@match(x) ~ {                   # compares the TYPE (the variant index), no RTTI
-    @case(:Int32) { ... };
-    @case(:StrChar) { ... };
+match(x) ~ {                   # compares the TYPE (the variant index), no RTTI
+    case(:Int32) { ... };
+    case(:StrChar) { ... };
 };
 ```
 
@@ -68,7 +68,7 @@ in the generated C++ — membership and exclusions are checked entirely at analy
 C++ must correctly handle the code that has already passed the check:
 
 ```python
-sq(x:combi):Float64 := { @return :Float64(x) * :Float64(x); };   # ≡ <T:combi> sq(x:T):Float64
+sq(x:combi):Float64 := { return :Float64(x) * :Float64(x); };   # ≡ <T:combi> sq(x:T):Float64
 
 sq(:Int32(3));    # Int32 is a member of the set: T = Int32
 sq(:Int64(3));    # error: Int64 belongs to no chain of the set
@@ -77,7 +77,7 @@ sq(:Int64(3));    # error: Int64 belongs to no chain of the set
 A set can also be specified **inline** — directly in the type position (the sigil `:` goes immediately before `(`):
 
 ```python
-sq2(x:(:Int8 + :Float64)):Float64 := { @return :Float64(x) * :Float64(x); };
+sq2(x:(:Int8 + :Float64)):Float64 := { return :Float64(x) * :Float64(x); };
 ```
 
 The same set in several parameters means **the same** hidden type parameter (the arguments must have
@@ -219,7 +219,7 @@ invalid C++).
 
 ## Generic functions {#generic}
 
-A function can be parameterized by types: `<T> identity(x: T): T := { @return x; };`.
+A function can be parameterized by types: `<T> identity(x: T): T := { return x; };`.
 Type arguments are deduced from the actual call arguments; explicit type arguments in the call
 syntax are not provided. C++ code is generated as `template <typename T>` with explicit
 substitution of the deduced arguments (`c_identity<int32_t>(...)`).
@@ -294,7 +294,7 @@ operation, as in C++); the frame type is declared **explicitly** (it *is* the co
 
 | Frame type | C++ | Return / transfer |
 |---|---|---|
-| `AsyncTask<T>` | `trust::Task<T>` | one `T`: `@return` → `co_return` |
+| `AsyncTask<T>` | `trust::Task<T>` | one `T`: `return` → `co_return` |
 | `AsyncGenerator<T>` | `trust::AsyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; consumed via the C++ API `next()` |
 | `SyncGenerator<T>` | `trust::SyncGenerator<T>` | `\|^\| v \|^\|` → `co_yield`; synchronous iteration |
 
@@ -335,19 +335,19 @@ A lambda expression declares an anonymous function at the place of application:
   Own type parameters are given by the `<T>` prefix (a generic lambda); type packs and type sets in a
   lambda signature are explicit errors.
 - **`: Ret`** — the return type; when the annotation is omitted the type is **inferred** from the
-  `@return` values (all branches; no value-return -> `Void`). Mixing value/void, non-unifiable types and
+  `return` values (all branches; no value-return -> `Void`). Mixing value/void, non-unifiable types and
   a trust type with conditions require an explicit annotation — otherwise an error (no silent
   `void`/`Any`).
-- **`body`** — the code block `{ ... }`; the value is returned via `@return`.
+- **`body`** — the code block `{ ... }`; the value is returned via `return`.
 
 A lambda value has its own closure type (nominal) and can be stored/passed; in an explicitly typed
 `:Function<...>` target / `std::function` parameter it is initialized by conversion (monomorphic
 signature only). Returning a value —
-as in an ordinary function (`@return` / the named form); a lambda internally has its own return
+as in an ordinary function (`return` / the named form); a lambda internally has its own return
 label:
 
 ```python
-f := [](x:Int32):Int32 { @return x * x; };
+f := [](x:Int32):Int32 { return x * x; };
 y := f(5);
 ```
 
@@ -360,11 +360,11 @@ variable/`std::function` all arguments are required, while defaults apply only t
 call `( lambda )(args)`.
 
 ```python
-apply(f :Function<:Int32, :Int32>, x :Int32) : Int32 := { @return f(x); };
-y := apply([](n:Int32):Int32 { @return n * n; }, 6);   # 36
+apply(f :Function<:Int32, :Int32>, x :Int32) : Int32 := { return f(x); };
+y := apply([](n:Int32):Int32 { return n * n; }, 6);   # 36
 
 # (Int32) -> Float64: the first argument is the return type
-conv :Function<:Float64, :Int32> := [](n:Int32):Float64 { @return :Float64(n); };
+conv :Function<:Float64, :Int32> := [](n:Int32):Float64 { return :Float64(n); };
 ```
 
 A signature mismatch on initialization/assignment/passing/return and a wrong arity/type on calling a
@@ -384,7 +384,7 @@ are described in [Dependent view invalidation analysis](../safety/dependent/).
 A lambda can be called immediately after its definition. The canonical form is the **wrapped** one:
 
 ```python
-y := ( [](x:Int32):Int32 { @return x * x; } )(5);
+y := ( [](x:Int32):Int32 { return x * x; } )(5);
 ```
 
 The direct form `[](x){... }(5)` (without wrapping) is **not supported** and produces an error with a hint
@@ -458,8 +458,8 @@ signature sets are resolved by the same algorithm (see [Operator overloading](cl
 Overloading of **free functions and methods** of user classes/Struct is supported:
 
 ```python
-f(a:Int32):Int32 := { @return a + 1; };
-f(a:Int64):Int32 := { @return 100; };
+f(a:Int32):Int32 := { return a + 1; };
+f(a:Int64):Int32 := { return 100; };
 
 @main() := {
     x : Int32 := 5;
@@ -469,8 +469,8 @@ f(a:Int64):Int32 := { @return 100; };
 
 :C ::= :Class{
     base:Int32 := 10;
-    f(a:Int32):Int32 := { @return a + 1; };   # overloading of a METHOD
-    f(a:Int64):Int32 := { @return base + 90; };
+    f(a:Int32):Int32 := { return a + 1; };   # overloading of a METHOD
+    f(a:Int64):Int32 := { return base + 90; };
 };
 ```
 

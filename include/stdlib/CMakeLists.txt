@@ -8,7 +8,7 @@ trust_component(stdlib
     KIND package_container
     INTERFACE
     PUBLIC_DIRS core
-    LINK_PUBLIC trust_include_dirs
+    LINK_PUBLIC trust_contract_include_dirs
 )
 
 # stdlib — КОНТЕЙНЕР стандартной библиотеки: пакет `core/` (`stdlib.trust`, включает и модуль tensor)

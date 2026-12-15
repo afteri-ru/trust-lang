@@ -1,5 +1,6 @@
 #include "pipeline/modules/diag.hpp"
 #include "pipeline/pipeline.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "pipeline/run/phases.hpp"
 #include "pipeline/run/target_options.hpp"
 #include "pipeline/dsl/dsl.hpp"
@@ -67,10 +68,11 @@ class PipelineIceContext final : public ice::ContextProvider {
 // содержимое дублировалось бы с провайдером и с LSP (src/lsp/catalog/builtin_catalog.cpp использует
 // тот же аксессор).
 
-Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts)
+Pipeline::Pipeline(Context& ctx, const PipelineOpts& opts, const backend::BackendRegistry* registry)
 : m_ctx(ctx)
 , m_stringsScope(ctx.strings())
-, m_opts(opts) {
+, m_opts(opts)
+, m_registry(registry != nullptr ? *registry : backend::backendRegistry()) {
     m_ctx.diag().setMinSeverity(opts.quiet ? Severity::Error : Severity::Remark);
     // Pipeline владеет ModuleLoader и TypeSystem и внедряет их в Context
     // (невладеющие указатели), чтобы diag не зависел от module_loader и types.

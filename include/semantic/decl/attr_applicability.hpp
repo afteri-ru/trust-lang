@@ -5,6 +5,7 @@
 // проверки и тексты диагностик живут здесь. Аргументы (reason/visibility/aligned/section)
 // валидируются тоже здесь, поэтому неверные значения не доходят до кодогена.
 
+#include "attrs/attr_builtin.hpp"
 #include <initializer_list>
 #include <optional>
 #include <string_view>
@@ -17,36 +18,10 @@ class AttrPool;
 
 namespace semantic {
 
-/// Носитель атрибута. Частично совпадает с видом AST-узла, но различает позиции,
-/// которые для применимости существенны (поле vs переменная, метод vs функция,
-/// объявление типа vs тип-алиас/синоним без C++-сущности).
-enum class AttrCarrier {
-    Variable,                        ///< переменная уровня модуля/namespace
-    LocalVariable,                   ///< переменная тела функции (автоматическая, нет non-local storage)
-    Field,                           ///< нестатическое поле record/class
-    StaticMember,                    ///< статический член типа
-    Parameter,                       ///< параметр функции/метода
-    ReturnType,                      ///< тип возврата функции
-    Function,                        ///< свободная функция
-    Method,                          ///< метод типа
-    BaseClass,                       ///< база класса в списке наследования (носитель `@[virtual]`)
-    FunctionAlias,                   ///< алиас имени (`:-`); C++-декларации не порождает
-    NativeImport,                    ///< нативный импорт функции (`:= %cpp ...`); C++-декларация из заголовка
-    Type,                            ///< record/enum/variant/нативный класс (есть C++-декларация)
-    TypeAlias,                       ///< `::=` номинальный тип (эмитится как `using`)
-    TypeSynonym,                     ///< `::-` / именованный набор (C++-сущности нет)
-    TypeUsage,                       ///< тип-использование (аннотация переменной/параметра)
-    NativeMember,                    ///< член нативного класса-интерфейса (C++-декларации нет)
-    EnumMember,                      ///< член `:Enum`/`:Variant` (static const член генерируемого struct)
-    DestructureNonDeclarationTarget, ///< цель деструктуризации без объявления (skip `_`, `=`, rest-мутация)
-    LiteralElement,                  ///< элемент литерала словаря/массива (не объявление)
-    LambdaCapture,                   ///< захват лямбды `[x]` (не C++-декларация с атрибутами)
-    IfStatement,                     ///< `if`
-    Statement,                       ///< прочие операторы (likely/unlikely неприменимы)
-};
+using AttrCarrier = ::trust::AttrCarrier;
 
 /// Атрибут, допустимый на ОБЛАСТИ имён и применяемый ко всем её объявлениям: C++-интеграция
-/// (`@[include]`/`@[link]`) и требование стандарта (`@[cpp_std]`, распространяется на объявления).
+/// (`@[include@]`/`@[link@]`) и требование стандарта (`@[cpp_std@]`, распространяется на объявления).
 /// Прочие атрибуты описывают конкретное объявление и на области запрещены.
 [[nodiscard]] bool isScopeLevelAttribute(std::string_view name) noexcept;
 

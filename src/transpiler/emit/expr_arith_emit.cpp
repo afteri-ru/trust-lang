@@ -314,7 +314,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
     // emitTypeName резолвит C++-имя и записывает инклуды контейнера (сайд-эффект); сам
     // результат не нужен - ветка кодогенерации выбирается по каноническому TypeId ниже.
     if (!m_driver.m_names.emitTypeName(n.lhsType.getTypeId())) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to resolve container type for append '[]='");
+        FAULT("unable to resolve container type for append '[]='");
         return;
     }
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
@@ -353,8 +353,7 @@ void ExprEmitter::visit_AppendStmt(const Binary& n) {
         emitDeclaredAppend(n);
         return;
     }
-    m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "append '[]=' is not supported for container type '{}'",
-                             reg.printer().typeNameOf(cid));
+    FAULT("append '[]=' is not supported for container type '{}'", reg.printer().typeNameOf(cid));
 }
 
 // `X []= v` с ОБЪЯВЛЕННЫМ оператором `_appenditem_`: целевая C++-форма берётся из привязки

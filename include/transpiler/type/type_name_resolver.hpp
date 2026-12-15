@@ -26,13 +26,13 @@ class TypeNameResolver {
     bool isRecordTemplateAnnotation(const AstNodeBase* type_node) const;
     std::optional<std::string> emitTypeName(TypeId type_id);
     std::optional<std::string> emitTypeName(QualType state);
-    /// C++-имя типа из AST-аннотации. `nullopt` — имени нет: либо узел не является аннотацией
-    /// типа (нет факта), либо имя невыразимо — в этом случае диагностика УЖЕ выдана
-    /// (`errorCount > 0`), поэтому «нет аннотации» и «ошибка» различаются по диагностике,
-    /// а не по пустой строке (R9: без строки-сентинела).
+    /// C++-имя типа из AST-аннотации. `nullopt` — узел не является аннотацией типа (нет факта);
+    /// неразрешённая/невыразимая аннотация — ICE (R62).
     std::optional<std::string> emitTypeNameForNode(const AstNodeBase* type_node);
-    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(TypeId type_id);
-    std::optional<std::pair<std::string, std::string_view>> resolveCppTypeId(QualType state);
+    using CppTypeName = std::pair<std::string, std::string_view>;
+    /// C++-имя типа или ICE (R62: невыразимый тип в валидной программе недостижим).
+    CppTypeName resolveCppTypeId(TypeId type_id);
+    CppTypeName resolveCppTypeId(QualType state);
 
     /// Приводит identity к рантайм-форме для границы контракта `trust::Any`: у встроенных типов
     /// (и их прозрачных алиасов) identity — только TypeKind (registry_index = 0), т.к. слот
@@ -45,8 +45,7 @@ class TypeNameResolver {
     std::string anyTypeName();
 
   private:
-    using CppTypeName = std::pair<std::string, std::string_view>;
-    using CppTypeNameResult = std::optional<CppTypeName>;
+    using CppTypeNameResult = CppTypeName;
 
     CppTypeNameResult resolveViaPrinter(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
     CppTypeNameResult renderSimple(QualType state, TypeId type_id, TypeId canonical, RefType refKind);
@@ -56,7 +55,7 @@ class TypeNameResolver {
     CppTypeNameResult renderNominal(QualType state, TypeId canonical);
     CppTypeNameResult renderRecord(QualType state, TypeId canonical);
     CppTypeNameResult renderNativeTemplate(QualType state, TypeId canonical, RefType refKind);
-    /// Квалификатор ТИПА (top-level `^`/`@[const]`) — лидирующий `const ` (для любой категории, как
+    /// Квалификатор ТИПА (top-level `^`/`@[const@]`) — лидирующий `const ` (для любой категории, как
     /// `CppTypeRenderer::render(QualType)`). НЕ путать с pointee-const (bit 26), который применяет
     /// `wrapRefKind`/`printCppName`. C++ стирает top-level const by-value параметра из типа функции
     /// ([dcl.fct]/5), поэтому эмиссия во всех случаях безвредна и единообразна.

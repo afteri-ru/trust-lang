@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# Кодоген compile-time коллекции: @[comptime] (+ readOnly) на модульной переменной →
-# constexpr фиксированного массива (std::array); @[comptime] на функции → consteval.
+# Кодоген compile-time коллекции: @[comptime@] (+ readOnly) на модульной переменной →
+# constexpr фиксированного массива (std::array); @[comptime@] на функции → consteval.
 
 \std();
 :Row ::= :Class{ a:Int32 := _; b:Int32 := _; };
@@ -13,15 +13,15 @@ rows^: Row[2] := [Row(1, 2), Row(3, 4),];
 @[comptime@]
 get_a(n:Int32):Int32 := { @return rows[n].a; };
 # CHECK: consteval int32_t get_a(int32_t n)
-# Рантайм-индекс @[comptime]-таблицы → проверяемый доступ (границы сохраняются).
+# Рантайм-индекс @[comptime@]-таблицы → проверяемый доступ (границы сохраняются).
 # CHECK: trust::seq_at(rows,
 
-# Константный индекс по @[comptime]-таблице → авто-@[inbounds]: прямой `[]` без проверки границ
+# Константный индекс по @[comptime@]-таблице → авто-@[inbounds@]: прямой `[]` без проверки границ
 # (индекс статичен и в диапазоне — проверка избыточна).
 first():Int32 := { @return rows[0].a; };
 # CHECK: return ((rows)[static_cast<int64_t>(0)]).a;
 
-# @[comptime] без readOnly на модульной переменной → constinit (compile-time init, изменяема).
+# @[comptime@] без readOnly на модульной переменной → constinit (compile-time init, изменяема).
 @[comptime@]
 counter:Int32 := 7;
 # CHECK: constinit int32_t counter = 7;

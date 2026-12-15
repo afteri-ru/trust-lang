@@ -11,6 +11,17 @@
 
 namespace trust {
 
+namespace {
+// Поиск переопределения severity по cli-имени в отсортированном векторе состояния.
+constexpr const Severity* findOverride(const std::vector<std::pair<std::string_view, Severity>>& values, std::string_view name) noexcept {
+    auto it = std::lower_bound(values.begin(), values.end(), name, [](const auto& p, std::string_view n) { return p.first < n; });
+    if (it != values.end() && it->first == name) {
+        return &it->second;
+    }
+    return nullptr;
+}
+} // namespace
+
 // Конструктор: с привязкой к DiagnosticEngine для отчётов об ошибках.
 Options::Options(DiagnosticEngine& diag)
 : m_diag(&diag) {
@@ -84,14 +95,6 @@ bool Options::setEnabledByName(std::string_view name, bool enabled) {
     if (it == flags_.end()) {
         return false;
     }
-    if (!flag_history_.empty()) {
-        auto& delta = flag_history_.top();
-        auto delta_it = std::find_if(delta.begin(), delta.end(), [&](const FlagDelta& d) { return d.name == name; });
-        if (delta_it == delta.end()) {
-            // Храним стабильное (литерал) имя из записи, а не переданный string_view (может висеть).
-            delta.push_back({.name = it->second.name, .previous_enabled = it->second.enabled, .previous_value = it->second.value});
-        }
-    }
     it->second.enabled = enabled;
     if (!enabled) {
         it->second.value.reset();
@@ -124,13 +127,6 @@ bool Options::setFlagValueByName(std::string_view name, std::string_view value) 
     if (it->second.validator && !it->second.validator(value)) {
         return false;
     }
-    if (!flag_history_.empty()) {
-        auto& delta = flag_history_.top();
-        auto delta_it = std::find_if(delta.begin(), delta.end(), [&](const FlagDelta& d) { return d.name == name; });
-        if (delta_it == delta.end()) {
-            delta.push_back({.name = it->second.name, .previous_enabled = it->second.enabled, .previous_value = it->second.value});
-        }
-    }
     it->second.enabled = true;
     it->second.value = std::string(value);
     return true;
@@ -145,41 +141,115 @@ bool Options::setFlagValidatorByName(std::string_view name, FlagValidator valida
     return true;
 }
 
-Severity Options::getByName(std::string_view name) const {
-    auto it = by_name_.find(name);
-    if (it == by_name_.end()) {
-        auto loc = MapperLocation();
-        if (m_diag) {
-            m_diag->reportError(diag::ErrorId::UnknownOption, loc, name);
-        }
-        throw std::invalid_argument("Unknown option name");
-    }
-    Severity sev = it->second.severity;
+Severity Options::severityWithWerror(Severity sev) const noexcept {
     if (m_werror && sev == Severity::Warning) {
         return Severity::Error;
     }
     return sev;
 }
 
-void Options::setByName(std::string_view name, Severity severity) {
+void Options::failUnknownOption(std::string_view name) const {
+    auto loc = MapperLocation();
+    if (m_diag) {
+        m_diag->reportError(diag::ErrorId::UnknownOption, loc, name);
+    }
+    throw std::invalid_argument("Unknown option name");
+}
+
+const Options::OptionEntry& Options::requireOption(std::string_view name) const {
     auto it = by_name_.find(name);
     if (it == by_name_.end()) {
-        auto loc = MapperLocation();
-        if (m_diag) {
-            m_diag->reportError(diag::ErrorId::UnknownOption, loc, name);
-        }
-        throw std::invalid_argument("Unknown option name");
+        failUnknownOption(name);
     }
-    if (!history_.empty()) {
-        // Сохраняем предыдущее значение в текущем delta-слое (только первый set на уровне).
-        // Храним стабильное (литерал) имя из записи, а не переданный string_view (может висеть).
-        auto& delta = history_.top();
-        auto delta_it = std::find_if(delta.begin(), delta.end(), [&](const OptionDelta& d) { return d.name == name; });
-        if (delta_it == delta.end()) {
-            delta.push_back({.name = it->second.name, .previous_severity = it->second.severity});
+    return it->second;
+}
+
+Options::OptionEntry& Options::requireOption(std::string_view name) {
+    auto it = by_name_.find(name);
+    if (it == by_name_.end()) {
+        failUnknownOption(name);
+    }
+    return it->second;
+}
+
+Severity Options::resolveSeverity(std::string_view name, const SourceOverrides* overrides) const {
+    const OptionEntry& entry = requireOption(name);
+    Severity sev = entry.severity;
+    if (overrides != nullptr) {
+        if (const Severity* ov = findOverride(overrides->values, entry.name)) {
+            sev = *ov;
         }
     }
-    it->second.severity = severity;
+    return severityWithWerror(sev);
+}
+
+Severity Options::getByName(std::string_view name) const {
+    return resolveSeverity(name, &source_states_[current_source_state_]);
+}
+
+const Options::SourceOverrides* Options::overridesAtLocation(MapperRange range) const {
+    if (range.begin.isInvalid()) {
+        return nullptr;
+    }
+    if (range.begin.isOutput()) {
+        return nullptr;
+    }
+    const std::uint32_t fileIdx = range.begin.fileIdx().as_index();
+    auto fit = source_transitions_.find(fileIdx);
+    if (fit == source_transitions_.end()) {
+        return nullptr;
+    }
+    const auto& tr = fit->second;
+    if (tr.empty()) {
+        return nullptr;
+    }
+    const std::uint32_t off = range.begin.offset();
+    auto it = std::upper_bound(tr.begin(), tr.end(), off, [](std::uint32_t value, const SourceTransition& t) { return value < t.offset; });
+    if (it == tr.begin()) {
+        return &source_states_[0]; // диагностика до первого перехода → база
+    }
+    --it;
+    return &source_states_[it->state];
+}
+
+Severity Options::getByNameAt(std::string_view name, MapperRange range) const {
+    const SourceOverrides* ov = overridesAtLocation(range);
+    if (ov == nullptr) {
+        ov = &source_states_[current_source_state_];
+    }
+    return resolveSeverity(name, ov);
+}
+
+void Options::recordSourceTransition(MapperRange range, std::size_t state) {
+    if (range.begin.isInvalid()) {
+        return;
+    }
+    if (range.begin.isOutput()) {
+        return;
+    }
+    const std::uint32_t fileIdx = range.begin.fileIdx().as_index();
+    const std::uint32_t off = range.begin.offset();
+    auto& tr = source_transitions_[fileIdx];
+    auto it = std::upper_bound(tr.begin(), tr.end(), off, [](std::uint32_t value, const SourceTransition& t) { return value < t.offset; });
+    tr.insert(it, SourceTransition{off, state});
+}
+
+void Options::setSourceByName(std::string_view name, Severity severity, MapperRange range) {
+    const OptionEntry& entry = requireOption(name);
+    SourceOverrides next = source_states_[current_source_state_];
+    auto vit = std::lower_bound(next.values.begin(), next.values.end(), entry.name, [](const auto& p, std::string_view n) { return p.first < n; });
+    if (vit != next.values.end() && vit->first == entry.name) {
+        vit->second = severity;
+    } else {
+        next.values.insert(vit, {entry.name, severity});
+    }
+    source_states_.push_back(std::move(next));
+    current_source_state_ = source_states_.size() - 1;
+    recordSourceTransition(range, current_source_state_);
+}
+
+void Options::setByName(std::string_view name, Severity severity) {
+    requireOption(name).severity = severity;
 }
 
 bool Options::isExplicitlySetByName(std::string_view name) const {
@@ -191,13 +261,6 @@ void Options::promoteIfNotExplicit(std::string_view name, Severity severity) {
     auto it = by_name_.find(name);
     if (it == by_name_.end() || it->second.explicitly_set) {
         return;
-    }
-    if (!history_.empty()) {
-        auto& delta = history_.top();
-        auto delta_it = std::find_if(delta.begin(), delta.end(), [&](const OptionDelta& d) { return d.name == name; });
-        if (delta_it == delta.end()) {
-            delta.push_back({.name = it->second.name, .previous_severity = it->second.severity});
-        }
     }
     it->second.default_severity = severity;
     it->second.severity = severity;
@@ -429,36 +492,34 @@ std::vector<std::string> Options::allWNames() const {
     return out;
 }
 
-// Сохраняет текущий уровень настроек. Последующие set() записывают дельты.
-void Options::push() {
-    history_.emplace();
-    flag_history_.emplace();
+// Сохраняет текущее лексическое состояние (source-overrides явных severity + снимок feature-флагов).
+void Options::pushSource() {
+    SourceFrame frame;
+    frame.state = current_source_state_;
+    frame.flags.reserve(flags_.size());
+    for (const auto& [key, flag] : flags_) {
+        (void)key;
+        frame.flags.push_back({flag.name, flag.enabled, flag.value});
+    }
+    source_stack_.push_back(std::move(frame));
 }
 
-// Восстанавливает предыдущий уровень: откатывает все дельты верхнего слоя.
-void Options::pop() {
-    if (history_.empty()) {
-        throw std::runtime_error("Options::pop: stack is empty");
+// Восстанавливает состояние на `@_OPTION_POP_` и фиксирует переход в таблице локации.
+void Options::popSource(MapperRange range) {
+    if (source_stack_.empty()) {
+        throw std::runtime_error("Options::popSource: stack is empty");
     }
-    auto& delta = history_.top();
-    for (const auto& d : delta) {
-        auto it = by_name_.find(d.name);
-        if (it != by_name_.end()) {
-            it->second.severity = d.previous_severity;
-        }
-    }
-    history_.pop();
-
-    EXPECT(!flag_history_.empty() && "Options::pop: flag history out of sync");
-    auto& fdelta = flag_history_.top();
-    for (const auto& d : fdelta) {
-        auto it = flags_.find(d.name);
+    SourceFrame frame = std::move(source_stack_.back());
+    source_stack_.pop_back();
+    for (const FlagSnapshot& snap : frame.flags) {
+        auto it = flags_.find(snap.name);
         if (it != flags_.end()) {
-            it->second.enabled = d.previous_enabled;
-            it->second.value = d.previous_value;
+            it->second.enabled = snap.enabled;
+            it->second.value = snap.value;
         }
     }
-    flag_history_.pop();
+    current_source_state_ = frame.state;
+    recordSourceTransition(range, current_source_state_);
 }
 
 WarnGroup Options::warnGroupFromCli(std::string_view cli) {

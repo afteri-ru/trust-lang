@@ -24,7 +24,7 @@ exercise8(s: StrChar8, part: StrChar8, missing: StrChar8): Bool := {
     s.shrink_to_fit();
     okShrink := s.capacity() >= s.size();
     sub := s.substr(0, part.size());
-    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+    okOps := (s.find(part) == 0) && (s.find(missing) == StrChar8::npos) && (s.rfind(part) == 0) &&
              (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
     s.resize(2);
     okResize := s.size() == 2;
@@ -50,7 +50,7 @@ exercise16(s: StrChar16, part: StrChar16, missing: StrChar16): Bool := {
     s.shrink_to_fit();
     okShrink := s.capacity() >= s.size();
     sub := s.substr(0, part.size());
-    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+    okOps := (s.find(part) == 0) && (s.find(missing) == StrChar16::npos) && (s.rfind(part) == 0) &&
              (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
     s.resize(2);
     okResize := s.size() == 2;
@@ -76,7 +76,7 @@ exercise32(s: StrChar32, part: StrChar32, missing: StrChar32): Bool := {
     s.shrink_to_fit();
     okShrink := s.capacity() >= s.size();
     sub := s.substr(0, part.size());
-    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+    okOps := (s.find(part) == 0) && (s.find(missing) == StrChar32::npos) && (s.rfind(part) == 0) &&
              (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
     s.resize(2);
     okResize := s.size() == 2;
@@ -102,7 +102,7 @@ exerciseW(s: StrWChar, part: StrWChar, missing: StrWChar): Bool := {
     s.shrink_to_fit();
     okShrink := s.capacity() >= s.size();
     sub := s.substr(0, part.size());
-    okOps := (s.find(part) == 0) && (s.find(missing) == -1) && (s.rfind(part) == 0) &&
+    okOps := (s.find(part) == 0) && (s.find(missing) == StrWChar::npos) && (s.rfind(part) == 0) &&
              (sub.compare(part) == 0) && s.starts_with(part) && s.ends_with(part) && s.contains(part);
     s.resize(2);
     okResize := s.size() == 2;

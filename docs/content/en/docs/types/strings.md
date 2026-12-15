@@ -41,10 +41,28 @@ building text — a format string `"…"(args)`).
 
 ## Byte strings `:StrChar` {#StrChar}
 
-A single element of a byte string is `:Char` (C++ `char`, an eight-bit character). The size
-of the string is returned in bytes, and index access refers to the element of the sequence. Since the data
-is interpreted as a sequence of UTF-8 characters, when modifying individual bytes care must be
-taken.
+A single element of a byte string is `:Char` (C++ `char`, an eight-bit **signed** character,
+`-128..127`). The size of the string is returned in bytes, and index access refers to the element of
+the sequence. Since the data is interpreted as a sequence of UTF-8 characters, when modifying
+individual bytes care must be taken.
+
+- A UTF-8 byte `>= 0x80` does not fit a signed `:Char`: write `:Char(v - 256)` (for example,
+  `:Char(0xC3 - 256)` = `:Char(-61)`), or use `:UInt8(ch)` when reading; for UTF-8/16/32 code units
+  use `:Char8`/`:Char16`/`:Char32`. A constant literal out of range (`:Char(0xC3)`) is a compile
+  error; a runtime cast of a non-constant value also checks the range (`trust::Error`).
+- **Conversion to native `std::string`/`std::filesystem::path`.** Type imports are not transitive:
+  ```trust
+  \\stdcpp\filesystem(); \\stdcpp\string();
+  s : StrChar := "some/path";
+  ss : std::string := :std::string(s);
+  p := std::filesystem::path(ss);
+  ```
+  `:StrChar` is `trust::TString<char>`, not `std::string`; there is no implicit conversion. The C++
+  "no matching conversion" diagnostic from `trust::TString<char>` is accompanied by a note with this
+  recipe.
+- **`StrSpan`:** `sub(n)` is a **suffix** (drop-first, the `ptr + n` analogue), and
+  `slice(start, stop)` is the half-open interval `[start, stop)`: for `"abcdef"`, `sub(1)` =
+  `"bcdef"`, `slice(1, 3)` = `"bc"` (`sub(n)` is not `substr(0, n)`).
 
 ## UTF-8/16/32 strings `:StrChar8`, `:StrChar16`, `:StrChar32` {#StrChar8}
 
@@ -75,14 +93,29 @@ and the prefix of its C++ literal is determined by the chosen `:TChar`: `wchar_t
 built-in type … is not defined"; a second implementation is `-Wbuiltin-override`. There are no external
 build options: the choice is made by the code only.
 
+## Escape sequences {#escapes}
+
+String literals support the full C++ escape set:
+`\a \b \f \n \r \t \v \\ \' \" \?`, octal `\0`…`\377` (up to 3 digits), hexadecimal `\xHH…`
+(greedy — consumes the maximum number of hex digits), `\uHHHH`/`\UHHHHHHHH` (Unicode code point), and a
+line continuation `\` + newline. An invalid/unknown escape is a compilation error with a location. `\xNN`
+produces a raw byte without UTF-8 validation; NUL (`\0`/`\x00`) is **preserved** in `:StrChar` (the string
+carries its length): `"\x00".size() == 1`, `"x\x00y".size() == 3`.
+
 ## String methods {#methods}
 
 Strings provide the methods of the underlying C++ class: element access
 (`at`, `front`, `back`), size and capacity (`size`, `length` (synonym of `size`), `empty`, `capacity`, `reserve`,
 `shrink_to_fit`, `resize`), modification (`clear`, `append`, `push_back`, `pop_back`, `insert`, `erase`,
 `replace`, `assign`) and operations (`find`, `rfind`, `substr`, `compare`, `starts_with`, `ends_with`,
-`contains`). `find`/`rfind` return `Int64`: the position, or `-1` when the substring is not found (npos;
-a deliberate deviation from the C++ `size_type`). All strings provide `c_str()` and `data()` (result — a pointer to the family element,
+`contains`, `find_first_of`, `find_last_of`, `find_first_not_of`, `find_last_not_of`). `find*` return `UInt64`:
+the position, or the `npos` constant (`StrChar::npos`/`StrChar16::npos`/…, inherited from `std::basic_string::npos`) when
+the substring is not found — matching C++. No signed position or `-1` is used; reverse search is
+`rfind`/`find_last_of`/`find_last_not_of`. The same `UInt64` + `npos` contract applies to all string types:
+`Str*`, `StrSpan`/`ByteSpan`, `std::string`, `std::string_view`. Positional overloads mirror C++:
+`find(s, pos)`, `rfind(s, pos)`, `find_first_of(s, pos)`, `find_last_of(s, pos)`,
+`find_first_not_of(s, pos)`, `find_last_not_of(s, pos)`, `append(s, pos)`/`append(s, pos, len)`.
+All strings provide `c_str()` and `data()` (result — a pointer to the family element,
 `ptr<const Element>`). The result of `c_str()/data()` is a dependent view (`@[dependent@]`):
 while the pointer is alive the string must not be mutated/moved. Access methods (`size`, `at`, `find`, …)
 are read-only and do not invalidate this view; mutating methods (`clear`, `append`, `insert`, …) do.
@@ -133,7 +166,7 @@ printing) re-encodes the text with the same codec, so the strict contract applie
 ```python
 s : StrChar := "hello";
 it : IterRandomAccess<Char> := s.chars();
-@while( it ) { ch := *it; ++it; };
+while( it ) { ch := *it; ++it; };
 w : StrWChar := s.toWide();
 back : StrChar := w.toNarrow();
 u : StrChar16 := u"hello";
@@ -147,24 +180,32 @@ a copy/clone of the object; for strings, such a call is used as a **data formatt
 
 Formatting is possible in two ways:
 
-- **A `printf`-style format string** (the type `:FmtChar`/`:FmtWide`) is **not implemented** in the current version
-  — the type `:FmtChar`/`:FmtWide` does not exist (see [Status](../status/)). For native functions with a `printf` string,
-  the attribute `@[format("printf", pos, ...)@]` is used (parameter checking at compile time,
-  example — [hello](/en/playground/?file=hello)); `%s` accepts `:StrChar`/`Char*`, `%ls` —
-  `:StrWChar`/`WChar*`. `%ls` also accepts `:TChar`/`TChar*`, **only** if the program-chosen projection
-  of `TChar` is `wchar_t`; for `char16_t`/`char32_t` this is an explicit family diagnostic (the projection is
-  read from the target C++ facts owner, not guessed).
-- **In all other cases** (any string by default), the format corresponds to the
-  [{fmt}](https://fmt.dev/latest/syntax.html)/`std::format` library: the ordinal number of the argument
-  (`{0}`, `{1}`) or empty `{}`. Only a `:StrChar`/`:StrWChar` **literal** may be a format string
-  (a `u8"…"`/`u"…"`/`U"…"`/`'…'` literal used as a format, as well as any non-literal expression, is an explicit
-  diagnostic). `@print` accepts `:StrChar` and `:StrWChar` formats (a wide string is re-encoded to UTF-8 on
-  output). A **value** of any string family can be formatted: the text is re-encoded into the format context's
-  encoding (UTF-8 for `:StrChar`, wide for `:StrWChar`) by the single codec, so an invalid sequence is the same
-  contract error. Argument checking is performed when the string is cloned (at compile time and at runtime).
-  Named arguments (`name = …`) are **not implemented**.
+- **`printf` style.** The style is set by an **explicit** attribute
+  `@[format("printf", [string_index], [first_to_check])@]` on a function declaration (1-based indices;
+  `string_index` and `first_to_check` are optional, defaulting to 1 and 2 — full C/C++ interop).
+  Specifiers (`%d`, `%f`, `%s`, `%ls`, ...) and argument types are checked statically;
+  too few arguments/type mismatch is an error, extra arguments produce the
+  `-Wformat-extra-args` warning (as in C `printf`). `%s` accepts `:StrChar`/`Char*`, `%ls` accepts
+  `:StrWChar`/`WChar*` and `:TChar*`, **only** if the program-chosen projection of `TChar` is
+  `wchar_t` (otherwise an explicit family diagnostic). A string literal may also be called as a
+  printf format: `@[format("printf")@] "%d %s"(42, "hi")` (the runtime primitive checks types,
+  since printf does not convert types itself).
+- **`std::format`/`{fmt}` style.** Argument ordinal (`{0}`, `{1}`), empty `{}` and named
+  placeholders `{$name}`. Named arguments `name = value` (or `.name = value`) are rewritten into
+  explicit positional indices preserving argument and evaluation order:
+  `"ab{$name}{}"(arg1, name = arg2)` → `std::format("ab{1}{0}", arg1, arg2)`. Format specifiers
+  (`{:d}`, `{:>10.2f}`, `{:s}`, ...), indices, names and argument types are checked statically. A
+  format string may be a `:StrChar`/`:StrWChar` literal or a string value: literals are checked
+  statically, runtime strings dynamically (index/type mismatch — fail-closed exception).
+  `@print`/`@eprint` check their arguments statically; `u8"…"`/`u"…"`/`U"…"`/`'…'` as a format
+  string is an explicit diagnostic. If a string literal is used as a format without an explicit
+  attribute, the style is inferred from its contents (`%...` or `{...}`); ambiguity (mixed styles
+  or no placeholders) is an error demanding an explicit `@[format("printf")@]` or
+  `@[format@]` attribute (std::format style has no string archetype; numeric parameters are indices). Extra arguments (including unused named ones) produce the
+  `-Wformat-extra-args` warning, not an error.
 
 ```python
 $template := "{0}: {1}";    # format as in {fmt}
 $result := $template('value', 123);
+$named := "ab{$name}{}"(7, name = "N");   # → "abN7" (positional indices {1}{0})
 ```

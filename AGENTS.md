@@ -146,10 +146,11 @@
 - Write tests for additions and modifications: normal paths, edge cases, errors.
 - Never remove, skip, or disable tests without explicit permission.
 - Fix underlying code on failure -- do not silence the test.
-- **Тяжёлый тест, компилирующий реальный C++, обязан быть двухфазным:** лёгкая фаза (`--emit-cpp` +
-  `%FileCheck`, проверка сгенерированного C++) выполняется всегда; гейтится только тяжёлая фаза
+- **Тяжёлый тест, компилирующий реальный C++, обязан разделять фазы:** лёгкая фаза (`--emit-cpp` +
+  `%FileCheck`, проверка сгенерированного C++) выполняется всегда; compile-only фаза (`%trust -c` под
+  `%compile-only`) — always-on, ловит невалидный C++ без стоимости link/run; гейтится только тяжёлая фаза
   (compile+link+run) через `%run-if-full`. Тест целиком НЕ пропускается — пропускается только тяжёлая часть
-  (`SKIP heavy part`), лёгкая всегда проверяет кодоген.
+  (`SKIP heavy part`), лёгкая и compile-only всегда проверяют кодоген.
 
 #### 10.1 Large refactor with mass edits: test isolation (sanctioned exception)
 
@@ -249,15 +250,14 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
   (намеренно публичные, напр. `runtime/trust`). Подкаталог рекурсивен, классификация — по длиннейшему
   объявленному префиксу (`cmake/internal_dirs.cmake`).
 - Реализация не лежит в корне `src/<c>/`: компонент, спроектированный как одна единица трансляции,
-  объявляется явно (`_root_tu_by_design` в `cmake/check_subdir_layout.cmake`) — намерение, а не размер
-  реализации. Корневой TU вне этого объявления — долг allowlist'а, который только сокращается.
-- Корень компонента не добавляется в публичные include-пути (`INCLUDE_PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}`
-  запрещён): иначе граница обходится короткой формой `#include "<dir>/..."`.
-- Гейты: `subdir_layout_guard` (раскладка), `internal_boundary_guard` (чужие internal-подкаталоги),
-  `public_api_guard` (полнота/доступность API), `component_kind_guard` (вид компонента и чистота
-  декларации; `PUBLIC_COMPILE_OPTIONS` не ослабляет `-Werror`). Существующий долг
-  фиксируется allowlist'ом в `cmake/check_subdir_layout.cmake` и может только сокращаться:
-  неиспользованная запись — ошибка.
+  объявляет флаг `ROOT_TU` в СВОЁМ манифесте (`trust_component(<c> ROOT_TU ...)`) — намерение рядом с
+  компонентом, а не в центральном списке.
+- Публичность include — ФИЗИЧЕСКАЯ (`cmake/header_view.cmake`): цель видит своё дерево + публичные виды
+  объявленных деп; чужой internal-заголовок или необъявленная депа — ошибка компиляции. Каталог,
+  достижимый из публичных заголовков, объявляется `PUBLIC_DIRS` (declaration = reality).
+- Гейты (проверки среды сборки, §16): `subdir_layout_guard` (раскладка + `ROOT_TU`),
+  `public_api_guard` (полнота/объявленность API, классификация подкаталогов), `component_kind_guard`
+  (вид компонента и чистота декларации; `PUBLIC_COMPILE_OPTIONS` не ослабляет `-Werror`).
 - Термин для каталога — «internal-подкаталог» / «публичный подкаталог» («зона»/`zone` — запрещены).
 
 ### 12. Keep file `MEMORY.md` and `README.md` Synchronized
@@ -296,11 +296,13 @@ only inside the stage boundaries (see the consistency-break exception in `.cline
   автоматически при configure — рукописного Makefile-прокси нет). `-j` вручную
   НЕ передаётся — число задач вычисляется из ДОСТУПНОЙ памяти (MemAvailable) и запаса в cgroup.
 - Тесты: `timeout 900 _build/trust-build.sh --target run_tests`.
-- Двухфазные тяжёлые lit-тесты (`TRUST_LIT_FULL`): тест, компилирующий реальный C++, обязан иметь
-  **лёгкую фазу** (`--emit-cpp` + `%FileCheck`, проверка сгенерированного C++), выполняемую **всегда**, и
-  **тяжёлую фазу** (compile+link+run), обёрнутую подстановкой `%run-if-full` (helper `test/lit/run-heavy.sh`).
-  **В dev по умолчанию опция OFF**: тяжёлая фаза пропускается (helper печатает `SKIP heavy part:
-  TRUST_LIT_FULL=OFF`, rc 0), лёгкая — нет; тест остаётся в отчёте `PASS` (не `UNSUPPORTED`).
+- Трёхфазные тяжёлые lit-тесты (`TRUST_LIT_FULL`): тест, компилирующий реальный C++, обязан иметь
+  **лёгкую фазу** (`--emit-cpp` + `%FileCheck`, проверка сгенерированного C++), выполняемую **всегда**;
+  **compile-only фазу** (`%trust -c` под подстановкой `%compile-only`, always-on — выполняется и при
+  `TRUST_LIT_FULL=OFF`, ловит невалидный C++ без стоимости link/run); и
+  **тяжёлую фазу** (compile+link+run), обёрнутую подстановкой `%run-if-full`.
+  **В dev по умолчанию опция OFF**: тяжёлая фаза пропускается (подстановка печатает `SKIP heavy part:
+  TRUST_LIT_FULL=OFF`, rc 0), лёгкая и compile-only — нет; тест остаётся в отчёте `PASS` (не `UNSUPPORTED`).
   **Перед завершением задачи обязателен полный прогон**: `cmake -B _build -DTRUST_LIT_FULL=ON`, затем
   `timeout 900 _build/trust-build.sh --target run_tests`. **В release `TRUST_LIT_FULL=ON` всегда**
   (`OFF` — `FATAL_ERROR`). Опция влияет только на lit; `ctest`/`examples`/`integration`/`vscode`/`package`

@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q -c %s -o %t.o'
+# Обратная связь (порт LibSass): `self` в позиции АРГУМЕНТА (`helper(self)`, `node->perform(this)`)
+# типизируется как текущий объект и передаётся как `(*this)`.
+Node ::= :Class {
+    v: Int32 := 7;
+    take(a: @[reftype("ref")@] Node): Int32 := { @return a.v; };
+    compute(): Int32 := { @return take(self); };
+};
+@[export("trust_port::self_probe")@]
+self_probe(): Int32 := {
+    a := Node();
+    @return a.compute();
+};
+
+# GEN: (*this)

@@ -11,7 +11,7 @@ TEST_F(FuncDeclTest, ForwardDeclNoReturn) {
     func->m_params = std::vector<AstNodePtr>{};
 
     auto paramType = std::make_shared<IdentType>("Int32");
-    func->m_params->push_back(std::make_shared<ArgNode>("arg", paramType));
+    func->m_params->push_back(std::make_shared<Parameter>("arg", paramType));
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
@@ -35,7 +35,7 @@ TEST_F(FuncDeclTest, ForwardDeclWithReturn) {
     func->m_params = std::vector<AstNodePtr>{};
 
     auto paramType = std::make_shared<IdentType>("Int32");
-    func->m_params->push_back(std::make_shared<ArgNode>("arg", paramType));
+    func->m_params->push_back(std::make_shared<Parameter>("arg", paramType));
     func->m_type = std::make_shared<IdentType>("Int32");
 
     std::vector<AstNodePtr> seq;
@@ -59,9 +59,9 @@ TEST_F(FuncDeclTest, ForwardDeclMultipleParams) {
     func->m_params = std::vector<AstNodePtr>{};
 
     auto paType = std::make_shared<IdentType>("Int8");
-    func->m_params->push_back(std::make_shared<ArgNode>("a", paType));
+    func->m_params->push_back(std::make_shared<Parameter>("a", paType));
     auto pbType = std::make_shared<IdentType>("String");
-    func->m_params->push_back(std::make_shared<ArgNode>("b", pbType));
+    func->m_params->push_back(std::make_shared<Parameter>("b", pbType));
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(func));
@@ -103,14 +103,14 @@ TEST_F(FuncDeclTest, DuplicateFuncName) {
     auto f1 = std::make_shared<FuncDecl>(std::move(f1Term));
     f1->m_params = std::vector<AstNodePtr>{};
     auto p1Type = std::make_shared<IdentType>("Int32");
-    f1->m_params->push_back(std::make_shared<ArgNode>("x", p1Type));
+    f1->m_params->push_back(std::make_shared<Parameter>("x", p1Type));
 
     const std::string f2Name = "func";
     auto f2Term = Term::Create(TermID::NAME, f2Name, {}, parser::token_type::NAME);
     auto f2 = std::make_shared<FuncDecl>(std::move(f2Term));
     f2->m_params = std::vector<AstNodePtr>{};
     auto p2Type = std::make_shared<IdentType>("Int32");
-    f2->m_params->push_back(std::make_shared<ArgNode>("y", p2Type));
+    f2->m_params->push_back(std::make_shared<Parameter>("y", p2Type));
 
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(f1));
@@ -130,7 +130,7 @@ TEST_F(FuncDeclTest, FuncAndVarSameName) {
     auto f1 = std::make_shared<FuncDecl>(std::move(fTerm));
     f1->m_params = std::vector<AstNodePtr>{};
     auto pType = std::make_shared<IdentType>("Int32");
-    f1->m_params->push_back(std::make_shared<ArgNode>("x", pType));
+    f1->m_params->push_back(std::make_shared<Parameter>("x", pType));
 
     const std::string vName = "func";
     auto vTerm = Term::Create(TermID::NAME, vName, {}, parser::token_type::NAME);
@@ -154,7 +154,7 @@ TEST_F(FuncDeclTest, BuildsFunctionType) {
     auto funcTerm = Term::Create(TermID::NAME, "func", {}, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
-    func->m_params->push_back(std::make_shared<ArgNode>("arg", std::make_shared<IdentType>("Int32")));
+    func->m_params->push_back(std::make_shared<Parameter>("arg", std::make_shared<IdentType>("Int32")));
     func->m_type = std::make_shared<IdentType>("Bool");
 
     std::vector<AstNodePtr> seq;
@@ -183,7 +183,7 @@ TEST_F(FuncDeclTest, NativeImportFuncWithReturnType) {
     auto funcTerm = Term::Create(TermID::NAME, "f", {}, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
-    func->m_params->push_back(std::make_shared<ArgNode>("a", std::make_shared<IdentType>("Int32")));
+    func->m_params->push_back(std::make_shared<Parameter>("a", std::make_shared<IdentType>("Int32")));
     func->m_type = std::make_shared<IdentType>("Int32");
     func->m_bindsNativeCpp = true;
 
@@ -220,7 +220,7 @@ TEST_F(FuncDeclTest, ForwardFuncCompletedByDefinition) {
         auto t = Term::Create(TermID::NAME, "f", {}, parser::token_type::NAME);
         auto f = std::make_shared<FuncDecl>(std::move(t));
         f->m_params = std::vector<AstNodePtr>{};
-        f->m_params->push_back(std::make_shared<ArgNode>("a", std::make_shared<IdentType>("Int32")));
+        f->m_params->push_back(std::make_shared<Parameter>("a", std::make_shared<IdentType>("Int32")));
         f->m_type = std::make_shared<IdentType>("Int32");
         return f;
     };
@@ -251,11 +251,11 @@ TEST_F(FuncDeclTest, PackUsageRejectsSingleTypePosition) {
     // <T...> f(a: T, xs: T...): pack-параметр недопустим в ОДИНОЧНОЙ позиции типа параметра.
     AnalysisContext actx(m_ctx, *m_types);
     FuncDecl f("f");
-    auto pack_decl = std::make_shared<ArgNode>("T");
+    auto pack_decl = std::make_shared<TemplateParam>("T");
     pack_decl->isTypePack = true;
     f.m_templateParams = std::vector<AstNodePtr>{pack_decl};
-    auto single = std::make_shared<ArgNode>("a", std::make_shared<IdentType>("T"));
-    auto pack_slot = std::make_shared<ArgNode>("xs", std::make_shared<IdentType>("T"));
+    auto single = std::make_shared<Parameter>("a", std::make_shared<IdentType>("T"));
+    auto pack_slot = std::make_shared<Parameter>("xs", std::make_shared<IdentType>("T"));
     pack_slot->isTypePack = true;
     f.m_params = std::vector<AstNodePtr>{single, pack_slot};
 
@@ -271,12 +271,12 @@ TEST_F(FuncDeclTest, PackUsageRejectsSingleTypePosition) {
 TEST_F(FuncDeclTest, PackSlotShapeRejectsNonTrailing) {
     // <T...> f(xs: T..., a: Int32): pack-слот обязан быть ПОСЛЕДНИМ параметром.
     FuncDecl f("f");
-    auto pack_decl = std::make_shared<ArgNode>("T");
+    auto pack_decl = std::make_shared<TemplateParam>("T");
     pack_decl->isTypePack = true;
     f.m_templateParams = std::vector<AstNodePtr>{pack_decl};
-    auto pack_slot = std::make_shared<ArgNode>("xs", std::make_shared<IdentType>("T"));
+    auto pack_slot = std::make_shared<Parameter>("xs", std::make_shared<IdentType>("T"));
     pack_slot->isTypePack = true;
-    auto trailing = std::make_shared<ArgNode>("a", std::make_shared<IdentType>("Int32"));
+    auto trailing = std::make_shared<Parameter>("a", std::make_shared<IdentType>("Int32"));
     f.m_params = std::vector<AstNodePtr>{pack_slot, trailing};
 
     EXPECT_FALSE(semantic::validatePackSlotShape(m_ctx, f, semantic::collectPackParams(f)));
@@ -286,10 +286,10 @@ TEST_F(FuncDeclTest, PackSlotShapeRejectsNonTrailing) {
 TEST_F(FuncDeclTest, PackSlotShapeAcceptsTrailingPack) {
     // <T...> g(xs: T...): единственный pack-слот в хвосте - валидная форма.
     FuncDecl g("g");
-    auto pack_decl = std::make_shared<ArgNode>("T");
+    auto pack_decl = std::make_shared<TemplateParam>("T");
     pack_decl->isTypePack = true;
     g.m_templateParams = std::vector<AstNodePtr>{pack_decl};
-    auto pack_slot = std::make_shared<ArgNode>("xs", std::make_shared<IdentType>("T"));
+    auto pack_slot = std::make_shared<Parameter>("xs", std::make_shared<IdentType>("T"));
     pack_slot->isTypePack = true;
     g.m_params = std::vector<AstNodePtr>{pack_slot};
 

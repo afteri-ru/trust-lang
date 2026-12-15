@@ -19,7 +19,7 @@
     &* s := 5:Int32;
     # Заём (weak): представление -> источник
     # CHECK-DAG: {{.*}}: decl 'w' kind=weak owner=no region=scope
-    &? w := & s;
+    &? w := &? s;
     # CHECK-DAG: {{.*}}: decl 'u' kind=unique owner=yes
     &! u := 10:Int32;
     # CHECK-DAG: {{.*}}: view 'w' -> source 's' born-epoch=0

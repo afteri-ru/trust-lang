@@ -2,7 +2,7 @@
 
 > scope: include/analysis
 > role: persistent-memory
-> last_reviewed: 2026-12-05
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -16,10 +16,21 @@
 
 ## Facts and invariants
 
+- **⚠ Нейтральный каталог операций представления — `representation_operations.hpp` (R63):**
+  X-macro `TRUST_REPRESENTATION_OPERATION_TABLE` (`id, name, owner`); `owner` — семантический
+  владелец проверки (R62, до HIR). Требуемые семантические факты каталог не дублирует (их читают
+  через аксессоры владельцев — `runtimeCheckOf`, `LogicalConversion`, lowering). Capability-столбцы
+  бэкендов (C++ — `target/representation_ops.hpp`, LLVM — `llvmgen/representation_ops.hpp`, SMT —
+  `solver/representation_ops.hpp`) ключуются `RepresentationOperation` per-operation. Второго перечня
+  операций у бэкенда нет; отсутствие записи в столбце — `FAULT` (fail-closed). Материализованные
+  факты AST → операция (единственное сопоставление) — `representation_operation_facts.hpp`
+  (`RefTakeExpr::TakeLowering`, `LogicalConversion`, `RuntimeCheckKind`, `RefMakeExpr::MakeLowering`).
+
 - **⚠ Поведенческие режимы приходят ДАННЫМИ:** значения разрешают владельцы флагов —
-  `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check) и `transpiler`
-  (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`); композиция обеих частей —
-  единая точка `pipeline::codegenBehavioralModes`. Потребители
+  `semantic` (`semantic::behavioralModesFromOptions`: solver/stack-check+RTTI/method-tables/reflection) и
+  `transpiler` (`transpiler::codegenModes`: `-foverflow-check`/`-fcomments`/`-Wbacktrace`). Host разрешает
+  BASELINE (`semantic`-часть) и передаёт стадиям `StageContext::modes`; свои кодоген-флаги C++-плагин
+  применяет САМ (`transpiler::codegenModes`) внутри своей роли. Потребители
   (кодоген, верификатор) НЕ обращаются к `diag::Options`/`FlagKind` — иначе появились бы
   зависимости `transpiler`/`solver` → `semantic`.
 - **⚠ `runtime_checks.hpp` — единый предикат «какая проверка нужна узлу»** по ФАКТАМ семантики

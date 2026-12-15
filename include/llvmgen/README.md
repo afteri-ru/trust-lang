@@ -5,17 +5,19 @@
 Нативный бэкенд кодогенерации: понижение HIR в LLVM IR (`llvm::IRBuilder`) и эмиссия
 объектного файла через `llvm::TargetMachine`. Манглинг имён C++-рантайма выполняется через
 Clang (`clang::ASTContext::createMangleContext`), поэтому Clang — первоклассная зависимость
-фасада. Стадия конвейера (`Llvm` в `BACKEND_STAGE_LIST`) живёт в `pipeline/backend` и
-вызывает фасад `trust::llvmgen`; сам компонент от `pipeline` не зависит.
+фасада. Стадия конвейера (`Llvm` в `BACKEND_STAGE_LIST`) реализована в плагине `libtrust-llvm.so`
+(`BackendAbi::stages`, R60) и вызывает фасад `trust::llvmgen`; host лишь связывает стадию с плагином.
 
 ## Архитектура
 
 - **Публичный API** — `llvmgen/llvmgen.hpp` (фасад): `emitIr` (HIR → текстовый LLVM IR),
   `emitObject` (IR → объектный файл), `mangleFunction` (манглинг через Clang);
   `llvmgen/diag.hpp` — диагностики владельца (`Unsupported`, `Codegen`).
-- **Две цели:** статический `llvmgen_lib` (HIR-понижение, диагностики) и SHARED
-  `trust_llvm` → `libtrust-llvm.so` (LLVM + Clang: `impl/llvm_bridge.cpp`,
-  `impl/object_emit.cpp`, `impl/mangle_service.cpp`). Общая граница — std-only `impl/llvm_bridge.hpp`.
+- **Реализация — runtime-плагин `libtrust-llvm.so`** (компонент header-only): его TU
+  (`impl/codegen.cpp`, `impl/llvm_bridge.cpp`, `impl/object_emit.cpp`, `impl/mangle_service.cpp`)
+  собираются в разделяемую библиотеку (LLVM + Clang) и экспортируют `trust_backend_llvm()`; строка
+  стадии `Llvm` (`stages.hpp`) — диспетчер. Собирается только при
+  `TRUST_BUILD_LLVM_BACKEND`.
 - Поддерживается скалярное подмножество: entry-функция, `@print` со строковым литералом,
   `return`; неподдерживаемое (встраиваемый C++, ручные атрибуты, прочие типы/узлы) —
   fail-closed диагностика `Unsupported`.

@@ -2,7 +2,7 @@
 
 > scope: include/runtime/trust
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -52,7 +52,7 @@
   `Rational`/`BigInteger` (`rational.hpp`/`big_integer.hpp` — string_view/`make_unique`), `format_support.hpp`/
   `print_arg.hpp` (std::format), `any_convert.hpp`/`type_info.hpp`/`meta_info.hpp` (string_view/`if constexpr`),
   `tensor.hpp`/`thread.hpp`/`trusted-cpp*.hpp` — C++17+. Требование стандарта объявляется ПО-ТИПУ в `.src`
-  (`@[cpp_std]`), а не глобально драйвером.
+  (`@[cpp_std@]`), а не глобально драйвером.
 
 - **⚠ Носитель `Any` — двойное представление по стандарту (R1/R47):** под c++17 `Any::storage` —
   `std::variant<...,std::any>` (быстрая ветка + стёртая); под c++11 — `std::unique_ptr<detail::AnyCell>`
@@ -91,7 +91,7 @@
   аргумент/возврат/элемент словаря), и `~` идёт по НЕМУ тем же отношением, что статическая проверка
   (`isSubtypeOf`: равенство, ширина внутри числовой группы, базы record через дескрипторы) — RTTI/`typeid`
   не используется. Стёртый тег (`Group::kAny`: trust-тип значения не зафиксирован, например значение из
-  внешнего кода) — прежний динамический путь: `toAny()` + `anyTypeMatches<T>` (`typeid`), подтип —
+  внешнего кода) — динамический путь: `toAny()` + `anyTypeMatches<T>` (`typeid`), подтип —
   `nominalMatches(value, TypeId)`. Точка входа — `anyTypeMatches(value, TypeId)` (C++-имя нужно только
   стёртой ветке). `~ :Any` («значение присутствует») — метод носителя `hasValue()`.
   **⚠ `runtime_type_detail::dataOf` — маска ДО сдвига** (как `typeDataOf`): при обратном порядке байт Data
@@ -138,7 +138,9 @@
   (`ptr+n` → `sub(n)`/`advance(n)`). Конверсии — свободные функции, объявляются в `span.src` привязками
   `%trust::<name>` (без EMBED); байт→строка — с явной валидацией UTF-8 (`trust::unicode`).
 
-## Decisions
+- **⚠ `format_runtime.hpp`:** `formatPrintf` (printf с проверкой типов, C++17) и `formatDynamic`
+  (runtime format-строка `std::format`, C++20) — см. `include/runtime/MEMORY.md`; `string_support.hpp`
+  даёт `TString`, форматтеры которых использует `std::vformat` динамического пути.
 
 ## Relations
 

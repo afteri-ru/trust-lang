@@ -104,8 +104,8 @@ typedef std::vector<TermPtr> SequenceType;
     _(STRCHAR16, StrChar16, T)                                                                                            \
     _(STRCHAR32, StrChar32, T)                                                                                            \
     _(SYSTEM_NAME, EmbedExpr, T)                                                                                          \
-    _(ARGS, ArgNode, T)                                                                                                   \
-    _(ARGUMENT, ArgNode, T)                                                                                               \
+    _(ARGS, ArgsDictRef, T)                                                                                               \
+    _(ARGUMENT, NamedArgument, T)                                                                                         \
     /* `:$0` — значение рантайм-дескриптора текущего объекта (typeid(*this)); AST-only (грамматика). */                   \
     _(CONTEXT_TYPE_VALUE, ContextTypeValue)                                                                               \
     _(MACRO_SEQ, EmbedExpr, T)                                                                                            \

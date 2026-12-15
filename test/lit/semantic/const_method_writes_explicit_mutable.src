@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Const-метод: явная запись через `self.` в @[mutable@]-поле разрешена.
+C ::= :Class {
+    @[mutable@] cache : Int32 := 0;
+    @[const@] bump(): Int32 := {
+        self.cache = self.cache + 1;
+        @return self.cache;
+    };
+};
+
+@main(): Int32 := {
+    c : C := C();
+    @return c.bump();
+};
+# CHECK: mutable int32_t cache

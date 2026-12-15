@@ -23,23 +23,20 @@ AstNodePtr makeStringArray(std::vector<std::string> values) {
     array->m_type = std::make_shared<IdentType>(type::StrChar);
     array->m_body.reserve(values.size());
     for (std::string& value : values) {
-        array->m_body.push_back(std::make_shared<ArgNode>(std::string{}, nullptr, makeStringLiteral(std::move(value)), nullptr));
+        array->m_body.push_back(std::make_shared<ElementMember>(std::string{}, nullptr, makeStringLiteral(std::move(value)), nullptr));
     }
     return array;
 }
 
 AstNodePtr makeTypeInfoRef(TypeId type, std::string name) {
-    auto node = std::make_shared<ArgNode>(std::move(name), nullptr, nullptr, nullptr);
-    node->setKind(Kind::TypeInfoRef);
-    node->referentTypeId = type;
-    return node;
+    return std::make_shared<TypeInfoExpr>(std::move(name), type);
 }
 
 AstNodePtr makeMetaInfoMap(std::vector<std::tuple<std::string, TypeId, std::string>> entries) {
     auto dict = std::make_shared<DictLiteralNode>(Kind::DictLiteral);
     dict->m_body.reserve(entries.size());
     for (auto& [key, type, name] : entries) {
-        dict->m_body.push_back(std::make_shared<ArgNode>(std::move(key), nullptr, makeTypeInfoRef(type, std::move(name)), nullptr));
+        dict->m_body.push_back(std::make_shared<ElementMember>(std::move(key), nullptr, makeTypeInfoRef(type, std::move(name)), nullptr));
     }
     return dict;
 }
@@ -49,7 +46,7 @@ AstNodePtr makeMetaInfoArray(std::vector<std::pair<TypeId, std::string>> types) 
     array->m_type = std::make_shared<IdentType>(type::MetaInfo);
     array->m_body.reserve(types.size());
     for (auto& [type, name] : types) {
-        array->m_body.push_back(std::make_shared<ArgNode>(std::string{}, nullptr, makeTypeInfoRef(type, std::move(name)), nullptr));
+        array->m_body.push_back(std::make_shared<ElementMember>(std::string{}, nullptr, makeTypeInfoRef(type, std::move(name)), nullptr));
     }
     return array;
 }

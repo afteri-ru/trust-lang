@@ -1,0 +1,20 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (порт LibSass): имя метода совпадает с DSL-макросом `has`.
+# Для экземплярного члена класса dot-сигил валиден: fix-it `.has`, без каскадной
+# ошибки на закрывающей `}` тела метода.
+\std();
+
+C ::= :Class {
+    has(k: StrChar): Bool := { @return k == "a"; };
+};
+
+@main(): Int32 := {
+    c : C := C();
+    @print("{}\n", c.has("a"));
+    @return 0;
+};
+# CHECK: error: 'has' is a reserved DSL keyword and cannot be used as an identifier
+# CHECK: note: fix-it: replace with '.has'
+# CHECK-NOT: syntax error
+# CHECK-NOT: internal compiler error

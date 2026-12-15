@@ -1,0 +1,28 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %not %trust -q --temp-dir $TD --module-root $TD --emit-cpp $TD/main.src > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R20): голое имя одноимённого нативного алиаса из двух модулей неоднозначно;
+# имена разводят областями имён (`NsA:: { ... }` / `NsB:: { ... }`) или уникальными именами
+# (диагностика на сайте использования, не на объявлении).
+
+//--- main.src
+\std();
+\a();
+\b();
+take(s: MyString): Int32 := { @return 0; };
+@main(): Int32 := { @return 0; };
+
+//--- a.src
+\a;
+\std();
+\\stdcpp\string();
+MyString ::- %std::string { size(): UInt64 := ...; };
+
+//--- b.src
+\b;
+\std();
+\\stdcpp\string();
+MyString ::- %std::string { size(): UInt64 := ...; };
+
+# CHECK: error: ambiguous type name 'MyString': exported by \a, \b

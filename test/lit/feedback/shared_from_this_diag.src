@@ -1,0 +1,28 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `@[enable_shared_from_this@]` применим только к полному определению `:Class`;
+# `shared_from_this()` доступен только в методе такого класса и не принимает аргументов.
+\std();
+
+@[enable_shared_from_this@]
+Bad ::= :Struct { x: Int32 := _; };
+
+@[enable_shared_from_this@]
+Fwd ::= :Class;
+
+@[enable_shared_from_this@]
+Good ::= :Class {
+    v: Int32 := 0;
+    Good(x: Int32) := { self.v = x; };
+    with_arg(): @[reftype("shared")@] Good := { @return shared_from_this(1); };
+};
+
+@main(): Int32 := {
+    $x := shared_from_this();
+    @return 0;
+};
+# CHECK: error: '@[enable_shared_from_this@]' applies only to a complete ':Class' definition
+# CHECK: error: attribute '@[enable_shared_from_this@]' does not apply to a type alias declaration
+# CHECK: error: shared_from_this() takes no arguments
+# CHECK: error: shared_from_this() is available only inside a method of a class marked with '@[enable_shared_from_this@]'
+

@@ -58,6 +58,8 @@ integer type or a cast is required).
 
 Floating-point types correspond to the bit width: `:Float16`, `:Float32`, `:Float64` (synonyms
 `:Single`, `:Double`). The digits of a number can be separated by an underscore for readability: `10_000`.
+Scientific notation accepts both fractional and integer mantissas: `1.5e-3`, `1e-12`, `2E+3`
+(`:Float64`).
 
 ## Rational numbers and arbitrary precision {#rational}
 

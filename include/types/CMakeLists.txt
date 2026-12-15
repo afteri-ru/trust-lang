@@ -2,7 +2,7 @@
 # Types library - type system infrastructure
 
 trust_component(types
-    INTERNAL_DIRS call func names reflect registry subst type
+    PUBLIC_DIRS call func names reflect registry subst type
     PUBLIC_HEADERS group.hpp intrinsics.hpp type_system.hpp type_data.hpp type_id.hpp
                    typekind.hpp types.hpp call.hpp names.hpp type_read.hpp inheritance.hpp visibility.hpp
                    access_policy.hpp reflect.hpp type_subtype.hpp union_closure.hpp tensor_source.hpp tensor_broadcast.hpp
@@ -20,6 +20,6 @@ trust_component(types
         subst/template_subst.cpp
         func/fn_identity.cpp func/fn_identity_code.cpp
         type/ref_type.cpp type/storage_key.cpp type/site_visibility.cpp
-    LINK_PUBLIC attrs_lib location_lib trust_include_dirs
+    LINK_PUBLIC attrs_lib location_lib trust_contract_include_dirs
     LINK_PRIVATE diag_lib
 )

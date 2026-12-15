@@ -2,7 +2,7 @@
 
 > scope: include/solver/smt (+ src/solver/smt)
 > role: persistent-memory
-> last_reviewed: 2026-12-08
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture

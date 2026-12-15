@@ -1,0 +1,37 @@
+\trust_multistd;
+# trust_multistd.src - интерфейсный модуль TrustLang для C++-заголовка "multistd.hpp".
+# Сгенерирован trust-import. Не редактировать вручную.
+
+# native class: demo::Widget
+@[include("multistd.hpp")@]
+demo::Widget ::- %demo::Widget {
+    Widget(): Void := ...;
+    Widget(value: Int32): Void := ...;
+    .always^(): Int32 := ...;
+    .set(value: Int32): Void := ...;
+    .size^(): UInt64 := ...;
+    @[cpp_std("c++17")@] .since17^(): Int32 := ...;
+    @[cpp_std("c++20")@] .since20^(): Int32 := ...;
+    .id: Int32 := ...;
+    @::count: Int32 := ...;
+};
+
+# native enum: demo::Color
+@[include("multistd.hpp")@]
+demo::Color ::- %demo::Color {
+    Red: Int32 := ...;
+    Green: Int32 := ...;
+};
+
+# native type alias: demo::Handle
+@[include("multistd.hpp")@]
+demo::Handle ::- %demo::Handle { };
+
+# native function: demo::freefn
+@[include("multistd.hpp")@]
+demo::freefn(a: Int32, b: Float64): Int32 := %demo::freefn ...;
+
+# native variable: demo::global_value
+@[include("multistd.hpp")@]
+demo::global_value: Int32 := %demo::global_value ...;
+

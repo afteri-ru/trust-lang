@@ -77,8 +77,8 @@ TEST(AstSlots, CallExprTraversesCalleeAndArgs) {
     EXPECT_EQ(childKinds(*node), "Ident,IntLiteral,IntLiteral");
 }
 
-TEST(AstSlots, ArgNodeTraversesTypeAndValue) {
-    auto node = std::make_shared<ArgNode>("a", typeName("Int32"), lit());
+TEST(AstSlots, ElementMemberTraversesTypeAndValue) {
+    auto node = std::make_shared<ElementMember>("a", typeName("Int32"), lit());
     EXPECT_EQ(childKinds(*node), "TypeName,IntLiteral");
 }
 
@@ -91,15 +91,15 @@ TEST(AstSlots, FuncDeclTraversesTypeAliasParamsBody) {
     auto node = std::make_shared<FuncDecl>("f");
     node->m_type = typeName("Int32");
     node->setAlias(AliasKind::Name, ident("g"), MapperRange{});
-    node->m_params = std::vector<AstNodePtr>{std::make_shared<ArgNode>("a", typeName("Int32"), nullptr)};
+    node->m_params = std::vector<AstNodePtr>{std::make_shared<Parameter>("a", typeName("Int32"), nullptr)};
     node->m_definition = Definition::fromBody({lit()});
     // Порядок контракта: тип -> цель алиаса -> параметры -> тело.
-    EXPECT_EQ(childKinds(*node), "TypeName,Ident,ArgNode,IntLiteral");
+    EXPECT_EQ(childKinds(*node), "TypeName,Ident,Parameter,IntLiteral");
 }
 
 TEST(AstSlots, FuncDeclTemplateParamsAndCapturesAreNotTraversed) {
     auto node = std::make_shared<FuncDecl>("f");
-    node->m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T")};
+    node->m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T")};
     node->m_captures = std::vector<AstNodePtr>{ident("x")};
     EXPECT_EQ(childKinds(*node), "");
 }
@@ -264,7 +264,7 @@ TEST(AstSlots, ModuleNodePartsBodyIsNotTraversed) {
 
 TEST(AstSlots, CloneCopiesSlotsHiddenFromTraversal) {
     auto func = std::make_shared<FuncDecl>("f");
-    func->m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T")};
+    func->m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T")};
     func->m_captures = std::vector<AstNodePtr>{ident("x")};
 
     auto typed = std::make_shared<IdentType>("vector");
@@ -432,7 +432,7 @@ std::vector<AstNodePtr> nodeSamples() {
     auto func = std::make_shared<FuncDecl>("f");
     func->m_type = typeName("Int32");
     func->setAlias(AliasKind::Name, ident("g"), MapperRange{});
-    func->m_params = std::vector<AstNodePtr>{std::make_shared<ArgNode>("a", typeName("Int32"), nullptr)};
+    func->m_params = std::vector<AstNodePtr>{std::make_shared<Parameter>("a", typeName("Int32"), nullptr)};
     func->m_definition = Definition::fromBody({seq});
     out.push_back(func);
 

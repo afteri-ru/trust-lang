@@ -367,7 +367,7 @@ struct TypeRelationCheck {
 };
 
 /// Нужна ли РАНТАЙМ-проверка типа: native/builtin C++-классы (их полиморфизм и члены не видны в
-/// MethodTable) и trust-классы с @[virtual]. Для них статический ответ «не подтип» может быть
+/// MethodTable) и trust-классы с @[virtual@]. Для них статический ответ «не подтип» может быть
 /// неверным (объект производного типа); статический ответ «подтип» верен всегда.
 [[nodiscard]] inline bool needsRuntimeTypeCheck(const TypeReadModel& reg, TypeId type) {
     if (type == INVALID_TYPE_ID) {
@@ -585,8 +585,8 @@ struct TemplateArgValidation {
 /// (фиксированная арность не проверяется). Абстрактный аргумент (сам типовой параметр, generic-тело) и
 /// НЕ-типовой параметр (value-NTTP) границе не проверяются: граница разрешается при конкретной инстанциации,
 /// а value-NTTP границы не несёт. Второй процедуры «арность+границы» быть не должно (R2).
-[[nodiscard]] inline TemplateArgValidation validateTemplateArgs(const TypeReadModel& reg, std::span<const TypeId> params,
-                                                               std::span<const TypeId> defaults, std::span<const TypeId> args, bool hasPackArg) {
+[[nodiscard]] inline TemplateArgValidation validateTemplateArgs(const TypeReadModel& reg, std::span<const TypeId> params, std::span<const TypeId> defaults,
+                                                                std::span<const TypeId> args, bool hasPackArg) {
     TemplateArgValidation result;
     // Обязательны только ВЕДУЩИЕ параметры (до первого дефолта); дефолты — непрерывный хвост.
     std::size_t requiredArgs = params.size();
@@ -612,6 +612,23 @@ struct TemplateArgValidation {
             continue; // абстрактный аргумент внутри generic-тела: граница проверяется при инстанциации
         }
         if (std::optional<std::string> reason = boundViolationReason(reg, params[i], args[i])) {
+            // Пользовательский функтор (Compare/Hash/KeyEq) в другом аргументе того же шаблона
+            // задаёт контракт вместо требования к K (C++-семантика std::map/std::unordered_map):
+            // вызов наличием operator() (системное имя `_call_`) снимает bound-проверку ключа.
+            bool suppliedFunctor = false;
+            for (std::size_t j = 0; j < args.size() && j < params.size(); ++j) {
+                if (j == i || args[j] == INVALID_TYPE_ID) {
+                    continue;
+                }
+                const TypeId cand = reg.store().desugaredTypeId(args[j]);
+                if (reg.methods().findMethodInfo(cand, op::callFunctionName()).has_value()) {
+                    suppliedFunctor = true;
+                    break;
+                }
+            }
+            if (suppliedFunctor) {
+                continue;
+            }
             result.kind = TemplateArgValidation::Kind::kBound;
             result.detail = std::move(*reason);
             return result;

@@ -18,4 +18,4 @@ x:Int32 := :Int32(a);
 # Конкретный операнд по-прежнему идёт через checked_cast (диапазонная проверка).
 n:Int64 := 7;
 y:Int32 := :Int32(n);
-# CHECK: int32_t y = trust::checked_cast<int32_t>(n);
+# CHECK: int32_t y = trust::checked_cast<int32_t>(n, 

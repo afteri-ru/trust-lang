@@ -20,10 +20,10 @@ namespace trust {
     }
     out.reserve(params->size());
     for (const auto& p : *params) {
-        if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+        if (!p || !p->is<TemplateParam>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*p);
+        const auto& a = static_cast<const TemplateParam&>(*p);
         out.push_back(TemplateBinder{std::string(a.text()), a.isTypePack});
     }
     return out;

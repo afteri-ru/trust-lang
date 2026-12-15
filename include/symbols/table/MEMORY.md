@@ -2,7 +2,7 @@
 
 > scope: include/symbols/table
 > role: persistent-memory
-> last_reviewed: 2026-12-06
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -24,7 +24,7 @@
   `std::map` (move переносит узлы). Поэтому `Symbol*` переживает `pop()` и перемещение таблицы;
   `ModuleSurface` хранит указатель на живой символ скоупа.
 - **`SymbolArena` — только синтетика:** слитые наборы перегрузок (`mergeCallableCandidates`) и
-  символы без скоупа; снимки объявлений из «снимаемых» скоупов больше не создаются.
+  символы без скоупа; снимки объявлений из «снимаемых» скоупов НЕ создаются.
 - **Скоуп-стек: вход/выход — только `enterScope`/`exitScope`;** прямой `push/pop` из анализаторов
   запрещён (рассинхронизирует хуки).
 - **Ключи интернируются;** `StorageKey` — структурный (visibility class, module, namespacePath, name).

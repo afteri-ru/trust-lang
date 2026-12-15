@@ -50,7 +50,7 @@
 | `..` / `...` | `RANGE` / `ELLIPSIS` | диапазоны; `ELLIPSIS` — rest/forward/native |
 | `++` / `--` | `OP_INC` / `OP_DEC` | позиция (префикс/постфикс) — по слоту операнда |
 | `` `text` `` | `SYSTEM_NAME` | `declNameFromTerm` (dunder) / reserved-форма рефлектора |
-| `a @[attr] <op> b` / `@[attr] <op> a` / `obj @[attr] [i]` | оператор (`OP_*`/`INDEX`) + `m_attr` | атрибут ОПЕРАТОРА выражения (напр. `@[inbounds]` — opt-out проверки границ для `[]`); на «голом имени» слева бинарный/префиксный требует скобок |
+| `a @[attr@] <op> b` / `@[attr@] <op> a` / `obj @[attr@] [i]` | оператор (`OP_*`/`INDEX`) + `m_attr` | атрибут ОПЕРАТОРА выражения (напр. `@[inbounds@]` — opt-out проверки границ для `[]`); на «голом имени» слева бинарный/префиксный требует скобок |
 | `{% ... %}` | `EMBED` | C++-вставка (`EmbedExpr`) |
 | `@{...}` / `$ident` / `%ident` / `\path` | `MACRO` / `LOCAL` / `NATIVE` / `MODULE` | слитные сигил-имена |
 | `@@` / `@@@` / `@@@@` | `MACRO_SEQ` / `MACRO_STR` / `MACRO_DEL` | определение макроса |
@@ -114,14 +114,14 @@
 | `assign_seq`, `assign_item`, `assign_lval` | объявление/присваивание; цель объявления и RHS |
 | `type_class`, `type_plain`, `type_name`, `type_ref_*`, `type_item`, `types`, `type_call`, `t_tmpl_core`, `type_name_tmpl`, `type_call_tmpl`, `tmpl_ctor` | слои типа; шаблонный тип — ЕДИНЫЙ `t_tmpl_core` (`type_class LT template_args GT`), используемый во ВСЕХ сценариях (аннотация/value/ctor/база); `tmpl_ctor` = `t_tmpl_core call` (конструкция значения И база-вызов конструктора) |
 | `arg`, `args`, `arg_label`, `name_or_dot`, `dot_arg_name`, `template_arg`, `template_args`, `template_params` | аргументы значения (`()`) vs типа/шаблона (`<>`); `template_arg` — type-аргумент (`name`/`type_name_tmpl`) или value-аргумент (`digits`: `4`, `1.5`, `1:Bool` из `true`/`false`); `dot_arg_name` — метка dot-сигила; `arg_label` — метка (имя/строка или dot); `name_or_dot` — имя/dot для форм с типом |
-| `class_base`, `class_body`, `class_props`, `class_elem`, `member_name`, `dot_member_name`, `member_type_opt`, `class_member`, `class_type_def`, `class_type_base`, `class_type_bases`, `native_class_fwd` | тело класса/record/native-объявления; `class_body` — единое тело `{...}`; `class_elem` — член с необязательным ведущим доком; `dot_member_name` — экземплярный член (`.name`); `member_type_opt` — необязательный тип члена; `class_type_base` — базис record-типа ИЛИ маркер наследования (`::`/`_::`/`__::`); ведущий `attr` (`@[virtual] :Base`) — виртуальная база |
+| `class_base`, `class_body`, `class_props`, `class_elem`, `member_name`, `dot_member_name`, `types_opt`, `class_member`, `class_type_def`, `class_type_base`, `class_type_bases`, `native_class_fwd` | тело класса/record/native-объявления; `class_body` — единое тело `{...}`; `class_elem` — член с необязательным ведущим доком; `dot_member_name` — экземплярный член (`.name`); `types_opt` — необязательный тип (общий `%empty | types`); `class_type_base` — базис record-типа ИЛИ маркер наследования (`::`/`_::`/`__::`); ведущий `attr` (`@[virtual@] :Base`) — виртуальная база |
 | `block`, `try_all`, `match_body` | блоки `{}` / `{| |}` |
 | `if_then`, `follow`, `repeat`, `match`, `match_op`, `match_body`, `match_pattern`, `match_tail_pattern`, `try_stmt` | управляющие конструкции; `match_op` — общий вид оператора `match`; `match_pattern` — первый образец ветки, `match_tail_pattern` — продолжение после `,` |
-| `condition`, `cond_items`, `cond_decl`, `cond_prefix`, `init_cond`, `post_cond` | условие; `init_cond` (`[ объявления ; условие ]`) допускает init-объявления для `if`/else-if/`match`/while-предусловия; `post_cond` — условие БЕЗ объявлений (постусловие do-while) |
+| `condition`, `cond_items`, `cond_decl`, `cond_prefix`, `init_cond`, `post_cond` | условие; `init_cond` (`[ объявления ; условие ]`) допускает init-объявления для `if`/`elif` (`else if` — алиас)/`match`/while-предусловия; `post_cond` — условие БЕЗ объявлений (постусловие do-while) |
 | `transfer`, `exit_part`, `exit_prefix` | return/throw/break/continue/yield/await и именованные передачи |
-| `ns_part`, `ns_start`, `name`, `name_attr`, `rval_name`, `lval_obj`, `field`, `dot_field_name`, `take_field_name`, `take_call_opt`, `take_type_opt` | имена, квалификаторы и lvalue/rvalue; `field` — доступ (DOTNAME/стат. индекс/take), `dot_field_name` — DOTNAME с необязательными вызовом/типом, `take_field_name` — имя после take-оператора (`take_call_opt`/`take_type_opt` — его необязательные части) |
+| `ns_part`, `ns_start`, `name`, `name_attr`, `rval_name`, `lval_obj`, `field`, `dot_field_name`, `take_field_name`, `call_opt`, `types_opt` | имена, квалификаторы и lvalue/rvalue; `field` — доступ (DOTNAME/стат. индекс/take), `dot_field_name` — DOTNAME с необязательными вызовом/типом, `take_field_name` — имя после take-оператора (`call_opt`/`types_opt` — его необязательные части; общие `%empty | call` и `%empty | types`) |
 | `using_import`, `using_target`, `using_list` | `... = ns::` — импорт области имён своего модуля |
-| `plus_minus_op`, `mul_div_op`, `prefix_unary`, `doc_sep`, `block_ns` | вспомогательные факторизации ОДИНАКОВЫХ действий: приоритетные группы арифметики (`+ -` / `* // %`); префиксные унарные операторы (`-x`/`!x`/`.~.x`); хвостовой inline-док (`DOCUMENT_INLINE`); квалифицированный префикс блока (`ns:: { }`) |
+| `plus_minus_op`, `mul_div_op`, `prefix_unary`, `doc_sep`, `block_ns`, `type_set_atom`, `type_set_tail`, `module_checked`, `args_opt` | вспомогательные факторизации ОДИНАКОВЫХ действий/нетерминалов: приоритетные группы арифметики (`+ -` / `* // %`); префиксные унарные операторы (`-x`/`!x`/`.~.x`); хвостовой inline-док (`DOCUMENT_INLINE`); квалифицированный префикс блока (`ns:: { }`); общие хвосты набора типов и проверки модульного имени; необязательный список аргументов (`%empty | args`) |
 
 Подробные роли полей (`m_left`/`m_right`/`m_sequence`) — `syntax/parser/MEMORY.md`.
 
@@ -144,9 +144,11 @@
   `DOTNAME` (`field`), статический индекс — `DOT INTEGER`. Нативного поля через точку нет.
 - Объявление оператора — ЕДИНООБРАЗНО системное имя: литерал `SYSTEM_NAME` (member) или
   dunder-аналог (free); прямых символов в грамматике нет. `funcname` переводит литерал в dunder.
-- `type_set_expr` не сворачивается в «одна ветка + связка»: каждая `+`-ветка несёт СВОЮ связку
-  (`~`/`~~`/`<~`/`<~~`) в `appendTypeSetMember`. Обёртка-ветка потеряла бы связку и подменила её
-  на `+` — это изменение семантики (проверено тестом `bound_constraint_union`).
+- `type_set_expr` свёрнут через `type_set_atom` (`~~`/`<~`/`~` + тип/словарь) и `type_set_tail`
+  (`+`-продолжение, несущее СВОЮ связку: `~`/`~~`/`<~`/`<~~` либо `+` для голого типа). Каждая
+  ветка сохраняет связку в `appendTypeSetMemberSet` — обёртка-ветка с подменой на `+` была бы
+  изменением семантики (проверено тестом `bound_constraint_union`). `type_set_expr` принимает
+  также `type_set_atom` (первая ветка со связкой) и `MINUS types` (исключение типа).
 - **ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)`** — сахар ОПЕРАТОРА проверки типа (запятая = И; `m_isConjunctGroup`
   отличает её от веток-объединений): `conjoin_group: LPAREN conjoin_elems RPAREN`,
   `conjoin_elems: conjoin_elem | conjoin_elems COMMA conjoin_elem`, `conjoin_elem: types | dictionary`.
@@ -166,8 +168,8 @@
   `name types` даёт R/R и S/R с элементами массива (`[a:T, b:T]`, `COMMA`, `EQ`); проверено bison —
   выбранная форма не увеличивает `%expect`. `INIT_COND` — `Kind=InitCond` (Term-уровень:
   объявления в `m_sequence`, условие в `m_left`); конвертер распаковывает его в поля AST.
-- `attr_body` ограничен телом-БЛОКОМ (`block_type`): атрибут после тела-ВЫРАЖЕНИЯ (`expr @[attr] <->`)
-  неоднозначен с атрибутом оператора индексации (`obj @[attr] [i]`) при одном токене предпросмотра
+- `attr_body` ограничен телом-БЛОКОМ (`block_type`): атрибут после тела-ВЫРАЖЕНИЯ (`expr @[attr@] <->`)
+  неоднозначен с атрибутом оператора индексации (`obj @[attr@] [i]`) при одном токене предпросмотра
   (`ATTRIBUTE`) — shift/reduce. Бесскриптный `expr <-> [cond]` остаётся (продукция `body`).
 
 ## Syntax-directed диагностики

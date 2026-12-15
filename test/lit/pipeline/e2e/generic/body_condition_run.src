@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
 
-# ДЕКЛАРАТИВНОЕ УСЛОВИЕ ТЕЛА шаблона (`@[comptime] ok := T ~ :Base;`, R59): тело анализируется ОДИН раз
+# ДЕКЛАРАТИВНОЕ УСЛОВИЕ ТЕЛА шаблона (`@[comptime@] ok := T ~ :Base;`, R59): тело анализируется ОДИН раз
 # с абстрактным параметром, поэтому условие проверяется ПРИ ИНСТАНЦИРОВАНИИ единым вычислителем.
 # `Derived` — подтип `Base` → условие истинно, инстанциация принимается.
 \std();
@@ -17,7 +17,7 @@
 
 @main() := { b : Box<Derived> := Box(); @print("r={}\n", b.get()); @return 0; }
 
-# @[comptime]-поле — статический член класса (C++ `static constexpr`).
+# @[comptime@]-поле — статический член класса (C++ `static constexpr`).
 # GEN: static constexpr bool satisfiesBool
 
 # CHECK: r=9

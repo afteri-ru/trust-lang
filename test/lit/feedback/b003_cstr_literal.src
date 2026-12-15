@@ -1,6 +1,7 @@
 # RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # B003/S008: строковый литерал (static storage duration) контекстно типизируется в `const Char*`
-# (`@[reftype(ptr)] Char^`) в позиции возврата; проверка `@return` использует МАТЕРИАЛИЗОВАННЫЙ тип
+# (`@[reftype(ptr)@] Char^`) в позиции возврата; проверка `@return` использует МАТЕРИАЛИЗОВАННЫЙ тип
 # аннотации (с квалификатором reftype), а не базу. Висячих указателей нет — литерал статический.
 \std();
 @[export("legacy::unit_name")@]

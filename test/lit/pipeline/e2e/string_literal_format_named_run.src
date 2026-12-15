@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# Строковый литерал как формат-функция: `"ab{}{}"(a, b)` и именованные аргументы
+# `"ab{$name}{}"(arg1, name=arg2)` с пересчётом в явные позиционные индексы `{N}`
+# (порядок аргументов/вычисления сохраняется).
+
+\std();
+
+@main(): Int32 := {
+    a := "ab{}{}"(1, "x");
+    b := "ab{$name}{}"(7, name = "N");
+    @print("{}|{}\n", a, b);
+    @return 0;
+};
+# GEN: std::format("ab{}{}", trust::printArg(1), trust::printArg("x"))
+# GEN: std::format("ab{1}{0}", trust::printArg(7), trust::printArg("N"))
+# CHECK: ab1x|abN7

@@ -1,0 +1,10 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+# Член/метод на строковом литерале (`"ab".size()`): получатель материализуется в typed-строку.
+\std();
+@main(): Int32 := {
+    @print("{}\n", "ab".size());
+    return 0;
+};
+# GEN: (trust::TString<char, std::allocator<char>>("ab")).size()
+# CHECK: 2

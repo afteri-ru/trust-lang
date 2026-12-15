@@ -2,6 +2,7 @@
 
 #include "location/namespace_alias.hpp"
 #include "symbols/decl/decl_registry.hpp"
+#include "symbols/scope_path.hpp"
 #include "ast/ast_nodes.hpp"
 #include "types/names.hpp"
 #include "utils/error.hpp"
@@ -9,6 +10,8 @@
 #include "utils/strings.hpp"
 
 #include <algorithm>
+#include <string>
+#include <vector>
 
 namespace trust {
 
@@ -291,6 +294,81 @@ Symbol* NameResolver::resolveImplNoAlias(std::string_view name, bool materialize
         }
         if (Symbol* found = lookupInScope(scope, flat)) {
             return found;
+        }
+    }
+    // Квалифицированное имя `Ns::f` внутри активного namespace-блока `Ns:: { ... }`:
+    // объявления блока ещё не перенесены в корневой скоуп (перенос — на выходе из блока), но
+    // видимы относительно охватывающей области имён (как в C++: declaration visible в namespace).
+    if (utils::isQualifiedName(name)) {
+        const std::string_view requestedPrefix = utils::namespacePathOf(name);
+        const std::string_view shortName = utils::shortNameOf(name);
+        if (!requestedPrefix.empty() && !shortName.empty()) {
+            struct NamespaceScopeRef {
+                std::string path;
+                std::size_t scopeIndex;
+            };
+            std::vector<NamespaceScopeRef> namespaces;
+            std::string cumulative;
+            for (std::size_t i = 0; i < m_scopes->depth(); ++i) {
+                const Scope& scope = m_scopes->at(i);
+                const AstNodeBase* creator = scope.creator;
+                if (creator == nullptr || creator->kind() != ParserToken::Kind::ScopeBlock) {
+                    continue;
+                }
+                const auto& sb = static_cast<const ScopeBlock&>(*creator);
+                if (sb.isModuleInterface() || !sb.isNamespaceScope() || sb.is_hidden()) {
+                    continue;
+                }
+                const std::string_view text = sb.text();
+                const bool isCodeBlock = text.empty() || text == "{" || text == "::";
+                const bool isLabel = !isCodeBlock && text.find("::") == std::string_view::npos;
+                if (isCodeBlock || isLabel) {
+                    continue;
+                }
+                for (const std::string_view seg : namespaceSegmentsOf(text)) {
+                    if (seg.empty()) {
+                        continue;
+                    }
+                    if (!cumulative.empty()) {
+                        cumulative += "::";
+                    }
+                    cumulative.append(seg);
+                }
+                namespaces.push_back(NamespaceScopeRef{cumulative, i});
+            }
+            const auto matchesRequestedPrefix = [&](const std::string& path) {
+                if (path == requestedPrefix) {
+                    return true;
+                }
+                if (path.size() <= requestedPrefix.size() + 2) {
+                    return false;
+                }
+                return path.compare(path.size() - requestedPrefix.size() - 2, 2, "::") == 0 &&
+                       path.compare(path.size() - requestedPrefix.size(), requestedPrefix.size(), requestedPrefix) == 0;
+            };
+            for (auto it = namespaces.rbegin(); it != namespaces.rend(); ++it) {
+                if (!matchesRequestedPrefix(it->path)) {
+                    continue;
+                }
+                Scope& scope = m_scopes->at(it->scopeIndex);
+                for (const StorageKey& key : m_keys->variants(m_module->currentModule(), shortName)) {
+                    if (scope.ambiguous.count(key) != 0) {
+                        if (Symbol* merged = mergeAmbiguousCallables(scope, key)) {
+                            if (materialize) {
+                                ensureOverloadView(*merged, utils::namespacePathOf(name));
+                            }
+                            return merged;
+                        }
+                        continue;
+                    }
+                    if (Symbol* found = lookupInScope(scope, key)) {
+                        if (materialize) {
+                            ensureOverloadView(*found, utils::namespacePathOf(name));
+                        }
+                        return found;
+                    }
+                }
+            }
         }
     }
     return nullptr;

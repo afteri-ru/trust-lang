@@ -6,5 +6,5 @@
 trust_component(module_api
     INTERFACE
     PUBLIC_HEADERS module_resolver.hpp
-    LINK_PUBLIC trust_include_dirs location_lib diag_lib
+    LINK_PUBLIC trust_contract_include_dirs location_lib diag_lib
 )

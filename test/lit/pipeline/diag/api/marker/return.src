@@ -3,4 +3,4 @@
 # Граница API: короткий символьный маркер в ВОЗВРАЩАЕМОМ типе функции запрещён (сигнатура = контракт API).
 g():&*Int32 := { return 5; };
 @main():Int32 := { return 0; };
-# CHECK: error: short reference markers are not allowed in a function return type; use the explicit attribute @[reftype("...")]
+# CHECK: error: short reference markers are not allowed in a function return type; use the explicit attribute @[reftype("...")@]

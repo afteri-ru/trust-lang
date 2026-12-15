@@ -1,14 +1,15 @@
 #pragma once
 
 // NativeRefHook: диагностики нативных (сырых) C++-ссылок NR1–NR4.
-// Инвалидация производных представлений (`@[dependent]`, `&?`-weak) выполняется отдельным
+// Инвалидация производных представлений (`@[dependent@]`, `&?`-weak) выполняется отдельным
 // flow-анализом (`DependentFlowPass`, `semantic/ref/dependent_flow.hpp`); здесь — только контракт
 // нативных ссылок:
-//   NR1 — нативный маркер в возврате/параметрах функции;
+//   NR1 — нативные маркеры в параметрах; возврат нативной ссылки/указателя, выходящий за время
+//          жизни локального источника; возврат нативной ссылки на локальное значение;
 //   NR2 — нативная ссылка в static/global/TLS-переменной;
 //   NR3 — сохранение нативной ссылки в переменную внешнего скоупа;
 //   NR4 — swap нативных ссылок разных уровней скоупа.
-// Реализация - InlineAnalysisHook: onDeclare (NR2 + регистрация), onNode (NR1/NR3/NR4).
+// Проверка возврата (NR1) выполняется в `finalize()` — после разрешения имён (`resolvedDecl`).
 
 #include "semantic/core/inline_hook.hpp"
 #include "semantic/core/pass.hpp"
@@ -34,6 +35,7 @@ class NativeRefHook : public InlineAnalysisHook {
     void exitScope() override;
     bool onNode(AstNodePtr& node) override;
     void onDeclare(const Symbol& sym) override;
+    void finalize() override;
 
   private:
     /// Один фрейм лексического скоупа (вход/выход синхронны с SymbolTable ядра).
@@ -44,15 +46,20 @@ class NativeRefHook : public InlineAnalysisHook {
     };
 
     std::vector<Frame> m_frames;
+    std::vector<const FuncDecl*> m_returnFunctions;
 
     AnalysisContext& m_actx;
 
-    /// Вид нативной ссылки из аннотации типа (`@[reftype("ptr"|"ref")]`). kValue - не нативная.
+    /// Вид нативной ссылки из аннотации типа (`@[reftype("ptr"|"ref")@]`). kValue - не нативная.
     static RefType nativeKindOfTypeNode(const AstNodeBase* typeNode);
+    /// Вид нативной ссылки из ПОЛНОЙ аннотации типа (атрибут `reftype` + символьный маркер).
+    static RefType nativeKindOfTypeSpec(const AstNodeBase* typeNode, const AttrPool& attrs);
     /// Регистрирует нативную переменную в текущем фрейме + NR2 (static/global native -> error).
     void registerNativeVar(const Symbol& sym, RefType kind);
-    /// NR1: нативные маркеры в сигнатуре функции (возврат/параметры) -> error.
+    /// NR1a: нативные маркеры в параметрах функции -> error.
     void checkFuncSignature(const FuncDecl& fn);
+    /// NR1: возврат нативной ссылки/указателя, выходящий за время жизни локального источника.
+    void checkReturnEscape(const FuncDecl& fn) const;
     /// NR3: сохранение нативной ссылки в переменную внешнего скоупа -> error.
     void checkAssignIntoOuterNative(const Binary& b);
     /// NR4: swap нативных ссылок на разных уровнях скоупов -> error.

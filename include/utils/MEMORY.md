@@ -2,26 +2,13 @@
 
 > scope: include/utils
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Общие утилиты. Публичный API — корневые заголовки (`utils.hpp` — umbrella + `resolveTempDir`/
-`executablePath`, `error.hpp` — `FAULT`/`EXPECT`/`INVARIANT`, `ice.hpp`, `hash.hpp`, `build_record.hpp`,
-`string_interner.hpp`, `import_masks.hpp`, `partial_switch.hpp`, `string_view_hash.hpp`, `strings.hpp`,
-`graph.hpp` — SCC/обход графа).
-Другие компоненты включают ТОЛЬКО эти заголовки; детали реализации — в internal-подкаталогах.
-
-Детали реализации — в internal-подкаталогах:
-
-| каталог | MEMORY | ответственность |
-|---|---|---|
-| `utils/io/` | `io/MEMORY.md` | `io`/`file_io`/`socket_io`, транспортный фрейминг, URI, zstd |
-| `utils/proc/` | `proc/MEMORY.md` | ELF-секции, backtrace, кеш, время |
-| `utils/digest/` | — (инварианты в коде) | хеширование содержимого (MD5: `md5Hex`/`md5HexFile`) |
-| `utils/strings/` | `strings/MEMORY.md` | `strings_text/ident/names/embed/escape/json/utf8` |
-| `utils/trace/` | `trace/MEMORY.md` | отладочная трассировка и реестр опций дампа |
+Общие утилиты; другие компоненты включают ТОЛЬКО корневые (публичные) заголовки, детали реализации — в
+internal-подкаталогах (их MEMORY.md — по месту).
 
 ## Facts and invariants
 

@@ -1,0 +1,23 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: cd $TD && %trust -q --emit-cpp main.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: cd $TD && %compile-only '%trust -q -c main.src -o app.o && %FileCheck %s --check-prefix=HDR < $TD/.trust/main/main.hppt'
+#
+# Обратная связь (порт LibSass): `@[comptime@]`+`^`-КОНСТАНТА модуля в заголовке пакета — ОПРЕДЕЛЕНИЕ
+# `inline constexpr` (C++ constexpr-переменная требует определения в том же TU;
+# `extern constexpr T name;` без инициализатора невалиден: «constexpr variable declaration must be a definition»). `.cppt` определение НЕ повторяет (иначе redefinition).
+
+//--- k/consts.src
+\\k\consts;
+\std();
+@[comptime@]
+kNpos^: Int64 := -1;
+
+//--- main.src
+\std();
+\\k\consts();
+@main(): Int32 := { @print("{}\n", kNpos); @return 0; };
+
+# Лёгкая фаза: .cppt НЕ содержит собственного определения kNpos (оно в заголовке).
+# GEN-NOT: constexpr int64_t kNpos =
+# HDR: inline constexpr int64_t kNpos = -1;

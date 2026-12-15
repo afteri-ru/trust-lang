@@ -4,7 +4,7 @@
 # иметь иной динамический тип, а полевых рантайм-метаданных нет -> явная ошибка компиляции.
 \std();
 
-:Base ::= :Class{ @[virtual] f():Int32 := { @return 1; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
 :Derived ::= :Base{ f():Int32 := { @return 2; }; };
 
 @main():Int32 := {

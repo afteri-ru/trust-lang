@@ -2,7 +2,7 @@
 
 > scope: include/ast/slots
 > role: persistent-memory
-> last_reviewed: 2026-11-21
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -27,6 +27,8 @@
 - **Агрегаты-структуры в строке — по образцу `CaseList`/`TargetList`:** владеемые узлы внутри
   `vector<Struct>` обходятся `AST_ROW_<shape>` (шаблон `CaseList` — `MatchStmt::MatchCase`,
   `TargetList` — `DestructureDecl::Target`, `OptRecordList` — `TemplateArg`); поля агрегата — часть строки-таблицы (они не слоты сами по себе).
+  `CaseList` обходит и `pattern_.binding` (`MatchCasePattern::binding`) как `SlotWalk::Internal`
+  (виден клону, скрыт от generic-обхода — семантика регистрирует биндинг явно).
 - **Перечень классов ПРОИЗВОДИТСЯ из `AST_SLOT_CLASSES`;** `static_assert` в `token.hpp` проверяет
   отсутствие мёртвых классов и полноту kind→класс.
 

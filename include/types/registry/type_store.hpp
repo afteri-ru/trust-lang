@@ -15,6 +15,7 @@
 #include <deque>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -55,6 +56,9 @@ class TypeStore {
     [[nodiscard]] TypeId baseTypeOf(TypeId id) const noexcept;
     /// Есть ли дескриптор для id (встроенный или зарегистрированный пользовательский).
     [[nodiscard]] bool hasDescriptor(TypeId id) const noexcept { return descriptorOf(id) != nullptr; }
+    /// Capability `static_view`: невладеющий view над данными со статическим временем жизни
+    /// (вычисляется семантикой по структуре нативного импорта; канонический TypeId).
+    [[nodiscard]] bool isStaticViewType(TypeId id) const noexcept;
     /// Число зарегистрированных пользовательских типов (адреса дескрипторов не выдаются, E1/R49).
     [[nodiscard]] std::size_t userTypeCount() const noexcept { return m_descriptors.size(); }
 
@@ -119,6 +123,8 @@ class TypeStore {
         DeclId declId{};
     };
     [[nodiscard]] std::optional<FieldAccessInfo> findFieldAccess(TypeId type, std::string_view name) const noexcept;
+    /// Default-конструируемость типа (Unknown — нативные/шаблонные/неизвестные).
+    [[nodiscard]] DefaultConstructibility defaultConstructibilityOf(TypeId id) const noexcept;
 
     /// Обновить объявленный тип поля record-типа по КЛЮЧУ объявления (`DeclId`, R14/R23):
     /// ЕДИНСТВЕННАЯ точка изменения формы после `defineRecord` (монотонный вывод типа поля — путь,
@@ -272,6 +278,8 @@ class TypeStore {
     void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
     /// Изъятие пользовательских дескрипторов (при построении BuiltinTypeCore в seed-режиме).
     std::deque<TypeDescriptor> takeDescriptors();
+    /// Отметить тип capability `static_view`; писатель — TypeSystem (семантика).
+    void markStaticViewType(TypeId id);
 
     friend class TypeSystem;
     friend class NamedTypeRegistrar;
@@ -293,6 +301,8 @@ class TypeStore {
     /// Член-типы ВСТРОЕННЫХ типов (overlay: дескриптор ядра иммутабелен). Ключ — канонический
     /// TypeId builtin; очищается `resetToBuiltin`. Единственный писатель — `addBuiltinMemberType`.
     std::map<TypeId, std::map<std::string, TypeId>> m_builtinMemberTypes;
+    /// Capability `static_view` (ключ — канонический TypeId); очищается `resetToBuiltin`.
+    std::set<TypeId> m_staticViewTypes;
     const BuiltinTypeCore* m_builtin = nullptr;
 };
 

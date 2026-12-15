@@ -2,7 +2,7 @@
 
 > scope: include/syntax/parser
 > role: persistent-memory
-> last_reviewed: 2026-12-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,19 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
 - **Dot-сигил (`DOTNAME`):** интерпретация грамматикой — владелец `grammar/MEMORY.md`. Здесь важно только
   следствие для `lval_obj: field`: `.x` без объекта парсится, но `NameResolutionPass` даёт
   `-Wfield-selector-without-object` (Error) вместо тихого `{}.at(...)`.
+- **⚠ Имя макроса в позиции идентификатора — `DslKeywordUsedAsIdentifier`/`MacroNameUsedAsIdentifier`:**
+  в `reportSyntaxError` неожиданный токен, возникший из раскрытия (`expansionChain`), диагностируется
+  с именем ЛЮБОГО макроса (DSL/пользовательского), позицией сайта вызова и подсказкой dot-сигила.
+  Для имени из базового скоупа (`Macro::isBaseScopeGroup`, DSL-keyword) — `DslKeywordUsedAsIdentifier`
+  («reserved DSL keyword»); для пользовательского макроса — `MacroNameUsedAsIdentifier`. Dot-сигил
+  `.name` (`DOTNAME`) защищён лексически и в это диагностирование не попадает. Fix-it `.name` выдаётся
+  ТОЛЬКО в списке членов класса/record (`inClassMemberList`: стек `m_braceIsClassBody` + маркер
+  `:Class`/`:Struct`/`%Cpp`), где dot — маркер экземплярного члена; для локальных/прочих объявлений
+  fix-it и предложение dot-сигила отсутствуют. Для синтетического токена `OPERATOR_DUCK` без диапазона
+  имя макроса читается из исходника после `m_recent.prev.end` с проверкой `FindMacroList`. После
+  корневой ошибки каскадные generic syntax-ошибки в окне двух строк (та же строка и следующая строка
+  тела сломанного объявления) подавляются (`m_suppressErrorLine`), чтобы `@return`/`}` тела
+  ошибочного метода не давали вторую диагностику.
 - **⚠ `%name` защищено от макроса (Parser):** `%` — ещё и бинарный остаток от деления `a%b`, поэтому слитный токен
   невозможен. `consumeMacroProtection` (вызывается макропроцессором ДО поиска макроса) не раскрывает
   NAME после ПРЕФИКСНОГО `%` (предыдущий токен перед `%` не завершает операнд) и держит защиту всей
@@ -26,9 +39,11 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
   `yyerrok` НЕ вызывается; `sequence separator error` несовместима (S/R на `error`). Лимит ошибок — у
   `DiagnosticEngine`, `Parser` счётчик не ведёт; после лимита `YYABORT`.
 - **⚠ Синтаксическая ошибка разбирается ПО ТОКЕНАМ (bison `parse.error custom`):** bison вызывает
-  `report_syntax_error(yyctx)` → `Parser::reportSyntaxError`; диагностика выбирается по lookahead-токену
-  (`symbol_kind`) и множеству ожидаемых (`yyctx.expected_tokens`), БЕЗ разбора текста bison-сообщения
-  (старый `m.find(...)`-поиск подстрок удалён). Специфические случаи: `?` в позиции типа →
+  `report_syntax_error(yyctx)` → `Parser::reportSyntaxError` (диспетчер: `acceptSyntaxErrorRange` →
+  `reportMacroIdentifierSyntaxError` → `reportUnsupportedConstructSyntaxError` →
+  `reportTokenShapeSyntaxError` → pending generic); диагностика выбирается по lookahead-токену
+  (`symbol_kind`) и ПОЛНОМУ множеству ожидаемых (`collectExpectedTokens`), БЕЗ разбора текста
+  bison-сообщения; слова и позиции токенов берутся из самих термов `RecentTokens` (не из исходника). Специфические случаи: `?` в позиции типа →
   `OptionalInTypePosition`; `MACRO_CONTEXT` → «missing ';' после DSL-конструкции» + fixit; `LPAREN` среди
   ожидаемых при lookahead `SEMICOLON`/`RBRACE` → `ArrayLiteralNeedsComma`; `AMP`/`PIPE`/`CARET` →
   `NaturalBitwiseForm` + fixit, а глиф со СМЕЖНЫМ `=` (`|=`/`&=`/`^=`) → `NaturalBitwiseCompoundAssign` +
@@ -43,7 +58,8 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
   `GetNextToken` упреждающе буферизует термины, курсор «убежал» вперёд.
 - **Унифицированная последовательность:** верхний уровень и вложенные блоки — из единого нетерминала;
   `AppendBlock` сохраняет границу области видимости (иначе объявления «протекают» в охватывающий скоуп).
-- **⚠ `finally` — маркер `-->` ПОСЛЕ try/catch/else-блока:** `finally_part: FOLLOW block`; DSL `@finally` раскрывается в `-->`; отличие от `else` — первый токен (`,[...]` vs `-->`). Тело хранится в `m_left` try-терма (`TryCatchStmt::m_finally`), кодоген — RAII scope guard; `return/throw/break/continue` в теле — ошибка.
+- **⚠ `finally` — маркер `-->` ПОСЛЕ try/catch/else-блока:** `finally_part: FOLLOW block`; DSL `finally` раскрывается в `-->`; отличие от `else` — первый токен (`,[...]` vs `-->`). Тело хранится в `m_left` try-терма (`TryCatchStmt::m_finally`), кодоген — RAII scope guard; `return/throw/break/continue` в теле — ошибка.
+- **Диагностики из действий грамматики идут через фасад `Parser`** (`reportMoveDiscardOnly`, `reportBitwisePrefixOperator`, `reportDivisionByOne`, `reportImplicitCapture`, `reportReferenceCapture`, `reportDirectLambdaCall`); политика диапазона/fix-it — в `Parser`, не в `parser.y.in`. `SyntaxDo`/`SyntaxOnly` принадлежат парсеру: их коды 11072/11074 входят в стабильный внешний контракт реестра `syntax`.
 - **⚠ `class_props` — СОБСТВЕННЫЙ SEQUENCE-контейнер, НЕ связь через `m_right`:** `m_right` члена — его
   RHS/тело; связывать список членов через `m_right` нельзя (рвало тела методов/инициализаторы).
 - **⚠ Forward-объявление класса:** `ELLIPSIS` — маркер в `m_sequence`; `native_class_fwd` — RHS любое имя
@@ -77,6 +93,13 @@ Bison-грамматика и `Parser`: сборка Term-дерева, восс
   (`Kind=InitCond`), конвертер распаковывает его в `m_init` + условие.
 - **⚠ Границы унификации «аргументы vs шаблон»:** голое имя в `<>` — ТИП-аргумент, в `()` — ЗНАЧЕНИЕ; `args` и
   `template_args` не сводимы в один нетерминал без запрета голых выражений-аргументов.
+- **⚠ Локация терма прагмы теряется при `ParseTerm`:** `Parser::ParseTerm(source.c_str(), ...)` пере-разбирает
+  текст прагмы через `ParseText` в НОВОМ синтетическом источнике «parselexem» (offset=1), поэтому возвращённый
+  терм указывает не в исходник. В `GetNextToken` после `ParseTerm` реальная локация вызова ВОССТАНАВЛИВАЕТСЯ
+  по исходным токенам буфера (`pragma->m_mapperRange = {buf[0].begin, buf[size-1].end}`) ДО `pragmaEval` —
+  иначе позиционные `@_OPTION_*` пишут переход не в тот файл и локальное подавление не работает.
+
+- **⚠ Не поддерживаемые конструкции — одна диагностика без каскада:** `switch (x) { ... }` → `SwitchUnsupported` (рекомендация `match`), диапазон brace-блока подавляет последующие syntax-ошибки, а macro-expander не выдаёт `case`/`default` mismatch после уже имеющейся ошибки; `Type ::= ...` в теле класса → `NestedTypeNeedsColon` + fix-it вставки `:` перед именем (`:Type ::= ...;`).
 
 ## Relations
 

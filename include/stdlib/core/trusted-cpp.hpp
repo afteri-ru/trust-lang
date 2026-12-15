@@ -12,7 +12,7 @@
 // only provides guarded scoped access (const-correctness) and, in the sync variant, an opaque
 // release handle. Raw references/pointers and unique_ptr do NOT use Locker - that is a different
 // ideology (direct access, no guard).
-// Errors are reported with standard exceptions (std::runtime_error, inherits std::runtime_error),
+// Errors are reported as trust::Error (derives from std::runtime_error),
 // like stdlib/builtin/dict.hpp - the header does not depend on the compiler-internal FAULT/EXPECT mechanism.
 
 #pragma once
@@ -25,7 +25,7 @@
 #include <type_traits>
 #include <utility>
 
-#include <stdexcept> // std::runtime_error: сбой захвата - встроенная ошибка языка (ловится {| ... |} / catch(std::runtime_error&))
+#include "trust/error.hpp"
 
 namespace trust {
 
@@ -35,12 +35,12 @@ namespace trust {
 // (`AccessMutex`/`AccessRwMutex`/`AccessSingleThread`, defined in trust/trusted-cpp-sync.hpp).
 
 namespace detail {
-// Unified error diagnostic. Self-contained: throws std::runtime_error (inherits std::runtime_error),
-// so a capture failure is a BUILT-IN language error - caught by trust block {| ... |} and by C++
-// (catch(std::runtime_error&) / catch(std::runtime_error&)). Dereferencing a null reference (lock/take of
-// nullptr) is a contract violation -> this exception.
+// Unified error diagnostic: trust::Error (derives from std::runtime_error), so a capture failure
+// is a BUILT-IN language error - caught by `catch(e:Error)`, trust block {| ... |}, and C++
+// (catch(std::runtime_error&) / catch(std::exception&)). Dereferencing a null reference is a
+// contract violation -> this exception.
 [[noreturn]] inline void trusted_cpp_error(const std::string& msg) {
-    throw std::runtime_error(msg);
+    throw trust::Error(msg);
 }
 
 /**
@@ -284,6 +284,26 @@ class Shared {
         return result;
     }
 
+    /// In-place construction (make_shared): the object is built directly in the control block
+    /// from constructor arguments — no temporary object and no copy/move into the control block.
+    template <typename... Args>
+    [[nodiscard]] static Shared from_emplace(Args&&... args) {
+        Shared result;
+        result.ptr_ = std::make_shared<V>(std::forward<Args>(args)...);
+        detail::attach_weak_this(result.ptr_);
+        return result;
+    }
+
+    /// In-place covariant construction: build the actual derived type U in place and upcast the
+    /// pointer to V (control block preserved, dynamic type not sliced).
+    template <typename U, typename... Args, typename = std::enable_if_t<std::is_convertible_v<U*, V*>>>
+    [[nodiscard]] static Shared from_emplace_as(Args&&... args) {
+        Shared result;
+        result.ptr_ = std::static_pointer_cast<V>(std::make_shared<U>(std::forward<Args>(args)...));
+        detail::attach_weak_this(result.ptr_);
+        return result;
+    }
+
     /// ADOPT an external resource with a custom deleter (e.g. FILE*/fd/handle): shares ownership
     /// of a raw resource that is released by `deleter` when the last owner is gone. A null `ptr`
     /// yields an EMPTY reference and the deleter is not stored/invoked (no UB on dereference).
@@ -521,8 +541,20 @@ class Weak {
     Weak(const Weak& other)
     : weak_ptr_(other.weak_ptr_) {}
 
+    /// Covariant upcast (std::weak_ptr<Derived> -> std::weak_ptr<Base>): preserves the common
+    /// control block; no re-allocation, no slicing.
+    template <typename U, typename = std::enable_if_t<std::is_convertible_v<typename U::SharedType, SharedType>>>
+    Weak(const Weak<U>& other) noexcept
+    : weak_ptr_(other.lock_shared()) {}
+
     Weak& operator=(const Weak& other) {
         weak_ptr_ = other.weak_ptr_;
+        return *this;
+    }
+
+    template <typename U, typename = std::enable_if_t<std::is_convertible_v<typename U::SharedType, SharedType>>>
+    Weak& operator=(const Weak<U>& other) noexcept {
+        weak_ptr_ = other.lock_shared();
         return *this;
     }
 
@@ -616,6 +648,11 @@ class Weak {
     }
 
     [[nodiscard]]
+    bool expired() const noexcept {
+        return weak_ptr_.expired();
+    }
+
+    [[nodiscard]]
     SharedType lock_shared() const {
         return weak_ptr_.lock();
     }
@@ -676,7 +713,7 @@ void attach_weak_this(const std::shared_ptr<V>& p) {
 
 /**
  * Exclusive (unique) owning reference - the Trust equivalent of std::unique_ptr, used for owning
- * kinds that need a pointer wrapper (currently `@[deleter(D)]`). Holds the object with a
+ * kinds that need a pointer wrapper (currently `@[deleter(D)@]`). Holds the object with a
  * std::unique_ptr (no control block, no refcount). MONOPOLISTIC and NON-COPYABLE: ownership
  * transfers ONLY via move/swap; there is NO borrow/aliasing form (a monopolistic owner cannot be
  * referenced by a second name). Access to the owned value is direct: `operator*` / `checked_deref`.

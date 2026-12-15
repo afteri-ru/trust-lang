@@ -9,7 +9,7 @@ trust_component(optimize
     INTERNAL_DIRS analysis
     PUBLIC_HEADERS stage.hpp
     SOURCES analysis/binding.cpp analysis/build.cpp analysis/decision.cpp analysis/eligibility.cpp analysis/inventory.cpp analysis/materialize.cpp analysis/report.cpp analysis/signature.cpp analysis/usage.cpp
-    LINK_PUBLIC representation_lib types_lib utils_lib trust_include_dirs
+    LINK_PUBLIC representation_lib types_lib utils_lib trust_contract_include_dirs
     # Атрибуты/HIR/hotness/AST-узлы/SemanticModel/диагностика читаются только реализацией зон;
     # в публичном `stage.hpp` — forward-декларации -> PRIVATE.
     LINK_PRIVATE semantic_lib diag_lib ast_lib attrs_lib ir_lib

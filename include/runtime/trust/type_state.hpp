@@ -190,7 +190,7 @@ constexpr std::uint32_t kMaxTypeIndex = kTypeIndexMask;
 /// квалификатор QualType, НЕ часть ключа интернирования. Интерпретация принадлежит QualType.
 constexpr std::uint64_t kInferredFlag = 0x80000000ULL; // bit 31 нижней (registry_index) половины
 
-/// Флаг «константность» type-level (`@[const]`, `:Array^`): квалификатор QualType,
+/// Флаг «константность» type-level (`@[const@]`, `:Array^`): квалификатор QualType,
 /// identity-view (TypeId) его игнорирует.
 constexpr std::uint64_t kConstFlag = 0x40000000ULL; // bit 30 нижней половины raw
 

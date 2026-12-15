@@ -35,8 +35,8 @@ void LintHook::onDeclare(const Symbol& sym) {
     // Линтуются переменные и параметры функций.
     // Имя нормализуется (сигил локальности '$' отбрасывается) и в объявлении, и в
     // использовании (onResolve) - иначе ключи не совпадут.
-    if (sym.decl && (sym.decl->kind() == ParserToken::Kind::VarDecl || sym.decl->kind() == ParserToken::Kind::ArgNode)) {
-        const bool is_parameter = (sym.decl->kind() == ParserToken::Kind::ArgNode);
+    if (sym.decl && (sym.decl->kind() == ParserToken::Kind::VarDecl || sym.decl->is<Parameter>())) {
+        const bool is_parameter = sym.decl->is<Parameter>();
         m_declared[lintDisplayName(sym.name)] = {is_parameter, sym.decl->range()};
     }
 }

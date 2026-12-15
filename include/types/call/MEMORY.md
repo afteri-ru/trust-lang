@@ -2,18 +2,16 @@
 
 > scope: include/types/call (+ src/types)
 > role: persistent-memory
-> last_reviewed: 2026-12-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Единый конвейер выбора вызова и сигнатур: `overload_resolve.hpp` (`resolveCall`), `method_signatures.hpp`,
-`binders.hpp`, `callable_info.hpp`, `template_unify.hpp`, `promotion.hpp`, `operator_registry.hpp`,
-`int_literal.hpp`, `comparison_match.hpp` (совместимость операндов встроенного сравнения — языковое
-отношение над типами); публичный доступ — `types/call.hpp`. ВЫБОР — `selectCallCandidate(const TypeReadModel&,
-span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall(TypeWriteContext)` = селект +
-инстанцирование `effectiveSig` template-aware кандидата. Селект без подстановки: шаблонная позиция
-(унификация прошла) → `kExact`, конкретная → `overloadConversionRank`.
+Единый конвейер выбора вызова и сигнатур; публичный доступ — `types/call.hpp`. ВЫБОР —
+`selectCallCandidate(const TypeReadModel&, span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`);
+`resolveCall(TypeWriteContext)` = селект + инстанцирование `effectiveSig` template-aware кандидата. Селект
+без подстановки: шаблонная позиция (унификация прошла) → `kExact`, конкретная →
+`overloadConversionRank`.
 
 ## Facts and invariants
 
@@ -174,7 +172,7 @@ span<OverloadCandidate>)` (READ-ONLY, без `StructuralInterner`); `resolveCall
   шаблона, сброс в `reset()`), а проверяется в единой точке инстанцирования (`semantic/core/type_resolver`)
   единым вычислителем `evaluateTypeRelation`; нарушение → `SemanticArgumentDoesNotSatisfy` (fail-closed,
   не EXPECT, R56). `@[comptime@]`-КОНСТАНТА объявляется СТАТИЧЕСКИМ членом (`@::name`) — C++ `static
-  constexpr` (компиляционная константа ТИПА); на НЕстатическом поле `@[comptime]` — ошибка (матрица:
+  constexpr` (компиляционная константа ТИПА); на НЕстатическом поле `@[comptime@]` — ошибка (матрица:
   `kVar` включает `StaticMember`, `kField` НЕ добавлен). Второго хранилища условий нет (R1).
 
 ## Relations

@@ -82,7 +82,7 @@ struct CppTemplateParams {
 
 /// Резолвер C++-имени типа ЗНАЧЕНИЯ value-параметра (`<N:Int32>` → «int32_t»). Пусто — вызов контекста,
 /// где value-параметров быть не может (record/класс); при value-параметре обязателен.
-using ValueTemplateTypeNameFn = std::function<std::optional<std::string>(const ArgNode&)>;
+using ValueTemplateTypeNameFn = std::function<std::optional<std::string>(const TemplateParam&)>;
 
 inline CppTemplateParams cppTemplateParams(const std::vector<AstNodePtr>& params, const ValueTemplateTypeNameFn& valueTypeName = {}) {
     CppTemplateParams out;
@@ -90,7 +90,7 @@ inline CppTemplateParams cppTemplateParams(const std::vector<AstNodePtr>& params
         if (!p) {
             continue;
         }
-        const auto* arg = p->is<ArgNode>() ? p->as<ArgNode>() : nullptr;
+        const auto* arg = p->is<TemplateParam>() ? p->as<TemplateParam>() : nullptr;
         const bool pack = arg != nullptr && arg->isTypePack;
         const bool isValue = arg != nullptr && arg->isValueTemplateParam;
         if (!out.names.empty()) {
@@ -138,7 +138,7 @@ inline bool hasTemplateParams(const std::optional<std::vector<AstNodePtr>>& para
 }
 
 /// Тело метода может жить в заголовке модуля только если его НЕЛЬЗЯ вынести out-of-line:
-/// член шаблонного record либо шаблонный метод и `@[comptime]`. «Шаблонность» метода — тот же
+/// член шаблонного record либо шаблонный метод и `@[comptime@]`. «Шаблонность» метода — тот же
 /// критерий, что у `cppTemplateParams` (непустые имена), а не «непустой список узлов».
 inline bool methodBodyMustBeInHeader(const FuncDecl& func, bool recordIsTemplate, const AttrPool& attrs) {
     return recordIsTemplate || hasTemplateParams(func.m_templateParams) || func.has_attr(attrs, attr::Comptime);

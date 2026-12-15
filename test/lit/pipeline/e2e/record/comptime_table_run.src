@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Типизированная compile-time коллекция (@[comptime]): фиксированный массив записей
+# Типизированная compile-time коллекция (@[comptime@]): фиксированный массив записей
 # (default-поля схемы заполняются) → constexpr std::array; доступ — consteval-функция.
 # Программа собирается и запускается: значения реально вычислены на компиляции.
 

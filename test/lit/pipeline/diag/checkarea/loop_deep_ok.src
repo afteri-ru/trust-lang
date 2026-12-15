@@ -9,4 +9,4 @@ i:Int32 := 0;
     { @_CHECK_AREA_(loop, error); @_CHECK_AREA_(block, error); j := i; };
     i := i + 1;
 };
-# CHECK: while ((i < 3)) {
+# CHECK: while (i < 3) {

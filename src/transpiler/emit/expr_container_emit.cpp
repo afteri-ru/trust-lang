@@ -23,6 +23,7 @@
 #include "types/tensor_source.hpp"
 #include "types/types.hpp"
 #include "transpiler/emit/diag.hpp"
+#include "sourcemap/mapper.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 
@@ -193,15 +194,15 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
         }
     };
     const SubscriptForm form = delegate != nullptr ? delegates.subscriptFormOf(owner, op::indexFunctionName()) : SubscriptForm::kSubscript;
-    // @[inbounds] на индексаторе - opt-out проверяемой формы: вместо `trust::seq_at((obj), idx)`
+    // @[inbounds@] на индексаторе - opt-out проверяемой формы: вместо `trust::seq_at((obj), idx)`
     // эмитится прямой непроверяемый доступ `(obj)[idx]` (см. ветку kFreeFunction ниже).
     const bool inboundsIndex = n.has_attr(m_ectx.m_services.attrs(), attr::Inbounds);
-    // На нативном типе `[]` с сырым `operator[]` (kSubscript) не проверяет границы; `@[inbounds]` — явный opt-out.
+    // На нативном типе `[]` с сырым `operator[]` (kSubscript) не проверяет границы; `@[inbounds@]` — явный opt-out.
     const bool nativeOwnerType = reg.store().isNativeClassType(owner) || reg.store().isNativeTemplateType(owner);
     if (nativeOwnerType && form == SubscriptForm::kSubscript && !inboundsIndex) {
         m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::IndexUnchecked,
                                  "'[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor (e.g. '%at ...' or "
-                                 "'%seq_at ...') or acknowledge it with '@[inbounds]'");
+                                 "'%seq_at ...') or acknowledge it with '@[inbounds@]'");
     }
     if (form == SubscriptForm::kFreeFunction && !inboundsIndex) {
         // Свободная рантайм-функция индексации (проверяемая, отрицательный отсчёт от конца):
@@ -239,7 +240,7 @@ void ExprEmitter::emitSubscriptAccess(const Binary& n, TypeId objectType) {
         m_ectx.append(")");
         break;
     case SubscriptForm::kFreeFunction:
-        // Достижимо ТОЛЬКО при @[inbounds] (иначе - ранний return в ветке seq_at):
+        // Достижимо ТОЛЬКО при @[inbounds@] (иначе - ранний return в ветке seq_at):
         // прямой непроверяемый доступ `(obj)[idx]` (без проверки границ и отрицательного отсчёта).
         m_ectx.append("[");
         emitIndices();
@@ -343,15 +344,14 @@ void ExprEmitter::visit_ArrayInit(const DictLiteralNode& n) {
 
 // Эмитит литерал/конструкцию массива: `std::vector<Elem>{v1, v2, ...}` (mutable) либо
 // `std::array<Elem,N>{v1, ...}` (константная форма). Тип контейнера берётся из структурного
-// Array<Elem> через resolveCppTypeId (записывает инклуды <vector>/<array>). Элементы - ArgNode
+// Array<Elem> через resolveCppTypeId (записывает инклуды <vector>/<array>). Элементы - ElementMember
 // (значение в m_value); именованные/пустые отбрасываются.
 void ExprEmitter::emitArrayLiteral(const DictLiteralNode& n, QualType arrayType) {
     const TypeId arrayId = arrayType.getTypeId();
     // Многомерный массив (несколько размерностей или вложенные литералы): генерация тензора
     // не реализована → диагностика (анализ/регистрация типа при этом работают).
     if (isMultiDimArray(arrayId, m_ectx.m_services.readTypes())) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                 "multi-dimensional arrays are not implemented yet: they are translated as tensors (LibTorch)");
+        FAULT("multi-dimensional arrays are not implemented yet: they are translated as tensors (LibTorch)");
         m_driver.emitPlaceholderExpr(m_ectx.m_output.out);
         return;
     }
@@ -446,14 +446,14 @@ void ExprEmitter::visit_DictLiteral(const DictLiteralNode& n) {
     emitDictLiteralBody(n);
 }
 
-// Единый операнд-источник тензорной конверсии: ровно один ArgNode, чей тип классифицируется
+// Единый операнд-источник тензорной конверсии: ровно один ElementMember, чей тип классифицируется
 // tensorSourceKindOf (общий владелец решения с семантикой) как Str/Dict/Tensor. Список значений
 // (`:Tensor[2,2](1,2,3,4)`, `:Tensor(5)`) под условие не попадает.
 const AstNodeBase* ExprEmitter::tensorConversionOperand(const DictLiteralNode& n) const {
-    if (n.m_body.size() != 1 || !n.m_body.front() || n.m_body.front()->kind() != ParserToken::Kind::ArgNode) {
+    if (n.m_body.size() != 1 || !n.m_body.front() || !n.m_body.front()->is<ElementMember>()) {
         return nullptr;
     }
-    const auto& arg = static_cast<const ArgNode&>(*n.m_body.front());
+    const auto& arg = static_cast<const ElementMember&>(*n.m_body.front());
     if (!arg.m_value) {
         return nullptr;
     }
@@ -646,8 +646,8 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
                 if (!ta.node) {
                     continue;
                 }
-                const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<ArgNode>() &&
-                                      (*binders)[argPos]->as<ArgNode>()->isValueTemplateParam;
+                const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<TemplateParam>() &&
+                                      (*binders)[argPos]->as<TemplateParam>()->isValueTemplateParam;
                 ++argPos;
                 if (!firstArg) {
                     m_ectx.append(", ");
@@ -689,6 +689,29 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
     if (m_driver.m_names.isRecordTemplateAnnotation(typeNode)) {
         m_ectx.append(typeCpp + "(");
         emitCommaSeparatedExprs(values);
+        m_ectx.append(")");
+        return;
+    }
+    // Типизированная конструкция record-класса с выбранным семантикой конструктором — вызов
+    // конструктора (НЕ каст): аргументы приводятся по `argCasts` (как у CallExpr).
+    if (n.resolvedSignature != INVALID_TYPE_ID) {
+        m_ectx.append(typeCpp + "(");
+        bool first = true;
+        for (std::size_t i = 0; i < values.size(); ++i) {
+            if (!first) {
+                m_ectx.append(", ");
+            }
+            first = false;
+            const TypeId castTarget = i < n.argCasts.size() ? n.argCasts[i] : INVALID_TYPE_ID;
+            const TypeReadModel& reg = m_ectx.m_services.readTypes();
+            if (castTarget == INVALID_TYPE_ID) {
+                m_driver.emitExpr(values[i]);
+            } else if (isAnyType(castTarget, reg) || isTypeSetType(castTarget, reg)) {
+                m_driver.emitValueForTarget(values[i], castTarget);
+            } else {
+                emitCastOperand(values[i], castTarget);
+            }
+        }
         m_ectx.append(")");
         return;
     }
@@ -757,9 +780,38 @@ void ExprEmitter::emitTypedConstruction(const DictLiteralNode& n) {
             m_ectx.append(")");
             return;
         }
+        if (n.castConversionCall && operand != nullptr) {
+            const TypeReadModel& convReg = m_ectx.m_services.readTypes();
+            const TypeId srcId =
+                n.castSourceType.getTypeId() != INVALID_TYPE_ID ? convReg.store().desugaredTypeId(n.castSourceType.getTypeId()) : INVALID_TYPE_ID;
+            const bool nativeSource = srcId != INVALID_TYPE_ID && (convReg.store().isNativeClassType(srcId) || convReg.store().isNativeTemplateType(srcId));
+            if (nativeSource) {
+                m_ectx.append("static_cast<" + typeCpp + ">(");
+                m_driver.emitExpr(operand);
+                m_ectx.append(")");
+                return;
+            }
+            std::string methodName(convReg.printer().typeNameOf(annotationId));
+            const std::size_t angle = methodName.find('<');
+            if (angle != std::string::npos) {
+                methodName.erase(angle);
+            }
+            const std::size_t separator = methodName.rfind("::");
+            if (separator != std::string::npos) {
+                methodName.erase(0, separator + 2);
+            }
+            m_ectx.append("(");
+            m_driver.emitExpr(operand);
+            m_ectx.append(")." + methodName + "()");
+            return;
+        }
         m_driver.m_includes.recordRuntimeSymbolHeaders(RuntimeSymbolId::kCheckedCast);
+        const SourceLocation castLoc = sourceLocation(m_ectx.m_services.source(), n.range());
         m_ectx.append("trust::checked_cast<" + typeCpp + ">(");
         m_driver.emitExpr(operand);
+        if (castLoc.line > 0 && !castLoc.file.empty()) {
+            m_ectx.append(", \"" + utils::escapeCppString(castLoc.file) + "\", " + std::to_string(castLoc.line));
+        }
         m_ectx.append(")");
         return;
     }

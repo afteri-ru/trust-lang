@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r07 %s && $TD/r07 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R07): ковариантность weak<Derived> -> weak<Base> (как у shared/ptr и std::weak_ptr).
+\std();
+Base ::= :Class { v: Int32 := 1; };
+Der ::= :Base { w: Int32 := 2; };
+@main(): Int32 := {
+    &* d := :Der();
+    &? wd := &? d;
+    $wb : @[reftype("weak")@] Base := wd;
+    @print("{}\n", wb.has_value());
+    @return 0;
+};
+# GEN: trust::Weak<trust::Shared<Base>>
+# CHECK: true

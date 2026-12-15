@@ -213,8 +213,18 @@ void TypeStore::resetToBuiltin(const BuiltinTypeCore& core) {
     m_descriptors.clear();
     m_declaredRecords.clear();
     m_builtinMemberTypes.clear();
+    m_staticViewTypes.clear();
     m_nativeTemplateParams.clear();
     m_nativeTemplateDefaults.clear();
+}
+
+bool TypeStore::isStaticViewType(TypeId id) const noexcept {
+    return id != INVALID_TYPE_ID && m_staticViewTypes.contains(desugaredTypeId(id));
+}
+
+void TypeStore::markStaticViewType(TypeId id) {
+    EXPECT(id != INVALID_TYPE_ID && "markStaticViewType: invalid type id");
+    m_staticViewTypes.insert(desugaredTypeId(id));
 }
 
 void TypeStore::addBuiltinMemberType(TypeId owner, std::string name, TypeId declaredType) {

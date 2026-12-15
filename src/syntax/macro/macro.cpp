@@ -719,19 +719,19 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
                        t->m_mapperRange.end <= call_range.end;
             };
 
-            // Назначает диапазоны токенам раскрытого тела: только первый и последний вставляемые
-            // токены получают range вызова (место использования в исходнике); промежуточные -
-            // invalid (не регистрируются в source-map). Правило применяется ко ВСЕМ токенам,
-            // включая реальные аргументы: они НЕ сохраняют точную позицию сайта вызова, т.к. тело
-            // макроса может переставлять аргументы (`@$cm = @$cd` при обратном порядке аргументов
-            // на сайте вызова даёт begin > end в ASSIGN). Токены предопределённых макросов
-            // (напр. @_MODULE_NAME_) получают range сайта вызова (граница или промежуточный).
+            // Диапазоны токенов раскрытого тела: первый и последний вставляемые токены получают
+            // range вызова; реальные пользовательские аргументы (in_call_range) СОХРАНЯЮТ свою
+            // исходную позицию (R50: диагностика внутри аргумента несёт место использования);
+            // остальные токены шаблона DSL-определения — invalid (не регистрируются в source-map).
             auto assign_call_site_ranges = [&](SequenceType& block) {
                 const size_t n = block.size();
                 for (size_t i = 0; i < n; ++i) {
                     auto& t = block[i];
                     if (!t) {
                         continue;
+                    }
+                    if (in_call_range(t)) {
+                        continue; // пользовательский аргумент — сохраняем точную позицию сайта вызова
                     }
                     if (callRangeValid && (i == 0 || i == n - 1)) {
                         t->m_mapperRange = call_range;
@@ -866,6 +866,12 @@ ExpandMacroResult ExpandTermMacro(Parser& parser) {
             }
 
             const std::string call_name = parser.m_macro_analisys_buff[0]->toString();
+            if (call_name == "case" || call_name == "default") {
+                // Ветви `switch` — единая адресная диагностика braced-формы вместо каскада
+                // «macro does not match any pattern» на каждую ветвь.
+                parser.m_ctx.diag().reportError(trust::syntax::ErrorId::SwitchBranchSyntax, parser.m_macro_analisys_buff[0]->m_mapperRange);
+                return ExpandMacroResult::Break;
+            }
             const std::string exp_str = (best.expected.empty() || best.expected == "@@") ? "end of pattern" : "'" + best.expected + "'";
             const std::string found_str = (best.found.empty() || best.found.rfind("@@", 0) == 0) ? "end of input" : "'" + best.found + "'";
             std::string msg = "macro '" + call_name +

@@ -4,6 +4,67 @@
 
 ## Unreleased — унификация ABI модулей с C++
 
+### Плагинная архитектура бэкендов: этапы 0–3 (унификация)
+- **Solver identity — факт плагина:** `SmtOps` получил `solverName`; host больше не использует `TRUST_HAS_Z3`
+  (макрос плагина) и всегда верно пишет версию решателя в `*.trustcert`; имя инструмента — из `BackendId`.
+- **Таблица стадий без `StageHosting`:** тело стадии — данные строки (`run`), владение выражено полем `plugin`;
+  compile-time инварианты строки; `stageBodyFor` удалён.
+- **Чистота контракта:** C++-специфичные входы (`representations`, `packageHeaderOf`, `mainHeaderInput`,
+  `mainModuleIsMultiModule`) перенесены из `StageContext`/`BackendRequest` в `CppTarget`.
+- **C++-вывод целиком в плагине (R60):** проекция заголовка и пакетная эмиссия — `CppCodegenOps::generatePackage`;
+  host готовит семантические данные (`buildCppHeaderInput`), пути и запись; `body_in_module_header`/
+  `emit_cpp_header`/`emit_cpp_unit` как host-ABI удалены; целевые C++-факты плагин пишет через
+  `BackendServices::targetFacts`.
+- **Единый доступ к capability и реестру:** `backendOps<T>`/`BackendRegistry::requireOps<T>` (замена `cppOps`/
+  `smtOps`/`require*Ops`), полнота таблиц рядом с определениями структур, `BACKEND_ABI_PAYLOAD_TYPES` —
+  единственный источник fingerprint; `BackendRegistry` инъектируется в `Pipeline`/`BackendServices`, единая
+  fail-closed проверка `requireAvailable`; ABI-поля унифицированы в camelCase.
+- **Единая запись артефактов (R40):** host-сервис `writeTextArtifact` (`.smt2`/`.smt2.map`/сертификат);
+  плагины файлов сами не пишут; `backend/emit.cpp` разнесён: emit-вывод — `run/emit_output.{hpp,cpp}`.
+- **Контрактные тесты:** валидатор ABI (новые имена), стадии, `verify-only` без `.smt2`, `Solver`/`Verify`.
+
+### Плагинная архитектура бэкендов: конечная унификация
+- **Аудит ABI (fingerprint + capability):** `BackendAbi` несёт `abi_fingerprint` раскладки payload-структур
+  (ops/запросы/артефакты); `struct_size` проверяется до чтения остальных полей. `BackendOpsKind` в
+  `BACKEND_PLUGIN_LIST` отделяет вид внестадийных операций от роли. Валидация дескриптора — чистая
+  `validateBackendDescriptor` (major/size/fingerprint/`id`/ops по capability/покрытие стадий), загрузчик
+  и юнит-тесты используют одни правила; устаревший `.so` отвергается fail-closed.
+- **Владение стадиями — данные:** `StageHosting` (Plugin/HostVerify/HostNoop), `plugin` —
+  `std::optional<BackendId>`, тело строки выводится из хостинга (`stageBodyFor`, тесты могут подменить `run`);
+  `coversOwnedStages` смотрит на данные таблицы, а не на указатель трамплина. `Verify` получает разрешённый
+  `BackendAbi*` и берёт `smtOps(plugin)`.
+- **Один владелец плана SMT:** стадия `Solver` запрашивается по `smt || verify`, получает `SmtTarget`
+  опционально и всегда заполняет `StageOutputs::smt`; `Verify` читает его, а не пересоздаёт план.
+  `SmtOps` сокращён до `solver_run` (`smt_generate`/`smt_print`/`smt_map` — внутренние функции плагина).
+- **Единый владелец артефактов:** `PipelineResult` содержит `backend::StageOutputs artifacts` (композиция);
+  потребители читают `artifacts.cpp/llvm/smt`; `CodegenRequest` больше не дублирует `deferSave`
+  (единственный владелец — `CppTarget::deferSave`).
+- **Закрытие контракта и инфраструктура:** R40 согласован с R60 (оркестратор владеет target-путём/source-map,
+  стадия пишет через host-сервисы; `Solver` владеет планом SMT, `Verify` потребляет `StageOutputs::smt`);
+  `abi_fingerprint` покрывает все payload-структуры ABI; compile-time `static_assert`-инварианты таблицы
+  стадий; типизированные аксессоры слотов (`StageContext::require*`, `BackendRequest::require*`) убрали дубли
+  `EXPECT`; `BackendRegistry` + `BackendBootstrap` (RAII bootstrap до `Context`, локальный реестр для тестов);
+  общий `utils::DynamicLibrary` для backend-loader и tensor-provider; `PackageHeaderResolver` типизирован;
+  контрактные тесты (verify-only без `.smt2`, отказ чужого символа входа плагина); чек-лист добавления
+  бэкенда и решение о закрытых слотах зафиксированы в MEMORY.
+
+### Обратная связь LibSass-Trust (этап 2)
+- **Target-directed коллекционные литералы:** `Array<Elem,N>` из `[0xEF,…]` (строгая длина без zero-fill;
+  заполнение — `... expr ...`/`...`), пустой `[,]` в аргументе, вложенный `Vector<Vector<T>>`, типизация по
+  цели в init/assign/return/поле/аргументах (рекурсивный материализатор + ранжирование перегрузок).
+- **N3:** `Vector<T>[i]`/`Array<T,N>[i]` в generic-функции — типовые параметры, фиксированные получателем,
+  не выводятся повторно (`templateParamsNeedingDeduction`).
+- **DEF-3:** forward-метод `:= ...;` в теле класса завершается определением позже в классе.
+- **DEF-2:** семантическая default-конструируемость базы (диагностика заранее, до C++); `Base.field = v` в
+  конструкторе — предупреждение `-Wbase-field-init` с fix-it `self.field`.
+- **DEF-5:** унаследованное поле по короткому имени — fix-it `self.<field>`.
+- **Единая индексация строковых типов (C++ `UInt64` + `npos`):** `Str*` (`find/rfind/find_first_of/find_last_of/find_first_not_of/find_last_not_of`),
+  `StrSpan`/`ByteSpan` (`find`) возвращают `UInt64` и константу `npos` (`StrChar::npos`, `StrSpan::npos`, …);
+  обёртки `npos → -1` удалены, привязки прямые (`%find`/…); `std::string`/`std::string_view` несут `npos`;
+  знаковая позиция для поиска не используется.
+- **Диагностика перегрузок:** список кандидатов (notes) для всех неуспехов; DEF-4 fix-it `:StrChar("a")`/
+  `:Char(0x61)`; N4 — подавление каскада при невалидной сигнатуре.
+
 ### Унификация шаблонов и деструкторы (T1–T5)
 - **Единый валидатор типовых аргументов шаблонов (R2):** арность (с учётом объявленных дефолтов) и границы
   (`<T:Bound>`) проверяются ОДНИМ входом `validateTemplateArgs` (`types/call/template_bound.hpp`) для record-
@@ -11,7 +72,7 @@
 - **Обобщённый CTAD шаблона-типа:** `deduceNativeTemplateCtorInstance` (`types/call/template_instance.hpp`)
   выводит инстанс из конструктора двумя формами — элемент источника по объявленному `value_type` (итераторы/
   курсоры) ИЛИ позиционно из типов фактических аргументов (`pair(k,v)` → `pair<typeof k, typeof v>`).
-- **Виртуальный деструктор `@[virtual] ~Имя()`:** грамматика принимает деструктор с ведущими атрибутами
+- **Виртуальный деструктор `@[virtual@] ~Имя()`:** грамматика принимает деструктор с ведущими атрибутами
   (новая продукция `attr TILDE name call ...`); эмитится C++ `virtual ~C`. Обычный `~Имя()` — без изменений.
 
 ### Диагностика парсера и AST
@@ -33,8 +94,8 @@
   строка). Исправлена печать хвостовых доков (`##<`) макроопределений. Добавлен пустой макрос-шпаргалка
   `@portingGuide` — краткие принципы синтаксиса при портировании C++ (виден в `-Whelp-dsl`).
 
-### Экспорт в C/C++ (`@[export]`)
-- **`@[export("name")]` без `::` — C-ABI-символ как синоним для линкера (Model B(b)):** реальное
+### Экспорт в C/C++ (`@[export@]`)
+- **`@[export("name")@]` без `::` — C-ABI-символ как синоним для линкера (Model B(b)):** реальное
   trust/C++-имя сохраняется (заголовок/интерфейс согласованы, внутренняя линковка — реальное имя),
   внешний символ `name` публикуется `asm`-меткой (без обёртки, нулевая стоимость). Типы, несовместимые
   с C ABI (строки/классы/шаблоны), — ошибка по умолчанию. Имя с `::` — прежнее C++-linkage
@@ -73,8 +134,8 @@
   не входит (действие, не предикат).
 
 ### Атрибуты функций
-- **`@[inline]`** — C++-ключевое слово-спецификатор (не `[[…]]`): эмитится `inline` на функции/методе;
-  `@[always_inline]`/`@[noinline]` (GNU `[[gnu::…]]`) поддержаны. Конфликты `inline`×`noinline` и
+- **`@[inline@]`** — C++-ключевое слово-спецификатор (не `[[…]]`): эмитится `inline` на функции/методе;
+  `@[always_inline@]`/`@[noinline@]` (GNU `[[gnu::…]]`) поддержаны. Конфликты `inline`×`noinline` и
   `always_inline`×`noinline` (в т.ч. на методе класса) — ошибка компиляции.
 
 ### Строки и view-типы
@@ -83,7 +144,7 @@
   Заменяют запрещённую арифметику указателей: `ptr + n` → `sp.sub(n)`/`cursor.advance(n)`.
 - **Zero-copy конверсии:** `strSpanOf(s: StrChar)`, `strSpanOfPtr(p, n)`, `byteSpanOf(p, n)`,
   `toStrCharFrom(b: ByteSpan)` с явной валидацией UTF-8.
-- **`@[dependent]`-контракт времени жизни** для view-типов; C-ABI: строка = указатель+длина.
+- **`@[dependent@]`-контракт времени жизни** для view-типов; C-ABI: строка = указатель+длина.
 
 ### ABI строк и контейнеров
 - **Семейная проверка аргументов** разворачивает view-ссылку (`ref`/`ptr`/`rref`/`ptrptr`/`dependent`)
@@ -104,9 +165,9 @@
 - **Единый обратимый кодек trust-имени в C++-идентификатор** (`utils::encodeIdent`/`decodeIdent`)
   вместо префиксов `c_`/`cpp_`/`ru_`/`u8_`: безопасное ASCII — тождественно, прочее — маркер `_u_`;
   ключевые слова C++ экранируются. Кодек инъективен.
-- `@[export("…")]` по-прежнему задаёт явное C/C++-ABI-имя (в т.ч. `extern "C"`).
-- **`@[export]` автоматически публикует символ (default-видимость):** кодоген добавляет
-  `[[gnu::visibility("default")]]` (функции и переменные) при отсутствии явного `@[visibility]`;
+- `@[export("…")@]` по-прежнему задаёт явное C/C++-ABI-имя (в т.ч. `extern "C"`).
+- **`@[export@]` автоматически публикует символ (default-видимость):** кодоген добавляет
+  `[[gnu::visibility("default")]]` (функции и переменные) при отсутствии явного `@[visibility@]`;
   для C-linkage атрибут ставится после `extern "C"`. Экспорт виден в `nm -D` без ручного атрибута.
 - **`trustc -I<dir>` пробрасывается в C++-сборку** (`build.conf` `CXXFLAGS`, путь относительно
   каталога сборки): `@[include("legacy.hpp")@]` находит заголовки легаси-проекта. `--print-link-flags`
@@ -129,9 +190,9 @@
 - **Печать системных исходов:** `std::formatter` для `OutcomeMinus` (печатает `what()`),
   `OutcomeAny`/`OutcomePlus` — `@print("{}", e)` компилируется.
 - **Элементы строк — базовые типы `Char`/`WChar`** (C++ `char`/`wchar_t`): `StrChar`/`StrWide` используют
-  их как элемент; C-строка — производный указатель `@[reftype(ptr)] Char^`/`WChar^`
+  их как элемент; C-строка — производный указатель `@[reftype(ptr)@] Char^`/`WChar^`
   (`const char*`/`const wchar_t*`). `c_str()/data()` обеих строк — const-методы с контрактом
-  `@[dependent]` (view в буфер строки).
+  `@[dependent@]` (view в буфер строки).
 - **Символьные и строковые типы — по ОДНОЙ группе; символ — не число.** Все символьные типы — группа
   `kChars` (42), все строковые — `kStrings` (43); категория обеих — `Strings`. Прежние группы
   `kChar`/`kWChar`/`kStrChar`/`kStrWide` удалены (коды 9/10/40/41 не переиспользуются). Арифметика над
@@ -195,8 +256,31 @@
 - **Импорт нативного класса:** `Name ::- %Cpp { ... }` — проекция C++-класса (алиас, обёртка не
   генерируется, ABI сохраняется); `Name ::= %Cpp { ... }` — новый номинальный класс (C++-обёртка) с
   предупреждением `-Wnative-import-alias`.
-- **`-l<lib>` из CLI** вливается в линковку (`build.conf`/`--print-link-flags`) наравне с `@[link(...)]`.
+- **`-l<lib>` из CLI** вливается в линковку (`build.conf`/`--print-link-flags`) наравне с `@[link(...)@]`.
 - **Keywords:** `true`, `false`, `finally` допустимы без `@` (добавлены в дефолтный список keywords).
+
+### Диагностики: позиционные опции и per-participant рекурсивные ссылки
+- **Позиционные source-опции (`@_OPTION_`/`@_OPTION_PUSH_`/`@_OPTION_POP_`, модель Clang DiagStateMap /
+  GCC classifier):** `Options` хранит таблицу переходов `(файл, offset) → состояние` (иммутабельные
+  overlays; база CLI/драйвера не мутируется); `reportWithOptions`/`emitExplicit` резолвят severity по
+  локации диагностики, поэтому поздние проходы (`finalize`) уважают локальную прагму; файлы изолированы,
+  `PUSH/POP` восстанавливает и feature-флаги. Терм прагмы получает реальную локацию вызова в
+  `Parser::GetNextToken` (по токенам буфера до `pragmaEval`), т.к. `ParseTerm` пере-разбирает её в
+  синтетическом источнике «parselexem».
+- **`-Wrecursive-shared` — per-participant:** диагностика выдаётся на каждое owning-`shared`-поле участника
+  цикла (self=1, перекрёстный/длинный=N; порядок по диапазонам; диапазон поля через `declId`). Локальное
+  подавление — позиционное; для перекрёстного цикла требуется подавить каждого участника. `unique`/`value`-циклы
+  остаются жёсткими ошибками.
+
+### Семантика ссылок: явный `&?` для weak и единый `&`-заём
+- **`&? expr`** — единственный способ создать `weak` из `shared` (операнд обязан быть `shared`; иначе
+  `SemanticWeakRequiresShared`); `& shared` больше НЕ создаёт weak, а даёт зависимый заём хендла
+  (`dependent<shared<T>>`, C++ `Shared<T>&`).
+- **`& expr`** — единый address-of/borrow lvalue (`dependent`) из value/`dependent`/`shared`/`weak`;
+  `& unique` по-прежнему запрещён. `&*`/`&!` в позиции выражения — ошибка (маркеры объявления).
+- Операции вынесены в таблицу `RefType × операция` (`kObserveWeak` → `kMakeWeak` только для `shared`;
+  `kAddressOfLvalue` для `shared` → `kMakeDependent`); обходной хак `SemanticTaking` удалён; fix-it
+  неявного `shared → weak` указывает `&?`.
 
 ## [Release v0.6.0](https://github.com/afteri/trust-lang/releases/tag/v0.6.0)
 

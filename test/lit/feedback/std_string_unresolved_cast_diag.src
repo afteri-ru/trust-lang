@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (порт LibSass): неразрешённый тип в functional-style cast
+# (`:std::string("x")`) — семантическая диагностика с подсказкой об импорте, без ICE.
+\std();
+\\stdcpp\filesystem();
+
+@main(): Int32 := {
+    p := std::filesystem::path(:std::string("x"));
+    @return 0;
+};
+# CHECK: error: type 'std::string' not found
+# CHECK: note: imports are not transitive
+# CHECK-NOT: internal compiler error

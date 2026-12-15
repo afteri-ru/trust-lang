@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp -Wdependent-escape=error -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R01): возврат dependent-представления, производного от локального
+# shared-владельца (`*n`), — зависимость переживает владельца (use-after-free).
+\std();
+Node ::= :Class {
+    v: Int32 := 7;
+};
+leak(): @[reftype("dependent")@] Node := {
+    &* n := :Node();
+    @return *n;
+};
+@main(): Int32 := { @return 0; };
+# CHECK: error: derived view escapes its scope (returned); source 'n'

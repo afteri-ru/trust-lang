@@ -1,6 +1,7 @@
 // Типизация вызова метода: поиск сигнатур, выбор перегрузки, привязка аргументов, многоточие и
 // тип результата. Доступ к объекту остаётся в `AccessResolver`.
 #include "semantic/typer/method_call_typer.hpp"
+#include "semantic/typer/container_typer.hpp"
 #include "semantic/typer/member_access.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/typer/ellipsis.hpp"
@@ -172,13 +173,13 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
         auto& candidates = gathered.candidates;
         auto& boundArgs = gathered.bound;
         if (candidates.empty()) {
-            reportBoundCandidatesFailure(m_actx, call.range(), gathered, what);
+            reportBoundCandidatesFailure(m_actx, call.range(), gathered, sigs, what);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
         }
         const OverloadResolution r = resolveCall({reg.read(), reg.interner()}, candidates);
         if (r.chosen == INVALID_TYPE_ID) {
-            reportBoundResolutionFailure(m_actx, call.range(), r, what);
+            reportBoundResolutionFailure(m_actx, call.range(), r, sigs, what);
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return;
         }
@@ -209,22 +210,22 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
             // прежнее позиционное разрешение.
             bool methodIsGeneric = false;
             for (const TypeId sig : sigs) {
-                std::vector<TypeId> params;
-                collectTemplateParams(reg.read(), sig, params);
-                if (!params.empty()) {
+                if (!templateParamsNeedingDeduction(reg.read(), sig, memberView).empty()) {
                     methodIsGeneric = true;
                     break;
                 }
             }
             if (methodIsGeneric) {
-                const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call));
+                const OverloadResolution r = resolveCallOverloadWithTemplates(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call),
+                                                                              callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
                 if (r.chosen == INVALID_TYPE_ID || r.effectiveSig == INVALID_TYPE_ID) {
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                     return;
                 }
                 funcType = r.effectiveSig;
             } else {
-                const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call));
+                const OverloadResolution r = resolveCallOverload(m_actx, sigs, argTypes, call.range(), what, callArgCharLiterals(m_actx, call),
+                                                                 callArgCharLiteralSites(m_actx, call), callArgValueNodes(call));
                 if (r.chosen == INVALID_TYPE_ID) {
                     m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
                     return;
@@ -237,6 +238,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
     // ЭФФЕКТИВНАЯ сигнатура вызова — владелец материализации `CallExpr::argCasts` (как у свободных
     // вызовов): без неё кодоген не получит цели приведений аргументов.
     call.resolvedSignature = funcType;
+    m_container.materializeCallArrayLiterals(call, funcType);
 
     const auto* fd = reg.read().store().getTypeDataAs<FunctionTypeData>(funcType);
     EXPECT(fd && "handleMethodCall: method signature is not a function type");
@@ -266,6 +268,7 @@ void MethodCallTyper::typeMethodCall(Binary& n) {
             return;
         }
     }
+    checkNonConstNativeRefArguments(m_actx, call, funcType);
     n.resultType = n.commonType = QualType::fromTypeId(fd->returnType);
     m_actx.facts().setExprType(&n, fd->returnType);
 }

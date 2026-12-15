@@ -4,9 +4,9 @@
 # Визитор БЕЗ CRTP (TL-013, рекомендуемая замена). В C++ CRTP (`Operation_CRTP<T,D>` с
 # `static_cast<D*>(this)`) — способ статической диспетчеризации ради скорости. В TrustLang
 # self-каст в generic-классе не выражается; штатная замена — ВИРТУАЛЬНАЯ диспетчеризация:
-# базовый визитор объявляет `@[virtual] fallback()` (аналог `D::fallback`) и `@[virtual] visit()`
+# базовый визитор объявляет `@[virtual@] fallback()` (аналог `D::fallback`) и `@[virtual@] visit()`
 # (аналог `operator()`); `visit` вызывает `fallback` через `this` — динамически, без
-# `static_cast<D*>(this)`. Наследник переопределяет `fallback` через `@[override]`.
+# `static_cast<D*>(this)`. Наследник переопределяет `fallback` через `@[override@]`.
 
 \std();
 
@@ -14,13 +14,13 @@ Node ::= :Class { kind: Int32 := 0; };
 
 Visitor ::= :Class {
     # Аналог `D::fallback`: переопределяется наследником.
-    @[virtual] fallback(n: @[reftype("ref")] Node^): Int32 := { @return 0; };
+    @[virtual@] fallback(n: @[reftype("ref")@] Node^): Int32 := { @return 0; };
     # Аналог `Operation_CRTP::operator()`: вызывает fallback БЕЗ static_cast<D*>(this).
-    @[virtual] visit(n: @[reftype("ref")] Node^): Int32 := { @return fallback(n); };
+    @[virtual@] visit(n: @[reftype("ref")@] Node^): Int32 := { @return fallback(n); };
 };
 
 EvalVisitor ::= :Visitor {
-    @[override] fallback(n: @[reftype("ref")] Node^): Int32 := { @return (*n).kind + 1; };
+    @[override@] fallback(n: @[reftype("ref")@] Node^): Int32 := { @return n.kind + 1; };
 };
 
 @main(): Int32 := {

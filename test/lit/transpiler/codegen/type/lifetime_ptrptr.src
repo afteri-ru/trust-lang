@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.out && %FileCheck %s <%t.out
 
-# @[lifetime] на нативном view `ptrptr` принимается (набор: ptr/ref/rref/ptrptr).
+# @[lifetime@] на нативном view `ptrptr` принимается (набор: ptr/ref/rref/ptrptr).
 \std();
 @main():Int32 := {
     y : @[reftype("ptrptr")@] @[lifetime("program")@] Int32 := _;

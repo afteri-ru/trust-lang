@@ -1,0 +1,17 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Пользовательский макрос (не DSL-keyword) с именем, совпадающим с объявляемым
+# идентификатором: диагностика обязана работать для ЛЮБОГО макроса.
+\std();
+
+@@ userMacro @@ ~~ @@@@;
+
+C ::= :Class {
+    userMacro(k: StrChar): Bool := { @return k == "a"; };
+};
+
+@main(): Int32 := {
+    @return 0;
+};
+# CHECK: error: macro 'userMacro' cannot be used as an identifier here
+# CHECK-NOT: internal compiler error

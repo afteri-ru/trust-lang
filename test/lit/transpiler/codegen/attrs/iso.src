@@ -33,13 +33,13 @@
 # CHECK: {{\[\[}}maybe_unused{{\]\]}} int32_t mv = 0;
 
 iface():Int32 := { y := 1; [y > 0] @[likely@] --> { y = 2; }; @return y; };
-# CHECK: if ((y > 0)) {{\[\[}}likely{{\]\]}} {
+# CHECK: if (y > 0) {{\[\[}}likely{{\]\]}} {
 
 iface2():Int32 := { z := 1; [z > 0] @[unlikely@] --> { z = 2; }; @return z; };
-# CHECK: if ((z > 0)) {{\[\[}}unlikely{{\]\]}} {
+# CHECK: if (z > 0) {{\[\[}}unlikely{{\]\]}} {
 
 iface3(a:Int32, b:Int32):Int32 := {
     [a > 0] @[likely@] --> { @return 1; } , [b > 0] @[unlikely@] --> { @return 2; } , [...] --> { @return 3; };
 };
-# CHECK: if ((a > 0)) {{\[\[}}likely{{\]\]}} {
-# CHECK: } else if ((b > 0)) {{\[\[}}unlikely{{\]\]}} {
+# CHECK: if (a > 0) {{\[\[}}likely{{\]\]}} {
+# CHECK: } else if (b > 0) {{\[\[}}unlikely{{\]\]}} {

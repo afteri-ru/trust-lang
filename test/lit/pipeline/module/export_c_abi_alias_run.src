@@ -5,7 +5,7 @@
 # RUN: %run-if-full '$TD/app > %t.out; test $? -eq 2 && echo PASS >> %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Model B(b): `@[export("NAME")]` без `::` — C-ABI-символ `NAME`. Реальное trust/C++-имя (source)
+# Model B(b): `@[export("NAME")@]` без `::` — C-ABI-символ `NAME`. Реальное trust/C++-имя (source)
 # СОХРАНЯЕТСЯ (заголовок/интерфейс согласованы, внутренняя линковка использует реальное имя);
 # символ `NAME` публикуется `asm`-меткой (без обёртки). Здесь `pub_exp` остаётся реальным именем,
 # символ — `pub_cpp`; программа возвращает `pub_exp(1) = 2`.

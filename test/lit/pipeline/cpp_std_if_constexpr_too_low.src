@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --cpp-standard=c++14 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Гейт целевого стандарта для `if constexpr`: `@[comptime]` с УСЛОВИЕМ (не маркер `_`) эмитит
+# Гейт целевого стандарта для `if constexpr`: `@[comptime@]` с УСЛОВИЕМ (не маркер `_`) эмитит
 # C++ `if constexpr` (C++17). Под целевым стандартом ниже C++17 — ошибка (fail-closed).
 
 g(i: Int32): Int32 := {

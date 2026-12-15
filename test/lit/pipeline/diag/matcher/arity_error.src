@@ -8,4 +8,4 @@ x:Int32 := 5;
     @default { y := 0; };
 };
 
-# CHECK: error: @[matcher("one_arg")]: predicate must take exactly 2 arguments (T_value, T_pattern), got 1
+# CHECK: error: @[matcher("one_arg")@]: predicate must take exactly 2 arguments (T_value, T_pattern), got 1

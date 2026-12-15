@@ -34,7 +34,7 @@ Runtime собирается из одних и тех же исходников
 `static`). Runtime-backed типы (`Dict`, `Range`, тензоры, ссылочные обёртки) описаны в своих заголовках;
 модель типов — `runtime/trust/type_state.hpp` (общий заголовок контракта представления).
 
-Backend-плагины тензора (`libtrust_tensor_torch_*`) — рантайм-артефакты, загружаемые `libtrust_tensor.so`
+Провайдер-плагины тензора (`libtrust-tensor-torch-*`) — рантайм-артефакты, загружаемые `libtrust_tensor.so`
 через `dlopen`; их libtorch-зависимости loader разрешает через стандартные пути и `TRUST_TENSOR_PATH`
 (или системную опцию `--trust:tensor-path=`), не через зашитый dev-путь.
 

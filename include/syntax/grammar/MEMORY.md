@@ -2,7 +2,7 @@
 
 > scope: include/syntax/grammar
 > role: persistent-memory
-> last_reviewed: 2026-12-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -17,10 +17,14 @@
 
 - **Списки терминалов не дублируются в грамматике:** источник — `term_types.h`; новый терминал
   добавляется там (x-macro), а не в `parser.y.in`.
+- **Общие необязательные части и хвосты — один нетерминал на факт:** `types_opt` (`%empty | types`),
+  `args_opt` (`%empty | args`), `call_opt` (`%empty | call`); `type_set_atom`/`type_set_tail` несут
+  собственную связку набора типов; `module_checked` — единая проверка модульного имени в `expression`.
+  **⚠ `%empty`-продукции ОБЯЗАНЫ писать `{ $$ = nullptr; }`:** default action Bison C++ для пустой продукции — `$$ = $0` (верх стека), а не нулевое значение; без действия пустой нетерминал получает чужой Term и рвёт дерево/циклит.
 - **⚠ Dot-сигил — ОДИН слитный токен `DOTNAME`:** `.name`/`.name^` приходит из лексера одним термином,
   поэтому макрос имя после `.` не раскрывает. Грамматика интерпретирует его по позиции: `dot_arg_name`
   (метка в `()`), `dot_member_name` (член класса; сигил сохраняется в тексте — маркер экземплярного
-  члена; ведущий `@[...]`-атрибут принимает `dot_name: DOTNAME | attr DOTNAME` — как `name_attr` для
+  члена; ведущий `@[...@]`-атрибут принимает `dot_name: DOTNAME | attr DOTNAME` — как `name_attr` для
   обычного имени, поэтому `@[dependent@] .data^(): …` выводимо), `field` (доступ: `DOTNAME`, `DOTNAME call[ types]`, `DOT INTEGER`, `DOT take take_field_name`;
   `DOTNAME`-формы собирает `dot_field_name`).
   Метки/поле-имя нормализуются `dotNameAsName` (текст и диапазон без `.`); корень FIELD получает текст
@@ -36,13 +40,13 @@
   Следствие: `:Type<` в операндной позиции ОТКРЫВАЕТ шаблон → сравнение типизированного литерала
   пишется со скобками `(1:Bool) < 5`; голое `1:Bool < 5` ловится recovery-правилом
   `digits: digits_literal type_class LT template_args error` (Error + fixit `(1:Bool) < 5`). `%expect` = 8.
-- **⚠ Постфиксный член/метод после скобок:** `factor: LPAREN logical RPAREN field` — `(*ref).field`,
-  `(expr).m()`. `%expect` НЕ меняется (8 S/R): после `)` на `DOTNAME` срабатывает shift в `field`, а
-  сворачивание в голый `LPAREN logical RPAREN` происходит на иных lookahead'ах.
-- **⚠ Присваивание через постфиксный член после скобок — `assign_seq: LPAREN logical RPAREN field EQ assign_expr`:**
-  `(*ref).field = v`. Живёт в `assign_seq` (statement/присваивание), НЕ в `assign_lval` (последний —
-  только через `rval` для атрибутов/многоточий). `=` не входит в FOLLOW(`factor`), поэтому сокращение
-  rvalue-формы `(...).field` на `=` не происходит; новых S/R нет (`%expect` = 8).
+- **⚠ Постфиксная цепочка после скобок — единый `postfix_chain`:** `LPAREN logical RPAREN postfix_chain`
+  (`factor`) и `LPAREN logical RPAREN postfix_chain EQ assign_expr` (`assign_seq`) дают `(*ref).field`,
+  `(*ref).field.method()`, `(*ref).field[i]`, `(expr).a.b().c`. `postfix_chain` — левый рекурсивный аналог
+  цепочки `lval_obj` (`field` / `LBRACKET args RBRACKET` + рекурсивные продолжения); база-выражение в
+  скобках присоединяется к ЛЕВОМУ краю (`while (TERM(head)->m_left) head = ...`). `%expect` = 8 (новых
+  конфликтов нет). При добавлении постфиксной формы расширять `postfix_chain`, а не отдельную продукцию
+  после `)` (иначе lvalue/rvalue-асимметрия).
 - **⚠ Диапазон `..` — ОПЕРАТОР, а не `rval_var`:** `%left RANGE` с НИЗШИМ приоритетом, правило
   `logical RANGE logical`. Тернар `a..b..c` получается левоассоциативным слиянием `(a..b)..c`:
   если левый терм — `TermID::RANGE` с двумя детьми, действие переносит `[start,stop]` и дописывает
@@ -57,7 +61,7 @@
   `setTextOwned`; атрибуты — `mergeAttrs`), поэтому единый факт области читают
   `NamespaceScope`/`TypeIncludeCollector`. Продукция принимает и label-блок (`ns { }` без `::`);
   его отвергает СЕМАНТИКА (областные интеграционные атрибуты допустимы только на namespace-блоке), а
-  `@[include] { … }` (голый блок) остаётся синтаксической ошибкой.
+  `@[include@] { … }` (голый блок) остаётся синтаксической ошибкой.
   Областные атрибуты не вводят новых S/R (`%expect` = 8).
 - **`%expect` — намеренный контракт грамматики.** Единственный источник перечня конфликтов —
   шапка `parser.y.in`; карта лексики/грамматики — `grammar/GRAMMAR.md`. Число конфликтов не должно
@@ -91,13 +95,13 @@
   `logical attr <op> logical`, `attr <prefixop> factor`, `obj attr [i]`. Индекс-атрибут (lvalue) и
   бинарный (уровень выражения) неразрешимы в LR(1) — оба берут `ATTRIBUTE` после имени (конфликты 7-8,
   shift → индекс), поэтому бинарный/префиксный атрибут на «голом имени» слева требует скобок
-  (`(a) @[attr] + b`). `attr_body` ограничен `block_type`. `@[inbounds]` — opt-out проверяемого
+  (`(a) @[attr@] + b`). `attr_body` ограничен `block_type`. `@[inbounds@]` — opt-out проверяемого
   индексного доступа: `access_resolver` (только Array/Str, не срез) + `binary_typer` (запрет на прочих
   операторах); эмиссия прямого `[]` — `expr_container_emit`.
 - **⚠ `?` — маркер ОБЪЯВЛЕНИЯ, не тип:** `name?` (до `:`/`:=`) нормализуется парсером
   (`Parser::appendOptionalMarker`) в builtin-атрибут `optional` на терме объявления (диапазон — токен `?`);
   тип `Optional<T>` материализует семантика. Вложенность — только явно
-  `:Optional<Optional<T>>`. Публичная равнозначная форма — `@[optional]` (как `@[const]` для `^`);
+  `:Optional<Optional<T>>`. Публичная равнозначная форма — `@[optional@]` (как `@[const@]` для `^`);
   применимость проверяется в семантике (вид узла) и при конвертации (роль/спец-позиции).
 - **⚠ Префиксный тип:** `type_name = type_plain | COLON type_ref_op type_ref_core`; `type_ref_core`
   (`NAME [dims]`) не создаёт `:` сам — ведущий токен добавляет `type_name` (сохранение range).
@@ -105,12 +109,12 @@
   позиции типа); семантика резолвит `$` в `NamespaceScope::currentTypeBodyId`, вне тела типа — ошибка.
 - **⚠ `:$0` — значение рантайм-дескриптора объекта:** `factor` имеет альтернативу `COLON ARGUMENT`
   (лексер `$0` — токен `ARGUMENT`), продукция даёт TermID `CONTEXT_TYPE_VALUE` (AST-Kind
-  `ContextTypeValue`, класс хранения `ArgNode`); это ЗНАЧЕНИЕ (тип `:TypeInfo`), не тип — вне метода
+  `ContextTypeValue`, класс хранения `ContextTypeValue`); это ЗНАЧЕНИЕ (тип `:TypeInfo`), не тип — вне метода
   ошибка (семантика). `:$` (тип) и `:$0` (значение) — разные сущности.
 - **⚠ `!` — унарное логическое отрицание:** `factor: NOT factor` даёт `OP_LOGICAL` с
   текстом `"!"` и операндом в `m_right`.
 - **⚠ Атрибут перед базой-типом — продукция `class_type_base: attr type_name_tmpl`** (напр.
-  `@[virtual] :Base` — виртуальное наследование): атрибут привязывается к терму базы (`mergeAttrs`),
+  `@[virtual@] :Base` — виртуальное наследование): атрибут привязывается к терму базы (`mergeAttrs`),
   читается AST-конвертером (`baseIsVirtual`). Число S/R-конфликтов не меняется (`%expect` = 8) —
   `ATTRIBUTE` в позиции начала базы однозначен.
 - **⚠ Маркеры наследования (`::`/`_::`/`__::`) НЕ добавляют S/R-конфликтов:** `::` — `ns_start`;
@@ -126,7 +130,7 @@
   AST-конвертер (`visibilityOf`).
 
 - **⚠ `template_param: NAME EQ template_arg` — дефолт типового параметра** (`<Elem, Alloc = allocator<Elem>>`):
-  тип-паттерн кладётся в `m_type` с флагом `m_isDefault`; конвертер переносит в `ArgNode::isTemplateDefault`
+  тип-паттерн кладётся в `m_type` с флагом `m_isDefault`; конвертер переносит в `TemplateParam::isTemplateDefault`
   (граница `<T:Bound>` — тот же `m_type` без флага). Дополнительных S/R нет (`%expect` = 8).
 - **⚠ Литеральный образец в позиции НАБОРА/границы — БЕЗ новых конфликтов:** `type_set_expr` и
   `template_param` принимают `OPERATOR_DUCK dictionary` (ветка/граница `~~ ( n: Int32, )`), а также
@@ -134,13 +138,16 @@
   однозначен: после `~~` тип начинается с `:` (`types`), образец — с `(` (`dictionary`); `%expect` = 8.
   **Метод-элемент в литерале (`( v(): Int32, )`) НЕ реализуется** (грамматика остаётся): правило `arg`
   общее для ВСЕХ списков (вызов/словарь/массив), вставка сигнатуры дала бы S/R и R/R с
-  `member_name: name call member_type_opt`. Методы выражаются образцом-классом (`~~ :T`), поля — литералом.
+  `member_name: name call types_opt`. Методы выражаются образцом-классом (`~~ :T`), поля — литералом.
 - **⚠ `match` — оператор из обычных токенов:** `OP_COMPARE`/`TILDE`/`OPERATOR_DUCK` собраны в
   `match_op`; продукция `init_cond match_op match_body` (+ `attr`-форма). `<~`/`<~~` приходят как `OP_COMPARE`; `matches`
   принимает тип-образец и словарь (`~~ ( n: Int32, )`). `TermID::MATCHING` — только AST-узел.
   Значение всегда в `[...]`; безскобочная форма конфликтует с бинарным оператором
   (`TILDE`/`OPERATOR_DUCK`), поэтому её нет. `%expect` = 8 (добавление `dictionary` в `matches`
   конфликтов не увеличило).
+- **⚠ Биндинг-образец ветки `match`: `match_pattern: name types`** (`[ x:Derived ] -->`, `case(x:Derived)`)
+  — терм NAME с `m_type`; конвертер строит `MatchCasePattern{node=IdentType, binding=VarDecl}`. В
+  `match_tail_pattern` (после запятой) тип-образец/биндинг НЕ допускается (как и раньше). `%expect` не меняется.
 
 - **⚠ Init-условия `[...]`: две формы одного условия:** `init_cond` (`[ объявления ; условие ]`)
   используется в `if_then`/`match`/while-предусловиях; `post_cond` (только условие) остаётся у

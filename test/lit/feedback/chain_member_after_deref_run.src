@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (порт LibSass): цепочка доступа после разыменования — `(*r).field.method()`,
+# `(*r).field[i]` (ранее парсилось только одно звено).
+\std();
+Node ::= :Class { xs: Vector<Int32> := [,]; };
+@main(): Int32 := {
+    &* n := :Node();
+    (*n).xs.push_back(1);
+    (*n).xs.push_back(2);
+    @print("{} {}\n", (*n).xs.size(), (*n).xs[0]);
+    (*n).xs[0] = 7;
+    @print("{}\n", (*n).xs[0]);
+    @return 0;
+};
+# GEN: (*(n.lock())).xs
+# CHECK: 2 1
+# CHECK: 7

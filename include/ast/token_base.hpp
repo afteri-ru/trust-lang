@@ -36,9 +36,19 @@ enum class PropertyKind; // ast/trust_prop.hpp (тип trust-контракта:
     // Частичный предикат множества: неперечисленные kinds иммутабельность не несут.
     TRUST_PARTIAL_ENUM_SWITCH_BEGIN
     switch (kind) {
-    case ParserToken::Kind::Ident:       // имена: arg^, @name^, $name^, value^
-    case ParserToken::Kind::TypeName:    // :Type^
-    case ParserToken::Kind::ArgNode:     // параметры: arg^, $1^
+    case ParserToken::Kind::Ident:    // имена: arg^, @name^, $name^, value^
+    case ParserToken::Kind::TypeName: // :Type^
+    case ParserToken::Kind::Parameter:
+    case ParserToken::Kind::TemplateParam:
+    case ParserToken::Kind::Capture:
+    case ParserToken::Kind::PositionalArgument:
+    case ParserToken::Kind::NamedArgument:
+    case ParserToken::Kind::DictElement:
+    case ParserToken::Kind::EnumMember:
+    case ParserToken::Kind::VariantMember:
+    case ParserToken::Kind::TypeSetMember:
+    case ParserToken::Kind::ArgRefExpr:  // $1^
+    case ParserToken::Kind::SelfExpr:    // $0
     case ParserToken::Kind::VarDecl:     // x^
     case ParserToken::Kind::NameDecl:    // x^ := ...
     case ParserToken::Kind::FuncDecl:    // func^
@@ -46,6 +56,48 @@ enum class PropertyKind; // ast/trust_prop.hpp (тип trust-контракта:
     case ParserToken::Kind::RefTakeExpr: // *^ - take с иммутабельностью
     case ParserToken::Kind::RefMakeExpr: // &^ - ptr с иммутабельностью
     case ParserToken::Kind::CallExpr:    // method^() - const-вызов: '^' на имени callee (Const на вызове)
+        return true;
+    default:
+        return false;
+    }
+    TRUST_PARTIAL_ENUM_SWITCH_END
+}
+
+/// kind-роль позиции списка AST (параметр/биндер/захват/аргумент вызова/элемент):
+/// носитель имени в m_left терма-источника и элемент списка, а не самостоятельное выражение.
+[[nodiscard]] inline bool isListRoleKind(ParserToken::Kind kind) noexcept {
+    TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+    switch (kind) {
+    case ParserToken::Kind::Parameter:
+    case ParserToken::Kind::TemplateParam:
+    case ParserToken::Kind::Capture:
+    case ParserToken::Kind::PositionalArgument:
+    case ParserToken::Kind::NamedArgument:
+    case ParserToken::Kind::DictElement:
+    case ParserToken::Kind::EnumMember:
+    case ParserToken::Kind::VariantMember:
+    case ParserToken::Kind::TypeSetMember:
+        return true;
+    default:
+        return false;
+    }
+    TRUST_PARTIAL_ENUM_SWITCH_END
+}
+
+/// Вид узла верхнего уровня модуля — определение (функция/тип/область/embed), а не оператор
+/// скрипта: top-level операторы оборачиваются в синтезируемую entry (модуль-скрипт).
+[[nodiscard]] inline bool isModuleDefinitionKind(ParserToken::Kind kind) noexcept {
+    TRUST_PARTIAL_ENUM_SWITCH_BEGIN
+    switch (kind) {
+    case ParserToken::Kind::FuncDecl:
+    case ParserToken::Kind::ModuleDecl:
+    case ParserToken::Kind::EnumDecl:
+    case ParserToken::Kind::StructDecl:
+    case ParserToken::Kind::ClassDecl:
+    case ParserToken::Kind::TypeDecl:
+    case ParserToken::Kind::NameDecl:
+    case ParserToken::Kind::ScopeBlock:
+    case ParserToken::Kind::EmbedExpr:
         return true;
     default:
         return false;
@@ -65,7 +117,16 @@ enum class PropertyKind; // ast/trust_prop.hpp (тип trust-контракта:
     case ParserToken::Kind::FuncDecl:
     case ParserToken::Kind::ClassDecl:
     case ParserToken::Kind::StructDecl:
-    case ParserToken::Kind::ArgNode:
+    case ParserToken::Kind::Parameter:
+    case ParserToken::Kind::TemplateParam:
+    case ParserToken::Kind::Capture:
+    case ParserToken::Kind::NamedArgument:
+    case ParserToken::Kind::PositionalArgument:
+    case ParserToken::Kind::DictElement:
+    case ParserToken::Kind::EnumMember:
+    case ParserToken::Kind::VariantMember:
+    case ParserToken::Kind::TypeSetMember:
+    case ParserToken::Kind::ArgRefExpr:
         return true;
     default:
         return false;
@@ -356,7 +417,7 @@ class AstNodeAttr : public AstNodeBase {
 
     [[nodiscard]] bool has_attr(const AttrPool& pool, std::string_view name) const;
 
-    /// Хранит список строковых аргументов атрибута (`@[link("m")]` → ["m"]).
+    /// Хранит список строковых аргументов атрибута (`@[link("m")@]` → ["m"]).
     /// Атрибут может иметь один или несколько аргументов; аргументы конвертируются
     /// в строки при создании AstNode (convertAttrsToNode). Ключ - индекс атрибута
     /// (id & kAttrIndexMask). Пуст, если атрибут аргументов не несёт.
@@ -509,13 +570,13 @@ class SystemName : public WithText<AstNodeAttr> {
 }
 
 /// Истина, если узел - ВАРИАТИВНЫЙ маркер `...` в списке ПАРАМЕТРОВ прототипа (`f(a:Int32, ...)`).
-/// Параметр представляется `ArgNode` с текстом "..." (TermID::ELLIPSIS теряется при конверсии в
-/// ArgNode - ast_decl создаёт ArgNode из терма), поэтому проверка текстовая (как isNoneMarker).
+/// Параметр представляется `Parameter` с текстом "..." (TermID::ELLIPSIS теряется при конверсии в
+/// Parameter - ast_decl создаёт Parameter из терма), поэтому проверка текстовая (как isNoneMarker).
 /// ЕДИНЫЙ предикат для семантики (`buildFuncType`) и кодогена (`decl_func_emit`), чтобы не
 /// копипастить сравнение со строкой. НЕ путать с многоточием в АРГУМЕНТАХ вызова (там узел имеет
 /// `ParserToken::Kind::Ellipsis`/`Filling`, см. semantic/ellipsis).
 [[nodiscard]] inline bool isVariadicParamMarker(const AstNodeBase* n) noexcept {
-    if (!n || n->kind() != ParserToken::Kind::ArgNode) {
+    if (!n || n->kind() != ParserToken::Kind::Parameter) {
         return false;
     }
     const HasText* text = n->as_text();
@@ -525,7 +586,7 @@ class SystemName : public WithText<AstNodeAttr> {
 namespace detail {
 /// Единый формат заголовка dump для узлов с именем: `Name 'text'` (+ необязательный
 /// prefix, например ':' для TypeName). Устраняет повторяющийся паттерн в
-/// IdentName/IdentType/Decl/ArgNode/ModuleNode dump().
+/// IdentName/IdentType/Decl/Parameter/ModuleNode dump().
 [[nodiscard]] inline std::string dumpQuotedName(ParserToken::Kind kind, std::string_view text, size_t indent, std::string_view prefix = {}) {
     std::string result(indent, ' ');
     result += ParserToken::name(kind);

@@ -77,6 +77,11 @@ is emitted into the generated C++ only together with this declaration:
 abort(x:Int32):Void := %abort...;   # the header is needed for the external symbol
 ```
 
+> The generator of interface modules from C++ headers is the `trust-import` utility (shipped
+> with the compiler, see `manual/trust-import.md`). It creates a `.src` with native import
+> declarations and `@[include]`, transfers C++ documentation comments and follows the unified
+> TrustLang attribute matrix.
+
 ## Forward declaration {#native}
 
 Any declaration (`:=`) creates a trust entity; the native implementation is specified **on the right**
@@ -215,7 +220,7 @@ Sass::Parser ::- %Sass::Parser {            # trust name == C++ name → a pure 
     tokenize(s: StrChar): Token := ...;      # forward — the implementation stays in C++ (project's parser.cpp)
     parse(s: StrChar): Expr := {             # a member WITH a body → we provide the implementation
         t := $0.tokenize(s);                 # call ANOTHER member of THIS object (implementation in C++)
-        @return Expr(t);
+        return Expr(t);
     };
 };
 # → in `.cppt`: Expr Sass::Parser::parse(trust::StrChar s) { ... (*this).tokenize(s) ... }
@@ -231,7 +236,7 @@ a := p.parse("a + b");                       # our method (definition — in the
 b := p.tokenize("x");                        # a member implemented in C++
 ```
 
-This also works for `const` methods (`^`/`@[const]`) and for an instance member of any class; for a
+This also works for `const` methods (`^`/`@[const@]`) and for an instance member of any class; for a
 **static** member use the `@::name(...)` form. The signature and ABI are checked exactly: the
 out-of-class definition will not compile if it does not match the declaration from the C++ header
 (the responsibility of the target C++ compiler, R4).
@@ -300,7 +305,7 @@ not expressible (no C++ class is generated on the import side) and produces an e
 
 ### Logical conversion and extension members {#native-class-extensions}
 
-- **`_bool_(): Bool := ...;`** — the logical conversion of a native type; in C++ it is translated into the
+- **`Bool(): Bool := ...;`** — the logical conversion of a native type; in C++ it is translated into the
   contextual conversion `static_cast<bool>(x)` (a real `operator bool`, including `explicit`), so
   `!x`/`!!x`/conditions work without a wrapper.
 - **Extension member**: a member with a native binding to a **free function** (`raw(): T := %trust::fn;`)
@@ -325,7 +330,7 @@ manual dunder name — as for [user-defined classes](class/#operators):
 > **All operator forms of a native type** (unary/binary/compound/`++`/`--`/comparisons/arithmetic) are
 > emitted INFIX (or `++(x)`/`(x)++`) — regardless of whether the C++ operator is a member or a free
 > function; `(a).operator==(b)` is not expressible for free C++ operators. An operator with no C++ form
-> (`//` etc.) requires a binding to a free function (`:= %fn`). `_bool_` → `static_cast<bool>(x)`.
+> (`//` etc.) requires a binding to a free function (`:= %fn`). `Bool` → `static_cast<bool>(x)`.
 
 ```trust
 \\stdcpp\string();
@@ -379,12 +384,12 @@ from C++.
 Ready, runnable examples — in the playground: [native functions](/en/playground/?file=native_functions),
 [native linking](/en/playground/?file=native_link).
 
-## Import and export: `@[export("…")@]` / `@forward`
+## Import and export: `@[export("…")@]` / `forward`
 
 ```trust
 abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external C symbol abs
 @[export("ns::fib")@] fib(n:Int32):Int32 := { ... };   # export under a C++ name
-@forward later():Int32                  # later():Int32 := ...;
+forward later():Int32                  # later():Int32 := ...;
 ```
 
 - `@[export("name")@]` — **export**: the trust implementation is published in C++ under the given
@@ -402,7 +407,7 @@ abs(x:Int32):Int32 := %abs ...;        # import: implementation is the external 
     under the full C++ name.
   Requires a definition (body/initializer); an empty name (`@[export("")@]`) and the attribute on a
   type/class/lambda are errors.
-- `@forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
+- `forward` — **forward declaration of a trust function/variable** (`name := ...;`); the definition
   must be in the same file (see [File interface](../syntax/hierarchy/#file-interface)).
 - Import is specified only by the RHS target: `name(...):T := %cpp ...;`; a bare
   `name(...):T := ...;` is a forward declaration of a trust function.

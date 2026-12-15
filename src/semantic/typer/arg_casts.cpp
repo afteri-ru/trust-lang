@@ -189,6 +189,16 @@ void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const Funct
         }
         const TypeId argCanon = reg.store().desugaredTypeId(argType);
         TypeId paramCanon = reg.store().desugaredTypeId(param);
+        // Нативная ссылка `ref` в позиции аргумента читается как значение (единое правило
+        // `overloadConversionRank` и `nativeRefOperandValue`): иначе `ref<StrChar>` ложно
+        // считался бы чужим семейством относительно параметра `StrChar`.
+        TypeId argOperand = argCanon;
+        if (typeRefOf(argCanon) == RefType::kRef) {
+            const TypeId pointee = reg.store().getPointeeType(argCanon);
+            if (pointee != INVALID_TYPE_ID) {
+                argOperand = reg.store().desugaredTypeId(pointee);
+            }
+        }
         // Символьная конверсия литерала допустима только для ПАРАМЕТРА-ЗНАЧЕНИЯ `Char`; параметр-view
         // (`ptr<Char>`/`Char&`, напр. C-строка `printf`-формата) принимает строковый литерал обычным путём.
         const bool paramIsView = isViewRefKind(typeRefOf(getTypeKind(paramCanon)));
@@ -197,13 +207,13 @@ void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const Funct
         // семейство. Разворачиваем только когда АРГУМЕНТ — значение (не сам view-указатель):
         // передача `ptr<Char>` в `ptr<Char>` должна идти обычным сравнением identity.
         // Владеющие умные обёртки (shared/weak/unique/locker) НЕ разворачиваются.
-        if (!isViewRefKind(typeRefOf(getTypeKind(argCanon))) && paramIsView) {
+        if (typeRefOf(getTypeKind(argOperand)) == RefType::kValue && paramIsView) {
             const TypeId pointee = reg.store().getPointeeType(paramCanon);
             if (pointee != INVALID_TYPE_ID) {
                 paramCanon = reg.store().desugaredTypeId(pointee);
             }
         }
-        const Group argGroup = typeGroupOf(argCanon);
+        const Group argGroup = typeGroupOf(argOperand);
         const Group paramGroup = typeGroupOf(paramCanon);
         // Аргумент-строка в символьный параметр: конверсия разрешена ТОЛЬКО для односимвольного
         // строкового литерала своей семьи (`f(" ")`, `s.push_back(" ")`). Несовпадение размера/семьи и
@@ -231,10 +241,10 @@ void checkArgumentFamilyMismatch(Context& ctx, const CallExpr& call, const Funct
             }
             continue;
         }
-        if (!isCharStringFamilyGroup(argGroup) || argGroup != paramGroup || argCanon == paramCanon) {
+        if (!isCharStringFamilyGroup(argGroup) || argGroup != paramGroup || argOperand == paramCanon) {
             continue;
         }
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCall, value->range(), i + 1, reg.printer().typeNameOf(argCanon),
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCall, value->range(), i + 1, reg.printer().typeNameOf(argOperand),
                                reg.printer().typeNameOf(paramCanon));
     }
 }

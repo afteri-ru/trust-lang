@@ -9,4 +9,4 @@
         @return :Float64(x);
     };
 }
-# CHECK: error: cannot infer the lambda return type: '@return' values have different types
+# CHECK: error: cannot infer the lambda return type: 'return' values have different types

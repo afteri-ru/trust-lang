@@ -1,95 +1,172 @@
-#include "attrs/attr_pool.hpp"
 #include "attrs/attr_builtin.hpp"
+#include "attrs/attr_pool.hpp"
+
+#include <string_view>
+#include <vector>
 
 namespace trust {
+namespace {
+
+using Carrier = AttrCarrier;
+constexpr std::uint64_t cb(Carrier carrier) noexcept {
+    return attrCarrierBit(carrier);
+}
+
+constexpr std::uint64_t kFunc = cb(Carrier::Function) | cb(Carrier::Method);
+constexpr std::uint64_t kVar = cb(Carrier::Variable) | cb(Carrier::StaticMember);
+constexpr std::uint64_t kLocalVar = cb(Carrier::LocalVariable);
+constexpr std::uint64_t kField = cb(Carrier::Field);
+constexpr std::uint64_t kType = cb(Carrier::Type);
+constexpr std::uint64_t kAlias = cb(Carrier::TypeAlias);
+constexpr std::uint64_t kParam = cb(Carrier::Parameter);
+constexpr std::uint64_t kEnumMember = cb(Carrier::EnumMember);
+
+constexpr BuiltinAttrRule rule(std::string_view name, std::uint64_t carriers, AttrArgKind arg_kind = AttrArgKind::None, bool analyzer = false,
+                               bool codegen = false, std::uint8_t default_count = 0, bool scope_level = false, bool functional = false) noexcept {
+    BuiltinAttrRule entry;
+    entry.m_name = name;
+    entry.m_defaultParamCount = default_count;
+    entry.m_carriers = carriers;
+    entry.m_argKind = arg_kind;
+    entry.m_analyzer = analyzer;
+    entry.m_codegen = codegen;
+    entry.m_scopeLevel = scope_level;
+    entry.m_functional = functional;
+    return entry;
+}
+
+/// Единая таблица встроенных атрибутов: имя, дефолты, носители, вид аргумента, флаги.
+/// `allAttrCarriers()` использован там, где применимость (или тип-носитель) проверяет
+/// собственный проход-владелец (типы, ref-kind, интеграция, корутины и т.п.).
+constexpr BuiltinAttrRule kBuiltinAttrRules[] = {
+    rule(attr::Pure, allAttrCarriers()),
+    rule(attr::Send, allAttrCarriers()),
+    rule(attr::Sync, allAttrCarriers()),
+    rule(attr::Thread, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::ThreadSafe, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::Const, kVar | kLocalVar | kField | kParam | cb(Carrier::Method) | cb(Carrier::TypeUsage) | cb(Carrier::NativeMember) | cb(Carrier::ReturnType),
+         AttrArgKind::None, true, true),
+    rule(attr::Mutable, kField, AttrArgKind::None, true, true),
+    rule(attr::Optional, allAttrCarriers(), AttrArgKind::None, true, true),
+    rule(attr::Inbounds, 0u, AttrArgKind::None, true, true),
+    rule(attr::Hot, kFunc, AttrArgKind::None, true, true),
+    rule(attr::Cold, kFunc, AttrArgKind::None, true, true),
+    rule(attr::StackCheck, kFunc, AttrArgKind::None, true, true, 1),
+    rule(attr::FuncConst, allAttrCarriers(), AttrArgKind::None, true, true, 0, false, true),
+    rule(attr::FuncPure, allAttrCarriers(), AttrArgKind::None, true, true, 0, false, true),
+    rule(attr::NoExcept, allAttrCarriers(), AttrArgKind::None, true, true, 0, false, /*functional=*/true),
+    rule(attr::Inline, kFunc, AttrArgKind::None, true, true),
+    rule(attr::Comptime, kFunc | kVar | cb(Carrier::IfStatement), AttrArgKind::None, true, true),
+    rule(attr::CppStd, kFunc | kType | kAlias | cb(Carrier::TypeSynonym) | cb(Carrier::Variable) | cb(Carrier::NativeImport) | cb(Carrier::NativeMember),
+         AttrArgKind::CppStandard, true, true, 2, /*scope_level=*/true),
+    rule(attr::ThreadLocal, kVar | kLocalVar, AttrArgKind::None, true, true),
+    rule(attr::NoReturn, kFunc, AttrArgKind::None, true, true, 0, false, true),
+    rule(attr::WillReturn, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true, false, 0, false, true),
+    rule(attr::Coroutine, kFunc | kType, AttrArgKind::None, true, true, 2),
+    rule(attr::Awaitable, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::Link, allAttrCarriers(), AttrArgKind::None, false, true, 1, /*scope_level=*/true),
+    rule(attr::Include, allAttrCarriers(), AttrArgKind::None, true, true, 3, /*scope_level=*/true),
+    rule(attr::Export, cb(Carrier::Function) | cb(Carrier::Variable) | cb(Carrier::StaticMember) | cb(Carrier::NativeImport), AttrArgKind::None, true, true, 1),
+    rule(attr::Matcher, allAttrCarriers(), AttrArgKind::None, true, true, 1),
+    rule(attr::Reftype, allAttrCarriers(), AttrArgKind::None, true, true, 3),
+    rule(attr::Deleter, allAttrCarriers(), AttrArgKind::None, true, true, 1),
+    rule(attr::Dependent, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::StaticView, kType | cb(Carrier::NativeImport), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::Pin, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true),
+    rule(attr::Lifetime, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true, false, 2),
+    rule(attr::Format, allAttrCarriers(), AttrArgKind::None, /*analyzer=*/true, false, 3),
+    rule(attr::Virtual, cb(Carrier::Method) | cb(Carrier::BaseClass) | cb(Carrier::NativeMember), AttrArgKind::None, true, true),
+    rule(attr::Override, cb(Carrier::Method), AttrArgKind::None, true, true),
+    rule(attr::EnableSharedFromThis, kType, AttrArgKind::None, /*analyzer=*/true, /*codegen=*/true),
+    rule(attr::NoDiscard, kFunc | kType, AttrArgKind::None, true, true, 1),
+    rule(attr::Deprecated, kFunc | kVar | kLocalVar | kField | kType | kAlias | kEnumMember, AttrArgKind::None, true, true, 1),
+    rule(attr::MaybeUnused, kFunc | kVar | kLocalVar | kField | kParam | kType | kAlias | kEnumMember, AttrArgKind::None, true, true),
+    rule(attr::NoUniqueAddress, kField, AttrArgKind::None, true, true),
+    rule(attr::Likely, cb(Carrier::IfStatement), AttrArgKind::None, true, true),
+    rule(attr::Unlikely, cb(Carrier::IfStatement), AttrArgKind::None, true, true),
+    rule(attr::AlwaysInline, kFunc, AttrArgKind::None, true, true),
+    rule(attr::NoInline, kFunc, AttrArgKind::None, true, true),
+    rule(attr::Flatten, kFunc, AttrArgKind::None, true, true),
+    rule(attr::Used, kFunc | cb(Carrier::Variable) | kEnumMember, AttrArgKind::None, true, true),
+    rule(attr::Unused, kFunc | kVar | kLocalVar | kField | kParam | kEnumMember, AttrArgKind::None, true, true),
+    rule(attr::Visibility, kFunc | cb(Carrier::Variable) | kType | kEnumMember, AttrArgKind::Visibility, true, true, 1),
+    rule(attr::Aligned, cb(Carrier::Variable) | kLocalVar | kField | kType | kEnumMember, AttrArgKind::Alignment, true, true, 1),
+    rule(attr::Packed, kField | kType, AttrArgKind::None, true, true),
+    rule(attr::Section, kFunc | cb(Carrier::Variable) | kEnumMember, AttrArgKind::Section, true, true, 1),
+};
+
+} // namespace
+
+std::span<const BuiltinAttrRule> builtinAttrRules() noexcept {
+    return kBuiltinAttrRules;
+}
+
+const BuiltinAttrRule* builtinAttrRule(std::string_view name) noexcept {
+    for (const BuiltinAttrRule& entry : kBuiltinAttrRules) {
+        if (entry.m_name == name) {
+            return &entry;
+        }
+    }
+    return nullptr;
+}
+
+const char* attrCarrierName(AttrCarrier carrier) noexcept {
+    switch (carrier) {
+    case AttrCarrier::Variable:
+        return "a variable declaration";
+    case AttrCarrier::LocalVariable:
+        return "a local variable";
+    case AttrCarrier::Field:
+        return "a non-static data member";
+    case AttrCarrier::StaticMember:
+        return "a static data member";
+    case AttrCarrier::Parameter:
+        return "a function parameter";
+    case AttrCarrier::ReturnType:
+        return "a function return type";
+    case AttrCarrier::Function:
+        return "a function declaration";
+    case AttrCarrier::Method:
+        return "a method declaration";
+    case AttrCarrier::BaseClass:
+        return "a base class in an inheritance list";
+    case AttrCarrier::FunctionAlias:
+        return "an alias declaration (no C++ declaration is generated)";
+    case AttrCarrier::NativeImport:
+        return "a native import (its C++ declaration comes from a header)";
+    case AttrCarrier::Type:
+        return "a type declaration";
+    case AttrCarrier::TypeAlias:
+        return "a type alias declaration";
+    case AttrCarrier::TypeSynonym:
+        return "a type synonym with no C++ declaration";
+    case AttrCarrier::TypeUsage:
+        return "a type usage (attributes apply to declarations, not type references)";
+    case AttrCarrier::NativeMember:
+        return "a native-class interface member (no C++ declaration is emitted)";
+    case AttrCarrier::EnumMember:
+        return "an enum/variant member";
+    case AttrCarrier::DestructureNonDeclarationTarget:
+        return "a destructuring target that declares no variable ('_', assignment or rest-mutation target)";
+    case AttrCarrier::LiteralElement:
+        return "a dictionary/array literal element (attributes apply to declarations)";
+    case AttrCarrier::LambdaCapture:
+        return "a lambda capture (captures are not declarations that accept attributes)";
+    case AttrCarrier::IfStatement:
+        return "an if statement";
+    case AttrCarrier::Statement:
+        return "a statement other than an if";
+    case AttrCarrier::Count:
+        break;
+    }
+    return "this declaration";
+}
 
 void AttrPool::registerBuiltinAttrs(AttrPool& pool) {
-    // analyzer=true -> семантика, codegen=true -> транспилятор; оба сняты -> -Wunhandled-attr.
-
-    // pure/send/sync регистрируются без потребителя: явное использование -> -Wunhandled-attr.
-    // thread/thread_safe обрабатываются анализатором (semantic/ref/thread_check):
-    //   @[thread]      — объявление функции-тела ПОТОКА (её ссылочные параметры обязаны нести
-    //                    @[thread_safe]); обработчик ошибки тела (guarded-задача) — тоже тело потока
-    //                    (передаётся через параметр `@[thread] H`; «0 аргументов» — C++ static_assert);
-    //                    на параметре API-запуска — контракт «аргумент — ссылка на такую функцию»;
-    //   @[thread_safe] — обязательство межпоточной синхронизации ссылочного параметра.
-    pool.registerBuiltinAttr(attr::Pure);
-    pool.registerBuiltinAttr(attr::Send);
-    pool.registerBuiltinAttr(attr::Sync);
-    pool.registerBuiltinAttr(attr::Thread, {}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::ThreadSafe, {}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::Const, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Mutable, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Optional, {}, /*analyzer=*/true, /*codegen=*/true);
-    // @[inbounds] на индексном операторе: применимость проверяет анализатор, эмиссию (прямой `[]`
-    // вместо trust::seq_at) выполняет кодогенератор.
-    pool.registerBuiltinAttr(attr::Inbounds, {}, /*analyzer=*/true, /*codegen=*/true);
-    // noexcept: анализатор выводит/проверяет «тело не может бросить» (semantic/verify/function_attrs),
-    // кодоген эмитит квалификатор noexcept.
-    pool.registerBuiltinAttr(attr::NoExcept, {}, /*analyzer=*/true, /*codegen=*/true);
-    // Подсказки горячести: cost-model `Optimize` ПЛЮС C++-эмиссия [[gnu::hot]]/[[gnu::cold]].
-    pool.registerBuiltinAttr(attr::Hot, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Cold, {}, /*analyzer=*/true, /*codegen=*/true);
-    // Пустой дефолт-параметр = wildcard (любое значение), см. Attr::matches_params.
-    pool.registerBuiltinAttr(attr::StackCheck, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    // func_const/func_pure — эффекты тела: анализатор выводит/проверяет их (semantic/verify/function_attrs),
-    // кодоген эмитит C++-квалификаторы.
-    pool.registerBuiltinAttr(attr::FuncConst, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::FuncPure, {}, /*analyzer=*/true, /*codegen=*/true);
-    // inline: C++-ключевое слово-спецификатор (не атрибут) — кодоген эмитит `inline` на функции.
-    pool.registerBuiltinAttr(attr::Inline, {}, /*analyzer=*/true, /*codegen=*/true);
-    // comptime: ось времени вычисления. Применимость (carrier) — `semantic/decl/attr_applicability`;
-    // C++-квалификатор (consteval/constexpr/constinit) выводит кодоген из carrier×comptime×const.
-    pool.registerBuiltinAttr(attr::Comptime, {}, /*analyzer=*/true, /*codegen=*/true);
-    // cpp_std: декларативное требование стандарта целевого C++ для объявления. Аргументы:
-    //   @[cpp_std("c++NN")]             — минимальный стандарт;
-    //   @[cpp_std("c++NN", "c++MM")]    — плюс стандарт, в котором объявление deprecated/удалено.
-    // Аргументы валидирует семантика; распространение по области и приоритет локального —
-    // конвертер (termToAst); проверку при использовании выполняет кодоген.
-    pool.registerBuiltinAttr(attr::CppStd, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::ThreadLocal, {}, /*analyzer=*/true, /*codegen=*/true);
-    // noreturn: анализатор выводит/проверяет «тело не возвращает управление», кодоген эмитит [[noreturn]].
-    pool.registerBuiltinAttr(attr::NoReturn, {}, /*analyzer=*/true, /*codegen=*/true);
-    // willreturn — analysis-only (в C++ source-level аналога нет): контракт «все пути возвращают управление».
-    pool.registerBuiltinAttr(attr::WillReturn, {}, /*analyzer=*/true, /*codegen=*/false);
-
-    pool.registerBuiltinAttr(attr::Coroutine, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Awaitable, {}, /*analyzer=*/true, /*codegen=*/false);
-    pool.registerBuiltinAttr(attr::Link, {std::string_view{}}, /*codegen=*/true);
-    // include: заголовок + опциональные окна целевого стандарта `[min, removed)` (полная аналогия с
-    // `@[cpp_std]`): @[include("hdr")], @[include("hdr","c++20")], @[include("hdr","c++20","c++26")].
-    // Три wildcard-параметра → допустимо 1..3 аргумента (аргументы валидирует семантика).
-    pool.registerBuiltinAttr(attr::Include, {std::string_view{}, std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Export, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Matcher, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Reftype, {std::string_view{}, std::string_view{}, std::string_view{}},
-                             /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Deleter, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Dependent, {}, /*analyzer=*/true, /*codegen=*/false);
-    pool.registerBuiltinAttr(attr::Pin, {}, /*analyzer=*/true, /*codegen=*/false);
-    pool.registerBuiltinAttr(attr::Lifetime, {std::string_view{}, std::string_view{}}, /*analyzer=*/true, /*codegen=*/false);
-    pool.registerBuiltinAttr(attr::Format, {attr::FormatPrintf, std::string_view{}, std::string_view{}}, /*analyzer=*/true);
-    pool.registerBuiltinAttr(attr::Virtual, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Override, {}, /*analyzer=*/true, /*codegen=*/true);
-
-    // ISO C++ standard attributes (empty wildcard default = optional reason string).
-    pool.registerBuiltinAttr(attr::NoDiscard, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Deprecated, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::MaybeUnused, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::NoUniqueAddress, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Likely, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Unlikely, {}, /*analyzer=*/true, /*codegen=*/true);
-
-    // GNU vendor attributes, emitted as [[gnu::...]].
-    pool.registerBuiltinAttr(attr::AlwaysInline, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::NoInline, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Flatten, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Used, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Unused, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Visibility, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Aligned, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Packed, {}, /*analyzer=*/true, /*codegen=*/true);
-    pool.registerBuiltinAttr(attr::Section, {std::string_view{}}, /*analyzer=*/true, /*codegen=*/true);
+    for (const BuiltinAttrRule& entry : kBuiltinAttrRules) {
+        std::vector<std::string_view> defaults(entry.m_defaultParams.begin(), entry.m_defaultParams.begin() + entry.m_defaultParamCount);
+        pool.registerBuiltinAttr(entry.m_name, std::move(defaults), entry.m_analyzer, entry.m_codegen);
+    }
 }
 
 } // namespace trust

@@ -5,5 +5,5 @@
 
 # CHECK: FuncDecl 'identity'
 # CHECK: TypeName ':T' <T>
-# CHECK: ArgNode 'x'
+# CHECK: Parameter 'x'
 # CHECK: TypeName ':T'

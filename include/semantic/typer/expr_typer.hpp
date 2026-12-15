@@ -50,6 +50,11 @@ class ExprTyper : public TyperBase {
     /// `std::vector<int32_t>{1,2,3}`): инициализатор-литерал адаптируется к аннотации, иначе
     /// выведенная узкая разрядность элемента (int8) не сконвертируется в целевую. Только расширение.
     void coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType);
+    /// Target-directed материализация литерала-массива к цели (для return/прочих позиций).
+    void materializeArrayLiteralForTarget(DictLiteralNode& node, TypeId targetType);
+    /// Проверка конверсии значения в цель (единая точка с присваиванием/инициализацией):
+    /// используется проверкой `return` в `NameResolutionPass`.
+    void checkAssignmentType(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName);
 
   private:
     std::unique_ptr<ContainerTyper> m_container;

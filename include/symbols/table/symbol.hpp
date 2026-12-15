@@ -38,15 +38,17 @@ enum class DeclResult {
 /// Месторасположение переменной (физическая память) - как принято в компиляторах.
 /// Фиксируется анализатором имён при создании переменной.
 /// Единый источник: X-макрос генерирует и enum, и читаемые имена (storageName в debug_scope.hpp).
-#define TRUST_STORAGE_NAMES(O)                                \
-    /* глобальный сегмент данных (модуль/глобальный скоуп) */ \
-    O(Global, "global")                                       \
-    /* стек (функция/блок) */                                 \
-    O(Local, "local")                                         \
-    /* статические данные области имён (имя содержит '::') */ \
-    O(Static, "static")                                       \
-    /* TLS-сегмент (атрибут @[thread_local]) */               \
-    O(ThreadLocal, "thread")
+#define TRUST_STORAGE_NAMES(O)                                 \
+    /* глобальный сегмент данных (модуль/глобальный скоуп) */  \
+    O(Global, "global")                                        \
+    /* стек (функция/блок) */                                  \
+    O(Local, "local")                                          \
+    /* статические данные области имён (имя содержит '::') */  \
+    O(Static, "static")                                        \
+    /* TLS-сегмент (атрибут @[thread_local@]) */               \
+    O(ThreadLocal, "thread")                                   \
+    /* поле экземпляра record/class (не статическое данное) */ \
+    O(Field, "field")
 
 enum class Storage {
 #define TRUST_STORAGE_ENUM(name, text) name,
@@ -64,7 +66,7 @@ struct SymbolOverload {
     /// Материализуется таблицей из ключа регистрации: кодоген обязан печатать C++-имя
     /// ВЫБРАННОЙ перегрузки, а не spelling ссылки (слияние `using` из разных областей).
     std::string_view namespacePath;
-    /// Константность члена (`@[const]`/`^`): отличает const/non-const перегрузки одного метода
+    /// Константность члена (`@[const@]`/`^`): отличает const/non-const перегрузки одного метода
     /// (сигнатура функции константность не несёт). Для свободных функций/переменных — false.
     bool isConst = false;
 };
@@ -85,6 +87,9 @@ struct Symbol {
     QualType type;                     ///< Type-state места (identity + const/inferred).
     AstNodeBase* decl = nullptr;       ///< Узел объявления; невладеющая ссылка.
     Storage storage = Storage::Global; ///< Месторасположение переменной (физическая память).
+    /// Диагностический recovery-факт: объявление зарегистрировано после ошибки сигнатуры;
+    /// имя занято (каскад `undefined name` подавлен), вызов типизируется как невалидный.
+    bool declaredInvalid = false;
     /// Элементы словаря (порядок = порядок литерала/append); nullopt — состав неизвестен (R14).
     std::optional<std::vector<DictSlot>> dictElements;
 

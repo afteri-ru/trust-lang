@@ -2,7 +2,7 @@
 
 > scope: include/semantic (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -11,23 +11,15 @@
 (обход и скоуп-стек, события), анализаторы — через `InlineAnalysisHook`; `SemanticPassRunner` держит
 упорядоченный реестр хуков, НЕ понижает AST и НЕ строит HIR. После прогона AST неизменяема (кроме
 ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту проверяет `verifyTypedAst`. Производные представления
-(buildHir→verifyHir→buildMir→DA/dependent) — у `Pipeline`. Публичные заголовки корня: `analysis_api.hpp`,
-`semantic_model.hpp`, `diag.hpp`, `solver.hpp`, `literal_type_name.hpp`.
-
-| internal-подкаталог | ответственность |
-|---|---|
-| `semantic/core/` | обход/скоуп-стек, `AnalysisContext`, resolution, импорт/видимость, макросы |
-| `semantic/decl/` | анализаторы объявлений, сигнатуры, полнота типов, record/class |
-| `semantic/typer/` | вывод типов, перегрузка/вызовы, операторы, `argCasts`, многоточие |
-| `semantic/ref/` | ссылочные виды, DA, dependent/инвалидация, рекурсивные ссылки, stack-check, thread-контракты |
-| `semantic/verify/` | `verifyTypedAst`, lint, format-check, trust-анализ, функциональные атрибуты (`function_attrs`) |
+(buildHir→verifyHir→buildMir→DA/dependent) — у `Pipeline`. Детали зон — в `MEMORY.md` internal-подкаталогов
+`semantic/*/`.
 
 ## Facts and invariants
 
 - **⚠ Значение-вариант `:Variant`: единственный путь создания — явный вызов альтернативы `Shape.Member(args)`** (зона `typer/variant_access`, `resolveVariantConstruction(actx, core, n)`); извлечение payload — `v.Member` (тип = payload; кодоген `std::get<I>`); `~`-match по альтернативе — сравнение ИНДЕКСА (`NominalRuntimeMode::kVariantMemberIndex`, паттерн `Shape.Member`). Неявного биндинга нет; ошибочные формы (payload без аргументов, извлечение из bare, константа как конструктор) — диагностика без fallback.
 - **⚠ Единственность фактов проверяется в точке записи:** `verifyTypedAst` видит только корневой AST
   (`ModuleNode` — без слотов), поэтому инварианты формы импортируемых модулей проверяет писатель (R13).
-- **⚠ Использование `@[deprecated]` — единая точка `semantic::reportDeprecatedUse`**
+- **⚠ Использование `@[deprecated@]` — единая точка `semantic::reportDeprecatedUse`**
   (`semantic/core/deprecated_use.hpp`): сообщение = текст атрибута, иначе общее; дедупликация по
   (сообщение, range.begin). Хуки — `NameResolutionPass::lookupOrError` (значения/типы) и `doCall` (вызовы);
   кодоген не участвует.
@@ -41,6 +33,17 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 - **⚠ Шаблонная позиция `Name<...>` в СИГНАТУРЕ резолвится ДО site-binding импорта:** `lookupTypeName`
   имеет реестровый фолбэк по уникальному экспортируемому имени, видимость проверяет
   `SymbolTable::findVisibleFromModule` (маска скрытого типа обязана остаться невидимой).
+- **⚠ `verify/representation_checks` — единый владелец контекстной валидности/представимости (R62):** на
+  успешной типизированной AST ДО HIR/кодогена проверяет то, что выразимо в `.src` (область/скоуп блоков,
+  rethrow/catch, `Base.field` только в методе, экспорт-имя/C-ABI, `@[comptime@]`-строка, вариадический
+  оператор, multi-dim/абстрактный tensor, набор типов как значение/структурная ветка, вложенные
+  объявления, атрибуты на нативном классе-проекции, целевой C++-стандарт `CppFeature`/`@[cpp_std@]` на
+  использовании). Кодоген — не валидатор (R55/R56).
+- **⚠ `verify/ast_checks` — пост-семантические проверки AST** (`-Wunhandled-attr`, `-Wthrow-not-exception`/
+  `-Wempty-throw`, `-Wunchecked-ptr-index`/`-Wfloat-index`): вызываются `SemanticPassRunner` (пост-проход
+  `unhandled-attr` также из parse-only пути pipeline).
+- **⚠ `TypeSet`-узел в позиции типа маркируется в `TypeResolution`** (`markTypeSetType`/`isResolvedTypeSetNode`);
+  неразмеченный `TypeSet` в `ExprTyper` — набор как значение.
 - **⚠ ICE — политика `reportInternalError`:** CLI → `Fatal` + backtrace, код 1; LSP → `Error` и продолжение
   с частичным AST. Тихий `Error` в CLI ЗАПРЕЩЁН (маскирует баг).
 - **lowering НЕ мутирует AST:** решения материализуются в HIR; синтетические узлы имеют невалидный range
@@ -60,11 +63,11 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
 - **⚠ Условие управляющей конструкции (`if`/`while`/`do-while`) обязано нести логическое значение**
   (`checkConditionHasLogicalValue` в `core/name_resolution.cpp`): скаляры/строки/`:Any`/контейнеры/
   native-типы эмитятся как есть (свой C++-bool); от **trust-класса/записи** (`isRecordType`) требуется
-  ОБЪЯВЛЕННАЯ конверсия `_bool_()` (классификатор `hasLogicalValue`/`classifyLogicalConversion`,
+  ОБЪЯВЛЕННАЯ конверсия `Bool()` (классификатор `hasLogicalValue`/`classifyLogicalConversion`,
   `typer/binary_typer`, общий с `!x`). **`Optional` — НЕ неявный bool:** голое `if (opt)` → ошибка
   `SemanticOptionalCondition`; наличие проверяется ЯВНО (`!!opt` — оператор `!` делает `Optional`→bool;
   `opt.has_value()`; `:Bool(opt)`). Преобразование `Optional`→bool РАЗРЕШЕНО (`!`/`&&`-операнды уже
-  требуют строгий `isBoolType`), запрещено лишь НЕЯВНОЕ использование как условия. Запись без `_bool_`
+  требуют строгий `isBoolType`), запрещено лишь НЕЯВНОЕ использование как условия. Запись без `Bool`
   как условие → ошибка; `if consteval` (маркер `_`) не проверяется.
 - **⚠ `*opt` — проверенное снятие значения builtin-`Optional<T>`** (`typer/ref_typer` →
   `TakeLowering::OptionalUnwrap`, кодоген `(op).value()`; `*^opt`/const → `std::as_const(op).value()`):
@@ -81,7 +84,16 @@ ErrorExpr-recovery), факты — в ПОЛЯХ узлов, полноту п�
   разрешены во ВСЕХ позициях (аргумент/возврат/init/assign/поле/элемент) — единый владелец правила
   `isCovariantRefConversion` (`types/type_subtype.hpp`), используемый и рангом перегрузки, и
   `checkAssignmentNarrowing`; динамический тип сохраняется (кодоген — `trust::shared_wrap<V>`).
-- **trust-контракты:** обработка — `verify/MEMORY.md`; обход — `core/MEMORY.md`.
+- **⚠ trust-контракты:** обработка — `verify/MEMORY.md`; обход — `core/MEMORY.md`.
+- **⚠ Полнота `match` и биндинг-сужение — семантика-владелец:** `checkTypeMatchExhaustive` (диагностика
+  `type-match-not-exhaustive`, Error, отключаема) проверяет закрытую trust-иерархию по
+  `closedSubtypesOf` (`types/type_subtype.hpp`), альтернативы набора-значения/`:Variant` и требует
+  `default`/`:Any` для открытых/стёртых/типовых-параметров/интерфейсов; `:Any`-образец номинального `~` —
+  catch-all (`planTypeCheck` фолдит его в `true` для не-`:Any` кандидата). `prepareMatchAnalysis`
+  выполняется в `doBranch` ДО анализа тел ветвей (temp, matcher, планы, биндинги); scrutinee-кандидат
+  отношения для ссылочных видов — pointee (единый `unwrapMatchScrutinee`, как в выражениях), а вид
+  ссылки (`sourceRef`) планировщик кладёт в `NominalRuntimeMode::kDynamicPtr`/`kDynamicShared`. Перечисления:
+  `enum-match-not-exhaustive` — Error; недоказуемое покрытие без `default` — тоже диагностика.
 
 ## Decisions
 

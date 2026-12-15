@@ -26,7 +26,7 @@ weight: 50
 В C++ эмитится `template <typename T>`, а вызов инстанцируется явными типовыми аргументами:
 
 ```trust
-<T> id(x: T): T := { @return x; };
+<T> id(x: T): T := { return x; };
 
 a  : Int32 := 5;
 r  : Int32 := id(a);      # T := Int32 → c_id<int32_t>(c_a)
@@ -123,7 +123,7 @@ b.set(42);                   # → c_Box<int32_t> c_b = c_Box<int32_t>();
 `template <int32_t N> struct Box`, а значение входит в идентичность типа (`Box<5>` ≠ `Box<6>`):
 
 ```trust
-<N:Int32> :Box ::= :Class{ get(): Int32 := { @return N; }; };
+<N:Int32> :Box ::= :Class{ get(): Int32 := { return N; }; };
 a : Box<5> := Box();     # → template <int32_t N> struct Box { ... };
 b : Box<6> := Box();     # другая инстанциация (N=6)
 ```
@@ -171,7 +171,7 @@ v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> c_v = std::vector<i
 `:f<5>()` → `f<5>()`:
 
 ```trust
-<N:Int32> getn(): Int32 := { @return N; };
+<N:Int32> getn(): Int32 := { return N; };
 # ... :getn<5>()  ->  getn<5>()
 ```
 
@@ -196,7 +196,7 @@ v := :vector<Int32>(1, 2, 3);     # → std::vector<int32_t> c_v = std::vector<i
 ```trust
 <T> :Box ::= :Class{ value: T := _; };
 
-:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { @return 100; }; };
+:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { return 100; }; };
 # → template <> struct c_Box<int32_t> { int32_t c_value; ... };
 
 b : Box<Int32> := Box();     # выберет специализацию c_Box<int32_t>
@@ -276,16 +276,16 @@ b : Box<Int32> := Box();     # выберет специализацию c_Box<i
 :IComparable2 ::= :Class{ _lt_(a: @[reftype("ref")@] $, b: @[reftype("ref")@] $): Bool := ...; };
 :IHashable   ::= :Class{ hash(): UInt64 := ...; };
 
-<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { @return 1; };  # K обязан уметь И сравнение, И хеш
+<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { return 1; };  # K обязан уметь И сравнение, И хеш
 ```
 
 
 **Именованный интерфейс (утиный).** Набор с ОДНОЙ структурной ветвью — это интерфейс:
 
 ```trust
-:IView ::= :Class{ f(): Int32 := { @return 7; }; };   # образец требований
+:IView ::= :Class{ f(): Int32 := { return 7; }; };   # образец требований
 ICount ::= <~:IView;                                  # интерфейс: «есть публичный член f»
-use(x: ICount): Int32 := { @return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
+use(x: ICount): Int32 := { return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
 ```
 
 В позиции параметра интерфейс разворачивается в скрытый типовой параметр с этой границей (тот же

@@ -79,6 +79,23 @@ std::optional<MethodRef> MethodTable::findMethodInfo(TypeId type, MethodKey want
     if (want.name.empty()) {
         return std::nullopt;
     }
+    // Handle-API ссылочных видов (`shared`/`weak`): методы принадлежат builtin-маркеру вида;
+    // члены pointee на самой ссылке недоступны (нужно явное разыменование `*`/`**`).
+    if (const RefType rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
+        const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
+        if (owner == INVALID_TYPE_ID) {
+            return std::nullopt;
+        }
+        if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
+            if (auto r = findMethodInDescriptor(*desc, want)) {
+                return r;
+            }
+        }
+        if (auto r = findInBuiltinMethods(owner, want)) {
+            return r;
+        }
+        return std::nullopt;
+    }
     // Методы, объявленные `.src`-реализацией встроенного типа (`=`-тело), живут в per-instance
     // overlay MethodTable (собственный дескриптор builtin иммутабелен).
     // Собственный дескриптор типа + базовые классы (наследование Record-типов): метод может быть
@@ -156,6 +173,19 @@ std::vector<MethodKey> MethodTable::collectMemberKeys(TypeId type, bool includeA
     std::vector<MethodKey> keys;
     const TypeId canonical = m_store.desugaredTypeId(type);
     if (canonical == INVALID_TYPE_ID) {
+        return keys;
+    }
+    if (const RefType rk = typeRefOf(canonical); rk == RefType::kShared || rk == RefType::kWeak) {
+        const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
+        if (owner == INVALID_TYPE_ID) {
+            return keys;
+        }
+        if (const TypeDescriptor* desc = m_store.descriptorOf(owner)) {
+            appendDescriptorMethodKeys(*desc, includeAliases, keys);
+        }
+        if (const auto it = m_builtinMethods.find(owner); it != m_builtinMethods.end()) {
+            appendDescriptorMethodKeys(it->second, includeAliases, keys);
+        }
         return keys;
     }
     // Собственный дескриптор + overlay встроенных + базовые классы (как findMethodInfo).

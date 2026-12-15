@@ -1,8 +1,8 @@
 #include "ast/nodes/diag.hpp"
 
 // Out-of-line часть иерархии AstNodeBase: базовые классы узла (AstNodeBase/AstNodeAttr/HasText),
-// коллекционные узлы (Sequence/ArgNode/ScopeBlock/ModuleNode), trust-контракты
-// (TrustContract/TrustElem) и разбор атрибута @[...]. Один TU: "база + базовые узлы".
+// коллекционные узлы (Sequence/ScopeBlock/ModuleNode), trust-контракты
+// (TrustContract/TrustElem) и разбор атрибута @[...@]. Один TU: "база + базовые узлы".
 #include "ast/ast_nodes.hpp"
 #include "ast/nodes/ast_helpers.hpp"
 #include "ast/nodes/attr_parser.hpp"
@@ -31,33 +31,21 @@ ScopeBlock::ScopeBlock(TermPtr term, ConvertServices* ctx)
 : WithText<Sequence>(ParserToken::Kind::ScopeBlock, term, ctx) {
 }
 
-ArgNode::ArgNode(TermPtr term, AstNodePtr type, AstNodePtr value, AttrPool* pool)
-: WithText<AstNodeAttr>(ParserToken::Kind::ArgNode, term, NoTextTag{})
-, m_type(std::move(type))
-, m_value(std::move(value)) {
-    EXPECT(term && "ArgNode term-constructor requires a source Term");
-    assignNameFromRaw(*this, *this, ParserToken::Kind::ArgNode, declNameFromTerm(term), pool);
-    isTypePack = term->m_isPack;
-}
-
-// КАНОНИЧЕСКАЯ раскладка аргумента: имя в m_left, явный тип в m_type (страховка `name:Type`
-// без значения - m_right->m_type), значение в m_right. Единая для параметров функций, элементов
-// словаря/enum/variant и аргументов вызова (терм_to_ast::appendDictElementsFromArgs использует
-// manual-конструктор; здесь - uniform путь visit_ARGUMENT / параметры функции).
-ArgNode::ArgNode(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
-: ArgNode(term, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr) {
-    if (ctx && term) {
-        // Тип: из m_type (канонический слот); страховка - m_right->m_type (`name:Type` без =value).
-        if (term->m_type) {
-            m_type = convertChild(*ctx, term->m_type);
-        } else if (term->m_right && term->m_right->m_type) {
-            m_type = convertChild(*ctx, term->m_right->m_type);
-        }
-        // Значение: у ARGUMENT m_right - значение (name=value / name:Type=value).
-        if (term->getTermID() == trust::TermID::ARGUMENT && term->m_right) {
-            m_value = convertChild(*ctx, term->m_right);
-        }
+ArgRefExpr::ArgRefExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, ctx) {
+    EXPECT(term && "ArgRefExpr term-constructor requires a source Term");
+    EXPECT(k == ParserToken::Kind::ArgRefExpr && "ArgRefExpr must have Kind::ArgRefExpr");
+    if (ctx != nullptr) {
+        assignNameFromRaw(*this, *this, k, term->getText(), &ctx->attrs());
     }
+    const std::string_view spelling = text();
+    EXPECT(spelling.size() >= 2 && spelling.front() == '$' && spelling[1] >= '0' && spelling[1] <= '9' && "ArgRefExpr: system argument must be '$N'");
+    uint32_t value = 0;
+    for (std::size_t i = 1; i < spelling.size(); ++i) {
+        EXPECT(spelling[i] >= '0' && spelling[i] <= '9' && "ArgRefExpr: '$N' must contain digits only");
+        value = value * 10u + static_cast<uint32_t>(spelling[i] - '0');
+    }
+    argIndex = value;
 }
 
 void Sequence::dumpBody(std::string& result, const std::vector<AstNodePtr>& body, size_t indent, size_t child_indent) {
@@ -76,17 +64,235 @@ void Sequence::dumpBody(std::string& result, const std::vector<AstNodePtr>& body
     }
 }
 
-std::string ArgNode::dump(size_t indent) const {
+Parameter::Parameter(TermPtr term, AstNodePtr type, AstNodePtr value, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::Parameter, term, NoTextTag{})
+, m_type(std::move(type))
+, m_value(std::move(value)) {
+    EXPECT(term && "Parameter term-constructor requires a source Term");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::Parameter, declNameFromTerm(term), pool);
+    isTypePack = term->m_isPack;
+}
+
+Parameter::Parameter(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
+: Parameter(term, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr) {
+    if (ctx && term) {
+        if (term->m_type) {
+            m_type = convertChild(*ctx, term->m_type);
+        } else if (term->m_right && term->m_right->m_type) {
+            m_type = convertChild(*ctx, term->m_right->m_type);
+        }
+        if (term->getTermID() == trust::TermID::ARGUMENT && term->m_right) {
+            m_value = convertChild(*ctx, term->m_right);
+        }
+    }
+}
+
+Parameter::Parameter(std::string name, AstNodePtr type, AstNodePtr value, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::Parameter)
+, m_type(std::move(type))
+, m_value(std::move(value)) {
+    const std::string_view raw = name;
+    EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual Parameter name with '^' requires AttrPool to apply attr::Const");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::Parameter, raw, pool);
+}
+
+std::string Parameter::dump(size_t indent) const {
     std::string result = detail::dumpQuotedName(kind(), text(), indent);
     if (isTypePack) {
         result += "...";
     }
-    if (m_refCapture) {
-        result += " &";
-    }
     dumpLabeled(result, indent, "type", m_type);
     dumpLabeled(result, indent, "value", m_value);
     return result;
+}
+
+TemplateParam::TemplateParam(TermPtr term, AstNodePtr type, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::TemplateParam, term, NoTextTag{})
+, m_type(std::move(type)) {
+    EXPECT(term && "TemplateParam term-constructor requires a source Term");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::TemplateParam, declNameFromTerm(term), pool);
+    isTypePack = term->m_isPack;
+}
+
+TemplateParam::TemplateParam(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
+: TemplateParam(term, nullptr, ctx ? &ctx->attrs() : nullptr) {
+    if (ctx && term && term->m_type) {
+        m_type = convertChild(*ctx, term->m_type);
+    }
+}
+
+TemplateParam::TemplateParam(std::string name, AstNodePtr type, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::TemplateParam)
+, m_type(std::move(type)) {
+    const std::string_view raw = name;
+    EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual TemplateParam name with '^' requires AttrPool to apply attr::Const");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::TemplateParam, raw, pool);
+}
+
+std::string TemplateParam::dump(size_t indent) const {
+    std::string result = detail::dumpQuotedName(kind(), text(), indent);
+    if (isTypePack) {
+        result += "...";
+    }
+    dumpLabeled(result, indent, "type", m_type);
+    return result;
+}
+
+Capture::Capture(TermPtr term, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::Capture, term, NoTextTag{}) {
+    EXPECT(term && "Capture term-constructor requires a source Term");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::Capture, declNameFromTerm(term), pool);
+}
+
+Capture::Capture(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
+: Capture(term, ctx ? &ctx->attrs() : nullptr) {
+}
+
+Capture::Capture(std::string name, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::Capture) {
+    assignNameFromRaw(*this, *this, ParserToken::Kind::Capture, name, pool);
+}
+
+std::string Capture::dump(size_t indent) const {
+    std::string result = detail::dumpQuotedName(kind(), text(), indent);
+    if (m_refCapture) {
+        result += " &";
+    }
+    return result;
+}
+
+CallArgument::CallArgument(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, NoTextTag{}) {
+    EXPECT(term && "CallArgument term-constructor requires a source Term");
+    EXPECT((k == ParserToken::Kind::PositionalArgument || k == ParserToken::Kind::NamedArgument) &&
+           "CallArgument must have PositionalArgument/NamedArgument kind");
+    assignNameFromRaw(*this, *this, k, declNameFromTerm(term), ctx ? &ctx->attrs() : nullptr);
+    if (ctx && term) {
+        if (term->m_type) {
+            m_type = convertChild(*ctx, term->m_type);
+        } else if (term->m_right && term->m_right->m_type) {
+            m_type = convertChild(*ctx, term->m_right->m_type);
+        }
+        if (term->getTermID() == trust::TermID::ARGUMENT && term->m_right) {
+            m_value = convertChild(*ctx, term->m_right);
+        }
+    }
+}
+
+CallArgument::CallArgument(std::string name, AstNodePtr value, AttrPool* pool)
+: WithText<AstNodeAttr>(name.empty() ? ParserToken::Kind::PositionalArgument : ParserToken::Kind::NamedArgument)
+, m_value(std::move(value)) {
+    const std::string_view raw = name;
+    EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual CallArgument name with '^' requires AttrPool to apply attr::Const");
+    assignNameFromRaw(*this, *this, kind(), raw, pool);
+}
+
+std::string CallArgument::dump(size_t indent) const {
+    std::string result = detail::dumpQuotedName(kind(), text(), indent);
+    dumpLabeled(result, indent, "type", m_type);
+    dumpLabeled(result, indent, "value", m_value);
+    return result;
+}
+
+ElementMember::ElementMember(TermPtr term, AstNodePtr type, AstNodePtr value, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::DictElement, term, NoTextTag{})
+, m_type(std::move(type))
+, m_value(std::move(value)) {
+    EXPECT(term && "ElementMember term-constructor requires a source Term");
+    assignNameFromRaw(*this, *this, ParserToken::Kind::DictElement, declNameFromTerm(term), pool);
+}
+
+ElementMember::ElementMember(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, NoTextTag{})
+, m_type(nullptr)
+, m_value(nullptr) {
+    EXPECT(term && "ElementMember term-constructor requires a source Term");
+    EXPECT((k == ParserToken::Kind::DictElement || k == ParserToken::Kind::EnumMember || k == ParserToken::Kind::VariantMember) &&
+           "ElementMember must have DictElement/EnumMember/VariantMember kind");
+    assignNameFromRaw(*this, *this, k, declNameFromTerm(term), ctx ? &ctx->attrs() : nullptr);
+    if (ctx && term) {
+        if (term->m_type) {
+            m_type = convertChild(*ctx, term->m_type);
+        } else if (term->m_right && term->m_right->m_type) {
+            m_type = convertChild(*ctx, term->m_right->m_type);
+        }
+        if (term->getTermID() == trust::TermID::ARGUMENT && term->m_right) {
+            m_value = convertChild(*ctx, term->m_right);
+        }
+    }
+}
+
+ElementMember::ElementMember(std::string name, AstNodePtr type, AstNodePtr value, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::DictElement)
+, m_type(std::move(type))
+, m_value(std::move(value)) {
+    const std::string_view raw = name;
+    EXPECT((pool != nullptr || raw.empty() || raw.back() != '^' || raw == "$^") && "manual ElementMember name with '^' requires AttrPool to apply attr::Const");
+    assignNameFromRaw(*this, *this, kind(), raw, pool);
+}
+
+std::string ElementMember::dump(size_t indent) const {
+    std::string result = detail::dumpQuotedName(kind(), text(), indent);
+    dumpLabeled(result, indent, "type", m_type);
+    dumpLabeled(result, indent, "value", m_value);
+    return result;
+}
+
+TypeSetMember::TypeSetMember(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, NoTextTag{}) {
+    EXPECT(term && "TypeSetMember term-constructor requires a source Term");
+    EXPECT((k == ParserToken::Kind::TypeSetMember) && "TypeSetMember must have kind TypeSetMember");
+    assignNameFromRaw(*this, *this, k, declNameFromTerm(term), ctx ? &ctx->attrs() : nullptr);
+    if (ctx && term) {
+        m_type = term->m_type ? convertChild(*ctx, term->m_type) : (term->m_right ? convertChild(*ctx, term->m_right) : nullptr);
+    }
+}
+
+TypeSetMember::TypeSetMember(std::string sign, AstNodePtr type, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::TypeSetMember, std::string_view{sign})
+, m_type(std::move(type)) {
+    (void)pool;
+}
+
+std::string TypeSetMember::dump(size_t indent) const {
+    std::string result = detail::dumpQuotedName(kind(), text(), indent);
+    dumpLabeled(result, indent, "type", m_type);
+    return result;
+}
+
+TypeInfoExpr::TypeInfoExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, ctx) {
+    EXPECT((k == ParserToken::Kind::TypeInfoRef) && "TypeInfoExpr must have kind TypeInfoRef");
+}
+
+TypeInfoExpr::TypeInfoExpr(std::string name, TypeId refType, AttrPool* pool)
+: WithText<AstNodeAttr>(ParserToken::Kind::TypeInfoRef)
+, referentTypeId(refType) {
+    (void)pool;
+    setTextInterned(name);
+}
+
+std::string TypeInfoExpr::dump(size_t indent) const {
+    return detail::dumpQuotedName(kind(), text(), indent);
+}
+
+ContextTypeValue::ContextTypeValue(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, ctx) {
+    EXPECT((k == ParserToken::Kind::ContextTypeValue) && "ContextTypeValue must have kind ContextTypeValue");
+}
+
+std::string ContextTypeValue::dump(size_t indent) const {
+    return detail::dumpQuotedName(kind(), text(), indent);
+}
+
+SystemRefExpr::SystemRefExpr(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
+: WithText<AstNodeAttr>(k, term, ctx) {
+    EXPECT((k == ParserToken::Kind::LastResultRef || k == ParserToken::Kind::ParentRef || k == ParserToken::Kind::ArgsDictRef) &&
+           "SystemRefExpr must have LastResultRef/ParentRef/ArgsDictRef kind");
+}
+
+std::string SystemRefExpr::dump(size_t indent) const {
+    return detail::dumpQuotedName(kind(), text(), indent);
 }
 
 std::string Sequence::dump(size_t indent) const {
@@ -141,7 +347,7 @@ bool AstNodeAttr::has_attr(const AttrPool& pool, std::string_view name) const {
     return has_attr(id.value());
 }
 
-// AstNodeAttr::setAttrArgs / attr_args - аргументы атрибута (напр. @[link("m")] → ["m"]).
+// AstNodeAttr::setAttrArgs / attr_args - аргументы атрибута (напр. @[link("m")@] → ["m"]).
 // Хранятся по индексу атрибута в пуле (id & kAttrIndexMask).
 
 void AstNodeAttr::setAttrArgs(AttrId id, std::vector<std::string> args) {

@@ -9,6 +9,8 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
+#include "types/type/ref_operation.hpp"
+#include "semantic/typer/ref_op_diag.hpp"
 #include "types/names.hpp"
 #include <array>
 
@@ -16,39 +18,43 @@ namespace trust {
 
 void RefTyper::typeRefExpr(AstNodeBase* node) {
     if (node->is<RefMakeExpr>()) {
-        // `& expr` — взятие ссылки/заимствование (address-of). `& shared` → `weak`-наблюдатель;
-        // `& value`/`& dependent` → зависимый заём `dependent` (C++ `T&`); `& unique` → ошибка
-        // (монопольное владение: только move/swap).
+        // Маркер вида в выражении ЗАДАЁТ создаваемый вид: `&? expr` — weak из shared; `& expr` —
+        // заём lvalue (`dependent`, C++ `T&`); `& unique` — ошибка (монопольное владение).
+        // `&*`/`&!` — маркеры объявления, в выражении не являются операторами.
         RefMakeExpr& ref = *node->as<RefMakeExpr>();
         if (ref.m_body.empty()) {
             return;
         }
         const AstNodeBase* operand = ref.m_body[0].get();
-        // `& f` — адрес ФУНКЦИИ: результат — указатель на функцию (kPtr поверх функционального
-        // типа объявления). В отличие от `& shared_ref` (weak) type-state операнда не нужен.
-        if (const auto* ident = (operand->kind() == ParserToken::Kind::Ident) ? operand->as<IdentName>() : nullptr;
-            ident != nullptr && ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) {
-            const auto& fn = *ident->resolvedDecl->as<FuncDecl>();
-            if (fn.m_templateParams.has_value()) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeThe, node->range(), requiredText(*ident));
+        const RefType requested = ref.m_sigilKind;
+        if (requested != RefType::kWeak && requested != RefType::kShared && requested != RefType::kUnique) {
+            // `& f` — адрес ФУНКЦИИ: результат — указатель на функцию (kPtr поверх функционального
+            // типа объявления). В отличие от `&? x` type-state операнда не нужен.
+            if (const auto* ident = (operand->kind() == ParserToken::Kind::Ident) ? operand->as<IdentName>() : nullptr;
+                ident != nullptr && ident->resolvedDecl != nullptr && ident->resolvedDecl->is<FuncDecl>()) {
+                const auto& fn = *ident->resolvedDecl->as<FuncDecl>();
+                if (fn.m_templateParams.has_value()) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeThe, node->range(), requiredText(*ident));
+                    return;
+                }
+                if (const Symbol* sym = m_actx.symbols().resolve(requiredText(*ident)); sym != nullptr && sym->overloads.size() > 1) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeTheAddress, node->range(), requiredText(*ident));
+                    return;
+                }
+                const TypeId funcType = m_actx.types().buildFuncType(fn);
+                if (funcType == INVALID_TYPE_ID) {
+                    return;
+                }
+                const QualType fnPtr = m_actx.registry().interner().applyRefType(QualType::fromTypeId(funcType), RefType::kPtr);
+                ref.m_resultType = fnPtr;
+                ref.m_lowering = RefMakeExpr::MakeLowering::kFunctionPointer;
+                m_actx.facts().setExprState(node, fnPtr);
                 return;
             }
-            if (const Symbol* sym = m_actx.symbols().resolve(requiredText(*ident)); sym != nullptr && sym->overloads.size() > 1) {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeTheAddress, node->range(), requiredText(*ident));
-                return;
-            }
-            const TypeId funcType = m_actx.types().buildFuncType(fn);
-            if (funcType == INVALID_TYPE_ID) {
-                return;
-            }
-            const QualType fnPtr = m_actx.registry().interner().applyRefType(QualType::fromTypeId(funcType), RefType::kPtr);
-            ref.m_resultType = fnPtr;
-            m_actx.facts().setExprState(node, fnPtr);
-            return;
         }
         TypeSystem& treg = m_actx.registry();
-        // `&^ expr` — константная ссылка/наблюдатель (read-only ЦЕЛЬ): `^` выражен атрибутом
-        // Const (applyConstFromCaret) либо m_sigilConst. Запись через неё запрещена.
+        // `&^ expr`/`&?^ expr` — константная цель: `^` выражен атрибутом Const
+        // (applyConstFromCaret) либо m_sigilConst. Запись через неё запрещена.
         const bool constRef = ref.m_sigilConst || (ref.has_attr(m_actx.ctx().attrs(), attr::Const));
         const QualType opState = m_actx.facts().exprState(*operand);
         const TypeId opType = opState.getTypeId();
@@ -56,39 +62,60 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             return;
         }
         const RefType rt = typeRefOf(opType);
-        if (rt == RefType::kShared) {
-            const QualType pointee = treg.read().store().getPointeeType(opState);
-            if (pointee.isValid()) {
-                QualType weak = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kWeak);
-                if (constRef) {
-                    weak = weak.withConst();
-                }
-                ref.m_resultType = weak; // для кодогенерации (локальные символы недоступны)
-                m_actx.facts().setExprState(node, weak);
-            }
-        } else if (rt == RefType::kUnique) {
-            // Монопольное владение: вторую ссылку (alias) на то же значение получить нельзя -
-            // допустимы только move/swap. `& u` запрещено.
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTakeReference, node->range());
-        } else {
-            // `& value` / `& dependent_var` -> ЗАВИСИМАЯ ссылка (borrow, C++ `T&`): r становится
-            // представлением, зависимым от источника (инвалидация при мутации/перемещении).
-            // Weak получается ТОЛЬКО из shared (ветка выше); weak из value - ошибка (ниже, в
-            // проверке присваивания: dependent не приводится к weak).
-            if (!constRef && opState.isConst()) {
-                // Неконстантную ссылку на иммутабельное значение получить нельзя: цель read-only.
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotTake, node->range());
+        if (requested == RefType::kShared || requested == RefType::kUnique) {
+            // Позиция ТИПА (`x : &*Int32`) имеет невалидный expr-state операнда и отсеяна выше;
+            // здесь маркер применён как оператор выражения, где он не является конструктором.
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceMarkerNotExpression, node->range());
+            return;
+        }
+        if (requested == RefType::kWeak) {
+            const RefOperationRule rule = refOperationRule(rt, RefOperation::kObserveWeak);
+            if (!rule.allowed) {
+                m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(rule.diagnostic), node->range(), treg.read().printer().typeNameOf(opType));
                 return;
             }
             const QualType pointee = treg.read().store().getPointeeType(opState);
-            const QualType borrowBase = (pointee.isValid() && isViewRefKind(rt)) ? pointee.withoutInferred() : opState.withoutInferred();
-            QualType dep = treg.interner().applyRefType(borrowBase, RefType::kDependent);
-            if (constRef) {
-                dep = dep.withConst();
+            if (!pointee.isValid()) {
+                return;
             }
-            ref.m_resultType = dep; // для кодогенерации (локальные символы недоступны)
-            m_actx.facts().setExprState(node, dep);
+            // Политика/замок shared-владельца наследуются: weak от синхронизированного shared
+            // имеет ТОТ ЖЕ AccessShared/замок (иначе `&? x` терял политику и не конвертировался).
+            const auto* srd = treg.read().store().getTypeDataAs<RefTypeData>(opType);
+            const TypeId wPolicy = srd != nullptr ? srd->accessPolicyType : INVALID_TYPE_ID;
+            const TypeId wImpl = srd != nullptr ? srd->implType : INVALID_TYPE_ID;
+            QualType weak = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kWeak, INVALID_TYPE_ID, wPolicy, wImpl);
+            if (constRef) {
+                weak = weak.withConst();
+            }
+            ref.m_resultType = weak; // для кодогенерации (локальные символы недоступны)
+            ref.m_lowering = RefMakeExpr::MakeLowering::kWeak;
+            m_actx.facts().setExprState(node, weak);
+            return;
         }
+        const RefOperationRule addrRule = refOperationRule(rt, RefOperation::kAddressOfLvalue);
+        const RefOperationRule bindRule = refOperationRule(rt, RefOperation::kBindMutableRef);
+        if (!addrRule.allowed || (!constRef && !bindRule.allowed)) {
+            const RefOpDiagnostic diagnostic = !addrRule.allowed ? addrRule.diagnostic : bindRule.diagnostic;
+            m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(diagnostic), node->range());
+            return;
+        }
+        EXPECT(addrRule.lowering == RefOpLowering::kMakeDependent && "allowed address-of cell must prescribe a lowering");
+        // `& value` / `& shared` / `& dependent` -> ЗАВИСИМАЯ ссылка (borrow, C++ `T&`): результат
+        // становится представлением, зависимым от источника (инвалидация при мутации/перемещении).
+        if (!constRef && opState.isConst()) {
+            // Неконстантную ссылку на иммутабельное значение получить нельзя: цель read-only.
+            m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(RefOpDiagnostic::kBindMutableRefToConst), node->range());
+            return;
+        }
+        const QualType pointee = treg.read().store().getPointeeType(opState);
+        const QualType borrowBase = (pointee.isValid() && isViewRefKind(rt)) ? pointee.withoutInferred() : opState.withoutInferred();
+        QualType dep = treg.interner().applyRefType(borrowBase, RefType::kDependent);
+        if (constRef) {
+            dep = dep.withConst();
+        }
+        ref.m_resultType = dep; // для кодогенерации (локальные символы недоступны)
+        ref.m_lowering = RefMakeExpr::MakeLowering::kDependent;
+        m_actx.facts().setExprState(node, dep);
         return;
     }
     if (node->is<RefTakeExpr>()) {
@@ -126,48 +153,71 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             }
             return;
         }
-        if (rt == RefType::kShared || rt == RefType::kWeak || rt == RefType::kUnique || rt == RefType::kPtr || rt == RefType::kPtrPtr ||
-            rt == RefType::kDependent || rt == RefType::kRef) {
+        const RefOperationRule derefRule = refOperationRule(rt, RefOperation::kDeref);
+        // Нативная ссылка `ref` (`@[reftype("ref")@]`, C++ `T&`): разыменование НЕ нужно и НЕ допускается —
+        // ссылка уже адресует объект, доступ к данным идёт напрямую (`r`, `r.field`). Fail-closed: явная
+        // ошибка вместо бессмысленного no-op `*` (ячейка таблицы `kDeref × kRef`).
+        if (!derefRule.allowed && derefRule.diagnostic == RefOpDiagnostic::kNativeRefDeref) {
+            auto* entry = m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(derefRule.diagnostic), node->range());
+            if (entry != nullptr && operand != nullptr && !node->range().isInvalid() && !operand->range().isInvalid()) {
+                m_actx.ctx().diag().fixit(entry, MapperRange{node->range().begin, operand->range().begin}, "");
+            }
+            const QualType pointee = treg.read().store().getPointeeType(opState);
+            if (pointee.isValid()) {
+                m_actx.facts().setExprState(node, pointee.withoutInferred());
+            }
+            return;
+        }
+        if (derefRule.allowed) {
             // Разименование ССЫЛКИ — встроенный deref (приоритетнее пользовательского `*`):
             // `isUserOperatorType` разворачивает `shared<Class>` к целевому классу, и без этого
             // приоритета `*ref` на shared-ссылке на класс ошибочно искал бы оператор класса.
             ref.m_opRefKind = rt; // для прочих потребителей (dependent-checker)
-            // Lowering доступа решает АНАЛИЗАТОР (кодоген — буквальный перевод по m_lowering).
-            if (rt == RefType::kUnique) {
+            // Lowering доступа решает АНАЛИЗАТОР по таблице (кодоген — буквальный перевод по m_lowering).
+            switch (derefRule.lowering) {
+            case RefOpLowering::kStaticUnique: {
                 const auto* rd = treg.read().store().getTypeDataAs<RefTypeData>(opType);
                 const bool hasDeleter = rd != nullptr && rd->deleterType != INVALID_TYPE_ID;
                 ref.m_lowering = hasDeleter ? RefTakeExpr::TakeLowering::UniqueDirect : RefTakeExpr::TakeLowering::StaticUnique;
-            } else if (rt == RefType::kShared) {
+                break;
+            }
+            case RefOpLowering::kSharedLocked:
                 ref.m_lowering = RefTakeExpr::TakeLowering::SharedLocked;
-            } else if (rt == RefType::kWeak) {
+                break;
+            case RefOpLowering::kWeakUpgrade:
                 // `*w` — UPGRADE слабой ссылки во владеющую `shared` (снять один уровень ссылки):
                 // результат — shared<PoT> на тот же объект (идентичность сохранена). `**w` далее —
                 // разыменование полученного shared.
                 ref.m_lowering = RefTakeExpr::TakeLowering::WeakUpgrade;
-            } else if (rt == RefType::kDependent || rt == RefType::kRef) {
-                // Зависимая ссылка (`T&`/`@[reftype(dependent)]`) и нативная ссылка (`@[reftype(ref)]`, C++ `T&`):
-                // данные — сам операнд (C++-ссылка уже адресует объект). Для kRef это делает валидным fix-it `*x`,
-                // который выдаёт диагностика "on a reference is not allowed" при сравнении/арифметике ссылки.
+                break;
+            case RefOpLowering::kReferenceDirect:
+                // Зависимая ссылка (`T&`/`@[reftype(dependent)@]`): данные — сам операнд (C++-ссылка
+                // уже адресует объект).
                 ref.m_lowering = RefTakeExpr::TakeLowering::ReferenceDirect;
-            } else {
-                // ptr/ptrptr: `trust::checked_deref(op)` (для `T**` — одноимённая перегрузка).
+                break;
+            case RefOpLowering::kDirect:
+                // `ptr`: `trust::checked_deref(op)` → pointee.
                 ref.m_lowering = RefTakeExpr::TakeLowering::Direct;
+                break;
+            case RefOpLowering::kPtrPtrDeref:
+                // `ptrptr`: `trust::checked_deref(op)` (перегрузка) → `ptr` на pointee.
+                ref.m_lowering = RefTakeExpr::TakeLowering::Direct;
+                break;
+            default:
+                FAULT("table deref lowering {} is not a deref form for RefType {}", static_cast<int>(derefRule.lowering), refTypeName(rt));
             }
             const QualType pointee = treg.read().store().getPointeeType(opState);
             if (pointee.isValid()) {
-                QualType result;
-                if (rt == RefType::kPtrPtr) {
+                QualType result = pointee.withoutInferred();
+                if (derefRule.lowering == RefOpLowering::kPtrPtrDeref) {
                     result = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kPtr);
-                } else if (rt == RefType::kWeak) {
-                    // `*w` → владеющая shared-ссылка (upgrade), а не значение. Политика доступа
-                    // наследуется от weak: синхронизированная weak даёт `AccessShared<T,P>`
-                    // (тот же control block), обычная — `Shared<T>`.
+                } else if (derefRule.lowering == RefOpLowering::kWeakUpgrade) {
+                    // `*w` → владеющая shared-ссылка (upgrade). Политика доступа наследуется от weak:
+                    // синхронизированная weak даёт `AccessShared<T,P>` (тот же control block).
                     const auto* wrd = treg.read().store().getTypeDataAs<RefTypeData>(opType);
                     const TypeId wPolicy = wrd != nullptr ? wrd->accessPolicyType : INVALID_TYPE_ID;
                     const TypeId wImpl = wrd != nullptr ? wrd->implType : INVALID_TYPE_ID;
                     result = treg.interner().applyRefType(pointee.withoutInferred(), RefType::kShared, INVALID_TYPE_ID, wPolicy, wImpl);
-                } else {
-                    result = pointee.withoutInferred();
                 }
                 m_actx.facts().setExprState(node, result);
             }
@@ -188,11 +238,11 @@ void RefTyper::typeRefExpr(AstNodeBase* node) {
             m_actx.facts().setExprState(node, QualType::fromTypeId(resolved->returnType).withoutInferred());
             return;
         } else {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperatorDereference, node->range(), treg.read().printer().typeNameOf(opType));
+            m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(derefRule.diagnostic), node->range(), treg.read().printer().typeNameOf(opType));
         }
         // -Wnative-ref: разименование нативной (сырой) ссылки/указателя (`*` - общий оператор
         // для всех видов, но для нативных выводится диагностика о его использовании).
-        if (rt == RefType::kPtr || rt == RefType::kRef || rt == RefType::kPtrPtr || rt == RefType::kDependent) {
+        if (rt == RefType::kPtr || rt == RefType::kPtrPtr || rt == RefType::kDependent) {
             m_actx.ctx().report(node->range(), semantic::DiagId::NativeRef, "native (raw) C++ dereference operator is used");
         }
         return;

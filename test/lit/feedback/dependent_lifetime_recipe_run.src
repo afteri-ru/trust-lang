@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q --temp-dir %t.dir -c %s -o %t.o > %t.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R01/R02/R17): безопасные типовые приёмы времени жизни представлений.
+# 1. Возврат view от ПАРАМЕТРА допустим (источник живёт у вызывающего).
+# 2. Возврат владеющей `shared`-ссылки (refcount) вместо `dependent` — безопасная альтернатива.
+# 3. Повторная привязка view (`v = view_of_param(...)`) освобождает прежнюю зависимость.
+\std();
+
+Node ::= :Class { v: Int32 := 7; };
+
+view_of_param(s: StrChar): StrSpan := { @return strSpanOf(s); };
+owner_of(): @[reftype("shared")@] Node := {
+    &* n := :Node();
+    @return n;
+};
+@main(): Int32 := {
+    s : StrChar := "abcdef";
+    $v := view_of_param(s);
+    $n := owner_of();
+    @print("len={} has={}\n", v.size(), n.has_value());
+    v = view_of_param("xyz");
+    @print("len2={}\n", v.size());
+    @return 0;
+};
+
+# GEN: StrSpan v = view_of_param(
+# CHECK: len=6 has=true
+# CHECK: len2=3

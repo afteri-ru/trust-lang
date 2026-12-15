@@ -55,8 +55,13 @@ else()
 endif()
 
 # -- Interface targets --
-add_library(trust_include_dirs INTERFACE)
-target_include_directories(trust_include_dirs INTERFACE ${PROJECT_INCLUDE_DIR} ${PROJECT_INCLUDE_DIR}/runtime ${CMAKE_BINARY_DIR}/include)
+# `trust/…` — контракт представления (R48): заголовки include/runtime/trust доступны как `trust/…`.
+# `<build>/include` — сгенерированный пакетный namespace (trust/version.h и пр.).
+# Эти пути всеобщи ПО ЗАМЫСЛУ и не являются «проходом» между компонентами: внутренние заголовки
+# компонентов через них недоступны (см. cmake/header_view.cmake).
+add_library(trust_contract_include_dirs INTERFACE)
+target_include_directories(trust_contract_include_dirs INTERFACE
+    "${PROJECT_INCLUDE_DIR}/runtime" "${CMAKE_BINARY_DIR}/include")
 
 # -- Unified LLVM system include target --
 # `-idirafter` (not `-isystem`): with clang++ over libstdc++ an `-isystem` LLVM dir

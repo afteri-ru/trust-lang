@@ -1,11 +1,11 @@
 // stdlib/core/tensor.hpp - stable, self-contained tensor value type for the Trust runtime.
 // Delivered by the standard library package `share/trust/stdlib.trust` as `include/stdlib/tensor.hpp`
 // (module `tensor` of stdlib, loaded by `\std();`). The header intentionally exposes NO libtorch
-// types: the tensor backend is an implementation detail of the always-built tensor runtime loader
-// `libtrust_tensor.so` (see tensor_backend.hpp). The stdlib package declares the `trust_tensor` link
-// artifact; the loader loads the libtorch-linked backend plugins at runtime.
+// types: the tensor provider is an implementation detail of the always-built tensor runtime loader
+// `libtrust_tensor.so` (see tensor_provider.hpp). The stdlib package declares the `trust_tensor` link
+// artifact; the loader loads the libtorch-linked provider plugins at runtime.
 // `trust::Tensor<Elem>` is the C++ representation of the Core TrustLang type `:Tensor`:
-// the backend handle owns the storage, the element type is part of the Trust type system
+// the provider handle owns the storage, the element type is part of the Trust type system
 // (dtype/shape checks are compile-time), and copy is cheap (shared handle).
 
 #pragma once
@@ -45,7 +45,7 @@ namespace detail {
 
 /// Отказ C ABI: текст причины берётся из последней ошибки коннектора (device неустановлен, dtype и
 /// т.п.), иначе — `fallback`.
-[[noreturn]] inline void tensor_backend_fail(const char* fallback) {
+[[noreturn]] inline void tensor_provider_fail(const char* fallback) {
     const char* reason = trust_tensor_last_error();
     tensor_fail(reason != nullptr && *reason != '\0' ? reason : fallback);
 }
@@ -133,7 +133,7 @@ struct TensorDtypeOf<wchar_t> {
 template <typename T>
 inline constexpr int32_t tensor_dtype_v = TensorDtypeOf<std::remove_cv_t<T>>::value;
 
-/// Shape + row-major data produced by the string / Dict initializers before a backend handle exists.
+/// Shape + row-major data produced by the string / Dict initializers before a provider handle exists.
 template <typename Elem>
 struct TensorShapeData {
     std::vector<int64_t> shape;
@@ -232,9 +232,9 @@ TensorShapeData<Elem> tensorFromStringSymbols(std::basic_string_view<CharT> text
 } // namespace detail
 
 /**
- * @brief Type-erased owner of a backend tensor.
+ * @brief Type-erased owner of a provider tensor.
  *
- * dtype/rank/shape are queried from the backend; `Tensor<Elem>` supplies the compile-time
+ * dtype/rank/shape are queried from the provider; `Tensor<Elem>` supplies the compile-time
  * element type.
  */
 class TensorHandle {
@@ -275,7 +275,7 @@ class TensorHandle {
         const int64_t r = trust_tensor_rank(m_storage.get());
         std::vector<int64_t> out(static_cast<size_t>(r));
         if (r > 0 && trust_tensor_shape(m_storage.get(), out.data()) != 0) {
-            detail::tensor_fail("backend failed to read the shape");
+            detail::tensor_fail("provider failed to read the shape");
         }
         return out;
     }
@@ -333,7 +333,7 @@ class TensorElementRef {
  * @brief Dense tensor value with a compile-time element type.
  *
  * Shape is a runtime property (checked by the compiler when it is statically known).
- * Copies share the backend storage, matching tensor value semantics.
+ * Copies share the provider storage, matching tensor value semantics.
  */
 template <typename Elem>
 class Tensor {
@@ -388,8 +388,7 @@ class Tensor {
             if constexpr (std::is_arithmetic_v<S>) {
                 parsed.data.push_back(static_cast<Elem>(r.at(i)));
             } else {
-                static_assert(std::is_same_v<S, Rational> || std::is_same_v<S, BigInteger>,
-                              "trust::Tensor::fromRange: unsupported range element type");
+                static_assert(std::is_same_v<S, Rational> || std::is_same_v<S, BigInteger>, "trust::Tensor::fromRange: unsupported range element type");
                 parsed.data.push_back(static_cast<Elem>(r.at(i).GetAsNumber()));
             }
         }
@@ -500,7 +499,8 @@ class Tensor {
     }
 
     /// Variadic form used by generated code: `t.reshape(2, 3)`.
-    template <typename... Dims, std::enable_if_t<(sizeof...(Dims) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Dims>>> && ...)), int> = 0>
+    template <typename... Dims,
+              std::enable_if_t<(sizeof...(Dims) > 0 && (std::is_integral_v<std::remove_cv_t<std::remove_reference_t<Dims>>> && ...)), int> = 0>
     [[nodiscard]] Tensor reshape(Dims... dims) const {
         const std::array<int64_t, sizeof...(Dims)> shape{static_cast<int64_t>(dims)...};
         return reshape_impl(shape.data(), static_cast<int64_t>(shape.size()));
@@ -539,7 +539,7 @@ class Tensor {
     friend Tensor operator/(Elem value, const Tensor& t) { return t.scalar_reversed(value, trust_tensor_div); }
 
     // Element-wise comparisons: the result is a Bool tensor (no shortcut to a scalar Bool). Shapes are
-    // broadcast-compatible (checked statically by the compiler when known; enforced by the backend at
+    // broadcast-compatible (checked statically by the compiler when known; enforced by the provider at
     // runtime otherwise). `value op t` is expressed through the mirrored member operator.
     [[nodiscard]] Tensor<bool> operator==(const Tensor& other) const { return compare(other, trust_tensor_eq); }
     [[nodiscard]] Tensor<bool> operator!=(const Tensor& other) const { return compare(other, trust_tensor_ne); }
@@ -579,12 +579,12 @@ class Tensor {
         }
         const TrustTensorHandle h = trust_tensor_create(detail::tensor_dtype_v<Elem>, dims.data(), static_cast<int64_t>(dims.size()), data, expected);
         if (h == nullptr) {
-            detail::tensor_backend_fail("backend failed to create a tensor");
+            detail::tensor_provider_fail("provider failed to create a tensor");
         }
         return TensorHandle(h);
     }
 
-    /// Builds a backend handle from a fully materialized shape + row-major data (string/Dict init).
+    /// Builds a provider handle from a fully materialized shape + row-major data (string/Dict init).
     static TensorHandle make_handle_data(const std::vector<int64_t>& dims, const std::vector<Elem>& data) {
         const int64_t expected = detail::tensor_numel(dims);
         if (static_cast<int64_t>(data.size()) != expected) {
@@ -592,7 +592,7 @@ class Tensor {
         }
         const TrustTensorHandle h = trust_tensor_create(detail::tensor_dtype_v<Elem>, dims.data(), static_cast<int64_t>(dims.size()), data.data(), expected);
         if (h == nullptr) {
-            detail::tensor_backend_fail("backend failed to create a tensor");
+            detail::tensor_provider_fail("provider failed to create a tensor");
         }
         return TensorHandle(h);
     }

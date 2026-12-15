@@ -1,0 +1,18 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r10 %s && $TD/r10 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R10): with(s = *w) удерживает владеющий shared из weak-upgrade на время блока.
+\std();
+Node ::= :Class { v: Int32 := 4; };
+@main(): Int32 := {
+    &* n := :Node();
+    &? w := &? n;
+    with(x = **w) { @print("x={}\n", x.v); };
+    with(s = *w) { @print("s={}\n", (*s).v); };
+    @return 0;
+};
+# GEN: trust::Shared<Node> s(
+# CHECK: x=4
+# CHECK: s=4

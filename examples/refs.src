@@ -4,7 +4,7 @@
 # The reference type can appear before the variable name (and/or before the type):
 #   `&*` - shared (shared ownership),
 #   `&!` - unique (exclusive ownership; inline, zero-cost),
-#   `&?` - weak   (weak reference; created from shared via `& var`).
+#   `&?` - weak   (weak reference; created from shared via `&? var`).
 #
 # Accessing data via a reference (dereferencing) `*var`
 # Swap operator `:=:`:
@@ -16,7 +16,7 @@
 \std();
 @main():Int32 := {
     &* s := 5:Int32;              # shared
-    &? w := & s;                  # weak (из shared через address-of `& s`)
+    &? w := &? s;                  # weak (из shared через address-of `&? s`)
     &! u := 10:Int32;             # unique
 
     @print("s={} w={} u={}\n", *s, **w, *u);
@@ -32,7 +32,7 @@
     a :=: b;
     @print("swap refs (a<->b): a={} b={}\n", *a, *b);
 
-    &? c := & a;
+    &? c := &? a;
     @print("weak c={}\n", **c);
 
     &* p := 100:Int32;            # shared

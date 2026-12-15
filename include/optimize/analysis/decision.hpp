@@ -67,7 +67,7 @@ struct FunctionDecision {
 };
 
 /// Горячесть группы — вход cost-model. Подсказки/цикл приходят из read-model владельца
-/// (`FlowAnalyses`) на узлы группы; `@[cold]` приоритетнее `@[hot]`/цикла (правило читает decision)
+/// (`FlowAnalyses`) на узлы группы; `@[cold@]` приоритетнее `@[hot@]`/цикла (правило читает decision)
 /// и запрещает ТОЛЬКО специализацию: T1/T2 выбираются по набору типов общим правилом.
 struct FunctionHotness {
     bool hot = false;

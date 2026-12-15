@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: grep -c "recursive strong (shared)" %t.out | %FileCheck %s --check-prefix=COUNT
+
+# Цикл владения через ВЛОЖЕННУЮ shared-ссылку (`shared<shared<Node>>`) — всё ещё owning-цикл.
+\mem();
+:Node ::= :Class ...;
+:NS ::- :@[reftype("shared")@] Node;
+:NSS ::- :@[reftype("shared")@] NS;
+:Node ::= :Class{ next : NSS := _; };
+@main():Int32 := { return 0; };
+# CHECK: error: recursive strong (shared) reference cycle in class fields
+# CHECK: Node
+# COUNT: 1

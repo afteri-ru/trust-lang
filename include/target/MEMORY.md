@@ -2,7 +2,7 @@
 
 > scope: include/target
 > role: persistent-memory
-> last_reviewed: 2026-12-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -10,12 +10,26 @@
 `TargetContract` — per-run владелец целевых C++-фактов (вне языковой модели): `TargetInfo` (целевая
 платформа), `DeclCppFacts`
 (C++-имя/суффикс объявления), `TypeCppFacts` (C++-имя/include/libs/шаблон и поля стандарта, материализуемые
-из `@[cpp_std]` объявления типа и проверяемые ON-USE кодогеном, не на загрузке модуля),
-`MethodDelegates` (делегаты нативных методов), `ParsedTriple` (`target/triple.hpp`), таблица рантайм-символов (`runtime_symbols.hpp`).
+из `@[cpp_std@]` объявления типа и проверяемые ON-USE кодогеном, не на загрузке модуля),
+`MethodDelegates` (делегаты нативных методов), `ParsedTriple` (`target/triple.hpp`), таблица рантайм-символов (`runtime_symbols.hpp`),
+общий разбор C++-имени (`cpp_name_parts.hpp` — `splitCppName`/`namespacesToOpenForFullName`/`requiresCppLinkage`, используется семантикой и кодогеном).
 Порт — `Context::target()`/`Context::declCppFacts()` (невладеющий, внедряет `Pipeline`). Компонент не
 зависит от `types`/`ast`.
 
 ## Facts and invariants
+
+- **⚠ Узкий C++-класс строки (`std::string`) — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`;**
+  семантика не хардкодит C++-орфографию (R37).
+- **⚠ R63: C++-столбец операций представления — `target/representation_ops.hpp`:** ключ —
+  `RepresentationOperation` нейтрального каталога `analysis/representation_operations.hpp` (второго перечня
+  операций нет), per-operation запись поддержки (`cppRepresentationSupported`, все операции поддержаны);
+  недостающая запись — `FAULT`; `ref_emit` проверяет поддержку через `EXPECT`. Целевые факты
+  (стандарт/рантайм-символ) принадлежат владельцам (`target/cpp_features.hpp`, `target/runtime_symbols.hpp`,
+  `semantic/verify/representation_checks`) и в столбце не дублируются. `analysis` не линкует `ast_lib`, а
+  `target` включает только leaf-каталог (`representation_operations.hpp`), поэтому `target→analysis` не
+  создаёт зависимости от `ast`/`types`.
+- **⚠ `DeclCppFacts` неизменяем после назначения (D1):** `setCppName`/`setCppAliasName` допускают
+  повтор только с тем же значением; иная перезапись — `EXPECT` (ICE), а не тихая подмена символа.
 
 - **⚠ Ширина символа и triple — целевые факты `TargetContract` (R1/R37):** `TargetContract` считает ОДИН раз
   `ParsedTriple` (`target/triple.hpp`: `llvm::Triple` — нормализация/arch/os/env; host при пустом
@@ -26,7 +40,7 @@
 - **⚠ `TargetInfo` — единственное представление целевой платформы (R1/R37/E20):** значения (triple/стандарт
   C++/features/провайдер/устройство) считаются ОДИН раз при создании контракта
   (`pipeline/run/target_options.hpp` → ctor `TargetContract`) и хранятся у владельца; стадии бэкенда читают
-  `BackendRequest::target->targetInfo()`, сборка — `Pipeline::targetContract().targetInfo()`. `TargetInfo::device`
+  `RunServices::target().targetInfo()`, сборка — `Pipeline::targetContract().targetInfo()`. `TargetInfo::device`
   (cpu|gpu) отражается в generated C++ (`build.conf`, `builddriver`). Копий в
   артефактах/`PipelineOpts` нет; `kDefaultCppStandard` — единственный источник стандарта.
 - **⚠ Хранилища целевых фактов НЕ очищаются `TypeSystem::reset()`:** контракт привязан к прогону
@@ -43,7 +57,10 @@
   `Pipeline` из `builtinCppSeed()`, `hasUser` отличает пользовательскую реализацию от seed. Строка seed с
   `cppTemplate` (например `allocator → std::allocator`, `#include <memory>`) заполняет `CppTypeFacts::cppTemplate`. Читатели:
   порт кодогена `transpiler/type/TypeCppFactsView` (карта + языковые предикаты адресации) и отдельный путь
-  семантики через `Context`. Второго хранилища нет.
+  семантики через `Context`. Второго хранилища нет. `DeclCppFacts` также владеет целевым фактом
+  `bodyInHeader` («тело free-функции обязано быть в заголовке модуля»): вычисляется ОДИН раз
+  C++-бэкендом (правило `bodyMustBeInModuleHeader`) при построении проекции заголовка (`pipeline`),
+  читается эмиссией заголовка (C++-плагин) через `bodyInHeaderOf` (R2/R39; второго пересчёта нет).
 - **⚠ Include значения-функции (`std::function`) — целевой факт контракта:** `TargetContract::functionValueIncludes()`;
   кодоген (`TypeCppFactsView::preprocIncludesOf`) читает только этот аксессор.
 - **⚠ C++-кодек имени — здесь, а не в языковой модели (R37/R5):** `cppOperatorName` (написание
@@ -86,22 +103,23 @@
 - **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (R1/R37):** каталог «генерируемая конструкция →
   мин. стандарт» — `target/cpp_features.hpp` (`CppFeature`, ЕДИНСТВЕННЫЙ источник). Требования
   стандарта у ВСЕГО ОСТАЛЬНОГО (заголовки/модули/библиотеки) объявляются ТОЛЬКО в `.src` соответствующих
-  моделей через `@[cpp_std(...)]` и проверяются ДИНАМИЧЕСКИ при загрузке/использовании имени. Таблицы
+  моделей через `@[cpp_std(...)@]` и проверяются ДИНАМИЧЕСКИ при загрузке/использовании имени. Таблицы
   «заголовок/библиотека → стандарт» в компиляторе НЕТ (запрещена).
 - **⚠ Каталог фич и декларативное требование стандарта (`target/cpp_features.hpp`, R37):** X-macro
   `TRUST_CPP_FEATURE_TABLE` (CppFeature→min standard) — ЕДИНСТВЕННЫЙ источник (`cppFeatureMinStandard`).
-  Внутренние конструкции кодогена (IfConsteval=C++23, StdFormat=C++20) проверяет `CppEmitContext::requireCppFeature`;
-  ПОЛЬЗОВАТЕЛЬСКОЕ/стандартное требование — декларативный атрибут `@[cpp_std("c++NN")]`
-  (`requireDeclaredCppStandard`). Оба пути — диагностика `CppStandardTooLow` (Error, fail-closed).
-  Проверка `@[cpp_std]`: на сайте вызова функции (в т.ч. нативный импорт) и при эмиссии объявления типа.
+  Внутренние конструкции кодогена (IfConsteval=C++23, StdFormat=C++20) и ПОЛЬЗОВАТЕЛЬСКОЕ/стандартное
+  требование `@[cpp_std("c++NN")@]` проверяет `semantic/verify/representation_checks` (R62); диагностики —
+  `SemanticCppStandardTooLow`/`SemanticCppStandardRemoved` (Error, fail-closed). Проверка `@[cpp_std@]` — на
+  сайте вызова функции (в т.ч. нативный импорт) и при использовании типа. Кодоген лишь не эмитит метод с
+  `@[cpp_std@]` выше целевого (`CppEmitContext::declaredCppStdOf`).
 
-- **⚠ Окно целевого стандарта у `@[include]` + авто-вывод `@[cpp_std]` (`target/cpp_include.hpp`, R37):**
-  `@[include("hdr"[, "min"[, "removed"]])]` — запись заголовка с ОКНОМ `[min,removed)` целевого стандарта:
+- **⚠ Окно целевого стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` (`target/cpp_include.hpp`, R37):**
+  `@[include("hdr"[, "min"[, "removed"]])@]` — запись заголовка с ОКНОМ `[min,removed)` целевого стандарта:
   `#include` эмитится только если target ∈ окна (`cppIncludeActiveAt`; гейт — единый `recordRequiredInclude`
   и точки чтения атрибута: `TypeIncludeCollector::collectInclude`, `ScopeIntegrationGuard`, `namespace_scope`
-  (per-scope), `class_decl_analyzer`/`type_decl_analyzer`). Явный `@[cpp_std]` объявления ПЕРЕБИВАЕТ; при его
-  отсутствии окно ВЫВОДИТСЯ из `@[include]` (`effectiveDeclStdWindow`) — дублирование `@[include]+@[cpp_std]`
-  не нужно. Проверка `@[cpp_std]` ТИПА — ТОЛЬКО при использовании: на интерфейсном проходе
+  (per-scope), `class_decl_analyzer`/`type_decl_analyzer`). Явный `@[cpp_std@]` объявления ПЕРЕБИВАЕТ; при его
+  отсутствии окно ВЫВОДИТСЯ из `@[include@]` (`effectiveDeclStdWindow`) — дублирование `@[include@]+@[cpp_std@]`
+  не нужно. Проверка `@[cpp_std@]` ТИПА — ТОЛЬКО при использовании: на интерфейсном проходе
   (`EmitModeState::interfaceEmit`, header-проход `generateHeaderToFile`) НЕ выполняется, иначе ре-экспорт
   c++20-типа (`\std();` с `Iterator`/`AsyncTask`) отвергал бы программу под младшим стандартом (R37).
 

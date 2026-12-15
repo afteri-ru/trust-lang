@@ -254,7 +254,7 @@ TEST(Parser, SharedLibLong) {
 }
 
 // -l<name> теперь (по конвенции gcc/clang) - библиотека линковки, а не shared-lib.
-// Повторяемые -l накапливаются в link_libs_cli (пересечение с @[link] из исходника).
+// Повторяемые -l накапливаются в link_libs_cli (пересечение с @[link@] из исходника).
 TEST(Parser, LinkLibParsing) {
     auto r = do_parse({"trust", "-l", "mylib", "-l", "gmp", "-L", "/opt/libs", "input.src"});
     EXPECT_EQ(r.opts.compile_mode, CompileMode::Executable);

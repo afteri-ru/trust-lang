@@ -1,10 +1,15 @@
 # include/analysis/CMakeLists.txt
 # Продукты анализа, читаемые БЭКЕНДАМИ и верификатором: поведенческие режимы компилятора
-# (BehavioralModes + значения опций) и классификация рантайм-проверок (RuntimeCheckKind).
-# Header-only: правила анализа живут в `semantic`, структура тела — в `ir`, символы — в `symbols`.
+# (BehavioralModes), классификация рантайм-проверок (RuntimeCheckKind) и нейтральный каталог
+# операций представления (R63). Header-only: правила анализа живут в `semantic`, структура тела — в
+# `ir`, символы — в `symbols`. Компонент не линкует `ast_lib`: leaf-заголовки каталога
+# (`representation_operations.hpp`, `modes.hpp`, `builtin_class.hpp`) не зависят от `ast`, поэтому
+# `target` читает каталог R63 без транзитивной зависимости от `types`/`ast`; ast-зависимые
+# заголовки (`representation_operation_facts.hpp`, `runtime_checks.hpp`, `type_check_metadata.hpp`)
+# требуют `ast` от потребителя (у всех бэкендов/верификатора он есть).
 
 trust_component(analysis
     INTERFACE
-    PUBLIC_HEADERS modes.hpp runtime_checks.hpp type_check_metadata.hpp builtin_class.hpp
-    LINK_PUBLIC ast_lib trust_include_dirs
+    PUBLIC_HEADERS representation_operations.hpp representation_operation_facts.hpp modes.hpp runtime_checks.hpp type_check_metadata.hpp builtin_class.hpp
+    LINK_PUBLIC trust_contract_include_dirs
 )

@@ -2,14 +2,13 @@
 
 > scope: test
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-`test/unit` — GTest-библиотека `unit_tests`; `test/lit` — lit/FileCheck-тесты компилятора;
-`test/integration`, `test/package`, `test/vscode` — сквозные наборы; `test/hooks` — selftest hook-системы;
-`test/build_status` — контракт обёртки сборки (каталог файлов статуса сеанса).
+Наборы тестов по уровню: unit (GTest), lit/FileCheck (компилятор), сквозные наборы (integration/package/
+vscode), selftest hook-системы и контракт обёртки сборки.
 
 ## Facts and invariants
 
@@ -34,7 +33,7 @@
   новый сьют с непокрытой первой буквой падает тестом, а не выпадает из прогона. `examples_tests` —
   bash-гарнесс с параллельным запуском примеров (EXAMPLES_PARALLEL; prime/fibonacci требуют аргументов —
   сборка+запуск); примеры без аргументов идут через `--run` ДВАЖДЫ (второй — кеш-путь `--run`).
-- **⚠ Per-test пределы (НЕ бюджет):** каждый тест запускается через guard (`cmake/test_guard.sh`):
+- **⚠ Per-test пределы (НЕ бюджет):** каждый тест запускается через guard (`cmake/test_guard.sh.in`):
   per-test лимит времени (`timeout --kill-after`) и памяти (`prlimit --as`, `TRUST_TEST_MEMORY_LIMIT_MIB`);
   lit дополнительно получает `--timeout` (per-test). Параллелизм тестов от БЮДЖЕТА ПАМЯТИ НЕ зависит;
   от числа ЯДЕР зависит (`ctest -j` = ядра, `TRUST_TEST_JOBS` переопределяет).
@@ -42,14 +41,34 @@
   stdout и печатает его только по завершении, поэтому lit запускается напрямую (живой вывод
   `PASS: ... (N of M)`). `run_tests` = ctest-суиты, затем цель `lit_tests`. Число воркеров —
   встроенный параллелизм lit (по умолчанию число ядер; env `LIT_MAX_WORKERS` переопределяет, CMake его не выставляет).
-- **⚠ Тяжёлые lit-тесты — двухфазные:** лёгкая фаза (`--emit-cpp` + `%FileCheck`) выполняется ВСЕГДА;
-  тяжёлая (compile+link+run) обёрнута `%run-if-full` (helper `test/lit/run-heavy.sh`) и гейтится `TRUST_LIT_FULL`
-  (dev default OFF: helper печатает `SKIP heavy part`, тест остаётся `PASS`; release default ON, `OFF` →
+- **⚠ Тяжёлые lit-тесты — трёхфазные:** лёгкая фаза (`--emit-cpp` + `%FileCheck`) выполняется ВСЕГДА;
+  compile-only фаза (`%trust -c` под `%compile-only`) — ALWAYS-ON; тяжёлая (compile+link+run) обёрнута
+  `%run-if-full` (подстановка в `lit.cfg.py.in`) и гейтится `TRUST_LIT_FULL`
+  (dev default OFF: подстановка печатает `SKIP heavy part`, тест остаётся `PASS`; release default ON, `OFF` →
   `FATAL_ERROR`). Тест целиком НЕ пропускается. Scope — только lit, `ctest`/`examples`/`integration`/
   `vscode`/`package` идут всегда.
+- **⚠ Compile-only фаза — ALWAYS-ON (`%compile-only`):** лёгкая компиляция сгенерированного C++ (`%trust -c`)
+  выполняется и при `TRUST_LIT_FULL=OFF` (ловит невалидный C++ без стоимости link/run). Подстановка
+  раскрывается в `eval` (RUN-строки lit идут в одной shell); compile-only фаза — дополнение, а не замена
+  `%run-if-full`.
+- **⚠ C++-фикстуры compile-only — `test/lit/feedback/fixtures/`:** заголовки, на которые ссылаются
+  `@[include("...")@]`-тесты (`base_min.hpp`, `legacy_*.hpp`, `stacked_*.hpp`, `mystr.hpp`); trustc их
+  не парсит, они нужны только C++-компилятору compile-only фазы (RUN копирует их в `$TD` перед `%trust -c`).
+  Тест с намеренно невалидным C++ (ожидаемая ошибка C++-компилятора) и тест с отложенным дефектом P4
+  (`native_virtual_override`) compile-only фазы не имеют.
 - **Формат RUN-строки:** вывод всегда во временный файл (`> %t.out`), FileCheck читает его
   (`<%t.out`); без `2>/dev/null` (вместо этого `-q`), без пайпов и абсолютных путей; данные для Trust —
   непосредственно в файле.
+- **⚠ `test/lit/feedback/` — регрессии обратной связи (отдельная категория):** дефекты/предложения
+  внешних портов фиксируются здесь единой категорией (анализ тенденций). Идентификация теста — ОПИСАНИЕМ
+  поведения/диагностики, БЕЗ внешних номеров (своя нумерация у каждого проекта-источника; `ARCHITECTURE.md`
+  §6). Каждый — поведенческий тест (диагностика/кодоген); тяжёлая фаза — `%run-if-full`.
+  **⚠ Модульный контекст обязателен, если дефект специфичен для модуля:** дефекты эмиссии/идентичности,
+  проявляющиеся только при компиляции через модуль (пакетный заголовок, `lowerModuleUnit`), НЕ ловятся
+  плоским файлом — такой тест использует `%split-file` с `proj`-структурой (пример:
+  `match_before_module_decl.src`). **⚠ Диагностический тест проверяет и РАБОЧУЮ замену:** если диагностика
+  предлагает fix-it/форму, тест обязан подтвердить, что предложенная форма принимается (иначе fix-it ведёт
+  в ошибку — дефект, AGENTS §5).
 
 ## Relations
 

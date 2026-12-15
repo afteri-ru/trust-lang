@@ -26,8 +26,8 @@
 ## (instantiation/cast without ':': Int32(x)). ':=' DECLARES a new object, '=' assigns an existing one.
 ## Bitwise operators are dotted (.&. .|. .^. .~. .<. .>>.). Access a reference value as '*r', then '.';
 ## navigate an Optional as 'x?.field'. Branch by value with an 'if/else' expression. Import modules with
-## '\path()' and C++ headers with '@[include("h")]'. Overflow, indices and stack are checked; pointers are
-## '@[reftype("ptr")]' with no pointer arithmetic.
+## '\path()' and C++ headers with '@[include("h")@]'. Overflow, indices and stack are checked; pointers are
+## '@[reftype("ptr")@]' with no pointer arithmetic.
 @@ portingGuide @@ @@@@;
 
 
@@ -109,19 +109,19 @@
 ## The attribute is set by the @attr(...) helper (→ @[ ... @]); the function uses the @func body shape
 ## (`@$... := {`); `func` is NOT expanded after an attribute (the attribute precedes a `:=` declaration),
 ## so the body is assembled as @attr(<attr>) + the head `$...` + `:= {`.
-##   @func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
-##   @func_pure    foo(...) { body }          ->  @[func_pure@] foo(...) := { body }
-##   @func_comptime foo(...) { body }         ->  @[comptime@] foo(...) := { body }
-##   @func_sync    foo(...) { body }          ->  @[sync@] foo(...) := { body }
-##   @func_thread  foo(...) { body }          ->  @[thread@] foo(...) := { body }
+##   func_const foo(x:Int32):Int32 { body }  ->  @[func_const@] foo(x:Int32):Int32 := { body }
+##   func_pure    foo(...) { body }          ->  @[func_pure@] foo(...) := { body }
+##   func_comptime foo(...) { body }         ->  @[comptime@] foo(...) := { body }
+##   func_sync    foo(...) { body }          ->  @[sync@] foo(...) := { body }
+##   func_thread  foo(...) { body }          ->  @[thread@] foo(...) := { body }
 @@ func_const $... { @@ @attr(func_const) @$... := { @@@@;
-## Like @func_const but `@[func_pure@]` (no side effects; reading globals is allowed).
+## Like func_const but `@[func_pure@]` (no side effects; reading globals is allowed).
 @@ func_pure $... { @@ @attr(func_pure) @$... := { @@@@;
-## Like @func_const but `@[comptime@]` (compile-time function → C++ `consteval`).
+## Like func_const but `@[comptime@]` (compile-time function → C++ `consteval`).
 @@ func_comptime $... { @@ @attr(comptime) @$... := { @@@@;
-## Like @func_const but `@[sync@]` (synchronous function).
+## Like func_const but `@[sync@]` (synchronous function).
 @@ func_sync $... { @@ @attr(sync) @$... := { @@@@;
-## Like @func_const but `@[thread@]` (thread-safe function/method).
+## Like func_const but `@[thread@]` (thread-safe function/method).
 @@ func_thread $... { @@ @attr(thread) @$... := { @@@@;
 
 ## Forward declaration:
@@ -153,6 +153,8 @@
 ## `if consteval { fast } else { slow };` - no condition, the "no condition" marker is `_`.
 @@ if( ... ) @@ [ @$... ] --> @@@@;
 @@ elif( ... ) @@ ,[ @$... ] --> @@@@;
+## C++-style alias of `elif` (same expansion): `else if (cond) { ... }`.
+@@ else if( ... ) @@ ,[ @$... ] --> @@@@;
 @@ else @@ ,[...] --> @@@@;
 
 @@ while( ... ) @@ [ @$... ] <-> @@@@;
@@ -176,11 +178,21 @@
 @@ continue $label @@ @_CHECK_AREA_(loop); @$label |<| @@@@;         ##<  continue <label>;
 
 
-## Matching (analogous to C++ `switch`): `match (value) OP { @case(...) {...} @default {...} };`.
+## Matching (analogous to C++ `switch`): `match (value) OP { case(...) {...} default {...} };`.
 ## OP selects what is tested: `==`/`===` (equality), `~` (nominal/inheritance), `~~`/`~~~` (fields),
 ## `<~`/`<~~` (interface). Keyword forms (no `@`): is/as/has/has_only/implements/implements_only.
 @@ match( ... ) @@ [ @$... ] @_PRAGMA_EXPECTED_( "==", "===", "~", "~~", "~~~", "<~", "<~~" ) @@@@;
-# @case(...) { ... } / @default { ... } - match branches MUST have a body in braces.
+## `switch` — устаревший сахар над `match(x) ==` (ветки `case(...) { ... }` / `default { ... }`, без fallthrough).
+## При использовании выводится предупреждение с кратким синтаксисом и рекомендацией использовать `match`.
+@@ switch( ... ) @@ @_PRAGMA_WARNING_("switch(expr) { case(value) { ... }; default { ... }; } is deprecated: it expands to match(expr) == with braced branches and no fallthrough; use match instead") match( @$... ) == @@@@;
+## Compile-time size/alignment intrinsics (system names `_sizeof_`/`_alignof_`).
+@@ sizeof( ... ) @@ _sizeof_( @$... ) @@@@;
+@@ alignof( ... ) @@ _alignof_( @$... ) @@@@;
+## Lazy conditional value (ternary replacement): `iif(cond, if_true, if_false)`.
+## Expands to the compiler intrinsic `_iif_`, which the C++ backend emits as `cond ? if_true : if_false`
+## (only the selected branch is evaluated; types are checked by the analyzer).
+@@ iif( ... ) @@ ( _iif_( @$... ) ) @@@@;
+# case(...) { ... } / default { ... } - match branches MUST have a body in braces.
 # The macro consumes the opening '{' of the body and re-emits it plus the @_CHECK_AREA_(match, error)
 # marker as the first statement of the branch block. Thus branches are allowed ONLY inside match: outside
 # match the marker reports an area diagnostic (and '[...] -->' outside match is a parse error).
@@ -262,27 +274,27 @@
 @@ move( $arg ) @@ @$arg :=: _ @@@@;
 
 
-## Coroutines. The marker is the attribute `@[coroutine]` (in TrustLang a coroutine is made by a function
+## Coroutines. The marker is the attribute `@[coroutine@]` (in TrustLang a coroutine is made by a function
 ## attribute, NOT by the presence of a `co_*` operation as in C++). `@co_return` is the same construct as
-## `@return` (in a coroutine function the codegen emits `co_return`). `@co_yield`/`@co_await` expand into
-## the operators `|^| v |^|` / `|*| v |*|`; outside `@[coroutine]` the analyzer reports an error.
+## `return` (in a coroutine function the codegen emits `co_return`). `@co_yield`/`@co_await` expand into
+## the operators `|^| v |^|` / `|*| v |*|`; outside `@[coroutine@]` the analyzer reports an error.
 @@ coroutine @@ @[coroutine@] @@@@;
 
-## The `@[comptime]` attribute in the keyword form `constexpr` (for a familiar spelling).
+## The `@[comptime@]` attribute in the keyword form `constexpr` (for a familiar spelling).
 ## `[cond] constexpr --> { ... };` expands to `[cond] @[comptime@] --> { ... };`.
 @@ constexpr @@ @[comptime@] @@@@;
 ## Compile branch by TIME OF EVALUATION (C++ `if consteval`): no condition - the branch runs when the
 ## current context is compile-time. The "no condition" marker is `_` (`:None`).
-## `if consteval { A } @else { B };` → `@_CHECK_AREA_(function); [ _ ] @[comptime@] --> { A }, [...] --> { B };` (C++23).
+## `if consteval { A } else { B };` → `@_CHECK_AREA_(function); [ _ ] @[comptime@] --> { A }, [...] --> { B };` (C++23).
 ## `@_CHECK_AREA_(function)` - the construct is allowed only inside a function (like C++ `if consteval`).
 @@ if consteval @@ @_CHECK_AREA_(function); [ _ ] @[comptime@] --> @@@@;
-## Return from a coroutine function (`@[coroutine]`); the codegen emits C++ `co_return`.
+## Return from a coroutine function (`@[coroutine@]`); the codegen emits C++ `co_return`.
 @@ co_return @@ @_CHECK_AREA_(function); @_FUNCTION_ %| _ |% @@@@;
-## Return a value from a coroutine function (`@[coroutine]`).
+## Return a value from a coroutine function (`@[coroutine@]`).
 @@ co_return $... @@ @_CHECK_AREA_(function); @_FUNCTION_ %| @$... |% @@@@;
-## Yield a value from a generator (`@[coroutine]`); the codegen emits C++ `co_yield`.
+## Yield a value from a generator (`@[coroutine@]`); the codegen emits C++ `co_yield`.
 @@ co_yield $... @@ |^| @$... |^| @@@@;
-## Await an awaitable value (`@[coroutine]`); the codegen emits C++ `co_await`.
+## Await an awaitable value (`@[coroutine@]`); the codegen emits C++ `co_await`.
 @@ co_await $... @@ |*| @$... |*| @@@@;
 
 
@@ -298,4 +310,4 @@
 ## Default list of macros allowed without the '@' sigil (keywords). Placed AFTER @_OPTION_POP_ so the value
 ## survives PUSH/POP (otherwise it would be reset). Overridden by .trust-format `Keywords:` and CLI
 ## `--keywords=` (priority: CLI > .trust-format > this default).
-@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,throw,break,continue,match,case,default,try,catch,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,constexpr,consteval,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally,eprint,is,as,has,has_only,implements,implements_only,as_exact,bit_and,bit_or,bit_xor,bit_not,bit_shl,bit_shr,bit_ushr");
+@_OPTION_("keywords", "func,extern,forward,if,elif,else,while,dowhile,loop,module,return,throw,break,continue,match,switch,case,default,sizeof,alignof,iif,try,catch,namespace,with,func_const,func_pure,func_comptime,func_sync,func_thread,constexpr,consteval,using,alias,static,this,self,super,latter,public,protected,private,true,false,finally,eprint,is,as,has,has_only,implements,implements_only,as_exact,bit_and,bit_or,bit_xor,bit_not,bit_shl,bit_shr,bit_ushr");

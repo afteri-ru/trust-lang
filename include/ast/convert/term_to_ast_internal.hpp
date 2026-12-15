@@ -11,13 +11,13 @@ namespace trust {
 
 namespace detail {
 
-/// Переносит атрибуты `@[...]` терма в узел (единая точка для всех конвертеров).
+/// Переносит атрибуты `@[...@]` терма в узел (единая точка для всех конвертеров).
 void convertAttrsToNode(const TermPtr& term, AstNodePtr& node, ConvertServices& ctx);
 
 /// Есть ли у терма конвертируемые дети (TRUST_* пропускаются).
 bool hasConvertibleChildren(const TermPtr& term);
 
-/// Типовые параметры объявления (`term->m_template`) → AST-биндеры (`ArgNode` с границей).
+/// Типовые параметры объявления (`term->m_template`) → AST-биндеры (`TemplateParam` с границей).
 /// ЕДИНЫЙ разбор для функций (`:=`) и generic-лямбд: `<T>`/`<T:Bound>`/пак.
 std::vector<AstNodePtr> convertTemplateBinders(const TermPtr& term, ConvertServices& ctx);
 

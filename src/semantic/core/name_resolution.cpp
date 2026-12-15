@@ -1,3 +1,4 @@
+#include "semantic/core/type_materialization.hpp"
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/core/ast_view.hpp"
@@ -46,17 +47,21 @@ TypeId coroutineFrameTypeOf(const FuncDecl& fn) {
     return fn.m_type->as<IdentType>()->resolvedTypeId;
 }
 
+} // namespace
+
+namespace semantic {
+
 /// Условие управляющей конструкции (`if`/`while`/`do-while`) обязано иметь ЛОГИЧЕСКОЕ значение
 /// (Bool либо определённая конверсия к bool — как у `!x`). Механического приведения к
 /// несуществующему логическому значению нет: иначе — ошибка (а оператор, дающий признак, сам
 /// возвращает `:Bool`).
-void checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* cond, std::string_view construct) {
+bool checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* cond, std::string_view construct) {
     if (cond == nullptr || isNoneMarker(cond)) {
-        return; // `if consteval` — маркер `_`, не значение
+        return true; // `if consteval` — маркер `_`, не значение
     }
     const TypeId type = actx.facts().exprType(*cond);
     if (type == INVALID_TYPE_ID) {
-        return; // тип не выведен — диагностика уже выдана выше
+        return true; // тип не выведен — диагностика уже выдана выше
     }
     const TypeReadModel& reg = actx.ctx().readTypes();
     const TypeId canon = reg.store().desugaredTypeId(type);
@@ -66,24 +71,31 @@ void checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* con
     // преобразование, поэтому `!!opt` корректен. Числовые/строковые/контейнерные собственные bool —
     // как раньше (ниже).
     if (isOptionalTypeId(reg, canon)) {
-        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptionalCondition, cond->range(), std::string(construct),
-                                      std::string(reg.printer().typeNameOf(canon)));
-        return;
+        DiagnosticEntry* entry = actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOptionalCondition, cond->range(), std::string(construct),
+                                                               std::string(reg.printer().typeNameOf(canon)));
+        if (entry != nullptr && !cond->range().isInvalid()) {
+            const std::string_view text = actx.ctx().source().textOf(cond->range());
+            if (!text.empty()) {
+                actx.ctx().diag().fixit(entry, cond->range(), "!!(" + std::string(text) + ")");
+            }
+        }
+        return false;
     }
     // Скаляры/строки/Optional/`:Any`/контейнеры и native-типы несут собственный C++-bool и
     // эмитятся как есть. От trust-класса/записи требуется ОБЪЯВЛЕННАЯ логическая конверсия
-    // (`_bool_`): иначе условие недопустимо (механического приведения к несуществующему значению нет).
+    // (`Bool`): иначе условие недопустимо (механического приведения к несуществующему значению нет).
     if (!reg.store().isRecordType(canon)) {
-        return;
+        return true;
     }
     if (hasLogicalValue(actx, type)) {
-        return;
+        return true;
     }
     actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticConditionNotBool, cond->range(), std::string(construct),
                                   std::string(reg.printer().typeNameOf(canon)));
+    return false;
 }
 
-} // namespace
+} // namespace semantic
 
 // Регистрирует на static-init severity-диагностики и feature-флаги, которыми владеет
 // компонент semantic (сообщаются в name_resolution.cpp / lint.cpp / pass_runner.cpp).
@@ -294,7 +306,7 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     // `optional` — квалификатор объявления; иной носитель в финальном AST (функция/тип/
     // выражение) — явная ошибка. Роли аргументов/элементов проверяются в своих местах.
     if (const auto* attrNode = self->as_attr();
-        attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<ArgNode>()) {
+        attrNode != nullptr && attrNode->has_attr(m_actx.ctx().attrs(), attr::Optional) && !self->is<VarDecl>() && !self->is<Parameter>()) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeOptional, self->range());
     }
 
@@ -325,8 +337,8 @@ void NameResolutionPass::analyzeNode(AstNodePtr& self) {
     // ни последующие не видят элементы как выражения.
     if (self && self->kind() == ParserToken::Kind::TypeSet) {
         for (AstNodePtr& member : static_cast<Sequence&>(*self).m_body) {
-            if (member && member->kind() == ParserToken::Kind::ArgNode) {
-                ArgNode& arg = static_cast<ArgNode&>(*member);
+            if (member && member->is<TypeSetMember>()) {
+                auto& arg = static_cast<TypeSetMember&>(*member);
                 if (arg.m_type && arg.m_type->kind() == ParserToken::Kind::DictLiteral) {
                     arg.m_type->as<DictLiteralNode>()->isRequirement = true;
                 }
@@ -398,7 +410,11 @@ const NameResolutionPass::NodeHandlerTable& NameResolutionPass::semaActions() {
         t[kindIndex(K::WhenAll)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::WhenAny)] = &NameResolutionPass::doWhen;
         t[kindIndex(K::Ident)] = &NameResolutionPass::doIdentOrArg;
-        t[kindIndex(K::ArgNode)] = &NameResolutionPass::doIdentOrArg;
+        t[kindIndex(K::LastResultRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ParentRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ArgsDictRef)] = &NameResolutionPass::doSystemRef;
+        t[kindIndex(K::ArgRefExpr)] = &NameResolutionPass::doArgRef;
+        t[kindIndex(K::SelfExpr)] = &NameResolutionPass::doSelfExpr;
         t[kindIndex(K::ContextTypeValue)] = &NameResolutionPass::doContextTypeValue;
         t[kindIndex(K::TypeInfoRef)] = &NameResolutionPass::doTypeInfoRef;
         t[kindIndex(K::EmbedExpr)] = &NameResolutionPass::doEmbedExpr;
@@ -427,7 +443,7 @@ void NameResolutionPass::doLoop(AstNodePtr& self, bool) {
     semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
-    checkConditionHasLogicalValue(m_actx, static_cast<WhileStmt&>(*self).m_cond.get(), "while");
+    semantic::checkConditionHasLogicalValue(m_actx, static_cast<WhileStmt&>(*self).m_cond.get(), "while");
     exitScope();
 }
 
@@ -435,7 +451,7 @@ void NameResolutionPass::doDoWhile(AstNodePtr& self, bool) {
     semantic::checkAttrApplicability(m_actx.ctx(), {self.get()}, semantic::AttrCarrier::Statement);
     enterScope(*self);
     analyzeChildren(self);
-    checkConditionHasLogicalValue(m_actx, static_cast<DoWhileStmt&>(*self).m_cond.get(), "do-while");
+    semantic::checkConditionHasLogicalValue(m_actx, static_cast<DoWhileStmt&>(*self).m_cond.get(), "do-while");
     exitScope();
 }
 
@@ -477,7 +493,7 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     if (self && self->as<DictLiteralNode>()->isRequirement) {
         // ОБРАЗЕЦ: тело — ТРЕБОВАНИЯ к членам, а не объявления; стандартные атрибуты невыразимы.
         for (const AstNodePtr& el : self->as<DictLiteralNode>()->m_body) {
-            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+            if (el && el->is<ElementMember>()) {
                 semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
             }
         }
@@ -491,7 +507,7 @@ void NameResolutionPass::doDict(AstNodePtr& self, bool) {
     // Форму различает единый предикат `enumVariantDeclKindOf` (R2): префикс `:Enum(...)` — type-call.
     if (enumVariantDeclKindOf(dict) == EnumVariantDeclKind::None) {
         for (const AstNodePtr& el : dict.m_body) {
-            if (el && el->kind() == ParserToken::Kind::ArgNode) {
+            if (el && el->is<ElementMember>()) {
                 semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
             }
         }
@@ -503,7 +519,7 @@ void NameResolutionPass::doArray(AstNodePtr& self, bool) {
     auto& array = *self->as<DictLiteralNode>();
     m_typer.analyzeArrayInit(array);
     for (const AstNodePtr& el : array.m_body) {
-        if (el && el->kind() == ParserToken::Kind::ArgNode) {
+        if (el && el->is<ElementMember>()) {
             semantic::checkAttrApplicability(m_actx.ctx(), {el.get()}, semantic::AttrCarrier::LiteralElement);
         }
     }
@@ -521,7 +537,7 @@ void NameResolutionPass::doCall(AstNodePtr& self, bool consumed) {
             return; // ErrorExpr уже содержит причину
         }
     }
-    // `@[deprecated]` на вызываемой сущности: предупреждение об использовании (дедупликация — в
+    // `@[deprecated@]` на вызываемой сущности: предупреждение об использовании (дедупликация — в
     // `reportDeprecatedUse`).
     if (self) {
         AstNodeBase* callee = self->as<CallExpr>()->m_callee.get();
@@ -609,7 +625,7 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
         }
         if (n.m_cond) {
             analyzeNode(n.m_cond);
-            checkConditionHasLogicalValue(m_actx, n.m_cond.get(), "if");
+            semantic::checkConditionHasLogicalValue(m_actx, n.m_cond.get(), "if");
         }
         if (n.m_body) {
             analyzeNode(n.m_body);
@@ -625,6 +641,7 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
         if (m.m_value) {
             analyzeNode(m.m_value);
         }
+        // Проход 1: паттерны (типы/значения материализуются до синтеза планов и биндингов).
         for (auto& c : m.m_cases) {
             for (auto& pattern : c.patterns) {
                 AstNodePtr& p = pattern.node;
@@ -654,9 +671,21 @@ void NameResolutionPass::doBranch(AstNodePtr& self, bool) {
                     analyzeNode(p);
                 }
             }
-            if (c.body) {
-                analyzeNode(c.body);
+        }
+        // Синтез scrutinee-временной, matcher, планов type-ветвей и биндингов — ДО тел ветвей:
+        // тело ветки использует биндинг `case(x:T)` с уже суженным статическим типом.
+        prepareMatchAnalysis(m);
+        // Проход 2: тела ветвей — каждая в своём скоупе; биндинг виден только в теле своей ветки.
+        for (auto& c : m.m_cases) {
+            if (!c.body) {
+                continue;
             }
+            enterScope(*c.body);
+            for (auto& pattern : c.patterns) {
+                declareMatchBinding(pattern);
+            }
+            analyzeNode(c.body);
+            exitScope();
         }
         if (m.m_default) {
             analyzeNode(m.m_default);
@@ -727,20 +756,55 @@ void NameResolutionPass::doIdentOrArg(AstNodePtr& self, bool consumed) {
         // `$^` - псевдопеременная «результат последней операции» (read-only). Простой случай
         // переписан ПРЕ-семантически (captureLastResult); этот guard - страховка для листа,
         // который проход не покрыл (напр. `$^` в составе составного sink).
-        if (requiredText(*self) == "$^") {
-            reportResultCaptureError(self);
-        } else if (requiredText(*self) == "$0") {
-            // Текущий объект: тип - из символа `$0`, объявленного в класс-скоупе метода.
-            if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
-                if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
-                    arg->resultType = selfSym->type;
-                }
-                m_actx.facts().setExprType(self.get(), selfSym->type.getTypeId());
-            } else {
-                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
-            }
-        } else if (self->is<IdentName>()) {
+        if (self->is<IdentName>()) {
             handleIdent(self);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doArgRef(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        auto* ref = self->as<ArgRefExpr>();
+        EXPECT(ref != nullptr && "doArgRef: node must be ArgRefExpr");
+        if (ref->argIndex == 0) {
+            // `$0` в методе экземпляра — текущий объект. Роль определяет семантика, не парсер:
+            // при доступном приёмнике узел понижается до семантического SelfExpr.
+            if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
+                auto selfExpr = std::make_shared<SelfExpr>(ParserToken::Kind::SelfExpr, "$0");
+                selfExpr->setRange(self->range());
+                m_actx.facts().setExprState(selfExpr.get(), selfSym->type);
+                self = selfExpr;
+                return;
+            }
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgRefUnavailable, self->range(), std::format("${}", ref->argIndex));
+            m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doSystemRef(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        if (self->kind() == ParserToken::Kind::LastResultRef) {
+            reportResultCaptureError(self);
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystemRefUnavailable, self->range(), requiredText(*self));
+            m_actx.facts().setExprType(self.get(), INVALID_TYPE_ID);
+        }
+    }
+    finishTraverse(self);
+}
+
+void NameResolutionPass::doSelfExpr(AstNodePtr& self, bool consumed) {
+    if (!consumed) {
+        // Текущий объект: тип - из символа `$0`, объявленного в класс-скоупе метода.
+        if (Symbol* selfSym = m_actx.symbols().resolveMutable("$0"); selfSym != nullptr) {
+            m_actx.facts().setExprState(self.get(), selfSym->type);
+        } else {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::Semantic0Current, self->range());
         }
     }
     finishTraverse(self);
@@ -752,7 +816,7 @@ void NameResolutionPass::doContextTypeValue(AstNodePtr& self, bool consumed) {
     if (!consumed) {
         if (m_actx.symbols().resolveMutable("$0") != nullptr) {
             const TypeId typeInfo = m_actx.ctx().readTypes().getType(type::TypeInfo);
-            if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
+            if (auto* arg = self->as<ContextTypeValue>(); arg != nullptr) {
                 arg->resultType = QualType::fromTypeId(typeInfo);
             }
             m_actx.facts().setExprType(self.get(), typeInfo);
@@ -768,7 +832,7 @@ void NameResolutionPass::doTypeInfoRef(AstNodePtr& self, bool consumed) {
     // тип выражения — нативный `:MetaInfo`.
     if (!consumed) {
         const TypeId metaInfo = m_actx.ctx().readTypes().getType(type::MetaInfo);
-        if (auto* arg = self->as<ArgNode>(); arg != nullptr) {
+        if (auto* arg = self->as<TypeInfoExpr>(); arg != nullptr) {
             arg->resultType = QualType::fromTypeId(metaInfo);
         }
         m_actx.facts().setExprType(self.get(), metaInfo);
@@ -860,7 +924,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
     if (!targetBase.has_value() || *targetBase == INVALID_TYPE_ID) {
         return;
     }
-    // Аннотация возврата может нести квалификаторы (`@[reftype(ptr)] Char^` → `const char*`): они
+    // Аннотация возврата может нести квалификаторы (`@[reftype(ptr)@] Char^` → `const char*`): они
     // материализованы в `IdentType::resolvedState`, а `resolveTypeRef` возвращает только БАЗУ. Без
     // учёта qualifier'ов цель выглядела бы значением (`Char`) и ошибочно отвергала C-строку/вид
     // (TL-B003). Полный тип — тот же, что эмитит кодоген.
@@ -873,6 +937,10 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
     }
     const TypeReadModel& reg = m_actx.ctx().readTypes();
     const TypeId targetCanon = reg.store().desugaredTypeId(targetId);
+    // Target-directed литерал-массив в `return`: тип элемента берётся из объявленного возврата.
+    if (jump.m_value != nullptr && jump.m_value->kind() == ParserToken::Kind::ArrayInit && reg.store().isArrayType(getUnqualifiedType(targetId))) {
+        m_typer.materializeArrayLiteralForTarget(*const_cast<DictLiteralNode*>(static_cast<const DictLiteralNode*>(jump.m_value.get())), targetId);
+    }
     const TypeId source = m_actx.facts().exprType(*jump.m_value);
     if (source == INVALID_TYPE_ID) {
         return; // тип значения уже диагностирован
@@ -886,7 +954,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
         bool positional = !dl.prefix && dl.m_type == nullptr && !dl.m_body.empty();
         std::size_t provided = 0;
         for (const auto& el : dl.m_body) {
-            if (!el || el->kind() != ParserToken::Kind::ArgNode || !static_cast<const ArgNode&>(*el).text().empty()) {
+            if (!el || !el->is<ElementMember>() || !static_cast<const ElementMember&>(*el).text().empty()) {
                 positional = false;
                 break;
             }
@@ -935,6 +1003,15 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
         return;
     }
     if (reg.store().getTypeDataAs<FunctionTypeData>(targetCanon) == nullptr) {
+        // Референциальные/optional-конверсии и `self` → owning shared проверяются ЕДИНЫМ
+        // правилом позиции (как присваивание/инициализация): иначе ошибка доходила до кодогена.
+        const RefType srt = typeRefOf(getTypeKind(source));
+        const RefType drt = typeRefOf(getTypeKind(targetCanon));
+        const bool targetOptional = isOptionalTypeId(reg, targetCanon);
+        const bool selfToShared = jump.m_value->kind() == ParserToken::Kind::SelfExpr && drt == RefType::kShared;
+        if (srt != RefType::kValue || drt != RefType::kValue || targetOptional || selfToShared) {
+            m_typer.checkAssignmentType(jump.m_value.get(), source, targetId, "return value");
+        }
         return;
     }
     if (!functionValueTypesCompatible(reg, source, targetId)) {
@@ -944,7 +1021,7 @@ void NameResolutionPass::checkFunctionReturnValue(const JumpStmt& jump) {
 }
 
 void NameResolutionPass::handleCoroutineTransfer(AstNodePtr& self) {
-    // Маркер корутины в TrustLang — атрибут @[coroutine] функции, а НЕ наличие `co_*`-операции
+    // Маркер корутины в TrustLang — атрибут @[coroutine@] функции, а НЕ наличие `co_*`-операции
     // (обратно C++). await/yield вне такой функции — ошибка.
     const FuncDecl* fn = m_actx.namespaces().currentFunc();
     const bool coroutine = fn != nullptr && fn->has_attr(m_actx.ctx().attrs(), attr::Coroutine);
@@ -1079,7 +1156,7 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
         return nullptr;
     }
     const Symbol* sym = resolveSimple(&node, name);
-    // Использование устаревшего объявления (`@[deprecated]`) — предупреждение с текстом атрибута.
+    // Использование устаревшего объявления (`@[deprecated@]`) — предупреждение с текстом атрибута.
     if (sym != nullptr && sym->decl != nullptr && sym->decl != &node) {
         semantic::reportDeprecatedUse(m_actx.ctx(), *sym->decl, node.range());
     }
@@ -1138,11 +1215,50 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
         // «undefined name» — решение о статическом члене принимает семантика доступа (§4.7).
         if (auto* ident = node.as<IdentName>()) {
             if (const auto tid = m_actx.types().lookupTypeName(name); tid.has_value() && *tid != INVALID_TYPE_ID) {
-                ident->resolvedTypeId = *tid;
+                materializeResolvedTypeId(*ident, *tid);
                 return sym;
+            }
+            // `Type::StaticMember` (напр. `StrChar::npos`): статический член ищется у типа-получателя
+            // (включая инстанс встроенного/нативного шаблона); владелец и тип значения фиксируются
+            // на узле для кодогена (`resolvedStaticOwner`) и типизации (`valueType`).
+            const std::size_t sep = name.rfind("::");
+            if (sep != std::string::npos && sep != 0 && sep + 2 < name.size()) {
+                const std::string_view typePart(name.data(), sep);
+                const std::string_view memberPart(name.data() + sep + 2, name.size() - sep - 2);
+                if (const auto tid = m_actx.types().lookupTypeName(typePart); tid.has_value() && *tid != INVALID_TYPE_ID) {
+                    if (const auto info = m_actx.ctx().readTypes().methods().findStaticMethodInfo(*tid, memberPart);
+                        info.has_value() && !info->entries.empty()) {
+                        if (const auto* fd = m_actx.ctx().readTypes().store().getTypeDataAs<FunctionTypeData>(info->entries.front().signature);
+                            fd != nullptr && fd->returnType != INVALID_TYPE_ID) {
+                            ident->resolvedStaticOwner = *tid;
+                            ident->valueType = QualType::fromTypeId(fd->returnType);
+                            m_actx.facts().setExprType(ident, fd->returnType);
+                            return nullptr;
+                        }
+                    }
+                }
             }
         }
         if (!m_usingAmbiguityReported) {
+            // Унаследованное поле в методе наследника: короткое имя не видно (нет неявного this);
+            // адресная диагностика с fix-it `self.<field>` (без positional-note).
+            const TypeId currentType = m_actx.namespaces().currentTypeBodyId();
+            if (currentType != INVALID_TYPE_ID && !name.empty() && name.front() != '@' && name.front() != '$' && name.find("::") == std::string_view::npos) {
+                const TypeReadModel& reg = m_actx.ctx().readTypes();
+                const TypeId curCanon = reg.store().desugaredTypeId(currentType);
+                if (const auto field = reg.store().findFieldAccess(curCanon, name);
+                    field.has_value() && reg.store().desugaredTypeId(field->owner) != curCanon) {
+                    auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
+                    const std::string receiver = "self." + std::string(name);
+                    m_actx.ctx().diag().fixit(entry, node.range(), receiver);
+                    m_actx.ctx().diag().reportNote(node.range(),
+                                                   "field '{}' is inherited from base '{}': use the explicit receiver '{}' (inherited fields require "
+                                                   "'self')",
+                                                   name, reg.printer().typeNameOf(field->owner), receiver);
+                    m_usingAmbiguityReported = false;
+                    return sym;
+                }
+            }
             auto* undefinedEntry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUndefined, node.range(), name);
             // Имя резолвится позиционно; объявленное ниже требует предварительного объявления (core-форма,
             // не `@forward`: DSL-макрос может быть не определён/переопределён; сигнатура ещё не разобрана).
@@ -1150,8 +1266,9 @@ const Symbol* NameResolutionPass::lookupOrError(AstNodeBase& node) {
                 m_actx.ctx().diag().reportNote(
                     node.range(),
                     "names are resolved positionally ('{}' must be declared before use); if it is defined later in this file, add a forward "
-                    "declaration '{}(...): Ret := ...;' before its first use",
-                    name, name);
+                    "declaration at module top level with the actual signature and a body of just an ellipsis "
+                    "('name(params): Ret := ...;') before its first use",
+                    name);
             }
         }
         m_usingAmbiguityReported = false;

@@ -1,8 +1,7 @@
 #pragma once
 
-// Internal plain-API bridge between the AST/HIR lowering (static `llvmgen_lib`) and the LLVM/Clang
-// implementation (shared `libtrust-llvm.so`). Uses only standard types so the shared library does
-// not link project static libraries (no duplicated diagnostics/AST state; no PIC rebuild needed).
+// Internal plain-API bridge between the HIR lowering and the LLVM/Clang implementation, both built
+// into the same backend plugin (libtrust-llvm.so).
 #include <cstdint>
 #include <string>
 #include <string_view>

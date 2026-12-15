@@ -8,8 +8,16 @@
 
 set(_stem "trust-lang-@TRUST_VERSION@-@TRUST_PKG_OS@-@TRUST_PKG_ARCH@")
 set(_archive "@CMAKE_BINARY_DIR@/dist/${_stem}.tar.gz")
-# Every declared tensor backend variant ships its plugin (single owner: tensor_backend_variants.def).
-set(_expected_plugins "@TRUST_PKG_EXPECTED_PLUGINS@")
+# Набор провайдер-плагинов — ИЗ СБОРКИ (единственный источник; второй список не ведётся).
+file(GLOB _provider_paths "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-*-@TRUST_VERSION_MAJOR@.so")
+set(_expected_plugins "")
+foreach(_p IN LISTS _provider_paths)
+    get_filename_component(_n "${_p}" NAME)
+    list(APPEND _expected_plugins "${_n}")
+endforeach()
+# Versioned payload directory (single owner of the layout: cmake/dist_layout.cmake).
+set(_vname "trust-lang-@TRUST_VERSION_MAJOR@")
+set(_v "lib/${_vname}")
 
 if(NOT EXISTS "${_archive}")
     message(FATAL_ERROR
@@ -28,15 +36,23 @@ if(NOT _tf_res EQUAL 0)
 endif()
 
 set(_required
-    "bin/trustc"
-    "bin/trust-lsp"
-    "bin/trust-playground"
-    "lib/trust-runtime.a"
-    "lib/trust-runtime.so"
-    "lib/libtrust_tensor.so"
-    "share/trust/stdlib.trust"
-    "share/bash-completion/completions/trustc"
-    "manifest.txt"
+    "bin/trustc-@TRUST_VERSION_MAJOR@" # versioned entry point (Debian/LLVM: имя с серией)
+    "bin/trustc"              # tarball-only unversioned symlink (no update-alternatives outside dpkg)
+    "bin/trust-import-@TRUST_VERSION_MAJOR@" # versioned entry point
+    "${_v}/bin/trustc"        # the real executable
+    "${_v}/bin/trust-lsp"
+    "${_v}/bin/trust-playground"
+    "${_v}/bin/trust-import"
+    "${_v}/lib/trust-runtime.a"
+    "${_v}/lib/trust-runtime.so"
+    "${_v}/lib/libtrust_tensor.so"
+    "${_v}/share/trust/stdlib.trust"
+    "${_v}/LICENSE"
+    "share/bash-completion/completions/trustc-@TRUST_VERSION_MAJOR@"
+    "share/doc/trust-lang-@TRUST_VERSION_MAJOR@"        # РЕАЛЬНЫЙ каталог пакета
+    "share/doc/trust-lang-@TRUST_VERSION_MAJOR@/copyright"
+    "share/doc/trust-lang-@TRUST_VERSION_MAJOR@/manual"
+    "${_v}/manifest.txt"
 )
 foreach(_need IN LISTS _required)
     if(NOT _list MATCHES "${_stem}/${_need}")
@@ -46,26 +62,40 @@ endforeach()
 
 # Manual (post-install documentation) must be present, exactly as in the .deb.
 include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+set(_doc_dir "${_stem}/${_v}/share/doc/${_vname}/manual")
 foreach(_doc IN LISTS TRUST_MANUAL_DOC_RELPATHS)
     get_filename_component(_name "${_doc}" NAME)
-    if(NOT _list MATCHES "${_stem}/manual/${_name}")
-        message(FATAL_ERROR "archive missing manual document: manual/${_name}")
+    if(NOT _list MATCHES "${_doc_dir}/${_name}")
+        message(FATAL_ERROR "archive missing manual document: ${_v}/share/doc/${_vname}/manual/${_name}")
     endif()
 endforeach()
-if(NOT _list MATCHES "${_stem}/manual/AGENTS.md")
+if(NOT _list MATCHES "${_doc_dir}/AGENTS.md")
     message(FATAL_ERROR "archive missing manual/AGENTS.md")
 endif()
-if(NOT _list MATCHES "${_stem}/manual/README.md")
+if(NOT _list MATCHES "${_doc_dir}/README.md")
     message(FATAL_ERROR "archive missing manual/README.md")
 endif()
-if(NOT _list MATCHES "${_stem}/share/trust/[^/]+\\.trust")
+if(NOT _list MATCHES "${_stem}/${_v}/share/trust/[^/]+\\.trust")
     message(FATAL_ERROR "archive has no toolchain packages under share/trust")
 endif()
 
-# Every declared tensor backend variant ships its plugin under share/trust/tensor-backends.
+# Every declared tensor provider variant ships its plugin next to the executables (the versioned bin/).
 foreach(_plugin IN LISTS _expected_plugins)
-    if(NOT _list MATCHES "${_stem}/share/trust/tensor-backends/${_plugin}")
-        message(FATAL_ERROR "archive missing tensor backend plugin: ${_plugin}")
+    if(NOT _list MATCHES "${_stem}/${_v}/bin/${_plugin}")
+        message(FATAL_ERROR "archive missing tensor provider plugin: ${_plugin}")
+    endif()
+endforeach()
+
+# Runtime backend plugins (dlopen): the distribution ships exactly the plugins the build produced —
+# source of truth is <build>/backends (no second list). The C++ plugin is REQUIRED (compiler default).
+if(NOT EXISTS "@CMAKE_BINARY_DIR@/backends/libtrust-cpp.so")
+    message(FATAL_ERROR "build is missing the required C++ backend plugin: backends/libtrust-cpp.so")
+endif()
+file(GLOB _trust_backend_plugins "@CMAKE_BINARY_DIR@/backends/libtrust-*.so")
+foreach(_plugin IN LISTS _trust_backend_plugins)
+    get_filename_component(_name "${_plugin}" NAME)
+    if(NOT _list MATCHES "${_stem}/${_v}/bin/${_name}")
+        message(FATAL_ERROR "archive missing backend plugin: ${_v}/bin/${_name}")
     endif()
 endforeach()
 

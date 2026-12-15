@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Launch-контракт проверяется В ТОЧКЕ ЗАПУСКА (атрибут @[thread] сам по себе не связан
+# Launch-контракт проверяется В ТОЧКЕ ЗАПУСКА (атрибут @[thread@] сам по себе не связан
 # с типом возврата): тело обязано возвращать Void; только value/shared/weak (raw/native/unique
 # через границу pthread запрещены).
 \std();

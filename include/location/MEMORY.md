@@ -2,7 +2,7 @@
 
 > scope: include/location
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -51,12 +51,9 @@ builder-space `MapperFile` vs reader-space `ReaderFile`. Используетс�
   offset (~2MB); выходной 7 бит index (0..127, ровно 128 файлов) + 24 бита offset (~16MB). Границы
   зафиксированы `static_assert`/`EXPECT`. **⚠ Выходной индекс хранится НАПРЯМУЮ** (не `index+1`):
   флаг бита 31 уже отличает валидный выходной raw от «невалидного» `raw==0`, поэтому 7 бит дают ровно
-  128 выходов; входной — по-прежнему `index+1`.
+  128 выходов; входной — `index+1`.
 - **⚠ Порядок `RangeType` — begin, затем end:** `operator<=>` обязан согласовываться с `operator==`
   (`(a <=> b) == 0` ⇔ `a == b`); иначе диапазоны с одинаковым началом считались бы эквивалентными при
   разных концах, и `std::sort` зависел бы от порядка входа.
 - Значения — POD, передаются по значению, не владеют ничем.
 
-## Decisions
-
-## Relations

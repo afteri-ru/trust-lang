@@ -1,6 +1,7 @@
 # cmake/make_package.cmake.in
 # Build-time script (run via `cmake -P` by the `package` target).
-# Stages the distribution tree and packs it into a gzipped tar archive whose
+# Stages the distribution tree (single owner of the LAYOUT: cmake/dist_layout.cmake — one versioned
+# directory plus symlinks in the predefined locations) and packs it into a gzipped tar archive whose
 # name identifies OS, architecture and the effective version (clean in release builds).
 # The git hash is recorded in the archive manifest (VersionFull / GitHash).
 
@@ -15,60 +16,18 @@ message(STATUS "Staging distribution tree -> ${_staging}")
 
 # Fresh staging directory
 file(REMOVE_RECURSE "${_staging}")
-file(MAKE_DIRECTORY "${_staging}/bin" "${_staging}/lib" "${_staging}/share/bash-completion/completions")
+file(MAKE_DIRECTORY "${_staging}")
 
-# -- Executables --
-file(COPY "@CMAKE_BINARY_DIR@/trustc" DESTINATION "${_staging}/bin")
-file(COPY "@CMAKE_BINARY_DIR@/trust-lsp" DESTINATION "${_staging}/bin")
-file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_staging}/bin")
+# -- Versioned payload + standard-location symlinks (SINGLE OWNER: cmake/dist_layout.cmake) --
+include("@CMAKE_BINARY_DIR@/cmake/dist_layout.cmake")
+trust_stage_dist_tree("@CMAKE_BINARY_DIR@" "${_staging}")
 
-# -- Runtime libraries (shared + static) --
-# Runtime libraries carry only compiled code (linking). Every TrustLang header (stdlib/*.hpp and
-# built-in-type trust/*.hpp) is delivered by the standard library package
-# share/trust/stdlib.trust (see below), located at run time relative to the executable.
-file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.so" DESTINATION "${_staging}/lib")
-file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.a" DESTINATION "${_staging}/lib")
-# Tensor runtime (loader, torch-agnostic; libtrust_tensor.so*) stays in lib next to trust-runtime.
-# Backend plugins (libtrust_tensor_torch_*) are installed into the standard package location
-# <prefix>/share/trust/tensor-backends, which the loader searches relative to itself
-# (<prefix>/lib/../share/trust/tensor-backends) — no env setup required. libtorch itself is NOT
-# shipped (a RUNTIME dependency of a loaded plugin, resolved by the loader).
-# The loader and the plugins are ALWAYS built; their absence is a build defect — fail, never ship a
-# package that silently omits them.
-file(GLOB _trust_tensor_loader "@CMAKE_BINARY_DIR@/libtrust_tensor.so*")
-if(NOT _trust_tensor_loader)
-    message(FATAL_ERROR "tensor runtime loader (libtrust_tensor.so*) missing in @CMAKE_BINARY_DIR@")
-endif()
-file(COPY ${_trust_tensor_loader} DESTINATION "${_staging}/lib")
-file(GLOB _trust_tensor_plugins "@CMAKE_BINARY_DIR@/libtrust_tensor_torch_*")
-if(NOT _trust_tensor_plugins)
-    message(FATAL_ERROR "tensor backend plugins (libtrust_tensor_torch_*) missing in @CMAKE_BINARY_DIR@")
-endif()
-file(MAKE_DIRECTORY "${_staging}/share/trust/tensor-backends")
-file(COPY ${_trust_tensor_plugins} DESTINATION "${_staging}/share/trust/tensor-backends")
-
-# -- Toolchain resource packages (share/trust/stdlib.trust) --
-# The compiler locates the standard library package at run time relative to its executable
-# (<prefix>/bin/trustc -> <prefix>/share/trust).
-file(COPY "@CMAKE_BINARY_DIR@/share/trust" DESTINATION "${_staging}/share")
-
-# -- Metadata --
-file(COPY "@CMAKE_SOURCE_DIR@/VERSION" DESTINATION "${_staging}")
-file(COPY "@CMAKE_SOURCE_DIR@/LICENSE" DESTINATION "${_staging}")
-
-# -- Manual (post-install documentation) --
-# Both artifacts (distribution tarball and .deb) ship the SAME manual/: the self-contained
-# instruction (manual/AGENTS.md, manual/README.md) plus the component description documents
-# it references. Single source of the document list — cmake/manual.cmake.
-include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
-trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_staging}")
-
-# -- Bash completion (FHS/bash-completion convention: completions/<command>).
-#    Auto-loaded by bash-completion when the user types `trustc`. --
-file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trustc-completion.bash"
-     DESTINATION "${_staging}/share/bash-completion/completions")
-file(RENAME "${_staging}/share/bash-completion/completions/trustc-completion.bash"
-            "${_staging}/share/bash-completion/completions/trustc")
+# -- Tarball only: unversioned entry points (outside dpkg there is no update-alternatives system) --
+foreach(_exe trustc trust-lsp trust-playground trust-import)
+    file(CREATE_LINK "${_exe}-${TRUST_DIST_SERIES}" "${_staging}/bin/${_exe}" SYMBOLIC)
+endforeach()
+file(CREATE_LINK "trustc-${TRUST_DIST_SERIES}"
+     "${_staging}/share/bash-completion/completions/trustc" SYMBOLIC)
 
 # -- Manifest (build attributes + file list) --
 file(GLOB_RECURSE _files RELATIVE "${_staging}" "${_staging}/*")
@@ -85,7 +44,7 @@ string(APPEND _manifest "Contents:\n")
 foreach(_f IN LISTS _files)
     string(APPEND _manifest "  ${_f}\n")
 endforeach()
-file(WRITE "${_staging}/manifest.txt" "${_manifest}")
+file(WRITE "${_staging}/${TRUST_DIST_VERSIONED_DIR}/manifest.txt" "${_manifest}")
 
 # -- Pack archive (creates ./<stem>/ inside the tar) --
 execute_process(

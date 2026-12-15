@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r06 %s && $TD/r06 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R06): каноническая форма weak с явным типом (`@[reftype("weak")] T := &? n`)
+# принимается и создаёт живую слабую ссылку.
+\std();
+Node ::= :Class { v: Int32 := 1; };
+@main(): Int32 := {
+    &* n := :Node();
+    $w : @[reftype("weak")@] Node := &? n;
+    @print("has={}\n", w.has_value());
+    @return 0;
+};
+# GEN: trust::Weak<trust::Shared<Node>>
+# CHECK: has=true

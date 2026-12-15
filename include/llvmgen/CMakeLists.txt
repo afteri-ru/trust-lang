@@ -1,41 +1,46 @@
 # include/llvmgen/CMakeLists.txt
-# Native LLVM backend component:
-#   * `llvmgen_lib` (static, default target) — HIR lowering + diagnostics, linked into trustc;
-#   * `trust_llvm` (SHARED, libtrust-llvm.so) — LLVM/Clang implementation (IR bridge, object
-#     emission, Clang mangling); links ONLY LLVM/Clang (no project static libs -> no duplicated
-#     diagnostics/AST state and no global PIC requirement).
-# The pipeline stage `Llvm` lives in `pipeline/backend/backend_llvm.cpp` (same split as C++/transpiler).
+# Native LLVM backend — runtime PLUGIN libtrust-llvm.so (dlopen). The component is header-only
+# (public API llvmgen.hpp/diag.hpp); its implementation ships as the plugin. The plugin links
+# LLVM + clang-cpp (external) but NOT project static libraries: those symbols resolve from the host.
+# Built only with TRUST_BUILD_LLVM_BACKEND.
+set(LLVMGEN_SOURCES
+    impl/codegen.cpp
+    impl/mangle_service.cpp
+    impl/llvm_bridge.cpp
+    impl/object_emit.cpp)
 
 trust_component(llvmgen
-    KIND library
-    PUBLIC_HEADERS llvmgen.hpp diag.hpp
+    INTERFACE
+    PUBLIC_HEADERS llvmgen.hpp diag.hpp representation_ops.hpp
     INTERNAL_DIRS impl
-    SOURCES impl/codegen.cpp
-    LINK_PUBLIC ir_lib diag_lib
-    LINK_PRIVATE
-        session_lib attrs_lib ast_lib target_lib types_lib
+    LINK_PUBLIC ir_lib analysis_lib diag_lib
 )
 
-# LLVM/Clang implementation behind libtrust-llvm.so: claimed explicitly and built only with the
-# backend. The lowering TU (codegen.cpp) is a manifest source that compiles to an EMPTY TU when the
-# backend is off (TRUST_HAS_LLVM_BACKEND undefined) - no LLVM/Clang and no lowering is compiled.
-trust_claim_sources(
-    llvmgen/impl/mangle_service.cpp
-    llvmgen/impl/llvm_bridge.cpp
-    llvmgen/impl/object_emit.cpp
-)
+include(backend_targets)
+
+set(_llvmgen_abs_sources "")
+foreach(_s IN LISTS LLVMGEN_SOURCES)
+    list(APPEND _llvmgen_abs_sources "${TRUST_SRC_DIR}/llvmgen/${_s}")
+    trust_claim_sources("llvmgen/${_s}")
+endforeach()
+
+trust_claim_sources(backend_plugins/llvm_plugin.cpp)
 
 if(TRUST_BUILD_LLVM_BACKEND)
-# The HIR lowering needs the LLVM/Clang facade: link it and enable the lowering body in codegen.cpp.
-target_link_libraries(llvmgen_lib PRIVATE trust_llvm)
-target_compile_definitions(llvmgen_lib PRIVATE TRUST_HAS_LLVM_BACKEND=1)
-add_library(trust_llvm SHARED
-    ${TRUST_SRC_DIR}/llvmgen/impl/mangle_service.cpp
-    ${TRUST_SRC_DIR}/llvmgen/impl/llvm_bridge.cpp
-    ${TRUST_SRC_DIR}/llvmgen/impl/object_emit.cpp
-)
-target_include_directories(trust_llvm PRIVATE ${PROJECT_INCLUDE_DIR})
-target_include_directories(trust_llvm SYSTEM PRIVATE ${LLVM_INCLUDE_DIRS})
-target_link_libraries(trust_llvm PRIVATE LLVM clang-cpp)
-set_target_properties(trust_llvm PROPERTIES OUTPUT_NAME trust-llvm)
+    trust_add_backend_plugin(trust_backend_llvm
+        OUTPUT_NAME llvm
+        COMPONENT llvmgen
+        SOURCES
+            ${TRUST_SRC_DIR}/backend_plugins/llvm_plugin.cpp
+            ${_llvmgen_abs_sources}
+        INCLUDE ${CMAKE_BINARY_DIR}/syntax
+        SYSTEM_INCLUDE ${LLVM_INCLUDE_DIRS}
+        LINK LLVM clang-cpp
+        HOST trustc
+    )
+    add_dependencies(trust_backend_llvm gen_syntax_parsers)
+else()
+    # Stale plugin from a previous ON configuration: remove it so the runtime plugin discovery
+    # matches this (OFF) build — the LLVM backend must be unavailable here.
+    trust_disable_backend_plugin(llvm)
 endif()

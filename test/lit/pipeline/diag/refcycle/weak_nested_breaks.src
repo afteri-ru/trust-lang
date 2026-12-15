@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %not grep -q "recursive strong (shared)" %t.out
+
+# Вложенные weak-комбинации разрывают цикл владения (нет owning-ребра к Node):
+#   weak<shared<Node>>, shared<weak<Node>>, weak<weak<Node>>.
+\mem();
+:Node ::= :Class ...;
+:NW ::- :@[reftype("weak")@] Node;
+:NS ::- :@[reftype("shared")@] Node;
+:NWS ::- :@[reftype("weak")@] NS;
+:NSW ::- :@[reftype("shared")@] NW;
+:NWW ::- :@[reftype("weak")@] NW;
+:Node ::= :Class{ a : NWS := _; b : NSW := _; c : NWW := _; };
+@main():Int32 := { return 0; };
+# CHECK: struct Node

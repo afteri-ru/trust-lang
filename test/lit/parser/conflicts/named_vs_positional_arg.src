@@ -7,7 +7,7 @@ g:Int32 := f(x:Int32 = 3);
 h:Int32 := f(5);
 # CHECK: FuncDecl 'f'
 # CHECK: VarDecl 'g'
-# CHECK: ArgNode 'x'
+# CHECK: NamedArgument 'x'
 # CHECK-NEXT: type:         TypeName ':Int32'
 # CHECK-NEXT: value:         IntLiteral 3
 # CHECK: VarDecl 'h'

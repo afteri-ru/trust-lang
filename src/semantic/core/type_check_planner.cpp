@@ -101,6 +101,11 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
         return fail(std::format("interface check '{}' requires a class/record sample on the right, got '{}'", request.operatorSpelling,
                                 reg.printer().typeNameOf(pattern)));
     }
+    // `:Any` как образец номинальной проверки — универсальный catch-all (любое значение статического
+    // типа, кроме самого `:Any`: для `:Any`-scrutinee ниже остаётся «значение присутствует»).
+    if (request.relation == TypeRelation::kNominal && isAnyType(pattern, reg) && !isAnyType(request.candidate, reg)) {
+        return TypeCheckDecision{TypeCheckPlan::folded(true), false};
+    }
 
     const bool erasedCandidate = isAnyType(request.candidate, reg);
     TypeRelationCheck check = evaluateTypeRelation(reg, request.candidate, pattern, request.relation);
@@ -193,7 +198,12 @@ TypeCheckDecision planTypeCheck(AnalysisContext& actx, const TypeCheckRequest& r
             reportRuntimeWarning(actx, request, "dynamic Any type");
             return TypeCheckDecision{plan, false};
         }
-        const TypeCheckPlan plan = TypeCheckPlan::runtimeNominal(pattern);
+        TypeCheckPlan plan = TypeCheckPlan::runtimeNominal(pattern);
+        if (request.sourceRef == RefType::kPtr) {
+            plan = TypeCheckPlan::runtimeNominalPtr(pattern);
+        } else if (request.sourceRef == RefType::kShared) {
+            plan = TypeCheckPlan::runtimeNominalShared(pattern);
+        }
         reportRuntimeWarning(actx, request);
         return TypeCheckDecision{plan, false};
     }

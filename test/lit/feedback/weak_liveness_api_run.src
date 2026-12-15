@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (порт LibSass): handle-API ссылок (`has_value`/`expired`/`reset`) объявлен в `.src`
+# и доступен без разыменования (методы на самой обёртке); члены pointee без `*` запрещены.
+\std();
+Node ::= :Class { v: Int32 := 0; };
+@main(): Int32 := {
+    &* n := :Node();
+    &? w := &? n;
+    @print("weak_alive={} shared_alive={} weak_expired={}\n", w.has_value(), n.has_value(), w.expired());
+    n :=: _;
+    @print("weak_expired={} weak_has_value={}\n", w.expired(), w.has_value());
+    @return 0;
+};
+# GEN: .has_value()
+# GEN: .expired()
+# CHECK: weak_alive=true shared_alive=true weak_expired=false
+# CHECK: weak_expired=true weak_has_value=false

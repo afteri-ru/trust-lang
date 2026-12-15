@@ -92,12 +92,14 @@ class TypeSystem {
     [[nodiscard]] TypeAnnotationFacts& annotations() noexcept { return m_annotations; }
     [[nodiscard]] const TypeAnnotationFacts& annotations() const noexcept { return m_annotations; }
 
-    // Три НЕЗАВИСИМЫХ факта «асинхронного вида» типа: frame-тип с протоколом (`@[coroutine]`),
-    // ожидаемость (capability `awaitable` либо `@[awaitable]` для не-frame awaiter'ов) и протокол
+    // Три НЕЗАВИСИМЫХ факта «асинхронного вида» типа: frame-тип с протоколом (`@[coroutine@]`),
+    // ожидаемость (capability `awaitable` либо `@[awaitable@]` для не-frame awaiter'ов) и протокол
     // потока (capability `yieldable`) — часть frame-факта. Хранятся в TypeSystem, а не в AST — AST
     // импортируемых модулей не входит в корневой; ключ — TypeId абстрактного шаблона/класса.
     void markCoroutineFrameType(TypeId id, FrameProtocol protocol = FrameProtocol::SingleValue) { m_coroutineFrameTypes[id] = protocol; }
     void markAwaitableType(TypeId id) { m_awaitableTypes.insert(id); }
+    /// Capability `static_view` (невладеющий view над статическими данными); хранится в TypeStore.
+    void markStaticViewType(TypeId id) { m_store.markStaticViewType(id); }
     [[nodiscard]] bool isCoroutineFrameType(TypeId id) const;
     /// Ожидаемость НЕ производна от frame-типа: генераторы — frame, но `operator co_await` у них нет.
     [[nodiscard]] bool isAwaitableType(TypeId id) const;
@@ -110,7 +112,7 @@ class TypeSystem {
     /// у не-шаблонного awaiter-объекта результата нет (`Void`); INVALID — тип не awaitable.
     [[nodiscard]] TypeId awaitedTypeOf(TypeId id) const;
 
-    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона (R59): `@[comptime] <name> := <param> <op> <образец>`.
+    // ДЕКЛАРАТИВНЫЕ УСЛОВИЯ ТЕЛА record-шаблона (R59): `@[comptime@] <name> := <param> <op> <образец>`.
     // ЕДИНСТВЕННЫЙ владелец факта (инвалидация — reset()); хранится вне AST (AST импортируемых
     // модулей не входит в корневой), ключ — TypeId абстрактного шаблона.
     void addTemplateCondition(TypeId templateId, TemplateCondition condition);
@@ -158,11 +160,11 @@ class TypeSystem {
     /// Зона структурного интернирования (владеет TypeKey-таблицей); пишет через store/names.
     StructuralInterner m_interner;
 
-    /// @[dependent]/@[thread_safe]-метки объявлений (см. одноимённую зону); очищаются reset().
+    /// @[dependent@]/@[thread_safe@]-метки объявлений (см. одноимённую зону); очищаются reset().
     TypeAnnotationFacts m_annotations;
 
     /// Метки асинхронного вида типа (TypeId абстрактного шаблона/класса); очищаются reset().
-    /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable]`) пишут в ОДИН set.
+    /// Две метки одного факта «ожидаемость» (capability `awaitable` и `@[awaitable@]`) пишут в ОДИН set.
     /// Frame-тип хранит и протокол: `Sequence` невозможен без frame-метки (одно хранилище).
     std::map<TypeId, FrameProtocol> m_coroutineFrameTypes;
     std::set<TypeId> m_awaitableTypes;

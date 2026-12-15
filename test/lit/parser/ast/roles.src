@@ -1,0 +1,11 @@
+# RUN: %trust -q --emit-ast %s > %t.out && %FileCheck %s <%t.out
+# Типизированные роли позиций списков AST: Parameter, NamedArgument, DictElement.
+@main() := {
+    f := [](x: Int32): Int32 { @return x; };
+    g := f(.x = 2);
+    d := (a = 1, b = 2,);
+}
+# CHECK: Parameter 'x'
+# CHECK: NamedArgument 'x'
+# CHECK: DictElement 'a'
+# CHECK: DictElement 'b'

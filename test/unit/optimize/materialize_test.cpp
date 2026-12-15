@@ -24,7 +24,7 @@ std::unique_ptr<FuncDecl> makeFunction(std::size_t arity) {
     auto fn = std::make_unique<FuncDecl>("sink");
     fn->m_params.emplace();
     for (std::size_t i = 0; i < arity; ++i) {
-        fn->m_params->push_back(std::make_shared<ArgNode>("p" + std::to_string(i)));
+        fn->m_params->push_back(std::make_shared<Parameter>("p" + std::to_string(i)));
     }
     return fn;
 }
@@ -51,7 +51,7 @@ TEST(MaterializeGroup, BaseRepresentationsGoToEveryNodeAndUnitsOnce) {
     representation::RepresentationTable table;
     materializeGroup(group, decision, table);
 
-    // Базовая запись — у каждого узла свой ArgNode.
+    // Базовая запись — у каждого узла свой Parameter.
     EXPECT_EQ(table.representationOf(ast::parameterAt(*prototype, 0)).value(), concrete);
     EXPECT_EQ(table.representationOf(ast::parameterAt(*definition, 0)).value(), concrete);
     // Специализированная позиция базовой записи не имеет (единственный носитель — единица).

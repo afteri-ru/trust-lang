@@ -9,13 +9,11 @@
 namespace trust {
 namespace backend {
 
-bool noopStageRequested(const BackendRequest& req) noexcept {
-    return req.noop.has_value();
-}
-
-StageOutcome runNoopStage(BackendServices&, const BackendRequest& req, StageOutputs&) {
-    // Предпосылку `needsHir` проверяет оркестратор (runBackendStages); здесь — контракт стадии.
-    EXPECT(req.hir != nullptr && "noop stage requires HIR");
+StageOutcome runNoopStage(StageId kind, BackendServices&, const BackendAbi* /*plugin*/, const BackendRequest& req, StageOutputs&) {
+    EXPECT(kind == StageId::Noop && "noop stage body invoked for a non-noop stage");
+    // Предпосылки (HIR, слот запроса) обеспечены таблицей; контракт стадии — типизированный.
+    (void)req.requireSlot<&BackendRequest::noop>("noop stage requested without NoopTarget");
+    (void)req.ctx.requireHir();
     return StageOutcome::Done;
 }
 

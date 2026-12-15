@@ -44,9 +44,10 @@ TEST(TargetDevice, FollowsNeutralOption) {
 }
 
 TEST(TargetContract, StageRequestReferencesOwner) {
-    // Контракт — невладеющая ссылка на владельца значений, а не копия его фактов (R1/R37).
-    static_assert(std::is_same_v<decltype(std::declval<backend::BackendRequest>().target), const TargetContract*>,
-                  "BackendRequest must reference the target contract owner, not copy its values (R1/R37)");
+    // Контракт — невладеющая ссылка на владельца значений, а не копия его фактов (R1/R37):
+    // единственный путь чтения у стадии — порт прогона (`RunServices::target()`).
+    static_assert(std::is_same_v<decltype(std::declval<RunServices>().target()), const TargetContract&>,
+                  "RunServices must expose the target contract owner reference (R1/R37)");
 }
 
 } // namespace

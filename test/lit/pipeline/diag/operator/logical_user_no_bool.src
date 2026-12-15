@@ -8,4 +8,4 @@
     x := !t;
     @return 0;
 }
-# CHECK: error: logical '!' on 'T' requires a boolean conversion '_bool_(): Bool'
+# CHECK: error: logical '!' on 'T' requires a boolean conversion 'Bool(): Bool'

@@ -58,6 +58,8 @@ inline constexpr RuntimeMetadataNeed& operator|=(RuntimeMetadataNeed& a, Runtime
         switch (plan.nominal) {
         case NominalRuntimeMode::kNone:
         case NominalRuntimeMode::kDynamicCast:
+        case NominalRuntimeMode::kDynamicPtr:
+        case NominalRuntimeMode::kDynamicShared:
         case NominalRuntimeMode::kAnyExact:
         case NominalRuntimeMode::kAnyPresent:
         case NominalRuntimeMode::kVariantAlternative:

@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp --cpp-standard=c++17 %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q -c --cpp-standard=c++17 %s -o %t.o'
+# Обратная связь (порт LibSass): overflow-check (default on) оборачивает `+`/`-`/`*` и при
+# переполнении бросает `trust::Error(trust::formatMessage(file, line, "text"))`. Раньше эта форма
+# существовала только под C++20 (`std::format`), поэтому при `--cpp-standard=c++17` сгенерированный
+# C++ не компилировался (`no member named 'formatMessage'`). Теперь `trust/assert.hpp` даёт
+# нешаблонную перегрузку `formatMessage(file, line, msg)` и на C++17.
+\std();
+@[export("trust_port::inc32_cxx17")@]
+inc32(x: Int32): Int32 := {
+    y := x;
+    y = y + 1;
+    @return y;
+};
+
+# GEN: trust::formatMessage(

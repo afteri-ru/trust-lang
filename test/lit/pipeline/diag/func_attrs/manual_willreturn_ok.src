@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1
 # RUN: %not grep -q "contradicts the body analysis" %t.out
 #
-# Ручной @[willreturn] на теле, все пути которого возвращают управление, не даёт противоречия.
+# Ручной @[willreturn@] на теле, все пути которого возвращают управление, не даёт противоречия.
 @[willreturn@]
 h(x: Int32): Int32 := { @return x; };
 

@@ -1,4 +1,5 @@
 // Проверки сигнатуры объявления функции (см. include/semantic/decl/func_signature_check.hpp).
+#include "semantic/core/type_materialization.hpp"
 #include "types/type_read.hpp"
 #include "location/module_name.hpp"
 #include "semantic/core/ast_view.hpp"
@@ -71,12 +72,12 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
         // (`<N:Int32>`) задаёт ТИП ЗНАЧЕНИЯ, а не границу-набор, поэтому проверка границы к ней
         // неприменима. Флаг несёт этот факт потребителям (scope/проверка использования/кодоген).
         for (auto& p : *func_node.m_templateParams) {
-            if (p && p->is<ArgNode>()) {
-                ArgNode& binder = *p->as<ArgNode>();
+            if (p && p->is<TemplateParam>()) {
+                TemplateParam& binder = *p->as<TemplateParam>();
                 binder.isValueTemplateParam = semantic::valueTemplateParamType(actx.types(), binder).has_value();
             }
         }
-        forEachArgParam(func_node.m_templateParams, [&](const ArgNode& binder, std::size_t) {
+        forEachArgParam<TemplateParam>(func_node.m_templateParams, [&](const TemplateParam& binder, std::size_t) {
             if (binder.isValueTemplateParam) {
                 return; // тип значения, не граница
             }
@@ -113,10 +114,10 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
     TypeId hidden_id = INVALID_TYPE_ID;  // TypeId скрытого параметра (единый на весь набор)
     if (func_node.m_params) {
         for (auto& pnode : *func_node.m_params) {
-            if (!pnode || !pnode->is<ArgNode>()) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
-            ArgNode& arg = *pnode->as<ArgNode>();
+            Parameter& arg = *pnode->as<Parameter>();
             if (!arg.m_type) {
                 continue;
             }
@@ -140,7 +141,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
                 // Перенос владения аннотацией: исходный набор становится ГРАНИЦЕЙ скрытого параметра
                 // (диагностики границы продолжают указывать на исходный текст), параметр получает имя.
                 const MapperRange setRange = arg.m_type->range();
-                auto binder = std::make_shared<ArgNode>(std::string(kTypeSetParamName), std::move(arg.m_type));
+                auto binder = std::make_shared<TemplateParam>(std::string(kTypeSetParamName), std::move(arg.m_type));
                 binder->setRange(setRange);
                 if (!func_node.m_templateParams.has_value()) {
                     func_node.m_templateParams.emplace();
@@ -157,7 +158,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
             auto annotation = std::make_shared<IdentType>(kTypeSetParamName);
             // Скрытый параметр не объявлен в шаблонном скоупе (он появился после его открытия):
             // аннотация несёт готовый факт, чтобы резолв не искал это имя в реестре типов.
-            annotation->resolvedTypeId = hidden_id;
+            materializeResolvedTypeId(*annotation, hidden_id);
             annotation->resolvedState = QualType::fromTypeId(hidden_id);
             arg.m_type = annotation;
         }
@@ -180,7 +181,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
             // Позиционное сопоставление: возврат есть сам скрытый параметр `T`.
             auto annotation = std::make_shared<IdentType>(kTypeSetParamName);
             annotation->setRange(func_node.m_type->range());
-            annotation->resolvedTypeId = hidden_id;
+            materializeResolvedTypeId(*annotation, hidden_id);
             annotation->resolvedState = QualType::fromTypeId(hidden_id);
             func_node.m_type = annotation;
         } else if (inline_return_set) {
@@ -188,7 +189,7 @@ bool desugarTypeSetSignature(AnalysisContext& actx, FuncDecl& func_node) {
             // `IdentType::resolvedTypeId`, который читает кодоген) — замкнутый набор-значение.
             auto annotation = std::make_shared<IdentType>(actx.registry().read().printer().typeNameOf(returnSet));
             annotation->setRange(func_node.m_type->range());
-            annotation->resolvedTypeId = returnSet;
+            materializeResolvedTypeId(*annotation, returnSet);
             annotation->resolvedState = QualType::fromTypeId(returnSet);
             func_node.m_type = annotation;
         }
@@ -263,11 +264,11 @@ void checkCoroutineAttr(Context& ctx, const FuncDecl& func_node) {
     struct ParamMarkCheck {
         Context& ctx;
 
-        void operator()(const ArgNode& arg, std::size_t) const {
+        void operator()(const Parameter& arg, std::size_t) const {
             reportAsyncMarksOnInvalidCarrier(ctx, {&arg, arg.m_type.get()}, "function parameter '" + std::string(arg.text()) + "'");
         }
     };
-    forEachArgParam(func_node.m_params, ParamMarkCheck{ctx});
+    forEachArgParam<Parameter>(func_node.m_params, ParamMarkCheck{ctx});
     if (func_node.m_type) {
         reportAsyncMarksOnInvalidCarrier(ctx, {func_node.m_type.get()}, "the function return type");
     }
@@ -327,7 +328,7 @@ bool validateTemplateParamsUsed(const TypeResolution& types, TypeSystem& reg, Co
     std::vector<TypeId> used_params;
     collectTemplateParams(reg, func_type, used_params);
     bool ok = true;
-    forEachArgParam(func_node.m_templateParams, [&](const ArgNode& binder, std::size_t) {
+    forEachArgParam<TemplateParam>(func_node.m_templateParams, [&](const TemplateParam& binder, std::size_t) {
         if (!ok) {
             return;
         }
@@ -432,7 +433,7 @@ bool validatePackDeclCount(Context& ctx, const FuncDecl& func_node, const PackPa
         return true;
     }
     bool has_variadic = false;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t) {
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t) {
         if (has_variadic || !isVariadicParamMarker(&arg)) {
             return;
         }
@@ -446,7 +447,7 @@ bool validatePackSlotShape(Context& ctx, const FuncDecl& func_node, const PackPa
     const std::size_t nparams = func_node.m_params.has_value() ? func_node.m_params->size() : 0;
     std::size_t pack_slots = 0;
     bool invalid = false;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t index) {
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t index) {
         if (invalid || !arg.isTypePack) {
             return;
         }
@@ -572,8 +573,8 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
     const auto* fn_data = types.store().getTypeDataAs<FunctionTypeData>(func_type);
     // Тип сигнатуры построен buildFuncType до этой проверки: нефункциональный тип невозможен.
     EXPECT(fn_data != nullptr && "pack usage check requires a function-type signature");
-    const ArgNode* pack_slot = nullptr;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t) {
+    const Parameter* pack_slot = nullptr;
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t) {
         if (arg.isTypePack) {
             pack_slot = &arg;
         }
@@ -603,7 +604,7 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
     // Обычные параметры: pack-параметр недопустим (nested pack-паттерны не поддержаны).
     std::size_t slot_index = 0;
     bool ok = true;
-    forEachArgParam(func_node.m_params, [&](const ArgNode& arg, std::size_t) {
+    forEachArgParam<Parameter>(func_node.m_params, [&](const Parameter& arg, std::size_t) {
         if (!ok || isVariadicParamMarker(&arg) || arg.isTypePack || slot_index >= fn_data->paramTypes.size()) {
             return;
         }
@@ -623,7 +624,7 @@ bool validatePackUsage(Context& ctx, const FuncDecl& func_node, TypeId func_type
 }
 
 bool validateCoroutineReturn(AnalysisContext& actx, const FuncDecl& func_node, TypeId func_type) {
-    // Frame-тип проверяется по метке типа (`@[coroutine]`); протокол promise компилятору не известен.
+    // Frame-тип проверяется по метке типа (`@[coroutine@]`); протокол promise компилятору не известен.
     if (!func_node.has_attr(actx.ctx().attrs(), attr::Coroutine)) {
         return true;
     }

@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# @[comptime]-таблица-СЛОВАРЬ (ключи — имена элементов): уникальные ключи → constexpr, без ошибок.
+# @[comptime@]-таблица-СЛОВАРЬ (ключи — имена элементов): уникальные ключи → constexpr, без ошибок.
 \std();
 
 @[comptime@]

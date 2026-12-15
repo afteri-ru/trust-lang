@@ -77,8 +77,8 @@ void TrustToSmt::processFuncContract(const FuncDecl& f, const flow::MirFunction*
     m_paramRanges.clear();
     if (f.m_params) {
         for (const auto& p : *f.m_params) {
-            if (p && p->kind() == ParserToken::Kind::ArgNode) {
-                const auto& pd = static_cast<const ArgNode&>(*p);
+            if (p && p->is<Parameter>()) {
+                const auto& pd = static_cast<const Parameter&>(*p);
                 const std::string pname(pd.text());
                 m_curParams.push_back(pname);
                 m_paramRanges[pname] = pd.range();

@@ -120,10 +120,11 @@ TEST_F(ArrayTypeFixture, MultiDimArrayDetection) {
     // Многомерное определение `:Int32[3,4]` (несколько размерностей).
     const TypeId two = reg.interner().getOrCreateArrayType(int32, {3, 4});
     EXPECT_TRUE(isMultiDimArray(two, reg));
-    // Вложенный литерал `[[1,2],[3,4]]`: элемент - сам массив → многомерный.
+    // Вложенный `Array<Array<T,N>,M>` (`[[1,2],[3,4]]`) — НЕ «многомерный фиксированный»:
+    // вложенные контейнерные элементы кодоген эмитит рекурсивно (`std::array<std::array<...>,M>`).
     const TypeId inner = reg.interner().getOrCreateArrayType(int32, {2});
     const TypeId nested = reg.interner().getOrCreateArrayType(inner, {2});
-    EXPECT_TRUE(isMultiDimArray(nested, reg));
+    EXPECT_FALSE(isMultiDimArray(nested, reg));
     // Скаляр - не массив.
     EXPECT_FALSE(isMultiDimArray(int32, reg));
 }

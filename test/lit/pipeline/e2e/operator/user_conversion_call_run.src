@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && mkdir -p $TD
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/prog %s'
+# RUN: %run-if-full '$TD/prog > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Объявленная конверсия по целевому типу: `T(): T` вызывает член при `:T(x)`.
+\std();
+:T ::= :Class{
+    v: Int32 := _;
+    Bool(): Bool := { return v != 0; };
+    Int32(): Int32 := { return v; };
+};
+@main(): Int32 := {
+    a : T := :T(7);
+    b : Bool := :Bool(a);
+    c : Int32 := :Int32(a);
+    @print("b={} c={}\n", b, c);
+    @return 0;
+}
+
+# GEN: (a).Bool()
+# GEN: (a).Int32()
+# CHECK: b=true c=7

@@ -11,7 +11,7 @@
 #
 # Related, reconciled here as well:
 #   TRUST_DEB_VERSION   = Debian package version: release -> TRUST_VERSION_SHORT (clean),
-#                         dev -> "X.Y.Z~git<date>.<hash>". See the definition below.
+#                         dev -> "X.Y.Z~<date>.<hash>". See the definition below.
 #
 # NOTE: this module also defines TRUST_BUILD_MODE (release|dev) - the SINGLE source of truth;
 # it is included in the root CMakeLists.txt BEFORE the option defaults that depend on it.
@@ -68,20 +68,22 @@ string(TIMESTAMP TRUST_DATE_BUILD "%Y-%m-%d")
 # Debian version is [epoch:]upstream[-revision] over [A-Za-z0-9.+~-:], starting with a digit; '~'
 # sorts BEFORE everything, so a suffix after it never shadows the plain release number.
 #   release -> "X.Y.Z"                 (the release file name stays version-only)
-#   dev     -> "X.Y.Z~git<date>.<hash>" (distinct per build, sorted below the upcoming X.Y.Z)
+#   dev     -> "X.Y.Z~<date>.<hash>"   (distinct per build, sorted below the upcoming X.Y.Z)
 # '-' is stripped from the date so it does not open a Debian revision boundary.
 if(TRUST_BUILD_MODE STREQUAL "release")
     set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}")
 else()
     string(REPLACE "-" "" _trust_deb_date "${TRUST_DATE_BUILD}")
-    set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}~git${_trust_deb_date}.${TRUST_GIT_HASH}")
+    set(TRUST_DEB_VERSION "${TRUST_VERSION_SHORT}~${_trust_deb_date}.${TRUST_GIT_HASH}")
 endif()
 
-# -- Tensor backend plugin ABI major --
-# Interface version of runtime/backends/tensor_backend.hpp (function table + metadata contract
-# between the tensor runtime loader and a backend plugin). Deliberately INDEPENDENT of
-# TRUST_VERSION_MAJOR (R48 representation contract): the plugin interface evolves on its own
-# cadence. Emitted into version.h and used for the plugin SONAME + loader validation.
-set(TRUST_TENSOR_BACKEND_ABI_MAJOR 1)
+# -- Plugin version suffix (unified numbering) --
+# Plugin artifacts carry the SAME number as the toolchain: TRUST_VERSION_MAJOR (the release series).
+# There is no separate ABI counter — one number identifies the series everywhere (versioned directory
+# trust-lang-<major>, plugin file suffix libtrust-<label>-<major>.so / libtrust-tensor-torch-<variant>-<major>.so,
+# ELF SOVERSION). Interface compatibility is validated at load time by the struct layout fingerprint
+# (BackendAbi::struct_size / ProviderAbi::struct_size), never by a second number. A plugin interface
+# change within one series is possible only during development and requires the build to drop the
+# previously built incompatible artifacts (no orphan plugins in the build/packaging tree).
 
 

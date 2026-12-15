@@ -1,0 +1,13 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "cannot be verified: the body calls opaque code (native/import) or contains an unsafe" %t.out
+# RUN: %trust -Wfunc-attr-unverified=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "cannot be verified" %t.ign
+#
+# Ручной функциональный атрибут на теле с `{% ... %}` не доказуем и не опровергнут: тело
+# непрозрачно для анализа эффектов. Информационная диагностика (Warning), отключаемая.
+counter : Int32 := 0;
+
+@[func_const@]
+readCounter(): Int32 := { {% return ::counter; %}; };
+
+@main(): Int32 := { @return 0; };

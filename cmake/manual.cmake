@@ -16,6 +16,7 @@ set(TRUST_MANUAL_DOC_RELPATHS
     include/semantic/typer/TYPE_INFERENCE.md
     include/solver/VERIFICATION_ENVELOPE.md
     include/diag/OPTIONS.md
+    manual/trust-import.md
 )
 
 # Примеры-исходники (.src/.hpp), поставляемые в <dest>/manual/examples вместе с инструкцией.
@@ -53,6 +54,27 @@ set(TRUST_MANUAL_EXAMPLE_RELPATHS
     test/lit/pipeline/e2e/with/with_group_capture.src
     test/lit/pipeline/e2e/string_single_char_literal_run.src
     test/lit/pipeline/e2e/operator/keyword_macros_run.src
+    # Примеры из обратной связи (порт LibSass): weak/восстановление, цепочки после `(*r)`,
+    # dot-сигил против макроса, namespace против C-символа.
+    test/lit/feedback/weak_liveness_api_run.src
+    test/lit/feedback/weak_field_reset_projection_run.src
+    test/lit/feedback/chain_member_after_deref_run.src
+    test/lit/feedback/has_member_dot_ok.src
+    test/lit/feedback/cpp_namespace_round_migration_run.src
+    test/lit/feedback/ns_qualified_call_run.src
+    test/lit/feedback/strspan_sub_semantics_run.src
+    test/lit/feedback/strchar_to_std_string_recipe_run.src
+    test/lit/feedback/ref_param_value_run.src
+    test/lit/feedback/shared_covariance_ctor_run.src
+    test/lit/feedback/shared_inplace_ctor_run.src
+    test/lit/feedback/sync_shared_emplace_run.src
+    test/lit/feedback/shared_from_this_run.src
+    test/lit/feedback/shared_impl_migration_run.src
+    test/lit/feedback/float_sci_literal_run.src
+    # Смешанная сборка (R19) и безопасные приёмы времени жизни представлений (R01/R02/R17).
+    test/lit/feedback/fixtures/mixed_build_add.src
+    test/lit/feedback/fixtures/mixed_build_main.cpp
+    test/lit/feedback/dependent_lifetime_recipe_run.src
 )
 
 # trust_copy_manual(<src_dir> <dest_dir>)

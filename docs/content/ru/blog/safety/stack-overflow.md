@@ -243,8 +243,8 @@ Difference in execution time: 1.68788 %
 Пример:
 ```trust
 @[stack_check@]
-@func recurse(n:Int32):Int32 {
-    @if(n <= 0) { @return 0; };
-    @return recurse(n - 1) + 1;
+func recurse(n:Int32):Int32 {
+    if(n <= 0) { return 0; };
+    return recurse(n - 1) + 1;
 };
 ```

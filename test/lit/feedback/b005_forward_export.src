@@ -1,6 +1,7 @@
 # RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
 # TL-B005: вызов функции, объявленной через `@forward` ДО определения, использует экспортное
-# C++-имя определения (`@[export]`), а не trust-имя (иначе — undefined symbol при линковке).
+# C++-имя определения (`@[export@]`), а не trust-имя (иначе — undefined symbol при линковке).
 \std();
 @forward compute(x: Int32): Int32;
 

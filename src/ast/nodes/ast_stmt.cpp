@@ -77,7 +77,7 @@ InitCondParts convertInitCond(const TermPtr& term, ConvertServices& ctx) {
 AstNodePtr buildBranchIf(const TermPtr& branch, ConvertServices& ctx, AstNodePtr elseNode) {
     EXPECT(branch && "else-if branch term is null");
     auto nested = std::make_shared<IfStmt>(ParserToken::Kind::IfStmt, branch);
-    // Атрибуты ветви (например @[unlikely] перед -->) принадлежат ВЛОЖЕННОМУ IfStmt:
+    // Атрибуты ветви (например @[unlikely@] перед -->) принадлежат ВЛОЖЕННОМУ IfStmt:
     // ступенчатая цепочка else-if строится здесь, поэтому перенос атрибутов — тоже здесь.
     AstNodePtr nested_node = nested;
     detail::convertAttrsToNode(branch, nested_node, ctx);
@@ -338,10 +338,28 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
             } else {
                 MatchCase c;
                 if (item->m_left) {
-                    // matches: первый шаблон - сам терм, остальные - в его m_sequence
-                    c.patterns.push_back(MatchCasePattern{convertChild(*ctx, item->m_left)});
+                    // matches: первый шаблон - сам терм, остальные - в его m_sequence.
+                    // Биндинг-форма `x:Derived` приходит как NAME-терм с m_type (грамматика
+                    // `match_pattern: name types`): строим паттерн-тип И биндинг-узел VarDecl
+                    // (имя+тип); значение биндинга даёт проверенное сужение (семантика/кодоген).
+                    const auto convertPattern = [&](const TermPtr& p) -> MatchCasePattern {
+                        MatchCasePattern out;
+                        if (p && p->m_type && (p->getTermID() == trust::TermID::NAME || p->getTermID() == trust::TermID::STATIC)) {
+                            out.node = convertChild(*ctx, p->m_type);
+                            auto binding = std::make_shared<VarDecl>(std::string(p->getText()), convertChild(*ctx, p->m_type));
+                            binding->m_isMatchBinding = true;
+                            if (!p->m_mapperRange.isInvalid()) {
+                                binding->setRange(p->m_mapperRange);
+                            }
+                            out.binding = std::move(binding);
+                        } else {
+                            out.node = convertChild(*ctx, p);
+                        }
+                        return out;
+                    };
+                    c.patterns.push_back(convertPattern(item->m_left));
                     for (const auto& p : item->m_left->m_sequence) {
-                        c.patterns.push_back(MatchCasePattern{convertChild(*ctx, p)});
+                        c.patterns.push_back(convertPattern(p));
                     }
                 }
                 c.body = item->m_right ? convertChild(*ctx, item->m_right) : nullptr;
@@ -353,6 +371,7 @@ MatchStmt::MatchStmt(ParserToken::Kind k, TermPtr term, ConvertServices* ctx)
     for (const auto& c : m_cases) {
         for (const auto& pattern : c.patterns) {
             all.push_back(pattern.node);
+            all.push_back(pattern.binding);
         }
         all.push_back(c.body);
     }
@@ -483,8 +502,12 @@ std::string MatchStmt::dump(size_t indent) const {
     for (size_t i = 0; i < m_cases.size(); ++i) {
         result += "\n" + std::string(indent, ' ') + "case" + std::to_string(i) + ":";
         for (size_t j = 0; j < m_cases[i].patterns.size(); ++j) {
-            const AstNodePtr& pattern = m_cases[i].patterns[j].node;
+            const MatchCasePattern& patron = m_cases[i].patterns[j];
+            const AstNodePtr& pattern = patron.node;
             result += "\n" + std::string(indent + 2, ' ') + "pat" + std::to_string(j) + ": " + (pattern ? pattern->dump(indent + 4) : std::string("<null>"));
+            if (patron.binding) {
+                result += "\n" + std::string(indent + 4, ' ') + "binding: " + patron.binding->dump(indent + 6);
+            }
         }
         if (m_cases[i].body) {
             result += "\n" + std::string(indent + 2, ' ') + "body: " + m_cases[i].body->dump(indent + 4);

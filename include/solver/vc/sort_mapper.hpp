@@ -18,7 +18,7 @@ namespace solver {
 
 /// Тип, МАТЕРИАЛИЗОВАННЫЙ семантикой в узле-имени типа: `IdentName::resolvedTypeId` либо
 /// `IdentType::resolvedState` (полный тип аннотации). `fallback` — тип из другого факта узла
-/// (например, `ArgNode::resultType`); вызывающий обязан передать его явно — неявного «нет типа»
+/// (например, `CallArgument::resultType`); вызывающий обязан передать его явно — неявного «нет типа»
 /// по умолчанию нет. Имена резолвит ТОЛЬКО семантика: повторный поиск по тексту в бэкендах запрещён.
 [[nodiscard]] inline TypeId resolvedTypeOf(const AstNodeBase* typeNode, TypeId fallback) {
     if (typeNode == nullptr) {

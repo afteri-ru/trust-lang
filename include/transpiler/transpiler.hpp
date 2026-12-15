@@ -82,7 +82,7 @@ class CppTranspiler {
     /// понадобились сгенерированному коду (маркер '@' в preprocInclude типа).
     const std::set<std::string>& packageHeaders() const noexcept { return m_ectx.m_accumulators.packageHeaders; }
 
-    /// Флаги линковки нативных библиотек (`-l<имя>`) из атрибутов `@[link("имя")]`.
+    /// Флаги линковки нативных библиотек (`-l<имя>`) из атрибутов `@[link("имя")@]`.
     const std::set<std::string>& linkLibs() const noexcept { return m_ectx.m_accumulators.linkLibs; }
 
     /// C++-типы параметров entry-функции (`<модуль>_main_`, без имён, через \", \").
@@ -172,6 +172,11 @@ class CppTranspiler {
 
     /// Унифицированный вывод текста как вложенного выражения (только при m_mode.exprDepth>0).
     void emitExprText(std::string_view text);
+
+    /// Эмиссия сырой C++-вставки `{% ... %}`: перед текстом восстанавливается исходное макроокружение
+    /// C++ (pop_macro) для имён, защищённых macro-guard'ом и встречающихся во вставке, после —
+    /// изоляция возвращается (push_macro/#undef). Вне guard-режима — обычный emitExprText.
+    void emitEmbedText(std::string_view text);
 
     /// Унифицированная генерация return/throw: `keyword` = "return"/"throw".
     void emitJumpValue(std::string_view keyword, const JumpStmt& node);
@@ -284,12 +289,25 @@ class CppTranspiler {
     void visit_FuncDecl(const FuncDecl& node);
     void visit_VarDecl(const VarDecl& node);
     void visit_DestructureDecl(const DestructureDecl& node);
-    void visit_ArgNode(const ArgNode& node);
+    void visit_Parameter(const Parameter& node);
+    void visit_TemplateParam(const TemplateParam& node);
+    void visit_Capture(const Capture& node);
+    void visit_PositionalArgument(const CallArgument& node);
+    void visit_NamedArgument(const CallArgument& node);
+    void visit_DictElement(const ElementMember& node);
+    void visit_VariantMember(const ElementMember& node);
+    void visit_EnumMember(const ElementMember& node);
+    void visit_EnumMemberList(const Sequence& node);
+    void visit_TypeSetMember(const TypeSetMember& node);
+    void visit_LastResultRef(const SystemRefExpr& node);
+    void visit_ParentRef(const SystemRefExpr& node);
+    void visit_ArgsDictRef(const SystemRefExpr& node);
+    void visit_SelfExpr(const SelfExpr& node);
+    void visit_ArgRefExpr(const ArgRefExpr& node);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
-    void visit_ContextTypeValue(const ArgNode& node);
-    void visit_TypeInfoRef(const ArgNode& node);
+    void visit_ContextTypeValue(const ContextTypeValue& node);
+    void visit_TypeInfoRef(const TypeInfoExpr& node);
     void visit_EnumDecl(const Sequence& node);
-    void visit_EnumMember(const Sequence& node);
     void visit_StructDecl(const RecordDecl& node);
     void visit_StructField(const Sequence& node);
     void visit_ClassDecl(const ClassDecl& node);
@@ -306,11 +324,21 @@ class CppTranspiler {
     void emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& plan, const std::function<void(std::string_view)>& append,
                            const std::function<void()>& emitScrutinee, const std::function<void()>& emitNameOperand);
 
+    /// Условие ветки `match` с биндингом (`case(x:T)`): ОДНА проверка, объявляющая в условии
+    /// типизированный указатель `ptrName` (`const T*`/`T*`); биндинг объявляется из него в теле.
+    /// Форма извлечения — факт семантики `MatchNarrowForm` (кодоген не решает её повторно).
+    void emitTypeCheckPlanBinding(MapperRange range, const TypeCheckPlan& plan, MatchNarrowForm form, bool bindingConst, std::string_view ptrName,
+                                  const std::function<void(std::string_view)>& append, const std::function<void()>& emitScrutinee);
+
     /// Общий контекст кодогенерации (состояние + низкоуровневые операции вывода/маппинга).
     CppEmitContext m_ectx;
 
     /// Счётчик временных output-файлов для рендера выражения в строку (default-аргументы).
     uint32_t m_exprRenderCounter = 0;
+
+    /// Имена, изолированные от C/C++ макросов в текущей единице генерации (macro-guard);
+    /// пусто — guard не активен. Нужны для восстановления макроокружения вокруг `{% ... %}`.
+    std::vector<std::string> m_macroGuardNames;
 
     /// Транзиентные факты эмиссии (`DeclFacts`/аккумуляторы) живут РОВНО одну единицу: повторный
     /// `generate*` тем же объектом собрал бы устаревшие факты (R1/E6) — это ICE, а не второй прогон.

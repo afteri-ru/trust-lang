@@ -89,10 +89,10 @@ TEST(Options, PushPopSeverity) {
     Options opts(diag);
     opts.add(semantic::DiagId::UnusedVariable);
     opts.set(semantic::DiagId::UnusedVariable, Severity::Fatal);
-    opts.push();
-    opts.set(semantic::DiagId::UnusedVariable, Severity::Error);
+    opts.pushSource();
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Error, MapperRange{});
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Error);
-    opts.pop();
+    opts.popSource(MapperRange{});
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Fatal);
 }
 
@@ -106,17 +106,88 @@ TEST(Options, PushPopMultipleOptions) {
     opts.set(diag::DiagId::Deprecated, Severity::Error);
     opts.set(semantic::DiagId::UnusedParameter, Severity::Fatal);
 
-    opts.push();
-    opts.set(semantic::DiagId::UnusedVariable, Severity::Warning);
-    opts.set(diag::DiagId::Deprecated, Severity::Warning);
+    opts.pushSource();
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Warning, MapperRange{});
+    opts.setSource(diag::DiagId::Deprecated, Severity::Warning, MapperRange{});
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
     EXPECT_EQ(opts.get(diag::DiagId::Deprecated), Severity::Warning);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedParameter), Severity::Fatal); // не затронут
 
-    opts.pop();
+    opts.popSource(MapperRange{});
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Fatal);
     EXPECT_EQ(opts.get(diag::DiagId::Deprecated), Severity::Error);
     EXPECT_EQ(opts.get(semantic::DiagId::UnusedParameter), Severity::Fatal);
+}
+
+namespace {
+MapperRange pointRange(std::size_t fileIdx, std::size_t off) {
+    const MapperLocation loc = MapperLocation::makeLoc(MapperFile::make_input(fileIdx), off);
+    return MapperRange{loc, loc};
+}
+} // namespace
+
+TEST(Options, PositionalSeverityByLocation) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    opts.add(semantic::DiagId::UnusedVariable); // default Warning
+    opts.pushSource();
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Ignore, pointRange(0, 10));
+    opts.popSource(pointRange(0, 50));
+
+    // До первого перехода — база; внутри push/pop-региона — ignore; после pop — снова база.
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 5)), Severity::Warning);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 20)), Severity::Ignore);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 60)), Severity::Warning);
+    // Живое (текущее) состояние после pop — база.
+    EXPECT_EQ(opts.get(semantic::DiagId::UnusedVariable), Severity::Warning);
+}
+
+TEST(Options, PositionalSeverityFileIsolation) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    opts.add(semantic::DiagId::UnusedVariable);
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Error, pointRange(0, 10));
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Ignore, pointRange(1, 10));
+
+    // Файлы независимы: позиция в файле 0 не видит переход файла 1 и наоборот.
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 5)), Severity::Warning);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 20)), Severity::Error);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(1, 5)), Severity::Warning);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(1, 20)), Severity::Ignore);
+}
+
+TEST(Options, PositionalFallbackInvalidRangeAndUnknownFile) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    opts.add(semantic::DiagId::UnusedVariable);
+    opts.pushSource();
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Ignore, pointRange(0, 10));
+
+    // invalid range и файл без переходов → текущее (живое) состояние.
+    EXPECT_EQ(opts.getByNameAt("unused-variable", MapperRange{}), Severity::Ignore);
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(5, 20)), Severity::Ignore);
+    // Файл с переходами, но позиция до первого перехода → база.
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 5)), Severity::Warning);
+}
+
+TEST(Options, PopSourceWithoutPushThrows) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    EXPECT_THROW(opts.popSource(MapperRange{}), std::runtime_error);
+}
+
+TEST(Options, PositionalSeverityWithWerror) {
+    DiagnosticEngine diag;
+    Options opts(diag);
+    opts.add(semantic::DiagId::UnusedVariable);
+    char* argv[] = {const_cast<char*>("-Werror")};
+    opts.parseArgv(argv);
+    // База Warning повышается до Error; source-override действует поверх базы.
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 5)), Severity::Error);
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Ignore, pointRange(0, 10));
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 20)), Severity::Ignore);
+    opts.setSource(semantic::DiagId::UnusedVariable, Severity::Warning, pointRange(0, 30));
+    EXPECT_EQ(opts.getByNameAt("unused-variable", pointRange(0, 40)), Severity::Error);
 }
 
 TEST(Options, WarnGroupFromCli) {
@@ -377,10 +448,10 @@ TEST(Options, FlagValuePushPop) {
     Options opts(diag);
     opts.addFlag(semantic::FlagKind::Lint);
     opts.setFlagValueByName("lint", "basic");
-    opts.push();
+    opts.pushSource();
     opts.setFlagValueByName("lint", "aggressive");
     EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "aggressive");
-    opts.pop();
+    opts.popSource(MapperRange{});
     ASSERT_TRUE(opts.flagValue(semantic::FlagKind::Lint).has_value());
     EXPECT_EQ(*opts.flagValue(semantic::FlagKind::Lint), "basic");
     EXPECT_TRUE(opts.isEnabled(semantic::FlagKind::Lint));

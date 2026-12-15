@@ -2,7 +2,7 @@
 
 > scope: include/debug/dap (+ src/debug/dap)
 > role: persistent-memory
-> last_reviewed: 2026-12-08
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture

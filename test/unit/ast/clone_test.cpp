@@ -43,7 +43,7 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     auto decl = std::make_shared<VarDecl>("x", nullptr, intLit());
     auto use = std::make_shared<IdentName>("x");
     use->resolvedDecl = decl.get();
-    auto arg = std::make_shared<ArgNode>("x");
+    auto arg = std::make_shared<Capture>("x");
     arg->resolvedDecl = decl.get();
 
     auto binary = std::make_shared<Binary>(ParserToken::Kind::MathOp, use, intLit());
@@ -92,8 +92,8 @@ TEST(CloneTest, RemapsAllDeclaredNonOwningSlots) {
     ASSERT_EQ(callClone.boundArgs->size(), 1u);
     EXPECT_EQ((*callClone.boundArgs)[0].value, identClone) << "CallExpr::boundArgs";
 
-    const auto& argClone = static_cast<const ArgNode&>(*out[5]);
-    EXPECT_EQ(argClone.resolvedDecl, declClone) << "ArgNode::resolvedDecl";
+    const auto& argClone = static_cast<const Capture&>(*out[5]);
+    EXPECT_EQ(argClone.resolvedDecl, declClone) << "Capture::resolvedDecl";
 }
 
 TEST(CloneTest, LoweredWrapperHasNoOrigin) {

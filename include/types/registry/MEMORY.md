@@ -2,17 +2,14 @@
 
 > scope: include/types/registry
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-`TypeSystem` — композиционный корень (lifecycle, кеш кодов, общее ядро). Зоны: `TypeStore` (дескрипторы,
-identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar` (reserve→push→bind), `MethodTable`,
-`BuiltinRegistry`, `StructuralInterner`, `TypePrinter`, `TypeCodeCache`, `FunctionIdentity`,
-`BuiltinCoreBuilder`, `TypeAnnotationFacts` (маркеры объявлений + устаревшие ctor'ы по TypeId+арности,
-чистится `reset()`). Записи — только через
-зону-владельца; чтение — `TypeReadModel` (view над зонами).
+`TypeSystem` — композиционный корень (lifecycle, кеш кодов, общее ядро) над зонами-владельцами (дескрипторы,
+имена, методы, builtin-ядро, интернирование, печать, кеш кодов, identity функций, факты аннотаций). Записи —
+только через зону-владельца; чтение — `TypeReadModel` (view над зонами).
 
 - **⚠ `TypeStore::getPointeeType(valueType)` возвращает САМ тип, а не INVALID.** Поэтому `getPointeeType
   (t) != INVALID` — НЕ предикат «это указатель/view». Предикат «значение, не ссылка» —
@@ -59,16 +56,20 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 - **⚠ Тип размера/индекса builtin-метода = тип его C++-члена:** `Range/Array.count/size/at`, `Array.resize`,
   `Dict.size`, `Str*` — `UInt64` (C++ `size_t`); `Tensor.rank/size/shape` — `Int64` (C++ `int64_t`). Сигнатура
   trust-интерфейса и `%member`-привязки обязаны совпадать с C++-типом, иначе `size_t` молча сужается.
-  **Исключение — `Str.find/rfind`: `Int64`, npos = -1** (эргономика как Java/Go); `%find`/`%rfind`
-  возвращают `size_t`, преобразование npos → -1 задано контрактом (R48) и проверено e2e `string_api_run`.
+  **Все строковые типы, включая `Str.find*` и `StrSpan`/`ByteSpan.find`, возвращают `UInt64`; «не найдено» —
+  `npos`** (`StrChar::npos`/`StrSpan::npos`/`std::string::npos`, как в C++). Контракт (R48) проверен e2e
+  `string_find_npos_run`.
 - **⚠ Перечисление членов — ЕДИНЫЙ путь `MethodTable::memberKeysOf`:** включает overlay встроенных и
   fallback на абстрактный builtin (`Str`/`Range`/`Array`/`Tensor`/native template) — ровно то, что находит
   `findMethodInfo`, и имена алиасов. `methodKeysOf` — тот же обход без алиасов (структурные требования);
   LSP-автодополнение берёт `memberKeysOf`, второй обход членов запрещён (R2).
-- **⚠ Статические члены native-ШАБЛОН-инстанса ищутся на АБСТРАКТНОМ шаблоне:** `findStaticMethodInfo`
-  при `isNativeTemplateType` берёт дескриптор `nativeTemplateOwner` (owner в `MethodRef` — сам инстанс);
-  сигнатуры подставляет `effectiveMethodSignatures` (как экземплярные). Так `@::st` шаблона доступен
-  через инстанс-алиас.
+- **⚠ Статические члены инстанса шаблона ищутся у АБСТРАКТНОГО владельца:** `findStaticMethodInfo`
+  проверяет собственный дескриптор/overlay, `nativeTemplateOwner` и `memberOwnerBuiltinOf` (его
+  builtin-overlay, куда `.src`-реализация `=` кладёт static-константу `@::name: T := ...`). `owner` в
+  `MethodRef` — сам инстанс-получатель; так `@::st`/`@::npos` доступны через алиас (`StrChar::npos`).
+  Квалифицированная ссылка `Type::member` резолвится в `lookupOrError` (тип-получатель +
+  `findStaticMethodInfo`); `IdentName::resolvedStaticOwner` материализует владельца для кодогена
+  (`<C++-тип получателя>::member`), второй резолв в кодогене не выполняется.
 - **⚠ Член-ТИПЫ интерфейса — keyed-таблица** (имя-члена → ОБЪЯВЛЕННЫЙ trust-тип): writer —
   `MethodTable::addMemberType` (ЕДИНЫЙ вход), readers — `TypeStore::declaredMemberTypeOf`/`memberTypeNamesOf`.
   У пользовательского/`::-`-ШАБЛОНА — на дескрипторе абстрактного владельца (инстанциация подстановкой,
@@ -95,7 +96,7 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
   `<Elem, Alloc = allocator<Elem>>` (`string.src`) — дефолт как ТИП-ПАТТЕРН, зависит от предыдущих параметров.
   Хвостовые ОПУЩЕННЫЕ аргументы заполняет ЕДИНАЯ точка `StructuralInterner::getOrCreateNativeTemplateType`
   (`types`), а не компилятор. Декларация — `template_param: NAME EQ template_arg` (`Term::m_isDefault` →
-  `ArgNode::isTemplateDefault`).
+  `TemplateParam::isTemplateDefault`).
 - **⚠ Представление ИНСТАНСА native-шаблона — производная от ОБЪЯВЛЕННОГО kind МАРКЕРА, ЕДИНАЯ точка
   `StructuralInterner::getOrCreateNativeTemplateType`:** группа инстанса = группа маркера (внутренний факт
   реализации, НЕ из `.src`); `Data`/канонизация элемента — по объявленному контракту кодирования группы
@@ -201,11 +202,19 @@ identity/видовые проекции), `TypeNameIndex`, `NamedTypeRegistrar`
 
 - **⚠ Pointee `Void` интернируется СТРУКТУРНЫМ узлом `RefTypeData` (не fast-path-битом):** `applyRefType`
   для `Void` обходит fast-path (при `typeGroupOf(base)==Group::kVoid`) — иначе вид ссылки терял структурный
-  pointee, и C++-рендер `@[reftype("ptr")] Void` → `void*` (ветка `RefTypeData` в `cpp_type_renderer`) не
+  pointee, и C++-рендер `@[reftype("ptr")@] Void` → `void*` (ветка `RefTypeData` в `cpp_type_renderer`) не
   срабатывал (TL-0105). `Void` не алиас, поэтому fast-path не нужен.
+
+- **⚠ `TypeDescriptor::defaultConstructibility` (`Unknown/Constructible/NotConstructible`) — единственный факт
+  default-конструируемости:** пишется `NamedTypeRegistrar::setDefaultConstructibility` (semantic/decl),
+  читается `TypeStore::defaultConstructibilityOf`; нативные/шаблонные — Unknown (вердикт C++).
+- **⚠ Завершение forward-метода:** `MethodTable::findOwnMethodOverloadIndex/ownMethodOverload/completeMethodOverload`;
+  перегрузка заменяется определением (params/decl/access/isVirtual), число сигнатур не меняется.
 
 ## Relations
 
 - `types` публичные заголовки/`type_system.hpp`, `types/subst`, `transpiler/type` (рендеринг),
   `session`/`Context` (невладеющий доступ), `pipeline` + `semantic/SemanticModel` (разделяемое владение),
   `target` (целевые C++-факты).
+
+- **⚠ Placeholder-инстанциация record-шаблона:** регистрируется ДО подстановки полей, чтобы ссылочные поля (`weak`/`ptr`/`ref`/`shared`) ссылались на тот же TypeId; повторный вход по стеку возвращает placeholder, а цикл ПО ЗНАЧЕНИЮ диагностируется явно (`recursive instantiation`). `TypeDescriptor::name` — короткое имя (namespace — в `namespacePath` из ключа), иначе `cppIdent` получает `::` и падает ICE.

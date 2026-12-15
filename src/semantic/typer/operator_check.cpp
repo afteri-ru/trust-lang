@@ -29,7 +29,7 @@ bool isMutableRefReceiver(Context& ctx, const FuncDecl& f, size_t index) {
         return false;
     }
     const AstNodeBase* first = (*f.m_params)[index].get();
-    const auto* arg = (first != nullptr && first->is<ArgNode>()) ? first->as<ArgNode>() : nullptr;
+    const auto* arg = (first != nullptr && first->is<Parameter>()) ? first->as<Parameter>() : nullptr;
     if (arg == nullptr) {
         return false;
     }
@@ -45,10 +45,10 @@ bool isInt32DummyParam(Context& ctx, const FuncDecl& f, size_t index) {
         return false;
     }
     const AstNodePtr& p = (*f.m_params)[index];
-    if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+    if (!p || !p->is<Parameter>()) {
         return false;
     }
-    const auto& arg = static_cast<const ArgNode&>(*p);
+    const auto& arg = static_cast<const Parameter&>(*p);
     if (!arg.m_type) {
         return false;
     }
@@ -76,7 +76,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     // не реализованы. Явная ошибка (без молчаливого пропуска).
     if (f.m_templateParams.has_value()) {
         for (const auto& p : *f.m_templateParams) {
-            if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p && p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPack, p->range());
                 return false;
             }
@@ -84,7 +84,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     }
     if (f.m_params) {
         for (const auto& p : *f.m_params) {
-            if (p && p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p && p->is<Parameter>() && p->as<Parameter>()->isTypePack) {
                 ctx.diag().reportError(trust::semantic::ErrorId::SemanticTypeParameterPack, p->range());
                 return false;
             }
@@ -116,9 +116,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
         // Свободная форма мутирует получателя: первый параметр обязан быть изменяемой ссылкой
         // (C++ free `operator++(T&)`/`operator++(T&, int)`), иначе инкремент теряется (тихий no-op).
         if (!isMember && !isMutableRefReceiver(ctx, f, 0)) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeIncrement, f.range()
-                              ,
-                              sym);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeIncrement, f.range(), sym);
             return false;
         }
         if (params == postfixParams) {
@@ -129,8 +127,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
             return true;
         }
         if (params != prefixParams) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorInThis, f.range(), sym,
-                              prefixParams, postfixParams, params);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticOperatorInThis, f.range(), sym, prefixParams, postfixParams, params);
             return false;
         }
         return true;
@@ -149,9 +146,7 @@ bool validateOperatorDecl(Context& ctx, const FuncDecl& f, bool isMember) {
     // невалидный вход даёт явную ошибку, а не молчаливую потерю записи.
     if (!isMember && isCompoundAssignOp(parseBinaryOp(info->symbol)) && info->allowFree && f.m_params && !f.m_params->empty()) {
         if (!isMutableRefReceiver(ctx, f, 0)) {
-            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeCompound, f.range()
-                              ,
-                              sym);
+            ctx.diag().reportError(trust::semantic::ErrorId::SemanticFreeCompound, f.range(), sym);
             return false;
         }
     }

@@ -2,7 +2,8 @@
 # Semantic analyzer library - symbol table, AST analysis, type checking
 
 trust_component(semantic
-    INTERNAL_DIRS core decl ref typer verify
+    PUBLIC_DIRS core ref verify
+    INTERNAL_DIRS decl typer
     PUBLIC_HEADERS analysis_api.hpp diag.hpp literal_type_name.hpp solver.hpp semantic_model.hpp
     SOURCES
         core/semantic_model.cpp
@@ -24,9 +25,10 @@ trust_component(semantic
         typer/variant_access.cpp
         typer/operator_check.cpp typer/operator_resolve.cpp
         verify/verify_typed_ast.cpp verify/provider_check.cpp verify/trust_analyzer.cpp verify/lint.cpp verify/format_check.cpp
+        verify/representation_checks.cpp verify/ast_checks.cpp
         verify/naming.cpp
         verify/function_attrs.cpp
-    LINK_PUBLIC ast_lib types_lib symbols_lib ir_lib analysis_lib session_lib target_lib trust_include_dirs
+    LINK_PUBLIC ast_lib types_lib symbols_lib ir_lib analysis_lib session_lib target_lib stdlib_lib trust_contract_include_dirs
     LINK_PRIVATE module_api_lib gmp_interface
 )
 

@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
 # Логические `&&`/`||` требуют Bool-операнды (truthiness нет); `!` выполняет логическое приведение
-# (число → «не ноль», строка → непустота, `Optional` → наличие, `:Any` → runtime, user → `_bool_`).
+# (число → «не ноль», строка → непустота, `Optional` → наличие, `:Any` → runtime, user → `Bool`).
 m := 1 && true;
 k := true || 1;
 # CHECK: logical operator '&&' requires Bool operands

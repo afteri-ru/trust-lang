@@ -3,7 +3,6 @@
 // реализации); гейты остановки фронтенда владеют фазы, бэкенды — контракт `runBackendStages`.
 #include "pipeline/pipeline.hpp"
 
-#include "pipeline/backend/checks.hpp"
 #include "pipeline/backend/stages.hpp"
 #include "pipeline/dsl/dsl.hpp"
 #include "pipeline/modules/artifacts.hpp"
@@ -22,18 +21,18 @@
 #include "semantic/analysis_api.hpp"
 #include "session/context.hpp"
 #include "symbols/reference_index.hpp"
-#include "transpiler/transpiler.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "types/type_read.hpp"
 #include "types/type_system.hpp"
 #include "ast/declaration_ids.hpp"
 #include "utils/build_record.hpp"
 #include "utils/hash.hpp"
 #include "utils/error.hpp"
+#include "utils/utils.hpp"
 #include "verify/verify.hpp"
 
 #include <cstddef>
 #include <filesystem>
-#include <functional>
 #include <memory>
 #include <optional>
 #include <set>
@@ -43,14 +42,10 @@
 
 namespace trust {
 
-analysis::BehavioralModes codegenBehavioralModes(const Options& opts) {
-    return codegenModes(semantic::behavioralModesFromOptions(opts), opts);
-}
-
 void Pipeline::runPhases(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run) {
     struct PhaseEntry {
         PhaseKind kind;
-        backend::StageOutcome (Pipeline::*fn)(SemanticPassRunner&, MapperFile, PhaseRun&);
+        StageOutcome (Pipeline::*fn)(SemanticPassRunner&, MapperFile, PhaseRun&);
     };
     static constexpr PhaseEntry kPhaseEntries[] = {
 #define PIPELINE_PHASE_ROW(Name, label, fn) {PhaseKind::Name, &Pipeline::fn},
@@ -63,14 +58,14 @@ void Pipeline::runPhases(SemanticPassRunner& runner, MapperFile inputFile, Phase
             break; // гейт остановки (ошибки уже диагностированы фазами фронтенда)
         }
         m_current_phase = entry.kind; // ICE-контекст: текущая фаза прогона
-        if ((this->*entry.fn)(runner, inputFile, run) == backend::StageOutcome::Error) {
+        if ((this->*entry.fn)(runner, inputFile, run) == StageOutcome::Error) {
             run.stopped = true; // ошибка стадии уже диагностирована
             break;
         }
     }
 }
 
-backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFile inputFile, PhaseRun& run) {
+StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFile inputFile, PhaseRun& run) {
     // Read source and register main file as a module.
     // parseSourceModule recursively parses the file (expand_module=true)
     // and stores the result in the registry.
@@ -177,21 +172,21 @@ backend::StageOutcome Pipeline::runReadParsePhase(SemanticPassRunner&, MapperFil
         // Контроль «признака обработки» атрибутов сразу после конвертации Term->AST
         // (severity -Wunhandled-attr). В программном режиме отчёт идёт после
         // кодогенерации; в аналитическом без неё это единственная точка.
-        reportUnhandledAttributes(m_ctx.runServices(), *run.result.astNodes);
+        reportUnhandledAttributes(m_ctx, *run.result.astNodes);
     }
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run) {
+StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run) {
     if (!hasStep(run.req.steps, FrontendSteps::Semantic)) {
-        return backend::StageOutcome::NoWork; // ParseAST-only прогон (--emit-module-deps, emit-режимы)
+        return StageOutcome::NoWork; // ParseAST-only прогон (--emit-module-deps, emit-режимы)
     }
     // При errorCount>0 после ParseAST semantic/transpile НЕ запускаются (AST — восстановленный
     // префикс после parser error recovery, а не только обрезанный). LSP-recover
     // (allow_semantic_on_errors) допускает частичный AST.
     if (hasStep(run.req.steps, FrontendSteps::ParseAST) && m_ctx.diag().errorCount() > 0 && !m_opts.allow_semantic_on_errors) {
         run.stopped = true;
-        return backend::StageOutcome::Done;
+        return StageOutcome::Done;
     }
     EXPECT(run.result.astNodes.has_value() && "runAst must produce astNodes");
     // Вход семантики — узлы программы (реализации stdlib приходят явными импортами модулей).
@@ -200,11 +195,6 @@ backend::StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, Map
     // (semantic-only, SMT/контракты, LSP) работает с интерфейсами и реализаций не требует.
     if (run.semanticOk && run.req.cpp && !verifySemanticProviders(m_ctx, *run.result.astNodes)) {
         run.semanticOk = false;
-    }
-    // Операнды возбуждения (`%| x |%`) доступны только на типизированной AST (после семантики, до HIR):
-    // проверяем, что брошенный класс — исключение, и что неименованная передача несёт значение.
-    if (run.semanticOk) {
-        reportThrowNotException(m_ctx.runServices(), *run.result.astNodes);
     }
     // Семантическая модель — продукт фазы, а не LSP-опция: таблица символов (persistent),
     // видимость импорта и ссылки собираются всегда, в т.ч. на частичном AST после ошибок.
@@ -225,7 +215,7 @@ backend::StageOutcome Pipeline::runSemanticPhase(SemanticPassRunner& runner, Map
         }
     }
     run.result.semantics.emplace(runner.takeAnalysis(), m_ctx.stringsPool(), m_types, std::move(modules), std::move(references));
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
 std::optional<HirModule> Pipeline::buildLoweredHir(const std::vector<AstNodePtr>& roots, bool verify) {
@@ -245,25 +235,25 @@ std::optional<HirModule> Pipeline::buildLoweredHir(const std::vector<AstNodePtr>
     return hir;
 }
 
-backend::StageOutcome Pipeline::runLowerHirPhase(SemanticPassRunner& runner, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runLowerHirPhase(SemanticPassRunner& runner, MapperFile, PhaseRun& run) {
     if (!hasStep(run.req.steps, FrontendSteps::Semantic)) {
-        return backend::StageOutcome::NoWork; // ParseAST-only прогон: HIR не строится
+        return StageOutcome::NoWork; // ParseAST-only прогон: HIR не строится
     }
     // После ICE представление недостоверно - HIR не строим.
     if (runner.crashed()) {
         run.hir.reset();
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     run.hir = buildLoweredHir(*run.result.astNodes, run.semanticOk);
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     // A/B cross-check (ARCHITECTURE §6, R52): без стадии артефакт строится на языковых типах
     // (`trust::Any` для untyped-параметров) — тот же путь, что уже используется модульными
     // артефактами и заголовками. Стадия не строит факт, бэкенды получают `nullptr`.
     if (!m_opts.arg_type_derive) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     // Ошибочный прогон (parser/semantic ERROR): представление недостоверно — факт не строится,
     // бэкенды не запускаются (Finalize выставляет `stopped`). Останавливающий гейт — не эта фаза.
@@ -271,7 +261,7 @@ backend::StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile
     // `errorCount>0` — прогон с диагностированными ошибками (в т.ч. обычными Error): Optimize не
     // работает на недостоверном представлении, даже если `semanticOk` не был сброшен.
     if (!run.hir || !run.mir || !run.result.semantics || !run.semanticOk || m_ctx.diag().errorCount() > 0) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     // Валидный прогон обязан иметь hotness: FlowAnalyses идёт до Optimize и не пропускается при
     // достоверном MIR. Отсутствие — нарушение порядка фаз (R19), а не «нечего делать».
@@ -294,12 +284,12 @@ backend::StageOutcome Pipeline::runOptimizePhase(SemanticPassRunner&, MapperFile
                                                                                   .diag = m_ctx.diag(),
                                                                                   .options = m_ctx.opts(),
                                                                                   .publishedDecls = publishedDecls});
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runBuildMirPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runBuildMirPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     if (!run.hir) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     // MIR — единственный вход flow-анализов и верификатора: CFG строятся ОДИН раз (buildMir).
     flow::MirModule mir = flow::buildMir(run.hir->nodes(), m_ctx.attrs());
@@ -308,35 +298,35 @@ backend::StageOutcome Pipeline::runBuildMirPhase(SemanticPassRunner&, MapperFile
             reportInternalError(m_ctx.diag(), m_opts.allow_semantic_on_errors, *violation);
             // MIR не устанавливаем: FlowAnalyses получит NoWork, потребители не запускаются
             // на недостоверном представлении.
-            return backend::StageOutcome::Done;
+            return StageOutcome::Done;
         }
     }
     run.mir = std::move(mir);
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runFlowAnalysesPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runFlowAnalysesPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     if (!run.mir) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     // Анализы запускаются менеджером в порядке зависимостей (DA → borrow).
     flow::AnalysisManager manager;
     manager.add(std::make_unique<semantic::DefiniteAssignmentPass>(m_ctx));
     manager.add(std::make_unique<semantic::DependentFlowPass>(m_ctx));
     manager.run(*run.mir);
-    // Read-model горячести (A: статическая частота по CFG/циклам; B: подсказки `@[hot]`/`@[cold]`).
+    // Read-model горячести (A: статическая частота по CFG/циклам; B: подсказки `@[hot@]`/`@[cold@]`).
     // Потребитель — `Optimize` (cost-model специализации); факт не хранится между прогонами.
     run.hotness = flow::computeHotness(*run.mir, m_ctx.attrs(), run.hir->nodes());
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     if (!hasStep(run.req.steps, FrontendSteps::Semantic)) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
     if (!run.semanticOk) {
         run.stopped = true; // блокирующие ошибки семантики — backends не запускаются
-        return backend::StageOutcome::Done;
+        return StageOutcome::Done;
     }
     // Экспортированный generic без определения в компиляции (declaration-only форма не
     // выражает шаблоны). Диагностика добавляет ошибки - error-gate ниже её учитывает.
@@ -349,99 +339,53 @@ backend::StageOutcome Pipeline::runFinalizePhase(SemanticPassRunner&, MapperFile
     // borrow, ICE-политика) обязаны так же останавливать бэкенды, как и ошибки семантики.
     if (m_ctx.diag().errorCount() > 0) {
         run.stopped = true;
-        return backend::StageOutcome::Done;
+        return StageOutcome::Done;
     }
     EXPECT(run.hir.has_value() && "successful semantic run must produce HIR");
     run.result.hirNodes = std::move(*run.hir);
     run.result.mir = std::move(run.mir);
     run.result.representations = std::move(run.representations);
-    return backend::StageOutcome::Done;
+    return StageOutcome::Done;
 }
 
-backend::StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
+StageOutcome Pipeline::runBackendsPhase(SemanticPassRunner&, MapperFile, PhaseRun& run) {
     const bool verify_requested = verify::verifyModeFromOptions(m_ctx.opts()).has_value();
     // Присутствие target-слота = запрос стадии (единая конвенция для всех бэкендов).
     if (!run.req.cpp && !run.req.llvm && !run.req.smt && !verify_requested && !m_opts.noop_backend) {
-        return backend::StageOutcome::NoWork;
+        return StageOutcome::NoWork;
     }
-    // Режимы разрешаются ОДИН раз (единственная точка) и передаются стадиям данными.
-    const analysis::BehavioralModes modes = codegenBehavioralModes(m_ctx.opts());
-    backend::BackendRequest back_req{.hir = run.result.hirNodes ? &*run.result.hirNodes : nullptr,
-                                     .mir = run.result.mir ? &*run.result.mir : nullptr,
-                                     .modes = modes,
-                                     .mainModuleIndex = run.result.mainModuleIndex,
-                                     .cpp = run.req.cpp,
-                                     .llvm = run.req.llvm,
-                                     .smt = run.req.smt};
-    // Целевой контракт — данные стадии (R37/E20): невладеющая ссылка на per-run владельца значений.
-    back_req.target = &m_ctx.target();
-    // Факт представления (владелец — стадия `Optimize`) — данные стадии (R39): бэкенды читают его
-    // через аксессор `representationOf`, не пересчитывая.
-    back_req.representations = run.result.representations ? &*run.result.representations : nullptr;
+    // Режимы разрешаются ОДИН раз (единственная точка) и передаются стадиям данными. Host даёт
+    // BASELINE (владелец общих флагов — `semantic`); C++-плагин дополняет своими в своей роли,
+    // поэтому host НЕ зависит от наличия C++-плагина (сценарий «только SMT»).
+    const analysis::BehavioralModes modes = semantic::behavioralModesFromOptions(m_ctx.opts());
+    const backend::StageContext ctx{.hir = run.result.hirNodes ? &*run.result.hirNodes : nullptr,
+                                    .mir = run.result.mir ? &*run.result.mir : nullptr,
+                                    .modes = modes,
+                                    .mainModuleIndex = run.result.mainModuleIndex};
+    backend::BackendRequest back_req{.ctx = ctx, .cpp = run.req.cpp, .llvm = run.req.llvm, .smt = run.req.smt};
+    if (verify_requested) {
+        back_req.verify.emplace();
+    }
     if (m_opts.noop_backend) {
         back_req.noop.emplace();
     }
-    // Гейт доказательств: режим — данные стадии; сертификат пишется рядом с входом.
-    if (verify_requested) {
-        backend::VerifyTarget verify_target;
-        if (!m_opts.input_file.empty()) {
-            // Сертификат — артефакт сборки: <build_dir>/<stem>.trustcert (тот же каталог, что .cppt).
-            const std::filesystem::path build_dir = computeBuildDir(m_opts);
-            std::filesystem::path cert = build_dir / std::filesystem::path(m_opts.input_file).stem();
-            cert += ".trustcert";
-            verify_target.certificatePath = cert;
-            const auto inputHash = utils::md5HexFile(m_opts.input_file);
-            if (!inputHash.has_value()) {
-                FAULT("certificate input hash requires a readable input file: {}", m_opts.input_file);
-            }
-            verify_target.inputHash = *inputHash;
-        }
-        back_req.verify = std::move(verify_target);
-    }
-    backend::BackendServices services{m_ctx.runServices(), m_opts, loader()};
-    // Классификатор заголовков ПАКЕТОВ (program `<stem>.hppt` / stdlib `stdlib.hppt`): сайты
-    // импортов включают заголовок ТОЛЬКО кросс-пакетный (один TU на пакет).
-    const std::filesystem::path build_dir = computeBuildDir(m_opts);
-    const std::filesystem::path program_header_path = rootModuleHeaderPath(build_dir, loader().moduleLogicalName(run.result.mainModuleIndex));
-    const std::string program_header_name = program_header_path.filename().string();
-    const std::string stdlib_header_name = computeStdlibHpptPath(m_opts).filename().string();
-    const std::function<std::string(ModuleIndex)> package_header_of = [&](ModuleIndex owner) -> std::string {
-        return loader().isStdlibModule(owner) ? stdlib_header_name : program_header_name;
+    backend::BackendServices services{m_ctx.runServices(), m_opts, m_ctx.declCppFacts()};
+    // Подготовка запросов стадий (данные семантики/путей/политики записи) — prepare-хуки строк таблицы.
+    backend::StagePrepareContext prepare{
+        .semantics = run.result.semantics ? &*run.result.semantics : nullptr,
+        .loader = &loader(),
+        .opts = &m_opts,
+        .representations = run.result.representations ? &*run.result.representations : nullptr,
+        .mainModuleIndex = run.result.mainModuleIndex,
+        .programCppIndex = &m_program_cppt_idx,
     };
-    // Главный TU пакета программы: индекс output-записи (для дописывания тел пользовательских
-    // модулей) и интерфейсная проекция главного модуля (пакетный заголовок + пропуск публикуемых
-    // объявлений в `.cppt`). Заголовок пакета эмитит `generateModuleOutputs`; здесь нужна только
-    // проекция (published decls) — она выводится из фактов интерфейса, не из эмиссии.
-    backend::HeaderArtifact main_header;
-    if (back_req.cpp.has_value()) {
-        m_program_cppt_idx = back_req.cpp->index;
-        // Главный TU пакета — единица АГРЕГАЦИИ только при НЕСКОЛЬКИХ модулях пакета: тогда он
-        // включает пакетный заголовок и пропускает публикуемые объявления. Одно-модульный пакет —
-        // САМОДОСТАТОЧНЫЙ TU (без `#include` заголовка, объявления мапятся в `.cppt`). То же правило
-        // применяет `generateModuleOutputs` (`programPackageIsMultiModule`).
-        if (run.result.semantics.has_value()) {
-            // Forward-объявления обязаны использовать экспортное C++-имя своего определения и в
-            // ОДНОстраничном `.cppt` (там `projectModuleHeader` не вызывается) — иначе undefined symbol.
-            propagateForwardExportNames(back_req.mainModuleIndex, *run.result.semantics);
-        }
-        if (run.result.semantics.has_value() && programPackageIsMultiModule(loader(), m_opts, back_req.mainModuleIndex)) {
-            ModuleHeaderProjection projection = projectModuleHeader(back_req.mainModuleIndex, *run.result.semantics, package_header_of);
-            main_header.path = program_header_path;
-            main_header.publishedDeclarations = std::move(projection.publishedDeclarations);
-            main_header.headerDeclIds = std::move(projection.headerDeclIds);
-            back_req.mainHeader = &main_header;
-        }
-    }
-    back_req.packageHeaderOf = &package_header_of;
     backend::StageOutputs outputs;
-    if (!backend::runBackendStages(backend::kBackendStages, services, back_req, outputs)) {
-        return backend::StageOutcome::Error; // ошибка стадии уже диагностирована
+    if (!backend::runBackendStages(backend::kBackendStages, m_registry, services, back_req, outputs, &prepare)) {
+        return StageOutcome::Error; // ошибка стадии уже диагностирована
     }
     // Артефакты стадий публикует оркестратор: стадии не знают про агрегат прогона (R12/R39).
-    run.result.cpp = std::move(outputs.cpp);
-    run.result.llvm = std::move(outputs.llvm);
-    run.result.smt = std::move(outputs.smt);
-    return backend::StageOutcome::Done;
+    run.result.artifacts = std::move(outputs);
+    return StageOutcome::Done;
 }
 
 } // namespace trust

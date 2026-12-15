@@ -239,8 +239,8 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
     }
     if (entry_params.empty()) {
         s += "extern int " + entry_func_name + "();\n\n";
-        // Системные опции `--trust:tensor-device=…` / `--trust:tensor-backend=…` обрабатываются ДО
-        // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_BACKEND для рантайма); в
+        // Системные опции `--trust:tensor-device=…` / `--trust:tensor-provider=…` обрабатываются ДО
+        // вызова программы (выставляют TRUST_TENSOR_DEVICE / TRUST_TENSOR_PROVIDER для рантайма); в
         // саму программу не попадают. Entry без параметров прочие аргументы не читает.
         // Справка `--trust:help` живёт в лёгком `trust/runtime_help.hpp` (без Dict/Any) — ветвь без
         // аргументов НЕ тянет `args.hpp` -> `dict.hpp` -> `any.hpp` (C++17), сохраняя низкий floor (R47).
@@ -252,7 +252,7 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         s += "int main(int argc, char* argv[]) {\n";
         s += "    static const char kHelp[] = \"--trust:help\";\n";
         s += "    static const char kTensorDevicePrefix[] = \"--trust:tensor-device=\";\n";
-        s += "    static const char kTensorBackendPrefix[] = \"--trust:tensor-backend=\";\n";
+        s += "    static const char kTensorProviderPrefix[] = \"--trust:tensor-provider=\";\n";
         s += "    static const char kTensorPathPrefix[] = \"--trust:tensor-path=\";\n";
         s += "    for (int i = 1; i < argc; ++i) {\n";
         s += "        if (std::strncmp(argv[i], kHelp, sizeof(kHelp) - 1) == 0) {\n";
@@ -262,8 +262,8 @@ std::string buildEntryMainSource(const PipelineOpts& opts, bool usesStackCheck, 
         s += "            trust::runtime::printRuntimeHelp();\n";
         s += "        } else if (std::strncmp(argv[i], kTensorDevicePrefix, sizeof(kTensorDevicePrefix) - 1) == 0) {\n";
         s += "            ::setenv(\"TRUST_TENSOR_DEVICE\", argv[i] + (sizeof(kTensorDevicePrefix) - 1), 1);\n";
-        s += "        } else if (std::strncmp(argv[i], kTensorBackendPrefix, sizeof(kTensorBackendPrefix) - 1) == 0) {\n";
-        s += "            ::setenv(\"TRUST_TENSOR_BACKEND\", argv[i] + (sizeof(kTensorBackendPrefix) - 1), 1);\n";
+        s += "        } else if (std::strncmp(argv[i], kTensorProviderPrefix, sizeof(kTensorProviderPrefix) - 1) == 0) {\n";
+        s += "            ::setenv(\"TRUST_TENSOR_PROVIDER\", argv[i] + (sizeof(kTensorProviderPrefix) - 1), 1);\n";
         s += "        } else if (std::strncmp(argv[i], kTensorPathPrefix, sizeof(kTensorPathPrefix) - 1) == 0) {\n";
         s += "            ::setenv(\"TRUST_TENSOR_PATH\", argv[i] + (sizeof(kTensorPathPrefix) - 1), 1);\n";
         s += "        }\n";
@@ -359,7 +359,7 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
     const fs::path buildDir = spec.cpptPath.parent_path();
     out.packagesDir = buildDir / "packages";
     // Линковочный контракт и C++-заголовки stdlib материализуются в каталог сборки ВСЕГДА:
-    // `--no-stdlib` отключает модули, но объявленный `@[include("@stdlib/...")]` всё равно
+    // `--no-stdlib` отключает модули, но объявленный `@[include("@stdlib/...")@]` всё равно
     // требует доставки заголовка. В build-каталог выкладывается ТОЛЬКО C++-слой stdlib
     // (заголовки + манифест) из проверенной кэш-записи: тела модулей сведены в `stdlib.cppt`,
     // а TrustLang-исходники загрузчик читает из той же кэш-записи. Архив переносим: абсолютные
@@ -398,7 +398,7 @@ bool prepareBuildInputs(const BuildRequest& spec, BuildInputs& out, std::string&
     }
     out.linkPlan = std::move(plan);
     // Распакованные пакеты целиком доступны компилятору: заголовок мог быть подключён
-    // объявлением `@[include("...")]` без правила `[[link.headers]]` (тогда в LinkPlan его нет).
+    // объявлением `@[include("...")@]` без правила `[[link.headers]]` (тогда в LinkPlan его нет).
     {
         std::error_code ec;
         for (const fs::directory_entry& entry : fs::directory_iterator(out.packagesDir, ec)) {
@@ -519,7 +519,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
         conf += "CXXFLAGS += " + spec.compilerOptions + "\n";
         conf += "LDFLAGS  += " + spec.compilerOptions + "\n";
     }
-    // Нативные библиотеки: контракт пакетов ([[artifact]]/[[link.headers]]) + `@[link(...)]`.
+    // Нативные библиотеки: контракт пакетов ([[artifact]]/[[link.headers]]) + `@[link(...)@]`.
     if (!spec.linkDirs.empty()) {
         conf += "\n# Library search paths (-L<dir>)\n";
         conf += "LDFLAGS  += ";
@@ -550,7 +550,7 @@ std::string composeBuildConf(const BuildRequest& spec, const BuildInputs& inputs
     std::vector<std::string> libs = resolvedNativeLibs(spec, inputs);
     const bool linksAtLinkStep = spec.compileMode == CompileMode::Executable || spec.compileMode == CompileMode::SharedLib;
     if (!libs.empty() && linksAtLinkStep) {
-        conf += "\n# Native libraries (@[link(...)] and [[artifact]])\n";
+        conf += "\n# Native libraries (@[link(...)@] and [[artifact]])\n";
         conf += "LIBS     += ";
         for (std::size_t i = 0; i < libs.size(); ++i) {
             conf += (i > 0 ? " " : "") + libs[i];

@@ -12,7 +12,7 @@
   semver пакета (не компилятора); версия toolchain — `[build].toolchain`.
 - **Целостность обязательна:** `[files]` хранит MD5 каждого файла (кроме `trust.toml`); отсутствие/лишний
   файл, несовпадение хеша — ошибка `verifyPackage`, не пропуск проверки.
-- **`[[artifact]]` — контракт линковки;** линковка demand-driven (`@[link]` или `[[link.headers]]`).
+- **`[[artifact]]` — контракт линковки;** линковка demand-driven (`@[link@]` или `[[link.headers]]`).
 - **Воспроизводимость:** `createTarGz` детерминирован (`--sort=name --mtime=@0`), иначе md5 архива меняется
   и ломает ccache.
 - Общие tar-примитивы — внутренний `archive/archive_io.hpp`. Инварианты — `MEMORY.md`.

@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/type
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -30,14 +30,13 @@ C++-представление из публичных аксессоров `Typ
   и у структурных конструкций (Vector/Array/Tuple/TypeSet/Tensor/Range/native-template). C++ стирает top-level
   const by-value параметра из типа функции ([dcl.fct]/5), поэтому эмиссия единообразна и безвредна. Проверка:
   `transpiler/codegen/type/const_target_refkinds.src`.
-- **⚠ Тип из аннотации — `std::optional`:** `emitTypeNameForNode` возвращает `nullopt`, когда имени нет
-  (нет типа-аннотации) либо аннотация невыразима; во втором случае диагностика выдана, и случаи различаются
-  по ней (R9: пустая строка — не признак «нет имени»).
+- **⚠ Тип из аннотации — `std::optional`:** `emitTypeNameForNode` возвращает `nullopt`, только когда
+  типа-аннотации нет; невыразимый тип — нарушение контракта семантики (ICE, R62), не диагностика кодогена.
 - **⚠ Квалификаторы аннотации/переменной материализованы семантикой:** `IdentType::resolvedState` и
   `VarDecl::inferredType`; кодоген НЕ применяет reftype повторно.
 - **C++-имя типа — два слоя (оба в кодогене):** `CppTypeRenderer::render` — НОМИНАЛЬНОЕ имя
   (`types`-данные + факты); `resolveCppTypeId` — понижение КОНСТРУКЦИЙ (`std::tuple`/`vector`/`array`,
-  `std::variant`, `trust::Tensor`/`Range`, native-template) + include on-use + диагностика. Для типа с
+  `std::variant`, `trust::Tensor`/`Range`, native-template) + include on-use; отказ рендера — ICE (R62). Для типа с
   номинальным фактом резолвер ДЕЛЕГИРУЕТ имя рендереру (simple/function/ref/record/enum/variant/template-param/
   string/native-class). Диспетчеризация — исчерпывающий `std::visit`: новый вариант не компилируется без
   renderer'а. `CppTypeRenderer::render` — всегда qualified; резолвер НЕ манглит вручную. Контракт слоёв —
@@ -49,10 +48,10 @@ C++-представление из публичных аксессоров `Typ
 - **Граница контракта `trust::Any` — `toRuntimeType`:** элемент несёт `QualType` целиком, identity встроенных
   и прозрачных алиасов — kind-only (`registry_index=0`, слот реестра в рантайме не воспроизводим); у
   номинальных пользовательских типов `registry_index` сохраняется. Невалидный тип элемента — `EXPECT`.
-- **Абстрактные builtin-маркеры без конкретики** (параметр/поле/возврат без инициализатора) — явная
-  диагностика кодогена: нативные шаблоны (`:Vector`/`:Array`/`:Range`/`:Str`/`:Optional` — `renderNativeTemplate`);
-  прочие абстрактные маркеры — общий отказ `printCppName`; `:Tensor`/`:SparseTensor` — отдельная ветка
-  (категория LibTorch). С инициализатором — конкретный структурный тип сужением семантики.
+- **⚠ Абстрактные builtin-маркеры без конкретики** (параметр/поле/возврат без инициализатора): пользовательские
+  позиции диагностирует семантика (`representation_checks`); кодоген-слой рендерит маркеры нативных шаблонов
+  (`:Vector`/`:Array`/`:Range`/`:Str`/`:Optional` → `renderNativeTemplate`), `:Tensor`/`:SparseTensor` — отдельная
+  ветка (LibTorch), прочие — ICE при нарушении контракта (R62). С инициализатором тип конкретизируется семантикой.
 - **Нативные шаблоны-типы:** `TemplateFlag` (TypeKind бит 27) + группа значения → `cppTemplate<argsCpp>` + инклуд on-use; тип-конструктор НЕ
   эмитится как C++-функцию. `nativeTemplateCppName` требует альтернативу `NativeTemplateTypeData`
   (`EXPECT`): иной `TypeData` — нарушение дискриминатора, пустое имя молча попало бы в артефакт.
@@ -68,7 +67,7 @@ C++-представление из публичных аксессоров `Typ
 - **⚠ Член `::-`-импорта С ТЕЛОМ (member-level export) — OUT-OF-CLASS определение в `.cppt`:** единый
   helper `DeclEmitter::emitNativeClassMemberImplementations` (owner = C++-имя из целевого факта
   class/template; `forwardDeclOnly` — не эмитит); вызывается из алиас-ветки `emitNativeClassWrapper`
-  и из `emitPublishedRecordMembers`. Forward-члены нативного интерфейса по-прежнему не эмитятся.
+  и из `emitPublishedRecordMembers`. Forward-члены нативного интерфейса не эмитятся.
 - **C++-имя ссылки/backend — единый источник:** `refTypeCppName(kind, pointee[, deleter])` +
   `refTypeRuntimeIncludes(kind, sync)`; sync композируется по РЕАЛЬНЫМ типам реестра, строки имён не передаются.
 - **Include значения-функции — целевой факт `target`:** `preprocIncludesOf` берёт его
@@ -85,8 +84,8 @@ C++-представление из публичных аксессоров `Typ
   без побочных эффектов и без `CppEmitContext`; её вызывают и там, где нужен только имя (`member_emit`,
   `emit_common`, POD-проверки, unit-тесты). `resolveCppTypeId` — понижение КОНСТРУКЦИЙ языка
   (`Vector`→`std::vector`, `Array`→`std::array`, `Tuple`→`trust::Tuple`, `TypeSet`→`std::variant`,
-  `Tensor`→`trust::Tensor`, `Range`→`trust::Range`, native-template) + include-on-use + диагностики +
-  контекст `activeTemplateParams` — требует `CppEmitContext`. Слияние навесило бы сайд-эффекты и
+  `Tensor`→`trust::Tensor`, `Range`→`trust::Range`, native-template) + include-on-use + ICE при нарушении
+  контракта + контекст `activeTemplateParams` — требует `CppEmitContext`. Слияние навесило бы сайд-эффекты и
   кодоген-политику на чистую функцию. **Граница держится правилом:** резолвер ОБЯЗАН делегировать имя
   `CppTypeRenderer`, когда для типа есть номинальный факт (simple/function/ref/record/enum/variant/
   template-param/string/native-class); собственное имя он строит ТОЛЬКО для конструкций БЕЗ номинального

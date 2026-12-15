@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core/builtin
 > role: persistent-memory
-> last_reviewed: 2026-12-13
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -51,7 +51,7 @@ API типов (имена, сигнатуры, привязки `name(...) := %
   C++-шаблона `trust::TString<Elem, Alloc>` (класс в `@trust/string_support.hpp`; без генерации, без EMBED-тел);
   `StrChar`… — seed-имена инстансов семейств, `TChar`-провайдеры задают только
   C++-проекцию символа и грузят общую реализацию. Внешнего `string.hpp` нет. `c_str/data` —
-  `@[dependent]`-view (`ptr<const Element>`); конверсии (`toNarrow/toWide/toUtf8/toUtf16/toUtf32`) —
+  `@[dependent@]`-view (`ptr<const Element>`); конверсии (`toNarrow/toWide/toUtf8/toUtf16/toUtf32`) —
   единый кодек `@trust/unicode.hpp`, self-конверсия — копия без перекодировки. Read-only методы
   (`size^`, `at^`, `find^`, …) — const, мутирующие (`clear`, `append`, `insert`, …) — non-const.
   **⚠ `[]=` (append) — ОБЪЯВЛЯЕМЫЙ оператор `_appenditem_`:** `string.src` объявляет
@@ -71,20 +71,21 @@ API типов (имена, сигнатуры, привязки `name(...) := %
   рантайм-примитив `@trust/string_support.hpp::str_repeat`). Строковые ЛИТЕРАЛЫ оборачиваются в свой
   C++-тип в позиции аргумента оператора/примитива (иначе `"-" + "-"` — арифметика указателей,
   `str_repeat("-", n)` — вывод `char[N]`).
-Строковый API также: `find_first_of/find_last_of/find_first_not_of` (позиция/ -1), `substr(pos)`
-  (перегрузка по арности с `substr(pos,len)`), `trim()` (EMBED `find_last_not_of`/`substr`, тот же
-  ASCII-набор, что `trust::Span::trim`).
+Строковый API также: `find/rfind/find_first_of/find_last_of/find_first_not_of/find_last_not_of`
+  (позиция или `npos`, `UInt64`; привязки прямые `%find`/…, `@::npos` унаследован от `std::basic_string::npos`),
+  `substr(pos)` (перегрузка по арности с `substr(pos,len)`),
+  `trim()` (EMBED `find_last_not_of`/`substr`, тот же ASCII-набор, что `trust::Span::trim`).
 - **⚠ `:Vector` — тот же TrustLang-ШАБЛОН-паттерн, что `Str`:** `vector.src` объявляет
   `<Elem, Alloc = :allocator<:Elem>> Vector = %std::vector<Elem, Alloc>` — параметр аллокатора + дефолт в `.src`
   (заполняет `getOrCreateNativeTemplateType`; C++-имя/include — из `.src`, R37/R57). Seed-инстансы (`tensor.shape`)
   создаются КАНОНИЧЕСКИМ 2-аргументным видом (`builtin_core_builder_registration`), иначе 1-арг seed разошёлся бы
   с пользовательским `Vector<Int64>` после дефолт-филла. `:Array` (`std::array`) аллокатора НЕ имеет.
 
-
 - **⚠ `span.src` — невладеющие view/курсор** (`StrSpan`/`ByteSpan` — алиасы `Span<char>`/`Span<Byte>`,
   `StrCursor`): держит `span.hpp`; конверсии — свободные функции с привязками `%trust::<name>` (без EMBED);
-  проверка индекса/срез переиспользуют `checkedIndex`/`seq_slice`. Байт→строка — валидация UTF-8
-  (C++17-кодек; `toStrCharFrom` → `@[cpp_std("c++17")]`).
+  проверка индекса/срез переиспользуют `checkedIndex`/`seq_slice`. `Span::find` возвращает `std::size_t`
+  (позиция или `Span::npos`); `StrSpan`/`ByteSpan` объявляют `@::npos: UInt64`. Байт→строка — валидация UTF-8
+  (C++17-кодек; `toStrCharFrom` → `@[cpp_std("c++17")@]`).
 
 ## Relations
 

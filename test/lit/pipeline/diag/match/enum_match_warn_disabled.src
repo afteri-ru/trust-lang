@@ -14,4 +14,5 @@ g(c:Color):Int32 := {
 
 @main():Int32 := { @return g(Color.BLUE); };
 # CHECK-NOT: warning: match on enum
+# CHECK-NOT: error: match on enum
 # CHECK: RED

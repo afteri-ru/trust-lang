@@ -9,8 +9,8 @@
 
 \std();
 :A ::= :Class{ v:Int32 := 7; };
-:B ::= @[virtual] :A{ };
-:C ::= @[virtual] :A{ };
+:B ::= @[virtual@] :A{ };
+:C ::= @[virtual@] :A{ };
 :D ::= :B, :C{ };
 
 @main():Int32 := {

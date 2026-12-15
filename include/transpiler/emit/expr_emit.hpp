@@ -49,11 +49,27 @@ class ExprEmitter {
     /// генерации выражения). Тип возврата/имя временной задаёт вызывающий.
     void emitSingleEval(const AstNodeBase* left, std::string_view tmp, std::string_view retType, const std::function<void()>& middle);
     void visit_Attr(const Sequence&);
-    void visit_ArgNode(const ArgNode&);
+    void visit_Parameter(const Parameter&);
+    void visit_TemplateParam(const TemplateParam&);
+    void visit_Capture(const Capture&);
+    void visit_PositionalArgument(const CallArgument&);
+    void visit_NamedArgument(const CallArgument&);
+    void visit_DictElement(const ElementMember&);
+    void visit_VariantMember(const ElementMember&);
+    void visit_EnumMember(const ElementMember&);
+    void visit_EnumMemberList(const Sequence&);
+    void visit_TypeSetMember(const TypeSetMember&);
+    void visit_LastResultRef(const SystemRefExpr&);
+    void visit_ParentRef(const SystemRefExpr&);
+    void visit_ArgsDictRef(const SystemRefExpr&);
+    /// `$0` — текущий объект: эмитит выражение приёмника (`(*this)`).
+    void visit_SelfExpr(const SelfExpr&);
+    /// Синтаксическая ссылка `$N` обязана быть разрешена семантикой до кодогена.
+    void visit_ArgRefExpr(const ArgRefExpr&);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`).
-    void visit_ContextTypeValue(const ArgNode&);
+    void visit_ContextTypeValue(const ContextTypeValue&);
     /// Значение `:MetaInfo` отражаемого типа (`trust::MetaInfo{ TypeId, "Name" }`).
-    void visit_TypeInfoRef(const ArgNode&);
+    void visit_TypeInfoRef(const TypeInfoExpr&);
     void visit_AssignOp(const Binary& n);
     void visit_AppendStmt(const Binary& n);
     void visit_MathOp(const Binary& n);
@@ -72,7 +88,7 @@ class ExprEmitter {
     /// к члену (enum/variant/статический член нативного класса).
     void emitTypeQualifiedMember(const std::string& typeCpp, std::string memberCpp, const CallExpr* call);
     /// Статический член нативного класса: C++-имя владельца (с типовыми аргументами) и его
-    /// `@[include]` (on-use) по факту `m_nativeOwner` объявления-цели.
+    /// `@[include@]` (on-use) по факту `m_nativeOwner` объявления-цели.
     void emitNativeStaticMember(TypeId owner, std::string_view trustName);
     void visit_ArrayAccess(const Binary& n);
     /// Единая эмиссия оператора индексации `[]`: тип объявил `_getitem_`; форму целевого
@@ -98,6 +114,7 @@ class ExprEmitter {
     void visit_TypeName(const IdentType& n);
     void visit_CallExpr(const CallExpr& n);
     void emitFormatCall(const CallExpr& n);
+    void emitRuntimeFormatCall(const CallExpr& n);
     /// Единый вход понижения аргумента печати: языковой тип (enum/variant/record) отдаёт текстовую
     /// форму через `trust::printArg` (член `toString()` по статической рефлексии); прочие типы —
     /// без изменений (свой std::formatter). Зависит только от статического типа аргумента, поэтому

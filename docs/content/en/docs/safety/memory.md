@@ -71,18 +71,27 @@ Examples:
 ```python
 s : @[reftype("shared")@] Int32 := 5;    # canonically: the kind is on the type -> trust::Shared<int32_t>
 u : @[reftype("unique")@] Int32 := 10;    # trust::StaticUnique<int32_t> (inline, zero-cost)
-w : @[reftype("weak")@] Int32 := s;      # trust::Weak<trust::Shared<int32_t>>
+w : @[reftype("weak")@] Int32 := &? s;   # trust::Weak<trust::Shared<int32_t>> (weak is created explicitly with &?)
 x : &*Int32 := 5;                        # marker on the TYPE: the same as shared
 &* y := 7;                               # marker on the VARIABLE, type omitted (auto-inference) -> shared
-&? z := & x;                             # weak from shared (auto-inference)
+&? z := &? x;                            # weak from shared (auto-inference)
 &* bad : Int32 := 5;                     # ERROR: the kind is on the variable, but the explicit type has no kind
 &* dup : &*Int32 := 5;                   # WARNING -Wref-kind-dup (redundant qualifier)
 x : &*^Int32 := 5;                       # marker with '^': const binding -> const trust::Shared<int32_t>
 x : @[reftype(ptr)@] Int32^ := ...;     # low-level const pointee -> const int32_t* (part of the type identity)
 ```
 
-**Copyability.** `shared`/`weak` are copied; `unique` is **move-only** — copying (initialization/
-assignment from another `unique`) is forbidden, ownership transfer is only `a :=: b` (swap) or `a :=: _`.
+**Copyability and covariance.** `shared`/`weak` are copied; `unique` is **move-only** — copying
+(initialization/assignment from another `unique`) is forbidden; ownership transfer is `a :=: b` (swap),
+`a :=: _` (move-discard, also valid as an initializer expression) or `@move(x)`.
+`shared<Derived>` → `shared<Base>` and `weak<Derived>` → `weak<Base>` are covariant (including inside
+`Optional<shared<...>>`); `shared` ↔ `weak` without `&?` and changing the policy/lock are forbidden.
+Implicit `self` → owning `shared` is an error (the copy loses object identity; use `shared_from_this()`).
+
+**Reference-kind operations.** Operation admissibility (dereference, copy to value, binding, write-through,
+reset `= _`, address-of, member access, covariant upcast) is defined by a single `RefType × operation`
+contract; conversion in a position (argument, initialization, assignment, return, field, element) is
+checked by one rule owned by the type system.
 
 **Native kinds.** Raw kinds (`ptr`/`ref`/`rref`/`ptrptr`) are specified only by an explicit `@[reftype(...)@]` (a transitional compatibility axis
 with C++) and are not mixed with smart references.
@@ -126,9 +135,14 @@ of a pinned object is forbidden; it is not part of the C++ type or name mangling
 
 ## Dereferencing and capture {#lock}
 
-Access to the value of a reference is the dereference operator. `*` removes ONE level of reference:
-for `shared` — capture (with locking during synchronization) and access to the data; for `weak` — UPGRADE
-to an owning `shared` (the same object; the data is obtained with a second `*`: `**w`):
+Access depends on the reference KIND:
+
+- **native `ref`** (`@[reftype("ref")@]`, C++ `T&`) addresses the object DIRECTLY: `r.field`, `r.method()`,
+  `r + 1`, `r == 0` — WITHOUT `*`; dereferencing `*r` on `ref` is an **error**; passing `ref<T>` to a
+  value parameter `T` and `:T(r)` **copy the value** (including string families);
+- **`ptr`/`shared`/`weak`/`unique`/`locker`** — access via the dereference operator; `*` removes ONE level
+  of reference: for `shared` — capture (with locking during synchronization) and access to the data; for
+  `weak` — UPGRADE to an owning `shared` (the same object; the data is obtained with a second `*`: `**w`):
 
 - `*ref` — capture for reading/writing (for `weak`: upgrade to an owning `shared`);
 - `**weak` — the value through weak (upgrade + dereference);
@@ -136,16 +150,55 @@ to an owning `shared` (the same object; the data is obtained with a second `*`: 
 - `&^ref` — create a **const** reference (`const T&`) from a non-const variable; the target is read-only,
   writing through it is a compile error. Taking a non-const reference (`&ref`) from an immutable value is
   an error (use `&^ref`);
-- `with(l = *ref) { ... }` — holding the capture for the whole block; several references — a group capture.
+- `with(l = *ref) { ... }` — holding the capture for the whole block (for `ptr`/`shared`/`weak`/`unique`/`locker`);
+  several references — a group capture. `with(x = ref)` without `*` copies the reference instead of capturing
+  it (warning `-Wwith-without-capture`); a native `ref` needs no `with` — access the object directly.
 
 A repeated capture of the same object in one expression (`*a + *a`) is a warning `-Wdouble-capture`
 (for synchronized references this is self-locking).
 
+**Handle API of references (`shared`/`weak`):** methods of the wrapper itself (without dereferencing) —
+`has_value()` (presence/liveness check), `expired()` (for `weak`: the reference has expired) and `reset()`
+(reset to an empty valid state). Access to pointee members requires an explicit `*`. `*w` on an expired
+weak returns an empty `shared`; dereferencing an empty reference (`**w`/`(*p).field`) throws `trust::Error`
+(caught by `catch(e:Error)`, `catch(:std::runtime_error)`, `catch(:Exception)`, `catch(_)`). Chaining after
+a dereference is supported: `(*r).field.method()`, `(*r).field[i]`.
+
+**Reset `= _`:** `Optional<T>` → `std::nullopt`; `weak`/`shared`/`unique` → `reset()` (an empty valid
+reference); `dependent` view → release the view; value types → back to the uninitialized state (reading
+before a new write is an error). Declaring `x : shared<T> := _` (likewise `weak`/`unique`/`Optional<T>`)
+creates an empty valid reference. A write to a projection (`(*p).weak_field = _`, `p.field = _`) does not
+change the initialization state of the root `p`.
+
 Guarded access to a synchronized object is provided by the guard `trust::Locker<T>` (for `shared`/`weak`;
 the result of `lock()`/`lock_const()`). `unique` has no access policy: there is only one owner,
 therefore access `*u` is direct, without a runtime guard. Raw `ptr`/`ptrptr` are dereferenced through
-`trust::checked_deref` — a `nullptr` check that throws instead of UB; the native `ref` is dereferenced
-directly (C++ reference semantics).
+`trust::checked_deref` — a `nullptr` check that throws instead of UB; the native `ref` is used directly
+(C++ reference semantics), without dereference.
+
+**Creating owning references (in-place).** `&* x := :T(args)` and `&* x := T(args)` with a declared
+constructor build the object **directly in the control block** (`from_emplace`/`from_emplace_as`),
+with no temporary object and no hidden copy (important for AST nodes or types with a user-defined
+destructor); `&* x := value` copies/moves a ready value (`from_value`).
+
+**Self-reference (`shared_from_this`/`weak_from_this`).** A class marked
+`@[enable_shared_from_this@]` derives from `trust::EnableSharedFromThis<C>`; its methods can call
+`shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control block is attached when the
+object is created through `shared`; for synchronized `AccessShared` the control block is not attached —
+`shared_from_this()` throws `trust::Error`; a call outside a marked class method is a compile error).
+
+```trust
+@[enable_shared_from_this@]
+Node ::= :Class {
+    self_ref(): @[reftype("shared")@] Node := { @return shared_from_this(); };
+};
+```
+
+**Migrating intrusive `SharedImpl`/`SharedObj`:** `SharedObj`/`SharedImpl<T>` → `shared<T>`;
+`pickup(raw*)`/`SASS_MEMORY_NEW(T, args...)` → `&* x := :T(args)`; `detach()` is **not** emulated
+with a raw pointer (dangling/UB risk — return a covariant `shared<Base>` or use an explicit C++ adapter
+at the boundary); `shared_from_this` → `@[enable_shared_from_this@]` or a `weak` self field + `*w`.
+Back/cyclic edges — `weak` or indices.
 
 ## Move and exchange of ownership {#move}
 

@@ -3,14 +3,18 @@
 ## Назначение
 
 Header-only контракт между анализатором и его потребителями-бэкендами: поведенческие режимы
-компилятора и классификация рантайм-проверок. Правила анализа — `semantic`, структура тела — `ir`,
-символы и видимость — `symbols`.
+компилятора, классификация рантайм-проверок и нейтральный каталог операций представления (R63).
+Правила анализа — `semantic`, структура тела — `ir`, символы и видимость — `symbols`.
 
 ## Состав
 
 - **`modes.hpp`** - `BehavioralModes`, `SolverMode`, `StackCheckMode`, `SolverLoopMode`, имена нативных
   функций контроля стека и чистые предикаты. Владелец `FlagKind` — `semantic`; значения разрешаются им
   (`semantic::behavioralModesFromOptions`) и передаются как ДАННЫЕ.
+- **`representation_operations.hpp`** - `RepresentationOperation`/`RepresentationOwner`,
+  `representationOperationInfo`: единый каталог операций представления (имя контракта и владелец
+  семантической проверки); бэкенды имеют per-operation capability-столбцы.
+- **`representation_operation_facts.hpp`** - отображение материализованных фактов AST на операцию каталога.
 - **`runtime_checks.hpp`** - `RuntimeCheckKind`/`runtimeCheckOf(node)`: единый предикат «какая
   рантайм-проверка нужна узлу» (переполнение по `Binary::m_overflowCheck`, деление/остаток на ноль,
   разыменование null по `TakeLowering`). Кодоген и верификатор не выводят это повторно.

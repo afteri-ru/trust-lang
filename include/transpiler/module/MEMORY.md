@@ -2,7 +2,7 @@
 
 > scope: include/transpiler/module
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -26,17 +26,17 @@
   (`<stem>.hppt`/`<stem>.cppt`) и stdlib (`stdlib.hppt`/`stdlib.cppt`). Тела пользовательских модулей
   дописываются в главный TU (`m_program_cppt_idx`, backend-стадия с `CppTarget::deferSave`, запись одна);
   stdlib-тела — в `stdlib.cppt`. Сайт импорта включает заголовок ТОЛЬКО КРОСС-ПАКЕТНО
-  (`CodegenRequest::packageHeaderOf`); внутри пакета — без `#include`. ОДНО-модульный пакет программы —
+  (`CppTarget::packageHeaderOf`); внутри пакета — без `#include`. ОДНО-модульный пакет программы —
   самодостаточный TU (объявления+тела, без `#include` заголовка; см. `programPackageIsMultiModule`).
 - **Сайт импорта — `#include`, не forward-decl:** C++-объявления клиента публикует заголовок модуля;
   экспорт-набор нужен только для имя-зависимых фактов (native-import, stack-check). Сопоставление с
   AST-узлами заголовка — по `node->origin` (fallback — сам узел), TermPtr-сопоставления нет.
 - **⚠ Экспорт-набор заголовка — только VarDecl/FuncDecl/TypeDecl:** отбор делает `pipeline`
-  (`backend/emit.cpp`); иной kind в `emitImportScope` — `faultUnexpectedKind` (объявление в заголовке
+  (C++-плагин: `backend_plugins/cpp_plugin.cpp`); иной kind в `emitImportScope` — `faultUnexpectedKind` (объявление в заголовке
   обязано быть эмитировано; тихий пропуск молча ломал бы заголовок).
 - **⚠ Заголовок публикуемого типа отдаёт только ПРОТОТИП;** определение печатает `.cppt` как out-of-line
   (`Owner::name`, default-аргументы не повторяются). В заголовке тело остаётся ТОЛЬКО когда его нельзя
-  вынести: член шаблонного record, шаблонный метод, `@[comptime]` (`methodBodyMustBeInHeader`). Если
+  вынести: член шаблонного record, шаблонный метод, `@[comptime@]` (`methodBodyMustBeInHeader`). Если
   такое тело ссылается на `__::`-символ, это Trust-диагностика (anonymous namespace `.cppt` невыразим
   в `.hppt`).
 - **⚠ Инстанциация шаблона уникальна по построению (R21/R40):** определение шаблона/члена шаблонного
@@ -57,10 +57,10 @@
 - **⚠ Диапазон объявления мапит только заголовок:** признак — `forwardDeclOnly` (эмиссия заголовка) либо
   отсутствие `selfHeaderInclude` (юнит без своего заголовка). Иначе запись стека создаётся без range-mapping
   (`mapStart(..., recordRange=false)`): остаются name-mapping идентификаторов и диапазоны тел (R40).
-- **⚠ Областные `@[include]`/`@[link]` эмитятся ЗАГОЛОВКОМ модуля всегда, когда эмитится область:**
+- **⚠ Областные `@[include@]`/`@[link@]` эмитятся ЗАГОЛОВКОМ модуля всегда, когда эмитится область:**
   `emitImportScope` ставит `ScopeIntegrationGuard` И вызывает `collectInclude`/`collectLinkLib` области —
   иначе НАТИВНЫЕ импорты-функции (не порождающие C++-объявление, поэтому не «активирующие» include через
-  `collectInclude` своего объявления) теряли бы заголовок области. `@[include]` области ОБЯЗАН применяться
+  `collectInclude` своего объявления) теряли бы заголовок области. `@[include@]` области ОБЯЗАН применяться
   к каждому объявлению области (в т.ч. к нативным импортам); вызывающий модуль получает заголовок через
   `#include` заголовка модуля-владельца. (Раскрытие включается в заголовке, не через collectInclude на сайте вызова.)
 

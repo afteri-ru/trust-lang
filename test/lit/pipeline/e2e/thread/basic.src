@@ -9,7 +9,7 @@
 # (AccessMutex): синхронизация — факт типа ссылки, а не обещание.
 
 \std();
-@[thread]
+@[thread@]
 body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     *p = 42;
 };

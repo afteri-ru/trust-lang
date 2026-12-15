@@ -22,17 +22,25 @@ namespace trust {
 // ЕДИНСТВЕННОЕ место описания каждого интринсика: id, имя вызова (область trust, префикс
 // `intrinsic_` - отличимо от стандартных/рантайм-функций) и заголовки рантайм-заголовков.
 //   _(Id, "trust::intrinsic_<name>", "@заголовок", ...)
-#define TRUST_INTRINSICS(_)                                                                  \
-    _(kTrustAssert, "trust::intrinsic_assert", "@trust/assert.hpp")                          \
-    _(kTrustStackCheck, "trust::intrinsic_stack_check", "@trust/stack_check.hpp")            \
-    _(kTrustStackCheckLimit, "trust::intrinsic_stack_check_limit", "@trust/stack_check.hpp") \
-    _(kTrustStackCheckReserve, "trust::intrinsic_stack_check_reserve", "@trust/stack_check.hpp") \
-    /* Явные функции контроля стека (вызовы в коде): trust-имена без '%'. */                \
-    _(kStackCheckCall, "trust_stack_check", "@trust/stack_check.hpp")                        \
-    _(kStackCheckSetReserve, "trust_stack_check_set_reserve", "@trust/stack_check.hpp")       \
-    _(kStackCheckGetReserve, "trust_stack_check_get_reserve", "@trust/stack_check.hpp")       \
-    _(kStackCheckGetLimit, "trust_stack_check_get_limit", "@trust/stack_check.hpp")           \
-    _(kStackCheckSetLimit, "trust_stack_check_set_limit", "@trust/stack_check.hpp")
+#define TRUST_INTRINSICS(_)                                                                       \
+    _(kTrustAssert, "trust::intrinsic_assert", "@trust/assert.hpp")                               \
+    _(kTrustStackCheck, "trust::intrinsic_stack_check", "@trust/stack_check.hpp")                 \
+    _(kTrustStackCheckLimit, "trust::intrinsic_stack_check_limit", "@trust/stack_check.hpp")      \
+    _(kTrustStackCheckReserve, "trust::intrinsic_stack_check_reserve", "@trust/stack_check.hpp")  \
+    /* Явные функции контроля стека (вызовы в коде): trust-имена без '%'. */                      \
+    _(kStackCheckCall, "trust_stack_check", "@trust/stack_check.hpp")                             \
+    _(kStackCheckSetReserve, "trust_stack_check_set_reserve", "@trust/stack_check.hpp")           \
+    _(kStackCheckGetReserve, "trust_stack_check_get_reserve", "@trust/stack_check.hpp")           \
+    _(kStackCheckGetLimit, "trust_stack_check_get_limit", "@trust/stack_check.hpp")               \
+    _(kStackCheckSetLimit, "trust_stack_check_set_limit", "@trust/stack_check.hpp")               \
+    /* Compile-time размер/выравнивание: делегируется целевому C++ (R4/R37), результат UInt64. */ \
+    _(kSizeof, "_sizeof_", "@trust/type_capabilities.hpp")                                        \
+    _(kAlignof, "_alignof_", "@trust/type_capabilities.hpp")                                      \
+    /* Ленивый условный выбор значения: компиляторно-разворачиваемый в C++ `cond ? a : b`. */     \
+    _(kIif, "_iif_", "@trust/type_capabilities.hpp")                                              \
+    /* Самоадресация (K1): доступны в методе класса с @[enable_shared_from_this@]. */             \
+    _(kSharedFromThis, "shared_from_this", "@stdlib/trusted-cpp.hpp")                             \
+    _(kWeakFromThis, "weak_from_this", "@stdlib/trusted-cpp.hpp")
 
 /// Типизированные идентификаторы интринсиков (генерируются из списка).
 enum class IntrinsicId : uint8_t {

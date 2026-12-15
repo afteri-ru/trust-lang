@@ -115,18 +115,21 @@ class AstSlotVisitor {
         }                                     \
     }
 
-#define AST_ROW_CaseList(field, walk, filter)       \
-    AST_SLOT_IF_KIND(filter) {                      \
-        for (auto& case_ : field) {                 \
-            for (auto& pattern_ : case_.patterns) { \
-                if (pattern_.node) {                \
-                    v.owned(pattern_.node, walk);   \
-                }                                   \
-            }                                       \
-            if (case_.body) {                       \
-                v.owned(case_.body, walk);          \
-            }                                       \
-        }                                           \
+#define AST_ROW_CaseList(field, walk, filter)                      \
+    AST_SLOT_IF_KIND(filter) {                                     \
+        for (auto& case_ : field) {                                \
+            for (auto& pattern_ : case_.patterns) {                \
+                if (pattern_.node) {                               \
+                    v.owned(pattern_.node, walk);                  \
+                }                                                  \
+                if (pattern_.binding) {                            \
+                    v.owned(pattern_.binding, SlotWalk::Internal); \
+                }                                                  \
+            }                                                      \
+            if (case_.body) {                                      \
+                v.owned(case_.body, walk);                         \
+            }                                                      \
+        }                                                          \
     }
 
 /// `std::vector<DestructureDecl::Target>`: владеемые узлы внутри struct-элемента (name/typeNode).

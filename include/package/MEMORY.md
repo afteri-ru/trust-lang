@@ -2,7 +2,7 @@
 
 > scope: include/package
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -33,7 +33,7 @@ API корня. Зоны реализации: `archive/` (tar-примитив�
 - **⚠ `[[artifact]]` — контракт линковки:** `kind` = source|package|toolchain|system; `requires` —
   потребность артефакта (транзитивно), ссылка на свой `provides` — ошибка; `[[link.headers]]` — заголовок →
   логические библиотеки.
-- **⚠ Линковка demand-driven:** извлечение пакета link-опций не добавляет — только `@[link]` или
+- **⚠ Линковка demand-driven:** извлечение пакета link-опций не добавляет — только `@[link@]` или
   `[[link.headers]]`. Коллизия `provides`, неизвестный kind, отсутствующий файл — ошибка.
   Требование `capabilities` artifact'а (напр. `with-<feature>`) проверяется ДО линковки в `resolveLinkPlan`:
   kind="toolchain" доступен ⟺ его toolchain-библиотека присутствует (`locateToolchainLibrary`) —

@@ -123,7 +123,7 @@ std::string NamespaceScope::namespaceFull() const {
 }
 
 std::vector<std::string> NamespaceScope::scopeIncludeDirectives() const {
-    // Окно целевого стандарта применяется PER-SCOPE: у каждой области свой `@[include]` со своим окном.
+    // Окно целевого стандарта применяется PER-SCOPE: у каждой области свой `@[include@]` со своим окном.
     std::vector<std::string> result;
     const auto id = m_ctx.attrs().lookup(attr::Include);
     if (!id.has_value()) {

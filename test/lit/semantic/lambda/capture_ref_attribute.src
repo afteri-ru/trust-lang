@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Атрибут на ref-захвате обязан доехать до ArgNode и быть отвергнутым матрицей
+# Атрибут на ref-захвате обязан доехать до Capture и быть отвергнутым матрицей
 # (раньше он молча терялся, кодоген печатал [&x] без диагностики).
 @main() := {
     x : Int32 := 1;
     bad := [& @[maybe_unused@] x]() : Int32 { @return x; };
     badFn := [& @[noexcept@] x]() : Int32 { @return x; };
 }
-# CHECK: error: attribute '@[maybe_unused]' does not apply to a lambda capture
-# CHECK: error: attribute '@[noexcept]' applies only to a named function or method
+# CHECK: error: attribute '@[maybe_unused@]' does not apply to a lambda capture
+# CHECK: error: attribute '@[noexcept@]' applies only to a named function or method

@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r08 %s && $TD/r08 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R08): Optional<shared<Base>> принимает shared<Derived> (upcast через обёртку).
+\std();
+Base ::= :Class { v: Int32 := 1; };
+Der ::= :Base { w: Int32 := 2; };
+@main(): Int32 := {
+    &* d := :Der();
+    $o : Optional<@[reftype("shared")@] Base> := d;
+    @print("has={} v={}\n", o.has_value(), (**o).v);
+    @return 0;
+};
+# GEN: std::optional<trust::Shared<Base>> o
+# CHECK: has=true v=1

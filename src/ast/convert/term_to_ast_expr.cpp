@@ -266,19 +266,46 @@ AstNodePtr TermToAstConverter::visit_SYSTEM_NAME(const trust::TermPtr& term, Con
 }
 
 AstNodePtr TermToAstConverter::visit_ARGUMENT(const trust::TermPtr& term, ConvertServices& ctx) {
-    // ЕДИНЫЙ узел аргумента (name в m_left, тип в m_type, значение в m_right) → ArgNode.
-    // Раскладка слотов - в ArgNode-конструкторе (ast_base.cpp).
-    return std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, term, &ctx);
+    // Голый `$N` (без имени/типа/значения) — синтаксическая ссылка на системный/позиционный
+    // аргумент; роль (`self`, main и т.п.) определит семантика. Остальные ARGUMENT-термы
+    // (позиционный аргумент вызова / `.name = value`) — CallArgument с ролью в kind.
+    if (term && !term->m_left && !term->m_right && !term->m_type && (!term->m_args || term->m_args->empty())) {
+        return std::make_shared<ArgRefExpr>(ParserToken::Kind::ArgRefExpr, term, &ctx);
+    }
+    const bool named = term && term->m_left != nullptr && !term->m_left->getText().empty();
+    return std::make_shared<CallArgument>(named ? ParserToken::Kind::NamedArgument : ParserToken::Kind::PositionalArgument, term, &ctx);
+}
+
+AstNodePtr TermToAstConverter::visit_TYPE_SET(const trust::TermPtr& term, ConvertServices& ctx) {
+    // Члены набора: ARGUMENT-термы со знаком в m_left и типом в m_type. Строим типизированные
+    // `TypeSetMember` напрямую (общий visit_ARGUMENT дал бы аргумент вызова, а не член набора).
+    auto node = std::make_shared<Sequence>(ParserToken::Kind::TypeSet, term);
+    node->isConjunctGroup = term && term->m_isConjunctGroup;
+    if (term) {
+        for (const auto& memberTerm : term->m_sequence) {
+            if (!memberTerm) {
+                continue;
+            }
+            const std::string sign = memberTerm->m_left ? std::string(memberTerm->m_left->getText()) : std::string("+");
+            AstNodePtr typeNode = memberTerm->m_type ? convertChild(ctx, memberTerm->m_type) : nullptr;
+            auto member = std::make_shared<TypeSetMember>(sign, std::move(typeNode), &ctx.attrs());
+            member->setRange(memberTerm->m_mapperRange);
+            node->m_body.push_back(std::move(member));
+        }
+    }
+    return node;
+}
+
+AstNodePtr TermToAstConverter::visit_ARGS(const trust::TermPtr& term, ConvertServices& ctx) {
+    // `$*` — системная ссылка на словарь аргументов; тип и применимость определяет семантика.
+    auto node = std::make_shared<SystemRefExpr>(ParserToken::Kind::ArgsDictRef, term, &ctx);
+    return node;
 }
 
 AstNodePtr TermToAstConverter::visit_CONTEXT_TYPE_VALUE(const trust::TermPtr& term, ConvertServices& ctx) {
-    // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`). Тот же класс хранения,
-    // что у ArgNode (лист без детей), но собственный Kind: семантика/кодоген различают его по kind,
-    // а не по тексту `$0` (`$0` без ведущего `:` — приёмник метода). Uniform-конструктор ArgNode
-    // всегда ставит Kind::ArgNode, поэтому Kind выставляется явно.
-    auto node = std::make_shared<ArgNode>(ParserToken::Kind::ContextTypeValue, term, &ctx);
-    node->setKind(ParserToken::Kind::ContextTypeValue);
-    return node;
+    // `:$0` — значение рантайм-дескриптора текущего объекта (`typeid(*this)`). Узел листа с
+    // собственным kind: семантика/кодоген различают его по kind, а не по тексту.
+    return std::make_shared<ContextTypeValue>(ParserToken::Kind::ContextTypeValue, term, &ctx);
 }
 
 namespace {
@@ -360,7 +387,7 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
         }
         // Параметризованная АННОТАЦИЯ типа `Tuple(:Rational, sum:Rational)` (все аргументы -
         // типы, `:Rational` / `name:Type`) → IdentType с параметрами (позиционные → IdentType,
-        // именованные → ArgNode(name, type)), чтобы тип не терялся. Это решение чисто
+        // именованные → Parameter(name, type)), чтобы тип не терялся. Это решение чисто
         // механическое (аргументы - ТИПЫ), не зависит от имени типа.
         std::optional<std::vector<AstNodePtr>> dims;
         if (term->m_type && term->m_type->getTermID() == trust::TermID::ARGS && term->m_type->size() > 0) {
@@ -397,9 +424,9 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
                 if (argTerm->getTermID() == trust::TermID::TYPE) {
                     params->push_back(convertChild(ctx, argTerm)); // позиционный :Rational → IdentType
                 } else if (argTerm->m_type) {
-                    // именованный sum:Rational → ArgNode("sum", :Rational). Имя из самого терма
+                    // именованный sum:Rational → Parameter("sum", :Rational). Имя из самого терма
                     // (аргумент - NAME-терм с m_type; в ArgsList имя пустое, т.к. это не ARGUMENT).
-                    params->push_back(std::make_shared<ArgNode>(std::string(argTerm->getText()), convertChild(ctx, argTerm->m_type), nullptr, &ctx.attrs()));
+                    params->push_back(std::make_shared<Parameter>(std::string(argTerm->getText()), convertChild(ctx, argTerm->m_type), nullptr, &ctx.attrs()));
                 } else if (argTerm->getTermID() == trust::TermID::NAME) {
                     params->push_back(convertChild(ctx, argTerm)); // голое имя типа `Matrix[..](Float)`
                 } else if (argTerm->getTermID() == trust::TermID::ARGUMENT) {
@@ -407,7 +434,7 @@ AstNodePtr TermToAstConverter::visit_TYPE(const trust::TermPtr& term, ConvertSer
                     const std::string pname = argTerm->m_left ? std::string(argTerm->m_left->getText()) : std::string();
                     const trust::TermPtr typeTerm = argTerm->m_type ? argTerm->m_type : argTerm->m_right;
                     if (typeTerm) {
-                        params->push_back(std::make_shared<ArgNode>(pname, convertChild(ctx, typeTerm), nullptr, &ctx.attrs()));
+                        params->push_back(std::make_shared<Parameter>(pname, convertChild(ctx, typeTerm), nullptr, &ctx.attrs()));
                     }
                 }
             }

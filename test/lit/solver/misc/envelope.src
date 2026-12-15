@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1
 # RUN: %FileCheck --check-prefix=WARN %s <%t.out
 # RUN: %not %trust --solver-mode=export -Wverify-envelope=error -o %t2.smt2 %s > %t2.err 2>&1
@@ -22,3 +23,4 @@ f(x: Int32): Int32
 # WARN: condition(s) outside the verification envelope
 # ERR: error: outside verification envelope: native call 'fabs32' has no model
 # SILENT-NOT: outside verification envelope
+

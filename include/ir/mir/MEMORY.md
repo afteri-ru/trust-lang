@@ -2,7 +2,7 @@
 
 > scope: include/ir/mir
 > role: persistent-memory
-> last_reviewed: 2026-12-08
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -25,8 +25,8 @@ MIR — analysis/verification IR (CFG-over-places): структура тела 
   регистрации (параметры → блоки/элементы → …), поэтому кодирование solver'а байт-стабильно.
 - **MIR строится ровно один раз** (`buildMir`); flow-анализы и верификатор получают готовый `MirModule`.
 - **⚠ `HotnessModel` — read-model, не факт MIR:** `computeHotness` читает готовый `MirModule` и HIR-корни (R2):
-  функция горячая при наличии обратного ребра CFG (цикла); подсказки `@[hot]`/`@[cold]` — факт ОБЪЯВЛЕНИЯ и
-  читаются со ВСЕХ `FuncDecl`-узлов HIR (подсказка на forward-объявлении не теряется), `@[cold]` приоритетнее
+  функция горячая при наличии обратного ребра CFG (цикла); подсказки `@[hot@]`/`@[cold@]` — факт ОБЪЯВЛЕНИЯ и
+  читаются со ВСЕХ `FuncDecl`-узлов HIR (подсказка на forward-объявлении не теряется), `@[cold@]` приоритетнее
   при конфликте разных узлов; обход блоков в порядке `id` (R42). Потребитель — `optimize` (cost-model), MIR не
   мутируется.
 

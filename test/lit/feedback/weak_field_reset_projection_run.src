@@ -1,0 +1,23 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (порт LibSass): `(*b).parent = _` сбрасывает weak-поле (`reset()`),
+# а не помечает владельца `b` неинициализированным.
+\std();
+Node ::= :Class {
+    parent: @[reftype("weak")@] Node := _;
+    has_parent: Bool := false;
+};
+@main(): Int32 := {
+    &* a := :Node();
+    &* b := :Node();
+    (*b).parent = &a;
+    (*b).has_parent = true;
+    (*b).parent = _;
+    (*b).has_parent = false;
+    @print("ok\n");
+    @return 0;
+};
+# GEN: .parent.reset();
+# CHECK: ok

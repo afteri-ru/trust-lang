@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --run --temp-dir $TD %s > %t.out 2>&1'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 #
-# Экспортированный статический `const` value-тип (`@[export("Owner::MEMBER")]`, P2-3):
+# Экспортированный статический `const` value-тип (`@[export("Owner::MEMBER")@]`, P2-3):
 # символ реально определён и слинкован; значение доступно как `Point.ORIGIN`.
 
 \std();

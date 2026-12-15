@@ -1,0 +1,31 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --module-root $TD --temp-dir $TD/b1 --emit-cpp $TD/root.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'rm -rf $TD/c && mkdir -p $TD/c && %trust -q --module-root $TD --temp-dir $TD/c -c $TD/root.src -o $TD/c/root.o > $TD/c/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --module-root $TD --temp-dir $TD/b2 -o $TD/root_bin $TD/root.src && %FileCheck %s --check-prefix=HDR < $TD/b2/root.hppt && %FileCheck %s --check-prefix=CPPT < $TD/b2/root.cppt && $TD/root_bin > $t.out && %FileCheck %s --check-prefix=OUT < $t.out'
+#
+# D2: топологический порядок модулей пакета применяется и к `.hppt`, и к `.cppt`:
+# `root` импортирует `a` раньше `b`, но `b` зависит от `a`, поэтому определения `a` обязаны
+# предшествовать определениям `b` в обоих агрегатах.
+
+//--- root.src
+\std();
+\a();
+\b();
+@main(): Int32 := { @print("{}\n", fB(1)); @return 0; };
+
+//--- a.src
+\a;
+fA(x: Int32): Int32 := { @return x + 1; };
+
+//--- b.src
+\b;
+\a();
+fB(x: Int32): Int32 := { @return fA(x) * 2; };
+
+# GEN: fB(
+# HDR: int32_t fA(
+# HDR: int32_t fB(
+# CPPT: int32_t fA(
+# CPPT: int32_t fB(
+# OUT: 4

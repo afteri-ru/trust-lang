@@ -20,7 +20,7 @@ standard syntax: ISO attributes as `[[...]]`, the GNU set as `[[gnu::...]]` (sup
 | `@[likely@]` / `@[unlikely@]` | `[[likely]]` / `[[unlikely]]` | `if` only (annotates the then-branch) |
 
 ```python
-@[nodiscard@] compute(x:Int32):Int32 := { @return x + 1; };
+@[nodiscard@] compute(x:Int32):Int32 := { return x + 1; };
 
 : @[deprecated("use Point2")@] Point ::= :Struct{ x:Int32 := _; };
 
@@ -28,7 +28,7 @@ standard syntax: ISO attributes as `[[...]]`, the GNU set as `[[gnu::...]]` (sup
 ```
 
 Besides emitting `[[deprecated]]`, using a marked entity raises a **language warning** (`-Wdeprecated`):
-its message is the text of `@[deprecated("…")]`, or a generic message when the text is absent.
+its message is the text of `@[deprecated("…")@]`, or a generic message when the text is absent.
 
 For `if`, the attribute goes before the `-->` marker:
 
@@ -42,6 +42,11 @@ applicable to a destructor (C++ accepts it but ignores it).
 
 `@[inline@]` is the C++ `inline` specifier (a keyword, not `[[…]]`): it allows multiple definitions and
 hints at inlining. Applicable to a function/method (emitted as `inline` in the declaration specifiers).
+
+`@[enable_shared_from_this@]` (on `:Class`) — the class derives from `trust::EnableSharedFromThis<C>`
+and its methods can call `shared_from_this(): shared<C>` and `weak_from_this(): weak<C>` (the control
+block is attached when the object is created through `shared`; a call outside a marked class method is
+an error).
 
 ## GNU attributes
 
@@ -75,7 +80,7 @@ Restrictions:
   place where C++ accepts the attribute without a warning).
 
 ```python
-@[always_inline@] @[hot@] fast(x:Int32):Int32 := { @return x; };
+@[always_inline@] @[hot@] fast(x:Int32):Int32 := { return x; };
 
 @[aligned(16)@] counter:Int32 := 0;
 
@@ -164,7 +169,7 @@ A lambda is not a declaration: standard attributes on its parameters are valid o
 (`maybe_unused`, `const`); attributes on the parameter type, the return type or a capture are
 rejected (captures are not declarations with C++ attributes).
 
-Not implemented (no language construct or toolchain support): `[[fallthrough]]`, `[[assume(...)]]`,
+Not implemented (no language construct or toolchain support): `[[fallthrough]@]`, `[[assume(...)]]`,
 `[[carries_dependency]]`, `[[indeterminate]]`. On `:Enum`/`:Variant` members the set from the tables above
 (`deprecated`, `maybe_unused`, `unused`, `used`, `visibility`, `aligned`, `section`) is supported;
 any other attribute on a member is rejected.

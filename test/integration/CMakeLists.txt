@@ -14,6 +14,13 @@ target_link_libraries(integration PRIVATE
     nlohmann_json::nlohmann_json
 )
 
+# Тест — внутренний («белый») потребитель: ему разрешены internal-заголовки компонентов,
+# поэтому он получает корень include/ явно (как и unit_tests).
+target_include_directories(integration PRIVATE
+    ${CMAKE_SOURCE_DIR}/include
+    ${CMAKE_BINARY_DIR}/include
+)
+
 # Бинарники должны быть собраны до запуска теста.
 add_dependencies(integration trust-playground trust-lsp)
 

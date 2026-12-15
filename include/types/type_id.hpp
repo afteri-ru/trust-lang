@@ -12,7 +12,7 @@
 
 #include <cstdint>
 
-#include "runtime/trust/type_state.hpp"
+#include "trust/type_state.hpp"
 #include "types/typekind.hpp"
 #include "utils/error.hpp"
 

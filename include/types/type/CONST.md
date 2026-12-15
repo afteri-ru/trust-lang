@@ -88,8 +88,8 @@ Trust разделяет **тип-квалификатор**, **констант
 
 | Признак | Где хранится | Влияет на |
 |---|---|---|
-| «Константность в типе» (`:Array^`, `@[const]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
-| «Константность объявления» (`x^ := 42`, `@[const]` на переменной/параметре) | `attr::Const` на узле объявления; запись запрещает semantic | `const ` в C++-объявлении (`generateVarDeclToFile`) |
+| «Константность в типе» (`:Array^`, `@[const@]` на типе) | `kConstFlag` в `QualType` | `CppTypeRenderer::render(QualType)` → `const T`; прототипы/манглинг |
+| «Константность объявления» (`x^ := 42`, `@[const@]` на переменной/параметре) | `attr::Const` на узле объявления; запись запрещает semantic | `const ` в C++-объявлении (`generateVarDeclToFile`) |
 | «Became-const» (`x := 42; x^ = ...`) | flow-факт DA-прохода (`semantic/definite_assignment`) | запрет последующих записей; C++-декларация остаётся не-const |
 | «Явный const-вызов» (`obj.method^()`) | `attr::Const` на `CallExpr` + `Binary::lhsType` | `const_cast<const T&>(obj)` для выбора const-перегрузки |
 
@@ -102,7 +102,7 @@ Trust разделяет **тип-квалификатор**, **констант
 `runtime/trust/type_state.hpp`); `TypeId` — identity-view и этот бит игнорирует.
 
 **⚠ Два разных бита константности (не смешивать):**
-- `kConstFlag` (бит 30 qualifier-байта raw) — top-level/декларационная константность (`x^`, `@[const]`);
+- `kConstFlag` (бит 30 qualifier-байта raw) — top-level/декларационная константность (`x^`, `@[const@]`);
   в identity НЕ входит;
 - `kTypeKindPointeeConstFlag` (bit 26 `TypeKind`) — **низкоуровневый const pointee** (`const T*`,
   `const T&`); **ЧАСТЬ identity** (`TypeId`/`TypeKey`/интернирование), как в C++ (`const int*` ≠ `int*`).
@@ -119,7 +119,7 @@ Trust разделяет **тип-квалификатор**, **констант
 ### 3.2. Установка признаков
 
 - **«Константность в типе»** — `kConstFlag` в `QualType` при объявлении типа/поля с `^`/`attr::Const` (identity — `QualType::getTypeId()`).
-- **«Константность объявления»** — `attr::Const` на `VarDecl`/`ArgNode` (семантика запрещает запись;
+- **«Константность объявления»** — `attr::Const` на `VarDecl`/`Parameter`/`Capture` (семантика запрещает запись;
   кодоген ставит `const ` в объявлении).
 - **«Became-const»** — flow-факт DA: `x^ = ...` помечает место как const на всех путях; последующие
   записи диагностируются. `QualType` хранит только identity + const/inferred (type-level).

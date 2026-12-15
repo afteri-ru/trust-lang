@@ -47,7 +47,7 @@ class StmtEmitter {
     /// `valueType` - её тип из VarDecl::inferredType; enumValue - switch по tmp.value).
     void emitMatchSwitch(const MatchStmt& node, const std::string& tmp, TypeId valueType, MapperFile output_idx);
     /// Эмиссия if/else-if/else веток (значение уже посчитано в `tmp`).
-    /// `matcherCpp` - C++-символ переопределённой функции сравнения @[matcher(...)] (непусто -
+    /// `matcherCpp` - C++-символ переопределённой функции сравнения @[matcher(...)@] (непусто -
     /// в каждой ветке эмитится matcher(tmp, pattern) вместо (tmp == pattern)).
     void emitMatchIfElse(const MatchStmt& node, const std::string& tmp, bool typeMatch, const std::string& matcherCpp, MapperFile output_idx);
     /// Эмитит объявление синтетической временной VarDecl (созданной LOWERING): `<const?> <CppType>

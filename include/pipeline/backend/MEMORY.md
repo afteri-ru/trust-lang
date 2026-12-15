@@ -2,44 +2,104 @@
 
 > scope: include/pipeline/backend (+ src/pipeline/backend)
 > role: persistent-memory
-> last_reviewed: 2026-12-15
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Internal-подкаталог `pipeline`: контракт бэкенда (`backend.hpp` — value-типы запроса/результата стадии,
-`StageOutputs {cpp, llvm, smt}`) и его реализации: декларативная таблица стадий `stages.hpp`
-(`BackendKind` генерируется из `BACKEND_STAGE_LIST`, оркестратор `runBackendStages`) и стадии `Solver`,
-`Verify`, `Cpp`, `Llvm`, стаб `Noop`; `checks`/`emit` — общие проверки и эмиссия. SMT-стадия опирается на `solver`,
-C++-стадия — на `transpiler`, LLVM-стадия — на `llvmgen` (`llvmgen_lib` → `libtrust-llvm.so`).
+Подкаталог `pipeline/backend` (PUBLIC_DIRS; host-таблица/prepare не для плагинов): value-контракт бэкенда (`backend.hpp`: идентичность/capability,
+`StageContext` backend-нейтрален, `BackendServices`, `BackendRequest`/`StageOutputs`) и per-domain
+контракты (`cpp_backend_contract.hpp`, `smt_backend_contract.hpp`, `llvm_backend_contract.hpp`,
+`verify_backend_contract.hpp`). Идентичность стадий/раннер — `backend_stage_id.hpp` (`StageId` из
+`BACKEND_STAGE_LIST`, `StageRunner`; включают и плагины). Host-таблица `stages.hpp` (строка несёт
+`bodyKind`/`executor`/`capability`/тело `run`/prepare/`needsMir`/предикат запроса; оркестратор
+`runBackendStages(stages, registry, services, req, out, prepare)`), host-подготовка `backend_prepare.{hpp,cpp}`
+(`StagePrepareContext`, `prepareCppStage`/`prepareVerifyStage`), реализации host-стадий (`Verify`,
+`Noop`), трамплин `runInstrumentStage` и запись текстовых артефактов (`artifact_writer`). Вывод
+инструментов и C++-проекция заголовка живут в плагинах (R60). Общий исход шага конвейера
+`StageOutcome` — `pipeline/run/outcome.hpp` (один для фаз и стадий).
+
+**Бэкенды — runtime-плагины:** `libtrust-cpp.so`, `libtrust-llvm.so`, `libtrust-smt.so` (dlopen).
+Идентичность — `BackendId` (`BACKEND_PLUGIN_LIST`: label/display/selectable/`BackendOpsKind`, R53);
+capability — `BACKEND_CAPABILITY_LIST(M)` (`BackendCapability`, поставщик разрешается реестром:
+`SmtSolver → Smt`). Единый символ входа плагина — `trust_backend_plugin_info()`
+(`TRUST_BACKEND_PLUGIN_ENTRY(Id, fill)`; дескриптор различается полем `id`).
+Дескриптор `BackendAbi{abiMajor, structSize, abiRevision, abiFingerprint, id, runStage, roleOps}`;
+fingerprint строится из списка `BACKEND_ABI_PAYLOAD_TYPES` (только пересекающие ABI типы; внутренние
+типы плагинов не входят) и `kBackendAbiRevision`; проверка — чистая `validateBackendDescriptor`
+(major → structSize → abiRevision → fingerprint → id → roleOps по виду → наличие `runStage` iff
+плагин владеет инструментальными стадиями). Виды внестадийных операций — единый список
+`BACKEND_OPS_KIND_LIST(M)` (`backend.hpp`), из него разворачиваются `BackendOpsKind`, поля
+`BackendRoleOps`, специализации `backendOps<T>` и `validRoleOps`. Ролевые таблицы типизированы и
+читаются `backendOps<T>(abi)` / `BackendRegistry::tryOps<T>`.
+`CppCodegenOps` — один вход `generatePackage` (проекция заголовка + пакетная эмиссия);
+`SmtOps` — `solverRun` + `solverName` (версия исполнителя — факт плагина, не host-макрос).
+Загрузчик — `backend_plugin.{hpp,cpp}`: `BackendRegistry` (процесс-дефолт `backendRegistry()` +
+инъектируемый в `Pipeline`), `loadBackendPlugins(registry, dirs)`, `BackendBootstrap` (RAII до первого
+`Context`: заморозка реестра диагностик). Поиск: `$TRUST_BACKEND_PATH` → `<exe>/backends` → `<exe>/`;
+файл `libtrust-<label>.so` (формула — `backendPluginFileName`) + версионированный `libtrust-<label>-<major>.so`.
 
 ## Facts and invariants
 
-- **⚠ Контракт не знает `PipelineResult`:** стадия получает `BackendRequest` и пишет в `StageOutputs`;
-  оркестратор переносит артефакты в свой агрегат. `StageOutputs` — value-контракт; стадия возвращает
-  данные через него, а не через тип владельца (R12/R39).
-- **⚠ Запрос стадии — target-слот:** `BackendRequest::{cpp, llvm, smt, verify, noop}` (`optional`); гейт фазы
-  `Backends` = «запрошен хотя бы один слот». Единая конвенция «presence = request» для всех стадий.
-- **⚠ Порядок стадий = строки `BACKEND_STAGE_LIST`:** `NoWork` не останавливает конвейер, `Error` — только
-  при `stopOnFailure`; имена и полнота `BackendKind` производятся из того же x-macro.
-- **⚠ Предпосылки проверяет конвейер:** `needsHir`/`needsMir` при `nullptr` в запросе дают внутреннюю
-  ошибку (ICE-политика), а не тихий пропуск стадии. `BackendRequest::hir/mir` — невладеющие указатели.
-- **Артефакты пишут сами стадии,** вызванные `Pipeline`; `solver` от `pipeline` не зависит.
-- **⚠ Проверка необработанных атрибутов** — `checks` по HIR до/после кодогена; финальный
-  `-Wunhandled-attr` идёт по HIR.
-- **⚠ Целевой контракт стадии — `BackendRequest::target`, а не `PipelineOpts`:** значения платформы
-  считаются ОДИН раз при создании контракта (`pipeline/run/target_options.hpp`), стадия читает
-  `target->targetInfo()` и ничего не пересчитывает (R37/E20).
-- **⚠ Целевой triple LLVM-стадии — `BackendRequest::target->effectiveTriple()` (R37/E20):** стадия
-  читает целевой контракт, `llvmgen` получает готовый effective triple; хост в бэкенде не
-  вычисляется повторно (`TargetInfo::triple` может быть пустым).
-
-## Decisions
-
-- Бэкенд подключается ДАННЫМИ (таблица стадий + value-типы); новый бэкенд (напр. LLVM) добавляется строкой
-  `BACKEND_STAGE_LIST`, а не `if`-веткой в `Pipeline`.
+- **⚠ Две оси идентичности:** `BackendId` (плагин) и `StageId` (шаг конвейера) — разные множества;
+  связь many-to-many, единственный источник — поля `executor`/`capability` строки стадии. Объединять запрещено.
+- **⚠ Классификация стадии — данные строки:** `StageBodyKind` (`Instrument`/`HostDomain`/`HostStub`),
+  `executor` (плагин-исполнитель тела), `capability` (контракт, требуемый host-стадии). Никакой
+  дискриминации по адресу функции.
+- **⚠ Единый вход тела стадии (R60):** `BackendAbi::runStage(StageId, …)`; инструментальные строки
+  вызывают `runInstrumentStage` → `plugin->runStage(kind, …)`, `Verify` — `runVerifyStage` (capability
+  `SmtSolver` → `SmtOps`), стаб `Noop` — `runNoopStage` (без плагина). Compile-time инварианты —
+  `validBackendStageTable`.
+- **⚠ Состояние загрузки — факт реестра:** `BackendRegistry` хранит причину отказа загрузки
+  (`failureReason`); единый fail-closed отчёт — `reportUnavailable`/`tryOps<T>`:
+  для present-but-invalid `the X backend is not available: <причина>`, для отсутствующего файла —
+  `the X backend is not available (libtrust-X.so was not loaded)`. Ошибки загрузчика печатает
+  `loadBackendPlugins` (единая точка), а не `loadOne`.
+- **⚠ Единый список видов операций:** новый вид добавляется одной строкой `BACKEND_OPS_KIND_LIST(M)`
+  (`enum`, поле `BackendRoleOps`, `backendOps<T>`, `validRoleOps`).
+- **⚠ `Verify` потребляет план `Solver`:** `Solver` запрашивается по `smt || verify`, всегда
+  заполняет `StageOutputs::smt` (включая `NoWork`); `Verify` не пересоздаёт план; имя инструмента в
+  отчёте берётся из плагина-поставщика (`backendLabel(plugin->id)`), не из зашитого `BackendId`.
+- **⚠ Хост-подготовка стадии — prepare-хук строки (R19/R39/R40):** `runBackendStages` до тела вызывает
+  `stage.prepare(StagePrepareContext&, BackendRequest&)`; C++-подготовка (заголовки пакетов, резолвер,
+  `mainHeaderInput`, `entryFunctionName`, `programRecord`, `codegenArgsRecord`, публикация
+  `m_program_cppt_idx`) и Verify-подготовка (путь/хеш сертификата) живут в `prepareCppStage`/`prepareVerifyStage`,
+  не в `runBackendsPhase`. Хранилище подготовленных данных — `StagePrepareContext` (время жизни — фаза `Backends`).
+- **⚠ Граница R39/R60 (C++-вывод):** семантику (экспортные записи + определения, forward→definition)
+  разрешает host (`buildCppHeaderInput` — свободная функция `modules/artifacts`) и передаёт данными
+  (`CppHeaderInput`); C++-политику (проекция заголовка, body-in-header, пакетная эмиссия) применяет плагин
+  (`generatePackage`; стадия `Cpp` — главный TU). Host владеет путями, output-записями и данными
+  политики записи (`CppTarget::programRecord`/`codegenArgsRecord`/`entryFunctionName`, R40); плагин их не вычисляет.
+- **⚠ Запись артефактов — host-сервисы (R40/R60):** `saveCppAndEmbedSourceMap` (mapped C++/заголовки)
+  и `writeTextArtifact(path, text, label)` (`.smt2`/`.smt2.map`/сертификат); плагины файлов сами не пишут.
+- **⚠ Целевые C++-факты** (`DeclCppFacts`) — владелец `TargetContract`; плагин пишет их через
+  write-сервис `BackendServices::mutableTargetFacts` (нужен проекции заголовка); чтение — `RunServices::declCppFacts()`.
+- **⚠ Один путь к факту в стадии:** `TargetContract` — только `RunServices::target()` (в `StageContext` поля нет);
+  имя модуля — только `RunServices::moduleResolver()`; слоты запроса — `BackendRequest::requireSlot<&BackendRequest::...>()`
+  / `slotOrNull<...>()`.
+- **⚠ Реестр бэкендов — явная зависимость оркестратора:** `Pipeline` хранит `const BackendRegistry&`
+  (composition root может инъектировать свой; default — `backendRegistry()`); `runBackendStages`
+  получает реестр явно, а `BackendServices` его НЕ содержит (плагин не резолвит чужие плагины);
+  единый вход получения capability — `BackendRegistry::tryOps<T>` (печатает и возвращает nullptr).
+- **⚠ Границы заголовков:** `backend.hpp` (value-контракт + per-domain контракты), `backend_stage_id.hpp`
+  (идентичность стадий/раннер — включают плагины), `backend_abi.hpp` (ABI плагинов), `stages.hpp` +
+  `backend_prepare.hpp` (host-таблица/prepare — плагины не включают), `backend_loader.hpp` — публичная точка
+  bootstrap хоста. Включения плагинов физически ограничены view своего компонента + публичных видов деп
+  (`cmake/backend_targets.cmake`: `COMPONENT`/`VIEW_COMPONENTS`, R62).
+- **⚠ Закрытые явные слоты** `BackendRequest`/`StageOutputs` — осознанное решение (type-safety;
+  открытая форма — отдельный проект при реальном 4-м бэкенде). `RunRequest` (пользовательский запрос)
+  и `BackendRequest` (разрешённые запросы стадий) — разные слои.
+- **⚠ ABI плагинов — внутренний C++ ABI одной сборки/версии компилятора (R48):** STL-типы и символы
+  host пересекают `dlopen`-границу; `PackageHeaderResolver` — плоский callback (`ctx + fn`), без
+  `std::function`. Любое изменение состава/семантики payload-типов поднимает `kBackendAbiRevision`.
+- **⚠ Чек-лист нового бэкенда:** `BACKEND_PLUGIN_LIST`, строка `BACKEND_STAGE_LIST` (c `StageBodyKind`/
+  `executor`/`capability`/prepare), слоты `BackendRequest`/`StageOutputs`, `fill*Abi` (`abi.runStage`) +
+  `TRUST_BACKEND_PLUGIN_ENTRY`, `trust_add_backend_plugin` (`COMPONENT`/`VIEW_COMPONENTS`), lit `REQUIRES`,
+  тесты валидатора/стадий, MEMORY/README.
+- **⚠ Нет обязательного бэкенда:** отсутствие запрошенного плагина — fail-closed диагностика (R9),
+  не ICE. `abiMajor` = релизная серия; раскладка ловится `structSize` + `abiRevision` + `abiFingerprint`.
 
 ## Relations
 
-- `transpiler` (`Cpp`), `solver` (`Solver`), `verify` (`Verify`), `ir` (HIR/MIR), `pipeline/run`, `analysis`,
-  `driver` (`PipelineOpts`), `target`.
+- `transpiler` (`Cpp`), `solver` (`Solver`/`SmtOps`), `verify` (`Verify`), `ir` (HIR/MIR),
+  `pipeline/run`, `pipeline/modules`, `target`, `session` (`RunServices`), `driver`.

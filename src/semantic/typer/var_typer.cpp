@@ -1,4 +1,5 @@
 // Типизация объявлений переменных и лямбд (фасад - `ExprTyper`).
+#include "semantic/core/type_materialization.hpp"
 #include "types/type_read.hpp"
 #include "types/type_subtype.hpp"
 #include "semantic/typer/var_typer.hpp"
@@ -12,6 +13,7 @@
 #include "ast/ref_syntax.hpp"
 #include "semantic/ref/ref_kind.hpp"
 #include "ast/token.hpp"
+#include "ast/binary_op.hpp"
 #include "diag/diag.hpp"
 #include "diag/options.hpp"
 #include "semantic/diag.hpp"
@@ -103,7 +105,7 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
         } else if (scan.sawValue) {
             const TypeReadModel& reg = m_actx.ctx().readTypes();
             auto annotation = std::make_shared<IdentType>(reg.printer().typeNameOf(scan.type));
-            annotation->resolvedTypeId = scan.type;
+            materializeResolvedTypeId(*annotation, scan.type);
             annotation->resolvedState = QualType::fromTypeId(scan.type).withInferred();
             f.m_type = std::move(annotation);
         }
@@ -120,7 +122,7 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
         }
         if (f.m_params) {
             for (const auto& p : *f.m_params) {
-                if (p && p->kind() == ParserToken::Kind::ArgNode && p->as<ArgNode>()->m_value != nullptr) {
+                if (p && p->is<Parameter>() && p->as<Parameter>()->m_value != nullptr) {
                     m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefaultArgumentsAre, p->range());
                 }
             }
@@ -133,7 +135,7 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
             }
         }
         for (const auto& node : *f.m_templateParams) {
-            if (!node || !node->is<ArgNode>()) {
+            if (!node || !node->is<TemplateParam>()) {
                 continue;
             }
             const std::string_view binderName = requiredText(*node);
@@ -161,6 +163,9 @@ void VarTyper::typeLambdaNode(FuncDecl& f) {
 // Типизация объявлений переменных по трём формам: inferred / explicit / forward.
 void VarTyper::typeVarDeclNode(VarDecl& v) {
     if (v.m_initializer) {
+        if (rejectStatementInValuePosition(v.m_initializer.get())) {
+            return;
+        }
         if (v.m_type == nullptr) {
             typeInferredVarDecl(v);
         } else {
@@ -215,9 +220,15 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
                     // входит в тип (backend shared/weak). 3-й аргумент - реализация.
                     const TypeId accessPolicy = resolveAccessPolicy(m_actx.ctx(), rargs, *rk, v.range());
                     const TypeId impl = resolveImpl(m_actx.ctx(), rargs, *rk, accessPolicy, v.range());
-                    tstate = applyDeclaredRefKind(m_actx.registry(), m_actx.ctx(), tstate, *rk, v.range(), v.text(), "deduced type", RefNameStyle::Full,
-                                                  accessPolicy, impl);
-                    t = tstate.getTypeId();
+                    if (*rk == RefType::kWeak && typeRefOf(tstate.getTypeId()) == RefType::kShared) {
+                        // Неявное понижение shared → weak в маркерном объявлении (`&? w := n`):
+                        // та же диагностика и fix-it `&?n`, что в присваивании/возврате (единый владелец).
+                        reportWeakFromShared(v.m_initializer.get(), m_actx.registry().printer().typeNameOf(tstate.getTypeId()));
+                    } else {
+                        tstate = applyDeclaredRefKind(m_actx.registry(), m_actx.ctx(), tstate, *rk, v.range(), v.text(), "deduced type", RefNameStyle::Full,
+                                                      accessPolicy, impl);
+                        t = tstate.getTypeId();
+                    }
                 }
             }
         }
@@ -234,7 +245,10 @@ void VarTyper::typeInferredVarDecl(VarDecl& v) {
         // trust::Unique - move-only. Создание владельца ИЗ ЗНАЧЕНИЯ (`&* u := 10`) валидно
         // (обёртка, обработано выше); перенос между существующими владельцами - только
         // swap `a :=: b` / discard `a :=: _`.
-        if (refAxisOf(t) == RefAxis::Unique) {
+        const bool moveDiscard = v.m_initializer && v.m_initializer->is<Binary>() && isSwapOp(v.m_initializer->as<Binary>()->m_op) &&
+                                 v.m_initializer->as<Binary>()->m_right && v.m_initializer->as<Binary>()->m_right->kind() == ParserToken::Kind::Ident &&
+                                 requiredText(*v.m_initializer->as<Binary>()->m_right) == "_";
+        if (refAxisOf(t) == RefAxis::Unique && !moveDiscard) {
             const TypeId initType = m_actx.facts().exprType(*v.m_initializer);
             if (initType != INVALID_TYPE_ID && refAxisOf(initType) == RefAxis::Unique) {
                 std::string varName(v.text());
@@ -398,7 +412,7 @@ void VarTyper::typeExplicitVarDecl(VarDecl& v) {
                 targetFull = ts->type.getTypeId();
             }
         }
-        // Владеющий ресурс с deleter (@[deleter(D)]): инициализатор - СЫРОЙ handle
+        // Владеющий ресурс с deleter (@[deleter(D)@]): инициализатор - СЫРОЙ handle
         // (нативный указатель), захватываемый через adopt, а не значение/ссылка
         // совместимого вида. Смешение нативный×умный здесь законно (НЕ копирование
         // ссылки): семантика уже провалидировала вид/D в applyRefAttrs (см. REFType.md §9.2).
@@ -456,24 +470,34 @@ void VarTyper::typeForwardVarDecl(VarDecl& v) {
     }
 }
 
-// Биндинг оператора `with`: ссылочный тип (Shared/Weak) без захвата `*`/`*^` - предупреждение.
+// Биндинг оператора `with`: ССЫЛОЧНЫЙ вид без захвата `*`/`*^` — копия ссылки без захвата →
+// предупреждение. Относится к любому ссылочному виду (ref/ptr/ptrptr/shared/weak/unique/locker);
+// НЕ относится к значению и к `dependent` (отдельная сущность, не «вид ссылки»).
 void VarTyper::checkWithBindingCapture(const VarDecl& v) {
-    if (v.m_inWith && v.m_initializer && v.m_initializer->kind() != ParserToken::Kind::RefTakeExpr) {
-        const TypeId it = m_actx.facts().exprType(*v.m_initializer);
-        if (it != INVALID_TYPE_ID) {
-            const RefType rt = typeRefOf(it);
-            if (rt == RefType::kShared || rt == RefType::kWeak) {
-                // -Wwith-ref-without-capture (default: warning; управляется -W/-Wno).
-                const Severity sev = m_actx.ctx().opts().get(semantic::DiagId::WithRefWithoutCapture);
-                if (sev != Severity::Ignore) {
-                    auto* entry =
-                        m_actx.ctx().diag().report(sev, v.range(), semantic::DiagId::WithRefWithoutCapture,
-                                                   "with binding '{}' copies a reference without capture; use '*{}' to lock access", v.text(), v.text());
-                    // Fix-it: обернуть инициализатор в '*': `with(v = *ref)` (для простых ссылок).
-                    m_actx.ctx().diag().fixit(entry, v.m_initializer->range(), "*" + std::string(requiredText(*v.m_initializer)));
-                }
-            }
-        }
+    if (!v.m_inWith || !v.m_initializer || v.m_initializer->kind() == ParserToken::Kind::RefTakeExpr) {
+        return;
+    }
+    const TypeId it = m_actx.facts().exprType(*v.m_initializer);
+    if (it == INVALID_TYPE_ID) {
+        return;
+    }
+    const RefType rt = typeRefOf(it);
+    const bool refKind = rt == RefType::kShared || rt == RefType::kWeak || rt == RefType::kUnique || rt == RefType::kPtr || rt == RefType::kPtrPtr ||
+                         rt == RefType::kRef || rt == RefType::kLocker;
+    if (!refKind) {
+        return; // значение либо `dependent` (не «копия ссылки»)
+    }
+    // -Wwith-without-capture (default: warning; управляется -W/-Wno).
+    const Severity sev = m_actx.ctx().opts().get(semantic::DiagId::WithWithoutCapture);
+    if (sev == Severity::Ignore) {
+        return;
+    }
+    auto* entry = m_actx.ctx().diag().report(sev, v.range(), semantic::DiagId::WithWithoutCapture,
+                                             "with binding '{}' copies a reference without capture; reference capture is not performed", v.text());
+    // Fix-it `*name` — только там, где `*` применим. Для нативного `ref` `*` запрещён (см. `*`-правило):
+    // `with` для него не нужен — ссылка используется напрямую.
+    if (entry != nullptr && rt != RefType::kRef) {
+        m_actx.ctx().diag().fixit(entry, v.m_initializer->range(), "*" + std::string(requiredText(*v.m_initializer)));
     }
 }
 

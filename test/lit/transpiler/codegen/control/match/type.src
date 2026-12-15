@@ -5,7 +5,7 @@
 # полиморфный тип проверяется В РАНТАЙМЕ: trust::typeMatches<T>(tmp) (dynamic_cast, подтипы) и
 # требует #include "stdlib/type_match.hpp".
 \std();
-:Base ::= :Class{ @[virtual] f():Int32 := { @return 1; }; };
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
 :Derived ::= :Base{ f():Int32 := { @return 2; }; };
 
 x:Int32 := 5;

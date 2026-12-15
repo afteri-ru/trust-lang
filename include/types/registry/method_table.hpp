@@ -76,6 +76,16 @@ class MethodTable {
     [[nodiscard]] bool hasOwnMethodSignature(TypeId type, std::string_view trustSpelling, TypeId signature, TemplateBinders binders = {}) const;
     [[nodiscard]] bool hasOwnMethodSignature(TypeId type, MethodKey key, TypeId signature, TemplateBinders binders = {}) const;
 
+    /// Индекс существующей перегрузки с эквивалентной сигнатурой (C++-идентичность `kOverload`,
+    /// binder-контекст перегрузки); nullopt — не зарегистрирована.
+    [[nodiscard]] std::optional<std::size_t> findOwnMethodOverloadIndex(TypeId type, MethodKey key, TypeId signature, TemplateBinders binders = {}) const;
+    /// Запись существующей перегрузки по индексу (копия): нужна семантике для завершения
+    /// forward-объявления определением (владелец узла — `CallableSignature::decl`).
+    [[nodiscard]] std::optional<CallableSignature> ownMethodOverload(TypeId type, MethodKey key, std::size_t index) const;
+    /// Завершить forward-объявление определением: перегрузка заменяется определением
+    /// (params/decl/access/isVirtual), число сигнатур не меняется.
+    void completeMethodOverload(TypeId type, MethodKey key, std::size_t index, CallableParamInfo params, DeclId decl, Visibility access, bool isVirtual);
+
     /// Есть ли на собственном дескрипторе член с тем же bare-именем и константностью.
     [[nodiscard]] bool hasOwnMemberName(TypeId type, std::string_view trustSpelling) const;
     [[nodiscard]] bool hasOwnMemberName(TypeId type, MethodKey key) const;

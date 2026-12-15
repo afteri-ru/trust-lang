@@ -5,51 +5,51 @@
 \std();
 
 @[aligned(1099511627776)@] big:Int32 := 1;
-# CHECK-DAG: error: attribute '@[aligned]' alignment 1099511627776 exceeds the target maximum 268435456 bytes
+# CHECK-DAG: error: attribute '@[aligned@]' alignment 1099511627776 exceeds the target maximum 268435456 bytes
 
 @[nodiscard@] myabs(x:Int32):Int32 := %std::abs...;
-# CHECK-DAG: error: attribute '@[nodiscard]' does not apply to a native import (its C++ declaration comes from a header)
+# CHECK-DAG: error: attribute '@[nodiscard@]' does not apply to a native import (its C++ declaration comes from a header)
 
 @[deprecated@] native_global:Int32 := %std::some_global...;
-# CHECK-DAG: error: attribute '@[deprecated]' does not apply to a native import (its C++ declaration comes from a header)
+# CHECK-DAG: error: attribute '@[deprecated@]' does not apply to a native import (its C++ declaration comes from a header)
 
 f(x:Int32):Int32 := { @return x; };
 @[deprecated@] g :- f;
-# CHECK-DAG: error: attribute '@[deprecated]' does not apply to an alias declaration (no C++ declaration is generated)
+# CHECK-DAG: error: attribute '@[deprecated@]' does not apply to an alias declaration (no C++ declaration is generated)
 
 Bad ::= (@[nodiscard@] A = 1,):Enum;
-# CHECK-DAG: error: attribute '@[nodiscard]' does not apply to an enum/variant member
+# CHECK-DAG: error: attribute '@[nodiscard@]' does not apply to an enum/variant member
 
 main() := {
     @[section(".data.loc")@] s:Int32 := 1;
-    # CHECK-DAG: error: attribute '@[section]' does not apply to a local variable
+    # CHECK-DAG: error: attribute '@[section@]' does not apply to a local variable
     @[used@] u:Int32 := 2;
-    # CHECK-DAG: error: attribute '@[used]' does not apply to a local variable
+    # CHECK-DAG: error: attribute '@[used@]' does not apply to a local variable
     @[visibility("hidden")@] v:Int32 := 3;
-    # CHECK-DAG: error: attribute '@[visibility]' does not apply to a local variable
+    # CHECK-DAG: error: attribute '@[visibility@]' does not apply to a local variable
     [v > 0] @[hot@] --> { print("{}{}{}", s, u, v); };
-    # CHECK-DAG: error: attribute '@[hot]' does not apply to an if statement
+    # CHECK-DAG: error: attribute '@[hot@]' does not apply to an if statement
     @[aligned(16)@] ok:Int32 := 4;
     print("{}", ok);
     t := (1, 2,):Tuple;
     @[section(".x")@] da, db := t;
-    # CHECK-DAG: error: attribute '@[section]' does not apply to a local variable
+    # CHECK-DAG: error: attribute '@[section@]' does not apply to a local variable
     a2:Int32 := 0;
     b2:Int32 := 0;
     @[maybe_unused@] a2, b2 = t;
-    # CHECK-DAG: error: attribute '@[maybe_unused]' does not apply to a destructuring target that declares no variable ('_', assignment or rest-mutation target)
+    # CHECK-DAG: error: attribute '@[maybe_unused@]' does not apply to a destructuring target that declares no variable ('_', assignment or rest-mutation target)
     @[maybe_unused@] _, db2 := t;
-    # CHECK-DAG: error: attribute '@[maybe_unused]' does not apply to a destructuring target that declares no variable ('_', assignment or rest-mutation target)
+    # CHECK-DAG: error: attribute '@[maybe_unused@]' does not apply to a destructuring target that declares no variable ('_', assignment or rest-mutation target)
     c1: @[maybe_unused@] Int8, c2 := t;
-    # CHECK-DAG: error: attribute '@[maybe_unused]' does not apply to a type usage (attributes apply to declarations, not type references)
+    # CHECK-DAG: error: attribute '@[maybe_unused@]' does not apply to a type usage (attributes apply to declarations, not type references)
     print("{}{}{}{}", da, db, a2, b2);
 };
 
 BadTyped ::= (A: @[maybe_unused@] Int8 = 1,):Enum;
-# CHECK-DAG: error: attribute '@[maybe_unused]' does not apply to a type usage (attributes apply to declarations, not type references)
+# CHECK-DAG: error: attribute '@[maybe_unused@]' does not apply to a type usage (attributes apply to declarations, not type references)
 
 :C ::= :Class{ @[used@] C::cnt:Int32 := 0; };
-# CHECK-DAG: error: attribute '@[used]' does not apply to a static data member
+# CHECK-DAG: error: attribute '@[used@]' does not apply to a static data member
 
 d := (@[deprecated@] k = 1,);
-# CHECK-DAG: error: attribute '@[deprecated]' does not apply to a dictionary/array literal element (attributes apply to declarations)
+# CHECK-DAG: error: attribute '@[deprecated@]' does not apply to a dictionary/array literal element (attributes apply to declarations)

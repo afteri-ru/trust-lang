@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+# Обратная связь (порт LibSass): `@[comptime@]`-строка невыразима (trust::TString не
+# constexpr-конструируем) — вместо невалидного C++ (`constexpr variable ... must be initialized
+# by a constant expression`) выдаётся явная диагностика (fail-closed).
+\std();
+@[comptime@]
+alphabet^: StrChar := "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+@[export("trust_port::alphabet_probe")@]
+alphabet_char(i: Int32): Char := { @return alphabet[i]; };
+
+# CHECK: error: '@[comptime@]' is not applicable to string constant 'alphabet'

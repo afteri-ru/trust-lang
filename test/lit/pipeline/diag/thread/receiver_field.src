@@ -1,11 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
 # RUN: grep -q "accesses external variable 'v'" %t.out
 #
-# Доступ к полям приёмника из тела @[thread] требует маркера потокобезопасности у ТИПА владельца.
+# Доступ к полям приёмника из тела @[thread@] требует маркера потокобезопасности у ТИПА владельца.
 :C ::= :Class{
     v: Int32 := 0;
 
-    @[thread]
+    @[thread@]
     m(): Void := { v = 1; };
 };
 

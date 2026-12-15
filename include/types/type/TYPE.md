@@ -237,12 +237,13 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 выбора и ограничения - в [REFType.md](REFType.md).
 Альтернативно вид ссылки задаётся символическим маркером (позиция определяет смысл, см.
 `syntax/grammar/SYNTAX.md` «Ссылочные типы»): у ТИПА - `x : &*Int32` (shared), `u : &!Int32` (unique),
-`w : &?Int32 := & x` (weak); у ПЕРЕМЕННОЙ (только при опущенном типе, авто-вывод) - `&* x := 5`,
-`&! u := 10`, `&? w := & x`. Вид задаётся ровно в одной позиции; один и тот же вид в обеих позициях
+`w : &?Int32 := &? x` (weak); у ПЕРЕМЕННОЙ (только при опущенном типе, авто-вывод) - `&* x := 5`,
+`&! u := 10`, `&? w := &? x`. Вид задаётся ровно в одной позиции; один и тот же вид в обеих позициях
 (например `&* x : &*Int32`) - предупреждение `-Wref-kind-dup` (default Warning), разные виды
-(`&* x : &!Int32`) - ошибка `reference kind mismatch`. В выражении `& expr` - взятие ссылки:
-`& shared` → `weak`-наблюдатель, `& value`/`& dependent` → зависимый заём `dependent`;
-`* expr` - доступ к данным, `a :=: b` - swap (std::swap), `var :=: _` - std::move(var).
+(`&* x : &!Int32`) - ошибка `reference kind mismatch`. В выражении `& expr` - заём lvalue:
+`dependent` из value/`dependent`/`shared`/`weak` (в т.ч. `& shared` → `dependent<shared<T>>`, НЕ weak),
+`&? expr` - `weak`-наблюдатель только из `shared`; `* expr` - доступ к данным, `a :=: b` - swap
+(std::swap), `var :=: _` - std::move(var).
 
 
 ## Битовая структура TypeKind
@@ -300,3 +301,5 @@ AST-узел `RangeExpr`; элементный тип (Int→Int64, Float→Doub
 
 Детали реализации TypeKind (битовая структура, Group, Data, RefType, TypeClass) - в общем заголовке контракта представления
 [`runtime/trust/type_state.hpp`](../../runtime/trust/type_state.hpp) (константы сдвигов/масок и `Group`).
+
+| 28–31 | reserved | — | — | Свободные биты TypeKind; capability `static_view` хранится в overlay `TypeStore`, не в битах kind |

@@ -166,6 +166,9 @@ inline void applySystemEnv(const std::vector<std::string>& env) {
 
 namespace detail {
 
+/// Тег in-place конструирования значения в AccessBox (`AccessShared::from_emplace`).
+struct EmplaceTag {};
+
 // Общий носитель замка - НЕ зависит от типа значения V (только от эффективного Lock). Вместе со
 // значением размещается в ОДНОЙ аллокации (AccessBox ниже): замок неотделим от объекта и сохраняется
 // при ковариантном upcast (control block общий). Именно независимость от V даёт ковариантность:
@@ -194,6 +197,10 @@ struct AccessBox : AccessCell<Lock> {
     AccessBox(V&& v, SyncTimeoutType t)
     : AccessCell<Lock>(t)
     , value(std::move(v)) {}
+    template <typename... Args>
+    AccessBox(EmplaceTag, Args&&... args)
+    : AccessCell<Lock>()
+    , value(std::forward<Args>(args)...) {}
 };
 
 // Типизированный view на объект: общий control (cell) + указатель на значение внутри box.
@@ -358,6 +365,23 @@ class AccessShared {
         } else {
             result.attachBox(std::make_shared<detail::AccessBox<V, Lock>>(V(std::move(val))));
         }
+        return result;
+    }
+
+    /// In-place construction (`make_shared`-аналог): объект строится прямо в control block.
+    template <typename... Args>
+    [[nodiscard]] static AccessShared from_emplace(Args&&... args) {
+        AccessShared result;
+        result.attachBox(std::make_shared<detail::AccessBox<V, Lock>>(detail::EmplaceTag{}, std::forward<Args>(args)...));
+        return result;
+    }
+
+    /// In-place covariant construction: фактический тип U строится в control block и
+    /// upcast'ится к V (один замок/control block, dynamic type не срезается).
+    template <typename U, typename... Args, typename = typename std::enable_if<std::is_convertible<U*, V*>::value>::type>
+    [[nodiscard]] static AccessShared from_emplace_as(Args&&... args) {
+        AccessShared result;
+        result.attachBoxTyped<U>(std::make_shared<detail::AccessBox<U, Lock>>(detail::EmplaceTag{}, std::forward<Args>(args)...));
         return result;
     }
 

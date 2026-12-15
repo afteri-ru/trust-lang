@@ -15,6 +15,8 @@
 #include "session/context.hpp"
 #include "ast/token_type.hpp"
 #include "semantic/typer/type_inference.hpp"
+#include "types/type_id.hpp"
+#include "types/type/ref_operation.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -40,10 +42,9 @@ using flow::PlaceTable;
 struct Places {
     PlaceTable<const AstNodeBase*> table;                    ///< PlaceId -> узел объявления
     std::unordered_set<PlaceId, PlaceIdHash> preInitialized; ///< параметры/catch-bindings/захваты
-    /// Места типа `Optional<T>`: пустой optional — ЛЕГАЛЬНОЕ значение (`std::nullopt`), а не
-    /// «неинициализированная память». Их значение всегда определено (проверка read-before-init
-    /// не применяется; `x? := _`/`x = _` дают пустой optional, а не неинициализированную ячейку).
-    std::unordered_set<PlaceId, PlaceIdHash> optionalPlaces;
+    /// Места, у которых `= _`/`:= _` даёт валидное пустое значение и сохраняет инициализированность:
+    /// `Optional<T>` (`std::nullopt`), `shared`/`weak`/`unique` (пустая ссылка).
+    std::unordered_set<PlaceId, PlaceIdHash> resetRetainsInitialization;
     std::vector<const VarDecl*> untyped; ///< кандидаты `x := _` (проверка cannot infer)
 };
 
@@ -62,14 +63,26 @@ bool isUntypedUnderscore(const VarDecl& var) {
 }
 
 /// Место хранит `Optional<T>` (пустой optional легален): по атрибуту `?` либо по типу явной `:Optional<T>`.
-bool placeHoldsOptional(const VarDecl& var, const AttrPool& attrs, const TypeReadModel& reg) {
-    if (var.has_attr(attrs, attr::Optional)) {
+TypeId declaredTypeOfVar(const VarDecl& var) {
+    if (var.inferredType.isValid()) {
+        return var.inferredType.getTypeId();
+    }
+    return (var.m_type && var.m_type->is<IdentType>()) ? var.m_type->as<IdentType>()->resolvedTypeId : INVALID_TYPE_ID;
+}
+
+bool typeRetainsValueOnReset(const TypeId declared, const TypeReadModel& reg) {
+    if (declared == INVALID_TYPE_ID) {
+        return false;
+    }
+    if (isOptionalTypeId(reg, declared)) {
         return true;
     }
-    const TypeId declared = var.inferredType.isValid()
-                                ? var.inferredType.getTypeId()
-                                : (var.m_type && var.m_type->is<IdentType>() ? var.m_type->as<IdentType>()->resolvedTypeId : INVALID_TYPE_ID);
-    return declared != INVALID_TYPE_ID && isOptionalTypeId(reg, declared);
+    const RefType kind = typeRefOf(declared);
+    return refOpAllowed(kind, RefOperation::kInitTracking);
+}
+
+bool varRetainsValueOnReset(const VarDecl& var, const AttrPool& attrs, const TypeReadModel& reg) {
+    return var.has_attr(attrs, attr::Optional) || typeRetainsValueOnReset(declaredTypeOfVar(var), reg);
 }
 
 void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attrs, const TypeReadModel& reg) {
@@ -80,9 +93,9 @@ void collectPlacesInNode(AstNodeBase& node, Places& places, const AttrPool& attr
     if (node.is<VarDecl>()) {
         const auto& var = *node.as<VarDecl>();
         addPlace(places, &node);
-        if (placeHoldsOptional(var, attrs, reg)) {
+        if (varRetainsValueOnReset(var, attrs, reg)) {
             if (const auto id = places.table.find(&node); id) {
-                places.optionalPlaces.insert(*id);
+                places.resetRetainsInitialization.insert(*id);
             }
         }
         if (isUntypedUnderscore(var)) {
@@ -136,7 +149,7 @@ void collectExternalRefs(AstNodeBase& node, Places& places) {
     }
     if (node.kind() == ParserToken::Kind::Ident) {
         if (const auto* ident = node.as<IdentName>(); ident && ident->resolvedDecl && !places.table.find(ident->resolvedDecl).has_value()) {
-            if (ident->resolvedDecl->is<VarDecl>() || ident->resolvedDecl->is<ArgNode>()) {
+            if (ident->resolvedDecl->is<VarDecl>() || ident->resolvedDecl->is<Parameter>()) {
                 addPlace(places, ident->resolvedDecl, /*preInitialized=*/true);
             }
         }
@@ -155,15 +168,21 @@ Places collectPlaces(const FuncDecl& func, const AttrPool& attrs, const TypeRead
     Places places;
     if (func.m_params) {
         for (const AstNodePtr& param : *func.m_params) {
-            if (param && param->is<ArgNode>()) {
+            if (param && param->is<Parameter>()) {
                 addPlace(places, param.get(), /*preInitialized=*/true);
+                const TypeId declared = param->as<Parameter>()->resultType.getTypeId();
+                if (typeRetainsValueOnReset(declared, reg)) {
+                    if (const auto id = places.table.find(param.get()); id) {
+                        places.resetRetainsInitialization.insert(*id);
+                    }
+                }
             }
         }
     }
     if (func.m_captures) {
         for (const AstNodePtr& capture : *func.m_captures) {
-            if (capture && capture->is<ArgNode>()) {
-                const auto& arg = *capture->as<ArgNode>();
+            if (capture && capture->is<Capture>()) {
+                const auto& arg = *capture->as<Capture>();
                 addPlace(places, arg.resolvedDecl, /*preInitialized=*/true);
             }
         }
@@ -267,17 +286,17 @@ class DaAnalysis {
 
     bool isDeclaredConst(const AstNodeBase* decl) const { return hasConst(decl); }
 
-    /// Статическую const-переменную (VarDecl/ArgNode) проверяет основной проход через
-    /// QualType; DA не дублирует её диагностику. Не-const VarDecl/ArgNode — зона DA
+    /// Статическую const-переменную (VarDecl/Parameter/Capture) проверяет основной проход через
+    /// QualType; DA не дублирует её диагностику. Не-const VarDecl/Parameter/Capture — зона DA
     /// (became-const), цели деструктуризации — тоже DA.
-    bool mainPassHandlesStaticConst(const AstNodeBase* decl) const { return decl && (decl->is<VarDecl>() || decl->is<ArgNode>()) && isDeclaredConst(decl); }
+    bool mainPassHandlesStaticConst(const AstNodeBase* decl) const { return decl && (decl->is<VarDecl>() || decl->is<Parameter>()) && isDeclaredConst(decl); }
 
     void setAssigned(State& state, const AstNodeBase* decl, bool value) const {
         const auto id = m_places.table.find(decl);
         if (id) {
-            // Optional<T>-место: значение всегда определено (пустой optional — легальное значение);
-            // `x? := _`/`x = _` дают пустой optional, а не неинициализированную ячейку.
-            const bool effective = value || m_places.optionalPlaces.find(*id) != m_places.optionalPlaces.end();
+            // Optional/ссылочное место: пустое значение валидно (`std::nullopt`/пустая ссылка);
+            // `x := _`/`x = _` не делают ячейку неинициализированной.
+            const bool effective = value || m_places.resetRetainsInitialization.find(*id) != m_places.resetRetainsInitialization.end();
             state.facts[id->value].assigned = effective ? 1 : 0;
         }
     }
@@ -362,13 +381,21 @@ void DaAnalysis::applyWrite(const MirInstruction& effect, State& state, Reporter
     if (!hasPlace(place)) {
         return;
     }
+    // Запись в ПРОЕКЦИЮ (`o.f`, `a[i]`, `(*p).f`) меняет состояние проекции, но не
+    // инициализированность корневого места: `(*b).parent = _` не делает `b` неинициализированной.
+    if (effect.projection != nullptr) {
+        return;
+    }
+    const auto placeId = m_places.table.find(place);
+    const bool retainsInit = placeId && m_places.resetRetainsInitialization.find(*placeId) != m_places.resetRetainsInitialization.end();
+    const bool assigned = effect.assigned || retainsInit;
     if (effect.finalWrite) {
-        // Статически объявленную const-переменную (VarDecl/ArgNode) проверяет основной проход
+        // Статически объявленную const-переменную (VarDecl/Parameter/Capture) проверяет основной проход
         // (QualType); DA отслеживает became-const и const-цели деструктуризации.
         if (!mainPassHandlesStaticConst(place) && !isDeclaredConst(place)) {
             setConst(state, place);
         }
-        setAssigned(state, place, effect.assigned);
+        setAssigned(state, place, assigned);
         return;
     }
     if (!mainPassHandlesStaticConst(place) && isConst(state, place) && reporter) {
@@ -379,7 +406,7 @@ void DaAnalysis::applyWrite(const MirInstruction& effect, State& state, Reporter
         const AstNodeBase* site = effect.site ? effect.site : place;
         reporter->errors.push_back(ReadError{.site = site, .message = std::format("cannot assign to constant variable '{}'", name)});
     }
-    setAssigned(state, place, effect.assigned);
+    setAssigned(state, place, assigned);
 }
 
 void DaAnalysis::reportRead(const AstNodeBase& site, const AstNodeBase* decl, State& state, Reporter* reporter) const {
@@ -443,9 +470,7 @@ void analyzeFunction(Context& ctx, const FuncDecl& func, const ControlFlowGraph&
         if (!name.empty() && name.front() == '$') {
             name.erase(0, 1);
         }
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheType, var->nameRange()
-                          ,
-                          name, name);
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotInferTheType, var->nameRange(), name, name);
     }
 }
 

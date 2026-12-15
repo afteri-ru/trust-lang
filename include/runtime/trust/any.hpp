@@ -30,7 +30,7 @@
 // Старшие средства представления (std::variant/std::any) и Rational/BigInteger (C++17) — только под
 // целевым стандартом ≥ c++17. Под c++11 носитель использует СВОЙ type-erased владелец (detail::AnyCell)
 // и поддерживает только стандартные для c++11 категории (числа/bool/строки/Complex/вложенный Dict);
-// Rational/BigInteger под c++11 недоступны (объявляются типом отдельно через @[cpp_std]).
+// Rational/BigInteger под c++11 недоступны (объявляются типом отдельно через @[cpp_std@]).
 #if __cplusplus >= 201703L
 #include <any>
 #include <optional>

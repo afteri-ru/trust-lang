@@ -1,0 +1,19 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+# DEF-3: forward-метод `:= ...;` в теле класса завершается определением позже (как top-level):
+# конструктор может вызывать метод, объявленный ниже; forward-узел не дублируется в C++.
+\std();
+C ::= :Class {
+    x: Int32 := 0;
+    m(a: Int32): Int32 := ...;
+    C(v: Int32) := { self.x = v + m(1); };
+    m(a: Int32): Int32 := { return a * 2; };
+};
+@main(): Int32 := {
+    c : C := C(5);
+    @print("{} {}\n", c.x, c.m(3));
+    return 0;
+};
+# GEN: int32_t m(
+# CHECK: 7 6

@@ -93,8 +93,8 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
         for (const PackageHeaderLink& link : manifest.headerLinks()) {
             headerRules[link.header] = HeaderRule{link.libs, dir};
         }
-}
-// -- Разрешение логических имён в флаги компоновки (транзитивно по `requires`). --
+    }
+    // -- Разрешение логических имён в флаги компоновки (транзитивно по `requires`). --
     std::set<std::string> emitted;
     std::function<bool(const std::string&)> emitArtifact = [&](const std::string& logical) -> bool {
         if (!emitted.insert(logical).second) {
@@ -102,58 +102,58 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
         }
         auto it = providers.find(logical);
         if (it == providers.end()) {
-            // Логическое имя без провайдера — системная библиотека (`@[link("m")]` -> -lm).
+            // Логическое имя без провайдера — системная библиотека (`@[link("m")@]` -> -lm).
             out.libs.push_back("-l" + logical);
             return true;
         }
         const Provider& provider = it->second;
         switch (provider.artifact.kind) {
-            case ArtifactKind::System:
-            case ArtifactKind::Toolchain: {
-                // A declared toolchain capability is a DEPLOYMENT fact, not a compiler build
-                // flag (R1: single owner — the toolchain resource set). A kind="toolchain"
-                // artifact that declares capabilities is usable only if its backing toolchain
-                // libraries are present next to the compiler; otherwise the requirement is
-                // diagnosed BEFORE linking instead of surfacing as a raw "-l..." link error.
-                if (provider.artifact.kind == ArtifactKind::Toolchain && !provider.artifact.capabilities.empty()) {
-                    for (const std::string& lib : provider.artifact.libs) {
-                        if (locateToolchainLibrary(lib).empty()) {
-                            out_error = "provider artifact '" + logical + "' requires capability '" + provider.artifact.capabilities.front() +
-                                        "' (toolchain library '" + lib + "' is not available)";
-                            return false;
-                        }
-                    }
-                }
+        case ArtifactKind::System:
+        case ArtifactKind::Toolchain: {
+            // A declared toolchain capability is a DEPLOYMENT fact, not a compiler build
+            // flag (R1: single owner — the toolchain resource set). A kind="toolchain"
+            // artifact that declares capabilities is usable only if its backing toolchain
+            // libraries are present next to the compiler; otherwise the requirement is
+            // diagnosed BEFORE linking instead of surfacing as a raw "-l..." link error.
+            if (provider.artifact.kind == ArtifactKind::Toolchain && !provider.artifact.capabilities.empty()) {
                 for (const std::string& lib : provider.artifact.libs) {
-                    out.libs.push_back("-l" + lib);
-                }
-                break;
-            }
-            case ArtifactKind::Package: {
-                for (const std::string& lib : provider.artifact.libs) {
-                    const fs::path file = provider.packageDir / lib;
-                    std::error_code ec;
-                    if (!fs::is_regular_file(file, ec)) {
-                        out_error = "package artifact '" + logical + "' refers to missing file '" + file.string() + "'";
+                    if (locateToolchainLibrary(lib).empty()) {
+                        out_error = "provider artifact '" + logical + "' requires capability '" + provider.artifact.capabilities.front() +
+                                    "' (toolchain library '" + lib + "' is not available)";
                         return false;
                     }
-                    appendUnique(out.libs, relativeToRoot(file, root));
                 }
-                break;
             }
-            case ArtifactKind::Source: {
-                const std::vector<std::string>& files = provider.artifact.sources.empty() ? provider.artifact.libs : provider.artifact.sources;
-                for (const std::string& source : files) {
-                    const fs::path file = provider.packageDir / source;
-                    std::error_code ec;
-                    if (!fs::is_regular_file(file, ec)) {
-                        out_error = "package artifact '" + logical + "' refers to missing source '" + file.string() + "'";
-                        return false;
-                    }
-                    appendUnique(out.sources, relativeToRoot(file, root));
+            for (const std::string& lib : provider.artifact.libs) {
+                out.libs.push_back("-l" + lib);
+            }
+            break;
+        }
+        case ArtifactKind::Package: {
+            for (const std::string& lib : provider.artifact.libs) {
+                const fs::path file = provider.packageDir / lib;
+                std::error_code ec;
+                if (!fs::is_regular_file(file, ec)) {
+                    out_error = "package artifact '" + logical + "' refers to missing file '" + file.string() + "'";
+                    return false;
                 }
-                break;
+                appendUnique(out.libs, relativeToRoot(file, root));
             }
+            break;
+        }
+        case ArtifactKind::Source: {
+            const std::vector<std::string>& files = provider.artifact.sources.empty() ? provider.artifact.libs : provider.artifact.sources;
+            for (const std::string& source : files) {
+                const fs::path file = provider.packageDir / source;
+                std::error_code ec;
+                if (!fs::is_regular_file(file, ec)) {
+                    out_error = "package artifact '" + logical + "' refers to missing source '" + file.string() + "'";
+                    return false;
+                }
+                appendUnique(out.sources, relativeToRoot(file, root));
+            }
+            break;
+        }
         }
         for (const std::string& option : provider.artifact.linkOptions) {
             appendUnique(out.linkOptions, option);
@@ -186,7 +186,7 @@ bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::p
         }
     }
 
-    // -- Явные `@[link("...")]`: логическое имя или готовая системная библиотека. --
+    // -- Явные `@[link("...")@]`: логическое имя или готовая системная библиотека. --
     for (std::string logical : linkLibs) {
         if (logical.rfind("-l", 0) == 0) {
             logical.erase(0, 2);

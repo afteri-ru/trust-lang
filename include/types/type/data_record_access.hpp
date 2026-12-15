@@ -3,7 +3,7 @@
 //
 // Снаружи компонента форма читается ТОЛЬКО аксессорами владельца — `TypeStore::fieldsOf`/
 // `basesOf`/`templateParamsOf`/`instanceOf` (E1/R1). Этот заголовок лежит в internal-подкаталоге
-// `types/type`, поэтому внешним потребителям недоступен (internal_boundary_guard).
+// `types/type`, поэтому внешним потребителям недоступен (физическая видимость include).
 
 #include "types/type/data_payload.hpp"
 

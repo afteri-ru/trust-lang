@@ -12,7 +12,7 @@ z := 0;
     z := -1;
 };
 # CHECK: bool _we1 = 0;
-# CHECK-NEXT: while ((z < 10)) {
+# CHECK-NEXT: while (z < 10) {
 # CHECK-NEXT:     _we1 = true;
 # CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: }

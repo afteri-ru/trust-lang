@@ -9,7 +9,7 @@
 \std();
 
 :Base ::= :Class{
-    @[virtual]
+    @[virtual@]
     kind():TypeInfo := {
         @return :$0;
     };

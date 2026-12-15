@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# printf-стиль широкого строкового литерала не поддерживается рантайм-примитивом
+# (узкий char-вывод): явная диагностика кодогена, без тихого понижения.
+
+\std();
+
+@main(): Int32 := {
+    s := @[format("printf")@] L"%d"(1);
+    @return 0;
+};
+# CHECK: error: printf-style formatting of a wide string literal is not supported; use a narrow literal or std::format style

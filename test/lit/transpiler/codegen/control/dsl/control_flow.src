@@ -11,9 +11,9 @@ x:Int32 := 5;
 } @else {
     c := 0;
 };
-# CHECK: if ((x > 0)) {
+# CHECK: if (x > 0) {
 # CHECK-NEXT:     int8_t a = 1;
-# CHECK-NEXT: } else if ((x < 0)) {
+# CHECK-NEXT: } else if (x < 0) {
 # CHECK-NEXT:     int8_t b = -1;
 # CHECK-NEXT: } else {
 # CHECK-NEXT:     int8_t c = 0;
@@ -24,7 +24,7 @@ z:Int32 := 0;
 @while(z < 5) {
     z := z + 1;
 };
-# CHECK: while ((z < 5)) {
+# CHECK: while (z < 5) {
 # CHECK-NEXT:     trust::Any z = (z + 1);
 # CHECK-NEXT: }
 
@@ -37,7 +37,7 @@ w:Int32 := 0;
     w := -1;
 };
 # CHECK: bool _we1 = 0;
-# CHECK-NEXT: while ((w < 3)) {
+# CHECK-NEXT: while (w < 3) {
 # CHECK-NEXT:     _we1 = true;
 # CHECK-NEXT:     trust::Any w = (w + 1);
 # CHECK-NEXT: }
@@ -49,7 +49,7 @@ w:Int32 := 0;
 { z := z + 1; } @dowhile(z < 8);
 # CHECK: do {
 # CHECK-NEXT:     trust::Any z = (z + 1);
-# CHECK-NEXT: } while ((z < 8));
+# CHECK-NEXT: } while (z < 8);
 
 # DSL loop (бесконечный цикл)
 @loop {

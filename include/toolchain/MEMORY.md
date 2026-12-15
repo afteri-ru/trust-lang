@@ -2,7 +2,7 @@
 
 > scope: include/toolchain (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -41,4 +41,4 @@ toolchain-библиотек). Публичный API — `toolchain/build.hpp`/
 
 - `package`, `driver`, `utils`, `target` (стандарт/контракт), `location`; вызывающий — `builddriver`
   (`compileProgram`, точка входа `src/trustc.cpp`), C++-стадия. `pipeline` от `toolchain` НЕ зависит
-  (E20/R34, `_forbidden_edges`). Детали — `build/MEMORY.md`, `runtime/MEMORY.md`.
+  (запрещённые/недостающие рёбра — ошибка компиляции, см. `cmake/header_view.cmake`). Детали — `build/MEMORY.md`, `runtime/MEMORY.md`.

@@ -1,6 +1,6 @@
 # RUN: %trust -q -Wunhandled-attr=error --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# @[coroutine] и @[awaitable] зарегистрированы как встроенные атрибуты: не дают
+# @[coroutine@] и @[awaitable@] зарегистрированы как встроенные атрибуты: не дают
 # -Wunknown-attributes, а наличие analyzer-флага не даёт -Wunhandled-attr. Оба запрета
 # проверяются тем, что -Wunhandled-attr=error и default-error -Wunknown-attributes делают
 # запуск неуспешным.

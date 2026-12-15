@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# Ручной @[static_view@] на нативном классе без const .data^() — явная диагностика.
+\std();
+@[include("@trust/span.hpp")@]
+@[cpp_std("c++11")@]
+@[dependent@]
+@[static_view@]
+BadMissingData ::- %trust::StrSpan {
+    .size^(): UInt64 := ...;
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: attribute '@[static_view@]' is not satisfied by 'BadMissingData': missing const method '.data^()

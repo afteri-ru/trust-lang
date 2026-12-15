@@ -44,7 +44,7 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
     case NominalRuntimeMode::kDynamicCast: {
         const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
         if (!cpp.has_value()) {
-            m_ectx.m_services.report(range, trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a runtime type-check pattern");
+            FAULT("unable to generate C++ type for a runtime type-check pattern");
             return;
         }
         m_includes.recordRequiredInclude("@stdlib/type_match.hpp");
@@ -53,10 +53,35 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
         append(")");
         return;
     }
+    case NominalRuntimeMode::kDynamicPtr: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a runtime pointer type-check pattern");
+            return;
+        }
+        m_includes.recordRequiredInclude("@stdlib/type_match.hpp");
+        append("trust::pointerTypeMatches<" + *cpp + ">(");
+        emitScrutinee();
+        append(")");
+        return;
+    }
+    case NominalRuntimeMode::kDynamicShared: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a runtime shared type-check pattern");
+            return;
+        }
+        m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_includes.recordRequiredInclude("#include <memory>");
+        append("(std::dynamic_pointer_cast<" + *cpp + ">((");
+        emitScrutinee();
+        append(").get_shared()) != nullptr)");
+        return;
+    }
     case NominalRuntimeMode::kAnyExact: {
         const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
         if (!cpp.has_value()) {
-            m_ectx.m_services.report(range, trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a runtime type-check pattern");
+            FAULT("unable to generate C++ type for a runtime type-check pattern");
             return;
         }
         // Цель передаётся и trust-идентичностью: у носителя с ТОЧНЫМ тегом `~` идёт по нему
@@ -86,7 +111,7 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
         // Набор-значение: проверка АЛЬТЕРНАТИВЫ по индексу `std::variant` — без RTTI.
         const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
         if (!cpp.has_value()) {
-            m_ectx.m_services.report(range, trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a variant type-check alternative");
+            FAULT("unable to generate C++ type for a variant type-check alternative");
             return;
         }
         m_includes.recordRequiredInclude("#include <variant>");
@@ -104,6 +129,77 @@ void CppTranspiler::emitTypeCheckPlan(MapperRange range, const TypeCheckPlan& pl
         return;
     }
     }
+}
+
+void CppTranspiler::emitTypeCheckPlanBinding(MapperRange range, const TypeCheckPlan& plan, MatchNarrowForm form, bool bindingConst, std::string_view ptrName,
+                                             const std::function<void(std::string_view)>& append, const std::function<void()>& emitScrutinee) {
+    (void)range;
+    const char* cv = bindingConst ? "const " : "";
+    switch (form) {
+    case MatchNarrowForm::kNone:
+        FAULT("bound match branch requires a narrowing form");
+    case MatchNarrowForm::kStaticRef:
+        // Статический ответ (kFolded=true): отдельной проверки нет, биндинг — ссылка на scrutee.
+        append("true");
+        return;
+    case MatchNarrowForm::kDynamicRef: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a match binding pattern");
+            return;
+        }
+        append(std::string(cv) + *cpp + "* " + std::string(ptrName) + " = dynamic_cast<" + cv + *cpp + "*>(&");
+        emitScrutinee();
+        append(")");
+        return;
+    }
+    case MatchNarrowForm::kVariantGetIf: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a variant match binding pattern");
+            return;
+        }
+        m_includes.recordRequiredInclude("#include <variant>");
+        append(std::string(cv) + *cpp + "* " + std::string(ptrName) + " = std::get_if<" + *cpp + ">(&");
+        emitScrutinee();
+        append(")");
+        return;
+    }
+    case MatchNarrowForm::kStaticPtrRef:
+        emitScrutinee();
+        append(" != nullptr");
+        return;
+    case MatchNarrowForm::kDynamicPtrRef: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a pointer match binding pattern");
+            return;
+        }
+        append(std::string(cv) + *cpp + "* " + std::string(ptrName) + " = dynamic_cast<" + cv + *cpp + "*>(");
+        emitScrutinee();
+        append(")");
+        return;
+    }
+    case MatchNarrowForm::kStaticShared:
+        m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        emitScrutinee();
+        append(".has_value()");
+        return;
+    case MatchNarrowForm::kDynamicShared: {
+        const std::optional<std::string> cpp = m_names.emitTypeName(plan.pattern);
+        if (!cpp.has_value()) {
+            FAULT("unable to generate C++ type for a shared match binding pattern");
+            return;
+        }
+        m_includes.recordRequiredInclude("@stdlib/trusted-cpp.hpp");
+        m_includes.recordRequiredInclude("#include <memory>");
+        append("std::shared_ptr<" + *cpp + "> " + std::string(ptrName) + " = std::dynamic_pointer_cast<" + *cpp + ">((");
+        emitScrutinee();
+        append(").get_shared())");
+        return;
+    }
+    }
+    FAULT("unknown match narrowing form {}", static_cast<int>(form));
 }
 
 } // namespace trust

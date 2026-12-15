@@ -35,9 +35,13 @@ using trust::Term;
 using trust::TermID;
 using trust::TermPtr;
 
+/* Дублирующееся сообщение line-continuation — один источник (id владелец текста в syntax/util/diag.hpp). */
+#define TRUST_LINE_CONTINUATION_ERROR trust::syntax::ErrorId::LineContinuationSpacing
+
 /* import the parser's token type into a local typedef */
 typedef trust::parser::token token;
 typedef trust::parser::token_type token_type;
+
 
 /* By default yylex returns int, we use token_type. Unfortunately yyterminate
  * by default returns 0, which is not of token_type. */
@@ -156,7 +160,10 @@ name    ({ualpha}|[_])({ualpha}|{digit}|[_])*
 
 number1 {digit}+\.{digit}+([eE][-+]?{digit}+)?
 number2 ({digit}+\.([eE][-+]?)?)?{digit}+
-number  ({number1}|{number2})
+/* Научная запись с ЦЕЛОЙ мантиссой (`1e-12`, `2E+3`): C++-совместимая форма. Длиннее
+ * `longint`/`number2`, поэтому flex выбирает её; десятичная точка не требуется. */
+sciint  {integer}[eE][-+]?{integer}
+number  ({number1}|{number2}|{sciint})
 
 /* number  [-+]?{integer}[.]{integer}([eE][-+]?[0-9]+)? */
 
@@ -188,7 +195,7 @@ module      \\?{module_name}+
 %% /*** Regular Expressions Part ***/
 
 [ \t\r\n]+  /* skip - иначе flex ECHO выводит пробельные символы в yyout (std::cout) и ломает LSP-фрейминг */
-\\[ \t]+\r?\n      { LexerError("Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed"); }
+\\[ \t]+\r?\n      { reportLexerError(TRUST_LINE_CONTINUATION_ERROR, currentTokenRange()); }
 
 "/*"        { yy_push_state(state_COMMENT); }
 
@@ -500,7 +507,7 @@ L\"      { /* широкая строка с префиксом: L"…" → StrW
 {linecont}      { /* line continuation \\'+перевод строки: строка продолжается; маркер убирается при закрытии */ }
 
 \\[ \t]+\r?\n      {
-            LexerError("Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed");
+            reportLexerError(TRUST_LINE_CONTINUATION_ERROR, currentTokenRange());
         }
 
 \\.      /* skip - ordinary escape sequences preserved as-is in source */ ;
@@ -670,9 +677,8 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "||"        YY_TOKEN(OP_LOGICAL);
 "&&"        YY_TOKEN(OPERATOR_AND);
 
-    /* Links and dereference. Числовые маркеры `&N` удалены: вид ссылки задаётся
-     * только символьно (`&`/`&!`/`&*`/`&?`); суффикс `^` — иммутабельность (`&^` — const-ссылка,
-     * `&!^`/`&*^`/`&?^` — const-владельцы).
+    /* Links and dereference. Вид ссылки задаётся только символьно (`&`/`&!`/`&*`/`&?`);
+     * суффикс `^` — иммутабельность (`&^` — const-ссылка, `&!^`/`&*^`/`&?^` — const-владельцы).
      * `&!` — unique (второй символ `!`); логический И `&&` — отдельный токен OPERATOR_AND
      * (`&!` длиннее `&` — flex longest-match предпочитает маркер односимвольному AMP). */
 "&^"        YY_TOKEN(OPERATOR_PTR);
@@ -685,7 +691,7 @@ ${name}"^"? YY_TOKEN(LOCAL);
 
     /* Нативные (сырые) C++ операторы ссылок `%&`/`%*` УДАЛЕНЫ: краткая символьная нотация
      * нативной оси устранена. Нативные виды `ptr`/`ref` (переходная ось совместимости)
-     * задаются только явным атрибутом `@[reftype("ptr"|"ref")]`. Префикс `%` нативных ИМЁН
+     * задаются только явным атрибутом `@[reftype("ptr"|"ref")@]`. Префикс `%` нативных ИМЁН
      * (`%std::sqrt`) сохраняется. */
 
 "*^"        YY_TOKEN(TAKE_CONST);
@@ -763,7 +769,7 @@ ${name}"^"? YY_TOKEN(LOCAL);
 "]"     {
             if (m_attr_depth > 0) {
                 if (m_attr_bracket_depth == 0) {
-                    // Равнозначная форма закрытия атрибута: `@[name]` (без '@' перед ']').
+                    // Равнозначная форма закрытия атрибута: `@[name@]` (без '@' перед ']').
                     --m_attr_depth;
                     reportAttrClosingSigil();
                     YY_TOKEN(ATTR_COMPLETE);

@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Блок `{ ... }` — оператор, а не выражение: в позиции значения (`:=`, `=`) даёт
+# семантическую диагностику, а не ICE кодогенерации.
+f(): Int32 := { @return 10; };
+
+@main(): Int32 := {
+    y : Int32 := { 10; };
+    z : Int32 := 0;
+    z = { 20; };
+    @print("{}\n", y + z + f());
+    @return 0;
+};
+# CHECK: error: a statement construct cannot be used as a value here
+# CHECK-NOT: internal compiler error

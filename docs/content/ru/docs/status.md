@@ -11,7 +11,7 @@ tags: [overview, development, verification]
 - [x] Документирующие комментарии объявлений и полей record (`/** */`, `/**< ... */`, `##`, `##<`, `///`, `///<`) — [Комментарии](/ru/docs/syntax/comments/)
 - [x] Логические операторы: `&&`/`||` — операнды `Bool`; `!x` — логическое приведение к `Bool`
   (число — «не ноль», строка — непустота, `Optional` — наличие, `:Any` — runtime, пользовательский
-  тип — конверсия `_bool_(): Bool`); `!!x` — само логическое значение (`Bool`)
+  тип — конверсия `Bool(): Bool`); `!!x` — само логическое значение (`Bool`)
 - [x] Динамический каст `~>` (номинал): статический подтип — `static_cast` (проверка элидирована),
   `:Any` — runtime-проверка подтипа + типизированное извлечение, провал — `Error`; `~>?`
   (безопасный) — `Optional<T>` (значение или `_`)
@@ -78,9 +78,10 @@ tags: [overview, development, verification]
   `with(...)`; `@[pin@]`; контракт `@[lifetime@]`; `@[dependent@]` и `-Wdependent-*`; диагностики
   рекурсивных ссылок `-Wrecursive-*`.
 - [x] Рантайм C++ (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
-  `alias()`, `EnableSharedFromThis` (`shared_from_this`), `use_count`/`owner_before`, demote при
-  `use_count()==1`. Эти операции доступны из C++-кода и покрыты unit-тестами рантайма, но не
-  выражаются синтаксисом TrustLang.
+  `alias()`, `use_count`/`owner_before`, demote при `use_count()==1` (из C++-кода; покрыто
+  unit-тестами рантайма). `shared_from_this()`/`weak_from_this()` доступны на уровне языка через
+  `@[enable_shared_from_this@]` на классе; in-place создание `shared` (`&* x := :T(args)`) не создаёт
+  временный объект.
 - [ ] Не реализовано на уровне языка: promote (`unique`→`shared`), atomic/intrusive backend
   (`@[reftype(shared, AtomicPolicy)@]`), контейнеры ссылок, межпроцедурные займы и возврат view из
   функции, `obj.*ref`, COW/clone, обёртка `not_null`, `try_lock`-синтаксис. `@[lifetime@]`

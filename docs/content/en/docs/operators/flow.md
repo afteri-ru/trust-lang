@@ -6,15 +6,15 @@ weight: 30
 
 In *TrustLang* there is no `if` keyword: a condition is checked by a construct that in meaning corresponds to
 the mathematical "follows" — two dashes and an angle bracket `-->`. The notation is easily combined into chains for
-checking several conditions of the "else if" kind. Below the construct is shown in both forms — the DSL macro
+checking several conditions (`elif`; C++-style `else if` is also accepted). Below the construct is shown in both forms — the DSL macro
 and the base syntax (about the two notation forms see [Macros and DSL](../syntax/macros/)):
 
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@if( condition1 ) {
+<tr><td><pre><code>if( condition1 ) {
     action1
-} @elif( condition2 ) action2
-@else {
+} elif( condition2 ) action2
+else {
     action_otherwise
 };</code></pre></td><td><pre><code>[ condition1 ] --&gt; { action1 },
 [ condition2 ] --&gt; action2,
@@ -22,37 +22,41 @@ and the base syntax (about the two notation forms see [Macros and DSL](../syntax
 </code></pre></td></tr>
 </table>
 
+> **Terminating `;`.** `if`/`elif`/`else`, `while`/`dowhile`/`loop`, `match`, `try` are statements and
+> must be terminated with `;` (including `};` after the final block). A namespace block `ns:: { ... }`
+> is also terminated with `};`.
+
 > **A condition must carry a logical value.** `if`/`while`/`do-while` accept `:Bool`, a value with its
 > own logic (number/char — "non-zero", string — non-empty, `:Any` — runtime,
-> containers/native types — their own C++ bool) or a trust class/record with a DECLARED `_bool_()`
+> containers/native types — their own C++ bool) or a trust class/record with a DECLARED `Bool()`
 > conversion. **`Optional` is not an implicit logical value:** a bare `if (opt)` is a compilation error,
 > presence must be tested EXPLICITLY — `if (!!opt)`, `if (opt.has_value())` or `if (:Bool(opt))` (the
 > `Optional`→bool conversion itself is allowed and is performed by the `!` operator). There is no
-> mechanical conversion to a NONEXISTENT logical value: a trust class/record without `_bool_` used as a
+> mechanical conversion to a NONEXISTENT logical value: a trust class/record without `Bool` used as a
 > condition is also an error. The flag is produced BY the operator/type itself (comparisons, `!`, the
 > checks `~`/`~~`/`<~`/`<~~` return `:Bool`), not by the place that uses its result: for example,
-> `x ~> :T` yields a value of type `T` without `_bool_` and is not allowed as a condition.
+> `x ~> :T` yields a value of type `T` without `Bool` and is not allowed as a condition.
 
-To write loops, the operator `<->` is used (in the base notation) or the macros `@while`/`@dowhile`
+To write loops, the operator `<->` is used (in the base notation) or the macros `while`/`dowhile`
 (in DSL). The condition is written in square brackets; depending on the relative position of the condition and the
 body, a loop can be a precondition loop (`while`) or a postcondition loop (`do while`). Equivalent forms:
 
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     loop body
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     loop body
 };</code></pre></td></tr>
 <tr><td><pre><code>{
     loop body
-} @dowhile( cond );   # postcondition</code></pre>
+} dowhile( cond );   # postcondition</code></pre>
 </td><td><pre><code>{
     loop body
 } &lt;-&gt; [ cond ];   # postcondition</code></pre></td></tr>
-<tr><td><pre><code>@while( cond ) {
+<tr><td><pre><code>while( cond ) {
     ...
-} @else {
+} else {
     ...    # if cond == false at entry
 };</code></pre></td><td><pre><code>[ cond ] &lt;-&gt; {
     ...
@@ -67,6 +71,23 @@ was never fulfilled.
 
 > **Note:** this differs from the analogous construct in Python, where the `else` section is always executed,
 > except when the loop is exited by `break`.
+
+## Conditional expression `iif` (ternary `?:` replacement)
+
+To select one of two values inside an expression, use the `iif(cond, if_true, if_false)` macro:
+
+```trust
+y : Int32 := iif(x > 0, 10, 20);
+```
+
+Branches are evaluated **lazily**: in C++ this is `cond ? if_true : if_false`, so side effects of the
+unchosen branch are not executed (unlike an ordinary function call). The condition follows the same
+rules as `if`/`while` (in particular, `Optional` cannot be used implicitly), and the branches must have
+a compatible common type; `Void` branches and incompatible types are semantic errors. The `?:` operator
+does not exist in the language syntax.
+
+A block `{ ... }` is a **statement**, not an expression: using it in a value position (`x := { ... }`)
+is diagnosed; use `$^` to obtain a block's value (see [Object naming](../syntax/naming/)).
 
 ## Compile-time branch (`if constexpr`)
 
@@ -104,7 +125,7 @@ inside a function:
 ```python
 if consteval {
     fast();
-} @else {
+} else {
     generic();
 };
 ```
@@ -151,16 +172,16 @@ dict := (1,2,3,4,5,);
 ## Pattern matching (match)
 
 The expression evaluation operator (`match`) is an approximate analog of the *switch*/*match* operators in other
-languages. It is specified by the construct `[ expression ] OP { ... }` (base syntax) or the macro `@match`
+languages. It is specified by the construct `[ expression ] OP { ... }` (base syntax) or the macro `match`
 (DSL), whose body lists condition branches. `OP` is one of the comparison/check operators:
 `==`, `===`, `~`, `~~`, `~~~`, `<~`, `<~~`. Equivalent forms:
 
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@match( $var ) == {
-    @case( 1 ) { code };
-    @case( 1, 2 ) { code };
-    @default { code default };
+<tr><td><pre><code>match( $var ) == {
+    case( 1 ) { code };
+    case( 1, 2 ) { code };
+    default { code default };
 };</code></pre></td><td><pre><code>[ $var ] == {
     [1] --&gt; { code };             # $var == 1
     [1, 2] --&gt; { code };          # ($var == 1 || $var == 2)
@@ -183,24 +204,24 @@ operator:
 These are the same glyphs as in expressions: one "subject × strength" family. The value is always written
 in `[...]`. The `!=`, `!==`, `<=` operators are forbidden in `match`.
 
-For an enumeration (`:Enum`/`:CEnum`), a value `match` (`==`/`===`) **without a `@default` branch** that
-does not cover all members produces a **warning** (diagnostic `-Wenum-match-not-exhaustive`, enabled by
+For an enumeration (`:Enum`/`:CEnum`), a value `match` (`==`/`===`) **without a `default` branch** that
+does not cover all members produces an **error** (diagnostic `-Wenum-match-not-exhaustive`, enabled by
 default, silenced with `-Wenum-match-not-exhaustive=ignore`); the message lists the uncovered members.
-If any branch is not a direct enum member (a computed value), completeness is not provable and the check
-is skipped.
+If any branch is not a direct enum member (a computed value), completeness is not provable and the missing
+`default` is diagnosed as well (fail-closed).
 
 Type-check branches are matched by the TYPE of the value, not by its value:
 
 ```python
 d := :Dog();
-@match( d ) ~ {
-    @case(:Animal) { ... };   # d: Dog -> Dog is a descendant of Animal
-    @default { ... };
+match( d ) ~ {
+    case(:Animal) { ... };   # d: Dog -> Dog is a descendant of Animal
+    default { ... };
 };
-@match( d ) ~~ {
-    @case(:Animal) { ... };   # Dog has all fields of Animal (exact field types)
-    @case(:Dog) { ... };      # exactly the fields of Dog: use `~~~`
-    @default { ... };
+match( d ) ~~ {
+    case(:Animal) { ... };   # Dog has all fields of Animal (exact field types)
+    case(:Dog) { ... };      # exactly the fields of Dog: use `~~~`
+    default { ... };
 };
 ```
 
@@ -223,6 +244,29 @@ same check plan as expressions: statically folded branches emit no runtime code,
 same runtime check. A type name from a string variable is an opt-in `-freflection` feature (canonical
 full name).
 
+### Narrowing in a `case(x:T)` branch and type-match exhaustiveness
+
+In a `~`-match a branch may bind a name with the narrowed type: `case( d:Derived ) { ... }` (base form —
+`[ d:Derived ] --> { ... }`). Inside the branch body `d` has the static type `Derived` (a reference/pointer/handle
+depending on the source kind), so `Derived` members and methods are available without an explicit `~>` cast.
+The type check and the typed access are **one** runtime check in the branch condition (`dynamic_cast` for a
+value/reference, a null-safe `dynamic_cast` for `ptr`, `dynamic_pointer_cast` for `shared`, `std::get_if` for a
+set-value); there is no second cast and no throw path. Restrictions: a binding is allowed only for `~`, only in a
+branch with a SINGLE nominal pattern; the source is a value/reference/`ptr`/`shared` (not `:Any`); for `ptr`/`shared`
+the binding keeps the reference kind (`T&`/`shared<T>`), for a value/reference it is a `const T&` reference (or `T&`
+for a non-const reference source). Unsupported forms are explicit compilation errors.
+
+**Type-match exhaustiveness** (without a `default`/`:Any` branch) is checked statically (diagnostic
+`type-match-not-exhaustive`, an error by default, silenced with `-Wtype-match-not-exhaustive=ignore`):
+- a closed trust hierarchy — all its descendants (including the type itself) are enumerated; each must be covered
+  by a type pattern (a subtype of the sample), otherwise the uncovered types are listed in the message;
+- for a set-value (`:A + :B`) and a `:Variant` value — all alternatives must be covered;
+- an open hierarchy (native base/`::-` import), an erased `:Any`, a type parameter and interface/structural checks
+  (`<~`/`<~~`/`~~`/`~~~`) — require an explicit `default` or `:Any` branch;
+- the `:Any` sample in a nominal `~`-match is a **catch-all** (always true for a non-`:Any` scrutinee; for an
+  `:Any` scrutinee it means "a value is present").
+For enums and variants without `default`, full coverage of members/alternatives is required.
+
 ## Overriding the comparison function (attribute `@[matcher("fn")@]`)
 
 If value comparison does not reduce to `==` (for example, matching a string against a regular expression),
@@ -232,19 +276,27 @@ comparison `(value == pattern)`, the predicate `fn(value, pattern)` is called; t
 is evaluated once into a temporary variable. With a given matcher, the branches are always generated as an
 `if/else` chain (the `switch` operator is not applicable — the pattern is not required to be a constant).
 
-The attribute is placed between the value and the operator (in the "raw" form, since the `@match` macro requires the operator
+The attribute is placed between the value and the operator (in the "raw" form, since the `match` macro requires the operator
 immediately after itself):
 
 ```python
-@func matches_regex(value:StrChar, pattern:StrChar):Bool { ... };
+func matches_regex(value:StrChar, pattern:StrChar):Bool { ... };
 $s := "foobar";
 [ $s ] @[matcher("matches_regex")@] == {
-    @case("^foo") { ... };
-    @case("bar$", "baz") { ... };
-    @default { ... };
+    case("^foo") { ... };
+    case("bar$", "baz") { ... };
+    default { ... };
 };
 ```
 
 The semantics verifies that `fn` is a declared predicate function with exactly two parameters and a boolean
 (Bool) return. The `@[matcher@]` attribute is incompatible with matching by type (`~`/`~~`/`~~~`; and also `<~`/`<~~`, because matcher overrides value comparison).
 
+
+
+## `switch` as `match` sugar {#switch}
+
+Keyword `switch(x) { ... }` is a deprecated keyword macro over `match(x) ==`: branches are written as
+`case(v) { ... }` and `default { ... }` (same semantics and no fallthrough as `match`).
+The C-style `case v:` form is not supported. Using it emits a warning (`-Wpragma-warning`);
+prefer writing `match` directly.

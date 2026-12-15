@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+# Позиционные перегрузки строк (зеркало std::basic_string): find*(s, pos), append(s, pos, len).
+\std();
+@main(): Int32 := {
+    s : StrChar := "a";
+    @print("{} {}\n", s.find_first_of("a", 0), s.find_last_not_of("b", 0));
+    s.append("xyz", 1, 2);
+    @print("{}\n", s);
+    return 0;
+};
+# GEN: find_first_of
+# CHECK: 0 0
+# CHECK: ayz

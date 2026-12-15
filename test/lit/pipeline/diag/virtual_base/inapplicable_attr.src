@@ -1,9 +1,9 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# На базе-типе применим только `@[virtual]`; прочий известный атрибут — ошибка
+# На базе-типе применим только `@[virtual@]`; прочий известный атрибут — ошибка
 # («does not apply to a base class in an inheritance list»), не тихий игнор.
 
 :A ::= :Class{ a:Int32 := _; };
-:D ::= @[nodiscard] :A{ };
-# CHECK: error: attribute '@[nodiscard]' does not apply to a base class in an inheritance list
+:D ::= @[nodiscard@] :A{ };
+# CHECK: error: attribute '@[nodiscard@]' does not apply to a base class in an inheritance list
 @main():Int32 := { @return 0; };

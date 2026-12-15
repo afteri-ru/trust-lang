@@ -2,19 +2,28 @@
 
 > scope: include/semantic/ref
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Ссылочные виды и потоковые проверки: `ref_kind`/`ref_qualifiers` (маркеры вида, `QualType`), `nativeref`
-(`@[dependent]`), `ref_cycle` (рекурсивные ссылки), `dependent_flow` (`DependentFlowPass`), `definite_assignment`
-(DA/became-const), `stack_check_infer`. Потоковые проходы идут по CFG/MIR после ядра семантики. Модель
-инвалидации — `ref/DEPENDENT_CHECKER.md`.
+Ссылочные виды и потоковые проверки идут по CFG/MIR после ядра семантики (независимо от `semantic/core`).
+Модель инвалидации — `DEPENDENT_CHECKER.md`.
 
 ## Facts and invariants
+- **⚠ DA `= _` (init-tracking) — из таблицы `RefType × операция` (R64):** `typeRetainsValueOnReset` читает
+  `refOpAllowed(kind, kInitTracking)` (`types/type/ref_operation.hpp`), второй перечень handle-видов не
+  хранится.
+- **⚠ DA и проекционные записи:** `MirInstruction::projection != nullptr` (запись в `o.f`, `a[i]`, `(*p).f`)
+  НЕ меняет `assigned` корневого места (`(*b).parent = _` не делает `b` неинициализированной). Сброс `= _`
+  на `Optional`/`shared`/`weak`/`unique` оставляет место инициализированным (пустое валидное значение);
+  на value-типах — возвращает в неинициализированное состояние (read-before-init).
+- **⚠ Ошибки безопасности рантайма — `trust::Error`:** `trusted_cpp_error` (`trusted-cpp.hpp`) бросает
+  `trust::Error` (наследник `std::runtime_error`): ловится `catch(e:Error)`, `catch(:std::runtime_error)`,
+  `catch(:Exception)`, `catch(_)`. Пустой `shared`/истёкшая weak при разыменовании — эта же ошибка.
 
-- **⚠ Ref-захват лямбды — представление (`DependentFlowPass`):** `ArgNode::m_refCapture` — единственный
+- **⚠ Поле записи — `Storage::Field`, не static/global; сырые `ptr`/`ref`-поля trust-класса запрещены** (`SemanticNativeReferenceField`, R9/безопасность: замена — `shared`/`weak`/индекс/арена; нативные `::-`-поля разрешены). Non-const `@[reftype("ref")]`-параметр требует lvalue (`SemanticNonConstRefTemporary`, fix-it `T^`).
+- **⚠ Ref-захват лямбды — представление (`DependentFlowPass`):** `Capture::m_refCapture` — единственный
   владелец вида захвата; `[&x]` даёт живое view источника на время жизни значения-лямбды, поэтому
   мутация/перемещение источника при живой лямбде — R4/R6, а передача значением/возврат/проекция/
   сохранение в цель, живущую дольше источника (модульная/внешняя переменная, outer-local, параметр
@@ -22,32 +31,32 @@
   принадлежность `lambdaViews` и все view-источники. Тело лямбды — отдельный CFG
   (межпроцедурные мутации/копии не моделируются).
 - **⚠ Потоковые контракты — ДВЕ зоны ответственности:** `semantic/ref/thread_check` — launch-контракт
-  в ТОЧКЕ ЗАПУСКА (`checkThreadLaunchSignature`: Void/параметры; параметр `@[thread]` — аргумент обязан
+  в ТОЧКЕ ЗАПУСКА (`checkThreadLaunchSignature`: Void/параметры; параметр `@[thread@]` — аргумент обязан
   быть `& fn`/лямбдой) и применимость атрибутов; потоковая безопасность ТЕЛА (глобальные обращения,
   ссылки, `$0`, транзитивные callee) — пост-проход `semantic/verify/function_attrs` (единый владелец
-  эффектов). `@[thread]` = потокобезопасность функции/метода/лямбды, НЕ тип возврата; на методе разрешён.
+  эффектов). `@[thread@]` = потокобезопасность функции/метода/лямбды, НЕ тип возврата; на методе разрешён.
 - **⚠ Аргументы привязываются через `call_binding` (named/default), НЕ по индексу:** `bindCallArguments` по
   `CallableParamInfo`; type-pack параметр (фабрики `ThreadJob::create`/`createGuarded`) включает variadic-режим
   binder'а. Индексная связка нарушала R14 (именованные аргументы переупорядочиваются).
-- **⚠ Атрибут параметра может стоять на УЗЛЕ ТИПА** (`fn: @[thread] F`): проверка смотрит обе позиции
-  (`paramHasAttr`). `@[thread]` — функция/метод/лямбда/launch-параметр; `@[thread_safe]` — маркер
+- **⚠ Атрибут параметра может стоять на УЗЛЕ ТИПА** (`fn: @[thread@] F`): проверка смотрит обе позиции
+  (`paramHasAttr`). `@[thread@]` — функция/метод/лямбда/launch-параметр; `@[thread_safe@]` — маркер
   ТИПА/объявления/поля/параметра (на параметре самодостаточен). Обработчик ошибки тела — тоже параметр
-  `@[thread]` («0 аргументов» — C++ `static_assert`). Launch-контракт (`@[thread]`) допустим у
+  `@[thread@]` («0 аргументов» — C++ `static_assert`). Launch-контракт (`@[thread@]`) допустим у
   СТАТИЧЕСКИХ членов; у параметра экземплярного члена — ошибка.
 - **⚠ Эффекты тела (владелец правил — `semantic/verify/function_attrs`):** потокобезопасность выводится
-  по обращениям (глобалы/поля/ссылки/`$0` требуют `@[thread_safe]`/`@[const]`/policy/TLS) и
-  транзитивным callee: callee ОБЯЗАН иметь `@[thread]` (ручной или авто). Авто-`@[thread]` ставится
+  по обращениям (глобалы/поля/ссылки/`$0` требуют `@[thread_safe@]`/`@[const@]`/policy/TLS) и
+  транзитивным callee: callee ОБЯЗАН иметь `@[thread@]` (ручной или авто). Авто-`@[thread@]` ставится
   `manual=false` всем доказанно-безопасным функциям/методам/лямбдам, НО не шаблонам (обобщённое тело
-  не контракт инстанцирования), не `@[virtual]`/`@[override]`, не корутинам, не `main` и не
+  не контракт инстанцирования), не `@[virtual@]`/`@[override@]`, не корутинам, не `main` и не
   конструкторам/деструкторам — вызов такого
-  callee без ручного `@[thread]` не доказан. Виртуальный вызов и generic/структурный приёмник не
-  доказуемы (динамическая реализация) ⇒ `-Wthread-unsafe-call`. Нарушение ручного `@[thread]` —
+  callee без ручного `@[thread@]` не доказан. Виртуальный вызов и generic/структурный приёмник не
+  доказуемы (динамическая реализация) ⇒ `-Wthread-unsafe-call`. Нарушение ручного `@[thread@]` —
   `-Wthread-external-access`/`-Wthread-unsafe-call` (оба Error по умолчанию); противоречивый ручной
   атрибут НЕ удаляется (код пользователя неприкосновенен), только диагностируется. Launch-требования
-  (Void, value/shared/weak, policy/`@[thread_safe]`) проверяются только в точке запуска; цель запуска
+  (Void, value/shared/weak, policy/`@[thread_safe@]`) проверяются только в точке запуска; цель запуска
   обязана быть доказанно потокобезопасной, иначе `-Wthread-unsafe-launch` (Error по умолчанию).
   Потоковое распространение идёт по единому списку call-рёбер (`FunctionRecord::edges`, ctor помечен
-  `purityOpaque`), а не по отдельному списку; callee с ручным `@[thread]` доверен (второй диагностики нет).
+  `purityOpaque`), а не по отдельному списку; callee с ручным `@[thread@]` доверен (второй диагностики нет).
 - **⚠ Definite-assignment / became-const:** CFG по MIR + forward must-dataflow (`ref/definite_assignment`),
   места — `flow::PlaceId`, ссылки несут `IdentName::resolvedDecl`. ⚠ self-reference в инициализаторе при
   shadowing резолвится на НОВОЕ объявление, и DA считает VarDecl инициализированным ДО чтения инициализатора —
@@ -56,16 +65,16 @@
 - **⚠ Анализ инвалидации представлений — ВСЕГДА подключён** (`DependentFlowPass`; настраиваются только уровни
   `-Wdependent-*`): CFG/dataflow пост-проход ПОСЛЕ DA, по MIR; место — узел объявления; may-живость per-path,
   освобождение на всех путях выхода, last-use для weak, escape, мутация источника не-const методом,
-  согласованность `@[lifetime]`. ⚠ **модель — НЕ заём Rust, а ИНВАЛИДАЦИЯ производного представления при
+  согласованность `@[lifetime@]`. ⚠ **модель — НЕ заём Rust, а ИНВАЛИДАЦИЯ производного представления при
   мутации/перемещении источника:** нет эксклюзивных займов, aliasing-XOR-mutability и loan-liveness; `unique`
   наблюдателя не имеет, мутация `shared` при живом weak разрешена.
-- **⚠ `@[dependent]` — запрет мутации источника при живых зависимых:** атрибут на классе/методе/переменной
+- **⚠ `@[dependent@]` — запрет мутации источника при живых зависимых:** атрибут на классе/методе/переменной
   делает переменную зависимой; БЕЗ атрибута ничего не отслеживается. Атрибут КОПИРУЕТСЯ при
   создании/присваивании. Диагностика — В ТОЧКЕ МУТАЦИИ. ⚠ имена — «bare» (без `$`). Это ТОТ ЖЕ механизм, что
   `-Wdependent-*`. Метки методов `=`-реализации builtin регистрирует `type_decl_analyzer` (не FuncDeclAnalyzer).
   Вызов метода получателя считается мутацией только для НЕ-const метода; константность берётся из
   `MethodTable` получателя (`MethodKey::isConst`), а не из `^` в тексте вызова.
-- **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref"|"ptrptr")]`:** маркеров вида в нативной позиции нет;
+- **Нативная ось ссылок — только явный `@[reftype("ptr"|"ref"|"rref"|"ptrptr")@]`:** маркеров вида в нативной позиции нет;
   `*` — разыменование, `&` — address-of. `dependent` (`&`) — безопасный заём, НЕ нативный сырой вид.
 - **⚠ NR2 (нативная ссылка в static/global/TLS) — запрет утечки времени жизни, ОДНО исключение:**
   инициализатор-строковый литерал (pointee живёт статически, `const char* p = "..."` безопасен);
@@ -75,14 +84,16 @@
   ПРИВЯЗКИ (top-level const, перепривязка запрещена; запись `*ref` разрешена), `&^`/`*^` и
   `@[reftype(shared)@] T^` — константность ЦЕЛИ (бит 26 identity, запись запрещена). `getPointeeType(QualType)`
   не переносит привязку в pointee; `isConstView` kind-aware.
-- **⚠ `locker` — внутренний вид** (результат `lock()/lock_const()`); `@[reftype("locker")]` в объявлении —
+- **⚠ `locker` — внутренний вид** (результат `lock()/lock_const()`); `@[reftype("locker")@]` в объявлении —
   диагностика. `dependent` — безопасный view (`isViewRefKind`), не нативный сырой (`isNativeRefKind`).
-- **⚠ `@[lifetime]` — только нативные view `ptr/ref/rref/ptrptr`;** для `dependent` контракт отвергается
+- **⚠ `@[lifetime@]` — только нативные view `ptr/ref/rref/ptrptr`;** для `dependent` контракт отвергается
   (регион/инвалидацию ведёт `DependentFlowPass`).
-- **⚠ `&`-оператор: `& value` → dependent-заём (borrow, C++ `T&`), `& shared` → weak; `& unique` → ошибка.**
-  Weak получается ТОЛЬКО из shared; `&?`/weak из value — ошибка (dependent не приводится к weak).
-  Поток: `& value` инстанцируется как dependent-view источника (weak=false) — мутация источника
-  под живым заёмом → `-Wdependent`.
+- **⚠ `&?`-оператор — единственный способ создать weak; `&` — заём lvalue (`dependent`):**
+  `&? shared` → weak; не-shared операнд (`&? value`/`&? unique`/…, таблица `kObserveWeak`) — ошибка
+  `SemanticWeakRequiresShared`. `& expr` → dependent-заём (C++ `T&`) из любого lvalue, включая
+  `& shared` → `dependent<shared<T>>` (заём хендла, НЕ weak); `& unique` → ошибка. `&*`/`&!` в
+  выражении — ошибка (маркеры объявления). Поток: `&` инстанцируется как dependent-view источника
+  (weak=false) — мутация источника под живым заёмом → `-Wdependent`.
 - **⚠ `&^` — константная ссылка/наблюдатель:** разрешён от неконстантной переменной, но цель read-only
   (const); запись через неё — `Error`. `& expr` (неконстантная) на иммутабельном значении — `Error`
   («use '&^'»). Запись через read-only ЦЕЛЬ (`RefTakeExpr` с const-целью: `const T*`, `const T&`,
@@ -100,7 +111,12 @@
   полей); forward доопределяется позже. `RefCycleHook` строит граф полей/баз и делает ТРИ анализа по
   ПОДМНОЖЕСТВАМ рёбер: shared в SCC полного графа → `-Wrecursive-shared`; только inline-рёбра →
   `-Wrecursive-value`; SCC≥2 только unique → `-Wrecursive-unique`. `weak/ptr/ref/locker` невладеющие; `:Array`
-  heap-inline; `:Range` — view.
+  heap-inline; `:Range` — view. **⚠ `-Wrecursive-shared` — per-participant:** диагностика на КАЖДОЕ
+  owning-`shared`-поле участника SCC (источник ребра `Edge::fieldDecl` протаскивается через вложенные
+  обёртки/массивы/tuple; диапазон поля через `declNodes().find(declId)`, fallback — `getTypeSourceRange`);
+  self=1, перекрёстный/длинный=N; порядок по диапазонам (R42). Локальное подавление позиционное
+  (`@_OPTION_PUSH_/POP_` + `@_OPTION_("recursive-shared","ignore")`): для перекрёстного цикла надо подавить
+  КАЖДОЕ участника (иное — ошибка на остальных). `unique`/`value`-циклы остаются жёсткими ошибками.
 - **⚠ Стек:** `@_OPTION_("stack-check","off")` сбрасывает enabled и значение (режим обязан быть kOff при
   отключённом флаге). `inferStackCheck` (recursion/auto) — ПОСТ-проход на общем AST-графе вызовов
   (`semantic/verify/call_graph.hpp`, `AstCallGraph`): рекурсия = SCC>1 или self-loop (SCC мемоизирован
@@ -109,10 +125,23 @@
   графа (R42). Граф строит `function_attrs` (та же фаза) — stack-check лишь его потребитель.
 - **`swap :=:` — интринсик:** типы СОВМЕСТИМЫ (не обязательно ссылки); `var :=: _` → std::move; нужна явная
   ветка до общей типизации.
-- **⚠ `@[pin]` — analysis-only контракт (НЕ вид, НЕ манgлинг):** адрес объекта — часть идентичности;
+- **⚠ `@[pin@]` — analysis-only контракт (НЕ вид, НЕ манgлинг):** адрес объекта — часть идентичности;
   enforcement — в типере (`semantic/typer/binary_typer.cpp`, единая точка записи/swap бинарных узлов):
   запись/`:=:`/`:=: _` в pinned-объявление — Error. В identity типа и C++-имя не входит (стирается);
   на возвращаемом типе функции отвергается (`func_signature_check`). Применимость — `checkQualifierApplicable`.
+
+- **⚠ Вид ссылки при объявлении — единый аксессор (`varKind`/`typeKind`):** `@[reftype]` в аннотации типа
+  и символьный сигл — равноправные источники вида; weak создаётся только `&? shared`, неявное `shared→weak`
+  запрещено (`kWeakFromShared`). **Проверка возврата:** тот же `checkAssignmentNarrowing`
+  (через `ExprTyper::checkAssignmentType`); `self` → owning `shared` — `SemanticSelfToShared`.
+  **Escape:** `*n` (разыменование локального владельца) — представление источника; возврат `dependent`
+  от локального источника — `dependent-escape`; возврат нативной ссылки на локальный источник — NR1
+  (безопасные `ptr`-возвраты — строковый литерал/параметр/каст — разрешены).
+- **⚠ Default severity dependent-группы:** `-Wdependent` и `-Wdependent-escape` — **Error** (UB-pattern
+  не компилируется; `-q` подавляет только warning); `-Wdependent-owner-moved`/`-mutated`/`-region-mismatch`
+  (weak-наблюдатель, истечение безопасно по refcount) — **Warning**. View-типы `StrSpan`/`ByteSpan`/
+  `StrCursor` и функции `strSpanOf`/`byteSpanOf`/`cursorOf` помечены `@[dependent@]`, поэтому
+  отслеживаются тем же проходом (трекинг — по контракту, не по форме выражения).
 
 ## Relations
 

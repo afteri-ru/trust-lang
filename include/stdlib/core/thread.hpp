@@ -6,7 +6,7 @@
 // typed arguments are captured at factory time; nothing but the internal launch state travels
 // through `void*`.
 //
-// Error delivery (orthogonal to the access-synchronization contract `@[thread_safe]`/access policy):
+// Error delivery (orthogonal to the access-synchronization contract `@[thread_safe@]`/access policy):
 //   * a body exception is CAUGHT in the thread and stored (`std::exception_ptr`) - never terminate;
 //   * `PThread::join()` rethrows the stored exception at the join point;
 //   * a GUARDED job (`ThreadJob::createGuarded`) calls `on_error()` inside the thread instead; an

@@ -11,7 +11,7 @@
 \std();
 @main():Int32 := {
     &* x : &* Int32 := 5;
-    &? w : &? Int32 := & x;
+    &? w : &? Int32 := &? x;
     &! u : &! Int32 := 10;
     print("x={} w={} u={}\n", *x, **w, *u);
     return 0;

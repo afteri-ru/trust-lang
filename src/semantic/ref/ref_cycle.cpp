@@ -3,6 +3,7 @@
 #include "semantic/diag.hpp"
 #include "session/context.hpp"
 #include "diag/diag.hpp"
+#include "location/decl_node_index.hpp"
 #include "types/group.hpp"
 #include "types/type_data.hpp"
 #include "types/type_system.hpp"
@@ -56,7 +57,6 @@ void RefCycleHook::finalize() {
     std::vector<std::vector<int>> adjAll(static_cast<size_t>(n));
     std::vector<std::vector<int>> adjInline(static_cast<size_t>(n));
     std::vector<std::vector<int>> adjUnique(static_cast<size_t>(n));
-    std::vector<std::pair<int, int>> sharedEdges;
     for (int i = 0; i < n; ++i) {
         for (const Edge& e : edgesOf(nodes[static_cast<size_t>(i)])) {
             const int w = indexOf.at(e.target);
@@ -65,8 +65,6 @@ void RefCycleHook::finalize() {
                 adjInline[static_cast<size_t>(i)].push_back(w);
             } else if (e.kind == EdgeKind::UniquePtr) {
                 adjUnique[static_cast<size_t>(i)].push_back(w);
-            } else if (e.kind == EdgeKind::Shared) {
-                sharedEdges.emplace_back(i, w);
             }
         }
     }
@@ -90,8 +88,11 @@ void RefCycleHook::finalize() {
         }
         m_actx.ctx().report(range, diag, "{}: {}", msg, list);
     };
-    // Полнота: цикл лежит в SCC своего ПОДМНОЖЕСТВА рёбер, поэтому три анализа независимы.
     // (1) shared: shared-ребро внутри SCC полного графа лежит на цикле -> refcount-утечка.
+    // Диагностика выдаётся на КАЖДОЕ owning-поле-участника цикла (свой диапазон поля), поэтому:
+    //   * self-цикл (SCC из 1) -> 1 диагностика (1 локальное подавление);
+    //   * перекрёстный/длинный цикл (SCC из N) -> N диагностик (подавлять надо каждый участник).
+    // Порядок диагностик — по диапазонам объявлений (begin->end), R42.
     {
         const auto sccs = trust::utils::stronglyConnectedComponents(n, adjAll);
         std::vector<int> compOf(static_cast<size_t>(n), -1);
@@ -100,15 +101,65 @@ void RefCycleHook::finalize() {
                 compOf[static_cast<size_t>(v)] = c;
             }
         }
-        std::set<int> bad;
-        for (const auto& [u, w] : sharedEdges) {
-            if (compOf[static_cast<size_t>(u)] == compOf[static_cast<size_t>(w)]) {
-                bad.insert(compOf[static_cast<size_t>(u)]);
+        struct SharedDiag {
+            MapperRange range;
+            std::string message;
+        };
+        std::vector<SharedDiag> pending;
+        for (int c = 0; c < static_cast<int>(sccs.size()); ++c) {
+            const std::vector<int>& comp = sccs[static_cast<size_t>(c)];
+            // Участники цикла для текста (стабильный порядок — по имени типа).
+            std::vector<TypeId> members;
+            members.reserve(comp.size());
+            for (const int v : comp) {
+                members.push_back(nodes[static_cast<size_t>(v)]);
+            }
+            std::sort(members.begin(), members.end(), [&](TypeId a, TypeId b) { return typeName(a) < typeName(b); });
+            std::string list;
+            for (const TypeId t : members) {
+                if (!list.empty()) {
+                    list += ", ";
+                }
+                list += typeName(t);
+            }
+            // Каждое owning-поле участника SCC, чья shared-цель в том же SCC, — отдельная диагностика.
+            for (const int v : comp) {
+                const TypeId u = nodes[static_cast<size_t>(v)];
+                for (const Edge& e : edgesOf(u)) {
+                    if (e.kind != EdgeKind::Shared) {
+                        continue;
+                    }
+                    const auto tit = indexOf.find(e.target);
+                    if (tit == indexOf.end() || compOf[static_cast<size_t>(tit->second)] != c) {
+                        continue;
+                    }
+                    MapperRange range = reg.store().getTypeSourceRange(u);
+                    if (e.fieldDecl.isValid()) {
+                        const DeclNodeIndex& decl_nodes = m_actx.ctx().declNodes();
+                        const AstNodeBase* fnode = decl_nodes.find(e.fieldDecl);
+                        if (fnode != nullptr) {
+                            const MapperRange fieldRange = fnode->range();
+                            if (!fieldRange.isInvalid()) {
+                                range = fieldRange;
+                            }
+                        }
+                    }
+                    std::string msg = "recursive strong (shared) reference cycle in class fields (ownership loop; break it with 'weak'): " + list;
+                    pending.push_back({range, std::move(msg)});
+                }
             }
         }
-        for (const int c : bad) {
-            reportScc(sccs[static_cast<size_t>(c)], semantic::DiagId::RecursiveShared,
-                      "recursive strong (shared) reference cycle in class fields (ownership loop; break it with 'weak')");
+        std::sort(pending.begin(), pending.end(), [](const SharedDiag& a, const SharedDiag& b) {
+            if (a.range < b.range) {
+                return true;
+            }
+            if (b.range < a.range) {
+                return false;
+            }
+            return a.message < b.message;
+        });
+        for (const SharedDiag& p : pending) {
+            m_actx.ctx().report(p.range, semantic::DiagId::RecursiveShared, "{}", p.message);
         }
     }
     // (2) value: цикл ТОЛЬКО из inline-рёбер (вложение по значению) -> бесконечный размер.
@@ -144,7 +195,7 @@ const std::vector<RefCycleHook::Edge>& RefCycleHook::edgesOf(TypeId rec) {
     std::vector<Edge> out;
     if (const std::vector<TupleElementData>* fields = reg.store().fieldsOf(rec)) {
         for (const auto& f : *fields) {
-            collectHolds(f.type.getTypeId(), EdgeKind::Inline, out, f.type.isConst());
+            collectHolds(f.type.getTypeId(), EdgeKind::Inline, out, f.type.isConst(), f.declId);
         }
     }
     for (const BaseClass& b : reg.store().basesOf(rec)) {
@@ -162,7 +213,7 @@ const std::vector<RefCycleHook::Edge>& RefCycleHook::edgesOf(TypeId rec) {
     return m_adj.emplace(rec, std::move(out)).first->second;
 }
 
-void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& out, bool isConst) const {
+void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& out, bool isConst, DeclId origin) const {
     if (type == INVALID_TYPE_ID) {
         return;
     }
@@ -196,12 +247,12 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
         default:
             break;
         }
-        collectHolds(reg.store().getPointeeType(t), nk, out);
+        collectHolds(reg.store().getPointeeType(t), nk, out, false, origin);
         return;
     }
     // value-вложение.
     if (reg.store().isRecordType(t)) {
-        out.push_back(Edge{t, kind});
+        out.push_back(Edge{t, kind, origin});
         return;
     }
     if (reg.store().isArrayType(t)) {
@@ -209,7 +260,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
         // `:Array^` (const) → std::array: элементы inline (участвуют в размере).
         const bool inlineElems = isConst;
         const EdgeKind ek = inlineElems ? kind : (kind == EdgeKind::Inline ? EdgeKind::HeapInline : kind);
-        collectHolds(reg.store().arrayElementType(t), ek, out);
+        collectHolds(reg.store().arrayElementType(t), ek, out, false, origin);
         return;
     }
     if (reg.store().isRangeType(t)) {
@@ -219,7 +270,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
     if (isTupleType(t, reg)) {
         if (const auto* td = reg.store().getTypeDataAs<TupleTypeData>(t); td != nullptr) {
             for (const auto& el : td->elements) {
-                collectHolds(el.type.getTypeId(), kind, out);
+                collectHolds(el.type.getTypeId(), kind, out, false, origin);
             }
         }
         return;
@@ -227,7 +278,7 @@ void RefCycleHook::collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& o
     if (reg.store().isNativeTemplateType(t)) {
         // Нативный контейнер по значению (`std::pair<Node, ...>`): типовые аргументы - вложены.
         for (const TypeId a : reg.store().nativeTemplateArgs(t)) {
-            collectHolds(a, kind, out);
+            collectHolds(a, kind, out, false, origin);
         }
         return;
     }

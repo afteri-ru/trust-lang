@@ -20,7 +20,11 @@ A dictionary literal is written in parentheses with a mandatory trailing comma:
 (`(.two='2',)` — the same, but the name is protected from macro substitution); a typed element is
 `.name:Int8=3`. Access to an element — by name through a dot after the name of
 the variable (`d.name`) or by an integer index (`d[0]`), which starts at 0 and can be
-negative (counting from the end). Modification — by the operator `[]=`; the number of elements — by the method `size()`.
+negative (counting from the end). A dictionary is **read-only**: assignment `d[name] = value` and
+`d.name = value` is a compilation error. Adding elements: positional — `d []= value`; named —
+`d []= ... (name=value,);` (spread merge) or `d.extend((name=value,));` (`d []= (name=value,)` without `...`
+appends a positional element whose value is a nested dictionary). For a mutable map use
+`std::unordered_map`/`std::map`. The number of elements — the method `size()`.
 
 A positional literal without specifying a type (`(1, 2, 3,)`) always creates a dictionary (`:Dictionary`). A dictionary is
 the only universal type: it can be cast to any other type, for which it is enough
@@ -91,11 +95,11 @@ w, h := s.Rect;                    # destructuring of the payload tuple
 Matching the active alternative — the `~` operator (comparison **by alternative index**, no RTTI):
 
 ```python
-@match(s) ~ {
-    @case(Shape.Circle) { ... };
-    @case(Shape.Rect)   { ... };
-    @case(Shape.Empty)  { ... };
-    @default            { ... };
+match(s) ~ {
+    case(Shape.Circle) { ... };
+    case(Shape.Rect)   { ... };
+    case(Shape.Empty)  { ... };
+    default            { ... };
 };
 ```
 

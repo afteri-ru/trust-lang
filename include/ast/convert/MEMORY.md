@@ -2,7 +2,7 @@
 
 > scope: include/ast/convert
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture

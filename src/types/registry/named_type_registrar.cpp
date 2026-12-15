@@ -69,11 +69,11 @@ void NamedTypeRegistrar::markProtected(TypeId id) {
 TypeId NamedTypeRegistrar::registerAlias(TypeKind kind, std::string_view name, TypeId baseTypeId, std::vector<AttrId> attrs, MapperRange sourceRange,
                                          const StorageKey& key, bool process_pool) {
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        std::move(attrs),  // attrs
-        sourceRange,       // sourceRange
-        baseTypeId,        // baseType - points to the aliased type
-        SimpleTypeData{}   // data - aliases are simple types
+        std::string(key.name), // name - владеющая копия
+        std::move(attrs),      // attrs
+        sourceRange,           // sourceRange
+        baseTypeId,            // baseType - points to the aliased type
+        SimpleTypeData{}       // data - aliases are simple types
     };
     desc.canonicalType = m_store.desugaredTypeId(baseTypeId);
     const TypeId id = m_store.push(kind, std::move(desc), key);
@@ -96,11 +96,11 @@ TypeId NamedTypeRegistrar::registerEnumType(std::string_view name, TypeId valueT
     }
     EnumTypeData data{valueType, std::move(members), cAbi, std::move(cppName)};
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        {},                // attrs (пусто - атрибуты enum пока не используются)
-        sourceRange,       // sourceRange - позиция объявления enum
-        INVALID_TYPE_ID,   // baseType - enum НЕ алиас (canonical = сам тип)
-        std::move(data)    // data - EnumTypeData
+        std::string(key.name), // name - владеющая копия
+        {},                    // attrs (пусто - атрибуты enum пока не используются)
+        sourceRange,           // sourceRange - позиция объявления enum
+        INVALID_TYPE_ID,       // baseType - enum НЕ алиас (canonical = сам тип)
+        std::move(data)        // data - EnumTypeData
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
     m_names.bind(key, id);
@@ -124,11 +124,11 @@ TypeId NamedTypeRegistrar::registerVariantType(std::string_view name, std::vecto
     }
     VariantTypeData data{std::move(members)};
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        {},                // attrs
-        sourceRange,       // sourceRange
-        INVALID_TYPE_ID,   // baseType - Variant НЕ алиас
-        std::move(data)    // data - VariantTypeData
+        std::string(key.name), // name - владеющая копия
+        {},                    // attrs
+        sourceRange,           // sourceRange
+        INVALID_TYPE_ID,       // baseType - Variant НЕ алиас
+        std::move(data)        // data - VariantTypeData
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
     m_names.bind(key, id);
@@ -170,15 +170,15 @@ TypeId NamedTypeRegistrar::declareRecord(std::string_view name, Group group, boo
         kind = setTrustFlag(kind);
     }
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        {},                // attrs
-        sourceRange,       // sourceRange - позиция объявления
-        INVALID_TYPE_ID,   // baseType - record НЕ алиас
-        std::nullopt,      // data - объявлен, но НЕ определён (заполнит defineRecord)
-        {},                // methods
-        {},                // methodAliases
-        {},                // memberTypes
-        {}                 // baseClasses (заполнит defineRecord)
+        std::string(key.name), // name - владеющая копия
+        {},                    // attrs
+        sourceRange,           // sourceRange - позиция объявления
+        INVALID_TYPE_ID,       // baseType - record НЕ алиас
+        std::nullopt,          // data - объявлен, но НЕ определён (заполнит defineRecord)
+        {},                    // methods
+        {},                    // methodAliases
+        {},                    // memberTypes
+        {}                     // baseClasses (заполнит defineRecord)
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
     m_store.setDeclaredRecord(id, {}); // параметры шаблона задаются setRecordTemplateParams (owner = id)
@@ -213,7 +213,7 @@ TypeId NamedTypeRegistrar::defineRecord(std::string_view name, Group group, std:
             kind = setTrustFlag(kind);
         }
         RecordTypeData data{std::move(fields)};
-        TypeDescriptor desc{std::string(name), {}, sourceRange, INVALID_TYPE_ID, std::move(data), {}, {}, {}, std::move(baseClasses)};
+        TypeDescriptor desc{std::string(key.name), {}, sourceRange, INVALID_TYPE_ID, std::move(data), {}, {}, {}, std::move(baseClasses)};
         const TypeId newId = m_store.push(kind, std::move(desc), key);
         m_names.bind(key, newId);
         return newId;
@@ -275,18 +275,18 @@ TypeId NamedTypeRegistrar::registerNativeTemplate(std::string_view name, MapperR
     // Абстрактный шаблон: группа значения (kContainers), Data=0, + TemplateFlag; name = trust-имя.
     // NativeTemplateTypeData с пустым args - маркер шаблона (C++-имя шаблона — целевой факт
     // компонента `target`). children пуст.
-    TypeKind kind = setTemplateFlag(makeTypeKind(Group::kContainers, 0));
+    const TypeKind kind = setTemplateFlag(makeTypeKind(Group::kContainers, 0));
     NativeTemplateTypeData data{INVALID_TYPE_ID, {}};
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        {},                // attrs
-        sourceRange,       // sourceRange
-        INVALID_TYPE_ID,   // baseType - не алиас
-        std::move(data),   // data - NativeTemplateTypeData
-        {},                // methods
-        {},                // methodAliases
-        {},                // memberTypes
-        {}                 // baseClasses
+        std::string(key.name), // name - владеющая копия
+        {},                    // attrs
+        sourceRange,           // sourceRange
+        INVALID_TYPE_ID,       // baseType - не алиас
+        std::move(data),       // data - NativeTemplateTypeData
+        {},                    // methods
+        {},                    // methodAliases
+        {},                    // memberTypes
+        {}                     // baseClasses
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
     m_names.bind(key, id, process_pool ? TypeNameIndex::KeyPool::kProcess : TypeNameIndex::KeyPool::kCompilation);
@@ -300,18 +300,18 @@ TypeId NamedTypeRegistrar::registerNativeClass(std::string_view name, MapperRang
     }
     // Нативный класс: Group::kNativeClass, Data=0, name = trust-имя; C++-имя — целевой факт
     // (компонент `target`). C++-struct НЕ генерируется (класс определён в заголовке).
-    TypeKind kind = makeTypeKind(Group::kNativeClass, 0);
+    const TypeKind kind = makeTypeKind(Group::kNativeClass, 0);
     NativeClassTypeData data{};
     TypeDescriptor desc{
-        std::string(name), // name - владеющая копия
-        {},                // attrs
-        sourceRange,       // sourceRange
-        INVALID_TYPE_ID,   // baseType - не алиас
-        std::move(data),   // data - NativeClassTypeData
-        {},                // methods
-        {},                // methodAliases
-        {},                // memberTypes
-        {}                 // baseClasses
+        std::string(key.name), // name - владеющая копия
+        {},                    // attrs
+        sourceRange,           // sourceRange
+        INVALID_TYPE_ID,       // baseType - не алиас
+        std::move(data),       // data - NativeClassTypeData
+        {},                    // methods
+        {},                    // methodAliases
+        {},                    // memberTypes
+        {}                     // baseClasses
     };
     const TypeId id = m_store.push(kind, std::move(desc), key);
     m_names.bind(key, id);
@@ -321,6 +321,13 @@ TypeId NamedTypeRegistrar::registerNativeClass(std::string_view name, MapperRang
 void NamedTypeRegistrar::setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults) {
     // Арность native-шаблона: единственный писатель overlay (`TypeStore::m_nativeTemplateParams`).
     m_store.setNativeTemplateParams(id, std::move(params), std::move(defaults));
+}
+
+void NamedTypeRegistrar::setDefaultConstructibility(TypeId id, DefaultConstructibility value) {
+    const TypeId canonical = m_store.desugaredTypeId(id);
+    TypeDescriptor* desc = m_store.writableDescriptor(canonical);
+    EXPECT(desc != nullptr && "setDefaultConstructibility: unknown type");
+    desc->defaultConstructibility = value;
 }
 
 } // namespace trust

@@ -1,0 +1,56 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Полнота type-match: закрытая иерархия — перечисление непокрытых типов; открытые/стёртые/
+# интерфейсные источники и перечислимые варианты — требование default/:Any (fail-closed).
+\std();
+
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ };
+:ReqS ::= :Class{ m():Int32 := { @return 1; }; };
+Shape ::= (Circle:Float64, Rect:Float64,):Variant;
+
+@main(): Int32 := {
+    b:Base := Base();
+
+    # closed trust hierarchy: Base is not covered (only Derived) and no default
+    [ b ] ~ {
+        [ :Derived ] --> { @print("{}\n", 1); };
+    };
+
+    # closed trust hierarchy: nothing covered
+    [ b ] ~ {
+        [ :Derived ] --> { @print("{}\n", 1); };
+        [ :Base ] --> { @print("{}\n", 2); };
+    };
+
+    # type-erased scrutinee requires default or ':Any'
+    a:Any := 5;
+    [ a ] ~ {
+        [ :Int32 ] --> { @print("{}\n", 1); };
+    };
+
+    # structural interface check at runtime cannot be enumerated: default required
+    w2:Any := ReqS();
+    [ w2 ] <~ {
+        [ :ReqS ] --> { @print("{}\n", 1); };
+    };
+
+    # type-set value: alternative StrChar is not covered
+    v: (:Int8 + :StrChar) := :Int8(1);
+    [ v ] ~ {
+        [ :Int8 ] --> { @print("{}\n", 1); };
+    };
+
+    # :Variant value: alternative Rect is not covered
+    s:Shape := Shape.Circle(1.0);
+    [ s ] ~ {
+        [ Shape.Circle ] --> { @print("{}\n", 1); };
+    };
+
+    @return 0;
+}
+# CHECK: error: match on 'Base' with operator '~' is not exhaustive: type(s) Base are possible dynamic types and are not covered
+# CHECK: error: match on 'Any' with operator '~' is not exhaustive: the scrutinee is type-erased ':Any'
+# CHECK: error: match on 'Any' with operator '<~' is not exhaustive: a structural/interface check has no enumerable set of matching types
+# CHECK: alternative(s) StrChar are not covered
+# CHECK: error: match on 'Shape' with operator '~' is not exhaustive: alternative(s) Rect are not covered

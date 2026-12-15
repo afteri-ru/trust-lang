@@ -1,0 +1,30 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Dot-сигил `.name` защищает имя члена/метода от макроподстановки (слитный токен
+# DOTNAME на лексическом слое): метод может совпадать с именем DSL- или
+# пользовательского макроса и объявляться/вызываться без раскрытия макроса.
+\std();
+
+@@ userMacro @@ ~~ @@@@;
+
+C ::= :Class {
+    x : Int32 := 0;
+    .has(k: StrChar): Bool := { @return k == "a"; };
+    .print(): Int32 := { @return self.x; };
+    .userMacro(): Int32 := { @return 42; };
+};
+
+@main(): Int32 := {
+    c : C := C();
+    a := c.has("a");
+    b := c.print();
+    d := c.userMacro();
+    if (a) { @return b + d + 1; };
+    @return b + d;
+};
+# CHECK: bool has(
+# CHECK: int32_t print(
+# CHECK: int32_t userMacro(
+# CHECK: ).has(
+# CHECK: ).print(
+# CHECK: ).userMacro(

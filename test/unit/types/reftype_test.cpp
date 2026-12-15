@@ -44,7 +44,7 @@ TEST(RefTypeTest, StringMapping) {
 TEST(RefTypeTest, TypeSigilMapping) {
     // Символические сиглы декларации ссылочного типа всегда начинаются с `&`:
     // `&! x` (unique) / `&* x` (shared) / `&? w` (weak). Нативная ось (`ptr`/`ref`) краткой
-    // символьной нотации НЕ имеет - только явный `@[reftype("ptr"|"ref")]`.
+    // символьной нотации НЕ имеет - только явный `@[reftype("ptr"|"ref")@]`.
     EXPECT_EQ(refTypeFromTypeSigil("&!"), RefType::kUnique);
     EXPECT_EQ(refTypeFromTypeSigil("&*"), RefType::kShared);
     EXPECT_EQ(refTypeFromTypeSigil("&?"), RefType::kWeak);
@@ -278,7 +278,7 @@ TEST_F(RefTypeFixture, SharedWithImplIsPartOfType) {
               "trust::AccessShared<int32_t, trust::AccessMutex, trust::FreeDeleter>");
 }
 
-// -- Deleter внешнего ресурса (@[deleter]) ------------------
+// -- Deleter внешнего ресурса (@[deleter@]) ------------------
 TEST_F(RefTypeFixture, DeleterAttrRegistered) {
     auto id = m_ctx.attrs().lookup(attr::Deleter);
     ASSERT_TRUE(id.has_value());

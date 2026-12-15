@@ -59,7 +59,7 @@ void SymbolCollectorHook::finalize() {
         si.namespacePath = e.namespacePath;
 
         // Финальный тип: у VarDecl - выведенный (VarDecl::inferredType, post-order);
-        // у прочих (FuncDecl/TypeDecl/ArgNode) - тип из Symbol::type.
+        // у прочих (FuncDecl/TypeDecl/Parameter/Capture) - тип из Symbol::type.
         TypeId t = e.type;
         if (e.decl && e.decl->is<VarDecl>()) {
             auto* vd = e.decl->as<VarDecl>();
@@ -79,10 +79,10 @@ void SymbolCollectorHook::finalize() {
                 std::set<std::string> seen;
                 const auto& body = static_cast<Sequence&>(*vd->m_initializer).m_body;
                 for (const auto& el : body) {
-                    if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+                    if (!el || !el->is<ElementMember>()) {
                         continue;
                     }
-                    const std::string fname(static_cast<const ArgNode&>(*el).text());
+                    const std::string fname(static_cast<const ElementMember&>(*el).text());
                     if (!fname.empty() && seen.insert(fname).second) {
                         si.dictFields.push_back(fname);
                     }

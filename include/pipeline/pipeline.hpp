@@ -30,15 +30,12 @@ class SemanticPassRunner;
 class TypeSystem;
 class TargetContract;
 class PipelineIceContext;
-class Options;
-
-/// ЕДИНАЯ точка разрешения поведенческих режимов кодогена: владелец флагов (`semantic`) разрешает
-/// solver/stack-check, транспилятор дополняет своими (`transpiler::codegenModes`).
-[[nodiscard]] analysis::BehavioralModes codegenBehavioralModes(const Options& opts);
 
 class Pipeline {
   public:
-    Pipeline(Context& ctx, const PipelineOpts& opts);
+    /// `registry` — реестр бэкенд-плагинов (composition root может инъектировать свой;
+    /// nullptr — процесс-дефолтный `backend::backendRegistry()`).
+    Pipeline(Context& ctx, const PipelineOpts& opts, const backend::BackendRegistry* registry = nullptr);
     ~Pipeline();
 
     /// Компиляция/сборка главного файла вынесена в драйвер (`builddriver`): `Pipeline` производит
@@ -70,15 +67,14 @@ class Pipeline {
         /// Заголовки пакетов (`<pkg>.hppt`): артефакты той же карты исходников (R40), поэтому путь
         /// нужен потребителям (LSP регистрирует их для навигации из заголовка в `.src`).
         std::vector<std::filesystem::path> headerPaths;
-        std::vector<std::string> packageHeaders; ///< рантайм-заголовки пакетных артефактов
-        std::vector<std::string> linkLibs;       ///< `-l<имя>` из атрибутов пакетных артефактов
-        bool ok = true;                          ///< все артефакты сгенерированы (иначе диагностика уже выдана)
+        backend::PackageDeps deps; ///< рантайм-заголовки и `@[link@]` пакетных артефактов
+        bool ok = true;            ///< все артефакты сгенерированы (иначе диагностика уже выдана)
     };
     ModuleOutputs generateModuleOutputs(ModuleIndex mainModuleIndex, const SemanticModel& semantics,
                                         const representation::RepresentationTable* representations = nullptr, const HirModule* mainHir = nullptr);
 
     /// Прогон с C++-бэкендом в build-каталог: `.cppt` + `.mapt` пишет сам Pipeline
-    /// (backend::CppTarget::path). nullopt - ошибка фронтенда/записи. Атрибуты — в PipelineResult::cpp.
+    /// (backend::CppTarget::path). nullopt - ошибка фронтенда/записи. Атрибуты — в PipelineResult::artifacts.cpp.
     /// Вход драйвера сборки (`builddriver`): артефакты производит конвейер, сборку вызывает нижестоящий слой.
     std::optional<PipelineResult> runCppToFile(MapperFile inputFile);
 
@@ -96,12 +92,16 @@ class Pipeline {
     /// Единственный путь чтения значений, которые нужны сборке (`--std=`) и будущим бэкендам (R37/E20).
     [[nodiscard]] const TargetContract& targetContract() const noexcept;
 
+    /// Реестр бэкенд-плагинов этого прогона (явная зависимость; не process-global внутри Pipeline).
+    [[nodiscard]] const backend::BackendRegistry& backendRegistry() const noexcept { return m_registry; }
+
   private:
     Context& m_ctx;
     /// Пул строк прогона активен на ВСЁ время жизни Pipeline (включая конструктор и загрузку DSL
     /// вне run): тексты/доки прогона принадлежат владельцу прогона, процессный пул не задействован (E9).
     StringInternerScope m_stringsScope;
     const PipelineOpts m_opts;
+    const backend::BackendRegistry& m_registry;
     /// Один Pipeline — одна компиляция: повторный run() смешал бы per-run владельцев
     /// (TargetContract, SourceMapWriter, ModuleLoader) с уже сброшенным реестром типов.
     bool m_hasRun = false;
@@ -151,14 +151,14 @@ class Pipeline {
 
     // Реализации фаз: единая сигнатура (runner/inputFile фаза игнорирует, если не нужны);
     // порядок исполнения — таблица PIPELINE_PHASE_LIST, не эти объявления.
-    backend::StageOutcome runReadParsePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runLowerHirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runOptimizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runBuildMirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runFlowAnalysesPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runFinalizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
-    backend::StageOutcome runBackendsPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runReadParsePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runSemanticPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runLowerHirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runOptimizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runBuildMirPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runFlowAnalysesPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runFinalizePhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
+    StageOutcome runBackendsPhase(SemanticPassRunner& runner, MapperFile inputFile, PhaseRun& run);
 
     /// Понижение тела загруженного модуля: корневой `ModuleNode` + экспорт-интерфейс импортов →
     /// HIR (verify, без flow). ЕДИНСТВЕННАЯ точка, из которой строятся артефакты модуля:
@@ -168,39 +168,6 @@ class Pipeline {
         std::optional<HirModule> hir; ///< nullopt - ошибка (диагностика уже выдана)
     };
     ModuleUnitLowering lowerModuleUnit(ModuleIndex moduleIdx);
-
-    /// Интерфейсная проекция модуля: узлы заголовка, публикуемые определения, полный набор
-    /// объявлений заголовка и кросс-пакетные `#include` заголовков пакетов-владельцев.
-    struct ModuleHeaderProjection {
-        std::vector<AstNodePtr> headerNodes;
-        std::vector<const AstNodeBase*> publishedDeclarations;
-        std::set<DeclId> headerDeclIds;
-        std::vector<std::string> packageIncludes; ///< имена заголовков ДРУГИХ пакетов (кросс-пакет)
-    };
-
-    /// Проекция интерфейса модуля (без эмиссии): `packageIncludeOf(owner)` возвращает имя
-    /// заголовка ПАКЕТА-владельца `owner` ("" — владелец в пакете самого модуля, `#include`
-    /// подавляется). Диагностики (ExportedComptime и др.) выдаются здесь.
-    [[nodiscard]] ModuleHeaderProjection projectModuleHeader(ModuleIndex moduleIdx, const SemanticModel& semantics,
-                                                             const std::function<std::string(ModuleIndex)>& packageIncludeOf,
-                                                             const std::set<DeclId>& suppressedDecls = {});
-
-    /// Прокидывает целевое C++-имя экспорта (`@[export]`) с ОПРЕДЕЛЕНИЯ на forward-объявление его
-    /// перегрузки (единый канонический символ): forward и вызовы через него обязаны использовать тот же
-    /// C++-символ, что определение (иначе undefined symbol). Вызывается и для одностраничного пакета,
-    /// где `projectModuleHeader` не выполняется.
-    void propagateForwardExportNames(ModuleIndex moduleIdx, const SemanticModel& semantics);
-
-    /// Эмиссия интерфейсной проекции модуля в агрегированный заголовок пакета (`headerIdx`) —
-    /// append к уже существующему буферу. `preamble` — первый модуль пакета (баннер/`#pragma once`
-    /// один раз). Возвращает рантайм-заголовки/линковки, использованные интерфейсом.
-    struct HeaderEmission {
-        std::vector<std::string> packageHeaders;
-        std::vector<std::string> linkLibs;
-    };
-    [[nodiscard]] HeaderEmission emitModuleHeaderInto(const HirModule& hir, ModuleIndex moduleIdx, const ModuleHeaderProjection& projection,
-                                                      MapperFile headerIdx, const std::filesystem::path& headerPath, bool preamble,
-                                                      const representation::RepresentationTable* representations = nullptr, bool suppressMapping = false);
 
     // Loads DSL macros into m_ctx (stdlib/dsl.src from the stdlib package by default, --dsl <file>
     // replaces it, --no-dsl disables). Loaded once and inherited by every

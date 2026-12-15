@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
 # RUN: grep -q "contradicts the body analysis: it may not return to the caller" %t.out
 #
-# Ручной @[willreturn] с циклом: завершение не доказано — противоречие.
+# Ручной @[willreturn@] с циклом: завершение не доказано — противоречие.
 @[willreturn@]
 g(): Void := {
     x : Int32 := 0;

@@ -2,7 +2,7 @@
 
 > scope: include/ir/hir
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -43,6 +43,9 @@ lowering, верификатор и диагностики (`ir/hir/diag.hpp`).
 
 - HIR — отдельная форма, а не «мутированная AST»: один структурный вход бэкендов, перезапускаемость анализа,
   сохранение исходной AST для solver/диагностик.
+
+- **⚠ `with(s = *w)` (WeakUpgrade):** `*w` уже даёт владеющую shared-ссылку; lowering `lowerWith` не
+  создаёт `RefLockExpr` для такого захвата (`lock = nullptr`), биндинг-переменная держит shared на блок.
 
 ## Relations
 

@@ -2,18 +2,24 @@
 
 > scope: include/semantic/verify
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
 Пост-проверки после ядра: `verifyTypedAst` (полнота фактов, ICE-политика), `lint` (неиспользуемые
-переменные), `format_check` (`@[format("printf", …)]`), `trust_analyzer` (обработка trust-контрактов),
-`function_attrs` (вывод/проверка `func_const`/`func_pure`/`@[thread]`).
+переменные), `format_check` (`@[format("printf", …)@]`), `trust_analyzer` (обработка trust-контрактов),
+`function_attrs` (вывод/проверка `func_const`/`func_pure`/`@[thread@]`).
 `LintHook` включается `FlagKind::Lint`; `format_check` и `trust_analyzer` вызываются из обхода;
 `function_attrs` — отдельный пост-проход `SemanticPassRunner` после `core.finalize()`.
 
 ## Facts and invariants
+- **⚠ `@[noexcept@]` и C-строковый возврат:** строковый литерал в теле функции с возвратом
+  `ptr<const Char>`/`ptr<const WChar>` считается скаляром (статический указатель) в `bodyIsScalarOnly`
+  (`function_attrs`), иначе ручной `@[noexcept@]` отвергался бы у нативных override (`what()`).
+- **⚠ Модель исключений: `what()` = `@[reftype("ptr")@] Char^` (C++ `const char* what() const noexcept`):**
+  объявления в `exceptions.src`/`stdcpp/stdexcept.src`/`stdcpp/system_error.src` — `@[noexcept@] .what^()`;
+  `Error::message()` остаётся `StrChar`.
 
 - **⚠ `NamingHook` — opt-in анализатор рекомендаций именования, НЕ включён по умолчанию:** гейт —
   feature-флаг `semantic::FlagKind::Naming` (`-Wnaming`); при выключенном флаге хук не входит в активный
@@ -29,7 +35,7 @@
 - **⚠ `verifyTypedAst` — гейт полноты типизированной AST:** вызывается только на УСПЕШНОЙ семантике;
   нарушение — ICE-политика `reportInternalError` (Fatal в CLI, Error в LSP), не Warning. Проверяет и
   `FuncDecl::m_captures` (Internal-слот не входит в `children()`): каждый захват обязан быть
-  `ArgNode` с `resolvedDecl` и валидным `resultType` — их читает dependent-flow/кодоген.
+  `Capture` с `resolvedDecl` и валидным `resultType` — их читает dependent-flow/кодоген.
 - **⚠ `verifyTypedAst` не видит тел импортированных модулей:** `ModuleNode` объявлен `AST_NO_SLOTS`,
   обход идёт по `children()`; инварианты формы импортируемых record проверяются в точке записи (R13).
 - **⚠ `format_check` не хранит проекцию `TChar`:** `TChar` — builtin БЕЗ встроенного C++-имени. `%ls`
@@ -37,6 +43,10 @@
   (`TargetContract::typeCppFacts()`, ключ `TypeStore::cppFactsKeyOf`); аксессор —
   `format_check::tcharCppElementOf`. Второй записи «какой сейчас TChar» нет: u16/u32-проекция —
   явная диагностика семейства, не тихое понижение.
+- **⚠ `{% ... %}` (`EmbedExpr`) — непрозрачно для анализа эффектов (как native-вызов):** тело, содержащее
+  `{% ... %}`, даёт `Summary::unknownEffects`, поэтому авто-`func_const`/`func_pure`/`noexcept` НЕ выводятся,
+  а ручной функциональный атрибут на таком теле даёт `-Wfunc-attr-unverified` (Warning). Иначе ложный
+  `__attribute__((const))` сворачивает вызовы при `-O2` (молчаливый мискомпил).
 - **⚠ `function_attrs` — ЕДИНЫЙ владелец эффектов тела (чистота и потокобезопасность):** summary-based
   IPA (локальные факты + неподвижная точка по единому AST-графу вызовов `AstCallGraph`
   (`semantic/verify/call_graph.hpp`); сходимость — SCC в обратном топопорядке, утилита
@@ -44,7 +54,7 @@
   только на AST БЕЗ семантических ошибок. Таблица эффектов временная (проход), постоянный результат —
   атрибут на узле (`manual`/auto бит). Авто-атрибуты: `func_const`/`func_pure` (только C++-безопасные
   скалярные не-шаблонные функции без `throw`/checked-арифметики/native-вызовов И без не-скалярных
-  значений/копий в теле) и `@[thread]` (доказанная потокобезопасность; методы и лямбды разрешены, но не
+  значений/копий в теле) и `@[thread@]` (доказанная потокобезопасность; методы и лямбды разрешены, но не
   шаблоны, `virtual`/`override`, корутины, `main`, конструкторы/деструкторы). Ручные атрибуты проверяются
   на непротиворечие (`-Wfunc-attr-mismatch`, Error); непрозрачное тело (native/import) — `-Wfunc-attr-unverified`
   (Warning). `mayThrow` — эффект (clang иначе теряет исключения). **Классификация «операция может бросить» НЕ дублируется:**
@@ -53,17 +63,20 @@
   **Виртуальный вызов / generic-приёмник непрозрачны** (`CallableSignature::isVirtual`): тело статической
   реализации не контракт. Ручной атрибут — код пользователя и НЕ удаляется: противоречие только
   диагностируется (Error по умолчанию, отключаемая). Авто-атрибуты снимаются в начале прохода
-  (`removeAutoAttr`), чтобы повторный прогон не сохранял устаревший вывод. `@[thread]` к типу
+  (`removeAutoAttr`), чтобы повторный прогон не сохранял устаревший вывод. `@[thread@]` к типу
   возврата не относится; launch-контракт (Void/параметры) проверяется в точке запуска
   (`semantic/ref/thread_check`; ошибка точки запуска — `-Wthread-unsafe-launch`). Тела импортированных модулей/методы вне основного AST — opaque
   (авто-атрибуты не выводятся); ручные атрибуты импорта — доверенный контракт.
-- **⚠ Const-корректность (`function_attrs`, классический C++):** метод C++-`const` — ровно `^`/`@[const]`.
-  Такой метод пишет поле приёмника ТОЛЬКО если поле помечено `@[mutable]` (→ C++ `mutable`), и вызывает
+- **⚠ Const-корректность (`function_attrs`, классический C++):** метод C++-`const` — ровно `^`/`@[const@]`.
+  Такой метод пишет поле приёмника ТОЛЬКО если поле помечено `@[mutable@]` (→ C++ `mutable`), и вызывает
   на приёмнике (`$0`/неявно) — только const-методы СВОЕГО класса. Проверка опирается на ПРЯМЫЕ факты тела
   (`Summary::writtenReceiverFields` — VarDecl-поля; `nonConstReceiverCalls`), а НЕ на транзитивный
   `writesReceiver` (иначе ложная ошибка на «const-метод вызывает const-метод, пишущий mutable-поле»);
-  транзитивность замкнута рекурсивно. `@[mutable]` применим ТОЛЬКО к полю. Диагностики: 12524 (вызов
+  транзитивность замкнута рекурсивно. `@[mutable@]` применим ТОЛЬКО к полю. Диагностики: 12524 (вызов
   мутирующего метода на const-приёмнике, в т.ч. неявном `this`), 12525 (запись непомеченного поля).
+  `writtenReceiverFields` хранит пару `{fieldDecl, writeRange}` (место записи — для диагностики);
+  поле явного `self.<field>`/`$0.<field>` находит `receiverFieldOf` по `IdentName::resolvedDecl`,
+  который материализует `AccessResolver` через `findFieldAccess` (R1) — не полагаться на его пустоту.
   На const-ОБЪЕКТЕ — только const-методы (владелец — `semantic/typer/method_call_typer`, код 12524).
 - **⚠ Единственный SCC, мемоизированный в графе:** `AstCallGraph::components()` считает Tarjan ОДИН раз
   (`m_components`) и отдаёт const-ref; обе решётки (`solve`/`analyzeThreadSafety`) и признак рекурсии
@@ -88,8 +101,22 @@
 - **⚠ Provider-gate — НЕ ICE и НЕ в `SemanticPassRunner`:** `verifySemanticProviders` (semantic/verify/
   provider_check) вызывается Pipeline ПОСЛЕ успешной семантики и ДО HIR; ошибки — пользовательские `Error`
   (missing implementation / зависимая реализация), после них кодоген не запускается.
-- **`@[format("printf", strIdx, firstToCheck)]`** — индексы 1-based (GCC); `%s` ожидает `const char*`,
-  StrChar требует `.c_str()`.
+- **⚠ Форматирование — единый владелец разбора/проверки `semantic/verify/format_check`:** архетипы
+  `printf`/`format` (не связаны с типом строки/параметра). `@[format("<archetype>", [strIdx], [first])@]`
+  — только явный на объявлении функции (индексы 1-based, по умолчанию 1 и 2; 1..3 параметра — wildcard).
+  Для строкового литерала-вызова способ выводится по СОДЕРЖИМОМУ (`%...` vs `{...}`/`{$name}`), при
+  неоднозначности — диагностика с требованием явного атрибута `@[format("printf")@]`/`@[format@]` на литерале;
+  выбранный способ материализуется атрибутом `attr::Format` на узле вызова. Недостаток аргументов/тип/
+  индекс/имя/синтаксис — `Error` (`DiagId::Format`); избыток/неиспользованные аргументы — `Warning`
+  (`DiagId::FormatExtraArgs`, `-Wformat-extra-args`), как в C printf/`std::format` (лишние аргументы
+  легальны). format-стиль: типы-спецификаторы — типизированный `FormatArgType` (символ грамматики —
+  единственный `formatArgTypeFromChar`); именованные `{$name}` + `name=value` пересчитываются в явные
+  позиционные индексы (`rewrite_format_string` по span'ам парсера), порядок аргументов/вычисления
+  сохраняется; смешение auto и явных числовых индексов запрещено. Runtime-строка format проверяется
+  динамически (`trust::formatDynamic`, fail-closed), printf-стиль литерала — `trust::formatPrintf`
+  (типизированный `PExpect` + проверка типов).
+- **`@[format("printf", strIdx, firstToCheck)@]`** — индексы 1-based (GCC), необязательны (дефолты 1/2);
+  `%s` ожидает `const char*`, StrChar-значение требует `.c_str()` (литерал допустим).
 - **⚠ trust-контракты:** `collectChildren()` их не отдают — ядро обрабатывает явно; severity `-Wsolver`
   действует только когда `--solver-mode` НЕ задан. В Pre имя самой функции — ошибка; в Post имя функции
   = возврат. **Защита от авто-вывода:** тип с trust-условиями не выводится автоматически — ошибка с

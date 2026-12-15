@@ -96,7 +96,7 @@ A loop is verified by induction over an explicit invariant before the loop:
 
 ```trust
 @{ invariant --> i >= 0 @};        # invariant before the loop
-@while ( i < n ) { ... };
+while ( i < n ) { ... };
 ```
 
 Bounded unrolling of the loop (per loop) — by the term `z3_unroll(N)` inside the invariant
@@ -104,7 +104,7 @@ contract:
 
 ```trust
 @{ invariant --> z3_unroll(3) @};  # unroll the loop for 3 iterations
-@while ( cond ) { ... };
+while ( cond ) { ... };
 ```
 
 ### Quantifiers and auxiliary values

@@ -8,12 +8,18 @@
 
 namespace trust {
 
+class ContainerTyper;
+
 class MethodCallTyper : public TyperBase {
   public:
-    MethodCallTyper(AnalysisContext& actx, NameResolutionPass& core)
-    : TyperBase(actx, core) {}
+    MethodCallTyper(AnalysisContext& actx, NameResolutionPass& core, ContainerTyper& container)
+    : TyperBase(actx, core)
+    , m_container(container) {}
 
     void typeMethodCall(Binary& n);
+
+  private:
+    ContainerTyper& m_container;
 };
 
 } // namespace trust

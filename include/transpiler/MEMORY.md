@@ -2,7 +2,7 @@
 
 > scope: include/transpiler (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -13,11 +13,17 @@
 единого порта прогона `RunServices`, `session/run_services.hpp`), собираемого `Pipeline`; поэтому
 `session_lib` — PUBLIC-зависимость.
 
-| internal-подкаталог | ответственность |
-|---|---|
-| `transpiler/emit/` | `CppEmitContext` и эмиттеры Decl/Stmt/Expr/Contract; все детали эмиссии — там |
-| `transpiler/type/` | `TypeNameResolver`/`TypeIncludeCollector`: C++-имя, include/link/POD |
-| `transpiler/module/` | модульные юниты: заголовок модуля, out-of-line, umbrella-фасад |
+**Реализация — runtime-плагин `libtrust-cpp.so`:** компонент header-only (INTERFACE), а TU транспилятора
+собираются в разделяемую библиотеку-плагин (`cmake/backend_targets.cmake`; PIC, проектные статические
+либы НЕ линкуются — их символы резолвит host). Host обращается к генератору через **data-level ABI**
+`pipeline/backend/backend_abi.hpp` — ролевую таблицу `CppCodegenOps` с единым входом `generatePackage`
+(проекция заголовка + пакетная эмиссия `.hppt`/`.cppt`; `bodyMustBeInModuleHeader` — внутренняя политика
+плагина, R15/R37/R60) — и НЕ включает `transpiler/transpiler.hpp`.
+Кодоген-флаги режимов (`transpiler::codegenModes`) плагин применяет САМ (host отдаёт baseline-режимы;
+host не зависит от наличия C++-плагина). Загрузка — `pipeline/backend_loader.hpp::loadBackendPlugins()`
+до первого `Context` (иначе замороженный реестр диагностик → ICE).
+
+Детали эмиссии/типов/модульных юнитов — в `MEMORY.md` internal-подкаталогов `transpiler/*/`.
 
 ## Facts and invariants
 
@@ -39,12 +45,18 @@
   (возврат/`emitJumpValue`, объявление ref-обёртки/`decl_var_emit`, элемент контейнера, optional-init/assign)
   зовут ТОЛЬКО его. Для ТОЧНОГО типа (значение pointee) — `Wrapper::from_value(...)`; для ПРОИЗВОДНОГО типа
   (или неизвестного статического) — единый хелпер `trust::shared_wrap<V>(...)`, который в C++
-  (`if constexpr`) конструирует ФАКТИЧЕСКИЙ тип (без слайсинга). Ковариантный upcast ссылок
+  (`if constexpr`) конструирует ФАКТИЧЕСКИЙ тип (без слайсинга). Для вложенной ссылки источник, равный
+  pointee (сам ref-вид: `shared<shared<T>> := s`, `shared<weak<T>> := w`), — тоже значение → `from_value`;
+  решение — тот же `isRefValueWrapConversion`, что в семантике (`needsSharedWrap`), НЕ копия control block.
+  Ковариантный upcast ссылок
   (`shared<D>`→`shared<B>`) — прямая инициализация целевым типом (explicit-ctor).
+  **In-place:** если инициализатор — конструкция-конструктор record (`:T(args)`/`T(args)` с
+  `resolvedSignature`/`CallExpr` callee-тип), тот же вход эмитит `from_emplace`/`from_emplace_as<U>`
+  (без временного объекта и копии при пользовательском деструкторе).
 - **⚠ Граница нативного вызова (P1-4/TL-0106):** нативный импорт (`isNativeImport`) с объявленным возвратом
-  `@[reftype("shared")] T` оборачивается ЕДИНОЙ фабрикой `trust::Shared<T>::from_shared_ptr(...)`
+  `@[reftype("shared")@] T` оборачивается ЕДИНОЙ фабрикой `trust::Shared<T>::from_shared_ptr(...)`
   (`visit_CallExpr`); тип читается из аннотации callee (у `CallExpr::resultType` ref-вид не выставлен).
-  `@[reftype("ptr")] Void` → `void*` (TL-0105).
+  `@[reftype("ptr")@] Void` → `void*` (TL-0105).
 - **⚠ Объявление user-оператора — реализация + делегатор:** тело оператора эмитится как ИМЕНОВАННАЯ
   реализация под СВОИМ системным именем (dunder `_add_`); `target::cppOperatorImplName` — identity
   (единственный владелец), через `CppEmitContext::operatorImplName`. Свободная реализация изолируется
@@ -55,7 +67,7 @@
   Контракты/инъекции живут в РЕАЛИЗАЦИИ (единственный источник вычисления, R1). Диспетчер выражения зовёт
   `CppEmitContext::operatorCppName` (operator… при C++-форме, иначе `trust::<dunder>`).
 - **⚠ C++-имя нативной привязки кодоген НЕ хранит:** читается у `target::DeclCppFacts` по `DeclId`;
-  предикат `@[matcher]` резолвит семантика, кодоген по тексту не резолвит (R53).
+  предикат `@[matcher@]` резолвит семантика, кодоген по тексту не резолвит (R53).
 - **⚠ Динамический каст `~>`/`~>?` и точный `~~>`/`~~>?` (`ExprEmitter::emitCastOp`):** читает ТОЛЬКО
   `Binary::m_castTarget`/`m_castStatic`/`m_castDowncast`/`m_op` (семантика — владелец). `m_castStatic` →
   `static_cast<T>` (элизия); downcast — `~>` → C++ `dynamic_cast` (подтип), `~~>` → `typeid`-identity (ровно
@@ -90,6 +102,19 @@
 - **Init-условия:** `m_init` эмитится отдельным C++-блоком с вложенным оператором; кодоген временных не
   создаёт, `$^` в init/условии запрещён семантикой.
 - **Кодоген НЕ зависит от анализатора:** общие продукты — `include/analysis`; режимы — данными.
+
+- **⚠ Автоспециализация импортированного `std::hash<T>`:** для trust-record с const-методом `hash(): UInt64` (top-level namespace) кодоген эмитит `namespace std { template <> struct hash<Cpp> { size_t operator()(const Cpp&) const { return value.hash(); } }; }` — дефолтный `Hash = std::hash<K>` в `unordered_map`/`OrderedMap` работает без ручной C++-специализации. Граница native-вызова `shared`: возврат — `from_shared_ptr`, аргумент — `.get_shared()`.
+
+- **⚠ C-макросы и генерируемые имена (scoped guard):** `MacroGuard` включается ТОЛЬКО при
+  внешнем `@[include]` (не `@trust/`/`@stdlib/`) и собирает top-level trust-идентификаторы
+  (объявления/ссылки с валидным module; локальные/параметры/члены и нативные импорты
+  исключены, `EmbedExpr` не обходится). Эмиссия: `#pragma push_macro`+`#undef` в начале,
+  `#pragma pop_macro` в конце `.cppt`/`.hppt`; вокруг `{% ... %}` — точечный pop/push только для
+  пересекающихся имён (`emitEmbedText`) — исходное макроокружение C++ сохраняется. Диагностика —
+  `-Wcpp-macro-isolation` (Warning, `=error`/`=ignore`).
+- **⚠ Weak/Optional-ссылки в кодогене:** ковариантный upcast эмитится для `shared` и `weak`
+  (`emitValueForTarget`); `Optional<ref>`-инициализация (`optionalInnerRef`) действует для любого
+  `Optional<T>` (в т.ч. без `?`/attr) и оборачивает внутреннюю ссылку явно.
 
 ## Relations
 

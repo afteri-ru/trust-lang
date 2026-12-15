@@ -122,7 +122,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
             if (operand->is<Literal>()) {
                 const std::optional<std::string> cppType = m_driver.m_names.emitTypeName(binary_node.rhsType.getTypeId());
                 if (!cppType) {
-                    m_ectx.m_services.report(operand->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a string operand of '!'");
+                    FAULT("unable to generate C++ type for a string operand of '!'");
                     return;
                 }
                 m_ectx.append("static_cast<" + *cppType + ">(");
@@ -163,7 +163,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         case LogicalConversion::UserConversion: {
             // Нативный класс/шаблон: логическая конверсия — реальный C++ `operator bool` (в т.ч.
             // `explicit`), поэтому эмитим contextual-конверсию `static_cast<bool>`, а НЕ member-имя
-            // `_bool_` (у C++-класса его нет).
+            // `Bool` (у C++-класса его нет).
             const TypeId convType = binary_node.rhsType.getTypeId();
             const TypeReadModel& convReg = m_ectx.m_services.readTypes();
             const TypeId convCanon = convType != INVALID_TYPE_ID ? convReg.store().desugaredTypeId(convType) : INVALID_TYPE_ID;
@@ -206,7 +206,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
     if (binary_node.m_op == BinaryOp::ShrAlt && binary_node.m_left && binary_node.m_right) {
         const auto uns = m_driver.m_names.emitTypeName(binary_node.lhsType.getTypeId());
         if (!uns) {
-            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for logical right shift operand");
+            FAULT("unable to generate C++ type for logical right shift operand");
             return;
         }
         m_driver.m_includes.recordRequiredInclude("#include <type_traits>");
@@ -233,8 +233,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
             } else {
                 const auto innerCpp = m_driver.m_names.emitTypeName(inner);
                 if (!innerCpp) {
-                    m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
-                                             "unable to generate C++ type for optional reference assignment");
+                    FAULT("unable to generate C++ type for optional reference assignment");
                     return;
                 }
                 if (m_driver.needsSharedWrap(inner, binary_node.rhsType.getTypeId())) {
@@ -258,8 +257,7 @@ void ExprEmitter::emitBinaryOpRaw(const Binary& binary_node) {
         !isTypeSetType(binary_node.rhsType.getTypeId(), m_ectx.m_services.readTypes())) {
         const auto altCpp = m_driver.m_names.emitTypeName(binary_node.rhsType.getTypeId());
         if (!altCpp) {
-            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "unable to generate C++ type for a variant alternative assignment");
+            FAULT("unable to generate C++ type for a variant alternative assignment");
             return;
         }
         m_driver.emitExpr(binary_node.m_left.get());
@@ -473,8 +471,7 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
         if (glyph.empty()) {
             // Нативный оператор без C++-формы (`//`, `===`,…): реализация не выразима инфиксом —
             // требуется привязка к свободной функции (`:= %fn`); молчаливый member-вызов запрещён.
-            m_ectx.m_services.report(binary_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "native operator '{}' has no C++ infix form; bind the member to a free function with ':= %fn'", symbol);
+            FAULT("native operator '{}' has no C++ infix form; bind the member to a free function with ':= %fn'", symbol);
             return;
         }
         const auto emitOperand = [&](const AstNodeBase* node, TypeId cast) {
@@ -525,7 +522,7 @@ void ExprEmitter::emitOperatorDispatch(const Binary& binary_node) {
 void ExprEmitter::emitBinaryStmtOrExpr(const Binary& binary_node) {
     // statement-root (m_ectx.m_mode.exprDepth==0, как ребёнок SemicolonStmt): текст без внешних скобок;
     // маппинг и ';' добавляет SemicolonStmt. Вложенное выражение (m_ectx.m_mode.exprDepth>0): '(lhs op rhs)'.
-    const bool stmt = (m_ectx.m_mode.exprDepth == 0);
+    const bool stmt = (m_ectx.m_mode.exprDepth == 0) || (m_ectx.m_mode.exprDepth == 1 && m_ectx.m_mode.rootBinaryUnparenthesized);
     if (stmt) {
         emitBinaryOpRaw(binary_node);
     } else {
@@ -566,7 +563,7 @@ void ExprEmitter::emitSingleEval(const AstNodeBase* left, std::string_view tmp, 
 void ExprEmitter::emitCastOp(const Binary& n) {
     const std::optional<std::string> cpp = m_driver.m_names.emitTypeNameForNode(n.m_right.get());
     if (!cpp.has_value()) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for a dynamic cast target");
+        FAULT("unable to generate C++ type for a dynamic cast target");
         return;
     }
     const bool safe = (n.m_op == BinaryOp::CastSafe || n.m_op == BinaryOp::CastExactSafe);
@@ -749,11 +746,10 @@ void ExprEmitter::visit_CastOp(const Binary& n) {
 // `m_moveOperand` (frame-тип awaitable только как rvalue), кодоген метки типов не перечитывает.
 void ExprEmitter::visit_AwaitExpr(const AwaitExpr& n) {
     if (!n.m_value) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "coroutine await has no operand");
+        FAULT("coroutine await has no operand");
         return;
     }
     // `co_await` — корутины, C++20; гейт целевого стандарта (fail-closed).
-    m_ectx.requireCppFeature(CppFeature::Coroutines, n.range(), "co_await");
     m_ectx.append("co_await ");
     if (n.m_moveOperand) {
         m_driver.m_includes.recordRequiredInclude("#include <utility>");
@@ -770,19 +766,72 @@ void ExprEmitter::visit_Attr(const Sequence& node) {
     skipNode(node);
 }
 
-void ExprEmitter::visit_ArgNode(const ArgNode& node) {
-    // Системное имя текущего объекта `$0` (лексер: токен ARGUMENT) в теле метода: эмитит
-    // выражение приёмника (C++ `(*this)`). Вне метода selfExpr пуст - `$0` недопустим.
-    if (std::string_view(requiredText(node)) == "$0") {
-        EXPECT(!m_ectx.m_output.selfExpr.empty() && "`$0` (current object) is only valid inside a method");
-        m_driver.emitExprText(m_ectx.m_output.selfExpr);
-        return;
-    }
-    // Значения аргументов эмитит emitCallArgValues; автономный ArgNode не выводится.
+void ExprEmitter::visit_Parameter(const Parameter& node) {
     skipNode(node);
 }
 
-void ExprEmitter::visit_ContextTypeValue(const ArgNode& node) {
+void ExprEmitter::visit_TemplateParam(const TemplateParam& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_Capture(const Capture& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_PositionalArgument(const CallArgument& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_NamedArgument(const CallArgument& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_DictElement(const ElementMember& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_VariantMember(const ElementMember& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_EnumMember(const ElementMember& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_EnumMemberList(const Sequence& node) {
+    skipNode(node);
+}
+
+void ExprEmitter::visit_TypeSetMember(const TypeSetMember& node) {
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+void ExprEmitter::visit_LastResultRef(const SystemRefExpr& node) {
+    FAULT("LastResultRef ('$^') must be rewritten by semantic analysis before code generation");
+}
+
+void ExprEmitter::visit_ParentRef(const SystemRefExpr& node) {
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+void ExprEmitter::visit_ArgsDictRef(const SystemRefExpr& node) {
+    faultUnexpectedKind("CppTranspiler", node);
+}
+
+void ExprEmitter::visit_ArgRefExpr(const ArgRefExpr& node) {
+    (void)node;
+    FAULT("ArgRefExpr must be resolved by semantic analysis before code generation");
+}
+
+void ExprEmitter::visit_SelfExpr(const SelfExpr& node) {
+    // Текущий объект `$0` в теле метода: эмитит выражение приёмника (C++ `(*this)`).
+    // Вне метода selfExpr пуст - `$0` недопустим.
+    EXPECT(!m_ectx.m_output.selfExpr.empty() && "`$0` (current object) is only valid inside a method");
+    m_driver.emitExprText(m_ectx.m_output.selfExpr);
+    (void)node;
+}
+
+void ExprEmitter::visit_ContextTypeValue(const ContextTypeValue& node) {
     // `:$0` — значение рантайм-дескриптора текущего объекта (полиморфно: `typeid(*this)`).
     // Приёмник доступен только в теле метода-члена (как `$0` без ведущего `:`).
     EXPECT(!m_ectx.m_output.selfExpr.empty() && "`:$0` (runtime type of the current object) is only valid inside a method");
@@ -790,7 +839,7 @@ void ExprEmitter::visit_ContextTypeValue(const ArgNode& node) {
     m_driver.emitExprText("trust::runtimeTypeInfoOf(typeid(" + m_ectx.m_output.selfExpr + "))");
 }
 
-void ExprEmitter::visit_TypeInfoRef(const ArgNode& node) {
+void ExprEmitter::visit_TypeInfoRef(const TypeInfoExpr& node) {
     // Значение `:MetaInfo` отражаемого типа: identity и каноническое имя известны на компиляции —
     // рантайм-дескриптор не нужен (имя — строковый литерал узла).
     EXPECT(node.referentTypeId != INVALID_TYPE_ID && "TypeInfoRef: reflected type identity must be resolved");

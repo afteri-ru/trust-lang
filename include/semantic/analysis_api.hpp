@@ -10,10 +10,19 @@
 #include "semantic/ref/stack_check.hpp"
 #include "semantic/verify/provider_check.hpp"
 #include "semantic/semantic_model.hpp"
+#include "ast/ast_nodes.hpp"
+
+#include <vector>
 
 namespace trust {
 
 class Context;
+
+/// Семантические пост-проверки AST (R55): вызываются также вне семантического прохода
+/// в parse-only режиме (`reportUnhandledAttributes`).
+void reportUnhandledAttributes(Context& ctx, const std::vector<AstNodePtr>& roots);
+void reportThrowNotException(Context& ctx, const std::vector<AstNodePtr>& roots);
+void reportIndexTypeWarnings(Context& ctx, const std::vector<AstNodePtr>& roots);
 
 /// Семантический provider-гейт (Pipeline, ПОСЛЕ успешной семантики и ДО HIR/кодогена):
 /// реализации builtin-типов обязаны быть загружены, включая реализации типов, от которых

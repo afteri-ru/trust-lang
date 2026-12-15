@@ -2,7 +2,7 @@
 
 > scope: include/stdlib
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -54,13 +54,13 @@
 - **⚠ `stdcpp/*.src` — точные алиасы нативных шаблонов:** `set/multiset/multimap/deque/list/forward_list/stack/
   queue/priority_queue/unordered_set/unordered_map/unordered_multiset/unordered_multimap/array` добавлены рядом с
   `string/string_view/vector/map`. Загрузка — `\\stdcpp\X();`, в `\std()` НЕ входят (по требованию).
-  Методы, возвращающие ССЫЛКУ/view на внутренние данные (`data`, `c_str`), несут `@[dependent]`;
+  Методы, возвращающие ССЫЛКУ/view на внутренние данные (`data`, `c_str`), несут `@[dependent@]`;
   итераторы — НЕ члены и НЕ свободные `begin/rbegin`: контейнер НЕ предоставляет фабрик обхода, курсор
   создаётся **конструктором вида** от ОДНОГО объекта: `IterForward`/`IterBidirectional`/`IterRandomAccess`
   (`IterReverseBidirectional`/`IterReverseRandomAccess` для обратного направления). C++-итератор STL не есть
   type-erased `trust::TIterator`. **Итерация (P-03):** `it := IterRandomAccess(v)` (CTAD выводит элемент из
   аргумента) — `%trust::TIterator<T>`, обратный — `%trust::TReverseIterator<T>`; потребление —
-  `@while(it){ x:=*it; ++it; }` (условие — C++ `explicit operator bool`; `end`/`hasNext` не нужны).
+  `while(it){ x:=*it; ++it; }` (условие — C++ `explicit operator bool`; `end`/`hasNext` не нужны).
   **`stdcpp/random` (P-10):** генераторы
   `random_device`/`mt19937`/`mt19937_64` + распределения; `_call_` → C++ `operator()`, нативный ctor.
   **`stdcpp/fstream` (P-04):** `.open(path)` + `seekg/seekp/tellg/tellp`; свободные `getline/readAll/write`
@@ -81,13 +81,13 @@
   (`tuple`/`make_tuple`), `chrono` (часы + `now`), `format` (C++20 `std::format`), `filesystem`
   (`std::filesystem::path` + свободные операции `<filesystem>` в блоке `std::filesystem:: {}`),
   `fstream` (файловые потоки), `string`/`string_view` (полный интерфейс), `stdexcept`. `@[include("…")@]`
-  на ОБЛАСТИ `std::` распространяется на все её объявления. `@[cpp_std("c++NN")]` — декларативное
+  на ОБЛАСТИ `std::` распространяется на все её объявления. `@[cpp_std("c++NN")@]` — декларативное
   требование стандарта: применимо к функции/типу/переменной/НАТИВНОМУ импорту/алиасу И К ЧЛЕНУ нативного
   класса (`::-`; напр. `string::starts_with`/`ends_with` → c++20, `contains` → c++23); проверка —
   ДИНАМИЧЕСКАЯ при использовании имени: для функции/метода — на сайте вызова (через
   `RunServices::declNodes()`), для ТИПА — при материализации его C++-имени (`TypeNameResolver`), а НЕ при
   эмиссии объявления/загрузке модуля-владельца. Требование типа материализовано семантикой в целевые факты
-  типа (`CppTypeFacts::minCppStandard`, R37) — как `@[include]`/`@[link]`: тип регистрируется ВСЕГДА.
+  типа (`CppTypeFacts::minCppStandard`, R37) — как `@[include@]`/`@[link@]`: тип регистрируется ВСЕГДА.
 - **⚠ `std::swap` — квалифицированное имя, НЕ keyword-макрос `swap(a,b)`:** объявляется квалифицированным
   именем (`<T> std::swap(…):Void := %std::swap…`, модуль `utility`); keyword-макрос сопоставляется только с
   НЕквалифицированным именем (см. `syntax/MEMORY.md`), поэтому `std::swap(x,y)` — вызов, а `swap(a,b)` —
@@ -95,32 +95,32 @@
   ТОЧКОЙ (`.size(...)`, `.data^(): …`, поле `.first`) — лексически единый токен DOTNAME, защищённый от
   макроса; вызов — `a.size()`. ИСКЛЮЧЕНИЕ — члены-операторы со служебным dunder-именем (`_eq_`/`_ne_`/
   `_getitem_`; `isCompilerReservedName`): адресуются символом, точкой не помечаются. Так `std::string`/
-  `std::wstring` несут член `.swap` и константу `@::npos:UInt64`, а `std`-область — вложенный
+  `std::wstring` несут член `.swap` и константу `@::npos:UInt64` (она же у `string_view`), а `std`-область — вложенный
   `:string::size_type ::- :UInt64`.
-- **⚠ Минимальный `@[cpp_std("c++NN")]` обязателен у КАЖДОГО модуля заголовков И реализаций builtin:** у
+- **⚠ Минимальный `@[cpp_std("c++NN")@]` обязателен у КАЖДОГО модуля заголовков И реализаций builtin:** у
   `stdcpp/*.src` он ставится ПЕРЕД ОБЛАСТЬЮ `std:: { … }` (scope-level: действует на ВСЕ объявления области;
-  локальный `@[cpp_std]` на имени-объявлении — приоритетнее, чем более общий). Распространение scope-атрибута
+  локальный `@[cpp_std@]` на имени-объявлении — приоритетнее, чем более общий). Распространение scope-атрибута
   на объявления делает `propagateScopeStdAttributes` (обязателен в ОБОИХ путях конверсии Term→AST —
   `termToAst` и `module_loader`, иначе scope-attr не действует). База c++11, `string_view`/`filesystem` c++17,
   `format` c++20. У `builtin/*.src` — на каждом объявлении типа, база c++11; `Float16` (`%float16_t`,
-  `<stdfloat>`) — `@[cpp_std("c++23")]`. Модули builtin грузятся зонтичным `\std();` БЕЗУСЛОВНО, а требование
+  `<stdfloat>`) — `@[cpp_std("c++23")@]`. Модули builtin грузятся зонтичным `\std();` БЕЗУСЛОВНО, а требование
   стандарта ТИПА проверяется при его использовании (include — on-use), поэтому `\std();` под младший
   стандарт чист.
-- **⚠ Окно стандарта у `@[include]` + авто-вывод `@[cpp_std]` (R37, `target/cpp_include.hpp`):**
-  `@[include("@stdlib/X.hpp", "c++NN"[, "c++MM"])]` объявляет ОКНО, в котором заголовок ВКЛЮЧАЕТСЯ (эмиссия
-  `#include` — только при target ∈ окна); окно объявления/метода ВЫВОДИТСЯ из него же (ручной `@[cpp_std]`
+- **⚠ Окно стандарта у `@[include@]` + авто-вывод `@[cpp_std@]` (R37, `target/cpp_include.hpp`):**
+  `@[include("@stdlib/X.hpp", "c++NN"[, "c++MM"])@]` объявляет ОКНО, в котором заголовок ВКЛЮЧАЕТСЯ (эмиссия
+  `#include` — только при target ∈ окна); окно объявления/метода ВЫВОДИТСЯ из него же (ручной `@[cpp_std@]`
   перебивает) — дублирование не нужно. Так `\std();` под c++11 не тянет c++20-заголовки (`stdlib/async/*.hpp`),
   а использование `AsyncTask` под c++11 — TrustLang-ошибка (`stdlib/iterator.hpp` — C++11-совместим:
   type-erased ядро без concepts/ranges, ranges-возможности — отдельные overload-ы под `__cpp_lib_ranges`; проверка
-  `@[cpp_std]` типа — только при ИСПОЛЬЗОВАНИИ, не при ре-экспорте/загрузке). `thread.hpp` — окно c++17.
+  `@[cpp_std@]` типа — только при ИСПОЛЬЗОВАНИИ, не при ре-экспорте/загрузке). `thread.hpp` — окно c++17.
 - **⚠ Вложенные имена типов в области имён хранятся по КОРОТКОМУ сегменту:** два разных
   `std::string::size_type` и `std::wstring::size_type` не сосуществуют (`duplicate declaration 'std::size_type'`).
   Поэтому `size_type` объявлен ОДИН раз (`:string::size_type ::- :UInt64`), оба строковых семейства используют
   общий `UInt64`.
-- **⚠ Требуемый стандарт C++ у stdlib-модулей объявляется ТОЛЬКО в `.src` (`@[cpp_std(...)]`) и проверяется
+- **⚠ Требуемый стандарт C++ у stdlib-модулей объявляется ТОЛЬКО в `.src` (`@[cpp_std(...)@]`) и проверяется
   ДИНАМИЧЕСКИ при ИСПОЛЬЗОВАНИИ имени (НЕ при загрузке модуля):** версии стандарта хардкодятся ТОЛЬКО для генератора
   (его собственных конструкций); компилятор-side таблицы «заголовок/библиотека → стандарт» НЕТ. Вариативность
-  по стандарту/платформе/ОС — через `@[cpp_std]` + predef-макросы `@_TARGET_OS_`/`@_TARGET_ARCH_`/
+  по стандарту/платформе/ОС — через `@[cpp_std@]` + predef-макросы `@_TARGET_OS_`/`@_TARGET_ARCH_`/
   `@_TARGET_CPP_STANDARD_` и `@_OPTION_SWITCH_`/`@_OPTION_IIF_`.
 - **⚠ stderr — встроенный DSL-макрос `eprint(fmt, args…)` (симметрично `print`):** выводит в
   `trust::errs()`; рантайм-символ `_eprint_`/`trust::_eprint_` (`io.hpp`). Отдельного модуля нет —

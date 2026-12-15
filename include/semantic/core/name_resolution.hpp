@@ -29,6 +29,12 @@
 
 namespace trust {
 
+namespace semantic {
+/// Условие управляющей конструкции (`if`/`while`/`do-while`/`iif`) обязано иметь логическое
+/// значение; единый владелец правила для всех конструкций.
+bool checkConditionHasLogicalValue(AnalysisContext& actx, const AstNodeBase* cond, std::string_view construct);
+} // namespace semantic
+
 class NameResolutionPass {
   public:
     explicit NameResolutionPass(AnalysisContext& actx);
@@ -101,11 +107,17 @@ class NameResolutionPass {
     void doVarDecl(AstNodePtr& self, bool consumed);
     void doTypeDecl(AstNodePtr& self, bool consumed);
     void doReturnStmt(AstNodePtr& self, bool consumed);
-    /// Корутинная передача (`await`/`yield`): допустима только в функции с `@[coroutine]`.
+    /// Корутинная передача (`await`/`yield`): допустима только в функции с `@[coroutine@]`.
     void doCoroutineTransfer(AstNodePtr& self, bool consumed);
-    /// Комбинатор ожидания (`when_all`/`when_any`): guard `@[coroutine]` + непустой набор операндов.
+    /// Комбинатор ожидания (`when_all`/`when_any`): guard `@[coroutine@]` + непустой набор операндов.
     void doWhen(AstNodePtr& self, bool consumed);
     void doIdentOrArg(AstNodePtr& self, bool consumed);
+    /// Синтаксическая ссылка `$N`: семантика определяет роль (`$0` → приёмник метода и т.п.).
+    void doArgRef(AstNodePtr& self, bool consumed);
+    /// Роли системных ссылок `$^` / `$$` / `$*` (kind LastResultRef/ParentRef/ArgsDictRef).
+    void doSystemRef(AstNodePtr& self, bool consumed);
+    /// Текущий объект `$0` (семантический узел SelfExpr): тип из символа приёмника; вне метода — ошибка.
+    void doSelfExpr(AstNodePtr& self, bool consumed);
     /// `:$0` — значение рантайм-дескриптора текущего объекта (тип `:TypeInfo`); вне метода — ошибка.
     void doContextTypeValue(AstNodePtr& self, bool consumed);
     void doTypeInfoRef(AstNodePtr& self, bool consumed);
@@ -116,18 +128,18 @@ class NameResolutionPass {
     /// Встроенный рефлектор компилятора `_name_(...)`: разрешение (reflect_expander).
     void doCall(AstNodePtr& self, bool consumed);
 
-    /// Единая диагностика неразрешённой псевдопеременной `$^` (Ident/ArgNode).
+    /// Единая диагностика неразрешённой псевдопеременной `$^` (Ident/SystemRefExpr).
     void reportResultCaptureError(const AstNodePtr& self);
 
     // Leaf-действия (без рекурсии); вызываются только из групповых обработчиков.
     void handleVarDecl(AstNodePtr& self);
     void handleTypeDecl(AstNodePtr& self);
     void handleReturnStmt(AstNodePtr& self);
-    /// Пост-проверка: значение `@return` совместимо с функциональным типом возврата функции.
+    /// Пост-проверка: значение `return` совместимо с функциональным типом возврата функции.
     void checkFunctionReturnValue(const JumpStmt& jump);
-    /// Проверка: `await`/`yield` вне функции с `@[coroutine]` — ошибка.
+    /// Проверка: `await`/`yield` вне функции с `@[coroutine@]` — ошибка.
     void handleCoroutineTransfer(AstNodePtr& self);
-    /// Guard комбинатора ожидания: только в `@[coroutine]`, набор операндов непуст.
+    /// Guard комбинатора ожидания: только в `@[coroutine@]`, набор операндов непуст.
     void handleWhen(AstNodePtr& self);
     void handleIdent(AstNodePtr& self);
     void handleEmbedExpr(AstNodePtr& self);
@@ -202,7 +214,7 @@ class NameResolutionPass {
     /// состояния скоупа анализатора в этой точке (если ключевые слова проходят под фильтр).
     /// Маркер кода не генерирует и УДАЛЯЕТСЯ после обработки.
     void analyzeDebugStmt(AstNodePtr& self);
-    /// Проверка атрибута `@[matcher("fn")]` на операторе match: резолвит имя функции-предиката
+    /// Проверка атрибута `@[matcher("fn")@]` на операторе match: резолвит имя функции-предиката
     /// `bool fn(T_value, T_pattern)` и проверяет её объявление (арность=2, возврат bool). Вызывается
     /// пост-порядково для MatchingStmt (типы scrutinee/pattern уже известны). Код не генерирует.
     void analyzeMatchMatcher(MatchStmt& match);
@@ -212,7 +224,7 @@ class NameResolutionPass {
     /// Type-match и matcher-режим пропускаются (у них своя семантика).
     void analyzeMatchPatterns(MatchStmt& match);
 
-    /// Полнота match по перечислению без `@default` (P3-1): если все паттерны — члены того же
+    /// Полнота match по перечислению без `default` (P3-1): если все паттерны — члены того же
     /// enum-типа, отсутствие ветвей для части членов — ошибка. Для иных паттернов полнота
     /// недоказуема → пропуск. Действует для `:Enum` и `:CEnum`.
     void checkEnumMatchExhaustive(MatchStmt& match);
@@ -221,6 +233,24 @@ class NameResolutionPass {
     /// `MatchCasePattern::check` через ЕДИНЫЙ `planTypeCheck` (тот же, что у выражений).
     /// Полевые проверки (`~~`/`~~~`) на полиморфном/стёртом типе — явная ошибка (нет метаданных).
     void analyzeMatchTypeBranches(MatchStmt& match);
+
+    /// Подготовка match ДО анализа тел ветвей: синтез scrutinee-временной, matcher/паттерны/планы
+    /// type-ветвей, валидация и материализация биндингов `case(x:T)`. Семантика — единственный
+    /// владелец этих фактов; тела ветвей видят биндинг с суженным типом.
+    void prepareMatchAnalysis(MatchStmt& match);
+
+    /// Валидация/материализация биндингов ветвей `case(x:T)` (после планов type-ветвей):
+    /// проверяет применимость и допустимость формы сужения, пишет `MatchCasePattern::narrowForm`
+    /// и `VarDecl::inferredType` биндинга (константный тип паттерна).
+    void analyzeMatchBindings(MatchStmt& match);
+
+    /// Объявляет биндинг ветки в текущем (ветвевом) скоупе: локальный символ с типом сужения.
+    void declareMatchBinding(MatchStmt::MatchCasePattern& pattern);
+
+    /// Полнота type-match без `default`/`:Any`: для закрытых trust-иерархий, перечислений и
+    /// перечислимых вариантов/наборов-значений проверяет покрытие; для открытых/стёртых/
+    /// интерфейсных источников требует явную ветвь `default`/`:Any` (диагностика `type-match-not-exhaustive`).
+    void checkTypeMatchExhaustive(MatchStmt& match);
 
     /// Общий контекст семантики (разделяется между драйвером и анализаторами).
     AnalysisContext& m_actx;

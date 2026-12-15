@@ -1,6 +1,6 @@
 # RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# Маркер корутины в TrustLang — атрибут @[coroutine] функции, а НЕ наличие co_*-операции
+# Маркер корутины в TrustLang — атрибут @[coroutine@] функции, а НЕ наличие co_*-операции
 # (обратно C++): await/yield вне такой функции — ошибка.
 \std();
 
@@ -11,4 +11,4 @@ plain():Int32 := {
 
 @main() := { print("x"); }
 
-# CHECK: error: coroutine await is only valid inside a function marked @[coroutine]
+# CHECK: error: coroutine await is only valid inside a function marked @[coroutine@]

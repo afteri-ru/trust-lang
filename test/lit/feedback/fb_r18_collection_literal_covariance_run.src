@@ -1,0 +1,24 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only '%trust -q --temp-dir %t.dir -c %s -o %t.o > %t.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R18): ковариантность `shared<Derived>` → `shared<Base>` применяется к
+# элементам литералов `Vector`/`Array` (тот же единый владелец `isCovariantRefConversion`,
+# что push_back/аргумент/присваивание/возврат); литерал в аргументе вызова тоже target-directed.
+\std();
+
+Base ::= :Class { v: Int32 := 1; };
+Der ::= :Base { w: Int32 := 2; };
+
+take(v: Vector<@[reftype("shared")@] Base>): Int32 := { @return :Int32(v.size()); };
+
+@main(): Int32 := {
+    &* d := :Der();
+    $v : Vector<@[reftype("shared")@] Base> := [d,];
+    $a : Array<@[reftype("shared")@] Base, 1> := [d,];
+    @print("v={} a={} take={}\n", v.size(), a.size(), take([d,]));
+    @return 0;
+};
+
+# GEN: Base
+# CHECK: v=1 a=1 take=1

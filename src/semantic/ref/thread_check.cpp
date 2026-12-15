@@ -37,7 +37,7 @@ bool hasAttrOnNodeOrType(const AstNodeBase* node, const AstNodeBase* typeNode, c
     return typeAttr != nullptr && typeAttr->has_attr(attrs, name);
 }
 
-bool paramHasAttr(const ArgNode& pd, const AttrPool& attrs, std::string_view name) {
+bool paramHasAttr(const Parameter& pd, const AttrPool& attrs, std::string_view name) {
     return hasAttrOnNodeOrType(&pd, pd.m_type.get(), attrs, name);
 }
 
@@ -99,7 +99,7 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
     // время жизни не моделируется между потоками -> явный запрет (без тихой подстановки).
     if (fn.isLambda() && fn.m_captures) {
         for (const auto& cap : *fn.m_captures) {
-            if (cap && cap->is<ArgNode>() && cap->as<ArgNode>()->isReferenceCapture()) {
+            if (cap && cap->is<Capture>() && cap->as<Capture>()->isReferenceCapture()) {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReference, cap->range());
                 break;
             }
@@ -117,10 +117,10 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
     std::size_t slot = 0;
     if (fn.m_params) {
         for (const auto& pnode : *fn.m_params) {
-            if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+            if (!pnode || !pnode->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*pnode);
+            const auto& pd = static_cast<const Parameter&>(*pnode);
             if (isVariadicParamMarker(&pd) || pd.isTypePack) {
                 continue;
             }
@@ -134,21 +134,16 @@ void checkThreadLaunchSignature(AnalysisContext& actx, const FuncDecl& fn, std::
             }
             const RefType kind = typeRefOf(ptype);
             if (kind != RefType::kShared && kind != RefType::kWeak) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointer, pd.range()
-                                         ,
-                                         pd.text(), what);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferencePointer, pd.range(), pd.text(), what);
                 continue;
             }
             const TypeId policy = accessPolicyOf(store, ptype);
             if (marked && isSingleThreadAccessPolicy(store, policy)) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThreadSafe, pd.range(),
-                                         pd.text());
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThreadSafe, pd.range(), pd.text());
                 continue;
             }
             if (!marked && !isThreadSafeAccessPolicy(store, policy)) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceParameter, pd.range()
-                                         ,
-                                         pd.text(), what);
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceParameter, pd.range(), pd.text(), what);
             }
         }
     }
@@ -173,7 +168,7 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
             variadic = true;
             continue;
         }
-        if (pnode->kind() == ParserToken::Kind::ArgNode && static_cast<const ArgNode&>(*pnode).isTypePack) {
+        if (pnode->is<Parameter>() && static_cast<const Parameter&>(*pnode).isTypePack) {
             variadic = true;
         }
     }
@@ -184,10 +179,10 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
     }
     std::size_t slot = 0;
     for (const auto& pnode : *fn.m_params) {
-        if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+        if (!pnode || !pnode->is<Parameter>()) {
             continue;
         }
-        const auto& pd = static_cast<const ArgNode&>(*pnode);
+        const auto& pd = static_cast<const Parameter&>(*pnode);
         if (isVariadicParamMarker(&pd) || pd.isTypePack) {
             continue;
         }
@@ -207,11 +202,11 @@ void checkThreadCallArgs(AnalysisContext& actx, const CallExpr& call) {
 
 void checkThreadAttrApplicability(AnalysisContext& actx, const FuncDecl& fn) {
     const AttrPool& attrs = actx.ctx().attrs();
-    // `@[thread_safe]` — маркер ТИПА при его определении, а не объявления функции.
+    // `@[thread_safe@]` — маркер ТИПА при его определении, а не объявления функции.
     if (fn.has_attr(attrs, attr::ThreadSafe)) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAttributeThread, fn.range());
     }
-    // На ссылочном параметре `@[thread_safe]` — самодостаточное обязательство программиста
+    // На ссылочном параметре `@[thread_safe@]` — самодостаточное обязательство программиста
     // (docs/safety/concurrency): доступ к такому параметру считается потокобезопасным без
     // отдельного маркера типа. Поэтому проверки «тип обязан быть помечен» здесь НЕТ.
 }
@@ -228,10 +223,10 @@ void checkThreadMemberApplicability(AnalysisContext& actx, const FuncDecl& fn) {
         return;
     }
     for (const auto& pnode : *fn.m_params) {
-        if (!pnode || pnode->kind() != ParserToken::Kind::ArgNode) {
+        if (!pnode || !pnode->is<Parameter>()) {
             continue;
         }
-        const auto& pd = static_cast<const ArgNode&>(*pnode);
+        const auto& pd = static_cast<const Parameter&>(*pnode);
         if (paramHasAttr(pd, attrs, attr::Thread)) {
             actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticThread, pd.range());
         }

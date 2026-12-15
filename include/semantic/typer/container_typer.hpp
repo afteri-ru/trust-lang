@@ -25,6 +25,9 @@ class ContainerTyper : public TyperBase {
     TypeId resolveUnionType(const std::vector<TypeId>& types, ScalarWidthPolicy policy, const AstNodeBase* literal) const;
     void analyzeRangeExpr(RangeExpr& range_node);
     void coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType);
+    /// Target-directed материализация литералов-массивов в аргументах вызова к выбранной
+    /// сигнатуре `funcSig` (позиционные или bound-аргументы): только для ArrayInit-узлов.
+    void materializeCallArrayLiterals(const CallExpr& call, TypeId funcSig);
     int64_t dictSizeOf(const AstNodeBase* obj) const;
     QualType dictElementType(const AstNodeBase* valueNode) const;
     std::vector<QualType> dictElementTypes(const AstNodeBase* src) const;

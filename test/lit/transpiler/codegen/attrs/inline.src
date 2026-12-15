@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# `@[inline]` — C++-ключевое слово-спецификатор (не [[gnu::]]): эмитится `inline` в спецификаторах
-# объявления функции (free/method). `@[always_inline]`/`@[noinline]` — GNU-подсказки, сосуществуют.
+# `@[inline@]` — C++-ключевое слово-спецификатор (не [[gnu::]]): эмитится `inline` в спецификаторах
+# объявления функции (free/method). `@[always_inline@]`/`@[noinline@]` — GNU-подсказки, сосуществуют.
 @[inline@] fast(x:Int32):Int32 := { @return x; };
 # CHECK: inline {{.*}} int32_t fast(int32_t x)
 

@@ -8,7 +8,7 @@
 # A thread JOB is assembled by the STATIC member templates `ThreadJob::create` / `createGuarded`
 # (generic methods: argument deduction happens on the call) and STARTED by the static member
 # `PThread::spawn(job[, attrs])`. The body is referenced EXPLICITLY (`& name`) or passed as a lambda;
-# every reference/pointer parameter of the body carries `@[thread_safe]` (explicit obligation) or a
+# every reference/pointer parameter of the body carries `@[thread_safe@]` (explicit obligation) or a
 # synchronizing access policy (typed fact), checked by the analyzer.
 #
 # Error delivery is orthogonal to access synchronization: a body exception is captured in the thread
@@ -28,7 +28,7 @@ ThreadJob ::- %trust::ThreadJob {
     # `void*`-граница pthread скрыта в C++-слое.
     <F, T...> @::create(fn: @[thread@] F, args: T...): ThreadJob := ...;
     # Запуск с обработчиком ошибки тела: `on_error()` вызывается ВНУТРИ потока, если из тела вылетело
-    # исключение. Обработчик — тоже функция потока (`@[thread]`: проверяется как тело — результат
+    # исключение. Обработчик — тоже функция потока (`@[thread@]`: проверяется как тело — результат
     # `Void`, эффекты доступа); «0 аргументов» обеспечивает C++ `static_assert` в `createGuarded`.
     # Тип исключения обработчику не передаётся; исключение самого обработчика доставляется в `join()`.
     <F, H, T...> @::createGuarded(fn: @[thread@] F, on_error: @[thread@] H, args: T...): ThreadJob := ...;

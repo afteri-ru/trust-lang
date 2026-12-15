@@ -127,17 +127,17 @@ bool PragmaEvaluator::pragmaEval(const TermPtr& term, SequenceType& buffer) {
                 m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaOptionUnknownStatus, term->m_mapperRange, sev_name);
                 return false;
             }
-            m_ctx.opts().setByName(name, *parsed);
+            m_ctx.opts().setSourceByName(name, *parsed, term->m_mapperRange);
         }
         return true;
 
     case PragmaMacroId::OptionPush:
-        m_ctx.opts().push();
+        m_ctx.opts().pushSource();
         return true;
 
     case PragmaMacroId::OptionPop:
         try {
-            m_ctx.opts().pop();
+            m_ctx.opts().popSource(term->m_mapperRange);
         } catch (const std::runtime_error& e) {
             m_ctx.diag().reportError(trust::syntax::ErrorId::PragmaEval, term->m_mapperRange, e.what());
         }

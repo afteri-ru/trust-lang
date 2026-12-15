@@ -1,12 +1,11 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Взятие слабой ссылки (`&? z := & y`) допустимо ТОЛЬКО из shared-переменной.
-# Если `y` - value-переменная (не ссылочная) - ошибка: `& y` даёт ЗАВИСИМЫЙ заём
-# (dependent), а не weak (weak получается только из shared).
+# Взятие слабой ссылки (`&? z := &? y`) допустимо ТОЛЬКО из shared-переменной.
+# Если `y` - value-переменная (не ссылочная) - ошибка оператора `&?`: weak требует shared.
 
 @main():Int32 := {
     y : Int32 := 5;
-    &? z := & y;
+    &? z := &? y;
     return 0;
 };
-# CHECK: error: reference kind mismatch: variable '$z' is 'weak' but its deduced type is 'dependent<Int32>'
+# CHECK: error: weak reference requires a shared operand; got 'Int32'

@@ -1,0 +1,17 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/
+# RUN: %trust --emit-cpp --temp-dir $TD/emit -I$TD %s > %t.out 2>&1 && %FileCheck %s --check-prefix=WARN <%t.out
+# RUN: %not %trust -q --emit-cpp --temp-dir $TD/err -I$TD -Wcpp-macro-isolation=error %s > %t.err 2>&1 && %FileCheck %s --check-prefix=ERR <%t.err
+# RUN: %trust -q --emit-cpp --temp-dir $TD/ign -I$TD -Wcpp-macro-isolation=ignore %s > %t.ign 2>&1 && %FileCheck %s --check-prefix=IGN <%t.ign
+#
+# Обратная связь (R15): диагностика потенциального пересечения макросов `@[include]` с
+# trust-идентификаторами — Warning по умолчанию, `=error` (fail-closed) и `=ignore` (подавление).
+\std();
+
+@[include("macro_guard_fb.hpp")@]
+LegacyThing ::- %legacy::Thing { };
+MY_CONST^ : Int32 := 7;
+@main(): Int32 := { @return MY_CONST - 7; };
+
+# WARN: warning: generated C++ isolates
+# ERR: error: generated C++ isolates
+# IGN-NOT: generated C++ isolates

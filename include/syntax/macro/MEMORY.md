@@ -2,7 +2,7 @@
 
 > scope: include/syntax/macro
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -27,7 +27,7 @@
 - **⚠ `@_COUNTER_` — счётчик ЕДИНИЦЫ РАЗБОРА (`PredefMacroResolver::m_counter`, живёт в `Parser`):**
   в одном разборе инкрементируется, новый `Parser` начинает с 0 (семантика `__COUNTER__` per-TU в C/C++);
   повторный прогон в том же процессе (LSP) даёт тот же результат (R42/E9).
-- **Атрибуты `@[...]`: макро-имена внутри НЕ раскрываются** (`m_in_attr`) — иначе бесконечная рекурсия
+- **Атрибуты `@[...@]`: макро-имена внутри НЕ раскрываются** (`m_in_attr`) — иначе бесконечная рекурсия
   на keyword-макросах; явный `@`-макрос внутри атрибута — ошибка. Предохранители
   `kMacroExpansionLimit`/`kMacroNestingLimit` (самовоспроизведение идёт через границы чтений парсера).
 - **⚠ `RAW_SEQUENCE`/`@_OPTION_SWITCH_` — raw-путь ДО грамматики:** `@_OPTION_SWITCH_` и `@_OPTION_IIF_`

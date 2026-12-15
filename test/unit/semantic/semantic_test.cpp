@@ -139,14 +139,14 @@ TEST_F(SemanticTest, ExprStateKeepsInferredQualifier) {
     EXPECT_EQ(QualType::fromTypeId(runner.analysis().facts().exprType(*initPtr)).getTypeId(), st.getTypeId());
 }
 
-// @[reftype("shared")] на аннотации ТИПА (`x : @[reftype("shared")@] Int32`) устанавливает вид
+// @[reftype("shared")@] на аннотации ТИПА (`x : @[reftype("shared")@] Int32`) устанавливает вид
 // ссылки (RefType) на тип переменной - fast-path бит (первая ссылка на тип без признака).
 // Нативные виды (ptr/ref) глобально теперь запрещены (D4) - здесь проверяется сам механизм атрибута.
 TEST_F(SemanticTest, VarDeclReftypeSetsRefType) {
     MapperFile input_file = m_ctx.source().addSource("reftype.src", "x:Int32 := 42;", true);
     MapperRange nameRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
     auto nameTerm = Term::Create(TermID::NAME, "x", nameRange, parser::token_type::NAME);
-    // Вид ссылки - часть ТИПА: @[reftype("shared")] вешаем на аннотацию типа (x : @[reftype] Int32).
+    // Вид ссылки - часть ТИПА: @[reftype("shared")@] вешаем на аннотацию типа (x : @[reftype@] Int32).
     auto typeNode = std::make_shared<IdentType>("Int32");
     auto rid = m_ctx.attrs().lookup(attr::Reftype);
     ASSERT_TRUE(rid.has_value());
@@ -288,7 +288,7 @@ static std::shared_ptr<Binary> makeEnumTypeDecl(const char* name, std::initializ
     dict->m_type = std::make_shared<IdentType>(std::string("Enum"));
     for (const auto& [mname, mval] : ms) {
         dict->m_body.push_back(
-            std::make_shared<ArgNode>(std::string(mname), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, std::string(mval))));
+            std::make_shared<ElementMember>(std::string(mname), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, std::string(mval))));
     }
     return std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string(name)), std::move(dict));
 }
@@ -364,8 +364,8 @@ TEST_F(SemanticTest, VariantDeclRegistersType) {
     // Каждый член имеет СВОЙ тип (Int8 и StrChar) - гетерогенный вариант.
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Variant"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("RED"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("GREEN"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "g")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("RED"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("GREEN"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "g")));
     auto variantDecl = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string("Value")), std::move(dict));
 
     std::vector<AstNodePtr> seq;
@@ -392,9 +392,9 @@ TEST_F(SemanticTest, VariantUnknownMemberTypeReportsError) {
     // «unknown member type» (симметрично enum), а не тихий fallback на тип из значения/ординал.
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Variant"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("OK"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
-    // Явный тип `BAD:NonExistentType` - тип в ArgNode.m_type (без обёртки значения).
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("BAD"), std::make_shared<IdentType>(std::string("NonExistentType")), nullptr));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("OK"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
+    // Явный тип `BAD:NonExistentType` - тип в ElementMember.m_type (без обёртки значения).
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("BAD"), std::make_shared<IdentType>(std::string("NonExistentType")), nullptr));
     auto variantDecl = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string("Value")), std::move(dict));
 
     std::vector<AstNodePtr> seq;
@@ -511,16 +511,16 @@ TEST_F(SemanticTest, StructCannotInherit) {
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
-TEST_F(SemanticTest, EnumTypedAndBareMembersViaArgNode) {
-    // Flag ::= (LOW:Int8, HIGH,):Enum - явный тип члена (ArgNode.m_type) + безнарный член
-    // (имя в value-Ident). Проверяет каноническое чтение членов из ArgNode (enumVariantMember).
+TEST_F(SemanticTest, EnumTypedAndBareMembersViaElementMember) {
+    // Flag ::= (LOW:Int8, HIGH,):Enum - явный тип члена (ElementMember.m_type) + безнарный член
+    // (имя в value-Ident). Проверяет каноническое чтение членов из ElementMember (enumVariantMember).
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Enum"));
     // LOW:Int8 - безнарный типизированный член: имя в value-Ident, тип в m_type.
     dict->m_body.push_back(
-        std::make_shared<ArgNode>(std::string(""), std::make_shared<IdentType>(std::string("Int8")), std::make_shared<IdentName>(std::string("LOW"))));
+        std::make_shared<ElementMember>(std::string(""), std::make_shared<IdentType>(std::string("Int8")), std::make_shared<IdentName>(std::string("LOW"))));
     // HIGH - безнарный член: имя в value-Ident, без типа/значения.
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string(""), nullptr, std::make_shared<IdentName>(std::string("HIGH"))));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string(""), nullptr, std::make_shared<IdentName>(std::string("HIGH"))));
     auto enumDecl = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string("Flag")), std::move(dict));
 
     std::vector<AstNodePtr> seq;
@@ -742,8 +742,8 @@ TEST_F(SemanticTest, DictLiteralNamedElementsNotRegistered) {
     auto dictTerm = Term::Create(TermID::DICT, "", {}, parser::token_type::END);
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(dictTerm));
     dict->m_body.push_back(std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3")));
 
     auto nameTerm = Term::Create(TermID::NAME, "d", {}, parser::token_type::NAME);
     auto var = std::make_shared<VarDecl>(std::move(nameTerm), nullptr, std::move(dict));
@@ -765,8 +765,8 @@ TEST_F(SemanticTest, DictFieldTypeInference) {
     auto dictTerm = Term::Create(TermID::DICT, "", {}, parser::token_type::END);
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(dictTerm));
     dict->m_body.push_back(std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3")));
 
     auto dNameTerm = Term::Create(TermID::NAME, "d", {}, parser::token_type::NAME);
     auto dVar = std::make_shared<VarDecl>(std::move(dNameTerm), nullptr, std::move(dict));
@@ -813,14 +813,14 @@ TEST_F(SemanticTest, DictAppendSpreadLiteral) {
     auto dictTerm = Term::Create(TermID::DICT, "", {}, parser::token_type::END);
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(dictTerm));
     dict->m_body.push_back(std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2")));
     auto dNameTerm = Term::Create(TermID::NAME, "d", {}, parser::token_type::NAME);
     auto dVar = std::make_shared<VarDecl>(std::move(dNameTerm), nullptr, std::move(dict));
 
     // Операнд spread: литерал (three=3, 4,).
     auto srcTerm = Term::Create(TermID::DICT, "", {}, parser::token_type::END);
     auto src = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(srcTerm));
-    src->m_body.push_back(std::make_shared<ArgNode>(std::string("three"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "3")));
+    src->m_body.push_back(std::make_shared<ElementMember>(std::string("three"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "3")));
     src->m_body.push_back(std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "4"));
 
     auto ellTerm = Term::Create(TermID::ELLIPSIS, "...");
@@ -861,8 +861,8 @@ TEST_F(SemanticTest, DictAppendSpreadVar) {
 
     auto d2Term = Term::Create(TermID::DICT, "", {}, parser::token_type::END);
     auto d2 = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(d2Term));
-    d2->m_body.push_back(std::make_shared<ArgNode>(std::string("a"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
-    d2->m_body.push_back(std::make_shared<ArgNode>(std::string("b"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "6")));
+    d2->m_body.push_back(std::make_shared<ElementMember>(std::string("a"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "5")));
+    d2->m_body.push_back(std::make_shared<ElementMember>(std::string("b"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "6")));
     auto d2NameTerm = Term::Create(TermID::NAME, "d2", {}, parser::token_type::NAME);
     auto d2Var = std::make_shared<VarDecl>(std::move(d2NameTerm), nullptr, std::move(d2));
 
@@ -998,7 +998,7 @@ TEST_F(SemanticTest, LintUnusedParameterWarning) {
     auto funcTerm = Term::Create(TermID::NAME, "func", {}, parser::token_type::NAME);
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     func->m_params = std::vector<AstNodePtr>{};
-    func->m_params->push_back(std::make_shared<ArgNode>("arg", std::make_shared<IdentType>("Int32")));
+    func->m_params->push_back(std::make_shared<Parameter>("arg", std::make_shared<IdentType>("Int32")));
     func->m_type = std::make_shared<IdentType>("Int32");
 
     std::vector<AstNodePtr> seq;
@@ -1127,7 +1127,7 @@ TEST_F(SemanticTest, CheckAreaMissingAttributeError) {
     marker->behavior = Severity::Error;
     const auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
-    marker->addAttr(*ro); // требование: у текущей области должен быть @[const]; у g его нет
+    marker->addAttr(*ro); // требование: у текущей области должен быть @[const@]; у g его нет
     fn->m_definition = Definition::fromBody({std::move(marker)});
 
     std::vector<AstNodePtr> seq;
@@ -1667,7 +1667,7 @@ TEST_F(SemanticTest, BareNameResolvesDeclarationAndParam) {
     auto func = std::make_shared<FuncDecl>(std::move(funcTerm));
     auto pTerm = Term::Create(TermID::NAME, "n", {}, parser::token_type::NAME);
     func->m_params = std::vector<AstNodePtr>{};
-    func->m_params->push_back(std::make_shared<ArgNode>(std::move(pTerm), std::make_shared<IdentType>("Int32")));
+    func->m_params->push_back(std::make_shared<Parameter>(std::move(pTerm), std::make_shared<IdentType>("Int32")));
     func->m_definition = Definition::fromBody({});
     auto call = std::make_shared<CallExpr>(ParserToken::Kind::CallExpr, std::make_shared<IdentName>("f"));
     call->m_args = std::vector<AstNodePtr>{std::make_shared<IdentName>("$n")};
@@ -1726,7 +1726,7 @@ TEST_F(SemanticTest, CheckAreaOverrideBehaviorIgnore) {
 }
 
 TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
-    // `@[include]`/`@[link]` перед namespace-блоком — единый факт области. Анализатор
+    // `@[include@]`/`@[link@]` перед namespace-блоком — единый факт области. Анализатор
     // нативного класса материализует его в CppTypeFacts (on-use), а не хранит у себя.
     Parser parser(m_ctx);
     TermPtr term = parser.ParseText("@[include(\"<stdexcept>\")@] @[link(\"srcm\")@] std:: { logic_error ::- %std::logic_error { }; };");
@@ -1747,9 +1747,9 @@ TEST_F(SemanticTest, NamespaceScopeIntegrationDepsPropagateToTypeFacts) {
     const TypeCppFactsView facts = test::cppFactsViewOf(m_ctx);
     const std::vector<std::string>& includes = facts.preprocIncludesOf(classDecl->resolvedTypeId);
     EXPECT_NE(std::find(includes.begin(), includes.end(), "#include <stdexcept>"), includes.end())
-        << "scope @[include] must be inherited by the declared type (on-use)";
+        << "scope @[include@] must be inherited by the declared type (on-use)";
     const std::vector<std::string> libs = facts.linkLibsOf(classDecl->resolvedTypeId);
-    EXPECT_NE(std::find(libs.begin(), libs.end(), "srcm"), libs.end()) << "scope @[link] must be inherited by the declared type (on-use)";
+    EXPECT_NE(std::find(libs.begin(), libs.end(), "srcm"), libs.end()) << "scope @[link@] must be inherited by the declared type (on-use)";
 }
 
 TEST_F(SemanticTest, NamespaceScopeIntegrationDepsInheritOuterScopes) {

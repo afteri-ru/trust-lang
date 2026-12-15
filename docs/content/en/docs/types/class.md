@@ -158,7 +158,9 @@ k := Expression::Type.BOOLEAN;             # qualified name from outside
 
 Rules of values and declarations:
 
-- `member := ...` — a **method prototype** (a declaration without a body) inside a class definition. A class with a body
+- `member := ...` — a **prototype/forward method** (a declaration without a body) inside a class definition; it may
+  be completed by a definition of the same signature LATER in the class body (like a top-level forward — mutual
+  recursion and independent member order). A class with a body
   (even if all methods are prototypes) is a **complete definition** (`struct c_Name { ... };`) —
   in C++ prototypes exist only inside a definition, not in a forward declaration.
 - `member := _` — **absence of a value** (a field without a default value).
@@ -185,13 +187,42 @@ Rules of values and declarations:
 allow leaks and inexpressible types: `-Wrecursive-shared` — a cycle with a `shared` edge (refcount leak;
 broken by a `weak` back-reference), `-Wrecursive-unique` — mutual `unique` ownership of two types,
 `-Wrecursive-value` — recursion by value (`value`/default `unique` = inline, infinite size). All —
-default `error`, switched by `-Wrecursive-*=ignore|warning|error`. Self-reference by a `unique` pointer is a
+default `error`, switched by `-Wrecursive-*=ignore|warning|error`. `-Wrecursive-shared` is reported for each
+owning `shared` field of a cycle participant (a self-cycle — one diagnostic, a cross/long cycle — one per
+participant) and can be suppressed locally by position: `@_OPTION_PUSH_; @_OPTION_("recursive-shared","ignore"); … @_OPTION_POP_;`
+(for a cross-cycle — on every participant). Self-reference by a `unique` pointer is a
 legal owned list and is not diagnosed.
 
 **Module loading** cycles are forbidden (the import graph is a DAG), so mutually recursive **nominal
 types in different modules** cannot be expressed directly. Runtime data cycles (references between
 objects) are allowed; for mutual types use a shared third module with the types, a forward handle,
 or `:Any` on one side.
+
+**Const methods and `@[mutable@]`.** A method with `^`/`@[const@]` is a C++ `const` method: writing to
+fields of the object from it is rejected by a semantic diagnostic; a field marked `@[mutable@]` (C++
+`mutable`) may be modified from a const method (`@[mutable@] cache: Int32 := 0;`). The rule also applies
+to writes through the explicit receiver:
+
+```trust
+C ::= :Class{
+    x : Int32 := 0;
+    @[mutable@] cache : Int32 := 0;
+    @[const@] bump() : Int32 := {
+        self.x = self.x + 1;   # semantic error: a const method writes the unmarked field 'x'
+        self.cache = self.cache + 1;  # allowed: the field is marked @[mutable@]
+        @return self.x;
+    };
+};
+```
+
+**Base initialization in a constructor.** A constructor initializes direct bases with leading `:Base(args);`
+statements at the start of its body (one per base; order as in C++):
+`B(v: Int32) := { :A(v); self.b = v; };` — emits `B(int32_t v) : A(v) { ... }`.
+A base without `:Base(args);` must have a default constructor (or default field values), otherwise the derived
+class is diagnosed semantically up front (`base class ... has no default constructor ...`). Assigning
+`Base.field = v` in the derived constructor writes into the already-constructed base subobject, NOT initializes
+the base: a warning `-Wbase-field-init` with fix-it `self.field` is emitted. Inherited fields in derived methods
+are written via `self.<field>` (a bare name → error with fix-it `self.<field>`).
 
 For **`:Struct`** (strictly POD) a default field value is **forbidden** by the analyzer (NSDMI violates
 triviality): the field is declared as `field:Type := _;`. For **`:Class`** the field value is not checked —
@@ -266,13 +297,13 @@ Implemented:
 | compound assignment `+= -= *= /= //= %=` | `_iadd_` `_isub_` `_imul_` `_idiv_` `_ifloordiv_` `_imod_` | member and free |
 | dereference `*` | `_deref_` | member and free |
 | prefix/postfix `++` / `--` | `_inc_` / `_dec_` | member and free; a free receiver must be a mutable reference; the postfix dummy must be `Int32` |
-| logical conversion (for `!`/`!!`) | `_bool_` | member only; no parameters; returns `Bool` |
+| logical conversion (for `!`/`!!`) | `Bool` | member only; no parameters; returns `Bool` |
 
 The glyphs `*`, `-` and `+` are overloaded by **arity** (unary `_deref_`/`_neg_`/`_pos_` ↔ binary `_mul_`/`_sub_`/`_add_`).
 Integer division `//`/`//=` is overloadable via `_floordiv_`/`_ifloordiv_`; since `operator//` does not
 exist in C++, no `operator…` is generated for them — the call invokes the operator directly by its
 identifier (a named function). Logical `&&`/`||` are `Bool`-only (not overloadable); `!x` is a logical
-conversion to `Bool` (not overloadable; for a user type — a declared `_bool_` conversion). A free operator must have at least one user-defined parameter type. Dotted
+conversion to `Bool` (not overloadable; for a user type — a declared `Bool` conversion). A free operator must have at least one user-defined parameter type. Dotted
 glyphs are translated into dot-free C++ spelling: `.&.` → `operator&`, `.~.` → `operator~`, `.>>.` → `operator>>`;
 `.>.` (logical shift) has no C++ counterpart (C++ does not distinguish logical/arithmetic `>>`) and is
 realized as the named function `trust::_lshr_`, so `.>>.` and `.>.` can coexist on one type. Template operators (`<T> _eq_(...)`) are supported — overload selection is

@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %not grep -q "is not an exception" %t.out
+# RUN: grep -q "runtime_error" %t.out
+#
+# Typed `throw` of an imported native exception class: the value is thrown as-is; C++ matches the
+# concrete type in `catch`. This must NOT be rejected as "not an exception" (the native class is a
+# real C++ exception; its `std::exception` base is declared in the C++ header, not the trust model).
+\std();
+\\stdcpp\stdexcept();
+
+raise_bad(n: Int32): Int32 := {
+    if (n < 0) { throw std::runtime_error("negative"); };
+    @return n;
+};
+
+@main(): Int32 := { @return raise_bad(1); };

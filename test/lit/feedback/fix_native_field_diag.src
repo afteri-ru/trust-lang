@@ -1,0 +1,6 @@
+# RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# TL-4002: сырое ptr/ref-поле trust-класса — явная диагностика (не «static/global»).
+\std();
+H ::= :Class { p: @[reftype("ptr")@] Int32^ := _; };
+@main(): Int32 := { h : H := H(); return 0; };
+# CHECK: error: native pointer/reference field 'p' is not supported in a trust class 'H'

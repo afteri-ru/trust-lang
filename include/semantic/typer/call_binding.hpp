@@ -46,16 +46,16 @@ struct BoundCallArguments {
     return nodes;
 }
 
-[[nodiscard]] inline CallableParamInfo callableParamInfo(const FuncDecl& f, std::vector<const ArgNode*>* paramNodesOut = nullptr) {
+[[nodiscard]] inline CallableParamInfo callableParamInfo(const FuncDecl& f, std::vector<const Parameter*>* paramNodesOut = nullptr) {
     CallableParamInfo info;
     if (!f.m_params) {
         return info;
     }
     for (const auto& p : *f.m_params) {
-        if (!p || p->kind() != ParserToken::Kind::ArgNode || isVariadicParamMarker(p.get())) {
+        if (!p || !p->is<Parameter>() || isVariadicParamMarker(p.get())) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*p);
+        const auto& a = static_cast<const Parameter&>(*p);
         if (a.isTypePack) {
             continue;
         }
@@ -78,7 +78,7 @@ struct BoundCallArguments {
         return false;
     }
     for (const auto& a : *call.m_args) {
-        if (a && a->kind() == ParserToken::Kind::ArgNode && !static_cast<const ArgNode&>(*a).text().empty()) {
+        if (a && a->is<CallArgument>() && !static_cast<const CallArgument&>(*a).text().empty()) {
             return true;
         }
     }
@@ -129,7 +129,7 @@ struct BoundCallArguments {
 
     // Default-выражения принадлежат объявлению-владельцу (`defaultsDecl`): адрес — через индекс
     // `DeclId → узел` (R1). Список узлов параметров строится ТЕМ ЖЕ фильтром, что и `slots`.
-    std::vector<const ArgNode*> defaultParams;
+    std::vector<const Parameter*> defaultParams;
     if (info.defaultsDecl.isValid()) {
         const AstNodeBase* owner = actx.ctx().declNodes().find(info.defaultsDecl);
         EXPECT(owner != nullptr && owner->is<FuncDecl>() && "defaultsDecl must address a function declaration");
@@ -143,8 +143,8 @@ struct BoundCallArguments {
         }
         std::string name;
         const AstNodeBase* value = arg.get();
-        if (arg->kind() == ParserToken::Kind::ArgNode) {
-            const auto& an = static_cast<const ArgNode&>(*arg);
+        if (arg->is<CallArgument>()) {
+            const auto& an = static_cast<const CallArgument&>(*arg);
             name = std::string(an.text());
             value = an.m_value.get();
             if (value == nullptr) {
@@ -234,7 +234,7 @@ template <typename InfoFor>
     // a viable native one. It participates with positional arguments only.
     const auto hasNamed = [&]() {
         for (const auto& arg : raw) {
-            if (arg && arg->kind() == ParserToken::Kind::ArgNode && !static_cast<const ArgNode&>(*arg).text().empty()) {
+            if (arg && arg->is<CallArgument>() && !static_cast<const CallArgument&>(*arg).text().empty()) {
                 return true;
             }
         }
@@ -272,8 +272,8 @@ template <typename InfoFor>
                     break;
                 }
                 const AstNodeBase* value = arg.get();
-                if (arg->kind() == ParserToken::Kind::ArgNode) {
-                    const auto& an = static_cast<const ArgNode&>(*arg);
+                if (arg->is<CallArgument>()) {
+                    const auto& an = static_cast<const CallArgument&>(*arg);
                     value = an.m_value.get();
                     if (value == nullptr) {
                         ok = false;
@@ -290,8 +290,16 @@ template <typename InfoFor>
             }
             std::vector<TypeId> argumentTypes;
             argumentTypes.reserve(bound.args.size());
-            for (const BoundArg& arg : bound.args) {
-                argumentTypes.push_back(arg.type);
+            for (std::size_t bi = 0; bi < bound.args.size(); ++bi) {
+                const BoundArg& arg = bound.args[bi];
+                TypeId argType = arg.type;
+                const TypeId paramTarget = bi < fd->paramTypes.size() ? fd->paramTypes[bi] : (bi == fd->paramTypes.size() ? fd->variadicType : INVALID_TYPE_ID);
+                if (arg.node != nullptr && arg.node->kind() == ParserToken::Kind::ArrayInit && paramTarget != INVALID_TYPE_ID &&
+                    reg.store().isArrayType(getUnqualifiedType(paramTarget)) &&
+                    semantic::arrayLiteralTargetCompatible(reg, static_cast<const DictLiteralNode&>(*arg.node), paramTarget)) {
+                    argType = paramTarget;
+                }
+                argumentTypes.push_back(argType);
             }
             out.candidates.push_back(OverloadCandidate{sig, std::move(argumentTypes), fixed, false, true});
             OverloadCandidate& positional = out.candidates.back();
@@ -315,9 +323,15 @@ template <typename InfoFor>
         for (std::size_t slot = 0; slot < bound->args.size(); ++slot) {
             const BoundArg& arg = bound->args[slot];
             const TypeId target = slot < fd->paramTypes.size() ? fd->paramTypes[slot] : fd->variadicType;
+            TypeId argType = arg.type;
+            if (arg.node != nullptr && arg.node->kind() == ParserToken::Kind::ArrayInit && target != INVALID_TYPE_ID &&
+                reg.store().isArrayType(getUnqualifiedType(target)) &&
+                semantic::arrayLiteralTargetCompatible(reg, static_cast<const DictLiteralNode&>(*arg.node), target)) {
+                argType = target;
+            }
             // Ранжируются ТОЛЬКО явно переданные аргументы (C++: default не входит в сигнатуру);
             // default остаётся в bound для эмиссии полного вызова в правильных позициях.
-            candidate.arguments.push_back(OverloadArgument{arg.type, target, !arg.defaultDecl.isValid(), singleCharLiteralElementOfArg(actx, arg.node)});
+            candidate.arguments.push_back(OverloadArgument{argType, target, !arg.defaultDecl.isValid(), singleCharLiteralElementOfArg(actx, arg.node)});
         }
         out.bound.push_back(std::move(*bound));
     }
@@ -325,17 +339,21 @@ template <typename InfoFor>
 }
 
 /// ЕДИНАЯ диагностика неуспеха binding-пути (аргументы не разложены по слотам).
-inline void reportBoundCandidatesFailure(AnalysisContext& actx, MapperRange range, const BoundCandidateSet& gathered, std::string_view what) {
+inline void reportBoundCandidatesFailure(AnalysisContext& actx, MapperRange range, const BoundCandidateSet& gathered, std::span<const TypeId> sigs,
+                                         std::string_view what) {
     actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverload, range, what, gathered.firstError.empty() ? "" : gathered.firstError);
+    reportOverloadCandidates(actx, range, sigs, what);
 }
 
 /// ЕДИНАЯ диагностика неуспеха ранжирования после binding (ambiguous / no match).
-inline void reportBoundResolutionFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, std::string_view what) {
+inline void reportBoundResolutionFailure(AnalysisContext& actx, MapperRange range, const OverloadResolution& r, std::span<const TypeId> sigs,
+                                         std::string_view what) {
     if (!r.ambiguous.empty()) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCallTo, range, what, r.ambiguous.size());
-        return;
+    } else {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadFor, range, what);
     }
-    actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNoMatchingOverloadFor, range, what);
+    reportOverloadCandidates(actx, range, sigs, what, r.ambiguous);
 }
 
 } // namespace trust

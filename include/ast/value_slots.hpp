@@ -1,8 +1,8 @@
 #pragma once
 
 // ЕДИНАЯ проекция AST «значение аргумента вызова / параметр объявления по ПОЗИЦИИ». Потребители
-// (стадия `optimize`, кодоген) не разворачивают `boundArgs`/`m_args`/`ArgNode::m_value` сами (R1/R12):
-// канонический порядок и разворот обёртки `ArgNode` определены здесь один раз.
+// (стадия `optimize`, кодоген) не разворачивают `boundArgs`/`m_args`/`CallArgument::m_value` сами (R1/R12):
+// канонический порядок и разворот обёртки `CallArgument` определены здесь один раз.
 //
 // ⚠ `CallExpr::boundArgs` — канонический аргумент в порядке ПАРАМЕТРОВ (материализует семантика);
 // синтаксический `m_args` читается только при отсутствии binding — это проекция того же факта.
@@ -31,8 +31,9 @@ namespace trust::ast {
     if (node == nullptr) {
         return nullptr;
     }
-    if (node->kind() == ParserToken::Kind::ArgNode) {
-        return node->as<ArgNode>()->m_value.get();
+    if (node->is<CallArgument>()) {
+        const CallArgument* an = node->as<CallArgument>();
+        return an->m_value != nullptr ? an->m_value.get() : nullptr;
     }
     return node.get();
 }
@@ -45,16 +46,16 @@ namespace trust::ast {
     return &(*call.boundArgs)[position];
 }
 
-/// Узел параметра объявления по позиции; nullptr — позиции нет либо это не `ArgNode`.
-[[nodiscard]] inline const ArgNode* parameterAt(const FuncDecl& fn, std::size_t index) noexcept {
+/// Узел параметра объявления по позиции; nullptr — позиции нет либо это не `Parameter`.
+[[nodiscard]] inline const Parameter* parameterAt(const FuncDecl& fn, std::size_t index) noexcept {
     if (!fn.m_params.has_value() || index >= fn.m_params->size()) {
         return nullptr;
     }
     const AstNodePtr& param = (*fn.m_params)[index];
-    if (param == nullptr || !param->is<ArgNode>()) {
+    if (param == nullptr || !param->is<Parameter>()) {
         return nullptr;
     }
-    return param->as<ArgNode>();
+    return param->as<Parameter>();
 }
 
 } // namespace trust::ast

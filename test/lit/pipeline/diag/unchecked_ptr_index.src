@@ -1,0 +1,10 @@
+# RUN: %trust --emit-cpp %s > %t.out 2>&1
+# RUN: grep -q "not bounds-checked" %t.out
+# RUN: %trust -q -Wunchecked-ptr-index=ignore --emit-cpp %s > %t.ign 2>&1
+# RUN: %not grep -q "not bounds-checked" %t.ign
+#
+# `-Wunchecked-ptr-index`: indexing a raw pointer is C-semantics `(p)[i]` and carries no bounds
+# check. Static warning, zero runtime cost; silence per-flag or with `@[inbounds@]`.
+\std();
+take(p: @[reftype("ptr")@] Int32): Int32 := { @return p[0]; };
+@main(): Int32 := { @return 0; };

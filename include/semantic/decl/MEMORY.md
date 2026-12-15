@@ -2,7 +2,7 @@
 
 > scope: include/semantic/decl
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -15,7 +15,11 @@ type-объявления разделены по зонам ответстве�
 `analyzeFuncDecl`. Дополнительно: `exported_signature_check`, `type_completeness`.
 
 ## Facts and invariants
+- **⚠ Матрица атрибутов = таблица `attrs` (`builtinAttrRule`).** `attr_applicability.cpp` — только
+  тексты/проверка аргументов; `AttrCarrier` — `trust::AttrCarrier` (алиас в semantic). `include`/`link`/`cpp_std`
+  помечены `m_scopeLevel`; functional-атрибуты — `m_functional` (оба флага — из таблицы).
 
+- **⚠ Базовые инициализаторы конструктора:** ведущие операторы `:Base(args);` в теле конструктора до его анализа — это `FuncDecl::m_baseInits` (DictLiteralNode prefix, `resultState` = базовый TypeId); валидируются как прямые базы и эмитятся в C++ mem-initializer-list (`sig.trail += " : Base(args)"`), не как выражения тела.
 - **⚠ Adoption (`Name ::- TTemplate<:Arg> { }`) — привязка к инстансу trust-шаблона без смены TypeId:**
   `analyzeTypeDefine` распознаёт `ClassDecl::isTemplateAdoption()`. Если `Name` ПРЕДОБЪЯВЛЕН (builtin или
   пользовательский) — сохраняет свой TypeId и получает интерфейс инстанса + C++-проекцию аргумента
@@ -46,9 +50,9 @@ type-объявления разделены по зонам ответстве�
   Module isolation (`validateFreeOperatorOperand`) для инстанса native-шаблона читает модуль АБСТРАКТНОГО
   шаблона (`nativeTemplateOwner`) — инстанс модуля не несёт.
 
-- **⚠ Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия** (`: @[coroutine] Point ::= ...`,
-  `: @[awaitable] Alias ::- T;`): продукция `type_class: COLON attr name_no_attr` привязывает атрибут к
-  имя-терму слева (канонический носитель). ПРЕФИКСНАЯ форма `@[coroutine] :Point ...` — синтаксическая
+- **⚠ Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия** (`: @[coroutine@] Point ::= ...`,
+  `: @[awaitable@] Alias ::- T;`): продукция `type_class: COLON attr name_no_attr` привязывает атрибут к
+  имя-терму слева (канонический носитель). ПРЕФИКСНАЯ форма `@[coroutine@] :Point ...` — синтаксическая
   ошибка (атрибут-префикс относится к оператору, а не к типу). Асинхронные метки выразимы на объявлении
   нативного типа (`Name ::= %cpp`), на «:Name»-объявлении (после двоеточия) и на функции; на record/enum/
   variant/алиасе метка не имеет реализации — явная диагностика (`semantic/decl/type_attr_check.hpp`).
@@ -63,19 +67,19 @@ type-объявления разделены по зонам ответстве�
 - **⚠ Record-типы (Struct/Class) — единый анализ:** `:Struct` → POD, `:Class`/пользовательский → классы.
   **Базой `:Class` может быть и НАТИВНЫЙ класс/шаблон-класс** (`:Derived ::= :NativeBase{}` → C++
   `struct Derived : public NativeBase`) — разрешает расширять нативный базовый класс (абстрактная задача
-  потока: слоты `@[virtual] run`/`on_error` вызываются нативной базой по стабильному C++-имени).
+  потока: слоты `@[virtual@] run`/`on_error` вызываются нативной базой по стабильному C++-имени).
   **Базы record/class хранятся отдельным полем дескриптора, НЕ `baseType`** (см.
   `types/registry/MEMORY.md`): иначе `getDesugaredTypeId()` схлопнул бы производный в базовый. Struct не наследует — ошибка. Forward `:= ...` для поля — ошибка; Struct default
   ЗАПРЕЩЁН (NSDMI), только `:= _`. **⚠ POD-предикат поля — ЧАСТИЧНЫЙ (`decl/pod_predicate.hpp`, R4/R13):**
   семантика отвергает только ЗАВЕДОМО не-POD поля (класс-инстанс, ссылки-обёртки/ссылки, строки, `Any`,
   изменяемый массив); неизвестные/нативные типы остаются вердикту C++ `static_assert` (R4 — layout не
   моделируется). Шаблон-классы: класс-скоуп до резолва баз; конструктор `Box(...)` — по
-  типу-цели. `@[virtual]`/`@[override]` — реализованы: `virtual`-метод (тело опционально; без тела →
+  типу-цели. `@[virtual@]`/`@[override@]` — реализованы: `virtual`-метод (тело опционально; без тела →
   C++ `= 0`), `override` проверяется против виртуального метода базы (`CallableSignature::isVirtual`).
-  `@[virtual]` допустим и на члене `::-`-импорта нативного класса (носитель `NativeMember`): это ОПИСАНИЕ
-  существующего C++-контракта (объявление не эмитится), по нему проверяется `@[override]` trust-наследника.
+  `@[virtual@]` допустим и на члене `::-`-импорта нативного класса (носитель `NativeMember`): это ОПИСАНИЕ
+  существующего C++-контракта (объявление не эмитится), по нему проверяется `@[override@]` trust-наследника.
   Конструктор — член с именем КЛАССА, деструктор — `~Имя` (маркер `~` восстанавливается в `FuncDecl`;
-  оба эмитятся как C++ ctor/dtor без типа возврата/суффикса). **Виртуальный деструктор** `@[virtual] ~Имя`
+  оба эмитятся как C++ ctor/dtor без типа возврата/суффикса). **Виртуальный деструктор** `@[virtual@] ~Имя`
   (грамматика — продукция `attr TILDE name call …`) эмитится C++ `virtual ~C` (идиом полиморфного удаления).
 - **⚠ `member = value` в теле класса — ПРИСВАИВАНИЕ существующему члену, НЕ объявление** (концепция языка:
   `:=` объявляет, `=` присваивает). Конвертер кладёт такой член узлом `AssignOp`. Присваивание/override
@@ -105,9 +109,9 @@ type-объявления разделены по зонам ответстве�
   Внешняя адресация инстанса `Owner<...>::A::B::…` — typed-ссылка (`IdentType::m_memberPath`, грамматика
   `t_member_core`), резолв — `TypeResolution::resolveMemberTypeOf`/`memberTypeStep` (свёртка цепочки;
   подстановка native-шаблона на каждом шаге).
-- **⚠ `_bool_` на нативном алиасе РАЗРЕШЁН (исключение из «system name reserved»):** member-конверсия
-  `_bool_(): Bool` регистрируется как метод; кодоген транслирует в `static_cast<bool>(x)` (C++ `operator bool`).
-- **⚠ Нативная привязка члена (`:= %cpp`) — ДЕЛЕГАТ (в т.ч. расширение):** `@[export]` на члене — ошибка
+- **⚠ `Bool` на нативном алиасе РАЗРЕШЁН (исключение из «system name reserved»):** member-конверсия
+  `Bool(): Bool` регистрируется как метод; кодоген транслирует в `static_cast<bool>(x)` (C++ `operator bool`).
+- **⚠ Нативная привязка члена (`:= %cpp`) — ДЕЛЕГАТ (в т.ч. расширение):** `@[export@]` на члене — ошибка
   (`SemanticNativeExportIs`), а `%name` разрешён на ЛЮБОМ члене (`%seq_at` — проверяемая индексация;
   `%trust::fn` — расширение). Spelling сохраняется ЦЕЛИКОМ; форма (member/free) — кодоген по `::`.
 - **⚠ Сигнатура ЧЛЕНА нативного класса материализуется отдельно:** член не проходит `declareFuncParams`
@@ -127,7 +131,7 @@ type-объявления разделены по зонам ответстве�
   (`std::map`, детерминированный порядок диагностик R42): `name()` и `name() const` — разные формы и
   покрываются раздельно (`seenSignatures`), дубль формы — ошибка. Каждая форма интерфейса обязана иметь член
   `=`-тела (`%name`/`name`) — иначе error «interface method … has no implementation»; лишние члены (не из
-  интерфейса) допустимы (объявляют доп. C++-члены, интерфейс Trust не расширяют). `@[override]` без цели — ошибка.
+  интерфейса) допустимы (объявляют доп. C++-члены, интерфейс Trust не расширяют). `@[override@]` без цели — ошибка.
   **⚠ Член `=`-тела builtin может быть ИМПОРТОМ интерфейса — forward `:= ...;` без реализации**
   (C++-реализация в классе-владельце, как у `::-`-члена): гейты «forward в `=`-теле — ошибка»
   (`SemanticMember`/`SemanticMemberIn`) сняты, все члены builtin импортируемы (в т.ч. ctor).
@@ -140,9 +144,9 @@ type-объявления разделены по зонам ответстве�
 
 - **⚠ C++-зависимости namespace-области наследуются типом:** `class_decl_analyzer`/`type_decl_analyzer`
   дополняют `CppTypeFacts::preprocIncludes`/`libs` директивами `NamespaceScope::scopeIncludeDirectives()`/
-  `scopeLinkLibs()` (on-use). `wrapperize`-класс по-прежнему публикует on-use заголовок модуля-владельца,
-  а include/link базиса собирает кодоген на эмиссии. На `ScopeBlock` допустимы ТОЛЬКО `@[include]`/`@[link]`
-  и `@[cpp_std]` (`isScopeLevelAttribute`); прочие атрибуты и не-namespace (label) блок — ошибка
+  `scopeLinkLibs()` (on-use). `wrapperize`-класс публикует on-use заголовок модуля-владельца,
+  а include/link базиса собирает кодоген на эмиссии. На `ScopeBlock` допустимы ТОЛЬКО `@[include@]`/`@[link@]`
+  и `@[cpp_std@]` (`isScopeLevelAttribute`); прочие атрибуты и не-namespace (label) блок — ошибка
   (`checkScopeAttributes`; отдельного carrier'а в матрице объявлений нет — область проверяется здесь же).
 
 - **⚠ Применимость C++-атрибутов — единая матрица `attr_applicability`:** анализаторы
@@ -153,12 +157,12 @@ type-объявления разделены по зонам ответстве�
   `section`) и взаимоисключения (`likely`×`unlikely`, `always_inline`×`noinline`, `inline`×`noinline`,
   `packed`×`aligned`, `hot`×`cold`) — только там. Матрица покрывает и языковые C++-квалификаторы (`const`/`thread_local`/
   `comptime`/`virtual`/`override`), поэтому второй таблицы применимости в анализаторах быть не должно (R1).
-  **⚠ `checkAttrApplicability` — единая точка валидации АРГУМЕНТА `@[include]`** (для всех носителей):
+  **⚠ `checkAttrApplicability` — единая точка валидации АРГУМЕНТА `@[include@]`** (для всех носителей):
   незакрытый разделитель (`<vector`/`"foo`, `includeArgumentIsMalformed`) — `ErrorId::SemanticInclude`.
   `TypeSynonym` (`::-` с ТИП-целью / именованный набор), `FunctionAlias`, `NativeImport` и `NativeMember` не имеют
   C++-декларации → новые атрибуты отвергаются; `::-`-импорт НАТИВНОГО класса использует носитель `Type`
   (C++-декларация существует). Исключение — `const` на `NativeMember` (`^` — const
-  метода/поля интерфейса), на `TypeUsage` (`x : @[const] Int32`) и на `Method` (C++ `const`-метод;
+  метода/поля интерфейса), на `TypeUsage` (`x : @[const@] Int32`) и на `Method` (C++ `const`-метод;
   ctor/dtor запрещены). Синтетический элемент литерала (invalid range) с `Const` — внутренний маркер
   `$^`-capture: applicability его пропускает; пользовательский атрибут на элементе литерала отвергается.
   Атрибут на типе-использовании — `TypeUsage` (кроме const — отказ). `aligned` ограничен 2^28;
@@ -176,7 +180,6 @@ type-объявления разделены по зонам ответстве�
   биндинг имени + `count()`) — ЕДИНЫЕ точки в `type_declaration`; домены Enum/Variant остаются раздельными
   (различающаяся семантика — свои зоны).
 
-
 - **⚠ Нативный класс `%cpp`: решение «обёртка/алиас» — здесь (владелец `class_decl_analyzer`).**
   `wrapperize = !importAlias && C++-имя RHS != ПОЛНОЕ trust-имя && !array-unified`. `importAlias` —
   оператор объявления: `::-` (ALIAS_TYPE, `analyzeTypeDefine`) → `true` (проекция C++-класса, обёртки НЕТ);
@@ -185,7 +188,7 @@ type-объявления разделены по зонам ответстве�
   НЕ пересчитывает — читает C++-имя типа (`declCppFacts`→`declaredCppName`): обёртка (сгенерированный
   класс-наследник) либо чистый алиас.
 
-- **⚠ Статические члены record/class (`@::name`):** record-анализатор НЕ кладёт их в `fields` формы (иначе ICE `emitCppClass`), а регистрирует как статический член (`methods().addMethod(rec_id, key{isStatic}, fn)`), материализует `VarDecl::inferredType` (тип — из символа, как у полей) и `m_nativeOwner=rec_id` (owner-projection). Кодоген: `static <type> <name>;` в `.hppt`, `<Owner>::<member> = init;` в `.cppt` (для класса-шаблона — определение-шаблон: `template<...>` + владелец с `<T>`). Ссылочные статические данные отвергает семантика (lifetime escape), КРОМЕ указателя на строковый литерал (pointee статической длительности). Нативный статик-член с ref-квалификатором: тип берётся из `IdentType::resolvedState` + `applyRefAttrs` (иначе `@[reftype]`/`^` терялись и эмитился pointee).
+- **⚠ Статические члены record/class (`@::name`):** record-анализатор НЕ кладёт их в `fields` формы (иначе ICE `emitCppClass`), а регистрирует как статический член (`methods().addMethod(rec_id, key{isStatic}, fn)`), материализует `VarDecl::inferredType` (тип — из символа, как у полей) и `m_nativeOwner=rec_id` (owner-projection). Кодоген: `static <type> <name>;` в `.hppt`, `<Owner>::<member> = init;` в `.cppt` (для класса-шаблона — определение-шаблон: `template<...>` + владелец с `<T>`). Ссылочные статические данные отвергает семантика (lifetime escape), КРОМЕ указателя на строковый литерал (pointee статической длительности). Нативный статик-член с ref-квалификатором: тип берётся из `IdentType::resolvedState` + `applyRefAttrs` (иначе `@[reftype@]`/`^` терялись и эмитился pointee).
 
 - **⚠ Вложенный тип в теле класса (`:Type ::= …;`):** ведущее `:` — маркер ВЛОЖЕННОГО типа (в имя не
   входит), отличает объявление типа от поля/метода; продукция грамматики `COLON name_no_attr
@@ -201,17 +204,24 @@ type-объявления разделены по зонам ответстве�
   record СО СВОИМ списком типовых параметров и внешняя адресация вложенного типа шаблон-владельца
   (`Box<Int32>::Kind`) — это фронтенд (парсер/резолв), не кодоген. См. `docs/content/ru/docs/types/class.md`.
 
-
-- **⚠ Виртуальные базы и повторное наследование (две РАЗНЫЕ диагностики):** база-тип может нести `@[virtual]`
+- **⚠ Виртуальные базы и повторное наследование (две РАЗНЫЕ диагностики):** база-тип может нести `@[virtual@]`
   (`RecordDecl`/`ClassDecl` → `TypeBase::isVirtual` → `BaseClass::isVirtual`); применимость атрибута на базе —
   матрица, носитель `BaseClass`. `record_decl_analyzer`:
   (1) `reportDuplicateDirectBases` — прямой повтор базы в списке (`:A, :A`) → `SemanticDuplicateDirectBase`
-  (НЕЗАВИСИМО от `@[virtual]` — в C++ `virtual A, virtual A` тоже недопустимо; при находке ромб-проверка
+  (НЕЗАВИСИМО от `@[virtual@]` — в C++ `virtual A, virtual A` тоже недопустимо; при находке ромб-проверка
   не запускается);
   (2) `reportRepeatedBases` — ромб (предок достижим ≥2 путями через промежуточные классы по НЕ-виртуальным
   путям) → `SemanticRepeatedBaseClass`; виртуальная база учитывается один раз на весь обход. Чтобы под-объект
   был ОДИН, виртуальными должны быть ВСЕ рёбра в предка (C++: virtual — свойство базового спецификатора).
 
+- **⚠ Forward-метод в классе завершается определением:** `registerMethodSignature` использует
+  `MethodTable::findOwnMethodOverloadIndex/ownMethodOverload/completeMethodOverload` (единая запись перегрузки;
+  forward-узел помечается `FuncDecl::m_forwardCompletedByDefinition` — кодоген его не эмитит). Повтор без
+  forward — `SemanticWith`; forward с defaults требует их повторения на определении.
+- **⚠ Default-конструируемость trust-класса — факт `TypeDescriptor::defaultConstructibility`:** вычисляется
+  `record_decl_analyzer` (конструктор с 0 обязательных параметров / отсутствие конструкторов + default-базы;
+  нативные и шаблонные — Unknown). Наследник прямой `NotConstructible`-базы диагностируется семантически
+  (`SemanticBaseNoDefaultConstructor`) до C++; `Base.field = v` в конструкторе — Warning `-Wbase-field-init`.
 
 ## Relations
 

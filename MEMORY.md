@@ -2,13 +2,25 @@
 
 > scope: . (root, project-level)
 > role: persistent-memory
-> last_reviewed: 2026-12-15
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
 TrustLang — компилятор высокоуровневого языка: C++-бэкенд (транспиляция в C++, default) и нативный
-LLVM-бэкенд (`llvmgen`, скалярное подмножество без встраиваемого C++). Архитектура компонентов — в `include/<c>/MEMORY.md`
+LLVM-бэкенд (`llvmgen`, скалярное подмножество без встраиваемого C++). Три бэкенда поставляются как
+**runtime-плагины** (`libtrust-cpp-<major>.so`/`libtrust-llvm-<major>.so`/`libtrust-smt-<major>.so` +
+versionless симлинки `libtrust-<label>.so`, кладутся РЯДОМ с исполняемыми файлами; загружаются `dlopen`;
+host `trustc` не имеет их в DT_NEEDED); `major` = версия компилятора (единая нумерация, R48) — это позволяет
+не поставлять ненужный бэкенд (LLVM/SMT — опциональны,
+`TRUST_BUILD_LLVM_BACKEND`/`TRUST_BUILD_SMT_BACKEND`, default OFF); ABI разделён по видам внестадийных
+операций (дескриптор `BackendAbi` с единым входом `runStage`, `abiRevision`/`abiFingerprint` +
+`CppCodegenOps`/`SmtOps`; capability — `BackendCapability`, поставщик разрешается реестром) —
+`pipeline/backend/backend_abi.hpp`,
+загрузчик —
+`pipeline/backend_loader.hpp`. Ни один бэкенд не обязателен: доступность вывода определяется наличием
+запрошенного плагина. Идентичность бэкенда — перечисление
+`BackendId` (`BACKEND_PLUGIN_LIST` в `pipeline/backend/backend.hpp`; R53 — не по строке). Архитектура компонентов — в `include/<c>/MEMORY.md`
 (корень — публичный API и общие правила; internal-подкаталоги — детали реализации); это единственный
 источник истины о компонентах. Пользовательская документация — `docs/content/ru` (первоисточник), `en` —
 синхронный перевод.
@@ -57,7 +69,7 @@ LLVM-бэкенд (`llvmgen`, скалярное подмножество без
 - **⚠ Строковые операторы `+`/`*`/`+=`/`*=` — встроенный примитив строкового ТИПА** (не пользовательский
   `_add_`/`_mul_): `+`/`+=` — конкатенация одного семейства, `*`/`*=` — повторение (строка × целое, порядок
   любой); владелец семантики/кодогена — `stdlib/core/builtin/MEMORY.md` (`BinaryTyper::typeStringBinary` / `emitStringBinary`).
-- **⚠ Default-аргументы:** владелец выражения — объявление (`ArgNode::m_value`); метаданные вызова несут
+- **⚠ Default-аргументы:** владелец выражения — объявление (`Parameter::m_value`/`CallArgument::m_value`); метаданные вызова несут
   только `CallableParamInfo::defaultsDecl` (DeclId). Вызов подставляет default в правильный слот
   (`CallExpr::boundArgs` записи `BoundArgument`), кодоген эмитит вызов аксессора в области объявления
   (C++-default = `<accessor>()`); AST в `types` не хранится.
@@ -68,15 +80,15 @@ LLVM-бэкенд (`llvmgen`, скалярное подмножество без
   без ad-hoc диспетчеризации по имени/типу в потребителях.
 - **⚠ Целевой стандарт C++ (R37):** уровни — `target/cpp_standard.hpp` (c++11..c++26, единый X-macro),
   stored-значение `TargetInfo::cpp_standard`, нейтральная опция `--cpp-standard`. Каталог фич кодогена —
-  `target/cpp_features.hpp` (`requireCppFeature`); декларативное требование объявления — `@[cpp_std("c++NN")]`
+  `target/cpp_features.hpp` (`requireCppFeature`); декларативное требование объявления — `@[cpp_std("c++NN")@]`
   (`requireDeclaredCppStandard`). Конструкция/объявление, невыразимое под целевым стандартом → ошибка
-  `CppStandardTooLow` (fail-closed). Аналог `if consteval`: `@[comptime]` + cond-маркер `_` (C++23);
-  `@[comptime]` с условием — `if constexpr`. **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (его
+  `CppStandardTooLow` (fail-closed). Аналог `if consteval`: `@[comptime@]` + cond-маркер `_` (C++23);
+  `@[comptime@]` с условием — `if constexpr`. **⚠ Версии стандарта хардкодятся ТОЛЬКО для генератора (его
   генерируемых конструкций — каталог фич); требования заголовков/модулей/библиотек — ТОЛЬКО в `.src`
-  моделей (`@[cpp_std]`), проверка ДИНАМИЧЕСКИ при загрузке/использовании имени; компилятор-side таблицы
+  моделей (`@[cpp_std@]`), проверка ДИНАМИЧЕСКИ при загрузке/использовании имени; компилятор-side таблицы
   «заголовок/библиотека → стандарт» нет.**
 
-- **⚠ C-enum (`:CEnum`):** отдельный ABI-тип: эмитится `enum <tag> : <integral> { MEMBER = value, ... }` (unscoped, фиксированный underlying), а не `struct : trust::Enum`. `@[export("TAG")]` на объявлении типа задаёт C-тег ТОЛЬКО для `:CEnum` (на прочих типах — прежняя ошибка «does not apply to a type»); владелец тега — `EnumTypeData::cppName`, признак — `EnumTypeData::cAbi`. `:Enum` остаётся C++-обёрткой `trust::Enum` (count/fromName/fromValue), у C-enum хелперов нет.
+- **⚠ C-enum (`:CEnum`):** отдельный ABI-тип: эмитится `enum <tag> : <integral> { MEMBER = value, ... }` (unscoped, фиксированный underlying), а не `struct : trust::Enum`. `@[export("TAG")@]` на объявлении типа задаёт C-тег ТОЛЬКО для `:CEnum` (на прочих типах — ошибка «does not apply to a type»); владелец тега — `EnumTypeData::cppName`, признак — `EnumTypeData::cAbi`. `:Enum` остаётся C++-обёрткой `trust::Enum` (count/fromName/fromValue), у C-enum хелперов нет.
 
 ## Decisions
 
@@ -87,13 +99,25 @@ LLVM-бэкенд (`llvmgen`, скалярное подмножество без
   внешний `trust-pm`; компилятор не гейтит пользовательские пакеты. ABI — только C++/C; числовая
   раскладка типов — контракт представления, версионируемый вместе с компилятором (R48; кеши и артефакты
   действительны только для создавшего их компилятора).
-- **Версия по режиму сборки:** `TRUST_VERSION` = SHORT (release) / FULL (dev); для deb — отдельный
-  `TRUST_DEB_VERSION` (release = SHORT; dev = `X.Y.Z~git<date>.<hash>`, ниже релиза) — детали в `cmake/MEMORY.md`.
+- **⚠ Версия по режиму сборки:** `TRUST_VERSION` = SHORT (release) / FULL (dev); для deb — отдельный
+  `TRUST_DEB_VERSION` (release = SHORT; dev = `X.Y.Z~<date>.<hash>`, ниже релиза) — детали в `cmake/MEMORY.md`.
+- **⚠ Плагины версионируются версией компилятора (R48):** суффикс файла плагина / версионированный каталог /
+  ELF SOVERSION = `TRUST_VERSION_MAJOR`; отдельного ABI-счётчика нет, раскладку интерфейса валидирует
+  `struct_size` (fingerprint). Раскладка дистрибутива — LLVM-стиль (один версионированный каталог + симлинки
+  в предопределённых местах), детали/инвариант чистоты дерева — `cmake/MEMORY.md`.
 - **Граница оптимизации — приоритет, не запрет (Оси A/B):** машинный middle-end отсутствует; языковой
   уровень (T1 → T2 `std::variant` → T3 `:Any`/`trust::Any`) — часть модели (`optimize`, `types`).
 - **Целевая модель включает LLVM-бэкенд:** ABI/layout/mangling делегируются целевому контракту;
   целевые факты — `target` (`ARCHITECTURE.md` R4/R37/E20).
 - **Конвейер — данные, не `if`:** `PIPELINE_PHASE_LIST`/`BACKEND_STAGE_LIST` (`pipeline`).
+- **Две оси идентичности бэкендов, НЕ один enum:** `BackendId` (загружаемый плагин: `.so`/символ/роль/`BackendOpsKind`) и
+  `StageId` (шаг конвейера `Solver/Cpp/Llvm/Verify/Noop`) — разные множества (связь many-to-many: `Smt`-плагин
+  обслуживает `Solver` и `Verify`, `Noop` — без плагина); единственная связь — столбец `plugin` строки стадии.
+  `BackendAbi::roleOps` — типизированные ролевые таблицы (`CppCodegenOps`/`SmtOps`, доступ `backendOps<T>`/
+  `BackendRegistry::requireOps<T>`, без `void*`-каста); `abiFingerprint` строится из `BACKEND_ABI_PAYLOAD_TYPES`;
+  `CppCodegenOps` — единый вход `generatePackage` (C++-вывод/проекция заголовка в плагине, R60); `SmtOps` —
+  `solverRun` + `solverName` (план SMT владеет стадия `Solver`, `Verify` потребляет её артефакт);
+  артефакты пишутся host-сервисами (`saveCppAndEmbedSourceMap`/`writeTextArtifact`, R40).
 - **Доказательства — слой `verify`:** модель обязательств/`*.trustcert`; решатель — сменный `ProofBackend`.
 - **⚠ Один владелец факта — единственный путь вычисления (R1–R51):** одно хранимое представление и один
   аксессор владельца; второе хранилище/ordinal coupling запрещены (`ARCHITECTURE.md` §3).

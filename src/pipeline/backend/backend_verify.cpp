@@ -2,11 +2,14 @@
 
 // Стадия `Verify`: собирает обязательства из плана SMT-бэкенда, исполняет решатель и пишет
 // сертификат `*.trustcert`. Гейт `--verify=all`: непроверенное обязательство — ошибка.
+// Тело стадии живёт в host: она строит отчёт/сертификат домена `verify` и исполняет решатель через
+// ABI плагина (`SmtOps`, R60).
 #include "pipeline/backend/stages.hpp"
 
+#include "pipeline/backend/artifact_writer.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "session/run_services.hpp"
 #include "solver/solver.hpp"
-#include "solver/trust_to_smt.hpp"
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 #include "verify/certificate.hpp"
@@ -52,24 +55,6 @@ verify::ProofStatus mapProofStatus(solver::SolverResult result) noexcept {
     return verify::ProofStatus::Unknown;
 }
 
-std::string_view solverVersion() noexcept {
-#ifdef TRUST_HAS_Z3
-    return "z3";
-#else
-    return "none";
-#endif
-}
-
-bool writeCertificate(const std::filesystem::path& path, std::string_view text) {
-    std::ofstream ofs(path);
-    if (!ofs) {
-        trust::errs() << "error: cannot write proof certificate: " << path << "\n";
-        return false;
-    }
-    ofs << text;
-    return true;
-}
-
 /// Путь исходника для сертификата: единственный источник — карта исходников прогона (sourcemap).
 /// Run-внутренний `FileIdx` в артефакт не попадает (R42/R3).
 class SourceMapSiteNames final : public verify::SiteNameResolver {
@@ -85,30 +70,25 @@ class SourceMapSiteNames final : public verify::SiteNameResolver {
 
 } // namespace
 
-bool verifyStageRequested(const BackendRequest& req) noexcept {
-    return req.verify.has_value();
-}
+StageOutcome runVerifyStage(StageId kind, BackendServices& services, const BackendAbi* plugin, const BackendRequest& req, StageOutputs& out) {
+    EXPECT(kind == StageId::Verify && "verify stage body invoked for a non-verify stage");
+    const VerifyTarget& verifyTarget = req.requireSlot<&BackendRequest::verify>("verify stage requested without VerifyTarget");
 
-StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req, StageOutputs& out) {
-    EXPECT(req.hir != nullptr && "verify stage requires HIR");
-    EXPECT(req.mir != nullptr && "verify stage requires MIR");
-    EXPECT(req.verify.has_value() && "verify stage requested without --verify");
-
-    // План целей строит SMT-бэкенд; модель обязательств и отчёт — `verify`.
-    solver::TrustToSmt bridge(services.services, req.modes);
-    auto script = bridge.generate(*req.hir, *req.mir);
-    if (!script) {
-        return StageOutcome::Error;
-    }
+    // План целей строит стадия `Solver` (плагин libtrust-smt.so); модель обязательств и отчёт — `verify`.
+    // Повторная генерация запрещена: стадия `Verify` читает артефакт `Solver` (единый владелец плана, R1/R60).
+    EXPECT(out.smt.has_value() && "verify stage requires the Solver stage output");
+    const solver::SmtScript& script = out.smt->script;
+    const SmtOps* opsPtr = backendOps<SmtOps>(plugin);
+    EXPECT(opsPtr != nullptr && "verify stage requires the SMT backend operations");
+    const SmtOps& ops = *opsPtr;
 
     std::vector<verify::Obligation> obligations;
     std::vector<verify::ProofResult> results;
     std::string solver_result_note;
 
-    if (!script->commands.empty()) {
-        auto solver_ptr = solver::createSolver();
+    if (!script.commands.empty()) {
         solver::VerificationReport vc_report;
-        const solver::SolverResult overall = solver::runScript(*solver_ptr, *script, /*out_model=*/nullptr, &vc_report);
+        const solver::SolverResult overall = ops.solverRun(script, /*model=*/nullptr, &vc_report);
         if (overall == solver::SolverResult::kError) {
             // Внутренняя ошибка кодирования/исполнения — не «непроверено», а отказ стадии.
             trust::errs() << "error: proof backend failed to execute the verification plan\n";
@@ -131,7 +111,7 @@ StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req
     }
 
     // Цели вне области проверки: VC пропускается, но обязательство ОСТАЁТСЯ в отчёте.
-    for (std::size_t i = 0; i < script->outsideEnvelopeCount; ++i) {
+    for (std::size_t i = 0; i < script.outsideEnvelopeCount; ++i) {
         verify::Obligation obligation;
         obligation.kind = verify::ObligationKind::Contract;
         obligation.goal = "verification condition (outside envelope)";
@@ -143,21 +123,18 @@ StageOutcome runVerifyStage(BackendServices& services, const BackendRequest& req
         results.push_back(std::move(result));
     }
 
-    const verify::ProofReport report = verify::makeProofReport("smt", solverVersion(), obligations, std::move(results));
+    const verify::ProofReport report = verify::makeProofReport(backendLabel(plugin->id), ops.solverName(), obligations, std::move(results));
 
-    if (!req.verify->certificatePath.empty()) {
+    if (!verifyTarget.certificatePath.empty()) {
         std::vector<verify::CertificateEntry> entries;
         entries.reserve(obligations.size());
         for (std::size_t i = 0; i < obligations.size(); ++i) {
             entries.push_back(verify::CertificateEntry{obligations[i], report.results[i].status});
         }
         const SourceMapSiteNames sites(services.services.source());
-        const std::string certificate = verify::composeCertificate(req.verify->inputHash, report.tool, report.version, entries, sites);
-        if (!writeCertificate(req.verify->certificatePath, certificate)) {
+        const std::string certificate = verify::composeCertificate(verifyTarget.inputHash, report.tool, report.version, entries, sites);
+        if (!writeTextArtifact(verifyTarget.certificatePath, certificate, "proof certificate")) {
             return StageOutcome::Error;
-        }
-        if (services.opts.verbose) {
-            trust::errs() << "info: wrote proof certificate: " << req.verify->certificatePath << "\n";
         }
     }
 

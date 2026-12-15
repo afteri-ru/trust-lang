@@ -11,6 +11,7 @@
 #include "utils/error.hpp"
 #include "utils/utils.hpp"
 #include "builddriver/build/cpp_diagnostics.hpp"
+#include "diag/severity.hpp"
 #include "sourcemap/mapper.hpp"
 #include "trust/llvm_runtime.h"
 
@@ -208,7 +209,20 @@ void printRawOutput(const std::string& text) {
 /// переводится в позицию TrustLang-исходника через `sourcemap` (владелец cpp↔src). Вывод
 /// компилятора запрашивается в JSON; НЕ-JSON вывод (ошибки линковки, шум make) печатается сырым
 /// текстом без парсинга.
-void reportMappedCppDiagnostics(const fs::path& cpptPath, const std::string& compilerOutput, CppDiagnosticFormat format) {
+void printUnmappedDiagnostic(const CppDiagnostic& diag, int depth = 0) {
+    const std::string indent(static_cast<std::size_t>(depth) * 2, ' ');
+    if (!diag.file.empty()) {
+        trust::errs() << indent << diag.file << ":" << diag.line << ":" << diag.column << ": ";
+    } else {
+        trust::errs() << indent;
+    }
+    trust::errs() << severityName(diag.severity) << ": " << diag.message << "\\n";
+    for (const CppDiagnostic& child : diag.children) {
+        printUnmappedDiagnostic(child, depth + 1);
+    }
+}
+
+void reportMappedCppDiagnostics(const fs::path& cpptPath, const std::string& compilerOutput, CppDiagnosticFormat format, bool quiet = false) {
     std::vector<CppDiagnostic> diagnostics;
     if (format == CppDiagnosticFormat::GccJson) {
         diagnostics = parseCppDiagnosticsJson(compilerOutput);
@@ -241,29 +255,43 @@ void reportMappedCppDiagnostics(const fs::path& cpptPath, const std::string& com
     const std::string cpptName = cpptPath.filename().string();
     const ReaderFile cppIdx = reader ? reader->findFileIdxByBasename(cpptName) : ReaderFile{};
     bool templateHint = false;
+    bool printedAny = false;
     for (const CppDiagnostic& diag : diagnostics) {
         templateHint = templateHint || mentionsInstantiation(diag);
-        if (!reader || cppIdx.isInvalid() || fs::path(diag.file).filename().string() != cpptName) {
-            continue;
+        if (quiet && diag.severity == Severity::Warning) {
+            continue; // -q подавляет предупреждения, но НИКОГДА не ошибки
         }
-        const SourceMapReader::Location lineStart = reader->locFromLine(cppIdx, diag.line);
-        if (lineStart.isInvalid()) {
-            continue;
+        const bool canMap = reader && !cppIdx.isInvalid() && fs::path(diag.file).filename().string() == cpptName;
+        if (canMap) {
+            const SourceMapReader::Location lineStart = reader->locFromLine(cppIdx, diag.line);
+            if (!lineStart.isInvalid()) {
+                std::uint32_t column = diag.column;
+                if (diag.column_in_code_points && column > 0) {
+                    column = codepointColumnToByte(reader->sourceLine(cppIdx, diag.line), column);
+                }
+                const std::uint32_t offset = lineStart.offset() + (column > 0 ? column - 1 : 0);
+                const SourceMapReader::Location cppLoc = reader->makeLoc(cppIdx, offset);
+                const std::optional<SourceMapReader::MappingHit> hit = reader->mappingAt(cppLoc);
+                if (hit.has_value()) {
+                    const SourceMapReader::Location srcBegin = hit->range.begin;
+                    const std::string_view srcFile = reader->filename(srcBegin.fileIdx());
+                    const FileEntry::LineColumn srcPos = reader->lineColumn(srcBegin);
+                    trust::errs() << severityName(diag.severity) << ": " << srcFile << ":" << srcPos.line << ":" << srcPos.column << ": " << diag.message
+                                  << "\n";
+                    for (const CppDiagnostic& child : diag.children) {
+                        printUnmappedDiagnostic(child, 1);
+                    }
+                    printedAny = true;
+                    continue;
+                }
+            }
         }
-        std::uint32_t column = diag.column;
-        if (diag.column_in_code_points && column > 0) {
-            column = codepointColumnToByte(reader->sourceLine(cppIdx, diag.line), column);
-        }
-        const std::uint32_t offset = lineStart.offset() + (column > 0 ? column - 1 : 0);
-        const SourceMapReader::Location cppLoc = reader->makeLoc(cppIdx, offset);
-        const std::optional<SourceMapReader::MappingHit> hit = reader->mappingAt(cppLoc);
-        if (!hit.has_value()) {
-            continue;
-        }
-        const SourceMapReader::Location srcBegin = hit->range.begin;
-        const std::string_view srcFile = reader->filename(srcBegin.fileIdx());
-        const FileEntry::LineColumn srcPos = reader->lineColumn(srcBegin);
-        trust::errs() << diag.severity << ": " << srcFile << ":" << srcPos.line << ":" << srcPos.column << ": " << diag.message << "\n";
+        // Немаппящаяся диагностика (заголовок `.hppt`, шаблон, линковка, сгенерированный код) не теряется.
+        printUnmappedDiagnostic(diag);
+        printedAny = true;
+    }
+    if (!printedAny && !compilerOutput.empty()) {
+        printRawOutput(compilerOutput);
     }
     if (templateHint) {
         trust::errs() << "note: the error is inside a template instantiation; consider strengthening the template's "
@@ -297,10 +325,10 @@ int compileLlvmProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile 
         return 1;
     }
     std::optional<PipelineResult> out = pipeline.runLlvmToFile(inputFile);
-    if (!out || !out->llvm || out->llvm->objectPath.empty()) {
+    if (!out || !out->artifacts.llvm || out->artifacts.llvm->objectPath.empty()) {
         return 1;
     }
-    const fs::path objectPath = out->llvm->objectPath;
+    const fs::path objectPath = out->artifacts.llvm->objectPath;
     const fs::path exe = opts.output_file.empty() ? (objectPath.parent_path() / fs::path(opts.input_file).stem()) : fs::path(opts.output_file);
     const std::string runtimeArchive = TRUST_DEFAULT_LLVM_RUNTIME_ARCHIVE;
     const std::string command = shellQuoteArg(TRUST_DEFAULT_LLVM_LINKER) + " -o " + shellQuoteArg(exe.string()) + " " + shellQuoteArg(objectPath.string()) +
@@ -324,7 +352,7 @@ int compileLlvmProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile 
 }
 
 int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inputFile) {
-    if (opts.backend == "llvm") {
+    if (backend::parseBackendId(opts.backend) == backend::BackendId::Llvm) {
         return compileLlvmProgram(pipeline, opts, inputFile);
     }
     if (auto cached = tryRunCached(opts)) {
@@ -338,7 +366,7 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
         return 1;
     }
     std::optional<PipelineResult> out = pipeline.runCppToFile(inputFile);
-    if (!out || !out->cpp) {
+    if (!out || !out->artifacts.cpp) {
         return 1;
     }
     EXPECT(out->semantics.has_value() && "C++ run must carry the semantic model for module units");
@@ -349,18 +377,18 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
     }
 
     toolchain::BuildRequest spec;
-    spec.cpptPath = out->cpp->path;
+    spec.cpptPath = out->artifacts.cpp->path;
     spec.moduleCpptPaths = modules.cpptPaths;
-    // Рантайм-заголовки и @[link]-библиотеки главного файла + модулей — только реально использованные.
-    spec.runtimeHeaders = out->cpp->packageHeaders;
-    spec.runtimeHeaders.insert(spec.runtimeHeaders.end(), modules.packageHeaders.begin(), modules.packageHeaders.end());
-    spec.linkLibs = out->cpp->linkLibs;
-    spec.linkLibs.insert(spec.linkLibs.end(), modules.linkLibs.begin(), modules.linkLibs.end());
-    // `-l<lib>` из CLI — тот же канал линковки, что и `@[link(...)]` (единый список spec.linkLibs).
+    // Рантайм-заголовки и @[link@]-библиотеки главного файла + модулей — только реально использованные.
+    spec.runtimeHeaders = out->artifacts.cpp->deps.packageHeaders;
+    spec.runtimeHeaders.insert(spec.runtimeHeaders.end(), modules.deps.packageHeaders.begin(), modules.deps.packageHeaders.end());
+    spec.linkLibs = out->artifacts.cpp->deps.linkLibs;
+    spec.linkLibs.insert(spec.linkLibs.end(), modules.deps.linkLibs.begin(), modules.deps.linkLibs.end());
+    // `-l<lib>` из CLI — тот же канал линковки, что и `@[link(...)@]` (единый список spec.linkLibs).
     spec.linkLibs.insert(spec.linkLibs.end(), opts.link_libs_cli.begin(), opts.link_libs_cli.end());
     // Entry-имя — единственная формула `moduleEntryIdent(logical)` (владелец — `location`).
     spec.entryFunctionName = moduleEntryIdent(pipeline.moduleLogicalName(out->mainModuleIndex));
-    spec.entryParams = out->cpp->entryParams;
+    spec.entryParams = out->artifacts.cpp->entryParams;
     // Стандарт целевого C++ — из контракта прогона (единственный источник значения, R37).
     spec.cppStandard = pipeline.targetContract().targetInfo().cpp_standard;
     // Целевое устройство — из того же контракта (R37); отражается в generated C++ build.conf.
@@ -444,7 +472,7 @@ int compileProgram(Pipeline& pipeline, const PipelineOpts& opts, MapperFile inpu
         linkSpec.compilerOptions = appendCompilerOption(appendCompilerOption(spec.compilerOptions, "-fdiagnostics-format=sarif"), "-Wno-sarif-format-unstable");
     }
     if (!toolchain::compileAndLink(linkSpec, &compilerOutput, /*printRawOutput=*/diagFormat == CppDiagnosticFormat::Raw)) {
-        reportMappedCppDiagnostics(spec.cpptPath, compilerOutput, diagFormat);
+        reportMappedCppDiagnostics(spec.cpptPath, compilerOutput, diagFormat, opts.quiet);
         return 1;
     }
     // P-08: публичные заголовки для C++-потребителя. Сборка материализовала stdlib-include,

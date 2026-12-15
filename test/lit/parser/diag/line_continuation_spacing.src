@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Перенос строки в числовом литерале: обратный слэш обязан стоять вплотную к переводу строки.
+x := 123456789\ 
+987654321;
+@main():Int32 := { @return 0; };
+# CHECK: Line continuation must be immediately followed by newline

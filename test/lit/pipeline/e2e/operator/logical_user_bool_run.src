@@ -4,11 +4,11 @@
 # RUN: %run-if-full '$TD/prog > %t.out'
 # RUN: %run-if-full '%FileCheck %s <%t.out'
 
-# Пользовательская конверсия `_bool_(): Bool` (member, без параметров) разрешает `!x`/`!!x`.
+# Пользовательская конверсия `Bool(): Bool` (member, без параметров) разрешает `!x`/`!!x`.
 \std();
 :T ::= :Class{
     v: Int32 := _;
-    _bool_(): Bool := { return v != 0; };
+    Bool(): Bool := { return v != 0; };
 };
 @main():Int32 := {
     a : T := :T(0);

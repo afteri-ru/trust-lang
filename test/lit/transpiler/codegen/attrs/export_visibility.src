@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 
-# `@[export]` публикует символ: при глобальном `-fvisibility=hidden` компилятор обязан сам
-# добавить default-видимость (TL-BUG-004/TL-SUG-001). Явный `@[visibility]` не дублируется.
+# `@[export@]` публикует символ: при глобальном `-fvisibility=hidden` компилятор обязан сам
+# добавить default-видимость (TL-BUG-004/TL-SUG-001). Явный `@[visibility@]` не дублируется.
 \export_visibility;
 
 @[export("trust_add")@]

@@ -10,7 +10,7 @@ MyStr ::= %std::string { };
 
 @main():Int32 := {
     s : @[reftype("shared")@] MyStr := 0;
-    w : @[reftype("weak")@] MyStr := s;
+    w : @[reftype("weak")@] MyStr := &? s;
     return 0;
 };
 # CHECK: #include <string>

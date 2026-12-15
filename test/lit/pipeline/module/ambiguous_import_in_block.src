@@ -22,4 +22,4 @@ f(a:Int32):Int32 := { @return a; };
 f(a:Int32):Int32 := { @return a; };
 
 # CHECK: error: ambiguous name 'f'
-# CHECK-SAME: \lib_a::f
+# CHECK-SAME: put declarations into distinct namespaces

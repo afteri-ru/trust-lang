@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R04): неявное преобразование `self` во владеющую `shared<T>` создало бы
+# независимую копию и потеряло идентичность объекта; это семантическая ошибка.
+\std();
+Node ::= :Class {
+    v: Int32 := 0;
+    me(): @[reftype("shared")@] Node := { @return self; };
+};
+@main(): Int32 := { @return 0; };
+# CHECK: error: cannot implicitly convert 'self' to owning 'shared<Node>'

@@ -109,6 +109,8 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
         }
 
         // 2b) MatchStmt: каждая ветка type-match обязана иметь план проверки (читает кодоген).
+        //     Биндинг `case(x:T)` — только при одном паттерне, классифицированном плане,
+        //     материализованной форме сужения и константном типе биндинга.
         if (node.is<MatchStmt>()) {
             const auto& match = static_cast<const MatchStmt&>(node);
             if (isTypeMatchOp(match.m_op)) {
@@ -117,6 +119,25 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
                         if (!pattern.node || !pattern.check.isClassified()) {
                             fail("MatchStmt::MatchCasePattern::check is not classified");
                             return;
+                        }
+                        if (pattern.binding) {
+                            if (matchCase.patterns.size() != 1) {
+                                fail("MatchStmt: a bound pattern must be the single pattern of its case");
+                                return;
+                            }
+                            if (pattern.narrowForm == MatchNarrowForm::kNone) {
+                                fail("MatchStmt: bound pattern has no narrowing form");
+                                return;
+                            }
+                            if (!pattern.binding->is<VarDecl>()) {
+                                fail("MatchStmt: bound pattern node is not a VarDecl");
+                                return;
+                            }
+                            const auto& binding = static_cast<const VarDecl&>(*pattern.binding);
+                            if (!binding.inferredType.isValid()) {
+                                fail("MatchStmt: match binding inferredType is not materialized");
+                                return;
+                            }
                         }
                     }
                 }
@@ -160,11 +181,11 @@ std::optional<std::string> verifyTypedAst(const TypeReadModel& types, const std:
             const auto& fn = *node.as<FuncDecl>();
             if (fn.isLambda() && fn.m_captures) {
                 for (const AstNodePtr& capture : *fn.m_captures) {
-                    if (!capture || capture->kind() != ParserToken::Kind::ArgNode) {
+                    if (!capture || !capture->is<Capture>()) {
                         fail("FuncDecl::m_captures contains a non-argument capture");
                         return;
                     }
-                    const auto& arg = *capture->as<ArgNode>();
+                    const auto& arg = *capture->as<Capture>();
                     if (arg.resolvedDecl == nullptr) {
                         fail("FuncDecl::m_captures capture is not resolved");
                         return;

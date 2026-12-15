@@ -39,10 +39,10 @@ namespace trust::tensor_source {
     bool anyArray = false;
     bool anyScalar = false;
     for (const auto& el : node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (!a.m_value) {
             continue;
         }

@@ -36,7 +36,7 @@ void assignNameFromRaw(AstNodeAttr& node, HasText& text, ParserToken::Kind kind,
     // pool == nullptr допустим только для term-backed узлов без собственного контекста
     // (callee-имя CallExpr, метка jump): spelling нормализуется, а Const применяет
     // конвертер (convertAttrsToNode). Manual-конструкторы с '^' требуют pool (EXPECT выше
-    // в IdentName/ArgNode): молча терять квалификатор нельзя.
+    // в IdentName/Parameter): молча терять квалификатор нельзя.
     text.setTextInterned(nameSpellingFromRaw(kind, raw));
     if (raw == "$^" || pool == nullptr) {
         return;
@@ -90,7 +90,7 @@ bool IdentName::is_qualified() const noexcept {
 }
 
 bool IdentName::is_special() const noexcept {
-    return is_self() || is_parent() || is_args_dict() || is_last_result() || is_arg_ref();
+    return is_arg_ref();
 }
 
 bool IdentName::is_internal() const noexcept {
@@ -153,22 +153,6 @@ bool IdentName::is_absolute_module() const noexcept {
 
 bool IdentName::is_relative_module() const noexcept {
     return is_module() && !is_absolute_module();
-}
-
-bool IdentName::is_self() const noexcept {
-    return text() == "$0";
-}
-
-bool IdentName::is_parent() const noexcept {
-    return text() == "$$";
-}
-
-bool IdentName::is_args_dict() const noexcept {
-    return text() == "$*";
-}
-
-bool IdentName::is_last_result() const noexcept {
-    return text() == "$^";
 }
 
 bool IdentName::is_arg_ref() const noexcept {
@@ -274,8 +258,7 @@ std::vector<std::string_view> IdentName::parts() const {
     return result;
 }
 
-std::filesystem::path IdentName::moduleNameToPath(std::string_view module_name, const std::filesystem::path& base_dir,
-                                                     const std::filesystem::path& sys_dir) {
+std::filesystem::path IdentName::moduleNameToPath(std::string_view module_name, const std::filesystem::path& base_dir, const std::filesystem::path& sys_dir) {
     if (module_name.empty()) {
         return {};
     }

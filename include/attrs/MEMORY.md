@@ -2,14 +2,14 @@
 
 > scope: include/attrs
 > role: persistent-memory
-> last_reviewed: 2026-12-08
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
 Чистый слой атрибутов: value-тип `AttrId` + дескриптор `Attr` + реестр `AttrPool` — единственная точка
 регистрации. Отдельного `AttrType`-enum НЕТ: встроенные и пользовательские атрибуты идентифицируются
-по имени. Разбор `@[...]` (`ast::parse_attr`) только ИЩЕТ атрибут в пуле и регистрацию не выполняет —
+по имени. Разбор `@[...@]` (`ast::parse_attr`) только ИЩЕТ атрибут в пуле и регистрацию не выполняет —
 иначе возник бы цикл `attrs ⇄ diag`. Детали реализации — `attrs/README.md`.
 
 ## Facts and invariants
@@ -17,19 +17,19 @@
 - **⚠ `AttrId` — битовая маска, не индекс:** bits 0–23 — индекс в пуле, bits 24–31 — флаги обработки
   (builtin/analyzer/codegen/manual; 27–30 reserved). Атрибут без analyzer- и codegen-флага —
   «необработанный»: `-Wunhandled-attr` при любом использовании в AST; `-Wunknown-attributes` —
-  незарегистрированное имя в `@[...]`.
-- **⚠ Потоковые атрибуты обрабатывает анализатор:** `attr::Thread` (`@[thread]`), `attr::ThreadSafe`
-  (`@[thread_safe]`) зарегистрированы с analyzer-флагом; правила — `semantic/ref/thread_check`
+  незарегистрированное имя в `@[...@]`.
+- **⚠ Потоковые атрибуты обрабатывает анализатор:** `attr::Thread` (`@[thread@]`), `attr::ThreadSafe`
+  (`@[thread_safe@]`) зарегистрированы с analyzer-флагом; правила — `semantic/ref/thread_check`
   (`include/semantic/ref/thread_check.hpp`). На параметре атрибут может быть привязан к УЗЛУ ТИПА
-  (`fn: @[thread] F`), а не к `ArgNode` — потребитель обязан проверять обе позиции. Применимость
-  валидируется: `@[thread]` — функция/метод/лямбда/launch-параметр (не переменная/поле/тип),
-  `@[thread_safe]` — маркер ТИПА при его определении ЛИБО самодостаточный маркер объявления/
+  (`fn: @[thread@] F`), а не к `Parameter` — потребитель обязан проверять обе позиции. Применимость
+  валидируется: `@[thread@]` — функция/метод/лямбда/launch-параметр (не переменная/поле/тип),
+  `@[thread_safe@]` — маркер ТИПА при его определении ЛИБО самодостаточный маркер объявления/
   поля/ссылочного параметра (обязательство программиста; проверки «тип обязан быть помечен» на
-  параметре нет). Обработчик ошибки тела (guarded-задача) — тоже параметр `@[thread]`.
+  параметре нет). Обработчик ошибки тела (guarded-задача) — тоже параметр `@[thread@]`.
 - **⚠ `hot`/`cold` — подсказки cost-model, потребитель `optimize` (не семантический анализатор):** обе
   зарегистрированы с analyzer-флагом (иначе `-Wunhandled-attr`), но читает их `flow::computeHotness`/
   `optimize`; на одном объявлении взаимоисключающи (конфликт — диагностика семантики), на переменной/поле
-  и параметре — диагностика применимости. `@[cold]` запрещает ТОЛЬКО специализацию: уровень
+  и параметре — диагностика применимости. `@[cold@]` запрещает ТОЛЬКО специализацию: уровень
   представления (T1/T2/T3) от hotness не зависит.
 - **Признак built-in выводится из `MapperRange` регистрации** (валидный диапазон = пользовательский),
   отдельного bool-поля нет. Регистрация уникальна по имени: повтор возвращает существующий `AttrId`.
@@ -38,7 +38,7 @@
   (`func_const`/`func_pure`/`thread`) ставятся `addAttr(..., manual=false)` проходом
   `semantic/verify/function_attrs`.
 - **⚠ `func_const`/`func_pure` — analyzer+codegen:** анализатор выводит/проверяет эффекты тела,
-  кодоген эмитит C++-квалификаторы (включая авто-атрибуты). Атрибут `pure` (`@[pure]`) остаётся
+  кодоген эмитит C++-квалификаторы (включая авто-атрибуты). Атрибут `pure` (`@[pure@]`) остаётся
   без потребителя (`-Wunhandled-attr`). **⚠ Ручные `func_const`/`func_pure` требуют явного не-Void
   возврата и не применимы к конструктору/деструктору** (C++ отвергает const/pure на `void`);
   `func_const` запрещает чтение **через ссылочный аргумент** (C++ const не позволяет исследовать
@@ -52,9 +52,9 @@
   печатается единым builders функций (`cppFuncAttrPrefix`) — до decl-specifiers** (`[[noreturn]] virtual`),
   иначе комбинация с `virtual` даёт невалидный C++.
 - **⚠ Wildcard-параметры builtin-атрибута принимают ЛЮБУЮ строку** (`matches_params` проверяет только
-  число/значения дефолтов), поэтому токены валидирует семантика-потребитель: `@[coroutine(awaitable|yieldable)]`
-  разбирает анализатор объявления типа (неизвестный/повторный токен — Error). `@[coroutine]` без скобок
-  параметровой проверки не проходит вообще (использование на функции не ломается). `@[include]` — 3
+  число/значения дефолтов), поэтому токены валидирует семантика-потребитель: `@[coroutine(awaitable|yieldable)@]`
+  разбирает анализатор объявления типа (неизвестный/повторный токен — Error). `@[coroutine@]` без скобок
+  параметровой проверки не проходит вообще (использование на функции не ломается). `@[include@]` — 3
   wildcard-параметра (заголовок + `min` + опц. `removed`); стандарт-подобный аргумент с неизвестным написанием
   (`c++99`) отвергает `attr_applicability` (SemanticInclude), иначе он молча стал бы именем заголовка.
 - **⚠ `optional` — публичный builtin (analyzer+codegen):** сахар `?` нормализуется парсером в
@@ -86,20 +86,21 @@
   `unused`/`visibility`/`aligned`/`section` (атрибуты на `static const` объявлении члена) и `used` —
   ТОЛЬКО на out-of-class определении (clang игнорирует его на не-определяющей декларации).
   Атрибуты элемента переносятся в AST при конверсии словаря (`appendDictElementsFromArgs`).
-- **⚠ `comptime` на ветви `if` → C++ `if constexpr`:** `@[comptime]` (и его keyword-алиас `constexpr`)
+- **⚠ `comptime` на ветви `if` → C++ `if constexpr`:** `@[comptime@]` (и его keyword-алиас `constexpr`)
   применим к носителю `IfStatement` (матрица `semantic/decl/attr_applicability`); кодоген печатает
   `if constexpr (...)` (`cppIfConstexpr`, `emit_common.hpp`). Keyword `constexpr` — DSL-макрос-алиас
-  `@[comptime]` (`stdlib/core/dsl.src`), второго атрибута/имени нет.
+  `@[comptime@]` (`stdlib/core/dsl.src`), второго атрибута/имени нет.
 - **⚠ `comptime` на ветви `if` БЕЗ условия (cond-маркер `_`) → C++ `if consteval`:** тот же атрибут
   `comptime`; `isNoneMarker(m_cond)` отличает consteval от constexpr (`StmtEmitter::generateIfToFile`,
   `stmt_control_emit.cpp`). DSL-макрос `@@ if consteval @@ @_CHECK_AREA_(function); [ _ ] @[comptime@] -->`
-  («только внутри функции» через `@_CHECK_AREA_`). Требует C++23 (гейт `requireCppFeature(IfConsteval)`).
-- **⚠ `@[cpp_std("<min>"[, "<removed>"])]` — декларативное требование стандарта:** регистрируется
+  («только внутри функции» через `@_CHECK_AREA_`). Требует C++23 (семантическая проверка `CppFeature::IfConsteval`).
+- **⚠ `@[cpp_std("<min>"[, "<removed>"])@]` — декларативное требование стандарта:** регистрируется
   (analyzer+codegen), два аргумента (min обязателен; removed — стандарт deprecated/удаления); применимость —
   `semantic/decl/attr_applicability` (AttrKind::CppStandard, значения — `parseCppStandard`). Распространение
   по ОБЛАСТИ имён (локальный приоритет) — конвертер (`termToAst::propagateScopeCppStd`, материализует требование
   на объявления). Проверка при использовании под меньшим/устаревшим `--cpp-standard` — ошибка
-  `CppStandardTooLow` (`CppEmitContext::requireDeclaredCppStandard`: сайт вызова + эмиссия типа).
+  `SemanticCppStandardTooLow`/`SemanticCppStandardRemoved` (`semantic/verify/representation_checks`:
+  сайт вызова + использование типа).
 - **⚠ Носители без C++-декларации отвергают стандартные атрибуты явно:** `FunctionAlias` (`:-`),
   `NativeImport` (`:= %cpp ...`), `NativeMember`, `TypeSynonym`, `TypeUsage`, `LiteralElement`,
   `DestructureNonDeclarationTarget` — никакого тихого игнора.
@@ -110,15 +111,23 @@
   (только метод). Тихий игнор на прочих носителях запрещён; захват лямбды — отдельный носитель
   `LambdaCapture` (атрибуты отвергаются). Синтетический элемент литерала (invalid range) с `Const`
   — внутренний маркер `$^`-capture, а не пользовательский атрибут; матрица его пропускает.
-- **⚠ `inbounds` — атрибут ОПЕРАТОРА, а не объявления (analyzer+codegen):** `obj @[inbounds] [i]`
+- **⚠ `inbounds` — атрибут ОПЕРАТОРА, а не объявления (analyzer+codegen):** `obj @[inbounds@] [i]`
   (продукция `lval_obj`, `syntax/grammar`) — opt-out проверки границ индексного доступа (прямой
   `(obj)[i]` вместо `trust::seq_at`). Единственные обработчики — `semantic/typer/access_resolver`
   (применимость: только Array/Str, не срез `a[i..j]`) + `semantic/typer/binary_typer` (запрет на
   прочих операторах) и `transpiler/emit/expr_container_emit` (эмиссия).
   В матрице применимости объявлений записан с carriers=0 → использование на объявлении/типе — ошибка.
 
-- **⚠ `@[export]` — НЕ C++-эмитирующий атрибут и НЕ для членов:** назначение — выбрать C/C++-символ свободной сущности (манглинг/`extern "C"`). Применимость — в единой матрице `semantic/decl/attr_applicability`: carriers `Function|Variable|NativeImport`. На члене C++-имя структурно (`<owner>::<member>`, проекция владельца) — `@[export]` там отвергается (R1/R53; второе имя-хранилище).
+- **⚠ `@[format("<archetype>", [strIdx], [firstToCheck])@]`** — wildcard-параметры (1..3 аргумента):
+  строка `"printf"` — единственный архетип (printf); числовые параметры или отсутствие параметров —
+  стиль `std::format` (`@[format@]`, `@[format(1)@]`, `@[format(1, 2)@]`, дефолты 1/2). Архетип и
+  индексы валидирует семантика (`checkFormatArgs`), не `matches_params`; на объявлении функции
+  контракт явный (из объявления/типа способ не выводится). На строковом литерале-вызове допускается
+  `@[format@]`/`@[format("printf")@]` — явный способ при неоднозначности; выбранный способ
+  материализуется атрибутом на `CallExpr` (аргумент `"printf"` либо без аргументов).
+
+- **⚠ `@[export@]` — НЕ C++-эмитирующий атрибут и НЕ для членов:** назначение — выбрать C/C++-символ свободной сущности (манглинг/`extern "C"`). Применимость — в единой матрице `semantic/decl/attr_applicability`: carriers `Function|Variable|NativeImport`. На члене C++-имя структурно (`<owner>::<member>`, проекция владельца) — `@[export@]` там отвергается (R1/R53; второе имя-хранилище).
 
 ## Relations
 
-- Разбор `@[...]` → `AttrId` и привязка к узлам — `ast`; владелец `AttrPool` — `Context` (`session`).
+- Разбор `@[...@]` → `AttrId` и привязка к узлам — `ast`; владелец `AttrPool` — `Context` (`session`).

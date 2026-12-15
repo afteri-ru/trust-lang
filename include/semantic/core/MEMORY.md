@@ -2,7 +2,7 @@
 
 > scope: include/semantic/core
 > role: persistent-memory
-> last_reviewed: 2026-12-10
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -15,16 +15,21 @@
 
 ## Facts and invariants
 
+- **⚠ `IdentName::resolvedTypeId` — ЕДИНЫЙ вход `materializeResolvedTypeId` (D4/R2):**
+  запись факта ровно один раз; повтор с той же identity идемпотентен, с иной/невалидной — ICE.
+  Прямые присваивания `resolvedTypeId =` в потребителях запрещены (см. `type_materialization.hpp`).
+
 - **`resolveTypeRef` различает псевдо-имя `$`:** `type_name` с текстом `$` (форма `:$`) резолвится
   в `NamespaceScope::currentTypeBodyId()`; вне тела типа — ошибка (у `$` в позиции типа нет иного смысла).
 - **⚠ C++-зависимости области — `NamespaceScope::scopeIncludeDirectives()`/`scopeLinkLibs()`:** единственный
-  аксессор факта `@[include]`/`@[link]` с объемлющих `ScopeBlock` (внутренняя→внешняя, только
+  аксессор факта `@[include@]`/`@[link@]` с объемлющих `ScopeBlock` (внутренняя→внешняя, только
   namespace-области `sb.isNamespaceScope()`). Потребитель не хранит копию: анализатор типа материализует
   директивы в `CppTypeFacts` (on-use). `NameResolutionPass::doScopeBlock` валидирует носитель
   (`semantic::checkScopeAttributes`, см. `semantic/decl`).
 - **⚠ `:$0` — значение, не тип:** Kind `ContextTypeValue` (текст `$0`) типизируется как нативный
   `:TypeInfo` и только при доступном приёмнике (символ `$0` в класс-скоупе метода); вне метода —
-  ошибка. Отличать от `$0` (Kind `ArgNode` — приёмник `(*this)`) по Kind, а не по тексту.
+  ошибка. `$0` сначала синтаксический `ArgRefExpr` (role-unresolved); семантика по контексту понижает
+  его до `SelfExpr` (приёмник `(*this)`) или диагностирует недоступность; отличать по Kind, не по тексту.
 - **⚠ `resolveTypeRef` разрешает и МАТЕРИАЛИЗУЕТ факт в узле аннотации:** identity пишется в
   `IdentName::resolvedTypeId`, полный тип с квалификаторами — в `IdentType::resolvedState` (ОДИН раз, кэш).
   Анализаторы не переприменяют attrs аннотации — только attrs узла объявления (`applyRefAttrs`). Кодоген
@@ -33,7 +38,7 @@
   резолв имени пользовательского типа в `TypeResolution` идёт РАННИМ `return` из symbol-ветки (до
   общего пути размерностей builtin-элемента). Размерности `[N]` обрабатываются ПРЯМО в этой ветке
   (`getOrCreateArrayType`) — иначе `Row[2]` молча давал бы `Row` (дальше индексация → «type has no
-  operator []»). Это основа compile-time коллекций (`@[comptime] rows^: Row[N]`).
+  operator []»). Это основа compile-time коллекций (`@[comptime@] rows^: Row[N]`).
 
 - **`captureLastResult` — ПРЕ-семантический проход** (`$^` переписывается до ядра). Источник
   значения: оператор-выражение (временная с инициализатором), декларация `x := ...` (само `x`),
@@ -41,7 +46,7 @@
   тип выводится из присваиваний); `try` без явных `catch` — синтезируется ветвь перехвата (пишет во
   временную `:Any` перехваченный исход по классу блока), иначе путь исхода молча терял бы
   значение. Проход спускается в тела вложенных `FuncDecl` (лямбд) и считает маркер `CheckAreaStmt`
-  (DSL-макрос `@return`) прозрачным (иначе пара источник→потребитель разрывается). Привязка
+  (DSL-макрос `return`) прозрачным (иначе пара источник→потребитель разрывается). Привязка
   проверяется ПРОБОЙ до мутации AST, иначе неудача оставила бы присваивания необъявленной временной.
 - **`rewriteChainedComparison` — ПРЕ-семантический проход** (после `captureLastResult`): `a<b<c`
   переписывается в `a<b && b<c`, средний операнд — синтетическая `__trust_cmp_N` (вычисляется один
@@ -93,7 +98,7 @@
   синхронны со скоуп-стеком). Прямой `symbols().push/pop` ЗАПРЕЩЁН (рассинхронизирует хуки).
 - **⚠ Лямбда — особый путь в `analyzeNode`, НЕ `analyzeFuncDecl`:** имя НЕ регистрируется в объёмлющем скоупе;
   захваты резолвятся ДО открытия скоупа лямбды; локальные имена нормализованы в `$name`. Захват по
-  значению `[name]` (копия) и по ссылке `[&name]` (алиас value-источника; вид — `ArgNode::m_refCapture`);
+  значению `[name]` (копия) и по ссылке `[&name]` (алиас value-источника; вид — `Capture::m_refCapture`);
   захватывать можно ТОЛЬКО automatic-локальные/параметры (глобальные/статические — диагностика:
   в теле они видны по имени); конфликты захват↔параметр/нормализованные дубликаты/захват
   функции/типа/`$0` — ошибки. После тела вызываются общие проверки `validateFuncDefaults` и
@@ -101,8 +106,8 @@
   в сигнатуре лямбды — явная ошибка. **Generic-лямбда:** `<T>`-scope активируется
   (`pushFuncTemplateParamScope`) ДО анализа сигнатуры/тела и живёт до типизации значения; тип значения —
   номинальный closure-тип (`buildLambdaValueType`, `ClosureTypeData{signature, DeclId}`) и материализуется
-  в `FuncDecl::inferredValueType`. Обычная лямбда — прежний `FunctionTypeData`. Есть синтетическая
-  метка-имя → `@return v;` валидируется по `currentFunc()` и понижается в `return`.
+  в `FuncDecl::inferredValueType`. Обычная лямбда — `FunctionTypeData`. Есть синтетическая
+  метка-имя → `return v;` валидируется по `currentFunc()` и понижается в `return`.
 - **Ловушка ContextMacroExpander:** обход детей — через `collectChildren` (ссылки на слоты для замены);
   мутирующий `onNode` возвращает true, если заменён.
 - **⚠ trust-контракты:** `collectChildren()` их не отдают — ядро обрабатывает явно; severity `-Wsolver`
@@ -117,7 +122,7 @@
   сущность (тип/объявление/член), запросы (`name_of_`/`type_of_`/`structure`/`annotations_*`/`access_of_`/
   `is_alternative_`/`value_of_`/`is_*`/`data_members_of_`/…) применяются к ней. Хэндл не существует в
   рантайме — он обязан быть аргументом запроса. Типовая идентичность — `:MetaInfo` (носитель
-  `trust::MetaInfo`; AST-узел `ArgNode` kind `TypeInfoRef`, кодоген `visit_TypeInfoRef`); атрибуты поля
+  `trust::MetaInfo`; AST-узел `TypeInfoExpr` kind `TypeInfoRef`, кодоген `visit_TypeInfoRef`); атрибуты поля
   record — у AST-объявления члена по `DeclId` (`findFieldAccess`+`declNodes`); атрибуты объявления —
   `_decl_of_` → `attributeOwnerOf`. Второго поиска поля/объявления нет (R1/R2/R14).
   **⚠ Род члена различается по фактам владельца (`Entity::Member`):** константа-enum, альтернатива
@@ -128,7 +133,19 @@
 
 - **⚠ Класс-скоуп включает RECORD-тип:** `namespacePath()` берёт имя и у creator `ClassDecl` (нативный класс), и у `StructDecl` (пользовательский record) — record это та же класс-скоуп. Поэтому `@::`/`@_NAMESPACE_` в теле record раскрываются в `ns::Type`, а `@::field` → `ns::Type::field` (статический член); иначе маркер статики терялся бы до анализатора.
 - **⚠ Статический член `@::N` доступен БЕЗ квалификации в теле типа (метод/поле):** `resolveSimple` при отсутствии прямого попадания голого имени пробует `namespacePath()::<name>` (класс-скоуп; символ зарегистрирован как `Type::N`). Текст ссылки НОРМАЛИЗУЕТСЯ на квалифицированное имя — кодоген эмитит `C::N` (forward-объявление не требуется).
+- **⚠ Квалифицированный `Type::member` в выражении (напр. `StrChar::npos`):** при отсутствии готового
+  символа в `lookupOrError` имя делится по последнему `::`, тип-получатель резолвится `lookupTypeName`,
+  член ищется `findStaticMethodInfo` (включая abstract/builtin-overlay инстансов шаблонов). Результат
+  материализуется как `valueType`/`exprType` и `IdentName::resolvedStaticOwner` — кодоген печатает
+  `<C++-тип получателя>::<member>`; плоская регистрация `Str::member` для алиасов (`StrChar` и т.п.)
+  не сработала бы.
 - **⚠ Injected-class-name (C++): в теле типа имя САМОГО типа доступно как тип** — `lookupTypeName` при `insideTypeBody()` и совпадении имени с последним сегментом `namespacePath()` возвращает `currentTypeBodyId()` РАНЬШЕ symbol-резолва. Иначе конструктор (`C(...)`) с тем же именем затеняет символ типа в класс-скоупе → `type 'C' not found` в методах, объявленных ПОСЛЕ конструктора (I-006).
+
+- **⚠ Recovery невалидной сигнатуры (N4):** `AnalysisState::invalidSignatures` (факт прогона) + `Symbol::declaredInvalid`;
+  `func_decl_analyzer` помечает объявление при фатальной ошибке сигнатуры, `analyzeFuncDeclNode` не анализирует
+  тело, `call_typer` не даёт каскада на вызове. `-q` подавляет и Warning, поэтому diag-тесты warning-ов идут без `-q`.
+- **⚠ Унаследованное поле по короткому имени (`lookupOrError`):** если `findFieldAccess(currentTypeBodyId())`
+  находит поле базы — адресная ошибка с fix-it `self.<field>` и note, без positional-подсказки.
 
 ## Relations
 

@@ -2,14 +2,14 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # C-enum с полной типовой идентичностью: заголовок проекта объявляет `enum SassValueKind`
-# (opaque), TrustLang публикует определение под тем же тегом (`@[export(...)]`), и значение
+# (opaque), TrustLang публикует определение под тем же тегом (`@[export(...)@]`), и значение
 # пересекает границу как тот же C++-тип. Тест компилируется и исполняется.
 #
 
 \std();
 
 @[include("<legacy_enum.hpp>")@]
-@[export("SassValueKind")]
+@[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 
 @[include("<legacy_enum.hpp>")@]

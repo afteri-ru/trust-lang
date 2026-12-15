@@ -30,14 +30,14 @@
     M(AstNativeExportIs, 10022, "native export is not applicable to a lambda: the exported C/C++ symbol must be a named free function")                       \
     M(AstNativeExportOf, 10023, "native export of a template declaration is not supported: the exported C/C++ symbol must be concrete")                       \
     M(AstNativeExportRequires, 10024, "native export '{}' requires a definition (function body / variable initializer)")                                      \
-    M(AstNativeExportRequiresNon, 10025, "native export requires a non-empty C/C++ symbol name argument: '@[export(\"name\")]'")                              \
+    M(AstNativeExportRequiresNon, 10025, "native export requires a non-empty C/C++ symbol name argument: '@[export(\"name\")@]'")                             \
     M(AstNativeName, 10026, "native name '{}' cannot be declared: a declaration creates a trust identifier only; {}")                                         \
     M(AstNativeNameCannot, 10027, "native name '{}' cannot be declared: a declaration creates a trust identifier only; declare the trust name on the left")   \
     M(AstNativeNameCannotBe, 10028, "native name '{}' cannot be declared: a destructuring declaration creates trust identifiers only")                        \
-    M(AstNativeNameIs, 10029, "native name is set twice: by the right-hand side ':= %name ...' and by '@[export(\"{}\")]'")                                   \
+    M(AstNativeNameIs, 10029, "native name is set twice: by the right-hand side ':= %name ...' and by '@[export(\"{}\")@]'")                                  \
     M(AstNativeReference, 10030,                                                                                                                              \
       "native reference '{}' is not allowed: use the trust name of the declared entity (declare the native name on the entity: ':= %cpp ...' or "             \
-      "'@[export(\"name\")]')")                                                                                                                               \
+      "'@[export(\"name\")@]')")                                                                                                                              \
     M(AstOperator, 10031, "operator '{}' is not implemented")                                                                                                 \
     M(AstOptional, 10032, "optional marker is not allowed on a catch binding")                                                                                \
     M(AstOptionalMarker, 10033, "optional marker is not allowed on a destructuring target")                                                                   \

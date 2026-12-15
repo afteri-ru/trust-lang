@@ -18,4 +18,4 @@ counter : Int32 := 0;
 
 @main():Int32 := { @return 0; };
 
-# CHECK: diagnostic_earliest_src.src:13:9: error: attribute '@[func_pure]' on 'f' contradicts the body analysis: it writes through a reference argument or the receiver
+# CHECK: diagnostic_earliest_src.src:13:9: error: attribute '@[func_pure@]' on 'f' contradicts the body analysis: it writes through a reference argument or the receiver

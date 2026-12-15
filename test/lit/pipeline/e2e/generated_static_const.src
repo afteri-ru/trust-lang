@@ -1,9 +1,9 @@
 # RUN: %trust -q --emit-cpp %s | %FileCheck %s
 #
-# Константные статические данные: `@[const]` даёт `const`-тип; объявление `static const <T>`,
+# Константные статические данные: `@[const@]` даёт `const`-тип; объявление `static const <T>`,
 # определение `<const T> <Cpp>::<member> = init;`. Тот же путь, что у не-константных данных.
 Point ::= :Class {
-    @::PI : @[const] Float64 := 3.14;
+    @::PI : @[const@] Float64 := 3.14;
 };
 @main():Int32 := { @return 0; };
 # CHECK: static const double PI;

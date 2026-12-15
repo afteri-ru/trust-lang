@@ -2,7 +2,7 @@
 
 > scope: include/types/func
 > role: persistent-memory
-> last_reviewed: 2026-11-28
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture

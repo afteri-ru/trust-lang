@@ -15,6 +15,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -76,6 +77,10 @@ class TypeResolution {
 
     [[nodiscard]] bool isRegisteredRuntimeSymbol(std::string_view name) const;
     [[nodiscard]] bool isRegisteredIntrinsic(std::string_view name) const;
+    /// Был ли узел-набор (`:(:A + :B)`) разрешён как ТИП (а не как значение): маркер ставит
+    /// `resolveTypeRef`/`internTypeSet` (единая точка материализации факта).
+    [[nodiscard]] bool isResolvedTypeSetNode(const AstNodeBase& node) const { return m_typeSetNodes.contains(&node); }
+    void markTypeSetType(const AstNodeBase& node) const { m_typeSetNodes.insert(&node); }
 
     /// WRITER-ссылка реестра типов (E1): резолвер — часть зоны записи (интернирует реф-типы).
     [[nodiscard]] TypeSystem& registry() const noexcept { return m_registry; }
@@ -95,7 +100,7 @@ class TypeResolution {
     [[nodiscard]] std::optional<TypeId> resolveRefAnnotation(const AstNodeBase& type_node) const;
     [[nodiscard]] std::optional<TypeId> resolveTupleAnnotation(const IdentType& it, std::string_view name) const;
     /// Резолв одного типового аргумента `Name<...>`/`:Function<...>` (тип/value-проверки — у вызывающего).
-    [[nodiscard]] std::optional<TypeId> resolveTemplateArgNode(const AstNodeBase& arg) const;
+    [[nodiscard]] std::optional<TypeId> resolveTemplateArgument(const AstNodeBase& arg) const;
     /// Встроенный функциональный тип `:Function<:Ret, :P1, ..., :T...>` (return-first).
     [[nodiscard]] std::optional<TypeId> resolveFunctionTypeAnnotation(const IdentType& it) const;
 
@@ -105,6 +110,8 @@ class TypeResolution {
     const NamespaceScope& m_namespaces;
     /// Транзиентный стек scope'ов типовых параметров (query-state, не логический факт типа).
     mutable std::vector<std::unordered_map<std::string, TypeId>> m_templateParamScopes;
+    /// Узлы-наборы, разрешённые как тип (маркер «тип-позиция» для проверки «набор как значение»).
+    mutable std::unordered_set<const AstNodeBase*> m_typeSetNodes;
 };
 
 } // namespace trust

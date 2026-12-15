@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# Системные ссылки `$*`/`$$` — типизированные узлы SystemRefExpr; вне поддерживаемой роли —
+# диагностика семантики (невалидный C++ `trust::Any x = ;` не эмитится).
+\std();
+@main(): Int32 := {
+    a := $*;
+    b := $$;
+    @return 0;
+};
+# CHECK: error: system reference '$*' is not available in this context
+# CHECK: error: system reference '$$' is not available in this context

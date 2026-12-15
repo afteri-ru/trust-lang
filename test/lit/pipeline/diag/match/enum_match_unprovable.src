@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Полнота match по перечислению: если паттерн — не прямой член перечисления (вычисляемое значение),
+# покрытие недоказуемо; при отсутствии default это требование полноты (fail-closed), а не пропуск.
+Color ::= (RED=1, GREEN=2, BLUE=3,):Enum;
+
+g(c: Color, other: Color): Int32 := {
+    y := 0;
+    @match(c) == {
+        @case(other) { y = 1; };
+    };
+    @return y;
+};
+
+@main(): Int32 := { @return g(Color.RED, Color.GREEN); };
+# CHECK: error: match on enum 'Color' is not exhaustive: coverage cannot be proved

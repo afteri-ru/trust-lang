@@ -1,7 +1,7 @@
 #pragma once
 
 // Маркеры объявлений, видимые из ИМПОРТИРУЕМЫХ модулей: их AST не входит в корневой AST программы,
-// поэтому `@[dependent]`/`@[thread_safe]` регистрируются здесь (владелец — зона, не корень TypeSystem).
+// поэтому `@[dependent@]`/`@[thread_safe@]` регистрируются здесь (владелец — зона, не корень TypeSystem).
 // Ключ — написание trust-имени: потребитель сопоставляет маркер с написанием в AST-узле (тип/вызов).
 
 #include <cstddef>
@@ -21,7 +21,7 @@ class TypeAnnotationFacts {
     void markDependentMethod(std::string name) { m_dependentMethods.insert(std::move(name)); }
     void markThreadSafeType(std::string name) { m_threadSafeTypes.insert(std::move(name)); }
 
-    /// Устаревший (`@[deprecated]`) конструктор типа: `arity` — число параметров, `message` — текст
+    /// Устаревший (`@[deprecated@]`) конструктор типа: `arity` — число параметров, `message` — текст
     /// атрибута (или общее сообщение). Ключ — TypeId (виден из точки построения `:T(args)`).
     void markDeprecatedCtor(TypeId type, std::size_t arity, std::string message) {
         m_deprecatedCtors.insert_or_assign(std::pair{type, arity}, std::move(message));

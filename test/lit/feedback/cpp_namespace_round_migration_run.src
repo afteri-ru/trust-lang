@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+#
+# Обратная связь (порт LibSass): перенос функции из C++ namespace `Sass` без обёртки в `Sass:: {}`
+# даёт глобальное C++-имя `round`, перекрывающее `::round` (stack overflow). Решение — явный namespace.
+\std();
+\\stdcpp\cmath();
+
+Sass:: {
+    round(x: Float64): Float64 := { @return std::round(x); };
+};
+
+@main(): Int32 := {
+    @print("{}\n", Sass::round(1.5));
+    @return 0;
+};
+# CHECK-NOT: error

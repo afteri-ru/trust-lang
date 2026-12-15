@@ -177,8 +177,8 @@ Since when tuning to a specific natural language, system functions and keywords 
 ```
 goto = @goto,
 label = @label,
-continue = @continue,
-break=@break, etc.
+continue = continue,
+break=break, etc.
 ```
 
 And the last construct in order, but probably the most important in essence: the passing of parameters in function calls.

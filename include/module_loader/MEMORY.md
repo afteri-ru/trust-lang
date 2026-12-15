@@ -2,7 +2,7 @@
 
 > scope: include/module_loader
 > role: persistent-memory
-> last_reviewed: 2026-12-01
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -40,7 +40,7 @@
 - **⚠ Идентичность — логический путь:** заголовок либо сохранённый путь от scope root; ФС повторно не
   читается. Заголовок `\path;` — статический контракт, без него импорт — ошибка.
 - **Раздельная компиляция:** `.cppt` — при out-of-line определениях ЛИБО record, скрытом forward'ом; имя
-  `<stem>-<md5[0..12]>.cppt`; `@[include]`/`@[link]` — в TU импортёра.
+  `<stem>-<md5[0..12]>.cppt`; `@[include@]`/`@[link@]` — в TU импортёра.
 
 ## Decisions
 

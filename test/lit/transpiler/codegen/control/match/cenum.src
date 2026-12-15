@@ -2,7 +2,7 @@
 #
 # Полнота match по `:CEnum` без `@default` выполняется: все члены покрыты → ошибки нет,
 # эмитится C++ switch без default-ветки.
-@[export("SassValueKind")]
+@[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 
 g(k:Kind):Int32 := {

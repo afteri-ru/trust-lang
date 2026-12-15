@@ -76,8 +76,9 @@ void TypeNameIndex::reportDuplicate(const StorageKey& key, std::string_view name
 }
 
 bool TypeNameIndex::reserve(const StorageKey& key, std::string_view name, MapperRange sourceRange) {
-    // Встроенные имена — отдельный домен: одноимённый пользовательский тип запрещён.
-    if (m_name_to_id.find(key) != m_name_to_id.end() || isBuiltinTypeName(name)) {
+    // Встроенные имена — отдельный ГЛОБАЛЬНЫЙ домен: в namespace-области одноимённый
+    // пользовательский тип допустим (`Sass::String` != глобальный builtin `String`).
+    if (m_name_to_id.find(key) != m_name_to_id.end() || (key.namespacePath.empty() && isBuiltinTypeName(key.name))) {
         reportDuplicate(key, name, sourceRange);
         return false;
     }

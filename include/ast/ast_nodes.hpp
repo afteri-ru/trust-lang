@@ -1,13 +1,13 @@
 // Специализированные AST-узлы: Literal, Sequence, ScopeBlock, ModuleNode, Binary,
 // CallExpr, AwaitExpr, JumpStmt, Sequence (в т.ч. WhenAll|WhenAny), ControlFlowStmt/IfStmt/WhileStmt/DoWhileStmt,
-// MatchStmt, ArgNode, Decl/VarDecl/FuncDecl, LabelRef, SemicolonStmt, ContextMacro.
+// MatchStmt, Parameter, Decl/VarDecl/FuncDecl, LabelRef, SemicolonStmt, ContextMacro.
 // Иерархия (полная - см. ast/MEMORY.md «Полная иерархия»; здесь - главные ветви):
 //   AstNodeBase (token_base.hpp) - kind + MapperRange (provenance); Term НЕ хранится.
 //     └-- AstNodeAttr - +attrs; текст у базовых узлов ОТСУТСТВУЕТ.
 //           ├-- WithText<AstNodeAttr> - mixin-носитель текста (HasText::text):
 //           │     ├-- Literal      (Int|Float|StrChar|StrWChar)
 //           │     ├-- ContextMacro (лист-маркер, раскрывается в семантике)
-//           │     ├-- ArgNode      (+m_type, m_value; ЕДИНЫЙ узел аргумента)
+//           │     ├-- Parameter/CallArgument/ElementMember (типизированные роли позиций списков)
 //           │     ├-- LabelRef     (GotoStmt|LabelStmt: имя метки) - СИНТЕТИЧЕСКИЙ (lowering)
 //           │     ├-- IdentName    (Ident; идентификатор + методы)  - ident_name.hpp
 //           │     │     ├-- IdentType   (TypeName, +m_dims, m_params)  - token_type.hpp

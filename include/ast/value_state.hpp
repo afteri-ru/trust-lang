@@ -29,8 +29,32 @@ namespace trust::ast {
         // конструктора шаблона, зеркалируется в resultState при её установке).
         return node.as<CallExpr>()->resultState;
     }
-    if (node.is<ArgNode>()) {
-        return node.as<ArgNode>()->resultType;
+    if (node.is<Parameter>()) {
+        return node.as<Parameter>()->resultType;
+    }
+    if (node.is<Capture>()) {
+        return node.as<Capture>()->resultType;
+    }
+    if (node.is<CallArgument>()) {
+        return node.as<CallArgument>()->resultType;
+    }
+    if (node.is<ElementMember>()) {
+        return node.as<ElementMember>()->resultType;
+    }
+    if (node.is<TypeInfoExpr>()) {
+        return node.as<TypeInfoExpr>()->resultType;
+    }
+    if (node.is<ContextTypeValue>()) {
+        return node.as<ContextTypeValue>()->resultType;
+    }
+    if (node.is<SystemRefExpr>()) {
+        return node.as<SystemRefExpr>()->resultType;
+    }
+    if (node.is<SelfExpr>()) {
+        return node.as<SelfExpr>()->resultType;
+    }
+    if (node.is<ArgRefExpr>()) {
+        return node.as<ArgRefExpr>()->resultType;
     }
     if (kind == ParserToken::Kind::AwaitExpr) {
         return node.as<AwaitExpr>()->resultType;

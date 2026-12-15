@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 import os
 import inspect
 import lit.formats
@@ -94,6 +95,12 @@ if "@TRUST_ENABLE_TRACE@" == "ON":
 else:
     config.available_features.add("release")
 
+# -- Compile-only phase (always-on) --
+# Light compile phase for generated C++: runs in the ordinary test run (even with TRUST_LIT_FULL=OFF),
+# so invalid generated C++ is caught without link/run cost. Lit runs all RUN lines in ONE external
+# shell, so the substitution expands to `eval` (execute the quoted pipeline in place).
+config.substitutions.append(('%compile-only', 'eval'))
+
 # -- Heavy (compile+link+run) phase gating --
 # A heavy lit test keeps its light `--emit-cpp` + `%FileCheck` phase always-on and wraps ONLY the
 # compile+link+run phase with `%run-if-full`. lit runs all RUN lines in ONE external shell, and heavy
@@ -113,6 +120,14 @@ if "@TRUST_BUILD_LLVM_BACKEND@" == "ON":
     config.available_features.add("llvm-backend")
 else:
     config.available_features.add("no-llvm-backend")
+
+# -- SMT backend availability --
+# TRUST_BUILD_SMT_BACKEND gates the `solver` component, libtrust-smt.so and the Solver/Verify stages.
+# Tests that run the SMT backend declare `# REQUIRES: smt-backend`.
+if "@TRUST_BUILD_SMT_BACKEND@" == "ON":
+    config.available_features.add("smt-backend")
+else:
+    config.available_features.add("no-smt-backend")
 
 # Tensor connector feature flags are intentionally absent: the `tensor` connector plugin
 # (libtrust_tensor.so) is built ALWAYS, so using the tensor provider needs no capability gate.

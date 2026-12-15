@@ -55,7 +55,7 @@ struct CppClassSpec {
 };
 
 /// Тело free-функции обязано быть в заголовке модуля: generic (C++ template) или
-/// `@[comptime]` (определение нужно в TU использования).
+/// `@[comptime@]` (определение нужно в TU использования).
 [[nodiscard]] bool bodyMustBeInModuleHeader(const FuncDecl& func, const AttrPool& attrs);
 
 /// C++-имя типа при эмиссии ОПРЕДЕЛЕНИЯ enum/variant (единый генератор для типа ВЕРХНЕГО уровня и
@@ -187,6 +187,7 @@ class DeclEmitter {
         kForwardDecls, ///< forward-декларации классов (сигнатуры могут ссылаться на тип ниже)
         kModuleVars,   ///< переменные/константы модуля (ДО типов, которые их используют в инициализаторах)
         kTypes,        ///< определения типов
+        kTailVars,     ///< переменные модуля, тип которых включает локальный пользовательский тип (после типов)
         kRest,         ///< прочие объявления (функции)
     };
     /// Проход по типам (`kTypes`), forward-декларациям (`kForwardDecls`) либо прочим объявлениям.
@@ -199,7 +200,7 @@ class DeclEmitter {
     void visit_TypeDecl(const Binary& n);
     void visit_NameDecl(const Binary& n);
     void visit_EnumDecl(const Sequence&);
-    void visit_EnumMember(const Sequence&);
+    void visit_EnumMemberList(const Sequence&);
     void visit_StructDecl(const RecordDecl&);
     void visit_StructField(const Sequence&);
     void visit_ClassDecl(const ClassDecl&);
@@ -253,7 +254,7 @@ class DeclEmitter {
     /// false — тип невыразим (диагностика уже выдана TypeNameResolver).
     /// C++-тип параметра: представление ИЗ ЕДИНИЦЫ специализации (если эмитится она и позиция в неё
     /// входит), иначе базовое представление слота, иначе языковой тип.
-    bool resolveParamCppType(const FuncDecl& decl, const ArgNode& param, std::size_t position, std::string& cppType) const;
+    bool resolveParamCppType(const FuncDecl& decl, const Parameter& param, std::size_t position, std::string& cppType) const;
     /// ЕДИНЫЙ рендер C++-типа возврата (функции и лямбды). false — тип невыразим (диагностика выдана).
     bool resolveReturnCppType(const AstNodePtr& typeNode, std::string& cppType) const;
     /// C++-имя явно аннотированного ссылочного типа. false — диагностика уже выдана

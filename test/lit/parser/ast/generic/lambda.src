@@ -6,5 +6,5 @@
 }
 # CHECK: FuncDecl '_lambda_
 # CHECK: <T>
-# CHECK: ArgNode 'x'
+# CHECK: Parameter 'x'
 # CHECK: TypeName ':T'

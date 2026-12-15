@@ -8,16 +8,18 @@
 #include "diag/diag_set.hpp"
 #include "diag/flag_ids.hpp"
 
-// Severity-диагностики transpiler. `Codegen`: фронтенд передал конструкцию, для которой бэкенд
-// не может построить корректный C++; сообщение всегда конкретизирует причину.
-#define TRANSPILER_DIAG_LIST(M)                                                                                    \
-    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None) \
-    M(CppStandardTooLow, "cpp-standard-too-low", Error,                                                                          \
-      "A generated C++ construct requires a higher C++ standard than the target --cpp-standard allows", WG_None) \
-    M(RecordPrivateFields, "record-private-fields", Warning,                                                                        \
-      "A record with private fields is printed with public fields only; add an in-class reflection data() method to print private fields", WG_None) \
-    M(IndexUnchecked, "index-unchecked", Warning,                                                                                   \
-      "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds]'", WG_None)
+// Severity-диагностики transpiler. `Codegen`: нарушение представимости собственного
+// C++-представления (не валидность языка — пользовательские условия диагностирует semantic, R62).
+#define TRANSPILER_DIAG_LIST(M)                                                                                                                                \
+    M(Codegen, "transpiler-codegen", Error, "C++ code generation cannot represent a construct that passed frontend analysis", WG_None)                         \
+    M(RecordPrivateFields, "record-private-fields", Warning,                                                                                                   \
+      "A record with private fields is printed with public fields only; add an in-class reflection data() method to print private fields", WG_None)            \
+    M(IndexUnchecked, "index-unchecked", Warning,                                                                                                              \
+      "Subscript '[]' lowers to the native unchecked C++ 'operator[]'; bind '_getitem_' to a checked accessor or acknowledge it with '@[inbounds@]'", WG_None) \
+    M(CppMacroIsolation, "cpp-macro-isolation", Warning,                                                                                                       \
+      "Generated C++ isolates TrustLang identifiers from C/C++ macros of @[include] headers (push_macro/#undef, restored around raw C++ blocks and "           \
+      "after the generated header); rename a colliding macro or identifier to avoid the conflict",                                                             \
+      WG_None)
 
 TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 
@@ -35,7 +37,7 @@ TRUST_DIAG_SET(trust::transpiler, DiagId, TRANSPILER_DIAG_LIST)
 #define TRANSPILER_FLAG_LIST(M)                                                                                       \
     M(Comments, diag::flag_id::kComments, "", DiagGroup::Codegen, "Emit documentation comments in the generated C++") \
     M(OverflowCheck, diag::flag_id::kOverflowCheck, "", DiagGroup::Codegen,                                           \
-      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                      \
+      "Detect signed integer overflow in arithmetic (+,-,*,+=,-=,*=) and throw std::runtime_error")                   \
     TRANSPILER_W_FLAG_LIST(M)
 
 TRUST_FLAG_SET(trust::transpiler, FlagKind, TRANSPILER_FLAG_LIST)

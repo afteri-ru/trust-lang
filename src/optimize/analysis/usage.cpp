@@ -38,15 +38,15 @@ std::unordered_set<const AstNodeBase*> collectUsage(const HirModule& hir, Functi
             idents.push_back(node.as<IdentName>());
             return;
         }
-        // Захват лямбды: ArgNode с resolvedDecl — ссылка на внешнее объявление (не параметр
+        // Захват лямбды: Capture с resolvedDecl — ссылка на внешнее объявление (не параметр
         // собственной функции, не аргумент вызова).
-        if (kind == ParserToken::Kind::ArgNode) {
-            if (const AstNodeBase* decl = node.as<ArgNode>()->resolvedDecl) {
+        if (node.is<Capture>()) {
+            if (const AstNodeBase* decl = node.as<Capture>()->resolvedDecl) {
                 indirectUses.push_back(UseRef{&node, decl});
             }
             return;
         }
-        // `@[matcher("fn")]`: предикат вызывается из СГЕНЕРИРОВАННОГО кода без приведений,
+        // `@[matcher("fn")@]`: предикат вызывается из СГЕНЕРИРОВАННОГО кода без приведений,
         // поэтому его сайты вызова не наблюдаемы.
         if (kind == ParserToken::Kind::MatchingStmt) {
             if (const AstNodeBase* matcher = node.as<MatchStmt>()->m_matcherDecl) {
@@ -76,7 +76,7 @@ std::unordered_set<const AstNodeBase*> collectUsage(const HirModule& hir, Functi
 
     walkOwnedRoots(hir.nodes(), visit);
 
-    // Идентификаторы-значения: наблюдение параметра (ArgNode) и escape функции (адрес/косвенный).
+    // Идентификаторы-значения: наблюдение параметра (Parameter) и escape функции (адрес/косвенный).
     for (const IdentName* ident : idents) {
         const AstNodeBase* decl = ident->resolvedDecl;
         if (decl == nullptr) {

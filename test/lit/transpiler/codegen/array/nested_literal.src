@@ -1,0 +1,8 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Вложенный контейнерный литерал `[[1,2],[3,4]]` (элемент — сам Vector) эмитится рекурсивно:
+# `std::vector<std::vector<...>>{...}` — не блокируется как «многомерный массив».
+
+\std();
+a := [[1, 2,], [3, 4,],];
+# CHECK: std::vector<std::vector<int8_t

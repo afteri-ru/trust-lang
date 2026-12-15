@@ -11,7 +11,7 @@
 Node ::= :Class{ k: Int32 := 0; };
 @main():Int32 := {
     &* n := Node();
-    &? w := & n;
+    &? w := &? n;
     (*n).k = 7;
     &* s := *w;              # upgrade: s = тот же объект, что n
     (*s).k = 99;

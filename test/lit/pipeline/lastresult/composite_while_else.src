@@ -12,7 +12,7 @@ h():Int32 := {
 # CHECK-NEXT:     int32_t i = 0;
 # CHECK-NEXT:     int32_t trust_last_1;
 # CHECK-NEXT:     bool _we1 = 0;
-# CHECK-NEXT:     while ((i < 3)) {
+# CHECK-NEXT:     while (i < 3) {
 # CHECK-NEXT:         _we1 = true;
 # CHECK-NEXT:         trust_last_1 = (i = (i + 1));
 # CHECK-NEXT:     }

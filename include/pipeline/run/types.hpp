@@ -52,12 +52,9 @@ struct RunRequest {
 /// Артефакты стадий оркестратор переносит из `backend::StageOutputs` после конвейера;
 /// SMT-скрипт печатает/исполняет оркестратор (`--solver-mode`).
 struct PipelineResult {
-    /// Артефакты стадий, публикуемые оркестратором из `backend::StageOutputs` после конвейера.
-    std::optional<backend::CppArtifact> cpp;
-    /// Артефакт LLVM-стадии (текстовый IR и объектный файл).
-    std::optional<backend::LlvmArtifact> llvm;
-    /// SMT-скрипт (заполнен, если запрошен `RunRequest::smt`); печатает/исполняет оркестратор.
-    std::optional<backend::SmtArtifact> smt;
+    /// Единственный владелец артефактов бэкендов после конвейера (композиция `StageOutputs`, R12/R39).
+    /// Стадии пишут в `StageOutputs`; оркестратор перемещает его сюда целиком.
+    backend::StageOutputs artifacts;
     std::optional<std::vector<AstNodePtr>> astNodes;
     /// HIR (клон AST + lowering) — единственный структурный вход C++-бэкенда. `astNodes` при
     /// этом остаётся НЕИЗМЕНЁННОЙ (pre-lowering) и используется solver'ом/диагностиками/LSP.

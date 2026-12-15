@@ -1,6 +1,6 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Атрибут @[format("printf", 1, 2)] + форматный параметр-указатель на константную строку:
+# Атрибут @[format("printf", 1, 2)@] + форматный параметр-указатель на константную строку:
 # генерируется сигнатура `const char*` с вариативностью `...`. Строковую ПЕРЕМЕННУЮ
 # (std::string) в C-параметр (printf/puts) передаём явно через метод .c_str()
 # (StrChar.c_str(): ptr<const Char> → const char*).

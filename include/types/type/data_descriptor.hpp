@@ -42,6 +42,12 @@ enum class TemplateSpecializationKind : uint8_t {
     kExplicitSpecialization,
 };
 
+/// Default-конструируемость типа (факт для семантической диагностики наследников):
+/// Unknown — нативные/шаблонные/неизвестные (вердикт остаётся C++); у trust-класса вычисляется
+/// анализом объявления: есть конструктор с 0 обязательных параметров, либо конструкторов нет и
+/// все базы default-конструируемы.
+enum class DefaultConstructibility : uint8_t { Unknown = 0, Constructible, NotConstructible };
+
 // Ключ (`MethodKey`) — имя-форма; ЗНАЧЕНИЕ несёт набор перегрузок и C++-проекцию (isNative).
 // Нативность — свойство записи/объявления, НЕ идентичность перегрузки (симметрия со свободной
 // функцией, где это целевой факт `DeclCppFacts::cppNameOf`).
@@ -94,6 +100,8 @@ struct TypeDescriptor {
     /// Специализация шаблона (см. TemplateSpecializationKind выше). Для record-инстанциаций
     /// выставляется в `kImplicitInstantiation` при создании; primary-шаблон и обычный record — `kNone`.
     TemplateSpecializationKind specializationKind{TemplateSpecializationKind::kNone};
+    /// Default-конструируемость (см. DefaultConstructibility); Unknown по умолчанию.
+    DefaultConstructibility defaultConstructibility{DefaultConstructibility::Unknown};
 };
 
 } // namespace trust

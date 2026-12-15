@@ -11,8 +11,8 @@
 #                 файлы сеанса — <build>/.trust-build/<name>.{pid,status,log}
 #  параллелизм:   политика в cmake/parallelism.cmake; -j вручную НЕ передаётся
 #  компоненты:    include/<component>/CMakeLists.txt = trust_component(...) (манифест)
-#  опции:         project_options — WITH_SOLVER, TRUST_BUILD_LLVM_BACKEND (native LLVM backend,
-#                 default OFF), TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
+#  опции:         project_options — WITH_SOLVER, TRUST_BUILD_LLVM_BACKEND, TRUST_BUILD_SMT_BACKEND
+#                 (native backends as runtime plugins, default OFF), TRUST_BUILD_VSIX, TRUST_BUILD_DAP,
 #                 TRUST_BUILD_PACKAGE, TRUST_SECOND_CXX (g++|none), TRUST_ENABLE_TRACE,
 #                 TRUST_BUILD_DEBUG_INFO (fine|gmlt|none);
 #                 ccache — TRUST_USE_CCACHE, TRUST_CCACHE_MAXSIZE;
@@ -24,6 +24,8 @@
 #                 прогон, тяжёлые UNSUPPORTED; release default ON = полный, выключать запрещено);
 #                 тесты — TRUST_LIT_TEST_TIMEOUT, TRUST_UNIT_SHARDS / TRUST_UNIT_SINGLE / TRUST_GTEST_SEED,
 #                 EXAMPLES_PARALLEL
+#  бэкенды:       runtime-плагины (cmake/backend_targets.cmake) — libtrust-cpp/llvm/smt.so в <build>/backends/;
+#                 загрузка — pipeline/backend_loader.hpp::loadBackendPlugins() до первого Context
 #  env обёртки:   TRUST_BUILD_STATUS_DIR (каталог статуса), TRUST_BUILD_LOCK_FILE (вложенные вызовы)
 #  линковка:      lld при наличии (CMAKE_EXE/SHARED_LINKER_FLAGS += -fuse-ld), иначе системный bfd
 #
@@ -71,6 +73,7 @@ include(vendor_deps)
 include(dependencies)
 include(compiler_flags)
 include(project_options)
+include(backend_targets)
 
 # -- Build helpers --
 # generate_files/generate_parsers/embed_assets — generated sources and embedded assets;
@@ -89,5 +92,8 @@ include(build_wrapper)
 
 # -- Components, driver executable, packages, tests --
 include(components)
+# plugin_artifacts — prune orphaned plugin artifacts (stale series / removed plugins) from the build
+# tree; needs all plugin targets, so it comes AFTER components.
+include(plugin_artifacts)
 include(testing)
 

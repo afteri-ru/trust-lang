@@ -28,8 +28,9 @@ weight: 70
   while the C++ backend's contract provides them; a native backend (LLVM) owns ABI/layout/mangling in its own
   target contract — that is not C++ delegation. Target facts never enter the language model in either case.
 - **A backend is plugged in by contract, not by editing the orchestrator:** stages are described by data
-  (`BACKEND_STAGE_LIST`), the target contract is `include/pipeline/backend/` (the contract is an internal subdirectory of `pipeline`); the C++ build (`make`) is the
-  `toolchain` layer, not part of the compilation pipeline.
+  (`BACKEND_STAGE_LIST`), the backend value contract is `include/pipeline/backend/` (a public subdirectory of
+  `pipeline`: per-domain contracts + plugin ABI; host table/prepare is the host side); the C++ build (`make`) is
+  the `toolchain` layer, not part of the compilation pipeline.
 - **One owner per fact, a single computation path (mandatory architecture requirement).** Every compiler
   fact has exactly one stored representation (its owner) and exactly one named way to compute it — the owner's
   accessor; a second stored representation of the same fact is forbidden and a projection may be read only

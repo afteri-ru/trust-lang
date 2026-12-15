@@ -22,6 +22,7 @@
 #include "utils/strings.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <optional>
 #include <string_view>
 #include <utility>
@@ -154,6 +155,40 @@ TermPtr Parser::makeAssign(TermPtr lhs, TermPtr rhs) {
     return term;
 }
 
+TermPtr Parser::makeBinaryTerm(TermPtr op, TermPtr left, TermPtr right) {
+    EXPECT(op && left && right && "makeBinaryTerm: null operand");
+    op->AppendLeft(std::move(left));
+    op->AppendRight(std::move(right));
+    return op;
+}
+
+TermPtr Parser::withAttrs(TermPtr term, const TermPtr& attr) {
+    EXPECT(term && attr && "withAttrs: null term/attr");
+    mergeAttrs(term, attr);
+    return term;
+}
+
+TermPtr Parser::applyOptional(TermPtr name, const TermPtr& marker, const TermPtr& type) {
+    EXPECT(name && marker && "applyOptional: null name/marker");
+    appendOptionalMarker(name, marker);
+    if (type) {
+        name->m_type = type;
+        if (!type->m_mapperRange.end.isInvalid()) {
+            name->m_mapperRange.end = type->m_mapperRange.end;
+        }
+    } else if (!marker->m_mapperRange.end.isInvalid()) {
+        name->m_mapperRange.end = marker->m_mapperRange.end;
+    }
+    return name;
+}
+
+TermPtr Parser::joinQualified(TermPtr prefix, TermPtr ns, TermPtr part) {
+    EXPECT(prefix && ns && part && "joinQualified: null component");
+    part->AppendLeft(ns);
+    ns->AppendLeft(prefix);
+    return part;
+}
+
 TermPtr Parser::makeCondPrefix(TermPtr prefix, TermPtr decl, TermPtr separator) {
     EXPECT(decl && separator && "makeCondPrefix: null declaration/separator");
     // Диапазон объявления — от цели (m_left) до инициализатора (m_right): сам терм `:=`
@@ -249,6 +284,21 @@ TermPtr Parser::appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type) {
     result->m_sequence.push_back(member);
     if (!type->m_mapperRange.isInvalid()) {
         result->m_mapperRange.end = type->m_mapperRange.end;
+    }
+    return result;
+}
+
+TermPtr Parser::appendTypeSetMemberSet(TermPtr set, const TermPtr& memberSet) {
+    EXPECT(memberSet && memberSet->getTermID() == TermID::TYPE_SET && !memberSet->m_sequence.empty() && "appendTypeSetMemberSet: expected a one-member set");
+    TermPtr member = memberSet->m_sequence.front();
+    EXPECT(member && member->getTermID() == TermID::ARGUMENT && "appendTypeSetMemberSet: expected an ARGUMENT member");
+    TermPtr result = set;
+    if (!result || result->getTermID() != TermID::TYPE_SET) {
+        result = createTypeSet(nullptr, set);
+    }
+    result->m_sequence.push_back(member);
+    if (!member->m_mapperRange.isInvalid()) {
+        result->m_mapperRange.end = member->m_mapperRange.end;
     }
     return result;
 }
@@ -421,6 +471,9 @@ TermPtr Parser::ParseWithSource(trust::MapperFile src, bool expand_module, std::
 
     // Сброс отслеживания токенов между разборами (Parser переиспользуется).
     m_recent.reset();
+    m_braceIsClassBody.clear();
+    m_pendingClassBody = false;
+    m_suppressErrorLine = 0;
     // Сброс состояния восстановления после синтаксических ошибок.
     m_lastSyntaxErrorRange.reset();
     m_pendingSyntaxError.reset();
@@ -504,6 +557,13 @@ void Parser::reportPendingInterfaceMacro() {
     m_ctx.diag().reportError(trust::syntax::ErrorId::MacroIn, pending.range, pending.name);
 }
 
+void RecentTokens::set(const TermPtr& t) noexcept {
+    prev = cur;
+    prevTerm = curTerm;
+    cur = t ? t->m_mapperRange : trust::MapperRange{};
+    curTerm = t;
+}
+
 trust::MapperRange RecentTokens::syntaxErrorRange(const trust::ParserServices& ctx) const {
     trust::MapperRange r;
     if (!prev.end.isInvalid() && !cur.begin.isInvalid() && cur.begin.offset() >= prev.end.offset()) {
@@ -520,11 +580,34 @@ trust::MapperRange RecentTokens::syntaxErrorRange(const trust::ParserServices& c
         }
     } else if (!cur.begin.isInvalid()) {
         r = trust::MapperRange(cur.begin, cur.begin);
+    } else if (!prev.end.isInvalid()) {
+        // Синтетический lookahead (например, MACRO_CONTEXT/раскрытый макрос) не имеет позиции,
+        // но предыдущий токен есть: показываем точку сразу после него (R50/R31).
+        r = trust::MapperRange(prev.end, prev.end);
+    } else if (!prev.begin.isInvalid()) {
+        r = trust::MapperRange(prev.begin, prev.begin);
     }
-    // cur невалиден - не должно происходить (error() вызывается, когда bison уже получил
-    // lookahead через GetNextToken). Возвращаем невалидный range; вызывающий не выведет.
     return r;
 }
+
+namespace {
+
+/// Символ исходника в позиции `loc` (1-based offset; 0 — нет символа).
+char sourceCharAt(const trust::ParserServices& ctx, trust::MapperLocation loc) {
+    if (loc.isInvalid()) {
+        return '\0';
+    }
+    const std::string_view text = ctx.source().source(loc);
+    const size_t idx = static_cast<size_t>(loc.offset()) - 1;
+    return idx < text.size() ? text[idx] : '\0';
+}
+
+/// Индекс (0-based) из MapperLocation, если локация валидна в файле.
+size_t sourceIndex(trust::MapperLocation loc) {
+    return loc.isInvalid() ? static_cast<size_t>(-1) : static_cast<size_t>(loc.offset()) - 1;
+}
+
+} // namespace
 
 void Parser::error(const std::string& m) {
     // Путь error(syntax_error): прямой generic-отчёт. Синтаксические ошибки bison идут через
@@ -537,17 +620,33 @@ void trust::parser::report_syntax_error(const context& yyctx) const {
     driver.reportSyntaxError(yyctx);
 }
 
+// Ожидаемые токены состояния bison: запрос размера (nullptr) + заполнение (без молчаливого обрезания).
+static std::vector<trust::parser::symbol_kind_type> collectExpectedTokens(const trust::parser::context& yyctx) {
+    std::vector<trust::parser::symbol_kind_type> out;
+    const int count = yyctx.expected_tokens(nullptr, 0);
+    if (count <= 0) {
+        return out;
+    }
+    out.resize(static_cast<size_t>(count));
+    const int filled = yyctx.expected_tokens(out.data(), count);
+    if (filled <= 0) {
+        out.clear();
+    } else if (filled < count) {
+        out.resize(static_cast<size_t>(filled));
+    }
+    return out;
+}
+
 std::string Parser::buildSyntaxErrorMessage(const trust::parser::context& yyctx) const {
     if (yyctx.lookahead().empty()) {
         return "syntax error";
     }
     std::string msg = "syntax error, unexpected ";
     msg += trust::parser::symbol_name(yyctx.token());
-    trust::parser::symbol_kind_type expected[4];
-    const int count = yyctx.expected_tokens(expected, 4);
-    if (count > 0) {
+    const auto expected = collectExpectedTokens(yyctx);
+    if (!expected.empty()) {
         msg += ", expecting ";
-        for (int i = 0; i < count; ++i) {
+        for (std::size_t i = 0; i < expected.size(); ++i) {
             if (i != 0) {
                 msg += " or ";
             }
@@ -557,15 +656,8 @@ std::string Parser::buildSyntaxErrorMessage(const trust::parser::context& yyctx)
     return msg;
 }
 
-bool Parser::expectedContains(const trust::parser::context& yyctx, trust::parser::symbol_kind_type want) {
-    trust::parser::symbol_kind_type expected[16];
-    const int count = yyctx.expected_tokens(expected, 16);
-    for (int i = 0; i < count; ++i) {
-        if (expected[i] == want) {
-            return true;
-        }
-    }
-    return false;
+bool Parser::expectedContains(const std::vector<trust::parser::symbol_kind_type>& expected, trust::parser::symbol_kind_type want) {
+    return std::find(expected.begin(), expected.end(), want) != expected.end();
 }
 
 // Границы выражения: после этих токенов начинается НОВОЕ выражение/операнд. Используется для
@@ -619,27 +711,173 @@ std::string Parser::compoundAssignLhsText(const MapperRange& op) const {
     return std::string(sub);
 }
 
-void Parser::reportSyntaxError(const trust::parser::context& yyctx) {
-    using SymbolKind = trust::parser::symbol_kind;
-    // Позиция ошибки - из токенов, реально потреблённых bison (RecentTokens), а не из flex-курсора,
-    // который при упреждающей буферизации «убегает» вперёд. Невалидный диапазон не отбрасывает
-    // диагностику: она выводится без локации.
-    const auto r = m_recent.syntaxErrorRange(m_ctx);
+void Parser::reportSyntaxErrorWithFixit(trust::syntax::ErrorId id, const MapperRange& range, const MapperRange& fixRange, const std::string& replacement) {
+    DiagnosticEntry* entry = m_ctx.diag().reportError(id, range);
+    if (entry != nullptr && !fixRange.isInvalid() && !replacement.empty()) {
+        m_ctx.diag().fixit(entry, fixRange, replacement);
+    }
+}
+
+bool Parser::acceptSyntaxErrorRange(const MapperRange& r) {
     // Каскад в одной точке (Bison может вызвать report_syntax_error несколько раз до восстановления) -
     // не дублируем диагностику с тем же диапазоном подряд.
     if (m_lastSyntaxErrorRange && *m_lastSyntaxErrorRange == r) {
-        return;
+        return false;
     }
     // Предыдущая отложенная (иной диапазон) ошибка выводится: её специфического заменителя не будет.
     flushPendingSyntaxError();
     m_lastSyntaxErrorRange = r;
+    return true;
+}
+
+bool Parser::reportMacroIdentifierSyntaxError(const trust::parser::context& yyctx, const MapperRange&) {
+    using SymbolKind = trust::parser::symbol_kind;
     const trust::parser::symbol_kind_type tok = yyctx.token();
+    const trust::TermPtr& lookahead = yyctx.lookahead().value;
+    // Синтетический токен раскрытия макроса в начале оператора (`~~` из `has`) может не иметь
+    // диапазона, тогда провенанс-цепочка по нему недоступна: читаем имя макроса из исходника
+    // сразу после предыдущего токена (граница оператора) и проверяем, что это имя макроса.
+    if ((!lookahead || lookahead->m_mapperRange.begin.isInvalid()) && tok == SymbolKind::S_OPERATOR_DUCK && m_macro != nullptr &&
+        !m_recent.prev.end.isInvalid()) {
+        const std::string_view src = m_ctx.source().source(m_recent.prev.end);
+        const size_t from = sourceIndex(m_recent.prev.end);
+        size_t p = from;
+        while (p < src.size() && (src[p] == ' ' || src[p] == '\t' || src[p] == '\r' || src[p] == '\n')) {
+            ++p;
+        }
+        const size_t wordStart = p;
+        while (p < src.size() && (std::isalnum(static_cast<unsigned char>(src[p])) != 0 || src[p] == '_')) {
+            ++p;
+        }
+        if (p > wordStart) {
+            const std::string_view word = src.substr(wordStart, p - wordStart);
+            std::string macroName(word);
+            if (m_macro->FindMacroList(macroName) == nullptr) {
+                macroName = "@" + macroName;
+            }
+            if (m_macro->FindMacroList(macroName) != nullptr) {
+                const MapperLocation begin = m_recent.prev.end.inc(wordStart - from);
+                const MapperRange range{begin, begin.inc(word.size())};
+                const std::string_view bare = utils::stripMacroSigil(macroName);
+                reportMacroNameAsIdentifier(range, macroName, bare);
+                return true;
+            }
+        }
+    }
+    if (lookahead == nullptr || lookahead->m_mapperRange.begin.isInvalid()) {
+        return false;
+    }
+    // Имя макроса (DSL-ключевого или пользовательского), использованное как идентификатор:
+    // макро-раскрытие произошло до грамматики и дало неожиданный токен в позиции имени.
+    // Провенанс раскрытия (`expansionChain`) даёт исходное слово-имя и его диапазон; это
+    // работает для ЛЮБОГО макроса, а не только для списка DSL-keywords (dot-сигил `.name`
+    // защищён на лексическом уровне и сюда не попадает).
+    if ((expectedContains(collectExpectedTokens(yyctx), SymbolKind::S_SEMICOLON) && tok != SymbolKind::S_OPERATOR_DUCK) || tok == SymbolKind::S_NAME ||
+        tok == SymbolKind::S_DOTNAME || tok == SymbolKind::S_SYSTEM_NAME) {
+        return false;
+    }
+    const std::vector<trust::ExpansionFrame> frames = m_ctx.source().macroExpansionChain(lookahead->m_mapperRange);
+    if (frames.empty()) {
+        return false;
+    }
+    const std::string_view bare = utils::stripMacroSigil(frames.back().name);
+    reportMacroNameAsIdentifier(lookahead->m_mapperRange, frames.back().name, bare);
+    return true;
+}
+
+void Parser::reportMacroNameAsIdentifier(const MapperRange& range, std::string_view macroName, std::string_view bare) {
+    const bool dslKeyword = !bare.empty() && m_macro != nullptr && m_macro->isBaseScopeGroup(bare);
+    const bool classMember = inClassMemberList();
+    const std::string context = classMember ? " or use the dot-sigil form ('." + std::string(bare) + "') for a member/field" : std::string();
+    DiagnosticEntry* entry = dslKeyword ? m_ctx.diag().reportError(trust::syntax::ErrorId::DslKeywordUsedAsIdentifier, range, bare, context)
+                                        : m_ctx.diag().reportError(trust::syntax::ErrorId::MacroNameUsedAsIdentifier, range, macroName, bare);
+    if (dslKeyword && entry != nullptr) {
+        if (classMember) {
+            m_ctx.diag().reportNote(range,
+                                    "macro '{}' belongs to the base DSL scope (@stdlib/dsl); use the dot-sigil form '.{}' for a member/field "
+                                    "or rename the declaration",
+                                    bare, bare);
+        } else {
+            m_ctx.diag().reportNote(range, "macro '{}' belongs to the base DSL scope (@stdlib/dsl); rename the declaration (e.g. add a prefix/suffix)", bare);
+        }
+    }
+    if (entry != nullptr && !bare.empty() && classMember) {
+        m_ctx.diag().fixit(entry, range, "." + std::string(bare));
+    }
+    // Корневая причина диагностирована: каскадные синтаксические ошибки на той же строке исходника
+    // (например, на `}` тела ошибочно объявленного метода) подавляем.
+    m_suppressErrorLine = m_ctx.source().lineColumn(range.begin).line;
+}
+
+bool Parser::inClassMemberList() const noexcept {
+    return !m_braceIsClassBody.empty() && m_braceIsClassBody.back();
+}
+
+bool Parser::reportUnsupportedConstructSyntaxError(const trust::parser::context& yyctx, const MapperRange& r) {
+    // Неподдерживаемые/переформулированные конструкции: специализированная диагностика вместо
+    // голого syntax error. `for`/`case`/`default` разбираются как имена, поэтому ошибка приходит
+    // на следующем токене - слово берём из токена (RecentTokens), а не из текста исходника.
+    const std::string_view prevWord = m_recent.prevTerm ? std::string_view(m_recent.prevTerm->getText()) : std::string_view{};
+    const std::string_view la = yyctx.lookahead().value ? std::string_view(yyctx.lookahead().value->getText()) : std::string_view{};
+    if (prevWord == "for" || la == "for") {
+        m_ctx.diag().reportError(trust::syntax::ErrorId::UnsupportedForLoop, r);
+        return true;
+    }
+    // `case`/`default` в braced-неверной форме уже диагностированы макропроцессором
+    // (`SwitchBranchSyntax`); не дублируем каскадом парсера.
+    if (prevWord == "case" || prevWord == "default") {
+        return true;
+    }
+    return false;
+}
+
+void Parser::reportSyntaxError(const trust::parser::context& yyctx) {
+    // Позиция ошибки - из токенов, реально потреблённых bison (RecentTokens), а не из flex-курсора,
+    // который при упреждающей буферизации «убегает» вперёд. Невалидный диапазон не отбрасывает
+    // диагностику: она выводится без локации.
+    const auto r = m_recent.syntaxErrorRange(m_ctx);
+    if (m_suppressErrorLine != 0) {
+        const std::size_t line = !r.begin.isInvalid() ? m_ctx.source().lineColumn(r.begin).line
+                                                      : (!m_recent.cur.begin.isInvalid() ? m_ctx.source().lineColumn(m_recent.cur.begin).line : 0);
+        // Корневая ошибка `macro-as-identifier` ломает раскрытие объявления: каскадный generic
+        // syntax error приходит на следующей строке тела (`@return ...;`/`}`); подавляем окно
+        // из двух строк, не скрывая последующие самостоятельные ошибки.
+        if (line >= m_suppressErrorLine && line <= m_suppressErrorLine + 1) {
+            return;
+        }
+        m_suppressErrorLine = 0;
+    }
+    if (!acceptSyntaxErrorRange(r)) {
+        return;
+    }
+    const auto expected = collectExpectedTokens(yyctx);
+    if (reportMacroIdentifierSyntaxError(yyctx, r) || reportUnsupportedConstructSyntaxError(yyctx, r) || reportTokenShapeSyntaxError(yyctx, r, expected)) {
+        return;
+    }
+    // Дефер: generic выводится только если специфическое recovery-правило (digits -> TypedLiteralParen)
+    // его не заменит (см. reportTypedLiteralCompareNeedsParens). Сообщение собирается из структурного
+    // контекста токенов (lookahead + ожидаемые), а не разбором строки bison.
+    m_pendingSyntaxError = PendingSyntaxError{r, buildSyntaxErrorMessage(yyctx)};
+}
+
+bool Parser::reportTokenShapeSyntaxError(const trust::parser::context& yyctx, const MapperRange& r,
+                                         const std::vector<trust::parser::symbol_kind_type>& expected) {
+    using SymbolKind = trust::parser::symbol_kind;
+    const trust::parser::symbol_kind_type tok = yyctx.token();
+    // Вложенный тип в теле класса объявляется с ведущим `:` (`:Type ::= ...;`).
+    if (tok == SymbolKind::S_CREATE_TYPE && (expectedContains(expected, SymbolKind::S_TRUST_BEGIN) || expectedContains(expected, SymbolKind::S_CREATE_NAME) ||
+                                             expectedContains(expected, SymbolKind::S_APPEND))) {
+        const MapperRange hintRange = !m_recent.prev.begin.isInvalid() ? MapperRange(m_recent.prev.begin, m_recent.prev.end) : r;
+        const MapperRange fixRange = !m_recent.prev.begin.isInvalid() ? MapperRange(m_recent.prev.begin, m_recent.prev.begin) : MapperRange{};
+        reportSyntaxErrorWithFixit(trust::syntax::ErrorId::NestedTypeNeedsColon, hintRange, fixRange, ":");
+        return true;
+    }
     // `?` вне допустимой позиции. Если парсер ждёт НЕ начало объявления/типа (CREATE_TYPE/CREATE_NAME/
     // TRUST_BEGIN/APPEND), а продолжение выражения, то это C++-тернарник `cond ? a : b` — специализированная
     // подсказка про `if/else`. В позиции ТИПА (возврат/алиас/cast) — опечатка optional-маркера.
     if (tok == SymbolKind::S_OPTIONAL) {
-        const bool declarationExpected = expectedContains(yyctx, SymbolKind::S_CREATE_TYPE) || expectedContains(yyctx, SymbolKind::S_CREATE_NAME) ||
-                                         expectedContains(yyctx, SymbolKind::S_TRUST_BEGIN) || expectedContains(yyctx, SymbolKind::S_APPEND);
+        const bool declarationExpected = expectedContains(expected, SymbolKind::S_CREATE_TYPE) || expectedContains(expected, SymbolKind::S_CREATE_NAME) ||
+                                         expectedContains(expected, SymbolKind::S_TRUST_BEGIN) || expectedContains(expected, SymbolKind::S_APPEND);
         if (!declarationExpected) {
             // Точная позиция `?` — из семантического значения lookahead (TermPtr). Для токена,
             // синтезированного макросом (напр. `@return cond ? a : b`), диапазон невалиден — тогда
@@ -650,28 +888,92 @@ void Parser::reportSyntaxError(const trust::parser::context& yyctx) {
                                       : (!m_recent.prev.end.isInvalid())                              ? MapperRange::point(m_recent.prev.end)
                                                                                                       : r;
             m_ctx.diag().reportError(trust::syntax::ErrorId::TernaryConditionalUnsupported, where);
-            return;
+            return true;
         }
         m_ctx.diag().reportError(trust::syntax::ErrorId::OptionalInTypePosition, r);
-        return;
+        return true;
     }
     // Токен MACRO_CONTEXT на месте оператора означает пропущенный `;` после DSL-конструкции
     // (if/else, while, match, try). Точное сообщение + fixit вставки `;` в конец предыдущего токена.
     if (tok == SymbolKind::S_MACRO_CONTEXT) {
-        DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::ParserError, r,
-                                                          std::string("expected ';' after the previous statement; DSL constructs (if/else, while, match, try) "
-                                                                      "are statements and must be terminated with ';'"));
-        if (entry != nullptr && !m_recent.prev.end.isInvalid()) {
-            m_ctx.diag().fixit(entry, trust::MapperRange(m_recent.prev.end, m_recent.prev.end), ";");
+        const MapperRange fixRange = !m_recent.prev.end.isInvalid() ? MapperRange(m_recent.prev.end, m_recent.prev.end) : MapperRange{};
+        reportSyntaxErrorWithFixit(trust::syntax::ErrorId::SemicolonAfterDsl, r, fixRange, ";");
+        return true;
+    }
+    // `[] =` (пробел между `[]` и `=`): оператор наращивания — единый токен `[]=`.
+    // Диагностика + fix-it замены диапазона `[ ... ] ... =` на `[]=`.
+    if (tok == SymbolKind::S_RBRACKET && sourceCharAt(m_ctx, m_recent.prev.begin) == '[') {
+        const std::string_view text = m_ctx.source().source(m_recent.prev.begin);
+        const size_t from = sourceIndex(m_recent.prev.begin);
+        size_t p = from;
+        while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) {
+            ++p;
         }
-        return;
+        if (p < text.size() && text[p] == '[') {
+            ++p;
+            while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) {
+                ++p;
+            }
+            if (p < text.size() && text[p] == ']') {
+                ++p;
+                while (p < text.size() && (text[p] == ' ' || text[p] == '\t')) {
+                    ++p;
+                }
+                if (p < text.size() && text[p] == '=' && from != static_cast<size_t>(-1)) {
+                    reportSyntaxErrorWithFixit(trust::syntax::ErrorId::AppendOperatorSpacing, r,
+                                               trust::MapperRange(m_recent.prev.begin, m_recent.prev.begin.inc(static_cast<uint32_t>(p - from + 1))), "[]=");
+                    return true;
+                }
+            }
+        }
+    }
+
+    // Натуральные сдвиги C++ (`<<`, `>>`) и опечатка `.<<.`.
+    // `1 << 2`: первое `<` разобрано как сравнение, второе приходит как unexpected LT.
+    if (tok == SymbolKind::S_LT && sourceCharAt(m_ctx, m_recent.prev.begin) == '<') {
+        DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::NaturalBitwiseShift, r, "<<", "'.<.'");
+        if (entry != nullptr && !m_recent.cur.begin.isInvalid()) {
+            m_ctx.diag().fixit(entry, trust::MapperRange(m_recent.prev.begin, m_recent.cur.begin.inc(1)), ".<.");
+        }
+        return true;
+    }
+    if (tok == SymbolKind::S_GT && sourceCharAt(m_ctx, m_recent.prev.begin) == '>') {
+        m_ctx.diag().reportError(trust::syntax::ErrorId::NaturalBitwiseShift, r, ">>", "'.>>.' (arithmetic) or '.>.' (logical)");
+        return true;
+    }
+    if (tok == SymbolKind::S_DOT && !m_recent.cur.begin.isInvalid()) {
+        const std::string_view text = m_ctx.source().source(m_recent.cur.begin);
+        const size_t idx = sourceIndex(m_recent.cur.begin);
+        if (idx != static_cast<size_t>(-1) && idx + 3 <= text.size() && text.substr(idx, 3) == ".<<") {
+            const size_t len = (idx + 3 < text.size() && text[idx + 3] == '.') ? 4 : 3;
+            DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::NaturalBitwiseShiftForm, r, std::string_view(text.substr(idx, len)));
+            if (entry != nullptr) {
+                m_ctx.diag().fixit(entry, trust::MapperRange(m_recent.cur.begin, m_recent.cur.begin.inc(static_cast<uint32_t>(len))), ".<.");
+            }
+            return true;
+        }
+    }
+    // Пропущенная `;` после блока (`if`/`while`/`try`/`match`/тела/`Ns:: { ... }`): парсер ждёт
+    // разделитель оператора, а предыдущий токен — закрывающая `}`. Одна адресная диагностика +
+    // fix-it вставки `;` после `}` (fail-closed, без каскада в следующей строке).
+    if (tok != SymbolKind::S_SEMICOLON && expectedContains(expected, SymbolKind::S_SEMICOLON) && !m_recent.prev.end.isInvalid()) {
+        const std::string_view text = m_ctx.source().source(m_recent.prev.end);
+        const size_t endIdx = m_recent.prev.end.offset() >= 2 ? static_cast<size_t>(m_recent.prev.end.offset()) - 1 : 0;
+        const char before = (m_recent.prev.end.offset() >= 2 && endIdx - 1 < text.size()) ? text[endIdx - 1] : '\0';
+        if (before == '}') {
+            reportSyntaxErrorWithFixit(trust::syntax::ErrorId::StatementSemicolon, r, trust::MapperRange(m_recent.prev.end, m_recent.prev.end), ";");
+            return true;
+        }
     }
     // `[]`/`[x]` в позиции ЗНАЧЕНИЯ: bison ждёт `(…)` (список захватов лямбды). Типичная причина —
-    // литерал массива БЕЗ завершающей запятой (§4.5). Точная диагностика вместо «expecting LPAREN».
-    if ((tok == SymbolKind::S_SEMICOLON || tok == SymbolKind::S_RBRACE) && expectedContains(yyctx, SymbolKind::S_LPAREN)) {
+    // литерал массива БЕЗ завершающей запятой (§4.5). Точная диагностика вместо «expecting LPAREN»:
+    // предыдущий токен — закрывающая `]`.
+    const bool afterBracket = m_recent.prevTerm && m_recent.prevTerm->getTermID() == TermID::RBRACKET;
+    if (afterBracket && (tok == SymbolKind::S_SEMICOLON || tok == SymbolKind::S_RBRACE) && expectedContains(expected, SymbolKind::S_LPAREN)) {
         m_ctx.diag().reportError(trust::syntax::ErrorId::ArrayLiteralNeedsComma, r);
-        return;
+        return true;
     }
+
     // Натуральные битовые операторы C++. Различаем:
     //  * compound-присваивание `|=`/`&=`/`^=` (глиф + смежный `=`) — составных битовых в TrustLang
     //    нет, отдельная диагностика + fix-it `a op= b` → `a = a .op. b` (текст LHS из источника);
@@ -695,49 +997,36 @@ void Parser::reportSyntaxError(const trust::parser::context& yyctx) {
                     const std::string repl = "= " + lhs + " " + dotted + " ";
                     m_ctx.diag().fixit(entry, trust::MapperRange(m_recent.cur.begin, m_recent.cur.begin.inc(2)), repl);
                 }
-                return;
+                return true;
             }
             DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::NaturalBitwiseForm, r, glyph, dotted);
             if (!m_recent.cur.begin.isInvalid()) {
                 m_ctx.diag().fixit(entry, m_recent.cur, dotted);
             }
-            return;
+            return true;
         }
     }
     // Унарный `~` в позиции начала операнда — не битовое НЕ: пунктирная форма `.~.` (keyword
     // `bit_not`) ставится ПЕРЕД операндом; одиночный `~` — оператор номинальной проверки типа (`x ~ :T`).
     if (tok == SymbolKind::S_TILDE) {
-        DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::NaturalBitwiseNot, r);
-        if (entry != nullptr && !m_recent.cur.begin.isInvalid()) {
-            m_ctx.diag().fixit(entry, m_recent.cur, ".~.");
-        }
-        return;
+        reportSyntaxErrorWithFixit(trust::syntax::ErrorId::NaturalBitwiseNot, r, m_recent.cur, ".~.");
+        return true;
     }
     // Незавершённый член :Struct/:Class: состояние ждёт начало члена (CREATE_NAME/APPEND/TRUST_BEGIN),
     // а встречена `;` — участник объявлен как `name: Type := _;`, инициализатор `:= _` пропущен.
     // Fix-it вставляет `:= _` сразу после последнего корректного токена (конец типа).
-    if (tok == SymbolKind::S_SEMICOLON && expectedContains(yyctx, SymbolKind::S_CREATE_NAME)) {
-        DiagnosticEntry* entry =
-            m_ctx.diag().reportError(trust::syntax::ErrorId::ParserError, r,
-                                     std::string("incomplete member: expected an initializer before ';' — a :Struct/:Class member is declared as "
-                                                 "`name: Type := _;`"));
-        if (entry != nullptr && !m_recent.prev.end.isInvalid()) {
-            m_ctx.diag().fixit(entry, trust::MapperRange(m_recent.prev.end, m_recent.prev.end), " := _");
-        }
-        return;
+    if (tok == SymbolKind::S_SEMICOLON && expectedContains(expected, SymbolKind::S_CREATE_NAME)) {
+        const MapperRange fixRange = !m_recent.prev.end.isInvalid() ? MapperRange(m_recent.prev.end, m_recent.prev.end) : MapperRange{};
+        reportSyntaxErrorWithFixit(trust::syntax::ErrorId::IncompleteMemberInitializer, r, fixRange, " := _");
+        return true;
     }
     // Лишний модульный путь: состояние в конце оператора (ждёт END/SEMICOLON/DOCUMENT_INLINE), а встречен
     // MODULE. Частая причина — двойной разделитель в модульном пути: `\\group\\name()` вместо `\\group\name()`.
-    if (tok == SymbolKind::S_MODULE && expectedContains(yyctx, SymbolKind::S_YYEOF)) {
-        m_ctx.diag().reportError(
-            trust::syntax::ErrorId::ParserError, r,
-            std::string("unexpected module path: a module path uses a single '\\' separator between group and name — write `\\\\group\\name()`"));
-        return;
+    if (tok == SymbolKind::S_MODULE && expectedContains(expected, SymbolKind::S_YYEOF)) {
+        m_ctx.diag().reportError(trust::syntax::ErrorId::ModuleExtraPath, r);
+        return true;
     }
-    // Дефер: generic выводится только если специфическое recovery-правило (digits -> TypedLiteralParen)
-    // его не заменит (см. reportTypedLiteralCompareNeedsParens). Сообщение собирается из структурного
-    // контекста токенов (lookahead + ожидаемые), а не разбором строки bison.
-    m_pendingSyntaxError = PendingSyntaxError{r, buildSyntaxErrorMessage(yyctx)};
+    return false;
 }
 
 void Parser::flushPendingSyntaxError() {
@@ -747,6 +1036,42 @@ void Parser::flushPendingSyntaxError() {
     const PendingSyntaxError pending = std::move(*m_pendingSyntaxError);
     m_pendingSyntaxError.reset();
     m_ctx.diag().reportError(trust::syntax::ErrorId::ParserError, pending.range, pending.message);
+}
+
+void Parser::reportMoveDiscardOnly(const TermPtr& rhsName) {
+    EXPECT(rhsName && "reportMoveDiscardOnly: null rhs name");
+    m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxOnly, rhsName->m_mapperRange);
+}
+
+void Parser::reportBitwisePrefixOperator(const TermPtr& op) {
+    EXPECT(op && "reportBitwisePrefixOperator: null operator");
+    if (op->getText() == spell::kBitNot) {
+        return;
+    }
+    m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxBitwise, op->m_mapperRange, op->getText());
+}
+
+void Parser::reportDivisionByOne(const TermPtr& lhs, const TermPtr& op, const TermPtr& rhs) {
+    // Единая точка проверки «целое, делённое на литерал 1» (оба варианта правила `logical SLASH logical`).
+    EXPECT(lhs && op && rhs && "reportDivisionByOne: null operand");
+    if (lhs->getTermID() == TermID::INTEGER && rhs->getText() == "1") {
+        m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDo, op->m_mapperRange);
+    }
+}
+
+void Parser::reportImplicitCapture(const TermPtr& marker) {
+    EXPECT(marker && "reportImplicitCapture: null marker");
+    m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxImplicit, marker->m_mapperRange);
+}
+
+void Parser::reportReferenceCapture(const TermPtr& marker) {
+    EXPECT(marker && "reportReferenceCapture: null marker");
+    m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxReference, marker->m_mapperRange);
+}
+
+void Parser::reportDirectLambdaCall(const TermPtr& lambda) {
+    EXPECT(lambda && "reportDirectLambdaCall: null lambda");
+    m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDirectly, lambda->m_mapperRange);
 }
 
 bool Parser::syntaxErrorLimitReached() const {
@@ -763,9 +1088,8 @@ void Parser::reportTypedLiteralCompareNeedsParens(const TermPtr& literal, const 
     // generic (`syntax error … expecting COMMA or GT`) был бы шумом перед точной подсказкой.
     m_pendingSyntaxError.reset();
     const MapperRange range(literal->m_mapperRange.begin, type->m_mapperRange.end);
-    DiagnosticEntry* entry = m_ctx.diag().reportError(trust::syntax::ErrorId::TypedLiteralParen, range);
     const std::string wrapped = "(" + std::string(literal->getText()) + std::string(type->getText()) + ")";
-    m_ctx.diag().fixit(entry, range, wrapped);
+    reportSyntaxErrorWithFixit(trust::syntax::ErrorId::TypedLiteralParen, range, range, wrapped);
 }
 
 void Parser::reportIncompleteMacro(const TermPtr& term) {
@@ -1220,6 +1544,20 @@ go_parse_string:
                 DEBUG_ASSERT(size);
                 DEBUG_ASSERT(pragma);
 
+                // ParseTerm пере-разбирает текст прагмы в синтетическом источнике «parselexem», поэтому
+                // диапазон терма указывает туда, а не в исходник. Восстанавливаем РЕАЛЬНУЮ локацию вызова
+                // по исходным токенам буфера: она нужна позиционным source-прагмам (@_OPTION_* — таблица
+                // переходов ключуется локацией диагностики) и точности диагностик прагм.
+                {
+                    const MapperRange& firstRange = m_macro_analisys_buff[0]->m_mapperRange;
+                    const MapperRange& lastRange = m_macro_analisys_buff[size - 1]->m_mapperRange;
+                    if (!firstRange.begin.isInvalid() && !lastRange.end.isInvalid() && firstRange.begin.fileIdx() == lastRange.end.fileIdx()) {
+                        pragma->m_mapperRange = MapperRange{firstRange.begin, lastRange.end};
+                    } else if (!firstRange.begin.isInvalid()) {
+                        pragma->m_mapperRange = firstRange;
+                    }
+                }
+
                 m_macro_analisys_buff.erase(m_macro_analisys_buff.begin(), m_macro_analisys_buff.begin() + size);
 
                 m_pragma.pragmaEval(pragma, m_macro_analisys_buff);
@@ -1288,8 +1626,33 @@ go_parse_string:
         // ({|) во внешних кадрах (компенсируя им -1).
         applyTryCloseConversion(current);
 
+        const TermID current_id = current->getTermID();
+        if (current_id == TermID::LBRACE) {
+            m_braceIsClassBody.push_back(m_pendingClassBody);
+            m_pendingClassBody = false;
+        } else if (current_id == TermID::RBRACE) {
+            if (!m_braceIsClassBody.empty()) {
+                m_braceIsClassBody.pop_back();
+            }
+            m_pendingClassBody = false;
+        } else if (current_id == TermID::SEMICOLON) {
+            m_pendingClassBody = false;
+        } else if (current_id == TermID::TYPE) {
+            const std::string_view typeText = current->getText();
+            if (typeText == ":Class" || typeText == ":Struct" || typeText == "Class" || typeText == "Struct") {
+                m_pendingClassBody = true;
+            }
+        } else if (current_id == TermID::NAME) {
+            const std::string_view nameText = current->getText();
+            if ((nameText == "Class" || nameText == "Struct") && m_prev_emitted == TermID::COLON) {
+                m_pendingClassBody = true;
+            }
+        } else if (current_id == TermID::NATIVE) {
+            m_pendingClassBody = true;
+        }
+
         result = current->m_lexer_type;
-        m_recent.set(current->m_mapperRange);
+        m_recent.set(current);
 
         // Начало нового выражения после границы (`;`/`{`/`}`/`(`/`,`/`=`/`:=`): нужно для fix-it
         // составного битового присваивания (`a |= b` → `a = a .|. b`, текст LHS из источника).
@@ -1299,7 +1662,7 @@ go_parse_string:
 
         emitPostLex(current);
 
-        // Отслеживаем вход/выход из атрибута `@[ ... @]` (равнозначно `@[ ... ]`), чтобы не
+        // Отслеживаем вход/выход из атрибута `@[ ... @]` (равнозначно `@[ ... @]`), чтобы не
         // раскрывать макросы внутри. Лексер отдаёт закрытие ОБОИХ вариантов как ATTR_COMPLETE
         // (см. lexer.l: `@]` и `]` при нулевой глубине скобок внутри атрибута).
         if (current->getTermID() == TermID::ATTRIBUTE) {

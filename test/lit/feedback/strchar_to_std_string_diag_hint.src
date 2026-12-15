@@ -1,0 +1,15 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && %not %trust -q --temp-dir $TD -o $TD/app %s > %t.out 2>&1; %FileCheck %s --check-prefix=ERR <%t.out
+#
+# Семантическая диагностика конверсии `StrChar` → нативный класс (не `std::string`) сопровождается
+# note с рецептом (`\stdcpp\string();` + `:std::string(s)`).
+\std();
+\\stdcpp\filesystem();
+
+@main(): Int32 := {
+    $p : StrChar := "some/path";
+    $q := std::filesystem::path($p);
+    @return 0;
+};
+# ERR: error:
+# ERR: note: StrChar is trust::TString<char>, not std::string; import the string module
+# ERR: :std::string(s)

@@ -35,7 +35,7 @@ patterns = ["*.hpp"]
 
 # -- Link-контракт пакета ---------------------------------------------------
 # trust-runtime и gmp — обычные артефакты, как tensor/pthread. Пакет сам по себе
-# НЕ добавляет link-опции: линковка demand-driven через [[link.headers]] и @[link(...)].
+# НЕ добавляет link-опции: линковка demand-driven через [[link.headers]] и @[link(...)@].
 # `requires` — потребность САМОГО артефакта: архив trust-runtime.a содержит
 # big_integer/rational, собранные с GMP, поэтому `-lgmp` нужен при любой линковке
 # runtime, а не только при использовании BigInteger/Rational-заголовков.
@@ -110,7 +110,7 @@ libs = ["pthread"]
 
 # -- Tensor: реализация built-in типа `Tensor` — модуль `tensor` ЭТОГО пакета (stdlib.trust).
 # Link-контракт: логическое имя `trust_tensor` -> always-built loader `libtrust_tensor.so`; backend-плагины
-# (`libtrust_tensor_torch_*`) — рантайм-зависимость loader'а (dlopen), на линковочный контракт не влияют.
+# (`libtrust-tensor-torch-*`) — рантайм-зависимость loader'а (dlopen), на линковочный контракт не влияют.
 [[artifact]]
 provides = ["trust_tensor"]
 kind = "toolchain"

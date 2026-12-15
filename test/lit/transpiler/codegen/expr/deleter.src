@@ -1,7 +1,7 @@
 \mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# @[deleter(D)] на владеющем виде: создание ресурса через <Wrapper>::adopt(handle, D{}).
+# @[deleter(D)@] на владеющем виде: создание ресурса через <Wrapper>::adopt(handle, D{}).
 # unique<T,D> - D ЧАСТЬ ТИПА (trust::Unique<T, D>, как unique_ptr<T,D>); shared<T> - D
 # стирается (тип остаётся trust::Shared<T>), применяется как аргумент adopt. Инклуды:
 # trust/trusted-cpp.hpp (обёртки) + trust/resource.hpp (deleter-тип).

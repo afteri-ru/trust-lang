@@ -25,14 +25,14 @@ namespace {
 /// Ветки inline-набора из узла: члены разрешены (`parseTypeSetMembers`), знак '-' приписывает
 /// подтип последней ветке. Пусто/N-веток с невалидным членом — сборка невозможна (INVALID у вызывающего).
 std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolution& types, const Sequence& node) {
-    const std::vector<TypeSetMember> members = parseTypeSetMembers(node, types);
+    const std::vector<TypeSetMemberSpec> members = parseTypeSetMembers(node, types);
     std::vector<TypeSetBranchData> branches;
     if (node.isConjunctGroup) {
         // ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)`: одна ветка; первый элемент — root, прочие — conjuncts.
         std::vector<TypeId> patterns;
         BoundRelation relation = BoundRelation::kNominal;
         for (std::size_t i = 0; i < members.size(); ++i) {
-            const TypeSetMember& member = members[i];
+            const TypeSetMemberSpec& member = members[i];
             TypeId pattern = INVALID_TYPE_ID;
             if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
                 const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
@@ -57,7 +57,7 @@ std::optional<std::vector<TypeSetBranchData>> inlineSetBranches(const TypeResolu
         branch.conjuncts.assign(patterns.begin() + 1, patterns.end());
         branches.push_back(std::move(branch));
     } else {
-        for (const TypeSetMember& member : members) {
+        for (const TypeSetMemberSpec& member : members) {
             if (member.typeNode != nullptr && member.typeNode->kind() == ParserToken::Kind::DictLiteral) {
                 // Ветка-ОБРАЗЕЦ требований к ПОЛЯМ: интернируем требование (и TypeId — на узел для кодогена).
                 const std::optional<TypeId> requirement = requirementTypeOfPattern(types, nullptr, static_cast<DictLiteralNode&>(*member.typeNode));
@@ -162,7 +162,7 @@ bool isTypeSetParam(const TypeReadModel& reg, TypeId param) {
     return data != nullptr && data->name == kTypeSetParamName;
 }
 
-std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const ArgNode& binder) {
+std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const TemplateParam& binder) {
     if (!binder.m_type || binder.m_type->kind() != ParserToken::Kind::TypeName) {
         return std::nullopt;
     }
@@ -188,7 +188,7 @@ std::optional<TypeId> valueTemplateParamType(const TypeResolution& types, const 
     return std::nullopt;
 }
 
-TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const ArgNode& binder, TypeId owner, uint32_t depth, uint32_t index) {
+TypeId templateParamTypeId(const TypeResolution& types, TypeSystem& reg, const TemplateParam& binder, TypeId owner, uint32_t depth, uint32_t index) {
     TypeId bound = INVALID_TYPE_ID;
     if (binder.m_type) {
         bound = boundTypeOf(types, *binder.m_type);

@@ -134,7 +134,7 @@ DestructureDecl::DestructureDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertS
                 }
             }
             auto target = std::make_shared<IdentName>(std::string((*t)->getText()), &ctx->attrs());
-            // Атрибуты цели (`@[maybe_unused] a, b := ...`) переносятся на узел-имя.
+            // Атрибуты цели (`@[maybe_unused@] a, b := ...`) переносятся на узел-имя.
             AstNodePtr targetNode = target;
             detail::convertAttrsToNode(*t, targetNode, *ctx);
             if (!target->text().empty() && target->text().front() == '%') {
@@ -234,7 +234,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 if (!argTerm) {
                     continue;
                 }
-                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx)));
+                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<Parameter>(ParserToken::Kind::Parameter, argTerm, ctx)));
                 attachTermAttrs(*ctx, argTerm, m_params->back());
             }
         }
@@ -262,8 +262,8 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                     ctx->diag().reportError(trust::ast::ErrorId::AstReferenceCaptureRequires, cterm->m_mapperRange);
                     continue;
                 }
-                AstNodePtr capture = std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, target, ctx);
-                capture->as<ArgNode>()->m_refCapture = true;
+                AstNodePtr capture = std::make_shared<Capture>(ParserToken::Kind::Capture, target, ctx);
+                capture->as<Capture>()->m_refCapture = true;
                 // Атрибут ref-формы лежит на имени-цели (`cterm->m_right`), а не на `&`-терме.
                 // Без второго переноса атрибут молча терялся и матрица `LambdaCapture` его не видела.
                 attachTermAttrs(*ctx, cterm, capture);
@@ -272,7 +272,7 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             const std::string_view captureText = cterm->getText();
-            if (captureText == "$0") {
+            if (cterm->getTermID() == trust::TermID::ARGUMENT && captureText == "$0") {
                 ctx->diag().reportError(trust::ast::ErrorId::AstCapturing, cterm->m_mapperRange);
                 continue;
             }
@@ -281,8 +281,8 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
                 continue;
             }
             if (cterm->getTermID() == trust::TermID::NAME && !cterm->m_type && !cterm->m_right && (!cterm->m_args || cterm->m_args->empty())) {
-                // ArgNode с термом - сохраняет диапазон исходника (позиция в диагностике).
-                m_captures->push_back(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, cterm, ctx));
+                // Capture с термом - сохраняет диапазон исходника (позиция в диагностике).
+                m_captures->push_back(std::make_shared<Capture>(ParserToken::Kind::Capture, cterm, ctx));
                 // Атрибуты захвата переносятся в AST: иначе они молча теряются, а семантика не
                 // может отвергнуть их матрицей применимости (LambdaCapture).
                 attachTermAttrs(*ctx, cterm, m_captures->back());
@@ -318,14 +318,14 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
         }
         m_params = std::vector<AstNodePtr>{};
         // Параметры: m_args на сигнатуре (ARGUMENT: имя в m_left, тип в m_right).
-        // Раскладка m_type - в ArgNode-конструкторе.
+        // Раскладка m_type - в конструкторе Parameter.
         if (term->m_left->m_args) {
             for (const auto& [name, argTerm] : *term->m_left->m_args) {
                 (void)name;
                 if (!argTerm) {
                     continue;
                 }
-                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<ArgNode>(ParserToken::Kind::ArgNode, argTerm, ctx)));
+                m_params->push_back(static_cast<AstNodePtr>(std::make_shared<Parameter>(ParserToken::Kind::Parameter, argTerm, ctx)));
                 attachTermAttrs(*ctx, argTerm, m_params->back());
             }
         }
@@ -358,14 +358,14 @@ FuncDecl::FuncDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx)
             m_definition = Definition::fromBody(std::move(fnBody));
         }
     } else {
-        // Lambda/iterator: split params (ArgNode) / body из convertChildren.
+        // Lambda/iterator: split params (Parameter) / body из convertChildren.
         std::vector<AstNodePtr> body;
         convertChildren(*ctx, term, body);
         std::vector<AstNodePtr> params;
         std::vector<AstNodePtr> fnBody;
         bool inParams = true;
         for (auto& tok : body) {
-            if (inParams && tok && tok->kind() == ParserToken::Kind::ArgNode) {
+            if (inParams && tok && tok->is<Parameter>()) {
                 params.push_back(std::move(tok));
             } else {
                 inParams = false;
@@ -413,7 +413,7 @@ std::string FuncDecl::dump(size_t indent) const {
             }
             first = false;
             result += requiredText(*p);
-            if (p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 result += "...";
             }
         }
@@ -477,10 +477,10 @@ std::string FuncDecl::signature(std::string_view namespace_path) const {
     if (m_params) {
         bool first = true;
         for (const auto& p : *m_params) {
-            if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+            if (!p || !p->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*p);
+            const auto& pd = static_cast<const Parameter&>(*p);
             if (!first) {
                 sig += ", ";
             }
@@ -542,7 +542,7 @@ static bool applyVisibilityMarker(const TermPtr& baseTerm, Visibility& access, C
     return true;
 }
 
-// Виртуальная база C++ (`@[virtual]` перед базой-типом): атрибут лежит на терме базы —
+// Виртуальная база C++ (`@[virtual@]` перед базой-типом): атрибут лежит на терме базы —
 // переносим его на узел базы (`convertAttrsToNode`: заодно диагностирует неизвестные атрибуты,
 // как в прочих позициях) и читаем признак через AttrPool. Пусто — база не виртуальная.
 static bool baseIsVirtual(const TermPtr& baseTerm, const AstNodePtr& baseNode, ConvertServices* ctx) {
@@ -629,7 +629,7 @@ ClassDecl::ClassDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* ctx
         for (const auto& [pname, pterm] : *term->m_template) {
             (void)pname;
             if (pterm) {
-                auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr);
+                auto binder = std::make_shared<TemplateParam>(pterm, nullptr, ctx ? &ctx->attrs() : nullptr);
                 // Ограничение типового параметра (`<T:Bound>`) материализуется для диагностики:
                 // у record/class-шаблонов оно пока не поддержано (явная ошибка, а не тихий игнор).
                 if (ctx && pterm->m_type) {
@@ -772,7 +772,7 @@ std::string ClassDecl::dump(size_t indent) const {
             }
             first = false;
             result += requiredText(*p);
-            if (p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 result += "...";
             }
         }
@@ -806,7 +806,7 @@ RecordDecl::RecordDecl(ParserToken::Kind /*k*/, TermPtr term, ConvertServices* c
             for (const auto& [pname, pterm] : *term->m_template) {
                 (void)pname;
                 if (pterm) {
-                    auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, ctx ? &ctx->attrs() : nullptr);
+                    auto binder = std::make_shared<TemplateParam>(pterm, nullptr, ctx ? &ctx->attrs() : nullptr);
                     if (ctx && pterm->m_type) {
                         binder->m_type = convertChild(*ctx, pterm->m_type);
                     }
@@ -887,7 +887,7 @@ std::string RecordDecl::dump(size_t indent) const {
             }
             first = false;
             result += requiredText(*p);
-            if (p->is<ArgNode>() && p->as<ArgNode>()->isTypePack) {
+            if (p->is<TemplateParam>() && p->as<TemplateParam>()->isTypePack) {
                 result += "...";
             }
         }

@@ -2,13 +2,14 @@
 // Невладеющие view-представления (ptr, size) и курсор над непрерывным буфером.
 // Единая реализация для строки (`Span<char>` = StrSpan) и байтов (`Span<Byte>` = ByteSpan);
 // проверка индекса берётся из `trust::checkedIndex`, срез — из `trust::seq_slice` (не дублируются).
-// НЕ владеют буфером; контракт времени жизни задаётся на стороне языка `@[dependent]`.
+// НЕ владеют буфером; контракт времени жизни задаётся на стороне языка `@[dependent@]`.
 // Низкоуровневый доступ и UTF-8-валидация живут здесь; `.src` объявляет лишь привязки `%trust::`.
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <type_traits>
 
 #include "trust/sequence_access.hpp"
 // UTF-8-валидация ByteSpan->StrChar зовёт единый кодек (C++17 string_view); под низким стандартом
@@ -40,9 +41,19 @@ class Span {
     using value_type = Elem;
 
     Span() = default;
-    Span(const Elem* data, std::size_t size) noexcept
+    constexpr Span(const Elem* data, std::size_t size) noexcept
     : m_data(data)
     , m_size(size) {}
+
+    /// Байтовый view (`ByteSpan = Span<uint8_t>`) из строкового литерала `const char*`:
+    /// литерал — статический буфер байтов; конверсия — reinterpret, длина задана.
+    template <class Other, std::enable_if_t<std::is_same_v<Elem, std::uint8_t> && std::is_same_v<Other, char>, int> = 0>
+    constexpr Span(const Other* data, std::size_t size) noexcept
+    : m_data(reinterpret_cast<const Elem*>(data))
+    , m_size(size) {}
+
+    /// Константа «не найдено» (как std::basic_string::npos).
+    static constexpr std::size_t npos = static_cast<std::size_t>(-1);
 
     [[nodiscard]] std::size_t size() const noexcept { return m_size; }
     [[nodiscard]] bool empty() const noexcept { return m_size == 0; }
@@ -66,20 +77,20 @@ class Span {
         return prefix.m_size <= m_size && std::equal(prefix.m_data, prefix.m_data + prefix.m_size, m_data);
     }
 
-    /// Позиция первого вхождения (в элементах) или -1.
-    [[nodiscard]] std::int64_t find(Span needle) const noexcept {
+    /// Позиция первого вхождения (в элементах) или `npos` (как std::basic_string::find).
+    [[nodiscard]] std::size_t find(Span needle) const noexcept {
         if (needle.m_size == 0) {
             return 0;
         }
         if (needle.m_size > m_size) {
-            return -1;
+            return npos;
         }
         for (std::size_t i = 0; i + needle.m_size <= m_size; ++i) {
             if (std::equal(needle.m_data, needle.m_data + needle.m_size, m_data + i)) {
-                return static_cast<std::int64_t>(i);
+                return i;
             }
         }
-        return -1;
+        return npos;
     }
 
     /// Срез без ведущих/замыкающих ASCII-пробельных байт.
@@ -99,6 +110,9 @@ class Span {
     const Elem* m_data = nullptr;
     std::size_t m_size = 0;
 };
+
+template <class Elem>
+constexpr std::size_t Span<Elem>::npos;
 
 using StrSpan = Span<char>;
 using ByteSpan = Span<std::uint8_t>;

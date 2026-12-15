@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 
 # Термины решателя @( term, args... @) (макросы z3_old/z3_forall/z3_exists/@( result @)):
@@ -53,3 +54,4 @@ dec(x:Int32):Int32 trust_post( dec < z3_old(x) ) := { return x - 1; };
 keep(x:Int32):Int32 trust_post( keep == z3_old(x) ) := { return x; };
 pos(x:Int32):Int32 trust_post( z3_forall(i, i > 0) ) := { return x; };
 neg(x:Int32):Int32 trust_post( z3_exists(i, i < 0) ) := { return x; };
+

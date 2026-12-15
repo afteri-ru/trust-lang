@@ -1,5 +1,5 @@
 # RUN: %trust --emit-cpp %s > %t.out 2>&1 ; cat %t.out | %FileCheck %s
-# Диагностика ИСПОЛЬЗОВАНИЯ объявления с @[deprecated]: выводит текст атрибута как сообщение.
+# Диагностика ИСПОЛЬЗОВАНИЯ объявления с @[deprecated@]: выводит текст атрибута как сообщение.
 \std();
 
 @[deprecated("old(): use fresh() instead")@]

@@ -1,7 +1,7 @@
 #pragma once
 // Наборы допустимых типов (`:A + :B`, ветки с исключениями `-`): ПРОВЕРКА КОМБИНАЦИЙ.
 // Выполняется ТОЛЬКО анализатором (нужны TypeId + иерархия типов).
-// Представление узла: `Sequence` (kind=TypeSet); члены - в `m_body` (ArgNode):
+// Представление узла: `Sequence` (kind=TypeSet); члены - в `m_body` (TypeSetMember):
 // знак ('+'/'-') в `text()`, тип в `m_type`.
 // Правила комбинаций (см. validateTypeSet):
 //   * ветка начинается первым типом или типом после '+';
@@ -48,18 +48,18 @@ struct TypeSetModel {
 /// Член узла-набора после разбора: знак, узлы члена/типа и канонический TypeId.
 /// ЕДИНЫЙ разбор узла набора (R1): используется и проверкой комбинаций, и построением набора-границы
 /// (`T:(:A + :B)`) — второй проход по членам запрещён.
-struct TypeSetMember {
+struct TypeSetMemberSpec {
     bool isMinus{false};
     /// Отношение головного члена: `:`/`<~` — номинальное (подтип), `~~` — структурное.
     /// Для исключений (`-`) значение не используется (исключение всегда сужает по подтипу).
     BoundRelation relation{BoundRelation::kNominal};
-    const AstNodeBase* member{nullptr}; // ArgNode-член (диапазон диагностик по знаку)
+    const AstNodeBase* member{nullptr}; // TypeSetMember-член (диапазон диагностик по знаку)
     AstNodeBase* typeNode{nullptr};     // узел типа члена (nullptr — аннотации нет); `DictLiteralNode` — образец
     TypeId type{INVALID_TYPE_ID};       // канонический identity-тип; INVALID — не разрешился
 };
 
 /// Разобрать члены узла-набора и разрешить их типы (БЕЗ проверки комбинаций и диагностик).
-[[nodiscard]] std::vector<TypeSetMember> parseTypeSetMembers(const Sequence& node, const TypeResolution& types);
+[[nodiscard]] std::vector<TypeSetMemberSpec> parseTypeSetMembers(const Sequence& node, const TypeResolution& types);
 
 /// Является ли `sub` подтипом `root`: равенство ИЛИ Record-класс (root ∈ baseClasses*(sub))
 /// ИЛИ одна Group (напр. `:Integer` и `:Int8` - обе `kIntegers`). Делегирует единому

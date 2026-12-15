@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Второй необязательный аргумент `@[cpp_std("<min>", "<removed>")]` — стандарт, в котором
+# Второй необязательный аргумент `@[cpp_std("<min>", "<removed>")@]` — стандарт, в котором
 # функциональность deprecated/удалена: использование на/после него — ошибка (default --cpp-standard=c++23).
 
 @[cpp_std("c++11", "c++20")@]

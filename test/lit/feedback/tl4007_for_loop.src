@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# TL-4007: `for` не поддерживается — адресная диагностика с заменой на `while`.
+\std();
+@main(): Int32 := {
+    v := [1, 2,];
+    s : Int32 := 0;
+    for x in v { s += x; };
+    @return s;
+};
+# CHECK: error: 'for' loops are not supported: write a 'while' loop

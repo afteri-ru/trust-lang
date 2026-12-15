@@ -23,42 +23,6 @@
 
 namespace trust {
 
-namespace {
-
-/// Единая эмиссия диагностики «целевой стандарт ниже требуемого» (единый текст, R31).
-void reportCppStandardTooLow(const RunServices& services, MapperRange range, std::string_view what, CppStandard required) {
-    services.report(range, trust::transpiler::DiagId::CppStandardTooLow, "{} requires {} or newer, but the target C++ standard is {} (--cpp-standard)", what,
-                    cppStandardSpelling(required), services.target().targetInfo().cpp_standard);
-}
-
-} // namespace
-
-void CppEmitContext::requireCppFeature(CppFeature feature, MapperRange range, std::string_view what) const {
-    requireCppStandard(cppFeatureMinStandard(feature), range, what);
-}
-
-void CppEmitContext::requireCppStandard(CppStandard required, MapperRange range, std::string_view what) const {
-    if (!m_services.target().supportsCppStandard(required)) {
-        reportCppStandardTooLow(m_services, range, what, required);
-    }
-}
-
-void CppEmitContext::gateStdAttrs(const AstNodeAttr& node, MapperRange range) const {
-    const AttrPool& pool = m_services.attrs();
-    if (node.has_attr(pool, attr::NoDiscard)) {
-        requireCppFeature(CppFeature::StdAttrNodiscard, range, "[[nodiscard]]");
-    }
-    if (node.has_attr(pool, attr::Deprecated)) {
-        requireCppFeature(CppFeature::StdAttrDeprecated, range, "[[deprecated]]");
-    }
-    if (node.has_attr(pool, attr::MaybeUnused)) {
-        requireCppFeature(CppFeature::StdAttrMaybeUnused, range, "[[maybe_unused]]");
-    }
-    if (node.has_attr(pool, attr::NoUniqueAddress)) {
-        requireCppFeature(CppFeature::NoUniqueAddress, range, "[[no_unique_address]]");
-    }
-}
-
 std::optional<CppEmitContext::CppStdRequirement> CppEmitContext::declaredCppStdOf(const AstNodeAttr& node) const {
     const AttrPool& pool = m_services.attrs();
     const std::vector<std::string>* cppStdArgs = nullptr;
@@ -69,58 +33,12 @@ std::optional<CppEmitContext::CppStdRequirement> CppEmitContext::declaredCppStdO
     if (const std::optional<AttrId> id = pool.lookup(attr::Include); id.has_value() && node.has_attr(*id)) {
         includeArgs = node.attr_args(*id);
     }
-    // ЭФФЕКТИВНОЕ окно: явный `@[cpp_std]` перебивает; иначе — окно из `@[include("hdr","c++NN")]`.
+    // ЭФФЕКТИВНОЕ окно: явный `@[cpp_std@]` перебивает; иначе — окно из `@[include("hdr","c++NN")@]`.
     const CppStdWindow window = effectiveDeclStdWindow(cppStdArgs, includeArgs);
     if (!window.min.has_value()) {
         return std::nullopt;
     }
     return CppStdRequirement{*window.min, window.removed};
-}
-
-void CppEmitContext::requireDeclaredCppStandard(const AstNodeAttr& node, MapperRange range, std::string_view what) const {
-    const std::optional<CppStdRequirement> required = declaredCppStdOf(node);
-    if (!required.has_value()) {
-        return;
-    }
-    if (!m_services.target().supportsCppStandard(required->min)) {
-        reportCppStandardTooLow(m_services, range, what, required->min);
-        return;
-    }
-    if (required->removed.has_value()) {
-        const std::optional<CppStandard> have = m_services.target().cppStandardLevel();
-        if (have.has_value() && cppStandardAtLeast(*have, *required->removed)) {
-            m_services.report(range, trust::transpiler::DiagId::CppStandardTooLow,
-                              "{} is deprecated or removed in {} and later, but the target C++ standard is {} (--cpp-standard)", what,
-                              cppStandardSpelling(*required->removed), m_services.target().targetInfo().cpp_standard);
-        }
-    }
-}
-
-void CppEmitContext::requireDeclaredTypeCppStandard(TypeId typeId, MapperRange range, std::string_view what) const {
-    // Проверка `@[cpp_std]` типа — ТОЛЬКО при факте ИСПОЛЬЗОВАНИЯ (R37). Интерфейсный проход
-    // (`interfaceEmit`, эмиссия заголовка модуля) — «публикация/загрузка/ре-экспорт», а НЕ
-    // использование потребителем: иначе голый `\std();` отвергал бы программу под низким стандартом
-    // из-за ре-экспорта c++20-типов (напр. Iterator/AsyncTask). Проверка НЕ снимается
-    // `BodyEmitInHeaderGuard` (в отличие от `forwardDeclOnly`), т.к. тело в заголовке — тоже интерфейс.
-    if (m_mode.interfaceEmit) {
-        return;
-    }
-    const CppTypeFacts* facts = cppFactsView().effective(typeId);
-    if (facts == nullptr) {
-        return;
-    }
-    if (facts->minCppStandard.has_value() && !m_services.target().supportsCppStandard(*facts->minCppStandard)) {
-        reportCppStandardTooLow(m_services, range, what, *facts->minCppStandard);
-        return;
-    }
-    if (facts->removedCppStandard.has_value()) {
-        const std::optional<CppStandard> have = m_services.target().cppStandardLevel();
-        if (have.has_value() && cppStandardAtLeast(*have, *facts->removedCppStandard)) {
-            m_services.report(range, trust::transpiler::DiagId::CppStandardTooLow,
-                              "{} is deprecated or removed in {} and later, but the target C++ standard is {} (--cpp-standard)", what,
-                              cppStandardSpelling(*facts->removedCppStandard), m_services.target().targetInfo().cpp_standard);
-        }
-    }
 }
 
 TypeCppFactsView CppEmitContext::cppFactsView() const {

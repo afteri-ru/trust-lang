@@ -614,7 +614,7 @@ TEST_F(ParserTest, TermIdsWithoutKindReportError) {
     }
 }
 
-// Named-аргумент name=value → ArgNode получает расширенный range [имя, значение].
+// Named-аргумент name=value → CallArgument получает расширенный range [имя, значение].
 TEST_F(ParserTest, NamedArgumentRangeExpanded) {
     ASSERT_TRUE(Parse("f(a=1);"));
     std::vector<AstNodePtr> nodes = TermToAstConverter::termToAst(ast, m_ctx);
@@ -622,13 +622,13 @@ TEST_F(ParserTest, NamedArgumentRangeExpanded) {
     auto* call = dynamic_cast<CallExpr*>(nodes[0].get());
     ASSERT_TRUE(call);
     ASSERT_TRUE(call->m_args && call->m_args->size() == 1);
-    auto* arg = dynamic_cast<ArgNode*>(call->m_args->at(0).get());
-    ASSERT_TRUE(arg) << "named argument a=1 must convert to ArgNode";
+    auto* arg = dynamic_cast<CallArgument*>(call->m_args->at(0).get());
+    ASSERT_TRUE(arg) << "named argument a=1 must convert to CallArgument";
     // range покрывает "a=1" (имя + оператор + значение).
     ASSERT_EQ("a=1", m_ctx.source().textOf(arg->range())) << "named-arg range must cover name=value";
 }
 TEST_F(ParserTest, OptionalMarkerProducesOptionalAttribute) {
-    // `x?` и `@[optional]` — один и тот же факт: builtin-атрибут optional на AST VarDecl.
+    // `x?` и `@[optional@]` — один и тот же факт: builtin-атрибут optional на AST VarDecl.
     for (const char* src : {"x? : Int32 := 5;", "x? := 5;", "x? : &*Int32 := _;", "x? : &*Int32 := 5;", "x? : &?Int32 := _;", "x? : *Int32 := _;",
                             "x? : Int32[4] := _;", "@[optional@] x : Int32 := 5;", "@[optional@] x := 5;"}) {
         m_ctx.diag().clear();
@@ -646,9 +646,9 @@ TEST_F(ParserTest, OptionalMarkerProducesOptionalAttribute) {
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
 }
 
-// Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия (`: @[attr] Name ...`):
+// Атрибут объявления типа с именем-с-':' ставится ПОСЛЕ двоеточия (`: @[attr@] Name ...`):
 // продукция `type_class: COLON attr name_no_attr` привязывает атрибут к имя-терму слева — это
-// канонический носитель метки объявления типа. ПРЕФИКСНАЯ форма `@[attr] :Name` — синтаксическая
+// канонический носитель метки объявления типа. ПРЕФИКСНАЯ форма `@[attr@] :Name` — синтаксическая
 // ошибка (атрибут-префикс относится к оператору, а не к типу).
 TEST_F(ParserTest, AttributeOnColonNameDeclarationAttachesToTypeName) {
     const char* alias_src = ": @[awaitable@] Alias ::- :Int32;";
@@ -682,7 +682,7 @@ TEST_F(ParserTest, AttributeOnColonNameDeclarationAttachesToTypeName) {
 }
 
 // Равнозначное закрытие атрибута `]` (без '@'): привязка к имени-носителю та же, что у `@]`.
-// Неканоническая форма даёт -Wsigil; префиксная форма `@[attr] :Name` остаётся ошибкой.
+// Неканоническая форма даёт -Wsigil; префиксная форма `@[attr@] :Name` остаётся ошибкой.
 TEST_F(ParserTest, AttributeBareClosingEquivalence) {
     const char* alias_src = ": @[awaitable] Alias ::- :Int32;";
     ASSERT_TRUE(Parse(alias_src)) << alias_src;

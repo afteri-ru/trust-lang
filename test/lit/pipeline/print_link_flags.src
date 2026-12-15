@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --print-link-flags %s | %FileCheck %s
 
 # `--print-link-flags` prints the resolved link flags (link libs + -L + link options) to stdout
-# and exits without compiling: `@[link("m")]` contributes `-lm`.
+# and exits without compiling: `@[link("m")@]` contributes `-lm`.
 @[link("m")@]
 fsqrt(x: Float64): Float64 := %sqrt...;
 

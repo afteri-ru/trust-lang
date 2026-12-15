@@ -3,7 +3,7 @@
 # RUN: %trust -q -Wfunc-attr-mismatch=ignore --emit-cpp %s > %t.ign 2>&1
 # RUN: %not grep -q "contradicts the body analysis" %t.ign
 #
-# Ручной @[noexcept] противоречит телу, которое может бросить (проверяемое переполнение);
+# Ручной @[noexcept@] противоречит телу, которое может бросить (проверяемое переполнение);
 # диагностика отключаема.
 @[noexcept@]
 f(x: Int32): Int32 := { @return x + x; };

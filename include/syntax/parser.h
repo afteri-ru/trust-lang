@@ -17,6 +17,7 @@ using AstNodePtr = std::shared_ptr<AstNodeBase>;
 #include "syntax/parser_services.hpp"
 
 #include "syntax/predef_macro.hpp"
+#include "syntax/util/diag.hpp"
 #include "syntax/macro/pragma_evaluator.hpp"
 
 #include "syntax/util/warning_push.h"
@@ -46,15 +47,23 @@ ExpandMacroResult ExpandTermMacro(Parser& parser);
 struct RecentTokens {
     trust::MapperRange cur{};  ///< последний отданный bison токен (текущий lookahead)
     trust::MapperRange prev{}; ///< предыдущий (последний корректно сдвинутый)
+    TermPtr curTerm;           ///< сам последний токен (текст/вид — без чтения исходника)
+    TermPtr prevTerm;          ///< предыдущий токен (единый владелец «предыдущий токен»)
 
     void set(trust::MapperRange r) noexcept {
         prev = cur;
         cur = r;
+        prevTerm = curTerm;
+        curTerm = nullptr;
     }
+    /// Записать реально потреблённый bison токен (диапазон + сам терм).
+    void set(const TermPtr& t) noexcept;
     void setEndOfLast() noexcept { set(trust::MapperRange(cur.end, cur.end)); }
     void reset() noexcept {
         cur = {};
         prev = {};
+        curTerm.reset();
+        prevTerm.reset();
     }
 
     /** Диапазон синтаксической ошибки (реализация - в src/syntax/parser/parser.cpp). */
@@ -147,6 +156,10 @@ class Parser {
     /// Пустая SEQUENCE в диапазоне последней синтаксической ошибки (восстановление после ошибки).
     TermPtr makeEmptySequenceAtLastError();
 
+    /// true — текущая позиция разбора находится непосредственно в списке членов класса/record
+    /// (не во вложенном блоке метода/выражения).
+    [[nodiscard]] bool inClassMemberList() const noexcept;
+
     /// Хвостовой док + следующий оператор: док привязывается к предыдущему, оператор добавляется в sequence.
     TermPtr appendTrailingDocStmt(TermPtr seq, TermPtr docs, TermPtr stmt);
 
@@ -158,6 +171,14 @@ class Parser {
     TermPtr makeDocBundle(TermPtr docs, TermPtr stmt);
     /// Создать `ASSIGN`-терм (`=`) с диапазоном [lhs.begin, rhs.end] и операндами.
     TermPtr makeAssign(TermPtr lhs, TermPtr rhs);
+    /// Терм-оператор с операндами: op.AppendLeft(left) + op.AppendRight(right) (единая точка сборки).
+    TermPtr makeBinaryTerm(TermPtr op, TermPtr left, TermPtr right);
+    /// Перенести атрибуты `attr` на `term` и вернуть `term` (единая точка prefix-merge).
+    TermPtr withAttrs(TermPtr term, const TermPtr& attr);
+    /// Optional-объявление: маркер `?` + необязательный тип; диапазон — до конца типа/маркера.
+    TermPtr applyOptional(TermPtr name, const TermPtr& marker, const TermPtr& type);
+    /// Квалифицированное имя: `part` сцепляется с `ns` и `prefix` цепочкой AppendLeft.
+    TermPtr joinQualified(TermPtr prefix, TermPtr ns, TermPtr part);
     /// Накопить объявление init-условия: prefix == nullptr — создать SEQUENCE-контейнер,
     /// иначе добавить объявление в существующий. Диапазон — до разделителя `;`.
     TermPtr makeCondPrefix(TermPtr prefix, TermPtr decl, TermPtr separator);
@@ -172,6 +193,8 @@ class Parser {
     TermPtr createTypeSet(TermPtr sign, TermPtr type);
     /// Добавить члена набора типов (`+`/`-`/`~~`/`<~` тип): член = ARGUMENT{ m_left=знак, m_type=тип }.
     TermPtr appendTypeSetMember(TermPtr set, TermPtr sign, TermPtr type);
+    /// Добавить в набор типов члена из одно-членного набора (`type_set_tail`): знак и тип берутся из него.
+    TermPtr appendTypeSetMemberSet(TermPtr set, const TermPtr& memberSet);
     /// ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — терм-набор с маркером `m_isConjunctGroup`: члены суть
     /// КОНЪЮНКТЫ одной ветки (обязан предоставить ВСЕ). Создать по первому элементу.
     TermPtr createConjunctGroup(TermPtr firstElem);
@@ -235,6 +258,15 @@ class Parser {
     /// с именем keyword-макроса (напр. func_const), не раскрывалось (иначе бесконечная рекурсия).
     /// Явный `@`-макрос внутри атрибута - ошибка (см. parser.cpp GetNextToken).
     bool m_in_attr = false;
+
+    /// Стек видов открытых `{`-скобок (true — тело класса/record): нужен, чтобы отличить
+    /// список членов класса/record от вложенных блоков методов/выражений (контекст fix-it).
+    std::vector<bool> m_braceIsClassBody;
+    /// Следующий `{` открывает тело класса/record (ставится по маркеру `:Class`/`:Struct`/нативного класса).
+    bool m_pendingClassBody = false;
+    /// Строка исходника, на которой каскадные syntax-ошибки подавляются после корневой
+    /// диагностики имени макроса; 0 — подавления нет.
+    std::size_t m_suppressErrorLine = 0;
 
     /// Глубина раскрытия макросов (защита от бесконечной рекурсии)
     size_t m_macro_depth = 0;
@@ -354,6 +386,24 @@ class Parser {
     Macro* m_macro = nullptr;
     bool m_is_lexer_complete;
 
+    /// Диагностики из действий грамматики — через фасад Parser (политика диапазона/fix-it в одном месте).
+    void reportMoveDiscardOnly(const TermPtr& rhsName);
+    void reportBitwisePrefixOperator(const TermPtr& op);
+    void reportDivisionByOne(const TermPtr& lhs, const TermPtr& op, const TermPtr& rhs);
+    void reportImplicitCapture(const TermPtr& marker);
+    void reportReferenceCapture(const TermPtr& marker);
+    void reportDirectLambdaCall(const TermPtr& lambda);
+
+    /// Принять диапазон ошибки: дедупликация подряд идущих ошибок + сброс отложенной generic-ошибки.
+    bool acceptSyntaxErrorRange(const MapperRange& r);
+
+    /// Специализированные обработчики синтаксической ошибки (вызываются по порядку из reportSyntaxError;
+    /// true — диагностика выдана и обработка прекращается).
+    bool reportMacroIdentifierSyntaxError(const trust::parser::context& yyctx, const MapperRange& r);
+    void reportMacroNameAsIdentifier(const MapperRange& range, std::string_view macroName, std::string_view bare);
+    bool reportUnsupportedConstructSyntaxError(const trust::parser::context& yyctx, const MapperRange& r);
+    bool reportTokenShapeSyntaxError(const trust::parser::context& yyctx, const MapperRange& r, const std::vector<trust::parser::symbol_kind_type>& expected);
+
   private:
     TermPtr m_ast;
     PostLexerType* m_postlex;
@@ -378,8 +428,10 @@ class Parser {
     /// Сообщение generic-ошибки в формате bison (`syntax error, unexpected X[, expecting …]`),
     /// собранное из структурного контекста токенов (lookahead + ожидаемые), а не разбором строки.
     std::string buildSyntaxErrorMessage(const trust::parser::context& yyctx) const;
-    /// Есть ли токен `want` среди ожидаемых в контексте синтаксической ошибки.
-    static bool expectedContains(const trust::parser::context& yyctx, trust::parser::symbol_kind_type want);
+    /// Есть ли токен `want` среди собранного множества ожидаемых.
+    static bool expectedContains(const std::vector<trust::parser::symbol_kind_type>& expected, trust::parser::symbol_kind_type want);
+    /// Единая точка диагностики с fix-it: reportError + fixit (пустой fixRange/replacement — без fix-it).
+    void reportSyntaxErrorWithFixit(trust::syntax::ErrorId id, const MapperRange& range, const MapperRange& fixRange, const std::string& replacement);
 
     /// Текст LHS составного присваивания из источника между началом выражения (`m_expr_begin`) и
     /// оператором `op`. Пусто, если диапазон непригоден. Используется fix-it `a op= b` → `a = a .op. b`.

@@ -485,7 +485,7 @@ std::vector<DriverOption> buildTrustTable() {
          CliCategory::CompileModel},
         {int(DriverOptId::Extract), "extract", "", CliOpt::Flag, "",
          "Unpack a .trust source package (tar.gz) into a directory (default: <name>/ in cwd; use -o <dir> to override)", CliCategory::CompileModel},
-        {int(DriverOptId::LinkLib), "l", "", CliOpt::ValueList, "lib", "Additional library to link (repeatable; merged with @[link(...)])",
+        {int(DriverOptId::LinkLib), "l", "", CliOpt::ValueList, "lib", "Additional library to link (repeatable; merged with @[link(...)@])",
          CliCategory::Linking},
         {int(DriverOptId::LinkDir), "L", "", CliOpt::ValueList, "dir", "Add directory to the library search path (repeatable)", CliCategory::Linking},
         {int(DriverOptId::LinkRuntime), "link-runtime", "", CliOpt::Value, "mode", "How to link the trust runtime: static (default) or shared",

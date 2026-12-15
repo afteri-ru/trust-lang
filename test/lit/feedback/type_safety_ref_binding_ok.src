@@ -1,0 +1,20 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s < %t.out'
+# Типобезопасность (TL-3001): non-const ref-параметр принимает lvalue (в т.ч. именованный аргумент);
+# сгенерированный C++ валиден (тяжёлая фаза компилирует и исполняет).
+\std();
+C ::= :Class {
+    x: Int32 := 0;
+    C(v: Int32) := { x = v; };
+    read(o: @[reftype("ref")@] C): Int32 := { @return o.x; };
+};
+take(o: @[reftype("ref")@] C): Int32 := { @return o.x; };
+@main(): Int32 := {
+    a : C := C(3);
+    b : C := C(4);
+    @print("{} {}\n", take(.o = a), b.read(.o = a));
+    return 0;
+};
+# GEN: static_cast<C&>(a)
+# CHECK: 3 3

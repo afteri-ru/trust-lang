@@ -3,13 +3,12 @@
 # Stages a Debian package tree and packs it into a .deb for automatic
 # installation (`sudo apt install ./<name>.deb` or `sudo dpkg -i <name>.deb`).
 
-set(_stem "trust-lang_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
+set(_stem "@TRUST_PKG_NAME@_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
 set(_root "@CMAKE_BINARY_DIR@/deb/${_stem}")
 set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
 
 file(REMOVE_RECURSE "${_root}")
-file(MAKE_DIRECTORY "${_root}/DEBIAN" "${_root}/usr/bin" "${_root}/usr/lib"
-     "${_root}/usr/share/bash-completion/completions")
+file(MAKE_DIRECTORY "${_root}/DEBIAN")
 
 # dpkg-shlibdeps requires a debian/control in its working directory. It must live
 # OUTSIDE the package tree (dpkg-deb only excludes the uppercase DEBIAN dir; a
@@ -19,20 +18,38 @@ file(REMOVE_RECURSE "${_shlibs_dir}")
 file(MAKE_DIRECTORY "${_shlibs_dir}/debian")
 file(WRITE "${_shlibs_dir}/debian/control" "Source: trust-lang\nBinary: trust-lang\n")
 
-# -- Executables --
-file(COPY "@CMAKE_BINARY_DIR@/trustc" DESTINATION "${_root}/usr/bin")
-file(COPY "@CMAKE_BINARY_DIR@/trust-lsp" DESTINATION "${_root}/usr/bin")
-file(COPY "@CMAKE_BINARY_DIR@/trust-playground" DESTINATION "${_root}/usr/bin")
+# -- Versioned payload + standard-location symlinks (SINGLE OWNER: cmake/dist_layout.cmake) --
+include("@CMAKE_BINARY_DIR@/cmake/dist_layout.cmake")
+trust_stage_dist_tree("@CMAKE_BINARY_DIR@" "${_root}/usr")
 
-# -- Runtime libraries (shared + static) --
-file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.so" DESTINATION "${_root}/usr/lib")
-file(COPY "@CMAKE_BINARY_DIR@/trust-runtime.a" DESTINATION "${_root}/usr/lib")
-# P-07: совместимые имена с префиксом `lib` (симлинки), чтобы внешняя C++-линковка `-ltrust-runtime`
-# работала стандартным образом (сейчас файлы без префикса: trust-runtime.{a,so}).
-file(CREATE_LINK "trust-runtime.so" "${_root}/usr/lib/libtrust-runtime.so" SYMBOLIC)
-file(CREATE_LINK "trust-runtime.a" "${_root}/usr/lib/libtrust-runtime.a" SYMBOLIC)
-# P-07: pkg-config для внешних C++-проектов/CMake (cflags+libs одним запросом).
-file(MAKE_DIRECTORY "${_root}/usr/lib/pkgconfig")
+# -- Unversioned entry points via update-alternatives (Debian/LLVM convention) --
+# The package ships ONLY the versioned names (bin/<exe>-<series>); /usr/bin/<exe> is a managed
+# alternative, so two series never conflict over the same path.
+set(_postinst "#!/bin/sh\nset -e\n")
+string(APPEND _postinst "for _n in trustc trust-lsp trust-playground trust-import; do\n")
+string(APPEND _postinst
+    "    update-alternatives --install \"/usr/bin/$_n\" \"$_n\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/$_n\" @TRUST_PKG_ALT_PRIORITY@\n")
+string(APPEND _postinst "done\n")
+file(WRITE "${_root}/DEBIAN/postinst" "${_postinst}")
+set(_prerm "#!/bin/sh\nset -e\n")
+string(APPEND _prerm "if [ \"$1\" = remove ] || [ \"$1\" = deconfigure ]; then\n")
+string(APPEND _prerm "    for _n in trustc trust-lsp trust-playground trust-import; do\n")
+string(APPEND _prerm
+    "        update-alternatives --remove \"$_n\" \"/usr/${TRUST_DIST_VERSIONED_DIR}/bin/$_n\"\n")
+string(APPEND _prerm "    done\n")
+string(APPEND _prerm "fi\n")
+file(WRITE "${_root}/DEBIAN/prerm" "${_prerm}")
+foreach(_script postinst prerm)
+    file(CHMOD "${_root}/DEBIAN/${_script}"
+         PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+endforeach()
+
+# -- External C++ linking (P-07): compat names with the `lib` prefix + the SONAME in the default
+# library directory, ALL symlinks into the versioned tree; pkg-config points at the same prefix.
+file(MAKE_DIRECTORY "${_root}/usr/lib" "${_root}/usr/lib/pkgconfig")
+file(CREATE_LINK "${TRUST_DIST_VERSIONED_NAME}/lib/trust-runtime.so" "${_root}/usr/lib/libtrust-runtime.so" SYMBOLIC)
+file(CREATE_LINK "${TRUST_DIST_VERSIONED_NAME}/lib/trust-runtime.a" "${_root}/usr/lib/libtrust-runtime.a" SYMBOLIC)
+file(CREATE_LINK "${TRUST_DIST_VERSIONED_NAME}/lib/trust-runtime.so.${TRUST_DIST_SERIES}" "${_root}/usr/lib/trust-runtime.so.${TRUST_DIST_SERIES}" SYMBOLIC)
 file(WRITE "${_root}/usr/lib/pkgconfig/trust-runtime.pc" [[
 prefix=/usr
 exec_prefix=${prefix}
@@ -43,61 +60,41 @@ Description: TrustLang runtime (io/backtrace), linked by generated programs
 Version: @TRUST_VERSION_SHORT@
 Libs: -L${libdir} -ltrust-runtime -lgmp -lpthread
 ]])
-# Tensor runtime loader (torch-agnostic; libtrust_tensor.so*) alongside the other runtime libs.
-# The loader is ALWAYS built; its absence is a build defect (never ship a package without it).
-file(GLOB _trust_tensor_loader "@CMAKE_BINARY_DIR@/libtrust_tensor.so*")
-if(NOT _trust_tensor_loader)
-    message(FATAL_ERROR "tensor runtime loader (libtrust_tensor.so*) missing in @CMAKE_BINARY_DIR@")
-endif()
-file(COPY ${_trust_tensor_loader} DESTINATION "${_root}/usr/lib")
-
-# -- Toolchain resource packages (share/trust/stdlib.trust) --
-# Located at run time relative to the executable: <prefix>/bin/trustc -> <prefix>/share/trust.
-file(COPY "@CMAKE_BINARY_DIR@/share/trust" DESTINATION "${_root}/usr/share")
-
-# -- Tensor backend plugins --
-# Standard package location <prefix>/share/trust/tensor-backends, searched by the loader relative
-# to itself (<prefix>/lib/../share/trust/tensor-backends) — no env setup required. libtorch is a
-# RUNTIME dependency of the plugin and is NOT shipped. Plugins are ALWAYS built; their absence is a
-# build defect (never ship a package that silently omits them).
-file(GLOB _trust_tensor_plugins "@CMAKE_BINARY_DIR@/libtrust_tensor_torch_*")
-if(NOT _trust_tensor_plugins)
-    message(FATAL_ERROR "tensor backend plugins (libtrust_tensor_torch_*) missing in @CMAKE_BINARY_DIR@")
-endif()
-file(MAKE_DIRECTORY "${_root}/usr/share/trust/tensor-backends")
-file(COPY ${_trust_tensor_plugins} DESTINATION "${_root}/usr/share/trust/tensor-backends")
-
-# -- Manual (post-install documentation) --
-# Same data as in the distribution tarball (its manual/ directory), placed under the FHS
-# documentation path. Single source of the document list — cmake/manual.cmake.
-include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
-trust_copy_manual("@CMAKE_SOURCE_DIR@" "${_root}/usr/share/doc/trust-lang")
-
-# -- Bash completion (auto-loaded by bash-completion for the `trustc` command) --
-file(COPY "@CMAKE_SOURCE_DIR@/include/pipeline/trustc-completion.bash"
-     DESTINATION "${_root}/usr/share/bash-completion/completions")
-file(RENAME "${_root}/usr/share/bash-completion/completions/trustc-completion.bash"
-            "${_root}/usr/share/bash-completion/completions/trustc")
 
 # Ensure the executables carry the executable bit inside the package.
-foreach(_bin trustc trust-lsp trust-playground)
-    file(CHMOD "${_root}/usr/bin/${_bin}"
+foreach(_bin trustc trust-lsp trust-playground trust-import)
+    file(CHMOD "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/${_bin}"
          PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE
                      GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
 endforeach()
 
-# -- Shared-library dependencies (Depends) computed from the binaries --
+# -- Shared-library dependencies (Depends) computed from the host binaries AND the shipped backend
+# plugins: a plugin (libtrust-llvm/-smt) carries the heavy external NEEDED (LLVM/Clang, Z3), so its
+# runtime dependencies are declared from the same dpkg-shlibdeps pass. A failure here is a packaging
+# error (no silent dependency-less fallback).
 set(_deps "")
+set(_shlib_host
+    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trustc"
+    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-lsp"
+    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-playground"
+    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/trust-import"
+    "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/lib/trust-runtime.so"
+)
+# Backend plugins carry the heavy external NEEDED (LLVM/Clang, Z3) and are resolved here. Tensor
+# PROVIDER plugins are EXCLUDED: they need the (unshipped) libtorch — a loader-resolved RUNTIME
+# dependency — so dpkg-shlibdeps cannot resolve them (a failure here is a real packaging error).
+file(GLOB _shlib_backends "${_root}/usr/${TRUST_DIST_VERSIONED_DIR}/bin/libtrust-*.so")
+list(FILTER _shlib_backends EXCLUDE REGEX "libtrust-tensor-torch-")
 execute_process(
-    COMMAND "@DPKG_SHLIBDEPS_EXECUTABLE@" -O
-            "${_root}/usr/bin/trustc" "${_root}/usr/bin/trust-lsp"
-            "${_root}/usr/bin/trust-playground"
-            "${_root}/usr/lib/trust-runtime.so"
+    COMMAND "@DPKG_SHLIBDEPS_EXECUTABLE@" -O ${_shlib_host} ${_shlib_backends}
     WORKING_DIRECTORY "${_shlibs_dir}"
     OUTPUT_VARIABLE _shlibs_out
     ERROR_VARIABLE _shlibs_err
     RESULT_VARIABLE _shlibs_res
 )
+if(NOT _shlibs_res EQUAL 0)
+    message(FATAL_ERROR "dpkg-shlibdeps failed to resolve runtime dependencies: ${_shlibs_err}")
+endif()
 if(_shlibs_res EQUAL 0)
     string(REGEX REPLACE "^shlibs:Depends=" "" _deps "${_shlibs_out}")
     string(STRIP "${_deps}" _deps)
@@ -113,9 +110,9 @@ string(REGEX REPLACE "[ \t].*" "" _size_kb "${_du_out}")
 string(STRIP "${_size_kb}" _size_kb)
 
 # -- control -- (Version: the Debian package version, owned by cmake/version.cmake as
-# TRUST_DEB_VERSION - release keeps the clean number, dev adds a "~git<date>.<hash>" marker that
+# TRUST_DEB_VERSION - release keeps the clean number, dev adds a "~<date>.<hash>" marker that
 # sorts below the release, so a rebuild never shadows the released package.)
-set(_control "Package: trust-lang\n")
+set(_control "Package: @TRUST_PKG_NAME@\n")
 string(APPEND _control "Version: @TRUST_DEB_VERSION@\n")
 string(APPEND _control "Section: devel\n")
 string(APPEND _control "Priority: optional\n")
@@ -127,15 +124,19 @@ string(APPEND _control "Homepage: @TRUST_PKG_HOMEPAGE@\n")
 string(APPEND _control "Description: Trust programming language compiler toolchain\n")
 string(APPEND _control " A compiler and language server for the Trust programming language.\n")
 string(APPEND _control " Installs the trust compiler (trustc), language server (trust-lsp),\n")
-string(APPEND _control " playground (trust-playground), the runtime\n")
+string(APPEND _control " playground (trust-playground), C++ header importer (trust-import), the runtime\n")
 string(APPEND _control " libraries and bash completion for the trustc CLI.\n")
 file(WRITE "${_root}/DEBIAN/control" "${_control}")
 
-# -- md5sums --
+# -- md5sums -- (regular files only: dpkg's convention excludes symlinks and directories; the
+# distribution uses many symlinks, so following them would also be wrong.)
 set(_md5sums "")
 file(GLOB_RECURSE _deb_files RELATIVE "${_root}" "${_root}/usr/*")
 list(SORT _deb_files)
 foreach(_f IN LISTS _deb_files)
+    if(IS_SYMLINK "${_root}/${_f}" OR IS_DIRECTORY "${_root}/${_f}")
+        continue()
+    endif()
     file(READ "${_root}/${_f}" _data)
     string(MD5 _md5 "${_data}")
     string(APPEND _md5sums "${_md5}  ${_f}\n")

@@ -1,0 +1,35 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s <%t.out'
+#
+# Диспетчеризация по типу через `match ~` с биндингом `case(x:T)`: в ветке доступен
+# суженный статический тип (без пользовательского `~>`/каста), одна проверка на ветку.
+\std();
+
+:Node ::= :Class{ @[virtual@] kind(): Int32 := { @return 0; }; };
+:Number ::= :Node{ val: Int32 := 0; kind(): Int32 := { @return 1; }; };
+:Text ::= :Node{ len: Int32 := 0; kind(): Int32 := { @return 2; }; };
+
+visit(n: @[reftype("ref")@] Node): Int32 := {
+    [ n ] ~ {
+        [ num:Number ] --> { @return num.val + num.kind(); };
+        [ txt:Text ] --> { @return txt.len + txt.kind(); };
+        [ other:Node ] --> { @return other.kind(); };
+    };
+    @return 0;
+};
+
+@main(): Int32 := {
+    a: Number := Number();
+    a.val = 40;
+    b: Text := Text();
+    b.len = 10;
+    c: Node := Node();
+    @print("{}\n", visit(a) + visit(b) + visit(c));
+    @return 0;
+}
+
+# Двухфазный тест: лёгкая часть (--emit-cpp + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая.
+# GEN: int32_t visit(Node& n)
+# GEN: if (Number* __trust_match0 = dynamic_cast<Number*>(&_match1))
+# GEN: Number& num = *__trust_match0;
+# CHECK: 53

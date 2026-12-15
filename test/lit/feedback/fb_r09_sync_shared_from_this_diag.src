@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp -Wsigil=ignore %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R09): shared_from_this() даёт обычный shared, а цель возврата —
+# синхронизированный AccessShared; политики/замки различаются — семантическая ошибка в `.src`.
+\std();
+@[enable_shared_from_this@]
+Node ::= :Class {
+    v: Int32 := 3;
+    me(): @[reftype("shared", "AccessMutex")@] Node := { @return shared_from_this(); };
+};
+@main(): Int32 := { @return 0; };
+# CHECK: error: cannot convert reference 'shared<Node>' to 'shared<Node, AccessMutex>': access policy/lock differs

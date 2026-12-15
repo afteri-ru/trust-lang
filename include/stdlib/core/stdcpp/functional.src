@@ -1,4 +1,5 @@
 \\stdcpp\functional;
+\\stdcpp\type_capabilities();
 # Модуль имени C++-заголовка <functional>: нативные шаблоны-ФУНКТОРЫ сравнения/хеша/равенства и
 # хелпер-тип значения узла `std::map`/`std::unordered_map`, используемые как дефолты типовых
 # параметров ассоциативных контейнеров (Compare/Hash/KeyEqual/Allocator). Объявлены в области

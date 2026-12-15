@@ -1,0 +1,45 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Диагностики биндинга `case(x:T)` в match (fail-closed, без ICE).
+\std();
+
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ f():Int32 := { @return 2; }; };
+:Point ::= :Struct{ x:Int32 := 0; };
+:Other ::= :Struct{ y:Int32 := 0; };
+
+@main(): Int32 := {
+    b:Base := Derived();
+    p:Point := Point();
+    a:Any := 5;
+
+    # binding is only allowed for the nominal '~' operator
+    [ b ] == {
+        [ x:Derived ] --> { @print("{}\n", 1); };
+        [ ... ] --> { @print("{}\n", 0); };
+    };
+
+    # binding requires a single pattern per branch
+    [ b ] ~ {
+        [ x:Derived, 1 ] --> { @print("{}\n", x.f()); };
+        [ ... ] --> { @print("{}\n", 0); };
+    };
+
+    # statically unreachable binding (unrelated non-polymorphic types)
+    [ p ] ~ {
+        [ z:Other ] --> { @print("{}\n", 1); };
+        [ ... ] --> { @print("{}\n", 0); };
+    };
+
+    # binding on a type-erased scrutinee is not supported
+    [ a ] ~ {
+        [ n:Int32 ] --> { @print("{}\n", 1); };
+        [ ... ] --> { @print("{}\n", 0); };
+    };
+
+    @return 0;
+}
+# CHECK: error: match binding requires the type-matching operator '~'
+# CHECK: error: match binding requires a single pattern in the case branch
+# CHECK: error: match binding is unreachable: type 'Other' is not related to the scrutinee type 'Point'
+# CHECK: error: match binding is not supported here:

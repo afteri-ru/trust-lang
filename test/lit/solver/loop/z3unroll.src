@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -21,3 +22,4 @@ sum(n:Int32):Int32 trust_pre( n >= 0 ) trust_post( sum >= 0 ) := {
 # SM2: (pop 1)
 
 # Z3: unsat
+

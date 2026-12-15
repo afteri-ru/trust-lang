@@ -12,7 +12,7 @@ MyInt ::= :Int32;
 
 @main():Int32 := {
     &* s : &* MyInt := 5;
-    &? w : &? MyInt := & s;
+    &? w : &? MyInt := &? s;
     &! u : &! MyInt := 7;
     print("s={} w={} u={}\n", *s, **w, *u);
     return 0;

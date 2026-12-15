@@ -11,8 +11,8 @@ set_source_files_properties(
     PROPERTIES GENERATED TRUE)
 
 trust_component(syntax
-    INTERNAL_DIRS genlexer grammar lexer macro parser util
-    PUBLIC_DIRS term
+    INTERNAL_DIRS genlexer grammar lexer
+    PUBLIC_DIRS term macro parser util
     PUBLIC_HEADERS
         check_area.hpp genlexer.hpp lexer.h macro.h module_header.hpp parser.h pragma_macro_x.hpp
         predef_macro.hpp predef_macro_x.hpp parser_services.hpp
@@ -23,10 +23,10 @@ trust_component(syntax
         macro/pragma_eval.cpp macro/predef_macro.cpp parser/parser.cpp term/term.cpp
         "${SYNTAX_GEN_DIR}/lexer.yy.cpp"
         "${SYNTAX_GEN_DIR}/parser.yy.cpp"
-    # build/include (для trust/version.h) и include/ приходят через trust_include_dirs.
-    INCLUDE_PRIVATE ${SYNTAX_GEN_DIR} ${CMAKE_CURRENT_SOURCE_DIR}
+    # build/include (для trust/version.h) и include/ приходят через trust_contract_include_dirs.
+    INCLUDE_PRIVATE ${SYNTAX_GEN_DIR}
     SYSTEM_INCLUDE_PRIVATE ${LLVM_INCLUDE_DIRS}
-    LINK_PUBLIC trust_include_dirs trust_llvm_dirs diag_lib location_lib sourcemap_lib module_api_lib utils_lib
+    LINK_PUBLIC trust_contract_include_dirs trust_llvm_dirs diag_lib location_lib sourcemap_lib module_api_lib utils_lib
     # Parser normalizes the `?` marker into the builtin `optional` attribute name (attrs header).
     LINK_PRIVATE attrs_lib
     # Предупреждения генерируемого bison-заголовка снимаются вокруг его include

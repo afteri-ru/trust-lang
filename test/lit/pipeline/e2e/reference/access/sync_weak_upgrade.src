@@ -9,7 +9,7 @@
 \std();
 @main():Int32 := {
     x : @[reftype("shared", "AccessMutex")@] Int32 := 5;
-    w : @[reftype("weak", "AccessMutex")@] Int32 := x;
+    w : @[reftype("weak", "AccessMutex")@] Int32 := &? x;
     *x = 7;
     a := *x;
     b := **w;

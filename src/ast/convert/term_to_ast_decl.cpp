@@ -40,7 +40,7 @@ std::vector<AstNodePtr> convertTemplateBinders(const TermPtr& term, ConvertServi
         if (!pterm) {
             continue;
         }
-        auto binder = std::make_shared<ArgNode>(pterm, nullptr, nullptr, &ctx.attrs());
+        auto binder = std::make_shared<TemplateParam>(pterm, nullptr, &ctx.attrs());
         // Ограничение типового параметра `<T:Bound>` (грамматика кладёт аннотацию в m_type
         // терма): материализуем как тип биндера - семантика включит его в identity параметра.
         if (pterm->m_type) {
@@ -124,7 +124,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_TYPE(const trust::TermPtr& term, Con
     // несёт сам узел (RecordDecl/ClassDecl::m_specializationArgs); семантика сверяет с первичным.
     if (isNativeClassFwdTerm(term->m_right)) {
         auto ncd = std::make_shared<ClassDecl>(ParserToken::Kind::ClassDecl, term, &ctx);
-        // Атрибуты (@[include]) нативной декларации класса - на терме-имени `::=` (m_left),
+        // Атрибуты (@[include@]) нативной декларации класса - на терме-имени `::=` (m_left),
         // куда template_prefix/name_attr положили их; конвертируем в атрибуты узла.
         if (term->m_left) {
             AstNodePtr ncdBase = ncd;
@@ -243,7 +243,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
     // assign_item = `ptr lval` (`&`/`&?` → OPERATOR_PTR) или `take rval_name` (`*` → TAKE), где левый
     // терм `:=` - ref-оператор, обёртывающий lval-имя (`x : Int32` в m_right; тип - в m_right->m_type,
     // может отсутствовать - авто-вывод pointee из инициализатора). Разворачиваем: имя берём из m_right
-    // ref-оператора, а вид ссылки из сигла превращаем в атрибут @[reftype("...")] на объявлении -
+    // ref-оператора, а вид ссылки из сигла превращаем в атрибут @[reftype("...")@] на объявлении -
     // дальше работают стандартные applyRefAttrs (семантика) и reftype-ветка DeclEmitter (кодоген).
     // Вид/имя атрибута - из единого источника refTypeFromTypeSigil/refTypeName (types/typekind.hpp).
     // В visit_ASSIGN (`*x = 7`) - это разыменование-мутация, НЕ сигл (обрабатывается отдельно).
@@ -259,7 +259,7 @@ AstNodePtr TermToAstConverter::visit_CREATE_NAME(const trust::TermPtr& term, Con
             auto vd = std::make_shared<VarDecl>(ParserToken::Kind::VarDecl, term, &ctx);
             const AttrPool& ap = ctx.attrs();
             if (const auto rid = ap.lookup(attr::Reftype); rid.has_value()) {
-                // manual=false: вид задан КОРОТКИМ символьным маркером (а не явным @[reftype(...)]).
+                // manual=false: вид задан КОРОТКИМ символьным маркером (а не явным @[reftype(...)@]).
                 // Флаг используется правилом «короткие маркеры запрещены на границе API» (decl_analyzer).
                 vd->addAttr(*rid, /*manual=*/false);
                 vd->setAttrArgs(*rid, {std::string(refTypeName(sig->kind))});

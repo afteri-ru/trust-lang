@@ -12,7 +12,7 @@
 
 | Конструкция | Правило / терминалы | AST/Term | Кодоген |
 |---|---|---|---|
-| `if` / `else-if` / `else` | `if_then`: `init_cond FOLLOW body`, хвост `else_body` | `m_left` — условие (или `INIT_COND` при init-объявлениях), `m_right` — else, `m_sequence[0]` — тело | `if/else if/else` |
+| `if` / `elif` (`else if` — алиас) / `else` | `if_then`: `init_cond FOLLOW body`, хвост `else_body` | `m_left` — условие (или `INIT_COND` при init-объявлениях), `m_right` — else, `m_sequence[0]` — тело | `if/else if/else` |
 | `while` | `repeat`: `init_cond REPEAT body` | `WHILE` | `while` + метки `_tlN_continue/_tlN_break` |
 | `do-while` | `repeat`: `body REPEAT post_cond` | `DOWHILE` | `do { } while (...)` + метки |
 | `while`-`else` | `repeat` + `else_body` (`,[...] -->`) | `m_right`/`m_sequence` | `if` вокруг цикла (ветка «ноль итераций») |
@@ -28,7 +28,7 @@
 try-оператор, ветви которого пишут `x = <хвост>`; тип `x` выводится из присваиваний.
 
 **Init-условия.** `init_cond` = `[ объявления ; условие ]` (`cond_decl` — только `:=` без явного типа:
-`x := e`, `x? := e`, `&* x := e`). Объявления допустимы в `if`/else-if, `match` и while-предусловии;
+`x := e`, `x? := e`, `&* x := e`). Объявления допустимы в `if`/`elif`, `match` и while-предусловии;
 постусловие `do-while` (`body REPEAT post_cond`) объявлений не принимает. Терм с объявлениями —
 `INIT_COND` (`Kind=InitCond`; объявления в `m_sequence`, условие в `m_left`) распаковывается
 конвертером в `m_init` + `m_cond`/`m_value` оператора.
@@ -47,7 +47,7 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 | rethrow | `TRANSFER_RETHROW` (`%\|%`) | `%\|%` | `throw;` (только в ветви `catch`) |
 | break | `TRANSFER_BREAK` (`\|>\|`) | `\|>\|` | `break;` |
 | continue | `TRANSFER_CONTINUE` (`\|<\|`) | `\|<\|` | `continue;` |
-| yield | `YIELD` (`\|^\|`) | `\|^\| значение \|^\|` | `co_yield` (только `@[coroutine]` + `@[coroutine(yieldable)]`) |
+| yield | `YIELD` (`\|^\|`) | `\|^\| значение \|^\|` | `co_yield` (только `@[coroutine@]` + `@[coroutine(yieldable)@]`) |
 | await | `AWAIT` (`\|*\|`) | `\|*\| значение \|*\|` | `co_await` — ВЫРАЖЕНИЕ |
 
 - `exit_prefix` (`имя`/`::`/`имя::`) + передача — именованная передача: `имя |>|` / `имя |<|` /
@@ -108,7 +108,7 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 | `&* x := 5` (маркер, без типа - авто-вывод pointee) | shared | `trust::Shared<...>` |
 | `&* x := 5:Int32` (маркер, тип через аннотацию литерала) | shared | `trust::Shared<int32_t>` |
 | `&! u : &! Int32` / `&! u := 10` | unique | `trust::StaticUnique<int32_t>` |
-| `&? w : &? Int32 := & x` / `&? w := & x` | weak | `trust::Weak<trust::Shared<int32_t>>` |
+| `&? w : &? Int32 := &? x` / `&? w := &? x` | weak | `trust::Weak<trust::Shared<int32_t>>` |
 | `x : Int32` | value | `int32_t` |
 
 Избыточные и несогласованные формы:
@@ -121,16 +121,17 @@ try-оператор, ветви которого пишут `x = <хвост>`;
 
 Маркер ПЕРЕД именем переменной превращается в атрибут `@[reftype("...")@]` на объявлении (терм
 `ptr lval` / `take lval`, разворачивается в term_to_ast); вид у ТИПА - в `RefMakeExpr`/`RefTakeExpr`
-(резолвится `resolveType`) либо в атрибут `@[reftype]` на узле типа. Без явного типа pointee
+(резолвится `resolveType`) либо в атрибут `@[reftype@]` на узле типа. Без явного типа pointee
 выводится из инициализатора (авто-дедукция).
 
-Вид ссылки из значения нельзя получить: `&? z := & y` для `y : Int32` (value) - ошибка.
+Вид ссылки из не-shared значения получить нельзя: `&? z := &? y` для `y : Int32` (value) - ошибка
+(`weak reference requires a shared operand`).
 
 ```trust
 x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 &* x := 5:Int32;        # то же (вид у переменной, авто-вывод, аннотация литерала)
 &! u := 10:Int32;       # trust::StaticUnique<int32_t> (вид у переменной, авто-вывод)
-&? w := & x;            # trust::Weak<trust::Shared<int32_t>> (weak из shared)
+&? w := &? x;           # trust::Weak<trust::Shared<int32_t>> (weak из shared)
 ```
 Одиночный `*` маркером вида ссылки не является (shared → `&*`, unique → `&!`); `*` остаётся
 только оператором разыменования в выражениях (см. 7.2). Одиночный `&` — маркер вида `dependent`
@@ -149,7 +150,8 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 
 | Оператор | Смысл |
 |----------|-------|
-| `& expr` | Взятие ссылки/заём (borrow). Из **value** — зависимая ссылка (`dependent`, C++ `T&`); из **shared** — слабая ссылка (`weak`, только для shared); из `unique` — ошибка (монопольное владение: только move/swap). |
+| `& expr` | Заём (borrow) lvalue: результат — зависимая ссылка `dependent` (C++ `T&`) из value/`dependent`/`shared`/`weak` (в т.ч. `& shared_var` → `dependent<shared<T>>`, НЕ weak); из `unique` — ошибка (монопольное владение: только move/swap). |
+| `&? expr` | Слабая ссылка (`weak`) ТОЛЬКО из `shared`; иной операнд — ошибка (`weak reference requires a shared operand`). |
 | `* expr` | Снять ОДИН уровень ссылки операнда. Для `shared` - доступ к ДАННЫМ через локер (`*(ref.lock())`, lock() бросает на истёкшей); для `weak` - UPGRADE во владеющую `shared` (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())`, тот же объект; `**weak` даёт данные); для unique/ptr - `trust::checked_deref(c_u.get())` (БЕЗ UB на `nullptr`). `*` от value - ошибка. Прямое `weak → shared` (без `*w`) - ошибка (скрытый upgrade). |
 | `a :=: b` | Swap - интринсик обмена (`std::swap(a, b)`), возвращает `&a`; типы должны быть совместимы (не обязательно ссылки). Обмен САМИХ ссылок РАЗНЫХ видов (`a :=: b` для unique и shared) - ошибка; обмен ЗНАЧЕНИЙ между любыми ссылками - `*a :=: *b` (std::swap данных). |
 | `var :=: _` | Перемещение значения в discard (`std::move(var)`). |
@@ -157,7 +159,7 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 ```trust
 @main() := {
     &* x := 5;
-    w := & x;             # слабая ссылка из shared (address-of)
+    &? w := &? x;         # слабая ссылка из shared (оператор `&?`)
     print("{}", **w);     # данные weak: `**` = upgrade `*w` (shared) + разыменование `*`
     *x = 9;               # мутация через shared
     &* a := 1:Int32;
@@ -178,7 +180,8 @@ x : &* Int32 := 5;      # trust::Shared<int32_t> c_x(5) (вид у типа)
 - Копирование ссылки в **значение** (`z : Int32 := x`, где `x` - ссылка) - **ошибка** + fixit
   `*x`.
 - **Weak из unique** - ошибка (разные оси владения shared/weak ↔ unique).
-- Взятие `&` от не-ссылочной переменной - ошибка; weak - только из shared.
+- `&?` от не-shared операнда (value/`unique`/…) - ошибка (`weak reference requires a shared operand`);
+  `&` - заём lvalue (`dependent`), `& unique` - ошибка.
 - `:=:` требует совместимых типов операндов.
 
 

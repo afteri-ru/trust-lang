@@ -114,7 +114,6 @@ std::string emitTrustLang(const LexSpec& spec, const Dfa& dfa) {
     emitIntArray(out, "ruleEmitReg", ruleEmitReg);
     emitStrArray(out, "tokenNames", spec.tokenNames);
 
-
     out << R"(
 # -- Печать лексемы (аналог yytext): посимвольно, без копирования строки --
 printSlice(text:StrChar, from:Int32, to:Int32):Int32 := {

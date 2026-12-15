@@ -1,0 +1,41 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --temp-dir $TD/build --module-root $TD $TD/main.src > %t.out 2>&1 --emit-cpp > %t.cpp 2>&1
+# RUN: %run-if-full '%trust -q --temp-dir $TD/build --module-root $TD -o $TD/app $TD/main.src > %t.out 2>&1'
+# RUN: %run-if-full '$TD/app >> %t.out && echo "PASS" >> %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+#
+# Обратная связь (R20): одноимённые top-level алиасы нативных типов разных модулей
+# регистрируются компилятором (дубля на объявлении нет; идентичность имени включает модуль);
+# голое имя на сайте использования неоднозначно (см. `fb_r20_native_alias_same_name_ambiguous.src`), поэтому используемые
+# имена разводят областями имён (`NsA:: { ... }` / `NsB:: { ... }`) или уникальными именами.
+
+//--- main.src
+\std();
+\a();
+\b();
+@main(): Int32 := { @print("{}\n", a_val() + b_val()); @return 0; };
+
+//--- a.src
+\a;
+\std();
+\\stdcpp\string();
+MyString ::- %std::string { size(): UInt64 := ...; };
+NsA:: {
+    NsString ::- %std::string { size(): UInt64 := ...; };
+};
+a_val(): Int32 := { @return 1; };
+
+//--- b.src
+\b;
+\std();
+\\stdcpp\string();
+MyString ::- %std::string { size(): UInt64 := ...; };
+NsB:: {
+    NsString ::- %std::string { size(): UInt64 := ...; };
+};
+b_val(): Int32 := { @return 2; };
+
+# CHECK: 3
+# CHECK: PASS
+# CHECK-NOT: error:

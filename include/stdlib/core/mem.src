@@ -18,6 +18,24 @@ AccessShared = %trust::AccessShared { };
 @[include("@stdlib/trusted-cpp.hpp")@]
 StaticUnique = %trust::StaticUnique { };
 
+# Handle-API ссылочных видов (`shared`/`weak`): объявляется декларативно в `.src`
+# (R15/E19), регистрируется в builtin-overlay маркера вида (SharedHandle/WeakHandle).
+# C++-тип обёртки (`Shared<T>`/`AccessShared<T,Policy>`/`Weak<...>`) по-прежнему рендерит
+# CppTypeRenderer по RefType/RefTypeData (R37); здесь — только сигнатуры и привязки членов.
+# `expired` — только у `weak`; у `shared` наличие проверяет `has_value`.
+@[include("@stdlib/trusted-cpp.hpp")@]
+SharedHandle = %trust::Shared {
+    .has_value^(): Bool := %has_value ...;
+    .reset(): Void := %reset ...;
+};
+
+@[include("@stdlib/trusted-cpp.hpp")@]
+WeakHandle = %trust::Weak {
+    .has_value^(): Bool := %has_value ...;
+    .expired^(): Bool := %expired ...;
+    .reset(): Void := %reset ...;
+};
+
 @[include("@stdlib/resource.hpp")@]
 FreeDeleter = %trust::FreeDeleter { };
 

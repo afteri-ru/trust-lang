@@ -65,6 +65,12 @@ namespace {
 /// Сборщик ВСЕХ owned-слотов (Traversed + Internal): объявления блока интерфейса и типовых
 /// параметров живут в Internal-слотах и в `children()` не попадают. Клон обходит узлы тем же
 /// способом (`AstSlotVisitor`), поэтому идентичность назначается всем объявлениям дерева.
+/// Единственная точка назначения `DeclId`: идентичность назначается один раз (ICE при подмене).
+void assignDeclId(DeclId& slot, DeclId id) {
+    EXPECT((!slot.isValid() || slot == id) && "DeclId is immutable: assignDeclarationIds must not reassign an existing identity");
+    slot = id;
+}
+
 class OwnedChildCollector final : public AstSlotVisitor {
   public:
     void owned(AstNodePtr& slot, SlotWalk) override {
@@ -98,8 +104,39 @@ DeclId declarationIdOf(const AstNodeBase& node) noexcept {
     return DeclId{};
 }
 
+/// Назначены ли уже id хотя бы одному объявлению модуля (по `ownerHash`). Обход тех же owned-слотов,
+/// что и назначение (`forEachSlot`, включая Internal: блок интерфейса/типовые параметры).
+[[nodiscard]] bool subtreeHasAssignedId(AstNodeBase& node, std::uint32_t ownerHash) {
+    if (const Decl* decl = declarationOf(node); decl != nullptr && decl->declId().isValid() && decl->declId().ownerHash() == ownerHash) {
+        return true;
+    }
+    if (node.kind() == ParserToken::Kind::TypeDecl && declarationIn(node) == nullptr) {
+        const DeclId id = node.as<Binary>()->declId();
+        if (id.isValid() && id.ownerHash() == ownerHash) {
+            return true;
+        }
+    }
+    OwnedChildCollector collector;
+    node.forEachSlot(collector);
+    for (AstNodeBase* child : collector.m_nodes) {
+        if (child != nullptr && subtreeHasAssignedId(*child, ownerHash)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view moduleLogicalName, DeclCppFacts* declFacts, DeclNodeIndex* declIndex) {
     const std::uint32_t ownerHash = declarationOwnerHash(moduleLogicalName);
+    // Идемпотентность (R23): id назначаются ОДИН раз по неизменной AST. Повторный вызов ПОСЛЕ семантики
+    // (в дерево уже вставлены синтетические объявления — напр. скрытая временная `_matchN` от `match`)
+    // обязан быть no-op: иначе ординалы сдвинулись бы, и таблица `DeclCppFacts` (ключ — `DeclId`), где
+    // закреплены экспортные C++-имена, разошлась бы с узлами (потеря/дублирование объявлений).
+    for (const AstNodePtr& root : roots) {
+        if (root && subtreeHasAssignedId(*root, ownerHash)) {
+            return;
+        }
+    }
     std::uint32_t ordinal = 0;
     // Pre-order (LIFO, дети кладутся в обратном порядке): порядок обхода фиксирован, поэтому повторный
     // вызов даёт те же id (идемпотентность), а порядок загрузки независимых модулей на id не влияет.
@@ -113,9 +150,10 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
         AstNodeBase* node = stack.back();
         stack.pop_back();
         if (Decl* decl = declarationOf(*node)) {
-            decl->m_declId = DeclId::fromParts(ownerHash, ++ordinal);
+            const DeclId id = DeclId::fromParts(ownerHash, ++ordinal);
+            assignDeclId(decl->m_declId, id);
             if (declIndex != nullptr) {
-                declIndex->map(decl->m_declId, decl);
+                declIndex->map(id, decl);
             }
             // Пересменка временного носителя C++-имени конвертера в хранилище (R1): узел имени НЕ хранит.
             if (declFacts != nullptr && decl->m_pendingNativeCppName.has_value()) {
@@ -131,9 +169,10 @@ void assignDeclarationIds(const std::vector<AstNodePtr>& roots, std::string_view
             // `TypeDecl` без объявления-ребёнка (alias/`::= <RHS без тела>`) — это САМО объявление
             // (R23): id живёт на обёртке. Для типа с телом id остаётся у ClassDecl/RecordDecl,
             // чтобы у одного объявления была ровно одна идентичность.
-            node->as<Binary>()->m_declId = DeclId::fromParts(ownerHash, ++ordinal);
+            const DeclId id = DeclId::fromParts(ownerHash, ++ordinal);
+            assignDeclId(node->as<Binary>()->m_declId, id);
             if (declIndex != nullptr) {
-                declIndex->map(node->as<Binary>()->m_declId, node);
+                declIndex->map(id, node);
             }
         }
         // Обход ВСЕХ owned-слотов (как клон): объявления блока интерфейса/типовых параметров

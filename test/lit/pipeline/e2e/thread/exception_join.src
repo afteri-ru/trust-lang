@@ -8,7 +8,7 @@
 # где язык может его перехватить типизированным catch.
 
 \std();
-@[thread]
+@[thread@]
 body(): Void := {
     zero : Int64 := 0;
     bad : Int64 := 1 // zero;

@@ -1,0 +1,33 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/macro_guard_fb.hpp
+# RUN: %trust -q --emit-cpp --temp-dir $TD/emit -I$TD %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/macro_guard_fb.hpp && %trust -q --temp-dir $TD/co -I$TD -c %s -o $TD/out.o > $TD/co.log 2>&1'
+# RUN: %run-if-full 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/macro_guard_fb.hpp $TD/macro_guard_fb.hpp && %trust -q --temp-dir $TD/run -I$TD -o $TD/r15 %s && $TD/r15 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R15/R17): внешний @[include] активирует scoped-изоляцию trust-идентификаторов
+# от C/C++ макросов (push_macro/#undef); макросы ВОССТАНАВЛИВАЮТСЯ вокруг `{% ... %}`-вставок
+# (пользовательский C++ видит исходное макроокружение) и в конце сгенерированного кода.
+# Диагностика `-Wcpp-macro-isolation` сообщает о потенциальном пересечении.
+\std();
+
+@[include("macro_guard_fb.hpp")@]
+LegacyThing ::- %legacy::Thing { };
+@[include("macro_guard_fb.hpp")@]
+get_value(): Int32 := %legacy::get_value ...;
+MY_CONST^ : Int32 := 7;
+count(): Int32 := { @return 1; };
+count_ok(): Int32 := {
+    $x := count();
+    @return {% (count) %} + $x;
+};
+@main(): Int32 := {
+    @print("{}\n", get_value() + MY_CONST + count_ok());
+    @return 0;
+};
+
+# GEN: #pragma push_macro("MY_CONST")
+# GEN: #undef MY_CONST
+# GEN: #pragma push_macro("count")
+# GEN: #pragma pop_macro("count")
+# GEN: #pragma pop_macro("MY_CONST")
+# CHECK: 91
+

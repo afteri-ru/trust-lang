@@ -52,6 +52,7 @@ set(TEST_SOURCES
     pipeline/module_registry_test.cpp
     pipeline/module_loader_test.cpp
     pipeline/module_path_test.cpp
+    pipeline/module_order_test.cpp
     pipeline/module_export_test.cpp
     #  parser/token_gen_test.cpp
     genlexer/genlexer_test.cpp
@@ -65,6 +66,7 @@ set(TEST_SOURCES
     pipeline/backend_stage_test.cpp
     pipeline/target_info_test.cpp
     target/target_contract_test.cpp
+    target/decl_cpp_facts_test.cpp
     target/cpp_name_test.cpp
     target/cpp_standard_test.cpp
     target/cpp_features_test.cpp
@@ -106,12 +108,14 @@ set(TEST_SOURCES
     ir/cfg_verify_test.cpp
     analysis/runtime_checks_test.cpp
     analysis/type_check_metadata_test.cpp
+    analysis/representation_ops_test.cpp
     semantic/scope_liveness_test.cpp
     semantic/debug_scope_test.cpp
     semantic/multilevel_var_test.cpp
     semantic/var_hierarchy_inference_test.cpp
     semantic/format_check_test.cpp
     semantic/type_set_test.cpp
+    semantic/type_materialization_test.cpp
     semantic/pod_predicate_test.cpp
     semantic/internal_error_policy_test.cpp
     semantic/arg_casts_test.cpp
@@ -140,6 +144,8 @@ set(TEST_SOURCES
     types/type_identity_test.cpp
     types/type_traits_test.cpp
     types/reftype_test.cpp
+    types/ref_operation_test.cpp
+    types/ref_conversion_test.cpp
     types/type_method_test.cpp
     types/method_key_test.cpp
     types/call_signature_test.cpp
@@ -223,11 +229,6 @@ set(TEST_SOURCES
     utils/trace_test.cpp
     utils/text_interner_test.cpp
     utils/ident_codec_test.cpp
-    solver/smt_printer_test.cpp
-    solver/smt_printer_z3_test.cpp
-    solver/smt_op_test.cpp
-    solver/smt_assembler_test.cpp
-    solver/sort_mapper_test.cpp
     # Syntax tests
     ${CMAKE_SOURCE_DIR}/test/unit/syntax/lexer_test.cpp
     ${CMAKE_SOURCE_DIR}/test/unit/syntax/lexer_macro_test.cpp
@@ -258,11 +259,18 @@ set(TEST_SOURCES
 # Tensor tests: the `tensor` connector plugin is always built, so these always compile/run.
 list(APPEND TEST_SOURCES runtime/tensor_test.cpp)
 # Backend selection core (ranking/discovery): pure header, no compute library or driver needed.
-list(APPEND TEST_SOURCES runtime/tensor_backend_select_test.cpp)
+list(APPEND TEST_SOURCES runtime/tensor_provider_select_test.cpp)
 
 # Native LLVM backend unit test (mangling lives in libtrust-llvm.so) - only when the backend is built.
 if(TRUST_BUILD_LLVM_BACKEND)
     list(APPEND TEST_SOURCES llvmgen/mangle_test.cpp)
+endif()
+
+# SMT backend unit tests (solver code lives in libtrust-smt.so) - only when the backend is built.
+if(TRUST_BUILD_SMT_BACKEND)
+    list(APPEND TEST_SOURCES
+        solver/smt_printer_test.cpp solver/smt_printer_z3_test.cpp solver/smt_op_test.cpp
+        solver/smt_assembler_test.cpp solver/sort_mapper_test.cpp)
 endif()
 
 add_executable(unit_tests ${TEST_SOURCES})
@@ -293,7 +301,9 @@ target_link_libraries(unit_tests PRIVATE
     # библиотека стадии линкуется тестовым таргетом явно.
     optimize_lib
     representation_lib
-    transpiler_lib
+    # The C++ generator ships as the runtime plugin libtrust-cpp.so; the unit binary links it
+    # (its symbols are needed by the direct CppTranspiler tests) and the loader registers its entry.
+    trust_backend_cpp
     types_lib
     pipeline_lib
     builddriver_lib
@@ -319,7 +329,14 @@ target_link_libraries(unit_tests PRIVATE
 
 # The mangling unit test links libtrust-llvm.so (LLVM backend implementation) - only when built.
 if(TRUST_BUILD_LLVM_BACKEND)
-    target_link_libraries(unit_tests PRIVATE trust_llvm)
+    target_link_libraries(unit_tests PRIVATE trust_backend_llvm)
+endif()
+
+# The solver unit tests link libtrust-smt.so (SMT backend implementation) - only when built.
+if(TRUST_BUILD_SMT_BACKEND)
+    target_link_libraries(unit_tests PRIVATE trust_backend_smt)
+    # Gates the SMT-dependent unit tests (see backend_stage_test.cpp).
+    target_compile_definitions(unit_tests PRIVATE TRUST_HAS_SMT_BACKEND=1)
 endif()
 
 # -- Test data directory --
@@ -368,12 +385,12 @@ set_source_files_properties(
 if(TRUST_PRIMARY_TORCH_VARIANT AND TARGET tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT})
     add_dependencies(unit_tests tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT})
     # The loader (compiled into unit_tests) discovers plugins next to the test executable by
-    # enumerating `libtrust_tensor_*.so.<abi_major>`; its runtime facts come from the variant name.
+    # enumerating `libtrust-tensor-torch-*-<abi>.so`; its runtime facts come from the variant name.
     add_custom_command(TARGET unit_tests POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E create_symlink
-            ${CMAKE_BINARY_DIR}/libtrust_tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}
-            ${CMAKE_CURRENT_BINARY_DIR}/libtrust_tensor_torch_${TRUST_PRIMARY_TORCH_VARIANT}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}
-        COMMENT "Symlinking primary tensor backend plugin for unit tests"
+            ${CMAKE_BINARY_DIR}/libtrust-tensor-torch-${TRUST_PRIMARY_TORCH_VARIANT}-${TRUST_VERSION_MAJOR}.so
+            ${CMAKE_CURRENT_BINARY_DIR}/libtrust-tensor-torch-${TRUST_PRIMARY_TORCH_VARIANT}-${TRUST_VERSION_MAJOR}.so
+        COMMENT "Symlinking primary tensor provider plugin for unit tests"
     )
 endif()
 

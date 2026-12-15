@@ -93,7 +93,7 @@ class DiagnosticEngine {
     template <typename T, typename... Args>
         requires std::is_enum_v<T>
     DiagnosticEntry* reportWithOptions(const Options& opts, T kind, MapperRange range, std::format_string<Args...> fmt, Args&&... args) {
-        return emitUser(opts.get(kind), range, std::nullopt, diagName(kind), std::format(fmt, std::forward<Args>(args)...));
+        return emitUser(opts.getAt(kind, range), range, std::nullopt, diagName(kind), std::format(fmt, std::forward<Args>(args)...));
     }
 
     /// Эмиссия диагностики-ОШИБКИ по error-коду (TRUST_ERROR_SET). Severity фиксирована `Error`;

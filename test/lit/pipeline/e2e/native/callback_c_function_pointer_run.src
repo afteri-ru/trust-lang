@@ -2,14 +2,14 @@
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -I%S --run %s > %t.out && %FileCheck %s <%t.out'
 #
 # C-колбэк без C++-прослойки: параметр-указатель на функцию задаётся типом
-# `@[reftype("ptr")] Function<...>` (C++ `int32_t(*)(int32_t)`); адрес trust-функции берётся `&`,
-# а сама функция публикуется с C-цеплением через `@[export("...")]` (имя без '::').
+# `@[reftype("ptr")@] Function<...>` (C++ `int32_t(*)(int32_t)`); адрес trust-функции берётся `&`,
+# а сама функция публикуется с C-цеплением через `@[export("...")@]` (имя без '::').
 #
 
 \std();
 
 @[include("<legacy_callback.h>")@]
-apply_cb(cb: @[reftype("ptr")] Function<:Int32, :Int32>, v: Int32): Int32 := %apply_cb ...;
+apply_cb(cb: @[reftype("ptr")@] Function<:Int32, :Int32>, v: Int32): Int32 := %apply_cb ...;
 
 @[export("cb_double")@]
 cb_double(x: Int32): Int32 := { @return x * 2; };

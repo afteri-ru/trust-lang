@@ -1,7 +1,7 @@
 # RUN: %not %trust --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# Вызов из потокобезопасной функции @[thread]Helper, который сам не потокобезопасен,
-# — диагностика (Error по умолчанию). Потокобезопасный helper и явный @[thread] допустимы.
+# Вызов из потокобезопасной функции @[thread@]Helper, который сам не потокобезопасен,
+# — диагностика (Error по умолчанию). Потокобезопасный helper и явный @[thread@] допустимы.
 \std();
 
 counter : Int32 := 0;
@@ -10,15 +10,15 @@ unsafeHelper(): Void := { counter = 1; };
 
 safeHelper(): Void := { };
 
-@[thread]
+@[thread@]
 safeMarked(): Void := { };
 
-@[thread]
+@[thread@]
 body1(): Void := {
     unsafeHelper();
 };
 
-@[thread]
+@[thread@]
 body2(): Void := {
     safeHelper();
     safeMarked();

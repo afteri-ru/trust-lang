@@ -20,7 +20,7 @@ class ModuleLoader;
 [[nodiscard]] std::vector<std::filesystem::path> programDependencyArchives(const ModuleLoader& loader, const PipelineOpts& opts);
 
 /// Запись кеша --run: версия компилятора + фингерпринт codegen-опций + "файл\tmd5" для главного файла и модулей.
-/// Пути относительны CWD. Используется и buildProgramRecord (run.cpp), и записью C++-артефакта (emitCppArtifact).
+/// Пути относительны CWD. Используется и buildProgramRecord (run.cpp), и записью C++-артефакта (C++-стадия).
 std::string buildProgramRecord(const std::filesystem::path& mainFile, const ModuleLoader& loader, ModuleIndex mainIdx, const PipelineOpts& opts);
 
 /// Запуск собранного файла и валидация кеша `--run` — в драйвере (`builddriver`).

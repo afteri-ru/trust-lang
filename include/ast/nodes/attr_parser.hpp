@@ -1,4 +1,4 @@
-// Parse @[...] attribute name and parameters into AttrId.
+// Parse @[...@] attribute name and parameters into AttrId.
 // Works directly with string_view values - no dependency on TokenSequence, Lexeme, or ParserToken.
 
 #pragma once
@@ -23,12 +23,11 @@ namespace trust {
 /// Registration is performed separately (registerAttr / registerBuiltinAttr).
 /// Returns nullopt on error (diagnostic issued via ctx.diag()).
 [[nodiscard]] std::optional<AttrId> parseAttr(ConvertServices& ctx, MapperRange range, std::string_view name,
-                                               std::optional<std::vector<std::string_view>> params = std::nullopt);
+                                              std::optional<std::vector<std::string_view>> params = std::nullopt);
 
 template <class Ctx>
     requires(!std::is_same_v<std::remove_cvref_t<Ctx>, ConvertServices>)
-std::optional<AttrId> parseAttr(Ctx& ctx, MapperRange range, std::string_view name,
-                                 std::optional<std::vector<std::string_view>> params = std::nullopt) {
+std::optional<AttrId> parseAttr(Ctx& ctx, MapperRange range, std::string_view name, std::optional<std::vector<std::string_view>> params = std::nullopt) {
     ConvertServices services = makeConvertServices(ctx);
     return parseAttr(services, range, name, std::move(params));
 }

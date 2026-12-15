@@ -32,7 +32,6 @@ std::string targetDeclAttrs(CppEmitContext& ectx, const DestructureDecl& node, c
     if (attr == nullptr) {
         return {};
     }
-    ectx.gateStdAttrs(*attr, attr->range());
     return cppVarAttrPrefix(ectx.m_services.attrs(), *attr);
 }
 
@@ -44,7 +43,7 @@ void StmtEmitter::visit_DestructureDecl(const DestructureDecl& n) {
     if (n.m_targets.empty() || !n.m_source) {
         // Семантика всегда заполняет цели и источник; пустой узел - инвариантное нарушение.
         // Вместо тихого no-op (AGENTS rule 5 «no silent fallback») - явная диагностика.
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "destructuring requires at least one target and a source expression");
+        FAULT("destructuring requires at least one target and a source expression");
         return;
     }
     // DestructureDecl - НЕ statement-выражение (не оборачивается SemicolonStmt, который добавляет
@@ -89,8 +88,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
         const VarDecl* tmp = static_cast<const VarDecl*>(n.m_sourceTemp.get());
         srcRef = emitSyntheticVar(*tmp, m_ectx.m_output.out);
         if (srcRef.empty()) {
-            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for destructuring source temporary '{}'",
-                                     requiredText(*tmp));
+            FAULT("unable to generate C++ type for destructuring source temporary '{}'", requiredText(*tmp));
             return;
         }
     }
@@ -157,7 +155,7 @@ void StmtEmitter::emitDestructureDict(const DestructureDecl& n) {
             // Тип цели уже резолвлен семантикой (naturalRuntimeType возвращает только типы с
             // C++-именем: Int64/Double/Bool/StrChar/StrWChar/Any); сбой emitTypeName - инвариантное
             // нарушение. Не тихий fallback на std::any (AGENTS rule 5) - явная диагностика.
-            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to emit C++ type for destructuring target '{}'", cppName);
+            FAULT("unable to emit C++ type for destructuring target '{}'", cppName);
             return;
         }
         // Тип извлечения: natural runtime тип ЭЛЕМЕНТА (target.anyCastType) - соответствует хранению Dict
@@ -230,14 +228,12 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             prefix.clear();
         } else {
             if (target.anyCastType == INVALID_TYPE_ID) {
-                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "internal: destructuring target '{}' has no resolved type",
-                                         requiredText(*t));
+                FAULT("internal: destructuring target '{}' has no resolved type", requiredText(*t));
                 return;
             }
             const auto tname = m_driver.m_names.emitTypeName(target.anyCastType);
             if (!tname || tname->empty()) {
-                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for destructuring target '{}'",
-                                         requiredText(*t));
+                FAULT("unable to generate C++ type for destructuring target '{}'", requiredText(*t));
                 return;
             }
             prefix = declAttrs + *tname + " ";
@@ -267,13 +263,12 @@ void StmtEmitter::emitDestructureTuple(const DestructureDecl& n) {
             // Конкретный тип rest-кортежа выведен семантикой (trust::Tuple<Elem...>); `auto` здесь
             // был бы silent fallback.
             if (target.anyCastType == INVALID_TYPE_ID) {
-                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "internal: rest target '{}' has no resolved tuple type",
-                                         requiredText(*t));
+                FAULT("internal: rest target '{}' has no resolved tuple type", requiredText(*t));
                 return;
             }
             const auto tname = m_driver.m_names.emitTypeName(target.anyCastType);
             if (!tname || tname->empty()) {
-                m_ectx.m_services.report(t->range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for rest target '{}'", requiredText(*t));
+                FAULT("unable to generate C++ type for rest target '{}'", requiredText(*t));
                 return;
             }
             restPrefix = declAttrs + *tname + " ";

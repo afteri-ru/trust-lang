@@ -31,7 +31,7 @@ class DeclCppFacts;
 
 /// Нативное имя trust-сущности (функции/переменной) — ОПЦИОНАЛЬНЫЙ факт объявления.
 /// Импорт (`name := %cpp ...;`): реализация — внешний C/C++-символ, собственный C++-код
-/// не эмитится. Экспорт (`@[export("fib")]`/`@[export("ns::fib")]` + тело): trust-реализация
+/// не эмитится. Экспорт (`@[export("fib")@]`/`@[export("ns::fib")@]` + тело): trust-реализация
 /// публикуется в C++ под заданным именем. Направление и ABI задаются ЯВНО (не выводятся из имени).
 /// ABI нативной привязки — ОДНА функция (не поле): `::` в C++-имени ⇒ C++, иначе C.
 enum class CppLinkage { C, Cpp };
@@ -51,11 +51,11 @@ class Decl : public IdentName {
     AstNodePtr m_type;
 
     /// Статический член нативного класса (`@::name` в `ClassDecl::m_body`): тип-ВЛАДЕЛЕЦ для
-    /// C++-проекции имени и `@[include]` (on-use). INVALID_TYPE_ID — не статический член нативного класса.
+    /// C++-проекции имени и `@[include@]` (on-use). INVALID_TYPE_ID — не статический член нативного класса.
     TypeId m_nativeOwner{INVALID_TYPE_ID};
 
     /// Языковой предикат «у объявления есть нативная C/C++-привязка» (импорт `name := %cpp ...;` /
-    /// экспорт `@[export("...")]`). Роль (импорт/экспорт) — ПРОИЗВОДНАЯ от наличия определения.
+    /// экспорт `@[export("...")@]`). Роль (импорт/экспорт) — ПРОИЗВОДНАЯ от наличия определения.
     /// Само C/C++-имя — ЦЕЛЕВОЙ факт, хранится ВНЕ языковой модели (`DeclCppFacts`, владелец реестра;
     /// R1/R4/R37), читается через аксессор хранилища по `declId()`.
     bool m_bindsNativeCpp = false;
@@ -67,7 +67,7 @@ class Decl : public IdentName {
     /// назначения id языковая модель целевое C++-имя НЕ хранит (R1/R4). Писатель — конвертер.
     std::optional<std::string> m_pendingNativeCppName;
 
-    /// ВРЕМЕННЫЙ носитель C-ABI-имени символа экспорта (`@[export("NAME")]` без `::`, Model B(b)):
+    /// ВРЕМЕННЫЙ носитель C-ABI-имени символа экспорта (`@[export("NAME")@]` без `::`, Model B(b)):
     /// реальное C++-имя сохраняется, `NAME` публикуется `asm`-меткой. `assignDeclarationIds`
     /// переносит его в `DeclCppFacts` (`setCppAliasName`) и очищает узел. Писатель — конвертер.
     std::optional<std::string> m_pendingCppAliasName;
@@ -209,21 +209,25 @@ class FuncDecl : public Decl {
     /// Возвращает invalid range, если терм/блок недоступны (test-only узлы).
     [[nodiscard]] MapperRange blockRange() const noexcept { return m_blockRange; }
 
-    /// Параметры функции (каждый - ArgNode)
+    /// Параметры функции (каждый - Parameter)
     std::optional<std::vector<AstNodePtr>> m_params;
 
     /// ЕДИНОЕ определение функции: тело ИЛИ переадресация реализации к trust-цели.
     /// Нативная привязка — языковой предикат `bindsNativeCpp()` (не вид определения).
     Definition m_definition;
 
-    /// Типовые параметры объявленного нативного шаблона (`<T>` → [ArgNode("T")]). Каждый - ArgNode
+    /// Базовые инициализаторы конструктора (ведущие `:Base(args);` в теле конструктора).
+    /// Узел — DictLiteralNode (prefix type-call) с `m_body` = аргументы и `resultState` = базовый TypeId.
+    std::vector<AstNodePtr> m_baseInits;
+
+    /// Типовые параметры объявленного нативного шаблона (`<T>` → [TemplateParam("T")]). Каждый - TemplateParam
     /// (имя в text(), при B2/B3 - тип value-параметра / ограничение в m_type, дефолт в m_value).
     /// Пусто = шаблон без типовых параметров (допускается). B1 - только типовые без ограничений.
     std::optional<std::vector<AstNodePtr>> m_templateParams;
 
-    /// Захваты лямбды: каждый - ArgNode с именем захваченной переменной (тип резолвит семантика).
+    /// Захваты лямбды: каждый - Capture с именем захваченной переменной (тип резолвит семантика).
     /// Поддержаны захват по значению `[x]` и по ссылке `[&x]` (алиас value-источника; вид —
-    /// `ArgNode::m_refCapture`). Источник истины «это лямбда»:
+    /// `Capture::m_refCapture`). Источник истины «это лямбда»:
     /// `has_value()` (у лямбды список захватов есть всегда, возможно ПУСТОЙ `[]`); у именованной
     /// функции - `std::nullopt`. Отдельного bool-флага нет (единый источник, как `m_body`/`m_template`).
     std::optional<std::vector<AstNodePtr>> m_captures;
@@ -243,6 +247,12 @@ class FuncDecl : public Decl {
     /// в types/operator_registry.hpp.
     bool m_isOperator = false;
 
+    /// Forward-объявление (функция/метод) завершено определением (факт семантики): кодоген
+    /// не эмитит forward-узел отдельно — эмитится только определение (иначе дубль члена C++).
+    bool m_forwardCompletedByDefinition = false;
+    void markForwardCompletedByDefinition() noexcept { m_forwardCompletedByDefinition = true; }
+    [[nodiscard]] bool isForwardCompletedByDefinition() const noexcept { return m_forwardCompletedByDefinition; }
+
     /// Доступ к единому определению (единственный источник вида — payload `Definition`).
     [[nodiscard]] DefinitionKind definitionKind() const noexcept { return m_definition.kind(); }
     [[nodiscard]] bool isDefinition() const noexcept override { return m_definition.isDefinition(); }
@@ -256,7 +266,7 @@ class FuncDecl : public Decl {
     [[nodiscard]] std::vector<AstNodePtr>* body() noexcept { return m_definition.body(); }
     /// Нативная привязка — ОПЦИОНАЛЬНЫЙ факт объявления (см. `Decl::nativeBinding`): импорт
     /// задаётся RHS-целью `:= %cpp ...` (реализация — внешний символ), экспорт —
-    /// атрибутами `@[export("...")]`/`@[export("...")]` (trust-реализация под C/C++-именем).
+    /// атрибутами `@[export("...")@]`/`@[export("...")@]` (trust-реализация под C/C++-именем).
     /// Отдельных полей/флагов под «native»/`m_delegate`/`m_isNativeImport` нет.
     /// Есть ли реализация (тело | переадресация | нативный импорт)? Производная от единого вида
     /// состояния + нативной привязки; пустое тело `f() := {};` — определение.
@@ -269,7 +279,7 @@ class FuncDecl : public Decl {
 
 /// База класса/структуры trust: тип-ссылка (`:Base` / `:Base<:T>`) + вариант наследования.
 /// `access` всегда выставляет владелец; дефолт — Public (private/protected — явным маркером).
-/// `isVirtual` — виртуальное наследование C++ (`@[virtual]` перед базой).
+/// `isVirtual` — виртуальное наследование C++ (`@[virtual@]` перед базой).
 struct TypeBase {
     AstNodePtr type;
     Visibility access{Visibility::Public};
@@ -289,7 +299,7 @@ struct NativeBase {
 /// trust-имя класса - в text() (слева от `::=`), C++-имя — целевой факт `DeclCppFacts` (по `declId()`)
 /// (без ведущего '%'; RHS без '%' — ошибка). Класс НЕ имеет тела на Trust-стороне: члены (методы/поля/
 /// конструкторы/статич-члены) - forward-объявления (`:= ...`), хранятся в m_body; реализация
-/// класса находится в C++-заголовке (инклуд - из @[include], см. attr::Include). Транспилятор
+/// класса находится в C++-заголовке (инклуд - из @[include@], см. attr::Include). Транспилятор
 /// НЕ эмитит `struct`, а использует нативное C++-имя (инклуд on-use).
 class ClassDecl : public Decl {
   public:
@@ -307,7 +317,7 @@ class ClassDecl : public Decl {
 
     [[nodiscard]] std::string dump(size_t indent = 0) const override;
 
-    /// Типовые параметры trust-шаблона (`<T1,T2>` слева → [ArgNode("T1"), ArgNode("T2")]).
+    /// Типовые параметры trust-шаблона (`<T1,T2>` слева → [TemplateParam("T1"), TemplateParam("T2")]).
     /// nullopt - НЕ шаблон; has_value (в т.ч. пустой вектор) - шаблон (может быть без типовых
     /// параметров). Как у FuncDecl::m_templateParams. Шаблонность - по has_value, а не флагом.
     std::optional<std::vector<AstNodePtr>> m_templateParams;
@@ -461,7 +471,7 @@ class VarDecl : public Decl {
     QualType inferredType{};
 
     /// Разрешённый семантикой тип deleter'а объявления, когда он НЕ входит в тип (`shared`;
-    /// `@[deleter(D)]` на переменной или её аннотации). У `unique` D — часть identity типа
+    /// `@[deleter(D)@]` на переменной или её аннотации). У `unique` D — часть identity типа
     /// (`RefTypeData::deleterType`), отдельного поля нет. Кодоген читает оба места без резолва имени.
     TypeId m_deleterType{INVALID_TYPE_ID};
     [[nodiscard]] TypeId deleterType() const noexcept { return m_deleterType; }
@@ -487,10 +497,15 @@ class VarDecl : public Decl {
     /// Не выводится из payload; ставит конструктор CatchBlock.
     bool m_isCatchBinding = false;
 
+    /// Признак «биндинг ветки `match ~`: `case(x:T)`»: значение даёт проверенное сужение
+    /// scrutinee (форма извлечения — `MatchCasePattern::narrowForm`, семантика-писатель).
+    /// Ставит конвертер `MatchStmt`; не выводится из payload.
+    bool m_isMatchBinding = false;
+
     /// Роль нативной привязки: import без значения, export только с реальным значением.
     [[nodiscard]] VarInitKind initKind() const noexcept {
         if (!m_initializer) {
-            return m_isCatchBinding ? VarInitKind::Bound : VarInitKind::Forward;
+            return (m_isCatchBinding || m_isMatchBinding) ? VarInitKind::Bound : VarInitKind::Forward;
         }
         if (isNoneMarker(m_initializer.get())) {
             return m_type != nullptr ? VarInitKind::Uninitialized : VarInitKind::DeferredInit;
@@ -501,7 +516,7 @@ class VarDecl : public Decl {
     [[nodiscard]] bool isDefinition() const noexcept override { return initKind() != VarInitKind::Forward; }
     [[nodiscard]] bool isForwardDeclaration() const noexcept override { return initKind() == VarInitKind::Forward && !bindsNativeCpp(); }
     [[nodiscard]] NativeRole nativeRole() const noexcept override {
-        if (!bindsNativeCpp() || m_isCatchBinding) {
+        if (!bindsNativeCpp() || m_isCatchBinding || m_isMatchBinding) {
             return NativeRole::None;
         }
         return initKind() == VarInitKind::Initialized ? NativeRole::Export : NativeRole::Import;

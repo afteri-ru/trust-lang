@@ -5,7 +5,7 @@
 # непустым (пустой образец вакуумно истинен и динамики не требует).
 :Base ::= :Class{
     age:Int32 := _;
-    @[virtual] f():Int32 := { @return 1; };
+    @[virtual@] f():Int32 := { @return 1; };
 };
 
 @main():Int32 := {

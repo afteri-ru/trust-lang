@@ -55,7 +55,7 @@ class JumpStmt : public AstNodeAttr {
     AstNodePtr m_label{}; ///< Optional label (IdentName) before ::
     AstNodePtr m_value{}; ///< Optional return/throw value expression (nullptr = void)
 
-    /// Пометка rethrow: `%|%` (DSL `@throw;`) — повторный бросок текущего исключения (C++ `throw;`).
+    /// Пометка rethrow: `%|%` (DSL `throw;`) — повторный бросок текущего исключения (C++ `throw;`).
     bool m_rethrow = false;
 
     /// Определение функции, в которой находится этот return (для ReturnStmt). Заполняется
@@ -218,6 +218,21 @@ enum class MatchOp : uint8_t {
     FAULT("unknown MatchOp value {}", static_cast<int>(op));
 }
 
+/// Форма извлечения суженного значения ветки `case(x:T)` (писатель — семантика, кодоген читает).
+/// Определяет, как условие ветки получает типизированный доступ к scrutinee БЕЗ второго каста:
+/// одна проверка в условии `if (...)` и объявление биндинга из её результата.
+enum class MatchNarrowForm : uint8_t {
+    kNone = 0,      ///< биндинга нет (обычная проверка типа)
+    kStaticRef,     ///< статический ответ (kFolded=true), значение/ссылка: `const T& x = _match`
+    kDynamicRef,    ///< полиморфный источник (значение/ссылка): `const T* p = dynamic_cast<const T*>(&_match)` + `const T& x = *p`
+    kVariantGetIf,  ///< альтернатива набора-значения: `const T* p = std::get_if<T>(&_match)` + `const T& x = *p`
+    kStaticPtrRef,  ///< `ptr<T>` статический: `_match != nullptr`, `const T& x = *_match`
+    kDynamicPtrRef, ///< `ptr<T>` downcast: `const T* p = dynamic_cast<const T*>(_match)` + `const T& x = *p`
+    kStaticShared,  ///< `shared<T>` статический upcast: `_match.has_value()`, `shared<T> x = shared<T>(_match)`
+    kDynamicShared, ///< `shared<T>` downcast: `std::shared_ptr<T> p = std::dynamic_pointer_cast<T>(_match.get_shared())`, `shared<T> x =
+                    ///< shared<T>::from_shared_ptr(p)`
+};
+
 /// MatchStmt - оператор сопоставления (match/switch).
 /// kind = MatchingStmt.
 /// Раскладка из Term (parser.y): m_left=значение, m_right=match_body (BLOCK);
@@ -229,8 +244,10 @@ class MatchStmt : public AstNodeAttr {
     /// Паттерн ветки и его ЕДИНЫЙ план проверки (семантика — писатель, кодоген — читатель).
     /// Два независимых контейнера «паттерн/план» запрещены (R14): связь задаётся записью.
     struct MatchCasePattern {
-        AstNodePtr node;     ///< Узел шаблона
-        TypeCheckPlan check; ///< План сравнения/проверки типа (kFolded — статический ответ)
+        AstNodePtr node;                                    ///< Узел шаблона
+        TypeCheckPlan check;                                ///< План сравнения/проверки типа (kFolded — статический ответ)
+        AstNodePtr binding;                                 ///< VarDecl биндинга `case(x:T)`; nullptr — нет биндинга
+        MatchNarrowForm narrowForm{MatchNarrowForm::kNone}; ///< как кодоген извлекает биндинг (семантика-писатель)
     };
     struct MatchCase {
         std::vector<MatchCasePattern> patterns; ///< Шаблоны ветки (объединяются через ||)
@@ -263,7 +280,7 @@ class MatchStmt : public AstNodeAttr {
     /// заполняет через matchOpFromSpelling; manual-конструкторы оставляют ValueDefault (==).
     MatchOp m_op{MatchOp::ValueDefault};
 
-    /// Разрешённое объявление функции-предиката `@[matcher("fn")]` — невладеющая ссылка,
+    /// Разрешённое объявление функции-предиката `@[matcher("fn")@]` — невладеющая ссылка,
     /// заполняет семантика (`analyzeMatchMatcher`); кодоген читает её вместо повторного
     /// резолва по тексту (R53). nullptr — атрибута нет / имя не разрешено.
     const AstNodeBase* m_matcherDecl = nullptr;

@@ -35,7 +35,9 @@ endfunction()
 # package are neither built nor tested. Normally the archive + .deb are produced ONLY in
 # release builds (CMAKE_BUILD_TYPE=Release); the option can be forced ON on a dev build to
 # run/verify the package tests.
-if(TRUST_BUILD_PACKAGE)
+# NOTE: the package identity and the configured build/check scripts below are ALWAYS (re)generated,
+# so they never go stale when TRUST_BUILD_PACKAGE is OFF after a version/ABI bump (a stale check
+# script would pin an outdated plugin SONAME). Only the artifact TARGETS are gated (bottom of file).
 
 # -- Target OS tag (lowercase, short) --
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -63,6 +65,11 @@ endif()
 # short version (no git hash), which is exactly the release artifact naming we want.
 # The git hash remains traceable via the manifest inside the archive (VersionFull/GitHash).
 set(TRUST_PKG_STEM "trust-lang-${TRUST_VERSION}-${TRUST_PKG_OS}-${TRUST_PKG_ARCH}")
+# -- Debian package identity -- (Debian/LLVM convention: the package name carries the release SERIES,
+# so several series are co-installable; the version lives in the `Version:` field.)
+set(TRUST_PKG_NAME "trust-lang-${TRUST_VERSION_MAJOR}")
+# update-alternatives priority for the unversioned entry points (/usr/bin/trustc): a later series wins.
+math(EXPR TRUST_PKG_ALT_PRIORITY "${TRUST_VERSION_MAJOR} + 1")
 # Distribution artifacts (tarball + .vsix) live in a dedicated _build/dist directory.
 set(TRUST_PKG_DIST_DIR "${CMAKE_BINARY_DIR}/dist")
 file(MAKE_DIRECTORY "${TRUST_PKG_DIST_DIR}")
@@ -73,16 +80,15 @@ message(STATUS "Package stem:  ${TRUST_PKG_STEM}")
 message(STATUS "Package arch:  ${TRUST_PKG_ARCHIVE}")
 
 # Both distribution artifacts depend on the same produced binaries; keep the list in one place.
-set(TRUST_DIST_DEPENDS trustc trust-lsp trust-playground trust_runtime trust_runtime_static)
+set(TRUST_DIST_DEPENDS trustc trust-lsp trust-playground trust-import trust_runtime trust_runtime_static)
 
-# Every declared tensor backend variant ships a plugin in the distribution; the packaging tests pin
-# this exact set (single owner of the variant list: cmake/vendor_deps.cmake, from the .def table).
-set(TRUST_PKG_EXPECTED_PLUGINS "")
-foreach(_variant_entry IN LISTS TRUST_TORCH_VARIANTS)
-    string(REPLACE "|" ";" _variant_parts "${_variant_entry}")
-    list(GET _variant_parts 0 _variant_suffix)
-    list(APPEND TRUST_PKG_EXPECTED_PLUGINS "libtrust_tensor_torch_${_variant_suffix}.so.${TRUST_TENSOR_BACKEND_ABI_MAJOR}")
-endforeach()
+# -- Distribution layout (single owner: cmake/dist_layout.cmake) --
+# Configured here (always, like the build/check scripts below) so the layout never goes stale.
+configure_file(
+    ${CMAKE_CURRENT_SOURCE_DIR}/cmake/dist_layout.cmake.in
+    ${CMAKE_BINARY_DIR}/cmake/dist_layout.cmake
+    @ONLY
+)
 
 # -- Build-time script (configured once, run via cmake -P at build time) --
 configure_file(
@@ -96,11 +102,13 @@ configure_file(
 # независимо от шагов выполнения тестов (test-бинарники и ctest не требуются).
 # Явный запуск по-прежнему возможен: `cmake --build _build --target package`.
 # Регистрация — через общий helper (clean-tree pre-check + скрипт сборки).
-trust_artifact_target(package ALL
-    COMMENT "Building distribution archive ${TRUST_PKG_ARCHIVE}"
-    COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_package.cmake
-    DEPENDS ${TRUST_DIST_DEPENDS}
-)
+if(TRUST_BUILD_PACKAGE)
+    trust_artifact_target(package ALL
+        COMMENT "Building distribution archive ${TRUST_PKG_ARCHIVE}"
+        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_package.cmake
+        DEPENDS ${TRUST_DIST_DEPENDS}
+    )
+endif()
 
 # -- Test script (configured here; the add_test registration lives in the root
 # CMakeLists.txt after enable_testing(), because add_test requires it) --
@@ -137,34 +145,36 @@ configure_file(
     @ONLY
 )
 
-if(DPKG_DEB_EXECUTABLE)
-    # `ALL` only when dpkg tooling is present; otherwise a normal build must not
-    # depend on Debian-only tools. Clean-tree pre-check — в общем helper.
-    trust_artifact_target(deb ALL
-        COMMENT "Building Debian package (trust-lang_${TRUST_DEB_VERSION}_${TRUST_DEB_ARCH}.deb)"
-        COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
-        DEPENDS ${TRUST_DIST_DEPENDS}
-    )
-    message(STATUS "Deb package enabled (dpkg-deb: ${DPKG_DEB_EXECUTABLE})")
-else()
-    add_custom_target(deb
-        COMMAND ${CMAKE_COMMAND} -E echo "dpkg-deb not found; .deb package target disabled"
-    )
-    message(STATUS "dpkg-deb not found; .deb package target disabled")
-endif() # DPKG_DEB_EXECUTABLE
+if(TRUST_BUILD_PACKAGE)
+    if(DPKG_DEB_EXECUTABLE)
+        # `ALL` only when dpkg tooling is present; otherwise a normal build must not
+        # depend on Debian-only tools. Clean-tree pre-check — в общем helper.
+        trust_artifact_target(deb ALL
+            COMMENT "Building Debian package (${TRUST_PKG_NAME}_${TRUST_DEB_VERSION}_${TRUST_DEB_ARCH}.deb)"
+            COMMAND ${CMAKE_COMMAND} -P ${CMAKE_BINARY_DIR}/cmake/make_deb.cmake
+            DEPENDS ${TRUST_DIST_DEPENDS}
+        )
+        message(STATUS "Deb package enabled (dpkg-deb: ${DPKG_DEB_EXECUTABLE})")
+    else()
+        add_custom_target(deb
+            COMMAND ${CMAKE_COMMAND} -E echo "dpkg-deb not found; .deb package target disabled"
+        )
+        message(STATUS "dpkg-deb not found; .deb package target disabled")
+    endif() # DPKG_DEB_EXECUTABLE
+endif()
 
 # -- `dist`: build ALL distribution artifacts in one call --
 # The archive and the .deb are the distribution outputs when packaging is enabled; the VSIX is added
 # when its target exists (TRUST_BUILD_VSIX). All land in <build>/dist.
-add_custom_target(dist
-    COMMENT "Build all distribution artifacts (archive + deb [+ vsix]) into <build>/dist"
-)
-add_dependencies(dist package)
-if(TARGET deb)
-    add_dependencies(dist deb)
+if(TRUST_BUILD_PACKAGE)
+    add_custom_target(dist
+        COMMENT "Build all distribution artifacts (archive + deb [+ vsix]) into <build>/dist"
+    )
+    add_dependencies(dist package)
+    if(TARGET deb)
+        add_dependencies(dist deb)
+    endif()
+    if(TARGET vsix-trust-lang)
+        add_dependencies(dist vsix-trust-lang)
+    endif()
 endif()
-if(TARGET vsix-trust-lang)
-    add_dependencies(dist vsix-trust-lang)
-endif()
-
-endif() # TRUST_BUILD_PACKAGE

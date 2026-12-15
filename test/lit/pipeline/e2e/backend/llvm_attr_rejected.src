@@ -4,6 +4,6 @@
 # Source-level attributes are not lowered by the LLVM backend: fail-closed diagnostic.
 # ERR: error: LLVM backend does not support source-level attribute
 
-@[noinline] @main() : Int32 := {
+@[noinline@] @main() : Int32 := {
     return 0;
 };

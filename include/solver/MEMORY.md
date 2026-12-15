@@ -2,7 +2,7 @@
 
 > scope: include/solver
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -10,8 +10,19 @@
 SMT-LIB 2 + опциональный Z3 (`WITH_SOLVER`, иначе stub). Слои: план `VcPlan` → печать `SmtAssembler` →
 исполнение `runScript` + `VerificationReport`. Режимы `--solver-mode`: `export`, `calculate`, `assert`. Детали
 и envelope — `solver/README.md`, `VERIFICATION_ENVELOPE.md`; реализация — `vc/`, `smt/`, `impl/`.
+**Реализация — runtime-плагин `libtrust-smt.so`** (`cmake/backend_targets.cmake`; собирается только при
+`TRUST_BUILD_SMT_BACKEND`, default OFF; `WITH_SOLVER=ON` добавляет Z3). Компонент header-only; host
+обращается через data-level ABI (`pipeline/backend/backend_abi.hpp`: `SmtOps::solverRun` + `SmtOps::solverName`). Стадия `Solver`
+владеет планом SMT (`StageOutputs::smt`); `Verify` (host) потребляет этот артефакт и вызывает `solverRun`,
+не пересоздавая план. `--solver-mode=assert` — семантическая трансформация (плагин не нужен);
+`export`/`calculate` и `--verify` при отсутствии плагина отвергаются fail-closed.
 
 ## Facts and invariants
+
+- **⚠ Capability-столбец операций представления — `solver/representation_ops.hpp` (R63):** ключ —
+  `RepresentationOperation` нейтрального каталога (per-operation запись); операции представления HIR вне VC-подмножества
+  (`kEnvelope`), т.е. VC пропускается с диагностикой envelope (не ошибка кодирования) и с именем операции
+  каталога; расхождение столбца и фактического кодирования — `EXPECT`.
 
 - **⚠ План отделён от печати:** декларации печатаются один раз, затем для КАЖДОЙ цели
   `push → аксиомы ЧУЖИХ функций → assert цели → check-sat → pop`; собственная аксиома функции в её цель не
@@ -48,4 +59,4 @@ SMT-LIB 2 + опциональный Z3 (`WITH_SOLVER`, иначе stub). Сло
 ## Relations
 
 - `ir` (HIR/MIR/CFG), `analysis` (BehavioralModes), `session`, `diag`, `sourcemap`; НЕ зависит от `semantic`
-  и `pipeline`. Стадия-обёртка SMT — `pipeline/backend_solver.cpp`; исполнение скрипта — driver.
+  и `pipeline`. Стадия `Solver` живёт в плагине `libtrust-smt.so` (тело — `BackendAbi::stages`); исполнение скрипта — driver.

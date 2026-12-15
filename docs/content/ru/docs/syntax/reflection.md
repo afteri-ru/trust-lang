@@ -141,7 +141,7 @@ weight: 35
     acc := _access_of_(_member_of_(:Dog, "breed"));      # "public"
     ann := _annotations_of_(_member_of_(:Dog, "breed")); # ["maybe_unused"]
     @print("{} {} {} {}\n", tn, names[0], acc, ann[0]);
-    @return 0;
+    return 0;
 }
 ```
 

@@ -3,7 +3,7 @@
 # RUN: %run-if-full '%trust -q --temp-dir $TD --shared-lib -o $TD/libexport.so %s'
 # RUN: %run-if-full 'nm -D $TD/libexport.so | %FileCheck %s'
 
-# `@[export]` публикует символ в `.so` даже при `-fvisibility=hidden` (TL-BUG-004), а `--shared-lib`
+# `@[export@]` публикует символ в `.so` даже при `-fvisibility=hidden` (TL-BUG-004), а `--shared-lib`
 # линкует PIC shared-runtime, а не non-PIC `.a` (TL-BUG-005) — иначе создание `.so` падает на relocation.
 \shared_export;
 

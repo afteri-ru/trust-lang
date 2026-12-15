@@ -309,7 +309,7 @@ TEST_F(TrustedCppTest, DeadlockDetectorThrowsOnTimeout) {
 
 TEST_F(TrustedCppTest, DeadlockDetectorPerObjectTimeout) {
     // Пер-объектный таймаут задаётся АРГУМЕНТОМ КОНСТРУКТОРА AccessShared(value, timeout) (в атрибуте
-    // @[reftype] таймаут НЕ указывается) и перекрывает глобальный: deadlock по нему.
+    // @[reftype@] таймаут НЕ указывается) и перекрывает глобальный: deadlock по нему.
     AccessShared<int> s(42, std::chrono::milliseconds(50));
     auto held = s.lock();
     std::atomic<bool> deadlocked{false};

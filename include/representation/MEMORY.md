@@ -2,7 +2,7 @@
 
 > scope: include/representation
 > role: persistent-memory
-> last_reviewed: 2026-11-22
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -11,6 +11,9 @@
 многовариантных параметров ПО ПОЗИЦИИ), `RepresentationTable` (слот → представление; единицы
 специализации функции; сайт вызова → выбранная единица). Писатель — `optimize`/`materialize`;
 читатель — `transpiler`.
+
+> Терминологическое различие: здесь «представление» — эмуляция СЛОТА значения C++-типом (T1/T2/T3);
+> операции понижения/эмиссии (R63) — отдельный каталог `analysis/representation_operations.hpp`.
 
 ## Facts and invariants
 

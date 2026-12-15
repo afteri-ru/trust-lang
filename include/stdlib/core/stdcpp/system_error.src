@@ -18,7 +18,7 @@ std:: {
 
     system_error ::- %std::system_error {
         # Текст исключения (`std::exception::what`).
-        .what(): StrChar := ...;
+        @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
         # Код ошибки.
         .code(): error_code := ...;
     };

@@ -2,7 +2,7 @@
 #
 # Полнота match по перечислению без `@default` (P3-1) — ОТКЛЮЧАЕМАЯ диагностика уровня warning,
 # включённая ПО УМОЛЧАНИЮ (`-Wenum-match-not-exhaustive`); отключение — `-Wenum-match-not-exhaustive=ignore`.
-@[export("SassValueKind")]
+@[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 
 @main():Int32 := {
@@ -14,6 +14,6 @@ Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
     };
     @return y;
 };
-# CHECK: warning: match on enum 'Kind' is not exhaustive
+# CHECK: error: match on enum 'Kind' is not exhaustive
 # CHECK: Number
 

@@ -206,7 +206,7 @@ buildHoverContents(reader, isCppRequest, cursorLoc, hoverText, hoverLang, trustF
 
 ## 6. wordAt и макросы
 
-`wordAt` распознаёт `@` как часть слова, поэтому ховер над макросом (`@assert`/`@while`/`print`)
+`wordAt` распознаёт `@` как часть слова, поэтому ховер над макросом (`@assert`/`while`/`print`)
 выделяет полное имя с префиксом.
 
 ---
@@ -217,7 +217,7 @@ buildHoverContents(reader, isCppRequest, cursorLoc, hoverText, hoverLang, trustF
 
 - `HandleHover_CppReverseLinkForRationalExample`: cpp→trust обратные ховеры (decl, макрос `@assert`,
   вложенные выражения);
-- trust→cpp ховеры над макросами `@assert`/`@while`/`print`: проверяется, что «→ C++»-ссылка ведёт в
+- trust→cpp ховеры над макросами `@assert`/`while`/`print`: проверяется, что «→ C++»-ссылка ведёт в
   `.cppt` **и** что есть вторичная «Macro:»-ссылка, ведущая в `dsl.src`.
 
 ---

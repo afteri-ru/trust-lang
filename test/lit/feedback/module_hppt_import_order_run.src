@@ -1,0 +1,27 @@
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %split-file %s $TD
+# RUN: %trust -q --module-root $TD --temp-dir $TD/b1 --emit-cpp $TD/root.src > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'rm -rf $TD/c && mkdir -p $TD/c && %trust -q --module-root $TD --temp-dir $TD/c -c $TD/root.src -o $TD/c/root.o > $TD/c/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --module-root $TD --temp-dir $TD/b2 -o $TD/root_bin $TD/root.src && %FileCheck %s --check-prefix=HDR < $TD/b2/root.hppt && $TD/root_bin > $t.out && %FileCheck %s --check-prefix=OUT < $t.out'
+#
+# Обратная связь: `.hppt` агрегирует интерфейсы в ТОПОЛОГИЧЕСКОМ порядке (зависимость раньше
+# зависимого), независимо от порядка импортов: `root` импортирует `a` раньше `b`, где `b` использует `A`.
+//--- root.src
+\std();
+\a();
+\b();
+@main(): Int32 := { $x := B(); @print("{}\n", $x.a.x); @return 0; };
+
+//--- a.src
+\a;
+A ::= :Class { x: Int32 := 1; };
+
+//--- b.src
+\b;
+\a();
+B ::= :Class { a: A := A(); };
+
+# GEN: #include "root.hppt"
+# HDR: struct A
+# HDR: struct B
+# OUT: 1

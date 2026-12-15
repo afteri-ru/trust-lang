@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --cpp-standard=c++14 --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
 # Динамическая проверка требуемого стандарта stdlib-модуля: `\stdcpp\filesystem()` объявляет
-# `@[cpp_std("c++17")]` на `std::filesystem::path` в `.src` (не хардкод в компиляторе). Под целевым
+# `@[cpp_std("c++17")@]` на `std::filesystem::path` в `.src` (не хардкод в компиляторе). Под целевым
 # стандартом ниже C++17 — ошибка (fail-closed).
 
 \\stdcpp\filesystem();
@@ -13,4 +13,4 @@ usePath(p: std::filesystem::path): Bool := {
 mainFn(): Int32 := {
     @return 0;
 };
-# CHECK: error: filesystem::path requires c++17 or newer, but the target C++ standard is c++14
+# CHECK: error: path requires c++17 or newer, but the target C++ standard is c++14

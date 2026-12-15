@@ -2,7 +2,7 @@
 
 > scope: include/ast (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-03
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -12,11 +12,7 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 ключ `kind` (kind→класс+категория кодогена); `AST_SLOT_CLASSES` (`slots/node_slots_x.hpp`) — ключ `class`
 (состав/владение/обход). Публичный путь определения классов — `ast_nodes.hpp`.
 
-| internal-подкаталог | ответственность |
-|---|---|
-| `ast/nodes/` | классы узлов и их семантика |
-| `ast/slots/` | класс-таблица слотов, `forEachSlot`, клон/ремап невладеющих ссылок |
-| `ast/convert/` | `TermToAstConverter`: правила `visit_*`, контекст-маркеры, контракты |
+Детали подкаталогов — в их `MEMORY.md` (`nodes/`, `slots/`, `convert/`).
 
 ## Facts and invariants
 
@@ -24,8 +20,12 @@ Term не хранится, текст — mixin `WithText`. **Две табли
   владелец факта (и единственный писатель слотов) — `semantic`; и семантика (`ExprFacts::exprState`), и
   кодоген читают тип значения только через `ast::materializedValueType`; вторую таблицу не заводить.
 - **⚠ Проекция «значение аргумента / параметр по ПОЗИЦИИ» — `ast/value_slots.hpp` (`argumentValueAt`,
-  `argumentCount`, `parameterAt`):** единое разворачивание `boundArgs`→`m_args`/`ArgNode` и `FuncDecl::m_params`.
-  Потребители (`optimize`, кодоген) не разворачивают слоты сами (R1/R12).
+  `argumentCount`, `parameterAt`):** единое разворачивание `boundArgs`→`m_args`/`CallArgument` и `FuncDecl::m_params`.
+  Потребители (`optimize`, кодоген) не разворачивают слоты сами (R1/R12). **⚠ `$N` — синтаксический `ArgRefExpr`:**
+  все `$N` (включая `$0`) лексятся одним `ARGUMENT`; `TermToAst` строит `ArgRefExpr` с `argIndex`; роль
+  (`$0` → приёмник метода и т.п.) определяет СЕМАНТИКА (`NameResolutionPass`), а не лексер/парсер.
+  Семантический `SelfExpr` (лист, `resultType`, кодоген эмитит `(*this)`) синтезируется только после
+  разрешения роли; `CallArgument` без `m_value` значением-приёмником НЕ является.
 - **⚠ Предикат «объявление задаёт сущность» — `ast/definitions.hpp` (`definesEntity`):** единственное
   определение факта; `module_loader`/`pipeline` его не пересобирают. Тела record/class — `isRecordTypeDecl`.
 - **⚠ Два обхода дерева:** `children()` — только `Traversed`; `m_trust`/контракты/инварианты — `Internal`.
@@ -44,8 +44,12 @@ Term не хранится, текст — mixin `WithText`. **Две табли
 - **⚠ Типы в AST: state — `QualType`, identity — `TypeId`.** Где state (const/inferred) обязан доехать до
   кодогена, поле хранит `QualType`; `TypeId` — для identity/ключей. Потеря state — дефект.
 - **⚠ Идентичность объявления (R23) — `Decl::declId()` (`location/decl_id.hpp`):** назначается
-  `assignDeclarationIds` (pre-order, идемпотентно) в порядке объявлений модуля, переживает клонирование;
+  `assignDeclarationIds` (pre-order) в порядке объявлений модуля, переживает клонирование;
   синтетика id не несёт. `NodeId` (id на каждый узел) не вводится; адрес узла идентичностью не является.
+  **⚠ Назначение ИДЕМПОТЕНТНО по РЕЗУЛЬТАТУ:** повторный вызов на дереве, уже несущем id модуля (по
+  `ownerHash`), — no-op. **Вызывать можно только ДО семантики:** после неё в AST вставлены синтетические
+  объявления (напр. временная `match` `_matchN`), и переприсваивание сдвинуло бы ординалы, разойдясь с
+  `DeclCppFacts` (экспортные C++-имена по `DeclId`) — молчаливая потеря/дублирование объявлений модуля.
 - **⚠ Сайт импорта в AST — `ModulePart{index, body, projection}`:** всё видимое с сайта — ОДИН объект
   `SiteProjection` (отфильтрованный экспорт, namespace-алиасы, несовпавшие маски, protected-флаги);
   владелец проекции — кэш загрузчика (`shared_ptr`), правило видимости — `types/names.hpp`.

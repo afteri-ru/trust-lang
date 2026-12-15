@@ -148,6 +148,13 @@ std::optional<TypeStore::FieldAccessInfo> TypeStore::findFieldAccess(TypeId type
     }
     return std::nullopt;
 }
+DefaultConstructibility TypeStore::defaultConstructibilityOf(TypeId id) const noexcept {
+    if (id == INVALID_TYPE_ID) {
+        return DefaultConstructibility::Unknown;
+    }
+    const TypeDescriptor* desc = descriptorOf(desugaredTypeId(id));
+    return desc != nullptr ? desc->defaultConstructibility : DefaultConstructibility::Unknown;
+}
 
 std::string_view TypeStore::namespacePath(TypeId id) const {
     const TypeDescriptor* desc = descriptorOf(id);

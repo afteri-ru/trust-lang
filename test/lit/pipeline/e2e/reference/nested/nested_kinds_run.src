@@ -1,0 +1,52 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: TD=%t.dir && %run-if-full '%trust -q --temp-dir $TD -o $TD/nested_kinds %s'
+# RUN: %run-if-full '$TD/nested_kinds > %t.out'
+# RUN: %run-if-full '%FileCheck %s <%t.out'
+
+# Вложенные виды ссылок (цепочка отдельных ссылочных типов):
+#   shared<shared>, shared<weak>, weak<shared>, weak<weak> (+ глубина 3),
+#   value-wrap значения-элемента в обёртку (`shared<weak<T>> := w`, `shared<shared<T>> := s`),
+#   зависимые займы `&` и разыменование `*` через вложенные уровни.
+\std();
+:S ::- :@[reftype("shared")@] Int32;
+:W ::- :@[reftype("weak")@] Int32;
+:SS ::- :@[reftype("shared")@] S;
+:WS ::- :@[reftype("weak")@] S;
+:SW ::- :@[reftype("shared")@] W;
+:WW ::- :@[reftype("weak")@] W;
+:SSS ::- :@[reftype("shared")@] SS;
+:SWW ::- :@[reftype("shared")@] WW;
+@main():Int32 := {
+    s : S := 7;
+    w : W := &? s;
+    ss : SS := s;
+    sw : SW := w;
+    ws := &? ss;
+    ww := &? sw;
+    bs := & s;
+    bw := & w;
+    bss := & ss;
+    bsw := & sw;
+    bws := & ws;
+    sss : SSS := ss;
+    wsss := &? sss;
+    sww : SWW := ww;
+    www := &? sww;
+    print("v={} {} {} {} {} {}\n", *s, **w, **ss, ***ws, ****ww, ***sw);
+    print("b={} {} {} {} {}\n", **bs, ***bw, ***bss, ****bsw, ****bws);
+    print("deep={} {}\n", ****wsss, ******www);
+    return 0;
+};
+
+# GEN: using S = trust::Shared<int32_t>;
+# GEN: using SS = trust::Shared<trust::Shared<int32_t>>;
+# GEN: using WS = trust::Weak<trust::Shared<trust::Shared<int32_t>>>;
+# GEN: using SW = trust::Shared<trust::Weak<trust::Shared<int32_t>>>;
+# GEN: using WW = trust::Weak<trust::Shared<trust::Weak<trust::Shared<int32_t>>>>;
+# GEN: trust::Shared<trust::Shared<int32_t>>::from_value(
+# GEN: trust::Shared<trust::Weak<trust::Shared<int32_t>>>::from_value(
+# GEN: *((*(ss.lock())).lock())
+# CHECK: v=7 7 7 7 7 7
+# CHECK: b=7 7 7 7 7
+# CHECK: deep=7 7

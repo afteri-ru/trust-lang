@@ -1,0 +1,42 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: TD=%t.dir && rm -rf $TD && mkdir -p $TD
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir $TD -o $TD/r05 %s && $TD/r05 > %t.out && %FileCheck %s <%t.out'
+#
+# Обратная связь (R05): постфикс `.` крепче префиксного `*`: `*(*n).parent` = `*((*n).parent)`
+# (weak-поле через проекцию shared типизируется и разыменовывается).
+\std();
+Node ::= :Class { id: Int32 := 7; parent: @[reftype("weak")@] Node := _; };
+A ::= :Class {
+    nodes: Vector<@[reftype("shared")@] Node> := [,];
+    get(): @[reftype("shared")@] Node := { @return self.nodes[0]; };
+    p1(): @[reftype("shared")@] Node := {
+        &* n := self.get();
+        @return *(*n).parent;
+    };
+    p2(): Int32 := {
+        &* n := self.get();
+        @return (**(*n).parent).id;
+    };
+    p3(): Int32 := {
+        &* n := self.get();
+        &* q := *(*n).parent;
+        @return (*q).id;
+    };
+};
+@main(): Int32 := {
+    &* a := :A();
+    &* n := :Node();
+    (*n).parent = &n;
+    &* s := n;
+    (*a).nodes.push_back(s);
+    &* p := (*a).p1();
+    @print("p1={}\n", (*p).id);
+    @print("p2={}\n", (*a).p2());
+    @print("p3={}\n", (*a).p3());
+    @return 0;
+};
+# GEN: .lock()
+# CHECK: p1=7
+# CHECK: p2=7
+# CHECK: p3=7

@@ -62,7 +62,7 @@ TypeId StructuralInterner::applyRefType(TypeId base, RefType kind, bool pointeeC
     // и вложенность - составной узел RefTypeData с pointee = base как написан.
     const bool alreadyRef = typeRefOf(base) != RefType::kValue;
     const bool isAlias = m_read.store().getBaseType(base) != INVALID_TYPE_ID;
-    // Pointee `Void` (`@[reftype("ptr")] Void` → `void*`): fast-path бит не несёт структурного
+    // Pointee `Void` (`@[reftype("ptr")@] Void` → `void*`): fast-path бит не несёт структурного
     // pointee, из-за чего рендер `void*` (ветка RefTypeData в `cpp_type_renderer`) не срабатывает
     // (TL-0105). `Void` не алиас, поэтому безопасно перевести в СОСТРУКТУРНЫЙ узел RefTypeData
     // с pointee=`Void` — вид ссылки сохраняется и C++-имя `void*` рендерится.

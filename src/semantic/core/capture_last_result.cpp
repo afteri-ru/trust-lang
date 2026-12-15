@@ -20,7 +20,7 @@ namespace {
 void captureNode(AstNodePtr& node, CaptureLastResultContext& ctx); // forward
 
 bool captureIsLastResultLeaf(const AstNodePtr& node) noexcept {
-    return node && node->kind() == ParserToken::Kind::Ident && requiredText(*node) == "$^";
+    return node && node->kind() == ParserToken::Kind::LastResultRef;
 }
 
 /// Оператор завершает поток управления: путь до конца ветви не доходит (значение не требуется).
@@ -48,12 +48,15 @@ bool captureSubtreeHasLastResult(const AstNodePtr& node) {
     return false;
 }
 
-void captureReplaceLastResult(AstNodePtr node, const std::string& name) {
+void captureReplaceLastResult(AstNodePtr& node, const std::string& name) {
     if (!node) {
         return;
     }
-    if (node->kind() == ParserToken::Kind::Ident && node->as_text() && node->as_text()->text() == "$^") {
-        node->as<IdentName>()->setTextInterned(name);
+    if (node->kind() == ParserToken::Kind::LastResultRef) {
+        const MapperRange lastRange = node->range();
+        auto replacement = std::make_shared<IdentName>(name);
+        replacement->setRange(lastRange);
+        node = std::move(replacement);
         return;
     }
     if (isScopeFormingKind(node->kind())) {
@@ -90,7 +93,7 @@ void captureReportAndWrap(AstNodePtr node, CaptureDiagKind kind, CaptureLastResu
             continue;
         }
         AstNodePtr& child = *childSlot;
-        if (child->kind() == ParserToken::Kind::Ident && requiredText(*child) == "$^") {
+        if (child->kind() == ParserToken::Kind::LastResultRef) {
             if (!reported && ctx.ctx) {
                 switch (kind) {
                 case CaptureDiagKind::NoSource:

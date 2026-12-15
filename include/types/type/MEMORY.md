@@ -2,7 +2,7 @@
 
 > scope: include/types/type
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -12,6 +12,16 @@
 
 ## Facts and invariants
 
+- **⚠ Таблица `RefType × операция` — `ref_operation.hpp` (R64):** полная X-macro
+  (`TRUST_REF_OPERATION_TABLE`, ячейка `{allowed, diagnostic, lowering}`), `refOperationRule` даёт FAULT при
+  отсутствии ячейки; `refConversionRule` (`ref_conversion.hpp`) — единственный вход разрешения ref-конверсии
+  в позиции (assign/init/return/поле/элемент и viability аргумента в `overloadConversionRank`).
+  **Контракт ячеек:** запрещённая ячейка несёт диагностический ключ (`kNone` — только у разрешённых);
+  `kNotApplicable` — операция не относится к виду (предикат `kInitTracking` / extension point `kExpiredCatch`);
+  `errorIdOf(kNotApplicable)` — `FAULT` (вызывать нельзя без проверки `allowed`). Lowering адреса —
+  `kMakeWeak`/`kMakeDependent`, материализуется анализатором в `RefMakeExpr::m_lowering`. Второй перечень
+  допустимых видов/операций у потребителей запрещён.
+
 - **⚠ `TypeClass` — явный lifecycle-факт встроенного типа, НЕ производное от `Data`:** канонический
   `TypeKind` собирается `runtime/trust/type_state.hpp::makeBuiltinTypeKind`; строки/Rational/BigInteger/Dict/
   access-обёртки — `NonTrivial`, `Char*`/числа/Bool/Complex32/64 — `Trivial`.
@@ -19,7 +29,8 @@
   (`count^`, `ns::Class::st`) разбирается ОДИН раз на границе (`methodKeyFromSpelling`), в хранении/поиске
   флаги из строки не извлекаются. Полная идентичность = owner TypeId × MethodKey × `FunctionIdentity`.
   Нативность — свойство ЗАПИСИ `MethodInfo::isNative`, а не ключ. `methodKeyFromSpelling` ОТВЕРГАЕТ `%`
-  (EXPECT): имя метода trust-only.
+  (EXPECT): имя метода trust-only. Ведущий dot-сигил экземплярного члена (`.size`/`.data^`) в
+  `methodKeyFromSpelling` срезается (`stripMemberDotSigil`) — ключ/поиск метода не содержат точки.
 - **⚠ C++-представление вида ссылки — ОДИН источник (`ref_type.hpp`):** `CppTypeRenderer` и
   `TypeNameResolver::wrapRefKind` строят обёртку/суффикс только там.
 - **⚠ Обход type-полей `TypeData` исчерпывающий:** `type_traversal.hpp` — `std::visit`; новый вариант не
@@ -27,14 +38,22 @@
   существующего `TypeData`; потребители не пишут собственных «ручных» traversals. Сборка типа заново
   (подстановка, `substituteTypeParamsImpl`) следует тому же принципу `std::visit`+`static_assert`.
 - **⚠ RefType — X-macro единый источник** (enum + имена/сиглы/строки): `&!`=unique, `&*`=shared, `&?`=weak,
-  `&`=dependent; ось `ptr`/`ref`/`rref`/`ptrptr` — только явный `@[reftype]`. Над АЛИАСОМ ref-вид — составной узел `getOrCreateRefType`;
+  `&`=dependent; ось `ptr`/`ref`/`rref`/`ptrptr` — только явный `@[reftype@]`. Над АЛИАСОМ ref-вид — составной узел `getOrCreateRefType`;
   C++-имя pointee «как написано».
+- **⚠ Вложенная цепочка ref-видов:** `:SS ::- :@[reftype("shared")@] S` над уже-ссылочным `S` строит
+  вложенный узел только в аннотации ТИПА (`applyDeclaredRefKind` `nestOnRef=true`); квалификатор
+  объявления/маркер переменной (`&* x : S`) сверяет вид (`reference kind mismatch`/`-Wref-kind-dup`).
+- **⚠ Value-wrap вложенного pointee — ЕДИНЫЙ предикат `isRefValueWrapConversion` (`ref_conversion.hpp`):**
+  `from == pointee(to)` (даже когда `from` сам ссылочный) — `kWrapFromValue` вида `to`, а не ref→ref:
+  `shared<shared<T>> := s`, `shared<weak<T>> := w`, `unique<shared<T>> := s`; тот же предикат читает
+  кодоген (`needsSharedWrap`). `weak<weak<T>> := w` — `kWeakFromValue` (weak только через `&?`);
+  источник `unique` не копируется (`shared<unique<T>> := u` — `kOwnershipMismatch`, `unique<unique<T>> := u` — `kCopyUnique`).
 - **⚠ Pointee-const — свойство УЗЛА ссылки, отдельный бит identity:** `kTypeKindPointeeConstFlag` (bit 26)
   означает «pointee этой ссылки низкоуровнево const» (`const T*`). Он входит в `TypeKind`/`TypeKey`
   (identity), НЕ путать с `kConstFlag` (qualifier, top-level). `getPointeeType(TypeId)` снимает бит с
   pointee-identity; `getPointeeType(QualType)` проецирует его в `const` и не переносит top-level const
   умного вида (константность привязки; §15.3 REFType.md).
-- **⚠ deleter — часть типа только для `unique`:** `@[deleter(D)]`; у `unique` D входит в ТИП, у `shared` D
+- **⚠ deleter — часть типа только для `unique`:** `@[deleter(D)@]`; у `unique` D входит в ТИП, у `shared` D
   СТИРАЕТСЯ и применяется кодогеном при `adopt`.
 - **⚠ Двухосевая модель:** ось ВЛАДЕНИЯ (value/shared/weak/unique) × ось ДОСТУПА (сырой `&`/`*` vs охраняемый
   `kLocker`). `kLocker` — только у reference-wrapper (`lock()`); многоуровневая ссылочность валидна,

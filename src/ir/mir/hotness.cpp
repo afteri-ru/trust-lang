@@ -63,7 +63,7 @@ HotnessModel computeHotness(const MirModule& mir, const AttrPool& attrs, const s
             model.markHot(decl);
         }
     }
-    // Подсказки — факт ОБЪЯВЛЕНИЯ, а не одного узла: `@[hot]`/`@[cold]` на forward-объявлении
+    // Подсказки — факт ОБЪЯВЛЕНИЯ, а не одного узла: `@[hot@]`/`@[cold@]` на forward-объявлении
     // действует так же, как на определении (группа Optimize собирает флаги со всех узлов).
     std::function<void(const AstNodeBase*)> applyHints = [&](const AstNodeBase* node) {
         if (node == nullptr) {

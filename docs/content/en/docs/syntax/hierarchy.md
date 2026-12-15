@@ -386,7 +386,16 @@ Implementation limits — see [Status](../status/).
   without qualification. In C++ they are emitted as namespaces with the same name; a call `name::f`
   becomes `name::f`. A module does NOT create an automatic namespace: same-named exports of
   different modules without a common namespace cause `multiple definition` (diagnosed by the
-  compiler).
+  compiler). **Beware of C symbols:** a top-level function named `round`, `abs`, `quote`, etc. is
+  emitted into the global C++ namespace and may shadow `::round`/`::abs` (called by `std::` wrappers)
+  without any diagnostic — up to infinite recursion. When porting code from a C++ `namespace N`, wrap
+  declarations in an explicit `N:: { ... };` and call `N::round(...)`.
+- **Same-named top-level native aliases (`Name ::- %Native { ... };`) in different modules**: the
+  module is part of the name identity in the COMPILER, but NOT of the C++ name and NOT of the syntax
+  (`\module::name` is forbidden), so declarations used together must be separated with explicit
+  namespaces (`NsA:: { ... }` / `NsB:: { ... }`) or unique names (`FileCppString`/`PlugCppString`).
+  The same bare name without a namespace is ambiguous at the use site (`ambiguous type name`,
+  listing the exporting modules).
 - Duplicates inside one file are always an error. Private names from different files do not
   conflict; same-named exports of different files collide unless placed in different namespaces.
 - **The same markers select the inheritance access** in the parent class list

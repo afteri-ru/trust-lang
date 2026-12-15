@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R14): маркерное объявление `&? w := n` (неявное shared → weak) получает
+# ТУ ЖЕ диагностику и fix-it `&?n`, что и `w = n` / `@return n` / `$w : weak := n`.
+\std();
+
+Node ::= :Class { v: Int32 := 1; };
+
+@main(): Int32 := {
+    &* n := :Node();
+    &? w := n;
+    @return 0;
+};
+
+# CHECK: error: cannot implicitly convert shared 'shared<Node>' to weak
+# CHECK: note: fix-it: replace with '&?n'

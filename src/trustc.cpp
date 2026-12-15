@@ -1,5 +1,7 @@
 // src/trust.cpp - точка входа в компилятор/транспилятор Trust
 #include "pipeline/pipeline.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
+#include "pipeline/backend_loader.hpp"
 #include "pipeline/cli.hpp"
 #include "pipeline/commands.hpp"
 #include "builddriver/build.hpp"
@@ -280,6 +282,11 @@ int main(int argc, char* argv[], char* envp[]) {
     for (auto& s : argStrs) {
         newArgv.push_back(s.data());
     }
+
+    // Backend plugins (libtrust-*.so) must be loaded BEFORE parsing and before the first Context:
+    // the CLI validates `--backend`/`--emit-llvm` against backend availability, and Context's
+    // constructor freezes the diagnostics registry (a plugin's static-init registrar runs at dlopen).
+    [[maybe_unused]] trust::backend::BackendBootstrap backend_bootstrap;
 
     // Парсинг аргументов командной строки
     auto result = trust::parseCommandLine(std::span<char*>(newArgv.data(), newArgv.size()));

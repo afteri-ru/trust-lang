@@ -1,0 +1,55 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Биндинг-сужение `case(x:T)` в `~`-match: одна проверка на ветку и объявление биндинга из
+# её результата (без второго dynamic_cast и без throw-пути); const/не-const — по источнику.
+\std();
+
+:Base ::= :Class{ @[virtual@] f():Int32 := { @return 1; }; };
+:Derived ::= :Base{ f():Int32 := { @return 2; }; d():Int32 := { @return 7; }; };
+
+ref_case(n: @[reftype("ref")@] Base): Int32 := {
+    [ n ] ~ {
+        [ d:Derived ] --> { @return d.d(); };
+        [ b:Base ] --> { @return b.f(); };
+        [ ... ] --> { @return 0; };
+    };
+    @return 0;
+};
+
+ptr_case(p: @[reftype("ptr")@] Base): Int32 := {
+    [ p ] ~ {
+        [ d:Derived ] --> { @return d.d(); };
+        [ ... ] --> { @return 0; };
+    };
+    @return 0;
+};
+
+shared_case(s: @[reftype("shared")@] Base): Int32 := {
+    [ s ] ~ {
+        [ d:Derived ] --> { @return (*d).d(); };
+        [ ... ] --> { @return 0; };
+    };
+    @return 0;
+};
+
+@main(): Int32 := { @return 0; }
+
+# ref source (non-const): temporary Base&, один dynamic_cast<Derived*>, не-const биндинг
+# CHECK: int32_t ref_case(Base& n) {
+# CHECK: Base& _match1 = n;
+# CHECK: if (Derived* __trust_match0 = dynamic_cast<Derived*>(&_match1)) {
+# CHECK-NEXT: Derived& d = *__trust_match0;
+# CHECK: } else if (true) {
+# CHECK-NEXT: Base& b = _match1;
+
+# ptr source: null-safe dynamic_cast указателя, биндинг-ссылка на разыменованный указатель
+# CHECK: int32_t ptr_case(Base* p) {
+# CHECK: if (Derived* __trust_match0 = dynamic_cast<Derived*>(_match2)) {
+# CHECK-NEXT: Derived& d = *__trust_match0;
+
+# shared source: dynamic_pointer_cast, биндинг — handle shared<Derived> (control block сохранён)
+# CHECK: int32_t shared_case(trust::Shared<Base> s) {
+# CHECK: std::shared_ptr<Derived> __trust_match0 = std::dynamic_pointer_cast<Derived>((_match3).get_shared())
+# CHECK-NEXT: trust::Shared<Derived> d = trust::Shared<Derived>::from_shared_ptr(__trust_match0);
+
+# CHECK-NOT: trust::Error("dynamic cast failed")

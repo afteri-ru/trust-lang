@@ -48,7 +48,7 @@ struct StackCheckGuard {
     long size = 0; ///< @[stack_check(N)@] → check_overflow(N); 0 = limit (check_stack_limit)
 };
 
-/// Защита стека функции из атрибута @[stack_check]: size==0 → check_stack_limit(),
+/// Защита стека функции из атрибута @[stack_check@]: size==0 → check_stack_limit(),
 /// size>0 → check_overflow(N). Семантика уже проверила неотрицательность/целочисленность.
 [[nodiscard]] std::optional<StackCheckGuard> stackCheckGuardOf(const FuncDecl& func, const AttrPool& attrs);
 
@@ -149,12 +149,15 @@ struct OutputState {
 /// Переключатели текущей точки эмиссии.
 struct EmitModeState {
     int exprDepth = 0;
+    /// Корень условия (`if`/`while`/`do-while`) уже изолирован внешними скобками конструкции:
+    /// бинарное выражение на глубине 1 эмитится без собственной пары скобок (`if (a == b)`).
+    bool rootBinaryUnparenthesized = false;
     bool inDefaultArg = false;
     bool inCppBlock = false;
     bool forwardDeclOnly = false;
     /// Идёт эмиссия ИНТЕРФЕЙСА модуля (header-проход, `generateHeaderToFile`) — «публикация/загрузка»,
     /// а НЕ использование потребителем. Отличается от `forwardDeclOnly` тем, что НЕ снимается
-    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std]` типа (R37) на этот
+    /// `BodyEmitInHeaderGuard` при эмиссии тела в заголовке. Гейт `@[cpp_std@]` типа (R37) на этот
     /// проход НЕ срабатывает: ре-экспорт c++20-типа (`\std();`) не должен отвергать программу.
     bool interfaceEmit = false;
 };
@@ -195,12 +198,16 @@ struct DeclFacts {
 struct EmissionAccumulators {
     std::set<std::string> packageHeaders;
     std::set<std::string> requiredIncludes;
+    /// Внешние (`@[include("...")@]`/namespace) заголовки пользователя: эмитятся ПОСЛЕ
+    /// compiler/system-инклюдов, чтобы их макросы не ломали заголовки stdlib/стандартной библиотеки;
+    /// затем macro-guard изолирует trust-идентификаторы.
+    std::set<std::string> userIncludes;
     std::set<TypeId> usedTypes;
     std::vector<std::string> structPodAsserts;
     /// static_assert-проверки интерфейсных границ native-шаблонов (на инстанцирование).
     std::vector<std::string> nativeInterfaceAsserts;
     std::set<std::string> linkLibs;
-    /// Активные C++-зависимости namespace-области (`@[include]`/`@[link]` перед `ns:: { ... }`).
+    /// Активные C++-зависимости namespace-области (`@[include@]`/`@[link@]` перед `ns:: { ... }`).
     std::vector<std::string> scopeIncludes;
     std::vector<std::string> scopeLinkLibs;
 };
@@ -257,35 +264,13 @@ class CppEmitContext {
     /// только разрешённых функций (порядок сохраняется).
     std::vector<std::string> resolveStackCheckAddresses(const std::vector<std::string>& names);
 
-    /// Fail-closed гейт целевого стандарта C++ (R37): если конструкция `what` (напр. `if consteval`)
-    /// требует уровня выше целевого (`--cpp-standard`) — диагностика-ошибка `CppStandardTooLow`.
-    /// Эмиссию останавливает ошибка; тихого пропуска/подмены нет.
-    void requireCppFeature(CppFeature feature, MapperRange range, std::string_view what) const;
-
-    /// Тот же гейт для НЕ-конструкции с уже известным минимальным стандартом. Единственный владелец
-    /// проверки `supportsCppStandard` в кодогене; `requireCppFeature` делегирует сюда.
-    void requireCppStandard(CppStandard required, MapperRange range, std::string_view what) const;
-
-    /// Гейт целевого стандарта для СТАНДАРТНЫХ C++-атрибутов узла объявления (R37): [[deprecated]]
-    /// (C++14), [[nodiscard]]/[[maybe_unused]] (C++17), [[no_unique_address]] (C++20). Ставится в
-    /// точках, где attr-префикс узла попадает в вывод; невыразимый на целевом стандарте атрибут —
-    /// диагностика `CppStandardTooLow` (fail-closed). GNU-атрибуты (`[[gnu::*]]`) версии не требуют.
-    void gateStdAttrs(const AstNodeAttr& node, MapperRange range) const;
-
-    /// Декларативное требование стандарта `@[cpp_std("<min>"[, "<removed>"])]` объявления.
+    /// Декларативное требование стандарта `@[cpp_std("<min>"[, "<removed>"])@]` объявления.
     struct CppStdRequirement {
         CppStandard min;                    ///< минимальный стандарт (обязателен)
         std::optional<CppStandard> removed; ///< стандарт, в котором объявление deprecated/удалено (опционально)
     };
     /// Требование стандарта у объявления (`nullopt` — атрибута нет).
     [[nodiscard]] std::optional<CppStdRequirement> declaredCppStdOf(const AstNodeAttr& node) const;
-    /// Гейт `@[cpp_std]`: при недостатке/устаревании целевого стандарта — диагностика `CppStandardTooLow` (fail-closed).
-    void requireDeclaredCppStandard(const AstNodeAttr& node, MapperRange range, std::string_view what) const;
-
-    /// Гейт `@[cpp_std]`, объявленного на самом ТИПЕ (`CppTypeFacts` типа). Проверяется ON-USE
-    /// (при материализации C++-имени типа), а НЕ при эмиссии объявления: тип регистрируется всегда.
-    void requireDeclaredTypeCppStandard(TypeId typeId, MapperRange range, std::string_view what) const;
-
     /// C++-имя сущности (единая точка для значений/функций). Модуль в имя не входит.
     [[nodiscard]] std::string cppName(std::string_view trustName, CppEntityKind kind) const;
 
@@ -400,8 +385,8 @@ class CppEmitContext {
     std::optional<MapperFile> m_captureTarget;
 };
 
-/// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include]`/
-/// `@[link]` директивы кладутся в стек эмиссии, на выходе — снимаются (ранние return не оставляют
+/// RAII-обёртка активных include/link namespace-области: на входе в `ScopeBlock` с `@[include@]`/
+/// `@[link@]` директивы кладутся в стек эмиссии, на выходе — снимаются (ранние return не оставляют
 /// мусор). Собирает `ScopeBlock` как единственного владельца факта (NamespaceScope — семантика).
 class ScopeIntegrationGuard {
   public:

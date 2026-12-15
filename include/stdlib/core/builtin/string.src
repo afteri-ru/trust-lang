@@ -6,12 +6,12 @@
 # интерфейс через нативные привязки `%member`/`%trust::fn`. Сгенерированного класса строк НЕТ, EMBED-тел НЕТ.
 # Плоские имена StrChar/StrChar8/... — seed-инстансы `Str<Char>`/`Str<Char8>`/... .
 #
-# @[include("@trust/string_support.hpp")] — класс `String` + рантайм-примитивы: <string> для базиса,
+# @[include("@trust/string_support.hpp")@] — класс `String` + рантайм-примитивы: <string> для базиса,
 # Unicode-кодеки (trust::unicode), std::formatter-специализации и C++-алиасы фиксированных семейств.
 
 # Граница типового параметра «символьное семейство» — ЯЗЫКОВОЙ набор типов:
 # элемент `Str<Elem>` обязан быть одним из символьных семейств. Проверяет ОБЩИЙ `boundViolationReason`
-# в точке инстанциации (не спец-ветка компилятора). Объявлен ДО атрибутов `Str`: `@[...]`-атрибуты
+# в точке инстанциации (не спец-ветка компилятора). Объявлен ДО атрибутов `Str`: `@[...@]`-атрибуты
 # привязываются к НЕПОСРЕДСТВЕННО следующему объявлению.
 Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
 
@@ -25,7 +25,7 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     # устаревший способ повторения строки; используйте оператор `*`.
     @[deprecated("string repetition ':Str(count, ch)' is deprecated; use the '*' operator (e.g. s * n)")@]
     Str(count: UInt64, ch: Elem): Str<:Elem, :Alloc> := ...;
-    # c_str/data возвращают view в буфер строки: @[dependent] переносит контракт на переменную.
+    # c_str/data возвращают view в буфер строки: @[dependent@] переносит контракт на переменную.
     @[dependent@]
     .c_str^(): @[reftype(ptr)@] Elem^ := %c_str ...;
     @[dependent@]
@@ -48,6 +48,9 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     .shrink_to_fit() := %shrink_to_fit ...;
     .resize(n: UInt64) := %resize ...;
     .append(s: Str<:Elem, :Alloc>) := %append ...;
+    # Позиционные перегрузки (зеркало std::basic_string): append(s, pos[, len]) — срез строки.
+    .append(s: Str<:Elem, :Alloc>, pos: UInt64) := %append ...;
+    .append(s: Str<:Elem, :Alloc>, pos: UInt64, len: UInt64) := %append ...;
     # `[]=` — НАРАЩИВАНИЕ (append): объявляемый оператор `_appenditem_` → `append`.
     _appenditem_(s: Str<:Elem, :Alloc>) := %append ...;
     .push_back(c: Elem) := %push_back ...;
@@ -56,20 +59,29 @@ Chars ::= :Char + :Char8 + :Char16 + :Char32 + :WChar + :TChar;
     .erase(pos: UInt64, len: UInt64) := %erase ...;
     .replace(pos: UInt64, len: UInt64, s: Str<:Elem, :Alloc>) := %replace ...;
     .assign(s: Str<:Elem, :Alloc>) := %assign ...;
-    # find/rfind — позиция или -1 (npos): осознанное отклонение от C++ size_type ради
-    # эргономики (аналог Java/Go). Контракт зафиксирован в types/registry/MEMORY.md.
-    .find^(s: Str<:Elem, :Alloc>): Int64 := %find ...;
-    .rfind^(s: Str<:Elem, :Alloc>): Int64 := %rfind ...;
+    # find/rfind и find_first_of/last_of/not_of — зеркало std::basic_string: UInt64, позиция или
+    # npos; беззнаковая позиция (отрицательный отсчёт от конца у поиска не используется).
+    # Константа доступна через семейство: StrChar::npos, StrChar16::npos, … (унаследована от basic_string::npos).
+    @::npos: UInt64 := ...;
+    .find^(s: Str<:Elem, :Alloc>): UInt64 := %find ...;
+    .find^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %find ...;
+    .rfind^(s: Str<:Elem, :Alloc>): UInt64 := %rfind ...;
+    .rfind^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %rfind ...;
     .substr^(pos: UInt64, len: UInt64): Str<:Elem, :Alloc> := %substr ...;
     .compare^(s: Str<:Elem, :Alloc>): Int32 := %compare ...;
     .starts_with^(s: Str<:Elem, :Alloc>): Bool := %starts_with ...;
     .ends_with^(s: Str<:Elem, :Alloc>): Bool := %ends_with ...;
     .contains^(s: Str<:Elem, :Alloc>): Bool := %contains ...;
-    # find_first_of/last_of/not_of — прямые срез-привязки std::basic_string; substr(pos) — остаток
-    # строки от pos (перегрузка по арности с substr(pos,len)). find* возвращают позицию-или-(-1).
-    .find_first_of^(s: Str<:Elem, :Alloc>): Int64 := %find_first_of ...;
-    .find_last_of^(s: Str<:Elem, :Alloc>): Int64 := %find_last_of ...;
-    .find_first_not_of^(s: Str<:Elem, :Alloc>): Int64 := %find_first_not_of ...;
+    # substr(pos) — остаток строки от pos (перегрузка по арности с substr(pos,len)). find* возвращают
+    # позицию или npos (как std::basic_string).
+    .find_first_of^(s: Str<:Elem, :Alloc>): UInt64 := %find_first_of ...;
+    .find_first_of^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %find_first_of ...;
+    .find_last_of^(s: Str<:Elem, :Alloc>): UInt64 := %find_last_of ...;
+    .find_last_of^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %find_last_of ...;
+    .find_first_not_of^(s: Str<:Elem, :Alloc>): UInt64 := %find_first_not_of ...;
+    .find_first_not_of^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %find_first_not_of ...;
+    .find_last_not_of^(s: Str<:Elem, :Alloc>): UInt64 := %find_last_not_of ...;
+    .find_last_not_of^(s: Str<:Elem, :Alloc>, pos: UInt64): UInt64 := %find_last_not_of ...;
     .substr^(pos: UInt64): Str<:Elem, :Alloc> := %substr ...;
     # trim(): срез без ведущих/замыкающих ASCII-пробельных элементов (реализация — метод заголовка).
     .trim^(): Str<:Elem, :Alloc> := %trim ...;

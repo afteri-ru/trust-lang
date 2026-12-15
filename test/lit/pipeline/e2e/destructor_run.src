@@ -7,21 +7,21 @@
 # T5: обычный и ВИРТУАЛЬНЫЙ деструкторы компилируются, линкуются и вызываются по цепочке
 # (производный → базовый). Виртуальный деструктор базы — обязательный идиом полиморфного удаления.
 \std();
-count : Int32 := 0;
+cnt : Int32 := 0;
 :Base ::= :Class{
-    @[virtual]
+    @[virtual@]
     ping^():Int32 := { @return 1; };
-    @[virtual]
-    ~Base() := { count += 1; };
+    @[virtual@]
+    ~Base() := { cnt += 1; };
 };
 :Derived ::= :Base{
-    ~Derived() := { count += 10; };
+    ~Derived() := { cnt += 10; };
 };
 @main():Int32 := {
     {
         d : Derived := Derived();
     };
-    @print("{}\n", count);
+    @print("{}\n", cnt);
     @return 0;
 }
 # GEN: virtual ~Base()

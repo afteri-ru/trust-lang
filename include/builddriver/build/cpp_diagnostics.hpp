@@ -5,6 +5,8 @@
 // только преобразование JSON-потока компилятора в записи. Позиция привязана к сгенерированному
 // `.cppt`; перевод в `.src` — отдельным шагом через `sourcemap` (владелец cpp↔src).
 
+#include "diag/severity.hpp"
+
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -14,12 +16,12 @@ namespace trust {
 
 /// Одна разобранная диагностика C++-компилятора: позиция в сгенерированном файле + текст.
 struct CppDiagnostic {
-    std::string file;        ///< путь файла как сообщил компилятор (может быть относительным)
-    std::uint32_t line{0};   ///< 1-based
-    std::uint32_t column{0}; ///< 1-based (байтовый столбец либо кодовые точки — см. флаг)
-    std::string severity;    ///< "error" / "warning" / "note"
-    std::string message;     ///< текст сообщения
-    std::string option;      ///< gcc-поле "option" / clang ruleId — подсказка пользователю
+    std::string file;                   ///< путь файла как сообщил компилятор (может быть относительным)
+    std::uint32_t line{0};              ///< 1-based
+    std::uint32_t column{0};            ///< 1-based (байтовый столбец либо кодовые точки — см. флаг)
+    Severity severity{Severity::Error}; ///< уровень из вывода компилятора
+    std::string message;                ///< текст сообщения
+    std::string option;                 ///< gcc-поле "option" / clang ruleId — подсказка пользователю
     /// Столбец задан в кодовых точках UTF-8 (clang SARIF) и требует пересчёта в байтовый;
     /// false — столбец уже байтовый (gcc JSON `byte-column`).
     bool column_in_code_points{false};

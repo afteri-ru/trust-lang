@@ -11,38 +11,38 @@
 @[cpp_std("c++11")@]
 std:: {
     logic_error ::- %std::logic_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     domain_error ::- %std::domain_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     invalid_argument ::- %std::invalid_argument {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     length_error ::- %std::length_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     out_of_range ::- %std::out_of_range {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     runtime_error ::- %std::runtime_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     range_error ::- %std::range_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     overflow_error ::- %std::overflow_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 
     underflow_error ::- %std::underflow_error {
-        .what(): StrChar := ...;
+        @[virtual@] @[noexcept@] .what^(): @[reftype("ptr")@] Char^ := ...;
     };
 };

@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 
 # Поведенческий флаг можно включить из источника через @_OPTION_("solver-loop-unroll", "on"):
@@ -18,3 +19,4 @@ sum(n:Int32):Int32 trust_post( sum >= 0 ) := {
 # SM2: (assert (not (=> (or (or (not (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n)) (and (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n) (not (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n)))) (and (and (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n) (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n)) (not (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n)))) (bvsge ((_ sign_extend 24) (ite (and (and (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n) (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n)) (not (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n))) (_ bv0 8) (ite (and (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n) (not (bvslt ((_ sign_extend 24) (_ bv0 8)) sum_n))) (_ bv0 8) (_ bv0 8)))) (_ bv0 32)))))
 # SM2: (check-sat)
 # SM2: (pop 1)
+

@@ -1,7 +1,7 @@
 \mem();
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Нативные виды (Native-ось, задаются только явным @[reftype(...)]): rref -> C++ `T&&`,
+# Нативные виды (Native-ось, задаются только явным @[reftype(...)@]): rref -> C++ `T&&`,
 # ptrptr -> C++ `T**`. Снятие одного уровня с `T**` оператором `*` -> `T*` через перегрузку
 # trust::checked_deref(T**) (без UB на null).
 @main():Int32 := {

@@ -8,4 +8,4 @@
     p := pair(1);
     @return 0;
 }
-# CHECK: error: constructor of native template 'pair' requires an explicit target type
+# CHECK: error: constructor of native template 'pair' requires the generic template form

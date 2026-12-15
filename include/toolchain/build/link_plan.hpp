@@ -25,10 +25,10 @@ struct LinkPlan {
 /// `root` — каталог сборки (для package-relative путей `packages/<pkg>-<md5>/...`),
 /// `stdlib_root` — распакованный stdlib (владелец линковочного контракта stdlib),
 /// `headers` — пути `#include`, реально использованные кодом,
-/// `linkLibs` — логические имена из `@[link("...")]`. Неизвестное логическое имя — системная
+/// `linkLibs` — логические имена из `@[link("...")@]`. Неизвестное логическое имя — системная
 /// библиотека `-l<name>`. false + out_error: дубль провайдера, неизвестный kind/capability,
 /// отсутствующий package-relative файл.
-bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::path& stdlib_root,
-                     const std::vector<std::string>& headers, const std::vector<std::string>& linkLibs, LinkPlan& out, std::string& out_error);
+bool resolveLinkPlan(const std::filesystem::path& root, const std::filesystem::path& stdlib_root, const std::vector<std::string>& headers,
+                     const std::vector<std::string>& linkLibs, LinkPlan& out, std::string& out_error);
 
 } // namespace trust::toolchain

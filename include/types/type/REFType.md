@@ -76,7 +76,7 @@
 **Форма записи.** Параметры атрибутов хранятся как текст, поэтому имя вида можно указывать
 **без кавычек** (`@[reftype(ptr)@]` - рекомендуется, как `#[repr(C)]`/`@safe` в других языках)
 или **в строке** (`@[reftype("ptr")@]`) - обе формы эквивалентны. Каноническое закрытие атрибута —
-`@]`; форма `@[name]` диагностируется `-Wsigil` (см. `docs/content/ru/docs/syntax/concept.md`).
+`@]`; форма `@[name@]` диагностируется `-Wsigil` (см. `docs/content/ru/docs/syntax/concept.md`).
 Битовая раскладка `TypeKind`, где хранится `RefType` (биты 16–19), - в разделе «Битовая структура
 TypeKind» документа `TYPE.md`.
 
@@ -132,7 +132,10 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 1. Нельзя в **одном** объявлении сделать ссылку на ссылку на ссылку - признак ссылки один.
 2. Признак ссылки - только один на тип-объявление.
 3. «Совмещённое владение» в C++-смысле (`shared_ptr<T*>`) в одном объявлении **не выражается** -
-   только цепочкой отдельных ссылочных типов (`Shared := @[reftype("shared")@] :Ptr`).
+   только цепочкой отдельных ссылочных типов: `:S ::- :@[reftype("shared")@] Int32;` (`shared<Int32>`),
+   `:SS ::- :@[reftype("shared")@] S;` (`shared<shared<Int32>>`). Вложенность строит аннотация
+   ТИПА над ссылочным базой; маркер/квалификатор объявления сверяет вид (`reference kind mismatch`),
+   а не создаёт уровень. `mptr` (`T C::*`) с ref-видами не комбинируется.
 4. **Предопределённые уровни-сокращения:** `kPtr` (`T*`, 1 уровень) задаётся только явным
    `@[reftype("ptr")@]`;
    `kPtrPtr` (`T**`) — нативный вид, реализован (задаётся явным `@[reftype("ptrptr")@]`).
@@ -170,7 +173,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   `accessPolicyType` (shared/weak) — ЧАСТЬ типа (входят в `TypeKey.children`): `unique<T,D1> != unique<T,D2>`,
   `shared<T,P1> != shared<T,P2>`; при них вид ВСЕГДА структурный узел (fast-path бит не применяется).
 - Атрибут `@[reftype("...")@]` (`attr::Reftype`, `attrs/attr_builtin.hpp`, `attr_builtin.cpp`).
-- **Атрибут `@[deleter(D)]`** (`attr::Deleter`): deleter внешнего ресурса, ровно один аргумент - имя
+- **Атрибут `@[deleter(D)@]`** (`attr::Deleter`): deleter внешнего ресурса, ровно один аргумент - имя
   deleter-типа (встроенный `Group::kDeleterPolicy`: `FreeDeleter`, `FileDeleter`; либо нативный класс).
   Допустим только на владеющих видах `unique`/`shared`; для `unique` `D` входит в ТИП
   (`RefTypeData::deleterType`, `unique<T,D1> != unique<T,D2>`), для `shared` стирается.
@@ -192,7 +195,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 - **C-строка** — указатель на элемент строки: `@[reftype(ptr)@] Char^` → `const char*`,
   `@[reftype(ptr)@] WChar^` → `const wchar_t*` (единое представление через `applyRefType(..., kPtr,
   pointeeConst=true)`; отдельного зарегистрированного типа нет). Результат `StrChar/StrWChar.c_str()/data()`
-  — const-метод с контрактом `@[dependent]`: указатель — производное представление буфера строки.
+  — const-метод с контрактом `@[dependent@]`: указатель — производное представление буфера строки.
 - **Методы типов**: реестр нативных методов на встроенных типах в `TypeSystem`
   (`TypeDescriptor::methods` - `std::map<std::string, TypeId>` имя → функциональный тип,
   `addMethod`/`findMethod`); метод и функция - одно и то же (сигнатура = `FunctionTypeData`);
@@ -224,17 +227,19 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
   `@[reftype("...")@]` на объявлении (вид ссылки - часть ТИПА, маркер задаёт его у переменной);
   дальше работают стандартные `applyRefAttrs` (семантика; повторное применение при совпавшем виде
   идемпотентно) и reftype-ветка `DeclEmitter` (кодоген).
-  Кодогенерация: shared/weak - конструктор `trust::Shared/Weak<...>(init)` (для address-of-инициализатора
-  `& x` - копирующая `= <init>`, чтобы избежать most-vexing-parse), unique -
-  `trust::StaticUnique<PoT> x(init)` (unique без deleter); для авто-вывода pointee берётся из
-  выведенного типа (getPointeeType).
+  Кодогенерация: shared - конструктор `trust::Shared<...>(init)` (для address-of-инициализатора
+  `& x` - копирующая `= <init>`, чтобы избежать most-vexing-parse), weak - конструктор
+  `trust::Weak<...>(init)` от `&? x`, unique - `trust::StaticUnique<PoT> x(init)` (unique без deleter);
+  для авто-вывода pointee берётся из выведенного типа (getPointeeType).
 - **Справа/в выражении**:
-  - `& expr` (address-of/borrow): `& shared_var` → `weak`-наблюдатель (weak получается ТОЛЬКО из
-    shared); `& value` / `& dependent_var` → зависимый заём `dependent` (C++ `T&`); `& unique` →
-    ошибка (монопольное владение: только move/swap).
-    Типизация - `ExprTyper` (case `RefMakeExpr`), тип результата (weak) сохраняется в
-    `RefMakeExpr::m_resultType` (транспилятору локальные символы недоступны), кодоген - эмиссия
-    `trust::Weak<...>(c_x)` (`ExprEmitter::visit_RefMakeExpr`).
+  - `&? expr` — слабая ссылка (`weak`) из `shared` (единственный способ создать weak):
+    `&? shared_var` → `weak`-наблюдатель; для не-shared операнда — ошибка.
+  - `& expr` — заём lvalue (`dependent`, C++ `T&`): `& value` / `& dependent` / `& shared` /
+    `& weak` → `dependent` (в т.ч. `& shared_var` даёт `dependent<shared<T>>` — заём хендла, НЕ weak);
+    `& unique` → ошибка (монопольное владение: только move/swap).
+    Типизация - `ExprTyper` (case `RefMakeExpr`), тип результата сохраняется в
+    `RefMakeExpr::m_resultType` (транспилятору локальные символы недоступны); кодоген - эмиссия
+    `trust::Weak<...>(c_x)` для `&?` (`ExprEmitter::visit_RefMakeExpr`), операнд как есть для `&`.
   - `* expr` - снять ОДИН уровень ссылки операнда. Для `shared` - доступ к ДАННЫМ `*(ref.lock())`
     (под защитой; lock() бросает на истёкшей ссылке); для `weak` - UPGRADE во владеющую `shared`
     (`trust::Shared<PoT>::from_shared_ptr(ref.lock_shared())` - тот же объект, пусто на истёкшей;
@@ -293,7 +298,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 - A1 владелец из значения: эксклюзивный (`b := v`) / разделяемый (`s := v`);
 - A2 владелец из владельца: promote (эксклюзив→разделяемый), demote (разделяемый→эксклюзивный при
   единственном владельце);
-- A3 наблюдатель из владельца (`w := & s`);
+- A3 наблюдатель из владельца (`w := &? s`);
 - A4 adopt внешнего ресурса (сырой handle + deleter) — не-память ресурсы;
 - A5 aliasing-владелец на подобъект/член (продление жизни родителя) + lifetime-anchor;
 - A6 владелец массива (`T[]`, длина);
@@ -375,10 +380,10 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 - **const-владение** — квалификатор pointee: `Shared<const T>` / `Unique<const T>` (атрибут
   `@[const@]`/`^` на pointee);
 - **backend/policy** — аргумент `@[reftype(...)@]` (sync, atomic);
-- **deleter** — отдельный атрибут `@[deleter(<Type|fn>)]`; для `unique` **часть типа**
+- **deleter** — отдельный атрибут `@[deleter(<Type|fn>)@]`; для `unique` **часть типа**
   (`Unique<T,D>`, как `unique_ptr<T,D>`), для `shared` — аргумент создания/`adopt` (type-erased,
   тип остаётся `Shared<T>`). Runtime реализован: `Unique<V,D>`,
-  `Shared(V*, D)`/`Shared::adopt`; языковой атрибут `@[deleter]` **реализован** (см. §6): валидация
+  `Shared(V*, D)`/`Shared::adopt`; языковой атрибут `@[deleter@]` **реализован** (см. §6): валидация
   в `applyRefAttrs`, `D` входит в `TypeId` для `unique`, кодоген - `<Wrapper>::adopt(handle, D{})`;
 - **режим доступа** — `Const` как параметр guard'а.
 
@@ -390,6 +395,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 - **массивы** — specialization pointee (`T[]`), для языка используется `:Array`;
 - **aliasing / `shared_from_this`** — обязательные операции shared-family (для прочих видов —
   compile-time ошибка); runtime реализован: `EnableSharedFromThis<V>` (K1) и `alias(owner, subobject)`;
+  язык-уровневый доступ — `@[enable_shared_from_this@]` на классе + интринсики `shared_from_this()`/`weak_from_this()`;
 - **atomic** — policy/backend `shared`;
 - **COW/clone** — библиотечная надстройка (требует копируемости pointee).
 
@@ -399,7 +405,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 |---|---|---|
 | non-null | контракт + `optional`; не вид | move-from всегда даёт пустое состояние владельца |
 | observer | `Weak` (checked, shared-only) + `kDependent` (checked, локальная) | checked над exclusive невозможен без control block |
-| deleter/ресурсы | атрибут `@[deleter]` + `adopt`; не вид | одинаковая семантика владения, разное действие destruction |
+| deleter/ресурсы | атрибут `@[deleter@]` + `adopt`; не вид | одинаковая семантика владения, разное действие destruction |
 | массивы | specialization pointee; не вид | для языка есть `:Array` |
 | const-владение | квалификатор pointee; не вид | const ортогонален владению (как в C++) |
 | aliasing / `shared_from_this` | операции shared-family | требуют control block и «первого владельца» |
@@ -426,7 +432,7 @@ address-of/borrow, `*` — разыменование, `:=:` — move/swap) да
 слияния всех типов в один.
 
 **Выбор backend — декларативный** (прецедент — sync-policy): аргумент `@[reftype(...)@]` (и/или
-отдельные атрибуты вроде `@[deleter]`), с валидацией по виду. Кодоген отображает
+отдельные атрибуты вроде `@[deleter@]`), с валидацией по виду. Кодоген отображает
 `(вид, backend) → {C++-тип, инклюд, lowering}`; недоступные операции диагностируются (без fallback).
 
 Примеры сопоставления:
@@ -484,12 +490,16 @@ backend) → нужен единый источник истины.
     → refcount-утечка; default error), `-Wrecursive-unique` (взаимное эксклюзивное владение `unique`-указателями
     неконструируемо), `-Wrecursive-value` (цикл по value-вложению/`StaticUnique` → бесконечный размер).
     Self-ссылка `unique`-указателем (`Node` владеет другим `Node`) — легальный owned-список, НЕ цикл.
+    **`-Wrecursive-shared` — per-participant:** выдаётся на КАЖДОЕ owning-`shared`-поле участника цикла
+    (self=1, перекрёстный/длинный цикл=N; порядок по диапазонам). Локальное подавление — позиционное
+    (`@_OPTION_PUSH_; @_OPTION_("recursive-shared","ignore"); … @_OPTION_POP_;`): для перекрёстного цикла
+    требуется подавить каждого участника (`value`/`unique`-циклы остаются жёсткими ошибками).
 
 ## 12. Итог
 
 Модель Trust - **один признак ссылки на объявление** (плоский `RefType`) + **цепочки отдельных
 ссылочных типов** для вложенности. Это осознанное упрощение ради ясности и безопасности
-(сырые виды задаются явным `@[reftype]`). Модель согласована с C/C++ в части
+(сырые виды задаются явным `@[reftype@]`). Модель согласована с C/C++ в части
 «синтаксические формы - разные типы» и «value/shared/weak/unique ↔ значение и умные указатели»,
 но отказывается от совмещения осей в одном объявлении.
 
@@ -512,7 +522,7 @@ backend) → нужен единый источник истины.
 ### 13.2 Синтаксис
 
 ```
-@[reftype( <kind> [, <policy> [, <impl>]] )@]   +   @[deleter(<D>)]
+@[reftype( <kind> [, <policy> [, <impl>]] )@]   +   @[deleter(<D>)@]
 ```
 
 | Поз. | Роль | Обязательно | Дефолт |
@@ -573,14 +583,14 @@ Guard доступа — единый `Locker` (policy-agnostic; способ с
 |---|---|---|---|
 | Владение | `@[reftype(<kind>)@]` | тип/кодоген | да |
 | Доступ/синхронизация | 2-й/3-й аргумент `reftype` | тип/кодоген | да |
-| Область жизни (region) | `@[lifetime(<area>[,<name>])]` | анализ (стирается) | нет |
-| Разрушение | `@[deleter(D)]` | runtime-действие | да (`unique`); стирается (`shared`) |
-| Мутабельность | `@[const]`/`^` | символ/pointee | квалификатор pointee |
-| Стабильность адреса | `@[pin]` | анализ (стирается в кодогене) | нет |
+| Область жизни (region) | `@[lifetime(<area>[,<name>])@]` | анализ (стирается) | нет |
+| Разрушение | `@[deleter(D)@]` | runtime-действие | да (`unique`); стирается (`shared`) |
+| Мутабельность | `@[const@]`/`^` | символ/pointee | квалификатор pointee |
+| Стабильность адреса | `@[pin@]` | анализ (стирается в кодогене) | нет |
 
 Правила совместимости собраны в единой матрице (`checkQualifierApplicable`, `semantic/ref/ref_kind.hpp`):
 `deleter` применим только к владеющим видам (`unique`/`shared`); `lifetime` - только к **нативному
-невладеющему view** (`ptr`/`ref`/`rref`/`ptrptr`); `dependent` НЕ принимает `@[lifetime]` — его регион и
+невладеющему view** (`ptr`/`ref`/`rref`/`ptrptr`); `dependent` НЕ принимает `@[lifetime@]` — его регион и
 инвалидацию ведёт `DependentFlowPass` автоматически; `pin` применим к объявлениям, а его enforcement (запрет
 записи/move/swap pinned-объекта) — в типере (`semantic/typer/binary_typer.cpp`); `pin` analysis-only и в
 identity/манgлинг не входит. `pin`/`lifetime` регистрируются как built-in (`attr::Pin`/`attr::Lifetime`);
@@ -589,7 +599,7 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 Квалификаторы (`deleter`/`lifetime`/`pin`) применяются только к объявлениям переменных/параметров; на
 **возвращаемом типе функции** они не поддерживаются (кроме `reftype`) и дают явную диагностику.
 
-### 14.2 Контракт `@[lifetime(<area>[, <name>])]`
+### 14.2 Контракт `@[lifetime(<area>[, <name>])@]`
 
 - `area` (**обязателен**): `self` | `param` | `var` | `named` | `program` | `thread` | `scope` | `_`;
 - `name` (опционален): обязателен ⟺ `area ∈ {param, var, named}`, иначе запрещён;
@@ -597,8 +607,8 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 - классы хранения (`static`/`auto`) в синтаксис **не выносятся** (это C-лексика, перегруженная; маппинг
   storage→region см. ниже).
 
-Примеры: `@[lifetime(self)]`, `@[lifetime(param, x)]`, `@[lifetime(var, y)]`, `@[lifetime(named, a)]`,
-`@[lifetime(program)]`, `@[lifetime(_)]`.
+Примеры: `@[lifetime(self)@]`, `@[lifetime(param, x)@]`, `@[lifetime(var, y)@]`, `@[lifetime(named, a)@]`,
+`@[lifetime(program)@]`, `@[lifetime(_)@]`.
 
 ### 14.3 Storage duration × region
 
@@ -607,7 +617,7 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 | Хранение / владелец | Выводимый регион |
 |---|---|
 | Глобал/статик/литерал; код (функции/типы) | `program` (программная длительность) |
-| `@[thread_local]` | `thread` |
+| `@[thread_local@]` | `thread` |
 | Локальная/временная (стек) | текущий блок/вызов (`scope`, дефолт) |
 | Heap за `unique`/`shared`-handle | регион **владельца-handle** (не heap) |
 
@@ -617,8 +627,8 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 
 ### 14.4 Что реализовано / вне этого шага
 
-- **Реализовано:** `unique` как вид владения; регистрация `@[pin]`/`@[lifetime]`; единая матрица
-  `checkQualifierApplicable` + валидация контракта `lifetime`; `@[pin]` (стабильность адреса) —
+- **Реализовано:** `unique` как вид владения; регистрация `@[pin@]`/`@[lifetime@]`; единая матрица
+  `checkQualifierApplicable` + валидация контракта `lifetime`; `@[pin@]` (стабильность адреса) —
   analysis-only контракт: запрет записи/move/swap pinned-объекта в типере; диагностика для квалификаторов
   на возвращаемом типе функции.
 - **Реализовано (доп., runtime):** ESCAPABLE observer-заём — `Shared::borrow()/borrow_const()` →
@@ -631,6 +641,9 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
   путях выхода и last-use для weak. Модель — **не заём Rust**: контролируется инвалидация
   производного представления (view/наблюдателя) при мутации/перемещении источника;
   R5 `dependent-static-unproven` не реализован. Спецификация - `include/semantic/ref/DEPENDENT_CHECKER.md`.
+  Escape включает возврат `dependent`-значения, производного от локального источника, в т.ч. разыменование
+  локального владельца (`*n`, `(*n).field`); возврат нативной ссылки (`ref`/`ptr`) из определения функции
+  запрещён NR1; неявное `self` → владеющий `shared` — семантическая ошибка.
 - **Отдельная ветка:** взаимодействие с ООП (методы/поля-view), корутинами (borrow через точку
   приостановки, self-referential фреймы), межпроцедурный анализ; элизия runtime-токена (смена
   политики доступа) — вне текущей реализации. Escape (возврат/сохранение в non-view место)
@@ -644,7 +657,7 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 | Зона | Разрешено | Запрещено |
 |------|-----------|-----------|
 | **Локально** (внутри модуля) | короткие маркеры `&!`/`&*`/`&?`, операторы `&`/`&^`/`*`/`*^`, авто-вывод через `:=` | — |
-| **API** (экспортируемые имена: переменные, функции, поля) | только явный `@[reftype("...", policy, impl)@]` (+ `@[deleter]`/`@[lifetime]`/`@[const]`) | короткие УМНЫЕ маркеры `&!`/`&*`/`&?` (нативные `ptr`/`ref` — только явный `@[reftype(...)@]`) |
+| **API** (экспортируемые имена: переменные, функции, поля) | только явный `@[reftype("...", policy, impl)@]` (+ `@[deleter@]`/`@[lifetime@]`/`@[const@]`) | короткие УМНЫЕ маркеры `&!`/`&*`/`&?` (нативные `ptr`/`ref` — только явный `@[reftype(...)@]`) |
 
 ### 15.1 Короткие маркеры (локальная зона)
 
@@ -660,22 +673,33 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 получает `const` (кодоген `const Shared<T>`); `^` не входит в identity вида (квалификатор).
 
 Вид задаётся РОВНО В ОДНОЙ позиции: маркер у ТИПА (`x : &*Int32 := 5`) либо маркер у ПЕРЕМЕННОЙ при
-ОПУЩЕННОМ типе (`&* x := 5`). Комбинация «маркер у переменной + явный тип» (`&* x : T := v`) отвергается
-диагностикой — для upcast'а маркер ставится у типа: `x : &*Base := Der();`.
+ОПУЩЕННОМ типе (`&* x := 5`). Комбинация «маркер у переменной + явный тип» с другим видом отвергается
+ошибкой; при совпавшем виде у переменной — предупреждение `-Wref-kind-dup` (лишний квалификатор). Для
+upcast'а маркер ставится у типа: `x : &*Base := Der();`. Weak создаётся ЯВНО оператором `&?` от
+`shared` (`w : @[reftype("weak")@] T := &? x;`); неявное понижение `shared` → `weak` — семантическая
+ошибка.
 
 ### 15.2 Операторы (выражения)
 
 | Оператор | Смысл |
 |----------|-------|
-| `&` | создать ссылку: заём (borrow, `dependent`) из значения/`dependent`; weak из `&*` (shared); от `unique` (`&!`) — ошибка |
+| `&` | зависимый заём (borrow, `dependent`, C++ `T&`) из lvalue любого вида (value/dependent/`shared`/`weak`); от `unique` (`&!`) — ошибка |
+| `&?` | создать `weak`-наблюдатель ТОЛЬКО из `shared`; иной операнд — ошибка |
 | `&^` | const-ссылка (только чтение цели) |
 | `*` / `*^` | доступ / const-доступ к значению |
 | `:=:` | move/swap |
 
 `& u` у монопольного `unique` ЗАПРЕЩЁН (`& u` → ошибка «cannot take a reference to a monopolistic
-'unique' owner»); `unique` — только move/swap. Оператор `&` определён для `shared` (→ weak-наблюдатель)
-и для значения/`dependent` (→ зависимый заём, `T&`).
-Зависимости производных представлений (view-объекты, `&?`) отслеживает атрибут `@[dependent]`.
+'unique' owner»); `unique` — только move/swap. `&` — единый address-of/borrow lvalue (`dependent`),
+в т.ч. `& shared_var` даёт `dependent<shared<T>>` (заём хендла, НЕ weak); weak создаётся ТОЛЬКО
+оператором `&?` (`&? shared_var`), `&?` от не-shared — ошибка (`weak reference requires a shared
+operand`). Неявные `shared` → `weak` и `weak` → `shared` запрещены; `&? shared` в
+`Optional<shared<...>>`/weak подчиняется единой ковариантности ссылок (`weak<Derived>` → `weak<Base>`,
+`Optional<shared<Base>>` принимает `shared<Derived>`; смена политики/замка запрещена).
+Ковариантность применяется и к **элементам литералов коллекций** с контекстным типом
+(`Vector<shared<Base>> := [derived,]`, `Array<shared<Base>, N> := [derived,]`) — единый владелец
+правила `isCovariantRefConversion` (`arrayElementValueCompatible` делегирует ему).
+Зависимости производных представлений (view-объекты, `&?`) отслеживает атрибут `@[dependent@]`.
 
 > **Терминология.** «dependent» в TrustLang — не заём Rust, а производное представление (view/
 > наблюдатель/итератор); анализатор контролирует его **инвалидацию при мутации/перемещении
@@ -689,7 +713,7 @@ identity/манgлинг не входит. `pin`/`lifetime` регистрир�
 | Сущность | C++ | Как получается |
 |---|---|---|
 | владелец `unique` | `trust::StaticUnique<T>` (inline, zero-cost) | `&! u := ...` / `u : @[reftype("unique")@]` |
-| владелец `unique` + `@[deleter(D)]` | `trust::Unique<T, D>` | атрибут `@[deleter]` |
+| владелец `unique` + `@[deleter(D)@]` | `trust::Unique<T, D>` | атрибут `@[deleter@]` |
 
 ```trust
 u : @[reftype("unique")@] Int32 := 5;    # владелец: trust::StaticUnique<int32_t>
@@ -713,7 +737,7 @@ b := & u;                                # ОШИБКА: заём монопол
 
 **Реализация канонов (два бита — не смешивать):**
 
-- **константность привязки** (`^` на имени, `@[const]` на объявлении; `&*^`/`&!^`/`&?^`) — qualifier-факт
+- **константность привязки** (`^` на имени, `@[const@]` на объявлении; `&*^`/`&!^`/`&?^`) — qualifier-факт
   `kConstFlag` (bit 30 qualifier-байта), в identity НЕ входит; кодоген `const Shared<T>` (нельзя перепривязать);
 - **константность цели** (`&^`/`*^`, `@[reftype(ptr)@] T^`) — **низкоуровневый const pointee**,
   `kTypeKindPointeeConstFlag` (bit 26 `TypeKind`), **ЧАСТЬ identity** (как `const T*` в C++); кодоген `const T*`,
@@ -732,15 +756,15 @@ b := & u;                                # ОШИБКА: заём монопол
 
 ### 15.4 Реализация
 
-- Различение «короткий маркер vs явный `@[reftype]`»: маркер ПЕРЕД именем конвертируется в атрибут
-  `@[reftype]` с `manual=false` (`term_to_ast`), а явный атрибут имеет `manual=true`; вид-маркер В
+- Различение «короткий маркер vs явный `@[reftype@]`»: маркер ПЕРЕД именем конвертируется в атрибут
+  `@[reftype@]` с `manual=false` (`term_to_ast`), а явный атрибут имеет `manual=true`; вид-маркер В
   АННОТАЦИИ ТИПА распознаётся `refKindOfTypeNode` (тип-узел RefMakeExpr/RefTakeExpr).
 - Правило границы API проверяется в `DeclAnalyzer`: не-локальная переменная (`!isInLocalScope`),
   тип параметра функции и возвращаемый тип функции при коротком УМНОМ маркере выдают
   `Severity::Error`. Локальный скоуп правило не затрагивает.
 - **Lowering `unique`** (`CppTypeRenderer`, единый источник `types/ref_type.hpp`):
   без deleter'а → `trust::StaticUnique<T>` (значение INLINE: без heap/refcount, `sizeof == sizeof(T)`,
-  move-only; уникальность/перемещение обеспечивает АНАЛИЗАТОР); с `@[deleter(D)]` → `trust::Unique<T, D>`
+  move-only; уникальность/перемещение обеспечивает АНАЛИЗАТОР); с `@[deleter(D)@]` → `trust::Unique<T, D>`
   (указательная обёртка, RAII-деструктор). Дереференс `*u`: StaticUnique → `(u.get())`; с deleter'ом →
   `trust::checked_deref(u.get())`. Форму доступа РЕШАЕТ анализатор (`RefTakeExpr::m_lowering`:
   Direct/StaticUnique/UniqueDirect/SharedLocked, `src/semantic/typer/ref_typer.cpp`); кодоген — буквальный

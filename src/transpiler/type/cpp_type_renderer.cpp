@@ -82,7 +82,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
 
 std::expected<std::string, std::string> printCppRefWrapper(const TypeReadModel& types, const TypeCppFactsView& facts, TypeId id, std::string base) {
     const RefType rt = typeRefOf(id);
-    // Deleter внешнего ресурса (`@[deleter(D)]`) — ЧАСТЬ типа `trust::Unique<T, D>`.
+    // Deleter внешнего ресурса (`@[deleter(D)@]`) — ЧАСТЬ типа `trust::Unique<T, D>`.
     std::string deleterCpp;
     if (rt == RefType::kUnique) {
         if (const auto* rd = types.store().getTypeDataAs<RefTypeData>(id); rd && rd->deleterType != INVALID_TYPE_ID) {
@@ -235,7 +235,7 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
         base += ">";
     } else if (const auto* data = types.store().getTypeDataAs<RefTypeData>(id)) {
         if (typeGroupOf(data->pointeeType) == Group::kVoid) {
-            // `@[reftype("ptr")] Void` → `void*`: база pointee — `void`. Значение типа `Void`
+            // `@[reftype("ptr")@] Void` → `void*`: база pointee — `void`. Значение типа `Void`
             // (не pointee ссылки) C++-имени по-прежнему не имеет (ошибка «no fallback» ниже).
             base = "void";
         } else {
@@ -256,6 +256,10 @@ std::expected<std::string, std::string> printCppName(const TypeReadModel& types,
     } else if (const auto* val = types.store().getTypeDataAs<TemplateValueTypeData>(types.store().desugaredTypeId(id)); val != nullptr) {
         // VALUE-аргумент шаблона (`Box<5>`, `Arr<Int32,4>`): C++-написание — сам литерал (значение, не тип).
         base = val->literal;
+    } else if (types.store().desugaredTypeId(id) == types.getType(type::Void)) {
+        // `Void` в позиции типового аргумента (`AsyncTask<Void>` → `trust::Task<void>`); как значение
+        // типа Void семантика отвергает (R62).
+        base = "void";
     } else {
         if (!types.store().hasDescriptor(id)) {
             return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));

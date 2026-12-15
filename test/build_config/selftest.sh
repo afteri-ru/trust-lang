@@ -20,6 +20,7 @@ set -euo pipefail
 SOURCE_DIR="$1"
 CMAKE_BIN="$2"
 GUARD="$3"
+PRUNE="${4:-}"
 PROBE="${SOURCE_DIR}/cmake/ccache_probe.cmake"
 
 tmp="$(mktemp -d)"
@@ -65,7 +66,7 @@ echo "PASS: disabled ccache -> no detection, no warning"
 
 # -- Debian package version (cmake/version.cmake, via cmake/version_probe.cmake): --
 #   * release -> clean release number (no build marker) — the release file name stays version-only;
-#   * dev     -> "X.Y.Z~git<date>.<hash>", distinct AND sorting BELOW the release (Debian '~').
+#   * dev     -> "X.Y.Z~<date>.<hash>", distinct AND sorting BELOW the release (Debian '~').
 PROBE_VERSION="${SOURCE_DIR}/cmake/version_probe.cmake"
 [[ -f "${PROBE_VERSION}" ]] || fail "version probe not found: ${PROBE_VERSION}"
 SHORT="$(tr -d '[:space:]' < "${SOURCE_DIR}/VERSION")"
@@ -85,8 +86,8 @@ dev_out="${tmp}/debver-dev.txt"
     || fail "dev probe failed: $(cat "${tmp}/debver-dev.log")"
 dev="$(tr -d '[:space:]' < "${dev_out}")"
 [[ "${dev}" != "${SHORT}" ]] || fail "dev TRUST_DEB_VERSION must differ from the clean release number"
-# <X.Y.Z>~git<YYYYMMDD>.<hash>
-[[ "${dev}" =~ ^[0-9]+\.[0-9]+\.[0-9]+~git[0-9]{8}\.[A-Za-z0-9]+$ ]] \
+# <X.Y.Z>~<YYYYMMDD>.<hash>
+[[ "${dev}" =~ ^[0-9]+\.[0-9]+\.[0-9]+~[0-9]{8}\.[A-Za-z0-9]+$ ]] \
     || fail "dev TRUST_DEB_VERSION has an unexpected form: '${dev}'"
 echo "PASS: dev deb version is distinct (${dev})"
 # Debian ordering: the '~' form sorts BELOW the plain release (only on hosts with dpkg).
@@ -138,5 +139,36 @@ if echo "${off_out}" | grep -q 'TD=see'; then
     fail "heavy gate OFF must NOT run the command"
 fi
 echo "PASS: heavy gate OFF skips the command (notice, rc 0)"
+
+# -- Prune orphaned plugin artifacts (cmake/prune_plugin_artifacts.cmake) --
+# The build tree must hold ONLY the current plugin set: a leftover from a previous release series or
+# a removed backend/variant (orphan) would otherwise be picked up when packaging globs libtrust-*.
+[[ -f "${PRUNE}" ]] || fail "prune script not found: ${PRUNE}"
+bd="${tmp}/prune-backends"
+pd="${tmp}/prune-root"
+mkdir -p "${bd}" "${pd}"
+# current set (kept): versioned artifact + versionless dlopen symlink
+: > "${bd}/libtrust-cpp-0.so"
+ln -s libtrust-cpp-0.so "${bd}/libtrust-cpp.so"
+: > "${pd}/libtrust-tensor-torch-cpu-0.so"
+ln -s libtrust-tensor-torch-cpu-0.so "${pd}/libtrust-tensor-torch-cpu.so"
+# orphans (removed): stale series, removed backend, legacy naming
+: > "${bd}/libtrust-cpp-2.so"
+: > "${bd}/libtrust-llvm-2.so"
+: > "${pd}/libtrust-tensor-torch-cpu-2.so"
+: > "${pd}/libtrust_tensor_torch_cpu.so.0.7.0"
+"${CMAKE_BIN}" \
+    -DPRUNE_BACKENDS_DIR="${bd}" -DPRUNE_PROVIDERS_DIR="${pd}" \
+    -DPRUNE_KEEP_BACKENDS='libtrust-cpp-0.so;libtrust-cpp.so' \
+    -DPRUNE_KEEP_PROVIDERS='libtrust-tensor-torch-cpu-0.so;libtrust-tensor-torch-cpu.so' \
+    -P "${PRUNE}" >"${tmp}/prune.log" 2>&1 || fail "prune script failed: $(cat "${tmp}/prune.log")"
+[[ -f "${bd}/libtrust-cpp-0.so" ]] || fail "prune removed a current backend artifact"
+[[ -e "${bd}/libtrust-cpp.so" ]] || fail "prune removed the versionless backend symlink"
+[[ ! -e "${bd}/libtrust-cpp-2.so" ]] || fail "prune kept a stale-series backend artifact"
+[[ ! -e "${bd}/libtrust-llvm-2.so" ]] || fail "prune kept a removed-backend artifact"
+[[ -f "${pd}/libtrust-tensor-torch-cpu-0.so" ]] || fail "prune removed a current provider artifact"
+[[ ! -e "${pd}/libtrust-tensor-torch-cpu-2.so" ]] || fail "prune kept a stale-series provider artifact"
+[[ ! -e "${pd}/libtrust_tensor_torch_cpu.so.0.7.0" ]] || fail "prune kept a legacy-named provider artifact"
+echo "PASS: prune removes orphans and keeps the current plugin set"
 
 echo "build_config_tests: OK"

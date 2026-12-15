@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# Обратная связь (порт LibSass): виртуальный контракт НАТИВНОЙ базы объявляется на импортируемом
+# члене (`@[virtual@]`), поэтому `@[override@]` в trust-наследнике принимается и эмитит `override`.
+# C++ `std::exception::what()` возвращает `const char*`; модель Trust — `@[reftype("ptr")@] Char^`
+# (C-строка); тест проверяет override и compile-only фазу.
+\std();
+\\stdcpp\stdexcept();
+MyErr ::= :std::runtime_error {
+    @[override@] @[noexcept@] what^(): @[reftype("ptr")@] Char^ := { @return "MyErr"; };
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: what() const noexcept override

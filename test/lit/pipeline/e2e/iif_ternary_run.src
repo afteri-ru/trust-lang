@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s --check-prefix=GEN < %t.out
+# RUN: %run-if-full '%trust -q --run %s > %t.out 2>&1 && %FileCheck %s < %t.out'
+#
+# `iif(cond, a, b)` раскрывается макросом в интринсик и эмитится C++ тернарным
+# оператором `?:`; вычисляется только выбранная ветвь.
+\std();
+
+@main(): Int32 := {
+    x := 3;
+    y : Int32 := iif(x > 0, 10, 20);
+    @print("{}\n", y);
+    @return 0;
+};
+# GEN: (x > 0) ? 10 : 20
+# GEN-NOT: _iif_
+# CHECK: 10

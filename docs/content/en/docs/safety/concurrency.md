@@ -115,7 +115,7 @@ body(p: @[reftype("shared", AccessMutex)@] Int32): Void := {
     a.name("worker");
     t : PThread := PThread::spawn(ThreadJob::create(&body, d), a);
     t.join();
-    @return 0;
+    return 0;
 };
 ```
 

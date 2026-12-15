@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
 # RUN: %run-if-full '%trust -q --temp-dir %t.dir -o %t.exe %s && %t.exe > %t.out && %FileCheck %s <%t.out'
 
-# `chars()` — read-only метод (const `chars^`): доступен на @[const] строке.
+# `chars()` — read-only метод (const `chars^`): доступен на @[const@] строке.
 # Если бы метод был non-const, вызов на константном объекте был бы ошибкой компиляции.
 \std();
 @main():Int32 := {

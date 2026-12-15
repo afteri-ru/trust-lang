@@ -20,7 +20,7 @@ namespace trust::reflect_internal {
 /// `:StrChar` — строковый литерал результата.
 [[nodiscard]] AstNodePtr makeStringLiteral(std::string value);
 
-/// `:Array<StrChar>` — литерал массива строк (элементы-ArgNode без имени).
+/// `:Array<StrChar>` — литерал массива строк (элементы-ElementMember без имени).
 /// Элементный тип задаётся аннотацией `]:StrChar`: пустой список не должен вырождаться в
 /// `Array<Any>` (иначе рефлектор без аргументов терял бы тип элемента).
 [[nodiscard]] AstNodePtr makeStringArray(std::vector<std::string> values);

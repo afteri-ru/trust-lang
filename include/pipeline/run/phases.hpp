@@ -1,19 +1,14 @@
 // Декларативный конвейер фаз: единая таблица фаз фронтенда и бэкендов прогона.
-// Контракт (по образцу `pipeline/backend/stages.hpp`):
-//   * порядок фаз = порядок строк PIPELINE_PHASE_LIST (x-macro — единственный источник
-//     PhaseKind, имён и таблицы исполнения);
-//   * фаза получает состояние прогона `PhaseRun` и возвращает `StageOutcome`:
-//       NoWork — фаза не должна выполняться в этом прогоне (конвейер продолжается);
-//       Done   — работа выполнена;
-//       Error  — ошибка уже диагностирована; конвейер останавливается;
-//   * динамические условия (crashed/errorCount/`--verify`) — ВНУТРИ фазы, а не в
-//     оркестраторе: `Pipeline::runPhases` не содержит условий реализации;
-//   * гейты остановки фронтенда (`PhaseRun::stopped`) владеют фазы: бэкенды не запускаются
-//     на недостоверном представлении.
+// Порядок фаз = порядок строк PIPELINE_PHASE_LIST (x-macro — единственный источник PhaseKind,
+// имён и таблицы исполнения); исход шага — `StageOutcome` (`run/outcome.hpp`).
+// Динамические условия (crashed/errorCount/`--verify`) и гейты остановки (`PhaseRun::stopped`)
+// принадлежат фазам: `Pipeline::runPhases` условий реализации не содержит, бэкенды не запускаются
+// на недостоверном представлении.
 // Макрос PIPELINE_PHASE_LIST оставлен определённым: таблицу исполнения (`&Pipeline::fn`)
-// разворачивает `src/pipeline/run/phases.cpp` (как `TRUST_OBLIGATION_KIND_IDS` в verify).
+// разворачивает `src/pipeline/run/phases.cpp`.
 #pragma once
 
+#include "pipeline/run/outcome.hpp"
 #include "pipeline/run/types.hpp"
 
 #include "ast/ast_nodes.hpp"
@@ -66,14 +61,14 @@ static_assert(std::size(kPhaseNames) == static_cast<std::size_t>(PhaseKind::kCou
 
 /// Состояние прогона фаз: запрос + продукты фаз + гейты. Владение — оркестратор `Pipeline`.
 struct PhaseRun {
-    RunRequest req;                        ///< публичный запрос прогона (steps × mode × бэкенды)
-    PipelineResult result;                 ///< astNodes/semantics; hirNodes/mir заполняет Finalize
-    std::optional<HirModule> hir;          ///< продукт LowerHir (единственный держатель до публикации Finalize)
-    std::optional<flow::MirModule> mir;    ///< продукт BuildMir (потребитель — FlowAnalyses; публикует Finalize)
-    std::optional<flow::HotnessModel> hotness; ///< продукт FlowAnalyses (read-model горячести; потребитель — Optimize)
+    RunRequest req;                                                     ///< публичный запрос прогона (steps × mode × бэкенды)
+    PipelineResult result;                                              ///< astNodes/semantics; hirNodes/mir заполняет Finalize
+    std::optional<HirModule> hir;                                       ///< продукт LowerHir (единственный держатель до публикации Finalize)
+    std::optional<flow::MirModule> mir;                                 ///< продукт BuildMir (потребитель — FlowAnalyses; публикует Finalize)
+    std::optional<flow::HotnessModel> hotness;                          ///< продукт FlowAnalyses (read-model горячести; потребитель — Optimize)
     std::optional<representation::RepresentationTable> representations; ///< продукт Optimize (факт представления; публикует Finalize)
-    bool semanticOk = false;               ///< runner.run(): false — блокирующие ошибки ядра
-    bool stopped = false;                  ///< конвейер остановлен (бэкенды не запускаются)
+    bool semanticOk = false;                                            ///< runner.run(): false — блокирующие ошибки ядра
+    bool stopped = false;                                               ///< конвейер остановлен (бэкенды не запускаются)
 };
 
 } // namespace trust

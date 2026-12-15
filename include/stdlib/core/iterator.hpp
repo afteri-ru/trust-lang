@@ -11,9 +11,9 @@
 //     reverse -> rbegin/rend of the SAME object). The [first,last) pair ctor is private (never
 //     reachable from Trust code), so a cursor is never stitched from two different objects.
 //   - C++-unified interface: `*`, prefix/postfix `++`, prefix/postfix `--`, `explicit operator bool`
-//     (Trust conditions use it directly: `@while(it)`); random-access `at`/`advance`.
+//     (Trust conditions use it directly: `while(it)`); random-access `at`/`advance`.
 //   - Borrowed view: the underlying sequence must outlive the iterator. The GUARANTEE is STATIC and
-//     compiler-independent: the Trust analyzer (`@[dependent]`) forbids mutating/moving the source
+//     compiler-independent: the Trust analyzer (`@[dependent@]`) forbids mutating/moving the source
 //     while a cursor is alive (and escaping the cursor) BEFORE any C++ is emitted. As a structural
 //     (non-attribute) C++ backstop, the range ctor below takes `R&` (non-const lvalue) — a temporary
 //     source cannot bind, so a cursor never dangles on a temporary. No compiler-specific lifetime

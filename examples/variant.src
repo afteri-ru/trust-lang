@@ -23,14 +23,14 @@ w, h := rect.Rect;                     # tuple payload destructuring
 e:Shape := Shape.Empty;                # bare alternative (no payload)
 @print("name={}\n", e);                # prints the active alternative name
 
-@match(c) ~ {
-    @case(Shape.Circle) { @print("matched Circle\n"); };
-    @case(Shape.Rect)   { @print("matched Rect\n"); };
-    @default            { @print("matched other\n"); };
+match(c) ~ {
+    case(Shape.Circle) { @print("matched Circle\n"); };
+    case(Shape.Rect)   { @print("matched Rect\n"); };
+    default            { @print("matched other\n"); };
 };
 
-@match(e) ~ {
-    @case(Shape.Circle) { @print("matched Circle\n"); };
-    @case(Shape.Empty)  { @print("matched Empty\n"); };
-    @default            { @print("matched other\n"); };
+match(e) ~ {
+    case(Shape.Circle) { @print("matched Circle\n"); };
+    case(Shape.Empty)  { @print("matched Empty\n"); };
+    default            { @print("matched other\n"); };
 };

@@ -2,7 +2,7 @@
 
 > scope: include/stdlib/core/async
 > role: persistent-memory
-> last_reviewed: 2026-12-02
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -52,8 +52,6 @@ Async-слой стандартной библиотеки (header-only, C++): `
     того, как awaiter реально приостановился (`JoinState::active`), иначе был бы возобновлён живой кадр.
   * `when_any` без победителя НЕ глотает провал: бросает первую ошибку задачи, а если все отменены —
     `OperationCancelled`; при наличии победителя исход проигравших игнорируется.
-
-## Decisions
 
 ## Relations
 

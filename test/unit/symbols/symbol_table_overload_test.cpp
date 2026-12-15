@@ -33,7 +33,7 @@ class SymbolTableOverloadTest : public ::testing::Test {
         auto term = Term::Create(TermID::NAME, std::string(name), {}, parser::token_type::NAME);
         auto f = std::make_shared<FuncDecl>(std::move(term));
         if (!binder.empty()) {
-            f->m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>(std::string(binder))};
+            f->m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>(std::string(binder))};
         }
         if (definition) {
             f->m_definition = Definition::fromBody({});
@@ -47,7 +47,7 @@ class SymbolTableOverloadTest : public ::testing::Test {
         std::vector<AstNodePtr> params;
         params.reserve(binders.size());
         for (auto& b : binders) {
-            params.push_back(std::make_shared<ArgNode>(std::move(b)));
+            params.push_back(std::make_shared<TemplateParam>(std::move(b)));
         }
         f->m_templateParams = std::move(params);
         f->m_definition = Definition::fromBody({});

@@ -30,6 +30,7 @@ struct TypeCheckRequest {
     TypeCheckPatternForm form{TypeCheckPatternForm::kType};
     std::span<const MemberRequirementTag> literalRequirements{};
     std::string_view operatorSpelling{};
+    RefType sourceRef{RefType::kValue}; ///< вид ссылки ИСХОДНОГО операнда (ptr/shared → своя форма проверки)
 };
 
 struct TypeCheckDecision {

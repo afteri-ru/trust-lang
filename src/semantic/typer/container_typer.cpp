@@ -1,13 +1,16 @@
 // Типизация контейнерных литералов и выражений: Dict/Array/Tensor/Range (фасад - `ExprTyper`).
 #include "types/type_read.hpp"
 #include "semantic/typer/overload_call.hpp"
+#include "semantic/typer/native_string_conversion.hpp"
 #include "semantic/typer/template_param.hpp"
 #include "semantic/core/ast_view.hpp"
 #include "semantic/typer/literal_annotation.hpp"
 #include "semantic/typer/container_typer.hpp"
 #include "semantic/typer/tensor_source_check.hpp"
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/reflect/reflect_member.hpp"
 #include "semantic/typer/ellipsis.hpp"
+#include "semantic/typer/array_literal_target.hpp"
 #include "semantic/verify/format_check.hpp"
 #include "semantic/solver.hpp"
 #include "symbols/symbol_table.hpp"
@@ -26,7 +29,9 @@
 #include "types/group.hpp"
 #include "types/tensor_source.hpp"
 #include "types/type_system.hpp"
+#include "target/target.hpp"
 #include "types/type_id.hpp"
+#include "types/typekind.hpp"
 #include "types/names.hpp"
 #include "utils/strings.hpp"
 #include <algorithm>
@@ -46,10 +51,10 @@ using tensor_source::isNestedArrayLiteral;
 // `[[...],[...]]`. Чисел/типов больше, чем нужно для dtype: порядок обхода row-major.
 void collectTensorLeaves(const DictLiteralNode& node, std::vector<TypeId>& raw, int64_t& count) {
     for (const auto& el : node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (!a.m_value) {
             continue;
         }
@@ -72,12 +77,28 @@ int64_t shapeProduct(const std::vector<uint64_t>& shape) {
     return n;
 }
 
+/// Резолв явной аннотации типа с fail-closed диагностикой: `nullopt` от `resolveTypeRef`
+/// означает «не разрешено» (диагностики ещё нет) — выдаём ошибку и note об импортах;
+/// значение `INVALID_TYPE_ID` внутри optional означает, что причина уже диагностирована.
+bool resolveAnnotationWithDiagnostic(AnalysisContext& actx, const AstNodeBase& node, TypeId& out) {
+    const std::optional<TypeId> resolved = actx.types().resolveTypeRef(node);
+    if (!resolved.has_value()) {
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, node.range(), requiredText(node));
+        actx.ctx().diag().reportNote(node.range(),
+                                     "imports are not transitive: add the module that declares the type (for a standard type, e.g. '\\stdcpp\\string();')");
+        out = INVALID_TYPE_ID;
+        return false;
+    }
+    out = *resolved;
+    return out != INVALID_TYPE_ID;
+}
+
 } // namespace
 
-// Анализ литерала словаря. Контракт: все элементы m_body - ArgNode (имя в text(), значение в
+// Анализ литерала словаря. Контракт: все элементы m_body - ElementMember (имя в text(), значение в
 // m_value), строятся из канонических пар грамматики `args` (term_to_ast::visit_DICT).
 // Значение анализируем полностью (резолв/типизация); имя-метку НЕ резолвим как переменную и
-// НЕ регистрируем в таблице символов. Тип значения сохраняем на элементе (ArgNode::resultType
+// НЕ регистрируем в таблице символов. Тип значения сохраняем на элементе (ElementMember::resultType
 // из exprType) - единый источник для кодогенерации Any (не только Literal::typeState).
 void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`): это правая часть `::=`,
@@ -87,15 +108,15 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     if (enumVariantDeclKindOf(static_cast<const DictLiteralNode&>(dict_node)) != EnumVariantDeclKind::None) {
         return;
     }
-    // Уникальность ИМЁН элементов словаря (ключей таблицы, в т.ч. `@[comptime]`): повтор имени делает
+    // Уникальность ИМЁН элементов словаря (ключей таблицы, в т.ч. `@[comptime@]`): повтор имени делает
     // доступ `d.name` неоднозначным. Позиционные элементы (`(1, 2,)`) имени не имеют — не проверяются.
     {
         std::vector<std::string_view> seenNames;
         for (const auto& el : dict_node.m_body) {
-            if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+            if (!el || !el->is<ElementMember>()) {
                 continue;
             }
-            const std::string_view elementName = static_cast<const ArgNode&>(*el).text();
+            const std::string_view elementName = static_cast<const ElementMember&>(*el).text();
             if (elementName.empty()) {
                 continue;
             }
@@ -107,14 +128,15 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         }
     }
     for (auto& el : dict_node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        auto& a = static_cast<ArgNode&>(*el);
-        // Аннотация элемента (`true` → `1:Bool`) принадлежит ArgNode, а не значению: резолвим
+        auto& a = static_cast<ElementMember&>(*el);
+        // Аннотация элемента (`true` → `1:Bool`) принадлежит ElementMember, а не значению: резолвим
         // её здесь, чтобы факт был материализован для кодогена (иначе тип узла не разрешён).
         if (a.m_type) {
-            (void)m_actx.types().resolveTypeRef(*a.m_type);
+            TypeId annotationType = INVALID_TYPE_ID;
+            (void)resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annotationType);
         }
         if (!a.m_value) {
             continue;
@@ -147,8 +169,8 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 bool argsOk = true;
                 std::size_t argPos = 0;
                 for (const TemplateArg& ta : *typeIdent->templateArgs()) {
-                    const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<ArgNode>() &&
-                                          (*binders)[argPos]->as<ArgNode>()->isValueTemplateParam;
+                    const bool valueArg = binders != nullptr && argPos < binders->size() && (*binders)[argPos] && (*binders)[argPos]->is<TemplateParam>() &&
+                                          (*binders)[argPos]->as<TemplateParam>()->isValueTemplateParam;
                     ++argPos;
                     if (valueArg || !ta.node) {
                         continue;
@@ -162,8 +184,8 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 }
                 std::vector<TypeId> argTypes;
                 for (const auto& el : dl.m_body) {
-                    if (el && el->kind() == ParserToken::Kind::ArgNode) {
-                        const auto& an = static_cast<const ArgNode&>(*el);
+                    if (el && el->is<ElementMember>()) {
+                        const auto& an = static_cast<const ElementMember&>(*el);
                         argTypes.push_back(an.m_value ? m_actx.facts().exprType(*an.m_value) : INVALID_TYPE_ID);
                     }
                 }
@@ -175,14 +197,14 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
                 std::size_t typeArgIdx = 0;
                 if (binders != nullptr) {
                     for (const auto& bnode : *binders) {
-                        if (!bnode || !bnode->is<ArgNode>() || bnode->as<ArgNode>()->isValueTemplateParam) {
+                        if (!bnode || !bnode->is<TemplateParam>() || bnode->as<TemplateParam>()->isValueTemplateParam) {
                             continue;
                         }
                         if (typeArgIdx >= typeArgs.size()) {
                             bindOk = false;
                             break;
                         }
-                        const TypeId pid = semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *bnode->as<ArgNode>(), INVALID_TYPE_ID, 0, 0);
+                        const TypeId pid = semantic::templateParamTypeId(m_actx.types(), m_actx.registry(), *bnode->as<TemplateParam>(), INVALID_TYPE_ID, 0, 0);
                         bindings.push_back(TemplateBinding{pid, false, {typeArgs[typeArgIdx++]}});
                     }
                 }
@@ -209,17 +231,83 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // Тип операнда одиночной конструкции/каста (`:T(x)`): нужен кодогенерации, чтобы отличить
     // явную конверсию Any (any_to) от проверяемого numeric-каста (checked_cast).
     dl.castSourceType = QualType{};
-    if (dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
-        const auto& only = static_cast<const ArgNode&>(*dl.m_body.front());
+    if (dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->is<ElementMember>()) {
+        const auto& only = static_cast<const ElementMember&>(*dl.m_body.front());
         if (only.m_value) {
             dl.castSourceType = only.resultType;
         }
     }
     TypeId target = INVALID_TYPE_ID;
     if (dl.m_type) {
-        target = m_actx.types().resolveTypeRef(*dl.m_type).value_or(INVALID_TYPE_ID);
+        if (!resolveAnnotationWithDiagnostic(m_actx, *dl.m_type, target)) {
+            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+            return;
+        }
     }
-    // Устаревший конструктор (`@[deprecated]` на ctor-члене `.src`): предупреждение на построении
+    // F3: `StrChar → native class ctor` (напр. `std::filesystem::path(s)`) — семантическая диагностика
+    // ДО C++-компилятора (единый помощник; строковый литерал и `std::string` допускаются).
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID && !dl.m_body.empty()) {
+        const ElementMember* only = dl.m_body.front() ? dl.m_body.front()->as<ElementMember>() : nullptr;
+        if (only != nullptr && only->m_value != nullptr &&
+            semantic::rejectStrCharNativeConstructor(m_actx.ctx(), dl.castSourceType.getTypeId(), target, *only->m_value)) {
+            m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+            return;
+        }
+    }
+    // Сверхразрядный целочисленный литерал под явной конверсией `:T(<literal>)`: если значение
+    // влезает в диапазон целой ЦЕЛИ (напр. UINT64_MAX в `:UInt64`, где Int64 тесен), литерал
+    // принимает ТИП ЦЕЛИ — кодоген печатает сырое значение, а не `BigInteger(...)`. Единое правило
+    // с присваиванием (`typer_base`: BigInteger-литерал → фиксированная цель).
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->is<ElementMember>()) {
+        const auto& only = static_cast<const ElementMember&>(*dl.m_body.front());
+        if (only.m_value && only.m_value->kind() == ParserToken::Kind::IntLiteral) {
+            const TypeId tgtD = reg.read().store().desugaredTypeId(target);
+            const TypeKind targetKind = getTypeKind(tgtD);
+            const Group tg = reg.read().groupOf(tgtD);
+            if ((tg == Group::kIntegers || tg == Group::kUnsigned) && intFitsTarget(requiredText(*only.m_value), targetKind)) {
+                static_cast<Literal&>(*only.m_value).typeState = QualType::fromTypeId(target);
+                dl.castSourceType = QualType::fromTypeId(target);
+            } else if ((tg == Group::kIntegers || tg == Group::kUnsigned || tg == Group::kChars) && !intFitsTarget(requiredText(*only.m_value), targetKind)) {
+                // Константный литерал вне диапазона цели диагностируется на компиляции
+                // (а не откладывается до runtime `checked_cast`).
+                m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticIntegerLiteralRange, only.m_value->range(),
+                                                std::string(requiredText(*only.m_value)), reg.read().printer().typeNameOf(target));
+                m_actx.facts().setExprType(&dict_node, INVALID_TYPE_ID);
+                return;
+            }
+        }
+    }
+    // Объявленная конверсия `T(): T` у источника: `:T(x)` вызывает член-конверсию (ключ —
+    // целевой тип, не перегрузка по параметрам). Цель обязана совпадать с типом возврата метода.
+    dl.castConversionCall = false;
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_body.size() == 1 && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
+        const TypeReadModel& treg = reg.read();
+        const TypeId srcD = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
+        const TypeId tgtD = treg.store().desugaredTypeId(target);
+        const bool sourceIsClass = treg.store().isRecordType(srcD) || treg.store().isNativeClassType(srcD) || treg.store().isNativeTemplateType(srcD);
+        if (sourceIsClass && srcD != tgtD) {
+            std::string typeName(treg.printer().typeNameOf(target));
+            const std::size_t angle = typeName.find('<');
+            if (angle != std::string::npos) {
+                typeName.erase(angle);
+            }
+            const std::size_t separator = typeName.rfind("::");
+            const std::string methodName = separator == std::string::npos ? typeName : typeName.substr(separator + 2);
+            if (!methodName.empty()) {
+                const std::optional<::trust::MethodRef> member = treg.methods().findMethodInfo(srcD, methodName);
+                if (member.has_value() && !member->isNative) {
+                    const std::vector<TypeId> sigs = effectiveMethodSignatures(m_actx.registry(), srcD, *member);
+                    if (sigs.size() == 1) {
+                        const auto* fd = treg.store().getTypeDataAs<FunctionTypeData>(getUnqualifiedType(sigs.front()));
+                        if (fd != nullptr && fd->paramTypes.empty() && treg.store().desugaredTypeId(fd->returnType) == tgtD) {
+                            dl.castConversionCall = true;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Устаревший конструктор (`@[deprecated@]` на ctor-члене `.src`): предупреждение на построении
     // `:T(args)`. Ключ — тип-владелец (шаблон для инстанса) + арность.
     if (dl.prefix && target != INVALID_TYPE_ID && !dl.m_body.empty()) {
         const TypeId ctorOwner = reg.read().store().nativeTemplateOwner(target);
@@ -261,10 +349,52 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     if (target != INVALID_TYPE_ID &&
         (reg.read().store().isRecordType(target) || reg.read().store().isNativeClassType(target) || reg.read().store().isNativeTemplateType(target))) {
         for (const auto& el : dl.m_body) {
-            if (el && el->kind() == ParserToken::Kind::ArgNode && !static_cast<const ArgNode&>(*el).text().empty()) {
+            if (el && el->is<ElementMember>() && !static_cast<const ElementMember&>(*el).text().empty()) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNamedConstructor, el->range(), reg.read().printer().typeNameOf(target));
                 m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
                 return;
+            }
+        }
+    }
+    // Конструкция record-типа `:T(args)` с объявленным конструктором — ВЫЗОВ конструктора,
+    // а не каст: резолвим перегрузку тем же единым резолвером (как CallExpr), чтобы получить
+    // выбранную сигнатуру и привести аргументы (включая ковариантный upcast shared<D>→shared<B>).
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_type && dl.m_type->kind() == ParserToken::Kind::TypeName && reg.read().store().isRecordType(target)) {
+        const Symbol* typeSym = m_actx.symbols().resolve(requiredText(*dl.m_type));
+        const AstNodeBase* recordDeclNode = (typeSym != nullptr && typeSym->decl != nullptr) ? reflect_internal::recordNodeOf(*typeSym->decl) : nullptr;
+        if (recordDeclNode != nullptr && recordDeclNode->kind() == ParserToken::Kind::StructDecl) {
+            std::vector<TypeId> argTypes;
+            std::vector<TypeId> charLiterals;
+            std::vector<const AstNodeBase*> argNodes;
+            argTypes.reserve(dl.m_body.size());
+            charLiterals.reserve(dl.m_body.size());
+            argNodes.reserve(dl.m_body.size());
+            for (const auto& el : dl.m_body) {
+                if (!el || !el->is<ElementMember>()) {
+                    continue;
+                }
+                const auto& member = static_cast<const ElementMember&>(*el);
+                if (!member.m_value) {
+                    continue;
+                }
+                argNodes.push_back(member.m_value.get());
+                argTypes.push_back(m_actx.facts().exprType(*member.m_value));
+                TypeId charElement = INVALID_TYPE_ID;
+                if (is_string_literal_kind(member.m_value->kind())) {
+                    if (const auto cls = classifyStringLiteral(static_cast<const Literal&>(*member.m_value), reg.read(), m_actx.ctx().target());
+                        cls.has_value() && cls->count == 1) {
+                        charElement = cls->element;
+                    }
+                }
+                charLiterals.push_back(charElement);
+            }
+            if (argTypes.size() == dl.m_body.size()) {
+                const auto& rec = static_cast<const RecordDecl&>(*recordDeclNode);
+                const ResolvedRecordConstructor resolved = resolveRecordConstructorSilent(m_actx, rec, argTypes, charLiterals, argNodes);
+                if (resolved.signature != INVALID_TYPE_ID) {
+                    dl.resolvedSignature = resolved.signature;
+                    dl.argCasts = resolved.argCasts;
+                }
             }
         }
     }
@@ -297,13 +427,16 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             // `:Tensor((dict,))`, `:Tensor(t)`): кодоген эмитит именованную фабрику провайдера
             // (fromString — коды символов, fromDict — структура словаря) либо reshape. Решение —
             // tensorSourceKindOf (единый владелец, общий с семантикой присваивания и кодогеном).
-            if (dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
-                const auto& only = static_cast<const ArgNode&>(*dl.m_body.front());
+            if (dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->is<ElementMember>()) {
+                const auto& only = static_cast<const ElementMember&>(*dl.m_body.front());
                 const TensorSourceKind srcKind = only.m_value ? tensorSourceKindOf(reg, only.resultType.getTypeId()) : TensorSourceKind::Other;
                 if (srcKind != TensorSourceKind::Other) {
                     TypeId convElem = INVALID_TYPE_ID;
                     if (dl.arrayElementAnnotation) {
-                        convElem = m_actx.types().resolveTypeRef(*dl.arrayElementAnnotation).value_or(INVALID_TYPE_ID);
+                        if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, convElem)) {
+                            m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                            return;
+                        }
                     }
                     if (convElem == INVALID_TYPE_ID && srcKind == TensorSourceKind::Str) {
                         convElem = reg.read().store().stringElementType(only.resultType.getTypeId());
@@ -340,7 +473,10 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
             }
             TypeId elem = INVALID_TYPE_ID;
             if (dl.arrayElementAnnotation) {
-                elem = m_actx.types().resolveTypeRef(*dl.arrayElementAnnotation).value_or(INVALID_TYPE_ID);
+                if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, elem)) {
+                    m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                    return;
+                }
             }
             if (elem == INVALID_TYPE_ID) {
                 std::vector<TypeId> raw;
@@ -365,7 +501,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         if (const auto* td = reg.read().store().getTypeDataAs<TupleTypeData>(reg.read().store().desugaredTypeId(target)); td != nullptr) {
             std::size_t provided = 0;
             for (const auto& el : dl.m_body) {
-                if (el && el->kind() == ParserToken::Kind::ArgNode) {
+                if (el && el->is<ElementMember>()) {
                     ++provided;
                 }
             }
@@ -380,10 +516,10 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         std::vector<std::pair<std::string, QualType>> elems;
         elems.reserve(dl.m_body.size());
         for (const auto& el : dl.m_body) {
-            if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+            if (!el || !el->is<ElementMember>()) {
                 continue;
             }
-            const auto& a = static_cast<const ArgNode&>(*el);
+            const auto& a = static_cast<const ElementMember&>(*el);
             elems.emplace_back(std::string(a.text()), a.resultType);
         }
         const TypeId t = reg.interner().getOrCreateTupleType(std::move(elems));
@@ -421,17 +557,18 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
         // приоритетнее; иначе join значений.
         TypeId elemType = INVALID_TYPE_ID;
         if (dl.arrayElementAnnotation) {
-            if (auto ann = m_actx.types().resolveTypeRef(*dl.arrayElementAnnotation); ann) {
-                elemType = *ann;
+            if (!resolveAnnotationWithDiagnostic(m_actx, *dl.arrayElementAnnotation, elemType)) {
+                m_actx.facts().setExprType(&dl, INVALID_TYPE_ID);
+                return;
             }
         }
         if (elemType == INVALID_TYPE_ID) {
             std::vector<TypeId> raw;
             for (const auto& el : dl.m_body) {
-                if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+                if (!el || !el->is<ElementMember>()) {
                     continue;
                 }
-                const auto& a = static_cast<const ArgNode&>(*el);
+                const auto& a = static_cast<const ElementMember&>(*el);
                 TypeId et = a.resultType.getTypeId();
                 if (et == INVALID_TYPE_ID && a.m_value) {
                     et = m_actx.facts().exprType(*a.m_value);
@@ -470,7 +607,15 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // источник `:Any` (извлечение по тегу, any_to) правилом не затрагивается.
     if (dl.prefix && target != INVALID_TYPE_ID && dl.castSourceType.getTypeId() != INVALID_TYPE_ID) {
         const TypeReadModel& treg = reg.read();
-        const TypeId src = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
+        TypeId src = treg.store().desugaredTypeId(dl.castSourceType.getTypeId());
+        // Нативная ссылка `ref` читается как значение: `:StrChar(s)` для `s: ref<StrChar>` —
+        // копия целевого семейства, а не кросс-семейный каст.
+        if (typeRefOf(treg.store().desugaredTypeId(src)) == RefType::kRef) {
+            const TypeId pointee = treg.store().getPointeeType(src);
+            if (pointee != INVALID_TYPE_ID) {
+                src = treg.store().desugaredTypeId(pointee);
+            }
+        }
         const TypeId dst = treg.store().desugaredTypeId(target);
         const Group sg = typeGroupOf(src);
         if (isCharStringFamilyGroup(sg) && sg == typeGroupOf(dst) && src != dst) {
@@ -483,8 +628,8 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
     // `:Char(" ")` — односимвольный строковый литерал коэрцируется в элемент-символ СВОЕЙ семьи
     // (цель — символьный тип). По умолчанию литерал остаётся строкой; несовпадение размера/семьи —
     // явная диагностика (иначе C++ получал бы `checked_cast<char>(" ")`).
-    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
-        const auto& only = static_cast<const ArgNode&>(*dl.m_body.front());
+    if (dl.prefix && target != INVALID_TYPE_ID && dl.m_body.size() == 1 && dl.m_body.front() && dl.m_body.front()->is<ElementMember>()) {
+        const auto& only = static_cast<const ElementMember&>(*dl.m_body.front());
         if (only.m_value && is_string_literal_kind(only.m_value->kind())) {
             const TypeReadModel& treg = reg.read();
             const TypeId dst = treg.store().desugaredTypeId(target);
@@ -515,7 +660,7 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
 }
 
 // Анализ литерала массива `[1,2:Int8,3,]` / `[1,2,3,]:Int32` / `[[1,2,],[3,4,],]` (вложенный).
-// Элементы - ArgNode (имя пустое, значение в m_value, явный тип в m_type). Тип элемента: явная
+// Элементы - ElementMember (имя пустое, значение в m_value, явный тип в m_type). Тип элемента: явная
 // аннотация `]:Type` (приоритет), затем явная аннотация элемента (`2:Int8`), затем общий тип
 // (если все элементы одного канонического типа - напр. вложенные Array<Elem> для многомерных),
 // затем join'элементных типов. Результат - интернированный структурный массив `Array<Elem>`
@@ -523,12 +668,16 @@ void ContainerTyper::analyzeDictLiteral(Sequence& dict_node) {
 // Вложенные массивы-литералы строят многомерный `Array<Array<...>>` (анализ работает;
 // «не реализовано» - только на кодогенерации тензора).
 void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
+    TypeId declaredType = INVALID_TYPE_ID;
     {
         TypeSystem& reg0 = m_actx.registry();
         if (node.m_type) {
-            const auto ann = m_actx.types().resolveTypeRef(*node.m_type);
-            if (ann.has_value() && reg0.store().isTensorLike(*ann)) {
-                analyzeTensorInit(node, *ann);
+            if (!resolveAnnotationWithDiagnostic(m_actx, *node.m_type, declaredType)) {
+                m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+                return;
+            }
+            if (reg0.store().isTensorLike(declaredType)) {
+                analyzeTensorInit(node, declaredType);
                 return;
             }
         }
@@ -545,10 +694,10 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
     bool hasArrayElement = false;      // хотя бы один элемент - массив (многомерный литерал)
     TypeId firstArrayElemType = INVALID_TYPE_ID;
     for (auto& el : node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        auto& a = static_cast<ArgNode&>(*el);
+        auto& a = static_cast<ElementMember&>(*el);
         // Элемент-многоточие (`... expr ...` / `...`): НЕ явный элемент (число позиций задаёт
         // тип-цель). Операнд Fill всё же участвует в выводе элементного типа (join).
         if (a.m_value && (a.m_value->kind() == ParserToken::Kind::Filling || a.m_value->kind() == ParserToken::Kind::Ellipsis)) {
@@ -569,8 +718,9 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
         }
         // Явная аннотация элемента (`2:Int8`) имеет приоритет над выведенным типом.
         if (a.m_type) {
-            if (auto ann = m_actx.types().resolveTypeRef(*a.m_type); ann) {
-                et = *ann;
+            TypeId annType = INVALID_TYPE_ID;
+            if (resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annType)) {
+                et = annType;
                 explicitTypes.push_back(et);
             }
         }
@@ -590,10 +740,8 @@ void ContainerTyper::analyzeArrayInit(DictLiteralNode& node) {
     // Тип элемента: явная аннотация `]:Type` приоритетнее; затем явные аннотации элементов
     // (`2:Int8` типизирует весь массив); затем общий тип (узкая разрядность, resolveUnionType).
     TypeId elemType = INVALID_TYPE_ID;
-    if (node.m_type) {
-        if (auto ann = m_actx.types().resolveTypeRef(*node.m_type); ann) {
-            elemType = *ann;
-        }
+    if (declaredType != INVALID_TYPE_ID) {
+        elemType = declaredType;
     }
     if (elemType == INVALID_TYPE_ID && !explicitTypes.empty()) {
         elemType = getUnqualifiedType(explicitTypes.front());
@@ -631,8 +779,8 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
 
     // Диапазон как ЕДИНСТВЕННЫЙ инициализатор (`:Elem[dims](a..b)`): элементы берутся из диапазона
     // (фабрика `fromRange`), форма — из типа-цели; это НЕ литерал значений.
-    if (node.m_body.size() == 1 && node.m_body.front() && node.m_body.front()->kind() == ParserToken::Kind::ArgNode) {
-        auto& onlyNode = static_cast<ArgNode&>(*node.m_body.front());
+    if (node.m_body.size() == 1 && node.m_body.front() && node.m_body.front()->is<ElementMember>()) {
+        auto& onlyNode = static_cast<ElementMember&>(*node.m_body.front());
         if (onlyNode.m_value && m_actx.facts().exprType(*onlyNode.m_value) == INVALID_TYPE_ID) {
             m_core.analyzeNode(onlyNode.m_value);
         }
@@ -667,35 +815,42 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
 
     // Анализ значений (вложенные литералы анализируются рекурсивно своими путями).
     for (auto& el : node.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        auto& a = static_cast<ArgNode&>(*el);
+        auto& a = static_cast<ElementMember&>(*el);
         if (a.m_value) {
             m_core.analyzeNode(a.m_value);
             a.resultType = m_actx.facts().exprState(*a.m_value);
         }
         if (a.m_type) {
-            if (auto ann = m_actx.types().resolveTypeRef(*a.m_type); ann.has_value()) {
-                a.resultType = QualType::fromTypeId(*ann);
+            TypeId annType = INVALID_TYPE_ID;
+            if (resolveAnnotationWithDiagnostic(m_actx, *a.m_type, annType)) {
+                a.resultType = QualType::fromTypeId(annType);
             }
         }
     }
-
     // Элементный тип: цель → хвостовая аннотация `:Tensor(...):Elem` → join листьев.
     TypeId elem = reg.read().store().tensorElementType(target);
     if (elem == reg.read().getType(type_generic::Auto)) {
         elem = INVALID_TYPE_ID; // dtype выводится из инициализатора
     }
     if (elem == INVALID_TYPE_ID && node.arrayElementAnnotation) {
-        elem = m_actx.types().resolveTypeRef(*node.arrayElementAnnotation).value_or(INVALID_TYPE_ID);
+        if (!resolveAnnotationWithDiagnostic(m_actx, *node.arrayElementAnnotation, elem)) {
+            m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+            return;
+        }
     }
     // Литерал `[...]:Elem` в тензорной цели: `Elem` лежит в m_type (не arrayElementAnnotation),
     // если это не тензорная аннотация.
+    TypeId declaredElem = INVALID_TYPE_ID;
     if (elem == INVALID_TYPE_ID && node.m_type) {
-        const auto ann = m_actx.types().resolveTypeRef(*node.m_type);
-        if (ann.has_value() && !reg.store().isTensorLike(*ann)) {
-            elem = *ann;
+        if (!resolveAnnotationWithDiagnostic(m_actx, *node.m_type, declaredElem)) {
+            m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+            return;
+        }
+        if (declaredElem != INVALID_TYPE_ID && !reg.store().isTensorLike(declaredElem)) {
+            elem = declaredElem;
         }
     }
     std::vector<TypeId> raw;
@@ -762,18 +917,21 @@ void ContainerTyper::analyzeTensorInit(DictLiteralNode& node, TypeId target) {
     m_actx.facts().setExprType(&node, tensorType);
 }
 
-// Литерал без явной аннотации выводит узкую разрядность элемента (int8) - присвоение в
-// `vector<Int32>` дало бы `std::vector<int8_t>{...}` и несобираемый C++. Переинтернируем литерал
-// с типом элемента цели (только расширение/равенство - сужение оставляет checkAssignmentNarrowing).
+// Target-directed материализация литерала-массива к ЦЕЛЕВОМУ контейнерному типу
+// (`Vector<Elem>` / `Array<Elem,N>`): рекурсивно приводит вложенные литералы и элементы к
+// элементному типу цели; строгая длина `Array<Elem,N>` без явного заполнителя (`... expr ...`/`...`,
+// разворачиваются существующим `expandArrayEllipsis` с capacity=N). Форма/элементы используют
+// единое правило `arrayLiteralTargetCompatible` (то же, что при ранжировании перегрузок).
 void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType) {
     TypeSystem& reg = m_actx.registry();
+    if (targetType == INVALID_TYPE_ID) {
+        return;
+    }
     if (reg.store().isTensorLike(targetType)) {
         analyzeTensorInit(node, targetType);
         return;
     }
     // Цель — набор-значение (variant): контейнерный литерал относится к КОНТЕЙНЕРНОЙ ветке.
-    // Коэрцируем литерал к типу этой ветки (иначе элементы остались бы узкой разрядности —
-    // `std::vector<int8_t>` вместо `std::vector<int32_t>` — и C++ не собрался бы).
     if (isTypeSetType(targetType, reg.read())) {
         if (const auto* set = reg.read().store().getTypeDataAs<TypeSetTypeData>(reg.read().store().desugaredTypeId(targetType)); set != nullptr) {
             for (const TypeSetBranchData& branch : set->branches) {
@@ -792,78 +950,130 @@ void ContainerTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targe
     if (targetElem == INVALID_TYPE_ID) {
         return;
     }
-    // Пустой литерал (`[,]` / `[,]:Type`): элементов нет — элементный тип берётся ИЗ ЦЕЛИ
-    // (выводить его не из чего, числового сужения/расширения нет). Иначе элемент остался бы Any
-    // (`std::vector<trust::Any>`) и присваивание в `Vector<:Int32>` дало бы несобираемый C++.
-    bool noElements = true;
-    for (const auto& el : node.m_body) {
-        if (el && el->kind() == ParserToken::Kind::ArgNode) {
-            noElements = false;
-            break;
-        }
-    }
-    if (noElements) {
-        TypeId emptyArr = INVALID_TYPE_ID;
-        if (reg.read().store().isVectorType(targetType)) {
-            emptyArr = reg.interner().getOrCreateVectorType(targetElem);
-        } else {
-            std::vector<uint64_t> dims = reg.read().store().arrayDimensions(targetType);
-            if (dims.empty()) {
-                dims.push_back(0);
-            }
-            emptyArr = reg.interner().getOrCreateArrayType(targetElem, dims);
-        }
-        if (emptyArr != INVALID_TYPE_ID) {
-            node.arrayType = QualType::fromTypeId(emptyArr);
-            m_actx.facts().setExprType(&node, emptyArr);
-        }
-        return;
-    }
-    // Многоточие (`... expr ...` / `...`): число позиций задаёт тип-цель (dims) - здесь оно известно,
-    // поэтому именно здесь список МАТЕРИАЛИЗУЕТСЯ (разворот в конкретные элементы; кодоген
-    // многоточия не видит).
+    const bool targetIsVector = reg.read().store().isVectorType(targetType);
+    const auto& targetDims = reg.read().store().arrayDimensions(targetType);
+    const auto fail = [&]() {
+        node.arrayType = QualType{};
+        m_actx.facts().setExprType(&node, INVALID_TYPE_ID);
+    };
     const EllipsisInfo ell = scanArrayEllipsis(node);
-    std::vector<uint64_t> dims;
     if (ell.form != EllipsisForm::None) {
-        const auto& targetDims = reg.read().store().arrayDimensions(targetType);
-        if (targetDims.empty()) {
-            return; // размер неизвестен (диагностику выдаст пост-проход семантики)
+        if (ell.form == EllipsisForm::Spread || targetIsVector) {
+            return; // spread/без известной capacity — диагностику выдаст пост-проход семантики
+        }
+        if (targetDims.empty() || targetDims.size() > 1) {
+            return;
         }
         if (!validateEllipsis(ell, node, m_actx, "array elements")) {
             discardEllipsisElements(node.m_body, true);
+            fail();
             return;
         }
-        if (!expandArrayEllipsis(node, m_actx, ell, targetDims.front(), targetElem)) {
-            return; // диагностика выдана (многоточие уже нейтрализовано)
+        if (!expandArrayEllipsis(node, m_actx, ell, static_cast<std::size_t>(targetDims.front()), targetElem)) {
+            fail();
+            return;
         }
-        dims = targetDims;
-    } else {
-        dims = {static_cast<uint64_t>(node.m_body.size())};
-    }
-    const TypeId srcElem = (node.arrayType.getTypeId() != INVALID_TYPE_ID) ? reg.read().store().arrayElementType(node.arrayType.getTypeId()) : INVALID_TYPE_ID;
-    // Коэрция только при расширении/равенстве элемента; сужение - на совести checkAssignmentNarrowing.
-    if (srcElem != INVALID_TYPE_ID && reg.read().store().desugaredTypeId(srcElem) != reg.read().store().desugaredTypeId(targetElem)) {
-        const Group sg = typeGroupOf(srcElem);
-        const Group dg = typeGroupOf(targetElem);
-        const bool sNum = (sg == Group::kIntegers || sg == Group::kUnsigned);
-        const bool dNum = (dg == Group::kIntegers || dg == Group::kUnsigned);
-        if (!sNum || !dNum || sg != dg || typeDataOf(srcElem) > typeDataOf(targetElem)) {
-            return; // не-числовое или сужение - не коэрцируем
+    } else if (!targetIsVector) {
+        if (targetDims.empty() || targetDims.size() > 1) {
+            return;
+        }
+        const std::size_t count = semantic::arrayLiteralExplicitCount(node);
+        const std::size_t required = static_cast<std::size_t>(targetDims.front());
+        if (count != required) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArrayInitializer, node.range(), count, required);
+            fail();
+            return;
         }
     }
-    // Вид результата = вид ЦЕЛИ (R1): литерал коэрцируется в Vector или фиксированный Array
-    // ровно тем C++-классом, что записан в targetType. Для Array размер берётся из цели (N),
-    // а не из числа элементов источника.
-    TypeId arr = INVALID_TYPE_ID;
-    if (reg.read().store().isVectorType(targetType)) {
-        arr = reg.interner().getOrCreateVectorType(targetElem);
-    } else {
-        const auto& targetDims = reg.read().store().arrayDimensions(targetType);
-        arr = reg.interner().getOrCreateArrayType(targetElem, targetDims.empty() ? dims : targetDims);
+    const TypeId targetElemCanon = reg.read().store().desugaredTypeId(getUnqualifiedType(targetElem));
+    for (auto& el : node.m_body) {
+        if (!el || !el->is<ElementMember>()) {
+            continue;
+        }
+        auto& a = static_cast<ElementMember&>(*el);
+        if (!a.m_value) {
+            continue;
+        }
+        if (a.m_value->kind() == ParserToken::Kind::ArrayInit && reg.read().store().isArrayType(getUnqualifiedType(targetElem))) {
+            coerceArrayInitToTarget(static_cast<DictLiteralNode&>(*a.m_value), targetElem);
+            const TypeId childType = m_actx.facts().exprType(*a.m_value);
+            if (childType == INVALID_TYPE_ID) {
+                fail();
+                return;
+            }
+            a.resultType = QualType::fromTypeId(childType);
+            continue;
+        }
+        TypeId src = m_actx.facts().exprType(*a.m_value);
+        if (src == INVALID_TYPE_ID) {
+            src = a.resultType.getTypeId();
+        }
+        const Group targetGroup = typeGroupOf(getTypeKind(targetElemCanon));
+        if (a.m_value->kind() == ParserToken::Kind::IntLiteral && (targetGroup == Group::kIntegers || targetGroup == Group::kUnsigned) &&
+            intFitsTarget(requiredText(*a.m_value), getTypeKind(targetElemCanon))) {
+            static_cast<Literal&>(*a.m_value).typeState = QualType::fromTypeId(targetElemCanon);
+            a.resultType = QualType::fromTypeId(targetElemCanon);
+            continue;
+        }
+        if (semantic::arrayElementValueCompatible(reg.read(), a.m_value.get(), src, targetElemCanon)) {
+            a.resultType = QualType::fromTypeId(targetElemCanon);
+            continue;
+        }
+        const std::string dstName = reg.printer().typeNameOf(targetElemCanon);
+        const std::string srcName = src == INVALID_TYPE_ID ? std::string("unknown") : reg.printer().typeNameOf(src);
+        auto* entry = m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticValue, a.m_value->range(), srcName, dstName, dstName);
+        if (entry != nullptr && !a.m_value->range().isInvalid() && !reg.read().store().isStaticViewType(targetElemCanon)) {
+            m_actx.ctx().diag().fixit(entry, a.m_value->range(), std::format(":{}({})", dstName, requiredText(*a.m_value)));
+        }
+        fail();
+        return;
     }
+    const TypeId arr = targetIsVector ? reg.interner().getOrCreateVectorType(targetElem) : reg.interner().getOrCreateArrayType(targetElem, targetDims);
     if (arr != INVALID_TYPE_ID) {
         node.arrayType = QualType::fromTypeId(arr);
         m_actx.facts().setExprType(&node, arr);
+    }
+}
+
+// Материализация литералов-массивов в аргументах вызова к выбранной сигнатуре: после выбора
+// перегрузки (в т.ч. по target-directed совместимости) литералы получают тип элемента параметра.
+void ContainerTyper::materializeCallArrayLiterals(const CallExpr& call, TypeId funcSig) {
+    const TypeReadModel& reg = m_actx.registry();
+    const auto* fd = reg.store().getTypeDataAs<FunctionTypeData>(reg.store().desugaredTypeId(funcSig));
+    if (fd == nullptr) {
+        return;
+    }
+    const auto targetAt = [&](std::size_t i) -> TypeId {
+        return i < fd->paramTypes.size() ? fd->paramTypes[i] : (i == fd->paramTypes.size() ? fd->variadicType : INVALID_TYPE_ID);
+    };
+    const auto materializeIfArray = [&](const AstNodeBase* value, std::size_t index) {
+        if (value == nullptr || value->kind() != ParserToken::Kind::ArrayInit) {
+            return;
+        }
+        const TypeId target = targetAt(index);
+        if (target == INVALID_TYPE_ID || !reg.store().isArrayType(getUnqualifiedType(target))) {
+            return;
+        }
+        coerceArrayInitToTarget(*const_cast<DictLiteralNode*>(static_cast<const DictLiteralNode*>(value)), target);
+    };
+    if (call.boundArgs) {
+        for (std::size_t i = 0; i < call.boundArgs->size(); ++i) {
+            const BoundArgument& bound = (*call.boundArgs)[i];
+            if (!bound.isDefault()) {
+                materializeIfArray(bound.value, i);
+            }
+        }
+        return;
+    }
+    if (!call.m_args) {
+        return;
+    }
+    for (std::size_t i = 0; i < call.m_args->size(); ++i) {
+        const AstNodeBase* value = (*call.m_args)[i].get();
+        if (value != nullptr && value->is<ElementMember>()) {
+            value = static_cast<const ElementMember*>(value)->m_value.get();
+        }
+        materializeIfArray(value, i);
     }
 }
 

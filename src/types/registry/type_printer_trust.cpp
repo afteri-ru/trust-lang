@@ -76,6 +76,12 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
         if (!pointee) {
             return pointee;
         }
+        // Низкоуровневый const-pointee (`const T*`/`shared<const T>`) — ЧАСТЬ identity типа (bit 26).
+        // Без него `ptr<const Char>` и `ptr<Char>` печатались бы одинаково, и диагностика
+        // «discards const» выглядела бы как «cannot pass 'ptr<Char>' as 'ptr<Char>'».
+        if (hasPointeeConstFlag(getTypeKind(id))) {
+            *pointee += " const";
+        }
         std::string deleter;
         if (rt == RefType::kUnique) {
             if (const auto* rd = reg.store().getTypeDataAs<RefTypeData>(id); rd && rd->deleterType != INVALID_TYPE_ID) {
@@ -101,21 +107,17 @@ std::expected<std::string, std::string> printTrustName(const TypePrinter& reg, T
     if (!reg.store().hasDescriptor(id)) {
         return std::unexpected(std::format("printType: no descriptor for type id {}", id.raw()));
     }
-    // Параметризованные контейнеры: имя строится из элементного типа (структурный тип
-    // собственного имени не имеет).
+    // Параметризованные контейнеры: имя строится из TYPEID-владельца (абстрактного
+    // native-шаблона в реестре), а не из строковых литералов `Vector`/`Array`/`Range`.
     if (reg.store().isRangeType(id)) {
-        auto elem = printTrustName(reg, reg.store().rangeElementType(id), scope);
-        if (!elem) {
-            return elem;
-        }
-        return "Range<" + *elem + ">";
+        return printTemplateInstanceName(reg, reg.store().nativeTemplateOwner(id), reg.store().nativeTemplateArgs(id), scope);
     }
     if (reg.store().isArrayType(id)) {
-        auto elem = printTrustName(reg, reg.store().arrayElementType(id), scope);
-        if (!elem) {
-            return elem;
+        const TypeId ownerId = reg.store().nativeTemplateOwner(id);
+        if (reg.store().isVectorType(id)) {
+            return printTemplateInstanceName(reg, ownerId, {reg.store().arrayElementType(id)}, scope);
         }
-        return std::string(reg.store().isVectorType(id) ? "Vector<" : "Array<") + *elem + ">";
+        return printTemplateInstanceName(reg, ownerId, reg.store().nativeTemplateArgs(id), scope);
     }
     const std::string_view name = reg.store().nameOf(id);
     if (name.empty()) {

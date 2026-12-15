@@ -81,7 +81,7 @@ class Dict {
     [[nodiscard]] size_t size() const noexcept { return m_items.size(); }
     [[nodiscard]] bool empty() const noexcept { return m_items.empty(); }
 
-    /// Истинность словаря: непустой словарь «истинен» (контекст `@while(dict)`/if). Explicit,
+    /// Истинность словаря: непустой словарь «истинен» (контекст `while(dict)`/if). Explicit,
     /// чтобы избежать случайных неявных конверсий в арифметике.
     [[nodiscard]] explicit operator bool() const noexcept { return !m_items.empty(); }
 

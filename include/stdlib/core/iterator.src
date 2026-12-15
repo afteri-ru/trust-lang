@@ -18,13 +18,13 @@
 # Пару всегда формирует ОДНА функция от ОДНОГО объекта (`begin(c)`/`rbegin(c)`), поэтому
 # «итератор из двух разных объектов» невыразим.
 #
-# @[dependent] задаётся НА КАЖДОМ виде и наследуется инстансами: переменная такого типа зависима
+# @[dependent@] задаётся НА КАЖДОМ виде и наследуется инстансами: переменная такого типа зависима
 # от источника, анализатор запрещает мутацию источника при живом курсоре (-Wdependent).
 # Загружается зонтичным `\std();` (реэкспорт интерфейса); --no-stdlib убирает корень поиска stdlib.
 
 # --- Прямое направление -------------------------------------------------------------------------
 
-# Только вперёд (`std::forward_list`, forward-only источники): `*`, `++`; условие `@while(it)`.
+# Только вперёд (`std::forward_list`, forward-only источники): `*`, `++`; условие `while(it)`.
 @[include("@stdlib/iterator.hpp", "c++11")@]
 @[cpp_std("c++11")@]
 @[dependent@]
@@ -67,7 +67,7 @@
 };
 
 # --- Обратное направление (направление задаётся конструкцией rbegin()/rend()) --------------------
-# Методы те же; `++` идёт НАЗАД (к rend); условие `@while(it)` сравнивается с rend.
+# Методы те же; `++` идёт НАЗАД (к rend); условие `while(it)` сравнивается с rend.
 
 # Обратный двунаправленный.
 @[include("@stdlib/iterator.hpp", "c++11")@]
@@ -124,3 +124,27 @@
 
 # Индекс первого вхождения `value` (тот же контракт «найти позицию»), -1 если нет.
 <T> find(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% const auto it = std::find(c.begin(), c.end(), value); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
+
+# Удаление ВСЕХ вхождений `value` (std::remove + erase, без UB).
+<T> remove(c: @[reftype("ref")@] Vector<:T>, value: T): Void := { {% c.erase(std::remove(c.begin(), c.end(), value), c.end()); %} };
+
+# Удаление по предикату `pred(x): Bool`.
+<T, P> remove_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Void := { {% c.erase(std::remove_if(c.begin(), c.end(), pred), c.end()); %} };
+
+# Индекс первого элемента, удовлетворяющего предикату, или -1.
+<T, P> find_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Int64 := { {% const auto it = std::find_if(c.begin(), c.end(), pred); return (it == c.end()) ? static_cast<std::int64_t>(-1) : static_cast<std::int64_t>(it - c.begin()); %} };
+
+# Число вхождений значения.
+<T> count(c: @[reftype("ref")@] Vector<:T>, value: T): Int64 := { {% return static_cast<std::int64_t>(std::count(c.begin(), c.end(), value)); %} };
+
+# Число элементов, удовлетворяющих предикату.
+<T, P> count_if(c: @[reftype("ref")@] Vector<:T>, pred: P): Int64 := { {% return static_cast<std::int64_t>(std::count_if(c.begin(), c.end(), pred)); %} };
+
+# Все/хотя бы один/ни один элемент удовлетворяет предикату.
+<T, P> all_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::all_of(c.begin(), c.end(), pred); %} };
+<T, P> any_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::any_of(c.begin(), c.end(), pred); %} };
+<T, P> none_of(c: @[reftype("ref")@] Vector<:T>, pred: P): Bool := { {% return std::none_of(c.begin(), c.end(), pred); %} };
+
+# Индекс минимального/максимального элемента (std::min_element/std::max_element; пустой — -1).
+<T> min_element(c: @[reftype("ref")@] Vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::min_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };
+<T> max_element(c: @[reftype("ref")@] Vector<:T>): Int64 := { {% if (c.empty()) return static_cast<std::int64_t>(-1); const auto it = std::max_element(c.begin(), c.end()); return static_cast<std::int64_t>(it - c.begin()); %} };

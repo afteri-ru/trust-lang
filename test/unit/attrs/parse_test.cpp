@@ -1,4 +1,4 @@
-// test/unit/attrs/parse_test.cpp - тесты разбора атрибутов (@[...]) и битмаски AttrId.
+// test/unit/attrs/parse_test.cpp - тесты разбора атрибутов (@[...@]) и битмаски AttrId.
 #include "ast/nodes/attr_parser.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/token.hpp"
@@ -43,7 +43,7 @@ TEST_F(AttrParserTest, ParseAttrWithoutParamsDefaultNullopt) {
 }
 
 TEST_F(AttrParserTest, ParseAttrWithStringParam) {
-    // @[my_attr(42)] - the attribute must be registered first.
+    // @[my_attr(42)@] - the attribute must be registered first.
     AttrId reg = m_ctx.attrs().registerAttr("my_attr", {"42"}, m_range);
     ASSERT_FALSE(detail::is_builtin(reg));
 
@@ -60,7 +60,7 @@ TEST_F(AttrParserTest, ParseAttrWithStringParam) {
 }
 
 TEST_F(AttrParserTest, ParseAttrWithStringParamFromString) {
-    // @[labeled("warning")] - the attribute must be registered first.
+    // @[labeled("warning")@] - the attribute must be registered first.
     AttrId reg = m_ctx.attrs().registerAttr("labeled", {"warning"}, m_range);
     ASSERT_FALSE(detail::is_builtin(reg));
 
@@ -71,7 +71,7 @@ TEST_F(AttrParserTest, ParseAttrWithStringParamFromString) {
 }
 
 TEST_F(AttrParserTest, ParseLinkAttrWithArbitraryValue) {
-    // @[link("m")] - имя нативной библиотеки; произвольное строковое значение.
+    // @[link("m")@] - имя нативной библиотеки; произвольное строковое значение.
     auto result = parseAttr(m_ctx, m_range, "link", std::vector<std::string_view>{"m"});
     ASSERT_TRUE(result.has_value());
     EXPECT_EQ(m_ctx.attrs().get(*result).m_name, attr::Link);
@@ -79,7 +79,7 @@ TEST_F(AttrParserTest, ParseLinkAttrWithArbitraryValue) {
     auto z = parseAttr(m_ctx, m_range, "link", std::vector<std::string_view>{"z"});
     ASSERT_TRUE(z.has_value());
 
-    // Без параметров (голый @[link]) атрибут резолвится (валидация выполняется только
+    // Без параметров (голый @[link@]) атрибут резолвится (валидация выполняется только
     // при предоставлении параметров), но значения не несёт.
     auto none = parseAttr(m_ctx, m_range, "link");
     ASSERT_TRUE(none.has_value());
@@ -424,7 +424,7 @@ TEST_F(AttrParserTest, CoroutineRegistered) {
     EXPECT_TRUE(detail::is_codegen_supported(*cor));
     EXPECT_TRUE(detail::is_handled(*cor));
 
-    // Разбор @[coroutine] резолвится в зарегистрированный атрибут (не unknown).
+    // Разбор @[coroutine@] резолвится в зарегистрированный атрибут (не unknown).
     auto parsed = parseAttr(m_ctx, m_range, attr::Coroutine);
     ASSERT_TRUE(parsed.has_value());
     EXPECT_EQ(*parsed, *cor);

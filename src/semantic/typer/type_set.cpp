@@ -23,15 +23,15 @@ bool isTypeSetSubtype(const TypeReadModel& reg, TypeId sub, TypeId root) {
     return isSubtypeOf(reg, sub, root);
 }
 
-std::vector<TypeSetMember> parseTypeSetMembers(const Sequence& node, const TypeResolution& types) {
-    std::vector<TypeSetMember> members;
+std::vector<TypeSetMemberSpec> parseTypeSetMembers(const Sequence& node, const TypeResolution& types) {
+    std::vector<TypeSetMemberSpec> members;
     members.reserve(node.m_body.size());
     for (const auto& mem : node.m_body) {
-        if (!mem || mem->kind() != ParserToken::Kind::ArgNode) {
+        if (!mem || !mem->is<TypeSetMember>()) {
             continue;
         }
-        const auto& arg = static_cast<const ArgNode&>(*mem);
-        TypeSetMember parsed;
+        const auto& arg = static_cast<const TypeSetMember&>(*mem);
+        TypeSetMemberSpec parsed;
         const std::string_view sign = arg.text();
         parsed.isMinus = (sign == "-");
         // Отношение головного члена задаёт СВЯЗКА: `:`/`~` — номинальное, `~~` — структурное по ПОЛЯМ,
@@ -73,11 +73,11 @@ std::optional<std::vector<MemberRequirementTag>> requirementMembersOfPattern(con
         }
         std::string_view name;
         const AstNodeBase* typeNode = nullptr;
-        if (element->kind() == ParserToken::Kind::ArgNode) {
-            const auto& arg = static_cast<const ArgNode&>(*element);
+        if (element->is<ElementMember>()) {
+            const auto& arg = static_cast<const ElementMember&>(*element);
             name = requiredText(arg);
             typeNode = arg.m_type.get();
-            // Имя может лежать в значении (`name:Type` парсится как ArgNode{type, value: Ident name}).
+            // Имя может лежать в значении (`name:Type` парсится как ElementMember{type, value: Ident name}).
             if (name.empty() && arg.m_value && arg.m_value->kind() == ParserToken::Kind::Ident) {
                 name = requiredText(*arg.m_value);
             }
@@ -140,7 +140,7 @@ namespace {
 /// удовлетворить ВСЕ). ЕДИНЫЙ предпросмотр образца (R1) — через `memberRequirementsOfPattern`.
 /// Одноэлементная группа нормализуется к обычной одиночной ветке (нет conjuncts) — единая identity.
 std::optional<TypeSetModel> validateConjunctGroup(const TypeResolution& types, TypeSystem& reg, DiagnosticEngine& diag,
-                                                  const std::vector<TypeSetMember>& members, bool allowStructural) {
+                                                  const std::vector<TypeSetMemberSpec>& members, bool allowStructural) {
     TypeSetModel model;
     if (members.empty()) {
         diag.reportError(trust::semantic::ErrorId::SemanticTypeSetMember, members.empty() ? MapperRange{} : members.front().member->range());
@@ -149,7 +149,7 @@ std::optional<TypeSetModel> validateConjunctGroup(const TypeResolution& types, T
     TypeSetBranch branch;
     bool ok = true;
     for (std::size_t i = 0; i < members.size(); ++i) {
-        const TypeSetMember& member = members[i];
+        const TypeSetMemberSpec& member = members[i];
         const MapperRange memRange = member.member != nullptr ? member.member->range() : MapperRange{};
         const std::string_view sign = member.member ? std::string_view(requiredText(*member.member)) : std::string_view{};
         // В группе связка ОДНА (ставит родительская продукция): `+`/`-`/`~~~` недопустимы.
@@ -215,7 +215,7 @@ std::optional<TypeSetModel> validateConjunctGroup(const TypeResolution& types, T
 } // namespace
 
 std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSystem& reg, DiagnosticEngine& diag, const Sequence& node, bool allowStructural) {
-    const std::vector<TypeSetMember> members = parseTypeSetMembers(node, types);
+    const std::vector<TypeSetMemberSpec> members = parseTypeSetMembers(node, types);
     // ГРУППА-КОНЪЮНКЦИЯ `op (X, Y, …)` — отдельная семантика (члены = КОНЪЮНКТЫ одной ветки).
     if (node.isConjunctGroup) {
         return validateConjunctGroup(types, reg, diag, members, allowStructural);
@@ -223,7 +223,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
     TypeSetModel model;
     bool ok = true;
     bool first = true;
-    for (const TypeSetMember& member : members) {
+    for (const TypeSetMemberSpec& member : members) {
         if (first && member.isMinus) {
             diag.reportError(trust::semantic::ErrorId::SemanticTypeSetCannot, member.member->range());
             ok = false;
@@ -259,7 +259,7 @@ std::optional<TypeSetModel> validateTypeSet(const TypeResolution& types, TypeSys
             continue;
         }
         if (member.typeNode == nullptr) {
-            // Член без типа (`ArgNode` без аннотации) — набор невалиден (диагностика вместо null-deref).
+            // Член без типа (`ElementMember` без аннотации) — набор невалиден (диагностика вместо null-deref).
             diag.reportError(trust::semantic::ErrorId::SemanticTypeSetMember, member.member->range());
             ok = false;
             continue;

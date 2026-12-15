@@ -8,4 +8,4 @@
     it := IterRandomAccess();
     @return 0;
 }
-# CHECK: constructor of native template 'IterRandomAccess' requires an explicit target type
+# CHECK: constructor of native template 'IterRandomAccess' requires the generic template form

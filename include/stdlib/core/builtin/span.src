@@ -1,7 +1,7 @@
 \\builtin\span;
 # builtin/span.src - невладеющие view-типы и курсор для строк/байтов.
 # C++-представление - @trust/span.hpp (trust::StrSpan/ByteSpan/StrCursor). НЕ владеют
-# буфером; контракт времени жизни - @[dependent] на классе (наследуется переменной),
+# буфером; контракт времени жизни - @[dependent@] на классе (наследуется переменной),
 # как у Iterator. Обход без арифметики указателей: sub/slice/cursorOf(...).advance.
 # Грузится зонтичным \std();.
 \\builtin\string();
@@ -19,7 +19,8 @@ StrSpan ::- %trust::StrSpan {
     .sub(n: Int64): StrSpan := ...;
     .slice(start: Int64, stop: Int64): StrSpan := ...;
     .starts_with(prefix: StrSpan): Bool := ...;
-    .find(needle: StrSpan): Int64 := ...;
+    @::npos: UInt64 := ...;
+    .find(needle: StrSpan): UInt64 := ...;
     .trim^(): StrSpan := ...;
 };
 
@@ -50,7 +51,8 @@ ByteSpan ::- %trust::ByteSpan {
     .sub(n: Int64): ByteSpan := ...;
     .slice(start: Int64, stop: Int64): ByteSpan := ...;
     .starts_with(prefix: ByteSpan): Bool := ...;
-    .find(needle: ByteSpan): Int64 := ...;
+    @::npos: UInt64 := ...;
+    .find(needle: ByteSpan): UInt64 := ...;
     .trim^(): ByteSpan := ...;
 };
 

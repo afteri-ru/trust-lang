@@ -36,7 +36,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     auto& dict = static_cast<DictLiteralNode&>(*right);
 
     const auto& body = dict.m_body;
-    const auto isMember = [](const AstNodePtr& el) { return el && el->kind() == ParserToken::Kind::ArgNode; };
+    const auto isMember = [](const AstNodePtr& el) { return el && el->is<ElementMember>(); };
 
     // Атрибуты членов: единая матрица применимости (носитель — static const член генерируемого struct).
     for (const auto& el : body) {
@@ -48,7 +48,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
         if (!isMember(el)) {
             continue;
         }
-        const auto& member = static_cast<const ArgNode&>(*el);
+        const auto& member = static_cast<const ElementMember&>(*el);
         if (utils::isCppReservedIdent(utils::encodeIdent(member.text()))) {
             m_actx.ctx().report(member.range(), semantic::DiagId::ReservedIdentifier,
                                 "enum member identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", member.text());
@@ -72,7 +72,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
 
     bool haveExplicitType = false;
     for (const auto& el : body) {
-        if (isMember(el) && static_cast<const ArgNode&>(*el).m_type) {
+        if (isMember(el) && static_cast<const ElementMember&>(*el).m_type) {
             haveExplicitType = true;
             break;
         }
@@ -82,7 +82,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
             if (!isMember(el)) {
                 continue;
             }
-            const auto& a = static_cast<const ArgNode&>(*el);
+            const auto& a = static_cast<const ElementMember&>(*el);
             const AstNodePtr ta = a.m_type;
             if (!ta) {
                 continue;
@@ -109,7 +109,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
             if (!isMember(el)) {
                 continue;
             }
-            const AstNodePtr v = enumVariantMember(static_cast<const ArgNode&>(*el)).value;
+            const AstNodePtr v = enumVariantMember(static_cast<const ElementMember&>(*el)).value;
             if (v) {
                 explicitTypes.push_back(m_actx.facts().exprType(*v));
             }
@@ -167,7 +167,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
         if (!isMember(el)) {
             continue;
         }
-        const EnumVariantMember m = enumVariantMember(static_cast<const ArgNode&>(*el));
+        const EnumVariantMember m = enumVariantMember(static_cast<const ElementMember&>(*el));
         const AstNodePtr v = m.value;
         std::string vstr;
         if (v) {
@@ -197,7 +197,7 @@ void DeclAnalyzer::analyzeEnumDecl(Binary& binary_node, bool cAbi) {
     }
 
     const auto enum_keys = m_actx.types().typeStorageKeys(binary_node, enum_name);
-    // C-ABI: `@[export("TAG")]` задаёт точный C-тег типа (не символ) — только для CEnum.
+    // C-ABI: `@[export("TAG")@]` задаёт точный C-тег типа (не символ) — только для CEnum.
     std::string cppName;
     if (cAbi) {
         const AstNodeAttr* leftAttr = binary_node.m_left ? binary_node.m_left->as_attr() : nullptr;

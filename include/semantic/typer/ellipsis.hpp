@@ -53,7 +53,7 @@ bool validateEllipsis(const EllipsisInfo& info, const AstNodeBase& node, Analysi
 bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInfo& info, const std::vector<TypeId>& paramTypes, bool variadic);
 
 /// ЕДИНЫЙ разворот для ЭЛЕМЕНТОВ МАССИВА: при известной capacity превращает `... expr ...`/`...`
-/// в конкретный список элементов (ArgNode).
+/// в конкретный список элементов (ElementMember).
 bool expandArrayEllipsis(DictLiteralNode& node, AnalysisContext& actx, const EllipsisInfo& info, size_t capacity, TypeId elementType);
 
 /// Совместим ли тип операнда с типом целевой позиции: равенство канонических типов, числовое
@@ -69,7 +69,7 @@ void reportUnresolvedEllipsis(AnalysisContext& actx, const std::vector<AstNodePt
 /// Удалить элементы-многоточия из списка ПОСЛЕ выданной диагностики (единый «diagnose-then-discard»,
 /// как ErrorExpr): нераскрытое многоточие нейтрализуется, чтобы пост-проход не выдавал каскадную
 /// диагностику по тому же узлу. `arrayElements` - список элементов массива (значение в
-/// `ArgNode::m_value`), иначе - список аргументов вызова.
+/// `ElementMember::m_value`), иначе - список аргументов вызова.
 void discardEllipsisElements(std::vector<AstNodePtr>& elements, bool arrayElements);
 
 } // namespace trust

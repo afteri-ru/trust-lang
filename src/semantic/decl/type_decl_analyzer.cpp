@@ -134,6 +134,16 @@ TypeId DeclAnalyzer::resolveAliasTargetType(const AstNodeBase& right, std::strin
         const TypeId id = m_actx.types().resolveTypeRef(right).value_or(INVALID_TYPE_ID);
         if (id == INVALID_TYPE_ID) {
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, right.range(), requiredText(right));
+            return id;
+        }
+        // Квалификаторы цели (`@[reftype(...)@]`/policy) материализованы в `resolvedState`, а
+        // `resolveTypeRef` возвращает лишь identity: без этого алиас на ссылочный тип терял вид
+        // (`:S ::- :@[reftype("shared")@] Int32;` давал S ≡ Int32 в семантике).
+        if (tnNode != nullptr && tnNode->resolvedState.isValid()) {
+            const TypeId materialized = tnNode->resolvedState.getTypeId();
+            if (materialized != INVALID_TYPE_ID) {
+                return materialized;
+            }
         }
         return id;
     }
@@ -171,7 +181,7 @@ TypeId DeclAnalyzer::resolveAliasTargetType(const AstNodeBase& right, std::strin
 
 void DeclAnalyzer::analyzeNativeClassDecl(Binary& binary_node, ClassDecl& ncd, std::string_view typeName, bool importAlias) {
     analyzeClassDecl(ncd, binary_node.module, importAlias);
-    // Требование стандарта `@[cpp_std]` объявления нативного класса — в целевые факты типа ON-USE
+    // Требование стандарта `@[cpp_std@]` объявления нативного класса — в целевые факты типа ON-USE
     // (сам тип регистрируется всегда; проверка требования — на использовании, не на загрузке модуля).
     materializeDeclaredTypeCppStd(m_actx.ctx(), ncd.resolvedTypeId, {binary_node.m_left.get(), &binary_node, &ncd});
     const auto id = m_actx.types().lookupTypeName(std::string(typeName));
@@ -181,7 +191,7 @@ void DeclAnalyzer::analyzeNativeClassDecl(Binary& binary_node, ClassDecl& ncd, s
 }
 
 void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
-    // Атрибуты, не применимые к объявлению ТИПА: `@[thread]`/`@[thread_safe]` относятся к типу
+    // Атрибуты, не применимые к объявлению ТИПА: `@[thread@]`/`@[thread_safe@]` относятся к типу
     // как annotation-носителю (переменная/поле/параметр). Остальные (thread_local/virtual/override/
     // const/constexpr) отвергает единая матрица применимости.
     {
@@ -196,7 +206,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
         }
     }
     // Экспорт публикует C/C++-символ свободной функции/переменной; у типа такого символа нет.
-    // Применимость `@[export]` к типу отвергает единая матрица (`checkAttrApplicability`, ниже) —
+    // Применимость `@[export@]` к типу отвергает единая матрица (`checkAttrApplicability`, ниже) —
     // здесь её не дублируем (один владелец правила «атрибут × носитель», R1).
     // `=` (TYPE_DEFINE) - две формы: реализация/доопределение УЖЕ объявленного типа и ВТОРОЕ имя
     // существующего типа. `::-` (ALIAS_TYPE) - только второе имя. `::=` создаёт новый тип.
@@ -213,7 +223,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
 
     std::string type_name = std::string(requiredText(*left));
-    // `@[thread_safe]` — маркер ТИПА при его объявлении/определении: им помечается сам тип,
+    // `@[thread_safe@]` — маркер ТИПА при его объявлении/определении: им помечается сам тип,
     // а использования этого типа (переменная/поле/параметр) обязаны иметь тот же маркер.
     if (const auto safeId = m_actx.ctx().attrs().lookup(attr::ThreadSafe); safeId.has_value()) {
         if (carriesAttr(&binary_node, *safeId) || carriesAttr(binary_node.m_left.get(), *safeId) || carriesAttr(binary_node.m_right.get(), *safeId)) {
@@ -222,7 +232,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
     // Материализация «имя объявления обозначает тип»: кодоген читает `resolvedTypeId`, не резолвит
     // имя в реестре. Регистрация могла не состояться (диагностика уже выдана) - тогда no-op.
-    // Заодно — требование `@[cpp_std]` объявления в целевые факты типа (проверка ON-USE, не на загрузке).
+    // Заодно — требование `@[cpp_std@]` объявления в целевые факты типа (проверка ON-USE, не на загрузке).
     const auto recordDeclaredName = [&](TypeId id) {
         if (id != INVALID_TYPE_ID) {
             m_actx.types().recordTypeName(*left, id);
@@ -234,23 +244,25 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
             recordDeclaredName(*id);
         }
     };
-    if (utils::isCppReservedIdent(utils::encodeIdent(utils::stripTypeSigil(type_name)))) {
+    const std::string_view short_type_name = utils::shortNameOf(utils::stripTypeSigil(type_name));
+    if (utils::isCppReservedIdent(utils::encodeIdent(short_type_name))) {
         m_actx.ctx().report(left->range(), semantic::DiagId::ReservedIdentifier,
                             "type identifier '{}' is reserved in C++ ('__' or '_' followed by an uppercase letter); rename it", type_name);
     }
-    if (op::isSystemName(utils::stripTypeSigil(type_name))) {
+    if (op::isSystemName(short_type_name)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticSystem, left->range(), type_name);
         return;
     }
-    // `Function` — зарезервированное имя встроенного конструктора функционального типа.
-    if (utils::stripTypeSigil(type_name) == type_category::Function) {
+    // `Function` — зарезервированное имя встроенного конструктора функционального типа
+    // (только в глобальной области; в namespace допустим `ns::Function`).
+    if (semantic::isGlobalTypeNameInScope(m_actx, type_name) && short_type_name == type_category::Function) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNameFunction, left->range());
         return;
     }
 
-    // Встроенное имя предобъявлено: `::=` создаёт НОВЫЙ тип и потому запрещён.
-    // Реализация определяется оператором `=` (analyzeTypeDefine).
-    if (m_actx.ctx().readTypes().names().isBuiltinTypeName(type_name)) {
+    // Встроенное имя предобъявлено в ГЛОБАЛЬНОЙ области: `::=` создаёт НОВЫЙ тип и потому запрещён.
+    // В namespace-блоке (`Sass:: { String ::= ...; }`) это самостоятельное имя; реализация — `=`.
+    if (semantic::isGlobalTypeNameInScope(m_actx, type_name) && m_actx.ctx().readTypes().names().isBuiltinTypeName(short_type_name)) {
         m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticBuiltIn, left->range(), type_name);
         return;
     }
@@ -303,7 +315,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
     }
 
     // Не нативный класс/record (enum/variant/алиас/набор): асинхронный протокол объявляется только
-    // на нативном типе (канонический носитель метки — имя после ':': `: @[coroutine] Name ...`).
+    // на нативном типе (канонический носитель метки — имя после ':': `: @[coroutine@] Name ...`).
     semantic::reportAsyncMarksOnNonNativeType(m_actx.ctx(), {&binary_node, left, right}, "the type declaration '" + type_name + "'");
 
     // Enum/Variant-объявление (ПОСТФИКС `(...):Enum`/`(...):Variant`, НЕ префикс `:Enum(...)`):
@@ -338,6 +350,7 @@ void DeclAnalyzer::analyzeTypeDecl(Binary& binary_node) {
             return;
         }
     } else if (right->kind() == ParserToken::Kind::TypeSet) {
+        m_actx.types().markTypeSetType(*right);
         // Набор допустимых типов `Name ::= :A + :B;` / `Name ::= ~~(:View);`: ЕДИНЫЙ вход
         // `internTypeSet` (валидация комбинации + интернирование по СОСТАВУ — эквивалентный
         // inline-набор даст тот же TypeId; имя объявления даёт резолв имени). Структурная ветка в
@@ -498,7 +511,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     // (создаёт НОВЫЙ номинальный класс) это ЯВНЫЙ импорт существующего C++-класса.
     if (binary_node.isTypeAlias() && right->kind() == ParserToken::Kind::ClassDecl) {
         // Импорт нативного класса — C++-декларация существует → носитель атрибутов `Type`
-        // (та же единая матрица, что у `::=`): `@[export]`/`@[thread]` и т.п. отвергаются.
+        // (та же единая матрица, что у `::=`): `@[export@]`/`@[thread@]` и т.п. отвергаются.
         semantic::checkAttrApplicability(m_actx.ctx(), {&binary_node, left, right}, semantic::AttrCarrier::Type);
         analyzeNativeClassDecl(binary_node, static_cast<ClassDecl&>(*right), type_name, /*importAlias=*/true);
         return;
@@ -528,7 +541,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
     // реализации/доопределения ниже, где LHS уже объявлен).
     if (right->kind() == ParserToken::Kind::TypeName || right->kind() == ParserToken::Kind::Ident) {
         // Второе имя существующего типа: протокол объявляется на нативном типе, не на алиасе
-        // (канонический носитель метки — имя после ':': `: @[awaitable] Alias ::- T;`).
+        // (канонический носитель метки — имя после ':': `: @[awaitable@] Alias ::- T;`).
         semantic::reportAsyncMarksOnNonNativeType(m_actx.ctx(), {&binary_node, left, right}, "the type alias '" + type_name + "'");
         const TypeId target = resolveAliasTargetType(*right, binary_node.isTypeAlias() ? "::-" : "=");
         if (target == INVALID_TYPE_ID) {
@@ -615,8 +628,8 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             if (!p) {
                 continue;
             }
-            if (p->is<ArgNode>()) {
-                const auto& binder = *p->as<ArgNode>();
+            if (p->is<TemplateParam>()) {
+                const auto& binder = *p->as<TemplateParam>();
                 // ДЕФОЛТ (`<Elem, Alloc = allocator<Elem>>`): `m_type` несёт тип-паттерн дефолта
                 // (не границу) — резолвим его в типе владельца (объявленные выше параметры уже
                 // в скоупе) и регистрируем как дефолт; параметр интернируется БЕЗ границы.
@@ -707,6 +720,42 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             continue;
         }
         if (member->kind() != ParserToken::Kind::FuncDecl) {
+            // Статическая константа `@::npos: T := ...;` в `=`-реализации builtin — ИМПОРТ
+            // статического члена C++-владельца (`std::basic_string::npos`): регистрируется в
+            // builtin-overlay как static-член типа (`Type::npos`), C++-выражение строит кодоген
+            // по типу-получателю (`StrChar::npos` → `trust::TString<char,...>::npos`).
+            if (member->kind() == ParserToken::Kind::VarDecl) {
+                auto& vd = static_cast<VarDecl&>(*member);
+                const std::string raw{requiredText(*member)};
+                if (!utils::isStaticName(raw)) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticImplementation, member->range(), type_name);
+                    continue;
+                }
+                if (!vd.m_type) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticNativeField, vd.range(), raw);
+                    continue;
+                }
+                const TypeId ftype = m_actx.types().resolveTypeRef(*vd.m_type).value_or(INVALID_TYPE_ID);
+                if (ftype == INVALID_TYPE_ID) {
+                    m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticUnknownField, vd.m_type->range(), requiredText(*vd.m_type));
+                    continue;
+                }
+                QualType fieldState = QualType::fromTypeId(ftype);
+                if (vd.m_type->kind() == ParserToken::Kind::TypeName) {
+                    const auto& annotation = static_cast<const IdentType&>(*vd.m_type);
+                    if (annotation.resolvedState.isValid()) {
+                        fieldState = annotation.resolvedState;
+                    }
+                }
+                fieldState = m_core.applyRefAttrs(fieldState, vd, vd.range(), &vd.m_deleterType);
+                vd.inferredType = fieldState.withoutInferred();
+                const std::string bare = std::string(utils::shortNameOf(utils::bareName(raw)));
+                const std::string fullName = type_name + "::" + bare;
+                const MethodKey staticKey = staticMethodKey(fullName);
+                const TypeId memberFn = m_actx.registry().interner().getOrCreateFunctionType(fieldState.getTypeId(), {});
+                m_actx.registry().methods().addBuiltinMethod(*type_id, staticKey, memberFn);
+                continue;
+            }
             m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticImplementation, member->range(), type_name);
             continue;
         }
@@ -716,7 +765,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         const std::string bare = methodKey.name;
         // Конструктор типа (`Class(...)` — имя члена совпадает с именем класса): НЕ метод, в
         // MethodTable не регистрируется (построение `:T(args)` разрешается целевым C++). Если помечен
-        // `@[deprecated]`, фиксируем факт (TypeId + арность) — точка построения `:T(args)` предупредит.
+        // `@[deprecated@]`, фиксируем факт (TypeId + арность) — точка построения `:T(args)` предупредит.
         if (bare == utils::stripTypeSigil(type_name)) {
             if (f.has_attr(m_actx.ctx().attrs(), attr::Deprecated)) {
                 const std::string* reason = firstAttrArg(m_actx.ctx().attrs(), f, attr::Deprecated);
@@ -729,7 +778,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
             (void)m_actx.types().buildFuncType(f);
             continue;
         }
-        // Аналитическая метка `@[dependent]` на методе `=`-реализации builtin обязана попадать в зону
+        // Аналитическая метка `@[dependent@]` на методе `=`-реализации builtin обязана попадать в зону
         // аннотаций: иначе импортированный контракт (напр. c_str/data строки) не виден DependentFlowPass
         // (для обычных классов это делает FuncDeclAnalyzer).
         if (f.has_attr(m_actx.ctx().attrs(), attr::Dependent)) {
@@ -744,7 +793,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
                 continue;
             }
             // Метода нет в минимальном ядровом контракте: `.src` объявляет API, метод
-            // регистрируется в per-instance overlay. `@[override]` без цели — ошибка.
+            // регистрируется в per-instance overlay. `@[override@]` без цели — ошибка.
             if (auto oid = m_actx.ctx().attrs().lookup(attr::Override); oid.has_value() && f.has_attr(*oid)) {
                 m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticMethodDoes, member->range(), bare, type_name);
                 continue;
@@ -847,7 +896,7 @@ void DeclAnalyzer::analyzeTypeDefine(Binary& binary_node) {
         implFacts.libs = std::move(libs);
         const TypeId implKey = m_actx.ctx().readTypes().store().cppFactsKeyOf(m_actx.ctx().readTypes().store().desugaredTypeId(*type_id));
         m_actx.ctx().target().typeCppFacts().set(implKey, std::move(implFacts));
-        // Требование стандарта `@[cpp_std]` объявления — в целевые факты типа ON-USE. Тип (напр.
+        // Требование стандарта `@[cpp_std@]` объявления — в целевые факты типа ON-USE. Тип (напр.
         // `Float16` под c++23) регистрируется ВСЕГДА; сообщение — лишь при использовании типа.
         materializeDeclaredTypeCppStd(m_actx.ctx(), *type_id, {binary_node.m_left.get(), &binary_node});
     }

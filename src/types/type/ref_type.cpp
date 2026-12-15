@@ -44,7 +44,7 @@ std::string refTypeCppName(RefType kind, std::string_view pointeeCpp, std::strin
         // (Weak<AccessShared<T,Policy>>) композируется в CppTypeRenderer до вызова этой функции.
         return std::string(refTypeCppTemplateName(RefType::kWeak)) + "<" + std::string(refTypeCppTemplateName(RefType::kShared)) + "<" + base + ">>";
     case RefType::kUnique:
-        // Эксклюзивное владение; D (`@[deleter(D)]`) - ЧАСТЬ типа: trust::Unique<T[, D]>.
+        // Эксклюзивное владение; D (`@[deleter(D)@]`) - ЧАСТЬ типа: trust::Unique<T[, D]>.
         if (!deleterCpp.empty()) {
             return std::string(refTypeCppTemplateName(RefType::kUnique)) + "<" + base + ", " + std::string(deleterCpp) + ">";
         }

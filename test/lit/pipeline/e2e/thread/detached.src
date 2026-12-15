@@ -9,7 +9,7 @@
 \std();
 done : @[reftype("shared", AccessMutex)@] Int32 := 0;
 
-@[thread]
+@[thread@]
 body(): Void := {
     *done = 1;
 };

@@ -1,11 +1,11 @@
 # RUN: %trust -q --emit-cpp %s | %FileCheck %s
 #
 # `:CEnum` эмитится как C/C++ `enum` с фиксированным underlying (детерминированный ABI),
-# а `@[export("TAG")]` задаёт точный C-тег типа (полная C-идентичность). Хелперов
+# а `@[export("TAG")@]` задаёт точный C-тег типа (полная C-идентичность). Хелперов
 # `:Enum` (count/fromName/fromValue) у C-enum нет — это голый enum.
 #
 
-@[export("SassValueKind")]
+@[export("SassValueKind")@]
 Kind ::= (Null:Int32=0, Bool:Int32=1, Number:Int32=2,):CEnum;
 
 @main(): Int32 := { @return 0; };

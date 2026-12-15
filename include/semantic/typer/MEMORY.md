@@ -2,7 +2,7 @@
 
 > scope: include/semantic/typer
 > role: persistent-memory
-> last_reviewed: 2026-12-14
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -15,6 +15,62 @@
 `decl/variant_decl_analyzer`); единственный путь создания значения (R1).
 
 ## Facts and invariants
+- **⚠ Конверсия `StrChar` → нативный класс (`std::filesystem::path(s)`/`:T(s)`) — семантическая (F3):**
+  ЕДИНЫЙ помощник `semantic/typer/native_string_conversion.hpp::rejectStrCharNativeConstructor` закрывает
+  оба пути (`ContainerTyper::analyzeDictLiteral` для `:T(x)` и `CallTyper` для `T(x)`); признак «узкий
+  C++-класс строки» — целевой факт `target/cpp_string_class.hpp::isCppNarrowStringClass`.
+  `StrChar` (`trust::TString<char>`) не `std::string` — `SemanticStringConversion` + note-рецепт
+  `:std::string(s)`; цель `std::string` допускается, C++-stderr не пост-обрабатывается.
+- **⚠ `resolvedTypeId` аннотации материализуется ОДИН раз (D4/R2):** `TypeResolution::recordTypeName`
+  EXPECT-ит неизменность (повтор с иной identity — ICE), кэш входа — `resolveTypeRef`.
+- **⚠ Операции ссылочных видов — запрос к таблице `types/type/ref_operation.hpp` (R64):**
+  `ref_typer` берёт `kDeref`/`kAddressOfLvalue`/`kBindMutableRef` (lowering/диагностика; изменяемая привязка и
+  `kBindMutableRefToConst`), `checkAssignmentNarrowing` — `refConversionRule`
+  (`types/type/ref_conversion.hpp`), `AccessResolver` — `kMemberAccess`, `binary_typer` — `kWriteThrough`,
+  `overloadConversionRank` — `refConversionRule` как viability аргументной позиции. Диагностический ключ → `ErrorId` — единственный маппинг `typer/ref_op_diag.hpp`.
+  Собственные ветвления по `RefType` в этих проверках запрещены (R1/R2). `binary_typer` для `*r = ...` берёт
+  диагностический ключ ячейки `kWriteThrough` (`kWriteNotAllowed`), константность цели проверяет отдельно.
+  Lowering `& expr` материализован в `RefMakeExpr::m_lowering` (`kDependent`/`kWeak`/`kFunctionPointer`),
+  кодоген ветвится только по нему (не по `RefType`).
+- **⚠ `resolveTypeRef` fail-closed:** `nullopt` = «не разрешено, диагностики ещё нет» — потребитель ОБЯЗАН
+  выдать диагностику (`SemanticTypeNot` + note о нетранзитивности импортов), а не подставлять
+  `INVALID_TYPE_ID` (`ContainerTyper::resolveAnnotationWithDiagnostic`). Значение `INVALID_TYPE_ID` ВНУТРИ
+  `optional` означает «причина уже диагностирована» — не дублировать. Кодоген не должен получать
+  неразрешённую аннотацию (иначе ICE, R56/R62).
+- **⚠ Конструктор record-класса разрешается ЕДИНЫМ резолвером:** `CallExpr` (`T(args)`) и типизированная
+  конструкция `DictLiteralNode` (`:T(args)`) с объявленным конструктором проходят
+  `resolveRecordConstructorSilent` (`semantic/typer/overload_call.hpp`): выбирается сигнатура,
+  `DictLiteralNode::resolvedSignature`/`argCasts` (или `CallExpr::resolvedSignature` → `materializeArgCasts`)
+  задают приведения аргументов, включая ковариантный `shared<D>→shared<B>`. Кодоген эмитит `T(args)`/`from_emplace`
+  (не `checked_cast<T>(x)`); агрегатная инициализация без объявленного конструктора остаётся на C++.
+- **⚠ `:T(args)` с конструктором = in-place `shared`:** `emitValueForTarget` для цели `shared` и
+  конструкции-конструктора эмитит `from_emplace`/`from_emplace_as` (без временного объекта/копии при
+  пользовательском деструкторе); для готового значения — `from_value`/`shared_wrap`.
+- **⚠ Литерал вне диапазона цели — ошибка компиляции:** `intFitsTarget` (`typer/literal_annotation.hpp`)
+  учитывает машинные целые/беззнаковые И семейства `Char` (Char знаковый 8-бит, Char8/16/32 беззнаковые;
+  WChar/TChar платформозависимы — не судятся); `:Char(0xC3)` → `SemanticIntegerLiteralRange`.
+- **⚠ `ref<T>` в аргументе/касте читается как ЗНАЧЕНИЕ:** `checkArgumentFamilyMismatch` и явный каст
+  `analyzeDictLiteral` разворачивают `kRef` к pointee (единое правило с `overloadConversionRank`/
+  `nativeRefOperandValue`), иначе `ref<StrChar>` ложно давал family mismatch; `dependent` не разворачивается.
+- **⚠ `shared_from_this`/`weak_from_this` — интринсики класса с `@[enable_shared_from_this@]`:** вызов
+  допустим только в методе такого класса, результат — `shared<Self>`/`weak<Self>` (`applyRefType`);
+  кодоген эмитит `this->shared_from_this()/weak_from_this()`, класс наследует `trust::EnableSharedFromThis<C>`.
+- **⚠ Handle-API ссылок (`shared`/`weak`):** `has_value^()`/`expired^()`/`reset()` объявлены в `stdlib/core/mem.src`
+  на builtin-маркерах `SharedHandle`/`WeakHandle`; владелец методов — `memberOwnerBuiltinOf` по
+  `typeRefOf` (политика/impl не входят: контракт единый, REFType.md §10 L2). `AccessResolver` пропускает
+  member-call только если метод найден у владельца; члены pointee на ссылке запрещены (нужно `*`). `= _`
+  на `weak`/`shared`/`unique` эмитит `.reset()`, на `Optional` — `std::nullopt`.
+- **⚠ Объявленная конверсия по целевому типу `T(): T` у record/native-источника:** `:T(x)` вызывает член
+  `T` (0 параметров, возврат = цель) — `DictLiteralNode::castConversionCall`; кодоген: нативный источник →
+  `static_cast<CppTarget>(x)`, record → `(x).T()`. `Bool` — частный случай того же имени.
+
+- **⚠ Нативная ссылка `ref` (`@[reftype("ref")@]`, C++ `T&`) — используется как ЗНАЧЕНИЕ (`kRef`):** доступ
+  `r.field`/`r.m()`/`r[i]`, арифметика/сравнение (`r + 1`, `r == 0`) и передача `f(r)` — БЕЗ `*`;
+  разыменование `*r`/`*^r` для `kRef` — **ошибка** (`SemanticNativeRefDeref` + fix-it «убрать `*`», `ref_typer`).
+  `kRef`-операнд разворачивается к pointee в `BinaryTyper` (`unwrapNativeRefOperand`) и в позиции аргумента
+  (`callArgTypes`/call_typer, `nativeRefOperandValue`). `dependent` — отдельная сущность (lifetime), к правилу
+  НЕ относится. `with`-биндинг ссылочного вида без `*` — предупреждение `WithWithoutCapture` («копия без
+  захвата», любой ссылочный вид; для `kRef` fix-it `*` НЕ предлагается).
 
 - **⚠ Недоказуемый `~>` делится ПО ЗАМКНУТОСТИ иерархии:** `typeCastBinaryResult` — если отношение не
   доказано и НЕ `:Any`, то для ЗАМКНУТОЙ trust-иерархии (оба типа — trust record) это ошибка
@@ -35,18 +91,18 @@
   kChars ⇒ значение; набор/класс/структура ⇒ типовой параметр с границей. **⚠ Алиас — это ГРАНИЦА, а не
   значение:** `:Integer`/`:Byte`/`:Double`/… (`registerBuiltinAlias`) desugar'ятся в скаляр, поэтому признак
   «value» требует `desugaredTypeId(id) == id` (не алиас); иначе существующий идиом числовой границы
-  `<T:Integer>` → `std::integral<T>` ломается. Факт несёт `ArgNode::isValueTemplateParam`
+  `<T:Integer>` → `std::integral<T>` ломается. Факт несёт `TemplateParam::isValueTemplateParam`
   (ставит `desugarTypeSetSignature`). Следствия: параметр НЕ интернируется как TemplateParam
   (`pushFuncTemplateParamScope`/`materializeResolvedTemplateArgs` его пропускают), НЕ проверяется на
   «использован в сигнатуре», в скоупе ТЕЛА регистрируется как ЗНАЧЕНИЕ своего типа
   (`FuncDeclAnalyzer::declareFuncParams`), а кодоген эмитит `template <int32_t N>`
   (`cppTemplateParams` через резолвер типа значения) и вызов `f<5>()`.
 
-- **⚠ Авто-`@[inbounds]` для `@[comptime]`-коллекции:** `AccessResolver` при индексном доступе к
-  `@[comptime]`-переменной (`IdentName::resolvedDecl` → `VarDecl` с `attr::Comptime`) с КОНСТАНТНЫМ
+- **⚠ Авто-`@[inbounds@]` для `@[comptime@]`-коллекции:** `AccessResolver` при индексном доступе к
+  `@[comptime@]`-переменной (`IdentName::resolvedDecl` → `VarDecl` с `attr::Comptime`) с КОНСТАНТНЫМ
   индексом, доказуемо лежащим в `[0, N)` (`arrayDimensions`), добавляет `attr::Inbounds`
   (`manual=false`) — кодоген эмитит прямой `[]` без проверки границ. Рантайм-индекс и явный
-  `@[inbounds]` не затрагиваются (проверка сохраняется, R52): снятие оправдано только статичностью и
+  `@[inbounds@]` не затрагиваются (проверка сохраняется, R52): снятие оправдано только статичностью и
   доказанной в-границах индекса.
 
 - **⚠ «Написание литерала → базовый тип» — один публичный предикат:** `semantic/literal_type_name.hpp`
@@ -162,7 +218,7 @@
   диагностики вызова (какого члена не хватает), `templateParamBoundSatisfied` = отсутствие причины.
 - **⚠ Проверки = предмет × сила:** `~` — номинал (наследование, владелец `isSubtypeOf`); `~~`/`~~~` —
   ПОЛЯ (есть все / ровно); `<~`/`<~~` — ИНТЕРФЕЙС по классу-образцу (все методы / ровно методы). `~~`/`~~~`
-  с литералом — требования к ПОЛЯМ (`name` — «есть», `name: Type` — точный тип). Утиный субъект больше НЕ
+  с литералом — требования к ПОЛЯМ (`name` — «есть», `name: Type` — точный тип). Утиный субъект НЕ
   выводится из вида RHS: поля — полевая семья, методы — интерфейсная. `<~` — с ПРИВЕДЕНИЕМ типов
   (возврат ковариантен, параметры контравариантны), `<~~` — точные сигнатуры; строгая форма — равенство
   наборов членов (`memberSetSatisfiesStrict`, wildcard «поле без типа»).
@@ -210,7 +266,7 @@
   **⚠ `!x` — логическое приведение к `Bool`:** операнд приводится к логическому значению, затем инвертируется;
   `!!x` = само логическое значение (`Bool`). Формы: `Bool` — identity; число/символ — «не ноль»; строка —
   непустота; `Optional` — наличие; `:Any` — runtime `trust::anyToBool`; пользовательский тип — объявленная
-  конверсия `_bool_(): Bool` (member, без параметров). Форма материализуется семантикой в `Binary::m_logicalConversion`.
+  конверсия `Bool(): Bool` (member, без параметров). Форма материализуется семантикой в `Binary::m_logicalConversion`.
 - **⚠ Строгое равенство `===`/`!==` — «один канонический тип» в `typeBinaryResult`:** для встроенных
   скаляров (нет user-перегрузки) десугаренные типы операндов обязаны СОВПАДАТЬ — неявных числовых
   преобразований нет (`Int8 === Int32` — ошибка); при равенстве — обычный путь `Eq/Ne` (C++ `==`/`!=`).
@@ -230,7 +286,7 @@
   **⚠ Параметр `a? : T`** оборачивается в `Optional<T>` в `FuncDeclAnalyzer::declareFuncParams` (тип СИМВОЛА
   в теле), не только в `buildFuncType`; `_`/`none` в позиции optional-аргумента кодоген эмитит как
   `std::nullopt` (`isOptionalCppTarget`, emit_common).
-- **Константность:** `^` — `QualType::isConst()` (type-state, не identity); `@[const]` — type-level const.
+- **Константность:** `^` — `QualType::isConst()` (type-state, не identity); `@[const@]` — type-level const.
   Поле записи хранит объявленный `QualType` → const-поле типизируется как const, запись в него — ошибка.
 - **Сужение** — только в явно-типизированную цель по ширине (inferred-цели — нет). Цель-ссылка + значение ок
   (обёртка), weak из значения — ошибка; источник-ссылка → цель-значение — ошибка; обе ссылки — оси/pointee совпадают.
@@ -262,9 +318,10 @@
   (`kExact`); его же строковая цель уже `kExact` (литерал — `StrChar`). Итог: при ЕДИНСТВЕННОЙ перегрузке
   неоднозначности нет (`f("Z")`→`Char`, `g("Z")`→`StrChar`); при наличии ОБЕИХ перегрузок выбор
   НЕОДНОЗНАЧЕН — **явная ошибка** (`call to overloaded … is ambiguous`), а НЕ «тихий» каст. Длина >1 флага
-  не ставит (`StrChar`). Тип аргумента НЕ меняется. То же правило применено к ctor-вызову типа
-  (`resolveConstructorCharLiteralCall`: ctor-набор по имени типа резолвится ТОЛЬКО при наличии
-  односимвольного литерала; прочие ctor-вызовы C++ разрешает сам).
+  не ставит (`StrChar`). Тип аргумента НЕ меняется. То же правило применено к конструкторам
+  (`resolveConstructorCall` / `resolveRecordConstructorSilent`): ctor-набор резолвится для всех
+  позиционных вызовов record-класса (с сохранением диагностики неоднозначности и fix-it на
+  односимвольном литерале); прочие (агрегатная инициализация) остаются на разрешении C++.
 - **⚠ Нативные (`%`) вызовы:** для метода анализатор проверяет арность/типы; для НАБОРА перегрузок выбирает
   сигнатуру; для единственной конверсию делает C++. Имя нативного символа НЕ манглируется; перегрузка
   C-символа (`extern "C"`) — запрещена, C++-имя (`%lib::f`) — перегружается.
@@ -291,7 +348,7 @@
   `record_decl_analyzer`, `class_decl_analyzer` — у членов иначе объявление принималось бы МОЛЧА. Форма
   member/free — `insideTypeBody()`. Дубликат — по ЭФФЕКТИВНОЙ сигнатуре; postfix dummy — ровно `Int32`;
   свободный оператор обязан иметь ≥1 параметр пользовательского типа. **⚠ Свободный СОСТАВНОЙ оператор
-  (`+=`…): получатель (1-й параметр) обязан быть изменяемой ссылкой** (`@[reftype("ref")]`→`T&`), иначе
+  (`+=`…): получатель (1-й параметр) обязан быть изменяемой ссылкой** (`@[reftype("ref")@]`→`T&`), иначе
   мутация теряется (тихий no-op) — явная ошибка (модель C++/Swift). **Свободные `++`/`--`** (dunder `_inc_`/`_dec_`) поддержаны и тоже требуют получатель-ссылку (C++ free `operator++(T&)`/`operator++(T&, int)`). Регистрация — `m_isOperator` ⟺ имя
   зарегистрировано; «неизвестное системное имя» отсекает `validateReservedFuncName` (в `validateOperatorDecl`
   повторной проверки имени нет).
@@ -323,9 +380,47 @@
 - **⚠ C++-вставка `{% ... %}`:** `RawText::embedNames` заполняет семантика; кодоген конвертирует маркер через
   trust-namespace имени. `$`-локальные не квалифицируются.
 
-- **⚠ Диапазон `a..b[..step]` — упорядоченная арифметика + дефолтный шаг `+1`:** (`types/call/promotion.hpp`: `commonArithmeticType`/`arbitraryPrecisionArithmeticType`, владелец `ContainerTyper::analyzeRangeExpr`): целые, вещественные (Float16→Float32), Rational, BigInteger; Bool изолированно — Bool, Bool с числами — НЕСОВМЕСТИМОСТЬ. `:Any`/комплексные/нечисловые — ОШИБКА (нужен полный порядок; `range.hpp` — `static_assert` на arithmetic). **Дефолтный шаг ВСЕГДА `+1`**: обратный диапазон — только явным отрицательным шагом; литеральные `start>stop` без шага — `-Wempty-range` (Error по умолчанию), рантайм — пусто. Число элементов: runtime `Range::count()` (в `range.hpp`) и статическая оценка `rangeLiteralElementCount` (в `tensor_source_check.hpp`): статически — по группе литералов: целые → `uint64`, вещественные → `double` (допуск 1e-9, как `floatCount_`), Rational → `trust::Rational` (та же арифметика, что `Range<Rational>::count`); переменные/унарный шаг/смешение → `nullopt` (runtime reshape). Компилятор использует `trust::Rational`/`BigInteger` из `stdlib/core/builtin` (обоснованное ребро `semantic->stdlib` в `component_deps_guard`; GMP линкуется к компилятору как внешняя либа). Не вводить второй вывод элементного типа/числа позиций внутри одной зоны.
+- **⚠ Диапазон `a..b[..step]` — упорядоченная арифметика + дефолтный шаг `+1`:** (`types/call/promotion.hpp`: `commonArithmeticType`/`arbitraryPrecisionArithmeticType`, владелец `ContainerTyper::analyzeRangeExpr`): целые, вещественные (Float16→Float32), Rational, BigInteger; Bool изолированно — Bool, Bool с числами — НЕСОВМЕСТИМОСТЬ. `:Any`/комплексные/нечисловые — ОШИБКА (нужен полный порядок; `range.hpp` — `static_assert` на arithmetic). **Дефолтный шаг ВСЕГДА `+1`**: обратный диапазон — только явным отрицательным шагом; литеральные `start>stop` без шага — `-Wempty-range` (Error по умолчанию), рантайм — пусто. Число элементов: runtime `Range::count()` (в `range.hpp`) и статическая оценка `rangeLiteralElementCount` (в `tensor_source_check.hpp`): статически — по группе литералов: целые → `uint64`, вещественные → `double` (допуск 1e-9, как `floatCount_`), Rational → `trust::Rational` (та же арифметика, что `Range<Rational>::count`); переменные/унарный шаг/смешение → `nullopt` (runtime reshape). Компилятор использует `trust::Rational`/`BigInteger` из `stdlib/core/builtin` (ребро `semantic->stdlib` объявлено в манифесте; GMP линкуется как внешняя либа). Не вводить второй вывод элементного типа/числа позиций внутри одной зоны.
 
 - **⚠ Статические члены (метод и данные) trust-класса — канон адресации `Type::name`, точечная `Type.name` диагностируется `-Wstatic-member-as-field`:** данные-`Type.CONST` резолвит единый `access_resolver` ДО поиска поля (`findStaticMethod` → тип из returnType, `lhsType` = владелец); вызов статического метода `Type.name(...)` — `method_call_typer` (`findStaticMethodInfo`). Адресация `Type::name` вне тела типа требует глобальной регистрации символа статического члена (`record_decl_analyzer` → `declareGlobal`, как у нативного класса). Кодоген эмитит `<Cpp>::<member>`; статический метод в теле класса — `static` + баре-имя.
+
+- **⚠ Формат-вызов литерала/строкового значения (`CallTyper`):** callee-литерал `StrChar`/`StrWChar` —
+  способ (printf/format) по содержимому или явному `@[format("printf")@]`/`@[format@]` на литерале; выбранный способ —
+  атрибут `attr::Format` на `CallExpr` (аргумент `"printf"` — printf-стиль, без аргументов — std::format);
+  пересчитанная format-строка (named→позиционные индексы `{N}`) —
+  `CallExpr::formatString` (единственный факт для кодогена; `emitFormatCall` печатает его как есть).
+  Строковое ЗНАЧЕНИЕ-формат `fmt(args...)` (StrChar/StrWChar) → динамический format:
+  атрибут `attr::Format` без аргументов + кодоген `trust::formatDynamic`; именованные аргументы для
+  runtime-строки — ошибка. Атрибут `@[format("printf")@]`/`@[format(1,2)@]` на объявлении — явный контракт.
+- **⚠ Доступ к члену строкового литерала (`"ab".size()`):** литерал материализуется в typed-строку
+  в `member_emit`; `CallTyper` для литерал-вызова проверяет формат и материализует способ.
+
+- **⚠ Target-directed коллекционные литералы — `array_literal_target.hpp` + `ContainerTyper::coerceArrayInitToTarget`:**
+  единое правило совместимости `arrayLiteralTargetCompatible`/`arrayElementValueCompatible` (форма + элементы)
+  используется и материализатором (пишет типы литерала/элементов, диагностирует), и ранжированием перегрузок
+  (`adaptedCandidateArgTypes` → точное совпадение; после выбора `materializeCallArrayLiterals`). `Array<Elem,N>`
+  без заполнителя — строго `N` элементов; заполнение только `... expr ...`/`...` (capacity=N, существующий ellipsis).
+  Вложенные контейнеры рекурсивны. Вызовы из var init/assign/return/поля/аргументов — единый материализатор.
+- **⚠ N3 (`Vector<T>[i]`):** `templateParamsNeedingDeduction(reg, sig, receiver)` исключает типовые параметры,
+  фиксированные типом получателя (класс-шаблон/внешний generic-контекст); только оставшиеся требуют унификации.
+  Используется в `method_call_typer` и `operator_resolve`; для free-операторов фильтр не применяется.
+- **⚠ Диагностика перегрузок:** список кандидатов — единый `reportOverloadCandidates` (notes) для всех форм;
+  DEF-4 fix-it односимвольного литерала — `attachCharLiteralAmbiguityFixits` (ambiguous `Char`/`StrChar`).
+
+- **⚠ Statement-only в позиции значения (`x := { ... }`):** единая точка `TyperBase::rejectStatementInValuePosition`
+  (kindCategory == StmtOnly) — диагностика до кодогена; применяется в `VarTyper` и `BinaryTyper`.
+- **⚠ `_iif_`/`iif` (ленивый выбор значения):** 3 позиционных аргумента, условие — общий
+  `semantic::checkConditionHasLogicalValue`, общий тип ветвей выбирается по `overloadConversionRank`;
+  void-ветвь у функции без аннотации определяется по `CallExpr::resolvedSignature` (`returnType == INVALID`),
+  т.к. в модели `INVALID == Void`; кодоген эмитит C++ `?:` (лениво, без вызова интринсика).
+
+- **⚠ Границы native-шаблонов с functor-параметром:** пользовательский `Compare`/`Hash`/`KeyEq` (`operator()`, системное имя `_call_`) в любом типовом аргументе снимает bound-проверку ключа K (C++-семантика std::map/unordered_map); без функтора default-ключ проверяется fail-closed. `sizeof`/`alignof` — интринсики (результат UInt64, операнд-тип/выражение, layout делегирован C++).
+
+- **⚠ `RefTyper`:** `&?` от sync `shared` наследует `accessPolicy`/`impl` в `weak`; `&` — единый
+  address-of/borrow (`dependent`) для любого lvalue (включая `shared`-хендл), `&?` — weak только из
+  `shared` (`kObserveWeak`); неявное `shared→weak` запрещено; `x :=: _` (move-discard) допустим в
+  инициализаторе/присваивании `unique`; проверка `return` идёт тем же `checkAssignmentNarrowing`
+  (через `ExprTyper::checkAssignmentType`).
 
 ## Relations
 

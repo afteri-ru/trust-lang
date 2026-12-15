@@ -26,7 +26,7 @@ A function with type parameters (`<T>`, `<T,U>`) deduces them from the argument 
 In C++ it is emitted as `template <typename T>`, and the call is instantiated with explicit type arguments:
 
 ```trust
-<T> id(x: T): T := { @return x; };
+<T> id(x: T): T := { return x; };
 
 a  : Int32 := 5;
 r  : Int32 := id(a);      # T := Int32 -> c_id<int32_t>(c_a)
@@ -122,7 +122,7 @@ parameters** (`<N:Int32>` — a concrete built-in value type) are supported: for
 `template <int32_t N> struct Box`, and the value is part of the type identity (`Box<5>` ≠ `Box<6>`):
 
 ```trust
-<N:Int32> :Box ::= :Class{ get(): Int32 := { @return N; }; };
+<N:Int32> :Box ::= :Class{ get(): Int32 := { return N; }; };
 a : Box<5> := Box();     # → template <int32_t N> struct Box { ... };
 b : Box<6> := Box();     # a different instantiation (N=6)
 ```
@@ -170,7 +170,7 @@ inside the function body `N` is a compile-time **value** of that type. An explic
 is written as `:f<5>()` → `f<5>()`:
 
 ```trust
-<N:Int32> getn(): Int32 := { @return N; };
+<N:Int32> getn(): Int32 := { return N; };
 # ... :getn<5>()  ->  getn<5>()
 ```
 
@@ -195,7 +195,7 @@ left. Codegen emits a `template <>` specialization, and the instantiation `Box<I
 ```trust
 <T> :Box ::= :Class{ value: T := _; };
 
-:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { @return 100; }; };
+:Box<:Int32> ::= :Class{ value: Int32 := _; spec(): Int32 := { return 100; }; };
 # → template <> struct c_Box<int32_t> { int32_t c_value; ... };
 
 b : Box<Int32> := Box();     # selects the specialization c_Box<int32_t>
@@ -281,15 +281,15 @@ marker comment `/* trust-conjunction */`.
 :IComparable2 ::= :Class{ _lt_(a: @[reftype("ref")@] $, b: @[reftype("ref")@] $): Bool := ...; };
 :IHashable   ::= :Class{ hash(): UInt64 := ...; };
 
-<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { @return 1; };  # K must support BOTH ordering AND hashing
+<K <~ (:IComparable2, :IHashable)> pick(x: K): Int32 := { return 1; };  # K must support BOTH ordering AND hashing
 ```
 
 **Named (duck) interface.** A set with a SINGLE structural branch is an interface:
 
 ```trust
-:IView ::= :Class{ f(): Int32 := { @return 7; }; };   # requirement pattern
+:IView ::= :Class{ f(): Int32 := { return 7; }; };   # requirement pattern
 ICount ::= <~:IView;                                  # interface: “has the public member f”
-use(x: ICount): Int32 := { @return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
+use(x: ICount): Int32 := { return x.f(); };            # ≡ <T <~ :IView> use(x: T): Int32
 ```
 
 In a parameter position the interface is desugared into a hidden type parameter with that bound (the same

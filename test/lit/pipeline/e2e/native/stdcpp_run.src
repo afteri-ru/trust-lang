@@ -19,6 +19,7 @@
     @print("v={}\n", v.size());
     sv: std::string_view := std::string_view("abcd");
     @print("sv={}\n", sv.size());
+    @print("svnpos={}\n", sv.find(std::string_view("zz")) == std::string_view::npos);
     @return 0;
 }
 
@@ -29,3 +30,4 @@
 # CHECK: s=5 empty=false
 # CHECK: v=3
 # CHECK: sv=4
+# CHECK: svnpos=true

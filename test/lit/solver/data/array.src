@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1 && %FileCheck --check-prefix=SM2 %s <%t.smt2
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -14,3 +15,4 @@ g():Int32 := { a := [5, 6, 7,]:Int32; @{ check --> a[0] == 5 @}; @return 0; };
 # SM2: (pop 1)
 
 # Z3: unsat
+

@@ -1,0 +1,14 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (порт LibSass): printf-спецификатор в @print не трактуется std::format —
+# нужна явная диагностика (fail-closed), а не тихий буквальный вывод.
+\std();
+
+@main(): Int32 := {
+    x : Float64 := 1.0 / 3.0;
+    @print("value=%.2f\n", x);
+    @return 0;
+};
+# CHECK: error: @print uses std::format syntax
+# CHECK: printf-style conversion
+# CHECK: use '{}' placeholders

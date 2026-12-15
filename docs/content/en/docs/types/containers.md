@@ -44,6 +44,14 @@ The remaining positions of the array can be filled in with the operator `... exp
 the size is taken from the sized target type: `v:Int32[10] := [2, 3, ... 42 ...,];` (see
 [Creating values: filling tensors](../operators/create/)).
 
+**Target-directed literal.** A literal `[...]` in a position with a known target (variable/field annotation,
+assignment, `return`, argument of a function/method/constructor) is typed by the TARGET: elements are adapted to
+the target element type (an integer literal that fits the target adopts its type), an empty `[,]` takes the
+parameter element type, and nested literals are supported for `Vector<Vector<T>>`/`Array<Array<T,N>,M>`.
+Incompatible elements are an error (no implicit narrowing). For a fixed `:Array<Elem,N>` the length WITHOUT a
+filler must be **exactly `N`** (no implicit zero-fill): `a : Array<UInt8,3> := [0xEF, 0xBB, 0xBF,];`; for fewer
+positions use `[1, 2, ... 7 ...,]` or `...` (see `operators/create`).
+
 ### Compile-time data (`@[comptime@]`)
 
 The `@[comptime@]` attribute (the computation-time axis) together with `^`/`@[const@]` yields a typed
@@ -63,7 +71,7 @@ rows^: Row[3] := [               # -> constexpr std::array<Row, 3>
 ];
 
 @[comptime@]
-get_val(n:Int32):Int32 := { @return rows[n].val; };   # -> consteval
+get_val(n:Int32):Int32 := { return rows[n].val; };   # -> consteval
 ```
 
 The type and arity of each row are checked against the schema at declaration; an invalid row is an error
@@ -84,12 +92,12 @@ another `@[comptime@]` table by a constant index — recursive tables (both are 
 
 `:Tensor` is a built-in (pre-declared) type; its LibTorch implementation is part of the standard
 library (module `tensor` in `stdlib.trust`). A program links only the always-built tensor runtime loader (libtrust_tensor.so);
-LibTorch itself lives in swappable backend plugins (`libtrust_tensor_torch_<variant>`) that the loader
+LibTorch itself lives in swappable provider plugins (`libtrust-tensor-torch-<variant>`) that the loader
 selects at run time. The compiler always knows the type, and using the provider compiles and links without
 any build flag; LibTorch is a runtime dependency of the plugin (its absence surfaces as a plugin load error
 at run time, not a build error). The device (CPU/GPU) is chosen automatically (default `auto`: use a GPU if
 present, otherwise CPU); the LibTorch location is searched in standard directories and `TRUST_TENSOR_PATH`
-(or the `--trust:tensor-path=` option); `--trust:help` lists the system options and the installed backend variants (the same section is printed for `-h`/`--help`).
+(or the `--trust:tensor-path=` option); `--trust:help` lists the system options and the installed provider variants (the same section is printed for `-h`/`--help`).
 
 The type is defined by its element type and dimensions: `:Float32[2,3]` (more than one dimension is
 always a tensor). Alternatively `:Tensor[2,3]` infers the dtype from the initializer (element
@@ -148,7 +156,7 @@ For tensors the index supports `...` (remaining axes) and `_` (`:None` — a new
 
 ## Iterating over collections
 
-Iterating over the elements of an array, range or dictionary is performed by the loop `@while(collection)` with
+Iterating over the elements of an array, range or dictionary is performed by the loop `while(collection)` with
 destructuring of the current element (a ready example — in the
 [playground](/en/playground/?file=foreach); more — [Loops](../operators/flow/)).
 
@@ -169,7 +177,7 @@ All kinds are marked `@[dependent@]`. A cursor is created by a **kind constructo
 pair is formed inside the constructor, so "an iterator from two different objects" is unrepresentable. The
 element type is deduced automatically (CTAD from the container's element); no explicit annotation is needed.
 The interface is: `*it`, `++it`, `it++`, `--it`, `it--` (where the kind permits); completion is the cursor
-condition `@while(it)` (C++ `explicit operator bool`; there is no `hasNext`). The forward and reverse
+condition `while(it)` (C++ `explicit operator bool`; there is no `hasNext`). The forward and reverse
 directions and different kinds are **distinct types**: they cannot be mixed or assigned (an analyzer error).
 While the cursor is alive the source must not be changed — the diagnostic `-Wdependent` at the mutation point
 (see [Control of derived-view invalidation](../safety/dependent/)). The dependency is released by `it = _;` or
@@ -195,7 +203,14 @@ reverse(v);          # in-place reversal
 i := index_of(v, 2); # index of the first occurrence, or -1
 has := contains(v, 2);          # whether the value is present
 j := find(v, 3);     # index of the first occurrence, or -1
-sort_by(v, [](a: Int8, b: Int8): Bool { @return a > b; });  # by comparator (stable)
+sort_by(v, [](a: Int8, b: Int8): Bool { return a > b; });  # by comparator (stable)
+v.insert(1, 9);      # positional insert (bounds-checked: trust::Error)
+v.erase(0);          # positional erase (bounds-checked: trust::Error)
+remove(v, 2);        # remove all occurrences of the value
+remove_if(v, [](x: Int8): Bool { return x < 0; });
+j := find_if(v, [](x: Int8): Bool { return x == 3; });
+c := count(v, 2); n := count_if(v, [](x: Int8): Bool { return x > 1; });
+all := all_of(v, [](x: Int8): Bool { return x >= 0; });
 ```
 
 The sort is stable (`std::stable_sort`) — the order of equal elements is deterministic (R42).
@@ -242,10 +257,17 @@ The key of an associative container is checked by type-parameter bounds at the i
 - `unordered_map`/`unordered_set`/… — the key is **hashable and equality-comparable**: the conjunction
   `(:IEquatable, :IHashable)` (in C++ `std::unordered_map` requires BOTH `std::hash<K>` and `std::equal_to<K>`).
 
-The hashing interface `:IHashable` (requires a `hash` method) is declared in a **loadable stdlib module**
-(`\stdcpp\key_constraints()`), not in the compiler; for built-in types hashability is an intrinsic capability.
-The C++ projection of the bound is the delegated check `static_assert(trust::is_hashable<K>::value, ...)` (and
-`is_less_comparable`/`is_equality_comparable`) at instantiation.
+The hashing interface `:IHashable` (requires a `hash(): UInt64` method) and equality `:IEquatable` are declared
+in a loadable stdlib module (`\stdcpp\key_constraints()`), not in the compiler; for built-in types hashability
+is an intrinsic capability. A user-supplied functor (`Compare`/`Hash`/`KeyEq` with `operator()`, system name
+`_call_`) in a container template argument supplies the contract itself and lifts the bound check on key K;
+without a functor the default key is checked fail-closed (`std::less<K>`/`std::hash<K>`). The C++ projection of
+the bound is a delegated assertion on the ACTUAL functor at instantiation:
+`static_assert(trust::is_less_invocable<Compare, K>::value, ...)` / `is_eq_invocable<KeyEq, K>` /
+`is_hash_invocable<Hash, K>` (for built-in capabilities without a functor parameter — `is_less_comparable`/
+`is_equality_comparable`/`is_hashable`). For a trust class with a public const `hash(): UInt64` method the code
+generator emits a specialization of the imported `std::hash<T>` (in namespace `std`), so the default
+`Hash = std::hash<K>` in `std::unordered_map`/`OrderedMap` works without manual C++ specialization.
 
 ## Links
 

@@ -19,6 +19,10 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
     # -- Enable CTest (must precede add_test in the test subdirectories) --
     enable_testing()
 
+    if(TRUST_BUILD_IMPORT_TOOL)
+        add_subdirectory(test/trust_import)
+    endif()
+
     # -- Unit tests --
     add_subdirectory(test/unit)
 
@@ -33,15 +37,13 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
     # Обвязка — cmake/guard_common.cmake, регистрация — cmake/guard_register.cmake.
     include(${CMAKE_SOURCE_DIR}/cmake/guard_register.cmake)
 
-    # Зависимости кода соответствуют зависимостям сборки: каждый include покрыт link-замыканием
-    # компонента, каждое ребро подкреплено include-ами, PUBLIC-ребро используется в заголовках.
-    trust_add_guard(component_deps_guard cmake/check_component_deps.cmake FIXTURE test/guards/fixture_component_deps)
+    # Зависимости кода и граница компонентов обеспечиваются ФИЗИЧЕСКИ (cmake/header_view.cmake):
+    # включение чужого internal-заголовка или необъявленной депы — ошибка компиляции, поэтому
+    # строковые гейты component_deps_guard/internal_boundary_guard удалены.
 
-    # Публичная граница компонента: другой компонент не включает <comp>/<zone>/... (только корень).
-    trust_add_guard(internal_boundary_guard cmake/check_internal_boundary.cmake FIXTURE test/guards/fixture_internal_boundary)
-
-    # Публичный API компонента = только объявленные в манифесте заголовки корня; каждый объявленный
-    # доступен снаружи (или через зонтичный заголовок), каждый подкаталог классифицирован.
+    # Публичный API компонента = только объявленные в манифесте заголовки корня; каждый подкаталог
+    # классифицирован. (Проверка «заголовок используется снаружи» удалена как гигиеническая: связь
+    # компонентов физическая — см. cmake/header_view.cmake.)
     trust_add_guard(public_api_guard cmake/check_public_api.cmake FIXTURE test/guards/fixture_public_api)
 
     # Раскладка подкаталогов: реализация вне корня src/<component>/ (кроме одно-TU компонентов),
@@ -95,6 +97,9 @@ if(NOT TRUST_REFACTOR_SKIP_TESTS)
     # (test-binaries / run_tests), а НЕ перечисляют бинарники вручную.
     # trust-dap НЕ входит в сборку тестов (собирается отдельно и только при TRUST_BUILD_DAP=ON).
     set(_run_tests_targets unit_tests trustc trust-lsp trust-playground integration generate_lit_cfg_py)
+    if(TRUST_BUILD_IMPORT_TOOL AND TARGET trust-import AND TARGET trust_import_tests)
+        list(APPEND _run_tests_targets trust-import trust_import_tests)
+    endif()
 
     # The standard library package and all registered provider packages must exist before
     # anything that runs the pipeline (LSP, playground, unit tests, integration harness).

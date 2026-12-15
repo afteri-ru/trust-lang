@@ -2,17 +2,15 @@
 
 > scope: include/diag
 > role: persistent-memory
-> last_reviewed: 2026-12-04
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Чистый слой диагностик и опций: `DiagnosticEngine` (вывод/подсчёт), `Options` (реестр severity-диагностик
-и feature-флагов, ключ — cli-имя), `Severity`, механизм `TRUST_DIAG_SET`/`TRUST_FLAG_SET`. Source-маппинг —
-`sourcemap`, фасад `Context` — `session`. Рендеринг — сменный форматтер (`diag_formatter.hpp` +
-`serialize/`); локацию даёт единый `diagnostic_location.hpp`. Детали — internal-подкаталоги `engine/`,
-`options/`, `registry/`, `decl/`, `serialize/` (MEMORY — `serialize/MEMORY.md`). Группировка опций —
-`diag/OPTIONS.md`.
+Чистый слой диагностик и опций: движок (вывод/подсчёт), реестр severity-диагностик и feature-флагов
+(ключ — cli-имя), механизм `TRUST_DIAG_SET`/`TRUST_FLAG_SET`. Source-маппинг — `sourcemap`, фасад
+`Context` — `session`. Рендеринг — сменный форматтер; локацию даёт единый `diagnostic_location.hpp`.
+Детали — в MEMORY.md/internal-подкаталогах; группировка опций — `diag/OPTIONS.md`.
 
 ## Facts and invariants
 
@@ -54,7 +52,15 @@
   метаданные — через ADL, поэтому `diag` остаётся листом.
 - **Группы-агрегаты (clang-стиль):** центральный X-macro `WARN_GROUPS`; группа — только без `=value`
   (`deprecated` — и группа, и диагностика).
-- **⚠ push/pop:** дельты хранят СТАБИЛЬНОЕ (литеральное) имя записи, а не переданный `string_view`.
+- **⚠ Позиционно-зависимые source-опции (`@_OPTION_*`, модель Clang DiagStateMap / GCC classifier):**
+  `by_name_[].severity` — БАЗА (CLI/драйвер), source-прагмы её НЕ меняют. `@_OPTION_`/`PUSH`/`POP` дают
+  иммутабельные overlays и таблицу переходов `(fileIdx, offset) → state`; `getByNameAt(name, range)`/`getAt(id, range)`
+  (через `reportWithOptions`/`emitExplicit`) резолвят severity по локации диагностики → поздние проходы
+  (`finalize` и др.) уважают локальную прагму. Файл без переходов/invalid range → текущее состояние (`getByName`);
+  файлы изолированы. Стек `@_OPTION_PUSH_/POP_` восстанавливает и feature-флаги (снимок на push).
+  ⚠ Терм прагмы в `Parser::GetNextToken` обязан получить РЕАЛЬНУЮ локацию вызова (токены буфера): `ParseTerm`
+  пере-разбирает текст в синтетическом источнике «parselexem» (offset=1) — без восстановления переход
+  записывался бы не в тот файл и локальное подавление не работало.
 - **⚠ Текст исходной строки — через `diag::SourceTextProvider`:** реализация — `session` (`Context`).
 - **⚠ Рендеринг — сменный `DiagnosticFormatter`, владение у движка:** `DiagnosticEntry` — единственная
   модель данных (детали форматов — `serialize/MEMORY.md`). Невалидное значение формата — ошибка CLI.

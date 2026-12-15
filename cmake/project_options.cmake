@@ -5,13 +5,19 @@
 
 # -- Options --
 # The tensor runtime loader (libtrust_tensor.so) is built and shipped ALWAYS, without a build switch;
-# the compiler is torch-agnostic and compiles tensor programs unconditionally. The backend plugins
-# (libtrust_tensor_torch_<suffix>.so) link their own libtorch tree; libtorch is a BUILD prerequisite
+# the compiler is torch-agnostic and compiles tensor programs unconditionally. The provider plugins
+# (libtrust-tensor-torch-<suffix>-<abi>.so) link their own libtorch tree; libtorch is a BUILD prerequisite
 # (headers) of the plugins AND a RUNTIME dependency of a loaded plugin (resolved by the loader via
 # standard paths + TRUST_TENSOR_PATH / --trust:tensor-path=). libtorch is vendored under contrib/
 # (git-ignored) and fetched at CONFIGURE time by the CMake mechanism in cmake/vendor_deps.cmake — not a
 # shell script and not the build directory.
-option(WITH_SOLVER "Enable SMT solver (Z3) for formal verification" OFF)
+option(WITH_SOLVER "Enable SMT solver (Z3) for formal verification (only meaningful with TRUST_BUILD_SMT_BACKEND=ON)" OFF)
+# -- SMT backend (runtime plugin libtrust-smt.so) --
+# The SMT/verification backend is optional and OFF by default. When OFF, the plugin
+# `trust_backend_smt` (libtrust-smt.so), the `solver` component's implementation and its tests are
+# excluded; `--solver-mode` / `--verify` are rejected fail-closed at runtime. When ON, the plugin is
+# built (WITH_SOLVER=ON additionally links Z3 into it). trustc has no link-time dependency on it.
+option(TRUST_BUILD_SMT_BACKEND "Build the SMT backend plugin (libtrust-smt.so) and its tests" OFF)
 # Distribution artifacts (VSIX / archive + .deb) are part of the default build only in release
 # builds, so their option defaults follow the release-mode flag; they can still be forced on a
 # dev build (-DTRUST_BUILD_VSIX=ON / -DTRUST_BUILD_PACKAGE=ON) to run their tests.
@@ -19,11 +25,20 @@ option(TRUST_BUILD_VSIX "Build trust-lang VSIX package (requires Node.js)" ${TRU
 option(TRUST_BUILD_DAP "Build trust-dap debug adapter (requires GDB)" OFF)
 option(TRUST_BUILD_PACKAGE "Build distribution archive and Debian package (and run their tests)" ${TRUST_IS_RELEASE})
 
-# -- Native LLVM backend (llvmgen component + libtrust-llvm.so) --
-# The native LLVM backend is optional and OFF by default: it pulls the LLVM/Clang facades and a heavy
-# shared library. When OFF, the component `llvmgen` (llvmgen_lib + libtrust-llvm.so), the runtime ABI
-# shim `trust_llvm_rt`, the `find_package(Clang)` lookup and the backend's unit/lit tests are excluded
-# from the build; `--backend=llvm` / `--emit-llvm` are rejected fail-closed (see the `Llvm` stage stub).
+# Build the trust-import utility (C++ header -> TrustLang interface module generator).
+# It links against static Clang libraries, so its dependency is kept OFF by default in dev builds;
+# release builds and distribution artifacts always ship the utility.
+option(TRUST_BUILD_IMPORT_TOOL "Build the trust-import utility (requires libclang-<CLANG_VERSION>-dev)" ${TRUST_IS_RELEASE})
+if(TRUST_BUILD_PACKAGE AND NOT TRUST_BUILD_IMPORT_TOOL)
+    message(FATAL_ERROR "TRUST_BUILD_PACKAGE=ON requires TRUST_BUILD_IMPORT_TOOL=ON (the distribution ships trust-import)")
+endif()
+
+# -- Native LLVM backend (runtime plugin libtrust-llvm.so) --
+# The native LLVM backend is optional and OFF by default: it is a runtime plugin (dlopen) that pulls
+# LLVM/Clang. When OFF, the plugin `trust_backend_llvm` (libtrust-llvm.so in <build>/backends/), the
+# runtime ABI shim `trust_llvm_rt`, the `find_package(Clang)` lookup and the backend's unit/lit tests
+# are excluded from the build; `--backend=llvm` / `--emit-llvm` are rejected fail-closed at runtime
+# (the plugin is not loaded). trustc has no link-time dependency on the plugin.
 # The LLVM *library* itself stays a build dependency regardless: it is used outside the backend
 # (MD5/ArrayRef/target parser in utils/sourcemap/target).
 option(TRUST_BUILD_LLVM_BACKEND "Build the native LLVM backend (llvmgen + libtrust-llvm.so) and its tests" OFF)
@@ -110,9 +125,9 @@ configure_file(
     @ONLY
 )
 
-# -- libtorch (tensor backend plugin build prerequisite) --
+# -- libtorch (tensor provider plugin build prerequisite) --
 # libtorch is vendored under contrib/ (git-ignored) and fetched at CONFIGURE time by the CMake
-# mechanism in cmake/vendor_deps.cmake (no shell script). The backend plugins each link their own
+# mechanism in cmake/vendor_deps.cmake (no shell script). The provider plugins each link their own
 # tree (cmake/runtime_targets.cmake); the compiler-side consumers (torch PCH, unit tests) use the
 # PRIMARY variant (cpu, deterministic). libtorch is a BUILD prerequisite of the plugins AND a
 # RUNTIME dependency of a loaded plugin: the loader resolves it via standard paths +

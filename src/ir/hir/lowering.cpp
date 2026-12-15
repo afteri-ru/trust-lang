@@ -364,6 +364,7 @@ void lowerMatch(MatchStmt& stmt, LowerCtx& ctx) {
     for (auto& c : stmt.m_cases) {
         for (auto& pattern : c.patterns) {
             lowerNode(pattern.node, ctx);
+            lowerNode(pattern.binding, ctx);
         }
         lowerBodyNode(c.body, ctx);
     }
@@ -404,6 +405,34 @@ void lowerWith(WithStmt& stmt, LowerCtx& ctx) {
         lowerNode(binding, ctx);
         if (!lock) {
             continue; // обычный value-биндинг (lock == nullptr)
+        }
+        // Нативная ссылка (`T&`, kRef/kDependent) и указатель (`T*`): БЛОКИРОВКИ НЕТ — Locker есть
+        // только у синхронизированных ссылок (shared). Захват вырождается в привязку-ссылку
+        // `T& name = *ref`; RefTakeExpr биндинга кодоген переводит по m_lowering
+        // (ReferenceDirect → сам операнд, Direct → `trust::checked_deref`).
+        // Так `with(x = *r)` на `@[reftype("ref")@]`-параметре не эмитит несуществующий `.lock()`
+        // (обратная связь: with-capture on a native ref).
+        // `*w` (weak upgrade) УЖЕ даёт владеющую shared-ссылку (временную): биндинг-переменная
+        // держит её на время блока, Locker поверх pointee не нужен.
+        if (const auto* takeRef = (lock->kind() == ParserToken::Kind::RefTakeExpr) ? lock->as<RefTakeExpr>() : nullptr;
+            takeRef != nullptr && takeRef->m_lowering == RefTakeExpr::TakeLowering::WeakUpgrade) {
+            lock = nullptr;
+            continue;
+        }
+        if (const auto* takeRef = (lock->kind() == ParserToken::Kind::RefTakeExpr) ? lock->as<RefTakeExpr>() : nullptr;
+            takeRef != nullptr &&
+            (takeRef->m_lowering == RefTakeExpr::TakeLowering::ReferenceDirect || takeRef->m_lowering == RefTakeExpr::TakeLowering::Direct)) {
+            if (binding && binding->kind() == ParserToken::Kind::VarDecl) {
+                VarDecl& vd = static_cast<VarDecl&>(*binding);
+                if (vd.text() == "_" || vd.text() == "$_") {
+                    binding = nullptr;
+                } else if (ctx.types && takeRef->m_resultType.getTypeId() != INVALID_TYPE_ID) {
+                    // Тип биндинга — ссылка на pointee (zero-cost доступ); const сохраняется из инициализатора.
+                    vd.inferredType = ctx.types->interner().applyRefType(takeRef->m_resultType, RefType::kRef);
+                }
+            }
+            lock = nullptr;
+            continue;
         }
         Sequence& take = static_cast<Sequence&>(*lock);
         if (take.m_body.empty()) {

@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-ast %s > %t.out && %FileCheck %s <%t.out
 
 # Структура AST лямбды: FuncDecl с ВНУТРЕННЕЙ синтетической меткой-именем
-# (`_lambda_<file>_<offset>`), параметры (ArgNode), тело; захват - не в children.
+# (`_lambda_<file>_<offset>`), параметры (Parameter), тело; захват - не в children.
 @main() := {
     z := 1;
     f := [z](x : Int32) : Int32 { @return x; };
@@ -9,4 +9,4 @@
 # CHECK: _main_
 # CHECK: VarDecl 'f'
 # CHECK: init:       FuncDecl '_lambda_
-# CHECK: ArgNode 'x'
+# CHECK: Parameter 'x'

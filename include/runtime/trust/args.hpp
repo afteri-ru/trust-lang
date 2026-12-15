@@ -4,7 +4,7 @@
 // единому префиксу (по умолчанию `--trust:` - зарезервировано для будущей настройки
 // рантайма через trust::runtime::configure) и из оставшихся строит ДВА словаря:
 //   - `argv` - позиционные аргументы (элементы Dict с пустым именем; доступ argv[0],
-//     argv.size(), перебор через @while + pop_front);
+//     argv.size(), перебор через while + pop_front);
 //   - `args` - именованные опции: `--key=value`, `--key value`, `--flag` -> "true"
 //     (доступ args['key'] по строковому ключу).
 // Переменные окружения (TRUST_*) рантайм читает сам через getenv() и в сигнатуру не
@@ -77,15 +77,15 @@ inline ParsedArgs parseArgs(int argc, char* argv[], const std::string_view env_p
 /// Применяет ОБЩИЕ системные опции среды (префикс `--trust:`, собранные parseArgs в `env`) ДО
 /// аргументов программы. Системные опции в программу не передаются. Поддерживается:
 ///   --trust:tensor-device=cpu|auto|cuda[:N]|roc[:N]  -> TRUST_TENSOR_DEVICE (loader выбирает устройство);
-///   --trust:tensor-backend=<variant>|auto            -> TRUST_TENSOR_BACKEND (loader выбирает плагин);
+///   --trust:tensor-provider=<variant>|auto            -> TRUST_TENSOR_PROVIDER (loader выбирает плагин);
 ///   --trust:tensor-path=<dir>[:<dir>...]             -> TRUST_TENSOR_PATH (каталоги поиска нативных
-///     библиотек бэкенда; тот же механизм, что и для device/backend);
+///     библиотек провайдера; тот же механизм, что и для device/provider);
 ///   --trust:help                                     -> печать справки (printRuntimeHelp) и выход.
 inline void applySystemOptions(const std::vector<std::string>& env) {
     constexpr std::string_view prefix = "--trust:";
     constexpr std::string_view help = "help";
     constexpr std::string_view device_key = "tensor-device=";
-    constexpr std::string_view backend_key = "tensor-backend=";
+    constexpr std::string_view provider_key = "tensor-provider=";
     constexpr std::string_view path_key = "tensor-path=";
     for (const std::string& arg : env) {
         const std::string_view opt(arg);
@@ -101,10 +101,10 @@ inline void applySystemOptions(const std::vector<std::string>& env) {
             if (!value.empty()) {
                 ::setenv("TRUST_TENSOR_DEVICE", value.c_str(), 1);
             }
-        } else if (detail::startsWith(body, backend_key)) {
-            const std::string value(body.substr(backend_key.size()));
+        } else if (detail::startsWith(body, provider_key)) {
+            const std::string value(body.substr(provider_key.size()));
             if (!value.empty()) {
-                ::setenv("TRUST_TENSOR_BACKEND", value.c_str(), 1);
+                ::setenv("TRUST_TENSOR_PROVIDER", value.c_str(), 1);
             }
         } else if (detail::startsWith(body, path_key)) {
             const std::string value(body.substr(path_key.size()));

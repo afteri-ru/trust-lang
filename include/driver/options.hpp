@@ -207,7 +207,7 @@ struct PipelineOpts {
     /// Не codegen-опция: в кеш `--run` не входит.
     std::string diagnostics_format;
 
-    /// Дополнительные библиотеки линковки (`-l<name>`); объединяются с `@[link("имя")]` из кода.
+    /// Дополнительные библиотеки линковки (`-l<name>`); объединяются с `@[link("имя")@]` из кода.
     std::vector<std::string> link_libs_cli;
     /// Каталоги поиска библиотек (`-L<dir>`); пишутся в build.conf LDFLAGS.
     std::vector<std::string> link_dirs;

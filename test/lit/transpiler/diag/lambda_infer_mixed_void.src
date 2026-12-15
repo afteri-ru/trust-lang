@@ -9,4 +9,4 @@
         @return;
     };
 }
-# CHECK: error: cannot infer the lambda return type: the body has both value and void '@return'
+# CHECK: error: cannot infer the lambda return type: the body has both value and void 'return'

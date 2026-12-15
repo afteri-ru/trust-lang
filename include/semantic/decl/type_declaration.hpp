@@ -24,6 +24,10 @@ class TypeSystem;
 
 namespace semantic {
 
+/// Имя типа в ГЛОБАЛЬНОЙ области (не квалифицированное и не внутри namespace/класса):
+/// только там действуют запреты на совпадение с builtin/`Function` (в `ns::` допустим `ns::String`).
+bool isGlobalTypeNameInScope(const AnalysisContext& actx, std::string_view name);
+
 /// Единственная точка экспорт-проверки объявления: решение «объявление экспортируемое
 /// (top-level модуля)» + обход графа типа (`checkExportedTypeVisibility`).
 void checkDeclarationExportVisibility(AnalysisContext& actx, TypeId checked, MapperRange range, std::string_view entity);
@@ -50,11 +54,17 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
 /// по типу операнда. `false` — объявление пропущено (невалидная форма либо дубль сигнатуры).
 bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey& key, FuncDecl& f, const TemplateBinders& binders, bool isVirtual);
 
+/// Материализует аннотации сигнатуры члена (параметры + возврат) ДО регистрации: неразрешённое имя
+/// типа — обычная диагностика `type '{}' not found`, а не ICE в HIR-верификаторе. Единая точка для
+/// статических/экземплярных членов record и нативного класса; собственные типовые параметры метода
+/// активируются на время резолва (парный `SignatureTemplateScope` в `registerMethodSignature`).
+void materializeMemberSignatureTypes(AnalysisContext& actx, FuncDecl& f);
+
 /// Снять `:`-сигил и разрешить тип базового узла; `baseName` — имя без сигила.
 /// `INVALID_TYPE_ID` — база не разрешилась (диагностика выдана).
 TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName);
 
-/// Единая проверка атрибутов члена сумы (`:Enum`/`:Variant`): сам ArgNode — объявление (EnumMember),
+/// Единая проверка атрибутов члена сумы (`:Enum`/`:Variant`): сам ElementMember — объявление (EnumMember),
 /// его тип-аннотация — TypeUsage. Одна матрица применимости для обоих конструкторов (без дубля).
 void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member);
 

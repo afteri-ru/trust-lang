@@ -2,19 +2,21 @@
 
 #include "diag/severity.hpp"
 #include "diag/decl/options_decl.hpp"
+#include "location/location.hpp"
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <initializer_list>
 #include <optional>
 #include <ostream>
 #include <span>
-#include <stack>
 #include <string>
 #include <string_view>
 #include <type_traits>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace trust {
@@ -65,6 +67,15 @@ class Options {
     }
     /// Текущий уровень severity по cli-имени; Severity::Ignore = выключена; бросает, если не зарегистрирована.
     [[nodiscard]] Severity getByName(std::string_view name) const;
+    /// Позиционно-зависимый уровень severity: состояние source-прагм, действовавшее в локации `range`
+    /// (таблица переходов `@_OPTION_`/`@_OPTION_PUSH_/POP_`), наложенное на базу CLI. Для файла без
+    /// переходов/invalid range — текущее состояние (`getByName`). Единая точка для поздних проходов.
+    [[nodiscard]] Severity getByNameAt(std::string_view name, MapperRange range) const;
+    template <typename T>
+        requires std::is_enum_v<T>
+    [[nodiscard]] Severity getAt(T id, MapperRange range) const {
+        return getByNameAt(diagName(id), range);
+    }
 
     template <typename T>
         requires std::is_enum_v<T>
@@ -172,8 +183,18 @@ class Options {
     /// shell-completion (`trustc --complete-options`).
     [[nodiscard]] std::vector<std::string> allWNames() const;
 
-    void push();
-    void pop();
+    /// Позиционно-зависимое управление severity из исходного кода (прагмы `@_OPTION_*`). Стек
+    /// push/pop — лексический; результат материализуется в таблицу переходов «локация→состояние»
+    /// (модель Clang DiagStateMap / GCC diagnostic_option_classifier), поэтому поздние проходы
+    /// (finalize и др.), репортующие с диапазоном, видят состояние, действовавшее в этой локации.
+    void setSourceByName(std::string_view name, Severity severity, MapperRange range);
+    template <typename T>
+        requires std::is_enum_v<T>
+    void setSource(T id, Severity severity, MapperRange range) {
+        setSourceByName(diagName(id), severity, range);
+    }
+    void pushSource();
+    void popSource(MapperRange range);
 
     /// Единая точка применения лимита ошибок из CLI: делегирует DiagnosticEngine
     /// (0 = без лимита; значение по умолчанию — kDefaultErrorLimit).
@@ -188,15 +209,10 @@ class Options {
         std::string_view name;
         std::string_view help;                         ///< подсказка для `-Whelp`
         Severity default_severity = Severity::Warning; ///< уровень по умолчанию (для -Wall сброса)
-        Severity severity = Severity::Warning;         ///< текущий уровень (мутабельный); Severity::Ignore = выкл.
+        Severity severity = Severity::Warning;         ///< БАЗОВЫЙ уровень (CLI/драйвер); source-прагмы его НЕ меняют
         WarnGroup warn_groups = WG_None;               ///< группы-агрегаты
         DiagGroup category = DiagGroup::Diagnostics;   ///< категория `-Whelp`
         bool explicitly_set = false;                   ///< severity задана пользователем (`-W...`); политика не перетирает
-    };
-
-    struct OptionDelta {
-        std::string_view name; ///< cli-имя (литерал, стабильно)
-        Severity previous_severity;
     };
 
     /// Запись булевого feature-флага: вкл/выкл + необязательное строковое значение + метаданные.
@@ -211,12 +227,42 @@ class Options {
         FlagValidator validator; ///< валидатор допустимых значений value-флага (nullptr = нет)
     };
 
-    /// Дельта изменения флага для отката push/pop.
-    struct FlagDelta {
-        std::string_view name;
-        bool previous_enabled;
-        std::optional<std::string> previous_value;
+    /// Снимок source-переопределений severity (по cli-именам; только отличные от базы). Иммутабелен:
+    /// создаётся при изменении `@_OPTION_`/pop и разделяется таблицей переходов.
+    struct SourceOverrides {
+        std::vector<std::pair<std::string_view, Severity>> values; ///< сортировано по name
     };
+    /// Переход состояния в файле: с offset-а действует состояние `state`.
+    struct SourceTransition {
+        std::uint32_t offset = 0;
+        std::size_t state = 0;
+    };
+    /// Снимок feature-флага для восстановления на `@_OPTION_POP_`.
+    struct FlagSnapshot {
+        std::string_view name;
+        bool enabled = false;
+        std::optional<std::string> value;
+    };
+    /// Кадр лексического стека `@_OPTION_PUSH_`: состояние severity + флаги.
+    struct SourceFrame {
+        std::size_t state = 0;
+        std::vector<FlagSnapshot> flags;
+    };
+
+    /// Применяет глобальный `-Werror` к разрешённой severity.
+    [[nodiscard]] Severity severityWithWerror(Severity sev) const noexcept;
+    /// Зарегистрированная запись опции; неизвестное имя — диагностика + исключение (единая точка).
+    [[nodiscard]] const OptionEntry& requireOption(std::string_view name) const;
+    [[nodiscard]] OptionEntry& requireOption(std::string_view name);
+    /// Неизвестное имя опции: диагностика `UnknownOption` + исключение (единая точка для requireOption).
+    [[noreturn]] void failUnknownOption(std::string_view name) const;
+    /// Severity опции с наложением source-overrides `overrides` (nullptr — без overlay) + `-Werror`.
+    [[nodiscard]] Severity resolveSeverity(std::string_view name, const SourceOverrides* overrides) const;
+    /// Состояние source-overrides, действующее в локации `range`; nullptr — локация не покрыта
+    /// таблицей переходов (файл без прагм/invalid range) → вызывающий использует текущее состояние.
+    [[nodiscard]] const SourceOverrides* overridesAtLocation(MapperRange range) const;
+    /// Запись перехода `(file, offset) → state` в отсортированную таблицу файла.
+    void recordSourceTransition(MapperRange range, std::size_t state);
 
     /// Регистрирует severity-диагностику (по cli-имени). Проверяет дубликаты, сохраняет метаданные.
     void addImpl(std::string_view name, std::string_view help, Severity default_severity, WarnGroup warn_groups, DiagGroup category);
@@ -233,8 +279,14 @@ class Options {
 
     std::unordered_map<std::string_view, OptionEntry> by_name_;
     std::unordered_map<std::string_view, FlagEntry> flags_;
-    std::stack<std::vector<OptionDelta>> history_;
-    std::stack<std::vector<FlagDelta>> flag_history_;
+    /// Иммутабельные состояния source-overrides; `[0]` — пустое (база CLI/драйвера).
+    std::vector<SourceOverrides> source_states_{SourceOverrides{}};
+    /// Состояние, действующее в текущей точке разбора (для `getByName`/fallback).
+    std::size_t current_source_state_ = 0;
+    /// Таблица переходов по файлам: fileIdx (raw input index) → отсортированные по offset переходы.
+    std::unordered_map<std::uint32_t, std::vector<SourceTransition>> source_transitions_;
+    /// Лексический стек `@_OPTION_PUSH_/POP_` (состояние severity + снимок флагов).
+    std::vector<SourceFrame> source_stack_;
     /// Тема запрошенной справки (None = справка не запрашивалась; -Whelp/-Whelp-dsl/-Whelp-predef-macros).
     HelpTopic help_topic_ = HelpTopic::None;
     /// Глобальный `-Werror`: повышает все предупреждения до ошибок (стиль clang/gcc).

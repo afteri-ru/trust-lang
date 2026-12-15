@@ -12,13 +12,13 @@ operation, so performing it for each action is inefficient. The **context manage
 captures several references/objects at once and performs a group of actions under a common lock,
 and also serves for **automatic resource release (RAII)** when leaving the block.
 
-In the base syntax — the operator `|&| ( ... )` (group capture of references); in DSL it corresponds to the macro `@with`
+In the base syntax — the operator `|&| ( ... )` (group capture of references); in DSL it corresponds to the macro `with`
 (see [Keyword syntax (DSL)](../syntax/macros/)). Comparison of the notation forms using
 the example of capturing-locking a reference:
 
 <table>
 <tr><th>DSL macros</th><th>Base syntax</th></tr>
-<tr><td><pre><code>@with(lock = *ref) {
+<tr><td><pre><code>with(lock = *ref) {
     ...   # critical section
 };</code></pre></td><td><pre><code>|&| ( lock = *ref ) {
     ...   # critical section
@@ -36,15 +36,16 @@ types and the reference model — in [Memory management](../safety/memory/).
 `with` stores a list of `(lock, binding)` pairs and binds the captured references to names inside the body:
 
 ```python
-@with(lock = *ref) {     # capture-lock of the reference ref
+with(lock = *ref) {     # capture-lock of the reference ref
     ...                  # critical section
-} @else { ... };         # capture error (ref == nullptr) → else
+} else { ... };         # capture error (ref == nullptr) → else
 ```
 
 - `with(lock = *ref)` — creates a temporary lock `auto __cap = ref.lock();`, the binding `lock`
   is automatically dereferenced to the value; calling `lock()` throws `Error` on failure → the `else` branch.
 - `with(_ = *ref)` — capture of the reference for the whole body without binding the value.
 - `with(*ref)` — a temporary lock: it is released immediately, the body is executed without a lock.
+- `with(s = *w)` for weak (`*w` upgrades to an owning `shared`): binding `s` is an owning `shared` reference held for the block.
 - Binding a reference variable without `*`/`*^` (`with(v = ref)`) — a compiler warning.
 
 ## Automatic resource release (RAII) {#raii}
@@ -54,9 +55,9 @@ the block the [object destructor](../types/class/) is called (for objects by val
 occurs before entering the `else` branch, if there is one:
 
 ```python
-@with(name = expr, ...) {  # RAII capture of values
+with(name = expr, ...) {  # RAII capture of values
     ...
-} @else { ... };           # on an exception in the initializer expr
+} else { ... };           # on an exception in the initializer expr
 ```
 
 This guarantees the closing of files, the release of captured resources, etc., regardless of how
@@ -64,14 +65,14 @@ the nested code finished (normally, by an outcome or by an error).
 
 ## Cleanup after the body and `else` (`finally`) {#finally}
 
-The context manager accepts a `@finally` branch (base form — `--> { ... }`), which is executed
+The context manager accepts a `finally` branch (base form — `--> { ... }`), which is executed
 **after the body** and **after the `else` branch**, before releasing the lock and destroying the captures:
 
 ```python
-@with(lock = *ref) {
+with(lock = *ref) {
     ...                  # critical section
-} @else { ... }          # capture error
-  @finally { ... };      # cleanup runs on any body/else outcome
+} else { ... }          # capture error
+  finally { ... };      # cleanup runs on any body/else outcome
 ```
 
 - Success: body → `finally` → capture destructors.

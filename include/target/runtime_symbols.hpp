@@ -39,15 +39,17 @@ namespace trust {
 // Источник-имя — имя, которое встречается в trust-коде (например `_print_` после
 // раскрытия `@print`); C++-символ — имя в сгенерированном C++ (`trust::_print_`).
 #define TRUST_RUNTIME_SYMBOLS(_)                                                                                                                      \
-    _(kTrustAbort, "_abort_", "trust::_abort_", "@trust/assert.hpp")                                                                    \
+    _(kTrustAbort, "_abort_", "trust::_abort_", "@trust/assert.hpp")                                                                                  \
     _(kFormatMessage, "trust::formatMessage", "trust::formatMessage", "@trust/assert.hpp")                                                            \
-    _(kTrustPrint, "_print_", "trust::_print_", "@trust/io.hpp")                                                                        \
-    _(kTrustPrintErr, "_eprint_", "trust::_eprint_", "@trust/io.hpp")                                                                    \
+    _(kTrustPrint, "_print_", "trust::_print_", "@trust/io.hpp")                                                                                      \
+    _(kTrustPrintErr, "_eprint_", "trust::_eprint_", "@trust/io.hpp")                                                                                 \
     _(kCheckedCast, "trust::checked_cast", "trust::checked_cast", "@trust/checked_cast.hpp", "@trust/assert.hpp")                                     \
     _(kAnyTo, "trust::any_to", "trust::any_to", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/checked_cast.hpp", "@trust/assert.hpp") \
     _(kSeqAt, "trust::seq_at", "trust::seq_at", "@trust/sequence_access.hpp")                                                                         \
-    _(kSeqSlice, "trust::seq_slice", "trust::seq_slice", "@trust/sequence_access.hpp")                                                               \
-    _(kAnyToBool, "trust::anyToBool", "trust::anyToBool", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/assert.hpp")
+    _(kSeqSlice, "trust::seq_slice", "trust::seq_slice", "@trust/sequence_access.hpp")                                                                \
+    _(kAnyToBool, "trust::anyToBool", "trust::anyToBool", "@trust/any_convert.hpp", "@stdlib/builtin/dict.hpp", "@trust/assert.hpp")                  \
+    _(kFormatPrintf, "trust::formatPrintf", "trust::formatPrintf", "@trust/format_runtime.hpp")                                                       \
+    _(kFormatDynamic, "trust::formatDynamic", "trust::formatDynamic", "@trust/format_runtime.hpp")
 
 /// Типизированные идентификаторы рантайм-символов (генерируются из списка).
 /// Использование enum вместо строкового литерала даёт компайлтайм-проверку имени.

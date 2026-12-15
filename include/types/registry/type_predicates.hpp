@@ -74,13 +74,14 @@ inline bool isTupleType(TypeId id, const TypeReadModel& reg) noexcept {
 // Истина, если TypeId - структурный Array-тип с НЕСКОЛЬКИМИ размерностями (`:Bool[3,4]`) ИЛИ
 // элементный тип сам является массивом (вложенный `[[1,2],[3,4]]`). Многомерные массивы
 // регистрируются в реестре, но генерация C++ (тензоры LibTorch) не реализована → диагностика.
+/// Многомерный ФИКСИРОВАННЫЙ массив (несколько размерностей в аннотации `:T[3,4]`): C++-генерация
+/// пока не поддержана (переводится в тензоры). Вложенные контейнерные элементы
+/// (`Vector<Vector<T>>`, `Array<Array<T,N>,M>`) сюда НЕ входят — их кодоген эмитит рекурсивно.
 inline bool isMultiDimArray(TypeId id, const TypeReadModel& reg) noexcept {
     if (!reg.store().isArrayType(id)) {
         return false;
     }
-    const auto& dims = reg.store().arrayDimensions(id);
-    const TypeId elem = reg.store().arrayElementType(id);
-    return dims.size() > 1 || (elem != INVALID_TYPE_ID && reg.store().isArrayType(elem));
+    return reg.store().arrayDimensions(id).size() > 1;
 }
 
 // Истина, если TypeId после канонизации — набор типов (Group::kTypeSets). Единый источник проверки

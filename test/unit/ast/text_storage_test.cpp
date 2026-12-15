@@ -549,11 +549,11 @@ TEST(TextStorageTest, TemplateParameterListsAreWalkedForText) {
     StringInternerScope scope(pool);
 
     FuncDecl func("func_template");
-    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_func")};
+    func.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_func")};
     ClassDecl cls("class_template");
-    cls.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_class")};
+    cls.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_class")};
     RecordDecl record("record_template");
-    record.m_templateParams = std::vector<AstNodePtr>{std::make_shared<ArgNode>("T_record")};
+    record.m_templateParams = std::vector<AstNodePtr>{std::make_shared<TemplateParam>("T_record")};
 
     expectAstTextInterned(func, pool, std::string_view{});
     expectAstTextInterned(cls, pool, std::string_view{});

@@ -395,8 +395,8 @@ void Builder::appendNode(const AstNodeBase& node) {
         const auto& func = *node.as<FuncDecl>();
         if (func.isLambda() && func.m_captures) {
             for (const auto& capture : *func.m_captures) {
-                if (capture && capture->is<ArgNode>()) {
-                    const auto& arg = *capture->as<ArgNode>();
+                if (capture && capture->is<Capture>()) {
+                    const auto& arg = *capture->as<Capture>();
                     emitRead(arg, arg.resolvedDecl);
                 }
             }

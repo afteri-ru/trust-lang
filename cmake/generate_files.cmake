@@ -9,11 +9,11 @@ configure_file(
 # Generate makefile_build.hpp with the Makefile template embedded as a C++ string
 configure_file(
     ${CMAKE_CURRENT_SOURCE_DIR}/include/toolchain/build/makefile_build.hpp.in
-    ${CMAKE_BINARY_DIR}/include/toolchain/makefile_build.hpp
+    ${CMAKE_BINARY_DIR}/gen/toolchain/makefile_build.hpp
     @ONLY
 )
 add_custom_target(generate_makefile_header
-    DEPENDS "${CMAKE_BINARY_DIR}/include/toolchain/makefile_build.hpp"
+    DEPENDS "${CMAKE_BINARY_DIR}/gen/toolchain/makefile_build.hpp"
 )
 
 # Компилятор C++ по умолчанию — нейтральный сгенерированный заголовок пакета `trust`

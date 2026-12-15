@@ -6,6 +6,8 @@
 #include "semantic/core/name_resolution.hpp"
 #include "semantic/core/macro_expander.hpp"
 #include "semantic/verify/verify_typed_ast.hpp"
+#include "semantic/verify/representation_checks.hpp"
+#include "semantic/verify/ast_checks.hpp"
 #include "semantic/verify/lint.hpp"
 #include "semantic/verify/naming.hpp"
 #include "semantic/verify/function_attrs.hpp"
@@ -65,7 +67,7 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
     // Рекомендации по именованию (off by default; -Wnaming). Отдельный анализатор, не входит в lint.
     hooks.push_back(std::make_unique<NamingHook>(*m_analysis));
     hooks.push_back(std::make_unique<SymbolCollectorHook>(*m_analysis));
-    // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent]/weak — flow-анализ DependentFlowPass).
+    // Нативные (сырые) C++-ссылки: NR1–NR4 (инвалидация @[dependent@]/weak — flow-анализ DependentFlowPass).
     hooks.push_back(std::make_unique<NativeRefHook>(*m_analysis));
     // Гарантия модели памяти (REFType.md §11.11): включён всегда, настраиваются только severity.
     hooks.push_back(std::make_unique<RefCycleHook>(*m_analysis));
@@ -144,6 +146,15 @@ bool SemanticPassRunner::run(std::vector<AstNodePtr>& ast_nodes, bool resetRegis
         if (const auto violation = verifyTypedAst(m_registry, ast_nodes)) {
             reportInternalError(m_ctx.diag(), m_recoverOnInternalError, *violation);
         }
+    }
+
+    // Контекстные/представимые проверки (R55/R56): пользовательски-выразимые условия
+    // диагностирует анализатор ДО HIR/кодогена; кодоген — не валидатор.
+    if (!crashed && !m_analysis->hasErrors()) {
+        checkRepresentationConstraints(m_ctx, ast_nodes);
+        reportUnhandledAttributes(m_ctx, ast_nodes);
+        reportThrowNotException(m_ctx, ast_nodes);
+        reportIndexTypeWarnings(m_ctx, ast_nodes);
     }
 
     // HIR и flow-анализы выполняет `Pipeline` (фазы: semantic → buildHir → verify → flow).

@@ -1,180 +1,221 @@
 #pragma once
 
-// Контракт бэкенда: value-типы стадий (запрос, цели, артефакты, окружение).
-// Инварианты:
-//   * контракт не знает про оркестратор (`Pipeline`) и агрегат прогона (`PipelineResult`);
-//     стадия получает `BackendRequest` и пишет результат в `StageOutputs`;
-//   * реализации стадий живут у владельцев (C++ — `pipeline` + `transpiler`, LLVM — `pipeline` +
-//     `llvmgen`, SMT — `solver`), поэтому LLVM-бэкенд добавляется реализацией контракта без правок `Pipeline`;
-//   * `StageOutcome::NoWork` («контрактов нет») не останавливает конвейер, `Error` останавливает
-//     только при `stopOnFailure`.
+// Контракт бэкенда: value-типы стадий и идентичность плагинов (детали — MEMORY.md).
 
 #include "analysis/modes.hpp"
 #include "driver/options.hpp"
 #include "ir/cfg.hpp"
 #include "ir/hir_module.hpp"
-#include "location/decl_id.hpp"
 #include "location/location.hpp"
+#include "location/module_index.hpp"
+#include "pipeline/backend/cpp_backend_contract.hpp"
+#include "pipeline/backend/llvm_backend_contract.hpp"
+#include "pipeline/backend/smt_backend_contract.hpp"
+#include "pipeline/backend/verify_backend_contract.hpp"
+#include "pipeline/run/outcome.hpp"
 #include "representation/table.hpp"
 #include "session/run_services.hpp"
-#include "solver/smt_ast.hpp"
+#include "utils/error.hpp"
 
-#include <filesystem>
-#include <functional>
+#include <cstddef>
 #include <optional>
-#include <set>
 #include <string>
 #include <string_view>
-#include <vector>
 
 namespace trust {
 
-class ModuleLoader;
-class TargetContract;
+class DeclCppFacts;
 
 namespace backend {
 
-/// C++-артефакт, произведённый C++-бэкендом.
-struct CppArtifact {
-    MapperFile index;                        ///< output-запись в source map
-    std::filesystem::path path;              ///< путь назначения (пусто - только в памяти)
-    std::vector<std::string> packageHeaders; ///< рантайм-заголовки, реально использованные кодом
-    std::vector<std::string> linkLibs;       ///< `-l<имя>` из `@[link("имя")]`
-    std::string entryParams;                 ///< C++-типы параметров entry (без имён, через ", ")
-    bool sawEntry = false;                   ///< в ходе генерации эмитилась entry-функция
-    bool saved = false;                      ///< файл записан по CppTarget::path
+class BackendRegistry;
+
+/// Единый источник видов внестадийных операций: (kind, ops type, field, complete fn).
+/// Определение оставлено для развёртки в `backend_abi.hpp` (таблица/доступ) и загрузчике (валидация).
+#define BACKEND_OPS_KIND_LIST(M)                             \
+    M(CppCodegen, CppCodegenOps, cpp, cppCodegenOpsComplete) \
+    M(Smt, SmtOps, smt, smtOpsComplete)
+
+/// Вид внестадийных операций плагина (столбец `BACKEND_PLUGIN_LIST`).
+enum class BackendOpsKind {
+    None,
+#define BACKEND_OPS_ENUM(kind, type, field, complete) kind,
+    BACKEND_OPS_KIND_LIST(BACKEND_OPS_ENUM)
+#undef BACKEND_OPS_ENUM
 };
 
-/// Заголовок модуля (`<enc>.hppt`) — интерфейсная проекция модуля для клиентов.
-struct HeaderArtifact {
-    MapperFile index;                        ///< output-запись в source map
-    std::filesystem::path path;              ///< путь назначения
-    std::vector<std::string> packageHeaders; ///< рантайм-заголовки, использованные интерфейсом
-    std::vector<std::string> linkLibs;       ///< `-l<имя>` из нативных деклараций интерфейса
-    /// Узлы (AST) объявлений, чьё ПОЛНОЕ определение уже эмитировано в заголовке: типы и
-    /// generic/constexpr free-функции. Единица трансляции модуля их не повторяет (иначе
-    /// redefinition); прочие функции/переменные в заголовке только объявлены.
-    std::vector<const AstNodeBase*> publishedDeclarations;
-    /// Идентичности ВСЕХ объявлений, эмитированных в заголовок (в т.ч. прототипов): `.cppt`
-    /// не повторяет их default-аксессоры (redefinition).
-    std::set<DeclId> headerDeclIds;
-    bool saved = false; ///< файл записан по path
+/// Плагины бэкендов: столбцы label / display / selectable (`--backend=`) / вид операций.
+#define BACKEND_PLUGIN_LIST(M)                           \
+    M(Cpp, cpp, "C++", true, BackendOpsKind::CppCodegen) \
+    M(Llvm, llvm, "LLVM", true, BackendOpsKind::None)    \
+    M(Smt, smt, "SMT", false, BackendOpsKind::Smt)
+
+#define BACKEND_PLUGIN_ENUM(Name, label, display, selectable, ops) Name,
+enum class BackendId { BACKEND_PLUGIN_LIST(BACKEND_PLUGIN_ENUM) kCount };
+#undef BACKEND_PLUGIN_ENUM
+
+#define BACKEND_PLUGIN_LABEL(Name, label, display, selectable, ops) #label,
+inline constexpr std::string_view kBackendLabels[] = {BACKEND_PLUGIN_LIST(BACKEND_PLUGIN_LABEL)};
+#undef BACKEND_PLUGIN_LABEL
+
+#define BACKEND_PLUGIN_DISPLAY(Name, label, display, selectable, ops) display,
+inline constexpr std::string_view kBackendDisplayNames[] = {BACKEND_PLUGIN_LIST(BACKEND_PLUGIN_DISPLAY)};
+#undef BACKEND_PLUGIN_DISPLAY
+
+#define BACKEND_PLUGIN_SELECTABLE(Name, label, display, selectable, ops) selectable,
+inline constexpr bool kBackendSelectable[] = {BACKEND_PLUGIN_LIST(BACKEND_PLUGIN_SELECTABLE)};
+#undef BACKEND_PLUGIN_SELECTABLE
+
+#define BACKEND_PLUGIN_OPS(Name, label, display, selectable, ops) ops,
+inline constexpr BackendOpsKind kBackendOpsKinds[] = {BACKEND_PLUGIN_LIST(BACKEND_PLUGIN_OPS)};
+#undef BACKEND_PLUGIN_OPS
+
+#undef BACKEND_PLUGIN_LIST
+
+inline constexpr std::size_t kBackendCount = static_cast<std::size_t>(BackendId::kCount);
+static_assert(sizeof(kBackendLabels) / sizeof(kBackendLabels[0]) == kBackendCount, "BACKEND_PLUGIN_LIST must label every BackendId");
+static_assert(sizeof(kBackendDisplayNames) / sizeof(kBackendDisplayNames[0]) == kBackendCount, "BACKEND_PLUGIN_LIST must name every BackendId");
+static_assert(sizeof(kBackendSelectable) / sizeof(kBackendSelectable[0]) == kBackendCount, "BACKEND_PLUGIN_LIST must mark every BackendId selectable or not");
+static_assert(sizeof(kBackendOpsKinds) / sizeof(kBackendOpsKinds[0]) == kBackendCount, "BACKEND_PLUGIN_LIST must assign ops kind to every BackendId");
+
+[[nodiscard]] constexpr std::string_view backendLabel(BackendId id) noexcept {
+    return kBackendLabels[static_cast<std::size_t>(id)];
+}
+[[nodiscard]] constexpr std::string_view backendDisplayName(BackendId id) noexcept {
+    return kBackendDisplayNames[static_cast<std::size_t>(id)];
+}
+[[nodiscard]] constexpr BackendOpsKind backendOpsKind(BackendId id) noexcept {
+    return kBackendOpsKinds[static_cast<std::size_t>(id)];
+}
+[[nodiscard]] constexpr bool isSelectableBackend(BackendId id) noexcept {
+    return kBackendSelectable[static_cast<std::size_t>(id)];
+}
+
+/// Разбор строкового значения опции `--backend` (кодек, R5). Неизвестное — nullopt (без тихого fallback).
+[[nodiscard]] inline std::optional<BackendId> parseBackendId(std::string_view v) noexcept {
+    for (std::size_t i = 0; i < kBackendCount; ++i) {
+        if (kBackendLabels[i] == v) {
+            return static_cast<BackendId>(i);
+        }
+    }
+    return std::nullopt;
+}
+
+/// Capability бэкенда — контракт, который запрашивает стадия/слой; поставщик разрешается реестром
+/// (R60/R37: конкретный плагин в строке стадии не зашивается).
+#define BACKEND_CAPABILITY_LIST(M) M(SmtSolver, BackendId::Smt)
+enum class BackendCapability {
+    None,
+#define BACKEND_CAPABILITY_ENUM(name, provider) name,
+    BACKEND_CAPABILITY_LIST(BACKEND_CAPABILITY_ENUM)
+#undef BACKEND_CAPABILITY_ENUM
 };
+[[nodiscard]] constexpr std::optional<BackendId> backendCapabilityProvider(BackendCapability capability) noexcept {
+    switch (capability) {
+#define BACKEND_CAPABILITY_PROVIDER(name, provider) \
+    case BackendCapability::name:                   \
+        return provider;
+        BACKEND_CAPABILITY_LIST(BACKEND_CAPABILITY_PROVIDER)
+#undef BACKEND_CAPABILITY_PROVIDER
+    case BackendCapability::None:
+        break;
+    }
+    return std::nullopt;
+}
 
-/// Куда положить C++-артефакт.
-struct CppTarget {
-    MapperFile index;           ///< обязательный output-файл в source map
-    std::filesystem::path path; ///< путь назначения; пусто - артефакт только в памяти
-    /// Не сохранять главный TU по `path` (запись делает оркестратор после дописывания тел
-    /// пользовательских модулей пакета — один TU на пакет). `false` — обычное сохранение стадией.
-    bool deferSave = false;
-};
+/// Единый владелец имени файла плагина (R1/R5): загрузчик и текст отказа используют одну формулу.
+inline constexpr std::string_view kBackendPluginFilePrefix = "libtrust-";
+inline constexpr std::string_view kBackendPluginFileSuffix = ".so";
+inline constexpr std::string_view kBackendPluginDirName = "backends";
+[[nodiscard]] inline std::string backendPluginFileName(BackendId id) {
+    return std::string(kBackendPluginFilePrefix) + std::string(backendLabel(id)) + std::string(kBackendPluginFileSuffix);
+}
 
-/// Куда положить SMT-артефакт.
-struct SmtTarget {
-    std::filesystem::path path; ///< путь назначения (`.smt2`); пусто - только в памяти
-};
+/// Единый символ входа любого плагина (дескриптор различается полем `id`; R60).
+#define TRUST_BACKEND_PLUGIN_ENTRY_SYMBOL trust_backend_plugin_info
+inline constexpr std::string_view kBackendPluginEntrySymbol = "trust_backend_plugin_info";
 
-/// SMT-артефакт, произведённый SMT-стадией.
-struct SmtArtifact {
-    solver::SmtScript script;
-    bool saved = false; ///< файл записан по SmtTarget::path
-};
+[[nodiscard]] inline std::string selectableBackendLabels() {
+    std::string out;
+    for (std::size_t i = 0; i < kBackendCount; ++i) {
+        if (!isSelectableBackend(static_cast<BackendId>(i))) {
+            continue;
+        }
+        if (!out.empty()) {
+            out += '|';
+        }
+        out += std::string(kBackendLabels[i]);
+    }
+    return out;
+}
 
-/// Запрос гейта доказательств: присутствие цели = `--verify` включён.
-struct VerifyTarget {
-    std::filesystem::path certificatePath; ///< пусто - сертификат не пишется
-    std::string inputHash;                 ///< md5 главного файла для сертификата
-};
+/// ЕДИНЫЙ текст fail-closed «бэкенд недоступен» (R9).
+[[nodiscard]] inline std::string backendUnavailableMessage(BackendId id) {
+    return std::string("the ") + std::string(backendDisplayName(id)) + " backend is not available (" + backendPluginFileName(id) + " was not loaded)";
+}
 
-/// Запрос стаб-стадии (R37): присутствие = стадия запускается.
-struct NoopTarget {};
-
-/// Вход LLVM-бэкенда: путь объектного файла (пусто — только IR в памяти).
-struct LlvmTarget {
-    std::filesystem::path objectPath;
-};
-
-/// Артефакт LLVM-стадии: текстовый IR (для `--emit-llvm`) и путь записанного объекта.
-struct LlvmArtifact {
-    std::string ir;                   ///< текстовый LLVM IR
-    std::filesystem::path objectPath; ///< записанный объектный файл (пусто — не эмитился)
-};
-
-enum class StageOutcome {
-    Done,   ///< стадия выполнила работу (артефакт произведён/записан)
-    NoWork, ///< стадии нечего делать (например, контрактов нет); другие стадии продолжаются
-    Error,  ///< ошибка уже диагностирована; остановка зависит от stopOnFailure
-};
-
-/// Окружение стадии, предоставляемое оркестратором (сама стадия владельцем окружения не является).
-/// Стадия получает read-model порт (`RunServices`, R12/E4) — НЕ мутабельный `Context` (R39).
+/// Окружение стадии (невладеющие ссылки на владельцев прогона). `mutableTargetFacts` — write-сервис
+/// владельца `TargetContract` (единственная запись целевых C++-фактов из плагина; R1/R40).
 struct BackendServices {
     RunServices services;
     const PipelineOpts& opts;
-    ModuleLoader& loader;
+    DeclCppFacts& mutableTargetFacts;
 };
 
-/// Запрос стадии: производные представления, режимы и цели. Указатели невладеющие: данные живут
-/// в агрегате прогона, которым владеет оркестратор. `nullptr` = представление не построено
-/// (прогон без семантики/после ICE): стадия, которой оно нужно, не запускается — оркестратор
-/// сообщает внутреннюю ошибку, а не молча пропускает работу.
-struct BackendRequest {
+/// Backend-нейтральный контекст стадии: HIR/MIR, режимы; целевой контракт — через `RunServices::target()`.
+struct StageContext {
     const HirModule* hir = nullptr;
     const flow::MirModule* mir = nullptr;
     const analysis::BehavioralModes& modes;
     ModuleIndex mainModuleIndex{};
-    std::optional<CppTarget> cpp;       ///< запрос C++/codegen-стадии
-    std::optional<LlvmTarget> llvm;     ///< запрос LLVM-стадии
-    std::optional<SmtTarget> smt;       ///< запрос SMT-стадии
-    std::optional<VerifyTarget> verify; ///< запрос гейта доказательств
-    std::optional<NoopTarget> noop;     ///< запрос стаб-стадии (--noop-backend)
-    /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — не передан
-    /// (бэкенд использует языковой тип слота). Читатель — ТОЛЬКО C++-кодоген; solver работает
-    /// на языковых типах и факт не читает (R39).
-    const representation::RepresentationTable* representations = nullptr;
-    /// Интерфейсная проекция ГЛАВНОГО модуля (пакет program): его публикуемые заголовком
-    /// определения/объявления. Главный TU конфигурируется как единица пакета (`#include`
-    /// пакетного заголовка + пропуск публикуемых объявлений). `nullptr` — обычный главный TU.
-    const HeaderArtifact* mainHeader = nullptr;
-    /// Классификатор заголовков ПАКЕТОВ (`module` → `.hppt` пакета): сайты импортов включают
-    /// заголовок ТОЛЬКО кросс-пакетный. `nullptr` — нет импортов (прогон без C++-импортов).
-    const std::function<std::string(ModuleIndex)>* packageHeaderOf = nullptr;
-    /// Целевой контракт стадии (R37/E20): невладеющая ссылка на per-run владельца значений
-    /// (`TargetContract`). Стадия читает контракт, а не `PipelineOpts`; `nullptr` — контракт не
-    /// передан (стадия, которой он нужен, сообщает внутреннюю ошибку, а не подставляет значение).
-    const TargetContract* target = nullptr;
+
+    [[nodiscard]] const HirModule& requireHir() const {
+        EXPECT(hir != nullptr && "backend stage requires HIR");
+        return *hir;
+    }
+    [[nodiscard]] const flow::MirModule& requireMir() const {
+        EXPECT(mir != nullptr && "backend stage requires MIR");
+        return *mir;
+    }
 };
 
-/// Результаты стадий, которые описывает сам контракт. Оркестратор переносит их в свой агрегат
-/// после конвейера: стадия не знает про `PipelineResult` (R12/R39).
+struct BackendRequest {
+    StageContext ctx;
+    std::optional<CppTarget> cpp;
+    std::optional<LlvmTarget> llvm;
+    std::optional<SmtTarget> smt;
+    std::optional<VerifyTarget> verify;
+    std::optional<NoopTarget> noop;
+
+    /// Единый типизированный доступ к слоту запроса: отсутствие слота — нарушение контракта (FAULT).
+    template <auto Slot>
+    [[nodiscard]] const auto& requireSlot(const char* diagnostic) const {
+        const auto& slot = this->*Slot;
+        if (!slot.has_value()) {
+            FAULT("backend request slot is missing: {}", diagnostic);
+        }
+        return *slot;
+    }
+    template <auto Slot>
+    [[nodiscard]] auto& requireSlot(const char* diagnostic) {
+        auto& slot = this->*Slot;
+        if (!slot.has_value()) {
+            FAULT("backend request slot is missing: {}", diagnostic);
+        }
+        return *slot;
+    }
+    /// Слот-опциональный доступ (nullptr — слот не запрошен).
+    template <auto Slot>
+    [[nodiscard]] const auto* slotOrNull() const noexcept {
+        const auto& slot = this->*Slot;
+        return slot ? &*slot : nullptr;
+    }
+};
+
 struct StageOutputs {
-    std::optional<CppArtifact> cpp;   ///< основная кодогенерация (C++/LLVM)
-    std::optional<LlvmArtifact> llvm; ///< нативная LLVM-кодогенерация
-    std::optional<SmtArtifact> smt;   ///< артефакт SMT-стадии
-};
-
-/// Запрос C++-кодогенерации юнита (используется C++-стадией и генерацией артефактов модулей).
-struct CodegenRequest {
-    const HirModule& hir;
-    const CppTarget& target;
-    std::optional<std::string> entryFunctionName;
-    std::string programRecord;
-    const HeaderArtifact* moduleHeader = nullptr;
-    /// Поведенческие режимы кодогена — данные стадии (R39), разрешены один раз за прогон.
-    const analysis::BehavioralModes& modes;
-    /// Факт представления значений (владелец — стадия `Optimize`); `nullptr` — факт не передан, кодоген
-    /// выводит C++-тип из языкового типа слота.
-    const representation::RepresentationTable* representations = nullptr;
-    /// Не сохранять артефакт в `target.path` (эмиссия в общий индекс нескольких модулей): запись
-    /// делает вызывающий один раз после всех эмиссий. `false` — обычное сохранение C++-стадией.
-    bool deferSave = false;
-    /// Препендить `#include` пакетного заголовка (модульная единица). `false` — тело модуля
-    /// дописывается в TU, чей пакетный заголовок уже включён (один TU на пакет).
-    bool prependSelfInclude = true;
-    /// Классификатор заголовков ПАКЕТОВ (`module` → `.hppt` пакета): сайты импортов включают
-    /// заголовок ТОЛЬКО кросс-пакетный. `nullptr` — не задан (нет импортов).
-    const std::function<std::string(ModuleIndex)>* packageHeaderOf = nullptr;
+    std::optional<CppArtifact> cpp;
+    std::optional<LlvmArtifact> llvm;
+    std::optional<SmtArtifact> smt;
 };
 
 } // namespace backend

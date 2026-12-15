@@ -1,6 +1,6 @@
 # RUN: %trust -q --emit-cpp %s > %t.out && %FileCheck %s <%t.out
 #
-# `@[awaitable]`-класс допустим как операнд `co_await`; результат — Void, операнд НЕ перемещается
+# `@[awaitable@]`-класс допустим как операнд `co_await`; результат — Void, операнд НЕ перемещается
 # (std::move применяется только к frame-типам, которые awaitable лишь как rvalue).
 \std();
 

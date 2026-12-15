@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: %compile-only '%trust -q -c %s -o %t.o'
+#
+# Обратная связь (порт LibSass): копия значения из НАТИВНОЙ ссылки `ref` (`@[reftype("ref")@]`,
+# C++ `const T&`) в value-переменную — штатная операция (C++ `T x = ref`), основной приём переноса
+# сигнатур `const sass::string&`. Копия разрешена (для нативных `ref`/`dependent`).
+\std();
+@[export("legacy::copy_via_ref")@]
+copyViaRef(name: @[reftype("ref")@] StrChar^): StrChar := {
+    r : StrChar := name;
+    @return r;
+};
+@main(): Int32 := { @return 0; };
+
+# GEN: r = name;

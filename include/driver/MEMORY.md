@@ -2,16 +2,14 @@
 
 > scope: include/driver
 > role: persistent-memory
-> last_reviewed: 2026-12-04
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
-Драйверный слой опций: модель разобранных опций (`driver/options.hpp`) + arity-aware CLI
-(`driver/cli.hpp`) + единая точка применения опций анализа (`driver/analysis_options.hpp`) + нормализация
-codegen-опций (`driver/codegen_args.hpp`, строка `@opts` кеша `--run` / шапки `.cppt`) + **конфигурация
-проекта** `driver/project_config.hpp` (`.trust-format`: поиск/разбор/дамп, `FormatOptions`, `KeywordSigil`,
-`splitKeywordList`). Вынесен из `pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки
+Драйверный слой опций: модель разобранных опций, arity-aware CLI, единая точка применения опций анализа,
+нормализация codegen-опций (строка `@opts` кеша `--run` / шапки `.cppt`) и конфигурация проекта
+`.trust-format`. Вынесен из `pipeline_lib`, чтобы бинарники и LSP использовали опции без линковки
 конвейера. Логика конвейера/режимов — `pipeline`, детали — `driver/README.md`.
 
 ## Facts and invariants

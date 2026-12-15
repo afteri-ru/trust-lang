@@ -41,7 +41,17 @@
     C(IdentName, SLOTS_IdentName)             \
     C(IdentType, SLOTS_IdentType)             \
     C(Literal, SLOTS_Literal)                 \
-    C(ArgNode, SLOTS_ArgNode)                 \
+    C(Parameter, SLOTS_Parameter)             \
+    C(TemplateParam, SLOTS_TemplateParam)     \
+    C(Capture, SLOTS_Capture)                 \
+    C(CallArgument, SLOTS_CallArgument)       \
+    C(ElementMember, SLOTS_ElementMember)     \
+    C(TypeSetMember, SLOTS_TypeSetMember)     \
+    C(TypeInfoExpr, AST_NO_SLOTS)             \
+    C(ContextTypeValue, AST_NO_SLOTS)         \
+    C(SystemRefExpr, AST_NO_SLOTS)            \
+    C(ArgRefExpr, AST_NO_SLOTS)               \
+    C(SelfExpr, AST_NO_SLOTS)                 \
     C(ContextMacro, AST_NO_SLOTS)             \
     C(CheckAreaStmt, AST_NO_SLOTS)            \
     C(DebugStmt, AST_NO_SLOTS)                \
@@ -94,10 +104,24 @@
 
 #define SLOTS_Literal(X) X(Ptr, typeAnnotation, Internal, None)
 
-#define SLOTS_ArgNode(X)             \
-    X(Ptr, m_type, Traversed, None)  \
-    X(Ptr, m_value, Traversed, None) \
-    X(NonOwnPtr, resolvedDecl, Internal, None)
+// Роли позиций списков AST (роли позиций списков): поля относятся ТОЛЬКО к своей роли.
+#define SLOTS_Parameter(X)          \
+    X(Ptr, m_type, Traversed, None) \
+    X(Ptr, m_value, Traversed, None)
+
+#define SLOTS_TemplateParam(X) X(Ptr, m_type, Traversed, None)
+
+#define SLOTS_Capture(X) X(NonOwnPtr, resolvedDecl, Internal, None)
+
+#define SLOTS_CallArgument(X)       \
+    X(Ptr, m_type, Traversed, None) \
+    X(Ptr, m_value, Traversed, None)
+
+#define SLOTS_ElementMember(X)      \
+    X(Ptr, m_type, Traversed, None) \
+    X(Ptr, m_value, Traversed, None)
+
+#define SLOTS_TypeSetMember(X) X(Ptr, m_type, Traversed, None)
 
 #define SLOTS_CallExpr(X)               \
     X(Ptr, m_callee, Traversed, None)   \
@@ -112,8 +136,8 @@
     X(Ptr, m_label, Internal, None)     \
     X(NonOwnFuncPtr, m_funcDecl, Internal, None)
 
-#define SLOTS_DictLiteralNode(X)   \
-    X(Ptr, m_type, Internal, None) \
+#define SLOTS_DictLiteralNode(X)                   \
+    X(Ptr, m_type, Internal, None)                 \
     X(Ptr, arrayElementAnnotation, Internal, None) \
     X(NonOwnFuncPtr, m_explicitCalleeDecl, Internal, None)
 
@@ -169,14 +193,14 @@
     X(Ptr, m_initializer, Traversed, None) \
     X(NonOwnPtr, m_typeDecl, Internal, None)
 
-#define SLOTS_ClassDecl(X)                       \
-    X(OptList, m_templateParams, Internal, None) \
+#define SLOTS_ClassDecl(X)                           \
+    X(OptList, m_templateParams, Internal, None)     \
     X(OptList, m_specializationArgs, Internal, None) \
     X(List, m_body, Traversed, None)
 
-#define SLOTS_RecordDecl(X)                      \
-    X(BaseList, m_baseTypes, Internal, None)     \
-    X(OptList, m_templateParams, Internal, None) \
+#define SLOTS_RecordDecl(X)                          \
+    X(BaseList, m_baseTypes, Internal, None)         \
+    X(OptList, m_templateParams, Internal, None)     \
     X(OptList, m_specializationArgs, Internal, None) \
     X(DefBody, m_definition, Traversed, None)
 

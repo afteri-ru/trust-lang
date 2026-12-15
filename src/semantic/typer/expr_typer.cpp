@@ -36,13 +36,17 @@ ExprTyper::ExprTyper(AnalysisContext& actx, NameResolutionPass& core)
 : TyperBase(actx, core)
 , m_container(std::make_unique<ContainerTyper>(actx, core))
 , m_var(std::make_unique<VarTyper>(actx, core, *m_container))
-, m_call(std::make_unique<CallTyper>(actx, core))
-, m_method_call(std::make_unique<MethodCallTyper>(actx, core))
+, m_call(std::make_unique<CallTyper>(actx, core, *m_container))
+, m_method_call(std::make_unique<MethodCallTyper>(actx, core, *m_container))
 , m_ref(std::make_unique<RefTyper>(actx, core))
-, m_binary(std::make_unique<BinaryTyper>(actx, core)) {
+, m_binary(std::make_unique<BinaryTyper>(actx, core, *m_container)) {
 }
 
 ExprTyper::~ExprTyper() = default;
+
+void ExprTyper::checkAssignmentType(const AstNodeBase* valueNode, TypeId sourceType, TypeId targetType, std::string_view targetName) {
+    checkAssignmentNarrowing(valueNode, sourceType, targetType, targetName);
+}
 
 void ExprTyper::analyzeDictLiteral(Sequence& dict_node) {
     m_container->analyzeDictLiteral(dict_node);
@@ -60,6 +64,9 @@ void ExprTyper::analyzeRangeExpr(RangeExpr& range_node) {
     m_container->analyzeRangeExpr(range_node);
 }
 void ExprTyper::coerceArrayInitToTarget(DictLiteralNode& node, TypeId targetType) {
+    m_container->coerceArrayInitToTarget(node, targetType);
+}
+void ExprTyper::materializeArrayLiteralForTarget(DictLiteralNode& node, TypeId targetType) {
     m_container->coerceArrayInitToTarget(node, targetType);
 }
 int64_t ExprTyper::dictSizeOf(const AstNodeBase* obj) const {
@@ -89,6 +96,12 @@ void ExprTyper::typeExpr(AstNodeBase* node) {
     }
     if (node->kind() == ParserToken::Kind::Filling) {
         typeFillingNode(static_cast<Sequence&>(*node));
+        return;
+    }
+    if (node->kind() == ParserToken::Kind::TypeSet) {
+        if (!m_actx.types().isResolvedTypeSetNode(*node)) {
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeSetAsValue, node->range());
+        }
         return;
     }
     if (is_binary_expr_kind(node->kind())) {
@@ -130,19 +143,17 @@ void reportLiteralAnnotProblem(trust::Context& ctx, const Literal& lit, std::opt
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownTypeAnnotation, lit.typeAnnotation->range(), requiredText(*lit.typeAnnotation));
         break;
     case LiteralAnnotProblem::RationalExpected:
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticRational, lit.range(),
-                          reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticRational, lit.range(), reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::BoolNot01:
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticBooleanLiteral, lit.range(), lit.text());
         break;
     case LiteralAnnotProblem::IntOverflow:
         ctx.diag().reportError(trust::semantic::ErrorId::SemanticIntegerLiteral, lit.range(), lit.text(),
-                          reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
+                               reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::NonNumeric:
-        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotAnnotate, lit.range(),
-                          reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
+        ctx.diag().reportError(trust::semantic::ErrorId::SemanticCannotAnnotate, lit.range(), reg.printer().typeNameOf(reg.store().desugaredTypeId(*ann)));
         break;
     case LiteralAnnotProblem::None:
         break;
@@ -155,8 +166,9 @@ void reportLiteralAnnotProblem(trust::Context& ctx, const Literal& lit, std::opt
 // вывода элементного типа массива). Расширение списка/capacity - в analyzeArrayInit/
 // analyzeCallFilling; самостоятельным выражением FILLING не является.
 void ExprTyper::typeAwaitNode(AwaitExpr& node) {
-    // Guard «await только в @[coroutine]» и «операнд обязателен» — у драйвера (name_resolution).
+    // Guard «await только в @[coroutine@]» и «операнд обязателен» — у драйвера (name_resolution).
     if (!node.m_value) {
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticAwaitOperand, node.range());
         return;
     }
     const FuncDecl* fn = m_actx.namespaces().currentFunc();
@@ -170,9 +182,7 @@ void ExprTyper::typeAwaitNode(AwaitExpr& node) {
     }
     const TypeId awaited = reg.awaitedTypeOf(operand);
     if (awaited == INVALID_TYPE_ID) {
-        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCo, node.range()
-                                   ,
-                                   m_actx.ctx().readTypes().printer().typeNameOf(operand));
+        m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCo, node.range(), m_actx.ctx().readTypes().printer().typeNameOf(operand));
         return;
     }
     m_actx.facts().setExprType(&node, awaited);

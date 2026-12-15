@@ -7,6 +7,7 @@
 # `string.src` (`<Elem,Alloc> Str = %trust::TString<...>`) — единый template-путь: C++-имя шаблона
 # (cppTemplate `std::vector`), арность/дефолт аллокатора и include задаёт `.src` (R37/R57).
 
+@[include("@trust/vector_support.hpp")@]
 @[include("<vector>")@]
 @[cpp_std("c++11")@]
 <Elem, Alloc = :allocator<:Elem>> Vector = %std::vector<Elem, Alloc> {
@@ -37,6 +38,11 @@
     # Позиционные `insert`/`erase` в C++ принимают ИТЕРАТОР (у нас — type-erased `TIterator`), поэтому
     # в индексном API модели не выражаются (спроецированное исключение).
     .emplace_back(v: Elem) := %emplace_back ...;
+    # Позиционные insert/erase по индексу (проверка границ в trust::vecInsert/vecErase,
+    # нарушение — trust::Error, не UB). `pos` — с начала (0-based): insert допускает size,
+    # erase требует pos < size.
+    .insert(pos: UInt64, v: Elem): Void := %trust::vecInsert ...;
+    .erase(pos: UInt64): Void := %trust::vecErase ...;
     .assign(n: UInt64, v: Elem) := %assign ...;
     @[dependent@]
     .swap(other: @[reftype("ref")@] Vector<:Elem, :Alloc>^) := %swap ...;

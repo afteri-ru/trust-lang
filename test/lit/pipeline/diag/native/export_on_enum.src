@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# `@[export]` расширен на тип ТОЛЬКО для `:CEnum`; для обычного `:Enum` (C++-обёртка) он
+# `@[export@]` расширен на тип ТОЛЬКО для `:CEnum`; для обычного `:Enum` (C++-обёртка) он
 # по-прежнему не применим: тип не публикует C/C++-символ.
-@[export("X")] E ::= (A, B,):Enum;
+@[export("X")@] E ::= (A, B,):Enum;
 @main(): Int32 := { @return 0; };
 # CHECK: does not apply to a type

@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Неразрешённый тип в аннотации элемента литерала — семантическая диагностика
+# (fail-closed), без ICE в кодогене.
+\std();
+
+@main(): Int32 := {
+    xs := [1,]:NoSuchType;
+    @return 0;
+};
+# CHECK: error: type 'NoSuchType' not found
+# CHECK-NOT: internal compiler error

@@ -1,0 +1,16 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь: имя базового DSL-макроса (`class_name` из @stdlib/dsl) не может быть
+# идентификатором; диагностика сообщает причину и путь решения (переименование/dot-сигил).
+\std();
+
+class_name(s: StrChar): StrChar := {
+    @return s;
+};
+
+@main(): Int32 := {
+    @print("{}\n", class_name("x"));
+    @return 0;
+};
+# CHECK: error: 'class_name' is a reserved DSL keyword and cannot be used as an identifier here; rename it
+# CHECK: note: macro 'class_name' belongs to the base DSL scope (@stdlib/dsl)

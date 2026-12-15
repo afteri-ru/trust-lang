@@ -1,0 +1,7 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Список кандидатов при `no matching overload` (04/06): арность и типы параметров видны из note.
+\std();
+f(a: Int32): Int32 := { return a; };
+@main(): Int32 := { return f(1, 2); };
+# CHECK: error: no matching overload for function 'f' with 2 argument(s)
+# CHECK: note: candidate function 'f': (Int32) -> Int32 accepts 1 argument(s)

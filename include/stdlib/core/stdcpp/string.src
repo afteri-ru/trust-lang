@@ -17,7 +17,7 @@ std:: {
         .capacity(): UInt64 := ...;
         @[dependent@]
         .c_str(): @[reftype(ptr)@] Char^ := ...;
-        # view в буфер строки: @[dependent] переносит контракт владения на переменную.
+        # view в буфер строки: @[dependent@] переносит контракт владения на переменную.
         @[dependent@]
         .data(): @[reftype(ptr)@] Char^ := ...;
         .front(): Char := ...;
@@ -30,7 +30,7 @@ std:: {
         .append(s: @[reftype("ref")@] string^): Void := ...;
         .compare(s: @[reftype("ref")@] string^): Int32 := ...;
         # Подстрока (копия — не зависима) и поиск (возвращают СМЕЩЕНИЕ, скаляр — не view:
-        # @[dependent] к нему неприменим).
+        # @[dependent@] к нему неприменим).
         .substr(pos: UInt64, count: UInt64): string := ...;
         .find(s: @[reftype("ref")@] string^): UInt64 := ...;
         .rfind(s: @[reftype("ref")@] string^): UInt64 := ...;
@@ -86,7 +86,7 @@ std:: {
         .capacity(): UInt64 := ...;
         @[dependent@]
         .c_str(): @[reftype(ptr)@] WChar^ := ...;
-        # view в буфер строки: @[dependent] переносит контракт владения на переменную.
+        # view в буфер строки: @[dependent@] переносит контракт владения на переменную.
         @[dependent@]
         .data(): @[reftype(ptr)@] WChar^ := ...;
         .front(): WChar := ...;
@@ -142,7 +142,7 @@ _ge_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): Bo
 _add_(a: @[reftype("ref")@] std::string^, b: @[reftype("ref")@] std::string^): std::string := {
     out : std::string := :std::string(a);
     out.append(b);
-    @return out;
+    return out;
 };
 @[cpp_std("c++11")@]
 _eq_(a: @[reftype("ref")@] std::wstring^, b: @[reftype("ref")@] std::wstring^): Bool := ...;

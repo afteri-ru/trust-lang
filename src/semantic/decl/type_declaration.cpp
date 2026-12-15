@@ -3,6 +3,8 @@
 #include "semantic/decl/type_declaration.hpp"
 
 #include "semantic/core/name_resolution.hpp"
+#include "semantic/core/namespace_scope.hpp"
+#include "symbols/decl_binders.hpp"
 #include "semantic/decl/attr_applicability.hpp"
 #include "semantic/decl/exported_signature_check.hpp"
 #include "semantic/typer/call_binding.hpp"
@@ -47,6 +49,13 @@ class SignatureTemplateScope {
 };
 
 } // namespace
+
+bool isGlobalTypeNameInScope(const AnalysisContext& actx, std::string_view name) {
+    if (utils::isQualifiedName(name)) {
+        return false;
+    }
+    return actx.namespaces().namespacePath().empty();
+}
 
 void checkDeclarationExportVisibility(AnalysisContext& actx, TypeId checked, MapperRange range, std::string_view entity) {
     if (isExportedTopLevel(actx)) {
@@ -127,7 +136,7 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
         std::vector<TypeId> usedParams;
         collectTemplateParams(registry.read(), signature, usedParams);
         for (const auto& node : *f.m_templateParams) {
-            if (!node || !node->is<ArgNode>()) {
+            if (!node || !node->is<TemplateParam>()) {
                 continue;
             }
             const std::string_view binderName = requiredText(*node);
@@ -144,6 +153,32 @@ std::optional<TypeId> registerMethodSignature(AnalysisContext& actx, TypeId owne
             }
         }
     }
+    // Forward-объявление метода завершается определением той же сигнатуры (единая семантика
+    // с top-level `SymbolTable::declareOrComplete`): запись MethodTable обновляется, forward-узел
+    // помечается «поглощён определением» (кодоген его не эмитит).
+    if (const auto existingIndex = registry.read().methods().findOwnMethodOverloadIndex(owner, key, signature, binders); existingIndex.has_value()) {
+        const auto existing = registry.read().methods().ownMethodOverload(owner, key, *existingIndex);
+        const AstNodeBase* existingNode = existing.has_value() ? actx.ctx().declNodes().find(existing->decl) : nullptr;
+        const FuncDecl* existingFunc = (existingNode != nullptr && existingNode->is<FuncDecl>()) ? existingNode->as<FuncDecl>() : nullptr;
+        if (existing.has_value() && existingFunc != nullptr && existingFunc->isForwardDeclaration() && !f.isForwardDeclaration()) {
+            const FunctionIdentity identity = actx.ctx().readTypes().identity();
+            if (identity.compare(existing->signature, bindersOfDecl(existingFunc), signature, binders, IdentityScope::kDeclaration) !=
+                SignatureRelation::kEquivalent) {
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefinition, f.range(), f.text());
+                return std::nullopt;
+            }
+            if (existing->params.hasAnyDefault() && !callableParamInfo(f).hasAnyDefault()) {
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticDefinition, f.range(), f.text());
+                return std::nullopt;
+            }
+            const_cast<AstNodeBase*>(existingNode)->as<FuncDecl>()->markForwardCompletedByDefinition();
+            registry.methods().completeMethodOverload(owner, key, *existingIndex, callableParamInfo(f), f.m_isOperator ? DeclId{} : f.declId(), f.visibility,
+                                                      isVirtual);
+            return signature;
+        }
+        actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWith, f.range(), what, displayName);
+        return std::nullopt;
+    }
     if (registry.read().methods().hasOwnMethodSignature(owner, key, signature, binders)) {
         actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticWith, f.range(), what, displayName);
         return std::nullopt;
@@ -157,6 +192,37 @@ bool registerMemberOperator(AnalysisContext& actx, TypeId owner, const MethodKey
         return false;
     }
     return registerMethodSignature(actx, owner, key, f, binders, "operator", op::symbolOfFunction(f.text()), isVirtual).has_value();
+}
+
+void materializeMemberSignatureTypes(AnalysisContext& actx, FuncDecl& f) {
+    // Собственные типовые параметры метода (`<F> m(x: F)`) активны только внутри своего scope
+    // (парного `SignatureTemplateScope` в `registerMethodSignature`). Без него `resolveTypeRef`
+    // ложно не находит `F`/`T` — scope обязан стоять вокруг резолва.
+    const bool scoped = f.m_templateParams.has_value();
+    if (scoped) {
+        actx.types().pushFuncTemplateParamScope(f);
+    }
+    const auto resolveAnnotation = [&](const AstNodeBase* typeNode) {
+        if (typeNode == nullptr) {
+            return;
+        }
+        // resolveTypeRef сам выдаёт диагностику для неоднозначных имён; здесь — только
+        // «имя типа не найдено» (та же реакция, что у свободной функции в `declareFuncParams`).
+        if (!actx.types().resolveTypeRef(*typeNode).has_value()) {
+            actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeNot, typeNode->range(), requiredText(*typeNode));
+        }
+    };
+    if (f.m_params) {
+        for (const auto& p : *f.m_params) {
+            if (p && p->is<Parameter>()) {
+                resolveAnnotation(p->as<Parameter>()->m_type.get());
+            }
+        }
+    }
+    resolveAnnotation(f.m_type.get());
+    if (scoped) {
+        actx.types().popTemplateParamScope();
+    }
 }
 
 TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, std::string& baseName) {
@@ -173,10 +239,10 @@ TypeId resolveBaseTypeRef(AnalysisContext& actx, const AstNodeBase& typeNode, st
 }
 
 void checkSumMemberAttributes(AnalysisContext& actx, const AstNodePtr& member) {
-    if (!member || member->kind() != ParserToken::Kind::ArgNode) {
+    if (!member || !member->is<ElementMember>()) {
         return;
     }
-    const auto& a = static_cast<const ArgNode&>(*member);
+    const auto& a = static_cast<const ElementMember&>(*member);
     checkAttrApplicability(actx.ctx(), {member.get()}, AttrCarrier::EnumMember);
     checkAttrApplicability(actx.ctx(), {a.m_type.get()}, AttrCarrier::TypeUsage);
 }

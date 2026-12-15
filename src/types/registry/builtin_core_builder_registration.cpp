@@ -94,9 +94,13 @@ void BuiltinCoreBuilder::registerBuiltinTypes(BuiltinSeedZones& z) {
     registerBuiltinType(z, type::AccessShared, Group::kAccessPolicy, 4, {}, false, TypeClass::kNonTrivial);
     // Обёртка статического эксклюзивного владения `unique` (Data=7 - НЕ политика).
     registerBuiltinType(z, type::StaticUnique, Group::kAccessPolicy, 7, {}, false, TypeClass::kNonTrivial);
+    // Владельцы handle-API ref-kind (`shared`/`weak`): маркеры для .src-реализаций методов
+    // ссылочных обёрток (`has_value`/`expired`/`reset`); не номинальные шаблоны (см. REFType.md).
+    registerBuiltinType(z, type::SharedHandle, Group::kStructured);
+    registerBuiltinType(z, type::WeakHandle, Group::kStructured);
 
     // Deleter-типы ресурсов: ПРЕДОБЪЯВЛЕНИЕ БЕЗ реализации, cppName/include - из mem.src.
-    // Обычный тип-функтор, используемый как аргумент `@[deleter(FreeDeleter)]` (резолвится через
+    // Обычный тип-функтор, используемый как аргумент `@[deleter(FreeDeleter)@]` (резолвится через
     // findType; распознавание - isDeleterPolicyType).
     registerBuiltinType(z, type::FreeDeleter, Group::kDeleterPolicy, 1);
     registerBuiltinType(z, type::FileDeleter, Group::kDeleterPolicy, 2);

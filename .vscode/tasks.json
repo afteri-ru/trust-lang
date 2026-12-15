@@ -10,6 +10,7 @@
                 "_build",
                 "-G",
                 "Unix Makefiles",
+                "-DTRUST_BUILD_PACKAGE=ON",
                 "-DCMAKE_BUILD_TYPE=Debug",
                 "-DTRUST_BUILD_VSIX=ON",
             ],

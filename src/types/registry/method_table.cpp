@@ -2,6 +2,7 @@
 #include "types/registry/method_table.hpp"
 
 #include "types/func/fn_identity.hpp"
+#include "types/registry/builtin_registry.hpp"
 #include "types/registry/type_store.hpp"
 #include "types/names/type_names.hpp"
 #include "utils/error.hpp"
@@ -213,6 +214,78 @@ bool MethodTable::hasOwnMethodSignature(TypeId type, MethodKey key, TypeId signa
     return false;
 }
 
+std::optional<std::size_t> MethodTable::findOwnMethodOverloadIndex(TypeId type, MethodKey key, TypeId signature, TemplateBinders binders) const {
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    const TypeId sig = getUnqualifiedType(signature);
+    const auto search = [&](const TypeDescriptor& desc) -> std::optional<std::size_t> {
+        const auto it = desc.methods.find(key);
+        if (it == desc.methods.end()) {
+            return std::nullopt;
+        }
+        for (std::size_t i = 0; i < it->second.overloads.size(); ++i) {
+            if (m_identity.compare(it->second.overloads[i].signature, binders, sig, binders, IdentityScope::kOverload) == SignatureRelation::kEquivalent) {
+                return i;
+            }
+        }
+        return std::nullopt;
+    };
+    if (const TypeDescriptor* desc = m_store.descriptorOf(canonical); desc != nullptr) {
+        if (auto found = search(*desc); found.has_value()) {
+            return found;
+        }
+    }
+    if (const auto bit = m_builtinMethods.find(canonical); bit != m_builtinMethods.end()) {
+        return search(bit->second);
+    }
+    return std::nullopt;
+}
+
+std::optional<CallableSignature> MethodTable::ownMethodOverload(TypeId type, MethodKey key, std::size_t index) const {
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    const auto pick = [&](const TypeDescriptor& desc) -> std::optional<CallableSignature> {
+        const auto it = desc.methods.find(key);
+        if (it == desc.methods.end() || index >= it->second.overloads.size()) {
+            return std::nullopt;
+        }
+        return it->second.overloads[index];
+    };
+    if (const TypeDescriptor* desc = m_store.descriptorOf(canonical); desc != nullptr) {
+        if (auto found = pick(*desc); found.has_value()) {
+            return found;
+        }
+    }
+    if (const auto bit = m_builtinMethods.find(canonical); bit != m_builtinMethods.end()) {
+        return pick(bit->second);
+    }
+    return std::nullopt;
+}
+
+void MethodTable::completeMethodOverload(TypeId type, MethodKey key, std::size_t index, CallableParamInfo params, DeclId decl, Visibility access,
+                                         bool isVirtual) {
+    const TypeId canonical = m_store.desugaredTypeId(type);
+    const auto complete = [&](TypeDescriptor& desc) -> bool {
+        const auto it = desc.methods.find(key);
+        if (it == desc.methods.end() || index >= it->second.overloads.size()) {
+            return false;
+        }
+        CallableSignature& entry = it->second.overloads[index];
+        entry.params = std::move(params);
+        entry.decl = decl;
+        entry.access = access;
+        entry.isVirtual = isVirtual;
+        return true;
+    };
+    if (TypeDescriptor* desc = m_store.writableDescriptor(canonical); desc != nullptr && complete(*desc)) {
+        return;
+    }
+    if (const auto bit = m_builtinMethods.find(canonical); bit != m_builtinMethods.end()) {
+        if (complete(bit->second)) {
+            return;
+        }
+    }
+    FAULT("completeMethodOverload: method overload {}#{} is not registered on type", std::string(key.name), index);
+}
+
 bool MethodTable::hasOwnMemberName(TypeId type, std::string_view trustSpelling) const {
     return hasOwnMemberName(type, methodKeyFromSpelling(trustSpelling));
 }
@@ -248,24 +321,40 @@ std::vector<TypeId> MethodTable::findStaticMethod(TypeId type, std::string_view 
 
 std::optional<MethodRef> MethodTable::findStaticMethodInfo(TypeId type, std::string_view name) const {
     const TypeId canonical = m_store.desugaredTypeId(type);
-    // Пользовательский native-ШАБЛОН-инстанс: статические члены объявлены на АБСТРАКТНОМ шаблоне
-    // (как и экземплярные — они регистрируются один раз). Сигнатуры подставляет вызывающий
-    // (`effectiveMethodSignatures`); `owner` — сам инстанс (C++-имя типа строит рендерер).
-    const TypeDescriptor* desc = m_store.descriptorOf(canonical);
-    if (m_store.isNativeTemplateType(canonical)) {
-        if (const TypeDescriptor* tplDesc = m_store.descriptorOf(m_store.nativeTemplateOwner(canonical)); tplDesc != nullptr) {
-            desc = tplDesc;
+    const auto findIn = [&](const TypeDescriptor& desc) -> std::optional<MethodRef> {
+        for (const auto& [k, info] : desc.methods) {
+            if (!k.isStatic) {
+                continue;
+            }
+            if (utils::shortNameOf(k.name) == name && !info.overloads.empty()) {
+                return MethodRef{k, canonical, info.overloads, info.isNative};
+            }
         }
-    }
-    if (!desc) {
         return std::nullopt;
-    }
-    for (const auto& [k, info] : desc->methods) {
-        if (!k.isStatic) {
-            continue;
+    };
+    if (const TypeDescriptor* desc = m_store.descriptorOf(canonical); desc != nullptr) {
+        if (auto found = findIn(*desc)) {
+            return found;
         }
-        if (utils::shortNameOf(k.name) == name && !info.overloads.empty()) {
-            return MethodRef{k, canonical, info.overloads, info.isNative};
+    }
+    if (const auto it = m_builtinMethods.find(canonical); it != m_builtinMethods.end()) {
+        if (auto found = findIn(it->second)) {
+            return found;
+        }
+    }
+    // Статические члены инстанса встроенного шаблона/контейнера объявлены у абстрактного владельца
+    // (`:Str`, `:Vector`, …): собственный дескриптор + builtin-overlay владельца.
+    const TypeId owner = memberOwnerBuiltinOf(m_store, canonical);
+    if (owner != INVALID_TYPE_ID && owner != canonical) {
+        if (const TypeDescriptor* desc = m_store.descriptorOf(owner); desc != nullptr) {
+            if (auto found = findIn(*desc)) {
+                return found;
+            }
+        }
+        if (const auto it = m_builtinMethods.find(owner); it != m_builtinMethods.end()) {
+            if (auto found = findIn(it->second)) {
+                return found;
+            }
         }
     }
     return std::nullopt;

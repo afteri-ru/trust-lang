@@ -1,11 +1,12 @@
 #include "transpiler/transpiler_test_fixture.hpp"
+#include "utils/error.hpp"
 
 namespace trust {
 namespace {
 
-/// Контракт AST: параметр функции — ArgNode. Иной узел — ICE, а не молчаливая подстановка `Any`
+/// Контракт AST: параметр функции — Parameter. Иной узел — ICE, а не молчаливая подстановка `Any`
 /// (кодоген не подменяет отсутствующий факт, R9).
-TEST_F(TranspilerTest, FunctionParameterNotArgNodeIsIce) {
+TEST_F(TranspilerTest, FunctionParameterNotParameterIsIce) {
     MapperFile input_file = m_ctx.source().addSource("param_contract.src", "func(x):Void := ;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
     auto funcTerm = Term::Create(TermID::NAME, "func", range, parser::token_type::NAME);
@@ -58,8 +59,7 @@ TEST_F(TranspilerTest, ResultGuardRestoresOuterBinding) {
     EXPECT_EQ(ectx.m_result.cpp, "c_outer");
 }
 
-/// Лямбда с невыразимым типом возврата: диагностика есть, сигнатура без типа НЕ эмитится
-/// (молчаливая подмена контракта запрещена).
+/// Лямбда с неразрешённой семантикой аннотацией возврата — нарушение контракта кодогена (R62): ICE.
 TEST_F(TranspilerTest, LambdaWithoutResolvableReturnTypeEmitsNoSignature) {
     MapperFile input_file = m_ctx.source().addSource("lambda_ret.src", "[]() : NotAType := {};", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 5));
@@ -75,11 +75,7 @@ TEST_F(TranspilerTest, LambdaWithoutResolvableReturnTypeEmitsNoSignature) {
     MapperFile out_idx = m_ctx.source().addOutput("failclosed_lambda.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
     CppTranspiler gen(codegenServices(m_ctx));
-    gen.generateToFile(hir, out_idx);
-
-    const std::string result = m_ctx.source().outputResult(out_idx);
-    EXPECT_EQ(result.find(" -> "), std::string::npos) << "result: " << result;
-    EXPECT_GT(m_ctx.diag().errorCount(), 0) << "unresolved return annotation must be diagnosed";
+    EXPECT_THROW(gen.generateToFile(hir, out_idx), ice::InternalCompilerError);
 }
 
 /// Один транспилятор — ровно одна единица эмиссии: повторный вызов дал бы устаревшие транзиентные

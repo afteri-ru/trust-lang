@@ -57,7 +57,7 @@ struct Instance {
     const AstNodeBase* place = nullptr;  ///< место представления (VarDecl / цель присваивания) = точка рождения
     const AstNodeBase* source = nullptr; ///< корневое место источника
     const AstNodeBase* scope = nullptr;  ///< скоуп рождения (kill на ScopeExit)
-    bool weak = false;                   ///< weak-наблюдатель (иначе @[dependent])
+    bool weak = false;                   ///< weak-наблюдатель (иначе @[dependent@])
 };
 
 /// Факты одной функции/лямбды, собранные статически по AST.
@@ -77,6 +77,8 @@ struct FnScan {
     std::map<const AstNodeBase*, const AstNodeBase*> returnDependent;            ///< JumpStmt(return) -> source (inline view-выражение)
     /// Сайты побега лямбды со ссылочными захватами (передача значением/возврат литерала).
     std::vector<const AstNodeBase*> escapeLambda;
+    /// Вид возвращаемого типа функции (`dependent` = неэскейпящее представление).
+    RefType returnKind = RefType::kValue;
 };
 
 struct ViewBits {
@@ -336,7 +338,7 @@ bool Analyzer::exprIsDependent(const AstNodeBase* init) const {
             return false;
         }
         const std::string name(requiredText(*call.m_callee));
-        // Конструктор помеченного @[dependent]-КЛАССА ЛИБО СВОБОДНАЯ @[dependent]-ФУНКЦИЯ
+        // Конструктор помеченного @[dependent@]-КЛАССА ЛИБО СВОБОДНАЯ @[dependent@]-ФУНКЦИЯ
         // (`strSpanOf(s)`, `cursorOf(sp)`, `byteSpanOf(p,n)`, `strSpanOfPtr(p,n)`) — результат
         // держит невладеющий view в переданный аргумент (P-001).
         return m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0;
@@ -400,12 +402,12 @@ const AstNodeBase* Analyzer::sourceRootOfInit(const AstNodeBase* init) {
         const auto& call = static_cast<const CallExpr&>(*init);
         if (call.m_callee && call.m_callee->kind() == ParserToken::Kind::Ident && call.m_args && !call.m_args->empty()) {
             const std::string name(requiredText(*call.m_callee));
-            // Помеченный @[dependent]-КЛАСС (`Tok(...)`) либо @[dependent]-ФУНКЦИЯ (`strSpanOf(s)`):
+            // Помеченный @[dependent@]-КЛАСС (`Tok(...)`) либо @[dependent@]-ФУНКЦИЯ (`strSpanOf(s)`):
             // источник — первый аргумент (для view-конструктора/функции это ref-источник).
             if (m_markedClasses.count(name) != 0 || m_markedMethods.count(normalizeMethodName(name)) != 0) {
                 const AstNodeBase* value = (*call.m_args)[0].get();
-                if (value != nullptr && value->kind() == ParserToken::Kind::ArgNode) {
-                    value = value->as<ArgNode>()->m_value.get();
+                if (value != nullptr && value->is<CallArgument>()) {
+                    value = value->as<CallArgument>()->m_value.get();
                 }
                 return flow::placeRoot(value);
             }
@@ -453,13 +455,13 @@ void Analyzer::addInstance(FnScan& fs, const AstNodeBase* place, const AstNodeBa
 
 namespace {
 
-/// Есть ли у лямбды хотя бы один захват по ссылке (владелец факта — ArgNode::m_refCapture).
+/// Есть ли у лямбды хотя бы один захват по ссылке (владелец факта — Capture::m_refCapture).
 bool lambdaHasRefCapture(const FuncDecl& lambda) {
     if (!lambda.isLambda() || !lambda.m_captures) {
         return false;
     }
     for (const auto& cap : *lambda.m_captures) {
-        if (cap && cap->is<ArgNode>() && cap->as<ArgNode>()->isReferenceCapture()) {
+        if (cap && cap->is<Capture>() && cap->as<Capture>()->isReferenceCapture()) {
             return true;
         }
     }
@@ -476,10 +478,10 @@ void Analyzer::addRefLambdaViews(FnScan& fs, const AstNodeBase* place, const Fun
     }
     fs.lambdaViews.insert(place);
     for (const auto& cap : *lambda.m_captures) {
-        if (!cap || !cap->is<ArgNode>()) {
+        if (!cap || !cap->is<Capture>()) {
             continue;
         }
-        const auto& arg = *cap->as<ArgNode>();
+        const auto& arg = *cap->as<Capture>();
         if (!arg.isReferenceCapture() || arg.resolvedDecl == nullptr) {
             continue;
         }
@@ -499,7 +501,7 @@ bool Analyzer::assignmentTargetOutlives(const FnScan& fs, const AstNodeBase* tar
     }
     // Параметр живёт весь вызов функции: при создании лямбды во вложенном блоке
     // сохранение в параметр переживает источник.
-    if (target->kind() == ParserToken::Kind::ArgNode) {
+    if (target->is<Parameter>()) {
         return scope != nullptr;
     }
     const auto it = fs.declScope.find(target);
@@ -533,11 +535,16 @@ void Analyzer::collectMarks(const AstNodeBase& node) {
 
 void Analyzer::scanFunction(const FuncDecl& fn) {
     FnScan fs;
+    if (fn.m_type != nullptr) {
+        if (const auto rk = refKindOfTypeSpec(fn.m_type.get(), m_attrs)) {
+            fs.returnKind = *rk;
+        }
+    }
     // Параметры принадлежат верхнему скоупу функции (nullptr) — цель присваивания
     // ref-лямбды из вложенного блока переживает источник.
     if (fn.m_params) {
         for (const AstNodePtr& p : *fn.m_params) {
-            if (p && p->kind() == ParserToken::Kind::ArgNode) {
+            if (p && p->is<Parameter>()) {
                 fs.declScope[p.get()] = nullptr;
             }
         }
@@ -692,8 +699,8 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
         if (call.m_args) {
             for (const auto& arg : *call.m_args) {
                 const auto* value = arg.get();
-                if (value != nullptr && value->kind() == ParserToken::Kind::ArgNode) {
-                    value = value->as<ArgNode>()->m_value.get(); // named/default-bind argument
+                if (value != nullptr && value->is<CallArgument>()) {
+                    value = value->as<CallArgument>()->m_value.get(); // named/default-bind argument
                 }
                 if (value != nullptr && value->is<FuncDecl>() && lambdaHasRefCapture(*value->as<FuncDecl>())) {
                     addLambdaEscape(fs, value);
@@ -720,8 +727,12 @@ void Analyzer::scanNode(const AstNodePtr& node, FnScan& fs, const AstNodeBase* s
                 // места. Побег только если источник — ЛОКАЛЬНАЯ переменная (view переживёт её);
                 // источник-параметр живёт весь вызов и утечки нет.
                 if (const AstNodeBase* src = sourceRootOfInit(jump.m_value.get()); src != nullptr && src->is<VarDecl>()) {
-                    fs.returnDependent[&jump] = src;
+                    fs.returnDependent[jump.m_value.get()] = src;
                 }
+            } else if (fs.returnKind == RefType::kDependent && view != nullptr && view->is<VarDecl>() && fs.declRegion.count(view) != 0) {
+                // Возврат `dependent`-значения, производного от ЛОКАЛЬНОГО источника (`x`, `*n`,
+                // `(*r).field`): представление переживёт владельца при выходе из функции.
+                fs.returnDependent[jump.m_value.get()] = view;
             }
         }
     }
@@ -771,7 +782,7 @@ struct Forward {
             }
             const Instance& v = fs.inst[i];
             // Точность «последнее использование» применяется к weak-представлениям; для
-            // @[dependent] сохраняется контрактная семантика (диагностика в точке мутации).
+            // @[dependent@] сохраняется контрактная семантика (диагностика в точке мутации).
             const bool neededLater = !v.weak || (i < after.size() && after[i] != 0);
             if (neededLater) {
                 (v.weak ? weakViews : dependentViews).push_back(nameOf(v.place));
@@ -861,7 +872,7 @@ struct Forward {
                         continue;
                     }
                     const Instance& v = fs.inst[static_cast<std::size_t>(found->second.front())];
-                    // Escape опасен для НЕвладеющих @[dependent]-копий; weak безопасен (refcount).
+                    // Escape опасен для НЕвладеющих @[dependent@]-копий; weak безопасен (refcount).
                     if (!v.weak) {
                         analyzer.reportEscapeStored(e.site, view, nameOf(v.source));
                     }
@@ -915,7 +926,7 @@ struct Forward {
 };
 
 void Analyzer::checkLifetime(const VarDecl& var, std::optional<RefType> kind) {
-    // @[lifetime] применим только к нативным (невладеющим) видам.
+    // @[lifetime@] применим только к нативным (невладеющим) видам.
     if (!kind.has_value() || !isNativeRefKind(*kind)) {
         return;
     }
@@ -1027,7 +1038,7 @@ void Analyzer::run() {
             collectMarks(*root);
         }
     }
-    // Метки из ИМПОРТИРУЕМЫХ модулей: их AST не входит в корневой AST, но `@[dependent]` на
+    // Метки из ИМПОРТИРУЕМЫХ модулей: их AST не входит в корневой AST, но `@[dependent@]` на
     // классе/методе регистрируется семантикой в TypeSystem (см. analyzeClassDecl/analyzeFuncDecl).
     for (const std::string& name : m_ctx.types().annotations().dependentClasses()) {
         m_markedClasses.insert(name);

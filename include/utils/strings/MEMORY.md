@@ -2,7 +2,7 @@
 
 > scope: include/utils/strings
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -36,7 +36,7 @@
 - **⚠ `isCppQualifiedName` (`strings_ident.hpp`)** — проверка ФОРМЫ spelling, эмитимого в C++ дословно
   (имена стек-чека, R53); манглинг к таким именам не применяется.
 - **⚠ Публичный контракт — `utils/strings.hpp`;** заголовки этого каталога другие компоненты НЕ включают
-  (`internal_boundary_guard`): даже `strings_text/ident/names` доступны снаружи только через фасад.
+  (физическая видимость include, см. cmake/header_view.cmake): даже `strings_text/ident/names` доступны снаружи только через фасад.
 - **⚠ Набор сигилов и границы имени — ОДИН владелец `strings_ident.hpp`:** `isSigilChar` (`@ $ % :`),
   `stripLeadingSigil`; домены — `isIdentifierByte`, `isMacroNameByte`, `isQualifiedNameExtentByte`.
 - **⚠ C++-имя — ЕДИНЫЙ ОБРАТИМЫЙ кодек (`strings_names.hpp`):** `encodeIdent`/`decodeIdent` инъективны

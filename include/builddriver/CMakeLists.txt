@@ -11,6 +11,6 @@ trust_component(builddriver
     LINK_PUBLIC
         driver_lib location_lib
     LINK_PRIVATE
-        pipeline_lib toolchain_lib utils_lib session_lib package_lib sourcemap_lib trust_include_dirs
+        pipeline_lib toolchain_lib utils_lib session_lib package_lib sourcemap_lib diag_lib trust_contract_include_dirs
         nlohmann_json::nlohmann_json
 )

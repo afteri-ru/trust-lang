@@ -12,7 +12,7 @@ namespace trust {
 struct BaseClass {
     TypeId type{INVALID_TYPE_ID};
     Visibility access{Visibility::Public};
-    /// Виртуальное наследование C++ (`@[virtual]` перед базой): под-объект базы один на всю
+    /// Виртуальное наследование C++ (`@[virtual@]` перед базой): под-объект базы один на всю
     /// иерархию (ромб); эмитится `: virtual public Base`.
     bool isVirtual{false};
 };

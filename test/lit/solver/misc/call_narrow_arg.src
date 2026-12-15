@@ -1,3 +1,4 @@
+# REQUIRES: smt-backend
 # RUN: %trust --solver-mode=export -o %t.smt2 %s > %t.out 2>&1
 # RUN: z3 -smt2 %t.smt2 2>&1 | %FileCheck --check-prefix=Z3 %s
 
@@ -14,3 +15,4 @@ passnarrow(n:Int32):Int32 trust_post( passnarrow > 0 ) := {
 # Z3: unsat
 # Z3: unsat
 # Z3: unsat
+

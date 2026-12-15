@@ -12,23 +12,23 @@
 extern "C" {
 /// Provided by the tensor runtime loader (libtrust_tensor). Declared WEAK so a program that does not
 /// link the tensor runtime still compiles and links (the symbol resolves to null).
-const char* trust_tensor_backends(void) __attribute__((weak));
+const char* trust_tensor_providers(void) __attribute__((weak));
 }
 
 namespace trust {
 namespace runtime {
 
 /// Печатает справку по системным опциям среды (`--trust:`) и список УСТАНОВЛЕННЫХ вариантов
-/// tensor-бэкенда (если tensor-рантайм слинкован). Для `--trust:help`.
+/// tensor-провайдера (если tensor-рантайм слинкован). Для `--trust:help`.
 inline void printRuntimeHelp() {
     std::printf("trust runtime system options:\n");
     std::printf("  --trust:tensor-device=auto|cpu|cuda[:N]|roc[:N]\n");
-    std::printf("  --trust:tensor-backend=<variant>|auto\n");
+    std::printf("  --trust:tensor-provider=<variant>|auto\n");
     std::printf("  --trust:tensor-path=<dir>[:<dir>...]   (env TRUST_TENSOR_PATH)\n");
     std::printf("  --trust:help\n");
-    if (trust_tensor_backends != nullptr) {
-        const char* list = trust_tensor_backends();
-        std::printf("  installed tensor backend variants: %s\n", (list != nullptr && *list != '\0') ? list : "(none)");
+    if (trust_tensor_providers != nullptr) {
+        const char* list = trust_tensor_providers();
+        std::printf("  installed tensor provider variants: %s\n", (list != nullptr && *list != '\0') ? list : "(none)");
     }
 }
 

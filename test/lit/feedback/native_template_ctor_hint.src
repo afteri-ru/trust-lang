@@ -1,0 +1,15 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s < %t.out
+#
+# Обратная связь (порт LibSass): диагностика конструктора нативного шаблона НЕ должна советовать
+# нерабочую форму (`it : Iterator<Int32> := StrChar(...)` неприменим к «плоскому» имени-инстансу).
+# Рабочая форма — generic-конструктор `:Str<Char>(ptr, len)`; диагностика указывает на неё.
+\std();
+f(p: @[reftype("ptr")@] Char^, n: UInt64): StrChar := {
+    r : StrChar := StrChar(p, n);
+    @return r;
+};
+@main(): Int32 := { @return 0; };
+
+# CHECK: requires the generic template form
+# CHECK-NOT: Iterator<Int32>

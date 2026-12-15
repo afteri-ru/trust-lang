@@ -1,0 +1,15 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN < %t.cpp
+# RUN: %compile-only '%trust -q -c %s -o %t.o'
+#
+# Обратная связь (порт LibSass): `&lvalue` в нативный указатель `ptr<T>` (C++ `T*`) обязан давать
+# АДРЕС (`T* p = &v;`), а не значение (`T* p = v;` — невалидный C++).
+# Легаси-стиль `out`-параметров `void f(T* out)`.
+\std();
+@main(): Int32 := {
+    v : Int32 := 1;
+    p : @[reftype("ptr")@] Int32 := &v;
+    @print("v={}\n", v);
+    @return 0;
+};
+
+# GEN: int32_t* p = &v;

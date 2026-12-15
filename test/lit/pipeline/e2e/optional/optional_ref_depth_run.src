@@ -34,7 +34,7 @@ val_weak(o : Optional<&?Node>) : Int32 := {
     @print("sh={}\n", val_shared(sh));
     a := **sh;                        # двойной оператор: shared<Node> -> Node
     @print("a={}\n", a.v);
-    w : &?Node := & s;                # weak<Node>
+    w : &?Node := &? s;                # weak<Node>
     wo : Optional<&?Node> := w;
     @print("wk={}\n", val_weak(wo));
     b := ***wo;                       # тройной оператор: weak -> shared -> Node
@@ -45,7 +45,7 @@ val_weak(o : Optional<&?Node>) : Int32 := {
 # Двухфазный тест: лёгкая часть (`--emit-cpp` + %FileCheck) идёт ВСЕГДА; `%run-if-full` — тяжёлая
 # фаза (compile+link+run).
 
-# GEN: from_shared_ptr((wo).value().lock_shared())
+# GEN: from_shared_ptr(((wo).value()).lock_shared())
 # CHECK: sh=7
 # CHECK-NEXT: a=7
 # CHECK-NEXT: wk=7

@@ -2,7 +2,7 @@
 
 > scope: include/ast/nodes
 > role: persistent-memory
-> last_reviewed: 2026-12-09
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -15,7 +15,7 @@
 - **⚠ `CallExpr::boundArgs` — записи `BoundArgument{value, defaultDecl}` (R14):** узел значения
   невладеющий; `defaultDecl` валиден ⇔ аргумент подставлен из default-выражения объявления. Кодоген
   эмитит для такого слота вызов аксессора (не выражение). Единая проекция — `ast/value_slots.hpp`.
-- **⚠ Наборы типов (`:A + :B`) — узел `Sequence` (kind `TypeSet`), НЕ отдельный класс:** члены — `ArgNode`,
+- **⚠ Наборы типов (`:A + :B`) — узел `Sequence` (kind `TypeSet`), НЕ отдельный класс:** члены — `TypeSetMember`,
   знак — в тексте. Разворота в N `FuncDecl` нет: комбинации проверяет семантика; в кодоген набор попадает
   только как ЗНАЧЕНИЕ и даёт явную ошибку.
 - **⚠ `IncDecOp` (`++`/`--`) — kind класса `Binary`, УНАРНЫЙ:** глиф один, позицию кодирует СЛОТ операнда
@@ -23,9 +23,20 @@
   `EXPECT`.
 - **`RefTakeExpr::TakeLowering::UserOperator`:** `*obj` для типа с объявленным `` `*` ``; вариант выбирает
   СЕМАНТИКА (до ссылочной ветки).
-- **⚠ `<T...>` у `FuncDecl`/`RecordDecl`/`ClassDecl` — `ArgNode::isTypePack`:** обязан сохраняться из
+- **⚠ `<T...>` у `FuncDecl`/`RecordDecl`/`ClassDecl` — `Parameter::isTypePack`/`TemplateParam::isTypePack`:** обязан сохраняться из
   `pterm->m_isPack` при построении template-параметров.
-- **`ArgNode` — ЕДИНЫЙ узел позиции списка** (параметр/элемент/аргумент); форма — полем.
+- **⚠ Роль позиции списка — типизированный УЗЕЛ, не поле-форма (вместо единого ArgNode):**
+  `Parameter` (`m_params`, плюс `resultType`/`isTypePack`), `TemplateParam` (`m_templateParams`,
+  `m_type`/`isTypePack`/`isValueTemplateParam`/`isTemplateDefault`), `Capture` (`m_captures`,
+  `m_refCapture`/`resolvedDecl`), `CallArgument` (kind `PositionalArgument`/`NamedArgument`,
+  `m_type`+`m_value`), `ElementMember` (kinds `DictElement`/`EnumMember`/`VariantMember`,
+  `m_type`+`m_value`+`resultType`), `TypeSetMember` (`m_type`, знак в `text()`). Структуры классов
+  различаются по роли; kind↔класс N:1 только при совпадающей структуре. Потребитель не проверяет
+  роль по наличию `m_value`/пустоте `text()`.
+- **⚠ Системные имена — типизированные листья исходного вида:** `$N` — `ArgRefExpr` (семантика
+  понижает `$0` в `SelfExpr`), `$^` — `SystemRefExpr` kind `LastResultRef` (переписывается
+  `captureLastResult`), `$$`/`$*` — `SystemRefExpr` kind `ParentRef`/`ArgsDictRef` (в неподдержанной
+  роли — диагностика `SemanticSystemRefUnavailable`, НЕ текстовая проверка IdentName).
 - **⚠ многоточие — kind `Filling`/`Ellipsis` на классе `Sequence`:** операнд — единственный/последний
   ребёнок `m_body`; список МАТЕРИАЛИЗУЕТ семантика, полей capacity/fillCount нет. `Sequence::lower` понижает
   их `m_body` как ОПЕРАНДЫ.
@@ -34,12 +45,12 @@
 - **`RecordDecl` (kind `StructDecl`) — единый Struct/Class:** отличие — имя абстрактной базы, не флаг.
   `m_body = nullopt` — forward.
 - **Лямбда — `FuncDecl`:** признак `isLambda()`; синтетическое имя `_lambda_<idx>_<offset>` (в скоуп не
-  регистрируется, C++ не эмитится); захваты вне `children()`. Вид захвата — `ArgNode::m_refCapture`
+  регистрируется, C++ не эмитится); захваты вне `children()`. Вид захвата — `Capture::m_refCapture`
   (единственный владелец; value/reference). **⚠ Тип ЗНАЧЕНИЯ лямбды — `FuncDecl::inferredValueType`
   (писатель — `VarTyper::typeLambdaNode`):** обычная лямбда — `FunctionTypeData` (`std::function`);
   generic-лямбда — номинальный closure-тип (`ClosureTypeData`). `ExprFacts::exprState` только читает
   факт. **⚠ Атрибуты захвата переносятся в
-  `ArgNode` (`attachTermAttrs`)** — для ref-формы атрибут лежит на ИМЕНИ-цели (`&`-терм его не несёт),
+  `Parameter`/`Capture` (`attachTermAttrs`)** — для ref-формы атрибут лежит на ИМЕНИ-цели (`&`-терм его не несёт),
   поэтому переносятся оба источника; иначе атрибут молча теряется и матрица применимости
   (`LambdaCapture`) не может его отвергнуть.
 - **Сравнение типов (`~`/`~~`/`~~~`/`<~`/`<~~`) — единый факт `Binary::m_typeCheck` (`TypeCheckPlan`):**
@@ -49,11 +60,16 @@
 - **⚠ Type-ветви `match` — тот же план на КАЖДЫЙ паттерн:** `MatchCase::patterns` — один контейнер
   записей `MatchCasePattern{node, check}` (R14); семантика пишет `check`, кодоген только читает. `~~`/`~~~`
   динамической формы не имеют; `<~`/`<~~` динамически требуют method-таблицы.
+- **⚠ Биндинг `case(x:T)` — запись паттерна `MatchCasePattern::binding` (`VarDecl`, слот `Internal`) +
+  `MatchNarrowForm`:** связь «паттерн ↔ биндинг ↔ план» — одна запись (R14). Форму извлечения
+  (`dynamic_cast`/`std::get_if`/`ptr`/`shared`) пишет ТОЛЬКО семантика (`analyzeMatchBindings`), кодоген
+  читает (R1/R2); биндинг допустим лишь в одиночном номинальном `~`-паттерне, источник — значение/ссылка/
+  `ptr`/`shared` (не `:Any`). `VarDecl::m_isMatchBinding` → `initKind()==Bound` (значение даёт конструкция).
 - **Переполнение — `Binary::m_overflowCheck`:** классифицирует семантика, кодоген читает; `nullopt` — вне
   класса, `true` — знаковая машинная.
 - **⚠ `CallExpr::resolvedSignature` — ЭФФЕКТИВНАЯ сигнатура вызова** (подставленные типы, пак развёрнут):
   авторитетна для арности/типизации и — через `argCasts` — для приведения аргументов. Ставится и для
-  МЕТОДОВ; `boundArgs` — элементы `ArgNode::m_value` в порядке параметров (кодоген — вместо `m_args`).
+  МЕТОДОВ; `boundArgs` — элементы `CallArgument::m_value` в порядке параметров (кодоген — вместо `m_args`).
 - **⚠ `argCasts` (CallExpr/Binary) — материализованные цели неявных конверсий** (`materializeArgCasts`);
   эмиттеры печатают строго по слотам.
 - **⚠ Оператор-объявление — `FuncDecl` с `m_isOperator`;** отдельных kind/классов нет, идентичность —
@@ -104,7 +120,7 @@
   внутри диагностируются при конвертации (вложенные `FuncDecl` не считаются внешним переходом).
 - **⚠ Init-условия — `IfStmt`/`WhileStmt`/`MatchStmt::m_init` (список `VarDecl`):** else-if — вложенный
   `IfStmt` в `m_else`, а не список ветвей; видимость — как в C++. `$^` в init/условии запрещён.
-- **⚠ `optional` (`VarDecl`/`ArgNode`-параметр) — builtin-атрибут:** `x?` — сахар; семантика материализует
+- **⚠ `optional` (`VarDecl`/`Parameter`) — builtin-атрибут:** `x?` — сахар; семантика материализует
   `Optional<T>`; `x? := _` — `DeferredInit` с отложенным выводом. Иные позиции диагностируются.
 - **⚠ Два уровня факта «определение»:** вид — свойство узла (производный payload); полнота СУЩНОСТИ —
   производный факт `Symbol`/`SymbolOverload`. Обратной ссылки «узел → завершающее объявление» нет:
@@ -115,11 +131,10 @@
 - **`dump()` trust-контрактов — единый формат `dumpContractList` (`nodes/ast_helpers.hpp`):** копии
   цикла в базовом узле и объявлении запрещены.
 
-- **⚠ Виртуальная база (`@[virtual]` перед базой-типом) — `TypeBase::isVirtual`:** атрибут привязан к
+- **⚠ Виртуальная база (`@[virtual@]` перед базой-типом) — `TypeBase::isVirtual`:** атрибут привязан к
   терму базы (грамматика `attr type_name_tmpl`), конвертер читает его в `RecordDecl`/`ClassDecl`
   (`baseIsVirtual`). Факт далее живёт в каноне `BaseClass::isVirtual` (реестр типов) → кодоген
   (`: virtual public Base`). Применимость атрибута на базе проверяет матрица по носителю `BaseClass`.
-
 
 ## Relations
 

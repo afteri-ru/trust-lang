@@ -1,0 +1,13 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+
+# Оператор `&?` создаёт weak ТОЛЬКО из shared; value/unique и прочие виды — ошибка.
+\std();
+@main():Int32 := {
+    y : Int32 := 5;
+    a := &? y;
+    &! u := 7:Int32;
+    b := &? u;
+    return 0;
+};
+# CHECK: error: weak reference requires a shared operand; got 'Int32'
+# CHECK: error: weak reference requires a shared operand; got 'unique<Int32>'

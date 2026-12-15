@@ -1,0 +1,33 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
+#
+# Обратная связь: `&* a := :Life(1)` / `&* b := Life(2)` создают объект IN-PLACE в control block
+# (`from_emplace`) — без временного объекта и скрытого копирования при пользовательском деструкторе.
+\std();
+
+Life ::= :Class {
+    id: Int32 := 0;
+    Life(x: Int32) := { self.id = x; @print("ctor {}\n", x); };
+    ~Life() := { @print("dtor {}\n", self.id); };
+};
+
+@main(): Int32 := {
+    &* a := :Life(1);
+    @print("a={}\n", (*a).id);
+    a.reset();
+    &* b := Life(2);
+    @print("b={}\n", (*b).id);
+    b.reset();
+    @print("done\n");
+    @return 0;
+};
+# GEN: from_emplace(
+# GEN-NOT: from_value
+# OUT: ctor 1
+# OUT: a=1
+# OUT: dtor 1
+# OUT: ctor 2
+# OUT: b=2
+# OUT: dtor 2
+# OUT: done

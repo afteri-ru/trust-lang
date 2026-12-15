@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp -Wdependent=error -Wsigil=ignore -Wno-shadow %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# P-001: свободная @[dependent]-функция (`strSpanOf`) делает результат зависимым от
+# P-001: свободная @[dependent@]-функция (`strSpanOf`) делает результат зависимым от
 # ref-аргумента; мутация источника при живом view — R6 (`-Wdependent`).
 \std();
 @main():Int32 := {

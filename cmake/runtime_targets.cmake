@@ -37,6 +37,15 @@ function(trust_add_runtime_flavour _variant)
         PREFIX ""
         ${_outdir_prop} ${CMAKE_BINARY_DIR}
     )
+    # Shared convention (unified numbering, SAME as the tensor loader): the real file carries the full
+    # toolchain version, the SONAME and the link name carry the release series (major). The static
+    # archive has no versioning.
+    if(_variant STREQUAL "SHARED")
+        set_target_properties(${_target} PROPERTIES
+            VERSION "${TRUST_VERSION_SHORT}"
+            SOVERSION "${TRUST_VERSION_MAJOR}"
+        )
+    endif()
     # The trust CLI needs the built .so/.a at link time, so building
     # `trustc` must also build this flavour.
     add_dependencies(trustc ${_target})
@@ -48,7 +57,7 @@ trust_add_runtime_flavour(STATIC)
 # -- Library: tensor runtime (front loader; NO torch) --
 # Implements the public front C ABI (stdlib/core/tensor_runtime.hpp) by forwarding to a
 # swappable backend plugin loaded with dlopen/dlsym. Torch lives ONLY in the plugins; the loader
-# stays torch-agnostic. Shipped as libtrust_tensor.so.<major> (SONAME carries the ABI major).
+# stays torch-agnostic. Shipped as libtrust_tensor.so.<major> (SONAME carries the release series).
 add_library(tensor SHARED
     ${TRUST_SRC_DIR}/runtime/tensor.cpp
 )
@@ -66,17 +75,16 @@ set_target_properties(tensor PROPERTIES
 )
 add_dependencies(trustc tensor)
 
-# -- Tensor backend plugins (one .so per declared torch variant) --
+# -- Tensor provider plugins (one .so per declared torch variant) --
 # The variant set (suffix + link libraries + source URL) is owned by cmake/vendor_deps.cmake. This
 # module only BUILDS one plugin per variant and links its own libtorch tree (already fetched at
 # CONFIGURE time). It carries NO selection logic: the plugin's runtime facts
 # (vendor/family/driver_min/runtime libtorch preload list) come from the SINGLE-OWNER in-code table
-# (tensor_backend_variants.def) via `describe_backend` — the table is the single source of truth.
-function(trust_add_tensor_backend _suffix _link_libs)
-    set(_variant "torch_${_suffix}")
+# (tensor_provider_variants.def) via `describe_provider` — the table is the single source of truth.
+function(trust_add_tensor_provider _suffix _link_libs)
     set(_torch_root "${TRUST_VENDOR_DIR}/libtorch-${_suffix}")
     set(_target tensor_torch_${_suffix})
-    add_library(${_target} SHARED ${TRUST_SRC_DIR}/runtime/backends/torch.cpp)
+    add_library(${_target} SHARED ${TRUST_SRC_DIR}/runtime/providers/torch.cpp)
     target_include_directories(${_target} PRIVATE
         ${PROJECT_INCLUDE_DIR}
         ${CMAKE_BINARY_DIR}/include
@@ -92,12 +100,20 @@ function(trust_add_tensor_backend _suffix _link_libs)
     # a release artifact. At run time libtorch is resolved by the loader policy (standard paths +
     # TRUST_TENSOR_PATH / --trust:tensor-path=).
     file(RELATIVE_PATH _torch_rel "${CMAKE_BINARY_DIR}" "${_torch_root}/lib")
+    # Clang/LLVM convention: the real artifact carries the ABI major
+    # (libtrust-tensor-torch-<v>-<abi>.so); the versionless name (libtrust-tensor-torch-<v>.so) is a
+    # symlink created next to it.
     set_target_properties(${_target} PROPERTIES
-        OUTPUT_NAME "trust_tensor_${_variant}"
-        VERSION "${TRUST_VERSION_SHORT}"
-        SOVERSION "${TRUST_TENSOR_BACKEND_ABI_MAJOR}"
+        OUTPUT_NAME "trust-tensor-torch-${_suffix}-${TRUST_VERSION_MAJOR}"
         SKIP_BUILD_RPATH TRUE
         INSTALL_RPATH "$ORIGIN"
+    )
+    add_custom_command(TARGET ${_target} POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E rm -f "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-${_suffix}.so"
+        COMMAND ${CMAKE_COMMAND} -E create_symlink
+                "libtrust-tensor-torch-${_suffix}-${TRUST_VERSION_MAJOR}.so"
+                "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-${_suffix}.so"
+        COMMENT "Creating versionless tensor provider symlink libtrust-tensor-torch-${_suffix}.so"
     )
     target_link_options(${_target} PRIVATE "-Wl,-rpath,\$ORIGIN/${_torch_rel}")
     add_dependencies(trustc ${_target})
@@ -108,5 +124,5 @@ foreach(_entry IN LISTS TRUST_TORCH_VARIANTS)
     list(GET _parts 0 _suffix)
     list(GET _parts 1 _link_libs_inline)
     string(REPLACE "," ";" _link_libs "${_link_libs_inline}")
-    trust_add_tensor_backend("${_suffix}" "${_link_libs}")
+    trust_add_tensor_provider("${_suffix}" "${_link_libs}")
 endforeach()

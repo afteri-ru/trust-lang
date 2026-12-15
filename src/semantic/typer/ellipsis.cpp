@@ -11,6 +11,7 @@
 #include "types/call.hpp"
 #include "types/type_system.hpp"
 #include "types/names.hpp"
+#include "semantic/typer/literal_annotation.hpp"
 
 #include <algorithm>
 #include <functional>
@@ -56,13 +57,13 @@ Classified classifyValue(const AstNodePtr& value) {
     return c;
 }
 
-/// Значение элемента списка: массив - ArgNode::m_value, вызов - сам элемент.
+/// Значение элемента списка: массив - ElementMember::m_value, вызов - сам элемент.
 const AstNodePtr& arrayCarrier(const AstNodePtr& el) {
     static const AstNodePtr kNone;
-    if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+    if (!el || !el->is<ElementMember>()) {
         return kNone;
     }
-    return static_cast<const ArgNode&>(*el).m_value;
+    return static_cast<const ElementMember&>(*el).m_value;
 }
 
 const AstNodePtr& callCarrier(const AstNodePtr& el) {
@@ -91,7 +92,7 @@ EllipsisInfo scanList(const std::vector<AstNodePtr>& els, Carrier carrier) {
 
 /// Аксессоры приёмника для материализации.
 struct ListAccess {
-    /// Список элементов массива (значение в ArgNode::m_value) или аргументов вызова.
+    /// Список элементов массива (значение в ElementMember::m_value) или аргументов вызова.
     bool arrayElements = false;
     /// Превратить элемент-многоточие в носитель операнда Fill (мутация на месте).
     std::function<void(AstNodePtr& el, const AstNodePtr& operand, TypeId operandType)> makeFillElement;
@@ -118,9 +119,17 @@ bool expandImpl(std::vector<AstNodePtr>& els, AnalysisContext& actx, const Ellip
     const TypeId opType = info.operand ? actx.facts().exprType(*info.operand) : INVALID_TYPE_ID;
     if (info.form == EllipsisForm::Fill) {
         for (size_t p = info.explicitCount; p < capacity && p < targetTypes.size(); ++p) {
-            if (!fillingTypeCompatible(reg, opType, targetTypes[p])) {
-                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperandType, node.range(), what,
-                                         reg.printer().typeNameOf(opType), reg.printer().typeNameOf(targetTypes[p]));
+            // Целочисленный литерал-заполнитель влезает в целую цель (target-directed): та же
+            // проверка влезания, что у элементов литерала (intFitsTarget).
+            bool compatible = fillingTypeCompatible(reg, opType, targetTypes[p]);
+            if (!compatible && info.operand != nullptr && info.operand->kind() == ParserToken::Kind::IntLiteral && targetTypes[p] != INVALID_TYPE_ID) {
+                const TypeId tc = reg.store().desugaredTypeId(getUnqualifiedType(targetTypes[p]));
+                const Group tg = typeGroupOf(getTypeKind(tc));
+                compatible = (tg == Group::kIntegers || tg == Group::kUnsigned) && intFitsTarget(requiredText(*info.operand), getTypeKind(tc));
+            }
+            if (!compatible) {
+                actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticOperandType, node.range(), what, reg.printer().typeNameOf(opType),
+                                              reg.printer().typeNameOf(targetTypes[p]));
                 discardEllipsisElements(els, acc.arrayElements);
                 return false;
             }
@@ -206,7 +215,7 @@ bool expandCallEllipsis(CallExpr& call, AnalysisContext& actx, const EllipsisInf
     }
     ListAccess acc;
     acc.arrayElements = false;
-    // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из ArgNode-обёртки).
+    // Вызов: элемент-многоточие заменяется самим операндом (в т.ч. выход из обёртки CallArgument/ElementMember).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId) { el = operand; };
     return expandImpl(*call.m_args, actx, info, acc, paramTypes.size(), info.form == EllipsisForm::Fill ? paramTypes : std::vector<TypeId>{}, call,
                       "call arguments");
@@ -218,10 +227,10 @@ bool expandArrayEllipsis(DictLiteralNode& node, AnalysisContext& actx, const Ell
     }
     ListAccess acc;
     acc.arrayElements = true;
-    // Массив: элемент-многоточие - ArgNode; операнд кладётся в его значение (+ тип значения).
+    // Массив: элемент-многоточие - ElementMember; операнд кладётся в его значение (+ тип значения).
     acc.makeFillElement = [](AstNodePtr& el, const AstNodePtr& operand, TypeId operandType) {
-        if (el && el->kind() == ParserToken::Kind::ArgNode) {
-            auto& a = static_cast<ArgNode&>(*el);
+        if (el && el->is<ElementMember>()) {
+            auto& a = static_cast<ElementMember&>(*el);
             a.m_value = operand;
             a.resultType = QualType::fromTypeId(operandType);
         } else {

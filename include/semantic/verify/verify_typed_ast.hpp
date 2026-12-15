@@ -15,7 +15,7 @@
 // Намеренно НЕ проверяются здесь: `Literal::typeState`, `Binary::resultType`,
 // `IdentName::valueType` (может быть не выведен на момент завершения семантики — отложен
 // к flow-анализам/DAO), `IdentName::resolvedTypeId` (тип-именные позиции точечны; полноту
-// контракта HIR проверяет `verifyHir`), `ArgNode::resultType`, `RefMakeExpr::m_resultType`,
+// контракта HIR проверяет `verifyHir`), `CallArgument::resultType`, `RefMakeExpr::m_resultType`,
 // `DestructureDecl::m_sourceType` (заполняются в частных ветках/позже lowering'ом).
 
 #include "types/type_read.hpp"

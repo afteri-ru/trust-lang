@@ -10,4 +10,5 @@ trust_add_test_suite(build_config_tests
         ${CMAKE_SOURCE_DIR}
         ${CMAKE_COMMAND}
         ${TRUST_TEST_GUARD}
+        ${CMAKE_BINARY_DIR}/cmake/prune_plugin_artifacts.cmake
 )

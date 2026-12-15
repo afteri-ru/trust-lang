@@ -23,7 +23,7 @@
   goto-метки разрешаются отложенно, `ScopeExit` вычисляется по снимкам стека скоупов.
 - **`cfg_verify.cpp`** - `verifyFlowModule(mir)`: структурный гейт представления (ICE).
 - **`hotness.hpp`** + `mir/hotness.cpp` - `HotnessModel`/`computeHotness`: read-model горячести
-  (наличие цикла в CFG + подсказки `@[hot]`/`@[cold]`); потребитель — `optimize`.
+  (наличие цикла в CFG + подсказки `@[hot@]`/`@[cold@]`); потребитель — `optimize`.
 - **`places.hpp`** - `PlaceId`/`PlaceTable<Key>`: плотные стабильные идентификаторы мест.
 - **`place_root.hpp`** - `placeRoot(node)`: корневое место (Ident/поле/элемент/`&`/`*`) по `resolvedDecl`.
 - **`dataflow.hpp`** - header-only worklist/fixpoint над `CfgT<Element>`: forward/backward, join,

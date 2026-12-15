@@ -7,7 +7,7 @@
 \std();
 Inner ::= :Class { get(): Int32 := { @return 7; }; };
 Holder ::= :Class { x : @[reftype("shared")@] Inner := _; Holder(i: @[reftype("shared")@] Inner) := { x = i; }; };
-Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared")@] Inner) := { w = i; }; };
+Weak ::= :Class { w : @[reftype("weak")@] Inner := _; Weak(i: @[reftype("shared")@] Inner) := { w = &? i; }; };
 @main(): Int32 := {
     i : Inner := Inner();
     si : @[reftype("shared")@] Inner := i;

@@ -1,0 +1,16 @@
+# RUN: %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %not grep -qE "__attribute__\(\(const\)\) int32_t (readCounter|bump)\(" %t.out
+# RUN: %not grep -qE "__attribute__\(\(pure\)\) int32_t (readCounter|bump)\(" %t.out
+# RUN: grep -q "int32_t readCounter()" %t.out
+# RUN: grep -q "int32_t bump()" %t.out
+#
+# `{% ... %}` — unsafe-блок: содержимое (сырой C++) не анализируется, поэтому эффекты тела
+# НЕИЗВЕСТНЫ и авто-вывод func_const/func_pure/noexcept запрещён (иначе C++ поверит ложному
+# `__attribute__((const))` и свернёт вызовы при -O2 — молчаливый мискомпил, TL-0017).
+counter : Int32 := 0;
+
+readCounter(): Int32 := { {% return ::counter; %}; };
+
+bump(): Int32 := { {% ::counter += 1; %}; @return 0; };
+
+@main(): Int32 := { @return 0; };

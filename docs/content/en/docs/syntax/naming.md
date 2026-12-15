@@ -21,8 +21,8 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
 ### Name qualifiers {#sigil}
 - '**@**' — the *at* prefix is used to indicate the name of a [macro](/en/docs/syntax/macros/),
         which is processed by the preprocessor before the syntax analysis of the program source text begins.
-        Macros are written with `@` (`@main`, `@printf`, `@dowhile`, …). Some keyword-macros (`true`,
-        `false`, `finally`, `if`, `while`, …) may be written without `@` — they are part of the keywords list.
+        Macros are written with `@` (`@main`, `@printf`, `@myMacro`, …). Keyword-macros from the
+        `keywords` list (`true`, `false`, `finally`, `if`, `while`, …) are written **without** `@`.
 - '**$**' — the dollar sign at the beginning of a **local (temporary) variable** name: `$x := expr;`. The lifetime
         of such a name is [limited by the language semantics](/en/docs/safety/memory/#rules) (local scope).
         The form `$::` is a synonym of the context macro `@::` (full name of the current namespace).
@@ -38,7 +38,9 @@ characters — qualifiers (or [sigils](https://en.wikipedia.org/wiki/Sigil_(comp
         Access to the "current object" field without an explicit object (a `this`-like form) is **not implemented**:
         `.name` without an object is diagnosed.
         The *dot* prefix can also be used when defining or calling a function to indicate the name of an argument
-        that cannot be shadowed by a preprocessor macro.
+        that cannot be shadowed by a preprocessor macro. For example, an instance member whose name matches a
+        macro name (`has`, `print`, `swap`, etc.) is declared and called with the dot sigil (`.has(...)` /
+        `obj.has(...)`) and is not expanded by the macro; a bare macro name in an identifier position is diagnosed.
 - '**\\**' — the *backslash* at the beginning of a name denotes a file or group path:
         `\file` — a file in the project root, `\\group\...` — a group directory, `\\\pkg\...` — a package;
         subsequent separators are a single `\`. See [files, groups and packages](/en/docs/syntax/hierarchy/).
@@ -115,7 +117,7 @@ and the named argument *'**.** arg'* will not be replaced by the macro `@arg`, i
 
 To resolve *simple* names *without a qualifier* in several namespaces, the syntactic construct
 `... = ns, ns::sub;` is used (without DSL); with [DSL](/en/docs/syntax/macros/) the keyword macro
-`using namespace ns;` (C++ style; equivalent to `@using namespace ns;`) is used. The target is a
+`using namespace ns;` (C++ style; equivalent to `using namespace ns;`) is used. The target is a
 **namespace path**, not a value/function and not a type: every short name of those namespaces
 participates in the lookup. A type's static members are addressed in qualified form
 (`MyStr::count`, `MyStr.count`) and are not part of the extended search.
@@ -161,11 +163,11 @@ not to the real scope of the object that will be created subsequently.
     var_module:Int32 := ...;
 
     use_module():None := {
-        @return square(var_module);
+        return square(var_module);
     };
 
     square(arg:Int32):Int32 := {
-        @return $arg*$arg;
+        return $arg*$arg;
     }
 
     var_module:Int32 := 1;
@@ -187,7 +189,7 @@ With a leading colon, `:$` denotes the **static type of the current context**: i
 error.
 ```python
 :Point ::= :Class{
-    clone():$ := { p:$ := $0; @return p; };   # :$ == :Point
+    clone():$ := { p:$ := $0; return p; };   # :$ == :Point
 };
 ```
 
@@ -197,7 +199,7 @@ object** (analogous to C++ `typeid(*this)`); the value type is the native `:Type
 method body; outside a method it is an error.
 ```python
 :Base ::= :Class{
-    kind():TypeInfo := { @return :$0; };   # :$0 == typeid(*this)
+    kind():TypeInfo := { return :$0; };   # :$0 == typeid(*this)
 };
 ```
 
@@ -210,7 +212,7 @@ The immutable virtual compiler variable "**$^**" contains the result of the last
 > a composite statement (`if`/`match`/`try`/block/loop) — to the tail value of every branch; a lambda
 > body is a block of its own, and `$^` inside it is bound to the statements of that body.
 > Branch values must be compatible, and every branch must end with an expression or transfer control
-> (`@return`/throw/`break`/`continue`): `if` requires an `else` branch, `match` requires a default
+> (`return`/throw/`break`/`continue`): `if` requires an `else` branch, `match` requires a default
 > branch (`[...]`), and a pre-condition loop requires an `else` branch (the zero-iteration path);
 > a post-condition loop needs no such branch. `with` produces no value — `$^` after it is an error.
 > The type of the synthetic temporary for a composite source is inferred by the general `x := _`

@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# `:Dictionary` — только чтение: запись по ключу — ошибка компиляции (fail-closed, не дожидаясь
+# runtime-падения `at(key)`), с подсказкой обхода `d []= ... (name=value,);`.
+\std();
+@main(): Int32 := {
+    d := (a=1,);
+    d["c"] = 3;
+    return 0;
+};
+# CHECK: error: ':Dictionary' is read-only: keyed assignment 'd[k] = v' / 'd.k = v' is not supported
+# CHECK: append named elements with 'd []= ... (name=value,);'

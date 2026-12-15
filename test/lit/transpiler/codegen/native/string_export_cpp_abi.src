@@ -1,7 +1,7 @@
 # RUN: %trust -q --emit-cpp %s > %t.out 2>&1
 # RUN: %FileCheck %s <%t.out
 #
-# ABI-гарантия экспорта строковых функций. C++-linkage (`@[export("ns::f")]`,
+# ABI-гарантия экспорта строковых функций. C++-linkage (`@[export("ns::f")@]`,
 # имя с `::`) МАНГЛИТ TrustLang-тип: параметр `StrChar` эмитится как `trust::TString<char, std::allocator<char>>`
 # (C++-класс строки семейства Char). Внешний C++-потребитель подключает заголовок модуля и
 # вызывает функцию по C++-ABI; `[[gnu::visibility("default")]]` публикует символ.

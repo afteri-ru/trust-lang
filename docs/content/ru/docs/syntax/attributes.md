@@ -20,7 +20,7 @@ weight: 40
 | `@[likely@]` / `@[unlikely@]` | `[[likely]]` / `[[unlikely]]` | только `if` (аннотируется ветвь then) |
 
 ```python
-@[nodiscard@] compute(x:Int32):Int32 := { @return x + 1; };
+@[nodiscard@] compute(x:Int32):Int32 := { return x + 1; };
 
 : @[deprecated("use Point2")@] Point ::= :Struct{ x:Int32 := _; };
 
@@ -28,7 +28,7 @@ weight: 40
 ```
 
 Помимо эмиссии `[[deprecated]]`, использование помеченной сущности вызывает **языковое предупреждение**
-(`-Wdeprecated`): его сообщение — текст `@[deprecated("…")]`, а при его отсутствии — общее сообщение.
+(`-Wdeprecated`): его сообщение — текст `@[deprecated("…")@]`, а при его отсутствии — общее сообщение.
 
 Для `if` атрибут ставится перед маркером `-->`:
 
@@ -42,6 +42,10 @@ weight: 40
 `@[inline@]` — C++-спецификатор `inline` (ключевое слово, не `[[…]]`): разрешает множественные
 определения и подсказывает встраивание. Применим к функции/методу (эмитится `inline` в спецификаторах
 объявления).
+
+`@[enable_shared_from_this@]` (на `:Class`) — класс наследует `trust::EnableSharedFromThis<C>` и в
+его методах доступны `shared_from_this(): shared<C>` и `weak_from_this(): weak<C>` (control block
+привязывается при создании через `shared`; вызов вне помеченного класса/метода — ошибка).
 
 ## GNU-атрибуты
 
@@ -75,7 +79,7 @@ weight: 40
   принимает атрибут без warning).
 
 ```python
-@[always_inline@] @[hot@] fast(x:Int32):Int32 := { @return x; };
+@[always_inline@] @[hot@] fast(x:Int32):Int32 := { return x; };
 
 @[aligned(16)@] counter:Int32 := 0;
 

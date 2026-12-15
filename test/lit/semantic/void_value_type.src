@@ -1,0 +1,20 @@
+# RUN: %not %trust -q -Wsigil=ignore --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# `Void`/`None` — sentinel'ы без представимого значения: использование как типа значения
+# (переменная/параметр/вывод из void-вызова) диагностирует семантика, не кодоген.
+
+@main(): Int32 := {
+    v : Void := 5;
+    # CHECK: error: type 'Void' is a sentinel without a value representation and cannot be used as a value type
+    @return 0;
+};
+
+f(x : None) : Int32 := { @return 0; };
+# CHECK: error: type 'None' is a sentinel without a value representation and cannot be used as a value type
+
+g() : Void := { @return; };
+h() : Int32 := {
+    y := g();
+    # CHECK: error: type 'Void' is a sentinel without a value representation and cannot be used as a value type
+    @return 0;
+};

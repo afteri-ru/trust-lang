@@ -7,4 +7,4 @@ x:StrChar := "hello";
     @default { y := 0; };
 };
 
-# CHECK: error: @[matcher("nope")]: 'nope' is not a declared function; a matcher predicate must be declared before this match
+# CHECK: error: @[matcher("nope")@]: 'nope' is not a declared function; a matcher predicate must be declared before this match

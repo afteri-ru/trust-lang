@@ -3,6 +3,8 @@
 // nodes are reported through llvmgen::DiagId::Unsupported (R9); no silent skips.
 // The actual LLVM IR construction lives behind the plain-API bridge (libtrust-llvm.so).
 #include "llvmgen/llvmgen.hpp"
+#include "llvmgen/representation_ops.hpp"
+#include "analysis/representation_operation_facts.hpp"
 #include "llvmgen/diag.hpp"
 #include "llvmgen/impl/llvm_bridge.hpp"
 
@@ -28,10 +30,8 @@
 #include <string_view>
 #include <vector>
 
-// The LLVM/Clang-backed lowering is compiled only when the native LLVM backend is built
-// (TRUST_BUILD_LLVM_BACKEND=ON, defined by the component CMake when building). Without it this TU
-// is empty: no LLVM/Clang is linked and the pipeline `Llvm` stage is a fail-closed stub.
-#ifdef TRUST_HAS_LLVM_BACKEND
+// This TU is built only into the LLVM backend plugin (TRUST_BUILD_LLVM_BACKEND=ON): it always has
+// LLVM/Clang available (linked into the plugin).
 
 namespace trust::llvmgen {
 
@@ -51,8 +51,11 @@ const AstNodeBase* argumentValue(const AstNodePtr& node) {
     if (!node) {
         return nullptr;
     }
-    if (node->is<ArgNode>()) {
-        return node->as<ArgNode>()->m_value.get();
+    if (node->is<CallArgument>()) {
+        return node->as<CallArgument>()->m_value.get();
+    }
+    if (node->is<ElementMember>()) {
+        return node->as<ElementMember>()->m_value.get();
     }
     return node.get();
 }
@@ -374,6 +377,13 @@ class Lowerer {
         if (expr.kind() == ParserToken::Kind::CallExpr) {
             return lowerCall(*expr.as<CallExpr>());
         }
+        // R63: операция представления имеет запись в нейтральном каталоге; LLVM-столбец говорит,
+        // поддерживает ли её текущий scalar-subset. Неподдерживаемая — явная диагностика Unsupported.
+        if (const auto op = representationOperationOf(expr)) {
+            EXPECT(!llvmRepresentationSupported(*op) && "LLVM capability table marks an operation supported but lowering has no case");
+            report(expr, std::format("representation operation '{}'", representationOperationName(*op)));
+            return false;
+        }
         report(expr, "expression statement");
         return false;
     }
@@ -477,5 +487,3 @@ EmitResult emitIr(const HirModule& hir, const RunServices& services, std::string
 }
 
 } // namespace trust::llvmgen
-
-#endif // TRUST_HAS_LLVM_BACKEND

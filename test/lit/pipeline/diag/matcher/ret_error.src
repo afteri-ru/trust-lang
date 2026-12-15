@@ -8,4 +8,4 @@ x:Int32 := 5;
     @default { y := 0; };
 };
 
-# CHECK: error: @[matcher("no_ret")]: predicate must return bool (got 'Void')
+# CHECK: error: @[matcher("no_ret")@]: predicate must return bool (got 'Void')

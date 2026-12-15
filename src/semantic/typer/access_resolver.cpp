@@ -24,9 +24,12 @@
 #include "diag/registry.hpp"
 #include "semantic/diag.hpp"
 #include "types/type_system.hpp"
+#include "types/type/ref_operation.hpp"
+#include "semantic/typer/ref_op_diag.hpp"
 #include "types/type_id.hpp"
 #include "utils/strings.hpp"
 #include <algorithm>
+#include <functional>
 #include <format>
 #include <string>
 
@@ -60,9 +63,9 @@ void analyzeSliceBoundaries(NameResolutionPass& core, Binary& n) {
     }
 }
 
-// Авто-@[inbounds] для доступа к элементу compile-time коллекции (`@[comptime]`): при КОНСТАНТНОМ
+// Авто-@[inbounds@] для доступа к элементу compile-time коллекции (`@[comptime@]`): при КОНСТАНТНОМ
 // индексе, доказуемо лежащем в границах, проверка диапазона избыточна — эмитится прямой `(obj)[i]`.
-// Рантайм-индекс сохраняет проверяемый доступ (`trust::seq_at`); явный `@[inbounds]` не переопределяется.
+// Рантайм-индекс сохраняет проверяемый доступ (`trust::seq_at`); явный `@[inbounds@]` не переопределяется.
 void maybeAutoInbounds(AnalysisContext& actx, Binary& n, TypeId leftT) {
     if (n.kind() != ParserToken::Kind::ArrayAccess || leftT == INVALID_TYPE_ID) {
         return;
@@ -115,15 +118,30 @@ void AccessResolver::analyzeAccess(Binary& n) {
         const TypeReadModel& treg = m_actx.registry();
         const TypeId memberLeft = treg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left));
         const RefType rk = typeRefOf(memberLeft);
-        if (memberLeft != INVALID_TYPE_ID && (rk == RefType::kShared || rk == RefType::kWeak || rk == RefType::kUnique || rk == RefType::kPtr ||
-                                              rk == RefType::kPtrPtr || rk == RefType::kLocker)) {
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticReferenceMember, n.range(), std::string(treg.printer().typeNameOf(memberLeft)));
-            n.resultType = n.commonType = QualType{};
-            m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+        const bool memberDenied = memberLeft != INVALID_TYPE_ID && !refOperationRule(rk, RefOperation::kMemberAccess).allowed;
+        if (memberDenied) {
+            const RefOperationRule memberRule = refOperationRule(rk, RefOperation::kMemberAccess);
+            // Handle-API ссылочной обёртки (`shared<T>`/`weak<T>`): whitelisted-методы
+            // (`has_value`/`expired`/`reset`, объявленные в `.src` на маркере вида) разрешены — вызов
+            // идёт на самой обёртке. Обращение к членам pointee без `*` по-прежнему запрещено.
+            bool handleMethodCall = false;
             if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
-                m_core.analyzeNode(n.m_right);
+                const auto* call = n.m_right->as<CallExpr>();
+                if (call != nullptr && call->m_callee) {
+                    const std::string mname(requiredText(*call->m_callee));
+                    handleMethodCall = m_actx.registry().read().methods().findMethodInfo(memberLeft, mname).has_value();
+                }
             }
-            return;
+            if (!handleMethodCall) {
+                m_actx.ctx().diag().reportError(trust::semantic::errorIdOf(memberRule.diagnostic), n.range(),
+                                                std::string(treg.printer().typeNameOf(memberLeft)));
+                n.resultType = n.commonType = QualType{};
+                m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
+                if (n.m_right && n.m_right->kind() == ParserToken::Kind::CallExpr) {
+                    m_core.analyzeNode(n.m_right);
+                }
+                return;
+            }
         }
     }
     // Тензорные методы `sum()/matmul(t)/reshape(dims...)`: сигнатура зависит от самого тензора,
@@ -147,18 +165,20 @@ void AccessResolver::analyzeAccess(Binary& n) {
     const TypeReadModel& reg = m_actx.registry();
     const TypeId leftT = n.m_left ? reg.store().desugaredTypeId(m_actx.facts().exprType(*n.m_left)) : INVALID_TYPE_ID;
     maybeAutoInbounds(m_actx, n, leftT);
-    // @[inbounds] (opt-out проверки границ) применим ТОЛЬКО к индексному доступу Array/Str, где
+    // @[inbounds@] (opt-out проверки границ) применим ТОЛЬКО к индексному доступу Array/Str, где
     // рантайм проверяет диапазон (`trust::seq_at`). Срез `a[i..j]` границ не проверяет, на прочих
     // типах opt-out снимать нечего - явная ошибка (не тихий игнор).
     if (n.kind() == ParserToken::Kind::ArrayAccess && n.has_attr(m_actx.ctx().attrs(), attr::Inbounds)) {
-        const bool checkedBuiltin = leftT != INVALID_TYPE_ID && (reg.store().isArrayType(leftT) || reg.store().isStringType(leftT));
+        const RefType ik = leftT != INVALID_TYPE_ID ? typeRefOf(leftT) : RefType::kValue;
+        const bool rawPtr = ik == RefType::kPtr || ik == RefType::kPtrPtr;
+        const bool checkedBuiltin = leftT != INVALID_TYPE_ID && (reg.store().isArrayType(leftT) || reg.store().isStringType(leftT) || rawPtr);
         if (!checkedBuiltin) {
             m_actx.ctx().report(n.range(), semantic::DiagId::InboundsAttr,
-                                "'@[inbounds]' applies only to indexing of a bounds-checked built-in container (Array/Str)");
+                                "'@[inbounds@]' applies only to indexing of a bounds-checked built-in container (Array/Str)");
         } else if (isRangeIndexAccess(n)) {
             m_actx.ctx().report(
                 n.range(), semantic::DiagId::InboundsAttr,
-                "'@[inbounds]' has no effect on a range slice 'a[i..j]' (slices are clamp-based, not bounds-checked); apply it to element indexing 'a[i]'");
+                "'@[inbounds@]' has no effect on a range slice 'a[i..j]' (slices are clamp-based, not bounds-checked); apply it to element indexing 'a[i]'");
         }
     }
     if (n.kind() == ParserToken::Kind::SafeField) {
@@ -357,7 +377,8 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
     if (n.kind() == ParserToken::Kind::MemberAccess && n.m_left && n.m_left->kind() == ParserToken::Kind::Ident) {
         const auto* leftIdent = n.m_left->as<IdentName>();
         const TypeId declaredType = leftIdent->isTypeName() ? leftIdent->resolvedTypeId : INVALID_TYPE_ID;
-        if (declaredType != INVALID_TYPE_ID && (treg.store().isNativeClassType(declaredType) || treg.store().isRecordType(declaredType))) {
+        if (declaredType != INVALID_TYPE_ID &&
+            (treg.store().isNativeClassType(declaredType) || treg.store().isNativeTemplateType(declaredType) || treg.store().isRecordType(declaredType))) {
             const std::string name = n.m_right ? std::string(requiredText(*n.m_right)) : std::string();
             const std::vector<TypeId> statics = treg.methods().findStaticMethod(declaredType, name);
             // Статический ЧЛЕН как поле: ровно одна сигнатура (returnType = тип поля).
@@ -435,10 +456,40 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         }
         // Поле члена типового параметра: поиск от имени границы; статический тип — параметр.
         n.lhsType = QualType::fromTypeId(memberView);
-        const QualType ftype = treg.store().findField(memberView, requiredText(*n.m_right));
+        const std::string memberName(requiredText(*n.m_right));
+        QualType ftype = treg.store().findField(memberView, memberName);
+        bool fromNativeBase = false;
+        if (!ftype.isValid()) {
+            // Поля нативного базового класса хранятся в MethodTable (члены интерфейса), а не в
+            // форме record: ищем по цепочке баз (record → native base), зеркально нативной ветке.
+            std::function<bool(TypeId)> findInNativeBases = [&](TypeId type) -> bool {
+                const TypeId canon = treg.store().desugaredTypeId(type);
+                for (const BaseClass& base : treg.store().basesOf(canon)) {
+                    const TypeId bt = treg.store().desugaredTypeId(base.type);
+                    const bool nativeBase = treg.store().isNativeClassType(bt) || treg.store().isNativeTemplateType(bt);
+                    if (nativeBase) {
+                        const auto mi = treg.methods().findMethodInfo(bt, memberName);
+                        if (mi && mi->entries.size() == 1) {
+                            const std::vector<TypeId> sigs = effectiveMethodSignatures(m_actx.registry(), bt, *mi);
+                            if (!sigs.empty()) {
+                                if (const auto* fd = treg.store().getTypeDataAs<FunctionTypeData>(treg.store().desugaredTypeId(sigs.front())); fd != nullptr) {
+                                    checkMemberAccess(m_actx, n.range(), mi->owner, bt, mi->entries.front().access, memberName);
+                                    ftype = QualType::fromTypeId(fd->returnType);
+                                    return true;
+                                }
+                            }
+                        }
+                    } else if (treg.store().isRecordType(bt) && findInNativeBases(bt)) {
+                        return true;
+                    }
+                }
+                return false;
+            };
+            fromNativeBase = findInNativeBases(memberView);
+        }
         if (!ftype.isValid()) {
             const std::string tname = std::string(treg.printer().typeNameOf(leftT));
-            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHas, n.range(), tname, requiredText(*n.m_right));
+            m_actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticTypeHas, n.range(), tname, memberName);
             n.resultType = n.commonType = QualType{};
             m_actx.facts().setExprType(&n, INVALID_TYPE_ID);
             return true;
@@ -447,8 +498,18 @@ bool AccessResolver::resolveObjectAccess(Binary& n, TypeId leftT) {
         m_actx.facts().setExprState(&n, ftype);
         // C++-доступ: private/protected член доступен только из тела владельца (protected — и его
         // наследников). Уровень берётся из реестра (поставлен семантикой из объявления поля).
-        if (const auto acc = treg.store().findFieldAccess(memberView, requiredText(*n.m_right))) {
-            checkMemberAccess(m_actx, n.range(), acc->owner, memberView, acc->access, requiredText(*n.m_right));
+        if (!fromNativeBase) {
+            if (const auto acc = treg.store().findFieldAccess(memberView, memberName)) {
+                checkMemberAccess(m_actx, n.range(), acc->owner, memberView, acc->access, memberName);
+                // Идентичность поля материализуется здесь — единственной точкой, где поле
+                // разрешено через `findFieldAccess` (R1); потребители (`function_attrs` и др.)
+                // читают `IdentName::resolvedDecl`, не полагаясь на его случайное заполнение.
+                if (n.m_right->kind() == ParserToken::Kind::Ident) {
+                    if (auto* fieldId = n.m_right->as<IdentName>(); fieldId != nullptr && acc->declId.isValid()) {
+                        fieldId->resolvedDecl = m_actx.ctx().declNodes().find(acc->declId);
+                    }
+                }
+            }
         }
         return true;
     }

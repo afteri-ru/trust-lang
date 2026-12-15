@@ -1,4 +1,5 @@
 #include "transpiler/transpiler.hpp"
+#include "module_api/module_resolver.hpp"
 #include "diag/flag_values.hpp"
 #include "location/module_name.hpp"
 #include "transpiler/emit/emit_common.hpp"
@@ -9,11 +10,16 @@
 #include "ast/ref_syntax.hpp"
 #include "ast/kind_dispatch.hpp"
 #include "ast/value_state.hpp"
+#include "ast/value_slots.hpp"
+#include "ast/token_base.hpp"
 #include "ast/token_type.hpp"
+#include "attrs/attr_args.hpp"
+#include "target/cpp_include.hpp"
 #include "diag/registry.hpp"
 #include "diag/base_diags.hpp"
 #include "types/type_system.hpp"
 #include "types/type_subtype.hpp"
+#include "types/type/ref_conversion.hpp"
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
@@ -24,10 +30,14 @@
 #include "utils/utils.hpp"
 #include "utils/strings.hpp"
 #include "trust/version.h"
+#include <algorithm>
+#include <cctype>
 #include <format>
 #include <functional>
 #include <memory>
+#include <set>
 #include <string_view>
+#include <vector>
 
 namespace trust {
 
@@ -136,6 +146,175 @@ void CppTranspiler::emitTrailingDocumentation(const AstNodeBase& node, MapperFil
     }
 }
 
+namespace {
+
+/// Scoped-изоляция идентификаторов TrustLang от C/C++-макросов внешних `@[include]`-заголовков.
+/// `open` — push_macro/#undef (сохраняет и скрывает макрос на время сгенерированного кода),
+/// `restore` — pop_macro (возвращает исходное макроокружение C++: в конце `.hppt` и в конце `.cppt`,
+/// а вокруг `{% ... %}` — точечно, см. `emitEmbedText`).
+struct MacroGuard {
+    std::vector<std::string> names;
+    std::string open;
+    std::string restore;
+    MapperRange includeRange;
+};
+
+std::string macroGuardPop(const std::vector<std::string>& names) {
+    std::string out = "\n";
+    for (const std::string& name : names) {
+        out += "#pragma pop_macro(\"" + name + "\")\n";
+    }
+    return out;
+}
+
+std::string macroGuardPushUndef(const std::vector<std::string>& names) {
+    std::string out = "\n";
+    for (const std::string& name : names) {
+        out += "#pragma push_macro(\"" + name + "\")\n#undef " + name + "\n";
+    }
+    return out;
+}
+
+/// Идентификаторные токены текста (через `::`, с ведущими сигилами `$`/`%`/`:`; DSL-макросы `@...`
+/// пропускаются), кроме C++-ключевых слов и `main`. Используется для сбора защищаемых имён и
+/// пересечения с `{% ... %}`.
+void collectGuardNames(std::string_view text, std::set<std::string>& names) {
+    std::size_t start = 0;
+    while (start <= text.size()) {
+        const std::size_t sep = text.find("::", start);
+        const std::string_view segment = text.substr(start, sep == std::string_view::npos ? std::string_view::npos : sep - start);
+        std::size_t i = 0;
+        if (!segment.empty() && segment.front() == '@') {
+            if (sep == std::string_view::npos) {
+                break;
+            }
+            start = sep + 2;
+            continue;
+        }
+        while (i < segment.size() && (segment[i] == '$' || segment[i] == '%' || segment[i] == ':')) {
+            ++i;
+        }
+        std::size_t j = i;
+        while (j < segment.size() && (std::isalnum(static_cast<unsigned char>(segment[j])) != 0 || segment[j] == '_')) {
+            ++j;
+        }
+        if (j > i && std::isalpha(static_cast<unsigned char>(segment[i])) != 0) {
+            std::string name(segment.substr(i, j - i));
+            if (!utils::isCppKeywordIdent(name) && name != "main") {
+                names.insert(std::move(name));
+            }
+        }
+        if (sep == std::string_view::npos) {
+            break;
+        }
+        start = sep + 2;
+    }
+}
+
+/// Узлы-объявления, чьё имя (top-level) эмитируется в C++ как идентификатор.
+bool isDeclarationNameKind(ParserToken::Kind kind) {
+    static constexpr ParserToken::Kind kKinds[] = {
+        ParserToken::Kind::VarDecl,  ParserToken::Kind::FuncDecl,        ParserToken::Kind::ClassDecl,  ParserToken::Kind::StructDecl,
+        ParserToken::Kind::EnumDecl, ParserToken::Kind::DestructureDecl, ParserToken::Kind::ScopeBlock,
+    };
+    return std::find(std::begin(kKinds), std::end(kKinds), kind) != std::end(kKinds);
+}
+
+bool isNativeImportDecl(const AstNodeBase& node) {
+    if (node.kind() == ParserToken::Kind::FuncDecl) {
+        return static_cast<const FuncDecl&>(node).isNativeImport();
+    }
+    if (node.kind() == ParserToken::Kind::VarDecl) {
+        return static_cast<const VarDecl&>(node).isNativeImport();
+    }
+    return false;
+}
+
+/// Guard строится ТОЛЬКО при наличии внешнего (не compiler-provided `@trust/`/`@stdlib/`) `@[include]`:
+/// без пользовательских заголовков макросов, способных перекрыть trust-имена, нет.
+MacroGuard buildMacroGuard(const HirModule& hir, const AttrPool& attrs, const ModuleResolver* resolver) {
+    MacroGuard guard;
+    bool hasExternalInclude = false;
+    const std::optional<AttrId> includeId = attrs.lookup(attr::Include);
+    const auto isStdlibNode = [&](const AstNodeBase& node, ModuleIndex inherited) {
+        const ModuleIndex module = node.module.isValid() ? node.module : inherited;
+        return resolver != nullptr && module.isValid() && resolver->isStdlibModule(module);
+    };
+    const auto findInclude = [&](const auto& self, const AstNodeBase& node, ModuleIndex inherited) -> void {
+        const ModuleIndex module = node.module.isValid() ? node.module : inherited;
+        if (!hasExternalInclude && includeId.has_value() && !isStdlibNode(node, inherited)) {
+            if (const AstNodeAttr* attrNode = node.as_attr(); attrNode != nullptr && attrNode->has_attr(*includeId)) {
+                if (const std::vector<std::string>* args = attrNode->attr_args(*includeId)) {
+                    for (const CppIncludeEntry& entry : parseIncludeEntries(*args)) {
+                        if (!entry.header.empty() && entry.header.front() != '@') {
+                            hasExternalInclude = true;
+                            guard.includeRange = node.range();
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+        for (const auto& child : node.children()) {
+            if (child) {
+                self(self, *child, module);
+            }
+        }
+    };
+    for (const auto& node : hir.nodes()) {
+        if (node) {
+            findInclude(findInclude, *node, ModuleIndex::invalid());
+        }
+    }
+    if (!hasExternalInclude) {
+        return guard;
+    }
+    std::set<std::string> names;
+    std::function<void(const AstNodePtr&)> walk = [&](const AstNodePtr& node) {
+        if (!node) {
+            return;
+        }
+        if (node->kind() == ParserToken::Kind::EmbedExpr) {
+            return; // сырой C++: макросы пользователя сохраняются (см. emitEmbedText)
+        }
+        // Нативный ИМПОРТ (`name := %cpp ...`, член `::-`/`::=`-интерфейса): trust-имя в C++ не
+        // эмитится (кодоген печатает целевое C++-имя), поэтому имя и сигнатура не входят в guard.
+        if (isNativeImportDecl(*node)) {
+            return;
+        }
+        // Guard покрывает идентификаторы top-level объявлений и ссылок на top-level trust-сущности
+        // (эмитируемые как C++-идентификаторы); локальные/параметры/члены классов и нативные
+        // импорты не входят (их имя либо не эмитится, либо принадлежит внешнему ABI).
+        if (node->kind() == ParserToken::Kind::Ident) {
+            const AstNodeBase* target = node->as<IdentName>() != nullptr ? node->as<IdentName>()->resolvedDecl : nullptr;
+            if (target == nullptr || !target->module.isValid() || isNativeImportDecl(*target)) {
+                return;
+            }
+        }
+        const bool collectThis = node->module.isValid() && (node->kind() == ParserToken::Kind::Ident || node->kind() == ParserToken::Kind::TypeName ||
+                                                            isDeclarationNameKind(node->kind()));
+        if (collectThis) {
+            if (const HasText* text = node->as_text()) {
+                collectGuardNames(text->text(), names);
+            }
+        }
+        for (const auto& child : node->children()) {
+            if (child) {
+                walk(child);
+            }
+        }
+    };
+    for (const auto& node : hir.nodes()) {
+        walk(node);
+    }
+    guard.names.assign(names.begin(), names.end());
+    guard.open = macroGuardPushUndef(guard.names);
+    guard.restore = macroGuardPop(guard.names);
+    return guard;
+}
+
+} // namespace
+
 void CppTranspiler::configureModuleUnit(std::string include, const std::vector<const AstNodeBase*>& published, const std::set<DeclId>& declaredByHeader,
                                         bool prependSelfInclude) {
     // ownHeaderInclude нужен всегда: тип из ЭТОГО модуля не должен включать собственный пакетный
@@ -160,6 +339,15 @@ void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) 
     EXPECT(!m_hasEmitted && "CppTranspiler emits exactly one unit; construct a new instance for another artifact");
     m_hasEmitted = true;
     m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
+    MacroGuard guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver());
+    m_macroGuardNames = guard.names;
+    if (!guard.names.empty()) {
+        m_ectx.m_services.report(guard.includeRange, trust::transpiler::DiagId::CppMacroIsolation,
+                                 "generated C++ isolates {} TrustLang identifier(s) from C/C++ macros of @[include] headers with #pragma push_macro/#undef; "
+                                 "macros are restored around raw C++ blocks and after the generated code",
+                                 guard.names.size());
+        m_ectx.appendTo(output_idx, guard.open);
+    }
     const AstNodeBase* prev = nullptr;
     for (const auto& node : hir.nodes()) {
         if (!node) {
@@ -174,6 +362,9 @@ void CppTranspiler::generateToFile(const HirModule& hir, MapperFile output_idx) 
     }
     if (!hir.nodes().empty()) {
         m_ectx.appendTo(output_idx, "\n");
+    }
+    if (!guard.names.empty()) {
+        m_ectx.appendTo(output_idx, guard.restore);
     }
     // МЕХАНИЗМ №1 - ПО ТИПУ: только ПОСЛЕ полного обхода AST формируем инклуды из собранных
     // типов (m_ectx.m_accumulators.usedTypes), затем препендим все директивы (emitCollectedIncludes).
@@ -199,6 +390,9 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
     m_runtimeMetadataNeed = runtimeMetadataNeedOf(hir.nodes());
     // Собственный заголовок: include типа из ЭТОГО модуля в его же интерфейс не эмитится.
     m_ectx.m_output.ownHeaderInclude = ownHeaderName.empty() ? std::string() : "#include \"" + ownHeaderName + "\"";
+    // Текущий выход эмиссии — заголовок: `m_output.out` читают эмиттеры (в т.ч. `emitExpr` при
+    // эмиссии инициализатора `@[comptime@]`-константы); без установки он указывает на входной файл.
+    m_ectx.m_output.out = output_idx;
     m_ectx.m_output.currentModule = module;
     std::set<DeclId> exportTerms;
     for (const auto& exported : exports) {
@@ -209,6 +403,12 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
         }
     }
     if (!exportTerms.empty()) {
+        MacroGuard guard = buildMacroGuard(hir, m_ectx.m_services.attrs(), m_ectx.m_services.moduleResolver());
+        m_macroGuardNames.clear();
+        if (!guard.names.empty()) {
+            m_macroGuardNames = guard.names;
+            m_ectx.appendTo(output_idx, guard.open);
+        }
         // Публикуемый набор нужен эмиттеру members/free-функций: ссылка на модульный символ
         // ВНЕ набора (напр. `__::`) невыразима в заголовке шаблона/constexpr - это диагностика.
         m_ectx.m_declFacts.declaredByHeader = publishedDecls;
@@ -220,6 +420,11 @@ void CppTranspiler::generateHeaderToFile(const HirModule& hir, MapperFile output
         m_ectx.m_mode.interfaceEmit = false;
         m_ectx.m_mode.forwardDeclOnly = false;
         m_ectx.m_declFacts.declaredByHeader.clear();
+        if (!guard.names.empty()) {
+            m_ectx.appendTo(output_idx, guard.restore);
+        }
+    } else {
+        m_macroGuardNames.clear();
     }
     // Инклуды по использованным типам — тот же механизм, что у `.cppt` (собираются на эмиссии).
     m_includes.collectTypeIncludes();
@@ -347,29 +552,8 @@ void CppTranspiler::emitSequenceBody(const Sequence& node, MapperFile output_idx
 // `<модуль>_main_` (python-подобно: переменные скрипта - локальные в main). pipeline затем
 // дописывает `int main(){ return <entry>(); }` (см. pipeline.cpp single-file-ветку).
 void CppTranspiler::emitSingleFileModuleBody(const ModuleNode& node, MapperFile output_idx) {
-    using Kind = ParserToken::Kind;
-    // Виды узлов, остающиеся НА ВЕРХНЕМ УРОВНЕ (namespace): определения (функции/типы/области).
-    // Всё прочее (VarDecl/вызовы/управление/...) - top-level операторы скрипта.
-    const auto isModuleDefKind = [](Kind k) {
-        // Частичный предикат множества: прочие kinds - top-level операторы скрипта (осознанно).
-        TRUST_PARTIAL_ENUM_SWITCH_BEGIN
-        switch (k) {
-        case Kind::FuncDecl:
-        case Kind::ModuleDecl:
-        case Kind::EnumDecl:
-        case Kind::StructDecl:
-        case Kind::ClassDecl:
-        case Kind::TypeDecl:
-        case Kind::NameDecl:
-        case Kind::ScopeBlock:
-        case Kind::EmbedExpr: // {% %} - сырой C++ на namespace (напр. embed-`_main_`), не скрипт-оператор
-            return true;
-        default:
-            return false;
-        }
-        TRUST_PARTIAL_ENUM_SWITCH_END
-    };
-
+    // Виды узлов, остающиеся НА ВЕРХНЕМ УРОВНЕ (namespace) — `isModuleDefinitionKind`; прочие
+    // (VarDecl/вызовы/управление/...) — top-level операторы скрипта.
     std::vector<const AstNodeBase*> scripts;
     const AstNodeBase* prev = nullptr;
     for (const auto& child : node.m_body) {
@@ -379,7 +563,7 @@ void CppTranspiler::emitSingleFileModuleBody(const ModuleNode& node, MapperFile 
         if (isSuppressedDoc(child->kind())) {
             continue;
         }
-        if (isModuleDefKind(child->kind())) {
+        if (isModuleDefinitionKind(child->kind())) {
             emitBlockSeparator(prev, *child, output_idx);
             emitLeadingDocumentation(*child, output_idx);
             generateNodeToFile(*child, output_idx);
@@ -429,6 +613,35 @@ void CppTranspiler::emitExprText(std::string_view text) {
     if (m_ectx.m_mode.exprDepth > 0) {
         m_ectx.append(text);
     }
+}
+
+void CppTranspiler::emitEmbedText(std::string_view text) {
+    if (m_ectx.m_mode.exprDepth > 0 && !m_macroGuardNames.empty()) {
+        std::vector<std::string> affected;
+        for (std::size_t i = 0; i < text.size();) {
+            if (std::isalnum(static_cast<unsigned char>(text[i])) == 0 && text[i] != '_') {
+                ++i;
+                continue;
+            }
+            std::size_t j = i;
+            while (j < text.size() && (std::isalnum(static_cast<unsigned char>(text[j])) != 0 || text[j] == '_')) {
+                ++j;
+            }
+            const std::string_view token = text.substr(i, j - i);
+            if (std::find(m_macroGuardNames.begin(), m_macroGuardNames.end(), token) != m_macroGuardNames.end() &&
+                std::find(affected.begin(), affected.end(), token) == affected.end()) {
+                affected.emplace_back(token);
+            }
+            i = j;
+        }
+        if (!affected.empty()) {
+            m_ectx.append(macroGuardPop(affected));
+            m_ectx.append(text);
+            m_ectx.append(macroGuardPushUndef(affected));
+            return;
+        }
+    }
+    emitExprText(text);
 }
 
 void CppTranspiler::generateNodeToFile(const AstNodeBase& node, MapperFile output_idx) {
@@ -554,7 +767,10 @@ bool CppTranspiler::needsSharedWrap(TypeId target, TypeId sourceType) const {
     if (target == INVALID_TYPE_ID || typeRefOf(target) != RefType::kShared) {
         return false;
     }
-    return sourceType == INVALID_TYPE_ID || typeRefOf(sourceType) != RefType::kShared;
+    if (sourceType == INVALID_TYPE_ID) {
+        return true;
+    }
+    return isRefValueWrapConversion(m_ectx.m_services.readTypes(), sourceType, target);
 }
 
 bool CppTranspiler::needsSharedWrap(const AstNodeBase* value, TypeId target) const {
@@ -566,6 +782,17 @@ bool CppTranspiler::needsSharedWrap(const AstNodeBase* value, TypeId target) con
 
 void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) {
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
+    // `&lvalue` (dependent-borrow) в нативный указатель `ptr<T>` (C++ `T*`): эмитим АДРЕС
+    // операнда `&<operand>` (легаси-стиль `out`-параметров `void f(T* out)`); `dependent` сам по
+    // себе эмитится как объект (`T&`), что для указательной цели дало бы `T* p = v` — невалидный C++.
+    if (value != nullptr && target != INVALID_TYPE_ID && typeRefOf(reg.store().desugaredTypeId(target)) == RefType::kPtr) {
+        const auto* make = value->is<RefMakeExpr>() ? value->as<RefMakeExpr>() : nullptr;
+        if (make != nullptr && !make->m_body.empty() && make->m_lowering == RefMakeExpr::MakeLowering::kDependent) {
+            m_ectx.append("&");
+            emitExpr(make->m_body[0].get());
+            return;
+        }
+    }
     // Тензор-цель из строки/словаря: объявленная языковая конверсия -> именованный вызов фабрики
     // провайдера (`trust::Tensor<Elem>::fromString` / `fromDict`). Единственный владелец решения —
     // tensorSourceKindOf/tensorSourceFactory (общий с семантикой). Источник-тензор эмитится как есть.
@@ -601,6 +828,16 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
         emitVariantAlternativeValue(value, target, ast::materializedValueType(*value));
         return;
     }
+    // Строковый литерал → невладеющий view StrSpan/ByteSpan: конструируем view над статическим
+    // буфером литерала (`sizeof(literal)-1`: NUL не входит; constexpr-пригодно). Единая точка
+    // target-directed конверсии (симметрично arrayElementValueCompatible).
+    if (value != nullptr && target != INVALID_TYPE_ID && value->kind() == ParserToken::Kind::StrChar && reg.store().isStaticViewType(target)) {
+        if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
+            const std::string lit = renderExprToString(value);
+            m_ectx.append(*cpp + "(" + lit + ", sizeof(" + lit + ") - 1)");
+            return;
+        }
+    }
     // Результат — ССЫЛОЧНЫЙ вид `shared`: значение оборачивается ЕДИНОЙ named-фабрикой обёртки
     // (`trust::Shared<T>::from_value(<value>)`); иначе `return <value>;` при типе-цели `Shared<T>`
     // не компилируется, а `return {};` даёт ПУСТУЮ ссылку (TL-0101). Уже-shared источник копируется
@@ -608,6 +845,26 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     // принимает единственный предикат needsSharedWrap (A2/R1).
     if (needsSharedWrap(value, target)) {
         if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
+            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(target));
+            // Конструкция record-класса с выбранным конструктором (`:T(args)`/`T(args)`) —
+            // in-place создание в control block (`from_emplace`/`from_emplace_as`): без временного
+            // объекта и без лишнего копирования (важно при пользовательском деструкторе/AST).
+            const DictLiteralNode* ctorDict = nullptr;
+            const CallExpr* ctorCall = nullptr;
+            if (value->kind() == ParserToken::Kind::DictLiteral) {
+                const auto* dict = value->as<DictLiteralNode>();
+                if (dict != nullptr && dict->resolvedSignature != INVALID_TYPE_ID) {
+                    ctorDict = dict;
+                }
+            } else if (value->kind() == ParserToken::Kind::CallExpr) {
+                const auto* call = value->as<CallExpr>();
+                if (call != nullptr && call->resolvedSignature != INVALID_TYPE_ID && call->m_callee && call->m_callee->kind() == ParserToken::Kind::Ident) {
+                    const auto* ident = call->m_callee->as<IdentName>();
+                    if (ident != nullptr && ident->resolvedDecl != nullptr && isTypeDeclKind(ident->resolvedDecl->kind())) {
+                        ctorCall = call;
+                    }
+                }
+            }
             // Статический тип значения (владелец факта — семантика); у КОНСТРУКТОРА объявленного
             // возврата нет, и в теле собственного класса `resultState` пуст — тогда источником служит
             // callee-тип конструктора. Решение о конкретном/неизвестном типе — по нему.
@@ -618,7 +875,63 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
                     source = call->m_callee->as<IdentName>()->resolvedTypeId;
                 }
             }
-            const TypeId pointee = reg.store().getPointeeType(reg.store().desugaredTypeId(target));
+            if ((ctorDict != nullptr || ctorCall != nullptr) && pointee != INVALID_TYPE_ID && source != INVALID_TYPE_ID) {
+                const bool derived = reg.store().desugaredTypeId(source) != reg.store().desugaredTypeId(pointee) && isSubtypeOf(reg, source, pointee);
+                std::string sourceCpp;
+                if (derived) {
+                    const std::optional<std::string> sc = m_names.emitTypeName(source);
+                    if (!sc.has_value() || sc->empty()) {
+                        FAULT("unable to generate C++ type for shared emplace pointee '{}'", reg.printer().typeNameOf(source));
+                    }
+                    sourceCpp = *sc;
+                }
+                m_ectx.append(*cpp + "::");
+                m_ectx.append(derived ? "from_emplace_as<" + sourceCpp + ">(" : "from_emplace(");
+                const auto emitArgValue = [&](const AstNodeBase* arg, TypeId castTarget) {
+                    if (arg == nullptr) {
+                        return;
+                    }
+                    if (castTarget == INVALID_TYPE_ID) {
+                        emitExpr(arg);
+                    } else if (isAnyType(castTarget, reg) || isTypeSetType(castTarget, reg)) {
+                        emitValueForTarget(arg, castTarget);
+                    } else {
+                        m_expr.emitCastOperand(arg, castTarget);
+                    }
+                };
+                bool firstArg = true;
+                if (ctorCall != nullptr) {
+                    const std::size_t argc =
+                        ctorCall->boundArgs.has_value() ? ctorCall->boundArgs->size() : (ctorCall->m_args.has_value() ? ctorCall->m_args->size() : 0);
+                    for (std::size_t i = 0; i < argc; ++i) {
+                        const AstNodeBase* arg = ast::argumentValueAt(*ctorCall, i);
+                        if (!firstArg) {
+                            m_ectx.append(", ");
+                        }
+                        firstArg = false;
+                        emitArgValue(arg, i < ctorCall->argCasts.size() ? ctorCall->argCasts[i] : INVALID_TYPE_ID);
+                    }
+                } else {
+                    std::size_t valueIndex = 0;
+                    for (const auto& el : ctorDict->m_body) {
+                        if (!el || !el->is<ElementMember>()) {
+                            continue;
+                        }
+                        const AstNodeBase* arg = static_cast<const ElementMember&>(*el).m_value.get();
+                        if (arg == nullptr) {
+                            continue;
+                        }
+                        if (!firstArg) {
+                            m_ectx.append(", ");
+                        }
+                        firstArg = false;
+                        emitArgValue(arg, valueIndex < ctorDict->argCasts.size() ? ctorDict->argCasts[valueIndex] : INVALID_TYPE_ID);
+                        ++valueIndex;
+                    }
+                }
+                m_ectx.append(")");
+                return;
+            }
             const std::optional<std::string> pointeeCpp = (pointee != INVALID_TYPE_ID) ? m_names.emitTypeName(pointee) : std::nullopt;
             // Фактический тип нужен для ПРОИЗВОДНОГО значения (source — строгий подтип pointee) либо
             // когда статический тип неизвестен (у конструктора нет объявленного возврата; в теле
@@ -648,7 +961,8 @@ void CppTranspiler::emitValueForTarget(const AstNodeBase* value, TypeId target) 
     // Ковариантный UPCAST ссылок (`shared<D>`→`shared<B>` при `D <: B`): копирующий конструктор
     // обёртки — explicit, поэтому copy-init (`return d;`, `T x = d;`) c ним не сработал бы; эмитим
     // прямую инициализацию целевым типом. Единая точка эмиссии ссылочной обёртки (R1/R2).
-    if (value != nullptr && target != INVALID_TYPE_ID && typeRefOf(reg.store().desugaredTypeId(target)) == RefType::kShared) {
+    if (value != nullptr && target != INVALID_TYPE_ID &&
+        (typeRefOf(reg.store().desugaredTypeId(target)) == RefType::kShared || typeRefOf(reg.store().desugaredTypeId(target)) == RefType::kWeak)) {
         const TypeId source = ast::materializedValueType(*value).getTypeId();
         if (source != INVALID_TYPE_ID && isCovariantRefConversion(reg, source, target)) {
             if (const std::optional<std::string> cpp = m_names.emitTypeName(target)) {
@@ -794,7 +1108,7 @@ void CppTranspiler::visit_NotApplicable(const AstNodeAttr& node) {
 // Узел доходит до кодогена лишь при использовании набора КАК ЗНАЧЕНИЯ → явная ошибка
 // (без молчаливой пустой инициализации).
 void CppTranspiler::visit_TypeSet(const Sequence& node) {
-    m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "type set is allowed only as a type, not as a value");
+    FAULT("type set is allowed only as a type, not as a value");
 }
 
 void CppTranspiler::visit_ModuleDecl(const ModuleNode& n) {
@@ -827,8 +1141,8 @@ void CppTranspiler::visit_EnumDecl(const Sequence& n) {
     m_decl.visit_EnumDecl(n);
 }
 
-void CppTranspiler::visit_EnumMember(const Sequence& n) {
-    m_decl.visit_EnumMember(n);
+void CppTranspiler::visit_EnumMemberList(const Sequence& n) {
+    m_decl.visit_EnumMemberList(n);
 }
 
 void CppTranspiler::visit_StructDecl(const RecordDecl& n) {
@@ -961,15 +1275,67 @@ void CppTranspiler::visit_Attr(const Sequence& n) {
     m_expr.visit_Attr(n);
 }
 
-void CppTranspiler::visit_ArgNode(const ArgNode& n) {
-    m_expr.visit_ArgNode(n);
+void CppTranspiler::visit_Parameter(const Parameter& n) {
+    m_expr.visit_Parameter(n);
 }
 
-void CppTranspiler::visit_ContextTypeValue(const ArgNode& n) {
+void CppTranspiler::visit_TemplateParam(const TemplateParam& n) {
+    m_expr.visit_TemplateParam(n);
+}
+
+void CppTranspiler::visit_Capture(const Capture& n) {
+    m_expr.visit_Capture(n);
+}
+
+void CppTranspiler::visit_PositionalArgument(const CallArgument& n) {
+    m_expr.visit_PositionalArgument(n);
+}
+
+void CppTranspiler::visit_NamedArgument(const CallArgument& n) {
+    m_expr.visit_NamedArgument(n);
+}
+
+void CppTranspiler::visit_DictElement(const ElementMember& n) {
+    m_expr.visit_DictElement(n);
+}
+
+void CppTranspiler::visit_VariantMember(const ElementMember& n) {
+    m_expr.visit_VariantMember(n);
+}
+
+void CppTranspiler::visit_EnumMember(const ElementMember& n) {
+    m_expr.visit_EnumMember(n);
+}
+
+void CppTranspiler::visit_TypeSetMember(const TypeSetMember& n) {
+    m_expr.visit_TypeSetMember(n);
+}
+
+void CppTranspiler::visit_LastResultRef(const SystemRefExpr& n) {
+    m_expr.visit_LastResultRef(n);
+}
+
+void CppTranspiler::visit_ParentRef(const SystemRefExpr& n) {
+    m_expr.visit_ParentRef(n);
+}
+
+void CppTranspiler::visit_ArgsDictRef(const SystemRefExpr& n) {
+    m_expr.visit_ArgsDictRef(n);
+}
+
+void CppTranspiler::visit_SelfExpr(const SelfExpr& n) {
+    m_expr.visit_SelfExpr(n);
+}
+
+void CppTranspiler::visit_ArgRefExpr(const ArgRefExpr& n) {
+    m_expr.visit_ArgRefExpr(n);
+}
+
+void CppTranspiler::visit_ContextTypeValue(const ContextTypeValue& n) {
     m_expr.visit_ContextTypeValue(n);
 }
 
-void CppTranspiler::visit_TypeInfoRef(const ArgNode& n) {
+void CppTranspiler::visit_TypeInfoRef(const TypeInfoExpr& n) {
     m_expr.visit_TypeInfoRef(n);
 }
 

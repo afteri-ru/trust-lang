@@ -15,6 +15,7 @@
 #include "target/runtime_symbols.hpp"
 #include "types/intrinsics.hpp"
 #include "types/type_id.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/names.hpp"
 #include "transpiler/emit/diag.hpp"
 #include "utils/strings.hpp"
@@ -160,7 +161,7 @@ void StmtEmitter::emitNamespaceScope(const ScopeBlock& n, const std::string& nam
 }
 
 void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
-    // C++-зависимости области (`@[include]`/`@[link]` перед `ns:: { ... }`) активны на всё тело:
+    // C++-зависимости области (`@[include@]`/`@[link@]` перед `ns:: { ... }`) активны на всё тело:
     // объявления внутри добавляют их к собственным атрибутам (collectInclude/collectLinkLib).
     ScopeIntegrationGuard scopeIntegration(m_ectx, n);
     // Блок интерфейса файла: объявления эмитятся на верхнем уровне модуля без фигурных скобок
@@ -181,10 +182,9 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
     if (isCodeBlock || isLabel) {
         if (!m_ectx.m_mode.inCppBlock) {
             if (isLabel) {
-                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "named block '{}' is only allowed inside a function",
-                                         std::string(n.name()));
+                FAULT("named block '{}' is only allowed inside a function", std::string(n.name()));
             } else {
-                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unnamed code block is only allowed inside a function");
+                FAULT("unnamed code block is only allowed inside a function");
             }
             return;
         }
@@ -194,7 +194,7 @@ void StmtEmitter::visit_ScopeBlock(const ScopeBlock& n) {
 
     // Область имён (`ns::`, `_`) разрешена только на верхнем уровне модуля.
     if (!isGlobalNs && m_ectx.m_mode.inCppBlock) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "namespace block is not allowed inside a function");
+        FAULT("namespace block is not allowed inside a function");
         return;
     }
 
@@ -229,7 +229,7 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
     // к возвращаемому значению (hoist в temp, чтобы выражение вычислялось один раз). Для void-return
     // (без значения) пост-условия не проверяются (нет возвращаемого значения). Функция известна из
     // узла (m_funcDecl, помечает семантика) - без текущего контекста в транспиляторе.
-    // ЕДИНАЯ конструкция return/co_return: в корутинной функции (@[coroutine]) та же передача
+    // ЕДИНАЯ конструкция return/co_return: в корутинной функции (@[coroutine@]) та же передача
     // эмитится как co_return; вид выбирается по атрибуту функции, а не по написанию оператора.
     const bool coReturn = n.m_funcDecl != nullptr && n.m_funcDecl->has_attr(m_ectx.m_services.attrs(), attr::Coroutine);
     if (n.m_funcDecl && n.m_value) {
@@ -252,13 +252,12 @@ void StmtEmitter::visit_ReturnStmt(const JumpStmt& n) {
                 temp = static_cast<const VarDecl*>(n.m_tempDecl.get());
             }
             if (!temp) {
-                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "return value temporary is missing (analyzer did not synthesize it)");
+                FAULT("return value temporary is missing (analyzer did not synthesize it)");
                 return;
             }
             const std::string tmp = emitSyntheticVar(*temp, m_ectx.m_output.out);
             if (tmp.empty()) {
-                m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for return temporary '{}'",
-                                         requiredText(*temp));
+                FAULT("unable to generate C++ type for return temporary '{}'", requiredText(*temp));
                 return;
             }
             { // RAII: имя функции → temp возврата (восстанавливается в деструкторе).
@@ -281,8 +280,7 @@ void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
     // Допустим только внутри ветви `catch` (иначе в C++ нет активного исключения) — fail-closed.
     if (n.m_rethrow) {
         if (m_catchDepth == 0) {
-            m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                     "rethrow (`%|%`) is only allowed inside a catch block (no active exception to rethrow)");
+            FAULT("rethrow (`%|%`) is only allowed inside a catch block (no active exception to rethrow)");
             return;
         }
         m_ectx.append("throw;");
@@ -291,8 +289,7 @@ void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
     if (!n.m_value || isNoneMarker(n.m_value.get())) {
         // Пустая неименованная передача диагностируется семантикой (-Wempty-throw); защита от
         // достижения кодогена без операнда (fail-closed, без тихого fallback).
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen,
-                                 "empty throw carries no value; use `%|%` to rethrow or provide an exception value");
+        FAULT("empty throw carries no value; use `%|%` to rethrow or provide an exception value");
         return;
     }
     m_ectx.append("throw ");
@@ -301,7 +298,7 @@ void StmtEmitter::visit_ThrowStmt(const JumpStmt& n) {
 }
 
 void StmtEmitter::visit_CoroutineYield(const JumpStmt& n) {
-    // `|^| value |^|` → `co_yield value`. Допустимость (только @[coroutine]) проверена семантикой.
+    // `|^| value |^|` → `co_yield value`. Допустимость (только @[coroutine@]) проверена семантикой.
     m_driver.emitJumpValue("co_yield", n);
 }
 
@@ -312,7 +309,6 @@ void StmtEmitter::visit_When(const Sequence& n) {
     m_driver.m_includes.recordRequiredInclude("#include <utility>");
     MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
     // `co_await` — корутины, C++20; гейт целевого стандарта (fail-closed).
-    m_ectx.requireCppFeature(CppFeature::Coroutines, n.range(), "co_await");
     m_ectx.append(all ? "co_await trust::when_all(" : "co_await trust::when_any(");
     bool first = true;
     for (const auto& arg : n.m_body) {
@@ -372,6 +368,15 @@ void StmtEmitter::visit_SemicolonStmt(const SemicolonStmt& n) {
             if (isOptionalCppTarget(m_ectx.m_services.readTypes(), b.lhsType.getTypeId())) {
                 m_driver.emitExpr(b.m_left.get());
                 m_ectx.append(" = std::nullopt;");
+                return;
+            }
+            // Ссылочные handle-виды: `_` — сброс ссылки в пустое (но валидное) состояние.
+            const TypeId lhsTypeId = b.lhsType.getTypeId();
+            const RefType lhsRefKind = (lhsTypeId != INVALID_TYPE_ID) ? typeRefOf(lhsTypeId) : RefType::kValue;
+            if (refOperationRule(lhsRefKind, RefOperation::kReset).lowering == RefOpLowering::kResetHandle) {
+                m_driver.emitExpr(b.m_left.get());
+                m_ectx.append(".reset();");
+                return;
             }
             return;
         }
@@ -432,14 +437,12 @@ void StmtEmitter::generateWithToFile(const WithStmt& node, MapperFile output_idx
             f = static_cast<const VarDecl*>(node.m_failFlag.get());
         }
         if (!f) {
-            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen,
-                                     "with else/finally flag temporary is missing (lowering did not synthesize it)");
+            FAULT("with else/finally flag temporary is missing (lowering did not synthesize it)");
             return;
         }
         flag = emitSyntheticVar(*f, output_idx);
         if (flag.empty()) {
-            m_ectx.m_services.report(node.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for with else/finally flag '{}'",
-                                     requiredText(*f));
+            FAULT("unable to generate C++ type for with else/finally flag '{}'", requiredText(*f));
             return;
         }
         // emitSyntheticVar закончил строкой перевода; позиционируем `try {` на отступ statement'а.

@@ -24,6 +24,7 @@
 #include "types/names.hpp"
 #include "types/typekind.hpp"
 #include "utils/utils.hpp"
+#include "utils/error.hpp"
 
 #include "gtest/gtest.h"
 
@@ -144,8 +145,9 @@ TypeId makeTemplateValue(TypeSystem& reg, TargetContract& target) {
     return reg.interner().getOrCreateTemplateValueType("4");
 }
 
-/// Ожидания для одного TypeDataKind. nullopt в renderer/resolver - ЯВНАЯ
-/// неподдерживаемость слоя (ошибка рендера / отказ резолвера), а не «нет данных».
+/// Ожидания для одного TypeDataKind. nullopt в renderer - отсутствие номинального C++-имени
+/// (рендерер возвращает ошибку-ожидание); nullopt в resolver - вид не имеет C++-представления
+/// (контракт: в семантически валидной программе недостижим, resolver даёт ICE).
 struct Expected {
     std::optional<std::string> renderer;
     std::optional<std::string> resolver;
@@ -220,10 +222,9 @@ ResolveOutcome resolve(TypeSystem& reg, Context& ctx, TypeId id) {
     TypeIncludeCollector includes(ectx);
     TypeNameResolver resolver(ectx, includes);
     ResolveOutcome out;
-    if (auto res = resolver.resolveCppTypeId(id)) {
-        out.cpp = std::move(res->first);
-        out.include = std::string(res->second);
-    }
+    auto res = resolver.resolveCppTypeId(id);
+    out.cpp = std::move(res.first);
+    out.include = std::string(res.second);
     out.requiredIncludes = ectx.m_accumulators.requiredIncludes;
     out.packageHeaders = ectx.m_accumulators.packageHeaders;
     out.used = ectx.m_accumulators.usedTypes.contains(reg.read().store().desugaredTypeId(id));
@@ -276,13 +277,14 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
         }
 
         // Кодоген-политика (transpiler).
-        const ResolveOutcome out = resolve(*m_types, m_ctx, id);
-        if (row.expected.resolver.has_value()) {
-            ASSERT_TRUE(out.cpp.has_value()) << "resolver unexpectedly refuses this kind";
-            EXPECT_EQ(*out.cpp, *row.expected.resolver);
-        } else {
-            EXPECT_FALSE(out.cpp.has_value()) << "resolver unexpectedly supports this kind: " << (out.cpp ? *out.cpp : "");
+        if (!row.expected.resolver.has_value()) {
+            // Вид без C++-имени в позиции типа — нарушение контракта семантики (R55/R62): ICE.
+            EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError) << row.label;
+            continue;
         }
+        const ResolveOutcome out = resolve(*m_types, m_ctx, id);
+        ASSERT_TRUE(out.cpp.has_value()) << "resolver unexpectedly refuses this kind";
+        EXPECT_EQ(*out.cpp, *row.expected.resolver);
         EXPECT_EQ(out.include, row.expected.resolverInclude);
         for (const std::string& inc : row.expected.requiredIncludes) {
             EXPECT_TRUE(out.requiredIncludes.contains(inc)) << "missing on-use include: " << inc;
@@ -292,8 +294,8 @@ TEST_F(TypeNameRenderTest, RendererAndResolverContractPerKind) {
         }
         EXPECT_EQ(out.used, row.expected.resolverUsed);
 
-        // Согласованность: если оба слоя дают имя, кодоген-слой делегирует/совпадает.
-        if (row.expected.renderer.has_value() && row.expected.resolver.has_value()) {
+        // Согласованность: если renderer даёт имя, кодоген-слой делегирует/совпадает.
+        if (row.expected.renderer.has_value()) {
             EXPECT_EQ(*row.expected.renderer, *row.expected.resolver);
         }
     }
@@ -315,7 +317,7 @@ TEST_F(TypeNameRenderTest, AbstractContainersHaveNoCppName) {
     EXPECT_EQ(CppTypeRenderer(m_types->read(), test::cppFactsViewOf(m_ctx)).render(tensor).value_or(""), "trust::Tensor");
 
     for (const TypeId id : {tuple, tensor}) {
-        EXPECT_FALSE(resolve(*m_types, m_ctx, id).cpp.has_value());
+        EXPECT_THROW((void)resolve(*m_types, m_ctx, id), ice::InternalCompilerError);
     }
     // `:Array`/`:Range` — абстрактные native-ШАБЛОН-маркеры (как `:Optional`/`:Str`): кодоген-слой
     // рендерит их имя без аргументов; для конкретного типа маркер не эмитится (нужна инстанциация).
@@ -333,7 +335,7 @@ TEST_F(TypeNameRenderTest, TrustPolicyNames) {
     ASSERT_TRUE(trust(m_types->interner().applyRefType(int32, RefType::kShared)).has_value());
     EXPECT_EQ(*trust(m_types->interner().applyRefType(int32, RefType::kShared)), "shared<Int32>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateArrayType(int32, {3})).has_value());
-    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "Array<Int32>");
+    EXPECT_EQ(*trust(m_types->interner().getOrCreateArrayType(int32, {3})), "Array<Int32, 3>");
     ASSERT_TRUE(trust(m_types->interner().getOrCreateRangeType(int32)).has_value());
     EXPECT_EQ(*trust(m_types->interner().getOrCreateRangeType(int32)), "Range<Int32>");
 }

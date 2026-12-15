@@ -76,8 +76,8 @@ TRUST_DIAG_SET(trust::syntax, DiagId, SYNTAX_DIAG_LIST)
     M(PragmaFlagSet, 11046, "{} expects exactly three arguments (option flag name, true, false)!")                                                             \
     M(PragmaMessage, 11047, "{}")                                                                                                                              \
     M(PragmaExpected, 11048, "@_PRAGMA_EXPECTED_ expects at least one expected token!")                                                                        \
-    M(PragmaTry, 11049, "@_PRAGMA_TRY_CLOSE_ expects exactly one argument (\"|}}\")!")                                                                          \
-    M(PragmaTryClose, 11050, "@_PRAGMA_TRY_CLOSE_: invalid closer '{}' (expected \"|}}\")")                                                                     \
+    M(PragmaTry, 11049, "@_PRAGMA_TRY_CLOSE_ expects exactly one argument (\"|}}\")!")                                                                         \
+    M(PragmaTryClose, 11050, "@_PRAGMA_TRY_CLOSE_: invalid closer '{}' (expected \"|}}\")")                                                                    \
     M(PragmaDoc, 11051, "@_PRAGMA_DOC_ expects exactly two arguments (macro name, documentation)!")                                                            \
     M(PragmaDocUnknown, 11052, "@_PRAGMA_DOC_: unknown macro '{}' (no doc to override)")                                                                       \
     M(PragmaFlagName, 11053, "{} expects option flag name!")                                                                                                   \
@@ -114,10 +114,30 @@ TRUST_DIAG_SET(trust::syntax, DiagId, SYNTAX_DIAG_LIST)
     M(ArrayLiteralNeedsComma, 11080,                                                                                                                           \
       "array literal requires a trailing comma before ']': write '[,]' (empty) or '[x,]' — a bare '[]'/'[x]' is a lambda capture list, not an array literal")  \
     M(NaturalBitwiseForm, 11081, "natural bitwise operator '{}' is not available; use the dotted form '{}'")                                                   \
-    M(TernaryConditionalUnsupported, 11082, "conditional operator '?:' is not supported; use an 'if else' statement as expression")                            \
+    M(TernaryConditionalUnsupported, 11082,                                                                                                                    \
+      "conditional operator '?:' is not supported; use an 'if else' statement as expression or the 'iif(cond, a, b)' macro")                                   \
     M(NaturalBitwiseCompoundAssign, 11083,                                                                                                                     \
       "C++ compound bitwise assignment '{}' is not available; TrustLang has no compound bitwise operator (bitwise ops are dotted) — write 'a = a {} b'")       \
-    M(NaturalBitwiseNot, 11084, "bitwise NOT is the prefix operator '.~.' (keyword 'bit_not'); the bare '~' is the nominal type-check operator ('x ~ :T')")
+    M(NaturalBitwiseNot, 11084, "bitwise NOT is the prefix operator '.~.' (keyword 'bit_not'); the bare '~' is the nominal type-check operator ('x ~ :T')")    \
+    M(StatementSemicolon, 11085, "a block/namespace statement must be terminated with ';'")                                                                    \
+    M(AppendOperatorSpacing, 11086, "append operator '[]=' is a single token and must be written without spaces")                                              \
+    M(NaturalBitwiseShift, 11087, "natural shift operator '{}' is not available; use {}")                                                                      \
+    M(NaturalBitwiseShiftForm, 11088,                                                                                                                          \
+      "unknown dotted shift operator '{}'; left shift is '.<.'; right shifts are '.>.' (logical) and '.>>.' (arithmetic/sign-propagating)")                    \
+    M(NestedTypeNeedsColon, 11090, "nested type declaration in a class body requires a leading ':' — write ':Type ::= ...;'")                                  \
+    M(UnsupportedForLoop, 11091, "'for' loops are not supported: write a 'while' loop with an explicit condition and index/step update")                       \
+    M(SwitchBranchSyntax, 11092,                                                                                                                               \
+      "switch branches use braced call syntax: 'case(value) {{ ... }};' and 'default {{ ... }};' (no fallthrough; 'match' is the preferred form)")             \
+    M(MacroNameUsedAsIdentifier, 11093,                                                                                                                        \
+      "macro '{}' cannot be used as an identifier here: its expansion produces unexpected syntax; rename it or use the dot-sigil form ('.{}') for a "          \
+      "member/field")                                                                                                                                          \
+    M(SemicolonAfterDsl, 11094,                                                                                                                                \
+      "expected ';' after the previous statement; DSL constructs (if/else, while, match, try) are statements and must be terminated with ';'")                 \
+    M(IncompleteMemberInitializer, 11095, "incomplete member: expected an initializer before ';' — a :Struct/:Class member is declared as `name: Type := _;`") \
+    M(ModuleExtraPath, 11096, "unexpected module path: a module path uses a single '\\' separator between group and name — write `\\\\group\\name()`")         \
+    M(LineContinuationSpacing, 11097,                                                                                                                          \
+      "Line continuation must be immediately followed by newline; whitespace between the backslash and the newline is not allowed")                            \
+    M(DslKeywordUsedAsIdentifier, 11098, "'{}' is a reserved DSL keyword and cannot be used as an identifier here; rename it{}")
 
 TRUST_ERROR_SET(trust::syntax, ErrorId, SYNTAX_ERROR_LIST)
 

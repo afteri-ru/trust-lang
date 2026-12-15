@@ -1,5 +1,5 @@
 // Целевые C++-факты ОБЪЯВЛЕНИЙ: C/C++-имя нативной привязки (импорт `x := %cpp ...;`, экспорт
-// `@[export("...")]`). ЕДИНСТВЕННЫЙ владелец факта (R1); принадлежит контракту цели
+// `@[export("...")@]`). ЕДИНСТВЕННЫЙ владелец факта (R1); принадлежит контракту цели
 // (`TargetContract`, `target/`), а НЕ языковой модели.
 //
 // Фазы (одно хранилище, один владелец — R1):
@@ -29,16 +29,24 @@ class DeclCppFacts {
     /// C/C++-имя нативной привязки; пусто — привязки нет.
     [[nodiscard]] std::string_view cppNameOf(DeclId id) const noexcept;
 
-    /// C-ABI-имя символа экспорта (`@[export("NAME")]` без `::`, Model B(b)): реальное C++-имя
+    /// C-ABI-имя символа экспорта (`@[export("NAME")@]` без `::`, Model B(b)): реальное C++-имя
     /// объявления СОХРАНЯЕТСЯ, а `NAME` публикуется `asm`-меткой. Пусто — C-ABI-экспорта нет.
     void setCppAliasName(DeclId id, std::string cppAlias);
     /// C-ABI-имя символа экспорта; пусто — нет.
     [[nodiscard]] std::string_view cppAliasNameOf(DeclId id) const noexcept;
 
+    /// Целевой факт «тело FREE-функции обязано быть в ЗАГОЛОВКЕ модуля» (C++-шаблон/`@[comptime@]`).
+    /// Вычисляется ОДИН раз C++-бэкендом (правило `bodyMustBeInModuleHeader`) при построении проекции
+    /// заголовка и сохраняется здесь; эмиссия заголовка читает факт, НЕ пересчитывая (R2/R39).
+    void setBodyInHeader(DeclId id, bool value);
+    /// Тело обязано быть в заголовке модуля (по умолчанию false).
+    [[nodiscard]] bool bodyInHeaderOf(DeclId id) const noexcept;
+
   private:
     struct Facts {
-        std::string cppName;  ///< C/C++-имя нативной привязки (пусто — привязки нет)
-        std::string cppAlias; ///< C-ABI-имя символа экспорта (пусто — C-ABI-экспорта нет)
+        std::string cppName;       ///< C/C++-имя нативной привязки (пусто — привязки нет)
+        std::string cppAlias;      ///< C-ABI-имя символа экспорта (пусто — C-ABI-экспорта нет)
+        bool bodyInHeader = false; ///< тело free-функции обязано быть в заголовке модуля
     };
 
     struct DeclIdHash {

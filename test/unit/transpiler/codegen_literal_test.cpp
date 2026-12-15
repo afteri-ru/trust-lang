@@ -62,16 +62,16 @@ TEST_F(TranspilerTest, GenerateToFileDictLiteral) {
     MapperRange nameRange(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 2));
     MapperRange dictRange(m_ctx.source().makeLoc(input_file, 6), m_ctx.source().makeLoc(input_file, 27));
 
-    // Литерал словаря: контракт - все элементы ArgNode (имя в text(), значение в m_value).
+    // Литерал словаря: контракт - все элементы ElementMember (имя в text(), значение в m_value).
     auto dictTerm = Term::Create(TermID::DICT, "", dictRange, parser::token_type::END);
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral, std::move(dictTerm));
-    // Безымянный элемент: ArgNode(имя="", значение).
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string(""), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1")));
+    // Безымянный элемент: ElementMember(имя="", значение).
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string(""), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "1")));
 
-    auto twoEl = std::make_shared<ArgNode>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2"));
+    auto twoEl = std::make_shared<ElementMember>(std::string("two"), nullptr, std::make_shared<Literal>(ParserToken::Kind::IntLiteral, "2"));
     dict->m_body.push_back(std::move(twoEl));
 
-    auto nameEl = std::make_shared<ArgNode>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3"));
+    auto nameEl = std::make_shared<ElementMember>(std::string("name"), nullptr, std::make_shared<Literal>(ParserToken::Kind::StrChar, "3"));
     dict->m_body.push_back(std::move(nameEl));
 
     auto nameTerm = Term::Create(TermID::NAME, "d", nameRange, parser::token_type::NAME);
@@ -138,7 +138,7 @@ TEST_F(TranspilerTest, GenerateToFileRangeLiteral) {
 TEST_F(TranspilerTest, VariantCompositeMemberValueNotImplemented) {
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Variant"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("a"), nullptr, std::make_shared<DictLiteralNode>(ParserToken::Kind::ArrayInit)));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("a"), nullptr, std::make_shared<DictLiteralNode>(ParserToken::Kind::ArrayInit)));
     auto variantDecl = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string("Value")), std::move(dict));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(variantDecl));
@@ -161,7 +161,7 @@ TEST_F(TranspilerTest, VariantCompositeMemberValueNotImplemented) {
 TEST_F(TranspilerTest, EnumCompositeMemberValueNotImplemented) {
     auto dict = std::make_shared<DictLiteralNode>(ParserToken::Kind::DictLiteral);
     dict->m_type = std::make_shared<IdentType>(std::string("Enum"));
-    dict->m_body.push_back(std::make_shared<ArgNode>(std::string("a"), nullptr, std::make_shared<DictLiteralNode>(ParserToken::Kind::ArrayInit)));
+    dict->m_body.push_back(std::make_shared<ElementMember>(std::string("a"), nullptr, std::make_shared<DictLiteralNode>(ParserToken::Kind::ArrayInit)));
     auto enumDecl = std::make_shared<Binary>(ParserToken::Kind::TypeDecl, std::make_shared<IdentName>(std::string("Color")), std::move(dict));
     std::vector<AstNodePtr> seq;
     seq.push_back(std::move(enumDecl));

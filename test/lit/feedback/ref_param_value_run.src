@@ -1,0 +1,22 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
+#
+# Обратная связь: нативная ссылка `ref<StrChar>` читается как значение-аргумент `StrChar`
+# (и кастуется `:StrChar(s)`) — копия, а не «character/string family mismatch».
+\std();
+
+show(s: StrChar): Int32 := { @return :Int32(s.size()); };
+
+helper(s: @[reftype("ref")@] StrChar): Int32 := {
+    $copy : StrChar := :StrChar(s);
+    @return show(s) + show($copy);
+};
+
+@main(): Int32 := {
+    $x : StrChar := "abc";
+    @print("{}\n", helper($x));
+    @return 0;
+};
+# GEN: show(
+# OUT: 6

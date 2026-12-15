@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1
+# RUN: %FileCheck %s <%t.out
+# Нативная ссылка `ref` (`@[reftype("ref")@]`, C++ `T&`) адресует объект напрямую: `*`/`*^`
+# НЕ применим (в отличие от `ptr`/smart). Fail-closed ошибка + fix-it (убрать `*`).
+A ::= :Class { v: Int32 := 7; };
+use(r: @[reftype("ref")@] A^): Int32 := { @return (*r).v; };
+
+# CHECK: error: '*' is not applicable to a native reference 'ref'

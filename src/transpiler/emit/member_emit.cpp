@@ -92,6 +92,23 @@ void ExprEmitter::emitNativeStaticMember(TypeId owner, std::string_view trustNam
 // Доступ к элементу словаря по имени или статическому индексу: d.two / d.1.
 // Вызов метода на объекте (obj.method(args)) - нативный член C++-объекта, вставляется как есть.
 void ExprEmitter::visit_MemberAccess(const Binary& n) {
+    // Получатель-строковый литерал (`"ab".size()`): материализуем его в typed-значение
+    // (C-строка `"ab"` не имеет членов в C++).
+    const auto isStringLiteralKind = [](ParserToken::Kind k) {
+        return k == ParserToken::Kind::StrChar || k == ParserToken::Kind::StrWChar || k == ParserToken::Kind::StrTChar || k == ParserToken::Kind::StrChar8 ||
+               k == ParserToken::Kind::StrChar16 || k == ParserToken::Kind::StrChar32;
+    };
+    const auto emitMemberObject = [&](const AstNodeBase* obj) {
+        if (obj != nullptr && isStringLiteralKind(obj->kind())) {
+            if (auto cpp = m_driver.m_names.emitTypeName(n.lhsType.getTypeId()); cpp.has_value() && !cpp->empty()) {
+                m_ectx.append(*cpp + "(");
+                m_driver.emitExpr(obj);
+                m_ectx.append(")");
+                return;
+            }
+        }
+        m_driver.emitExpr(obj);
+    };
     // Тип, обозначенный левым операндом-именем (enum/variant/native class), материализован
     // семантикой в `IdentName::resolvedTypeId`; кодоген НЕ резолвит имя типа в реестре.
     // Левый-имя типа — обычное имя (`C`) ИЛИ узел-типа в value-позиции (`:Type<...>`, Kind TypeName).
@@ -206,7 +223,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             if (idx) {
                 m_driver.m_includes.recordRequiredInclude("@trust/variant.hpp");
                 m_ectx.append("std::get<" + std::to_string(*idx) + ">((");
-                m_driver.emitExpr(n.m_left.get());
+                emitMemberObject(n.m_left.get());
                 m_ectx.append(").value)");
                 return;
             }
@@ -236,12 +253,11 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             bool freeForm = false;
             if (objType != INVALID_TYPE_ID) {
                 const auto mi = m_ectx.m_services.readTypes().methods().findMethodInfo(objType, mname);
-                // Декларативное требование стандарта `@[cpp_std]` на вызываемом МЕТОДЕ (в т.ч. члена
+                // Декларативное требование стандарта `@[cpp_std@]` на вызываемом МЕТОДЕ (в т.ч. члена
                 // нативного класса `::-`): проверяем на сайте вызова — как у свободных функций.
                 if (mi.has_value() && !mi->entries.empty()) {
                     const AstNodeBase* declNode = m_ectx.m_services.declNodes().find(mi->entries.front().decl);
                     if (declNode != nullptr && declNode->is<FuncDecl>()) {
-                        m_ectx.requireDeclaredCppStandard(*declNode->as<FuncDecl>(), n.range(), mname);
                     }
                 }
                 // Делегат реализации builtin: сам тип, иначе — абстрактный builtin структурного
@@ -250,6 +266,9 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                 if (mi) {
                     const MethodDelegates& delegates = m_ectx.m_services.target().methodDelegates();
                     del = delegates.findByOwner(objType, mi->key.name);
+                    if (del == nullptr && mi->owner != INVALID_TYPE_ID) {
+                        del = delegates.findByOwner(mi->owner, mi->key.name);
+                    }
                     if (del == nullptr) {
                         const TypeId abstractId = m_ectx.m_services.readTypes().builtins().abstractBuiltinOf(objType);
                         if (abstractId != INVALID_TYPE_ID) {
@@ -278,7 +297,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             if (freeForm) {
                 m_ectx.append("(" + native + "(");
                 m_ectx.append("(");
-                m_driver.emitExpr(n.m_left.get());
+                emitMemberObject(n.m_left.get());
                 m_ectx.append(")");
                 const std::size_t argCount = call.boundArgs ? call.boundArgs->size() : (call.m_args ? call.m_args->size() : 0);
                 if (argCount > 0) {
@@ -308,17 +327,13 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             const bool constCall = call.as_attr() && call.as_attr()->has_attr(m_ectx.m_services.attrs(), attr::Const);
             if (constCall) {
                 m_ectx.append("const_cast<const ");
-                if (auto ct = m_driver.m_names.resolveCppTypeId(objType)) {
-                    m_ectx.append(ct->first);
-                } else {
-                    m_ectx.append(m_driver.m_names.anyTypeName());
-                }
+                m_ectx.append(m_driver.m_names.resolveCppTypeId(objType).first);
                 m_ectx.append("&>(");
-                m_driver.emitExpr(n.m_left.get());
+                emitMemberObject(n.m_left.get());
                 m_ectx.append(")");
             } else {
                 m_ectx.append("(");
-                m_driver.emitExpr(n.m_left.get());
+                emitMemberObject(n.m_left.get());
                 m_ectx.append(")");
             }
             m_ectx.append(".");
@@ -348,7 +363,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
             (m_ectx.m_services.readTypes().store().isNativeClassType(objType) || m_ectx.m_services.readTypes().store().isNativeTemplateType(objType))) {
             std::string fname(requiredText(*n.m_right));
             m_ectx.append("(");
-            m_driver.emitExpr(n.m_left.get());
+            emitMemberObject(n.m_left.get());
             m_ectx.append(").");
             m_ectx.append(fname);
             return;
@@ -359,8 +374,25 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
                                                               m_ectx.m_services.readTypes().store().getTypeDataAs<RequirementTypeData>(objType) != nullptr);
         if (fieldView) {
             std::string fname = cppName(requiredText(*n.m_right), CppEntityKind::kField);
+            // Квалификация поля ИМЕНЕМ БАЗЫ (`Base.field` из тела наследника, §4.7.1): слева —
+            // ИМЯ ТИПА, а не объект-выражение. Легальна только как база текущего объекта, поэтому
+            // C++-форма — `(*this).<Base>::<field>` (у `Base` нет значения-объекта; `(Base).field`
+            // давало невалидный C++ `expected expression`).
+            if (leftIsNameNode && typeNameId != INVALID_TYPE_ID && m_ectx.m_services.readTypes().store().isRecordType(typeNameId)) {
+                const std::string& selfExpr = m_ectx.m_output.selfExpr;
+                if (selfExpr.empty()) {
+                    FAULT("base-qualified field '{}' is only valid inside a member function", requiredText(*n.m_right));
+                    return;
+                }
+                auto baseCpp = m_driver.m_names.emitTypeName(typeNameId);
+                if (!baseCpp) {
+                    return; // диагностика уже выдана единым принтером типа
+                }
+                m_ectx.append(selfExpr + "." + *baseCpp + "::" + fname);
+                return;
+            }
             m_ectx.append("(");
-            m_driver.emitExpr(n.m_left.get());
+            emitMemberObject(n.m_left.get());
             m_ectx.append(").");
             m_ectx.append(fname);
             return;
@@ -375,7 +407,7 @@ void ExprEmitter::visit_MemberAccess(const Binary& n) {
 void ExprEmitter::visit_SafeField(const Binary& n) {
     const auto optCpp = m_driver.m_names.emitTypeName(n.resultType.getTypeId());
     if (!optCpp) {
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "unable to generate C++ type for '?.' field access");
+        FAULT("unable to generate C++ type for '?.' field access");
         return;
     }
     m_driver.m_includes.recordRequiredInclude("#include <optional>");

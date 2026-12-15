@@ -1,0 +1,58 @@
+# RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь (R01/R02/R17): safety-диагностики времени жизни — Error ПО УМОЛЧАНИЮ
+# (без -Wdependent-* флагов; -q подавляет только warning, не ошибки). Возврат представления,
+# производного от локального источника (shared-владельца `*n`, значения `&x`, view-типа
+# `strSpanOf(local)`), и мутация/перемещение источника при живом view — семантическая ошибка
+# в `.src`, кодоген/C++-бэкенд не запускаются.
+\std();
+
+Node ::= :Class { v: Int32 := 7; };
+
+leak_owner(): @[reftype("dependent")@] Node := {
+    &* n := :Node();
+    @return *n;
+};
+
+leak_value(): @[reftype("dependent")@] Int32 := {
+    x : Int32 := 5;
+    @return & x;
+};
+
+bad_span(): StrSpan := {
+    s : StrChar := "abcdef";
+    @return strSpanOf(s);
+};
+
+Holder ::= :Class { s: StrSpan := _; };
+
+bad_field(): Holder := {
+    t : StrChar := "abcdef";
+    $v := Holder();
+    v.s = strSpanOf(t);
+    @return v;
+};
+
+mutate_source(): Int32 := {
+    s : StrChar := "abcdef";
+    $v := strSpanOf(s);
+    s = "changed";
+    @return :Int32(v.size());
+};
+
+move_source(): Int32 := {
+    s : StrChar := "abcdef";
+    $v := strSpanOf(s);
+    s :=: _;
+    @return :Int32(v.size());
+};
+
+@main(): Int32 := { @return 0; };
+
+# CHECK: error: derived view escapes its scope (returned); source 'n'
+# CHECK: error: derived view escapes its scope (returned); source 'x'
+# CHECK: error: derived view escapes its scope (returned); source 's'
+# CHECK: error: derived view 'v' escapes its scope (returned); source 't'
+# CHECK: error: cannot change the owner 's' while dependent variable(s) 'v' are alive
+# CHECK: error: cannot change the owner 's' while dependent variable(s) 'v' are alive
+# CHECK-NOT: .cppt:

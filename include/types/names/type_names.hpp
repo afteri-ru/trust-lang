@@ -108,9 +108,15 @@ inline constexpr std::string_view AccessShared = "AccessShared";
 /// Имя берётся из реестра (findType/emitTypeName), НЕ хардкодится строкой.
 inline constexpr std::string_view StaticUnique = "StaticUnique";
 
+/// Владельцы handle-API видов ссылок (`shared`/`weak`): builtin-маркеры для .src-реализации
+/// методов ссылочной обёртки (`has_value`/`reset`). Не являются номинальными шаблонами типов:
+/// идентичность `shared<T>`/`weak<T>` — `RefType` (+ `RefTypeData` для политики/deleter/impl).
+inline constexpr std::string_view SharedHandle = "SharedHandle";
+inline constexpr std::string_view WeakHandle = "WeakHandle";
+
 // Группа Group::kDeleterPolicy; C++-имя (trust::FreeDeleter) приходит из stdlib/core/mem.src.
 // Имя в реестре = РЕАЛЬНОЕ имя
-// класса: аргумент атрибута `@[deleter(FreeDeleter)]` резолвится через findType.
+// класса: аргумент атрибута `@[deleter(FreeDeleter)@]` резолвится через findType.
 inline constexpr std::string_view FreeDeleter = "FreeDeleter";
 inline constexpr std::string_view FileDeleter = "FileDeleter";
 

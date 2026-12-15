@@ -1,0 +1,14 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=NOGUARD <%t.cpp
+#
+# Без внешних `@[include]` (только stdlib/compiler-provided заголовки) macro-guard не включается:
+# в сгенерированный C++ не попадают `#pragma push_macro`/`#undef`-прелюдии.
+\std();
+
+@main(): Int32 := {
+    v := [3, 1, 2,];
+    sort(v);
+    @print("{}\n", v[0]);
+    @return 0;
+};
+
+# NOGUARD-NOT: #pragma push_macro

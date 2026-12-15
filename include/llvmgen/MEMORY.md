@@ -2,20 +2,28 @@
 
 > scope: include/llvmgen (public API)
 > role: persistent-memory
-> last_reviewed: 2026-12-15
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
 
 `llvmgen` — нативный LLVM-бэкенд: фасад `llvmgen/llvmgen.hpp` (`emitIr`, `emitObject`,
 `mangleFunction`), диагностики владельца — `llvmgen/diag.hpp` (`Unsupported`, `Codegen`).
-Две цели компонента: статический `llvmgen_lib` (HIR-понижение через `impl/codegen.cpp`,
-линкуется в `trustc`) и SHARED `trust_llvm` (`libtrust-llvm.so` — `impl/llvm_bridge.cpp`,
-`impl/object_emit.cpp`, `impl/mangle_service.cpp`; только LLVM/Clang, без проектных статических
-библиотек). Граница между ними — plain-API мост `impl/llvm_bridge.hpp` (`IrBridge`, только
-std-типы). Стадия конвейера — `pipeline/backend/backend_llvm.cpp`.
+**Реализация — runtime-плагин `libtrust-llvm.so`** (`cmake/backend_targets.cmake`): компонент
+header-only (INTERFACE), а TU (`impl/codegen.cpp`, `impl/llvm_bridge.cpp`, `impl/object_emit.cpp`,
+`impl/mangle_service.cpp`) собираются в разделяемую библиотеку-плагин (PIC, линкует LLVM+clang-cpp;
+проектные статические либы НЕ линкуются — символы резолвит host). Плагин экспортирует один вход
+`trust_backend_llvm()` (таблица `BackendAbi::stages`, R60); host держит только строку стадии `Llvm`
+(предикат запроса — единый `stages.hpp::slotRequested`).
+Собирается только при `TRUST_BUILD_LLVM_BACKEND`; при OFF CLI отвергает `--backend=llvm`/`--emit-llvm`
+по отсутствию плагина (`backendRegistry().abi(BackendId::Llvm)==nullptr`).
 
 ## Facts and invariants
+
+- **⚠ Capability-столбец операций представления — `llvmgen/representation_ops.hpp` (R63):** ключ —
+  `RepresentationOperation` нейтрального каталога (per-operation запись); текущий скалярный subset не реализует ни одной операции
+  представления HIR (столбец `kUnsupported`), и `codegen.cpp` для узла-операции выдаёт `Unsupported` с
+  именем операции каталога; расхождение столбца и фактического lowering — `EXPECT`.
 
 - **⚠ Классификация типов — по `TypeId`, НЕ по строковым именам типов (R1/R39):** тип возврата берётся
   из семантически материализованной аннотации (`IdentType::resolvedState`/`resolvedTypeId`),
@@ -26,7 +34,7 @@ std-типы). Стадия конвейера — `pipeline/backend/backend_llv
 - **⚠ Только `HIR` — вход lowering'а** (R39): бэкенд читает HIR и `RunServices`, не резолвит
   семантику повторно.
 - **⚠ Triple — единственный источник `TargetContract::effectiveTriple()`:** стадия читает целевой
-  контракт (`BackendRequest::target`), передаёт effective triple в `emitIr`/`emitObject`; хост
+  контракт (`RunServices::target()`), передаёт effective triple в `emitIr`/`emitObject`; хост
   в `llvmgen` не вычисляется повторно.
 - **⚠ Манглинг имён C++-рантайма — только через Clang** (`MangleContext`): ручного Itanium-манглера
   нет; имя обязано совпадать с рантайм-архивом `libtrust_llvm_rt.a` (C++-шим, собирается Clang
@@ -42,10 +50,12 @@ std-типы). Стадия конвейера — `pipeline/backend/backend_llv
   пропуск/переинтерпретация).
 - **⚠ Эмиссия объекта — PIC** (`Reloc::PIC_`): по умолчанию хост-Windows/Linux-драйвер линкует PIE;
   без PIC объект не линкуется в PIE.
-- **⚠ Сборка гейтится `TRUST_BUILD_LLVM_BACKEND` (default OFF):** манифест компонента объявлен всегда, но
-  при OFF `trust_llvm` (LLVM/Clang) и per-pipeline линковка не создаются, `impl/codegen.cpp` под
-  `#ifdef TRUST_HAS_LLVM_BACKEND` компилируется в пустой TU, а стадия `Llvm` — fail-closed stub
-  (`pipeline/backend/backend_llvm_stub.cpp`). `--backend=llvm`/`--emit-llvm` при OFF отвергаются CLI.
+- **⚠ Сборка гейтится `TRUST_BUILD_LLVM_BACKEND` (default OFF):** манифест компонента объявлен всегда
+  (header-only), но при OFF плагин `libtrust-llvm.so` не собирается, `find_package(Clang)` пропускается,
+  а `--backend=llvm`/`--emit-llvm` отвергаются CLI по отсутствию плагина (`backendRegistry().available(BackendId::Llvm)` — false).
+  При OFF-конфигурации удаляется старый `backends/libtrust-llvm.so` (иначе загрузчик обнаружил бы
+  «сироту» и бэкенд считался бы доступным). LLVM-библиотека остаётся dependency проекта (MD5/ArrayRef/
+  target parser вне бэкенда).
 
 ## Decisions
 

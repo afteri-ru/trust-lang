@@ -3,6 +3,7 @@
 #include "transpiler/transpiler.hpp"
 #include "transpiler/emit/emit_common.hpp"
 #include "ast/ast_nodes.hpp"
+#include "ast/declaration_ids.hpp"
 #include "attrs/attr_builtin.hpp"
 #include "ast/ref_syntax.hpp"
 #include "ast/ident_name.hpp"
@@ -33,6 +34,13 @@ bool bodyMustBeInModuleHeader(const FuncDecl& func, const AttrPool& attrs) {
 void DeclEmitter::visit_VarDecl(const VarDecl& n) {
     // Заголовок модуля публикует только ОБЪЯВЛЕНИЕ (`extern`), поэтому определение переменной
     // эмитится здесь всегда — `isPublishedByHeader` касается типов и generic/constexpr функций.
+    // Исключение — `@[comptime@]`-КОНСТАНТА модуля (`@[comptime@]` + `^`): заголовок пакета несёт
+    // ОПРЕДЕЛЕНИЕ `inline constexpr T name = init;` (C++ `constexpr` требует определения в том же TU);
+    // повтор в `.cppt` дал бы `redefinition`. См. `generateVarDeclToFile`.
+    if (n.has_attr(m_ectx.m_services.attrs(), attr::Comptime) && n.has_attr(m_ectx.m_services.attrs(), attr::Const) &&
+        (m_ectx.m_declFacts.isPublishedByHeader(&n) || m_ectx.m_declFacts.isDeclaredByHeader(&n))) {
+        return;
+    }
     generateVarDeclToFile(n, m_ectx.m_output.out);
 }
 
@@ -47,7 +55,7 @@ void DeclEmitter::visit_FuncDecl(const FuncDecl& n) {
         return;
     }
     // В заголовке тело generic/constexpr free-функции обязательно; прочие тела выносит `.cppt`.
-    if (m_ectx.m_mode.forwardDeclOnly && bodyMustBeInModuleHeader(n, m_ectx.m_services.attrs())) {
+    if (m_ectx.m_mode.forwardDeclOnly && m_ectx.m_services.declCppFacts().bodyInHeaderOf(declarationIdOf(n))) {
         if (headerBodyUnpublishable(m_ectx, n)) {
             return;
         }
@@ -80,7 +88,7 @@ void DeclEmitter::visit_EnumDecl(const Sequence& node) {
     faultUnexpectedKind("DeclEmitter", node);
 }
 
-void DeclEmitter::visit_EnumMember(const Sequence& node) {
+void DeclEmitter::visit_EnumMemberList(const Sequence& node) {
     // Enum строится из TypeDecl; самостоятельный EnumMember не производится.
     faultUnexpectedKind("DeclEmitter", node);
 }

@@ -3,7 +3,7 @@
 #include "utils/error.hpp" // EXPECT — инвариант стека контекста (диагностика обязана дать диагностику)
 
 // Текст исходной строки приходит через SourceTextProvider (внедряет `session`): зависимости
-// diag->session нет (см. component_deps_guard). Рендеринг вынесен в сменный форматтер
+// diag->session нет (граница слоёв; см. cmake/header_view.cmake). Рендеринг вынесен в сменный форматтер
 // (diag/serialize): движок фильтрует/считает/накапливает, печатает форматтер.
 
 #include <format>
@@ -80,7 +80,7 @@ DiagnosticEntry* DiagnosticEngine::emitExplicit(Severity sev, MapperRange range,
     // `behavior=Error`): побеждает более высокая; `-W<name>=...`/`-Wno-<name>` — только
     // подавление/повышение, НЕ понижение явной severity. Fatal не фильтруется.
     if (sev != Severity::Fatal && m_opts != nullptr && !optName.empty()) {
-        const Severity opt_sev = m_opts->getByName(optName);
+        const Severity opt_sev = m_opts->getByNameAt(optName, range);
         if (opt_sev == Severity::Ignore) {
             return nullptr;
         }

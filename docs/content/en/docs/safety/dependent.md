@@ -34,33 +34,42 @@ not at runtime.
   `break`/`continue`/`return`/`throw`); for `&?` observers the last use is taken into account.
   Same-named variables in different scopes are never conflated.
 - **Escape**: returning a `@[dependent@]` view or storing it into a non-view place is reported as
-  `dependent-escape`; a `&?` observer is refcount-safe.
+  `dependent-escape` (**Error by default**); a `&?` observer is refcount-safe. Returning a `dependent`
+  value derived from a local source (including `*n` — dereferencing a local owner) is also an escape;
+  returning a native reference/pointer (`ref`/`ptr`) from a function definition is forbidden (NR1).
+  `-q` suppresses only warnings, never errors; an explicit `-Wdependent=ignore` /
+  `-Wdependent-escape=ignore` is a deliberate opt-out from the guarantee.
 
 ## Three distinct mechanisms
 
 | Mechanism | What it controls | Diagnostic |
 |---|---|---|
-| The `@[dependent@]` attribute | the contract "this object holds a view into someone else's data"; set on a class/type, method, or variable | `-Wdependent=ignore\|warning\|error` |
-| Smart-reference views | a `&?` observer from `shared`: source mutation/move while the observer is alive | `-Wdependent-owner-mutated`, `-Wdependent-owner-moved`, `-Wdependent-region-mismatch`, `-Wdependent-escape` |
+| The `@[dependent@]` attribute | the contract "this object holds a view into someone else's data"; set on a class/type, method, or variable | `-Wdependent` (**Error** by default), `-Wdependent-escape` (**Error** by default); `=ignore\|warning\|error` |
+| Smart-reference views (`&?`) | a `&?` observer from `shared`: source mutation/move while the observer is alive (weak expiry is safe — Warning by default) | `-Wdependent-owner-mutated`, `-Wdependent-owner-moved`, `-Wdependent-region-mismatch`, `-Wdependent-escape` |
 | `Shared::borrow()` | a **runtime** observer (`SharedBorrowedRef`): expiry is checked at runtime (`valid()`/`access()`) | — (not a static analysis) |
 
 ## What the `@[dependent@]` attribute tracks
 
 - a **class/type** marked with `@[dependent@]` (by contract it holds a view/pointer to someone else's
   data — any variable of such a type is dependent). The attribute is **inherited by derived types**
-  (specializations/kinds, e.g. the iterator kinds `IterForward<T>`/`IterBidirectional<T>`); no separate marking of methods is required;
-- a **method** marked with `@[dependent@]` (it returns a view into internal data — the result is
-  dependent on the object);
+  (specializations/kinds, e.g. the iterator kinds `IterForward<T>`/`IterBidirectional<T>` and view
+  types `StrSpan`/`ByteSpan`/`StrCursor`); no separate marking of methods is required;
+- a **method** and a **free function** marked with `@[dependent@]` (they return a view into internal
+  data / the passed argument — the result depends on the object/argument: `strSpanOf`, `byteSpanOf`,
+  `cursorOf`, `data`/`c_str`/`chars`);
 - a **variable** marked with `@[dependent@]` (it explicitly declares the variable dependent).
 
-There is NO auto-tracking by expression form: value-copies (including `obj[i]` — a **copy** of an
-element) are not dependent. For smart references (`shared`/`weak`) their views are tracked by a
-separate analyzer (`-Wdependent-*`); `unique` is monopolistic ownership and has no views/aliases.
+Tracking is **by the declared `@[dependent@]` contract** (type/method/function/variable), NOT by
+expression form: value-copies (including `obj[i]` — a **copy** of an element) are not dependent. For
+smart references (`shared`/`weak`) their views are tracked by a separate analyzer (`-Wdependent-*`);
+`unique` is monopolistic ownership and has no views/aliases.
 
 ## What is NOT a violation
 
-- Mutating a `shared` source while a `weak` observer is alive is normal refcount behavior
-  (the observer expires safely; `-Wdependent-owner-mutated` does not fire for `shared`);
+- Mutating/moving/resetting a `shared` source while a `weak` observer is alive is normal refcount
+  behavior (the observer expires safely; accessing it throws `trust::Error`);
+  `-Wdependent-owner-mutated` does not fire for `shared`, `-Wdependent-owner-moved` is a Warning by
+  default;
 - a value-copy (`obj[i]`, copying an object) is not a view;
 - expiry of `weak`/`SharedBorrowedRef` is a runtime check (`valid()`/`access()`), not static
   invalidation.
@@ -94,12 +103,13 @@ a = [4, 5, 6,];             # OK
 ```
 
 A view from `shared` (`&?` — a weak observer); moving/resetting the source while the observer is
-alive is `-Wdependent-owner-moved`:
+alive is a Warning `-Wdependent-owner-moved` (the observer expires safely; use `=error` for a strict
+error):
 
 ```trust
 &* x := 5;
-&? w := & x;
-x :=: _;                    # ERROR: source moved while a view is alive
+&? w := &? x;
+x :=: _;                    # WARNING: source moved while a weak observer is alive
 ```
 
 An interactive borrow example — [playground refs_dependent](/en/playground/?file=refs_dependent).
@@ -121,10 +131,10 @@ g := [&z](d:Int32):Void { z = z + d; };   # g is a view of z
 z = 10;                                  # ERROR -Wdependent: source mutation
 ```
 
-> **Status.** For `shared` the operator `&` creates a `&?` observer (`weak`), and for a value/`dependent`
-> it creates a dependent borrow (`dependent`, C++ `T&`). For the exclusive `unique` a borrow is FORBIDDEN
-> (`& u` → error; only move/swap are allowed). The analysis is flow-sensitive (CFG,
-> branches/loops/early exits); interprocedural effects are not modelled (parameters are passed by value).
+> **Status.** The `&?` operator creates a `weak` observer from `shared`, while `&` creates a dependent
+> borrow (`dependent`, C++ `T&`) of an lvalue of any kind (including a `shared` handle, NOT weak). For the
+> exclusive `unique` a borrow is FORBIDDEN (`& u` → error; only move/swap are allowed). The analysis is
+> flow-sensitive (CFG, branches/loops/early exits); interprocedural effects are not modelled (parameters are passed by value).
 
 Tests: `test/lit/pipeline/diag/dependent/value_copy_not_tracked.src` (a value-copy is not tracked);
 invalidation diagnostics — `test/lit/pipeline/diag/dependent-flow/*`.

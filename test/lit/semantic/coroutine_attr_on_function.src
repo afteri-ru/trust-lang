@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# Носитель асинхронного протокола — ОБЪЯВЛЕНИЕ типа: `@[coroutine(...)]` и `@[awaitable]` на
+# Носитель асинхронного протокола — ОБЪЯВЛЕНИЕ типа: `@[coroutine(...)@]` и `@[awaitable@]` на
 # функции не к чему привязать (promise_type/operator co_await живут в нативном типе).
 \std();
 
@@ -11,4 +11,4 @@
 @main():Int32 := { 0 }
 
 # CHECK: error: @[coroutine(...)@]: frame capabilities are declared on the frame type declaration
-# CHECK: error: @[awaitable] applies to a type declaration, not to a function
+# CHECK: error: @[awaitable@] applies to a type declaration, not to a function

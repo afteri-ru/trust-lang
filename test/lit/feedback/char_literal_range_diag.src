@@ -1,0 +1,11 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+#
+# Обратная связь: константный литерал вне диапазона `:Char` (знаковый 8-битный) диагностируется
+# на компиляции, а не откладывается до runtime `checked_cast`.
+\std();
+
+@main(): Int32 := {
+    $c : Char := :Char(0xC3);
+    @return 0;
+};
+# CHECK: error: integer literal '0xC3' is out of range for type 'Char'

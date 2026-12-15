@@ -12,7 +12,7 @@ The *TrustLang* syntax has several rules common to the whole language:
 
 - The language is built on **grammar rules**, not on keywords. The lexer and parser
   are single-pass, simple and fast, while the usual keyword notation
-  (`@if`, `@while`, `@func`, ...) is implemented on top of the base syntax through
+  (`if`, `while`, `func`, ...) is implemented on top of the base syntax through
   [macros](macros/).
 - Terms of the source text are first recognized by the lexer, then the macro processor replaces
   term sequences in the parser read loop (`Parser::GetNextToken`), and only after that the terms

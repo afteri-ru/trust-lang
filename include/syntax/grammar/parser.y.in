@@ -30,11 +30,16 @@
 /* start symbol is named "start" */
 %start start
 
-/* Грамматика с задокументированными shift/reduce-конфликтами (%expect 8).
+/* Грамматика с задокументированными shift/reduce-конфликтами (%expect 16).
  * kind trust-контракта — одиночный NAME после `@{`, отделённый стрелкой `-->` (FOLLOW):
  * `@{ kind --> expr @}`. Голой формы `@{ expr @}` НЕТ (kind всегда явный).
  *
- * ── shift/reduce-конфликты (8): LT ×3, ATTRIBUTE ×3, DOCUMENT_INLINE ×2; всё разрешается shift'ом ──
+ * ── shift/reduce-конфликты (16): LT ×3, ATTRIBUTE ×3, DOCUMENT_INLINE ×2, TAKE-CALL-POSTFIX ×8; всё разрешается shift'ом ──
+ * TAKE-CALL-POSTFIX (8 состояний): после `take call` и постфиксного токена (`field`/`LBRACKET`)
+ *    shift связывает постфикс с операндом take (`*(*n).parent` = `*((*n).parent)`, приоритет
+ *    постфикса крепче префиксного `*`, как в C/C++), reduce дал бы `(*(*n)).parent`.
+ *    Явные скобки вокруг take (`(*p).field`) приходят отдельной продукцией `factor` и не
+ *    затрагиваются (take-узел помечен `m_parenthesized`).
  * LT (3 состояния):
  *   1. `type_class • LT`: `type_plain` vs `tmpl_ctor` (позиция значения И база-вызов конструктора
  *      `:Class<T>(args)` — после унификации это ЕДИНОЕ правило `tmpl_ctor`) и `type_name_tmpl`
@@ -61,7 +66,7 @@
  * ОБЩЕЕ ПРАВИЛО: число S/R-конфликтов не должно МОЛЧА увеличиваться; уменьшение допустимо
  * (обновляются значение `%expect` и эта шапка). Увеличение — только осознанное решение с объяснением.
  */
-%expect 8
+%expect 16
 
 /* write out a header file containing the token defines */
 %defines
@@ -179,6 +184,25 @@
 
 %% /*** Grammar Rules ***/
 
+/* Единые необязательные части (один нетерминал на факт: пусто -> nullptr). */
+call_opt: %empty
+            {
+                $$ = nullptr;
+            }
+        |  call
+
+types_opt: %empty
+            {
+                $$ = nullptr;
+            }
+        |  types
+
+args_opt: %empty
+            {
+                $$ = nullptr;
+            }
+        |  args
+
 /* Разделитель */
 separator: SEMICOLON
 
@@ -205,9 +229,7 @@ ns_part:  NAME
             }
         | ns_part  NAMESPACE  NAME   
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($2)->AppendLeft(TERM($1));
+                $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
                 TERM($$)->m_id = TermID::STATIC;
                 // У переменных namespace собирается в m_text через FinalizeAndTest
             }
@@ -215,8 +237,8 @@ ns_part:  NAME
 ns_start:  NAMESPACE
 
 name_no_attr:  ns_part
-        /* Голый `::` как ИМЯ (альтернатива `| ns_start`) удалён: он делал `::` неотличимым от
-         * маркера наследования `class_type_base: ns_start` (reduce/reduce на lookahead LBRACE —
+        /* Голый `::` не является ИМЕНЕМ: он неотличим от маркера наследования
+         * `class_type_base: ns_start` (reduce/reduce на lookahead LBRACE —
          * `native_class_fwd: name LBRACE` vs `class_type_def: class_type_bases LBRACE`).
          * Квалифицированные формы `::name`/`::a::T` сохраняются (`ns_start ns_part`,
          * `ns_start ns_part NAMESPACE type_class`), блок `:: { ... }` — `block_all: ns_start ...`. */
@@ -248,33 +270,27 @@ name_attr:  name_no_attr
             }
     |  attr  name_no_attr
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
                 TERM($$)->FinalizeAndTest(TERM($$)->m_id);
             }
     |  attr  native
             {
                 // Атрибуты перед нативным идентификатором (%...) - напр. forward-декларация
                 // нативной функции `@[format("printf",1,2)@] %printf(...) := ...;`.
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
                 TERM($$)->FinalizeAndTest(TERM($$)->m_id);
             }
 
 name:   name_attr
         | ns_part  NAMESPACE  type_class
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($2)->AppendLeft(TERM($1));
+                $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
                 TERM($$)->FinalizeAndTest(TermID::STATIC);
                 // У переменных namespace собирается в m_text через FinalizeAndTest
             }
         | ns_start  ns_part  NAMESPACE  type_class
             {
-                $$ = $4;
-                TERM($$)->AppendLeft(TERM($3));
-                TERM($3)->AppendLeft(TERM($2));
+                $$ = driver.joinQualified(TERM($2), TERM($3), TERM($4));
                 TERM($2)->AppendLeft(TERM($1));
                 TERM($$)->FinalizeAndTest(TermID::STATIC);
                 // У переменных namespace собирается в m_text через FinalizeAndTest
@@ -340,13 +356,7 @@ type_dims: type_dim
  * `~~`/`<~`/`<~~` — те же операторы, что и в выражениях: `~~` ПОЛЕВАЯ граница (поля образца),
  * `<~`/`<~~` ИНТЕРФЕЙСНАЯ (все/ровно публичные методы образца); номинал — `:` и `~`.
  * `~~~` диагностируется валидатором как недопустимое. */
-type_set_expr:  types
-            {
-                // Один тип БЕЗ связки остаётся обычным типом (не набором): `:(:A)` и `Name ::= :A`
-                // сохраняют прежний смысл. Набором терм становится только при `+`/`-`/`~~`/`<~`.
-                $$ = $1;
-            }
-        |  OPERATOR_DUCK  types
+type_set_atom:  OPERATOR_DUCK  types
             {
                 $$ = driver.createTypeSet(TERM($1), TERM($2));
             }
@@ -364,31 +374,28 @@ type_set_expr:  types
                 // Номинальная ветка `~ :X` в наборе/границе (синоним `:`/`<T:X>`).
                 $$ = driver.createTypeSet(TERM($1), TERM($2));
             }
-        |  type_set_expr  PLUS  types
+
+type_set_tail:  type_set_atom
+        |  types
             {
-                $$ = driver.appendTypeSetMember(TERM($1), TERM($2), TERM($3));
+                // Продолжение набора через `+` с обычным типом: знак связки — `+`.
+                $$ = driver.createTypeSet(Term::CreateSymbol('+'), TERM($1));
+            }
+
+type_set_expr:  types
+            {
+                // Один тип БЕЗ связки остаётся обычным типом (не набором): `:(:A)` и `Name ::= :A`
+                // остаются обычным типом. Набором терм становится только при `+`/`-`/`~~`/`<~`.
+                $$ = $1;
+            }
+        |  type_set_atom
+        |  type_set_expr  PLUS  type_set_tail
+            {
+                $$ = driver.appendTypeSetMemberSet(TERM($1), TERM($3));
             }
         |  type_set_expr  MINUS  types
             {
                 $$ = driver.appendTypeSetMember(TERM($1), TERM($2), TERM($3));
-            }
-        |  type_set_expr  PLUS  OPERATOR_DUCK  types
-            {
-                $$ = driver.appendTypeSetMember(TERM($1), TERM($3), TERM($4));
-            }
-        |  type_set_expr  PLUS  OPERATOR_DUCK  dictionary
-            {
-                // Присоединение ветки-ОБРАЗЦА требований к ПОЛЯМ.
-                $$ = driver.appendTypeSetMember(TERM($1), TERM($3), TERM($4));
-            }
-        |  type_set_expr  PLUS  OP_COMPARE  types
-            {
-                $$ = driver.appendTypeSetMember(TERM($1), TERM($3), TERM($4));
-            }
-        |  type_set_expr  PLUS  TILDE  types
-            {
-                // Присоединение номинальной ветки `~ :X`.
-                $$ = driver.appendTypeSetMember(TERM($1), TERM($3), TERM($4));
             }
 
 type_class:  COLON  name_no_attr
@@ -408,8 +415,7 @@ type_class:  COLON  name_no_attr
             {
                 // Атрибуты перед именем типа (напр. `fmt: @[reftype(ptr)@] Char^`):
                 // атрибут относится к типу (m_attr), см. convertAttrsToNode/семантику.
-                $$ = $3;
-                driver.mergeAttrs(TERM($$), TERM($2));
+                $$ = driver.withAttrs(TERM($3), TERM($2));
                 TERM($$)->AppendLeft(TERM($1));
                 TERM($$)->FinalizeAndTest(TermID::TYPE);
             }
@@ -717,9 +723,7 @@ strtype: strtchar
             }
         |  name_to_concat  MACRO_CONCAT  name_to_concat
            {            
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1)); 
-                TERM($$)->AppendRight(TERM($3)); 
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3)); 
             }
     
 
@@ -740,7 +744,7 @@ arg_name: name
         
 /* Dot-сигил `.name` в круглых скобках: ЕДИНАЯ точка разбора метки аргумента/элемента.
  * DOTNAME приходит слитным токеном (защита имени от макроса), здесь снимается только сигил:
- * метка имеет обычное имя (сопоставление с параметром), как и раньше для `.name=value`. */
+ * метка имеет обычное имя (сопоставление с параметром), как для `.name=value`. */
 dot_arg_name: DOTNAME
         {
             $$ = driver.dotNameAsName(TERM($1));
@@ -757,23 +761,11 @@ name_or_dot: name
         
 /* Допустимые <имена> объеков */
 assign_name:  name
-           | ARGUMENT  /* $123 */
+           | ARGUMENT  /* $123, $0 — системный/позиционный аргумент (роль определяет семантика) */
            
 /* Необязательные части сигнатуры имени после `take` (вызов и тип возврата).
  * Вынесено из `take_field_name`, чтобы не дублировать `NAME [call] [types]`. */
-take_call_opt: %empty
-            {
-                $$ = nullptr;
-            }
-        |  call
-
-take_type_opt: %empty
-            {
-                $$ = nullptr;
-            }
-        |  types
-
-take_field_name:  NAME  take_call_opt  take_type_opt
+take_field_name:  NAME  call_opt  types_opt
             {
                 // Имя после take-оператора: необязательные вызов/тип крепятся к имени.
                 $$ = $1;
@@ -860,9 +852,7 @@ native:  PERCENT  ns_part
 
         | PERCENT  ns_start  ns_part 
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($2)->AppendLeft(TERM($1));
+                $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
                 TERM($$)->FinalizeAndTest(TermID::NATIVE);
             }
         
@@ -995,8 +985,7 @@ template_param_list:  LT  template_params  GT
 template_prefix:  template_param_list
         | attr  template_param_list
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
         
 lval_obj: assign_name
@@ -1041,6 +1030,39 @@ lval_obj: assign_name
                 $$ = $1;
             }
 
+/* Постфиксная цепочка после выражения в скобках: `(*r).xs.push_back(1)`, `(*r).xs[i]`,
+ * `(expr).a.b().c`. Левый рекурсивный аналог цепочки `lval_obj`; база-выражение в скобках
+ * присоединяется к ЛЕВОМУ краю цепочки в продукции `factor`/`assign_seq` (см. прикрепление
+ * базы: `while (TERM(head)->m_left) head = TERM(head)->m_left;`). */
+postfix_chain:  field
+        |  LBRACKET  args  RBRACKET
+            {
+                // Индекс как первый постфикс `(expr)[i]`: INDEX-терм с объектом-базой.
+                $$ = $1;
+                TERM($$)->m_id = TermID::INDEX;
+                TERM($$)->m_args.swap(TERM($2)->m_args);
+                if (TERM($$)->m_args && !TERM($$)->m_args->empty()) {
+                    TERM($$)->m_right = TERM($$)->m_args->front().second;
+                }
+            }
+        |  postfix_chain  field
+            {
+                // Член/метод после постфиксной цепочки: FIELD(m_left=цепочка, m_right=имя/вызов).
+                TERM($2)->m_left = TERM($1);
+                $$ = $2;
+            }
+        |  postfix_chain  LBRACKET  args  RBRACKET
+            {
+                // Индексация после постфиксного члена: `(*r).xs[i]`.
+                $$ = $2;
+                TERM($$)->m_id = TermID::INDEX;
+                TERM($$)->m_left = TERM($1);
+                TERM($$)->m_args.swap(TERM($3)->m_args);
+                if (TERM($$)->m_args && !TERM($$)->m_args->empty()) {
+                    TERM($$)->m_right = TERM($$)->m_args->front().second;
+                }
+            }
+
 
         
         
@@ -1063,7 +1085,7 @@ lval_var:  lval_obj
                 $$ = $take;
                 TERM($$)->AppendRight(TERM($rval_name));
             } 
-        /* Тип-аннотация в lvalue-позиции удалена: expr_lvalue не содержит type_item/name types.
+        /* Тип-аннотация в lvalue-позиции не допускается: expr_lvalue не содержит type_item/name types.
          * Объявления `x:Type`, `:Type(...)` и типизированные литералы разбираются в assign_item
          * и digits_literal type_item. */
 
@@ -1073,7 +1095,7 @@ lval_call:  take  call
                 // take (* / *^) - оператор; остаётся в AST как RefTakeExpr.
                 // `*(expr)` — это call-терм `(args)` БЕЗ callee. При ОДНОМ позиционном аргументе
                 // операнд — сам терм выражения (а не call-узел): иначе converter строит из args
-                // ArgNode и теряет выражение → пустой `trust::checked_deref()`. При нескольких/
+                // CallArgument и теряет выражение → пустой `trust::checked_deref()`. При нескольких/
                 // именованных аргументах операндом остаётся call (семантика диагностирует).
                 $$ = $take;
                 const auto& callArgs = TERM($call)->m_args;
@@ -1083,6 +1105,25 @@ lval_call:  take  call
                     TERM($$)->AppendRight(TERM($call));
                 }
             } 
+        |  take  call  postfix_chain
+            {
+                // Постфиксная цепочка после скобок в операнде take: `*(*n).parent` —
+                // `*((*n).parent)` (постфикс `.` крепче префиксного `*`, как в C/C++).
+                $$ = $take;
+                const auto& callArgs = TERM($call)->m_args;
+                TermPtr base = (callArgs.has_value() && callArgs->size() == 1 && callArgs->front().first.empty() && callArgs->front().second)
+                                   ? callArgs->front().second
+                                   : TermPtr(TERM($call));
+                TermPtr head = $postfix_chain;
+                while (head && TERM(head)->m_left) {
+                    head = TERM(head)->m_left;
+                }
+                if (head) {
+                    TERM(head)->m_left = base;
+                }
+                TERM($$)->AppendRight(TERM($postfix_chain));
+                TERM($$)->m_mapperRange.end = TERM($postfix_chain)->m_mapperRange.end;
+            }
         |  name  call
             {   
                 $$ = $name; 
@@ -1101,6 +1142,14 @@ rval_name: lval
 rval_range: rval_name
         | digits
         |  string
+        |  attr  strtype  call
+            {
+                // Явный способ форматирования строкового литерала-вызова:
+                // `@[format("printf")@] "%d"(x)` / `@[format("format")@] "{}"(x)`.
+                $$ = $2;
+                TERM($$)->m_args.swap(TERM($3)->m_args);
+                driver.mergeAttrs(TERM($$), TERM($1));
+            }
             
 eval:  SYSTEM_NAME 
     |  SYSTEM_NAME  call
@@ -1115,7 +1164,7 @@ rval_var:  rval_range
         |  eval 
         |  type_item
             {
-                // Тип как rvalue (`:Type`, `:Type(...)`); lvalue-позиция типов удалена.
+                // Тип как rvalue (`:Type`, `:Type(...)`); в lvalue-позиции тип не допускается.
                 $$ = $1;
             }
         |  type_item  type_item
@@ -1129,6 +1178,12 @@ rval_var:  rval_range
                 // Статический доступ к члену типа/шаблон-инстанса в ПОЗИЦИИ ЗНАЧЕНИЯ:
                 // `Alias<...>.st(args)` / `:Type<...>.st(args)`. Левый операнд — терм ТИПА
                 // (конвертируется в IdentType), правый — имя/вызов (`field`), как `lval_obj field`.
+                $$ = $2;
+                TERM($$)->m_left = TERM($1);
+            }
+        |  strtype  field
+            {
+                // Доступ к методу/члену строкового литерала: `"ab".size()`.
                 $$ = $2;
                 TERM($$)->m_left = TERM($1);
             }
@@ -1253,16 +1308,11 @@ arg: ptr arg_name named_rhs
         }
     | dot_arg_name OPTIONAL
         { // Необязательный параметр, объявленный dot-сигилом: `.a?` (в определении функции).
-            $$ = $1;
-            driver.appendOptionalMarker(TERM($$), TERM($2));
-            TERM($$)->m_mapperRange.end = TERM($2)->m_mapperRange.end;
+            $$ = driver.applyOptional(TERM($1), TERM($2), nullptr);
         }
     | dot_arg_name OPTIONAL types
         { // `.a?: T`
-            $$ = $1;
-            driver.appendOptionalMarker(TERM($$), TERM($2));
-            TERM($$)->m_type = TERM($types);
-            TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+            $$ = driver.applyOptional(TERM($1), TERM($2), TERM($types));
         }
     | logical
     | logical  SWAP  name
@@ -1272,11 +1322,9 @@ arg: ptr arg_name named_rhs
             // оператором-инструкцией, иное имя справа — ошибка.
             const std::string rhs(TERM($3)->getText());
             if (rhs != "_") {
-                driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxOnly, TERM($3)->m_mapperRange);
+                driver.reportMoveDiscardOnly(TERM($3));
             }
-            $$ = $2;
-            TERM($$)->AppendLeft(TERM($1));
-            TERM($$)->AppendRight(TERM($3));
+            $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
         }
     | lambda
@@ -1300,9 +1348,7 @@ arg: ptr arg_name named_rhs
         }
     |  ELLIPSIS  ELLIPSIS  logical
         {
-            $$ = $2;
-            TERM($$)->AppendLeft(TERM($1));
-            TERM($$)->AppendRight(TERM($3));
+            $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
         }
     |  ELLIPSIS  logical  ELLIPSIS
         {
@@ -1377,7 +1423,7 @@ template_arg:  name
         | LPAREN  logical  RPAREN
             {
                 // value-выражение в скобках `array<Int32, (1+2)>`: ARGUMENT-терм несёт значение в
-                // m_right (ArgNode::m_value), как у именованных аргументов — выражение НЕ теряется.
+                // m_right (CallArgument::m_value), как у именованных аргументов — выражение НЕ теряется.
                 $$ = Term::Create(TermID::ARGUMENT, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
                 TERM($$)->m_right = TERM($2);
             }
@@ -1443,7 +1489,7 @@ array: LBRACKET  args  COMMA  RBRACKET
                 TERM($$)->m_type = TERM($types);
             }
 
-            
+
 dictionary: LPAREN  COMMA  RPAREN
             {
                 $$ = $1;
@@ -1524,24 +1570,15 @@ class_props: class_elem
  * Покрывает `%size():UInt64`, `%data:@[reftype(ptr)@] Char^`, `size()`, `@::field:T` (static-член).
  * Отделено от выражения-lvalue: НЕ содержит dot-доступа (см. dot_member_name), чтобы
  * декларация члена `.name` не путалась с доступом к полю `.name` в выражениях. */
-member_type_opt: %empty
-        {
-                $$ = nullptr;
-        }
-    |  types
-        {
-                $$ = $1;
-        }
-
 member_name:  name
-        |  SYSTEM_NAME  call  member_type_opt
+        |  SYSTEM_NAME  call  types_opt
             {
                 // Оператор-метод: `` `[]`(i:Int32):Int32 := ...; `` / `` `==`(o:T):Bool := ...; ``.
                 $$ = $1;
                 TERM($$)->m_args.swap(TERM($2)->m_args);
                 TERM($$)->m_type = TERM($3);
             }
-        |  attr  SYSTEM_NAME  call  member_type_opt
+        |  attr  SYSTEM_NAME  call  types_opt
             {
                 // Оператор-метод с ведущими АТРИБУТАМИ (`@[virtual@] `==`(...) : Bool`): симметрично
                 // обычному имени (`name_attr: attr name_no_attr`). Без этой продукции сочетание
@@ -1551,16 +1588,12 @@ member_name:  name
                 TERM($$)->m_type = TERM($4);
                 driver.mergeAttrs(TERM($$), TERM($1));
             }
-        |  name  OPTIONAL  member_type_opt
+        |  name  OPTIONAL  types_opt
             {
                 // Optional-поле/член: `field? := ...` или `field? : T := ...`.
-                $$ = $1;
-                driver.appendOptionalMarker(TERM($$), TERM($2));
-                TERM($$)->m_type = TERM($3);
-                TERM($$)->m_mapperRange.end = TERM($3) ? TERM($3)->m_mapperRange.end
-                                                       : TERM($2)->m_mapperRange.end;
+                $$ = driver.applyOptional(TERM($1), TERM($2), TERM($3));
             }
-        |  name  call  member_type_opt
+        |  name  call  types_opt
             {
                 $$ = $1;
                 TERM($$)->m_args.swap(TERM($2)->m_args);
@@ -1582,8 +1615,7 @@ member_name:  name
 dot_name:  DOTNAME
         |  attr  DOTNAME
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
 
 dot_member_name:  dot_name
@@ -1593,16 +1625,12 @@ dot_member_name:  dot_name
                 $$ = $1;
                 TERM($$)->FinalizeAndTest(TermID::NAME);
             }
-        |  dot_name  OPTIONAL  member_type_opt
+        |  dot_name  OPTIONAL  types_opt
             {
-                $$ = $1;
-                driver.appendOptionalMarker(TERM($$), TERM($2));
-                TERM($$)->m_type = TERM($3);
+                $$ = driver.applyOptional(TERM($1), TERM($2), TERM($3));
                 TERM($$)->FinalizeAndTest(TermID::NAME);
-                TERM($$)->m_mapperRange.end = TERM($3) ? TERM($3)->m_mapperRange.end
-                                                       : TERM($2)->m_mapperRange.end;
             }
-        |  dot_name  call  member_type_opt
+        |  dot_name  call  types_opt
             {
                 $$ = $1;
                 TERM($$)->m_args.swap(TERM($2)->m_args);
@@ -1622,9 +1650,7 @@ class_member:  template_prefix  member_name  trust_cond_seq  assign_op  assign_e
                 // Признак и список - в m_template оператора (семантика читает m_templateParams);
                 // атрибуты префикса переносим на терм-имени (как у свободных объявлений).
                 driver.appendTrustConds(TERM($2), TERM($3));
-                $$ = $4;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($$)->AppendRight(TERM($5));
+                $$ = driver.makeBinaryTerm(TERM($4), TERM($2), TERM($5));
                 TERM($$)->m_template = TERM($1)->m_template;
                 driver.mergeAttrs(TERM($2), TERM($1));
                 TERM($1)->m_attr.clear(); // уже перенесены в имя члена
@@ -1632,9 +1658,7 @@ class_member:  template_prefix  member_name  trust_cond_seq  assign_op  assign_e
         |  template_prefix  dot_member_name  assign_op  assign_expr
             {
                 // Generic-экземплярный член (`.method(...)`): тот же префикс типовых параметров.
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($2), TERM($4));
                 TERM($$)->m_template = TERM($1)->m_template;
                 driver.mergeAttrs(TERM($2), TERM($1));
                 TERM($1)->m_attr.clear();
@@ -1646,9 +1670,7 @@ class_member:  template_prefix  member_name  trust_cond_seq  assign_op  assign_e
                 // trust_cond_seq (может быть пустым), - как у свободных функций: привязываем к
                 // терму-имени (единая точка appendTrustConds).
                 driver.appendTrustConds(TERM($1), TERM($2));
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
             }
         |  member_name  EQ  assign_expr
             {
@@ -1658,9 +1680,7 @@ class_member:  template_prefix  member_name  trust_cond_seq  assign_op  assign_e
         |  dot_member_name  assign_op  assign_expr
             {
                 // Экземплярный член с ведущей точкой: `.method():T := ...;` / `.field:T := ...;`.
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  dot_member_name  EQ  assign_expr
             {
@@ -1843,8 +1863,7 @@ class_type_base:  type_name_tmpl
             {
                 // Ведущий атрибут перед базой-типом (`@[virtual] :Base`) — виртуальное
                 // наследование. Переносим атрибут на терм базы (читает AST-конвертер).
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
         | ns_start
             {
@@ -1935,6 +1954,17 @@ assign_expr:  body
                 }
             |  lambda
             |  direct_lambda_call
+            |  logical  SWAP  name
+                {
+                    // `@move(x)` (раскрывается в `x :=: _`) в позиции инициализатора/присваивания:
+                    // допустим ТОЛЬКО move-discard; обмен двух lvalue остаётся оператором-инструкцией.
+                    const std::string rhs(TERM($3)->getText());
+                    if (rhs != "_") {
+                        driver.reportMoveDiscardOnly(TERM($3));
+                    }
+                    $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
+                    TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+                }
             |  try_stmt
                 {
                     // `x := try { ... } catch(...) { ... };` — try как ВЫРАЖЕНИЕ (RHS присваивания).
@@ -1988,16 +2018,11 @@ assign_item:  lval
              * тип `Optional<T>` материализует семантика. */
             |  assign_name  OPTIONAL
                 {
-                    $$ = $1;
-                    driver.appendOptionalMarker(TERM($$), TERM($2));
-                    TERM($$)->m_mapperRange.end = TERM($2)->m_mapperRange.end;
+                    $$ = driver.applyOptional(TERM($1), TERM($2), nullptr);
                 }
             |  assign_name  OPTIONAL  types
                 {
-                    $$ = $1;
-                    driver.appendOptionalMarker(TERM($$), TERM($2));
-                    TERM($$)->m_type = TERM($types);
-                    TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
+                    $$ = driver.applyOptional(TERM($1), TERM($2), TERM($types));
                 }
             |  ptr   assign_name  types
                 {
@@ -2033,9 +2058,7 @@ assign_item:  lval
  */            
 assign_lval:  lval  assign_op  assign_expr
             {
-                $$ = $2;  
-                TERM($$)->AppendLeft(TERM($1)); 
-                TERM($$)->AppendRight(TERM($3)); 
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3)); 
             }
         | lval  EQ  assign_expr
             {
@@ -2117,9 +2140,7 @@ assign_seq:  assign_items  trust_cond_seq  assign_op  assign_expr
                 // выявляет недопустимое использование (напр. перед `[]=`). hasConvertibleChildren
                 // пропускает TRUST_* -термы, чтобы имя не стало CallExpr.
                 driver.appendTrustConds(TERM($1), TERM($2));
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
 
                 if(TERM($$)->isMacro()){
                     $$ = driver.processMacro(TERM($$));
@@ -2132,12 +2153,18 @@ assign_seq:  assign_items  trust_cond_seq  assign_op  assign_expr
                     $$ = driver.processMacro(TERM($$));
                 }
             }
-        | LPAREN  logical  RPAREN  field  EQ  assign_expr
+        | LPAREN  logical  RPAREN  postfix_chain  EQ  assign_expr
             {
-                // Присваивание через постфиксный член после скобок: `(*ref).field = v`.
-                // rvalue-форма `(...).field` — отдельная продукция `factor`; здесь `=` фиксирует lvalue.
+                // Присваивание через постфиксную цепочку после скобок:
+                // `(*ref).field = v`, `(*ref).field[i] = v`.
                 TERM($2)->m_parenthesized = true;
-                TERM($4)->m_left = TERM($2);
+                TermPtr head = $4;
+                while (head && TERM(head)->m_left) {
+                    head = TERM(head)->m_left;
+                }
+                if (head) {
+                    TERM(head)->m_left = TERM($2);
+                }
                 $$ = driver.makeAssign(TERM($4), TERM($6));
             }
         | assign_items  SWAP  assign_items
@@ -2145,25 +2172,19 @@ assign_seq:  assign_items  trust_cond_seq  assign_op  assign_expr
                 // Swap `x :=: y` - обмен двух ссылок/переменных. Единый узел Binary(AssignOp)
                 // с оператором ":=:" (терм SWAP): семантика проверяет ссылочный контракт
                 // (typeBinaryResult), транспилятор эмитит std::swap (emitBinaryOpRaw).
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         | assign_items  ALIAS_NAME  alias_target
             {
                 // `f :- g;` / `f :- ns::g;` - АЛИАС ИМЕНИ: новое имя существующей сущности.
                 // Новая сущность/C++-символ не создаются; цель - имя в текущей области видимости.
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         | assign_items  ALIAS_TYPE  alias_type_rhs
             {
                 // `:A ::- T;` - АЛИАС ТИПА: второе имя существующего TypeId (как `:A = T;`).
                 // RHS - только тип (имя/`:Type`); определение record/native сюда не входит.
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
 
         | MACRO_DEL
@@ -2213,9 +2234,7 @@ type_def_seq:  assign_items  trust_cond_seq  CREATE_TYPE  type_def_rhs
             {
                 // Trust-конструкции после имени типа - как в assign_seq (в m_sequence имени).
                 driver.appendTrustConds(TERM($1), TERM($2));
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
                 if (TERM($$)->isMacro()) {
                     $$ = driver.processMacro(TERM($$));
                 }
@@ -2295,7 +2314,7 @@ block_all: block_any
             }
 
 /* Квалифицированный префикс блока (`ns:: { ... }`): метка области перед телом.
- * Порядок альтернатив сохранён из прежнего block_all ради той же раскладки LALR. */
+ * Порядок альтернатив задаёт раскладку LALR. */
 block_ns: ns_part
             {
                 $$ = $1;
@@ -2309,9 +2328,7 @@ block_ns: ns_part
             }
         |  ns_start  ns_part  NAMESPACE
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($2));
-                TERM($2)->AppendLeft(TERM($1));
+                $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
                 TERM($$)->FinalizeAndTest(TERM($$)->m_id);
             }
         |  ns_start  ns_part
@@ -2534,6 +2551,25 @@ operator: GT
 
 
 factor:   rval_var
+        |  LPAREN  logical  RPAREN
+            {
+                $$ = $2; 
+                TERM($$)->m_parenthesized = true; // маркер явных скобок (см. RANGE-слияние)
+            }
+        | LPAREN  logical  RPAREN  postfix_chain
+            {
+                // Постфиксная цепочка после скобок: `(*ref).field`, `(*ref).field.method()`,
+                // `(*ref).field[i]`. База-выражение присоединяется к левому краю цепочки.
+                $$ = $4;
+                TERM($2)->m_parenthesized = true;
+                TermPtr head = $4;
+                while (head && TERM(head)->m_left) {
+                    head = TERM(head)->m_left;
+                }
+                if (head) {
+                    TERM(head)->m_left = TERM($2);
+                }
+            }
         |  prefix_unary  factor
             {
                 $$ = $1;
@@ -2547,19 +2583,6 @@ factor:   rval_var
                 TERM($$)->AppendRight(TERM($3));
                 TERM($$)->m_mapperRange.end = TERM($3)->m_mapperRange.end;
                 driver.mergeAttrs(TERM($$), TERM($1));
-            }
-        | LPAREN  logical  RPAREN
-            {
-                $$ = $2; 
-                TERM($$)->m_parenthesized = true; // маркер явных скобок (см. RANGE-слияние)
-            }
-        | LPAREN  logical  RPAREN  field
-            {
-                // Постфиксный член после скобок: `(*ref).field` / `(expr).method()`. Объект —
-                // выражение в скобках; результат — FIELD-терм (MemberAccess) с m_left=объект.
-                $$ = $4;
-                TERM($2)->m_parenthesized = true;
-                TERM($$)->m_left = TERM($2);
             }
         | LPAREN  assign_name  CREATE_NAME  assign_expr  RPAREN
             {
@@ -2644,10 +2667,7 @@ prefix_unary:  MINUS
             {
                 // Префиксный битовый оператор: допустим ТОЛЬКО `.~.` (поразрядное НЕ).
                 // Остальные битовые глифы (`.&.`/`.|.`/`.^.`/`.<.`/`.>.`/`.>>.`) - только бинарные.
-                if (TERM($1)->getText() != ".~.") {
-                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxBitwise, TERM($1)->m_mapperRange,
-                                               TERM($1)->getText());
-                }
+                driver.reportBitwisePrefixOperator(TERM($1));
                 $$ = $1;
                 TERM($$)->m_id = TermID::OP_BITWISE;
             }
@@ -2663,9 +2683,7 @@ logical:  factor
         |  logical  OP_LOGICAL  logical      %prec OP_LOGICAL
             {
                 // Логическое ИЛИ `||` — собственный низший уровень приоритета логики.
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  logical  OPERATOR_AND  logical      %prec OPERATOR_AND
             {
@@ -2685,27 +2703,19 @@ logical:  factor
             }
         |  logical  operator  logical      %prec OP_COMPARE
             {
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  logical  plus_minus_op  logical      %prec PLUS
             {
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  logical  mul_div_op  logical      %prec STAR
             {
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  logical  SLASH  logical
             {
-                if(TERM($1)->getTermID() == TermID::INTEGER && TERM($3)->getText().compare("1")==0) {
-                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDo, TERM($2)->m_mapperRange);
-                }
+                driver.reportDivisionByOne(TERM($1), TERM($2), TERM($3));
                 $$ = $2;
                 TERM($$)->m_id = TermID::OP_MATH;
                 TERM($$)->AppendLeft(TERM($1));
@@ -2730,30 +2740,22 @@ logical:  factor
         // Атрибут перед бинарным оператором (`a @[attr] <op> b`): привязывается к терму-оператора.
         |  logical  attr  operator  logical      %prec OP_COMPARE
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
                 driver.mergeAttrs(TERM($$), TERM($2));
             }
         |  logical  attr  plus_minus_op  logical      %prec PLUS
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
                 driver.mergeAttrs(TERM($$), TERM($2));
             }
         |  logical  attr  mul_div_op  logical      %prec STAR
             {
-                $$ = $3;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($4));
+                $$ = driver.makeBinaryTerm(TERM($3), TERM($1), TERM($4));
                 driver.mergeAttrs(TERM($$), TERM($2));
             }
         |  logical  attr  SLASH  logical
             {
-                if(TERM($1)->getTermID() == TermID::INTEGER && TERM($4)->getText().compare("1")==0) {
-                    driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDo, TERM($3)->m_mapperRange);
-                }
+                driver.reportDivisionByOne(TERM($1), TERM($3), TERM($4));
                 $$ = $3;
                 TERM($$)->m_id = TermID::OP_MATH;
                 TERM($$)->AppendLeft(TERM($1));
@@ -2800,9 +2802,7 @@ mul_div_op:  STAR
  * элементами массива `[a:T, b:T]` (см. grammar/GRAMMAR.md). */
 cond_decl:  name  CREATE_NAME  assign_expr
             {
-                $$ = $2;
-                TERM($$)->AppendLeft(TERM($1));
-                TERM($$)->AppendRight(TERM($3));
+                $$ = driver.makeBinaryTerm(TERM($2), TERM($1), TERM($3));
             }
         |  name  OPTIONAL  CREATE_NAME  assign_expr
             {
@@ -2950,7 +2950,7 @@ repeat: body  REPEAT  post_cond
             }
 
 /* Один образец ветки match: значение-диапазон, словарь-литерал или тип-образец.
- * Продолжение списка (после COMMA) НЕ допускает тип-образец — сохраняем прежний язык. */
+ * Продолжение списка (после COMMA) тип-образец не допускает. */
 match_pattern:  rval_range
             {
                 $$=$1;
@@ -2964,6 +2964,14 @@ match_pattern:  rval_range
             {
                 // Тип-образец в match: `[ :Int32 ] -->` (case(:Int32)).
                 $$=$1;
+            }
+        |  name  types
+            {
+                // Биндинг-образец ветки match: `[ x:Derived ] -->` (case(x:Derived)).
+                // Терм — имя (TermID NAME) с `m_type` = тип-образец; конвертер строит
+                // `MatchCasePattern{node = IdentType, binding = VarDecl(x, IdentType)}`.
+                $$ = $1;
+                TERM($$)->m_type = TERM($types);
             }
 
 match_tail_pattern:  rval_range
@@ -3058,6 +3066,15 @@ exit_part:  transfer
             TERM($$)->mutableText().clear();
             TERM($$)->AppendRight(TERM($2));
         }
+    |  TRANSFER_BEGIN   ptr  logical   TRANSFER_END
+        {
+            // Возврат/передача ссылочного выражения (`@return & n`): `&` — оператор выражения.
+            $$ = $1;
+            TERM($$)->m_id = TermID::TRANSFER;
+            TERM($$)->mutableText().clear();
+            TERM($2)->AppendRight(TERM($logical));
+            TERM($$)->AppendRight(TERM($2));
+        }
     |  YIELD   condition   YIELD
         {
             $$ = $1;
@@ -3098,9 +3115,7 @@ exit_prefix: ns_part
         }
     |  ns_start   ns_part  NAMESPACE
         {
-            $$ = $3;
-            TERM($$)->AppendLeft(TERM($2));
-            TERM($2)->AppendLeft(TERM($1));
+            $$ = driver.joinQualified(TERM($1), TERM($2), TERM($3));
             TERM($$)->FinalizeAndTest(TERM($$)->m_id);
         }
             
@@ -3118,7 +3133,7 @@ with: WITH  lval
                 $$ = $1;
                 TERM($$)->AppendRight(TERM($2)); 
         }
-    | WITH  LPAREN  with_args_opt  RPAREN  body  with_tail_opt
+    | WITH  LPAREN  args_opt  RPAREN  body  with_tail_opt
         {
                 $$ = $1;
                 if (TERM($3)) {
@@ -3134,15 +3149,6 @@ with: WITH  lval
                         TERM($$)->m_left = TERM($6)->m_left;
                     }
                 }
-        }
-
-with_args_opt: %empty
-        {
-                $$ = nullptr;
-        }
-    | args
-        {
-                $$ = $1;
         }
 
 /* Хвост `with`: else (`,[...] --> { }`) и/или finally (`--> { }`), строго в этом порядке.
@@ -3176,8 +3182,7 @@ with_finally_opt: %empty
         }
 
 
-/* await/yield свёрнуты в единую семью передач `transfer`/`exit_part` (см. выше);
- * отдельные правила `await:`/`yield:` удалены. `when` остаётся комбинатором. */
+/* await/yield — единая семья передач `transfer`/`exit_part` (см. выше); `when` — комбинатор. */
 when_prefix: WHEN_ALL
     | WHEN_ANY
         
@@ -3200,13 +3205,13 @@ lambda_op: LBRACKET  RBRACKET
             // Неявный захват `[=]` не поддерживается: имена обязаны быть перечислены явно.
             // Диагностика синтаксически обусловлена продукцией (GRAMMAR.md).
             $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
-            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxImplicit, TERM($2)->m_mapperRange);
+            driver.reportImplicitCapture(TERM($2));
         }
     | LBRACKET  ptr  RBRACKET
         {
             // Маркер ссылки без имени (`[&]`, `[&*]`, `[&!]`, `[&?]`): захватывать нечего.
             $$ = Term::Create(TermID::LAMBDA, "", trust::MapperRange{TERM($1)->m_mapperRange.begin, TERM($3)->m_mapperRange.end});
-            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxReference, TERM($2)->m_mapperRange);
+            driver.reportReferenceCapture(TERM($2));
         }
     | LBRACKET  args  RBRACKET
         {   
@@ -3224,7 +3229,7 @@ lambda_op: LBRACKET  RBRACKET
 
    
     
-lambda:  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
+lambda:  lambda_op  LPAREN  args_opt  RPAREN  types_opt  block_any
         {
                 $$ = $1;
                 if (TERM($3)) {
@@ -3233,7 +3238,7 @@ lambda:  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
                 TERM($$)->m_type = TERM($5);
                 TERM($$)->AppendRight(TERM($6)); 
         }
-    |  template_param_list  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
+    |  template_param_list  lambda_op  LPAREN  args_opt  RPAREN  types_opt  block_any
         {
                 // Generic-лямбда `<T> [](x:T):T {...}`: типовые параметры — в m_template терма
                 // лямбды (FuncDecl::m_templateParams собирает конвертация).
@@ -3245,24 +3250,6 @@ lambda:  lambda_op  LPAREN  lambda_args_opt  RPAREN  lambda_type_opt  block_any
                 TERM($$)->AppendRight(TERM($7));
                 TERM($$)->m_template = TERM($1)->m_template;
                 TERM($$)->m_mapperRange.begin = TERM($1)->m_mapperRange.begin;
-        }
-
-lambda_args_opt: %empty
-        {
-                $$ = nullptr;
-        }
-    | args
-        {
-                $$ = $1;
-        }
-
-lambda_type_opt: %empty
-        {
-                $$ = nullptr;
-        }
-    | types
-        {
-                $$ = $1;
         }
 
 
@@ -3281,13 +3268,13 @@ lambda_type_opt: %empty
         {
             $$ = $1;
             TERM($$)->m_args.emplace();
-            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDirectly, TERM($1)->m_mapperRange);
+            driver.reportDirectLambdaCall(TERM($1));
         }
     |  lambda  LPAREN  args  RPAREN
         {
             $$ = $1;
             TERM($$)->m_args.swap(TERM($3)->m_args);
-            driver.m_ctx.diag().reportError(trust::syntax::ErrorId::SyntaxDirectly, TERM($1)->m_mapperRange);
+            driver.reportDirectLambdaCall(TERM($1));
         }
 
 
@@ -3319,6 +3306,20 @@ using_import:  ELLIPSIS  EQ  using_list
  *  Expression := ... | '{' Sequence '}' 
  *  Результат `Sequence` - это результат последенго `Expression`
  */
+/* Проверка модульного имени: единая точка для condition/block_type/exit в позиции выражения. */
+module_checked: condition
+            {
+                $$ = driver.CheckModuleTerm(TERM($1));
+            }
+        | block_type
+            {
+                $$ = driver.CheckModuleTerm(TERM($1));
+            }
+        | exit
+            {
+                $$ = driver.CheckModuleTerm(TERM($1));
+            }
+
 expression: assign_seq
         | type_def_seq
             {
@@ -3364,18 +3365,7 @@ expression: assign_seq
         | try_stmt
         | match
         | repeat
-        | condition
-            {
-                $$ = driver.CheckModuleTerm(TERM($1));
-            }
-        | block_type
-            {
-                $$ = driver.CheckModuleTerm(TERM($1));
-            }
-        | exit
-            {
-                $$ = driver.CheckModuleTerm(TERM($1));
-            }
+        | module_checked
         |  with
         |  using_import
         |  when
@@ -3396,19 +3386,16 @@ expression: assign_seq
         // признака обработки) диагностируются -Wunhandled-attr.
         | attr  try_stmt
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
 
         | attr  with
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
         | attr  when
             {
-                $$ = $2;
-                driver.mergeAttrs(TERM($$), TERM($1));
+                $$ = driver.withAttrs(TERM($2), TERM($1));
             }
 
 

@@ -20,6 +20,7 @@
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 #include "types/names.hpp"
+#include "target/cpp_name_parts.hpp"
 #include "utils/error.hpp"
 #include "utils/strings.hpp"
 
@@ -165,34 +166,34 @@ inline std::string podAssertText(std::string_view cppName, std::string_view trus
 }
 
 /// Элемент литерала словаря/коллекции (имя/метка, узел значения, тип из семантики, диапазон).
-/// Единый источник чтения элементов `m_body` (ArgNode) для кодогенерации словарей/диапазонов и
+/// Единый источник чтения элементов `m_body` (ElementMember) для кодогенерации словарей/диапазонов и
 /// членов Enum/Variant (диапазон нужен name-маппингу членов).
 struct DictElement {
     std::string name;         ///< имя/метка элемента ("" - позиционный)
     const AstNodeBase* value; ///< узел значения (nullptr - пустой элемент)
     QualType resultType;      ///< тип значения (из семантики; identity + квалификаторы)
-    MapperRange range;        ///< исходный диапазон элемента (ArgNode)
-    const AstNodeAttr* attr;  ///< атрибуты элемента-ArgNode (nullptr - нет)
+    MapperRange range;        ///< исходный диапазон элемента (ElementMember)
+    const AstNodeAttr* attr;  ///< атрибуты элемента-ElementMember (nullptr - нет)
 };
 
 /// Режим именования/значения элемента `m_body`:
-/// - `kRaw` — имя = текст ArgNode, значение = `m_value` (обычный словарь/коллекция);
+/// - `kRaw` — имя = текст ElementMember, значение = `m_value` (обычный словарь/коллекция);
 /// - `kSumMember` — имя члена сумы через `enumVariantMemberName`, значение БЕЗНАРНОГО члена
 ///   (`HIGH`) обнуляется (там Ident — это имя, а не значение).
 enum class DictElementNaming { kRaw, kSumMember };
 
 /// Собирает элементы литерала (`DictLiteralNode::m_body`) в единый список DictElement. Пропускает
-/// не-ArgNode элементы. ЕДИНЫЙ сборщик для эмиттеров выражений (dict/typed construction), диапазонов и
+/// не-ElementMember элементы. ЕДИНЫЙ сборщик для эмиттеров выражений (dict/typed construction), диапазонов и
 /// объявлений Enum/Variant (различие — `DictElementNaming`, а не второй копией цикла).
 inline std::vector<DictElement> dictElements(const DictLiteralNode& n, DictElementNaming naming = DictElementNaming::kRaw) {
     const bool sumMember = naming == DictElementNaming::kSumMember;
     std::vector<DictElement> out;
     out.reserve(n.m_body.size());
     for (const auto& el : n.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (sumMember) {
             const bool bareMember = isBareEnumVariantMember(a);
             out.push_back(DictElement{enumVariantMemberName(a), bareMember ? nullptr : a.m_value.get(), a.resultType, a.range(), a.as_attr()});
@@ -273,25 +274,7 @@ inline std::vector<DictElement> enumVariantRegistryOrder(const DictLiteralNode& 
 }
 
 /// C++-имя, разложенное на namespace-сегменты и собственное имя сущности.
-/// ЕДИНАЯ точка разбора `ns::sub::name` (класс в native-namespace, экспорт-функция, статический
-/// член): сегменты НЕ манглятся кодеком C++-имени (они уже C++-идентификаторы), собственное имя -
-/// последний сегмент как есть.
-struct CppQualifiedParts {
-    std::vector<std::string> namespaces;
-    std::string name;
-};
-
-inline CppQualifiedParts splitCppName(std::string_view cppName) {
-    CppQualifiedParts out;
-    std::string_view rest = cppName;
-    for (std::size_t sep = rest.find("::"); sep != std::string_view::npos; sep = rest.find("::")) {
-        out.namespaces.emplace_back(rest.substr(0, sep));
-        rest.remove_prefix(sep + 2);
-    }
-    out.name = std::string(rest);
-    return out;
-}
-
+/// ЕДИНАЯ точка разбора `ns::sub::name` — `target/cpp_name_parts.hpp` (общая с семантикой).
 /// Плоские C++-namespace-сегменты уже открытых областей: `OutputState::namespaceStack` хранит готовые
 /// пути (`utils::cppNamespacePath`), в т.ч. многосегментные (`a::b`), поэтому каждый путь разбивается
 /// на сегменты. Порядок — от внешней области к внутренней.
@@ -310,42 +293,10 @@ inline CppQualifiedParts splitCppName(std::string_view cppName) {
 }
 
 /// Строковая форма namespace-пути из сегментов (`a` + `b` → `a::b`) — для диагностик.
-[[nodiscard]] inline std::string namespacePathString(const std::vector<std::string>& segments) {
-    std::string path;
-    for (const std::string& ns : segments) {
-        path += (path.empty() ? "" : "::");
-        path += ns;
-    }
-    return path;
-}
-
-/// namespace-сегменты, которые ещё нужно открыть, чтобы полное C++-имя `target` было достижимо из
-/// уже открытых `openStack` (символ в `@[export("a::b::c")]` — ПОЛНОЕ C++-имя, R53): совпавший
-/// префикс уже открыт областью (`ns:: { ... }`) и повторно не открывается. `nullopt` — `openStack`
-/// не является префиксом `target`: символ недостижим из текущей области (не «глубже», а вне неё).
-[[nodiscard]] inline std::optional<std::vector<std::string>> namespacesToOpenForFullName(
-    const std::vector<std::string>& target, const std::vector<std::string>& openStack) {
-    if (openStack.size() > target.size()) {
-        return std::nullopt;
-    }
-    for (std::size_t i = 0; i < openStack.size(); ++i) {
-        if (openStack[i] != target[i]) {
-            return std::nullopt;
-        }
-    }
-    return std::vector<std::string>(target.begin() + static_cast<std::ptrdiff_t>(openStack.size()), target.end());
-}
-
 /// Квалифицированное C++-имя trust-сущности: namespace-сегменты через `nameToCpp`
 /// (`ns::sub` → `ns::sub`). ЕДИНАЯ точка маппинга сегментов - utils::cppNamespacePath
 /// (общая с печатью типов).
 using utils::cppNamespacePath;
-
-/// C++-only имя (namespace/template), несовместимое с C-сцеплением экспорта: `std::string`,
-/// `Foo<T>`. ЕДИНЫЙ предикат для функции и переменной (`@[export]`/`@[link]` с `extern "C"`).
-[[nodiscard]] inline bool requiresCppLinkage(std::string_view cppTypeName) noexcept {
-    return cppTypeName.find('<') != std::string_view::npos || cppTypeName.find("::") != std::string_view::npos;
-}
 
 /// Открытие C++-namespace-сегмента. `inlineForm` — определение продолжается на той же строке
 /// (`namespace ns { `, напр. определение функции/метода), иначе сегмент открывается со своей
@@ -429,8 +380,8 @@ inline std::string cppGnuAttr(const CppAttrSource& src, std::string_view name, s
 }
 
 /// [[gnu::visibility("default")]]. Принудительная default-видимость экспортируемого символа:
-/// при глобальном `-fvisibility=hidden` `@[export]` обязан публиковать символ (эмитится
-/// кодогеном, если явный `@[visibility]` не задан). См. `@[export]` в decl_func/decl_var.
+/// при глобальном `-fvisibility=hidden` `@[export@]` обязан публиковать символ (эмитится
+/// кодогеном, если явный `@[visibility@]` не задан). См. `@[export@]` в decl_func/decl_var.
 [[nodiscard]] inline std::string cppDefaultVisibilityAttr() {
     return "[[gnu::visibility(\"default\")]] ";
 }
@@ -577,7 +528,7 @@ inline std::string cppGnuAttrAligned(const CppAttrSource& src) {
     return {};
 }
 
-/// Ветвь `if`: `if constexpr (cond)` — присутствие `@[comptime]` помечает compile-time ветвь
+/// Ветвь `if`: `if constexpr (cond)` — присутствие `@[comptime@]` помечает compile-time ветвь
 /// (невыбранная ветвь отбрасывается до типовой проверки и кодогена, как в C++ `if constexpr`).
 [[nodiscard]] inline std::string cppIfConstexpr(const AttrPool& pool, const AstNodeAttr& node) {
     const CppAttrSource src{&pool, &node};
@@ -603,7 +554,7 @@ struct CppBase {
     /// true — имя базиса печатается БЕЗ спецификатора доступа (рантайм-базис `trust::Enum<...>`:
     /// наследование всегда публичное, `public` избыточен).
     bool omitAccessKeyword = false;
-    /// true — виртуальное наследование C++ (`@[virtual]` перед базой): печатается `virtual public Base`.
+    /// true — виртуальное наследование C++ (`@[virtual@]` перед базой): печатается `virtual public Base`.
     bool isVirtual = false;
 };
 

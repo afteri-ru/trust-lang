@@ -1,0 +1,15 @@
+\\stdcpp\type_capabilities;
+# Модуль-владелец НАТИВНЫХ шаблонов-предикатов ограничений ключа (загружаемый): `is_hashable`,
+# `is_less_comparable`, `is_equality_comparable` и фактических функторов `is_hash_invocable`,
+# `is_less_invocable`, `is_eq_invocable`. Реализация — в `@trust/type_capabilities.hpp` (C++11
+# detection-трейты); trust-имена совпадают с C++-именами в области `trust`.
+@[include("@trust/type_capabilities.hpp")@]
+@[cpp_std("c++11")@]
+trust:: {
+    <T> is_less_comparable ::- %trust::is_less_comparable<T> { };
+    <T> is_equality_comparable ::- %trust::is_equality_comparable<T> { };
+    <T> is_hashable ::- %trust::is_hashable<T> { };
+    <H, K> is_hash_invocable ::- %trust::is_hash_invocable<H, K> { };
+    <H, K> is_less_invocable ::- %trust::is_less_invocable<H, K> { };
+    <H, K> is_eq_invocable ::- %trust::is_eq_invocable<H, K> { };
+};

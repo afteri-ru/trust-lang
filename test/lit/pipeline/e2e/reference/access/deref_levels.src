@@ -10,7 +10,7 @@
 \std();
 @main():Int32 := {
     &* s := 5;          # shared
-    &? w := & s;        # weak
+    &? w := &? s;        # weak
     &! u := 7;          # unique
 
     a := *s;            # значение через shared

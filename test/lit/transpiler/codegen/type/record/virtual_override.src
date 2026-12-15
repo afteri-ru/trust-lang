@@ -1,15 +1,15 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.cppt && cat %t.cppt | %FileCheck %s
 
-# Полиморфизм: @[virtual] -> C++ `virtual`; @[override] -> C++ `override`;
+# Полиморфизм: @[virtual@] -> C++ `virtual`; @[override@] -> C++ `override`;
 # виртуальный метод БЕЗ тела -> чисто виртуальный (`= 0`).
 
 :Shape ::= :Class{
-    @[virtual]
+    @[virtual@]
     area():Int32 := ...;
 };
 
 :Rect ::= :Shape{
-    @[override]
+    @[override@]
     area():Int32 := { return 4; };
 };
 

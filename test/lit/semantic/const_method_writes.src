@@ -1,7 +1,7 @@
 # RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
 #
-# Const-корректность (11.0/11.1): метод с `^`/`@[const]` (или `@[mutable]`) эмитится C++
-# `const`-методом, поэтому писать из него можно только `@[mutable]`-поля. Запись НЕпомеченного
+# Const-корректность (11.0/11.1): метод с `^`/`@[const@]` (или `@[mutable@]`) эмитится C++
+# `const`-методом, поэтому писать из него можно только `@[mutable@]`-поля. Запись НЕпомеченного
 # поля — Trust-ошибка (раньше давало невалидный C++ `int32_t h() const { hash = v; }`).
 :A ::= :Class{
     v : Int32 := 1;
@@ -13,4 +13,4 @@
     a : A := A();
     @return a.h^();
 }
-# CHECK: error: const method 'h' writes field 'hash', which is not marked '@[mutable]'
+# CHECK: error: const method 'h' writes field 'hash', which is not marked '@[mutable@]'

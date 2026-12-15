@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+# TL-4004: вложенный тип в теле класса требует ведущего ':' (подсказка + fix-it).
+\std();
+Expr ::= :Class {
+    Type ::= (NONE=0, NUMBER=1,):Enum;
+    t: Int32 := 0;
+};
+@main(): Int32 := { return 0; };
+# CHECK: error: nested type declaration in a class body requires a leading ':'
+# CHECK: note: fix-it: replace with ':'

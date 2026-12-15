@@ -6,10 +6,11 @@
 #include "pipeline/pipeline.hpp"
 #include "session/context.hpp"
 #include "pipeline/dsl/dsl.hpp"
-#include "pipeline/backend/emit.hpp"
+#include "pipeline/run/emit_output.hpp"
 #include "pipeline/modules/artifacts.hpp"
 #include "pipeline/paths/paths.hpp"
 #include "pipeline/run/run.hpp"
+#include "pipeline/backend/backend_plugin.hpp"
 #include "driver/cli.hpp"
 #include "package/package.hpp"
 #include "semantic/solver.hpp"
@@ -108,23 +109,24 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
                 return 1;
             }
             // Бэкенд запрошен и семантика прошла: артефакт обязан быть произведён.
-            EXPECT(result.smt.has_value() && "SMT backend requested but produced no artifact");
-            if (result.smt->script.commands.empty()) {
-                if (result.smt->script.outsideEnvelopeCount > 0) {
-                    trust::errs() << "info: check was not performed: " << result.smt->script.outsideEnvelopeCount
+            EXPECT(result.artifacts.smt.has_value() && "SMT backend requested but produced no artifact");
+            const backend::SmtArtifact& smtArtifact = *result.artifacts.smt;
+            if (smtArtifact.script.commands.empty()) {
+                if (smtArtifact.script.outsideEnvelopeCount > 0) {
+                    trust::errs() << "info: check was not performed: " << smtArtifact.script.outsideEnvelopeCount
                                   << " condition(s) outside the verification envelope (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
                 } else {
                     trust::errs() << "info: no contracts to check (--solver-mode=" << analysis::solverModeName(*smode) << ")\n";
                 }
                 return 0;
             }
-            const solver::SmtScript& script = result.smt->script;
+            const solver::SmtScript& script = smtArtifact.script;
             if (smode == analysis::SolverMode::kExport) {
                 // Файлы `.smt2` и `.smt2.map` записаны Pipeline по SmtTarget::path.
                 if (script.outsideEnvelopeCount > 0) {
                     trust::errs() << "info: " << script.outsideEnvelopeCount << " condition(s) outside the verification envelope: not checked\n";
                 }
-                return result.smt->saved ? 0 : 1;
+                return smtArtifact.saved ? 0 : 1;
             }
             // calculate: авто-выполнение через SolverInterface (Z3 при WITH_SOLVER, иначе stub).
             if (script.outsideEnvelopeCount > 0) {
@@ -139,9 +141,12 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
                 return 0;
             }
             std::vector<std::pair<std::string, std::string>> model;
-            auto solverPtr = solver::createSolver();
+            const backend::SmtOps* ops = pipeline.backendRegistry().tryOps<backend::SmtOps>(backend::BackendId::Smt);
+            if (ops == nullptr) {
+                return 1;
+            }
             solver::VerificationReport report;
-            const solver::SolverResult sr = solver::runScript(*solverPtr, script, &model, &report);
+            const solver::SolverResult sr = ops->solverRun(script, &model, &report);
             // Привязка нарушения к источнику: `file:line`, где построено условие проверки.
             const auto goalLocation = [&ctx](MapperRange range) -> std::string {
                 if (range.begin.isInvalid()) {
@@ -184,8 +189,7 @@ int runSolverCommand(Pipeline& pipeline, Context& ctx, const PipelineOpts& opts,
 
 int Pipeline::emitCppToStdout(MapperFile inputFile) {
     // TL-010: `--emit-public-header` относится к сборке библиотеки (`-a`/`-c`) и НЕ применим к
-    // `--emit-cpp` (который печатает одну TU). Раньше флаг здесь молча игнорировался (тихий no-op,
-    // нарушение fail-closed R9) — теперь это явная ошибка.
+    // `--emit-cpp` (который печатает одну TU): отказ явный (fail-closed R9), без тихого no-op.
     if (!m_opts.emit_public_header_dir.empty()) {
         trust::errs() << "error: --emit-public-header is not applicable to --emit-cpp; "
                          "build a library (-a/-c) to emit public headers\n";
@@ -202,7 +206,7 @@ int Pipeline::emitCppToStdout(MapperFile inputFile) {
     if (!modules.ok) {
         return 1;
     }
-    const std::string unit = m_ctx.source().outputResult(result->cpp->index);
+    const std::string unit = m_ctx.source().outputResult(result->artifacts.cpp->index);
     // `-o <file>` задан → пишем единицу трансляции в файл; иначе — в stdout (default).
     if (!m_opts.output_file.empty()) {
         std::ofstream out(m_opts.output_file, std::ios::binary);
@@ -221,10 +225,10 @@ int Pipeline::emitLlvmToStdout(MapperFile inputFile) {
     RunRequest req;
     req.llvm = backend::LlvmTarget{};
     PipelineResult result = run(req, inputFile);
-    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.llvm) {
+    if (!result.isValid() || m_ctx.diag().errorCount() > 0 || !result.artifacts.llvm) {
         return 1;
     }
-    const std::string& ir = result.llvm->ir;
+    const std::string& ir = result.artifacts.llvm->ir;
     if (!m_opts.output_file.empty()) {
         std::ofstream out(m_opts.output_file, std::ios::binary);
         if (!out) {

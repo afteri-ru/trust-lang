@@ -1,6 +1,8 @@
 #include "solver/trust_to_smt.hpp"
+#include "solver/representation_ops.hpp"
 #include "solver/vc/smt_term_builder.hpp"
 
+#include "analysis/representation_operation_facts.hpp"
 #include "session/context.hpp"
 #include "ast/ast_nodes.hpp"
 #include "types/type_system.hpp"
@@ -61,6 +63,13 @@ std::optional<SmtTerm> TrustToSmt::toTerm(const AstNodeBase* node, const std::op
     case ParserToken::Kind::TrustElem:
         return encodeTrustElemTerm(node, expected, state);
     default:
+        // R63: операция представления вне моделируемого VC-подмножества — envelope по столбцу SMT.
+        if (const auto op = representationOperationOf(*node)) {
+            EXPECT(smtRepresentationSupport(*op) == SmtRepresentationSupport::kEnvelope &&
+                   "SMT capability table marks a representation operation modelable but encoder has no case");
+            reportOutsideEnvelope(*node, "representation operation '{}' is outside the verification envelope", representationOperationName(*op));
+            return std::nullopt;
+        }
         reportOutsideEnvelope(*node, "expression kind is not modelable");
         return std::nullopt;
     }
@@ -356,15 +365,15 @@ std::optional<SmtTerm> TrustToSmt::encodeCallTerm(const AstNodeBase* node, const
         reportOutsideEnvelope(*node, "call to '{}' has no contract (result is not modeled)", callee);
         return std::nullopt;
     }
-    // Сигнатура callee — из материализованных фактов (`ArgNode`/`FuncDecl::m_type`).
+    // Сигнатура callee — из материализованных фактов (`Parameter`/`FuncDecl::m_type`).
     std::vector<SmtSort> paramSorts;
     std::vector<TypeId> paramTypes;
     if (fd->m_params) {
         for (const auto& p : *fd->m_params) {
-            if (!p || p->kind() != ParserToken::Kind::ArgNode) {
+            if (!p || !p->is<Parameter>()) {
                 continue;
             }
-            const auto& pd = static_cast<const ArgNode&>(*p);
+            const auto& pd = static_cast<const Parameter&>(*p);
             const TypeId paramType = resolvedTypeOf(pd.m_type.get(), pd.resultType.getTypeId());
             const auto ps = m_sorts.sortOf(paramType);
             if (!ps) {
@@ -482,10 +491,10 @@ std::optional<SmtTerm> TrustToSmt::encodeArrayInitTerm(const AstNodeBase* node, 
     }
     size_t autoIdx = 0;
     for (const auto& el : d.m_body) {
-        if (!el || el->kind() != ParserToken::Kind::ArgNode) {
+        if (!el || !el->is<ElementMember>()) {
             continue;
         }
-        const auto& a = static_cast<const ArgNode&>(*el);
+        const auto& a = static_cast<const ElementMember&>(*el);
         if (!a.m_value) {
             continue;
         }

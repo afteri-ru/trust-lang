@@ -1,0 +1,8 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# Неизвестная escape-последовательность — ошибка лексера с локацией (раньше уходила в C++).
+\std();
+@main(): Int32 := {
+    s : StrChar := "\q";
+    return 0;
+};
+# CHECK: error: invalid escape sequence in string literal: '\q'

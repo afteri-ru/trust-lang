@@ -1,0 +1,10 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
+# `[]=` — единый лексемный токен; `d[] = 4` диагностируется с fix-it замены на `d[]=`.
+\std();
+@main(): Int32 := {
+    d := (a=1,);
+    d[] = 4;
+    return 0;
+};
+# CHECK: error: append operator '[]=' is a single token and must be written without spaces
+# CHECK: note: fix-it: replace with '[]='

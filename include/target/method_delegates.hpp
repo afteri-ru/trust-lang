@@ -12,7 +12,7 @@
 #include <string_view>
 #include <unordered_map>
 
-#include "runtime/trust/type_state.hpp" // TypeId/std::hash<TypeId>
+#include "trust/type_state.hpp" // TypeId/std::hash<TypeId>
 
 namespace trust {
 

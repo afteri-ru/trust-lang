@@ -2,7 +2,7 @@
 
 > scope: docs (сайт и пользовательская документация trust-lang.net)
 > role: persistent-memory
-> last_reviewed: 2026-12-08
+> last_reviewed: 2026-12-19
 > review_period: 30
 
 ## Architecture
@@ -31,7 +31,7 @@
 
 - **`*_index.md` — краткая навигация + общие для раздела факты**; фундаментальное понятие — ссылкой.
 - **Канонические страницы-источники:** память — `safety/memory.md`; защита стека — `safety/stack_check.md`;
-  инвалидация (`@[dependent]`, `-Wdependent-*`) — `safety/dependent.md` (НЕ модель Rust); макросы — `syntax/macros.md`;
+  инвалидация (`@[dependent@]`, `-Wdependent-*`) — `safety/dependent.md` (НЕ модель Rust); макросы — `syntax/macros.md`;
   комментарии (в т.ч. документирующие `///`/`///<`) — `syntax/comments.md`;
   типы — `types/_index.md`; C/C++ — `types/native.md`; файлы/группы/пакеты — `syntax/hierarchy.md`;
   верификация — `safety/verification.md`; инструменты — `sandbox.md`; статус — `status.md`.

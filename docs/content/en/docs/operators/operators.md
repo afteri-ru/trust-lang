@@ -61,7 +61,7 @@ Applying them to constants or non-numeric values is a compilation error.
 `!x` performs a **logical conversion to `Bool`**: the operand is converted to its logical value, then inverted.
 Forms: `Bool` — the value itself; number/char — "not zero" (`!0` is `true`, `!5` is `false`); string —
 non-emptiness; `Optional` — presence of a value; `:Any` — a runtime check; a user type — a declared
-`_bool_(): Bool` conversion (member, no parameters). Writing `!!x` yields the logical value itself (`Bool`).
+`Bool(): Bool` conversion (member, no parameters). Writing `!!x` yields the logical value itself (`Bool`).
 
 `1 && true` is a compile-time error: `&&`/`||` operands must be `Bool` (obtain one via `!!x`).
 There is no separate logical `XOR` operator: for `Bool` use `a != b`.
@@ -175,7 +175,8 @@ in `if`/`match`, or a comparison with `false`.
 - **Dynamic:** `~~`/`~~~` have no dynamic form. `<~`/`<~~` on a polymorphic/erased type are checked at
   runtime via a method/witness table (generated for nominal trust types and `:Any`); native/unsupported
   types are an explicit error. `~` on a polymorphic/native C++ type is checked at runtime
-  (`dynamic_cast`, subtypes), while on an erased `Any` — by `typeid` for a builtin target without
+  (`dynamic_cast`, subtypes; for a `ptr` operand — a null-safe pointer check, for `shared` —
+  `dynamic_pointer_cast`), while on an erased `Any` — by `typeid` for a builtin target without
   subtypes, or by the runtime descriptor of a nominal target (subtype). A native/class-like target in
   `Any ~` without a runtime descriptor is an **explicit error**, not `false`. The same check plan is
   used in expressions and in `match`. The runtime form emits a disableable warning
@@ -236,7 +237,7 @@ in Rust and `x.(T)` for a concrete `T` in Go).
 - Upcast-only (target is a base of the source), unrelated types and a by-value source in a downcast
   are a **compile error** (an exact dynamic-type match is impossible).
 - It is **not** a `match` operator: a cast is an action (a value), whereas `match` operators are
-  `Bool` predicates. It is available as an ordinary expression inside a `@case` body.
+  `Bool` predicates. It is available as an ordinary expression inside a `case` body.
 
 ```trust
 d := Derived();
@@ -307,3 +308,11 @@ and `_call_` (like the other operators; the correspondence table is in
 The form of the target C++ access is given by the implementation binding (`[]` → `obj[i]`,
 `()` → `obj(...)`, `[]=` → `obj.<member>(v)`, `[]:=` (write) → `obj.<member>(k, v)`).
 
+
+
+## Size and alignment (`sizeof`/`alignof`)
+
+`sizeof` and `alignof` are built-in compile-time operations with the `:UInt64` result. The operand is a
+type (`sizeof(:Int32)`, `sizeof(Int32)`, `alignof(:Int32)`) or an expression (`sizeof(expr)`); the
+expression is not evaluated. Layout/size are delegated to the target C++ (layout is not part of the
+language model), so the values are usable in `@[comptime@]` contexts where the target C++ allows it.

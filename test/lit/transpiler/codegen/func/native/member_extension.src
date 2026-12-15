@@ -1,7 +1,7 @@
 # RUN: %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 
-# Этап 3: логическая конверсия `_bool_` нативного алиаса -> C++ `static_cast<bool>` (реальный
-# `operator bool`, в т.ч. explicit) вместо member-имени `_bool_`.
+# Этап 3: логическая конверсия `Bool` нативного алиаса -> C++ `static_cast<bool>` (реальный
+# `operator bool`, в т.ч. explicit) вместо member-имени `Bool`.
 # Этап 4: член-РАСШИРЕНИЕ с привязкой `%trust::fn` эмитится свободной функцией `<fn>((obj), args)`
 # (ABI нативного класса не меняется).
 \\stdcpp\string();
@@ -9,7 +9,7 @@
 
 @[include("<string>")@]
 MyStr ::- %std::string {
-    _bool_(): Bool := ...;
+    Bool(): Bool := ...;
     .empty(): Bool := ...;
 };
 

@@ -43,7 +43,7 @@ class TypeCppFactsView {
     /// Заголовки include типа (из `effective`; спец-случай `std::function` для сигнатур).
     [[nodiscard]] const std::vector<std::string>& preprocIncludesOf(TypeId id) const noexcept;
     [[nodiscard]] std::string_view preprocIncludeOf(TypeId id) const noexcept;
-    /// Логические библиотеки (`@[link]`) типа (из `effective`).
+    /// Логические библиотеки (`@[link@]`) типа (из `effective`).
     [[nodiscard]] std::vector<std::string> linkLibsOf(TypeId id) const;
     /// Есть ли у типа ПОЛЬЗОВАТЕЛЬСКАЯ реализация (не seed) — предикат «реализовано».
     [[nodiscard]] bool isImplemented(TypeId id) const noexcept;

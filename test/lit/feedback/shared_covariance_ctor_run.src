@@ -1,0 +1,29 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# RUN: %run-if-full '%trust -q --temp-dir %t.dir --run %s > %t.out && %FileCheck %s --check-prefix=OUT <%t.out'
+#
+# Обратная связь: ковариантность `shared<Derived>`→`shared<Base>` применяется и к аргументу
+# конструктора — в обеих формах конструкции (`Box(d)` и `:Box(d)`).
+\std();
+
+Base ::= :Class { v: Int32 := 1; };
+Der ::= :Base { w: Int32 := 2; Der() := { self.w = 4; }; };
+
+Box ::= :Class {
+    b: @[reftype("shared")@] Base := _;
+    Box(x: @[reftype("shared")@] Base) := { self.b = x; };
+};
+
+take(x: @[reftype("shared")@] Base): Int32 := { @return (*x).v; };
+
+@main(): Int32 := {
+    &* d := :Der();
+    $b1 := Box(d);
+    $b2 := :Box(d);
+    $b3 : @[reftype("shared")@] Base := :Der();
+    @print("{} {} {}\n", take($b1.b), take($b2.b), take($b3));
+    @return 0;
+};
+# GEN: static_cast<trust::Shared<Base>>(d)
+# GEN: from_emplace_as<Der>(
+# OUT: 1 1 1

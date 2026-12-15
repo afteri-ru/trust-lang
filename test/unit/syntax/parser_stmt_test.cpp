@@ -164,7 +164,7 @@ TEST_F(ParserTest, NamespaceToScopeBlockName) {
     ASSERT_FALSE(sb->is_anonymous());
 }
 
-// Атрибуты C++-интеграции (`@[include]`/`@[link]`) перед namespace-блоком относятся к ОБЛАСТИ
+// Атрибуты C++-интеграции (`@[include@]`/`@[link@]`) перед namespace-блоком относятся к ОБЛАСТИ
 // (`ScopeBlock`), а не к первому объявлению внутри: единый факт области читают анализатор/кодоген.
 TEST_F(ParserTest, NamespaceScopeIntegrationAttrsOnScopeBlock) {
     ASSERT_TRUE(Parse("@[include(\"stdexcept\")@] @[link(\"m\")@] std:: { logic_error ::- %std::logic_error { }; };"));
@@ -174,8 +174,8 @@ TEST_F(ParserTest, NamespaceScopeIntegrationAttrsOnScopeBlock) {
     auto* sb = dynamic_cast<ScopeBlock*>(nodes[0].get());
     ASSERT_TRUE(sb);
     ASSERT_EQ("std::", sb->name()) << "scope label is preserved as the block text";
-    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Include)) << "@[include] must stay on the scope block";
-    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Link)) << "@[link] must stay on the scope block";
+    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Include)) << "@[include@] must stay on the scope block";
+    ASSERT_TRUE(sb->has_attr(m_ctx.attrs(), attr::Link)) << "@[link@] must stay on the scope block";
 }
 
 // Атрибут перед ГОЛЫМ блоком `{...}` не поддержан: атрибут области привязан только к
@@ -293,7 +293,7 @@ TEST_F(ParserTest, EllipsisToAst) {
 }
 
 // TypeName-терм-конструктор - единственный владелец раскладки TYPE-терма:
-//   m_dims   из term->m_type (ARGS-терм размерностей `[...]`)
+//   m_dims   из term->m_type (ARGS-терм размерностей `[...@]`)
 //   m_params из term->m_args (call-аргументы `(...)`)
 TEST_F(ParserTest, TypeNameDimsParamsToAst) {
     ASSERT_TRUE(Parse("m:Matrix[2,3](Float) := mat;"));
@@ -342,8 +342,8 @@ TEST_F(ParserTest, TypeCastExprToAst) {
     EXPECT_EQ(requiredText(*dl->m_type), "Int8");
     ASSERT_EQ(dl->m_body.size(), 1);
     ASSERT_TRUE(dl->m_body[0]);
-    EXPECT_EQ(dl->m_body[0]->kind(), ParserToken::Kind::ArgNode);
-    const auto& b = static_cast<const ArgNode&>(*dl->m_body[0]);
+    EXPECT_EQ(dl->m_body[0]->kind(), ParserToken::Kind::DictElement);
+    const auto& b = static_cast<const ElementMember&>(*dl->m_body[0]);
     EXPECT_TRUE(b.text().empty()) << "безымянный элемент";
     ASSERT_TRUE(b.m_value);
     EXPECT_EQ(b.m_value->kind(), ParserToken::Kind::Ident);
@@ -454,7 +454,7 @@ TEST_F(ParserTest, IdentEmptyCallToCallExpr) {
 }
 
 // Именованный аргумент (name=value) → Binary(AssignOp) внутри args (visit_ARGUMENT class-select).
-TEST_F(ParserTest, CallNamedArgToArgNode) {
+TEST_F(ParserTest, CallNamedArgToCallArgument) {
     auto t = Term::Create(TermID::NAME, "f");
     t->m_args.emplace();
     auto arg = Term::Create(TermID::ARGUMENT, "");
@@ -466,7 +466,7 @@ TEST_F(ParserTest, CallNamedArgToArgNode) {
     auto* call = dynamic_cast<CallExpr*>(nodes[0].get());
     ASSERT_TRUE(call);
     ASSERT_TRUE(call->m_args && call->m_args->size() == 1);
-    auto* a = dynamic_cast<ArgNode*>(call->m_args->at(0).get());
+    auto* a = dynamic_cast<CallArgument*>(call->m_args->at(0).get());
     ASSERT_TRUE(a);
     ASSERT_EQ("x", requiredText(*a));
     ASSERT_TRUE(a->m_value);
@@ -510,7 +510,7 @@ TEST_F(ParserTest, FuncDeclViaAssignToAst) {
     ASSERT_EQ(ParserToken::Kind::TypeName, fd->m_type->kind());
     ASSERT_TRUE(fd->m_params && fd->m_params->size() == 2);
     for (const auto& p : *fd->m_params) {
-        auto* pd = dynamic_cast<ArgNode*>(p.get());
+        auto* pd = dynamic_cast<Parameter*>(p.get());
         ASSERT_TRUE(pd);
         ASSERT_TRUE(pd->m_type) << "параметр должен нести тип (из m_right)";
     }
@@ -578,7 +578,7 @@ TEST_F(ParserTest, ForwardFuncDeclToAst) {
     ASSERT_TRUE(fd->m_type);
     ASSERT_TRUE(fd->m_params && fd->m_params->size() == 2);
     for (const auto& p : *fd->m_params) {
-        auto* pd = dynamic_cast<ArgNode*>(p.get());
+        auto* pd = dynamic_cast<Parameter*>(p.get());
         ASSERT_TRUE(pd);
         ASSERT_TRUE(pd->m_type) << "параметр forward-функции должен нести тип";
     }

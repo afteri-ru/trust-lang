@@ -76,9 +76,10 @@ tags: [overview, development, verification]
   `with(...)`; `@[pin@]`; the `@[lifetime@]` contract; `@[dependent@]` and `-Wdependent-*`; recursive
   reference diagnostics `-Wrecursive-*`.
 - [x] C++ runtime (`trust::`): `Shared::borrow()/borrow_const()` (`SharedBorrowedRef`), `try_lock*`,
-  `alias()`, `EnableSharedFromThis` (`shared_from_this`), `use_count`/`owner_before`, demotion when
-  `use_count()==1`. These operations are available from C++ code and covered by runtime unit tests, but
-  are not expressible in TrustLang syntax.
+  `alias()`, `use_count`/`owner_before`, demotion when `use_count()==1` (from C++ code; covered by
+  runtime unit tests). `shared_from_this()`/`weak_from_this()` are available at the language level via
+  `@[enable_shared_from_this@]` on a class; in-place `shared` creation (`&* x := :T(args)`) does not
+  create a temporary object.
 - [ ] Not implemented at the language level: promote (`unique`→`shared`), the atomic/intrusive backend
   (`@[reftype(shared, AtomicPolicy)@]`), containers of references, interprocedural borrows and returning
   a view from a function, `obj.*ref`, COW/clone, the `not_null` wrapper, `try_lock` syntax. `@[lifetime@]`

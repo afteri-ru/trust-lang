@@ -15,7 +15,7 @@
 
 namespace trust {
 
-/// Имя узла из Term для операторных термов (VarDecl/FuncDecl/ArgNode):
+/// Имя узла из Term для операторных термов (VarDecl/FuncDecl/Parameter):
 /// у терма оператора (`:=`, `::=`, ARGUMENT) имя лежит в m_left; иначе - в самом терме.
 /// Возвращает view на время жизни Term: вызывающий обязан скопировать/интернировать.
 inline std::string_view declNameFromTerm(const TermPtr& term) {
@@ -50,7 +50,7 @@ inline void dumpContractList(std::string& out, size_t indent, const std::vector<
     }
 }
 
-/// Атрибут `optional`, привязанный к терму или его имени/значению (`?`/`@[optional]`).
+/// Атрибут `optional`, привязанный к терму или его имени/значению (`?`/`@[optional@]`).
 /// nullptr — маркера нет.
 [[nodiscard]] inline const Term* optionalMarkerTerm(const TermPtr& term) {
     const TermPtr roots[] = {term, term ? term->m_left : nullptr, term ? term->m_right : nullptr};

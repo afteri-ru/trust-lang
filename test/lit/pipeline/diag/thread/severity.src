@@ -15,12 +15,12 @@ counter : Int32 := 0;
 
 helper(): Void := { counter = 1; };
 
-@[thread]
+@[thread@]
 bodyAccess(): Void := {
     counter = 1;
 };
 
-@[thread]
+@[thread@]
 bodyCall(): Void := {
     helper();
 };

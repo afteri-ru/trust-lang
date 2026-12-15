@@ -1,6 +1,6 @@
 # RUN: %not %trust -q --temp-dir %t.dir --emit-cpp %s > %t.out 2>&1 && %FileCheck %s <%t.out
 #
-# C-linkage (`@[export("f")]` без `::`) принимает только C-совместимые типы.
+# C-linkage (`@[export("f")@]` без `::`) принимает только C-совместимые типы.
 # Строка `StrChar` — C++-класс (шаблонный/namespace-тип) → диагностика. На границе C строка —
 # указатель+длина: используйте StrSpan/(const char*, len) или C++-linkage.
 #

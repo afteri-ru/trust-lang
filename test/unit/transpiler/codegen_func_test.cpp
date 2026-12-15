@@ -9,8 +9,9 @@ namespace {
 void markNativeCpp(const std::vector<AstNodePtr>& seq, Context& ctx, AstNodeBase* node, std::string cppName) {
     auto* decl = static_cast<Decl*>(node);
     decl->m_bindsNativeCpp = true;
+    const std::string moduleName = "codegen_native_test_" + cppName;
     decl->m_pendingNativeCppName = std::move(cppName);
-    assignDeclarationIds(seq, "codegen_native_test", &ctx.declCppFacts());
+    assignDeclarationIds(seq, moduleName, &ctx.declCppFacts());
 }
 } // namespace
 
@@ -201,7 +202,8 @@ TEST_F(TranspilerTest, GenerateEnumVariantStruct_Codegen) {
     EXPECT_NE(cpp.find("    static inline const trust::EnumMember<int8_t> kMembers[3] = {{1, \"RED\"}, {2, \"GREEN\"}, {3, \"BLUE\"}};"), std::string::npos)
         << cpp;
     EXPECT_NE(cpp.find("const Color Color::RED{1, 0};"), std::string::npos) << cpp;
-    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>>;\n    "
+    EXPECT_NE(cpp.find("struct Data : trust::Variant<Data, int8_t, trust::TString<char, std::allocator<char>>> {\n    using Base = trust::Variant<Data, "
+                       "int8_t, trust::TString<char, std::allocator<char>>>;\n    "
                        "using Variant = Base::Storage;"),
               std::string::npos)
         << cpp;
@@ -275,11 +277,11 @@ TEST_F(TranspilerTest, NameMapping_FuncParams) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange a_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto aTerm = Term::Create(TermID::NAME, "a", a_range, parser::token_type::NAME);
-    auto pa = std::make_shared<ArgNode>(std::move(aTerm), std::make_shared<IdentType>("Int32"));
+    auto pa = std::make_shared<Parameter>(std::move(aTerm), std::make_shared<IdentType>("Int32"));
     func->m_params->push_back(pa);
     MapperRange b_range(m_ctx.source().makeLoc(input_file, 15), m_ctx.source().makeLoc(input_file, 16));
     auto bTerm = Term::Create(TermID::NAME, "b", b_range, parser::token_type::NAME);
-    auto pb = std::make_shared<ArgNode>(std::move(bTerm), std::make_shared<IdentType>("Int32"));
+    auto pb = std::make_shared<Parameter>(std::move(bTerm), std::make_shared<IdentType>("Int32"));
     func->m_params->push_back(pb);
     func->m_type = std::make_shared<IdentType>("Void");
     std::vector<AstNodePtr> seq;
@@ -331,12 +333,11 @@ TEST_F(TranspilerTest, GenerateControlFlow_MapsRanges) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // if / else-if / else (многострочное форматирование)
-    EXPECT_NE(cpp.find("if ((x > 0)) {\n    int8_t a = 1;\n} else if ((x < 0)) {\n    int8_t b = -1;\n} else {\n    int8_t c = 0;\n}"), std::string::npos)
-        << cpp;
+    EXPECT_NE(cpp.find("if (x > 0) {\n    int8_t a = 1;\n} else if (x < 0) {\n    int8_t b = -1;\n} else {\n    int8_t c = 0;\n}"), std::string::npos) << cpp;
     // while
-    EXPECT_NE(cpp.find("while ((z < 10)) {\n    std::any z = (z + 1);\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("while (z < 10) {\n    std::any z = (z + 1);\n}"), std::string::npos) << cpp;
     // do-while
-    EXPECT_NE(cpp.find("} while ((z > 0));"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("} while (z > 0);"), std::string::npos) << cpp;
 
     auto* reader = m_ctx.source().toReader();
     ASSERT_NE(reader, nullptr);
@@ -345,7 +346,7 @@ TEST_F(TranspilerTest, GenerateControlFlow_MapsRanges) {
     // "x > 0", to (сгенерированный C++) содержит "if ((".
     const SourceMapReader::RangeMap* ifMap = nullptr;
     reader->forEachMapping(SourceMapReader::MappingDirection::kForward, [&](const SourceMapReader::RangeMap& rm) {
-        if (ifMap == nullptr && reader->textOf(rm.to).find("if ((") != std::string::npos && reader->textOf(rm.from).find("x > 0") != std::string::npos) {
+        if (ifMap == nullptr && reader->textOf(rm.to).find("if (x > 0)") != std::string::npos && reader->textOf(rm.from).find("x > 0") != std::string::npos) {
             ifMap = &rm;
         }
     });
@@ -381,7 +382,7 @@ TEST_F(TranspilerTest, GenerateWhileElse_Codegen) {
     const std::string cpp = m_ctx.source().outputResult(out);
     // В C++ нет 'while...else' - else эмулируется флагом «вошёл ли цикл хотя бы раз».
     // Флаг создаёт lowering (временные — уровень анализатора), не транспилятор.
-    EXPECT_NE(cpp.find("bool _we1 = 0;\nwhile ((z < 10)) {\n    _we1 = true;\n    std::any z = (z + 1);\n}\nif (!_we1) {\n    int8_t z = -1;\n}"),
+    EXPECT_NE(cpp.find("bool _we1 = 0;\nwhile (z < 10) {\n    _we1 = true;\n    std::any z = (z + 1);\n}\nif (!_we1) {\n    int8_t z = -1;\n}"),
               std::string::npos)
         << cpp;
 }
@@ -405,9 +406,9 @@ TEST_F(TranspilerTest, GenerateBreakContinue_Codegen) {
 
     const std::string cpp = m_ctx.source().outputResult(out);
     // while: безымянные break/continue → break;/continue;
-    EXPECT_NE(cpp.find("while ((z < 10)) {\n    break;\n    continue;\n}"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("while (z < 10) {\n    break;\n    continue;\n}"), std::string::npos) << cpp;
     // do-while: безымянный break → break;
-    EXPECT_NE(cpp.find("do {\n    break;\n} while ((z > 0));"), std::string::npos) << cpp;
+    EXPECT_NE(cpp.find("do {\n    break;\n} while (z > 0);"), std::string::npos) << cpp;
 }
 
 /// Test: return со значением (func ++ N ++) и void (func ++ _ ++) - кодогенерация.
@@ -503,7 +504,8 @@ TEST_F(TranspilerTest, GenerateMatchString_Codegen) {
     ASSERT_EQ(m_ctx.diag().errorCount(), 0);
 
     const std::string cpp = m_ctx.source().outputResult(out);
-    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == \"world\") {\n    int8_t "
+    EXPECT_NE(cpp.find("const trust::TString<char, std::allocator<char>> _match1 = s;\nif (_match1 == \"hello\") {\n    int8_t y = 1;\n} else if (_match1 == "
+                       "\"world\") {\n    int8_t "
                        "y = 2;\n} else "
                        "{\n    int8_t y = 0;\n}"),
               std::string::npos)
@@ -530,7 +532,7 @@ TEST_F(TranspilerTest, GenerateNamedBlockLabels_Codegen) {
     // break-метка - после блока; goto именованных break/continue внутри функции.
     // Сам именованный блок (внутри функции) обёрнут в compound statement { }.
     // Метки - отдельные узлы AST (LabelStmt), поэтому выводятся на своих строках.
-    EXPECT_NE(cpp.find("void f() noexcept {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while ((z < 3)) "
+    EXPECT_NE(cpp.find("void f() noexcept {\n    {\n        int32_t z = 0;\n        outer_continue:;\n        while (z < 3) "
                        "{\n            goto outer_break;\n            goto outer_continue;\n        }\n        outer_break:;\n    }\n}"),
               std::string::npos)
         << cpp;
@@ -620,7 +622,7 @@ TEST_F(TranspilerTest, GenerateToFileUnknownTypeReportsError) {
     Pipeline pipeline(m_ctx, opts);
     auto res = pipeline.run(RunRequest::withCpp(out), input);
 
-    // Явная ошибка из транспайлера (Void не имеет C++-имени), а не молчаливый fallback.
+    // Явная ошибка семантики: Void — sentinel без представимого значения (не кодоген).
     EXPECT_GT(m_ctx.diag().errorCount(), 0);
     const std::string cpp = m_ctx.source().outputResult(out);
     EXPECT_EQ(cpp.find("auto v"), std::string::npos) << cpp;
@@ -847,7 +849,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclAttributeQualifiers) {
     EXPECT_TRUE(result.find("__attribute__((pure)) int32_t fcpn()") == std::string::npos) << result;
 }
 
-/// Test: нативная функция с `@[link("имя")]` → флаг линковки `-l<имя>` в linkLibs().
+/// Test: нативная функция с `@[link("имя")@]` → флаг линковки `-l<имя>` в linkLibs().
 TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     MapperFile input_file = m_ctx.source().addSource("test.src", "sqrt(x:Float64):Float64 := %sqrt...;", true);
     MapperRange range(m_ctx.source().makeLoc(input_file, 1), m_ctx.source().makeLoc(input_file, 20));
@@ -878,7 +880,7 @@ TEST_F(TranspilerTest, GenerateNativeFuncCollectsLinkLib) {
     const auto& libs = gen.linkLibs();
     EXPECT_NE(libs.find("-lm"), libs.end()) << "expected -lm in linkLibs";
 
-    // Нативный импорт: собственный C++-код НЕ эмитится (заголовок даёт @[include]).
+    // Нативный импорт: собственный C++-код НЕ эмитится (заголовок даёт @[include@]).
     // Имя нативной функции = C/C++-символ без манглинга/суффикса.
     std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_EQ(result.find("sqrt"), std::string::npos) << result;
@@ -943,7 +945,7 @@ TEST_F(TranspilerTest, GenerateNativeNoIncludeByDefault) {
     EXPECT_EQ(result.find("#include <cstdlib>"), std::string::npos) << result;
 }
 
-/// Test: `@[include(...)]`/`@[link(...)]` перед namespace-блоком — зависимости ВСЕХ объявлений
+/// Test: `@[include(...)@]`/`@[link(...)@]` перед namespace-блоком — зависимости ВСЕХ объявлений
 /// области: нативный импорт внутри `testns:: { ... }` получает их без собственных атрибутов.
 TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     MapperFile input_file =
@@ -981,7 +983,7 @@ TEST_F(TranspilerTest, GenerateScopeIntegrationDepsForEnclosedDecls) {
     const std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_NE(result.find("#include <cstdlib>"), std::string::npos) << result;
     const auto& libs = gen.linkLibs();
-    EXPECT_NE(libs.find("-lsrcm"), libs.end()) << "scope @[link] must reach the link plan";
+    EXPECT_NE(libs.find("-lsrcm"), libs.end()) << "scope @[link@] must reach the link plan";
 }
 
 /// Test: импорт нативной функции `fabs(x:Int32):Int32 := %abs...;` - АЛИАС:
@@ -1060,7 +1062,7 @@ TEST_F(TranspilerTest, ConstParamEmitsConst) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange x_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto xTerm = Term::Create(TermID::NAME, "x", x_range, parser::token_type::NAME);
-    auto px = std::make_shared<ArgNode>(std::move(xTerm), std::make_shared<IdentType>("Int32"));
+    auto px = std::make_shared<Parameter>(std::move(xTerm), std::make_shared<IdentType>("Int32"));
     auto ro = m_ctx.attrs().lookup(attr::Const);
     ASSERT_TRUE(ro.has_value());
     px->addAttr(*ro);

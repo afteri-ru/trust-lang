@@ -16,7 +16,7 @@
 namespace trust {
 
 [[nodiscard]] inline QualType applyDeclarationQualifiers(Context& ctx, const TypeResolution& types, QualType base, const AstNodeAttr& node, MapperRange range,
-                                                         TypeId* deleterOutsideType = nullptr) {
+                                                         TypeId* deleterOutsideType = nullptr, bool nestOnRef = false) {
     if (!base.isValid()) {
         const AttrPool& attrs0 = ctx.attrs();
         if (const auto did0 = attrs0.lookup(attr::Deleter); did0.has_value() && node.has_attr(*did0)) {
@@ -29,7 +29,7 @@ namespace trust {
     const bool hasReftype = reftype_id.has_value() && node.has_attr(*reftype_id);
     const bool isConst = node.has_attr(attrs, attr::Const);
     if (isConst && !hasReftype) {
-        // `^`/`@[const]` без вида ссылки — константность ОБЪЯВЛЕНИЯ/типа (bit B, qualifier-байт).
+        // `^`/`@[const@]` без вида ссылки — константность ОБЪЯВЛЕНИЯ/типа (bit B, qualifier-байт).
         base = base.withConst();
     }
     if (hasReftype) {
@@ -50,11 +50,11 @@ namespace trust {
                 }
                 const TypeId accessPolicy = resolveAccessPolicy(ctx, rargs, *refkind, range);
                 const TypeId impl = resolveImpl(ctx, rargs, *refkind, accessPolicy, range);
-                // `^`/`@[const]` на УЗЛЕ ТИПА вместе с видом ссылки — низкоуровневый const ЦЕЛИ
+                // `^`/`@[const@]` на УЗЛЕ ТИПА вместе с видом ссылки — низкоуровневый const ЦЕЛИ
                 // (bit 26 identity, как `const T*` в C++). Позиция ОБЪЯВЛЕНИЯ/маркера (`&*^ x`) — это
                 // константность ПРИВЯЗКИ (term_to_ast_decl): два канона не смешивать (REFType.md §15.3).
                 base = applyDeclaredRefKind(types.registry(), ctx, base, *refkind, range, /*subjectName=*/{}, /*actualLabel=*/"type", RefNameStyle::Mnemonic,
-                                            accessPolicy, impl, /*pointeeConst=*/isConst);
+                                            accessPolicy, impl, /*pointeeConst=*/isConst, nestOnRef);
             }
         }
     }
@@ -70,8 +70,7 @@ namespace trust {
             TypeSystem& reg = types.registry();
             const auto did = types.lookupTypeName(dargs->front());
             if (!did.has_value() || (!reg.read().store().isDeleterPolicyType(*did) && !reg.read().store().isNativeClassType(*did))) {
-                ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range,
-                                  dargs->front());
+                ctx.diag().reportError(trust::semantic::ErrorId::SemanticUnknownDeleter, range, dargs->front());
             } else {
                 // Resolve — единственная точка: кодоген тип D не резолвит по тексту (R39/R53).
                 // У `unique` D входит в identity типа (`RefTypeData`), поэтому отдельного факта

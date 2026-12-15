@@ -74,6 +74,9 @@ class NamedTypeRegistrar {
     /// builtin. ЕДИНСТВЕННЫЙ писатель факта арности native-шаблона (R1).
     void setNativeTemplateParams(TypeId id, std::vector<TypeId> params, std::vector<TypeId> defaults = {});
 
+    /// Default-конструируемость trust-типа (вычисляется анализатором объявления один раз).
+    void setDefaultConstructibility(TypeId id, DefaultConstructibility value);
+
     /// Protected (`_::`) module-level тип: пометить признак `protectedVisibility` (проекция ключа
     /// Public/Protected не различает — ставится из анализатора по `AstNodeBase::visibility`).
     void markProtected(TypeId id);

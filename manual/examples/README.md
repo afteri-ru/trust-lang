@@ -37,6 +37,22 @@ trustc -I . -o program <файл>.src && ./program
 | Выбор реализации по feature-флагу (`@_OPTION_TRUE_`/`@_OPTION_FALSE_` с ``...``) | `feature_select_run.src` |
 | Целевые value-макросы `@_TARGET_OS_`/`@_TARGET_CPP_STANDARD_` (проекции `--target`/`--cpp-standard`) | `stdcpp_filesystem.src` |
 | Нативные C++-исключения: `e.what()` (`\\stdcpp\stdexcept`) | `exc_what.src` |
-| rethrow (`@throw;` → C++ `throw;`) нативного исключения из `{% %}` во внешний C++ `catch` | `rethrow_native.src` |
+| rethrow (`throw;` → C++ `throw;`) нативного исключения из `{% %}` во внешний C++ `catch` | `rethrow_native.src` |
 
+| Обратная связь: handle-API weak/shared (`has_value`/`reset`), истёкшая weak | `weak_liveness_api_run.src`, `weak_field_reset_projection_run.src` |
+| Обратная связь: цепочка после разыменования (`(*r).field.method()`, `(*r).field[i]`) | `chain_member_after_deref_run.src` |
+| Обратная связь: имя метода совпадает с DSL-макросом — dot-сигил `.has(...)` | `has_member_dot_ok.src` |
+| Обратная связь: перенос C++ namespace в `Ns:: { ... }` (без перекрытия C-символа) | `cpp_namespace_round_migration_run.src` |
+| Обратная связь: квалифицированный вызов `Ns::f` изнутри того же `Ns::` | `ns_qualified_call_run.src` |
+| Семантика `StrSpan.sub(n)` (суффикс) и `slice(start, stop)` | `strspan_sub_semantics_run.src` |
+| `StrChar → std::string → std::filesystem::path` (нетранзитивный импорт, явная конверсия) | `strchar_to_std_string_recipe_run.src` |
+| `ref<T>` в параметре-значении/касте `:T(x)` (копия значения) | `ref_param_value_run.src` |
+| Ковариантность `shared<Derived>→shared<Base>` в аргументе конструктора | `shared_covariance_ctor_run.src` |
+| In-place создание `shared` (`&* x := :T(args)`, без временного объекта/копии) | `shared_inplace_ctor_run.src` |
+| In-place `AccessShared` (синхронизированная ссылка: `from_emplace`/`from_emplace_as`) | `sync_shared_emplace_run.src` |
+| Языковой `shared_from_this`/`weak_from_this` (`@[enable_shared_from_this@]`) | `shared_from_this_run.src` |
+| Миграция intrusive `SharedImpl`/`SharedObj` (in-place `shared`, `weak`-обратные рёбра, ковариантный `detach`-аналог) | `shared_impl_migration_run.src` |
+| Научная запись с целой мантиссой (`1e-12`, `2E+3`) | `float_sci_literal_run.src` |
+| Смешанная сборка: TrustLang-модуль → `--static-lib` → существующий C++ (R19; см. §7.6) | `mixed_build_add.src`, `mixed_build_main.cpp` |
+| Безопасные приёмы времени жизни представлений (view от параметра, возврат `shared`, перепривязка view) | `dependent_lifetime_recipe_run.src` |
 Безопасная альтернатива `union` в самом языке — tagged union `:Variant` (см. раздел «Словари и наборы»).

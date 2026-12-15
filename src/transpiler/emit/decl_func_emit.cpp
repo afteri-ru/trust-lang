@@ -33,7 +33,7 @@ namespace {
 
 /// Квалификаторы функции из атрибутов: лидирующие (__attribute__((const/pure)), consteval)
 /// и завершающий (noexcept). Для МЕТОДА класса добавляются `virtual` (лидирующий) и
-/// `override` (завершающий) по атрибутам `@[virtual]`/`@[override]`. В OUT-OF-LINE определении
+/// `override` (завершающий) по атрибутам `@[virtual@]`/`@[override@]`. В OUT-OF-LINE определении
 /// метода (`qualMember`, `Owner::f()`) `virtual`/`override` НЕ печатаются — они допустимы ТОЛЬКО
 /// внутри тела класса (иначе «only specified inside the class definition»).
 void initFuncQualifiers(CppEmitContext& ectx, const FuncDecl& func, const AttrPool& attrs, bool isMember, bool qualMember, std::string& lead,
@@ -52,11 +52,10 @@ void initFuncQualifiers(CppEmitContext& ectx, const FuncDecl& func, const AttrPo
         lead += "__attribute__((pure)) ";
     }
     if (func.has_attr(attrs, attr::Comptime)) {
-        // `@[comptime]` → `consteval` (C++20); гейт целевого стандарта (fail-closed).
-        ectx.requireCppFeature(CppFeature::Consteval, func.range(), "consteval");
+        // `@[comptime@]` → `consteval` (C++20); гейт целевого стандарта (fail-closed).
         lead += "consteval ";
     }
-    // `^`/`@[const]` на МЕТОДЕ — C++-квалификатор `const` (константный метод): завершающий,
+    // `^`/`@[const@]` на МЕТОДЕ — C++-квалификатор `const` (константный метод): завершающий,
     // до `noexcept`/`override` (`T f() const noexcept override`).
     if (isMember && func.has_attr(attrs, attr::Const)) {
         trail += " const";
@@ -70,7 +69,6 @@ void initFuncQualifiers(CppEmitContext& ectx, const FuncDecl& func, const AttrPo
     // ISO/GNU-атрибуты объявления функции: [[nodiscard]]/[[deprecated]]/[[maybe_unused]]/[[noreturn]]
     // и [[gnu::always_inline/noinline/flatten/used/unused/visibility/section/hot/cold]].
     // Лидируют (перед virtual/constexpr/return type) — валидная позиция C++-атрибутов.
-    ectx.gateStdAttrs(func, func.range());
     lead = cppFuncAttrPrefix(attrs, func) + lead;
 }
 
@@ -109,20 +107,20 @@ struct DeclEmitter::Signature {
     /// Аксессор default-аргумента: определение в области объявления (inline/static), вызов у клиента —
     /// `scope::name()`. ЕДИНЫЙ кодек имени — `defaultAccessorName`.
     struct DefaultAccessor {
-        const ArgNode* param = nullptr;
+        const Parameter* param = nullptr;
         std::string name;
         std::string returnType; ///< C++-тип параметра (явный: `auto` до определения члена недопустим)
     };
     bool funcRangeValid = false;
     bool isEntry = false;
     bool emittedDefault = false;
-    /// Чисто виртуальный метод (`@[virtual]` без тела) — в C++ печатается `= 0`.
+    /// Чисто виртуальный метод (`@[virtual@]` без тела) — в C++ печатается `= 0`.
     bool pureVirtual = false;
     /// Конструктор/деструктор: C++-имя = имя класса (без манглинга), без типа возврата.
     bool ctorDtor = false;
     /// Нативный экспорт с C-линковкой: к `lead` добавляется `extern "C" `.
     bool nativeExportCLinkage = false;
-    /// Model B(b): C-ABI-имя символа экспорта (`@[export("NAME")]` без `::`). C++-имя (source)
+    /// Model B(b): C-ABI-имя символа экспорта (`@[export("NAME")@]` без `::`). C++-имя (source)
     /// сохраняется; символ `NAME` публикуется `asm`-меткой на объявлении/определении (без обёртки).
     std::string cExportAsm;
     /// namespace-сегменты extern (`extern("ns::fib")`): определение эмитится внутри них.
@@ -139,13 +137,13 @@ struct DeclEmitter::Signature {
     /// Позиция ИМЕНИ параметра ОТНОСИТЕЛЬНО начала `paramsStr` (для source-map). Абсолютное
     /// смещение выводится в `emitFunctionSignature` из фактически напечатанного префикса —
     /// формула «<prefix><name>(<params>» существует в одном месте.
-    std::vector<std::pair<const ArgNode*, uint32_t>> paramNamePositions;
+    std::vector<std::pair<const Parameter*, uint32_t>> paramNamePositions;
     std::vector<DefaultAccessor> defaultAccessors;
     /// Активные типовые параметры должны жить до конца эмиссии тела (generic-функция).
     std::unique_ptr<ActiveTemplateParamsGuard> templateGuard;
 };
 
-bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const ArgNode& param, std::size_t position, std::string& cppType) const {
+bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const Parameter& param, std::size_t position, std::string& cppType) const {
     // ЕДИНЫЙ рендер C++-типа параметра для функций и лямбд. Пустая аннотация — материализуемый
     // Any (тип-имя из реестра), Void/None — "void". Const — const, type-pack — "...".
     std::string type;
@@ -163,7 +161,7 @@ bool DeclEmitter::resolveParamCppType(const FuncDecl& decl, const ArgNode& param
         type = std::move(*repName);
     } else if (param.m_type && param.m_type->kind() == ParserToken::Kind::TypeName) {
         const std::string_view pt = requiredText(*param.m_type);
-        // `Void`/`None` БЕЗ вида ссылки — просто `void`. С `@[reftype(...)]` (напр. `@[reftype("ptr")] Void`)
+        // `Void`/`None` БЕЗ вида ссылки — просто `void`. С `@[reftype(...)@]` (напр. `@[reftype("ptr")@] Void`)
         // вид ссылки обязан сохраниться (`void*`, TL-0105) — идём общей веткой резолва имени типа.
         const bool refAnnotated = refKindOfTypeSpec(param.m_type.get(), m_ectx.m_services.attrs()).has_value();
         if ((pt == type::Void || pt == type::None) && !refAnnotated) {
@@ -208,7 +206,7 @@ bool DeclEmitter::resolveReturnCppType(const AstNodePtr& typeNode, std::string& 
         return true;
     }
     const std::string_view rt = requiredText(*typeNode);
-    // `Void`/`None` без вида ссылки → `void`; с `@[reftype("ptr")]` — `void*` (общая ветка резолва).
+    // `Void`/`None` без вида ссылки → `void`; с `@[reftype("ptr")@]` — `void*` (общая ветка резолва).
     if ((rt == type::Void || rt == type::None) && !refKindOfTypeSpec(typeNode.get(), m_ectx.m_services.attrs()).has_value()) {
         return true;
     }
@@ -236,7 +234,7 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
 
     sig.funcRangeValid = !func_node.range().isInvalid();
     const std::string trustName = std::string(func_node.text());
-    // Экспорт (`@[export("...")]`): символ публикуется под заданным C/C++-именем; trust-манглинг,
+    // Экспорт (`@[export("...")@]`): символ публикуется под заданным C/C++-именем; trust-манглинг,
     // модульная изоляция и trust-defaults не применяются. ABI задан атрибутом: C → `extern "C"`, C++ → без него.
     const std::string_view native = m_ectx.m_services.declCppFacts().cppNameOf(func_node.declId());
     const bool nativeExport = !native.empty();
@@ -250,22 +248,21 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     }
 
     if (!cExportAlias.empty()) {
-        // Model B(b): C-ABI-экспорт (`@[export("NAME")]` без `::`) СОХРАНЯЕТ trust-производное
+        // Model B(b): C-ABI-экспорт (`@[export("NAME")@]` без `::`) СОХРАНЯЕТ trust-производное
         // C++-имя (source) — модульный интерфейс/заголовок остаются согласованными, внутренняя
         // линковка использует реальное имя. C-символ `NAME` публикуется `asm`-меткой (без обёртки).
         sig.name = func_node.m_isOperator ? m_ectx.operatorImplName(trustName)
                                           : m_ectx.cppName(trustName, sig.isEntry ? CppEntityKind::kEntry : CppEntityKind::kFunction);
         sig.cExportAsm = std::string(cExportAlias);
     } else if (nativeExport) {
-        // `@[export("a::b::c")]` задаёт ПОЛНОЕ C++-имя символа (R53). Сегменты, уже открытые
+        // `@[export("a::b::c")@]` задаёт ПОЛНОЕ C++-имя символа (R53). Сегменты, уже открытые
         // объемлющей namespace-областью (`ns:: { ... }`), повторно НЕ открываются — иначе имя
         // вкладывалось бы само в себя (`namespace Sass { namespace Sass { … } }`).
         const CppQualifiedParts parts = splitCppName(native);
         const std::vector<std::string> open = openNamespaceSegments(m_ectx.m_output.namespaceStack);
         const std::optional<std::vector<std::string>> remaining = namespacesToOpenForFullName(parts.namespaces, open);
         if (!remaining.has_value()) {
-            m_ectx.m_services.report(func_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "export name '{}' is not reachable from the enclosing namespace '{}'", native, namespacePathString(open));
+            FAULT("export name '{}' is not reachable from the enclosing namespace '{}'", native, namespacePathString(open));
             return false;
         }
         sig.namespaces = *remaining;
@@ -326,7 +323,7 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     // эмиссии тела (generic-функция). Шапка шаблона строится единым helper'ом (общим с
     // record-классами и обёртками нативных классов).
     if (func_node.m_templateParams.has_value()) {
-        const ValueTemplateTypeNameFn valueTypeCpp = [this](const ArgNode& binder) -> std::optional<std::string> {
+        const ValueTemplateTypeNameFn valueTypeCpp = [this](const TemplateParam& binder) -> std::optional<std::string> {
             return binder.m_type ? m_driver.m_names.emitTypeNameForNode(binder.m_type.get()) : std::nullopt;
         };
         const CppTemplateParams tpl = cppTemplateParams(func_node.m_templateParams, valueTypeCpp);
@@ -360,16 +357,23 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
     // ВНУТРИ тела класса. Owner-квалификация в теле класса недопустима («extra qualification on
     // member»); адресация снаружи — `C::name(...)` (канон) / `C.name(...)` (warning).
     if (isMember && utils::isStaticName(trustName)) {
-        sig.name = utils::cppDeclName(utils::shortNameOf(utils::bareName(trustName)));
-        sig.lead = "static " + sig.lead;
+        const std::string bare = utils::cppDeclName(utils::shortNameOf(utils::bareName(trustName)));
+        if (qualifyMember && !memberOwner.empty()) {
+            // Определение статического члена ВНЕ тела класса: `static` не пишется, имя
+            // квалифицируется владельцем (`C C::mk(...) { ... }`).
+            sig.name = std::string(memberOwner) + "::" + bare;
+        } else {
+            sig.name = bare;
+            sig.lead = "static " + sig.lead;
+        }
     }
-    // Чисто виртуальный слот: `@[virtual]` без тела → C++ `= 0` (абстрактный метод базового класса).
+    // Чисто виртуальный слот: `@[virtual@]` без тела → C++ `= 0` (абстрактный метод базового класса).
     if (isMember && func_node.has_attr(m_ectx.m_services.attrs(), attr::Virtual) && !func_node.hasBody()) {
         sig.pureVirtual = true;
     }
-    // `@[export]` публикует символ под внешним именем: при глобальном `-fvisibility=hidden`
+    // `@[export@]` публикует символ под внешним именем: при глобальном `-fvisibility=hidden`
     // без default-видимости он остаётся `GLOBAL HIDDEN` и недоступен потребителю `.so`.
-    // Явный `@[visibility(...)]` уже эмитится через cppFuncAttrPrefix — дублировать запрещено.
+    // Явный `@[visibility(...)@]` уже эмитится через cppFuncAttrPrefix — дублировать запрещено.
     const bool publishesSymbol = nativeExport || !sig.cExportAsm.empty();
     const std::string exportVisibility =
         (publishesSymbol && !func_node.has_attr(m_ectx.m_services.attrs(), attr::Visibility)) ? cppDefaultVisibilityAttr() : std::string();
@@ -390,12 +394,12 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
                 paramTypesOnly += ", ";
             }
             const AstNodeBase* rawParam = (*func_node.m_params)[i].get();
-            if (rawParam == nullptr || !rawParam->is<ArgNode>()) {
-                // Контракт AST: параметр функции — ArgNode. Иное — нарушение, а не повод
+            if (rawParam == nullptr || !rawParam->is<Parameter>()) {
+                // Контракт AST: параметр функции — Parameter. Иное — нарушение, а не повод
                 // подставить `Any` (подстановка без владельца факта запрещена, R9).
                 FAULT("function '{}' parameter #{} is not an argument node (AST contract)", func_node.text(), i);
             }
-            const ArgNode* paramNode = rawParam->as<ArgNode>();
+            const Parameter* paramNode = rawParam->as<Parameter>();
             if (isVariadicParamMarker(paramNode)) {
                 sig.paramsStr += "...";
                 paramTypesOnly += "...";
@@ -415,7 +419,6 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
             }
             const std::string accessorReturnType = paramCppType;
             // ISO [[maybe_unused]] — префикс типа; GNU [[gnu::unused]] — суффикс после имени.
-            m_ectx.gateStdAttrs(*paramNode, paramNode->range());
             paramCppType = cppParamAttrPrefix(m_ectx.m_services.attrs(), *paramNode) + paramCppType;
             const std::string paramTrailingAttr = cppTrailingAttrSuffix(m_ectx.m_services.attrs(), *paramNode);
             paramTypesOnly += paramCppType;
@@ -445,12 +448,55 @@ bool DeclEmitter::prepareFunctionSignature(const FuncDecl& func_node, bool isMem
         m_ectx.m_unit.entryParams = paramTypesOnly;
         m_ectx.m_unit.sawEntry = true;
     }
+    if (sig.ctorDtor && !func_node.m_baseInits.empty()) {
+        // Базовые инициализаторы конструктора (C++ mem-initializer-list): `B(...) : A(v), C(w)`.
+        std::string baseList;
+        for (const AstNodePtr& stmt : func_node.m_baseInits) {
+            if (!stmt || stmt->kind() != ParserToken::Kind::DictLiteral) {
+                continue;
+            }
+            const auto& dl = static_cast<const DictLiteralNode&>(*stmt);
+            const TypeId baseType = dl.resultState.getTypeId();
+            std::optional<std::string> baseCpp;
+            if (baseType != INVALID_TYPE_ID) {
+                baseCpp = m_driver.m_names.emitTypeName(baseType);
+            }
+            if (!baseCpp.has_value() && dl.m_type) {
+                baseCpp = m_driver.m_names.emitTypeNameForNode(dl.m_type.get());
+            }
+            if (!baseCpp.has_value()) {
+                continue;
+            }
+            if (!baseList.empty()) {
+                baseList += ", ";
+            }
+            baseList += *baseCpp + "(";
+            bool first = true;
+            for (const AstNodePtr& raw : dl.m_body) {
+                const AstNodeBase* value = raw.get();
+                if (value != nullptr && value->is<ElementMember>()) {
+                    value = value->as<ElementMember>()->m_value.get();
+                }
+                if (value == nullptr) {
+                    continue;
+                }
+                if (!first) {
+                    baseList += ", ";
+                }
+                first = false;
+                baseList += m_driver.renderExprToString(value);
+            }
+            baseList += ")";
+        }
+        if (!baseList.empty()) {
+            sig.trail += " : " + baseList;
+        }
+    }
     if (sig.nativeExportCLinkage || !sig.cExportAsm.empty()) {
         // C-сцепление несовместимо с C++-именами (namespace/templates/std-типы): диагностика,
         // иначе генерируется невалидный C++.
         if (requiresCppLinkage(sig.retType) || requiresCppLinkage(sig.paramsStr)) {
-            m_ectx.m_services.report(func_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "C-linkage export '{}' requires C-compatible types (no C++ namespaces/templates)", func_node.text());
+            FAULT("C-linkage export '{}' requires C-compatible types (no C++ namespaces/templates)", func_node.text());
             return false;
         }
     }
@@ -565,15 +611,14 @@ void DeclEmitter::emitOperatorDelegator(const FuncDecl& func_node, const Signatu
     const std::size_t paramCount = func_node.m_params ? func_node.m_params->size() : 0;
     for (std::size_t i = 0; i < paramCount; ++i) {
         const AstNodeBase* rawParam = (*func_node.m_params)[i].get();
-        if (rawParam == nullptr || !rawParam->is<ArgNode>()) {
+        if (rawParam == nullptr || !rawParam->is<Parameter>()) {
             return; // AST-контракт нарушен — диагностику даёт вызывающий путь
         }
-        const ArgNode* paramNode = rawParam->as<ArgNode>();
+        const Parameter* paramNode = rawParam->as<Parameter>();
         if (isVariadicParamMarker(paramNode)) {
             // Вариадический оператор-тело (не нативный) невыразим C++ `operator…`: `...` нельзя
             // переслать делегатором. Явная диагностика вместо генерации невалидного C++ (без fallback).
-            m_ectx.m_services.report(func_node.range(), trust::transpiler::DiagId::Codegen,
-                                     "operator '{}' with a variadic '...' parameter cannot be represented as a C++ operator", symbol);
+            FAULT("operator '{}' with a variadic '...' parameter cannot be represented as a C++ operator", symbol);
             return;
         }
         // Postfix dummy `Int32` эмитится как C++ `int` (зеркалит реализацию). Значение dummy в C++
@@ -592,7 +637,6 @@ void DeclEmitter::emitOperatorDelegator(const FuncDecl& func_node, const Signatu
         if (!resolveParamCppType(func_node, *paramNode, i, paramType)) {
             return;
         }
-        m_ectx.gateStdAttrs(*paramNode, paramNode->range());
         paramType = cppParamAttrPrefix(m_ectx.m_services.attrs(), *paramNode) + paramType;
         std::string paramName = utils::cppDeclName(requiredText(*paramNode));
         if (paramName.empty()) {
@@ -611,7 +655,6 @@ void DeclEmitter::emitOperatorDelegator(const FuncDecl& func_node, const Signatu
     std::string lead;
     if (func_node.has_attr(m_ectx.m_services.attrs(), attr::Comptime)) {
         // Делегатор comptime-функции → `consteval` (C++20); гейт целевого стандарта (fail-closed).
-        m_ectx.requireCppFeature(CppFeature::Consteval, func_node.range(), "consteval");
         lead = "consteval ";
     }
     std::string trail;
@@ -790,7 +833,7 @@ void DeclEmitter::emitGenericLambdaFunctors(const AstNodeBase& owner, MapperFile
         if (lambda.m_params) {
             for (std::size_t i = 0; i < lambda.m_params->size(); ++i) {
                 const AstNodeBase* rawParam = (*lambda.m_params)[i].get();
-                const ArgNode* param = (rawParam != nullptr && rawParam->is<ArgNode>()) ? rawParam->as<ArgNode>() : nullptr;
+                const Parameter* param = (rawParam != nullptr && rawParam->is<Parameter>()) ? rawParam->as<Parameter>() : nullptr;
                 EXPECT(param != nullptr && "lambda parameter must be an argument node (AST contract)");
                 if (i > 0) {
                     m_ectx.appendTo(output_idx, ", ");
@@ -799,7 +842,6 @@ void DeclEmitter::emitGenericLambdaFunctors(const AstNodeBase& owner, MapperFile
                 if (!resolveParamCppType(lambda, *param, i, paramType)) {
                     return;
                 }
-                m_ectx.gateStdAttrs(*param, param->range());
                 paramType = cppParamAttrPrefix(m_ectx.m_services.attrs(), *param) + paramType;
                 const std::string paramName = utils::cppDeclName(requiredText(*param));
                 m_ectx.appendTo(output_idx, paramType + " " + paramName);
@@ -835,7 +877,7 @@ void DeclEmitter::emitLambdaExpr(const FuncDecl& func_node) {
     }
     // Шапка типовых параметров generic-лямбды (`<T>`): `[...]<typename T>(...)`. Имена должны быть
     // активны до конца эмиссии тела (рендер `:T`), поэтому guard живёт весь вызов.
-    const ValueTemplateTypeNameFn valueTypeCpp = [this](const ArgNode& binder) -> std::optional<std::string> {
+    const ValueTemplateTypeNameFn valueTypeCpp = [this](const TemplateParam& binder) -> std::optional<std::string> {
         return binder.m_type ? m_driver.m_names.emitTypeNameForNode(binder.m_type.get()) : std::nullopt;
     };
     const CppTemplateParams tpl = cppTemplateParams(func_node.m_templateParams, valueTypeCpp);
@@ -850,14 +892,14 @@ void DeclEmitter::emitLambdaExpr(const FuncDecl& func_node) {
     bool hasValueCapture = false;
     if (func_node.m_captures) {
         for (const auto& cap : *func_node.m_captures) {
-            if (!cap || cap->kind() != ParserToken::Kind::ArgNode) {
+            if (!cap || !cap->is<Capture>()) {
                 continue;
             }
             if (!firstCap) {
                 m_ectx.append(", ");
             }
             firstCap = false;
-            if (const auto* capArg = cap->as<ArgNode>(); capArg != nullptr && capArg->isReferenceCapture()) {
+            if (const auto* capArg = cap->as<Capture>(); capArg != nullptr && capArg->isReferenceCapture()) {
                 // Ссылочный захват-алиас: C++ `[&x]` (тело использует имя как значение).
                 m_ectx.append("&");
             } else {
@@ -881,11 +923,11 @@ void DeclEmitter::emitLambdaExpr(const FuncDecl& func_node) {
                 m_ectx.append(", ");
             }
             const AstNodeBase* rawParam = (*func_node.m_params)[i].get();
-            const ArgNode* p = (rawParam != nullptr && rawParam->is<ArgNode>()) ? rawParam->as<ArgNode>() : nullptr;
+            const Parameter* p = (rawParam != nullptr && rawParam->is<Parameter>()) ? rawParam->as<Parameter>() : nullptr;
             if (p == nullptr) {
                 // Не-аргумент в списке параметров лямбды — нарушение контракта AST: диагностика
                 // (R9 — без молчаливой подстановки), параметр эмитится как Any (тип неизвестен).
-                m_ectx.m_services.report(func_node.range(), trust::transpiler::DiagId::Codegen, "lambda parameter is not a valid argument node");
+                FAULT("lambda parameter is not a valid argument node");
                 m_ectx.append(m_driver.m_names.anyTypeName());
                 continue;
             }
@@ -901,7 +943,6 @@ void DeclEmitter::emitLambdaExpr(const FuncDecl& func_node) {
             if (!resolveParamCppType(func_node, *p, i, ptype)) {
                 ptype = m_driver.m_names.anyTypeName();
             }
-            m_ectx.gateStdAttrs(*p, p->range());
             ptype = cppParamAttrPrefix(m_ectx.m_services.attrs(), *p) + ptype;
             m_ectx.append(ptype);
             m_ectx.append(" ");
@@ -971,7 +1012,7 @@ struct ConstraintBranch {
 
 /// Голова-тип члена группы-конъюнкции: тип (`IdentType`) ИЛИ литеральный образец-требование
 /// (`DictLiteral` → решённый семантикой `requirementType`). `structural` — вид предиката по связке.
-std::optional<TypeId> memberPatternType(const ArgNode& member, bool& structural) {
+std::optional<TypeId> memberPatternType(const TypeSetMember& member, bool& structural) {
     const std::string_view sign = member.text();
     structural = (sign == "~~" || sign == "<~" || sign == "<~~");
     if (member.m_type && member.m_type->kind() == ParserToken::Kind::DictLiteral) {
@@ -992,7 +1033,7 @@ std::optional<TypeId> memberPatternType(const ArgNode& member, bool& structural)
 }
 
 /// Номинальный/структурный член annotation-набора: связка в `text()` члена, тип — в `m_type`.
-bool appendAstBoundMember(const ArgNode& member, std::vector<ConstraintBranch>& branches) {
+bool appendAstBoundMember(const TypeSetMember& member, std::vector<ConstraintBranch>& branches) {
     const std::string_view sign = member.text();
     if (sign == "-") {
         if (branches.empty() || !member.m_type || !member.m_type->is<IdentType>()) {
@@ -1049,11 +1090,11 @@ bool collectBoundBranches(const TypeReadModel& reg, const AstNodeBase& annotatio
         ConstraintBranch branch;
         bool first = true;
         for (const auto& child : seq.m_body) {
-            if (!child || !child->is<ArgNode>()) {
+            if (!child || !child->is<TypeSetMember>()) {
                 return false;
             }
             bool structural = false;
-            const std::optional<TypeId> head = memberPatternType(*child->as<ArgNode>(), structural);
+            const std::optional<TypeId> head = memberPatternType(*child->as<TypeSetMember>(), structural);
             if (!head.has_value()) {
                 return false;
             }
@@ -1072,7 +1113,7 @@ bool collectBoundBranches(const TypeReadModel& reg, const AstNodeBase& annotatio
         return true;
     }
     for (const auto& child : seq.m_body) {
-        if (!child || !child->is<ArgNode>() || !appendAstBoundMember(*child->as<ArgNode>(), branches)) {
+        if (!child || !child->is<TypeSetMember>() || !appendAstBoundMember(*child->as<TypeSetMember>(), branches)) {
             return false;
         }
     }
@@ -1181,10 +1222,10 @@ std::string DeclEmitter::templateRequiresClause(const std::optional<std::vector<
     const TypeReadModel& reg = m_ectx.m_services.readTypes();
     std::vector<std::string> perParam;
     for (const auto& node : *binders) {
-        if (!node || !node->is<ArgNode>()) {
+        if (!node || !node->is<TemplateParam>()) {
             continue;
         }
-        const auto& binder = *node->as<ArgNode>();
+        const auto& binder = *node->as<TemplateParam>();
         if (binder.isTypePack || binder.isValueTemplateParam || !binder.m_type) {
             continue; // пак/value-параметр/без границы — requires-ограничения нет
         }
@@ -1299,7 +1340,6 @@ std::string DeclEmitter::templateRequiresClause(const std::optional<std::vector<
     clause += ")";
     m_ectx.m_accumulators.requiredIncludes.insert("#include <concepts>");
     // `requires(...)`-clause и `<concepts>` требуют C++20; гейт целевого стандарта (fail-closed).
-    m_ectx.requireCppFeature(CppFeature::RequiresClause, range, "requires-clause");
     return clause;
 }
 

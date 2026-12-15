@@ -79,8 +79,17 @@ void forEachNodeTypeField(const AstNodeBase& node, FState&& onState, FType&& onT
         onType(name->resolvedTypeId);
         onState(name->valueType);
     }
-    if (const auto* arg = node.is<ArgNode>() ? node.as<ArgNode>() : nullptr) {
+    if (const auto* arg = node.is<Parameter>() ? node.as<Parameter>() : nullptr) {
         onState(arg->resultType);
+    }
+    if (const auto* cap = node.is<Capture>() ? node.as<Capture>() : nullptr) {
+        onState(cap->resultType);
+    }
+    if (const auto* arg = node.is<CallArgument>() ? node.as<CallArgument>() : nullptr) {
+        onState(arg->resultType);
+    }
+    if (const auto* elem = node.is<ElementMember>() ? node.as<ElementMember>() : nullptr) {
+        onState(elem->resultType);
     }
 }
 
@@ -118,6 +127,14 @@ class ProviderChecker {
         const TypeId canonical = m_types.store().desugaredTypeId(id);
         if (canonical == INVALID_TYPE_ID || !m_visitedTypes.insert(canonical).second) {
             return; // циклы ссылочных типов (self-referencing Node) не обходим повторно
+        }
+        // Провайдер TChar обязан предоставить символьный C++-тип (wchar_t/char16_t/char32_t):
+        // иной C++-тип не имеет префикса строкового литерала `'…'`.
+        if (canonical == m_types.getType(type::TChar)) {
+            const std::string_view cpp = m_ctx.target().typeCppFacts().cppNameOf(m_types.store().cppFactsKeyOf(canonical));
+            if (cpp != "wchar_t" && cpp != "char16_t" && cpp != "char32_t") {
+                m_ctx.diag().reportError(trust::semantic::ErrorId::SemanticTCharProvider, range, std::string(cpp));
+            }
         }
         // Ссылочные обёртки (unique/shared/weak/locker) выбирает КОДОГЕН по виду ссылки
         // (RefType в TypeKind), а не по имени: их C++-типы (StaticUnique/AccessShared/…) реализует

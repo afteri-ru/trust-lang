@@ -9,10 +9,14 @@
 
 #include "types/access_policy.hpp"
 #include "types/group.hpp"
+#include "types/type/ref_operation.hpp"
 #include "types/type_id.hpp"
 #include "types/type_read.hpp"
 #include "types/typekind.hpp"
 
+#include <algorithm>
+#include <optional>
+#include <string_view>
 #include <vector>
 
 namespace trust {
@@ -78,7 +82,7 @@ namespace trust {
     const TypeId tc = reg.store().desugaredTypeId(to);
     const RefType fk = typeRefOf(fc);
     const RefType tk = typeRefOf(tc);
-    if (fk != tk || (fk != RefType::kShared && fk != RefType::kPtr)) {
+    if (fk != tk || !refOperationRule(fk, RefOperation::kCovariantUpcast).allowed) {
         return false;
     }
     // Эффективный замок должен СОВПАДАТЬ у источника и цели: тогда ковариантный upcast сохраняет
@@ -100,6 +104,66 @@ namespace trust {
         return false;
     }
     return isSubtypeOf(reg, fp, tp);
+}
+
+/// ЗАМКНУТАЯ trust-иерархия: множество ВСЕХ возможных динамических типов значения статического
+/// типа `root` (включая сам `root`) — только trust-записи, известные реестру. `nullopt` —
+/// иерархия ОТКРЫТА (native-база/неполный тип/типовой параметр): полный набор статически
+/// недоказуем (потребитель обязан требовать `default`/`:Any`). Единственный владелец факта
+/// «замкнутость и потомки» (R1/R2); потомки перечисляются по именованному реестру типов.
+[[nodiscard]] inline std::optional<std::vector<TypeId>> closedSubtypesOf(const TypeReadModel& reg, TypeId root) {
+    const TypeId canonRoot = (root == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(root);
+    if (canonRoot == INVALID_TYPE_ID || !reg.store().isRecordType(canonRoot) || !reg.store().isCompleteType(canonRoot)) {
+        return std::nullopt;
+    }
+    // Все транзитивные базы корня обязаны быть trust-записями (native/param/неполная база ⇒ открыто).
+    std::vector<TypeId> pending{canonRoot};
+    std::vector<TypeId> visited;
+    while (!pending.empty()) {
+        const TypeId cur = pending.back();
+        pending.pop_back();
+        if (std::find(visited.begin(), visited.end(), cur) != visited.end()) {
+            continue;
+        }
+        visited.push_back(cur);
+        for (const BaseClass& base : reg.store().basesOf(cur)) {
+            const TypeId bc = (base.type == INVALID_TYPE_ID) ? INVALID_TYPE_ID : reg.store().desugaredTypeId(base.type);
+            if (bc == INVALID_TYPE_ID || !reg.store().isRecordType(bc) || !reg.store().isCompleteType(bc)) {
+                return std::nullopt;
+            }
+            pending.push_back(bc);
+        }
+    }
+    std::vector<TypeId> result;
+    bool open = false;
+    reg.forEachType([&](const StorageKey& key, std::string_view /*displayName*/, bool userDefined) {
+        if (!userDefined || open) {
+            return;
+        }
+        const std::optional<TypeId> id = reg.findType(key);
+        if (!id.has_value() || *id == INVALID_TYPE_ID) {
+            return;
+        }
+        const TypeId c = reg.store().desugaredTypeId(*id);
+        if (c == INVALID_TYPE_ID || !reg.store().isRecordType(c) || !isSubtypeOf(reg, c, canonRoot)) {
+            return;
+        }
+        if (!reg.store().isCompleteType(c)) {
+            open = true; // forward-объявление потомка: возможные определения неизвестны
+            return;
+        }
+        if (std::find(result.begin(), result.end(), c) == result.end()) {
+            result.push_back(c);
+        }
+    });
+    if (open) {
+        return std::nullopt;
+    }
+    if (std::find(result.begin(), result.end(), canonRoot) == result.end()) {
+        result.push_back(canonRoot);
+    }
+    std::sort(result.begin(), result.end(), [&](TypeId a, TypeId b) { return reg.printer().typeNameOf(a) < reg.printer().typeNameOf(b); });
+    return result;
 }
 
 } // namespace trust

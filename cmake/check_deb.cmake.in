@@ -3,10 +3,18 @@
 #
 # Проект здесь НЕ пересобирается: `deb` входит в обычную сборку (ALL) при наличии dpkg-инструментов.
 
-set(_stem "trust-lang_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
+set(_stem "@TRUST_PKG_NAME@_@TRUST_DEB_VERSION@_@TRUST_DEB_ARCH@")
 set(_deb "@CMAKE_BINARY_DIR@/dist/${_stem}.deb")
-# Every declared tensor backend variant ships its plugin (single owner: tensor_backend_variants.def).
-set(_expected_plugins "@TRUST_PKG_EXPECTED_PLUGINS@")
+# Набор провайдер-плагинов — ИЗ СБОРКИ (единственный источник; второй список не ведётся).
+file(GLOB _provider_paths "${CMAKE_BINARY_DIR}/libtrust-tensor-torch-*-@TRUST_VERSION_MAJOR@.so")
+set(_expected_plugins "")
+foreach(_p IN LISTS _provider_paths)
+    get_filename_component(_n "${_p}" NAME)
+    list(APPEND _expected_plugins "${_n}")
+endforeach()
+# Versioned payload directory (single owner of the layout: cmake/dist_layout.cmake).
+set(_vname "trust-lang-@TRUST_VERSION_MAJOR@")
+set(_v "lib/${_vname}")
 
 if(NOT EXISTS "${_deb}")
     message(FATAL_ERROR
@@ -14,7 +22,16 @@ if(NOT EXISTS "${_deb}")
         "Build it first:  _build/trust-build.sh --target deb")
 endif()
 
-# -- Verify control fields (Version / Architecture) --
+# -- Verify control fields (Package / Version / Architecture) --
+execute_process(
+    COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_deb}" Package
+    OUTPUT_VARIABLE _pkg OUTPUT_STRIP_TRAILING_WHITESPACE
+    RESULT_VARIABLE _pkg_res
+)
+if(NOT _pkg_res EQUAL 0 OR NOT _pkg STREQUAL "@TRUST_PKG_NAME@")
+    message(FATAL_ERROR "bad deb Package: '${_pkg}' (expected @TRUST_PKG_NAME@)")
+endif()
+
 execute_process(
     COMMAND "@DPKG_DEB_EXECUTABLE@" -f "${_deb}" Version
     OUTPUT_VARIABLE _ver OUTPUT_STRIP_TRAILING_WHITESPACE
@@ -44,14 +61,21 @@ if(NOT _c_res EQUAL 0)
 endif()
 
 set(_required
-    "usr/bin/trustc"
-    "usr/bin/trust-lsp"
-    "usr/bin/trust-playground"
-    "usr/lib/trust-runtime.a"
-    "usr/lib/trust-runtime.so"
-    "usr/lib/libtrust_tensor.so"
-    "usr/share/trust/stdlib.trust"
-    "usr/share/bash-completion/completions/trustc"
+    "usr/bin/trustc-@TRUST_VERSION_MAJOR@"       # versioned entry point (Debian/LLVM: имя с серией)
+    "usr/bin/trust-import-@TRUST_VERSION_MAJOR@" # versioned entry point
+    "usr/${_v}/bin/trustc"                        # the real executable
+    "usr/${_v}/bin/trust-lsp"
+    "usr/${_v}/bin/trust-playground"
+    "usr/${_v}/bin/trust-import"
+    "usr/${_v}/lib/trust-runtime.a"
+    "usr/${_v}/lib/trust-runtime.so"
+    "usr/${_v}/lib/libtrust_tensor.so"
+    "usr/${_v}/share/trust/stdlib.trust"
+    "usr/${_v}/LICENSE"
+    "usr/share/bash-completion/completions/trustc-@TRUST_VERSION_MAJOR@"
+    "usr/share/doc/trust-lang-@TRUST_VERSION_MAJOR@"             # РЕАЛЬНЫЙ каталог пакета
+    "usr/share/doc/trust-lang-@TRUST_VERSION_MAJOR@/copyright"
+    "usr/share/doc/trust-lang-@TRUST_VERSION_MAJOR@/manual"
 )
 foreach(_need IN LISTS _required)
     if(NOT _list MATCHES "${_need}")
@@ -61,25 +85,39 @@ endforeach()
 
 # Manual (post-install documentation) must be present, exactly as in the distribution archive.
 include("@CMAKE_SOURCE_DIR@/cmake/manual.cmake")
+set(_doc_dir "usr/${_v}/share/doc/${_vname}/manual")
 foreach(_doc IN LISTS TRUST_MANUAL_DOC_RELPATHS)
     get_filename_component(_name "${_doc}" NAME)
-    if(NOT _list MATCHES "manual/${_name}")
-        message(FATAL_ERROR "deb missing manual document: manual/${_name}")
+    if(NOT _list MATCHES "${_doc_dir}/${_name}")
+        message(FATAL_ERROR "deb missing manual document: ${_doc_dir}/${_name}")
     endif()
 endforeach()
-if(NOT _list MATCHES "manual/AGENTS.md")
+if(NOT _list MATCHES "${_doc_dir}/AGENTS.md")
     message(FATAL_ERROR "deb missing manual/AGENTS.md")
 endif()
-if(NOT _list MATCHES "manual/README.md")
+if(NOT _list MATCHES "${_doc_dir}/README.md")
     message(FATAL_ERROR "deb missing manual/README.md")
 endif()
-if(NOT _list MATCHES "usr/share/trust/[^/]+\\.trust")
+if(NOT _list MATCHES "usr/${_v}/share/trust/[^/]+\\.trust")
     message(FATAL_ERROR "deb has no toolchain packages under usr/share/trust")
 endif()
-# Every declared tensor backend variant ships its plugin under usr/share/trust/tensor-backends.
+# Every declared tensor provider variant ships its plugin next to the executables (the versioned bin/).
 foreach(_plugin IN LISTS _expected_plugins)
-    if(NOT _list MATCHES "usr/share/trust/tensor-backends/${_plugin}")
-        message(FATAL_ERROR "deb missing tensor backend plugin: ${_plugin}")
+    if(NOT _list MATCHES "usr/${_v}/bin/${_plugin}")
+        message(FATAL_ERROR "deb missing tensor provider plugin: ${_plugin}")
+    endif()
+endforeach()
+
+# Runtime backend plugins (dlopen): the .deb ships exactly the plugins the build produced — source of
+# truth is <build>/backends (no second list). The C++ plugin is REQUIRED (compiler default).
+if(NOT EXISTS "@CMAKE_BINARY_DIR@/backends/libtrust-cpp.so")
+    message(FATAL_ERROR "build is missing the required C++ backend plugin: backends/libtrust-cpp.so")
+endif()
+file(GLOB _trust_backend_plugins "@CMAKE_BINARY_DIR@/backends/libtrust-*.so")
+foreach(_plugin IN LISTS _trust_backend_plugins)
+    get_filename_component(_name "${_plugin}" NAME)
+    if(NOT _list MATCHES "usr/${_v}/bin/${_name}")
+        message(FATAL_ERROR "deb missing backend plugin: usr/${_v}/bin/${_name}")
     endif()
 endforeach()
 

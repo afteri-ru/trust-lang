@@ -128,6 +128,7 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         rankArgs.push_back(boundViewOf(reg.read(), a));
     }
     std::vector<OverloadCandidate> candidates;
+    std::vector<TypeId> candidateSigs;
     bool anyGeneric = false;
     if (member.has_value()) {
         const std::vector<TypeId> memberSigs = effectiveMethodSignatures(reg, receiver, *member);
@@ -148,9 +149,10 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
         }
         for (const TypeId sig : memberSigs) {
             // Собственные типовые параметры оператора (generic-оператор): выбор требует унификации.
-            std::vector<TypeId> tparams;
-            collectTemplateParams(reg.read(), sig, tparams);
+            // Параметры, фиксированные типом получателя (`Vector<T>`), уже связаны — не выводятся.
+            const std::vector<TypeId> tparams = templateParamsNeedingDeduction(reg.read(), sig, receiver);
             anyGeneric = anyGeneric || !tparams.empty();
+            candidateSigs.push_back(sig);
             if (memberOnly) {
                 candidates.push_back(OverloadCandidate{sig, memberArgs, 0, !tparams.empty(), false});
             } else {
@@ -164,23 +166,27 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
             std::vector<TypeId> tparams;
             collectTemplateParams(reg.read(), sig, tparams);
             anyGeneric = anyGeneric || !tparams.empty();
+            candidateSigs.push_back(sig);
             candidates.push_back(OverloadCandidate{sig, rankArgs, 0, !tparams.empty(), false});
         }
     }
 
     const OverloadResolution resolution = resolveCall({reg.read(), reg.interner()}, candidates);
     if (resolution.chosen == INVALID_TYPE_ID) {
+        const std::string opWhat = what.empty() ? std::format("operator '{}'", symbol) : std::string(what);
         if (failure != nullptr) {
             // Форменные тексты `[]`/`()` — общий репортёр позиционного разрешения.
-            reportPositionalFailure(actx, range, resolution, *failure, anyGeneric, what);
+            reportPositionalFailure(actx, range, resolution, *failure, anyGeneric, opWhat, candidateSigs, {});
         } else if (!resolution.ambiguous.empty()) {
             reportAmbiguous(actx, reg, symbol, receiver, candidates, resolution, operands, range);
+            reportOverloadCandidates(actx, range, candidateSigs, opWhat, resolution.ambiguous);
         } else if (resolution.failure == OverloadResolution::Failure::BoundViolation) {
             if (!resolution.failureDetail.empty()) {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoesNot, range, symbol, resolution.failureDetail);
             } else {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticArgumentDoes, range, symbol);
             }
+            reportOverloadCandidates(actx, range, candidateSigs, opWhat, resolution.ambiguous);
         } else if (resolution.failure == OverloadResolution::Failure::Unbound) {
             const std::string param =
                 resolution.failedParam != INVALID_TYPE_ID ? std::string(reg.read().store().templateParamName(resolution.failedParam)) : std::string{};
@@ -189,10 +195,13 @@ std::optional<ResolvedUserOperator> resolveUserOperator(AnalysisContext& actx, s
             } else {
                 actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduceTemplateParameters, range, symbol);
             }
+            reportOverloadCandidates(actx, range, candidateSigs, opWhat, resolution.ambiguous);
         } else if (resolution.failure == OverloadResolution::Failure::Conflict) {
             actx.ctx().diag().reportError(trust::semantic::ErrorId::SemanticCannotDeduce, range, symbol);
+            reportOverloadCandidates(actx, range, candidateSigs, opWhat, resolution.ambiguous);
         } else {
             reportNoMatch(actx, reg, symbol, operands, range);
+            reportOverloadCandidates(actx, range, candidateSigs, opWhat, resolution.ambiguous);
         }
         return std::nullopt;
     }

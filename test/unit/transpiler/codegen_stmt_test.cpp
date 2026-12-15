@@ -313,7 +313,7 @@ TEST_F(TranspilerTest, GenerateFuncDeclInt8Param) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange param_range(m_ctx.source().makeLoc(input_file, 6), m_ctx.source().makeLoc(input_file, 9));
     auto paramTerm = Term::Create(TermID::NAME, "arg", param_range, parser::token_type::NAME);
-    auto param = std::make_shared<ArgNode>(std::move(paramTerm), std::make_shared<IdentType>("Int8"));
+    auto param = std::make_shared<Parameter>(std::move(paramTerm), std::make_shared<IdentType>("Int8"));
     func->m_params->push_back(param);
     func->m_type = std::make_shared<IdentType>("None");
     func->m_definition = Definition::fromBody({});
@@ -352,11 +352,11 @@ TEST_F(TranspilerTest, GenerateFuncDeclTyped) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange p1_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto p1Term = Term::Create(TermID::NAME, "a", p1_range, parser::token_type::NAME);
-    auto p1 = std::make_shared<ArgNode>(std::move(p1Term), std::make_shared<IdentType>("Int32"));
+    auto p1 = std::make_shared<Parameter>(std::move(p1Term), std::make_shared<IdentType>("Int32"));
     func->m_params->push_back(p1);
     MapperRange p2_range(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     auto p2Term = Term::Create(TermID::NAME, "b", p2_range, parser::token_type::NAME);
-    auto p2 = std::make_shared<ArgNode>(std::move(p2Term), std::make_shared<IdentType>("Byte"));
+    auto p2 = std::make_shared<Parameter>(std::move(p2Term), std::make_shared<IdentType>("Byte"));
     func->m_params->push_back(p2);
     func->m_type = std::make_shared<IdentType>("Int64");
 
@@ -435,10 +435,10 @@ TEST_F(TranspilerTest, GenerateForwardFuncDeclInt32) {
     func->m_params = std::vector<AstNodePtr>{};
     MapperRange p1(m_ctx.source().makeLoc(input_file, 7), m_ctx.source().makeLoc(input_file, 8));
     func->m_params->push_back(
-        std::make_shared<ArgNode>(std::move(Term::Create(TermID::NAME, "a", p1, parser::token_type::NAME)), std::make_shared<IdentType>("Int32")));
+        std::make_shared<Parameter>(std::move(Term::Create(TermID::NAME, "a", p1, parser::token_type::NAME)), std::make_shared<IdentType>("Int32")));
     MapperRange p2(m_ctx.source().makeLoc(input_file, 10), m_ctx.source().makeLoc(input_file, 11));
     func->m_params->push_back(
-        std::make_shared<ArgNode>(std::move(Term::Create(TermID::NAME, "b", p2, parser::token_type::NAME)), std::make_shared<IdentType>("Int32")));
+        std::make_shared<Parameter>(std::move(Term::Create(TermID::NAME, "b", p2, parser::token_type::NAME)), std::make_shared<IdentType>("Int32")));
     func->m_type = std::make_shared<IdentType>("Int32");
     // no m_body = forward decl
 
@@ -537,10 +537,10 @@ TEST_F(TranspilerTest, GenerateThrowEmptyRejected) {
     ASSERT_FALSE(out_idx.isInvalid());
 
     CppTranspiler gen(codegenServices(m_ctx));
-    gen.generateToFile(hirOf(seq), out_idx);
+    // Контракт: пустое возбуждение — ошибка анализатора; в кодогене это ICE (R55/R56).
+    EXPECT_THROW(gen.generateToFile(hirOf(seq), out_idx), ice::InternalCompilerError);
 
     std::string result = m_ctx.source().outputResult(out_idx);
-    // Возбуждение без операнда невыразимо: код не эмитится (fail-closed).
     EXPECT_TRUE(result.find("throw") == std::string::npos) << "result: " << result;
 }
 
@@ -767,10 +767,9 @@ TEST_F(TranspilerTest, GenerateUntypedVarUnknownTypeIsErrorNoFallback) {
     MapperFile out_idx = m_ctx.source().addOutput("test_err.cpp", true);
     ASSERT_FALSE(out_idx.isInvalid());
     CppTranspiler gen(codegenServices(m_ctx)); // без разрешённой таблицы символов
-    gen.generateToFile(hirOf(seq), out_idx);
+    // Невыведенный тип — нарушение контракта анализатора: кодоген не валидирует, а падает ICE.
+    EXPECT_THROW(gen.generateToFile(hirOf(seq), out_idx), ice::InternalCompilerError);
 
-    // Диагностика ошибки вывода (нет тихого std::any).
-    EXPECT_GT(m_ctx.diag().errorCount(), 0);
     std::string result = m_ctx.source().outputResult(out_idx);
     EXPECT_EQ(result.find("std::any"), std::string::npos) << "no silent std::any fallback: " << result;
 }

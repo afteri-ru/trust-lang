@@ -4,7 +4,7 @@
 # RUN: %run-if-full '%FileCheck %s --check-prefix=CHECK <%t.out'
 #
 # TL-003: короткая форма `Optional<&*T>` — маркер вида ссылки в ТИПОВОМ АРГУМЕНТЕ (без ведущего ':'
-# и без атрибута `@[reftype("shared")]`), эквивалент `Optional<shared<T>>`. Покрыты маркеры
+# и без атрибута `@[reftype("shared")@]`), эквивалент `Optional<shared<T>>`. Покрыты маркеры
 # `&*`/`&?`/`&!`/`&` (единый разбор вида ссылки — `ast/ref_syntax`).
 
 \std();

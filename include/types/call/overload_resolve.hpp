@@ -22,6 +22,7 @@
 #include "types/call/function_type_match.hpp"
 #include "types/type_id.hpp"
 #include "types/type_data.hpp"
+#include "types/type/ref_conversion.hpp"
 #include "utils/error.hpp"
 #include "types/names/type_names.hpp"
 #include "types/typekind.hpp"
@@ -78,6 +79,20 @@ inline int overloadConversionRank(const TypeReadModel& reg, TypeId from, TypeId 
     // в сигнатуре) кодоген трактует как `:Any`, поэтому он также принимает всё.
     if (from == INVALID_TYPE_ID || to == INVALID_TYPE_ID || isAutoType(from, reg) || isAutoType(to, reg)) {
         return conversion_rank::rank(conversion_rank::Tier::kAnyLike);
+    }
+    // Ref-involved конверсия корня: разрешение/запрет — ЕДИНЫЙ вход `refConversionRule` (R64);
+    // ранг ниже учитывает точные правила связывания (lvalue-привязка, pointee).
+    {
+        const TypeId fromCanonical = reg.store().desugaredTypeId(from);
+        const TypeId toCanonical = reg.store().desugaredTypeId(to);
+        const RefType fromKind = typeRefOf(fromCanonical);
+        const RefType toKind = typeRefOf(toCanonical);
+        // Указатель на функцию → функциональное значение — отдельное правило совместимости
+        // сигнатур (`functionValueTypesCompatible`), не ref-конверсия.
+        const bool toFunctionalValue = toKind == RefType::kValue && reg.store().getTypeDataAs<FunctionTypeData>(toCanonical) != nullptr;
+        if (!toFunctionalValue && (fromKind != RefType::kValue || toKind != RefType::kValue) && !refConversionRule(reg, from, to).allowed) {
+            return conversion_rank::kNotViable;
+        }
     }
     // Нативный ссылочный параметр (`@[reftype("ref")@]`/dependent, C++ `T&`): аргумент связывается
     // с lvalue-ссылкой на pointee (C++-binding lvalue→T&). Ранг — по pointee; прочие виды ссылок

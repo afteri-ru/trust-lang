@@ -168,10 +168,21 @@ void ExprEmitter::emitStringLiteral(std::string_view prefix, const Literal& n) {
     // Коэрцированный односимвольный литерал (место использования ожидало элемент-`Char`) печатается
     // C++-символьным литералом своей семьи; иначе — обычным строковым (по умолчанию строка).
     if (n.convertedCharType != INVALID_TYPE_ID) {
-        m_ectx.append(std::format("{}\'{}\'", prefix, escapeCppCharBody(n.text())));
+        m_ectx.append(std::format("{}'{}'", prefix, escapeCppCharBody(n.text())));
         return;
     }
-    // C++-литерал семейства: тело копируется с экранированием `\` и `"` (escape-последовательности
+    // Узкий литерал с встроенным NUL: C-строка усеклась бы при неявном `std::string(const char*)`.
+    // Материализуем типизированное значение с явной длиной (строка length-carrying).
+    if (prefix.empty()) {
+        const std::string decoded = utils::unescapeCppString(n.text());
+        if (decoded.find('\0') != std::string::npos) {
+            if (auto cpp = m_driver.m_names.emitTypeName(n.typeState); cpp.has_value() && !cpp->empty()) {
+                m_ectx.append(std::format("{}(\"{}\", {})", *cpp, escapeCppStringBody(n.text()), decoded.size()));
+                return;
+            }
+        }
+    }
+    // C++-литерал семейства: тело копируется с экранированием `\` и `\"` (escape-последовательности
     // trust валидны в C++ как есть). Префикс семейства — у вызывающего (StrChar — пустой).
     m_ectx.append(std::format("{}\"{}\"", prefix, escapeCppStringBody(n.text())));
 }
@@ -198,8 +209,7 @@ void ExprEmitter::visit_StrTChar(const Literal& n) {
         emitStringLiteral("U", n);
     } else {
         // Контракт провайдера TChar нарушен (не символьный C++-тип): явная диагностика кодогена.
-        m_ectx.m_services.report(n.range(), trust::transpiler::DiagId::Codegen, "TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')",
-                                 std::string(cpp));
+        FAULT("TChar must be implemented as wchar_t, char16_t or char32_t (found '{}')", std::string(cpp));
     }
 }
 
@@ -246,7 +256,7 @@ void ExprEmitter::visit_EmbedExpr(const RawText& n) {
     m_driver.m_includes.recordRuntimeSymbolsInText(n.text());
     if (m_ectx.m_mode.exprDepth > 0) {
         // trust-маркеры `$x`/`@ns::x` → C++-имена (`x`/`ns::x`): модуль в имя не входит.
-        m_driver.emitExprText(utils::transformEmbedCpp(n.text()));
+        m_driver.emitEmbedText(utils::transformEmbedCpp(n.text()));
     } else {
         MapperScope scope(m_ectx.m_services.source(), n.range(), m_ectx.m_output.out);
         m_driver.emitExpr(&n);
@@ -281,6 +291,12 @@ void ExprEmitter::visit_Ident(const IdentName& n) {
     // дают разные записи.
     if (const std::string_view native = m_ectx.nativeCppNameOf(n.resolvedDecl); !native.empty()) {
         m_driver.emitExprText(native);
+        return;
+    }
+    // Квалифицированный статический член `Type::member` (напр. `StrChar::npos`): семантика
+    // материализовала тип-владелец (`resolvedStaticOwner`), C++-имя — проекция этого владельца.
+    if (n.resolvedStaticOwner != INVALID_TYPE_ID) {
+        emitNativeStaticMember(n.resolvedStaticOwner, n.text());
         return;
     }
     // Статический член нативного класса: C++-имя — проекция владельца (`std::string::npos`), а не

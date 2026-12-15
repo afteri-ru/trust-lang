@@ -104,14 +104,36 @@ void DeclEmitter::registerImportedDeclFacts(const std::vector<AstNodePtr>& nodes
     }
 }
 
+namespace {
+
+/// Тип переменной заголовка требует уже определённого типа (локальный class/struct):
+/// `extern std::vector<Case> cases;` нельзя печатать до `struct Case { ... };`.
+bool varTypeNeedsCompleteRecord(const TypeReadModel& reg, TypeId id) {
+    if (id == INVALID_TYPE_ID) {
+        return false;
+    }
+    const TypeId canon = reg.store().desugaredTypeId(id);
+    if (reg.store().isArrayType(canon)) {
+        return varTypeNeedsCompleteRecord(reg, reg.store().arrayElementType(canon));
+    }
+    return reg.store().isRecordType(canon) && !reg.store().isBuiltinType(canon);
+}
+
+bool varNeedsLocalType(const VarDecl& var, const TypeReadModel& reg) {
+    return varTypeNeedsCompleteRecord(reg, var.inferredType.getTypeId());
+}
+
+} // namespace
+
 void DeclEmitter::emitModuleHeaderBody(const std::vector<AstNodePtr>& roots, const std::set<DeclId>& terms, MapperFile out) {
     // Корневой узел модуля (ModuleNode, НЕ сайт импорта) — прозрачный контейнер: модуль не
     // является namespace-сегментом. Модуль не создаёт автоматического C++ namespace; объявления
     // эмитятся в их trust-namespace.
     // Три прохода: forward-декларации классов (сигнатуры членов могут ссылаться на тип,
-    // определённый ниже в том же заголовке), затем определения ТИПОВ (прототипы функций/переменные
-    // ссылаются на них), затем остальные объявления. Порядок внутри прохода — порядок тела.
-    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kModuleVars, HeaderPass::kTypes, HeaderPass::kRest}) {
+    // определённый ниже в том же заголовке), затем определения ТИПОВ (переменные/функции
+    // используют их по значению/в сигнатурах), затем переменные модуля и остальные объявления.
+    // Порядок внутри прохода — порядок тела.
+    for (const HeaderPass pass : {HeaderPass::kForwardDecls, HeaderPass::kModuleVars, HeaderPass::kTypes, HeaderPass::kTailVars, HeaderPass::kRest}) {
         for (const auto& node : roots) {
             if (!node) {
                 continue;
@@ -207,9 +229,9 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             }
             // Именованная область `ns::` - оборачиваем в `namespace ns { ... }`.
             const std::string nsName = utils::cppNamespacePath(text);
-            // Областные `@[include]`/`@[link]` — часть ИНТЕРФЕЙСА области: активируем их на время
+            // Областные `@[include@]`/`@[link@]` — часть ИНТЕРФЕЙСА области: активируем их на время
             // эмиссии членов И эмитим безусловно. Иначе нативные импорты (не порождающие
-            // C++-объявления) теряли бы заголовок области — `@[include]` области ОБЯЗАН применяться
+            // C++-объявления) теряли бы заголовок области — `@[include@]` области ОБЯЗАН применяться
             // к каждому объявлению области (в т.ч. к нативным импортам-функциям).
             ScopeIntegrationGuard scopeIntegration(m_ectx, sb);
             m_driver.m_includes.collectInclude(sb);
@@ -247,6 +269,14 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             if (!is_var) {
                 continue;
             }
+            // Тип переменной включает локальный record — печатать после определений типов.
+            if (node->is<VarDecl>() && varNeedsLocalType(*node->as<VarDecl>(), m_ectx.m_services.readTypes())) {
+                continue;
+            }
+        } else if (pass == HeaderPass::kTailVars) {
+            if (!is_var || !node->is<VarDecl>() || !varNeedsLocalType(*node->as<VarDecl>(), m_ectx.m_services.readTypes())) {
+                continue;
+            }
         } else if (pass == HeaderPass::kTypes) {
             if (!is_type) {
                 continue;
@@ -259,7 +289,7 @@ void DeclEmitter::emitImportScope(const std::vector<AstNodePtr>& body, const std
             generateVarDeclToFile(*node->as<VarDecl>(), out);
         } else if (node->is<FuncDecl>()) {
             const FuncDecl& fn = *node->as<FuncDecl>();
-            if (bodyMustBeInModuleHeader(fn, m_ectx.m_services.attrs())) {
+            if (m_ectx.m_services.declCppFacts().bodyInHeaderOf(declarationIdOf(fn))) {
                 if (headerBodyUnpublishable(m_ectx, fn)) {
                     continue;
                 }

@@ -1,21 +1,19 @@
 #pragma once
 
-// Компиляйт-тайм проверка типов аргументов нативных функций на соответствие форматной
-// строке printf (атрибут @[format("printf", string_index, first_to_check)] - GCC-аналог
-// `__attribute__((format(...)))`). Содержит парсер printf-спецификаторов и сверку
-// ожидаемой категории аргумента с фактическим типом.
-// Использование (см. NameResolutionPass::typeExpr, case CallExpr):
-//   vector<format_check::Conversion> convs;
-//   if (format_check::parse_printf_format(fmt, convs)) {
-//       for (i-я конверсия) if (!format_check::arg_matches_expect(types, targetFacts, argType, c.expect)) → diag
-//   }
+// Компиляйт-тайм проверка форматных строк и аргументов: архетипы `printf`
+// (`@[format("printf", [string_idx], [first_to_check])@]` — GCC-аналог
+// `__attribute__((format(...)))`) и `std::format` (`@[format@]`/`@[format(1,2)@]`), а также
+// строковый литерал-вызов. Владелец разбора, пересчёта именованных плейсхолдеров в позиционные
+// индексы, сопоставления типов и обнаружения способа по содержимому литерала.
 
 #include "types/type_read.hpp"
 #include "types/type_id.hpp"
 #include "types/typekind.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -27,6 +25,15 @@ class TypeSystem;
 class TypeCppFacts;
 
 namespace format_check {
+
+/// Способ форматирования (не связан с типом строки/параметра; задаётся явным атрибутом
+/// на функции либо выводится из содержимого строкового литерала). `printf` — единственный
+/// нестандартный архетип (требует строкового параметра `"printf"`); стиль `std::format` —
+/// атрибут без архетипа (`@[format@]` / числовые индексы).
+enum class FormatKind : uint8_t {
+    Printf,
+    Format,
+};
 
 // Ожидаемая категория printf-аргумента (по спецификатору + length-модификатору).
 /// Единый источник: X-макрос генерирует и enum, и читаемые имена (formatExpectName ниже).
@@ -56,11 +63,67 @@ struct Conversion {
     char conv;     ///< конверсионный символ (для диагностики)
 };
 
-/// Парсит printf-формат-строку и заполняет список конверсий в порядке потребления аргументов
-/// (`%%` - литерал, аргумент не потребляет и в список не попадает). Возвращает true при
-/// успехе; false - строка не является валидным printf-форматом (незакрытый '%' либо
-/// неизвестный конверсионный символ).
-[[nodiscard]] bool parse_printf_format(std::string_view fmt, std::vector<Conversion>& out);
+/// Разбор printf-формата: `%%` — литерал; `*` (ширина/точность) добавляет запись
+/// `Expect::Integer` с `conv == '*'`. `error` — текст причины при неуспехе.
+[[nodiscard]] bool parse_printf_format(std::string_view fmt, std::vector<Conversion>& out, std::string* error = nullptr);
+
+/// Тип-спецификатор format-строки (ТИПИЗИРОВАННЫЙ идентификатор; символ грамматики — производная).
+enum class FormatArgType : uint8_t {
+    Any,       ///< спецификатор без типа (любой форматируемый тип)
+    Debug,     ///< `?` (отладочная форма)
+    Integer,   ///< `d`, `b`, `B`, `o`, `x`, `X`
+    Float,     ///< `a`, `A`, `e`, `E`, `f`, `F`, `g`, `G`
+    String,    ///< `s`
+    Character, ///< `c`
+    Pointer,   ///< `p`
+};
+
+/// Единственный разбор символа типа-спецификатора (nullopt — неизвестный символ).
+[[nodiscard]] std::optional<FormatArgType> formatArgTypeFromChar(char c) noexcept;
+
+/// Один плейсхолдер формата `std::format` (`{...}`) с его span'ом в исходной строке.
+struct FormatPlaceholder {
+    bool autoIndexed = false;      ///< `{}` без идентификатора аргумента
+    bool hasExplicitIndex = false; ///< `{N...}` — явный позиционный индекс
+    std::size_t explicitIndex = 0;
+    bool named = false; ///< `{$name...}` — именованный аргумент
+    std::string name;
+    std::string spec; ///< текст спецификатора (после ':', без самой ':')
+    FormatArgType type = FormatArgType::Any;
+    std::size_t begin = 0; ///< начало `{...}` в формат-строке
+    std::size_t end = 0;   ///< конец `{...}` (за закрывающей `}`)
+};
+
+/// Результат разбора format-строки.
+struct FormatParseResult {
+    bool ok = false;
+    std::string error;
+    std::vector<FormatPlaceholder> placeholders;
+};
+
+/// Разбирает строку формата `std::format` ({fmt}-совместимая грамматика):
+/// `{{`/`}}`, `{arg-id[:spec]}`, arg-id = `N` | `$name` | пусто; спецификатор формата с
+/// типом-спецификатором. Вложенные поля (динамическая ширина/точность) не поддерживаются —
+/// явная диагностика. Невалидная строка — `ok=false` с текстом ошибки.
+[[nodiscard]] FormatParseResult parse_format_string(std::string_view fmt);
+
+/// Перестраивает format-строку с ЯВНЫМИ позиционными индексами для каждого плейсхолдера
+/// (`{N}` / `{N:spec}`); `resolvedIndices` параллелен `parsed.placeholders`. Границы
+/// плейсхолдеров — span'ы парсера (повторного разбора строки нет). Единственный владелец пересчёта.
+[[nodiscard]] std::string rewrite_format_string(std::string_view fmt, const FormatParseResult& parsed, const std::vector<std::size_t>& resolvedIndices);
+
+/// Совместимость типа аргумента с типом-спецификатором format-строки (`Any` — любой
+/// форматируемый тип). INVALID-тип не проверяется → true.
+[[nodiscard]] bool arg_matches_format_type(const TypeReadModel& reg, TypeId argType, FormatArgType type);
+
+/// Обнаружение стиля по содержимому строкового литерала: наличие реальных плейсхолдеров
+/// `{...}`/`{$name}` (format) и printf-конверсий `%...` (printf). Экранированные `{{`/`}}`/`%%`
+/// плейсхолдерами не считаются.
+struct StyleDetection {
+    bool hasFormat = false;
+    bool hasPrintf = false;
+};
+[[nodiscard]] StyleDetection detect_format_style(std::string_view fmt);
 
 /// Соответствует ли фактический тип аргумента ожидаемой категории printf-конверсии.
 /// INVALID-тип (выражение без выведенного типа) не проверяется → true.

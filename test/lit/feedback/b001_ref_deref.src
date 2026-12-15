@@ -1,10 +1,11 @@
 # RUN: %trust -q --emit-cpp %s 2>&1 | %FileCheck %s
-# TL-B001: `*x` на нативном `@[reftype(ref)]`-параметре (C++ `int32_t&`) разыменовывается в значение
-# (fix-it `*x` из диагностики «on a reference is not allowed» теперь валиден).
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# TL-B001: нативная ссылка `@[reftype(ref)@]`-параметра (C++ `int32_t&`) адресует объект НАПРЯМУЮ:
+# доступ без `*` (разыменование не нужно и запрещено).
 \std();
 @[export("legacy::probe")@]
 probe(x: @[reftype(ref)@] Int32): Int32 := {
-    if (*x == 0) { @return 0; };
+    if (x == 0) { @return 0; };
     @return 1;
 };
 @main(): Int32 := { @return 0; };

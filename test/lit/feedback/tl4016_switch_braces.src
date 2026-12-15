@@ -1,0 +1,12 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 ; %FileCheck %s < %t.out
+# TL-4016: ветви switch используют braced-вызов (`case(value) { ... }`), а не C++-синтаксис.
+\std();
+@main(): Int32 := {
+    x : Int32 := 1;
+    switch (x) {
+        case 1: @print("one\n"); break;
+        default: @print("other\n"); break;
+    };
+    return 0;
+};
+# CHECK: switch branches use braced call syntax

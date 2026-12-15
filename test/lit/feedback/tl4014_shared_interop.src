@@ -1,0 +1,17 @@
+# RUN: %trust -q --emit-cpp %s > %t.cpp 2>&1 && %FileCheck %s --check-prefix=GEN <%t.cpp
+# RUN: %compile-only 'TD=%t.dir && rm -rf $TD && mkdir -p $TD && cp %srcroot/test/lit/feedback/fixtures/legacy_shared.hpp $TD/ && %trust -q --temp-dir $TD -c %s -o $TD/out.o > $TD/compile.log 2>&1'
+# TL-4014: граница native-вызова `shared`: возврат — `from_shared_ptr`, аргумент — `.get_shared()`.
+\std();
+@[include("legacy_shared.hpp")@]
+Obj ::- %legacy_shared::Obj { x: Int32 := ...; };
+@[include("legacy_shared.hpp")@]
+make_obj(): @[reftype("shared")@] Obj := %legacy_shared::make_obj ...;
+@[include("legacy_shared.hpp")@]
+read_obj(p: @[reftype("shared")@] Obj): Int32 := %legacy_shared::read_obj ...;
+@main(): Int32 := {
+    o : @[reftype("shared")@] Obj := make_obj();
+    @print("{}\n", read_obj(o));
+    @return 0;
+};
+# GEN: from_shared_ptr(legacy_shared::make_obj())
+# GEN: get_shared()

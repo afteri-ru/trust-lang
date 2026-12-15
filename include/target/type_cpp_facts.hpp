@@ -18,8 +18,8 @@
 #include <utility>
 #include <vector>
 
-#include "runtime/trust/type_state.hpp" // TypeId/std::hash<TypeId> — единый заголовок контракта представления
-#include "target/cpp_standard.hpp"      // CppStandard — требование стандарта, объявленное на типе
+#include "trust/type_state.hpp"    // TypeId/std::hash<TypeId> — единый заголовок контракта представления
+#include "target/cpp_standard.hpp" // CppStandard — требование стандарта, объявленное на типе
 
 namespace trust {
 
@@ -29,9 +29,9 @@ namespace trust {
 struct CppTypeFacts {
     std::string cppName;                      ///< C++-имя типа (пусто — C++-имя решает рендерер)
     std::vector<std::string> preprocIncludes; ///< директивы препроцессора; первый — основной
-    std::vector<std::string> libs;            ///< логические библиотеки `@[link("name")]` (on-use)
+    std::vector<std::string> libs;            ///< логические библиотеки `@[link("name")@]` (on-use)
     std::string cppTemplate;                  ///< C++-имя нативного шаблона (пусто — не шаблон)
-    /// Требование стандарта из `@[cpp_std("c++NN"[,"removed")])` объявления типа (R37, как libs/include).
+    /// Требование стандарта из `@[cpp_std("c++NN"[, "removed"])@]` объявления типа (R37, как libs/include).
     /// Проверяется ON-USE (TypeNameResolver), НЕ на эмиссии объявления: тип регистрируется всегда.
     std::optional<CppStandard> minCppStandard;
     std::optional<CppStandard> removedCppStandard; ///< второй аргумент (`removed`), если задан
@@ -57,7 +57,7 @@ class TypeCppFacts {
     /// Seed-факты встроенного интринсика — НЕ помечают ключ как user (предикат `hasUser`).
     void seed(TypeId id, CppTypeFacts facts);
 
-    /// Записать ТОЛЬКО требование стандарта, объявленное на объявлении типа (`@[cpp_std]`), не трогая
+    /// Записать ТОЛЬКО требование стандарта, объявленное на объявлении типа (`@[cpp_std@]`), не трогая
     /// прочие факты и НЕ помечая ключ как user: тип регистрируется всегда, требование проверяется
     /// on-use (TypeNameResolver). Создаёт запись при отсутствии (cppName пуст — решает рендерер).
     void setCppStandard(TypeId id, std::optional<CppStandard> min, std::optional<CppStandard> removed);

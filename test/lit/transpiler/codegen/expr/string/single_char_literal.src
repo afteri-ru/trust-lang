@@ -23,5 +23,5 @@ retf(): Char := { @return " "; };
 # CHECK: char16_t c = u'y';
 # CHECK: char32_t d = U'z';
 # CHECK: wchar_t e = L'w';
-# CHECK: char f = trust::checked_cast<char>('\t');
+# CHECK: char f = trust::checked_cast<char>('\t', 
 # CHECK: char g = retf();

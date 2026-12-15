@@ -57,7 +57,7 @@ main() := {
 # GEN: {{\[\[}}gnu::aligned(8){{\]\]}} extern const int32_t g_const = 8;
 # GEN: {{\[\[}}deprecated{{\]\]}} static const Color RED
 # GEN: {{\[\[}}gnu::used{{\]\]}} const Color Color::WHITE
-# GEN: if ((y == 42)) {{\[\[}}likely{{\]\]}} {
+# GEN: if (y == 42) {{\[\[}}likely{{\]\]}} {
 
 # CHECK: ok=42
 # CHECK: extra=95

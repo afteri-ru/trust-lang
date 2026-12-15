@@ -4,7 +4,8 @@
 // гарантия модели памяти (types/type/REFType.md §11.11: сильные циклические ссылки запрещены).
 // Строит граф "record-тип держит record-тип" по полям (и базовым классам), где ребро несёт вид
 // владения/вложения (inline value, unique-указатель, shared) и сообщает циклы:
-//   * есть owning 'shared'-ребро            -> -Wrecursive-shared (refcount-утечка; разрыв - weak);
+//   * есть owning 'shared'-ребро            -> -Wrecursive-shared на каждое owning-поле участника
+//     SCC (refcount-утечка; разрыв - weak);
 //   * все рёбра 'unique'-указательные (>=2 типов) -> -Wrecursive-unique (взаимное эксклюзивное
 //     владение неконструируемо: каждый обязан быть единственным владельцем другого);
 //   * все рёбра inline (value / StaticUnique) -> -Wrecursive-value (бесконечный размер типа).
@@ -16,6 +17,7 @@
 #include "semantic/core/inline_hook.hpp"
 #include "semantic/core/pass.hpp"
 #include "ast/ast_nodes.hpp"
+#include "location/decl_id.hpp"
 #include "types/type_system.hpp"
 #include "types/type_id.hpp"
 
@@ -46,6 +48,9 @@ class RefCycleHook : public InlineAnalysisHook {
     struct Edge {
         TypeId target;
         EdgeKind kind;
+        /// Объявление поля-источника ребра (для owning-`shared`-ребра: диагностика выдаётся на
+        /// это поле — свой диапазон). Невалиден у ребра базового класса/синтетических источников.
+        DeclId fieldDecl{};
     };
 
     AnalysisContext& m_actx;
@@ -57,7 +62,8 @@ class RefCycleHook : public InlineAnalysisHook {
     /// Собирает рёбра из типа поля, рекурсивно спускаясь по структурным обёрткам
     /// (ref-вид, Array/Range/Tuple/native-template). kind - накопленный вид ребра.
     /// isConst - квалификатор ОБЪЯВЛЕННОГО поля (для `:Array^` -> inline std::array).
-    void collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& out, bool isConst = false) const;
+    /// origin - `DeclId` поля-источника (протаскивается сквозь вложенные обёртки).
+    void collectHolds(TypeId type, EdgeKind kind, std::vector<Edge>& out, bool isConst = false, DeclId origin = DeclId{}) const;
     /// Плоское имя типа для сообщения.
     std::string typeName(TypeId id) const;
 };

@@ -1,0 +1,22 @@
+# RUN: %not %trust -q --emit-cpp %s > %t.out 2>&1 && %FileCheck %s < %t.out
+#
+# Диагностика `iif`: арность, нелогическое/Optional-условие, несовместимые типы ветвей.
+\std();
+
+f(): Int32 := { @return 1; };
+g() := { };
+o : Optional<Int32> := _;
+
+@main(): Int32 := {
+    a := iif(1, 2);
+    b := iif(1, f(), "x");
+    c := iif(1, f(), g());
+    d := iif(o, 1, 2);
+    @print("{}\n", a + b + c + d);
+    @return 0;
+};
+# CHECK: error: intrinsic 'iif' requires exactly three positional arguments
+# CHECK: error: branches of 'iif' have incompatible types
+# CHECK: error: branch 3 of 'iif' has no value (Void)
+# CHECK: error: condition of 'iif' must not use 'Optional' implicitly
+# CHECK: note: fix-it: replace with '!!(o)'

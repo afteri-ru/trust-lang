@@ -1,5 +1,5 @@
 # RUN: %trust --emit-cpp %s > %t.out 2>&1 ; cat %t.out | %FileCheck %s
-# `@[deprecated]` на конструкторе встроенного типа (объявлен в `string.src`): построение
+# `@[deprecated@]` на конструкторе встроенного типа (объявлен в `string.src`): построение
 # `:Str(count, ch)` — устаревший способ повторения строки — выдаёт TrustLang-предупреждение.
 \std();
 
